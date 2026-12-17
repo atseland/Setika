@@ -54,7 +54,6 @@ const TYPES: &[Entry] = &[
     out(DTO, "DrawItem", "DrawItem"),
     out(DTO, "DrawList", "DrawList"),
     out(DTO, "GraphicsFrame", "GraphicsFrame"),
-    out("setika-api/src/render/draw_since.rs", "DrawPart", "DrawPart"),
     out(DTO, "ObjectKind", "ObjectKind"),
     out(DTO, "ValueDto", "Value"),
     out(DTO, "ResultSign", "ResultSign"),

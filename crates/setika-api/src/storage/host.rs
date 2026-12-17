@@ -87,8 +87,6 @@ pub struct Host {
     pub(crate) exam_enabled: bool,
     /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
     pub(crate) sent: crate::snapshot::Sent,
-    /// Tegnelistene `draw_list` sist sendte, så neste svar kan nøye seg med endringene.
-    pub(crate) sent_draws: crate::render::draw_since::SentDraws,
     /// Avtrykk av bytene [`Host::write_to`] sist skrev, eller ville skrevet rett etter åpning, så
     /// Lagre uten endringer gir samme fil med samme tidsstempel også der fila ikke kan leses tilbake
     /// (webappen, rettingsrunden F4).
@@ -152,7 +150,6 @@ impl Host {
             suspect: None,
             comma_csv: None,
             sent: Default::default(),
-            sent_draws: Default::default(),
             written: None,
         };
         // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.

@@ -50,24 +50,11 @@ export interface DrawList {
   items: DrawItem[];
 }
 
-/**
- * Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder. Med
- * `parts` er lista endringer siden lista med merket `base` (`render/draw_since.rs`); uten er
- * `items` hele lista.
- */
+/** Svaret på `draw_list`: tegnelisten og det visningen trenger til utsnittet den gjelder. */
 export interface GraphicsFrame extends DrawList {
-  /** Merket til lista; neste `draw_list` kan oppgi det som `known`. */
-  stamp: string;
-  base: string | null;
-  parts: DrawPart[] | null;
   /** Desimalene koordinaten under pekeren vises med. */
   pointerDecimals: number;
 }
-
-/** En bit av den nye lista. */
-export type DrawPart =
-  | { kind: "keep"; start: number; len: number }
-  | { kind: "new"; len: number };
 
 /** Hva slags objekt det er. */
 export type ObjectKind = "number" | "function" | "equation" | "point" | "list" | "text" | "angle" | "line" | "segment" | "ray" | "circle" | "polygon" | "vector" | "curve" | "inequality" | "point3" | "vector3" | "line3" | "segment3" | "plane" | "sphere" | "circle3" | "polygon3" | "solid" | "surface" | "curve3" | "conic" | "matrix" | "locus" | "arc" | "sector";

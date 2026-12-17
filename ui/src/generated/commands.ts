@@ -225,7 +225,7 @@ export interface Commands {
     reply: boolean;
   };
   draw_list: {
-    args: { view: string; viewport: Viewport; known?: string | null };
+    args: { view: string; viewport: Viewport };
     reply: GraphicsFrame;
   };
   duplicate_object: {

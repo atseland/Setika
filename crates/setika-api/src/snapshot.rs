@@ -145,7 +145,7 @@ pub(crate) struct Sent {
 
 /// Et merke ingen liste har hatt før, heller ikke før en omstart: tiden motoren startet og et
 /// løpenummer.
-pub(crate) fn new_stamp() -> String {
+fn new_stamp() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     static RUN: OnceLock<String> = OnceLock::new();
     let run = RUN.get_or_init(|| {

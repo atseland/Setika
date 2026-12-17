@@ -108,9 +108,7 @@ export const api = {
   endGesture: (gesture: number) => call("end_gesture", { gesture }),
   refreshPending: () => call("refresh_pending"),
   pick: (x: number, y: number, unitsPerPx: number) => call("pick", { x, y, unitsPerPx }),
-  /** `known` er merket til lista som vises; svaret er da bare endringene (`graphics/drawChanges.ts`). */
-  drawList: (view: ViewId, viewport: Viewport, known = "") =>
-    call("draw_list", { view, viewport, known }),
+  drawList: (view: ViewId, viewport: Viewport) => call("draw_list", { view, viewport }),
   /** Utsnittet som viser alt i en visning på `widthPx` × `heightPx`; `null` når ingenting vises. */
   viewFit: (widthPx: number, heightPx: number, ratio: number) =>
     call("view_fit", { widthPx, heightPx, ratio }),
