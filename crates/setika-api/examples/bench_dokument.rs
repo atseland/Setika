@@ -566,6 +566,34 @@ fn answers(dir: &std::path::Path) {
         let reply = eval(&mut h, next, "y = 2x + 1");
         std::fs::write(dir.join(format!("{name}-graf.txt")), reply).expect("skriving");
         write("07-graf", &mut h);
+        // Omskrivinger midt i som gir radene under et annet navn eller slag, en rad med et navn
+        // uten verdi, flytting av en rad til rommet, og angre og gjøre om etter dem.
+        let first = |h: &Host, row: usize| {
+            let input = h.session.cas_rows()[row - 1].input.clone();
+            input.split(' ').next().unwrap_or_default().to_owned()
+        };
+        let mid = n / 2;
+        let mut more: Vec<String> = Vec::new();
+        more.push(eval(&mut h, mid, "w_1 := 4"));
+        write("08-nytt-navn", &mut h);
+        let renamed = first(&h, mid + 2);
+        more.push(eval(&mut h, mid + 2, &format!("{renamed} := (1, 2)")));
+        write("09-nytt-slag", &mut h);
+        let next = h.session.cas_rows().len() + 1;
+        more.push(eval(&mut h, next, "q(x) := w x^2"));
+        write("10-uten-verdi", &mut h);
+        let moved_row = h.session.cas_move_to_space(n / 3).map_err(|e| format!("{e:?}"));
+        more.push(format!("{moved_row:?}"));
+        write("11-til-rommet", &mut h);
+        assert!(h.session.undo());
+        write("12-angret", &mut h);
+        assert!(h.session.undo());
+        write("13-angret-to", &mut h);
+        assert!(h.session.redo());
+        write("14-gjort-om", &mut h);
+        assert!(h.session.cas_delete(mid + 1));
+        write("15-slettet-midt", &mut h);
+        std::fs::write(dir.join(format!("{name}-mer.txt")), more.join("\n")).expect("skriving");
     }
     let _ = std::fs::remove_dir_all(files);
 }
@@ -639,6 +667,12 @@ fn main() {
             Some(found.unwrap_or_else(|| panic!("ingen rad for {name}")) + 1)
         };
         let (number, point) = (at(&h, "n_500"), at(&h, "P_500"));
+        let repeat: usize = args
+            .iter()
+            .position(|a| a == "--gjenta")
+            .and_then(|at| args.get(at + 1)?.parse().ok())
+            .unwrap_or(0);
+        let only = args.iter().position(|a| a == "--steg").and_then(|at| args.get(at + 1));
         for (label, row, text) in [
             ("ny funksjonsrad (p(x) = x^2)", None, "p(x) = x^2"),
             ("ny rad som leser radene over", None, "x(M_3) + n_3"),
@@ -646,7 +680,27 @@ fn main() {
             ("skrive om et tall midt i (n_500 := 7)", number, "n_500 := 7"),
             ("skrive om et punkt midt i (P_500 := (1, 2))", point, "P_500 := (1, 2)"),
         ] {
+            // `--steg <tekst>`: bare stegene med teksten i navnet.
+            if only.is_some_and(|only| !label.contains(only.as_str())) {
+                continue;
+            }
             let row = row.unwrap_or_else(|| h.session.cas_rows().len() + 1);
+            // `--gjenta n`: en ny rad n ganger før den målte, med nytt navn hver gang (`p_1(x)`),
+            // så en stikkprøve (`sample`) rekker å se steget. Angre imellom ville gitt en annen vei
+            // (hukommelsen husker ikke stedet før angre).
+            for i in 0..if row > h.session.cas_rows().len() { repeat } else { 0 } {
+                let text = text.replacen("p(", &format!("p_{i}("), 1).replacen(
+                    "q(",
+                    &format!("q_{i}("),
+                    1,
+                );
+                let at = h.session.cas_rows().len() + 1;
+                timed(label, || {
+                    call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+                });
+            }
+            let row =
+                if row > h.session.cas_rows().len() { h.session.cas_rows().len() + 1 } else { row };
             timed(label, || {
                 call(&mut h, "cas_eval", json!({ "row": row, "text": text, "mode": "exact" }))
             });
