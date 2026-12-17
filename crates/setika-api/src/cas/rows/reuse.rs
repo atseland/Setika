@@ -5,7 +5,7 @@ use super::above::Above;
 use super::memo::Stamp;
 use super::row::Row;
 use crate::CasRowDto;
-use crate::cas::engine::{Definition, Definitions};
+use crate::cas::engine::{self, Definition, Definitions};
 use crate::cas::names::Names;
 use setika_expr::Expr;
 use setika_geo::{Construction, ObjectId};
@@ -260,6 +260,30 @@ impl<'a> Reuse<'a> {
             Some(old) if !self.last.inserted.contains(&i) => names != old,
             _ => !names.iter().all(|n| self.new_names.contains(n) || was_owned(n)),
         })
+    }
+
+    /// Definisjonene i figuren ([`engine::definitions`]): de fra sist, med de endrede objektene
+    /// (og alt som bygger på dem) regnet på nytt. Et objekt som ikke er endret, har samme
+    /// definisjon; debug-bygg sammenligner med alle regnet på nytt (E10).
+    pub(super) fn figure_definitions(&self, c: &Construction) -> Definitions {
+        let mut definitions = self.last.figure_definitions.clone();
+        // Objektene radene som er tatt bort, eide, er borte ([`Last::realigned`]).
+        definitions.retain(|name, _| !self.changed_names.contains(name) && c.find(name).is_some());
+        definitions.extend(engine::definitions_of(
+            c,
+            c.objects().filter(|o| self.changed.contains(&o.id)),
+        ));
+        #[cfg(debug_assertions)]
+        {
+            // Som tekst: et tall som ikke er definert (NaN), er ikke lik seg selv.
+            let all = engine::definitions(c);
+            assert_eq!(
+                format!("{definitions:?}"),
+                format!("{all:?}"),
+                "definisjonene i figuren fra sist er ikke de samme som regnet på nytt"
+            );
+        }
+        definitions
     }
 
     /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren

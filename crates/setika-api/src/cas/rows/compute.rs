@@ -111,14 +111,20 @@ pub(super) fn pass(
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
     let __ta = std::time::Instant::now();
-    let figure_definitions = engine::definitions(c);
+    let figure_definitions = match reuse {
+        Some(r) => r.figure_definitions(c),
+        None => engine::definitions(c),
+    };
     let __tb = std::time::Instant::now();
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
     let mut parameters = Definitions::new();
-    let mut sequential = figure_definitions.clone();
-    sequential.retain(|name, _| !locals.is_below(name));
+    let mut sequential: Definitions = figure_definitions
+        .iter()
+        .filter(|(name, _)| !locals.is_below(name))
+        .map(|(name, d)| (name.clone(), d.clone()))
+        .collect();
     let __tc = std::time::Instant::now();
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
     // hva et radlokalt navn bygger på.
