@@ -368,3 +368,6 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 
 ## 2026-12-17 11:09 PL: smaa får én linje i draings fil
 - E111: `move_point` i `session.rs` kaller `drag_point_within(…, units_per_px / 2.0)`, så geo kan avrunde `PunktPå`-parameteren innenfor en halv piksel, samme regel som `round_parameter`. draings gren rører ikke `move_point`. PLs valg: endringen godtas som egen commit, og smaa kjører nextest for setika-api med de differensielle testene etter at main er flettet inn.
+
+## 2026-12-17 11:14 PL: smaa får vinkelblokka i compute.rs
+- E113 er gjenskapt av smaa [kode]. Årsaken er at `compute.rs` bare setter inn navngitte vektorer (`angles::with_written_vectors`) i gradmodus. PLs valg: smaa får endre den ene blokka (rundt linje 283), som egen commit. draings endringer i fila ligger ikke der. Vilkårene er en test for at hurtigveien regner på nytt når `u` endres, og de differensielle testene. At `Vinkel(u, v)` nå gir eksakt π/2 i radianmodus, godtas, siden det samsvarer med gradmodus.
