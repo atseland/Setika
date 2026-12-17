@@ -228,6 +228,17 @@ fn vertical_and_space_lines_have_no_slope() {
     assert_eq!(last(&["m := Linje((0, 0, 0), (1, 2, 3))", "Stigning(m)"]), "ERR cas.slopeSpace");
 }
 
+/// E61 (8): en parameterlinje i planet er en linje, med stigning og skjæring.
+#[test]
+fn a_parameter_line_in_the_plane_is_a_line() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    assert_eq!(run(&mut s, "l := (1, 2) + t*[1, 1]"), "y = x + 1");
+    assert_eq!(run(&mut s, "Stigning(l)"), "1");
+    assert_eq!(run(&mut s, "Skjæring(l, y = 0)"), "A = (-1, 0)");
+    assert_eq!(run(&mut s, "(1/2, 2) + t*[1/3, 1]"), "f: y = 3*x + 1/2");
+    assert_eq!(run(&mut s, "(1, 2) + t*[0, 1]"), "g: x = 1");
+}
+
 /// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
 #[test]
 fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {
