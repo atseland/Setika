@@ -19,6 +19,8 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 
 - E91 panorering: commit `316acc08`. `ui/src/space/motion.ts` `pan` regner skalaen fra banen inne i `setOrbit` (`unitsPerPx(o, w, h)`), ikke fra forrige bilde. Test `ui/unit/space-zoom.test.ts` «pan bygger på zoomen før den er tegnet» (feilet før). Gjenstår: `e2e:app` i sluttserien.
 
+- E91 `sample.rs`: ikke endret; begrunnelse til PL for stedfortrederen. Målt (800 px, 40 sentre per bredde, tapt = toppen mer enn 1 px for lav): `exp(-a(x-c)²)` taper 2/40 ved a=10⁵ (0,2 px bred), 22/40 ved 3·10⁵, 34/40 ved 10⁶; `1/(a(x-c)²+1)` 2, 6, 19 av 40. Ingen punktvis prøving kan se en gaussisk topp mellom to prøver (halene er 0 i flyttall). Prøvd og forkastet: (1) prøver på alle dybder fikser Lorentz-toppene til a=10⁶ men dobler evalueringene for tette kurver (`sin(20πx)` 9 601 → 19 201) og hjelper lite for gaussiske; (2) prøver dypere bare etter et funn: nesten ingen gevinst; (3) motorens ekstremalpunkter som faste prøver: `graph::extrema` huskes bare under én omregning (`answer::shared`), numeriske svar og trege feil huskes ikke, så hvert bilde kunne bruke 300 ms til over 1 s per graf.
+
 ## Avtaler med PL
 - V4 (E21 (2)): `construction/drag.rs` og `construction/state.rs` er mine fra 07:4x. Resten av `construction/` er `ytelse`s.
 - V2: smal endring i `cas/rows/run.rs` (`own_call`-linja) pluss test; ikke noe annet i fila.
