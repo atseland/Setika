@@ -50,8 +50,10 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
 
 - E62 (1): frekvenstabell `Kommando(verdier, frekvenser)` for alle oppsummeringene av én liste med tall unntatt `Antall` (`setika-geo/src/lists.rs`: `takes_frequencies`, `frequency_table`, `repeated`, `summary_items`; `Typetall` tar 1–2 argumenter i `commands.rs`); ingen typetall når alle ulike verdier forekommer like ofte; ny feilkode `list.frequencies`. Tester: `setika-api` `missing_commands::{mode_of_a_list, summaries_of_a_frequency_table}`, `setika-geo` `lists_vectors::summaries_of_a_frequency_table`. Docs: `docs/inntasting.md`. Regnearkets `MODE` venter på at `setika-sheet` blir ledig (eies av `ytelse`).
 
+- Sluttsjekker etter `git merge main` (bf735cbe): clippy workspace, `cargo check --workspace --all-targets`, nextest geo/expr/api/cas/num 2454 bestått, doc-tester, kontrakttest (ingen endring i `generated/`), `pnpm -C ui build`, e2e-filene fra `affected` (15 filer, 147 ok, logg `.git/testkjor/f5d0117240ecbd92/51add346d5ea/logg.txt`), smoke (11 ok, `.git/testkjor/f5d0117240ecbd92/2a034654da95/logg.txt`).
+
 ## Pågår
-- Sluttsjekkene (merge main, e2e).
+- Ingenting. Venter på PL om `setika-sheet` for `MODE`.
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;
@@ -61,4 +63,4 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   Droppet etter PLs svar, fordi `vektor` rettet årsaken i `intersect.rs`.
 
 ## Neste handling
-- `git merge main`, `pnpm -C ui affected` og e2e, så sluttrapport til PL. `MODE` når PL gir `setika-sheet`.
+- `MODE` i regnearket når PL gir `setika-sheet`.
