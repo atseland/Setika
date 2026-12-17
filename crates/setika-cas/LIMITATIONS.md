@@ -227,11 +227,22 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
   grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
   det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
-  (`sin(x + y)`), men ikke av et multiplum (`sin(2x)`), og ikke i gradmodus (`Utvid(sin(x + 30))`
-  står uendret).
-* Tredjegradslikninger med tre irrasjonale reelle røtter (`x^3 - 3x + 1 = 0`) gir desimaltall; formelen
-  for dem går via komplekse tall. Med en rasjonal rot er svaret eksakt. `Løs(acos(x) - 2 asin(x) = pi; x)` gir
-  desimaltallet `x = -0.5` fra det numeriske søket, og `sin(π/12)` regnes ikke ut til rotform.
+  (`sin(x + y)`, også `sin(x + 30)` i gradmodus), men ikke av et multiplum (`sin(2x)`).
+* Tredjegradslikninger med rasjonale koeffisienter og tre irrasjonale reelle røtter gis i `Løs` og
+  `Nullpunkt` på cosinusform (`x^3 - 3x + 1 = 0` gir `2*cos(2*π/9)` m.fl.); vinkelen står som `acos(…)/3`
+  når den ikke er en kjent vinkel. Brukt videre inne i motoren (grensene i `Integral(abs(…))`) regnes
+  røttene som desimaltall, fordi uttrykkene ellers blir svært lange. Med én reell rot (`x^3 + x + 1 = 0`)
+  er svaret et desimaltall; Cardanos formel brukes ikke. En rot fra det numeriske søket vises eksakt bare
+  når den er en brøk med nevner høyst 12 som gir null ved eksakt innsetting (`Løs(acos(x) - 2 asin(x) = π)`
+  gir `-1/2`); andre eksakte røtter (`sqrt(2)`, `π/5`) står som desimaltall med ≈. Eksakte verdier av
+  `sin`, `cos` og `tan` finnes for multipler av π/12 (15°).
+* `Asymptote` uten avgrenset definisjonsmengde gir polene til `tan`, `cot`, `sec`, `csc` og nevnere med
+  `sin`/`cos` som en familie (`x = π/2 + k·π`). Medlemmene k = −2 til 2 prøves med ensidige grenser; er
+  bare noen av dem asymptoter (`x/sin(x)`, hevet i 0), eller kan en grense ikke avgjøres (`ln(cos(x))`),
+  gis `cas.asymptotePeriodic`. Familier som er asymptoter bare for annenhvert medlem deles ikke opp.
+* `Løs` med grenser på den ukjente og en rot med én parameter gir roten med vilkåret på parameteren
+  (`Løs(5/2 x + 1 = y, 0 <= x <= 4; x)` gir `x = 2y/5 - 2/5 når 1 ≤ y ≤ 11`). Flere røtter
+  (`x^2 = a`) eller flere parametre (`a x + b = 0`) gir fortsatt `cas.boundUndecided`.
 * Fortegnskrav for to trigonometriske funksjoner på et intervall (`Løs(cos(x) < 0, sin(x) > 0, 0 <= x <
   2pi; x)`) og likningssystem med vilkår (`p > 0, q > 0`) løses ved å prøve de eksakte løsningene mot
   vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
