@@ -214,6 +214,8 @@ impl Session {
         let cas = self.cas();
         // Fordelinger kjenner den symbolske motoren ikke.
         let mut used = Vec::new();
+        // Fordelingene regnes utenom motoren: ingen merker fra et tidligere spørsmål.
+        setika_cas::clear_approximation();
         let exact = match crate::probability::cas_value(CasMode::Exact, &asked, c) {
             Some(Ok(value)) => value,
             Some(Err(message)) => return failure(refusal(message), text),
@@ -232,9 +234,13 @@ impl Session {
                 }
             }
         };
-        let fallback = setika_cas::was_approximated()
-            .then(|| crate::solve_note::approximation(crate::solve_note::operation(&asked)))
-            .flatten();
+        // Merknaden om hvor sikkert svaret er, også under et eksakt svar, som på CAS-raden (E97).
+        let approximated = setika_cas::was_approximated();
+        let fallback = crate::solve_note::caveat(
+            crate::solve_note::operation(&asked),
+            setika_cas::caveat(),
+            approximated,
+        );
         let question = engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
         if limited.is_some() && unrendered(&read, &setika_cas::display_text(&read)) {
@@ -259,7 +265,7 @@ impl Session {
         let note = crate::solve_note::empty_solution(&asked, &exact, |complex| {
             cas.evaluate(CasMode::Exact, &complex, &definitions).ok()
         });
-        let approximate = fallback.is_some();
+        let approximate = approximated && fallback.is_some();
         let mut result = answered(self.language, &input, &read, &decimal, fallback.or(note));
         if let CalcResult::Ok { answer } = &mut result {
             if setika_cas::has_decimal(&expr)

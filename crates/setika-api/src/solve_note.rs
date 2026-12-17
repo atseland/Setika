@@ -29,12 +29,6 @@ fn command(question: &Expr) -> Option<&Expr> {
     }
 }
 
-/// Merknaden under et svar motoren regnet numerisk (kalkulatoren): som [`caveat`] med motorens
-/// forbehold fra kallet som nettopp er gjort.
-pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
-    caveat(op, setika_cas::caveat(), true)
-}
-
 /// Merknaden om hvor sikkert svaret er: røtter funnet ved søk kan mangle (E20a), en faktorisering
 /// som ga opp kan ha flere faktorer (E20b), og et numerisk svar på `Løs` er tilnærmet. Den går
 /// foran de andre merknadene: den sier noe om hele svaret.
@@ -85,6 +79,12 @@ pub(crate) fn empty_solution(
         return None;
     }
     let Expr::Call { name, args } = command(question)? else { return None };
+    // `{}` fra `Typetall`: ingen verdi forekommer oftere enn de andre (C8).
+    if commands::find(commands::Owner::List, name)
+        .is_some_and(|row| row.op == Op::List(commands::ListOp::Mode))
+    {
+        return Some(msg!("cas.noMode"));
+    }
     match setika_cas::command_op(name)? {
         CasOp::Solve => {
             let asked = commands::norwegian(Op::Cas(CasOp::ComplexSolve));

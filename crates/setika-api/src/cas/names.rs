@@ -232,7 +232,13 @@ fn name_row(
     if exact.searched && dto.note.is_none() && dto.error.is_none() {
         dto.note = Some(setika_expr::msg!("cas.searchedPoints").into());
     }
-    let lines_of = |o: &GeoObject| point_lines(c, cas, o, decimal_first, &exact);
+    // Likningene i motorens eksakte svar (`Tangent(A, c)` gir begge tangentene): en linje figuren
+    // har regnet ut med flyttall, står med den av dem den ligger på (E100).
+    let exact_lines = if decimal_first { Vec::new() } else { answer_equations(dto) };
+    let lines_of = |o: &GeoObject| match exact_line(&exact_lines, o) {
+        Some(equation) => exact_first(c, cas, o, decimal_first, equation),
+        None => point_lines(c, cas, o, decimal_first, &exact),
+    };
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
     // får de eksakte koordinatene.
     if named.iter().all(|o| o.id != main.id)
@@ -316,16 +322,87 @@ fn point_lines(
     decimal_first: bool,
     exact: &Found,
 ) -> Vec<ResultLine> {
-    let mut lines = object_lines(c, cas, o, decimal_first);
-    if let Some(found) = exact.at(o) {
-        let value = ValueDto { text: to_text(&found.value), latex: to_latex(&found.value) };
-        let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
-        // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
-        // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
-        lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
-        lines.insert(0, line);
+    match exact.at(o) {
+        Some(found) => exact_first(c, cas, o, decimal_first, &found.value),
+        None => object_lines(c, cas, o, decimal_first),
     }
+}
+
+/// Den eksakte verdien `value` for objektet først, og ≈-linjen under når den er en annen.
+fn exact_first(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+    value: &Expr,
+) -> Vec<ResultLine> {
+    let mut lines = object_lines(c, cas, o, decimal_first);
+    let value = ValueDto { text: to_text(value), latex: to_latex(value) };
+    let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
+    // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
+    // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
+    lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
+    lines.insert(0, line);
     lines
+}
+
+/// Likningene i radens første svar: én likning, en liste av dem eller `a ∨ b`. Tom ellers.
+fn answer_equations(dto: &CasRowDto) -> Vec<Expr> {
+    fn collect(e: &Expr, out: &mut Vec<Expr>) {
+        match e {
+            Expr::Equation { .. } => out.push(e.clone()),
+            Expr::List(items) => items.iter().for_each(|i| collect(i, out)),
+            Expr::Binary { op: setika_expr::BinaryOp::Or, lhs, rhs } => {
+                collect(lhs, out);
+                collect(rhs, out);
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(first) = dto.result.first()
+        && let Ok(e) = setika_expr::parse(&first.value.text)
+    {
+        collect(&e, &mut out);
+    }
+    out
+}
+
+/// Likningen i `equations` som er linja `o` (i `x` og `y`): den har samme retning som linja, og
+/// begge punktene linja er gitt ved oppfyller den, målt mot hvor fort likningen endrer seg bort
+/// fra linja. Retningen sjekkes uten koordinatenes størrelse, så to tangenter langt ute ikke
+/// treffer samme likning (C6), og bare ett entydig treff gir likningen.
+fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
+    let setika_geo::GeoValue::Line(line) = &o.value else { return None };
+    let l = line.linear();
+    let along = l.dir.unit()?;
+    let normal = along.perp();
+    let points = [l.origin, l.origin + l.dir];
+    let mut hits = equations.iter().filter(|e| {
+        let Expr::Equation { lhs, rhs } = e else { return false };
+        let at = |x: f64, y: f64| {
+            let env = setika_expr::EmptyEnv;
+            let env = setika_expr::BindVar { name: "x", value: x, parent: &env };
+            let env = setika_expr::BindVar { name: "y", value: y, parent: &env };
+            Some(setika_expr::eval_f64(lhs, &env).ok()? - setika_expr::eval_f64(rhs, &env).ok()?)
+        };
+        let Some(here) = at(l.origin.x, l.origin.y) else { return false };
+        let Some(scale) = at(l.origin.x + normal.x, l.origin.y + normal.y)
+            .map(|a| (a - here).abs())
+            .filter(|s| *s > 0.0 && s.is_finite())
+        else {
+            return false;
+        };
+        let same_direction = at(l.origin.x + along.x, l.origin.y + along.y)
+            .is_some_and(|a| (a - here).abs() <= 1e-6 * scale);
+        same_direction
+            && points.iter().all(|p| {
+                at(p.x, p.y)
+                    .is_some_and(|v| v.abs() <= 1e-9 * scale * (1.0 + p.x.abs() + p.y.abs()))
+            })
+    });
+    let hit = hits.next()?;
+    hits.next().is_none().then_some(hit)
 }
 
 /// Står det første svaret bare som kallet raden består av (`Skjæring(x^2, x + 2)`)?
@@ -427,7 +504,19 @@ fn object_lines(
     o: &GeoObject,
     decimal_first: bool,
 ) -> Vec<ResultLine> {
-    let mut lines = object::dto(c, o, cas).result;
+    let shown = object::dto(c, o, cas);
+    let mut lines = shown.result;
+    // Desimalformen er regnet med flyttall: en likning med avrundede tall står med ≈, ikke med
+    // «gir», når den ikke er vist å være den eksakte (E100, samme regel som målene i R2).
+    if let Some(decimal) = &shown.decimal_value
+        && !shown.exact_value.as_ref().is_some_and(|e| result::shows_exactly(e, decimal))
+    {
+        for line in lines.iter_mut().filter(|l| l.value.text == decimal.text) {
+            if line.sign == ResultSign::Gives {
+                line.sign = ResultSign::Approx;
+            }
+        }
+    }
     if decimal_first && let Some(at) = lines.iter().position(|l| l.sign == ResultSign::Approx) {
         lines = vec![lines.swap_remove(at)];
     }
