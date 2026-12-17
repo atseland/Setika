@@ -443,7 +443,11 @@ impl Host {
         };
         self.document_replaced();
         // Grunnlaget for Lagre uten endringer: det dokumentet ville blitt lagret som nå.
-        self.written = self.saved_form(&path).ok().map(|(_, bytes, _)| fingerprint(&bytes));
+        self.written = deep::run(self, |host| {
+            host.saved_form(&path).ok().map(|(_, bytes, _)| fingerprint(&bytes))
+        })
+        .ok()
+        .flatten();
         self.remember(&path);
         remove_stale_temp_files_beside(&path);
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
