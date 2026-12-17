@@ -392,3 +392,10 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 - På main: contract uten diff, nextest workspace 2723 ok.
 - Fjernet fra gjenstar: E108, E111 og E113. Nye: E114 (`PunktPå(c, 30)` i gradmodus) og E115 (`R = (5, 5)` blir `R := …` ved draing), begge fantes på main.
 - draing må kjøre nextest for setika-api på nytt etter at main er flettet inn. `move_point` og vinkelblokka i `compute.rs` er endret av smaa.
+
+## 2026-12-17 11:43 PL: E114 vurdert
+- Stedfortrederen ba om at E114 tas før sluttserien hvis den er liten. PL har gjenskapt feilen med gap_runner i gradmodus. Rettingen er ikke liten:
+  - Tolkningen i `command.rs`/`inline.rs` må kjenne bærerens parameter (sirkel og kjeglesnitt mot linje og graf) og `State::degrees`. Kommandoene har ingen vinkelargumenter i grader fra før.
+  - To skrivere må skrive og avrunde i grader: draing (`point_rows.rs`) og verktøyet (`object_rows.rs`).
+  - Det må avgjøres hva et modusbytte gjør med raden.
+- E114 står derfor som prioritert punkt i gjenstar med denne beskrivelsen (PLs vurdering etter stedfortrederens regel).
