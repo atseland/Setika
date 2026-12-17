@@ -141,17 +141,20 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 - **E40 (1)**, commit `7e4f7fbc`, `3c9f5c0d`: `NLøsODE`/`Retningsfelt` uten navn står som skrevet og tegnes
   (`cas/engine.rs::compute`); koden `tool.drawnInGraphics` er fjernet. Test
   `cas_buttons::the_commands_that_only_draw_are_drawn_under_every_spelling`.
-- **E40 (7)**, commit `f46a5e9f`: en vist rad skrevet om med et navn som mangler, skjuler objektet (beholdes for angre
-  og avhengige) og står uvist; «Lag glidere» viser den nye definisjonen (`sync.rs::sync_where`,
-  `row_sliders.rs::make_sliders`). Test `row_sliders::a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made`;
-  fasiten `cas_rows_golden.json` (scenario «avvist omskriving», `shown` false) er oppdatert. Kommentar i
-  `session/tests.rs` (ikke cas2 sin) rettet. `en-flate.md` beskriver det.
-- **E40 (2)**, commit `196fa068`: ikke en feil. Merket står for objekter uten rad (frie punkter fra verktøy, lister
-  fra Python), og hvert objekt har ellers en rad; skrevet i `en-flate.md`. Dekket av `cas_from_figure.rs`.
-- **E85 (3)**, commit `701f43f7`: svar med frie navn, betingelser eller perioder har en desimalform
-  (`result.rs::symbolic_decimal`) når et tall blir desimaltall; betingelsen står som før. Test
-  `answer_form::answers_with_parameters_and_conditions_have_a_decimal_form`; fasiten får `alternate` på
-  `Nullpunkt`/`Ekstremalpunkt` av `sin` (`x = k·π`). `inntasting.md` beskriver det.
+- **E40 (7)**, commit `f46a5e9f` og rettingsrunden `4621b378`: en vist rad (funksjon, punkt, sirkel) skrevet om med et
+  navn som mangler, skjuler objektet (beholdes for angre og avhengige) og står uvist (`sync.rs::sync_where`,
+  `compute.rs` sin `shown`). «Lag glidere» viser den nye definisjonen (`row_sliders.rs::make_sliders`), og en rettet rad
+  vises igjen (`sync.rs::sync_rewritten` får radene før omskrivingen); et objekt skjult i Egenskaper står skjult.
+  Tester `row_sliders::a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made`,
+  `row_sliders::a_row_waiting_for_names_is_shown_again_once_fixed`. Fasiten `cas_rows_golden.json` (scenario «avvist
+  omskriving») er oppdatert. Utenfor cas2: `session/rows.rs` (`sync_rewritten(c, rows, row, &old_rows)`) og en kommentar
+  i `session/tests.rs`. `withdraw` for punkter ble prøvd og forkastet (se Forkastet).
+- **E85 (3)**, commit `701f43f7` og rettingsrunden `4621b378`: svar med frie navn, betingelser eller perioder har en
+  desimalform (`result.rs::symbolic_decimal`) når et tall blir desimaltall; betingelsen står i verdien, så den snudde
+  raden beholder den i lagret svar, opplesing og eksport. I et dokument med desimalsvar står slike svar som desimaltall
+  fra starten (sporets valg). Tester `answer_form::answers_with_parameters_and_conditions_have_a_decimal_form`,
+  `answer_form::a_flipped_conditional_answer_keeps_its_condition`, `answer_form::a_decimal_document_shows_parameters_with_decimals`;
+  fasiten får `alternate` på `Nullpunkt`/`Ekstremalpunkt` av `sin` (`x = k·π`). `inntasting.md` beskriver det.
 
 ## Utelatt (med grunn)
 
@@ -171,6 +174,9 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 - E61 (7)/(8): en navngitt parameterlinje vises `m = Linje(B, B + u)` i planet og `l = Linje((1, 2, 3), [1, 1, 1])`
   i rommet, ikke slik den ble skrevet. Den automatisk navngitte vises som skrevet. Ikke rettet.
 - `x/sin(x)` og `ln(cos(x))` gir `cas.asymptotePeriodic` (blandede familier).
+- E40 (2): ikke en feil, ingen kode endret (commit `196fa068`, bare docs). Merket «Fra figuren» står for objekter uten
+  rad (frie punkter fra verktøy, lister fra Python); hvert objekt har ellers en rad, og en rad ser ikke navn definert under
+  seg (prøvd med `gap_runner`). Dekket av `cas_from_figure.rs`. PL avgjør om punktet kan fjernes.
 - E38 (23): ikke reprodusert. Mattefeltet (`edit_latex`) viser teksten slik den er skrevet; visningen etter Enter og
   svaret bruker samme regel (`locals.rs::holding`), så `s(2)` er produkt (`12`, `s · 2`) når `s` er et tall og kall ellers.
   Prøvd med `Sum` av liste og med indeks, `Deriver`, `$1`. Låst med
@@ -178,14 +184,19 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Pågår
 
-- Ingenting. Sluttsjekk på flettecommiten `f142f4b8` (main `67b0d866` inne), 2026-12-17: `cargo nextest run -p setika-api
-  -p setika-cas -p setika-geo -p setika-expr -p setika-num` 2412 bestått; doc-tester, clippy, fmt, `cargo check
-  --workspace --all-targets`, kontrakttesten (ingen endring i `ui/src/generated/`) og `pnpm -C ui build` grønne;
-  `pnpm -C ui e2e:files` (28 filer fra `affected`) 358 ok, 0 feil, logg
-  `.git/testkjor/13aaa00bb9aa9eb4/6c9e1926ce99/logg.txt`; `pnpm -C ui smoke` 11 ok, logg
-  `.git/testkjor/13aaa00bb9aa9eb4/2a034654da95/logg.txt`. `e2e:app` er ikke kjørt (ingen endring i `src-tauri/`).
+- Ingenting. Sluttsjekk på flettecommiten `f142f4b8` (main `67b0d866` inne): `cargo nextest run` for de fem cratene 2412
+  bestått, doc-tester, clippy, fmt, `cargo check --workspace --all-targets`, kontrakttesten og `pnpm -C ui build` grønne;
+  `pnpm -C ui e2e:files` (28 filer fra `affected`) 358 ok, logg `.git/testkjor/13aaa00bb9aa9eb4/6c9e1926ce99/logg.txt`;
+  `pnpm -C ui smoke` 11 ok, logg `.git/testkjor/13aaa00bb9aa9eb4/2a034654da95/logg.txt`. Etter rettingsrunden
+  (`4621b378`): `cargo nextest run -p setika-api` 1360 bestått, clippy rent, de ti CAS-filene i e2e 138 ok, logg
+  `.git/testkjor/718accb8b0deb82a/73833b60ba26/logg.txt`. `e2e:app` er ikke kjørt (ingen endring i `src-tauri/`).
 
 ## Forkastet
+
+- E40 (7) med `withdraw` for andre objekter enn funksjoner: når en annen rad bygger på punktet, blir det skjulte objektet
+  stående med navnet, og raden leses som likningen `A == (b, 2)` uten «Lag glidere». Erstattet av skjuling for alle slag.
+- E40 (7) med et felt i `Row` for «venter på navn»: radene leses fra dokumentet ved hvert kall, så feltet måtte lagres i
+  radens tag (`storage/document.rs`, sporet `fil` sitt). Erstattet av sammenligning med radene før omskrivingen.
 
 ## Neste handling
 
