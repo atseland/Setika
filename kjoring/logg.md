@@ -260,3 +260,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - B5 er startet: Windows-appen er bygget fra 5c134df8 (run 49992516700), og matrisen 1280×800 med 100 % og 125 % og 1920×1080 med 150 % kjører.
   - Rettelse: statusen til stedfortrederen sa 07:5x, men klokka var 07:2x.
 - **07:56 PL:** B5 er kjørt på 5c134df8 (run 49992516700). App-testene ga 43 av 44 ved 1280×800 med 100 % og 125 % og ved 1920×1080 med 150 %. Den siste testen gjelder bare Mac. Filvelgerne (Lagre som, Åpne og bekreft erstatning), lagring uten endring, fil endret utenfra, krasj, gjenoppretting og åpning er prøvd for hånd i VM-en (`docs/windows-test.md`). E26 er fjernet, fordi (4) bare hadde Windows igjen og OneDrive står i P17. Nye punkter: P20 (fysisk Windows-maskin) og E103 (CAS-feltet har ikke fokus ved oppstart, ikke tildelt). B5 kjøres igjen i sluttserien.
+- **08:02 PL:** `cas4` er levert (d6cf5366). Astra-review i to deler, begge BLOCKERS. Del 1 dekket bare E102. Til rettingsrunden:
+  - C1–C3, E102: gale svar fra grenen, bekreftet av PL med `gap_runner` mot main. C1: `k·π` tar med x = 0 i `sin(x)/x`. C2: parameternavnet kolliderer med en ukjent som er eliminert. C3: `{}` der x = 2kπ er riktig.
+  - C4: dobbel innsetting i `Bytt` med `Når`.
+  - C5: krasj i `Når() + 1`.
+  - C6: tangenter ved store koordinater kan treffe samme eksakte likning.
+  - C7: frekvens som avrundes før heltallskravet sjekkes.
+
+  `Typetall({1, 1, 2, 2}) = {}` står som PLs valg. Reviewen kunne ikke bekrefte konvensjonen, men heller ikke avkrefte den.
