@@ -240,3 +240,16 @@ fn deleting_a_row_in_the_middle_redoes_only_its_readers() {
     assert_eq!(redone(&s), 3);
     assert_eq!(answers(&s), before);
 }
+
+/// En ny rad som leser et tall radene over definerer uten objekt (`k := 4`), tar ett steg fra
+/// gjennomgangen den forrige raden lot etter seg, i stedet for å gå gjennom alle radene (E10).
+#[test]
+fn a_second_row_reading_a_number_above_walks_no_rows() {
+    use crate::cas::rows::source::FULL_WALKS;
+    let mut s = session(&["a := 3", "k := 4", "1 + 1"]);
+    add(&mut s, "p(x) := k x^2");
+    FULL_WALKS.set(0);
+    add(&mut s, "q(x) := k x^2 + a");
+    assert_eq!(FULL_WALKS.get(), 0);
+    assert_eq!(answers(&s)[3..], ["p(x) = 4*x^2", "q(x) = 4*x^2 + 3"]);
+}

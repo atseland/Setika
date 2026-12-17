@@ -4,9 +4,11 @@
 
 use super::locals::{Locals, locals_before};
 use super::row::Row;
+use super::source::WalkState;
 use setika_geo::Construction;
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 /// Navnene radene gir, før den siste raden og etter alle, slik [`locals_before`] ville gitt dem.
 pub(crate) struct Above {
@@ -26,6 +28,10 @@ pub(crate) struct Above {
     /// Skriver en rad fra og med `corrected_from` et av `variables` rett foran `(`? Da kan det
     /// radene gir, avhenge av gjetningen, og bare [`locals_before`] gir det samme som før.
     diverges: bool,
+    /// Gjennomgangen av radene ([`WalkState`]) før den siste og etter alle, bygget når en rad
+    /// trenger den, eller ført videre fra forrige gang ([`Above::carry`]).
+    walk_before_last: OnceLock<WalkState>,
+    walk_end: OnceLock<WalkState>,
 }
 
 impl Above {
@@ -52,7 +58,39 @@ impl Above {
             corrected_from,
             variables,
             diverges,
+            walk_before_last: OnceLock::new(),
+            walk_end: OnceLock::new(),
         }
+    }
+
+    /// Fører gjennomgangen etter alle radene sist videre som gjennomgangen før den siste nå:
+    /// én rad er lagt til nederst, og ingen rad over er regnet ut på nytt (E10).
+    pub(super) fn carry(&self, last: &Above) {
+        let one_more = self.rows.len() == last.rows.len() + 1
+            && self.rows.get(..last.rows.len()) == Some(last.rows.as_slice());
+        if one_more && let Some(state) = last.walk_end.get() {
+            let _ = self.walk_before_last.set(state.clone());
+        }
+    }
+
+    /// Gjennomgangen av radene over rad `row` ([`Above::locals`]): husket, eller bygget nå når
+    /// navnene gjelder. Den som har hentet navnene før `c` ble endret ([`super::source::Known`]),
+    /// får den som alt er bygget.
+    pub(super) fn walk(&self, rows: &[Row], row: usize, c: &Construction) -> Option<&WalkState> {
+        let n = self.rows.len();
+        let slot = match row {
+            _ if row == n + 1 => &self.walk_end,
+            _ if row == n => &self.walk_before_last,
+            _ => return None,
+        };
+        if let Some(state) = slot.get() {
+            return Some(state);
+        }
+        self.locals(rows, row, c)?;
+        Some(slot.get_or_init(|| match (row == n + 1, self.walk_before_last.get()) {
+            (true, Some(before)) => before.next(self.before_last.clone(), &self.rows, c),
+            _ => WalkState::through(rows, row - 1, c),
+        }))
     }
 
     /// Kan `text` leses annerledes med navnene her enn med [`locals_before`]? Bare når en rettet

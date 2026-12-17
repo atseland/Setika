@@ -9,7 +9,7 @@ use super::groups::companions;
 use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
-use super::source::{graphics_source_over, graphics_source_with};
+use super::source::{Known, graphics_source_over, graphics_source_with};
 use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown, set_shown_with};
 use crate::storage::document;
 use crate::{CasRowDto, RowSliderDto, SliderDto, ValueDto};
@@ -73,7 +73,7 @@ pub(crate) fn make_sliders(
     // Det radene over gir, når utregningen har det: hentes før gliderne endrer konstruksjonen.
     above: Option<&Above>,
 ) -> Result<(), GeoError> {
-    let known = above.and_then(|above| above.locals(rows, row, c));
+    let known = Known::of(above, rows, row, c);
     for name in names {
         if rows[row - 1].sliders.iter().any(|s| s.name == *name) {
             continue;

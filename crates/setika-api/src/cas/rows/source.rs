@@ -20,7 +20,7 @@ use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
 use std::collections::{BTreeSet, HashMap};
 
 /// En definisjon fra en tidligere rad, satt inn i raden som vises.
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Source {
     /// Det navnet alene står for.
     named: Option<Expr>,
@@ -28,6 +28,7 @@ struct Source {
     function: Option<Function>,
 }
 
+#[derive(Clone)]
 struct Function {
     params: Vec<String>,
     value: Expr,
@@ -218,6 +219,13 @@ pub(crate) fn graphics_source(
     row: usize,
     c: &Construction,
 ) -> Result<Expr, GeoError> {
+    #[cfg(test)]
+    FULL_WALKS.set(FULL_WALKS.get() + 1);
+    full_source(rows, row, c)
+}
+
+/// [`graphics_source`] uten å telle, for sjekkene i debug-bygg.
+fn full_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, GeoError> {
     if row == 0 || row > rows.len() {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     }
@@ -225,29 +233,55 @@ pub(crate) fn graphics_source(
     sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
 }
 
+// Gangene alle radene over ble gått gjennom for kilden til én rad, så en test kan se at det
+// huskede ble brukt.
+#[cfg(test)]
+thread_local!(pub(crate) static FULL_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Det radene over rad `row` gir, hentet fra [`Above`] mens det gjaldt: navnene og, når den er
+/// bygget, gjennomgangen av dem.
+#[derive(Clone, Copy)]
+pub(crate) struct Known<'a> {
+    pub(super) locals: &'a Locals,
+    pub(super) above: &'a Above,
+}
+
+impl<'a> Known<'a> {
+    pub(crate) fn of(
+        above: Option<&'a Above>,
+        rows: &[Row],
+        row: usize,
+        c: &Construction,
+    ) -> Option<Known<'a>> {
+        let above = above?;
+        Some(Known { locals: above.locals(rows, row, c)?, above })
+    }
+}
+
 /// [`graphics_source`] uten å gå gjennom radene over, når raden ikke leser noe av det de gir:
 /// ingen `$n`, og ingen navn de definerer, bortsett fra objekter de viser ([`followed`]). Da
-/// trengs bare navnene `above` husker.
+/// trengs bare navnene `above` husker. Ellers tas ett steg fra gjennomgangen `above` husker.
 pub(crate) fn graphics_source_over(
     above: Option<&Above>,
     rows: &[Row],
     row: usize,
     c: &Construction,
 ) -> Result<Expr, GeoError> {
-    graphics_source_with(above.and_then(|above| above.locals(rows, row, c)), rows, row, c)
+    graphics_source_with(Known::of(above, rows, row, c), rows, row, c)
 }
 
 /// [`graphics_source_over`] med det radene over gir, hentet fra [`Above`] før noe ble endret: en
-/// rads egne glidere endrer ikke det radene over den gir, så navnene gjelder også etter at
+/// rads egne glidere og objekt endrer ikke det radene over den gir, så det gjelder også etter at
 /// raden har fått glidere (E10).
 pub(crate) fn graphics_source_with(
-    known: Option<&Locals>,
+    known: Option<Known<'_>>,
     rows: &[Row],
     row: usize,
     c: &Construction,
 ) -> Result<Expr, GeoError> {
-    let alone = known.filter(|locals| {
-        let Some(saved) = rows.get(row - 1) else { return false };
+    let Some(known) = known else { return graphics_source(rows, row, c) };
+    let locals = known.locals;
+    let alone = rows.get(row - 1).is_some_and(|saved| {
         parse_row(saved, row, c, locals).map_or(true, |(expr, refs)| {
             refs.is_empty()
                 && names_in(&expr)
@@ -255,10 +289,20 @@ pub(crate) fn graphics_source_with(
                     .all(|n| !locals.contains_key(n) || followed(rows, c, locals, n))
         })
     });
-    let Some(locals) = alone else { return graphics_source(rows, row, c) };
-    let (mut sources, _) = collect(rows, row..=row, c, locals.clone(), row - 1, |_| {});
-    let found = sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))));
-    debug_assert_eq!(found, graphics_source(rows, row, c), "kilden til rad {row} uten radene over");
+    let found = if alone {
+        let (mut sources, _) = collect(rows, row..=row, c, locals.clone(), row - 1, |_| {});
+        sources.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
+    } else {
+        match known.above.walk(rows, row, c) {
+            Some(state) => {
+                let mut walk = Walk::resumed(locals.clone(), state);
+                walk.step(rows, c, true, &mut |_| {});
+                walk.answers.pop().unwrap_or_else(|| Err(GeoError::Symbolic(msg!("row.missing"))))
+            }
+            None => return graphics_source(rows, row, c),
+        }
+    };
+    debug_assert_eq!(found, full_source(rows, row, c), "kilden til rad {row} uten radene over");
     found
 }
 
@@ -347,9 +391,51 @@ pub(super) struct Walk {
     answers: Vec<Result<Expr, GeoError>>,
 }
 
+/// Det gjennomgangen har med seg etter radene over: kildene og svaret hver rad ga
+/// ([`Above::walk`]).
+#[derive(Clone)]
+pub(crate) struct WalkState {
+    sources: HashMap<String, Source>,
+    built: Vec<Option<Expr>>,
+}
+
+impl WalkState {
+    /// Gjennomgangen av rad 1 til `last` (fra 1), med navnene radene ser.
+    pub(super) fn through(rows: &[Row], last: usize, c: &Construction) -> WalkState {
+        #[cfg(test)]
+        FULL_WALKS.set(FULL_WALKS.get() + 1);
+        let mut walk = Walk::new(Locals::start(rows, c), 0);
+        while walk.built.len() < last.min(rows.len()) {
+            walk.step(rows, c, false, &mut |_| {});
+        }
+        walk.state()
+    }
+
+    /// Ett steg til: rad `built.len() + 1`, som ser `locals`.
+    pub(super) fn next(&self, locals: Locals, rows: &[Row], c: &Construction) -> WalkState {
+        let mut walk = Walk::resumed(locals, self);
+        walk.step(rows, c, false, &mut |_| {});
+        walk.state()
+    }
+}
+
 impl Walk {
     pub(super) fn new(locals: Locals, first: usize) -> Walk {
         Walk { locals, sources: HashMap::new(), built: vec![None; first], answers: Vec::new() }
+    }
+
+    /// Gjennomgangen videre fra `state`, med navnene `locals` radene over ser.
+    fn resumed(locals: Locals, state: &WalkState) -> Walk {
+        Walk {
+            locals,
+            sources: state.sources.clone(),
+            built: state.built.clone(),
+            answers: Vec::new(),
+        }
+    }
+
+    fn state(self) -> WalkState {
+        WalkState { sources: self.sources, built: self.built }
     }
 
     /// Kilden til rad `row` (fra 1) etter radene over, og om raden definerer et navn på nytt. Som

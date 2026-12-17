@@ -71,6 +71,7 @@ impl Memo {
             return last.dtos.clone();
         }
         let previous = self.last.take().map(|last| last.realigned(rows, c));
+        let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
         let at = reuse.map(|r| r.at);
@@ -100,8 +101,13 @@ impl Memo {
         };
         let mut names = names;
         names.set_companions(all.companions);
+        let no_old_row_redone = all.redone.iter().rev().skip(1).all(|r| !r);
         let above = all.seen.map(|(before, end, corrected_from)| {
-            std::sync::Arc::new(Above::new(rows, c, before, end, corrected_from))
+            let above = Above::new(rows, c, before, end, corrected_from);
+            if let Some(last) = last_above.as_deref().filter(|_| no_old_row_redone) {
+                above.carry(last);
+            }
+            std::sync::Arc::new(above)
         });
         #[cfg(test)]
         {

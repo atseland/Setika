@@ -7,7 +7,7 @@ use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{Walk, collect_sources, graphics_source_over, graphics_source_with};
+use super::source::{Known, Walk, collect_sources, graphics_source_over, graphics_source_with};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::Expr;
@@ -49,7 +49,7 @@ pub(crate) fn set_shown(
     on: bool,
     above: Option<&Above>,
 ) -> Result<(), GeoError> {
-    let known = above.and_then(|above| above.locals(rows, row, c));
+    let known = Known::of(above, rows, row, c);
     set_shown_with(c, rows, row, on, known)
 }
 
@@ -59,7 +59,7 @@ pub(crate) fn set_shown_with(
     rows: &mut [Row],
     row: usize,
     on: bool,
-    known: Option<&Locals>,
+    known: Option<Known<'_>>,
 ) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));

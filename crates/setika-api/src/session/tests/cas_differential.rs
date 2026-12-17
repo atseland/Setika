@@ -344,8 +344,5 @@ fn reused_rows_match_a_full_evaluation() {
 /// og radene som leser `k`, får det fra figuren (E10).
 #[test]
 fn seeds_that_found_errors_still_match() {
-    let mut tally = Tally::default();
-    for seed in [1232] {
-        run(seed, 25, &mut tally);
-    }
+    run(1232, 25, &mut Tally::default());
 }

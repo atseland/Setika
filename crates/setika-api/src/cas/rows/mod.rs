@@ -22,7 +22,7 @@ mod reuse;
 mod row;
 mod row_sliders;
 mod run;
-mod source;
+pub(crate) mod source;
 mod surface;
 mod sync;
 
