@@ -158,29 +158,108 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Utelatt (med grunn)
 
-- E58 (4): hintet ligger i `setika-api/src/commands_help/complete.rs` og `registry/algebra.rs` (ikke cas2 sine).
-  `open_brackets` teller `,` og `;` likt. Forslag: tell `;` for seg, vis `<Antakelse>` etter komma og `<Variabel>`
-  etter semikolon. [kode]
-- E59 F6: utsatt, se Neste handling.
-- E63 (1)–(5), (7), E62 (3), (4), (7), E64 (3), (5), (7), E20a, E20b: står i `LIMITATIONS.md` eller er bevisste valg.
-- E61 (5): dekkes av `parse.spacedProduct` med forslag. E61 (10): `Løs(Avstand(...) = 2; a)` gir eksakt svar.
-  E61 (11): `r(t) := …` er en punktfunksjon etter design.
 - E21 (2), punkt på en implisitt kurve: ikke bygget. `PunktPå(c, 1)` gir `geo.arguments`, `P := Punkt(c)` vist gir
   `geo.vectorRequired` (også for en sirkel `k` skrevet som likning). `Definition::PointOnObject` lagrer én parameter
   (`f64`); en implisitt kurve har flere grener og ingen naturlig parameter. Det krever en ny definisjon (startpunkt
   og Newton langs gradienten, endret filformat) eller sampling som et sted (avhenger av utsnittet), og draing i UI.
-  Lagt fram for PL som et valg. `docs/ARCHITECTURE.md` (ikke cas2 sin) sier fortsatt at tangent fra et punkt
-  utenfor grafen ikke finnes. [kode]
-- E61 (7)/(8): en navngitt parameterlinje vises `m = Linje(B, B + u)` i planet og `l = Linje((1, 2, 3), [1, 1, 1])`
-  i rommet, ikke slik den ble skrevet. Den automatisk navngitte vises som skrevet. Ikke rettet.
-- `x/sin(x)` og `ln(cos(x))` gir `cas.asymptotePeriodic` (blandede familier).
-- E40 (2): ikke en feil, ingen kode endret (commit `196fa068`, bare docs). Merket «Fra figuren» står for objekter uten
-  rad (frie punkter fra verktøy, lister fra Python); hvert objekt har ellers en rad, og en rad ser ikke navn definert under
-  seg (prøvd med `gap_runner`). Dekket av `cas_from_figure.rs`. PL avgjør om punktet kan fjernes.
-- E38 (23): ikke reprodusert. Mattefeltet (`edit_latex`) viser teksten slik den er skrevet; visningen etter Enter og
-  svaret bruker samme regel (`locals.rs::holding`), så `s(2)` er produkt (`12`, `s · 2`) når `s` er et tall og kall ellers.
-  Prøvd med `Sum` av liste og med indeks, `Deriver`, `$1`. Låst med
-  `beta_r3_cas::a_name_holding_a_value_is_read_the_same_in_the_field_the_view_and_the_answer` (commit `31ad2865`).
+  PL 2026-12-17: går til bølge 3. [kode]
+- Restene i LIMITATIONS: se «Rettingsrunde, LIMITATIONS-rester» under.
+
+## Rettingsrunde (PL 2026-12-17)
+
+### PLs avgjørelser
+- E40 (2) og E38 (23) er godtatt (ikke feil) og fjernes fra `docs/gjenstar.md` av PL.
+- E21 (2) (punkt på en implisitt kurve) går til bølge 3.
+- Godtatt utenfor cas2 sitt eierskap: `session/rows.rs`, `session/tests.rs`, `a11y/speech.rs`, `cas_rows_golden.json`.
+
+### Ferdig (hver test feilet på kilden før rettingen; sjekket ved å sette tilbake `HEAD~1` av kildefilene)
+- **F1 (E62 (2), blandede familier)**, `8dcac608`. `asymptote.rs::periodic_families` avgjør hvert medlem: periodedelen
+  må gjenta seg (`repeats`, strukturelt; `same_value` kan ikke vise `sin(x + 2π) = sin(x)`), og en algebraisk
+  faktor (`split_periodic`) kan bare ha eksakte røtter uten parameter. Medlemmer der en slik rot treffer, prøves med
+  grenser og blir unntak `k ≠ n`: `Asymptote((x - 3π)/sin(x))` = `x = k·π (k ∈ ℤ, k ≠ 3)`, `x/sin(x)` gir `k ≠ 0`,
+  `ln(cos(x))` gir familien. Ellers `cas.asymptotePeriodic` med råd om avgrenset definisjonsmengde (summer som
+  `x/sin(x) - 3π/sin(x)`, `ln(x) tan(x)`). Grensemotoren merker svar som numeriske selv når grensen er eksakt, så
+  flagget settes tilbake rundt grenser og røtter; det rettet også `Asymptote(tan(x) + x)` og `x/sin(x)` på et
+  intervall, som viste desimaltall. `angle.rs`: periode 1 skrives `k`, ikke `k·1`. Test
+  `missing_commands::periodic_asymptote_families_list_their_exceptions`. LIMITATIONS, `inntasting.md` og
+  feilteksten (nb, nn, en) oppdatert.
+- **F2**, `25a86385`. `KLøs(1/sin(x) = 1/sin(x); x)` gav `{x ∈ ℂ}`; nå `{x ∈ ℂ når sin(x) ≠ 0}`. `everywhere`
+  lister røttene til kravet når de er eksakte og uten parameter (`x ≠ a`), ellers står kravet (`x^5 + x + 1 ≠ 0`).
+  `Løs` med parametre gikk rett til «alle x» og gjør nå det samme (`Løs((x^2 - a^2)/(x - a) = x + a; x)` =
+  `{x ∈ ℝ når x ≠ a}`). Test `case_answers::identities_keep_exceptions_that_cannot_be_listed`.
+- **F3, F4**, `48be9c89`. `implicit_tangent` avgjør null eksakt (`decide`) før toleransen 1e-9
+  (`Tangent((0, 0), x + y/10000000000 = 0)` gav `x = 0`); `tangents_through` teller like linjer én gang
+  (`Tangent((0, 0), (x^2 - 1)^2)` gav `y = 0 ∨ y = 0`). Tester i `missing_commands`.
+- **E59 F6**, `3d792e00`. En tallrot som rundes av til ti siffer utenfor definisjonsmengden, rundes mot innsiden
+  (`command/run.rs::rounded_inside`): `Løs(ln(x^2 - 2) + 27 + x = 0, 0 <= x <= 3; x)` = `x = 1.414213563`, ikke
+  `1.414213562` (under √2). Heltall rundes ikke (E58 (3), pol ved 1, beholder alle siffer). Test
+  `case_answers::a_root_next_to_the_domain_edge_is_rounded_inwards`; `numeric_leftovers` justert.
+- **E58 (4)**, `31e5224c`. Hintet teller `;` for seg (`commands_help/complete.rs`): etter komma `<Antakelse>`,
+  etter semikolon `<Variabel>`. Tester i `commands_help/tests.rs`.
+- **E61 (7)/(8)**, `1b0fae1f`. En navngitt parameterlinje vises som den uten navn, med parameteren eleven skrev
+  (`cas/names.rs::with_parameter`, tekstbytte av `t` fordi midtprikken ikke tolkes): `m := (0, 0, 0) + s*[0, 0, 1]`
+  = `m = (0, 0, 0) + s·[0, 0, 1]`; i planet `l: y = x + 1`. `Linje(P, v)` er uendret. Tester i `space_shapes`;
+  `inntasting.md` oppdatert.
+- **ARCHITECTURE**, `a72ed953`: tangent fra et punkt utenfor grafen er beskrevet.
+- **E64 (3)**, `6d19af56` (funnet under LIMITATIONS-sjekken). `Avstand(Midtpunkt(A, B), (0, 0))` og
+  `d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))` stod som ekko uten verdi, mens LIMITATIONS lovet desimaltall.
+  En figurrad uten eget objekt viser nå tallet konstruksjonen regner (`figure_answer.rs::figure_outcome`), merket ≈
+  og med navnet foran. Test `exact_measure::a_measure_of_a_point_built_in_the_row_shows_the_figure_value`.
+
+### Valg sporet tok
+- E59: runder mot innsiden med appens ti siffer, unntatt når avrundingen gir et heltall (der gjelder E58 (3)).
+- E61: parameternavnet settes inn med tekstbytte i den viste teksten og LaTeX-en.
+- F1: konservativ regel; alt den ikke kan avgjøre gir feilkoden med råd, aldri en familie som kan være feil.
+- F2: krav som ikke kan listes, står som `n ≠ 0` i svaret.
+
+### Funn (ikke rettet)
+- `d := Avstand(Midtpunkt(A, B), (0, 0))` viser nå `d ≈ 3.807886553`, men en rad under som bruker `d`
+  (`d + 1`) gir `cas.notPoint`: CAS kan ikke regne definisjonen med figurkommandoen inni. Råd i LIMITATIONS: skriv
+  punktet på egen rad. [kode]
+- `Tangent((0, 0), x^2 + y^2 = 1)` (punkt inni en sirkel skrevet som likning) står som ekko uten svar eller
+  feilkode. Ikke i cas2 sin liste. [kode]
+
+### Rettingsrunde, LIMITATIONS-rester
+Hver linje: (a) hva eleven ser nå, (b) hvorfor matematikken eller motoren ikke gir mer. Sjekket med `gap_runner` på
+grenen. Ingen gir et galt svar.
+- E63 (1): (a) ubestemt `Integral(sqrt(x^2 - 5x^4); x)` gir `cas.cannotIntegrate`; det bestemte gir riktig verdi.
+  (b) Antideriverte er `abs(x)·(…)/x`, som er 0/0 i x = 0; en form uten deling krever deling i fortegnsintervaller.
+- E63 (2): (a) `Integral(e^(-x^2/(2 s^2)); x, -inf, inf)` = `sqrt(2)·sqrt(π)·abs(s)`, som er riktig for alle s ≠ 0.
+  (b) `abs(s)` er riktig svar uten forutsetning; antakelser fra en annen rad leses ikke, og en antakelse inni
+  `Integral` gir `parse.optionsMain`.
+- E63 (3): (a) `cas.improperUnknown` med råd. (b) Ingen elementær antiderivert (`1/(1 + x^4)` krever
+  partialbrøk med irrasjonale andregradsfaktorer), og `sin(x)` på [0, ∞) divergerer.
+- E63 (4): (a) `Sum(1/n^3; …, inf)` og `Sum(1/(n^2 + 1); …)` gir `cas.noClosedForm`; `Sum(n/2^n; n, 1, N)` står
+  uregnet. (b) ζ(3) har ingen lukket form; summen med `n^2 + 1` krever hyperbolske funksjoner; symbolsk N krever
+  summasjon av n·xⁿ, som ikke er bygget.
+- E63 (5): (a) `Toppunkt(a x^2 + x)` gir `cas.parameterSign` med råd om å skrive fortegnet. (b) Typen avhenger av
+  fortegnet til a, og svaret har ikke betingelser (brukerens valg Q8).
+- E63 (7): (a) `Sum(1/n^2; n, 400, inf)` gir `cas.noClosedForm`. (b) Halen er ζ(2) minus 399 ledd; `MAX_TERMS`
+  (300) i `rational_series.rs` stopper utregningen.
+- E62 (3): (a) `NedreTrappesum(sin(10x); 0, 10, 20)` gir et eksakt uttrykk, kontrollert numerisk (−9,9703); mange
+  topper gir `cas.stepSumExtrema`. (b) Minste verdi i hver del krever alle stasjonære punkter; maks 1000 deler.
+- E62 (4): (a) `SumUnder(…; …)` gir `parse.noOptions`; ukjente navn gir ukjent kommando. (b) Navnene er
+  agentgjetninger, ikke kommandoer; areal mellom grafer uten grenser er ikke bygget.
+- E62 (7): (a) `NedreTrappesum(x^2; 0, 1, 3)` = `5/27`; med desimaltall vises ti siffer. (b) Riktig svar; fasiten
+  er rundet.
+- E64 (3): rettet (over). Et punkt som er dratt, gir desimaltall med ≈, fordi verdien bare finnes i figuren.
+- E64 (5): (a) `Binomisk(10, 0.3, 4)` og med `3/10` gir `0.200120949` (≈). (b) Nevneren 10¹⁰ er over
+  `EXACT_DENOMINATOR` (1000); svaret er riktig avrundet.
+- E64 (7): (a) Desimalsvar med ≈ der fasiten er numerisk. (b) Ingen feil: de fleste av sakene har fasit i numerisk
+  modus.
+- E20a: (a) Røtter og topper fra det numeriske søket vises med ≈; en smal topp eller rot uten fortegnsskifte mellom
+  prøvepunktene kan overses, så lista kan mangle et punkt. Eksakte former finnes for polynomer (også tre irrasjonale
+  røtter, `2·cos(…)`). (b) Et søk på et endelig rutenett kan ikke garantere alle røtter i en generell funksjon.
+- E20b: (a) Ikke gjenskapt: et utvidet produkt av to fjerdegradsfaktorer uten rasjonale røtter og et produkt av to
+  femtegradsfaktorer faktoriseres riktig. Finner søket ingen deling, står uttrykket urørt (riktig, men ikke delt).
+  (b) Søket etter faktorer er begrenset i antall kandidater og grad; det kan ikke garantere at alt deles.
+- E61 (5): (a) `t Vektor(A, B)` gir `parse.spacedProduct` med forslaget `t*Vektor(A, B)`. (b) Brukerens regel om
+  gangetegn (Q2/Q11).
+- E61 (10): (a) `l: (1, 0, 0) + t*[1, a, 0]` med ukjent a gir `cas.notPoint`, og en `Avstand`-rad til den står som
+  ekko uten svar. (b) Retningen er ukjent, så linja kan ikke bygges i figuren; `Løs(Avstand(…) = 2; a)` med
+  punktene skrevet inn gir eksakt svar.
+- E61 (11): (a) `r(t) := P + t*[v]` gir punktfunksjonen `(2t + 1, 2, t + 3)`. (b) Etter design: en funksjon med
+  parameterliste er en funksjon, ikke en linje.
 
 ## Pågår
 
