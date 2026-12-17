@@ -398,14 +398,15 @@ fn object_value(
         let value = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
         return prefixed(c, o, &value);
     }
-    // Teksten leses som dokumentet leser den, så ord som `rådata` og navn med flere bokstaver står
-    // som ett navn, ikke som bokstaver ganget sammen (E92).
-    let latex_of = |text: &str| c.parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
     // En liste eller kurve er definert med `navn := verdi`; verdien står etter navnet.
-    let defined = c.definition_expr(o.id).ok().and_then(|e| {
-        let value = rows::value_of(&e, &o.name)?;
-        Some(to_text(value))
-    });
+    let value = c.definition_expr(o.id).ok().and_then(|e| rows::value_of(&e, &o.name).cloned());
+    let defined = value.as_ref().map(to_text);
+    // Står teksten slik definisjonen skriver den, gir uttrykket LaTeX-en, så ord som `rådata` og
+    // navn med flere bokstaver står som ett navn, ikke som bokstaver ganget sammen (E92).
+    let latex_of = |text: &str| match &value {
+        Some(v) if to_text(v) == text => to_latex(v),
+        _ => setika_expr::parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e)),
+    };
     let written = labels::value_text(c, o).filter(|_| !o.kind.is_sampled());
     match if o.kind == ObjectKind::List { defined.or(written) } else { written.or(defined) } {
         Some(text) => prefixed(c, o, &ValueDto { latex: latex_of(&text), text }),

@@ -382,27 +382,36 @@ fn comma_suggestion_keeps_the_original_result_until_accepted() {
 }
 
 /// E46 (N4): et komma mellom sifre i `Løs` som gjør likningen til et sett med et uttrykk uten `=`
-/// (`{2, 5x = 10}`), gir feilen med punktum og forslaget, ikke `{}`. Et likningssett med bare
-/// likninger (`x + y = 2, 5x - y = 1`) og en betingelse etter likningen regnes som før.
+/// (`{2, 5x = 10}`), gir feilen med punktum i CAS-raden, kalkulatoren og Utforsk, ikke `{}`. Et
+/// likningssett med bare likninger (`x + y = 2, 5x - y = 1`) og en betingelse etter likningen
+/// (`x^2=4,0<x`) regnes som før.
 #[test]
 fn a_decimal_comma_in_solve_is_an_error_with_the_fix() {
-    let mut s = session(false);
     for (input, fixed) in [
         ("Løs(2,5x=10;x)", "Løs(2.5x=10;x)"),
         ("Løs(2,5x=10)", "Løs(2.5x=10)"),
         ("NLøs(2,5x=10;x)", "NLøs(2.5x=10;x)"),
         ("Løs(x + 0,5x = 30; x)", "Løs(x + 0.5x = 30; x)"),
         ("Løs(3x = 1,5)", "Løs(3x = 1.5)"),
+        ("LøsODE(y' = 0,5y, y(0) = 3)", "LøsODE(y' = 0.5y, y(0) = 3)"),
     ] {
-        let CasResult::Ok { row } = s.cas_eval(1, input, CasMode::Exact) else { panic!("{input}") };
-        assert_eq!(row.error.as_ref().map(|e| e.code.as_str()), Some("decimalComma"), "{input}");
-        assert_eq!(row.decimal_suggestion.as_deref(), Some(fixed), "{input}");
-        assert!(row.output.is_none(), "{input}");
+        let mut s = session(false);
+        let CasResult::Error { error, .. } = s.cas_eval(1, input, CasMode::Exact) else {
+            panic!("{input}")
+        };
+        assert_eq!(error.code, "decimalComma", "{input}");
+        let CalcResult::Error { error, .. } = s.calculate(input, &[]) else { panic!("{input}") };
+        assert_eq!(error.code, "decimalComma", "{input}");
+        let InputResult::Error { error, .. } = eval(&mut session(false), input) else {
+            panic!("{input}")
+        };
+        assert_eq!(error.code, "decimalComma", "{input}");
         let again = cas_row(&mut s, 1, fixed);
-        assert!(again.error.is_none() && again.output.is_some(), "{fixed}");
+        assert!(again.output.is_some(), "{fixed}");
     }
+    let mut s = session(false);
     assert_eq!(cas_row(&mut s, 1, "Løs(x+y=2,5x-y=1)").output.unwrap().text, "x = 1/2, y = 3/2");
-    assert_eq!(cas_row(&mut s, 1, "Løs(x^2 - 4, x > 0)").output.unwrap().text, "x = 2");
+    assert_eq!(cas_row(&mut s, 1, "Løs(x^2=4,0<x)").output.unwrap().text, "x = 2");
 }
 
 /// E92: et ord i definisjonen til et objekt med automatisk navn står som ett navn i LaTeX

@@ -46,7 +46,12 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
 
 /// Tolk en inntasting der navnene i `ctx` er definert fra før.
 pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &TYPED, lexer::lex).map_err(|e| crate::decimal_comma::explain(src, e))
+    let expr = parse_within(src, ctx, &TYPED, lexer::lex)
+        .map_err(|e| crate::decimal_comma::explain(src, e))?;
+    match crate::decimal_comma::mixed_solve(src, &expr) {
+        Some(error) => Err(error),
+        None => Ok(expr),
+    }
 }
 
 /// Tolk en regnearkformel: e-notasjon leses ikke her (`2e-3A1` er `2·e − 3·A1`), for skanneren i

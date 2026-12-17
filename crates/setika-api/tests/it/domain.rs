@@ -267,14 +267,13 @@ fn normal_keeps_mean_and_standard_deviation_separate() {
     assert_eq!(row.decimal_suggestion.as_deref(), Some("Normal(0,1,1.96)"));
 }
 
-/// Q10: desimalkomma i `Løs` og sannsynlighetskommandoene gir hintet også når de andre argumentene
+/// Q10: desimalkomma i sannsynlighetskommandoene gir hintet også når de andre argumentene
 /// står skilt med komma og mellomrom, og i `Løs` uten andre argumenter.
 #[test]
 fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
     for (input, fixed) in [
         ("Binomisk(10, 0,3, 2)", "Binomisk(10, 0.3, 2)"),
         ("Normal(0, 1, 1,96)", "Normal(0, 1, 1.96)"),
-        ("Løs(x^2 = 2,25)", "Løs(x^2 = 2.25)"),
     ] {
         let CasResult::Ok { row } = Session::new().cas_eval(1, input, CasMode::Exact) else {
             panic!("{input}")
@@ -294,6 +293,8 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
         };
         assert_eq!(row.decimal_suggestion, None, "{input}");
     }
+    // E46: i `Løs` deler kommaet likningen i et ledd uten `=`; det er feilen med punktum.
+    assert_eq!(parse_error("Løs(x^2 = 2,25)")["code"], "decimalComma");
     // Semikolon: forslaget peker på punktum, ikke på et kall med fem argumenter.
     assert_eq!(parse_error("Normal(0; 1; 1,96)")["code"], "decimalComma");
     // `Løs` beholder parserens forslag med søkeområdet.
