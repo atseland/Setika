@@ -276,3 +276,17 @@ fn tools_make_conics() {
     assert!(conic(&c, e).center().unwrap().distance(Point2::new(1.0, 1.0)) < 1e-9);
     roundtrip(&c);
 }
+
+/// E101: fra et punkt på sirkelen finnes bare én tangent, som for de andre kjeglesnittene.
+#[test]
+fn a_point_on_a_circle_gives_one_tangent() {
+    let mut c = Construction::new();
+    one(&mut c, "c = Sirkel((0, 0), 1)");
+    one(&mut c, "A = (1, 0)");
+    assert_eq!(input(&mut c, "Tangent(A, c)").len(), 1);
+    one(&mut c, "B = (2, 0)");
+    assert_eq!(input(&mut c, "Tangent(B, c)").len(), 2);
+    one(&mut c, "C = (sqrt(2)/2, sqrt(2)/2)");
+    assert_eq!(input(&mut c, "Tangent(C, c)").len(), 1);
+    assert_eq!(input(&mut c, "Tangent((0, -1), c)").len(), 1);
+}
