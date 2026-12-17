@@ -380,12 +380,26 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await dialog("Lagre endringene?").getByRole("button", { name: "Avbryt", exact: true }).click();
     await t.idle();
     assert.equal((await t.named("a"))?.text, "a = 5", "Ny spurte, og dokumentet står");
+    // Beskjeden er borte, men Fil-menyen tilbyr fortsatt bekreftelsen.
+    await t.menu("Bekreft at filen ble lagret");
+    await receipt.waitFor();
+    await t.idle();
+    assert.equal(await asks(), false, "etter bekreftelse i menyen");
+    assert.deepEqual(await shown(), { status: "Lagret", marked: false }, "etter bekreftelse");
+    // En ny lagring bekreftes fra beskjeden; menyen har ikke valget lenger.
+    await t.type("c = 7");
     await t.page.keyboard.press("Control+s");
     await yes.click();
     await receipt.waitFor();
     await t.idle();
     assert.equal(await asks(), false, "etter ja");
     assert.deepEqual(await shown(), { status: "Lagret", marked: false }, "etter ja");
+    await t.page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+    assert.equal(
+      await t.page.getByRole("menuitem", { name: "Bekreft at filen ble lagret" }).count(),
+      0,
+    );
+    await t.page.keyboard.press("Escape");
   });
 
   describe("File System Access (B19)", () => {

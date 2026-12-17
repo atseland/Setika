@@ -26,7 +26,9 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   (`GraphicsView::axes_from`, format 3.12). Motoren nullstiller i `panels/axes_origin.rs` etter hver kommando som
   endrer planet (`rpc::call`), og besvarelsen bruker `figure_view`. UI fjerner opphavet når eleven endrer aksenavn
   eller målestokk (`applySettings` i `state/prefs.ts`), og henter valgene etter endringer så lenge et opphav står
-  (snapshotet har dem ikke med). Tester: `tests/it/axes_origin.rs` (5) og `sheet.test.mjs` (skjul fra CAS, Angre).
+  (snapshotet har dem ikke med). Alle skrivinger av aksenavn og målestokk i UI går gjennom `applySettings` (strekk,
+  1:1, `Vinduoppsett`, aksenavn, innstillingene); «Vis alt» lagres ikke. Tester: `tests/it/axes_origin.rs` (5) og
+  `sheet.test.mjs` (skjul fra CAS og Angre; elevens eget aksenavn står, feiler uten `ownAxes`), 36/36.
 - E26 (1): «Forkast» i gjenopprettingen tilbyr neste kopi fra et annet krasj. Motoren leter på nytt i
   `Host::recover(false)` (`storage/host.rs`, `fil` sin fil, avtalt via PL), og `RecoveryDialog` spør `recoverable()`
   igjen. Tester: `files::declining_one_backup_offers_the_next_and_then_autosaves_again` og `app.test.mjs` (feiler uten
@@ -37,9 +39,12 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   og «Last ned på nytt» (`document/files.ts` `offerDownloaded`, `state/toast.ts` `second`, `Toasts.tsx`). Før Ny/Åpne
   er spørsmålet fortsatt en dialog: dokumentet byttes ut rett etterpå (sporets valg). Harnessen svarer ja i beskjeden
   selv til `answerDownloads`. Test `web.test.mjs` («spør i en beskjed …»); `sheet.test.mjs` sjekker nå også
-  formellinjen etter Ctrl+S i webappen. e2e:web web+web-lagring 68/68. `sheet.test.mjs` i webmodus (første gang): to
-  feil som ikke kommer fra grenen: linjediagramtesten trykker Angre etter omlasting (webappen mister angrehistorikken,
-  `docs/webapp.md`), og E44-eksporten sjekker fila før nedlastingen er ferdig.
+  formellinjen etter Ctrl+S i webappen. e2e:web web+web-lagring 68/68. `sheet.test.mjs` i webmodus (første kjøring av
+  fila i web, ingen logg fra main å sammenligne med): to feil. Linjediagramtesten trykker Angre etter `t.reload()`, og
+  webappen mister angrehistorikken ved omlasting ([docs] `docs/webapp.md:157`), så den kan ikke bestå i web uansett
+  gren. E44-eksporten feilet på `existsSync` rett etter meldingen; trolig et kappløp med nedlastingen, ikke verifisert.
+  Fil-menyen tilbyr «Bekreft at filen ble lagret» så lenge nedlastingen er ubekreftet, fordi beskjeden kan avløses av
+  en annen (testet i `web.test.mjs`, 43/43).
 - InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
 
 ## Pågår

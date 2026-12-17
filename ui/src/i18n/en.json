@@ -157,6 +157,7 @@
   "save.downloadStarted": "The browser has started downloading “{name}”. Was the file saved?",
   "save.downloadConfirm": "Yes, saved",
   "save.downloadAgain": "Download again",
+  "save.downloadConfirmMenu": "Confirm that the file was saved",
   "graphics.fitAll": "Show all",
   "graphics.equalScale": "1:1, same scale on both axes",
   "graphics.equalScaleHint": "Same scale on both axes. Drag an axis, or use Shift or Alt with the wheel, to stretch them.",

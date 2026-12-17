@@ -352,6 +352,29 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(await axes(), sent);
   });
 
+  it("aksenavnet eleven skriver selv, står når histogrammet skjules (E80)", async () => {
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    await yName.click();
+    const box = t.page.getByRole("textbox", { name: "Navn på y-aksen", exact: true });
+    await box.fill("Tetthet");
+    await box.press("Enter");
+    await t.until(async () => (await axes()).yLabel === "Tetthet", "navnet er lagret");
+    await panel("CAS");
+    await t.page
+      .locator(".cas-row")
+      .last()
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
+    await t.idle();
+    assert.equal((await axes()).yLabel, "Tetthet");
+    await t.until(async () => (await yName.innerText()) === "Tetthet", "navnet står");
+  });
+
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
     await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
     await goTo("A1:B3");

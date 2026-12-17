@@ -157,6 +157,7 @@
   "save.downloadStarted": "Nettlesaren har starta nedlastinga av «{name}». Blei fila lagra?",
   "save.downloadConfirm": "Ja, lagra",
   "save.downloadAgain": "Last ned på nytt",
+  "save.downloadConfirmMenu": "Stadfest at fila blei lagra",
   "graphics.fitAll": "Vis alt",
   "graphics.equalScale": "1:1, same målestokk på aksane",
   "graphics.equalScaleHint": "Same målestokk på aksane. Dra i ein akse, eller bruk Shift eller Alt med hjulet, for å strekkje dei.",

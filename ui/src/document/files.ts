@@ -87,17 +87,23 @@ const askDownloaded = (name: string, replacing: boolean) =>
  */
 function offerDownloaded(name: string): SaveOutcome {
   inform(() => t("save.downloadStarted", { name }), "info", {
-    action: {
-      label: () => t("save.downloadConfirm"),
-      run: () => {
-        setSaveUnconfirmed(false);
-        inform(() => t("filemenu.saved", { name }));
-      },
-    },
+    action: { label: () => t("save.downloadConfirm"), run: confirmDownload },
     second: { label: () => t("save.downloadAgain"), run: () => void save() },
     valid: () => saveUnconfirmed(),
   });
   return "unconfirmed";
+}
+
+/**
+ * Webappen: nedlastingen etter en lagring er ikke bekreftet. Beskjeden kan være avløst av en annen,
+ * så Fil-menyen tilbyr bekreftelsen så lenge dette er sant.
+ */
+export const downloadUnconfirmed = () => inWeb && saveUnconfirmed() && !asking;
+
+/** Eleven bekrefter at filen fra nedlastingen er lagret. */
+export function confirmDownload() {
+  setSaveUnconfirmed(false);
+  inform(() => t("filemenu.saved", { name: documentState().name ?? t("document.untitled") }));
 }
 
 /** Webappen fikk ikke skrevet dokumentet til filen eleven valgte (`saveToFile` i `web/engine.ts`). */

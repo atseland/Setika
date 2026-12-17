@@ -4,7 +4,14 @@ import type { AppDialog } from "../../state/commands";
 import type { MenuAction } from "../../generated/contract";
 import type { RecentFile } from "../../backend/api";
 import { CUSTOM_TOOLS_ENABLED } from "../../state/flags";
-import { documentDirty, fileCommand, openDocument, recentFiles } from "../../document/files";
+import {
+  confirmDownload,
+  documentDirty,
+  downloadUnconfirmed,
+  fileCommand,
+  openDocument,
+  recentFiles,
+} from "../../document/files";
 import { openHelp } from "../../cas/help";
 import { t, type Key } from "../../i18n";
 import { shortcut, type ShortcutId } from "../../shared/shortcuts";
@@ -64,6 +71,10 @@ export default function FileMenu() {
         command("open", "file.open", "open"),
         command("save", "file.save", "save"),
         command("saveAs", "file.saveAs", "saveAs"),
+        // Webappen uten File System Access: beskjeden om nedlastingen kan være borte (E36 (5)).
+        ...(downloadUnconfirmed()
+          ? [{ label: t("save.downloadConfirmMenu"), run: confirmDownload }]
+          : []),
       ],
     },
     {

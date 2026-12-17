@@ -157,6 +157,7 @@
   "save.downloadStarted": "Nettleseren har startet nedlastingen av «{name}». Ble filen lagret?",
   "save.downloadConfirm": "Ja, lagret",
   "save.downloadAgain": "Last ned på nytt",
+  "save.downloadConfirmMenu": "Bekreft at filen ble lagret",
   "graphics.fitAll": "Vis alt",
   "graphics.equalScale": "1:1, samme målestokk på aksene",
   "graphics.equalScaleHint": "Samme målestokk på aksene. Dra i en akse, eller bruk Shift eller Alt med hjulet, for å strekke dem.",

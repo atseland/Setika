@@ -6,7 +6,8 @@
 //!   grensesnittet tilpasser utsnittet. Det skjer i samme angresteg som endringen.
 //! - Kommer en sirkel eller mangekant til mens målestokken er strukket av sendingen, låses 1:1.
 //! - Figuren til en deloppgave der objektet ikke er med, tegnes med x/y og 1:1.
-//! - Endrer eleven aksenavn eller målestokk selv, tømmes feltet (`Session::set_settings`).
+//! - Endrer eleven aksenavn eller målestokk selv, sender grensesnittet valgene uten feltet
+//!   (`applySettings` i `ui/src/state/prefs.ts`), så elevens valg står.
 
 use std::collections::BTreeSet;
 
