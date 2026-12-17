@@ -490,13 +490,13 @@ fn a_point_dragged_within_a_tolerance_gets_a_short_parameter() {
     let p = add(&mut c, D::PointOnObject { object: circle, param: 0.5 });
     c.drag_point_within(p, 0.0, 2.0, 0.005).unwrap();
     assert!(
-        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if param == 1.57)
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param - 1.57).abs() < 1e-15)
     );
     let at = c.get(p).unwrap().value.as_point().unwrap();
     assert!(at.x.hypot(at.y - 2.0) < 0.005, "{at:?}");
     c.drag_point(p, 0.0, -2.0).unwrap();
     assert!(
-        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if param != -1.57)
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param + 1.57).abs() > 1e-9)
     );
     let curve = one(&mut c, "k: x^3 + y^3 = 9");
     let q = one(&mut c, "PunktPå(k, 2, 1)");
