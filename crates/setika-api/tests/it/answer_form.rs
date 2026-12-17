@@ -150,3 +150,37 @@ fn the_form_and_flipped_rows_survive_a_file() {
     assert_eq!(rows[1].result[0].value.text, "1/3");
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// E85 (3): svar med frie navn og betingede svar har også en desimalform; betingelsen står som før.
+#[test]
+fn answers_with_parameters_and_conditions_have_a_decimal_form() {
+    let mut s = session(AnswerForm::Exact);
+    let cases = [
+        ("sqrt(2) a", ResultSign::Approx, "1.414*a", None),
+        ("pi k + 1/3", ResultSign::Approx, "3.142*k + 0.333", None),
+        (
+            "Løs(x^2 = 2a; x)",
+            ResultSign::Gives,
+            "{x = -1.414*sqrt(a), x = 1.414*sqrt(a)}",
+            Some("når a ≥ 0"),
+        ),
+        ("Løs(a x = sqrt(2); x)", ResultSign::Gives, "{x = 1.414/a når a ≠ 0, {} når a = 0}", None),
+        (
+            "Løs(sin(x) = 1/2; x)",
+            ResultSign::Gives,
+            "x = 0.524 + k·6.283 ∨ x = 2.618 + k·6.283 (k ∈ ℤ)",
+            None,
+        ),
+    ];
+    for (at, (text, sign, decimal, condition)) in cases.into_iter().enumerate() {
+        assert!(row(&mut s, at + 1, text).alternate, "{text}");
+        s.cas_flip(at + 1);
+        let r = s.cas_rows().swap_remove(at);
+        assert_eq!(shown_of(&r), [(sign, decimal.to_owned())], "{text}");
+        assert_eq!(r.result[0].condition.as_ref().map(|c| c.text.as_str()), condition, "{text}");
+    }
+    // Ingen tall blir desimaltall, eller raden er en funksjonsdefinisjon: ingen knapp.
+    for (at, text) in ["Løs(x^2 = a; x)", "x/2 + a", "f(x) := sqrt(2) x"].into_iter().enumerate() {
+        assert!(!row(&mut s, at + 6, text).alternate, "{text}");
+    }
+}
