@@ -159,13 +159,6 @@ fn run_on(
     match field {
         Field::Cas => match s.cas_eval(s.cas_rows().len() + 1, &line, CasMode::Exact) {
             CasResult::Ok { row } if row.status == CasStatus::Ok && row.error.is_none() => Ok(()),
-            // Tegnekommandoene for differensiallikninger skrevet uten navn gir en kurve, ikke et
-            // svar; hjelpen viser dem likevel som CAS-eksempler (docs/gjenstar.md).
-            CasResult::Ok { row }
-                if row.error.as_ref().is_some_and(|e| e.code == "tool.drawnInGraphics") =>
-            {
-                Ok(())
-            }
             other => Err(format!("{other:?}")),
         },
         Field::Calculator => match s.calculate(&line, &[]) {

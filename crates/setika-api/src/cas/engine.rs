@@ -233,11 +233,12 @@ fn drawn_only(name: &str) -> bool {
 }
 
 fn compute(mode: CasMode, expr: &Expr, scope: &dyn Lookup) -> Answer {
-    // Kurver og retningsfelt er tegninger, ikke svar.
+    // Kurver og retningsfelt er tegninger, ikke svar: raden står som skrevet, og figuren tegner den
+    // (E40 (1)), med eller uten navn.
     if let Expr::Call { name, .. } = expr
         && drawn_only(name)
     {
-        return Err(msg!("tool.drawnInGraphics", name = name));
+        return Ok(expr.clone());
     }
     let result = symbolic::evaluate(&with_command(mode, expr), scope)?;
     // `Numerisk(1/3; 15)` i numerisk modus: sifrene eleven ba om, står (rettingsrunde 1).

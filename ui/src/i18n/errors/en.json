@@ -807,7 +807,6 @@
   "error.anim.side": "the sides must be from {min} to {max} pixels",
   "error.anim.frames": "the number of frames must be from {min} to {max}",
   "error.perspective.tooMany": "at most {max} perspectives can be saved",
-  "error.tool.drawnInGraphics": "“{name}” is drawn in the graphics view. Give it a name, for example F = {name}(…), and it is drawn.",
   "error.tool.limit": "at most {max} tools can be saved",
   "error.tool.isCommand": "“{name}” is already a command in Setika",
   "error.tool.alone": "The tool “{name}” must stand alone, e.g. “M = {signature}”.",

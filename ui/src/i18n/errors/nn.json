@@ -807,7 +807,6 @@
   "error.anim.side": "sidene må vere frå {min} til {max} pikslar",
   "error.anim.frames": "talet på bilete må vere frå {min} til {max}",
   "error.perspective.tooMany": "det kan lagrast høgst {max} perspektiv",
-  "error.tool.drawnInGraphics": "«{name}» blir teikna i grafikken. Gi han eit namn, til dømes F = {name}(…), så blir han teikna.",
   "error.tool.limit": "det kan lagrast høgst {max} verktøy",
   "error.tool.isCommand": "«{name}» er allereie ein kommando i Setika",
   "error.tool.alone": "Verktøyet «{name}» må stå åleine, t.d. «M = {signature}».",
