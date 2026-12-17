@@ -180,3 +180,16 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   overtar `ui` `ui/src/web/engine.ts` og `ui/src/components/python/`. Uis forslag til Q2 (program-id i økten) godkjent.
   Godtatt utenfor eierlista for `ui`: `stats.rs`, `rpc.rs`, formattestene, `Host::recover` i `storage/host.rs` (E26 (1)).
   Formatet er 3.12 på ui-grenen (`axes_from`); `fil` orientert.
+- **03:19 PL:** `fil` flettet (1618ad35 → a5d48251). Kontroll (Astra): ikke verre; ett kanttilfelle fra grenen
+  (`made`/`replacedAt` med `performance.now()` kan bli like i nettlesere med grov tidsoppløsning, så kopien av det nye
+  dokumentet merkes gammel og slettes ved omlasting). PL rettet det på main: en teller i stedet for klokka, test
+  «… også når klokka ikke har gått» (feiler uten rettingen). E89 (a): `fil` fjernet størrelsesgrensen (`trim`), fordi hver
+  skjult kopi kan være ulagret arbeid i en bortlagt fane; grensen er nettleserens kvote med varselet `web.keep.writeFailed`
+  (`fil`s valg, godtatt av PL). E60 F2 fantes ikke på main (målt av `fil`); fjernet. Etter fletting: contract 10/10, nextest
+  api/doc/app/expr 1558/1558, clippy, ui build, unit 122/122, e2e:web web+web-lagring 73/73, smoke:web 11/11.
+  `gjenstar.md`: E73, E86, E87, E89 fjernet; E36 (1), (7), E60 F2/F7, E38 (4), (21), (22) fjernet; E26 skrevet om; ny P17 (OneDrive).
+  **Til stedfortrederen, E26 (én linje per delpunkt, årsak plattformen?):**
+  (2) uten fillåsing i filsystemet kan en kopi bare overtas når PID-en bevislig er borte på denne maskinen; å overta tidligere kan ta en kjørende økts kopi (datatap), så å la den ligge er det trygge valget plattformen tillater.
+  (3) TOCTOU mellom sjekk og skriving: filsystemet har ingen atomisk «skriv hvis uendret»; vinduet er millisekunder, og Q22 (brukerens valg) sier at lagring skriver over.
+  (5a) to maskiner mot samme mappe uten låsing: en annen maskins prosess kan ikke ses av noen PID-sjekk; trenger fillåsing som filsystemet ikke har.
+  (5c) pause over 60 s mellom `create_new` og `try_lock`: filsystemet kan ikke opprette og låse i ett steg; en kopi uten låsfil tas uansett bare når PID-en er borte (2a632591), så ingen kopi går tapt.

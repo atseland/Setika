@@ -55,7 +55,8 @@ export type Stored = {
   reason?: string;
   savedAt: number;
   bytes: number;
-  /** `performance.now()` da kopien ble laget i denne siden (sammenlignes med `replacedAt`). */
+  /** Teller for når kopien ble laget i denne siden (sammenlignes med `replacedAt`; en teller, ikke klokka,
+   *  så to hendelser aldri får samme verdi i nettlesere med grov tidsoppløsning). */
   made?: number;
 };
 
@@ -419,6 +420,8 @@ let writing = false;
 let staleCopy = false;
 /** Når dokumentet sist ble byttet; en kopi skrevet før det, er av det gamle. */
 let replacedAt = 0;
+/** Økes for hver kopi og hvert dokumentbytte. */
+let clock = 0;
 
 function markStale(tab: string) {
   try {
@@ -435,7 +438,7 @@ function markStale(tab: string) {
  */
 export function replacedCopy(tab: string) {
   staleCopy = true;
-  replacedAt = performance.now();
+  replacedAt = ++clock;
   waiting.delete(tab);
   void remove([tab]).catch(console.warn);
 }
@@ -454,7 +457,7 @@ export function storeCopy(tab: string, copy: Snapshot, rescue = false, reason?: 
 }
 
 const stored = (tab: string, copy: Snapshot, rescue: boolean, reason?: string): Stored => ({
-  made: performance.now(),
+  made: ++clock,
   key: rescue ? `${tab}/rescue` : tab,
   tab,
   rescue,

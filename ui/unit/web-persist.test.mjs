@@ -406,6 +406,24 @@ describe("Ny eller Åpne like før omlasting", () => {
     assert.deepEqual(again.resumed.map((record) => record.copy.title).sort(), ["b", "redning"]);
   });
 
+  it("tar det nye dokumentet tilbake også når klokka ikke har gått (grov tidsoppløsning)", async () => {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    try {
+      const first = await working("a");
+      first.replacedCopy(first.tab);
+      first.storeCopy(first.tab, copy("b"));
+      await settle();
+      await first.close();
+      const again = await load({ session: first.session, type: "reload" });
+      assert.deepEqual(
+        again.resumed.map((record) => record.copy.title),
+        ["b"],
+      );
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("en gjenopprettet kopi er ikke av det gamle dokumentet", async () => {
     const lost = await working("forlatt");
     await lost.crash();
