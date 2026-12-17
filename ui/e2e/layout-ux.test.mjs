@@ -350,6 +350,23 @@ describe("Layout og navigasjon", () => {
     );
   });
 
+  // E48: krøllparentesene kommer i par fra én tast, ikke som løse `{` og `}` eleven kan tro er påkrevd.
+  it("Liste-tasten setter inn en liste med plass til elementene", async () => {
+    await input().click();
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    await keyboard().waitFor();
+    await t.press(keyboard().getByRole("tab", { name: "αβγ" }));
+    assert.equal(await keyboard().getByRole("button", { name: "{", exact: true }).count(), 0);
+    await t.press(keyboard().getByRole("tab", { name: "f(x)" }));
+    await t.press(keyboard().getByRole("button", { name: "Liste", exact: true }));
+    await t.page.keyboard.type("1,2,3");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await t.rpc("cas_rows")).length === 1, "raden er lagret");
+    const [row] = await t.rpc("cas_rows");
+    assert.equal(row.input.replace(/\s/g, ""), "{1,2,3}");
+    assert.equal(row.error ?? null, null);
+  });
+
   it("viser beskjeder over innholdet uten å flytte det, og lar dem forsvinne", async () => {
     await t.type("f(x) = x^2 + 1");
     const workspace = () => t.page.locator(".workspace").boundingBox();
