@@ -325,3 +325,24 @@ fn products_without_a_sign_get_the_rule_and_a_suggestion() {
     assert_eq!(run(&["Løs(x 2^x = 1)"]), "ERR parse.spacedProduct");
     assert_eq!(run(&["Sum(k 0.5^k; k, 1, ∞)"]), "ERR parse.spacedProduct");
 }
+
+/// E55 K2 og O11: et ord av kjente navn får produktet eller kommandoen som forslag, ikke `:=`.
+#[test]
+fn words_of_known_names_suggest_what_they_are() {
+    let suggestion = |rows: &[&str]| {
+        let mut session = Session::new();
+        let (last, before) = rows.split_last().unwrap();
+        for (i, row) in before.iter().enumerate() {
+            session.cas_eval(i + 1, row, CasMode::Exact);
+        }
+        let CasResult::Error { error, .. } = session.cas_eval(99, last, CasMode::Exact) else {
+            panic!("{last}")
+        };
+        to_value(error).unwrap()["params"]["suggestion"].clone()
+    };
+    assert_eq!(suggestion(&["a := 2", "b := 3", "ab = 6"]), "a*b");
+    assert_eq!(suggestion(&["a := 2", "b := 3", "ab ="]), "a*b");
+    let polygon = ["A := (0, 0)", "B := (1, 0)", "C := (0, 1)", "ABC"];
+    assert_eq!(suggestion(&polygon), "Mangekant(A, B, C)");
+    assert_eq!(suggestion(&["pris = 4"]), "pris := 4");
+}

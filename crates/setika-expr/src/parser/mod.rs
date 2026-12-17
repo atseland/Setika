@@ -222,15 +222,25 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
             .collect::<Vec<_>>()
             .join("*");
         let name = &src[span.start..span.end];
-        let suggestion = if ctx.is_point(a) && ctx.is_point(b) {
+        let parts: Vec<&str> =
+            tokens[start..end].iter().map(|t| &src[t.span.start..t.span.end]).collect();
+        let points = parts.iter().all(|p| ctx.is_point(p));
+        // Et ord av bare kjente verdier (`ab` med glidere a og b) er et produkt, ikke et nytt navn (E55 K2).
+        let known = parts.iter().all(|p| ctx.is_variable(p) || ctx.is_point(p));
+        let suggestion = if points && parts.len() == 2 {
             let distance = crate::commands::norwegian(crate::commands::Op::Measure(
                 crate::commands::MeasureOp::Distance,
             ));
             format!("{distance}({a}, {b})")
-        } else if src[..span.start].trim().is_empty()
+        } else if points && let Some(polygon) = polygon_name() {
+            // `ABC` med tre punkter er mangekanten, ikke avstanden mellom de to første (E55 O11).
+            format!("{polygon}({})", parts.join(", "))
+        } else if !known
+            && src[..span.start].trim().is_empty()
             && name.chars().all(char::is_alphabetic)
             && let Some(value) = src[span.end..].trim_start().strip_prefix('=')
             && !value.starts_with('=')
+            && !value.trim().is_empty()
         {
             span.end = src.len();
             format!("{name} := {}", value.trim())
@@ -246,6 +256,18 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
         return Err(ParseError::new(message, span));
     }
     Ok(())
+}
+
+/// Det norske navnet på kommandoen som lager en mangekant av punkter.
+fn polygon_name() -> Option<&'static str> {
+    use crate::commands::{COMMANDS, Language, Op};
+    let command =
+        COMMANDS.iter().find(|c| matches!(c.op, Op::Construction { tag: "Polygon", .. }))?;
+    let name = command
+        .names
+        .iter()
+        .find(|n| matches!(n.language, Language::Norwegian | Language::Both))?;
+    Some(name.text)
 }
 
 fn parse_within(
