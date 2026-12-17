@@ -362,3 +362,33 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 - PLs stikkprøver på grenen ga riktig svar: F1, F2 og F4, sirkel, ellipse, hyperbel, linje, folium, `Tangentvektor(r, C)` (var `cas.pointOperation` på main) og glider.
 - Fjernet fra gjenstar: E21, E34, E61, E88, E91, E95, E96, E99 og E104. Ført inn som mindre funn: E110 (søket etter punkter på implisitte kurver), E111 (radteksten følger ikke draing av `PunktPå`, fantes på main), E112 (kjeglesnitt i flyttall, fantes på main) og E113 (`Vinkel` i radianmodus).
 - Feilkodeteksten for `geo.implicitNoPointAtX` ble endret av vektor. Fila var rest sin, men rest er flettet, og PL godtar endringen.
+
+## 2026-12-17 11:07 PL: sporet smaa
+- Etter råd fra stedfortrederen startet PL sporet `smaa` for de mindre funnene som treffer vanlig bruk: E111, E113 og E108 (det siste bare hvis det er lite). Sporet fletter før sluttserien hvis det er ferdig når draing er det. Trenger det mer enn omtrent én time etter at draing er ferdig, går sluttserien uten det, og resten står i gjenstar. E109, E110 og E112 er kanttilfeller eller gjelder verktøy, og står i gjenstar (PLs valg).
+
+## 2026-12-17 11:09 PL: smaa får én linje i draings fil
+- E111: `move_point` i `session.rs` kaller `drag_point_within(…, units_per_px / 2.0)`, så geo kan avrunde `PunktPå`-parameteren innenfor en halv piksel, samme regel som `round_parameter`. draings gren rører ikke `move_point`. PLs valg: endringen godtas som egen commit, og smaa kjører nextest for setika-api med de differensielle testene etter at main er flettet inn.
+
+## 2026-12-17 11:14 PL: smaa får vinkelblokka i compute.rs
+- E113 er gjenskapt av smaa [kode]. Årsaken er at `compute.rs` bare setter inn navngitte vektorer (`angles::with_written_vectors`) i gradmodus. PLs valg: smaa får endre den ene blokka (rundt linje 283), som egen commit. draings endringer i fila ligger ikke der. Vilkårene er en test for at hurtigveien regner på nytt når `u` endres, og de differensielle testene. At `Vinkel(u, v)` nå gir eksakt π/2 i radianmodus, godtas, siden det samsvarer med gradmodus.
+
+## 2026-12-17 11:26 PL: smaa levert (da4ad934)
+- E111, E113 og E108 er rettet på grenen. Hvert punkt har en test som feilet før rettingen (sporets rapport, [kode]). Avviket `figure_notes.rs` (E108) var ikke i eierlista, men ingen annen gren rører fila. PL godtar det. Review er startet.
+- Sporet fant to forhold som fantes på main: `PunktPå(c, 30)` i gradmodus tolkes som 30 radianer, og `R = (5, 5)` skrives om til `R := (6, 6)` ved draing. Begge føres i gjenstar.
+
+## 2026-12-17 11:27 PL: triage av review for `smaa` (da4ad934)
+Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
+- S1 (vanlig bruk, del av E111): `PunktPå(k, 2)` på en implisitt kurve får ikke ny radtekst ved draing. Det nye ankeret skal skrives som `PunktPå(k, x, y)`.
+- S2 (kanttilfelle, liten retting): avrundingen skjer to ganger i `move_point` og `drag_point_within`, så punktet kan havne opptil cirka 0,9 piksel fra slippstedet. Punktet skal projiseres fra de uavrundede koordinatene.
+
+## 2026-12-17 11:39 PL: kontroll av smaa og fletting (eda97975)
+- Rettingsrunden (S1, S2) er ferdig (c848a5e7). Kontrollen (andre modellfamilie) svarte ja. Den fant to regresjoner fra grenen ved draing på grafer, begge påvist i koden:
+  - F1 (vanlig bruk): en avrundet parameter utenfor definisjonsmengden ble godtatt fordi grafen klemmer den til enden, så raden sa `PunktPå(f, 2)` for et punkt ved 1,6.
+  - F2 (kanttilfelle): ved en pol ble den gamle parameteren rundet av, selv om punktet ikke flyttet seg.
+- PL rettet bare de to (3f5c47d2):
+  - En kandidat der små endringer til begge sider gir samme sted (klemt), godtas ikke.
+  - Det rundes bare av når draingen endret definisjonen.
+- To tester i `graph_points.rs` feiler uten rettingen. Grenen er flettet uten ny kontroll.
+- På main: contract uten diff, nextest workspace 2723 ok.
+- Fjernet fra gjenstar: E108, E111 og E113. Nye: E114 (`PunktPå(c, 30)` i gradmodus) og E115 (`R = (5, 5)` blir `R := …` ved draing), begge fantes på main.
+- draing må kjøre nextest for setika-api på nytt etter at main er flettet inn. `move_point` og vinkelblokka i `compute.rs` er endret av smaa.

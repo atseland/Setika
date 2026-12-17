@@ -485,8 +485,63 @@ fn angles_between_points_of_two_parameters() {
             &["u := [1, 2]", "Vinkel(u + [1, 0], [2, -1])"],
             "α = atan(3)",
         ),
+        // I radianmodus settes navngitte vektorer også inn, så motoren regner eksakt i stedet for
+        // å vise kallet (E113).
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            false,
+            &["u := [1, 2]", "Vinkel(u, [2, -1])"],
+            "α = π/2",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            false,
+            &["u := [1, 2]", "Vinkel(u, [3, 1])"],
+            "α = π/4",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            false,
+            &["u := [1, 2]", "Vinkel(2u, [2, -1])"],
+            "α = π/2",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Exact,
+            false,
+            &["u := [1, 2]", "v := [2, -1]", "Vinkel(u, v)"],
+            "α = π/2",
+        ),
+        (
+            SurfaceKind::Plane,
+            CasMode::Numeric,
+            false,
+            &["u := [1, 2]", "Vinkel(u, [3, 1])"],
+            "α = 0.7853981634",
+        ),
     ];
     for (surface, mode, degrees, rows, expected) in cases {
         assert_eq!(run_in(*surface, *mode, *degrees, rows), *expected, "{rows:?} {degrees}");
     }
+}
+
+/// Vinkelen med en navngitt vektor i radianmodus regnes på nytt når vektoren skrives om (E113).
+#[test]
+fn an_angle_with_a_named_vector_follows_a_rewritten_vector_in_radians() {
+    let mut session = crate::common::ten_digits();
+    let mut settings = session.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Radians;
+    session.set_settings(settings);
+    let answer = |s: &Session, row: usize| {
+        to_value(&s.cas_rows()[row - 1]).unwrap()["output"]["text"].as_str().unwrap().to_owned()
+    };
+    for (i, text) in ["u := [1, 2]", "Vinkel(u, [2, -1])"].iter().enumerate() {
+        assert!(matches!(session.cas_eval(i + 1, text, CasMode::Exact), CasResult::Ok { .. }));
+    }
+    assert_eq!(answer(&session, 2), "α = π/2");
+    assert!(matches!(session.cas_eval(1, "u := [1, 0]", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(answer(&session, 2), "α = atan(1/2)");
 }
