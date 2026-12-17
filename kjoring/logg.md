@@ -515,3 +515,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - F2 er ikke et galt svar: verdien er riktig, men skrevet lang. PL valgte å føre den i gjenstar som E118, fordi fristen er nær.
 - Etter flettingen på main: contract uten diff, nextest workspace 2754 ok.
 - E114 og E115 er fjernet fra gjenstar. E117 (dratt `PunktIAvstand`, fantes på main) og E118 er ført.
+
+## 2026-12-17 13:06 PL: E118 blir stående
+- Stedfortrederen ba om retting før sluttserien hvis den er liten.
+- Vei 2 ble prøvd: 12 gjeldende siffer i `angle_literal`. `describe` er også formatet fila lagres i, så lagring og åpning ble unøyaktig, og `conics::tangents_points_on_curves_and_transformations` feilet. Endringen er rullet tilbake.
+- En retting bare i visningen må ligge i Egenskaper, protokollen og opplesningen. I tillegg må sammenligningen i `props.rs` endres, ellers kan lagring i Egenskaper skrive om elevens rad. Det er større enn 20 linjer, så E118 står i gjenstar med denne analysen.
