@@ -30,6 +30,16 @@ Gren `t3/fix-sheet-mode-cas-focus`. Punkter: E62 (1) regnearkets `MODE`, E98, E1
   uttrykket før `parameter_line`-omskrivingen. Så radtest i `setika-api/tests` (gap_runner viste feilen) og fjern
   `#[expect(dead_code)]`.
 
+## Kjørt på siste kode (etter fletting av main 42e404e8)
+
+- fmt, clippy, `cargo check --workspace --all-targets`, nextest `setika-expr setika-sheet setika-api` (1594 ok),
+  doc-tester, `pnpm -C ui unit` (137 ok), `pnpm -C ui build`.
+- E2e: de 15 filene `affected` ga, pluss `a11y`, `layout-ux`, `cas-tools`, `app`: 259/261 før testene ble rettet;
+  `a11y` og `layout-ux` på nytt: 58/58 (logg `.git/testkjor/d365170fee600408/`). `oppstart-fokus` på skrivebord
+  og i webappen ok. `pnpm -C ui smoke` 11/11. `pnpm -C ui e2e:app` 45/45 (logg `.git/testkjor/22f5cc16eeed9e8d/cf16a6720475/`).
+- Testene `a11y` (hopplenken) og `layout-ux` (skjermtastaturet etter omlasting) beskrev oppførselen E103 endrer, og
+  er rettet: fokus står i inntastingen ved oppstart, hopplenken er fortsatt første stopp i tab-rekkefølgen.
+
 ## Neste
 
-- Kjør e2e-filene `pnpm -C ui affected` gir.
+- E98 del 2 når PL sier fra (se «Venter»). `cargo clean` er kjørt.
