@@ -5,7 +5,7 @@ import { createEffect, createSignal, onCleanup, onSettled, untrack } from "solid
 import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
-import type { CasMathField } from "../../cas/field";
+import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { track } from "../../backend/transport";
 
 /** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
@@ -144,10 +144,6 @@ export default function MathField(props: {
       harden(element);
       element.setAttribute("data-math", "");
       element.setAttribute("data-complete", "cas");
-      element.setAttribute("role", "combobox");
-      element.setAttribute("aria-autocomplete", "list");
-      element.setAttribute("aria-expanded", "false");
-      element.setAttribute("aria-controls", "completions");
       element.text = "";
       // oxlint-disable-next-line solid/reactivity -- en hendelse fra programmet, som `input`
       element.setText = (text: string) => {
@@ -160,7 +156,12 @@ export default function MathField(props: {
         (event) => keys(element, event as KeyboardEvent),
         { capture: true },
       );
-      element.shadowRoot?.addEventListener("focusin", (event) => placeCaret(event.target));
+      element.shadowRoot?.addEventListener("focusin", (event) => {
+        placeCaret(event.target);
+        // MathLive lager tastemottakeren på nytt når feltet settes inn igjen, og elementene
+        // beskrivelsen peker på kan ha kommet etter: sett tilstandene på nytt ved fokus.
+        untrack(() => describe(element, props.describedBy, props.invalid));
+      });
       // Tastemottakeren får høyden bare fra en tom linje (`line-height: 0.5`), og den kan falle
       // til 0 (sett etter språkbytte i Innstillinger). Med 0 × 0 tar Chromium ikke imot tekst.
       const fieldStyle = document.createElement("style");
@@ -222,9 +223,9 @@ export default function MathField(props: {
       if (!element) return;
       element.dataset.casRow = String(row);
       if (id) element.id = id;
+      // MathLive gir navnet videre til tastemottakeren selv (`aria-label` er observert).
       element.setAttribute("aria-label", name);
-      set(element, "aria-describedby", describedBy);
-      element.setAttribute("aria-invalid", invalid ? "true" : "false");
+      describe(element, describedBy, invalid);
       element.placeholder = placeholder ? `\\text{${placeholder}}` : "";
     },
   );
@@ -243,6 +244,31 @@ export default function MathField(props: {
 }
 
 /**
+ * Rollen og tilstandene skjermleseren leser. Den står i MathLives tastemottaker, ikke i
+ * `<math-field>` (som MathLive gir rollen `group`): kombinasjonsboksen er tastemottakeren, så
+ * VoiceOver ikke sier «tekstfelt inne i en kombinasjonsboks», og beskrivelsen og forslaget leses
+ * der fokus er (E74). Hintet fra fullføringslisten står i tillegg mens det er framme
+ * (`CompletionLayer`).
+ */
+function describe(
+  element: CasMathField,
+  describedBy: string | undefined,
+  invalid: boolean | undefined,
+) {
+  const sink = ariaField(element);
+  if (!sink) return;
+  if (sink.getAttribute("role") !== "combobox") {
+    sink.setAttribute("role", "combobox");
+    sink.setAttribute("aria-autocomplete", "list");
+    sink.setAttribute("aria-expanded", "false");
+    setAriaRef(element, "aria-controls", ["completions"]);
+  }
+  const hint = ariaRef(element, "aria-describedby").filter((ref) => ref === "completion-hint");
+  setAriaRef(element, "aria-describedby", [...(describedBy?.split(" ") ?? []), ...hint]);
+  setAria(element, "aria-invalid", invalid ? "true" : "false");
+}
+
+/**
  * MathLive tar tegnene fra `input` i tastemottakeren, og nettleseren setter bare inn tekst der
  * dokumentets utvalg står. Etter et klikk i en dialog som så lukkes (som «Bruk» i Innstillinger),
  * står utvalget ikke i mottakeren når fokus kommer tilbake med `focus()`: tastene når feltet, men
@@ -252,9 +278,4 @@ function placeCaret(target: EventTarget | null) {
   if (target instanceof HTMLElement && target.isContentEditable) {
     document.getSelection()?.collapse(target, 0);
   }
-}
-
-function set(element: Element, name: string, value: string | undefined) {
-  if (value === undefined) element.removeAttribute(name);
-  else element.setAttribute(name, value);
 }

@@ -17,6 +17,24 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   const combo = (name) => t.page.getByRole("combobox", { name, exact: true });
   /** Inntastingen nederst i CAS-loggen. */
   const input = () => t.field();
+  /**
+   * ARIA der skjermleseren står: i mattefeltet MathLives tastemottaker i skyggetreet, ellers feltet
+   * (E74). ID-referanser er satt som elementer der (ID-er når ikke inn i skyggetreet) og leses som ID-er.
+   */
+  const aria = (field, name) =>
+    field.evaluate((f, name) => {
+      const at =
+        f.localName === "math-field" ? f.shadowRoot.querySelector(".ML__keyboard-sink") : f;
+      const refs = {
+        "aria-describedby": "ariaDescribedByElements",
+        "aria-activedescendant": "ariaActiveDescendantElement",
+        "aria-controls": "ariaControlsElements",
+      };
+      if (at === f || !(name in refs)) return at.getAttribute(name);
+      const value = at[refs[name]];
+      const all = value == null ? [] : Array.isArray(value) ? value : [value];
+      return all.length ? all.map((e) => e.id).join(" ") : null;
+    }, name);
   const list = () => t.page.getByRole("listbox", { name: "Forslag" });
   const options = () => list().getByRole("option");
   const activeParam = () => t.page.locator("[data-active-param]");
@@ -80,19 +98,19 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(input(), "Lø");
     const first = options().first();
     assert.match(await first.textContent(), /Løs\( <Likning>; <Variabel> \)/);
-    assert.equal(await input().getAttribute("aria-expanded"), "true");
-    assert.equal(await input().getAttribute("aria-controls"), await list().getAttribute("id"));
-    assert.equal(
-      await input().getAttribute("aria-activedescendant"),
-      await first.getAttribute("id"),
-    );
+    // Kombinasjonsboksen er tastemottakeren skjermleseren står i, ikke `<math-field>` (E74).
+    assert.equal(await aria(input(), "role"), "combobox");
+    assert.notEqual(await input().getAttribute("role"), "combobox");
+    assert.equal(await aria(input(), "aria-expanded"), "true");
+    assert.equal(await aria(input(), "aria-controls"), await list().getAttribute("id"));
+    assert.equal(await aria(input(), "aria-activedescendant"), await first.getAttribute("id"));
     assert.equal(await first.getAttribute("aria-selected"), "true");
     assert.match(await t.page.locator("[data-completion-status]").textContent(), /^\d+ forslag/);
 
     await input().press("Enter");
     await shape(input(), "Løs(□;□)");
     await selected(input(), "□");
-    assert.equal(await input().getAttribute("aria-expanded"), "false");
+    assert.equal(await aria(input(), "aria-expanded"), "false");
     assert.equal((await t.objects()).length, 0, "Enter valgte forslaget uten å sende inn");
     await param("<Likning>");
 
@@ -111,15 +129,15 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await suggest(input(), "Mi");
     await input().press("ArrowDown");
     const second = await options().nth(1).getAttribute("id");
-    assert.equal(await input().getAttribute("aria-activedescendant"), second);
+    assert.equal(await aria(input(), "aria-activedescendant"), second);
     await input().press("ArrowUp");
     await input().press("ArrowUp");
     const last = await options().last().getAttribute("id");
-    assert.equal(await input().getAttribute("aria-activedescendant"), last);
+    assert.equal(await aria(input(), "aria-activedescendant"), last);
     await input().press("Escape");
     await list().waitFor({ state: "hidden" });
     assert.equal(await input().inputValue(), "Mi");
-    assert.equal(await input().getAttribute("aria-activedescendant"), null);
+    assert.equal(await aria(input(), "aria-activedescendant"), null);
 
     // Tab setter også inn; uten flere plassholdere går den videre.
     await input().fill("");
@@ -135,9 +153,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await write(input(), "Løs(x^2 = 4, ");
     await param("<Variabel>");
     // CAS-feltet beskrives også av tastaturhjelpen (`cas-keys`); hintet kommer i tillegg.
-    const describedBy = async () =>
-      (await input().getAttribute("aria-describedby"))?.split(" ") ?? [];
+    const describedBy = async () => (await aria(input(), "aria-describedby"))?.split(" ") ?? [];
     assert.ok((await describedBy()).includes("completion-hint"));
+    assert.ok((await describedBy()).includes("cas-keys"), "tastaturhjelpen beskriver feltet");
     await input().press("Escape");
     await activeParam().waitFor({ state: "detached" });
     assert.ok(!(await describedBy()).includes("completion-hint"));

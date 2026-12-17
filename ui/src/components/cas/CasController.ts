@@ -41,6 +41,7 @@ import { createSlidersKey } from "../../toolbox/sliders";
 import { linearAnswer } from "../../cas/linearCas";
 import { copiedInside } from "../../state/exam";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
+import { rowObject } from "./CasRowObject";
 
 /** Knappene som står framme under en rad; resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
@@ -517,7 +518,7 @@ export function createCasController(): CasCtx {
       announceRow(row, [
         said.join(", "),
         !output && error ? errorText(error) : undefined,
-        ...rowHints(result.row, t, errorText),
+        ...rowHints(result.row, t, errorText, rowObject(result.row)),
       ]);
     }
     return result.status;
@@ -554,7 +555,7 @@ export function createCasController(): CasCtx {
       [
         typed,
         failed ? errorText(failed) : undefined,
-        ...(saved ? rowHints(saved, t, errorText) : []),
+        ...(saved ? rowHints(saved, t, errorText, rowObject(saved)) : []),
       ],
       "cas-row",
     );
