@@ -129,7 +129,10 @@ Delene: `ui/e2e-app/windows/kjor.sh` (macen), `runner.ps1` og `kjor-jobber.cmd` 
 ## Installasjonspakken (NSIS)
 Filtilknytningen for `.setika` (dobbeltklikk, «Åpne med») skrives bare av installasjonsprogrammet, så
 installasjon og dobbeltklikk prøves med pakken, ikke med debug-appen over (R3 T1-C-1). Macen kan
-ikke lage pakken.
+ikke lage pakken. `src-tauri/tauri.windows.conf.json` gjør NSIS per bruker til eneste format på
+Windows, uten MSI som krever administrator, og setter installasjonsprogrammet til norsk (bokmål) uten
+språkvalg (E38 (4), brukerens valg 2026-12-16). Testen `windows_bundle_is_per_user_nsis_in_norwegian`
+i `src-tauri/src/lib.rs` leser den flettede konfigen.
 1. Bygg på GitHub: `gh workflow run windows-installer.yml --ref <gren>` (grenen må være pushet,
    og GitHub starter en ny `workflow_dispatch`-workflow først når fila finnes på `main`).
    Workflowen bygger appen i release uten `e2e-webdriver` og lager bare NSIS-pakken. Den er
@@ -141,7 +144,8 @@ ikke lage pakken.
    advarer om en ukjent utgiver, fordi pakken er usignert («Mer info» og «Kjør likevel», på engelsk
    «More info» og «Run anyway»). NSIS installerer som standard for brukeren under `%LOCALAPPDATA%`,
    uten administratorrettigheter, og lager en snarvei i Start. Sjekk at `elev` ikke er administrator,
-   så installasjonen prøves slik en lærer uten adminrettigheter får den.
+   så installasjonen prøves slik en lærer uten adminrettigheter får den. Ventet, ikke prøvd:
+   installasjonsprogrammet og avinstallasjonen er på norsk, og det finnes ingen `.msi` i artefakten.
 5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.setika` sier at den
    åpnes med Setika, og et dobbeltklikk på en `.setika` åpner den. Trinnene for dobbeltklikk,
    gjenoppretting og Lagre som står under «Ikke verifisert» i

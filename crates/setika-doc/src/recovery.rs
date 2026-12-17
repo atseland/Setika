@@ -64,13 +64,12 @@ impl Autosave {
                     Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
                     Err(error) => return Err(io_error(error)),
                 };
-            match lock.try_lock() {
-                Ok(()) => {}
-                // Noen andre har allerede låst filen vi nettopp laget: ta et nytt navn.
-                Err(TryLockError::WouldBlock) => continue,
-                // Filsystemet har ingen låser. Da avgjør [`orphans`] eierskapet ved å se om
-                // prosessen med PID-en i navnet lever.
-                Err(TryLockError::Error(_)) => {}
+            // Noen andre har allerede låst filen vi nettopp laget: ta et nytt navn. Har filsystemet
+            // ingen låser, avgjør [`orphans`] eierskapet ved å se om prosessen med PID-en i navnet lever.
+            if lock_retrying(|| lock.try_lock())
+                .is_err_and(|e| matches!(e, TryLockError::WouldBlock))
+            {
+                continue;
             }
             return Ok(Autosave { dir: dir.to_owned(), id, lock: Some(lock) });
         }
@@ -237,6 +236,23 @@ fn process_alive(_pid: u32) -> Option<bool> {
     None
 }
 
+/// Så mange ganger en låsefeil (ikke «opptatt») prøves før filsystemet regnes som uten låser.
+const LOCK_TRIES: usize = 3;
+
+/// Ta låsen, og prøv igjen ved en feil som kan være forbigående (som et avbrutt systemkall), så en
+/// økt ikke går uten lås av den grunn (E26 (5)). «Opptatt» og siste feil gis videre.
+fn lock_retrying(
+    mut try_lock: impl FnMut() -> Result<(), TryLockError>,
+) -> Result<(), TryLockError> {
+    let mut tries = 1;
+    loop {
+        match try_lock() {
+            Err(TryLockError::Error(_)) if tries < LOCK_TRIES => tries += 1,
+            result => return result,
+        }
+    }
+}
+
 /// Kan kopien overtas etter dette låseforsøket? Bare når låsen faktisk ble tatt, eller når
 /// filsystemet ikke har låser og prosessen med PID-en i navnet bevislig er borte. Alt som ikke
 /// kan avgjøres, gir nei: ukjent eierskap er ikke det samme som ingen eier.
@@ -275,15 +291,22 @@ pub fn orphans(dir: &Path) -> Vec<Orphan> {
                 continue;
             }
             let Ok(lock) = OpenOptions::new().write(true).open(&lock_file) else { continue };
-            if !takeable(lock.try_lock(), || id_pid(&id).and_then(process_alive)) {
+            if !takeable(lock_retrying(|| lock.try_lock()), || id_pid(&id).and_then(process_alive))
+            {
                 continue;
             }
             Some(lock)
-        } else if lock_file.exists() {
-            // Noe annet enn en vanlig fil på låsnavnet: ikke vårt å røre.
+        } else if fs::symlink_metadata(&lock_file).is_ok() {
+            // Noe annet enn en vanlig fil på låsnavnet, også en lenke som peker ingen steder: ikke
+            // vårt å røre (E26 (5)).
             continue;
         } else {
-            // Ingen låsfil: ingen eier.
+            // Ingen låsfil. En kopi har ellers alltid sin, så den kan være slettet under en økt som
+            // lever (pause over `LOCK_GRACE` mellom `create_new` og `try_lock`, E26 (5)). Kopien tas
+            // bare når prosessen med PID-en i navnet bevislig er borte.
+            if id_pid(&id).and_then(process_alive) != Some(false) {
+                continue;
+            }
             None
         };
         let name = format!("{COPY_PREFIX}{id}{COPY_SUFFIX}");
@@ -376,6 +399,25 @@ mod tests {
     }
 
     #[test]
+    fn a_passing_lock_error_is_tried_again() {
+        let failing = || TryLockError::Error(io::Error::from(io::ErrorKind::Interrupted));
+        let mut answers = vec![Ok(()), Err(failing())];
+        assert!(lock_retrying(|| answers.pop().unwrap()).is_ok(), "én feil, så låst");
+        let mut calls = 0;
+        let result = lock_retrying(|| {
+            calls += 1;
+            Err(failing())
+        });
+        assert!(matches!(result, Err(TryLockError::Error(_))) && calls == LOCK_TRIES);
+        let mut calls = 0;
+        let busy = lock_retrying(|| {
+            calls += 1;
+            Err(TryLockError::WouldBlock)
+        });
+        assert!(matches!(busy, Err(TryLockError::WouldBlock)) && calls == 1, "opptatt er svaret");
+    }
+
+    #[test]
     fn only_generated_names_count() {
         let id = "000001781000000-4242-7";
         assert_eq!(copy_id(&format!("autosave-{id}.setika")), Some(id));
@@ -395,11 +437,9 @@ mod tests {
         }
     }
 
+    /// PID-en til en prosess som har avsluttet.
     #[cfg(any(unix, windows))]
-    #[test]
-    fn dead_and_live_processes_are_told_apart() {
-        assert_eq!(process_alive(std::process::id()), Some(true));
-        // En avsluttet barneprosess (og dens PID) er borte.
+    fn dead_pid() -> u32 {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap())
             .arg("--list")
             .stdout(std::process::Stdio::null())
@@ -407,6 +447,34 @@ mod tests {
             .unwrap();
         let pid = child.id();
         child.wait().unwrap();
-        assert_eq!(process_alive(pid), Some(false));
+        pid
+    }
+
+    // E26 (5): en kopi uten låsfil kan høre til en økt som lever; en lenke som låsfil er ingen lås.
+    #[cfg(unix)]
+    #[test]
+    fn a_copy_without_its_lock_file_is_taken_only_from_a_process_that_is_gone() {
+        let dir = std::env::temp_dir().join(format!("setika-orphans-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let live = format!("000001781000000-{}-1", std::process::id());
+        let gone = format!("000001781000000-{}-1", dead_pid());
+        let linked = format!("000001781000000-{}-2", dead_pid());
+        for id in [&live, &gone, &linked] {
+            fs::write(copy_path(&dir, id), b"kopi").unwrap();
+        }
+        std::os::unix::fs::symlink(dir.join("finnes-ikke"), lock_path(&dir, &linked)).unwrap();
+        let found: Vec<String> = orphans(&dir).iter().map(|o| o.name().to_owned()).collect();
+        assert_eq!(found, [format!("autosave-{gone}.setika")]);
+        assert!(fs::symlink_metadata(lock_path(&dir, &linked)).is_ok(), "lenken står");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(any(unix, windows))]
+    #[test]
+    fn dead_and_live_processes_are_told_apart() {
+        assert_eq!(process_alive(std::process::id()), Some(true));
+        // En avsluttet barneprosess (og dens PID) er borte.
+        assert_eq!(process_alive(dead_pid()), Some(false));
     }
 }
