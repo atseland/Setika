@@ -392,3 +392,42 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 - På main: contract uten diff, nextest workspace 2723 ok.
 - Fjernet fra gjenstar: E108, E111 og E113. Nye: E114 (`PunktPå(c, 30)` i gradmodus) og E115 (`R = (5, 5)` blir `R := …` ved draing), begge fantes på main.
 - draing må kjøre nextest for setika-api på nytt etter at main er flettet inn. `move_point` og vinkelblokka i `compute.rs` er endret av smaa.
+
+## 2026-12-17 11:43 PL: E114 vurdert
+- Stedfortrederen ba om at E114 tas før sluttserien hvis den er liten. PL har gjenskapt feilen med gap_runner i gradmodus. Rettingen er ikke liten:
+  - Tolkningen i `command.rs`/`inline.rs` må kjenne bærerens parameter (sirkel og kjeglesnitt mot linje og graf) og `State::degrees`. Kommandoene har ingen vinkelargumenter i grader fra før.
+  - To skrivere må skrive og avrunde i grader: draing (`point_rows.rs`) og verktøyet (`object_rows.rs`).
+  - Det må avgjøres hva et modusbytte gjør med raden.
+- E114 står derfor som prioritert punkt i gjenstar med denne beskrivelsen (PLs vurdering etter stedfortrederens regel).
+
+## 2026-12-17 11:43 PL: E114, retning fra stedfortrederen
+- Stedfortrederen er enig: E114 tas ikke før sluttserien. Stedfortrederens forslag for modusbytte, som ikke er eierens valg: et tall uten enhet følger gjeldende vinkelmodus, og draing og verktøyet skriver `PunktPå(c, 30°)` i gradmodus. Forslaget er ført i E114.
+
+## 2026-12-17 11:52 PL: draing levert (e06fd4d2), E10 vurdert
+- Sporet målte en hel runde i motoren med main og grenen annenhver gang, ved last 3,5–6,8:
+
+  | Draing | main (median) | grenen (median / p95) |
+  |---|---|---|
+  | P_0 | 79–85 ms | 28,5–29,6 / 30,4 ms |
+  | P_500 | 98–102 ms | 29,4–30,0 / 30,8 ms |
+  | P_999 | 122–129 ms | 30,1–30,9 / 31,6 ms |
+  | glider | 75–78 ms | 29,3–30,1 / 33,1 ms |
+  | PunktPå-punkt | | 28,1 ms |
+
+- Med det er stedfortrederens mål for E10 (16–33 ms) nådd. PLs valg: E10 fjernes når grenen er flettet.
+- Synlig steg i den store fila i `e2e:ytelse` (Chromium) er 231 / 358 ms. Tegnelista sendes hel (672 kB), og UI bruker ca. 135 ms skripttid per steg. I vanlige filer er draing 18,5 ms og glider 16,7 ms. Tegnelista føres som et nytt punkt.
+- `a11y_speech` tar 22–28 s etter åpning i den store fila og føres som et nytt punkt.
+- Sporet rettet også en feil som fantes på main: etter panorering kunne en rad som søker i utsnittet (`x(A)`), vise et gammelt svar.
+- Review er startet.
+
+## 2026-12-17 11:53 PL: triage av review for `draing` (e06fd4d2)
+Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `session/object_dtos.rs` og kan gi en annen figur i release enn full utregning. Begge rettes (PLs valg):
+- D1 (vanlig bruk): et objekt som leser en regnearkcelle indirekte (`g(x) = 1/f(x)` med `f(x) = A1*x`), bygges ikke på nytt når cellen endres.
+- D2 (kanttilfelle, liten retting): ventemerket for en utsatt utregning blir stående når svaret blir det samme.
+
+## 2026-12-17 11:54 PL: stedfortrederen om E10
+- Stedfortrederen: målet gjaldt det eleven ser per bilde, og motortallet er en proxy. Det betyr tre ting:
+  1. E10 står etter flettingen, med tegnelista som rest.
+  2. Etter D1/D2 og flettingen tar draing tegnelista: bare endrede elementer sendes og oppdateres i UI. Målet er e2e:ytelse i den store fila under ca. 50 ms per steg. Vernet er en differensialtest der den trinnvise tegnelista er lik den fulle. Tidsrammen er ca. 2 timer, og holder den ikke, føres tallene her og stedfortrederen avgjør.
+  3. `a11y_speech`: blokkerer den UI-tråden etter åpning, er det et heng som hører til samme spor. Hvis ikke, står den i gjenstar.
+- PLs valg: sluttserien kjøres etter at tegnelista er flettet eller tidsrammen er ute, så den går på én commit.
