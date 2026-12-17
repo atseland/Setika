@@ -66,11 +66,32 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   );
 
   // Den risikable: når VoiceOver i det hele tatt innholdet i WKWebView, og kan vi lese det den sier?
+  //
+  // E67: testen feilet én gang og besto neste gang, uten kjent årsak. VoiceOver kan si flere ting
+  // rett etter oppstart, og «last phrase» viser bare den siste. Hvert forsøk er en ny fokusendring
+  // (ikke bare lengre venting), og feilmeldingen fra `heard` viser alt som ble sagt.
   it("leser navnet på CAS-feltet når det får fokus", async () => {
-    // Appen kan starte med fokus alt i feltet; da gir et klikk ingen fokusendring å lese.
+    for (let attempt = 1; ; attempt++) {
+      // Appen kan starte med fokus alt i feltet; da gir et klikk ingen fokusendring å lese.
+      await b.execute(() => document.activeElement?.blur());
+      await focusRow(1);
+      try {
+        await sr.heard(/CAS-inntasting for rad 1/, { timeout: attempt < 3 ? 6000 : 15_000 });
+        return;
+      } catch (error) {
+        if (attempt === 3) throw error;
+        console.log(`# forsøk ${attempt} ga ikke feltnavnet:\n${error.message}`);
+      }
+    }
+  });
+
+  // E74 (1): tastaturhjelpen beskriver feltet. Den står utenfor MathLives skyggetre, så den når
+  // tastemottakeren som element (ARIA-refleksjon), ikke som ID. VoiceOver leser beskrivelsen etter
+  // en pause.
+  it("leser tastaturhjelpen som beskrivelse av CAS-feltet", async () => {
     await b.execute(() => document.activeElement?.blur());
     await focusRow(1);
-    await sr.heard(/CAS-inntasting for rad 1/);
+    await sr.heard(/Enter regner ut/, { timeout: 20_000, what: "tastaturhjelpen" });
   });
 
   it("leser svaret på en rad som tastes inn", async () => {
@@ -111,6 +132,29 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     const row = await rowCount();
     await enterRow(row, "1/0");
     await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
+  });
+
+  // E74 (2): forslaget som velges med piltastene i fullføringslisten, leses der fokus er.
+  it("leser forslaget som er valgt i fullføringslisten", async () => {
+    const row = await rowCount();
+    await focusRow(row);
+    await b.keys(["L", "ø"]);
+    await b.$("#completion-1").waitForExist({ timeout: 10_000 });
+    const second = await b.execute(
+      () => document.querySelector("#completion-1 .completion-label code")?.textContent ?? "",
+    );
+    await act(() => b.keys("ArrowDown"));
+    const escaped = second.slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await sr.heard(new RegExp(escaped), { what: `forslaget «${second}»` });
+    await b.keys("Escape");
+    await casSet(b, row, "");
+  });
+
+  // E74 (4): tilbudet om glidere står i raden og leses med svaret.
+  it("leser tilbudet om glidere", async () => {
+    const row = await rowCount();
+    await enterRow(row, "f(x) := a x");
+    await sr.heard(new RegExp(`Rad ${row}: .*Lag glider a`));
   });
 
   // Q38: merknaden under svaret leses med, her om tallet i standardform.

@@ -207,6 +207,24 @@ async function fetchRpc(body: string): Promise<string> {
   return response.text();
 }
 
+/** Velgeren `pickBeforeQueue` åpnet; kallet `command` som kommer etter, får den. */
+let early:
+  | { command: Command; picked: ReturnType<NonNullable<typeof loaded>["webPickNow"]> }
+  | undefined;
+
+/**
+ * Webappen: åpne filvelgeren `command` trenger nå, før det som går foran kallet i køen (E36 (4)).
+ * Brukeraktiveringen fra klikket varer bare noen sekunder. `raw` gir velgeren til det neste kallet
+ * `command`; `forgetPick` fjerner den om kallet aldri kom.
+ */
+export function pickBeforeQueue(command: Command, args: object, suggestedName?: string) {
+  early = loaded && {
+    command,
+    picked: loaded.webPickNow(command, JSON.stringify(args), suggestedName),
+  };
+}
+export const forgetPick = () => void (early = undefined);
+
 /** Kommandoen som tekst til motoren: til workeren i webappen, ellers over HTTP. */
 function raw(command: Command, args: object): Promise<string> {
   // Argumentene leses nå, ikke når køen kommer til dem.
@@ -218,7 +236,11 @@ function raw(command: Command, args: object): Promise<string> {
   // Oppgave-id-ene i kallet hører til oppgavelisten grensesnittet har nå. Før motoren er lastet,
   // har ingen motor stoppet, så generasjonen er 0.
   const listed = loaded?.webTaskGeneration() ?? 0;
-  return posts(async () => (await web).webCall(command, text, listed));
+  // Velgeren åpnes før køen, mens klikket gjelder (E36 (4)).
+  const armed = early?.command === command ? early.picked : undefined;
+  if (early?.command === command) early = undefined;
+  const picked = armed ?? loaded?.webPickNow(command, text);
+  return posts(async () => (await web).webCall(command, text, listed, picked));
 }
 
 function post<T>(command: Command, args: object): Promise<T> {

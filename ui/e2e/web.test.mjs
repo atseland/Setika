@@ -610,6 +610,38 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       assert.match(await t.page.title(), /^Prøve 2 /);
     });
 
+    // E36 (4): er motoren opptatt lenger enn brukeraktiveringen varer, ville velgeren blitt
+    // avvist. Velgeren åpnes derfor straks, og lagringen venter på motoren etterpå.
+    it("åpner lagringsdialogen straks, også når motoren er opptatt", async () => {
+      await t.type("a = 5");
+      await t.idle();
+      await fs({ next: "Prøve 1.setika" });
+      // Motoren holdes opptatt: kallene til workeren venter til testen slipper dem.
+      await t.page.evaluate(() => {
+        // oxlint-disable-next-line typescript/unbound-method -- kalles med `call` og workeren som `this`
+        const post = Worker.prototype.postMessage;
+        const held = [];
+        window.__release = () => {
+          Worker.prototype.postMessage = post;
+          for (const [worker, message] of held) post.call(worker, message);
+        };
+        Worker.prototype.postMessage = function (message, ...rest) {
+          if (message?.type === "call") held.push([this, message]);
+          else post.call(this, message, ...rest);
+        };
+      });
+      await t.page.keyboard.press("Control+s");
+      // Ikke `t.until`: den venter på et ledig grensesnitt, og det blir det ikke mens motoren venter.
+      await t.page.waitForFunction(() => window.__fs.picks.length === 1, null, { timeout: 10_000 });
+      assert.deepEqual((await fs()).picks, [{ kind: "save", suggested: "Uten navn.setika" }]);
+      assert.equal((await fs()).writes.length, 0, "ingenting skrevet før motoren har lagret");
+      await t.page.evaluate(() => window.__release());
+      await receipt("Prøve 1").waitFor();
+      await t.idle();
+      assert.deepEqual((await fs()).writes, ["Prøve 1.setika"]);
+      assert.equal((await fs()).refused, 0);
+    });
+
     it("lager en egen nedlasting fra varselet ved lukking, uten å skrive til filen", async () => {
       await t.type("a = 5");
       await fs({ next: "Prøve 1.setika" });

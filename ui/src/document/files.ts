@@ -19,8 +19,10 @@ import {
   inWeb,
   launchedFile,
   logError,
+  forgetPick,
   offerDroppedFile,
   openLaunchedFile,
+  pickBeforeQueue,
   reasonText,
   webFileAccess,
   webUnconfirmed,
@@ -137,6 +139,12 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
   // som gjaldt før.
   const before = untrack(saveUnconfirmed);
   if (inWeb) setSaveUnconfirmed(true);
+  // Lagringsdialogen åpnes nå, ikke når køen kommer til lagringen: er motoren opptatt i mer enn
+  // noen sekunder, har klikket mistet brukeraktiveringen (E36 (4)).
+  if (inWeb) {
+    const name = untrack(() => documentState().name) ?? t("document.untitled");
+    pickBeforeQueue("save", { saveAs }, `${name}.setika`);
+  }
   let done: boolean;
   try {
     // Det eleven nettopp har skrevet (f.eks. i Python-panelet) skal være med i fila.
@@ -152,6 +160,8 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
     logError(reason);
     warnFailed("save.failed", reason);
     return "failed";
+  } finally {
+    forgetPick();
   }
   if (!done) {
     setSaveUnconfirmed(before);

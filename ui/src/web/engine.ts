@@ -507,13 +507,54 @@ function notStarted() {
   loadFailed();
 }
 
+/** En velger som ble åpnet før køen (E36 (4)), med svaret den ga. */
+export type EarlyPick =
+  | { kind: "save"; picked: Awaited<ReturnType<typeof pickSaveFile>> }
+  | { kind: "open"; picked: Awaited<ReturnType<typeof pickOpenFile>> }
+  | { kind: "read"; picked: Awaited<ReturnType<typeof pickFile>> };
+
+/**
+ * Åpne filvelgeren kommandoen trenger nå, mens klikket eller tasten ennå gir brukeraktivering
+ * (ca. 5 s i Chromium), og ikke når motorkøen kommer til kommandoen: er motoren opptatt lenger,
+ * avviser nettleseren velgeren (E36 (4), W20). `undefined` når kommandoen ikke trenger noen velger
+ * nå; da velger `webCall` som før. `suggestedName` er navnet lagringsdialogen foreslår.
+ */
+export function webPickNow(
+  command: Command,
+  args: string,
+  suggestedName?: string,
+): Promise<EarlyPick> | undefined {
+  if (unavailable) return undefined;
+  const parsed = JSON.parse(args) as { path?: unknown; saveAs?: boolean };
+  if (command === "save") {
+    // Lagre til filen dokumentet hører til trenger ingen velger. Navneforslaget gir `runSave`
+    // (`pickBeforeQueue`); uten det velger `webCall` som før.
+    if (suggestedName === undefined || !fileAccess() || (!parsed.saveAs && documentFile))
+      return undefined;
+    return pickSaveFile(suggestedName, documentFile?.handle).then((picked) => ({
+      kind: "save",
+      picked,
+    }));
+  }
+  if (!FILE_READS.includes(command) || parsed.path != null || (command === "open" && offered))
+    return undefined;
+  if (command === "open" && fileAccess())
+    return pickOpenFile().then((picked) => ({ kind: "open", picked }));
+  return pickFile(ACCEPT[command] ?? "").then((picked) => ({ kind: "read", picked }));
+}
+
 /**
  * Send en kommando til motoren. `args` er JSON. Svaret er JSON, `{ ok }` eller `{ error }`, som
  * fra testserveren. Kalleren sender én kommando om gangen (`posts` i `backend/transport.ts`), så
  * filvelgeren holder igjen kommandoene etter, som en dialog i appen. `listedThen` er
  * [`webTaskGeneration`] da kallet ble lagt i kø.
  */
-export async function webCall(command: Command, args: string, listedThen: number): Promise<string> {
+export async function webCall(
+  command: Command,
+  args: string,
+  listedThen: number,
+  early?: Promise<EarlyPick>,
+): Promise<string> {
   // Den første motoren starter fra kopien lageret har (omlasting), så lageret leses først.
   await ready;
   // Nettleserens utskrift lager PDF-en: «Lagre som PDF» i utskriftsdialogen. Om brukeren lagret
@@ -527,7 +568,9 @@ export async function webCall(command: Command, args: string, listedThen: number
   if (notRestarted && command !== "task_list" && parsed.task !== undefined) return NOT_RESTARTED;
   if (command !== "task_list" && parsed.task !== undefined && listedThen !== generation)
     return OLD_TASK;
-  if (command === "save" && fileAccess()) return saveToFile(args);
+  const picked = await early;
+  if (command === "save" && fileAccess())
+    return saveToFile(args, picked?.kind === "save" ? picked.picked : undefined);
   let file: WebFile | undefined;
   let opened: { handle: FileHandle } | undefined;
   const fromRecent = parsed.path != null;
@@ -542,14 +585,15 @@ export async function webCall(command: Command, args: string, listedThen: number
       file = read.file;
       if (read.handle) opened = { handle: read.handle };
     } else if (command === "open" && fileAccess()) {
-      const picked = await pickOpenFile();
-      if (picked === "expired") warnUser(() => t("file.pickerExpired"));
-      else if (picked) opened = { handle: picked.handle };
-      if (picked && picked !== "expired") file = picked.file;
+      const chosen = picked?.kind === "open" ? picked.picked : await pickOpenFile();
+      if (chosen === "expired") warnUser(() => t("file.pickerExpired"));
+      else if (chosen) opened = { handle: chosen.handle };
+      if (chosen && chosen !== "expired") file = chosen.file;
     } else {
-      const picked = await pickFile(ACCEPT[command] ?? "");
-      if (picked === "expired") warnUser(() => t("file.pickerExpired"));
-      else file = picked ?? undefined;
+      const chosen =
+        picked?.kind === "read" ? picked.picked : await pickFile(ACCEPT[command] ?? "");
+      if (chosen === "expired") warnUser(() => t("file.pickerExpired"));
+      else file = chosen ?? undefined;
     }
   }
   const { reply } = await send(command, args, { file });
@@ -613,19 +657,26 @@ function send(
  * svaret en feil (`file.webWriteDenied`, `file.webWriteFailed`), og grensesnittet regner dokumentet
  * som ulagret (`runSave` i `ui/src/document/files.ts`), selv om motoren har lagret.
  */
-async function saveToFile(args: string): Promise<string> {
+async function saveToFile(
+  args: string,
+  early?: Awaited<ReturnType<typeof pickSaveFile>>,
+): Promise<string> {
   const options = JSON.parse(args) as { saveAs?: boolean };
-  // Filen skrives uten å sjekke om den er endret utenfra (brukerens valg 2026-12-15, Q22).
-  const known = options.saveAs ? null : documentFile;
+  // Filen skrives uten å sjekke om den er endret utenfra (brukerens valg 2026-12-15, Q22). En fil
+  // eleven valgte før køen (`webPickNow`), gjelder.
+  const known = options.saveAs || early !== undefined ? null : documentFile;
   let handle = known?.handle ?? null;
   const choose = handle === null;
   if (!handle) {
-    const suggested = await send("web_save_name", "{}");
+    // Uten velger fra før (filen dokumentet hørte til, ble borte i køen) spørres det nå.
+    const suggested = early === undefined ? await send("web_save_name", "{}") : undefined;
     // Lagre som starter i mappen filen dokumentet hører til ligger i.
-    const picked = await pickSaveFile(
-      (JSON.parse(suggested.reply) as { ok?: string }).ok ?? "",
-      documentFile?.handle,
-    );
+    const picked =
+      early ??
+      (await pickSaveFile(
+        (JSON.parse(suggested?.reply ?? "{}") as { ok?: string }).ok ?? "",
+        documentFile?.handle,
+      ));
     if (picked === "expired") warnUser(() => t("file.pickerExpired"));
     if (!picked || picked === "expired") return NOT_DONE;
     handle = picked;

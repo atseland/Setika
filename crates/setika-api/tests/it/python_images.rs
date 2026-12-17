@@ -281,7 +281,7 @@ fn file_with_two_equal_images(dir: &TempDir) -> PathBuf {
     use zip::write::SimpleFileOptions;
     let image = |n: u32| json!({ "width": 7, "height": 5, "alt": "Figur", "senere": { "nr": n } });
     let document = json!({
-        "format": { "major": 3, "minor": 8 },
+        "format": FormatVersion::CURRENT,
         "tasks": [{ "python": { "a": { "run": {
             "output": "1\n",
             "code": "x",
