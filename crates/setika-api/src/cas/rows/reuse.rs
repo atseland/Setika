@@ -67,13 +67,13 @@ impl Trace {
         }
     }
 
-    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er navnet den
-    /// definerer og punktene den nevner, og når teksten er endret, navnene og radnumrene i den:
-    /// andre rader leser teksten selv (`others_build_on`, `graphics_source`). Hva navnet
-    /// betyr, sjekkes for hver rad under (`dirty`).
+    /// Gir raden `now` radene under det samme å lese som denne gjorde? Det er punktene den
+    /// nevner, og når teksten er endret, navnene og radnumrene i den: andre rader leser teksten
+    /// selv (`others_build_on`, `graphics_source`). Navnet den definerer og hva det betyr
+    /// (funksjon, følge, holder et uttrykk), sjekkes for hver rad under (`dirty`): radene som
+    /// leser det gamle eller det nye navnet, regnes ut på nytt.
     pub(super) fn same_for_others(&self, now: &Trace) -> bool {
         self.approximate == now.approximate
-            && self.passed == now.passed
             && self.listed == now.listed
             && (self.saved.input == now.saved.input
                 || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))

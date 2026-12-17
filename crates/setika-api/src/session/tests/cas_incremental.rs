@@ -232,8 +232,11 @@ fn deleting_a_row_in_the_middle_redoes_only_its_readers() {
     let before = answers(&s);
     s.cas_delete(3);
     // `d := b + c` leser `c`, og `$5` er nå `$4` (raden er skrevet om eller viser til et nummer).
-    eprintln!("SLETT redone={} {:?}", redone(&s), answers(&s));
+    // `d := b + c` leser `c`, og `$5 * 2` er skrevet om til `$4 * 2`.
+    assert_eq!(redone(&s), 2);
+    assert_eq!(answers(&s)[2..4], ["d = c + 4", "2"]);
+    // Raden som kommer tilbake, og den som leser den.
     s.undo();
-    eprintln!("ANGRE redone={} {:?}", redone(&s), answers(&s));
+    assert_eq!(redone(&s), 3);
     assert_eq!(answers(&s), before);
 }

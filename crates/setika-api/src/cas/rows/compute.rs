@@ -627,6 +627,9 @@ pub(super) fn pass(
             if let Some((name, ..)) = &passed {
                 dirty.insert(name.clone());
             }
+            if let Some((name, ..)) = r.last.traces.get(index).and_then(|t| t.passed.as_ref()) {
+                dirty.insert(name.clone());
+            }
         }
         results.push(result);
         marks.push(figure);
