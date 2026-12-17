@@ -437,3 +437,28 @@ fn named_tangents_from_the_figure_are_exact() {
         }
     }
 }
+
+/// C8: `{}` fra `Typetall` fordi alle verdiene forekommer like ofte, har en merknad på raden og i
+/// Kalkulator, så eleven ser at det ikke er et tomt søk.
+#[test]
+fn no_mode_is_explained() {
+    use setika_api::{CalcResult, CasResult};
+    let note = |text: &str| {
+        let mut s = Session::new();
+        match s.cas_eval(1, text, CasMode::Exact) {
+            CasResult::Ok { row } => row.note.map(|n| n.code),
+            other => panic!("{text}: {other:?}"),
+        }
+    };
+    assert_eq!(note("Typetall({1, 2, 3})").as_deref(), Some("cas.noMode"));
+    assert_eq!(note("Typetall({1, 2}, {3, 3})").as_deref(), Some("cas.noMode"));
+    assert_eq!(note("t := Typetall({4, 7})").as_deref(), Some("cas.noMode"));
+    assert_eq!(note("Typetall({1, 1, 2})"), None);
+    let s = Session::new();
+    match s.calculate("Typetall({1, 2, 3})", &[]) {
+        CalcResult::Ok { answer } => {
+            assert_eq!(answer.note.map(|n| n.code).as_deref(), Some("cas.noMode"));
+        }
+        CalcResult::Error { error, .. } => panic!("{}", error.message),
+    }
+}

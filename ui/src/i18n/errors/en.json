@@ -69,6 +69,7 @@
   "error.token.or": "“or”",
   "error.token.not": "“not”",
   "error.token.end": "the end of the expression",
+  "error.cas.noMode": "No value occurs more often than the others, so there is no mode.",
   "error.cas.zeroOnInterval": "The function is zero on a whole interval (including from {from} to {to}), so the zeros cannot be listed.",
   "error.cas.zeroEverywhere": "The expression is zero for all values.",
   "error.cas.infinitelyManyPoints": "There are infinitely many points. Put the domain on the function: f(x) := …, 0 <= x <= 5",

@@ -79,6 +79,12 @@ pub(crate) fn empty_solution(
         return None;
     }
     let Expr::Call { name, args } = command(question)? else { return None };
+    // `{}` fra `Typetall`: ingen verdi forekommer oftere enn de andre (C8).
+    if commands::find(commands::Owner::List, name)
+        .is_some_and(|row| row.op == Op::List(commands::ListOp::Mode))
+    {
+        return Some(msg!("cas.noMode"));
+    }
     match setika_cas::command_op(name)? {
         CasOp::Solve => {
             let asked = commands::norwegian(Op::Cas(CasOp::ComplexSolve));

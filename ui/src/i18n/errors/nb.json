@@ -69,6 +69,7 @@
   "error.token.or": "«eller»",
   "error.token.not": "«ikke»",
   "error.token.end": "slutten av uttrykket",
+  "error.cas.noMode": "Ingen verdi forekommer oftere enn de andre, så det er ikke noe typetall.",
   "error.cas.zeroOnInterval": "Funksjonen er null på et helt intervall (blant annet fra {from} til {to}), så nullpunktene kan ikke listes opp.",
   "error.cas.zeroEverywhere": "Uttrykket er null for alle verdier.",
   "error.cas.infinitelyManyPoints": "Det finnes uendelig mange punkter. Legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
