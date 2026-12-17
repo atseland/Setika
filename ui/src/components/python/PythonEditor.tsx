@@ -332,8 +332,8 @@ export default function PythonEditor(props: {
   const announce = (text: string) => props.onAnnounce(text);
   /** Hver fil har sin egen tilstand, med egen angrehistorikk og markør. */
   const states = new Map<string, EditorState>();
-  // oxlint-disable-next-line solid/reactivity -- startverdi; effekten som bytter dokument, holder den oppdatert
-  let shown = props.document.key;
+  // Startverdi; effekten som bytter dokument, holder den oppdatert.
+  let shown = untrack(() => props.document.key);
   let lastStatus: string | null = null;
 
   /** F1: hjelp for Python, med ordet ved markøren (eller det markerte) som søk. */
@@ -370,14 +370,15 @@ export default function PythonEditor(props: {
   };
 
   /** Det som avhenger av innstillingene og av om dokumentet er Python. */
+  // Valgene spores av effektene som kaller den (de leser de samme props i beregningen).
   function settings(python: boolean, label: string) {
-    return [
+    return untrack(() => [
       language.reconfigure(python ? python_() : []),
       completing.reconfigure(python ? completion({ ...props.completion }) : []),
       checking.reconfigure(python ? liveCheck(props.liveCheck, announce) : []),
       wrapping.reconfigure(props.wrap ? EditorView.lineWrapping : []),
       labelling.reconfigure(contentLabel(label)),
-    ];
+    ]);
   }
 
   const contentLabel = (label: string) =>

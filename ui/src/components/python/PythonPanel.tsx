@@ -14,6 +14,7 @@ import {
   For,
   onSettled,
   Show,
+  untrack,
 } from "solid-js";
 import { t } from "../../i18n";
 import { PythonRunner, type FigureData, type WrittenFile } from "../../python/runner";
@@ -119,7 +120,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   let rejectionNotice: (() => string) | undefined;
   /** Programmet slik det er lagret; teksten i editoren er nyere når eleven har skrevet. Før
    * programmet uten deloppgave er skrevet, vises et eksempel; et nytt program for en deloppgave er tomt. */
-  let mainCode = t("python.example");
+  let mainCode = untrack(() => t("python.example"));
   /** Teksten Rust sist har gitt oss eller tatt imot for programmet som vises; avviker Rust fra den,
    * er programmet endret utenfra (nytt navn på deloppgaven, angre) og editoren leses inn på nytt. */
   let known = "";
@@ -580,7 +581,8 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       subtasks()
         .groups.map((g) => g.letter)
         .join(","),
-    () => void syncFromEngine(),
+    // Tilstanden leses når synkroniseringen starter; effekten følger bare bokstavene over.
+    () => void untrack(syncFromEngine),
   );
 
   /** Lagre en binærfil gjennom Rust; en feil (navn, størrelse) leses opp i stedet for å forsvinne. */
