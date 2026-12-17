@@ -308,9 +308,7 @@ pub(crate) fn encode(
             Part::Object(id) => Expr::symbol(state.get(*id)?.name.clone()),
             Part::Index(i) => Expr::int(*i as i64 + 1),
             Part::Count(n) => Expr::int(i64::from(*n)),
-            Part::Number(v) if angle_slot(state, tag, &parts, i) => {
-                angle_literal(state.degrees, *v)?
-            }
+            Part::Number(v) if angle_slot(state, tag, &parts, i) => angle_literal(*v)?,
             Part::Number(v) => literal(*v)?,
             Part::Expr(e) => e.clone(),
         });
@@ -405,12 +403,9 @@ pub(crate) fn read_angle(degrees: bool, expr: &Expr) -> Result<f64, GeoError> {
     }
 }
 
-/// En vinkel `radians` skrevet slik [`read_angle`] leser den igjen: i gradmodus med `°`, så et
-/// bytte av vinkelenhet ikke flytter punktet (E114).
-pub(crate) fn angle_literal(degrees: bool, radians: f64) -> Result<Expr, GeoError> {
-    if !degrees {
-        return literal(radians);
-    }
+/// En vinkel `radians` skrevet med eksplisitt enhet, i begge modusene, så et senere bytte av
+/// vinkelenhet ikke flytter punktet (E114). Parseren har bare `°` som vinkelenhet.
+pub(crate) fn angle_literal(radians: f64) -> Result<Expr, GeoError> {
     let exact = radians.to_degrees();
     // Omregningen gir støy i siste siffer (`29.999999999999996` for 30°).
     let tidy = (exact * 1e9).round() / 1e9;
@@ -450,19 +445,27 @@ fn angle_of(state: &State, def: &Definition) -> Option<(&'static str, usize, f64
 /// den står med i raden. `state` har ennå den gamle enheten. Bare en vinkel skrevet uten enhet
 /// følger enheten (som `sin(30)`), og bare når raden står for punktet: den skrevne vinkelen lest i
 /// den gamle enheten er den punktet har. `None` ellers (E114).
-fn reread_angle(state: &State, def: &Definition, call: &Expr, degrees: bool) -> Option<Definition> {
+///
+/// Svaret er `None` når raden ikke står for punktet, ellers `Some` med den nye definisjonen, eller
+/// `Some(None)` når raden står for punktet, men vinkelen har enhet og blir stående.
+fn reread_angle(
+    state: &State,
+    def: &Definition,
+    call: &Expr,
+    degrees: bool,
+) -> Option<Option<Definition>> {
     let Expr::Call { name, args } = call else { return None };
     let (tag, slot, current) = angle_of(state, def)?;
     if tag_of(name)? != tag {
         return None;
     }
     let written = args.get(slot).filter(|_| args.len() == slot + 1)?;
-    if has_degree(written) {
-        return None;
-    }
     let before = read_angle(state.degrees, written).ok()?;
     if (before - current).abs() > 1e-9 * current.abs().max(1.0) {
         return None;
+    }
+    if has_degree(written) {
+        return Some(None);
     }
     let read = read_angle(degrees, written).ok()?;
     let mut def = def.clone();
@@ -473,7 +476,7 @@ fn reread_angle(state: &State, def: &Definition, call: &Expr, degrees: bool) -> 
         Definition::Inline(inline) => *inline = inline.with_argument(slot, written.clone()),
         _ => return None,
     }
-    Some(def)
+    Some(Some(def))
 }
 
 impl crate::Construction {
@@ -501,10 +504,12 @@ impl crate::Construction {
 }
 
 /// Les vinklene uten enhet i radene på nytt før et bytte til vinkelenheten `degrees`: radene
-/// står for punktene de definerer (E114). En rad uten navn (`PunktPå(c, 30)`) kan ikke knyttes til
-/// objektet sitt her og står.
+/// står for punktene de definerer (E114). Raden som står for et punkt, er den første med navnet
+/// der vinkelen gir punktet; en avvist omdefinering lenger ned (R-a) styrer det ikke. En rad uten
+/// navn (`PunktPå(c, 30)`) kan ikke knyttes til objektet sitt her og står.
 pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
     let rows = state.rows.clone();
+    let mut owned = std::collections::BTreeSet::new();
     for row in rows.iter() {
         let Ok(expr) = setika_expr::parse(&row.input) else { continue };
         let (name, call) = match &expr {
@@ -517,9 +522,16 @@ pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
             },
             _ => continue,
         };
+        if owned.contains(name) {
+            continue;
+        }
         let Ok(object) = state.by_name(name) else { continue };
         let id = object.id;
-        if let Some(def) = reread_angle(state, &object.definition, call, degrees)
+        let Some(reread) = reread_angle(state, &object.definition, call, degrees) else {
+            continue;
+        };
+        owned.insert(name.to_string());
+        if let Some(def) = reread
             && let Ok(object) = state.get_mut(id)
         {
             object.definition = def;
@@ -580,7 +592,7 @@ pub(crate) fn interpret(
     found
         .into_iter()
         .map(|definition| {
-            let definition = rewritten(&scratch, definition, &written)?;
+            let definition = rewritten(&scratch, definition, &written, name, args)?;
             // Foreldre og ringer sjekkes mot den ekte tilstanden.
             if matches!(definition, Definition::Inline(_)) {
                 analyze(state, &definition)?;
@@ -591,15 +603,19 @@ pub(crate) fn interpret(
 }
 
 /// Definisjonen med de skrevne argumentene satt inn igjen for de midlertidige objektene.
+/// `name(original)` er kommandoen slik eleven skrev den.
 fn rewritten(
     scratch: &State,
     definition: Definition,
     written: &BTreeMap<String, Expr>,
+    name: &str,
+    original: &[Expr],
 ) -> Result<Definition, GeoError> {
     if !definition.object_parents().into_iter().any(inline::is_temporary) {
         return Ok(definition);
     }
     let (tag, args) = encode(scratch, &definition)?;
+    let args = written_angle(tag, args, name, original);
     let mut used = false;
     let args: Vec<Expr> = args
         .into_iter()
@@ -652,7 +668,8 @@ fn resolve(
         let end = Expr::call(
             written_name("PointAtDistance")
                 .ok_or(GeoError::InvalidDefinition(msg!("geo.unknownTool")))?,
-            vec![from.clone(), length.clone(), Expr::int(0)],
+            // Retningen er vannrett i begge vinkelenhetene, skrevet slik verktøyet skriver den.
+            vec![from.clone(), length.clone(), angle_literal(0.0)?],
         );
         return resolve(
             scratch,
@@ -892,6 +909,21 @@ fn claims(owner: Owner, state: &State, name: &str, args: &[Expr]) -> bool {
 }
 
 /// Kan kallet også leses som et vanlig uttrykk (en målefunksjon eller en CAS-kommando)?
+/// Argumentene `encoded` til varianten `tag` med vinkelen slik eleven skrev den i `name(original)`:
+/// `encode` skriver vinkelen med `°`, men en vinkel uten enhet skal følge vinkelenheten og en
+/// vinkel med enhet skal beholde den (E114).
+fn written_angle(tag: &str, mut encoded: Vec<Expr>, name: &str, original: &[Expr]) -> Vec<Expr> {
+    let slot = match tag {
+        "PointOnObject" => 1,
+        "PointAtDistance" => 2,
+        _ => return encoded,
+    };
+    if tag_of(name) == Some(tag) && original.len() == slot + 1 && encoded.len() == slot + 1 {
+        encoded[slot] = original[slot].clone();
+    }
+    encoded
+}
+
 pub(crate) fn also_expression(state: &State, name: &str, args: &[Expr]) -> bool {
     expression::is_hook(name) || symbolic::takes_over(state, name, args)
 }
@@ -914,7 +946,7 @@ pub(crate) fn nested(
     }
     let definition = found.remove(0);
     let (tag, encoded) = encode(scratch, &definition)?;
-    let encoded = encoded
+    let encoded = written_angle(tag, encoded, name, args)
         .into_iter()
         .map(|a| match &a {
             Expr::Symbol(s) => written.get(s).cloned().unwrap_or(a),
@@ -1026,11 +1058,9 @@ pub(crate) fn inline_graph_command(
     let mut scratch = Cow::Borrowed(state);
     let mut written = BTreeMap::new();
     let found = graph_search(&mut scratch, name, args, &mut written)?;
-    Some(
-        found.and_then(|found| {
-            found.into_iter().map(|d| rewritten(&scratch, d, &written)).collect()
-        }),
-    )
+    Some(found.and_then(|found| {
+        found.into_iter().map(|d| rewritten(&scratch, d, &written, name, args)).collect()
+    }))
 }
 
 /// Hvor mange løsningsnumre som prøves når nummeret er utelatt. Et sted kan skjæres mange ganger.

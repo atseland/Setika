@@ -482,7 +482,8 @@ fn a_point_on_a_graph_moves_and_drives_a_locus() {
 }
 
 /// Draing med toleranse gir parameteren og ankeret så få desimaler at punktet står innenfor
-/// toleransen, så raden kan skrive dem (E111). Uten toleranse rundes ingenting av.
+/// toleransen, så raden kan skrive dem (E111). En vinkel rundes av i grader, som den skrives
+/// (E114). Uten toleranse rundes ingenting av.
 #[test]
 fn a_point_dragged_within_a_tolerance_gets_a_short_parameter() {
     let mut c = Construction::new();
@@ -490,7 +491,7 @@ fn a_point_dragged_within_a_tolerance_gets_a_short_parameter() {
     let p = add(&mut c, D::PointOnObject { object: circle, param: 0.5 });
     c.drag_point_within(p, 0.0, 2.0, 0.005).unwrap();
     assert!(
-        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param - 1.57).abs() < 1e-15)
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if (param - 90f64.to_radians()).abs() < 1e-15)
     );
     let at = c.get(p).unwrap().value.as_point().unwrap();
     assert!(at.x.hypot(at.y - 2.0) < 0.005, "{at:?}");

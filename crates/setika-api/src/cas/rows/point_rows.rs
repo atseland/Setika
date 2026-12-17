@@ -180,7 +180,7 @@ mod tests {
         drag(&mut s, "R", 6.0, 6.0);
         assert_eq!(inputs(&s)[..13], before[..13]);
         drag(&mut s, "A", 0.0, 2.0);
-        assert_eq!(inputs(&s)[1], "A := PunktPå(c, 1.57)");
+        assert_eq!(inputs(&s)[1], "A := PunktPå(c, 90°)");
         drag(&mut s, "C", 2.0, 4.0);
         assert_eq!(inputs(&s)[5], "C := PunktPå(f, 2)");
         drag(&mut s, "D", 0.0, 3.0);

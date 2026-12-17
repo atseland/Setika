@@ -113,11 +113,17 @@ fn the_command_form_writes_degrees_and_reads_back_the_same_point() {
     let opened = Construction::import_with(&records, rows, true).unwrap();
     near(at(&opened, opened.find("A").unwrap()), at(&c, a).x, at(&c, a).y);
     near(at(&opened, opened.find("D").unwrap()), at(&c, d).x, at(&c, d).y);
-    // I radianmodus står tallet uten enhet.
+    // I radianmodus skrives vinkelen også med `°` (parseren har ingen radianenhet), så et senere
+    // bytte ikke flytter punktet.
     let mut r = with_mode(false);
     input(&mut r, "c = Sirkel((0, 0), 2)");
     let a = input(&mut r, "A = PunktPå(c, 0.5)");
-    assert_eq!(to_text(&r.definition_expr(a).unwrap()), "A = PunktPå(c, 0.5)");
+    let written = to_text(&r.definition_expr(a).unwrap());
+    assert!(written.starts_with("A = PunktPå(c, 28.64") && written.ends_with("°)"), "{written}");
+    let mut again = with_mode(true);
+    input(&mut again, "c = Sirkel((0, 0), 2)");
+    let b = input(&mut again, &written);
+    near(at(&again, b), at(&r, a).x, at(&r, a).y);
 }
 
 /// Et bytte av vinkelenhet leser tall uten enhet i radene på nytt; `°` står fast.

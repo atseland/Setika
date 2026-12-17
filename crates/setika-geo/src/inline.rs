@@ -308,10 +308,6 @@ pub(crate) fn parameter(state: &State, def: &InlineDef) -> Option<f64> {
 /// Punktet på samme skrevne kurve med parameteren `t` slik den regnes (radianer for en vinkel),
 /// skrevet så den leses likt igjen: i gradmodus med `°` (E114).
 pub(crate) fn with_value(state: &State, def: &InlineDef, t: f64) -> Option<InlineDef> {
-    // I radianmodus skrives tallet som det er, og kurven trenger ikke bygges.
-    if !state.degrees {
-        return Some(def.with_parameter(literal(t).ok()?));
-    }
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     Some(def.with_parameter(parameter_expr(&scratch, object, t).ok()?))
@@ -328,11 +324,7 @@ pub(crate) fn angle_parameter(state: &State, def: &InlineDef) -> bool {
 
 /// Parameteren `t` til et punkt på `carrier`, skrevet slik tolkningen leser den igjen.
 fn parameter_expr(state: &State, carrier: ObjectId, t: f64) -> Result<Expr, GeoError> {
-    if command::angle_parameter(state, carrier) {
-        command::angle_literal(state.degrees, t)
-    } else {
-        literal(t)
-    }
+    if command::angle_parameter(state, carrier) { command::angle_literal(t) } else { literal(t) }
 }
 
 #[cfg(test)]

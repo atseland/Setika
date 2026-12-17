@@ -173,8 +173,8 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     let Ok(object) = state.get(id) else { return };
     let carrier = object.definition.object_parents().first().copied();
     let state_ref: &State = state;
-    // Radianer per skrevet enhet: π/180 for en vinkel i gradmodus.
-    let per_unit = |angle: bool| if angle && state_ref.degrees { 1f64.to_radians() } else { 1.0 };
+    // Radianer per skrevet enhet: π/180 for en vinkel, som skrives med `°` i begge modusene.
+    let per_unit = |angle: bool| if angle { 1f64.to_radians() } else { 1.0 };
     let (exact, unit, place): (Vec<f64>, f64, Place<'_>) = match (&object.definition, carrier) {
         (Definition::PointOnObject { param, .. }, Some(o)) => {
             let unit = per_unit(crate::command::angle_parameter(state_ref, o));

@@ -251,3 +251,26 @@ fn a_rejected_redefinition_does_not_steer_a_switch() {
     set_unit(&mut s, AngleUnit::Radians);
     near(at(&s, "A"), want);
 }
+
+/// R4: draing og verktøyet skriver vinkelen med `°` også i radianmodus, så et punkt eleven har
+/// plassert, står når enheten byttes. Både på en navngitt og på en skrevet sirkel.
+#[test]
+fn a_point_dragged_in_radians_stays_at_a_switch() {
+    let mut s = session(AngleUnit::Radians);
+    for text in ["c = Sirkel((0, 0), 2)", "A = PunktPå(c, 1)", "B = PunktPå(Sirkel((0, 0), 2), 1)"]
+    {
+        eval(&mut s, text);
+    }
+    for name in ["A", "B"] {
+        drag(&mut s, name, polar(2.0, 61.2345f64.to_radians()));
+    }
+    let rows = inputs(&s);
+    assert!(rows[1].starts_with("A = PunktPå(c, ") && rows[1].ends_with("°)"), "{rows:?}");
+    assert!(rows[2].ends_with("°)"), "{rows:?}");
+    let placed = (at(&s, "A"), at(&s, "B"));
+    for unit in [AngleUnit::Degrees, AngleUnit::Radians] {
+        set_unit(&mut s, unit);
+        near(at(&s, "A"), placed.0);
+        near(at(&s, "B"), placed.1);
+    }
+}
