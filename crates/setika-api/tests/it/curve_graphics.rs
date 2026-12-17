@@ -649,18 +649,20 @@ fn at(s: &Session, name: &str) -> setika_geo::Point2 {
 /// kurve settes med `PunktPå`, med punktverktøyet og dras langs kurven.
 #[test]
 fn punkt_on_a_path_is_a_point_on_it() {
-    for (curve, point) in [
-        ("c: x^2 + y^2 = 4", [2.0, 0.0]),
-        ("c := Sirkel((0, 0), 2)", [2.0, 0.0]),
-        ("c(x) := x^2 + 1", [0.0, 1.0]),
-        ("c: x^3 + y^3 = 6x*y", [0.0, 0.0]),
-        ("c: x^4 + y^4 = 16", [0.0, 2.0]),
+    // En implisitt kurve får et anker på kurven, også når den ikke har noe punkt med x = 0 (F4).
+    for (curve, written, point) in [
+        ("c: x^2 + y^2 = 4", "0", [2.0, 0.0]),
+        ("c := Sirkel((0, 0), 2)", "0", [2.0, 0.0]),
+        ("c(x) := x^2 + 1", "0", [0.0, 1.0]),
+        ("c: x^3 + y^3 = 6x*y", "0, 0", [0.0, 0.0]),
+        ("c: x^4 + y^4 = 16", "2, 0", [2.0, 0.0]),
+        ("c: (x - 3)^4 + y^4 = 1", "2, 0", [2.0, 0.0]),
     ] {
         let mut s = crate::common::ten_digits();
         put(&mut s, curve);
         let row = put(&mut s, "P := Punkt(c)");
         assert_eq!(code(&row), None, "{curve}: {row:?}");
-        assert_eq!(crate::common::inputs(&s)[1], "P := PunktPå(c, 0)", "{curve}");
+        assert_eq!(crate::common::inputs(&s)[1], format!("P := PunktPå(c, {written})"), "{curve}");
         let p = at(&s, "P");
         assert!((p.x - point[0]).hypot(p.y - point[1]) < 1e-9, "{curve}: {p:?}");
         assert!(

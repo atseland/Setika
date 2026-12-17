@@ -220,8 +220,16 @@ fn sync_where(
                     ObjectKind::Number | ObjectKind::Angle | ObjectKind::Text | ObjectKind::List
                 )
             {
+                let old = object.name.clone();
                 let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
-                let _ = c.rename(id, &name);
+                if c.rename(id, &name).is_ok() {
+                    // Radene som bruker navnet, følger, som når eleven gir nytt navn; raden selv
+                    // står uten navn.
+                    let own = rows[row - 1].input.clone();
+                    super::object_rows::rename_rows(c, rows, id, &old);
+                    rows[row - 1].input = own;
+                    walked = None;
+                }
             }
         } else {
             // Raden lager flere løsninger av samme kall (`Skjæring(c, l)` med to punkter): alle

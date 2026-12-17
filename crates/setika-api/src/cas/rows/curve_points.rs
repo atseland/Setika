@@ -13,7 +13,7 @@ use crate::CasMode;
 use crate::cas::engine;
 use setika_expr::Expr;
 use setika_expr::commands::{self, Op, Param, SpaceOp, VectorOp};
-use setika_geo::{Construction, Dimension, GeoError, ObjectId, SliderSpec};
+use setika_geo::{Construction, Dimension, GeoError, ObjectId, Point2, SliderSpec};
 use std::cell::RefCell;
 
 /// Bokstavene glideren velges blant. `e`, `i`, `x`, `y`, `z` og `t` betyr noe annet.
@@ -62,12 +62,15 @@ pub(crate) fn curve_point(
 }
 
 /// `Punkt(c)` for en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) blir
-/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)).
+/// `PunktPå(c, 0)`, som punktverktøyet lager, og kan dras langs banen (E21 (2)). På en implisitt
+/// kurve har eleven ikke oppgitt noen x, så raden får et anker på kurven, `PunktPå(c, x, y)`, med
+/// to desimaler når det holder (F4).
 fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<CurvePoint> {
     if c.dimension() == Dimension::Space {
         return None;
     }
-    let object = c.get(c.find(path)?)?;
+    let id = c.find(path)?;
+    let object = c.get(id)?;
     if !object.kind.is_path() {
         return None;
     }
@@ -75,10 +78,20 @@ fn path_point(c: &Construction, input: &str, call: &str, path: &str) -> Option<C
         tag: "PointOnObject",
         params: &[Param::Object, Param::Number],
     });
+    let anchor = if c.is_implicit_curve(id) {
+        // Finnes ikke noe punkt fra origo, står raden som skrevet.
+        let p = c.point_on_implicit(id, Point2::new(0.0, 0.0))?;
+        let round = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+        let short = Point2::new(round(p.x), round(p.y));
+        let p = if c.point_on_implicit(id, short).is_some() { short } else { p };
+        format!("{}, {}", p.x, p.y)
+    } else {
+        "0".to_owned()
+    };
     let start = input.rfind(call)?;
     let end = input.rfind(')')?;
     (start < end).then(|| CurvePoint {
-        input: format!("{}{point_on}({path}, 0){}", &input[..start], &input[end + 1..]),
+        input: format!("{}{point_on}({path}, {anchor}){}", &input[..start], &input[end + 1..]),
         slider: None,
     })
 }

@@ -677,6 +677,31 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
     assert_eq!(kinds(&s), ["Line3 g = Linje((1, 1, 1), [1, 1, 1])"]);
 }
 
+/// E104: får objektet et nytt navn når raden skrives om fra linje til punkt, følger radene som
+/// bruker navnet med, som når eleven gir nytt navn. Angre og gjør om tar begge med.
+#[test]
+fn rows_using_a_renamed_line_follow_the_new_name() {
+    let inputs = |s: &Session| s.cas_rows().iter().map(|r| r.input.clone()).collect::<Vec<_>>();
+    let names = |s: &Session| s.objects().iter().map(|o| o.text.clone()).collect::<Vec<_>>();
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
+    put_at(&mut s, 2, "B := f");
+    let line = (inputs(&s), names(&s));
+    assert_eq!(line.0, ["(1, 1) + t*[1, 1]", "B := f"]);
+    put_at(&mut s, 1, "(1, 1) + [1, 1]");
+    // Raden selv får ikke navn foran; raden under følger punktet.
+    let point = (inputs(&s), names(&s));
+    assert_eq!(point.0, ["(1, 1) + [1, 1]", "B := A"], "{:?}", point.1);
+    assert!(point.1.iter().any(|t| t.starts_with("A = ")), "{:?}", point.1);
+    assert!(s.undo());
+    assert_eq!((inputs(&s), names(&s)), line);
+    assert!(s.redo());
+    assert_eq!((inputs(&s), names(&s)), point);
+    // Tilbake til linja: navnet blir et linjenavn igjen, og raden under følger.
+    put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
+    assert_eq!(inputs(&s), ["(1, 1) + t*[1, 1]", "B := f"], "{:?}", names(&s));
+}
+
 /// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
 /// tangentene fra et punkt til en sirkel.
 #[test]

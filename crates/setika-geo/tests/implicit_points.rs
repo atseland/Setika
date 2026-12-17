@@ -106,3 +106,29 @@ fn a_point_on_an_implicit_curve_says_it_cannot_drive_a_locus() {
         other => panic!("{other:?}"),
     }
 }
+
+/// F1: Newton med en grov gradient stopper utenfor kurven (`y = 10⁻¹³`). Punktet godtas bare når
+/// det ligger på kurven; ellers letes det videre.
+#[test]
+fn a_point_on_a_steep_implicit_curve_lies_on_it() {
+    let mut c = Construction::new();
+    one(&mut c, "k: x^3 + 10^25 y^3 = 1");
+    let a = one(&mut c, "A = PunktPå(k, 0, 0)");
+    let at = point(&c, a);
+    let want = 1e-25_f64.cbrt();
+    assert!((at.y - want).abs() < 1e-6 * want && at.x.abs() < 1e-12, "{at:?}");
+    c.drag_point(a, 0.0, 0.0).unwrap();
+    let at = point(&c, a);
+    assert!((at.y - want).abs() < 1e-6 * want, "{at:?}");
+}
+
+/// F2: et punkt der kurven bare berører linja `x = 1` (`(1, 1/3)`), finnes også.
+#[test]
+fn a_touch_point_on_an_implicit_curve_is_found_at_x() {
+    let mut c = Construction::new();
+    one(&mut c, "k: x^4 + (y - 1/3)^2 = 1");
+    let a = one(&mut c, "A = PunktPå(k, 1)");
+    let at = point(&c, a);
+    assert_near(at.x, 1.0);
+    assert!((at.y - 1.0 / 3.0).abs() < 1e-9, "{at:?}");
+}
