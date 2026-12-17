@@ -349,3 +349,8 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 - F3 (vanlig bruk): ved omdøping etter E104 blir henvisninger i CAS-rader under ikke oppdatert.
 - F4 (vanlig bruk, regresjon): `Punkt(k)` på en forskjøvet implisitt kurve blir `PunktPå(k, 0)` og feiler. Main ga et punkt.
 - V3 endrer et tidligere agentvalg (godtatt av PL): `B := Punkt((k, 1))` med én vist glider kan dras, og med to viste står det i ro. Det gir bedre UX, fordi punktet følger glideren eleven ser.
+
+## 2026-12-17 10:49 PL: draing, mellomstatus
+- Sporet målte ved høy last (9–23): `ui_snapshot` gikk fra 71–100 ms til ca. 31 ms median, og en hel runde er ca. 40 ms. Årsakene [kode]: alle objekt-DTO-er ble bygget hvert bilde, navngivingen gikk lineært gjennom radene over, oppsettet ble gjort hvert bilde, og rader ble kopiert. JSON-sammenligningen sto for ca. 5 %.
+- rest2 er flettet, så hele `compute.rs` går til draing (PLs valg).
+- PLs valg: indeksen fra navn til radene som leser det, kan startes uten nytt svar fra PL hvis en hel runde fortsatt er over 33 ms ved lav last. Vilkårene er Dice mot full `rebuild` og `same_as_full` i debug, indirekte lesing (funksjon, glider, deloppgavemerke) i den tilfeldige testen, og at de billige grepene committes først.
