@@ -35,6 +35,7 @@ rettingen er sjekket der brukeren så feilen.
 | T7 | Større funksjon: klikk på en løsning eller verdi i et svar for å sette den inn ved markøren i inntastingsfeltet. I `≈ x = 0.101 ∨ x = 0.728` skal en kunne ta hele `x = 0.101`, bare `0.101`, eller hele svaret med begge løsningene. Brukerens idé: flere overlappende (nøstede) klikkbokser. | Appen, CAS-rad (svarlinjen) og inntastingsfeltet | Åpen, ønsket av brukeren. |
 | T8 | Ny kommando `Høyreside(<rad>, <n>)` som henter ut høyresiden av løsning nummer n fra en rad, for eksempel `Høyreside($3, 1)`. | Kommandoregisteret (`crates/setika-expr/src/commands.rs`) | [kode] Finnes ikke i `COMMANDS` (heller ikke `Venstreside`). Ønsket av brukeren. |
 | T9 | En rad med `f'(x)` lager en ny graf med navnet `g(x)`. Grafen skal hete `f'(x)` (eller `f'`), fordi omdøpingen forvirrer elevene. | Appen, CAS-rad og 2D-grafikk | Åpen. |
+| T10 | Gangetegnet skal vises som `\cdot` (·), ikke `*`, i inntastingsfeltet (`A * B` vises nå med stjerne). Etter Enter vises `A * B` som `AB` uten tegn; når begge er vektorer, skal gangetegnet (·) vises, så skalarproduktet er tydelig. | Appen, CAS-inntasting og svarvisningen | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
