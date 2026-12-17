@@ -16,12 +16,20 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `identities_on_the_domain_are_kept_without_other_roots`, `complex_solve_says_all_complex_numbers` (feilet før).
   Uendret etter brukerens valg om drøfting: når en rot finnes og betingelsene utelukker tilfellet
   (`sqrt(x)^2 = a x` gir `x = 0 når a ≠ 1`), står tilfellet ikke.
-- **E46 (N4)**, commit `552ef352`. `cas/rows/reading.rs::decimal_comma_in_solve`: blander leddene i
-  `Løs`/`NLøs`/`KLøs` likninger og uttrykk uten `=`, og teksten har komma mellom sifre, gir raden `decimalComma` med
-  forslaget (ikke `{}`). `Løs(3x = 1,5)` gir nå `decimalComma` i stedet for `cas.solveInterval`. Test:
-  `setika-api::it school::a_decimal_comma_in_solve_is_an_error_with_the_fix`.
-- **E92**, commit `cd89c5e0`. `cas/names.rs::object_value`: `latex_of` tolker med `c.parse` (dokumentets
-  kontekst), ikke kontekstløst. Test: `school::words_in_object_definitions_stay_whole_in_latex`.
+- **E90, nærliggende former**, commit `bcbc2821`. Identitetstilfellene følger forutsetningene: en
+  parameterforutsetning som utelukker verdien fjerner tilfellet, og krav på den ukjente (`x > 0`) går inn i
+  `on_domain`/`everywhere`. Med grenser (`-5 <= x <= 5`) legger `inequality/mod.rs::identity_in_window` til
+  tilfellet. Test: `case_answers::identities_respect_assumptions_and_bounds` (feilet før).
+  Uendret: `Løs(a x + b = 0, 0 <= x <= 3; x)` gir `cas.boundUndecided` som før.
+- **E46 (N4)**, commit `83797ef5` (erstatter `552ef352`). Sjekken ligger i tolkeren
+  (`setika-expr/src/decimal_comma.rs::mixed_solve`, kalt fra `parse_with`), så alle felt dekkes: blander leddene i
+  `Løs`/`KLøs`/`LøsODE` likninger og rene aritmetiske uttrykk, og teksten har komma mellom sifre, gir
+  `decimalComma` med forslaget (ikke `{}`). `Løs(3x = 1,5)` gir nå `decimalComma` i stedet for
+  `cas.solveInterval`. Tester: `setika-api::it school::a_decimal_comma_in_solve_is_an_error_with_the_fix`, enhetstest
+  i `decimal_comma.rs`.
+- **E92**, commit `cd89c5e0` og `83797ef5`. `cas/names.rs::object_value`: LaTeX lages fra definisjonsuttrykket
+  (`definition_expr`), ikke fra teksten tolket uten kontekst. Test:
+  `school::words_in_object_definitions_stay_whole_in_latex`.
 
 ## Pågår
 
@@ -31,4 +39,5 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 
 ## Neste handling
 
-- Punkt 4 i briefens rekkefølge.
+- Punkt 4: E45 (`Toppunkt` gir `{}`), E59 F6, E58 (2), E33 Arg i grader, E59 F4, så resten.
+- PL må vite: `setika-api/src/result.rs` og `a11y/speech.rs` er rørt (to linjer).
