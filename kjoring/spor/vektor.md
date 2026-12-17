@@ -32,6 +32,9 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
   - `Punkt(c)` i CAS for en bane i planet blir `PunktPå(c, 0)` (`curve_points.rs` `path_point`); retter også `Punkt(c)` for `c := Sirkel(…)` som 73fc6db0 ga feil for. Endrer et tidligere valg (B27-testen sa at `Punkt(f)` for en tallfunksjon ikke skrives om): et punkt på grafen er bedre enn en feil.
   - Tester `implicit_points` (4, i setika-geo), `graph_points` (to tester oppdatert: den implisitte kurven bærer nå punkt), `curve_graphics::punkt_on_a_path_is_a_point_on_it`, `curve_graphics::a_point_on_an_implicit_curve_in_cas_follows_the_curve`.
   - Gjenstår: ankeret i en verktøyrad skrives med 15 desimaler (`B := PunktPå(c, 0.500001490324748, 0.04169107002858445)`); avrundingen er `round_parameter` i `cas/rows/object_rows.rs` (eies av `ytelse`) og tar bare to argumenter. Bes om sammen med V1/V3.
+- E61 (6): commit `fe4ac69d`. `Vinkel` med regnede vektorer (`P(1, 2) - P(0, 0)` for `P(s, t)`, `(3, 1) - (0, 0)`, `2u`, `u + [1, 0]`) regnes eksakt (`vectors.rs` `written_vector` godtar regnestykker av skrevne vektorer, `reduced` regner dem komponentvis; `angles.rs` `with_written_vectors` setter inn navngitte vektorer også inne i regnestykker). Før: i gradmodus i rommet 1,237 (radianer) i stedet for 70,89°, i planet ekko. Test `vectors::angles_between_points_of_two_parameters` (feilet før: 1.237323155 mot 70.89339465). Rotårsaken lå ikke i `setika-cas/src/vector.rs` (romvinkelen der er riktig i radianer); gradomregningen kjente bare skrevne tallvektorer.
+  - Funn, ikke rettet: i radianmodus viser `Vinkel(u, [2, -1])` og `Vinkel(2u, [1, 0])` med `u := [1, 2]` ekko i raden, mens objektet α har riktig verdi (90°). Radvisningen er ikke min (ytelse). `Vinkel(u, v)` med to navn virker. [kode, gap_runner]
+  - I rommet lager `A := P(1, 2)` ikke noe objekt, og `Vinkel(A, B, C)` gir `geo.arguments`; tas med vektormotoren i 3D (E88).
 - E91 `ARCHITECTURE.md` «Søk på grafer»: grensen for smale topper er ført (PL godtok). `Ekstremalpunkt` finner toppen (`gap_runner`: (0.3, 1) for begge formene).
 
 ## Avtaler med PL
@@ -53,4 +56,4 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - Eksakt likning med rot alltid først: motoren gir opp (300 ms) på generelle tilfeller (fem punkter med rot mot `x^2 - 1`), og da manglet alle punkter uten utsnitt. Nå prøves den bare når flyttallene ikke fant noe.
 
 ## Neste
-E61 (6), resten av E88 (vektormotoren i 3D først), så E103 (fokus i CAS-feltet ved oppstart, lavest prioritet).
+Resten av E88 (vektormotoren i 3D først, med `A := P(1, 2)` i rommet fra E61), så E103 (fokus i CAS-feltet ved oppstart, lavest prioritet).
