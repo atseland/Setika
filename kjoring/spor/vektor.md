@@ -21,6 +21,14 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 
 - E91 `sample.rs`: ikke endret; begrunnelse til PL for stedfortrederen. Målt (800 px, 40 sentre per bredde, tapt = toppen mer enn 1 px for lav): `exp(-a(x-c)²)` taper 2/40 ved a=10⁵ (0,2 px bred), 22/40 ved 3·10⁵, 34/40 ved 10⁶; `1/(a(x-c)²+1)` 2, 6, 19 av 40. Ingen punktvis prøving kan se en gaussisk topp mellom to prøver (halene er 0 i flyttall). Prøvd og forkastet: (1) prøver på alle dybder fikser Lorentz-toppene til a=10⁶ men dobler evalueringene for tette kurver (`sin(20πx)` 9 601 → 19 201) og hjelper lite for gaussiske; (2) prøver dypere bare etter et funn: nesten ingen gevinst; (3) motorens ekstremalpunkter som faste prøver: `graph::extrema` huskes bare under én omregning (`answer::shared`), numeriske svar og trege feil huskes ikke, så hvert bilde kunne bruke 300 ms til over 1 s per graf.
 
+- E88 (delvis):
+  - V2 `c87f63c1`: `f(x) := x^2, x > 0`, `x := 3`, `f(x)` gir 9 (`run.rs` `own_call`: et bundet argument gir verdien for alle funksjoner). Test `curve_functions::a_bound_argument_gives_the_value_not_the_function` (feilet før).
+  - `e62b2581`: `Tangentvektor(r, B)` med et punkt uten parameter (`B := (1, 1)`, `A := P(2)`, `C := r(2)`, `(1, 1)`) gir `cas.tangentAtPoint` («trenger parameterverdien, ikke punktet …»). `symbolic/evaluator.rs` `tangent`. Test `curve_graphics::tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter`.
+  - `73fc6db0`: `Punkt(5)`, `Punkt(f)`, `Punkt(a)` gir `cas.pointNeedsVector`. `evaluator.rs` `call`. Test `curve_functions::punkt_without_a_vector_says_what_it_needs`.
+  - `eada6c83`, `903e245c`, `feb6959d`: `a(t) := v'(t)` for en kurvefunksjon er en kurve (`symbolic/kinds.rs` `computed_curve`, regnes bare ut når kroppen nevner en kurve). Før ble den ikke tegnet i det hele tatt. En konstant kurve sendes som to like punkter (`graph/curves.rs` `point_curve`) og tegnes som en prikk (`ui/src/canvas/render.ts`). Tester `curve_functions::the_derivative_of_a_curve_function_is_drawn`, `space::the_derivative_of_a_space_curve_is_a_space_curve`. I rommet trengs én linje i `sync.rs` `may_draw` (eies av `ytelse`, bedt om via PL): `|| c.curve_function_size(&expr) == Some(3)`.
+  - Ikke gjort ennå: `A + 2*[1, 1, 1]` i rommet (vektormotoren `vectors.rs` `lower` er bare 2D); `A := r(2)`, felles `a` (V1, V3, venter på `ytelse`); grenser på glideren; `Tangentvektor(r, a)` på en annen rad; sletting og omskriving av punktraden; punktverktøyet på `Kurve(…)` uten navn (`session/tools.rs`, ikke min).
+- E91 `ARCHITECTURE.md` «Søk på grafer»: grensen for smale topper er ført (PL godtok). `Ekstremalpunkt` finner toppen (`gap_runner`: (0.3, 1) for begge formene).
+
 ## Avtaler med PL
 - V4 (E21 (2)): `construction/drag.rs` og `construction/state.rs` er mine fra 07:4x. Resten av `construction/` er `ytelse`s.
 - V2: smal endring i `cas/rows/run.rs` (`own_call`-linja) pluss test; ikke noe annet i fila.
@@ -40,4 +48,4 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - Eksakt likning med rot alltid først: motoren gir opp (300 ms) på generelle tilfeller (fem punkter med rot mot `x^2 - 1`), og da manglet alle punkter uten utsnitt. Nå prøves den bare når flyttallene ikke fant noe.
 
 ## Neste
-E91 `sample.rs` (smal topp), så E88 (V2 nå, V1/V3 etter at `ytelse` er flettet), E21 (2), E61 (6).
+E21 (2), E61 (6), resten av E88.
