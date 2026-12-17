@@ -4,7 +4,8 @@
 //!
 //! Et objekt bygges på nytt når det selv eller noe det bygger på (`parents`, i flere ledd) er
 //! endret, når det leser celler i regnearket, når fargen regnes ut (fargeregelen leser objekter
-//! som ikke er foreldre) og når det venter på et symbolsk svar. Alle bygges på
+//! som ikke er foreldre), når det venter på et symbolsk svar, og når det leter i søkeutsnittet og
+//! utsnittet er et annet. Alle bygges på
 //! nytt når et objekt er kommet til eller borte (et navn kan bety noe annet), og når valgene
 //! visningen skrives etter er andre ([`Key`]). Debug-bygg sammenligner hvert husket objekt
 //! med et nybygget ([`same_as_built`]), så e2e og testene fanger det som ikke er dekket.
@@ -37,6 +38,8 @@ pub(crate) struct ObjectDtos {
     key: Option<(Key, Display)>,
     seen: HashMap<ObjectId, GeoObject>,
     built: HashMap<ObjectId, Arc<ObjectDto>>,
+    /// Søkeutsnittet ([`Construction::search_view`]) sist.
+    view: Option<(f64, f64)>,
     /// Ganger et objekt er bygget på nytt i siste henting; testene ser at det huskede brukes.
     #[cfg(test)]
     pub rebuilt: usize,
@@ -57,6 +60,8 @@ impl ObjectDtos {
             self.key = Some((key, display.clone()));
         }
         let changed = changed.unwrap_or_default();
+        // Et nytt søkeutsnitt kan gi et annet søkt intervall (`searched`) med samme verdi.
+        let new_view = std::mem::replace(&mut self.view, c.search_view()) != self.view;
         #[cfg(test)]
         {
             self.rebuilt = 0;
@@ -70,6 +75,7 @@ impl ObjectDtos {
             let fresh = changed.contains(&o.id)
                 || reads_cells(o)
                 || c.is_pending(o.id)
+                || (new_view && searches(o))
                 // Fargeregelen leser objekter som ikke står blant foreldrene.
                 || o.style.look.color_rule.is_some();
             let dto = match self.built.remove(&o.id) {
@@ -107,4 +113,17 @@ fn same_as_built(
     let json = |d: &ObjectDto| serde_json::to_string(d).unwrap_or_default();
     let fresh = crate::object::dto_with(c, o, cas, display);
     assert_eq!(json(dto), json(&fresh), "husket objekt {} er ikke det samme som nybygget", o.name);
+}
+
+/// Kan objektet lete i søkeutsnittet? Bare punkter på grafer (som `uses_view` i setika-geo, uten
+/// å se på intervallet) og innebygde definisjoner gjør det.
+fn searches(o: &GeoObject) -> bool {
+    use setika_geo::Definition as Built;
+    matches!(
+        o.definition,
+        Built::Root { .. }
+            | Built::Extremum { .. }
+            | Built::GraphIntersection { .. }
+            | Built::Inline(_)
+    )
 }
