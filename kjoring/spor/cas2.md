@@ -117,6 +117,21 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `space_shapes::a_parameter_line_in_the_plane_is_a_line`. Med navngitte punkt og vektor vises
   `m = Linje(B, B + u)`.
 
+- **E61 (9)**, commit `b4d96564` og `sync_rewritten`-commiten: en rad med en automatisk navngitt linje skrevet om til
+  en punktsum (`(1, 1, 1) + [1, 1, 1]`) tar linjen bort (`cas/rows/sync.rs::sync_rewritten`). Bare raden som
+  skrives om; en rad med feil, en rad som trenger glidere og en rad på feil flate beholder objektet som før.
+  Bygger andre rader på linjen, blir den stående skjult (`withdraw`). Én linje i `session/rows.rs` (ikke cas2 sin):
+  `write_row` kaller `sync_rewritten`. Test `space_shapes::a_line_row_rewritten_to_a_point_sum_drops_the_line`.
+- **E21 (2), tangent**, commit `54e07873`: `Tangent(P, c)` for en kurve gitt ved en likning i x og y bruker
+  gradienten (`run.rs::implicit_tangent`); nye koder `cas.tangentOffCurve`, `cas.tangentSingular`. Navngitte
+  sirkler gir nå eksakt svar i et punkt på sirkelen. Test `missing_commands::tangents_to_implicit_curves`.
+- **E21 (3)**, commit `74feaf0a`: `Tangent(P, f)` fra et punkt utenfor grafen gir tangentene gjennom punktet
+  (`run.rs::tangents_through`), `Tangent(P, f, n)` tangent nr. n (registeret: 2 til 3 argumenter). Geometrien deler
+  dem i én linje hver (`symbolic::numbered_tangents`, `input/entry.rs`), også fra tangentverktøyet. Nye koder
+  `cas.tangentsFromPoint`, `cas.noTangentFromPoint`, `cas.tangentNumber`; `cas.tangentOffGraph` er fjernet. Tester
+  `missing_commands::tangents_through_a_point_off_the_graph`, `space_shapes::tangents_through_a_point_are_one_line_each`,
+  `graph_points::tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing`; eldre tester justert.
+
 ## Utelatt (med grunn)
 
 - E58 (4): hintet ligger i `setika-api/src/commands_help/complete.rs` og `registry/algebra.rs` (ikke cas2 sine).
@@ -125,19 +140,27 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
 - E59 F6: utsatt, se Neste handling.
 - E63 (1)–(5), (7), E62 (3), (4), (7), E64 (3), (5), (7), E20a, E20b: står i `LIMITATIONS.md` eller er bevisste valg.
 - E61 (5): dekkes av `parse.spacedProduct` med forslag. E61 (10): `Løs(Avstand(...) = 2; a)` gir eksakt svar.
-  E61 (11): `r(t) := …` er en punktfunksjon etter design. E61 (7): gjelder den ekte appen, ikke sjekket.
+  E61 (11): `r(t) := …` er en punktfunksjon etter design.
+- E21 (2), punkt på en implisitt kurve: ikke bygget. `PunktPå(c, 1)` gir `geo.arguments`, `P := Punkt(c)` vist gir
+  `geo.vectorRequired` (også for en sirkel `k` skrevet som likning). `Definition::PointOnObject` lagrer én parameter
+  (`f64`); en implisitt kurve har flere grener og ingen naturlig parameter. Det krever en ny definisjon (startpunkt
+  og Newton langs gradienten, endret filformat) eller sampling som et sted (avhenger av utsnittet), og draing i UI.
+  Lagt fram for PL som et valg. `docs/ARCHITECTURE.md` (ikke cas2 sin) sier fortsatt at tangent fra et punkt
+  utenfor grafen ikke finnes. [kode]
+- E61 (7)/(8): en navngitt parameterlinje vises `m = Linje(B, B + u)` i planet og `l = Linje((1, 2, 3), [1, 1, 1])`
+  i rommet, ikke slik den ble skrevet. Den automatisk navngitte vises som skrevet. Ikke rettet.
 - `x/sin(x)` og `ln(cos(x))` gir `cas.asymptotePeriodic` (blandede familier).
 
 ## Pågår
 
-- E61 (9), E21 (2)/(3), E51, B33, punkt 9.
+- E51, B33, punkt 9, så docs, merge og sluttsjekk.
 
 ## Forkastet
 
 ## Neste handling
 
-- ui-sporet melder (2026-12-17): `InputError.tsx` godtar `parse.spacedProduct` for rett-knappen i commit `3b87946a` på
-  `t3/ui-accessibility-graphics-fixes`; virker når begge grenene er flettet.
-
-- Punkt 4, resten: E55 K2/K5/K6/O11, E58 (4)/(8), E63, E64, E62, E20a, E20b. E59 F6 er utsatt: verdien er riktig avrundet
-  til appens sifre (10), men ligger under √2; retting krever at visningen kjenner definisjonsmengden.
+- E51, B33, punkt 9 (E85 (3), E40 (1), (2), (7), E38 (23)).
+- Ved slutt: `docs/inntasting.md` for de nye oppførslene, doc-tester, `cargo check --workspace`, `pnpm -C ui build`,
+  `pnpm -C ui affected` og e2e-filene, `git merge main`, `cargo clean`, rapport til PL.
+- E59 F6 er utsatt: verdien er riktig avrundet til appens sifre (10), men ligger under √2; retting krever at visningen
+  kjenner definisjonsmengden.
