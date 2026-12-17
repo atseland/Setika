@@ -152,3 +152,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   punktkoordinater); nye E91 (sampling under 0,5 px, `pan` i 3D) og E92 (`display_latex` viser ord som bokstaver).
   E92 til `cas2`, E34 rest og E91 til `vektor`. Kontroll etter fletting: nextest workspace 2575/2575, doc-tester,
   contract, clippy, ui build grønne.
+- **03:40 PL:** full e2e (milepæl, `# godkjent-av-bruker`) på 957eb933: 674/682 ok, 0 feil, 8 hoppet over. G3 bestått
+  (193 s), `main` pushet til origin (34eba951). Worktreene fra bølge 1 fjernet med `rydd-worktrees.sh --nå`; 73 GB ledig.
+  Bølge 2 startet: `cas2`, `fil`, `ui` (Opus 5.5 medium, worktree). Eierskap i `plan.md`. PLs valg: E51 og B33 flyttet
+  fra `ui` til `cas2` (koden ligger i `setika-api/src/cas/`); en radglider kan ikke være inngang i et eget verktøy
+  (egne verktøy er av); `fil` får bruke hermes-skriptet for E73; `KLøs` med bare tall viser ℝ i stedet for ℂ lagt til `cas2`.
+  Barnetråder: cas2 `…24ebb053…`, fil `…49262697…`, ui `…722c10e4…`.
