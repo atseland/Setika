@@ -12,7 +12,7 @@ fn input(c: &mut Construction, text: &str) -> ObjectId {
 }
 
 fn at(c: &Construction, id: ObjectId) -> Point2 {
-    c.value(id).and_then(|v| v.as_point()).expect("punkt")
+    c.value(id).and_then(setika_geo::GeoValue::as_point).expect("punkt")
 }
 
 fn near(p: Point2, x: f64, y: f64) {
