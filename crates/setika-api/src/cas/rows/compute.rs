@@ -14,7 +14,10 @@ use super::groups::Groups;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
 use super::measure::{bare_r_squared, distribution_lines};
 use super::parse::{edit_latex, input_latex, parse_row_read};
-use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
+use super::reading::{
+    Statement, decimal_comma_in_solve, is_check, refusal, statement_of, unasked_name,
+    unknown_function,
+};
 use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
@@ -287,6 +290,7 @@ pub(super) fn pass(
                         let own = passed.as_ref().map(|(name, ..)| name.as_str());
                         unknown_command(&expr, &locals, own)
                             .or_else(|| unknown_function(&expr, c, &locals))
+                            .or_else(|| decimal_comma_in_solve(&expr, &saved.input))
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
@@ -625,7 +629,8 @@ pub(super) fn pass(
             .is_none_or(|error| {
                 matches!(
                     error.code.as_str(),
-                    "cas.pointProduct"
+                    "decimalComma"
+                        | "cas.pointProduct"
                         | "cas.pointSum"
                         | "cas.notPoint"
                         | "cas.pointOperation"

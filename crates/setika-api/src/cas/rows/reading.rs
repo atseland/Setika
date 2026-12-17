@@ -10,7 +10,7 @@ use crate::{CasMode, CasReading, InterpretationDto};
 use setika_doc::Interpretation;
 use setika_expr::Message;
 use setika_expr::TopEquality;
-use setika_expr::commands;
+use setika_expr::commands::{self, CasOp, Op, Owner};
 use setika_expr::msg;
 use setika_expr::{Expr, is_builtin_function};
 use setika_geo::{Construction, Dimension, ObjectKind};
@@ -365,4 +365,35 @@ pub(super) fn unasked_name<'a>(
         },
         _ => None,
     }
+}
+
+/// E46 (N4): `Løs(2,5x = 10; x)` leses som likningssettet `{2, 5x = 10}`, og `2 = 0` gir `{}` som
+/// ser ut som et svar. Blander likningene i `Løs` likninger med uttrykk uten `=`, og har teksten et
+/// komma mellom sifre, er kommaet ment som desimaltegn: raden regnes ikke ut, men får feilen med
+/// punktum (og forslaget som retter den).
+pub(super) fn decimal_comma_in_solve(expr: &Expr, input: &str) -> Option<Message> {
+    fn mixed(e: &Expr) -> bool {
+        let solve = matches!(e, Expr::Call { name, .. }
+            if commands::find_any_case(Owner::Cas, name)
+                .is_some_and(|c| matches!(c.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve))));
+        if solve && let Expr::Call { args, .. } = e {
+            // Leddene før semikolonet (`Løs(2, 5x = 10; x)`), eller en liste først.
+            let items: Vec<&Expr> = match args.first() {
+                Some(Expr::List(items)) => items.iter().collect(),
+                _ => args
+                    .iter()
+                    .take_while(|a| !matches!(a, Expr::Call { name, .. } if name == ";"))
+                    .collect(),
+            };
+            let stated = |i: &&Expr| matches!(i, Expr::Equation { .. } | Expr::Relation { .. });
+            if items.iter().any(stated) && !items.iter().all(stated) {
+                return true;
+            }
+        }
+        e.children().into_iter().any(mixed)
+    }
+    if !mixed(expr) {
+        return None;
+    }
+    setika_expr::find_decimal_comma(input).map(|comma| comma.message())
 }
