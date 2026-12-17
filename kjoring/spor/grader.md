@@ -69,6 +69,11 @@ Hvert funn har en test i `crates/setika-api/tests/it/point_on_angle.rs` som feil
 - Fire tester endret forventning fra radiantall til `°` (graph_points, cas_tool_rows, point_rows,
   geo point_on_angle).
 
+- Sjekker etter rettingsrunden, på 2660ddac (main flettet inn): fmt, clippy `-D warnings` ren,
+  nextest setika-geo + setika-api 1928/1928, doc-tester ok, `cargo check --workspace
+  --all-targets` ok, `e2e:files` (de 7 fra `affected`) 98/98, `smoke` 11/11, `e2e:app` 45/45.
+  gap_runner: `PunktPå(c, 30)` i gradmodus gir (1,732050808, 1).
+
 ## Bevisst utelatt / åpent
 - En rad uten navn (`PunktPå(c, 30)`) leses ikke på nytt ved modusbytte. Årsak: `follow_angle_unit`
   i setika-geo knytter rad og objekt bare med navnet (`TextRow` har ingen objekt-id). Raden og
@@ -80,4 +85,4 @@ Hvert funn har en test i `crates/setika-api/tests/it/point_on_angle.rs` som feil
   raden og punktet er uenige etter draing, i begge vinkelenheter.
 
 ## Neste
-Ferdig; venter på PL (review og fletting).
+Rettingsrunden er ferdig; venter på PL (kontroll og fletting).
