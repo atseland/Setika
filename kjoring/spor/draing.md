@@ -76,9 +76,9 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   tre `stor`-runder feiler på ventegrensen.
 
 ## Pågår
-- Venter på PL: tegnelista (utenfor sporet) gjør at synlig steg i stor fil er ca. 230 ms i
-  grensesnittet, selv om motoren er under 50 ms. PL avgjør eier og om E10 kan fjernes. `cargo clean`
-  venter til svaret.
+- Venter på rettebrief fra PL etter Astra-reviewen. PL (svar på sluttrapporten): motormålet for E10 er
+  nådd; tegnelista røres ikke (PLs valg); synlig steg i stor fil og `a11y_speech` føres som nye
+  punkter i gjenstar av PL. `cargo clean` er kjørt (12,4 GiB); release bygges på nytt ved behov.
 
 ## Forkastet
 - Bytte `Definitions` (BTreeMap) til et persistent kart: typen går gjennom mange funksjoner i
