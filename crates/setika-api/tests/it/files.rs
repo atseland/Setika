@@ -749,3 +749,36 @@ fn a_backup_opened_normally_does_not_pass_its_path_on_when_saved() {
     let saved = setika_doc::load(&shared).unwrap();
     assert!(!saved.metadata.unknown.contains_key("recoveredFrom"));
 }
+
+// E36 (1): Ctrl+S uten endring skal ikke skrive fila på nytt eller gi den ny `metadata.modified`.
+#[test]
+fn saving_without_changes_leaves_the_file_as_it_was() {
+    let dir = TempDir::new();
+    let path = dir.join("uendret.setika");
+    let mut host = Host::new(None);
+    input(&mut host, "a := 2");
+    host.save_to(path.clone()).unwrap();
+    let first = fs::read(&path).unwrap();
+    let written = fs::metadata(&path).unwrap().modified().unwrap();
+
+    std::thread::sleep(Duration::from_millis(20));
+    host.save_to(path.clone()).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), first, "samme innhold gir samme bytes");
+    assert_eq!(
+        fs::metadata(&path).unwrap().modified().unwrap(),
+        written,
+        "fila ble skrevet på nytt"
+    );
+
+    // Åpnet og lagret uten endring: heller ikke da.
+    let mut other = Host::new(None);
+    other.open(path.clone()).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    other.save_to(path.clone()).unwrap();
+    assert_eq!(fs::read(&path).unwrap(), first);
+
+    // En endring gir ny fil.
+    input(&mut other, "b := 3");
+    other.save_to(path.clone()).unwrap();
+    assert_ne!(fs::read(&path).unwrap(), first);
+}

@@ -72,7 +72,8 @@ Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på
   nettleserens lagringsdialog med navnet motoren foreslår, og siden skriver selv til filen eleven
   velger (`saveToFile` i `ui/src/web/engine.ts`). Motoren lagrer under filens navn (`save_name` i
   `call_file`), så det blir dokumentets navn og tittel. Senere Lagre og Ctrl+S skriver til samme fil
-  uten dialog (også uten endringer: dirty-flagget dekker ikke alt som lagres, se E36 (1) i `gjenstar.md`). Lagre som og «Lagre som kopi …» spør på nytt, og dialogen starter i
+  uten dialog. Uten endringer skrives samme bytes som sist, med samme `metadata.modified` (`write_to` i
+  `storage/host.rs`); på desktop hoppes skrivingen da helt over når filen på disken er lik. Lagre som og «Lagre som kopi …» spør på nytt, og dialogen starter i
   mappen filen dokumentet hører til ligger i (`startIn`; `id` utelates da, så den ikke går foran; forslag fra
   implementereren, ikke prøvd i en ekte nettleser). Åpne bruker `showOpenFilePicker`, og
   Ctrl+S skriver tilbake til den filen; nettleseren spør da først om lov til å skrive. Ny glemmer

@@ -28,6 +28,22 @@ fn remove_stale_temp_files_beside(path: &Path) {
     }
 }
 
+/// Ligger nøyaktig `bytes` i fila `path`? Alltid nei i nettleseren, der lagring er en nedlasting
+/// som må skje hver gang.
+fn on_disk(path: &Path, bytes: &[u8]) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (path, bytes);
+        false
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        // Bare en fil av samme størrelse leses.
+        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == bytes.len() as u64)
+            && std::fs::read(path).is_ok_and(|disk| disk == bytes)
+    }
+}
+
 /// En økt med appens datamappe. Uten datamappe huskes ingenting mellom kjøringene.
 pub struct Host {
     /// Oppgaven som er valgt. Alle kommandoene virker på den; se [`crate::assignments::tasks`].
@@ -63,6 +79,9 @@ pub struct Host {
     pub(crate) exam_enabled: bool,
     /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
     pub(crate) sent: crate::snapshot::Sent,
+    /// Fila [`Host::write_to`] sist skrev, og et avtrykk av bytene, så Lagre uten endringer gir
+    /// samme fil med samme tidsstempel også der fila ikke kan leses tilbake (webappen).
+    written: Option<(PathBuf, u64)>,
 }
 
 impl Host {
@@ -122,6 +141,7 @@ impl Host {
             suspect: None,
             comma_csv: None,
             sent: Default::default(),
+            written: None,
         };
         // Etter at eksamen er tatt opp igjen, så fritekst holdes utenfor.
         host.apply_defaults();
@@ -346,6 +366,11 @@ impl Host {
     }
 
     /// Skriv alle oppgavene til `path`. Kan noe ikke åpnes igjen, blir den gamle fila stående.
+    ///
+    /// Er innholdet det samme som sist det ble lagret (eller åpnet), beholder dokumentet tidspunktet
+    /// `metadata.modified`, og ligger nøyaktig de bytene alt i fila, skrives den ikke på nytt
+    /// (E36 (1)). Hele dokumentet sammenlignes, så også det `dirty` ikke dekker (spor, visning)
+    /// lagres når det er endret.
     fn write_to(&mut self, path: &Path) -> Result<(), Message> {
         self.session.end_gesture();
         for (_, session) in self.sessions() {
@@ -357,7 +382,27 @@ impl Host {
         if let Some(stem) = path.file_stem() {
             out.metadata.title = stem.to_string_lossy().into_owned();
         }
-        setika_doc::save(&out, path).map_err(Reason::reason)?;
+        let now = out.metadata.modified;
+        out.metadata.modified = self.tasks.metadata.modified;
+        let unchanged = setika_doc::to_bytes(&out).map_err(Reason::reason)?;
+        let fingerprint = |bytes: &[u8]| {
+            use std::hash::{DefaultHasher, Hasher};
+            let mut hasher = DefaultHasher::new();
+            hasher.write(bytes);
+            hasher.finish()
+        };
+        let written_before =
+            self.written.as_ref() == Some(&(path.to_owned(), fingerprint(&unchanged)));
+        let bytes = if written_before || on_disk(path, &unchanged) {
+            unchanged
+        } else {
+            out.metadata.modified = now;
+            setika_doc::to_bytes(&out).map_err(Reason::reason)?
+        };
+        if !on_disk(path, &bytes) {
+            setika_doc::write_atomic(path, &bytes).map_err(Reason::reason)?;
+        }
+        self.written = Some((path.to_owned(), fingerprint(&bytes)));
         self.tasks.metadata = out.metadata;
         self.kept_in(path);
         remove_stale_temp_files_beside(path);
