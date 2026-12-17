@@ -212,9 +212,9 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     assert.match(await first.textContent(), /^Midtpunkt\(/);
     const box = await first.boundingBox();
     assert.ok(box && box.height < 48, `én linje, ${box?.height}px`);
-    // Infoknappen er ikke en tabulatorstopp og er skjult for skjermleseren.
+    // Infoknappen er ingen tabulatorstopp og er skjult for skjermleseren.
     const info = first.locator(".completion-info");
-    assert.equal(await info.getAttribute("tabindex"), "-1");
+    assert.equal(await info.evaluate((e) => e.tabIndex), -1);
     assert.equal(await info.getAttribute("aria-hidden"), "true");
 
     // F1 med listen framme åpner hjelpen for det valgte forslaget, ikke for teksten i feltet.

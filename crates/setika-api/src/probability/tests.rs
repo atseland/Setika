@@ -313,6 +313,22 @@ fn the_p_value_never_contradicts_the_conclusion() {
     assert_eq!(test("52").p_value_text, "0.023");
 }
 
+/// D331: testens tall følger dokumentets avrunding (tre desimaler) også når panelet kaller
+/// testen direkte, uten at kalleren har satt avrundingen.
+#[test]
+fn the_test_numbers_follow_the_documents_rounding() {
+    let session = Session::new();
+    let settings: TestSettings = serde_json::from_value(json!({
+        "kind": "tMean",
+        "fields": { "mean": "52", "s": "sqrt(10)", "n": "10", "mu0": "50" },
+        "alternative": "two",
+    }))
+    .unwrap();
+    let r = session.hypothesis_test(&settings).result.unwrap();
+    assert_eq!(r.interval.unwrap().text, "[49.738, 54.262]");
+    assert_eq!(r.statistic_text, "2");
+}
+
 #[test]
 fn the_left_interval_comes_with_its_command() {
     let session = Session::new();

@@ -452,12 +452,11 @@ export default function CompletionLayer() {
               >
                 <code class="completion-label">{suggestion.label}</code>
                 <Show when={documented(suggestion)}>
-                  {/* Musens vei til hjelpen; tastaturet bruker F1 (står under listen). Knappen er
-                      skjult for skjermleseren, som får F1 fra hjelpeteksten. */}
-                  <button
-                    type="button"
+                  {/* Musens vei til hjelpen; tastaturet bruker F1 (står under listen). Ikke en knapp:
+                      en knapp inne i et valg i listen er et nestet kontrollelement (axe), og
+                      skjermleseren får F1 fra hjelpeteksten. */}
+                  <span
                     class="completion-info"
-                    tabindex="-1"
                     aria-hidden="true"
                     title={t("complete.about", { name: suggestion.id })}
                     onClick={(event) => {
@@ -466,7 +465,7 @@ export default function CompletionLayer() {
                     }}
                   >
                     <Icon name="info" />
-                  </button>
+                  </span>
                 </Show>
               </li>
             )}

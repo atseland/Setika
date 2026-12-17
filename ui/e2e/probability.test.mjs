@@ -85,7 +85,8 @@ describe("Sannsynlighet", () => {
     for (const [language, expected] of Object.entries(names)) {
       await t.language(language);
       await t.idle();
-      await picker().click();
+      // Panelets navn følger språket; velgeren har samme id på alle.
+      await t.page.locator("#probability-distribution").click();
       const items = t.page.getByRole("menu").getByRole("menuitemradio");
       assert.deepEqual(
         (await items.allInnerTexts()).map((text) => text.replace("✓", "").trim()),

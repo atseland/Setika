@@ -472,6 +472,8 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
 impl Session {
     /// Utfør testen i skjemaet. Endrer ingenting.
     pub fn hypothesis_test(&self, settings: &TestSettings) -> TestReply {
+        // Tallene følger dokumentets avrunding, som resten av panelet (D331).
+        let _format = self.format_scope();
         match run(self.construction(), settings) {
             Ok(result) => TestReply { error: None, result: Some(result) },
             Err(error) => TestReply { error: Some(error), result: None },
