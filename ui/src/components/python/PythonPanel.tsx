@@ -281,7 +281,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     // En ny liste per kjøring: lagringen av forrige kjøring kan fortsatt gå.
     made = [];
     const images = made;
-    // Koden som kjører, skal være lagret før utskriften den gir.
+    // Koden som kjører, skal være lagret før utskriften den gir. Eksempelet som vises før eleven
+    // har skrevet noe, finnes ikke i dokumentet ennå; uten dette hadde kjøringen ikke noe program å
+    // høre til, og utskriften ble kastet med «programmet er borte» (T26).
+    if (pendingCode === null && code !== "" && code !== known) pendingCode = code;
     flushSaves();
     // Programmet kjøringen hører til, også om deloppgaven får nytt navn mens den går (E60).
     const runProgram = programAt(runLetter).catch(() => null);
