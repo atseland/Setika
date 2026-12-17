@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use setika_api::Message;
 use setika_api::rpc::{FileChooser, call, call_file};
 use setika_api::{Host, InputResult, Language};
-use setika_doc::{Document, ObjectRecord};
+use setika_doc::{Document, FormatVersion, ObjectRecord};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
@@ -223,7 +223,7 @@ fn a_file_with_both_surfaces_opens_and_shows_each_on_its_own() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 3 },
+            "format": FormatVersion::CURRENT,
             "metadata": { "title": "to flater", "created": 1, "modified": 1 },
             "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": "2",
@@ -578,7 +578,7 @@ fn the_deepest_stored_expressions_can_be_opened_and_shown() {
     let path = document_file(
         &dir,
         &json!({
-            "format": { "major": 3 },
+            "format": FormatVersion::CURRENT,
             "tasks": [{ "plane": { "objects": [
                 { "name": "a", "kind": "Number", "definition": nested, "style": {} },
                 { "name": "f", "kind": "Function", "definition": format!("f(x) = {powers}"),
@@ -635,7 +635,7 @@ fn many_objects_sharing_a_command_name_are_refused_quickly() {
     let objects = vec![object; 20_000];
     let path = document_file(
         &dir,
-        &json!({ "format": { "major": 3 }, "tasks": [{ "plane": { "objects": objects } }] }),
+        &json!({ "format": FormatVersion::CURRENT, "tasks": [{ "plane": { "objects": objects } }] }),
     );
     let error = open_with_deadline(path).unwrap_err();
     assert!(error.to_string().contains("Snitt"), "{error}");

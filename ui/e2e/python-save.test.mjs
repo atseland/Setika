@@ -41,6 +41,19 @@ test("en for stor fil: Lagre viser feilen, gir ingen kvittering og beholder utka
   assert.equal((await app.rpc("python_code")).text, "");
 });
 
+// E60 F2: byttet stoppes, og velgeren viser programmet som fortsatt vises i editoren.
+test("en for stor fil: bytte av deloppgave stopper, og velgeren står på den som vises", async () => {
+  const picker = page().locator(".python-subtask select");
+  await picker.selectOption("a");
+  await reject();
+  await picker.selectOption("b");
+  await app.until(async () => (await picker.inputValue()) === "a", "velgeren tilbake på a)");
+  await app.idle();
+  assert.equal(await picker.inputValue(), "a");
+  assert.equal(await page().locator(".python-panel").getAttribute("data-subtask"), "a");
+  assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);
+});
+
 test("«Ny» venter også: dokumentet byttes ikke mens utkastet er avvist", async () => {
   await reject();
   await app.menu("Ny");

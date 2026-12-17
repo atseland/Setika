@@ -50,25 +50,33 @@ fn refused(what: &str, bytes: &[u8]) {
     assert!(error.contains("for stor"), "{what}: {error}");
 }
 
+/// `"format": …` med gjeldende versjon.
+fn head() -> String {
+    format!(r#""format":{}"#, serde_json::to_string(&FormatVersion::CURRENT).unwrap())
+}
+
 fn document_with(field: &str, item: &str, count: usize) -> String {
+    let head = head();
     let mut items = format!("{item},").repeat(count);
     items.pop();
-    format!(r#"{{"format":{{"major": 3}},"tasks":[{{"{field}":[{items}]}}]}}"#)
+    format!(r#"{{{head},"tasks":[{{"{field}":[{items}]}}]}}"#)
 }
 
 /// Som [`document_with`], men listen står på en flate.
 fn surface_with(surface: &str, field: &str, item: &str, count: usize) -> String {
+    let head = head();
     let mut items = format!("{item},").repeat(count);
     items.pop();
-    format!(r#"{{"format":{{"major": 3}},"tasks":[{{"{surface}":{{"{field}":[{items}]}}}}]}}"#)
+    format!(r#"{{{head},"tasks":[{{"{surface}":{{"{field}":[{items}]}}}}]}}"#)
 }
 
 // Ressursgrenser ved lesing og lagring.
 
 #[test]
 fn small_files_that_expand_to_much_memory_are_refused() {
+    let head = head();
     // Mellomrom pakkes nesten bort.
-    let padded = format!(r#"{{"format":{{"major": 3}}{}}}"#, " ".repeat(100 << 20));
+    let padded = format!(r#"{{{head}{}}}"#, " ".repeat(100 << 20));
     let bytes = packed(&padded);
     assert!(bytes.len() < 1 << 20);
     refused("utpakket størrelse", &bytes);
@@ -77,16 +85,10 @@ fn small_files_that_expand_to_much_memory_are_refused() {
     refused("tomme rader", &packed(&surface_with("plane", "casRows", "{}", 50_000)));
     refused("mange verdier", &packed(&document_with("dynamics", "0", 4_000_000)));
     let cells: Vec<String> = (0..600_000).map(|k| format!(r#""k{k}":"""#)).collect();
-    let sheet = format!(
-        r#"{{"format":{{"major": 3}},"tasks":[{{"spreadsheet":{{{}}}}}]}}"#,
-        cells.join(",")
-    );
+    let sheet = format!(r#"{{{head},"tasks":[{{"spreadsheet":{{{}}}}}]}}"#, cells.join(","));
     refused("mange celler", &packed(&sheet));
     let tasks = vec!["{}"; MAX_TASKS + 1].join(",");
-    refused(
-        "mange oppgaver",
-        &packed(&format!(r#"{{"format":{{"major": 3}},"tasks":[{tasks}]}}"#)),
-    );
+    refused("mange oppgaver", &packed(&format!(r#"{{{head},"tasks":[{tasks}]}}"#)));
 }
 
 #[test]
