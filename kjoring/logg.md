@@ -548,3 +548,13 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Stedfortrederen godtok resten av E10 (ferdig når 1). Begrunnelsen er stedfortrederens: det opprinnelige målet i E10 var under 100 ms, vanlige filer ligger på ca. 19 ms, og resten er arkitekturarbeid. E10 står videre i gjenstar som ytelsesarbeid.
 - Alle punktene i «ferdig når» er oppfylt. Sluttrapporten er oppdatert, og kjøringen er stoppet.
 - Worktreen til draing er flettet og ligger i origin/main. Nattskriptet fjerner den.
+
+## 2026-12-17 13:55 Stedfortrederens fulle begrunnelse for E10 (kom etter stoppen)
+- Stedfortrederen sendte en utfyllende begrunnelse:
+  - Det opprinnelige målet var under 100 ms.
+  - Draing i fila med 5 000 objekter gikk fra 231–358 til 105–116 ms.
+  - Omskriving midt i fila gikk fra 8–24 s til ca. 0,15 s.
+  - Vanlige filer ligger på 17–19 ms.
+  - Det som står igjen (canvas, Solid-radene og a11y-`marks`), er arkitekturarbeid uten en enkel retting.
+  - Det var riktig å tilbakeføre tegnelista.
+- Stedfortrederen ba også om «kjør sluttserien». Den var alt kjørt og grønn på ed2583c9, så den ble ikke kjørt på nytt.
