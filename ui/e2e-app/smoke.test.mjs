@@ -93,7 +93,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
   // pakkene derfra i WKWebView og varme opp matplotlib.
   it("laster Pyodide fra pyodide/<nøkkel>/ og varmer opp matplotlib", async () => {
     const keys = readdirSync(path.resolve(import.meta.dirname, "..", "dist", "pyodide"));
-    assert.equal(keys.length, 1, `én nøkkel i dist/pyodide: ${keys}`);
+    assert.equal(keys.length, 1, `én nøkkel i dist/pyodide: ${keys.join(", ")}`);
     await (await tab("Python")).click();
     await until(
       "Python klar med numpy og matplotlib, oppvarmet",
