@@ -76,16 +76,17 @@ impl Memo {
         let at = reuse.map(|r| r.at);
         let (all, objects, names) = match (reused, previous, at) {
             (Some(all), Some(previous), Some(at)) => {
-                // Bare objektene som er endret, kopieres på nytt.
-                let mut objects = previous.objects;
-                let kept = objects.len();
-                let mut at = at.into_iter().peekable();
-                for (i, o) in c.objects().enumerate().take(kept) {
-                    if at.next_if_eq(&i).is_some() {
-                        objects[i] = o.clone();
-                    }
-                }
-                objects.extend(c.objects().skip(kept).cloned());
+                // Bare objektene som er endret eller nye, kopieres på nytt, i rekkefølgen
+                // konstruksjonen har dem nå (angre setter et slettet objekt tilbake på plassen).
+                let mut before: std::collections::HashMap<_, _> =
+                    previous.objects.into_iter().map(|o| (o.id, o)).collect();
+                let objects = c
+                    .objects()
+                    .map(|o| match before.remove(&o.id) {
+                        Some(kept) if !at.contains(&o.id) => kept,
+                        _ => o.clone(),
+                    })
+                    .collect();
                 #[cfg(debug_assertions)]
                 same_as_full(&all, rows, c, form);
                 let names = previous.names.kept(&all.redone);

@@ -106,8 +106,8 @@ fn reads_cells(o: &setika_geo::GeoObject) -> bool {
 
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
-/// Gjenbruk krever at radene fra sist står på samme plass, at objektene fra sist finnes med samme
-/// id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
+/// Gjenbruk krever at radene fra sist står på samme plass ([`Last::realigned`] flytter dem etter
+/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
 /// og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
 /// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
@@ -116,8 +116,8 @@ pub(crate) struct Reuse<'a> {
     changed: HashSet<ObjectId>,
     /// Navnene deres.
     changed_names: BTreeSet<String>,
-    /// Plassene i `last.objects` som er endret (uten det som bygger på dem).
-    pub(super) at: Vec<usize>,
+    /// Objektene fra `last.objects` som er endret (uten det som bygger på dem).
+    pub(super) at: HashSet<ObjectId>,
     /// Navnene på objektene som er kommet til siden sist.
     new_names: BTreeSet<String>,
 }
@@ -147,15 +147,29 @@ impl<'a> Reuse<'a> {
         {
             return None;
         }
-        let mut at = Vec::new();
+        let mut at = HashSet::new();
         let mut changed = HashSet::new();
-        for (i, (now, before)) in c.objects().zip(&last.objects).enumerate() {
-            if now.id != before.id || now.name != before.name || now.kind != before.kind {
-                return None;
-            }
-            if now != before {
-                at.push(i);
-                changed.insert(now.id);
+        // Objektene kjennes igjen på id: angre setter et slettet objekt tilbake på plassen sin.
+        let before: HashMap<ObjectId, &setika_geo::GeoObject> =
+            last.objects.iter().map(|o| (o.id, o)).collect();
+        let mut found = 0;
+        let mut new_names = BTreeSet::new();
+        for now in c.objects() {
+            match before.get(&now.id) {
+                Some(before) => {
+                    found += 1;
+                    if now.name != before.name || now.kind != before.kind {
+                        return None;
+                    }
+                    if now != *before {
+                        at.insert(now.id);
+                        changed.insert(now.id);
+                    }
+                }
+                None => {
+                    changed.insert(now.id);
+                    new_names.insert(now.name.clone());
+                }
             }
             // Et objekt som leser celler i regnearket, kan regne annerledes med samme definisjon
             // og verdi (`f(x) = A1 x`), og cellene er ingen foreldre: det regnes alltid som endret
@@ -164,11 +178,8 @@ impl<'a> Reuse<'a> {
                 changed.insert(now.id);
             }
         }
-        // Objektene står i rekkefølgen de ble laget, så de nye kommer etter de gamle.
-        let mut new_names = BTreeSet::new();
-        for o in c.objects().skip(last.objects.len()) {
-            changed.insert(o.id);
-            new_names.insert(o.name.clone());
+        if found != last.objects.len() {
+            return None;
         }
         if !changed.is_empty() {
             let mut children: HashMap<ObjectId, Vec<ObjectId>> = HashMap::new();
@@ -313,10 +324,22 @@ impl Last {
         if from.iter().all(Option::is_none) || gone.iter().any(|t| !t.listed.is_empty()) {
             return self;
         }
+        // Ordene i radene som er borte, som er navn radene eller figuren har: et kommandonavn
+        // (`Strekning`) betyr det samme etterpå.
+        let names: HashSet<&str> = self
+            .traces
+            .iter()
+            .filter_map(|t| t.passed.as_ref().map(|(name, ..)| name.as_str()))
+            .chain(self.objects.iter().map(|o| o.name.as_str()))
+            .collect();
+        let mut gone_names = BTreeSet::new();
         for trace in gone {
-            self.gone.extend(words(&trace.saved.input));
-            self.gone.extend(trace.passed.as_ref().map(|(name, ..)| name.clone()));
+            gone_names.extend(
+                words(&trace.saved.input).into_iter().filter(|w| names.contains(w.as_str())),
+            );
+            gone_names.extend(trace.passed.as_ref().map(|(name, ..)| name.clone()));
         }
+        self.gone = gone_names;
         let mut traces = Vec::with_capacity(new);
         let mut dtos = Vec::with_capacity(new);
         let mut owned = Vec::with_capacity(new);
