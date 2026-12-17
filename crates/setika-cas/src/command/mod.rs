@@ -140,6 +140,29 @@ pub fn command_op(name: &str) -> Option<CasOp> {
     lookup(name).map(|(op, _)| op)
 }
 
+/// Tar kommandoen `name` en funksjon som første argument og leser variabelen fra parameteren hvis
+/// den får en (`Deriver`, `Integral`, `Nullpunkt`, `Grense`, `Asymptote` m.fl.)?
+pub fn takes_function(name: &str) -> bool {
+    matches!(
+        command_op(name).map(command),
+        Some(
+            Command::Derivative
+                | Command::Integral
+                | Command::Roots
+                | Command::Extremum
+                | Command::LocalMaximum
+                | Command::LocalMinimum
+                | Command::StationaryInflection
+                | Command::Inflection
+                | Command::Limit
+                | Command::PartialFractions
+                | Command::Taylor
+                | Command::Asymptote
+                | Command::StepSum(_)
+        )
+    )
+}
+
 /// Er navnet en kommando på matriser?
 pub(crate) fn is_matrix_command(name: &str) -> bool {
     matches!(command_op(name).map(command), Some(Command::Matrix(_) | Command::Identity))
@@ -161,6 +184,66 @@ fn resolve(e: &Expr) -> Result<Expr> {
         Expr::Matrix(rows) => Expr::Matrix(rows.iter().map(|r| all(r)).collect::<Result<_>>()?),
         other => other.clone(),
     })
+}
+
+/// Definisjonskravene i leddene til listeoppsummeringene slik de ble skrevet (`x/x` i
+/// `Sum(x/x, x)` krever `x ≠ 0`), som vilkår på de ukjente. Oppsummeringen er regnet ut og
+/// forenklet før `Løs` ser den, så uten dette ville `Løs(Sum(x/x, x) = 1; x)` gitt x = 0 (E43).
+/// Rekker (`Sum(k^2; k, 1, n)`) og andre kommandoer leses ikke: der er kravene motorens.
+fn summary_requirements(written: &Expr, vars: &[String], out: &mut Vec<Expr>) {
+    if let Expr::Call { name, args } = written
+        && commands::series_arguments(args).is_none()
+        && commands::find_any_case(Owner::List, name)
+            .is_some_and(|c| matches!(c.op, Op::List(op) if op.summarizes()))
+    {
+        for item in args {
+            for var in vars {
+                let mut found = Vec::new();
+                crate::constraint::as_written(item, var, &mut found);
+                for c in found {
+                    if let Ok(relation) = crate::condition::relation(&c)
+                        && !out.contains(&relation)
+                    {
+                        out.push(relation);
+                    }
+                }
+            }
+        }
+        return;
+    }
+    if let Expr::Call { name, .. } = written
+        && is_command(name)
+    {
+        return;
+    }
+    for child in written.children() {
+        summary_requirements(child, vars, out);
+    }
+}
+
+/// `Løs`-argumentene med kravene fra [`summary_requirements`] lagt til likningen som vilkår.
+fn with_summary_requirements(mut args: Vec<Expr>, written: Option<&Expr>) -> Vec<Expr> {
+    let Some(written) = written else { return args };
+    let Some(first) = args.first() else { return args };
+    let vars = match args.get(1).and_then(variables) {
+        Some(vars) => vars,
+        None => match crate::solve::default_variable(&first.free_symbols()) {
+            Ok(var) => vec![var],
+            Err(_) => return args,
+        },
+    };
+    let mut found = Vec::new();
+    summary_requirements(written, &vars, &mut found);
+    if found.is_empty() {
+        return args;
+    }
+    let mut items = match args.remove(0) {
+        Expr::List(items) => items,
+        other => vec![other],
+    };
+    items.extend(found.into_iter().filter(|c| !items.contains(c)).collect::<Vec<_>>());
+    args.insert(0, Expr::List(items));
+    args
 }
 
 fn symbol(e: &Expr) -> Option<&str> {
@@ -493,7 +576,8 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
             }
             _ => args.to_vec(),
         };
-        normalized = solve_arguments(name, args, &typed, &wrong)?;
+        normalized =
+            with_summary_requirements(solve_arguments(name, args, &typed, &wrong)?, written);
         normalized.as_slice()
     } else {
         args

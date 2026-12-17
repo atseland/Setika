@@ -294,7 +294,15 @@ fn finish(evaluator: &mut Evaluator<'_>, expr: &Expr, bound: &Names) -> Result<E
             .into_iter()
             .map(|p| Ok(Piece::new(simplified(&p.value)?, p.condition)))
             .collect::<Result<Vec<_>, Message>>()?;
-        return Ok(Expr::Assign { name: String::new(), params: Some(vec![lifted.var]), pieces });
+        // `p` eller `p(x)` alene er funksjonen selv, og vises med navnet.
+        let name = match expr {
+            Expr::Symbol(f) => f.clone(),
+            Expr::Call { name: f, args } if matches!(args.as_slice(), [Expr::Symbol(v)] if *v == lifted.var) => {
+                f.clone()
+            }
+            _ => String::new(),
+        };
+        return Ok(Expr::Assign { name, params: Some(vec![lifted.var]), pieces });
     }
     let walked = evaluator.walk(expr, bound, &Names::new(), 0)?;
     // `(1, 2, 3) + (3, 4, 5)`, `abs((3, 4))`, `Skalarprodukt(u, v)`.
@@ -372,4 +380,49 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Exp
     }
     let out = expr.map_children(|e| unfold(e, lookup, variables, depth));
     if size(&out) <= MAX_NODES { out } else { expr.clone() }
+}
+
+/// `f(x) := Hvis(vilkår, a, b)` som den delte forskriften `a, vilkår; b, motsatt vilkår`, og
+/// `Hvis(vilkår, a)` som `a, vilkår` (E42). Da går den samme veien gjennom kommandoene som en
+/// forskrift skrevet med semikolon. Bare når forskriften er ett `Hvis`-kall og vilkåret er én
+/// ulikhet om parameteren; ellers står den som den er.
+pub fn if_pieces(params: &[String], pieces: &[Piece]) -> Vec<Piece> {
+    match (params, pieces) {
+        ([param], [Piece { value, condition: None }]) => {
+            split_if(param, value).unwrap_or_else(|| pieces.to_vec())
+        }
+        _ => pieces.to_vec(),
+    }
+}
+
+fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
+    let Expr::Call { name, args } = value else { return None };
+    if name != "If" {
+        return None;
+    }
+    let (condition, then, otherwise) = match args.as_slice() {
+        [c, a] => (c, a, None),
+        [c, a, b] => (c, a, Some(b)),
+        _ => return None,
+    };
+    let Expr::Relation { op, lhs, rhs } = condition else { return None };
+    let opposite = match op {
+        setika_expr::RelOp::Lt => setika_expr::RelOp::Ge,
+        setika_expr::RelOp::Le => setika_expr::RelOp::Gt,
+        setika_expr::RelOp::Gt => setika_expr::RelOp::Le,
+        setika_expr::RelOp::Ge => setika_expr::RelOp::Lt,
+        setika_expr::RelOp::Ne => return None,
+    };
+    let free = condition.free_symbols();
+    if !free.contains(param) || free.len() != 1 {
+        return None;
+    }
+    let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
+    if let Some(b) = otherwise {
+        out.push(Piece::new(
+            b.clone(),
+            Some(Expr::relation(opposite, (**lhs).clone(), (**rhs).clone())),
+        ));
+    }
+    Some(out)
 }

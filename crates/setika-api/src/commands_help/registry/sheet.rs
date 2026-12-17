@@ -47,7 +47,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         ["Hvor mange tall det er.", "Kor mange tal det er.", "How many numbers there are."],
         &[ex(S, "Antall(3, 8, 12)"), ex(SYM, "Antall({3, 8, 12})"), ex(SYM, "Antall(3, 8, 12)")],
-    ),
+    )
+    .hidden(&["Antal"]),
     command(
         Category::Sheet,
         &["AntallHvis", "CountIf"],
@@ -82,5 +83,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(KF | S, "Hvis(3 > 2, 10, 20)")],
     )
+    .hidden(&["Viss"])
     .terms(&["stykkevis", "stykkevis funksjon", "piecewise", "tilfeller", "grenvis"]),
 ];

@@ -144,3 +144,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   blir et annet, gyldig-utseende rådatahistogram (main: udefinert); P2 (kanttilfelle, liten) sirkel–sirkel-toleransen
   i `geom.rs` gir falsk berøring ved store koordinater. Rester fra geo til gjenstar ved fletting: G6 hyperbel mot
   asymptote med rot i brennpunkt (falske punkter, krever eksakte punktkoordinater), G7 topper under 0,5 px, `pan` i 3D.
+- **02:55 PL:** `geo` (32d392d4) og `cas` (466ffc7e) flettet, `geo` først. Regresjonene fra kontrollene rettet uten ny
+  kontroll (cas: likningssett i `Løs`; geo: histogramlesning står ved lengdeendring, sirkeltoleranse `64·ε·skala`).
+  PL oppdaterte forventningen `Sentrum(Kule(...))` → `A = (1, -2, 3)` i `space_shapes`. Godtatt utenfor briefen:
+  `cas/rows/source.rs` (3 linjer, geo). `gjenstar.md`: E65, E43, E35, E42, E22, E57, E83, E24, E37 fjernet; delpunkter
+  fjernet i E38, E61, E62, E64, E21, E85; E34 erstattet av G6-resten (hyperbel mot asymptote, krever eksakte
+  punktkoordinater); nye E91 (sampling under 0,5 px, `pan` i 3D) og E92 (`display_latex` viser ord som bokstaver).
+  E92 til `cas2`, E34 rest og E91 til `vektor`. Kontroll etter fletting: nextest workspace 2575/2575, doc-tester,
+  contract, clippy, ui build grønne.

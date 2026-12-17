@@ -133,6 +133,24 @@ pub(super) fn figure_refusal(
     }
 }
 
+/// `Skjæring(c, l)` der ingen av punktene raden eier, har verdi (sirkelen og linjen møtes ikke,
+/// linjene er parallelle): raden får «Objektene skjærer ikke hverandre» som merknad, og punktene
+/// står, så de får verdi når figuren dras (E34 (4); forslag fra sporet `cas`, 2026-12-16).
+pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    let Expr::Call { name, .. } = value else { return false };
+    commands::named(name).any(|r| is_intersection(&r.op))
+        && !owns.is_empty()
+        && owns.iter().all(|id| {
+            c.get(setika_geo::ObjectId(*id)).is_some_and(|o| {
+                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) && !o.value.is_defined()
+            })
+        })
+}
+
 fn is_intersection(op: &commands::Op) -> bool {
     matches!(op, commands::Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
 }

@@ -251,6 +251,47 @@ pub(super) fn with_parameters(expr: &Expr, var: &str, assumptions: &Assumptions)
     Ok(roots)
 }
 
+/// Røttene av en likning med parametre der den ukjente er kompleks (`KLøs`), hver med vilkårene
+/// `… ≠ 0` den gjelder under: en nevner som ikke må bli null i roten (`x/(x - a) = 0` gir
+/// `x = 0 når a ≠ 0`), og det roten deler på (`x = b/a når a ≠ 0`). Fortegnsvilkår (`a ≥ 0`
+/// fra en rot) gjelder ikke for komplekse tall og tas ikke med. En rot som aldri gjelder, faller
+/// bort.
+fn complex_with_parameters(expr: &Expr, var: &str) -> Result<Roots> {
+    let p = Prepared::new(expr, var, Domain::Complex)?;
+    let mut roots = equation(expr, var, Domain::Complex)?;
+    let none = Assumptions::new();
+    let mut kept = Vec::with_capacity(roots.list.len());
+    for mut root in std::mem::take(&mut roots.list) {
+        let mut raw = root.conditions.clone();
+        raw.extend(p.conditions.iter().map(|c| c.subs(var, &root.value)));
+        raw.extend(p.guards.iter().cloned());
+        let mut sources = vec![&root.value];
+        sources.extend(&root.inputs);
+        for source in sources {
+            constraint::domain(source, &mut raw)?;
+        }
+        let mut reduced = Vec::new();
+        let mut holds = true;
+        for c in raw.iter().filter(|c| matches!(c, Constraint::NonZero(_))) {
+            holds &= condition::reduce(c, &none, &mut reduced)?;
+        }
+        let reduced = condition::tidy(reduced);
+        let shown = reduced.iter().all(|c| {
+            !c.argument().depends_on(var)
+                && root.param.as_ref().is_none_or(|n| !c.argument().depends_on(n))
+        });
+        if !shown {
+            return Err(undecided());
+        }
+        if holds {
+            root.conditions = reduced;
+            kept.push(root);
+        }
+    }
+    roots.list = kept;
+    Ok(roots)
+}
+
 pub(super) fn undecided() -> CasError {
     CasError::Unsupported(msg!("cas.parameterDependent"))
 }
@@ -296,6 +337,8 @@ pub(crate) fn single(
     let parameters = expr.free_symbols().iter().any(|s| s != var);
     let roots = if parameters && domain == Domain::Real {
         with_parameters(expr, var, assumptions)?
+    } else if parameters {
+        complex_with_parameters(expr, var)?
     } else {
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
@@ -318,7 +361,12 @@ pub(crate) fn single(
     if roots.list.is_empty() && symbolic_power(expr, var) {
         return unsupported(msg!("cas.positiveBase"));
     }
-    roots
+    let identity = if parameters && domain == Domain::Real && assumptions.is_empty() {
+        identity_cases(expr, var, &roots.list)?
+    } else {
+        Vec::new()
+    };
+    let mut out = roots
         .list
         .iter()
         .map(|r| {
@@ -337,7 +385,105 @@ pub(crate) fn single(
                 conditions: r.conditions.iter().map(condition::relation).collect::<Result<_>>()?,
             })
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    out.extend(identity);
+    Ok(out)
+}
+
+/// Tilfellene der likningen er oppfylt for alle verdier av den ukjente (`a x² + b x = 0` med
+/// `a = b = 0`), når en annen rot fortsatt gjelder der: uten tilfellet ser `x = 0` ut som hele
+/// svaret, også etter `Bytt` (E35). Gjelder ingen rot der (`y = a x + b`, alle med `a ≠ 0`),
+/// sier betingelsene alt, og formelen står uten flere tilfeller (brukerens valg om drøfting).
+/// Tomt når likningen ikke er et polynom i den ukjente eller har definisjonskrav på den.
+fn identity_cases(expr: &Expr, var: &str, roots: &[Root]) -> Result<Vec<Solution>> {
+    let mut domain_conditions = Vec::new();
+    constraint::as_written(expr, var, &mut domain_conditions);
+    if !domain_conditions.is_empty() || roots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Ok(numerator) = convert::difference(expr).and_then(|d| numerator(&d)) else {
+        return Ok(Vec::new());
+    };
+    let Ok((rat, gens)) = mpoly::rational_form(&numerator, false) else { return Ok(Vec::new()) };
+    let unknown = node::sym(var);
+    let mut index = None;
+    for i in rat.n.vars() {
+        if gens.list[i] == unknown {
+            index = Some(i);
+        } else if gens.list[i].depends_on(var) {
+            return Ok(Vec::new());
+        }
+    }
+    let Some(index) = index else { return Ok(Vec::new()) };
+    // Kravene til parametrene slik likningen er skrevet (`c ≠ 0` i `(a x^2 + b x)/c = 0`) gjelder
+    // også når alle tall er løsninger.
+    let mut written = Vec::new();
+    for p in parameters_of(expr, var) {
+        constraint::as_written(expr, &p, &mut written);
+    }
+    let none = Assumptions::new();
+    let mut required = Vec::new();
+    for c in written.iter().filter(|c| !c.argument().depends_on(var)) {
+        if !condition::reduce(c, &none, &mut required)? {
+            return Ok(Vec::new());
+        }
+    }
+    let required = condition::tidy(required);
+    let mut equations = Vec::new();
+    for c in rat.n.coeffs(index) {
+        if c.is_zero() {
+            continue;
+        }
+        if c.as_constant().is_some() {
+            return Ok(Vec::new());
+        }
+        equations.push(Expr::equation(convert::to_expr(&c.to_node(&gens))?, Expr::int(0)));
+    }
+    let cases = match system(&equations, &parameters_of(expr, var)) {
+        Ok(cases) => cases,
+        Err(CasError::TooLarge) => return Err(CasError::TooLarge),
+        Err(_) => return Ok(Vec::new()),
+    };
+    // Et tilfelle som ikke kan skrives som `a = 0 og b = 0`, kan ikke utelates i stillhet når en
+    // rot uten betingelser ellers ville sett ut som hele svaret; da gis en melding.
+    let unexpressible = || match roots.iter().any(|r| r.conditions.is_empty()) {
+        true => Err(undecided()),
+        false => Ok(Vec::new()),
+    };
+    let mut out = Vec::new();
+    for case in cases {
+        let Solution::Values { values, exact: true, conditions } = case else {
+            return unexpressible();
+        };
+        let fixed: Vec<(String, Expr)> =
+            values.into_iter().filter(|(p, v)| !matches!(v, Expr::Symbol(s) if s == p)).collect();
+        if !conditions.is_empty() || fixed.is_empty() {
+            return unexpressible();
+        }
+        let assignment = fixed
+            .iter()
+            .map(|(p, v)| Ok((p.clone(), convert::from_expr(v)?)))
+            .collect::<Result<Vec<_>>>()?;
+        if !roots.iter().any(|r| r.conditions.iter().all(|c| c.allows(&assignment, true)))
+            || !required.iter().all(|c| c.allows(&assignment, true))
+        {
+            continue;
+        }
+        let mut conditions: Vec<Expr> =
+            fixed.iter().map(|(p, v)| Expr::equation(Expr::symbol(p), v.clone())).collect();
+        for c in &required {
+            let set = assignment.iter().fold(c.argument().clone(), |acc, (v, x)| acc.subs(v, x));
+            if set.has_symbols() {
+                conditions.push(condition::relation(c)?);
+            }
+        }
+        out.push(Solution::Values {
+            values: vec![(var.to_owned(), Expr::symbol(var))],
+            exact: true,
+            conditions,
+        });
+    }
+    Ok(out)
 }
 
 /// En likning med én parameter som er lineær i den ukjente, og uten

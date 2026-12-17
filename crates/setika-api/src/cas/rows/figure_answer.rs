@@ -77,7 +77,14 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 let v = object?.value.as_number()?.to_degrees();
                 format::short_expr(&Expr::Number(setika_expr::Number::decimal(v)?))
             }
-            false => e.clone(),
+            // Svaret radene under får, har 15 sifre (E35 (1)); raden viser `DIGITS`.
+            false => super::references::rewrite(e, &|n| {
+                let Expr::Number(setika_expr::Number::Decimal { value, .. }) = n else {
+                    return None;
+                };
+                let rounded = setika_expr::format::round_significant(*value, engine::DIGITS);
+                setika_expr::Number::decimal(rounded).map(Expr::Number)
+            }),
         };
         Some(Expr::Unary { op: setika_expr::UnaryOp::Degree, expr: Box::new(e) })
     };

@@ -149,7 +149,7 @@ pub(crate) fn only_sums(expr: &Expr) -> bool {
 }
 
 /// Nummeret i et plassholdernavn.
-fn placeholder(name: &str) -> Option<usize> {
+pub(super) fn placeholder(name: &str) -> Option<usize> {
     name.strip_prefix(PLACEHOLDER)?.strip_prefix('_')?.parse().ok()
 }
 

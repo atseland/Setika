@@ -65,6 +65,15 @@ fn text(host: &mut Host, input: &str) -> String {
     }
 }
 
+/// Som [`text`], uten navnet linja får i grafikken (`f: y = …`).
+fn line(host: &mut Host, input: &str) -> String {
+    let shown = text(host, input);
+    match shown.split_once(": ") {
+        Some((_, rest)) if !shown.starts_with("FEIL") => rest.to_owned(),
+        _ => shown,
+    }
+}
+
 fn host_with(definition: &str) -> Host {
     let mut host = Host::new(None);
     assert_eq!(row(&mut host, 1, definition)["status"], "ok", "{definition}");
@@ -101,7 +110,47 @@ fn commands_split_per_piece_and_merge() {
         text(&mut host, "Integral(f)"),
         "g(x) := x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
     );
-    assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"fn.piecewiseUnsupported\"");
+    // Knekk i x = 1: ingen tangent der (E42).
+    assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"cas.tangentBreak\"");
+}
+
+/// `Tangent` for en delt funksjon bruker biten punktet ligger i; i et delepunkt finnes den bare
+/// når bitene gir samme linje (E42).
+#[test]
+fn the_tangent_of_a_piecewise_function_uses_its_piece() {
+    let mut host = host_with("p(x) := x^2, x < 0; 2x^2, x >= 0");
+    assert_eq!(line(&mut host, "Tangent(1, p)"), "y = 4*x - 2");
+    assert_eq!(line(&mut host, "Tangent(-1, p)"), "y = -2*x - 1");
+    assert_eq!(line(&mut host, "Tangent(0, p)"), "y = 0");
+    assert_eq!(line(&mut host, "Tangent((1, 2), p)"), "y = 4*x - 2");
+    assert_eq!(text(&mut host, "Tangent((1, 1), p)"), "FEIL \"cas.tangentOffGraph\"");
+    let mut jump = host_with("r(x) := x^2, 0 <= x <= 2; 4, x > 2");
+    assert_eq!(text(&mut jump, "Tangent(2, r)"), "FEIL \"cas.tangentBreak\"");
+    assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"fn.outsideDomain\"");
+    let mut smooth = host_with("s(x) := x^2, x < 1; 2x - 1, x >= 1");
+    assert_eq!(line(&mut smooth, "Tangent(1, s)"), "y = 2*x - 1");
+}
+
+/// `Hvis(vilkår, a, b)` og `Hvis(vilkår, a)` som forskrift er en delt forskrift i kommandoene (E42).
+#[test]
+fn a_function_written_with_if_is_piecewise_in_commands() {
+    let mut host = host_with("f(x) := Hvis(x < 1, x^2, 2x - 1)");
+    assert_eq!(text(&mut host, "Deriver(f)"), "f'(x) := 2*x, x < 1; 2, x >= 1");
+    assert_eq!(text(&mut host, "Løs(f = 4)"), "x = -2 ∨ x = 5/2");
+    assert_eq!(line(&mut host, "Tangent(2, f)"), "y = 2*x - 1");
+    assert_eq!(text(&mut host, "f(3)"), "5");
+    let mut half = host_with("h(x) := Hvis(x > 0, x^2)");
+    assert_eq!(text(&mut half, "Løs(h = 4)"), "x = 2");
+    assert_eq!(line(&mut half, "Tangent(1, h)"), "y = 2*x - 1");
+}
+
+/// Et funksjonsnavn alene er funksjonen med definisjonsmengden: `Løs(k = 4)` gir ikke `x = -2`.
+#[test]
+fn a_function_name_alone_keeps_its_domain() {
+    let mut host = host_with("k(x) := x^2, x > 0");
+    assert_eq!(text(&mut host, "Løs(k = 4)"), "x = 2");
+    let mut split = host_with("p(x) := x^2, x < 1; 2x - 1, x >= 1");
+    assert_eq!(text(&mut split, "Løs(p = 4)"), "x = -2 ∨ x = 5/2");
 }
 
 #[test]

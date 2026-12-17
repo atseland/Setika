@@ -86,7 +86,8 @@ fn the_centre_and_radius_of_a_sphere_come_from_its_equation() {
         ("Sentrum((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "(1, -2, 3)"),
         ("Radius((x - 1)^2 + (y + 2)^2 + (z - 3)^2 = 7)", "sqrt(7)"),
         ("Sentrum(x^2 + y^2 + z^2 - 6z = 7)", "(0, 0, 3)"),
-        ("Sentrum(Kule((1, -2, 3), 4))", "(1, -2, 3)"),
+        // Sentrum av en kule laget som objekt gir et nytt punkt (E61 (4)).
+        ("Sentrum(Kule((1, -2, 3), 4))", "A = (1, -2, 3)"),
         ("Radius(Kule((1, -2, 3), (1, -2, 6)))", "3"),
         // Faktor foran kvadratene.
         ("Radius(2x^2 + 2y^2 + 2z^2 = 18)", "3"),

@@ -115,7 +115,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(C | K, "LøsODE(y' = 0.2 y (1 - y/100))"),
         ],
     )
-    .hidden(&["Losode"]),
+    .hidden(&["Losode", "LøysODE"]),
     command(
         Category::Functions,
         &["NLøsODE", "NSolveODE"],
@@ -134,7 +134,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(KF, "NLøsODE(y' = y (1 - y/5); 0, 1, 10)"),
             with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)"),
         ],
-    ),
+    )
+    .hidden(&["NLøysODE"]),
     command(
         Category::Functions,
         &["Retningsfelt", "SlopeField"],
@@ -167,7 +168,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The sum of a series, also infinite. A geometric series with a symbolic ratio states when it converges.",
         ],
         &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)"), ex(C | K, "Rekke(r^k; k, 0, ∞)")],
-    ),
+    )
+    .hidden(&["Rekkje"]),
     command(
         Category::Lists,
         &["AritmetiskLedd", "ArithmeticTerm"],

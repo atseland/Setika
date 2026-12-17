@@ -130,7 +130,7 @@ fn cas3_overflow_is_not_divergence() {
         let got = run(input);
         assert!(got.is_err(), "{input}: {got:?}");
     }
-    exact(&[("Grense(ln(x); x, 0)", "-∞"), ("Grense((1 + 1/x)^x; x, inf)", "2.71828")]);
+    exact(&[("Grense(ln(x); x, 0)", "-∞"), ("Grense((1 + 1/x)^x; x, inf)", "e")]);
 }
 
 // CAS-6.

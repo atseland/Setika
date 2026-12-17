@@ -73,3 +73,30 @@ fn start_value_is_not_a_second_equation() {
 fn counts_in_a_system() {
     table(&[("Løs({Sum(2k; k, 1, n) = a, a = 110}; n, a)", "{{n = 10, a = 110}}")]);
 }
+
+/// E43: en listeoppsummering er regnet ut og forenklet før `Løs` får den (`Sum(x/x, x)` blir
+/// `x + 1`); kravene i leddene slik de ble skrevet, gjelder likevel.
+#[test]
+fn requirements_in_list_summaries_are_kept() {
+    let solve = |computed: &str, written: &str| {
+        let Expr::Call { args, .. } = parse(&format!("Løs({computed}; x)")).unwrap() else {
+            panic!()
+        };
+        let written = parse(written).unwrap();
+        to_text(&setika_cas::eval_command_written("Løs", &args, Mode::Exact, &written).unwrap())
+    };
+    assert_eq!(solve("x + 1 = 1", "Sum(x/x, x) = 1"), "{}");
+    assert_eq!(solve("x = 0", "Produkt(x/x, x) = 0"), "{}");
+    assert_eq!(solve("(x + 1)/2 = 1/2", "Snitt(x/x, x) = 1/2"), "{}");
+    // Kravet stryker bare det som bryter det.
+    assert_eq!(solve("x + 1 = 3", "Sum(x/x, x) = 3"), "{x = 2}");
+    // En rekke har ikke ledd skrevet av eleven som liste; antallet leses som før.
+    let Expr::Call { args, .. } = parse("Løs(n^3/3 + n^2/2 + n/6 = 14; n)").unwrap() else {
+        panic!()
+    };
+    let written = parse("Sum(k^2; k, 1, n) = 14").unwrap();
+    assert_eq!(
+        to_text(&setika_cas::eval_command_written("Løs", &args, Mode::Exact, &written).unwrap()),
+        "{n = 3}"
+    );
+}

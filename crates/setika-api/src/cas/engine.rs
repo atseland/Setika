@@ -149,9 +149,10 @@ impl Lookup for Scope<'_> {
         self.looked_up.borrow_mut().entry(name.to_owned()).or_insert_with(|| found.cloned());
         found.map(|d| match (&d.sequence, &d.params) {
             (Some(sequence), _) => Binding::Sequence(sequence.clone()),
-            (None, Some(params)) => {
-                Binding::Function { params: params.clone(), pieces: d.pieces.clone() }
-            }
+            (None, Some(params)) => Binding::Function {
+                params: params.clone(),
+                pieces: symbolic::if_pieces(params, &d.pieces),
+            },
             (None, None) => Binding::Value(d.pieces[0].value.clone()),
         })
     }
@@ -190,8 +191,13 @@ fn equation(expr: &Expr) -> Expr {
 /// Spørsmålet med definerte funksjoner satt inn, så vinkelsvar kjennes igjen også da.
 pub(crate) fn with_functions(question: &Expr, definitions: &Definitions) -> Expr {
     // Svar fra tidligere rader er forenklet til `sin(π·x/180)`; skrevet i grader er det `sin(x)`.
+    angles::degree_form(&inserted(question, definitions))
+}
+
+/// Spørsmålet med definerte funksjoner satt inn, i motorens form (radianer), uten forenkling.
+pub(crate) fn inserted(question: &Expr, definitions: &Definitions) -> Expr {
     let scope = Scope::new(definitions);
-    let with = angles::degree_form(&symbolic::with_functions(question, &scope));
+    let with = symbolic::with_functions(question, &scope);
     saw(scope.looked_up.borrow().keys());
     with
 }

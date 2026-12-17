@@ -743,7 +743,7 @@ fn builtin_name(lower: &str) -> &str {
         "arctan" => "atan",
         "fakultet" => "factorial",
         "nrot" => "nroot",
-        "hvis" => "if",
+        "hvis" | "viss" => "if",
         other => other,
     }
 }

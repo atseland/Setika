@@ -71,7 +71,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sequences. A finite sequence is a list: Sequence(2n + 1; 1 <= n <= 5). An explicit sequence is defined as a(n) := Sequence(2n + 1; n >= 1), a recursive one with starting values: a(n) := Sequence(2a(n - 1), a(1) = 2; n >= 2). Without options the first index is 1.",
         ],
         &[ex(SYM, "Følge(2n + 1; 1 <= n <= 5)"), ex(SYM, "Følge(k^2; 0 <= k <= 10)")],
-    ),
+    )
+    .hidden(&["Følgje"]),
     command(
         Category::Lists,
         &["Element"],
@@ -438,7 +439,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The vector of length 1 in the same direction.",
         ],
         &[ex(KF | C, "Enhetsvektor((3, 4))")],
-    ),
+    )
+    .hidden(&["Einingsvektor"]),
     command(
         Category::Geometry,
         &["ErParallell", "IsParallel"],

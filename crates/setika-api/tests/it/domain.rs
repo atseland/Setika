@@ -305,7 +305,7 @@ fn a_spaced_call_with_a_decimal_comma_gets_the_hint() {
 /// Et kommandonavn som ligger nær et kjent, får «Mente du …?»; andre får bare «Ukjent».
 #[test]
 fn an_unknown_command_near_a_known_one_is_suggested() {
-    assert_eq!(run(&["Løys(x^2=4)"]), "ERR cas.unknownCommandNear");
+    assert_eq!(run(&["Løøs(x^2=4)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Derivr(x^2)"]), "ERR cas.unknownCommandNear");
     assert_eq!(run(&["Tull(x, 2)"]), "ERR cas.unknownCommand");
 }

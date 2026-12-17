@@ -57,7 +57,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The inscribed circle of the triangle.",
         ],
         &[with(ABC, "InnskrevetSirkel(A, B, C)")],
-    ),
+    )
+    .hidden(&["InnskrivenSirkel"]),
     command(
         Category::Geometry,
         &["OmskrevetSirkel", "Circumcircle"],
@@ -68,7 +69,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The circle through the corners of the triangle.",
         ],
         &[with(ABC, "OmskrevetSirkel(A, B, C)")],
-    ),
+    )
+    .hidden(&["OmskrivenSirkel"]),
     command(
         Category::Geometry,
         &["Sirkelbue", "CircularArc"],

@@ -801,7 +801,12 @@ use ViewOp as V;
 /// Alle kommandoene.
 pub static COMMANDS: &[Command] = &[
     // Den symbolske motoren. Navnene godtas uansett store og små bokstaver.
-    cas(C::Ode, (1, ANY), signature::ODE, &[nb("LøsODE"), alt("Losode"), en("SolveODE")]),
+    cas(
+        C::Ode,
+        (1, ANY),
+        signature::ODE,
+        &[nb("LøsODE"), alt("Losode"), alt("LøysODE"), en("SolveODE")],
+    ),
     cas(
         C::PolynomialDivision,
         (2, 2),
@@ -821,13 +826,22 @@ pub static COMMANDS: &[Command] = &[
         C::Solve,
         (1, ANY),
         signature::SOLVE,
-        &[nb("Løs"), alt("Los"), en("Solve"), nb("NLøs"), alt("NLos"), en("NSolve")],
+        &[
+            nb("Løs"),
+            alt("Los"),
+            alt("Løys"),
+            en("Solve"),
+            nb("NLøs"),
+            alt("NLos"),
+            alt("NLøys"),
+            en("NSolve"),
+        ],
     ),
     cas(
         C::ComplexSolve,
         (1, ANY),
         signature::COMPLEX_SOLVE,
-        &[nb("KLøs"), alt("KLos"), en("CSolve")],
+        &[nb("KLøs"), alt("KLos"), alt("KLøys"), en("CSolve")],
     ),
     cas(
         C::Derivative,
@@ -845,7 +859,12 @@ pub static COMMANDS: &[Command] = &[
     cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Zeros")]),
     cas(C::Extremum, (1, 3), signature::FUNCTION, &[nb("Ekstremalpunkt"), en("Extremum")]),
     cas(C::LocalMaximum, (1, 3), signature::FUNCTION, &[nb("Toppunkt"), en("LocalMaximum")]),
-    cas(C::LocalMinimum, (1, 3), signature::FUNCTION, &[nb("Bunnpunkt"), en("LocalMinimum")]),
+    cas(
+        C::LocalMinimum,
+        (1, 3),
+        signature::FUNCTION,
+        &[nb("Bunnpunkt"), alt("Botnpunkt"), en("LocalMinimum")],
+    ),
     cas(
         C::StationaryInflection,
         (1, 3),
@@ -862,7 +881,12 @@ pub static COMMANDS: &[Command] = &[
         signature::PARTIAL_FRACTIONS,
         &[nb("Delbrøk"), en("PartialFractions")],
     ),
-    cas(C::Sum, (4, 4), signature::SERIES, &[both("Sum"), nb("Summer"), nb("Rekke"), en("Series")]),
+    cas(
+        C::Sum,
+        (4, 4),
+        signature::SERIES,
+        &[both("Sum"), nb("Summer"), nb("Rekke"), alt("Rekkje"), en("Series")],
+    ),
     cas(C::Product, (4, 4), signature::SERIES, &[nb("Produkt"), en("Product")]),
     cas(C::Factorial, (1, 1), signature::FACTORIAL, &[nb("Fakultet"), en("Factorial")]),
     cas(C::Determinant, (1, 1), signature::MATRIX, &[both("Determinant")]),
@@ -944,12 +968,12 @@ pub static COMMANDS: &[Command] = &[
     ),
     // Konstruksjoner i planet. Varianter som deler navn prøves i denne rekkefølgen.
     build("PointOnObject", &[O, Number], 2, &[nb("PunktPå"), en("PointOn")]),
-    build("Intersection", &[O, O, Index], 2, &[nb("Skjæring"), en("Intersect")]),
+    build("Intersection", &[O, O, Index], 2, &[nb("Skjæring"), alt("Skjering"), en("Intersect")]),
     build(
         "GraphIntersection",
         &[O, O, Index, Number, Number],
         2,
-        &[nb("GrafSkjæring"), en("GraphIntersect")],
+        &[nb("GrafSkjæring"), alt("GrafSkjering"), en("GraphIntersect")],
     ),
     build("Midpoint", &[O, O], 2, &[nb("Midtpunkt"), en("Midpoint")]),
     build("Center", &[O], 1, &[nb("Sentrum"), en("Center"), nb("Midtpunkt"), en("Midpoint")]),
@@ -971,7 +995,13 @@ pub static COMMANDS: &[Command] = &[
         "CircleThreePoints",
         &[O, O, O],
         3,
-        &[nb("Sirkel"), en("Circle"), nb("OmskrevetSirkel"), en("Circumcircle")],
+        &[
+            nb("Sirkel"),
+            en("Circle"),
+            nb("OmskrevetSirkel"),
+            alt("OmskrivenSirkel"),
+            en("Circumcircle"),
+        ],
     ),
     build("Polygon", &[Objects], 3, &[nb("Mangekant"), en("Polygon")]),
     build("RegularPolygon", &[O, O, Count], 3, &[nb("RegulærMangekant"), en("RegularPolygon")]),
@@ -984,10 +1014,10 @@ pub static COMMANDS: &[Command] = &[
     build("Distance", &[O, O], 2, &[nb("Avstand"), en("Distance")]),
     build("Angle", &[O, O, O], 3, &[nb("Vinkel"), en("Angle")]),
     build("Area", &[O], 1, &[nb("Areal"), en("Area")]),
-    build("Slope", &[O], 1, &[nb("Stigning"), en("Slope")]),
+    build("Slope", &[O], 1, &[nb("Stigning"), alt("Stiging"), en("Slope")]),
     build("Root", &[O, Index, Number, Number], 1, &[nb("Nullpunkt"), en("Zeros")]),
     build("Extremum", &[O, Index, Number, Number], 1, &[nb("Ekstremalpunkt"), en("Extremum")]),
-    build("YIntercept", &[O], 1, &[nb("SkjæringYAkse"), en("YIntercept")]),
+    build("YIntercept", &[O], 1, &[nb("SkjæringYAkse"), alt("SkjeringYAkse"), en("YIntercept")]),
     build("EllipsePoint", &[O, O, O], 3, &[both("Ellipse")]),
     build("EllipseRadius", &[O, O, Expr], 3, &[both("Ellipse")]),
     build("HyperbolaPoint", &[O, O, O], 3, &[nb("Hyperbel"), en("Hyperbola")]),
@@ -1001,13 +1031,18 @@ pub static COMMANDS: &[Command] = &[
     build("ConicAxis", &[O, Index], 1, &[nb("Akse"), en("Axes"), en("Axis")]),
     build("ConicEccentricity", &[O], 1, &[nb("Eksentrisitet"), en("Eccentricity")]),
     build("ConicPolar", &[O, O], 2, &[nb("Polarlinje"), en("Polar")]),
-    build("Locus", &[O, O], 2, &[nb("GeometriskSted"), en("Locus")]),
+    build("Locus", &[O, O], 2, &[nb("GeometriskSted"), alt("GeometriskStad"), en("Locus")]),
     build("Centroid", &[O, O, O], 3, &[nb("Tyngdepunkt"), en("Centroid")]),
     build("CentroidPolygon", &[O], 1, &[nb("Tyngdepunkt"), en("Centroid")]),
     build("TriangleMedian", &[O, O, O], 3, &[nb("Medianlinje"), en("TriangleMedian")]),
     build("Circumcenter", &[O, O, O], 3, &[nb("Omsenter"), en("Circumcenter")]),
     build("Incenter", &[O, O, O], 3, &[nb("Innsenter"), en("Incenter")]),
-    build("Incircle", &[O, O, O], 3, &[nb("InnskrevetSirkel"), en("Incircle")]),
+    build(
+        "Incircle",
+        &[O, O, O],
+        3,
+        &[nb("InnskrevetSirkel"), alt("InnskrivenSirkel"), en("Incircle")],
+    ),
     build("Arc", &[O, O, O], 3, &[nb("Sirkelbue"), en("CircularArc")]),
     build("Sector", &[O, O, O], 3, &[nb("Sektor"), en("CircularSector")]),
     build("ArcThrough", &[O, O, O], 3, &[nb("BueGjennom"), en("CircumcircularArc")]),
@@ -1020,10 +1055,15 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Segment), (2, 2), &[nb("Linjestykke"), en("Segment")]),
     row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]),
     row(Op::Space(S::Point), (1, 1), &[nb("Punkt"), en("Point")]),
-    row(Op::Space(S::Midpoint), (1, 2), &[nb("Midtpunkt"), en("Midpoint")]),
+    // `Sentrum` er midtpunktet av en kule eller sirkel i rommet.
+    row(
+        Op::Space(S::Midpoint),
+        (1, 2),
+        &[nb("Midtpunkt"), en("Midpoint"), nb("Sentrum"), en("Center")],
+    ),
     row(Op::Space(S::Polygon), (3, ANY), &[nb("Mangekant"), en("Polygon")]),
     row(Op::Space(S::Normal), (2, 2), &[nb("Normal"), nb("Vinkelrett"), en("Perpendicular")]),
-    row(Op::Space(S::Intersect), (2, 3), &[nb("Skjæring"), en("Intersect")]),
+    row(Op::Space(S::Intersect), (2, 3), &[nb("Skjæring"), alt("Skjering"), en("Intersect")]),
     row(Op::Space(S::Plane), (1, 3), &[nb("Plan"), en("Plane")]),
     row(Op::Space(S::Sphere), (2, 2), &[nb("Kule"), en("Sphere")]),
     row(Op::Space(S::Prism), (2, ANY), &[nb("Prisme"), en("Prism")]),
@@ -1038,7 +1078,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Surface, (7, 9), &[nb("Flate"), en("Surface")]),
     // Kurver og tekster.
     row(Op::Curve, (4, 6), &[nb("Kurve"), en("Curve")]),
-    row(Op::NumericOde(OdeOp::Solve), (2, 4), &[nb("NLøsODE"), en("NSolveODE")]),
+    row(Op::NumericOde(OdeOp::Solve), (2, 4), &[nb("NLøsODE"), alt("NLøysODE"), en("NSolveODE")]),
     row(Op::NumericOde(OdeOp::SlopeField), (1, 2), &[nb("Retningsfelt"), en("SlopeField")]),
     row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
     row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
@@ -1053,7 +1093,7 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Measure(M::Distance), (2, 2), &[en("Distance"), nb("Avstand")]),
     row(Op::Measure(M::Angle), (2, 3), &[en("Angle"), nb("Vinkel")]),
     row(Op::Measure(M::Area), (1, 1), &[en("Area"), nb("Areal")]),
-    row(Op::Measure(M::Slope), (1, 1), &[en("Slope"), nb("Stigning")]),
+    row(Op::Measure(M::Slope), (1, 1), &[en("Slope"), nb("Stigning"), alt("Stiging")]),
     row(Op::Measure(M::Length), (1, 1), &[en("Length"), nb("Lengde")]),
     row(Op::Measure(M::Radius), (1, 1), &[both("Radius")]),
     row(Op::Measure(M::Perimeter), (1, 1), &[en("Perimeter"), nb("Omkrets")]),
@@ -1068,10 +1108,10 @@ pub static COMMANDS: &[Command] = &[
     row(
         Op::Series(SeriesOp::Sum),
         (2, 2),
-        &[alt("sum"), both("Sum"), nb("Summer"), nb("Rekke"), en("Series")],
+        &[alt("sum"), both("Sum"), nb("Summer"), nb("Rekke"), alt("Rekkje"), en("Series")],
     ),
     row(Op::Series(SeriesOp::Product), (2, 2), &[alt("product"), en("Product"), nb("Produkt")]),
-    row(Op::Series(SeriesOp::Sequence), (1, ANY), &[nb("Følge"), en("Sequence")]),
+    row(Op::Series(SeriesOp::Sequence), (1, ANY), &[nb("Følge"), alt("Følgje"), en("Sequence")]),
     // Lister.
     row(Op::List(L::Make), (0, ANY), &[nb("Liste"), en("List")]),
     row(Op::List(L::MatrixOf), (1, ANY), &[nb("Matrise"), en("Matrix")]),
@@ -1086,7 +1126,7 @@ pub static COMMANDS: &[Command] = &[
     // `Punkter(sted)` gir punktene til et sted; `Punkter(xer; yer)` setter dem sammen av to lister.
     row(Op::List(L::Points), (1, 2), &[nb("Punkter"), en("Points")]),
     // Oppsummeringene tar én liste eller flere ledd (A8).
-    row(Op::List(L::Count), (1, ANY), &[nb("Antall"), en("Count")]),
+    row(Op::List(L::Count), (1, ANY), &[nb("Antall"), alt("Antal"), en("Count")]),
     row(Op::List(L::Sum), (1, ANY), &[both("Sum"), alt("sum"), nb("Summer")]),
     row(Op::List(L::Product), (1, ANY), &[nb("Produkt"), en("Product"), alt("product")]),
     row(Op::List(L::Min), (1, ANY), &[both("Min"), alt("min")]),
@@ -1103,7 +1143,11 @@ pub static COMMANDS: &[Command] = &[
     row(Op::List(L::Mode), (1, 1), &[nb("Typetall"), en("Mode")]),
     // Vektorregning i planet.
     row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
-    row(Op::Vector(VectorOp::Unit), (1, 1), &[nb("Enhetsvektor"), en("UnitVector")]),
+    row(
+        Op::Vector(VectorOp::Unit),
+        (1, 1),
+        &[nb("Enhetsvektor"), alt("Einingsvektor"), en("UnitVector")],
+    ),
     row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
     row(Op::Vector(VectorOp::Point), (1, 1), &[nb("Punkt"), en("Point")]),
     row(Op::Vector(VectorOp::Tangent), (2, 2), &[nb("Tangentvektor"), en("TangentVector")]),
@@ -1177,7 +1221,7 @@ pub static COMMANDS: &[Command] = &[
     sheet(SheetOp::Median, (1, ANY), &[both("median")]),
     sheet(SheetOp::Min, (1, ANY), &[both("min"), both("minimum")]),
     sheet(SheetOp::Max, (1, ANY), &[en("max"), nb("maks"), both("maksimum")]),
-    sheet(SheetOp::Count, (1, ANY), &[en("count"), nb("antall")]),
+    sheet(SheetOp::Count, (1, ANY), &[en("count"), nb("antall"), alt("antal")]),
     sheet(SheetOp::Stdev, (1, ANY), &[en("stdev"), nb("stdav"), en("stddev"), nb("standardavvik")]),
     sheet(
         SheetOp::StdevSample,
@@ -1189,7 +1233,7 @@ pub static COMMANDS: &[Command] = &[
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
     sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis")]),
-    sheet(SheetOp::If, (2, ANY), &[en("if"), nb("hvis")]),
+    sheet(SheetOp::If, (2, ANY), &[en("if"), nb("hvis"), alt("viss")]),
 ];
 
 /// Radene til én eier, i tabellens rekkefølge.
@@ -1388,7 +1432,8 @@ pub fn solve_form(written: &str, args: &[crate::Expr]) -> Option<String> {
     match (unknowns.as_slice(), bounds.as_slice()) {
         (_, []) => {}
         ([var], [lo, hi]) => {
-            let (var, lo, hi) = (crate::to_text(var), crate::to_text(lo), crate::to_text(hi));
+            let (var, lo, hi) =
+                (crate::typed_text(var), crate::typed_text(lo), crate::typed_text(hi));
             parts.push(format!("{lo} <= {var} <= {hi}"));
         }
         // Tall som ikke er et søkeområde: de kan ikke tas med uten å gjette.
@@ -1452,9 +1497,9 @@ fn chain_text(e: &crate::Expr) -> Option<String> {
 pub fn argument_text(e: &crate::Expr) -> String {
     match e {
         crate::Expr::Equation { lhs, rhs } => {
-            format!("{} = {}", crate::to_text(lhs), crate::to_text(rhs))
+            format!("{} = {}", crate::typed_text(lhs), crate::typed_text(rhs))
         }
-        other => chain_text(other).unwrap_or_else(|| crate::to_text(other)),
+        other => chain_text(other).unwrap_or_else(|| crate::typed_text(other)),
     }
 }
 
@@ -1492,7 +1537,7 @@ pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
 /// `name(a, b, c)` med alle ledd på én rad uten semikolon, om kommandoen tar leddene slik.
 pub fn flat_form(name: &str, groups: &[&[crate::Expr]]) -> Option<String> {
     let all: Vec<crate::Expr> = groups.iter().flat_map(|g| g.iter().cloned()).collect();
-    fits(name, &all).then(|| crate::to_text(&crate::Expr::call(name, all)))
+    fits(name, &all).then(|| crate::typed_text(&crate::Expr::call(name, all)))
 }
 
 /// `name(a; b, c)`: de første `main` leddene foran semikolonet, resten etter, om kommandoen tar
@@ -1505,7 +1550,7 @@ pub fn split_form(name: &str, main: usize, groups: &[&[crate::Expr]]) -> Option<
     let mut args = all;
     let rest = args.split_off(main);
     args.push(crate::Expr::options(rest));
-    Some(crate::to_text(&crate::Expr::call(name, args)))
+    Some(crate::typed_text(&crate::Expr::call(name, args)))
 }
 
 /// Løser `written` for en variabel som står etter semikolonet (`Løs(likning; t)`)?
@@ -1590,7 +1635,7 @@ mod tests {
     #[test]
     fn near_name_suggests_only_a_single_close_name() {
         for (written, wanted) in [
-            ("Løys", Some("Løs")),
+            ("Løøs", Some("Løs")),
             ("Los", Some("Løs")),
             ("Derivr", Some("Deriver")),
             ("Tull", None),
@@ -1599,8 +1644,19 @@ mod tests {
         ] {
             assert_eq!(near_name(written), wanted, "{written}");
         }
-        assert!(unknown("Løys").is("cas.unknownCommandNear"));
+        assert!(unknown("Løøs").is("cas.unknownCommandNear"));
         assert!(unknown("Tull").is("cas.unknownCommand"));
+    }
+
+    /// `Sentrum` er også romdelens midtpunkt (av en kule eller sirkel), så romdelen spørres før
+    /// konstruksjonen; den gjør bare krav på kall med romobjekter (E61 (4)).
+    #[test]
+    fn center_asks_space_first() {
+        for written in ["Sentrum", "Center"] {
+            let row = find(Owner::Space, written).expect(written);
+            assert_eq!(row.op, Op::Space(SpaceOp::Midpoint), "{written}");
+            assert!(ahead_of(Owner::Construction, written).any(|o| o == Owner::Space), "{written}");
+        }
     }
 
     #[test]

@@ -605,7 +605,17 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => false,
     };
+    let all_values = |e: &Expr| matches!(e, Expr::Call { name, args } if name == crate::condition::ALL && args.len() == 1);
+    // Grenen der alle verdier løser likningen (`x ∈ ℝ når a = 0 og b = 0`), som gjelder etter
+    // `Bytt`, rommer de andre røttene: den står alene (E35).
+    let had_all_branch = matches!(first, Expr::List(items) if items.iter().any(|i| {
+        matches!(i, Expr::Call { name, args } if name == crate::condition::WHEN
+            && args.first().is_some_and(all_values))
+    }));
     match substituted {
+        Expr::List(items) if had_all_branch && items.iter().any(all_values) => {
+            Ok(Expr::List(items.into_iter().filter(all_values).take(1).collect()))
+        }
         Expr::List(items) if solutions(first) && solutions(&Expr::List(items.clone())) => {
             let mut once: Vec<Expr> = Vec::with_capacity(items.len());
             for item in items {

@@ -36,7 +36,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Løs(x = sqrt(-4))`, `Løs(sqrt(ln(1/2))^2 = x)` | Inndata inneholder tall som ikke er reelle. |
 | `KLøs(e^x = -1)` og andre ikke-rasjonale likninger | `KLøs` støtter bare polynom- og rasjonale likninger. |
 | `Grense(x sin(x), inf)`, `Grense(sin(2πx), inf)` | Ingen grense. |
-| `Grense((cos x)^(1/x^2), 0)` (sann verdi `e^(-1/2)`) | Utslokning i flyttall; symbolsk metode for `1^∞` mangler. |
+| `Grense(e^(a x), inf)` og andre grenser mot `±∞` med ukjente tall som ikke er en brøk av polynomer | `cas.limitParameter`: svaret avhenger av de ukjente. En brøk av polynomer der en ledende koeffisient har ukjent fortegn eller kan bli null, med én ukjent, gis i tilfeller (`Grense(a x, inf)`: `∞ når a > 0, −∞ når a < 0, 0 når a = 0`; `Grense(b x/(b x + 1), inf)`: `1 når b ≠ 0, 0 når b = 0`; E65). Med flere ukjente i de ledende koeffisientene (`(a b x^2 + 1)/(b x + 1)`) gis meldingen. `1^∞`-former (`(1 + 1/x)^x`, `(cos x)^(1/x^2)`) regnes eksakt gjennom `v·ln(u)` når den grensen er eksakt. |
 | `Grense((2^x + 3^x)^(1/x), inf)` (sann verdi 3) | Overløp før verdiene har stabilisert seg. |
 | `Grense(sin(ln(x))/10^6, inf)`, `Grense(ln(x) - x^(1/20) + sin(x), inf)` og andre sakte forløp som vekstrangeringen ikke dekker | Mot `±∞` rangeres logaritmer, potenser og eksponentialfunksjoner symbolsk. Ellers må stikkprøvene vise tydelig konvergens (relativt til størrelsen på verdiene), og for sakte forløp må prøver helt ut til `10^200` stemme. |
 | `Grense(1/sqrt(x), x, -inf)`, `Grense(asin(x), inf)` | Funksjonen er ikke definert når variabelen går den veien. |
@@ -167,10 +167,15 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 
 ## Definisjonsmengder
 
-* `Forenkle` utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
-  `sqrt(x)^2 → x`, `e^(ln x) → x`. Likningsløser, ulikheter, grenser mot `±∞` og bestemte
-  integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner,
-  også `cot`, `sec`, `csc` og `nroot(x, n)`).
+* Forenklingen utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
+  `sqrt(x)^2 → x`, `e^(ln x) → x`, `(x^2 - 1)/(x - 1) → x + 1`. En CAS-rad uten kommando, og
+  `Forenkle`, `Utvid`, `Faktoriser` og `Delbrøk`, får da merknaden «Svaret gjelder bare når
+  x ≥ 0» med kravene svaret ikke viser (`lost_conditions`, prøvd i nullpunktene til kravene og ellers med stikkprøver; forslag fra
+  sporet `cas`, E85 (1)). En definisjon (`h(x) := x/x`) viser det forenklede svaret, men regner
+  videre med uttrykket slik det er skrevet, så `h(0)` er ikke definert. Andre kommandoer
+  (`Deriver(sqrt(x)^2)` gir `1`) har ingen merknad. Likningsløser, ulikheter, grenser mot `±∞` og
+  bestemte integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle
+  funksjoner, også `cot`, `sec`, `csc` og `nroot(x, n)`).
 * En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ
   (`x^(-π)`), likt i skrevne og forenklede uttrykk.
 * `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller
@@ -188,7 +193,9 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
 * Betingelsene sier når de listede løsningene gjelder, ikke hva som skjer ellers:
   `Løs(a x = 1, x)` gir `1/a når a ≠ 0` uten å si at det ikke finnes løsninger når `a = 0`, og
   `Løs(a x = 0, x)` nevner ikke at alle tall er løsninger da. Enkeltpunkter der to parametre er
-  like, kan ha flere løsninger enn betingelsene dekker.
+  like, kan ha flere løsninger enn betingelsene dekker. `Bytt($n; a = 0)` på en slik rad løser
+  likningen på nytt med verdien satt inn, så svaret der er riktig (`{}` eller alle tall; forslag
+  fra spor cas, E38 (20)).
 * Betingelsene er ikke alltid de enkleste mulige (`b^2/a^2 når b/a ≥ 0 og a ≠ 0`), noen kan
   følge av de andre, og motstridende antakelser kan gi en løsning med betingelser som aldri holder
   (`Løs(sqrt(a) sqrt(x) = b, x, {x < 0, b > 0})`) i stedet for `{}`.
@@ -206,7 +213,6 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   den ukjente, og med den ukjente i argumentet bare for startverdier (`K0`, `N0`) foran en potens
   med bokstaver i eksponenten.
 * Summer med bokstaver som grenser forutsetter hele tall der øvre grense er minst én under nedre.
-  `Delbrøk` forkorter felles faktorer og kan dermed utvide definisjonsmengden, som `Forenkle`.
 
 ## Mangler
 
@@ -248,11 +254,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
   `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
   roten `n = -11`.
-* Et avrundet svar som brukes videre (`N := 8*10^9*1.01^100`, så `N/8`), gir `≈`, men regnes med
-  den avrundede verdien, så siste siffer kan være feil med én (`N/8 ≈ 2704813830`, sant
-  2704813829.42). Numerisk modus gir det eksakte svaret videre.
-* `Løs(a x^2 + b x = 0; x)` gir `{x = 0, x = -b/a når a ≠ 0}` uten tilfellet `a = b = 0`, der alle
-  `x` er løsninger; `Bytt` med `a = 0, b = 0` gir derfor bare `x = 0`.
+* Et avrundet svar i eksakt modus gis videre med 15 gjeldende siffer, ikke med de ti som vises
+  (`N := 8*10^9*1.01^100`, så `N/8 ≈ 2704813829`); radene som bruker det, får `≈`. Små differanser
+  mellom store avrundede tall (`N - 21638510640 ≈ -4.6278`) har bare de sifrene 15 siffer i `N`
+  gir. Et heltall i en ≈-rad med mer enn 15 sifre, eller med nuller i stedet for de siste
+  sifrene, står på standardform. Numerisk modus gir det eksakte svaret videre.
 * `Løs(GeometriskLedd(2, -3, n) = -54)` (negativ kvotient og negativt ledd) løses ikke
   (`cas.cannotSolve`); `GeometriskLedd(2, -3, n) = 162` gir `n = 5`.
 * `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk

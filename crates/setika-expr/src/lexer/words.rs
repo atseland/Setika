@@ -147,6 +147,10 @@ impl Lexer<'_> {
         if self.ctx.is_variable(&full) {
             return named(NameKind::Value);
         }
+        // `falsk` er det samme som `usann` der `usann` godtas (E37 (3); forslag fra sporet `cas`).
+        if full == "falsk" && self.ctx.is_variable("usann") {
+            return Some(Tok::Name { name: "usann".to_owned(), kind: NameKind::Value });
+        }
         if w.sub.is_none() && w.primes == 0 {
             if let Some(f) = builtins::canonical(&w.base) {
                 return Some(Tok::Name { name: f.to_owned(), kind: NameKind::Builtin });
@@ -330,5 +334,16 @@ mod tests {
         let word = "abxabc".repeat(SCANNED_SPLITS);
         let read = to_text(&parse_with(&word, &ctx).unwrap());
         assert_eq!(read, vec!["ab*x*abc"; SCANNED_SPLITS].join("*"));
+    }
+
+    /// E37 (3): `falsk` leses som `usann` der `usann` er kjent, ellers som før.
+    #[test]
+    fn false_is_read_as_usann_where_usann_is_known() {
+        let mut ctx = ParseContext::new();
+        ctx.define_variable("usann");
+        let read = to_text(&parse_with("Binomisk(10, 0.5, 3, falsk)", &ctx).unwrap());
+        assert_eq!(read, "Binomisk(10, 0.5, 3, usann)");
+        let read = to_text(&parse_with("falsk", &ParseContext::new()).unwrap());
+        assert_ne!(read, "usann");
     }
 }

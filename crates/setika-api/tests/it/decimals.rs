@@ -301,3 +301,37 @@ fn chosen_digits_round_the_mantissa() {
     assert_eq!(shown(&mut ten, "99949999999", CasMode::Numeric), "9.995*10^10");
     assert_eq!(shown(&mut with_decimals(4), "99949999999", CasMode::Numeric), "9.995*10^10");
 }
+
+fn with_significant(digits: u8) -> Session {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits };
+    s.set_settings(settings);
+    s
+}
+
+/// E38 (29): visningen rundes én gang, fra tallet selv, ikke fra de ti sifrene motoren alt har
+/// rundet til; og en mantisse som rundes opp til 10, flytter eksponenten.
+#[test]
+fn shown_digits_are_rounded_once() {
+    for mut s in [with_decimals(3), with_significant(3)] {
+        assert_eq!(shown(&mut s, "99949999999", CasMode::Numeric), "9.99*10^10");
+        assert_eq!(shown(&mut s, "-99949999999", CasMode::Numeric), "-9.99*10^10");
+        assert_eq!(shown(&mut s, "Numerisk(99949999999)", CasMode::Exact), "9.99*10^10");
+        assert_eq!(shown(&mut s, "99960000001", CasMode::Numeric), "1*10^11");
+        // Sifrene eleven ber om, står (kontroll W26).
+        assert_eq!(shown(&mut s, "Numerisk(99949999999; 4)", CasMode::Exact), "9.995*10^10");
+        assert_eq!(shown(&mut s, "Numerisk(x; 3)", CasMode::Exact), "x");
+    }
+    assert_eq!(shown(&mut with_significant(4), "0.0999949999999", CasMode::Numeric), "0.09999");
+}
+
+/// E38 (16): med ti gjeldende siffer valgt viser en numerisk løsning ti siffer, som andre svar.
+#[test]
+fn ten_chosen_digits_hold_for_numeric_solutions() {
+    let mut s = with_significant(10);
+    assert_eq!(
+        shown(&mut s, "Løs(x^3 - 3x + 1 = 0)", CasMode::Exact),
+        "x = -1.879385242 ∨ x = 0.3472963553 ∨ x = 1.532088886"
+    );
+}

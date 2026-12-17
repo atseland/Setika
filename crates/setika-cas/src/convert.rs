@@ -119,6 +119,9 @@ pub(crate) fn truth(test: &Expr) -> Result<Option<bool>> {
                 _ => None,
             }
         }
+        // Sannhetsverdiene (`falsk` leses som `usann`).
+        Expr::Symbol(s) if matches!(s.as_str(), "sann" | "true") => Some(true),
+        Expr::Symbol(s) if matches!(s.as_str(), "usann" | "false") => Some(false),
         // Et tall er sant når det ikke er null.
         other => simplify::sign(&simplify::simplify(&build(other)?)?).map(|s| s != 0),
     })
@@ -390,4 +393,40 @@ pub(crate) fn replace(e: &Expr, wanted: &dyn Fn(&Expr) -> bool, with: &Expr) -> 
 /// Bytt ut symbolet `name` med `with`.
 pub(crate) fn rename(e: &Expr, name: &str, with: &Expr) -> Expr {
     replace(e, &|x| matches!(x, Expr::Symbol(s) if s == name), with)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use setika_expr::parse;
+
+    /// `If(vilkår, 1, 2)` med vilkåret bygd direkte: uten dokumentet kjenner ikke leseren
+    /// `sann` og `usann` (det er geodelen som definerer dem).
+    fn choose(test: Expr) -> Result<Node> {
+        conditional(&[test, parse("1").unwrap(), parse("2").unwrap()])
+    }
+
+    fn flag(name: &str) -> Expr {
+        Expr::Symbol(name.into())
+    }
+
+    #[test]
+    fn truth_values_choose_the_branch() {
+        assert_eq!(truth(&flag("sann")).unwrap(), Some(true));
+        assert_eq!(truth(&flag("true")).unwrap(), Some(true));
+        assert_eq!(truth(&flag("usann")).unwrap(), Some(false));
+        assert_eq!(truth(&flag("false")).unwrap(), Some(false));
+        let not_false = Expr::Unary { op: UnaryOp::Not, expr: Box::new(flag("usann")) };
+        assert_eq!(truth(&not_false).unwrap(), Some(true));
+        let either = Expr::Binary {
+            op: BinaryOp::Or,
+            lhs: Box::new(flag("usann")),
+            rhs: Box::new(parse("2 > 1").unwrap()),
+        };
+        assert_eq!(truth(&either).unwrap(), Some(true));
+        assert_eq!(choose(flag("sann")).unwrap(), build(&parse("1").unwrap()).unwrap());
+        assert_eq!(choose(flag("usann")).unwrap(), build(&parse("2").unwrap()).unwrap());
+        // Et ukjent navn avgjøres fortsatt ikke.
+        assert!(choose(flag("x")).is_err());
+    }
 }

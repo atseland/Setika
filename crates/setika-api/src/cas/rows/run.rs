@@ -24,6 +24,9 @@ use setika_geo::angles;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 
+/// Gjeldende siffer i verdien en avrundet rad gir videre til `$n` og definisjoner (E35 (1)).
+const PASSED_DIGITS: u8 = 15;
+
 pub(super) struct Outcome {
     pub(super) approximate: bool,
     pub(super) output: Option<ValueDto>,
@@ -269,8 +272,34 @@ fn run_rounded(
     };
     match answer {
         Ok(result) => {
-            let question = engine::with_functions(&asked, definitions);
-            let mut read = angles::read_back(c.degrees(), &question, &result);
+            // Motorens form (radianer) lagres og sammenlignes; gradformen bare til tilbakelesing.
+            let inserted = engine::inserted(&asked, definitions);
+            let question = angles::degree_form(&inserted);
+            // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
+            // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
+            // `1*10^11` via `9.995*10^10`). Bare når de 15 sifrene er det samme svaret.
+            // `Numerisk(x)` uten siffer viser `x` med dokumentets siffer; med siffer står de.
+            let numeric_of = match &expr {
+                Expr::Call { args, .. }
+                    if args.len() == 1 && engine::calls(&expr, CasOp::Numeric) =>
+                {
+                    cas.evaluate(CasMode::Exact, &args[0], definitions).ok()
+                }
+                _ => None,
+            };
+            let source = match rounded_by_command {
+                true => numeric_of.as_ref(),
+                false => degree_source,
+            };
+            let precise = source
+                .filter(|_| {
+                    !c.degrees() && format::precision() != setika_expr::format::Precision::Standard
+                })
+                .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
+                .map(|e| long_wholes_in_powers(&e))
+                .filter(|precise| agrees(precise, &result));
+            let mut read =
+                angles::read_back(c.degrees(), &question, precise.as_ref().unwrap_or(&result));
             // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
             if c.degrees()
                 && mode == CasMode::Numeric
@@ -288,7 +317,8 @@ fn run_rounded(
                     let Expr::Number(setika_expr::Number::Decimal { value, .. }) = e else {
                         return None;
                     };
-                    let rounded = setika_expr::format::round_significant(*value, 12);
+                    // Like mange siffer som resten av motorens visning (E38 (16)).
+                    let rounded = setika_expr::format::round_significant(*value, engine::DIGITS);
                     if rounded.fract() == 0.0 && value.fract() != 0.0 {
                         return None;
                     }
@@ -324,7 +354,40 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
-            let mut outcome = Outcome { note, used, ..ok(&read, value, carried.unwrap_or(result)) };
+            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
+            let lost: Vec<Expr> = lost_domain(&inserted, &result)
+                .into_iter()
+                .filter(|l| {
+                    l.free_symbols()
+                        .iter()
+                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
+                })
+                .collect();
+            // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
+            // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
+            let passed = carried
+                .or_else(|| {
+                    exact_answer
+                        .as_ref()
+                        .filter(|_| mode == CasMode::Exact && rounded)
+                        .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
+                })
+                .unwrap_or(result);
+            // E85 (1): et krav forenklingen tok bort, står som merknad, og en definisjon regner
+            // videre med uttrykket slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1).
+            let passed = match (&inserted, passed) {
+                (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
+                    if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
+                {
+                    Expr::Assign { name, params, pieces: written.clone() }
+                }
+                (_, passed) => passed,
+            };
+            let note = match note {
+                None if !lost.is_empty() => Some(domain_lost(&lost)),
+                note => note,
+            };
+            let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
             if approximate && let Some(note) = crate::solve_note::approximation(solve) {
                 outcome.note = Some(note);
@@ -384,6 +447,69 @@ fn unvalued_slider(message: Message, c: &Construction) -> Message {
 }
 
 /// La senere rader se følgen raden definerer eller føyer en startverdi til.
+/// Kommandoene som skriver om et uttrykk uten å regne noe nytt ut av det.
+const REWRITES: [commands::CasOp; 4] = [
+    commands::CasOp::Simplify,
+    commands::CasOp::Expand,
+    commands::CasOp::Factor,
+    commands::CasOp::PartialFractions,
+];
+
+/// Kravene `question` stiller slik raden er skrevet, som svaret `result` ikke viser (E85 (1)).
+/// Bare for vanlig utregning og kommandoene som skriver om (`REWRITES`); `Løs`, `Deriver` og de
+/// andre har egne regler for definisjonsmengden. En definisjon sammenlignes bit for bit, med
+/// definisjonsmengden som er oppgitt.
+fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
+    fn has_command(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, .. } if setika_cas::command_op(name).is_some())
+            || e.children().into_iter().any(has_command)
+    }
+    let rewritten = |e: &Expr| {
+        let call = REWRITES.iter().any(|op| engine::calls(e, *op));
+        let inside = match e {
+            Expr::Call { args, .. } if call => args.iter().any(has_command),
+            other => has_command(other),
+        };
+        !inside
+    };
+    let answer = |e: &Expr| {
+        !matches!(e, Expr::Equation { .. } | Expr::Relation { .. } | Expr::Text(_))
+            && !setika_cas::has_conditions(e)
+    };
+    match (question, result) {
+        (Expr::Assign { pieces: written, .. }, Expr::Assign { pieces, .. })
+            if written.len() == pieces.len() =>
+        {
+            let mut lost: Vec<Expr> = Vec::new();
+            for (w, a) in written.iter().zip(pieces) {
+                if rewritten(&w.value) && answer(&a.value) {
+                    for c in setika_cas::lost_conditions(&w.value, &a.value, w.condition.as_ref()) {
+                        if !lost.contains(&c) {
+                            lost.push(c);
+                        }
+                    }
+                }
+            }
+            lost
+        }
+        (Expr::Assign { .. }, _) | (_, Expr::Assign { .. }) => Vec::new(),
+        (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
+        _ => Vec::new(),
+    }
+}
+
+/// Merknaden om kravene svaret ikke viser: «Svaret gjelder bare når x ≥ 0.»
+fn domain_lost(lost: &[Expr]) -> Message {
+    let entries: Vec<Message> = lost
+        .iter()
+        .map(|c| {
+            msg!("math.value", text = setika_cas::condition_text(c, false))
+                .with("latex", setika_cas::condition_text(c, true))
+        })
+        .collect();
+    msg!("cas.domainLost", conditions = entries)
+}
+
 pub(super) fn define_sequence(
     row: &sequences::Row,
     outcome: Outcome,
@@ -534,4 +660,49 @@ pub(super) fn define(name: &str, outcome: Outcome, definitions: &mut Definitions
     let definition = Definition::pieces(params.clone(), pieces.clone());
     definitions.insert(name.to_owned(), definition);
     outcome
+}
+
+/// Heltall med flere sifre enn motoren viser, på standardform med alle sifrene i mantissen, så
+/// visningen runder mantissen én gang til dokumentets siffer (E38 (29)).
+fn long_wholes_in_powers(expr: &Expr) -> Expr {
+    let whole = |e: &Expr| match e {
+        Expr::Number(setika_expr::Number::Integer(text))
+            if text.trim_start_matches('-').len() > usize::from(engine::DIGITS) =>
+        {
+            text.parse::<f64>().ok()
+        }
+        _ => None,
+    };
+    rewrite(expr, &|e| {
+        // `-n` står som `-m*10^k`, slik motoren skriver det.
+        let value = match e {
+            Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => -whole(expr)?,
+            other => whole(other)?,
+        };
+        setika_cas::standard_form(value, PASSED_DIGITS)
+    })
+}
+
+/// Er `precise` det samme svaret som `result`, med flere siffer: samme form, og hvert tall likt
+/// `result` sitt til ti gjeldende siffer.
+fn agrees(precise: &Expr, result: &Expr) -> bool {
+    let numbers = |e: &Expr| {
+        let found = RefCell::new(Vec::new());
+        let shape = rewrite(e, &|node| match node {
+            Expr::Number(n) => {
+                found.borrow_mut().push(n.to_f64());
+                Some(Expr::int(0))
+            }
+            _ => None,
+        });
+        (shape, found.into_inner())
+    };
+    let ((shape, values), (wanted_shape, wanted)) = (numbers(precise), numbers(result));
+    let close = |a: f64, b: f64| {
+        let ten = |v| setika_expr::format::round_significant(v, engine::DIGITS);
+        ten(a).to_bits() == ten(b).to_bits()
+    };
+    shape == wanted_shape
+        && values.len() == wanted.len()
+        && values.iter().zip(&wanted).all(|(a, b)| close(*a, *b))
 }

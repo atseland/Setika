@@ -127,13 +127,15 @@ pub(crate) fn small_in_powers(expr: &Expr) -> Expr {
     out
 }
 
-/// Et svar med `≈`, der heltall med nuller i stedet for de siste sifrene (`21638510640`, regnet
-/// av et avrundet tall) står på standardform med `digits` gjeldende siffer: skrevet ut ser
-/// nullene eksakte ut (runde 2: L2-C-3). Bare tallene byttes, i teksten og i LaTeX, så resten av
-/// linjen (`∨`, `når`) står som før.
+/// Et svar med `≈`, der heltall med flere sifre enn `digits` står på standardform med `digits`
+/// gjeldende siffer når sifrene ikke kan stemme: nuller i stedet for de siste sifrene
+/// (`21638510640`, regnet av et avrundet tall; runde 2: L2-C-3), eller flere sifre enn de 15 et
+/// avrundet svar gir videre (`468225142717393209600`; E35 (6) og (7)). Bare tallene byttes, i
+/// teksten og i LaTeX, så resten av linjen (`∨`, `når`) står som før.
 pub(crate) fn rounded_whole_in_powers(value: &ValueDto, digits: u8) -> ValueDto {
     swap_whole(value, digits, |run, trimmed| {
-        run.len() > usize::from(digits) && trimmed <= usize::from(digits)
+        run.len() > usize::from(digits)
+            && (trimmed <= usize::from(digits) || run.len() > LARGE_WHOLE)
     })
 }
 
@@ -167,7 +169,9 @@ fn swap_whole(value: &ValueDto, digits: u8, accept: impl Fn(&str, usize) -> bool
             let before = out.chars().next_back();
             let operator = out.trim_end().chars().next_back();
             let after = rest[end..].trim_start().chars().next();
-            let denominator = latex && (out.ends_with("}{") || out.ends_with("^{"));
+            // En indeks (`a_{1000000000000000}`) er en del av navnet (E38 (27)).
+            let denominator =
+                latex && (out.ends_with("}{") || out.ends_with("^{") || out.ends_with("_{"));
             let alone = !before.is_some_and(|c| c.is_alphanumeric() || matches!(c, '.' | '_'))
                 && !operator.is_some_and(|c| matches!(c, '/' | '^'))
                 && !after.is_some_and(|c| matches!(c, '.' | '^'))
@@ -252,11 +256,14 @@ fn ten_power(expr: &Expr) -> Option<i64> {
 }
 
 /// `m*10^k` med et desimaltall `m` (`3.435973837*10^10`) rundet til `n` gjeldende siffer når
-/// valget er `n` desimaler: svaret står alt på standardform, og der er det sifrene som teller,
-/// ikke desimalene (E38 (28)). Rundingen følger tallets siffer, og et mantisseskifte
-/// (`9.995*10^5` til `1*10^6`) flytter eksponenten.
+/// valget er `n` desimaler eller `n` gjeldende siffer: svaret står alt på standardform, og der er
+/// det sifrene som teller, ikke desimalene (E38 (28)). Rundingen følger tallets siffer, og et
+/// mantisseskifte (`9.995*10^5` til `1*10^6`, ikke `10*10^5`) flytter eksponenten (E38 (29)).
 fn round_standard_form(lhs: &Expr, rhs: &Expr) -> Option<Expr> {
-    let Precision::Decimals(n) = precision() else { return None };
+    let n = match precision() {
+        Precision::Decimals(n) | Precision::Significant(n) => n,
+        Precision::Standard => return None,
+    };
     if !MANTISSA_DIGITS.get() {
         return None;
     }
@@ -423,6 +430,19 @@ mod tests {
     #[test]
     fn field_value_accepts_percentage_expressions() {
         assert_eq!(field_value(&Construction::new(), "95 %"), Some(0.95));
+    }
+
+    /// E38 (27): en indeks er en del av navnet, i LaTeX som i teksten.
+    #[test]
+    fn indices_keep_their_digits() {
+        let value = ValueDto {
+            text: "a_1000000000000000 + 1".into(),
+            latex: "a_{1000000000000000} + 1".into(),
+        };
+        let out = large_whole_in_powers(&value, 10, true);
+        assert_eq!((out.text, out.latex), (value.text.clone(), value.latex.clone()));
+        let out = rounded_whole_in_powers(&value, 10);
+        assert_eq!((out.text, out.latex), (value.text, value.latex));
     }
 
     /// L2-C-3: bare tall som står alene, byttes; nevnere, grunntall og eksponenter står.

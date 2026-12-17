@@ -66,7 +66,7 @@ fn rows_without_decimals_stay_exact() {
 #[test]
 fn a_numeric_fallback_makes_the_whole_answer_decimal() {
     let table: [(&[&str], &str); 5] = [
-        (&["Integral(sin(x^2); x, 0, 1)"], "0.310268301723"),
+        (&["Integral(sin(x^2); x, 0, 1)"], "0.3102683017"),
         (&["pi Integral(sin(x^2); x, 0, 1)"], "0.9747366173"),
         (&["2 Integral(sin(x^2); x, 0, 1)"], "0.6205366034"),
         // Funksjonen får navnet «f» i grafikken, og raden sier det.
@@ -78,5 +78,5 @@ fn a_numeric_fallback_makes_the_whole_answer_decimal() {
     }
     // Merket følger også et svar som huskes.
     let same = "Integral(sin(x^2); x, 0, 1)";
-    assert_eq!(run(&[same, same]), "0.310268301723");
+    assert_eq!(run(&[same, same]), "0.3102683017");
 }

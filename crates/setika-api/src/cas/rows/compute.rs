@@ -7,7 +7,7 @@ use super::figure_answer::{
     figure_row, in_degrees,
 };
 use super::figure_notes::{
-    figure_message, figure_refusal, left_as_written, used_sliders, wanted_sliders,
+    figure_message, figure_refusal, left_as_written, no_crossing, used_sliders, wanted_sliders,
 };
 use super::give_rows::{new_points, owned_with};
 use super::groups::Groups;
@@ -29,6 +29,7 @@ use crate::result;
 use crate::{CasMode, CasRowDto, CasStatus, ErrorDto};
 use setika_doc::AnswerForm;
 use setika_expr::Expr;
+use setika_expr::commands::CasOp;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
 use setika_geo::angles;
@@ -201,6 +202,7 @@ pub(super) fn pass(
         let mut passed = None;
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
+        let mut question: Option<Expr> = None;
         let mut movable = false;
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
@@ -209,8 +211,8 @@ pub(super) fn pass(
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok((expr, refs, choice)) => {
                 if let Expr::Call { name, .. } = &expr {
-                    derivative |= commands::named(name)
-                        .any(|r| matches!(r.op, Op::Cas(commands::CasOp::Derivative)));
+                    derivative |=
+                        commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
                 }
                 reads.extend(names_in(&expr));
                 interpretation = choice;
@@ -261,6 +263,16 @@ pub(super) fn pass(
                     traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
                 });
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
+                // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
+                // svaret kan sette verdier inn i likningen igjen (E38 (20)).
+                question = full
+                    .as_ref()
+                    .filter(|e| {
+                        [CasOp::Solve, CasOp::ComplexSolve]
+                            .into_iter()
+                            .any(|op| engine::calls(e, op))
+                    })
+                    .map(|e| engine::inserted(e, definitions));
                 // Navnene `$n` setter inn, leses også.
                 reads.extend(full.iter().flat_map(Expr::free_symbols));
                 // En del av en følgedefinisjon vises som den er; leddene regnes ut når de brukes.
@@ -318,6 +330,21 @@ pub(super) fn pass(
                                 run(saved.mode, full.clone(), c, cas, &without)
                             }
                             None => run(saved.mode, full.clone(), c, cas, definitions),
+                        };
+                        // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
+                        // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og
+                        // `k x = 0` med k = 0 gir alle x. Løsningen viser ikke selv hva som gjelder da.
+                        let outcome = match solved_again(&asked, &traces) {
+                            Some(solve)
+                                if outcome
+                                    .error
+                                    .as_ref()
+                                    .is_some_and(|e| e.code == "cas.formulaNotValid") =>
+                            {
+                                let again = run(saved.mode, solve, c, cas, definitions);
+                                if again.error.is_none() { again } else { outcome }
+                            }
+                            _ => outcome,
                         };
                         let unanswered = outcome
                             .error
@@ -416,6 +443,17 @@ pub(super) fn pass(
                         note: Some(msg!("cas.definedAbove", name = name, row = *at)),
                         ..outcome
                     },
+                    _ => outcome,
+                };
+                let outcome = match &full {
+                    Some(full)
+                        if is_figure
+                            && outcome.error.is_none()
+                            && outcome.note.is_none()
+                            && no_crossing(c, full, &owns) =>
+                    {
+                        Outcome { note: Some(msg!("row.noCrossing")), ..outcome }
+                    }
                     _ => outcome,
                 };
                 // En sjekk som er avgjort (`a == 3` gir usann), er ingen likning å løse: ingen lapp.
@@ -550,6 +588,7 @@ pub(super) fn pass(
             approximate,
             saved: saved.clone(),
             result: result.clone(),
+            question,
             counted,
             marks: figure.clone(),
             parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
@@ -714,4 +753,45 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
         ..marker_row(row, saved, 'a', row)
     }
+}
+
+/// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene
+/// satt rett inn, uten forenkling, så nevnerne står (`x^2/(x - 0) = 0` har ingen løsning, men
+/// `Bytt` ville forkortet den til `x = 0`). `None` for andre rader.
+fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
+    let Expr::Call { args, .. } = asked else { return None };
+    if !engine::calls(asked, CasOp::Substitute) {
+        return None;
+    }
+    let (Expr::Symbol(first), values) = args.split_first()? else { return None };
+    // `Bytt($1; a = 0)`, `Bytt($1; a = 0, b = 0)` og `Bytt($1; {a = 0, b = 0})`.
+    let values = match values {
+        [only] => match only.as_options().unwrap_or(values) {
+            [Expr::List(items)] => items.as_slice(),
+            other => other,
+        },
+        _ => values,
+    };
+    let values = values
+        .iter()
+        .map(|v| match v {
+            Expr::Equation { lhs, rhs } => match &**lhs {
+                Expr::Symbol(name) => Some((name.as_str(), &**rhs)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let n = super::references::placeholder(first)?;
+    let question = traces.get(n.checked_sub(1)?)?.question.as_ref()?;
+    if ![CasOp::Solve, CasOp::ComplexSolve].into_iter().any(|op| engine::calls(question, op)) {
+        return None;
+    }
+    let Expr::Call { name: solve, args: solve_args } = question else { return None };
+    let (equation, rest) = solve_args.split_first()?;
+    let inserted = super::references::rewrite(equation, &|e| match e {
+        Expr::Symbol(s) => values.iter().find(|(name, _)| name == s).map(|(_, v)| (*v).clone()),
+        _ => None,
+    });
+    Some(Expr::call(solve.clone(), std::iter::once(inserted).chain(rest.iter().cloned()).collect()))
 }

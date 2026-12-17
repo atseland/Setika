@@ -206,6 +206,112 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     }
 }
 
+// Krav som forsvinner i svaret.
+
+/// Kravene uttrykket `written` stiller slik det er skrevet, som svaret `answer` ikke lenger viser
+/// (E85 (1)): `sqrt(x)^2 → x` mister `x ≥ 0`, `x/x → 1` mister `x ≠ 0`, `(x^2 - 1)/(x - 1) → x + 1`
+/// mister `x ≠ 1`. `domain` er en oppgitt definisjonsmengde (`f(x) := …, x > 0`), som gjelder for
+/// svaret også. Et krav som alltid holder (`x^2 + 1 ≥ 0`), eller som følger av kravene svaret
+/// fortsatt har, er ikke tapt; det prøves i nullpunktene til kravet (og like ved dem) når de kan
+/// finnes eksakt, ellers med stikkprøver (kvarte tall fra -4 til 4). Gir
+/// ulikhetene (`x ≥ 0`, `x ≠ 1`) som betingelser.
+pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> Vec<Expr> {
+    let vars: Vec<String> = written.free_symbols().into_iter().collect();
+    if vars.is_empty() {
+        return Vec::new();
+    }
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    for var in &vars {
+        as_written(written, var, &mut before);
+        as_written(answer, var, &mut after);
+    }
+    if let Some(domain) = domain
+        && given(domain, &mut after).is_err()
+    {
+        return Vec::new();
+    }
+    let before = crate::condition::tidy(before);
+    let after = crate::condition::tidy(after);
+    let assumptions = Assumptions::new();
+    let grid: Vec<Node> =
+        (-16..=16).map(|k| node::num(num_rational::BigRational::new(k.into(), 4.into()))).collect();
+    let broken_at = |c: &Constraint, point: &[Node]| {
+        let at = |c: &Constraint| {
+            let g = vars.iter().zip(point).fold(c.argument().clone(), |acc, (v, x)| acc.subs(v, x));
+            c.satisfied(&g, true)
+        };
+        at(c) == Some(false) && after.iter().all(|k| at(k) == Some(true))
+    };
+    let lost = |c: &Constraint| {
+        // Nullpunktene til kravet først (`x ≠ 5` brytes bare i 5), stikkprøvene som reserve.
+        let mut lists = vec![Vec::new(); vars.len()];
+        if let [one] = c.argument().symbols().into_iter().collect::<Vec<_>>().as_slice()
+            && let Some(i) = vars.iter().position(|v| v == one)
+        {
+            lists[i] = zeros_around(c.argument(), one);
+        }
+        if lists.iter().any(|l| !l.is_empty()) {
+            for list in &mut lists {
+                if list.is_empty() {
+                    list.clone_from(&grid);
+                }
+            }
+            if samples(&lists).iter().any(|point| broken_at(c, point)) {
+                return true;
+            }
+        }
+        samples(&vec![grid.clone(); vars.len()]).iter().any(|point| broken_at(c, point))
+    };
+    before
+        .into_iter()
+        .filter(|c| !after.contains(c) && !c.proven(&assumptions))
+        .filter(|c| lost(c))
+        .filter_map(|c| crate::condition::relation(&c).ok())
+        .collect()
+}
+
+/// De reelle nullpunktene til `argument` i `var`, med et kvart tall på hver side (der et krav
+/// `≥ 0` kan brytes). Tom når likningen ikke kan løses eksakt.
+fn zeros_around(argument: &Node, var: &str) -> Vec<Node> {
+    let Ok(expr) = convert::to_expr(argument) else { return Vec::new() };
+    let Ok(roots) = crate::solve::equation(&expr, var, crate::solve::Domain::Real) else {
+        return Vec::new();
+    };
+    let quarter = node::num(num_rational::BigRational::new(1.into(), 4.into()));
+    let mut out = Vec::new();
+    for root in roots.list.iter().filter(|r| r.exact) {
+        let value = root.sample();
+        for side in [node::neg(quarter.clone()), quarter.clone()] {
+            if let Ok(near) = simplify::simplify(&node::add(vec![value.clone(), side])) {
+                out.push(near);
+            }
+        }
+        out.push(value);
+    }
+    out
+}
+
+/// Stikkprøvene, med verdiene `lists[j]` for den j-te ukjente: alle kombinasjoner for én eller
+/// to, ellers et fast utvalg.
+fn samples(lists: &[Vec<Node>]) -> Vec<Vec<Node>> {
+    match lists {
+        [one] => one.iter().map(|v| vec![v.clone()]).collect(),
+        [a, b] => a.iter().flat_map(|x| b.iter().map(|y| vec![x.clone(), y.clone()])).collect(),
+        _ => {
+            let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+            (0..600.max(longest))
+                .map(|i| {
+                    lists
+                        .iter()
+                        .enumerate()
+                        .map(|(j, l)| l[(i * (2 * j + 3) + j * 5) % l.len()].clone())
+                        .collect()
+                })
+                .collect()
+        }
+    }
+}
+
 // Oppgitt definisjonsmengde.
 
 /// Betingelsene i en definisjonsmengde funksjonen har fått av brukeren (`f(x) := …, 0 <= x < 5`):

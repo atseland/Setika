@@ -41,6 +41,54 @@ pub(crate) fn level(e: &Expr) -> u8 {
     }
 }
 
+/// Uttrykket slik en elev skriver det, til eksempler i feilmeldinger: et tall foran et navn, en
+/// parentes eller et kall står uten `*` (`2x + 1`, ikke `2*x + 1`; E38 (7)). Teksten brukes bare
+/// når den leses til det samme uttrykket som [`to_text`]; ellers er det den.
+pub fn typed_text(e: &Expr) -> String {
+    let canonical = to_text(e);
+    let mut out = String::with_capacity(canonical.len());
+    let chars: Vec<char> = canonical.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        // `2*x`: et helt tall (eller desimaltall) som står alene foran `*` og en bokstav eller
+        // parentes. Ikke en eksponent (`x^2*x`), en nevner (`1/2*x`), en del av et navn
+        // (`a_2*x`), eller foran `e`, som ville blitt tierpotens (`2e-1`).
+        if c == '*'
+            && let Some(next) = chars.get(i + 1)
+            && (next.is_alphabetic() || *next == '(')
+            && !matches!(next, 'e' | 'E')
+            && let Some(start) = number_start(&chars[..i])
+        {
+            let before = start.checked_sub(1).map(|k| chars[k]);
+            let lone = match before {
+                None => true,
+                Some('-') => !matches!(start.checked_sub(2).map(|k| chars[k]), Some('^' | '/')),
+                Some(b) => matches!(b, ' ' | '(' | ',' | ';' | '=' | '+' | '<' | '>' | '{' | '['),
+            };
+            if lone {
+                i += 1;
+                continue;
+            }
+        }
+        out.push(c);
+        i += 1;
+    }
+    match (crate::parse(&out), crate::parse(&canonical)) {
+        (Ok(typed), Ok(read)) if typed == read => out,
+        _ => canonical,
+    }
+}
+
+/// Hvor tallet som slutter rett før `*` på plass `chars.len()`, begynner, om det er et tall.
+fn number_start(chars: &[char]) -> Option<usize> {
+    let mut start = chars.len();
+    while start > 0 && (chars[start - 1].is_ascii_digit() || chars[start - 1] == '.') {
+        start -= 1;
+    }
+    (start < chars.len() && chars[start].is_ascii_digit()).then_some(start)
+}
+
 /// Uttrykket i kanonisk tekstform.
 pub fn to_text(e: &Expr) -> String {
     let mut out = String::new();

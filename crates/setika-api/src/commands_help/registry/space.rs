@@ -202,7 +202,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             with(LOCUS_CIRCLE, "GeometriskSted(M, A)"),
             with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
         ],
-    ),
+    )
+    .hidden(&["GeometriskStad"]),
     command(
         Category::Geometry,
         &["Farge", "SetColor"],

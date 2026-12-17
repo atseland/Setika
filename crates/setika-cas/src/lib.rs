@@ -76,13 +76,13 @@ pub use budget::{
 pub use command::command_names;
 pub use command::{
     Mode, Where, command_op, counted_names, eval_command, eval_command_written, eval_graph,
-    is_command,
+    is_command, takes_function,
 };
 pub use condition::{
-    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, display_latex, display_text, has_conditions,
-    join_solutions, solution_groups, split_condition,
+    ALL, Assumptions, Sign, SplitAnswer, all_unknowns, condition_text, display_latex, display_text,
+    has_conditions, join_solutions, solution_groups, split_condition,
 };
-pub use constraint::computed_scope;
+pub use constraint::{computed_scope, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
 pub use error::{CasError, Result};
 pub use graph::{
@@ -317,6 +317,22 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
         constraint::as_written(body(expr)?, var, &mut conditions);
         calculus::require_defined_towards(&conditions, var, &point)?;
         let f = function_node(expr)?;
+        if above.is_none()
+            && calculus::is_infinite(&point)
+            && let Some(cases) = calculus::parameter_cases_at_infinity(
+                &f,
+                var,
+                num_traits::Signed::is_positive(&node::split_coeff(&point).0),
+            )?
+        {
+            let branches = cases
+                .into_iter()
+                .map(|(value, condition)| {
+                    Ok(Expr::call(condition::WHEN, vec![convert::to_expr(&value)?, condition]))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            return Ok(Expr::List(branches));
+        }
         let (value, exact) = match above {
             None => calculus::limit(&f, var, &point)?,
             Some(above) => calculus::limit_from(&f, var, &point, above)?,

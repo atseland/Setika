@@ -63,6 +63,27 @@ fn rounded_answers_stay_approximate() {
     assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
 }
 
+/// E35 (1), (6) og (7): et avrundet svar gis videre med 15 gjeldende siffer, ikke med de ti som
+/// vises, og et heltall med sifre som ikke kan stemme står på standardform.
+#[test]
+fn rounded_answers_are_used_with_their_digits() {
+    let failures: Vec<String> = [
+        (&["N := 8*10^9*1.01^100", "N/8"][..], "approx 2704813829"),
+        (&["N := 8*10^9*1.01^100", "N - 21638510640"][..], "approx -4.6278"),
+        (&["8*10^9*1.01^100", "$1/8"][..], "approx 2704813829"),
+        (&["N := 8*10^9*1.01^100", "round(N)"][..], "approx 21638510635"),
+        (&["N := 8*10^9*1.01^100", "N^2"][..], "approx 4.682251425*10^20"),
+        (&["Numerisk(2/3*10^20; 15)", "$1"][..], "approx 6.666666667*10^19"),
+    ]
+    .iter()
+    .filter_map(|(rows, want)| {
+        let got = first(rows);
+        (got != *want).then(|| format!("{rows:?}\n    ventet: {want}\n    fikk:   {got}"))
+    })
+    .collect();
+    assert!(failures.is_empty(), "{} avvik:\n{}", failures.len(), failures.join("\n"));
+}
+
 /// L2-C-3: et stort heltall som er avrundet, skrives på standardform, ikke med nuller i stedet
 /// for sifrene som er borte (`2^35 ≈ 34359738370`).
 #[test]
