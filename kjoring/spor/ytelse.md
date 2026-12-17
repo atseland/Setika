@@ -25,7 +25,12 @@ Commits (eldst først), med test som feiler uten rettingen:
   `curve_points_and_row_sliders_read_no_rows_for_the_figure_names`, `trying_out_a_row_does_not_settle_the_sheet`
   (alle tre sjekket røde uten rettingen).
 - 98951603: flytting til rommet uten full utregning (317 → 17 ms). `moving_a_row_to_space_does_not_redo_all_rows`.
-- (denne commiten): docs/ytelse.md E10-avsnitt; E40 (9) for ytelse.md.
+- 6a226661: docs/ytelse.md E10-avsnitt; E40 (9) for ytelse.md.
+- 08d4747b: `main` (8c66be44) flettet inn uten konflikt.
+- e45b34dc: `Above::carry` tar steget fra gjennomgangen før den siste, så en rad uten objekt ikke bryter kjeden
+  (`w + 1` 101–113 → 64–75 ms). `a_row_without_an_object_does_not_break_the_walk_for_the_next`.
+  Testen for post 5 bare med `debug_assertions` (telleren i setika-geo finnes bare der).
+- (denne commiten): tabellen i docs/ytelse.md målt på nytt etter flettingen.
 
 E40 (9), prøvd med `gap_runner` [kjørt]: `z = 5` er feilrad i 2D med flyttetilbud, plan i 3D;
 `q(x) := a x^2` gir `undefinedNames: [a]`; `k := 4` og `w := Sum(…)` vises ikke; `h(x) := k x^2`
@@ -33,11 +38,14 @@ vises. `Toppunkt(f)`-setningen står ikke i ytelse.md (heller ikke i historikken
 `Ekstremalpunkt(f, 1, -20, 20)` og `cas.usage` er merket som eldre måling. Funn til PL:
 `Ekstremalpunkt(f, 1, -20, 20)` med `f(x) := x^3 - 3x` står uregnet uten feilkode (CAS-laget, `cas3`).
 
-Dice: frø 40–2040 grønne (etter shown-rettingen), 40–640 etter B. svardiff 116/116 like.
+Dice: frø 40–1040 grønne på siste kode (Tally 14154 steg / 3007 flyttet), 1040–2040 før carry-rettingene.
+Etter flettingen (08d4747b): nextest setika-api/geo/sheet 1929 ok (3 hoppet over), doc-tester ok,
+clippy rent; e2e 14 filer 185 ok av 186, 0 feil (`<git-common-dir>/testkjor/d5d718e30811667a/b0021b9ce388/logg.txt`);
+smoke 11/11 (`…/2a034654da95/logg.txt`). svardiff 116/116 like (skript i /tmp, motor fra 5bf9d7c6 mot grenen).
 
 ## Pågår
 
-- Sluttstegene: `git merge main`, tester, e2e for berørte filer, `cargo clean`, sluttrapport.
+- Ingenting.
 
 ## Avtaler med PL
 

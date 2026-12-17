@@ -3,43 +3,47 @@
 ## Inkrementell gjenberegning (E10) 2026-12-17
 
 Release på Mac mini, `bench_dokument --cas` (5 000 objekter, 10 000 celler), median av tre hele
-kjøringer på `t3/cas-performance-benchmarks`. Maskinen hadde andre spor i gang: last 6 til 8 nå,
-13 til 16 da «før» ble målt (på `main` før sporet, med benken rettet så generatoren ikke gir `n_g`
-en glider appen aldri gir; den feilen ga 24 s og 8 s i tabellen fra 16. desember under). Tall i
-millisekunder.
+kjøringer på `t3/cas-performance-benchmarks` etter at `main` (`8c66be44`) er flettet inn. Maskinen
+hadde andre spor i gang: last 6 til 8 nå, 13 til 16 da «før» ble målt (på `main` før sporet, med
+benken rettet så generatoren ikke gir `n_g` en glider appen aldri gir; den feilen ga 24 s og 8 s i
+tabellen fra 16. desember under). Tall i millisekunder.
 
 | Steg | Før | Nå |
 |---|---|---|
-| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 118 | 71 |
-| Ny funksjonsrad (`p(x) = x^2`) | 160 | 61 |
-| Ny rad som leser radene over (`x(M_3) + n_3`) | 377 | 65 |
-| Ny rad med et navn uten verdi (`q(x) := a x^2`) | 390 | 70 |
-| Skrive om et tall midt i (`n_500 := 7`) | 12 600–18 500 | 140 |
-| Skrive om et punkt midt i (`P_500 := (1, 2)`) | 11 400–13 900 | 167 |
-| Ny rad som leser et tall uten objekt (`h(x) := k x^2`), første / neste | 118–121 | 106 / 67 |
-| Ny rad som leser en sum (`w + 1`), første / neste | 140 | 109 / 62 |
-| Slette en rad midt i (`P_250`) og hente radene | 424–441 | 175 |
-| Angre slettingen | 362 | 128 |
-| Flytte en rad til rommet og hente radene | 317 | 17 |
+| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 118 | 87 |
+| Ny funksjonsrad (`p(x) = x^2`) | 160 | 66 |
+| Ny rad som leser radene over (`x(M_3) + n_3`) | 377 | 63 |
+| Ny rad med et navn uten verdi (`q(x) := a x^2`) | 390 | 75 |
+| Skrive om et tall midt i (`n_500 := 7`) | 12 600–18 500 | 136 |
+| Skrive om et punkt midt i (`P_500 := (1, 2)`) | 11 400–13 900 | 156 |
+| Ny rad som leser et tall uten objekt (`h(x) := k x^2`), første / neste | 118–121 | 101 / 67 |
+| Ny rad som leser en sum (`w + 1`) | 140 | 66 |
+| Slette en rad midt i (`P_250`) og hente radene | 424–441 | 159 |
+| Angre slettingen | 362 | 108 |
+| Flytte en rad til rommet og hente radene | 317¹ | 52 |
 
-«Neste» er `--gjenta 4`: en ny rad med nytt navn rett etter en annen ny rad (61–69 ms, last 8).
-Den første raden etter en åpning eller en endring midt i går gjennom radene over én gang for å
-finne uttrykkene til objektene (ca. 30 ms); de neste fører gjennomgangen videre et steg
-(`Above::carry`). I den hele kjøringen kommer `h` og `w + 1` etter omskrivingene, så de er første.
+¹ Målt på grenen før rettingen (last 8, én kjøring, `z = 5` som nederste rad), ikke på `main`.
+
+«Neste» er `--gjenta 4`: en ny rad med nytt navn rett etter en annen ny rad (67–69 ms, last 8).
+Den første raden etter en åpning eller en endring midt i (her: `h` etter omskrivingene) går
+gjennom radene over én gang for å finne uttrykkene til objektene (ca. 30 ms). Radene etter fører
+gjennomgangen videre et steg (`Above::carry`), også forbi rader uten objekt (`k := 4`,
+`w := Sum(…)`).
 
 **Målene.** Ny rad: under 100 ms for hver radtype i benken, med unntak av den første raden som
-leser radene over etter en endring midt i (93–114 ms ved last 6–8). Omskriving midt i: under
+leser radene over etter en endring midt i (100–116 ms ved last 7–8). Omskriving midt i: under
 200 ms (forslag fra sporet). Grensen er satt fordi et svar innen et par tideler av et sekund etter
 Enter oppleves som med en gang i en matteapp, mens sekunder (som før) får eleven til å tro at
-appen henger. 140 og 167 ms ligger under. Sletting og flytting regner ut radene som leser den
+appen henger. 136 og 156 ms ligger under. Sletting og flytting regner ut radene som leser den
 slettede eller flyttede raden (`Last::realigned`), ikke alle.
 
 **Like svar.** `session/tests/cas_differential.rs` (Dice) kjører tilfeldige endringer (ny rad,
 omskriving, sletting, angre) og sammenligner hver gjennomgang med en full utregning;
-debug-bygg sammenligner i tillegg hver gjenbrukte gjennomgang (`memo::same_as_full`). Frø 40–2040
-er grønne, og frø som har funnet feil, står fast (`seeds_that_found_errors_still_match`). Svarene
+debug-bygg sammenligner i tillegg hver gjenbrukte gjennomgang (`memo::same_as_full`). Frø 40–1040
+er grønne på siste kode (1040–2040 før de to siste rettingene av `Above::carry`), og frø som har funnet feil, står fast (`seeds_that_found_errors_still_match`). Svarene
 på den store fila og tre kjeder (116 filer fra `--svar`, med omskriving, rettet gjetning,
-sletting og angring) er like før og etter sporet.
+sletting og angring) er like før og etter sporet (målt med et skript utenfor repoet som bygger
+motoren fra `5bf9d7c6` mot grenen).
 
 Det som ble gjort (testene står i `session/tests/cas_incremental.rs` der ikke annet står):
 
@@ -55,11 +59,13 @@ Det som ble gjort (testene står i `session/tests/cas_incremental.rs` der ikke a
 5. Sletting, innsetting og angre stiller opp radene parvis og kjenner objektene igjen på id
    (`deleting_a_row_in_the_middle_redoes_only_its_readers`).
 6. `Above` husker gjennomgangen av radene over og fører den videre når én rad er lagt til nederst
-   (`a_second_row_reading_a_number_above_walks_no_rows`).
+   (`a_second_row_reading_a_number_above_walks_no_rows`,
+   `a_row_without_an_object_does_not_break_the_walk_for_the_next`).
 7. Flytting til rommet bruker tilbudet fra de huskede radene i stedet for å regne ut alle
    (`moving_a_row_to_space_does_not_redo_all_rows`). Codex F3 (11. desember) krevde en ny
    utregning fordi gjenbruken da ikke var sjekket; nå er den det (Dice, `same_as_full`, og
-   `cas_rows_unchanged` sammenligner tilbudet med en full utregning).
+   `cas_rows_unchanged` sammenligner tilbudet med en full utregning). Dice kjører ikke selve
+   flyttingen; den dekkes av testen over.
 
 Det som står igjen:
 
