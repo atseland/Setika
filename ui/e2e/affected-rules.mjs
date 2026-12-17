@@ -20,6 +20,10 @@ export const rules = [
     /casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i,
     "cas cas-rows cas-row-sliders pupil-ux cas-review",
   ],
+  // Merknadene til `Løs` (søk, tilnærming, vilkår).
+  [/^crates\/setika-api\/src\/solve_note\.rs$/, "cas cas-rows"],
+  // Fokus ved oppstart og ved nytt eller åpnet dokument (E103).
+  [/CasController|CasComposer|^ui\/src\/App\./, "oppstart-fokus"],
   [/selection|marking/i, "cas-merking"],
   [/geo\/src|tools|geometry|polygon_sides/i, "cas-tools geometry-dynamics"],
   [/i18n|language/i, "language error-language"],
@@ -78,6 +82,41 @@ export const rules = [
     "python-view python-files files a11y",
   ],
 ];
+
+/**
+ * Stier der den ekte appen (`pnpm -C ui e2e:app`, ui/e2e-app/) bør kjøres: skallet i src-tauri/, de
+ * ekte app-testene selv, 3D/WebGL, og alt som endrer et CAS-svar eller en melding, fordi
+ * ui/e2e-app/ sjekker svar og meldingstekster (cas3 endret en løsningsmerknad som
+ * `gjennomgang.test.mjs` leser, uten at `affected` sa fra).
+ */
+export const APP_PATHS = [
+  /^src-tauri\//,
+  /^ui\/e2e-app\/(?!linux\/|windows\/)/,
+  /^crates\/setika-(cas|expr|num)\/src\//,
+  /^crates\/setika-api\/src\/(cas\/|solve_note\.rs$|result\.rs$|format\.rs$)/,
+  /^ui\/src\/i18n\/(errors\/)?(nb|nn|en)\.json$/,
+  /^crates\/setika-space\/|^crates\/setika-api\/src\/render\/space|^ui\/src\/space\//,
+];
+
+/** Den ekte appen på Linux og Windows kjøres med egne skript (docs/linux-test.md, docs/windows-test.md). */
+export const APP_ELSEWHERE = {
+  "ui/e2e-app/linux/": "sh ui/e2e-app/linux/kjor.sh",
+  "ui/e2e-app/windows/": "sh ui/e2e-app/windows/kjor.sh <run-id> (krever pushet gren)",
+};
+
+/** Rust-tester og -eksempler: dekkes av `cargo nextest`, ingen e2e. */
+export const RUST_ONLY = /^crates\/[^/]+\/(tests|examples|benches)\//;
+
+/** Kommandoen for den ekte appen, når en av stiene krever den. */
+export function appRun(paths) {
+  const lines = new Set();
+  for (const path of paths) {
+    if (APP_PATHS.some((re) => re.test(path))) lines.add("pnpm -C ui e2e:app");
+    for (const [prefix, line] of Object.entries(APP_ELSEWHERE))
+      if (path.startsWith(prefix)) lines.add(line);
+  }
+  return [...lines];
+}
 
 /** Python, fint kartlagt per område (ui/src/python/, Python*-komponenter, pythonX.ts).
  * Treffer en Python-sti ingen av disse, gir PYTHON_FALLBACK hele settet. */

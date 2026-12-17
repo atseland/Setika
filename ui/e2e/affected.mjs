@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import { testsFor } from "./affected-rules.mjs";
+import { appRun, RUST_ONLY, testsFor } from "./affected-rules.mjs";
 const git = (...args) =>
   execFileSync("git", args, { cwd: resolve(".."), encoding: "utf8" })
     .split("\0")
@@ -21,8 +21,10 @@ const WEB_ONLY =
 const WEB_TOO = /^ui\/src\/backend\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
 let web = false;
 for (const path of paths) {
-  // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview/`).
-  if (/^(docs|ui\/unit|ui\/e2e-ekte)\//.test(path)) continue;
+  // `ui/e2e-ekte/` kjøres for hånd (`pnpm e2e:ekte`, `wkwebview/`), `ui/e2e-app/` av `appRun` under,
+  // og Rust-testene av `cargo nextest`.
+  if (/^(docs|ui\/unit|ui\/e2e-ekte|ui\/e2e-app|kjoring)\//.test(path) || RUST_ONLY.test(path))
+    continue;
   if (WEB_ONLY.test(path) || WEB_TOO.test(path)) web = true;
   if (WEB_ONLY.test(path)) continue;
   if (/^ui\/e2e\/.+\.test\.mjs$/.test(path) && existsSync(resolve("..", path))) {
@@ -30,11 +32,15 @@ for (const path of paths) {
     continue;
   }
   const names = testsFor(path);
-  if (!names.length) console.warn("Mangler regel:", path);
-  if (!names.length || /commands|generated|contract|harness|^crates\//.test(path)) smoke = true;
+  const app = appRun([path]).length > 0;
+  if (!names.length && !app) console.warn("Mangler regel:", path);
+  if ((!names.length && !app) || /commands|generated|contract|harness|^crates\//.test(path))
+    smoke = true;
   for (const name of names) files.add("e2e/" + name + ".test.mjs");
 }
 if (smoke) console.log("pnpm -C ui smoke");
+// Den ekte appen (ui/e2e-app/): skallet, 3D og alt ui/e2e-app/ leser av svar og meldinger.
+for (const line of appRun(paths)) console.log(line);
 if (web)
   console.log(
     "pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs e2e/web-lagring.test.mjs",
