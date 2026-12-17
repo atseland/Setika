@@ -764,8 +764,9 @@ fn main() {
             }
             let at = h.session.cas_rows().len() + 1;
             call(&mut h, "cas_eval", json!({ "row": at, "text": setup, "mode": "exact" }));
+            // Gjentakelsene definerer et nytt navn hver gang (`h_0(x)`), som det målte steget.
             for i in 0..repeat {
-                let text = format!("{text} + {i}");
+                let text = format!("{text} + {i}").replacen("h(", &format!("h_{i}("), 1);
                 let at = h.session.cas_rows().len() + 1;
                 timed(label, || {
                     call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
