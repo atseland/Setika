@@ -424,3 +424,10 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `session/object_dtos.rs` og kan gi en annen figur i release enn full utregning. Begge rettes (PLs valg):
 - D1 (vanlig bruk): et objekt som leser en regnearkcelle indirekte (`g(x) = 1/f(x)` med `f(x) = A1*x`), bygges ikke på nytt når cellen endres.
 - D2 (kanttilfelle, liten retting): ventemerket for en utsatt utregning blir stående når svaret blir det samme.
+
+## 2026-12-17 11:54 PL: stedfortrederen om E10
+- Stedfortrederen: målet gjaldt det eleven ser per bilde, og motortallet er en proxy. Det betyr tre ting:
+  1. E10 står etter flettingen, med tegnelista som rest.
+  2. Etter D1/D2 og flettingen tar draing tegnelista: bare endrede elementer sendes og oppdateres i UI. Målet er e2e:ytelse i den store fila under ca. 50 ms per steg. Vernet er en differensialtest der den trinnvise tegnelista er lik den fulle. Tidsrammen er ca. 2 timer, og holder den ikke, føres tallene her og stedfortrederen avgjør.
+  3. `a11y_speech`: blokkerer den UI-tråden etter åpning, er det et heng som hører til samme spor. Hvis ikke, står den i gjenstar.
+- PLs valg: sluttserien kjøres etter at tegnelista er flettet eller tidsrammen er ute, så den går på én commit.
