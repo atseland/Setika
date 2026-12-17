@@ -156,8 +156,15 @@ pub(super) fn free_points_of(c: &Construction, id: ObjectId) -> Vec<ObjectId> {
 
 /// Navnene radene gir en verdi (`A = (1, 2)`, `a := 3`, `f(x) := …`). Et verktøy i CAS gir ikke
 /// nye objekter disse navnene, så en rad lenger ned ikke viser til to ting med samme navn.
+/// `f'` holdes ikke av når radene også definerer `f`: `f'(x) = 0` er da en likning, og grafen
+/// `f'(x)` skal hete `f'` (D335).
 pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
-    rows.iter().filter_map(|r| defined_name(&r.input)).collect()
+    let names: BTreeSet<String> = rows.iter().filter_map(|r| defined_name(&r.input)).collect();
+    let derived = |n: &String| {
+        let base = n.trim_end_matches('\'');
+        base.len() < n.len() && names.contains(base)
+    };
+    names.iter().filter(|n| !derived(n)).cloned().collect()
 }
 
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver

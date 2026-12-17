@@ -70,7 +70,7 @@ impl Construction {
             if !is_valid_name(name) {
                 return Err(name_error(name));
             }
-            if state.names.contains_key(name) {
+            if state.names.contains_key(name) || claims_derivative(state, name, &definition) {
                 return Err(GeoError::NameInUse(name.clone()));
             }
         }
@@ -239,6 +239,7 @@ impl Construction {
 
     /// Gi nytt navn. Uttrykk som viser til objektet oppdateres.
     pub fn rename(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
+        let old_name = self.state.get(id).ok().map(|o| o.name.clone());
         // Navnet en skjult radglider har (`a_r1`), ser ikke eleven: objektet får det, og glideren et
         // nytt skjult navn, med definisjonene som bruker den (E51).
         if self.state.names_row_slider(new)
@@ -263,7 +264,9 @@ impl Construction {
             if !is_valid_name(new) {
                 return Err(name_error(new));
             }
-            if state.names.contains_key(new) {
+            if state.names.contains_key(new)
+                || claims_derivative(state, new, &state.get(id)?.definition)
+            {
                 return Err(GeoError::NameInUse(new.to_owned()));
             }
             let dependents: Vec<ObjectId> =
@@ -295,7 +298,32 @@ impl Construction {
                 state.reanalyze(d)?;
             }
             Ok(())
-        })
+        })?;
+        self.rename_derivatives(id, old_name.as_deref(), new)
+    }
+
+    /// Den deriverte `f'` (og `f''`) følger navnet når `f` får nytt navn (D335): `q'` og `q''`,
+    /// så navnet fortsatt sier hva objektet er. Er navnet tatt, beholder den deriverte sitt.
+    fn rename_derivatives(
+        &mut self,
+        id: ObjectId,
+        old: Option<&str>,
+        new: &str,
+    ) -> Result<(), GeoError> {
+        let Some(old) = old.filter(|old| *old != new) else { return Ok(()) };
+        for order in 1..=3 {
+            let primes = "'".repeat(order);
+            let derived = self.state.by_name(&format!("{old}{primes}")).ok().filter(|o| {
+                o.parents.contains(&id) && is_derivative(&format!("{new}{primes}"), &o.definition)
+            });
+            let renamed = format!("{new}{primes}");
+            if let Some(derived) = derived.map(|o| o.id)
+                && !self.name_taken(&renamed)
+            {
+                self.rename(derived, &renamed)?;
+            }
+        }
+        Ok(())
     }
 
     /// Bytt `old` med `new` i et uttrykk utenfor konstruksjonen (en CAS-rad), slik `rename` gjør i
@@ -389,6 +417,22 @@ pub(crate) fn assign_number(state: &mut State, id: ObjectId, value: f64) -> Resu
         state.recompute(&[id]);
     }
     Ok(())
+}
+
+/// Er `definition` den deriverte som navnet `name` (`f'`, `f''`) sier? (D335)
+fn is_derivative(name: &str, definition: &Definition) -> bool {
+    let value = definition.expr().map(|e| e.assigned_value().unwrap_or(e));
+    value.and_then(crate::symbolic::derivative_form).is_some_and(|(derived, _)| derived == name)
+}
+
+/// Tar et objekt navnet `f'` uten å være den deriverte av funksjonen `f`? `f'` er alltid den
+/// deriverte når `f` er en funksjon (D335); `A'` for et punkt og `y'` uten noen `y` er vanlige
+/// navn.
+pub(crate) fn claims_derivative(state: &State, name: &str, definition: &Definition) -> bool {
+    let base = name.trim_end_matches('\'');
+    base.len() < name.len()
+        && state.by_name(base).is_ok_and(|o| o.kind == ObjectKind::Function)
+        && !is_derivative(name, definition)
 }
 
 fn set_function_name(expr: Option<&mut Expr>, new: &str) {

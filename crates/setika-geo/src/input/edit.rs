@@ -74,7 +74,18 @@ impl Construction {
                 };
             }
             let parsed = c.shape(expr, Some(&name))?;
+            // `f'(x)` redigert til noe annet gir slipp på navnet `f'`, og en rad redigert til
+            // `f''(x)` heter `f''` (D335).
+            let renamed = parsed.name.clone().filter(|n| *n != name);
             c.replace(id, parsed.expr, &mut made)?;
+            let object = c.state.get(id)?;
+            let renamed = renamed.or_else(|| {
+                crate::construction::claims_derivative(&c.state, &name, &object.definition)
+                    .then(|| c.free_name(object.kind, &Default::default()))
+            });
+            if let Some(new) = renamed {
+                c.rename(id, &new)?;
+            }
             c.require_result(id)?;
             undefined_unless_created(sliders, made)
         })

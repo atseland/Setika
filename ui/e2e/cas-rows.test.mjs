@@ -228,6 +228,15 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal(await graphAt("g", 2), "8");
   });
 
+  // D335 (T9): grafen til `f'(x)` heter `f'` og følger f.
+  it("gir grafen til f'(x) navnet f' og lar den følge f", async () => {
+    await t.casTypeAll("f(x) := x^2", "f'(x)");
+    await expect(["f(x) = x^2", "f'(x) = 2*x"], "f' med f");
+    assert.equal(await graphAt("f'", 3), "6");
+    await t.casEnter(1, "f(x) := x^3");
+    await expect(["f(x) = x^3", "f'(x) = 3*x^2"], "f' med den nye f");
+  });
+
   // R-a: ett navn har én definisjon; raden som definerer det på nytt, får feilen og en knapp.
   it("avviser en ny definisjon av a og lar p følge den første", async () => {
     await t.casTypeAll("a := 3", "p(x) := a x^2");
