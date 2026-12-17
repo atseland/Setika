@@ -92,8 +92,21 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 
 ## Pågår
 
-- S11: samlet `e2e:dev` over flytene på sluttkoden gjenstår. Et fullt regneark kan fortsatt gi HUGE_FAN_OUT
-  (cellene leser `props.formulas` bare når de har innhold).
+Ingenting. Sluttkjøringen er ferdig (se under).
+
+## Sluttkjøring 2026-12-17 (på main cd1259cc flettet inn)
+
+- S11: `pnpm -C ui e2e:dev` over cas, cas-tools, cas-rows, autocomplete, layout-ux, sheet, besvarelse, app,
+  document-state og probability: 205 tester, 8 feil, alle i `sheet` fra én ny kilde (`fitAll` i `GraphicsView.tsx`,
+  fra E80-effekten). Rettet med `untrack`; `e2e:dev e2e/sheet.test.mjs` 36/36 etterpå. Et fullt regneark kan
+  fortsatt gi HUGE_FAN_OUT (cellene leser `props.formulas` bare når de har innhold); ikke sett i kjøringen.
+- e2e i vanlig bygg: 16 filer (a11y, a11y-axe, cas-review, cas-subtasks, cas-row-sliders, mattefelt, numbers,
+  pupil-ux, python-deloppgave, python-ui, files, tasks, settings, strekk-akser, vis-alt, language) 196 ok / 0 feil
+  (3 hoppet over); cas-tools+cas 43/43; layout-ux+document-state+autocomplete 67/67; sheet 36/36; smoke 11/11;
+  smoke:web 11/11; e2e:web web+web-lagring 74/74; e2e:app 44/44; `skjermbilder:app` tatt (lyst tema).
+  `pnpm affected` foreslo 52 filer (nesten hele suiten); de som ikke er kjørt, er ikke kjørt av sporet.
+- Ikke sett i den ekte appen: «Definisjonsmengde …»-knappen, kommandotreffene i «Alle verktøy» og Kalkulatorens
+  tomtilstand (skjermbildene har historikk og ingen aktiv funksjonsrad). Verktøylinja i bred form er sett i WKWebView.
 
 ## Til PL
 
@@ -116,4 +129,4 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 
 ## Neste
 
-E-punktene etter S11.
+Rapport til PL. Ingen punkter igjen i sporet.
