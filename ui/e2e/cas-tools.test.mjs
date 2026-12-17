@@ -248,6 +248,21 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casField(4).inputValue(), "4 +");
   });
 
+  // E85 (2): den lagrede raden har det gamle navnet; Skjæring skal ikke regnes av den.
+  it("en første rad som redigeres under valget, er ikke lenger valgt", async () => {
+    await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
+    await t.click(1, -3);
+    await t.casLine(1).getByRole("button", { name: "Skjæring", exact: true }).click();
+    const status = t.page.locator(".work-pick");
+    await status.getByText("Velg den andre grafen eller funksjonsraden").waitFor();
+    await t.casField(1).fill("h(x):=x^2-1");
+    await status.getByText("Velg en funksjon").waitFor();
+    await t.casLine(2).locator(".svar").click();
+    await status.getByText("Velg den andre grafen eller funksjonsraden").waitFor();
+    await t.idle();
+    assert.equal((await t.casRows()).length, 2, "ingen Skjæring av det gamle navnet");
+  });
+
   it("velger analyse før grafen og lager en navngitt derivert", async () => {
     await t.casTypeAll("f(x):=x^2-4");
     await button("Analyse").click();
