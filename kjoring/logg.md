@@ -268,3 +268,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - C7: frekvens som avrundes før heltallskravet sjekkes.
 
   `Typetall({1, 1, 2, 2}) = {}` står som PLs valg. Reviewen kunne ikke bekrefte konvensjonen, men heller ikke avkrefte den.
+- **08:03 PL:** `vektor` (E21 (2)) har lagt registerraden `PointOnImplicit` i `commands.rs` (c9254e4d) og én linje i `protocol.rs`. Begge filene eies av `cas4`, og jeg godtok det som smale unntak. I tillegg gikk filformatet til 3.13 (a5fc22f4), fordi det kom en ny definisjon, og `roundtrip` dekker varianten. Ingen andre spor endrer formatet nå. Kommer en konflikt i `commands.rs`, løser den som fletter sist.
