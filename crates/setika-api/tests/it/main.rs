@@ -62,6 +62,7 @@ mod ode;
 mod periodic_k;
 mod piecewise_commands;
 mod plane_exact;
+mod point_on_angle;
 mod polyline_scale;
 mod probability_posts;
 mod python;

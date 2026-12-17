@@ -124,17 +124,29 @@ fn same_shape(
 }
 
 /// Samme kall for [`Groups`]: den ser om siste argument er et tall, ikke hvilket. Et dratt punkt
-/// på et objekt får ny parameter der (`PunktPå(c, 0.3)` blir `PunktPå(c, 0.35)`, E111).
+/// på et objekt får ny parameter der (`PunktPå(c, 0.3)` blir `PunktPå(c, 0.35)`, E111), også en
+/// vinkel med `°` (`PunktPå(c, 20°)`, E114), som aldri er en indeks.
 fn same_call(before: &Option<Expr>, now: &Option<Expr>) -> bool {
     match (before, now) {
         (Some(Expr::Call { name: a, args: before }), Some(Expr::Call { name: b, args: now })) => {
             a == b
                 && match (before.split_last(), now.split_last()) {
                     (Some((Expr::Number(_), x)), Some((Expr::Number(_), y))) => x == y,
+                    (Some((p, x)), Some((q, y))) if is_angle(p) && is_angle(q) => x == y,
                     _ => before == now,
                 }
         }
         _ => before == now,
+    }
+}
+
+/// En vinkel skrevet som tall med `°` (`20°`, `-20°`).
+fn is_angle(expr: &Expr) -> bool {
+    use setika_expr::UnaryOp::{Degree, Neg};
+    match expr {
+        Expr::Unary { op: Degree, expr } => matches!(**expr, Expr::Number(_)),
+        Expr::Unary { op: Neg, expr } => is_angle(expr),
+        _ => false,
     }
 }
 
