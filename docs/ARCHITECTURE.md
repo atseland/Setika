@@ -697,8 +697,10 @@ så lagring, angring og navnebytte følger med.
 - **Lister** (`setika_geo::lists`) virker på leddene som uttrykk, så `{A, B, g}` og kommandoer på den
   følger objektene. Den symbolske motoren bruker de samme reglene eksakt (CAS-rader). `Lengde`, `Sum`,
   `max` og de andre oppsummeringene er listekommandoer bare når argumentet er en liste.
-- **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)` og regnes ut av den
-  felles evaluatoren. Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
+- **Vektorregning** (`vectors`) skrives om til komponentuttrykk med `x(…)`/`y(…)`, i rommet også
+  `z(…)`, og regnes ut av den felles evaluatoren. Antall komponenter følger konstruksjonens dimensjon
+  (to i planet, tre i rommet), så `A + 2*[1, 1, 1]` og `r(t) := A + t*[1, 1, 1]` følger punktet i
+  rommet som i planet (E88). Utregnede vektorer tegnes fra origo. Inne i en funksjon (`f(x) = …`) må
   vektorregningen stå i en kommando (`Skalarprodukt(u, v)`), ikke som `u·v`.
 - **Regresjon** (`fit`) regnes ut av den symbolske motoren; svaret er funksjonen tilpasset punktene slik
   de står nå. Modellene ligger i `setika-num/src/regression/` (`linear_model`, `lm`, `sine`), koblingen

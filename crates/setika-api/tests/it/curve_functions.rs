@@ -403,3 +403,23 @@ fn the_derivative_of_a_curve_function_is_drawn() {
         assert_eq!(drawn(&s, "b"), vec![[1.0, 2.0], [1.0, 2.0]], "{line}");
     }
 }
+
+/// E88: en romkurve skrevet med et punkt og en vektor (`A + t*[1, 1, 1]`) tegnes,
+/// som i planet. `r(2)` er et punkt og `Punkt(r)` et punkt med glider.
+#[test]
+fn a_space_curve_through_a_point_is_drawn() {
+    let mut s = session_on(Space);
+    put(&mut s, "A := (1, 2, 3)");
+    let row = put(&mut s, "r(t) := A + t*[1, 1, 1]");
+    assert_eq!(code(&row), None, "{row:?}");
+    assert_eq!(drawn_as(&mut s, "C := r(2)"), ObjectKind::Point3);
+    assert_eq!(value(&mut s, "C"), "(3, 4, 5)");
+    let object = s.construction().objects().find(|o| o.name == "r").expect("r");
+    assert_eq!(object.kind, ObjectKind::Curve3);
+    for [x, y, z] in drawn3(&s, "r") {
+        assert!((y - x - 1.0).abs() < 0.01 && (z - x - 2.0).abs() < 0.01, "({x}, {y}, {z})");
+    }
+    assert_eq!(drawn_as(&mut s, "D := Punkt(r)"), ObjectKind::Point3);
+    assert_eq!(drawn_as(&mut s, "u := Vektor(A, C)"), ObjectKind::Vector3);
+    assert_eq!(value(&mut s, "Enhetsvektor(u)"), "[sqrt(3)/3, sqrt(3)/3, sqrt(3)/3]");
+}

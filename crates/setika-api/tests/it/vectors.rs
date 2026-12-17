@@ -95,10 +95,11 @@ fn arithmetic_on_vectors_in_the_plane() {
 #[test]
 fn arithmetic_on_vectors_in_space() {
     for (rows, expected) in [
-        (&["[1, 2, 3] + 2 [0, 1, 1]"][..], "[1, 4, 5]"),
-        (&["2 [1, 2, 3] - [1, 1, 1]"], "[1, 3, 5]"),
-        (&["[2, 4, 6] / 2"], "[1, 2, 3]"),
-        (&["-[1, 2, 3]"], "[-1, -2, -3]"),
+        // Regnede vektorer får navn og tegnes, som i planet (E88).
+        (&["[1, 2, 3] + 2 [0, 1, 1]"][..], "u = [1, 4, 5]"),
+        (&["2 [1, 2, 3] - [1, 1, 1]"], "u = [1, 3, 5]"),
+        (&["[2, 4, 6] / 2"], "u = [1, 2, 3]"),
+        (&["-[1, 2, 3]"], "u = [-1, -2, -3]"),
         // Punktet får navnet «A» i 3D-grafikken, og raden sier det.
         (&["(1, 2, 3)"], "A = (1, 2, 3)"),
     ] {
@@ -128,8 +129,8 @@ fn lengths_and_products_in_space() {
         (&["u := [2, 3, 6]", "v := [1, 0, 0]", "u × v"], "[0, 6, -3]"),
         (&["u := [2, 3, 6]", "v := [1, 0, 0]", "Kryssprodukt(u, v)"], "[0, 6, -3]"),
         (&["Avstand((1, 2, 3), (4, 6, 3))"], "5"),
-        (&["Enhetsvektor([2, 3, 6])"], "[2/7, 3/7, 6/7]"),
-        (&["Projeksjon([1, 2, 3], [1, 0, 0])"], "[1, 0, 0]"),
+        (&["Enhetsvektor([2, 3, 6])"], "u = [2/7, 3/7, 6/7]"),
+        (&["Projeksjon([1, 2, 3], [1, 0, 0])"], "u = [1, 0, 0]"),
         // Vektoren får navnet grafikken gir den, og raden sier det (V1).
         (&["Vektor((1, 2, 3), (4, 6, 8))"], "u = [3, 4, 5]"),
         (&["Vinkel([1, 0, 0], [0, 1, 0])"], "π/2"),
@@ -218,7 +219,7 @@ fn a_vector_answer_has_decimals_in_numeric_mode() {
     let rows = ["[1, 2, 3] / 3"];
     assert_eq!(
         run_on(SurfaceKind::Space, CasMode::Numeric, &rows),
-        "[0.3333333333, 0.6666666667, 1]"
+        "u = [0.3333333333, 0.6666666667, 1]"
     );
 }
 

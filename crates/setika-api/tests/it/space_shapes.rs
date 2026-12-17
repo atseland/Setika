@@ -193,9 +193,9 @@ fn a_point_times_a_number_is_an_error_with_the_vector_as_the_fix() {
     let row = put(&mut s, "Plan((1, 2, 3), (2, 0, 1))");
     assert_eq!(code(&row), Some("space.pointAsNormal"));
     assert_eq!(row.offer, Some(RowOfferDto::Rewrite { text: "Plan((1, 2, 3), [2, 0, 1])".into() }));
-    // Vektoren og tallet virker som før.
-    assert_eq!(run(&mut s, "2*[1, 2, 3]"), "[2, 4, 6]");
-    assert_eq!(run(&mut s, "(1, 2, 3) + [1, 1, 1]"), "(2, 3, 4)");
+    // Vektoren og tallet virker, og gir objekter som i planet (E88).
+    assert_eq!(run(&mut s, "2*[1, 2, 3]"), "u = [2, 4, 6]");
+    assert_eq!(run(&mut s, "(1, 2, 3) + [1, 1, 1]"), "A = (2, 3, 4)");
 }
 
 #[test]
@@ -333,7 +333,8 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
     put(&mut s, "v := [1, 0, 0]");
     // E61 (7): som skrevet, med `k` og ikke `t`, som er et tall her.
     assert_eq!(run(&mut s, "q: P + k*v"), "q = (1, 2, 3) + k·[1, 0, 0]");
-    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
+    // `n` er et punkt, som i planet (E88).
+    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Point3, K::Vector3, K::Line3]);
 }
 
 #[test]
@@ -453,7 +454,7 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     assert!(!kinds(&s).contains(&K::Line3));
     // Parameteren er definert fra før: da er det et punkt, ikke en linje.
     put(&mut s, "t := 2");
-    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "(5, -2, 5)");
+    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "A = (5, -2, 5)");
 }
 
 #[test]
@@ -649,7 +650,8 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
     put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
     assert_eq!(kinds(&s), ["Line3"]);
     let row = put_at(&mut s, 1, "(1, 1, 1) + [1, 1, 1]");
-    assert_eq!(text_of(&row), "(2, 2, 2)");
+    // Summen er et punkt i rommet, som i planet (E88).
+    assert!(text_of(&row).ends_with("= (2, 2, 2)"), "{}", text_of(&row));
     let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
     put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
     assert_eq!(kinds(&s), kinds(&fresh));

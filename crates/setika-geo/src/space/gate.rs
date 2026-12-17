@@ -344,6 +344,23 @@ fn lifted(state: &State, expr: &Expr, vectors: bool) -> Option<Expr> {
             Some(if vectors { Expr::call(vector, vec![point]) } else { point })
         }
         Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => through_children(expr),
+        // Et punkt i en sum blir ikke en vektor: `(1, 2) + (3, 4)` er punkt pluss punkt, og
+        // forslaget skal ikke gjøre det til en vektorsum (E88).
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } if vectors => {
+            let side = |e: &Expr| match e {
+                Expr::Tuple(_) => lifted(state, e, false),
+                other => lifted(state, other, true),
+            };
+            let (l, r) = (side(lhs), side(rhs));
+            (l.is_some() || r.is_some()).then(|| {
+                let Expr::Binary { op, .. } = expr else { unreachable!() };
+                Expr::binary(
+                    *op,
+                    l.unwrap_or_else(|| (**lhs).clone()),
+                    r.unwrap_or_else(|| (**rhs).clone()),
+                )
+            })
+        }
         Expr::Binary { .. } | Expr::Unary { .. } | Expr::List(_) => through_children(expr),
         Expr::Call { name, args }
             if command::find(state, name, args).is_some() || crate::expression::is_hook(name) =>

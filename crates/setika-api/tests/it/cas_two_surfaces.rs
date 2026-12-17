@@ -325,7 +325,8 @@ fn rows_not_using_a_moved_name_behave_the_same_before_and_after() {
     assert_eq!(after.row, 2);
     assert_eq!((code(&before), answer(&before)), (code(after), answer(after)));
     s.set_surface(Space);
-    assert_eq!(answer(&put(&mut s, "A + [0, 0, 1]")), "(1, 2, 4)");
+    // Punktet pluss en vektor er et punkt i rommet, som i planet (E88).
+    assert_eq!(answer(&put(&mut s, "A + [0, 0, 1]")), "B = (1, 2, 4)");
     assert_eq!(s.cas_rows_of(Plane)[1].defines.as_deref(), None);
 }
 
