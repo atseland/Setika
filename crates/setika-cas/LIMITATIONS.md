@@ -265,6 +265,9 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
 * Fortegnskrav for to trigonometriske funksjoner på et intervall (`Løs(cos(x) < 0, sin(x) > 0, 0 <= x <
   2pi; x)`) og likningssystem med vilkår (`p > 0, q > 0`) løses ved å prøve de eksakte løsningene mot
   vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
+* Et likningssystem der den siste ukjente bestemmes av én periodisk likning, gir den generelle formen
+  (`Løs({y = sin(x), y = 0}; x, y)` gir `{x = k·π, y = 0} (k ∈ ℤ)`; E102, forslag fra sporet cas4). Må den
+  periodiske løsningen settes inn i en likning til (`{y = sin(x), x = y}`), går systemet til søket som før.
 * Midtpunkt, sentrum, linjelikning og avstand punkt–linje i planet og midtpunkt i rommet gis eksakt når
   inndataene er hele tall eller brøker (`(5/2, 4)`, `y = -2x/3 - 1/3`); med desimaltall eller et punkt
   som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). Et mål av et punkt motoren ikke

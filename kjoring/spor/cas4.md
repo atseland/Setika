@@ -37,9 +37,17 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   sanne tallvilkår faller bort som før. `Avstand((0, 0), l) + 1` gir `2 når a ≠ 0`, også via `d + 1` og `$2 + 1`.
   Test: `crates/setika-cas/tests/conditional_values.rs` (feilet med `cas.notRelation`). `cargo nextest run -p setika-cas` 361 ok.
   `LIMITATIONS.md` oppdatert.
+- E102: `setika-cas/src/solve/systems.rs`. Årsak [kode]: `substitution` ga `CannotSolve` for en periodisk rot
+  (`root.param`), så søket tok over. Nå godtas den når den er siste ukjente (de andre er bestemt), parameteren får et
+  ledig navn (`name_parameter`) og merkes `k` av `mark_periodic`; `fits` prøver navn som bare står i verdiene, med heltall.
+  `Løs({y = sin(x), y = 0}; x, y)` gir `{x = k·π, y = 0} (k ∈ ℤ)` uten søkemerknad. Test:
+  `periodic_k::a_system_with_a_periodic_unknown_gives_the_general_form` (feilet før). Oraklet i
+  `tests/oracle/mod.rs::system` prøver nå slike løsninger med heltall (ellers «ingen reell verdi»). `LIMITATIONS.md` oppdatert.
+- E61 (12) følge: Kalkulatoren regner nå `ans + 1` for et tall med vilkår (`Sum(a^k; k, 0, inf)`); løsninger av likninger
+  avvises fortsatt med `calc.conditionalAnswer`. Test: `calculator::a_number_with_a_condition_is_calculated_with`.
 
 ## Pågår
-- E102.
+- E97 (Kalkulator), så E62 (1).
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;

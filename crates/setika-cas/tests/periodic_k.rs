@@ -57,3 +57,19 @@ fn extrema_have_a_general_form_and_terraces_do_not() {
         "FEIL: Det finnes uendelig mange punkter. Legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5"
     );
 }
+
+/// E102: et system der en likning i én ukjent har uendelig mange løsninger, gir den generelle
+/// formen, ikke et utvalg funnet ved søk.
+#[test]
+fn a_system_with_a_periodic_unknown_gives_the_general_form() {
+    setika_cas::set_caveat(setika_cas::Caveat::default());
+    assert_eq!(shown("Løs({y = sin(x), y = 0}; x, y)"), "{x = k·π, y = 0} (k ∈ ℤ)");
+    assert!(!setika_cas::caveat().searched);
+    assert_eq!(shown("Løs({y = cos(x), y = 1}; x, y)"), "{x = k·2π, y = 1} (k ∈ ℤ)");
+    assert_eq!(
+        shown("Løs({y = sin(x), 2y = 1}; x, y)"),
+        "{x = π/6 + k·2π, y = 1/2} ∨ {x = 5*π/6 + k·2π, y = 1/2} (k ∈ ℤ)"
+    );
+    // Ingen løsning: sin(x) = 2 har ingen.
+    assert_eq!(shown("Løs({y = sin(x), y = 2}; x, y)"), "{}");
+}

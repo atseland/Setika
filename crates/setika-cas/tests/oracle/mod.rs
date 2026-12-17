@@ -761,28 +761,45 @@ pub fn system(equations: &[Expr], sols: &[Solution]) -> Check {
                 parametric = true;
             }
         }
-        let mut env = free.clone();
-        for (n, e) in values {
-            let x = ev(e, &free);
-            if !x.is_finite() || contains_i(e) {
-                return Err(format!("{n} = {} har ingen reell verdi", to_text(e)));
+        // Navn som bare står i verdiene, er heltallsparameteren i en periodisk løsning
+        // (`x = π·k`, E102): løsningen prøves for noen heltall.
+        let extra: Vec<String> = values
+            .iter()
+            .flat_map(|(_, e)| symbols(e))
+            .filter(|n| !names.contains(n))
+            .fold(Vec::new(), |mut out, n| {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+                out
+            });
+        let integers: &[f64] = if extra.is_empty() { &[0.0] } else { &[-3.0, 0.0, 2.0] };
+        parametric |= !extra.is_empty();
+        for k in integers {
+            let free = extra.iter().fold(free.clone(), |f, n| f.with(n, *k));
+            let mut env = free.clone();
+            for (n, e) in values {
+                let x = ev(e, &free);
+                if !x.is_finite() || contains_i(e) {
+                    return Err(format!("{n} = {} har ingen reell verdi", to_text(e)));
+                }
+                env = env.with(n, x);
             }
-            env = env.with(n, x);
-        }
-        for (l, r) in &both {
-            match residual(l, r, &env) {
-                Some((d, s)) if d.abs() <= 1e-6 * s => {}
-                other => {
-                    return Err(format!(
-                        "{:?} oppfyller ikke {} = {} ({other:?})",
-                        env.0,
-                        to_text(l),
-                        to_text(r)
-                    ));
+            for (l, r) in &both {
+                match residual(l, r, &env) {
+                    Some((d, s)) if d.abs() <= 1e-6 * s => {}
+                    other => {
+                        return Err(format!(
+                            "{:?} oppfyller ikke {} = {} ({other:?})",
+                            env.0,
+                            to_text(l),
+                            to_text(r)
+                        ));
+                    }
                 }
             }
+            found.push(names.iter().map(|n| env.var(n).unwrap_or(f64::NAN)).collect::<Vec<_>>());
         }
-        found.push(names.iter().map(|n| env.var(n).unwrap_or(f64::NAN)).collect::<Vec<_>>());
     }
     if parametric || names.len() != equations.len() || names.len() > 3 {
         return Ok(());

@@ -154,7 +154,10 @@ pub(super) fn substitution(
         if !numeric_only && let Some(i) = remaining.iter().position(|f| count(f) == 1) {
             let f = &remaining[i];
             let name = vars.iter().find(|v| f.depends_on(v)).cloned().unwrap_or_default();
-            let roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
+            let mut roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
+            let taken: BTreeSet<String> =
+                remaining.iter().flat_map(Node::symbols).chain(vars.iter().cloned()).collect();
+            name_parameter(&mut roots, &taken);
             if roots.all {
                 return substitution(
                     others(i, &name, &node::n(0))?,
@@ -166,10 +169,13 @@ pub(super) fn substitution(
             }
             let mut out = Vec::new();
             for root in roots.list {
-                if root.param.is_some() {
+                let rest = without(&name);
+                // En periodisk familie (`x = k·π`) kan bare stå i svaret når de andre ukjente er
+                // bestemt: satt inn i en likning til, ville parameteren bli en ukjent til (E102).
+                // Heltallsparameteren merkes som i `Løs` med én likning (`angle::mark_periodic`).
+                if root.param.is_some() && !rest.is_empty() {
                     return Err(CasError::CannotSolve);
                 }
-                let rest = without(&name);
                 let next = others(i, &name, &root.value)?;
                 for (mut a, e) in substitution(next, &rest, exact && root.exact, depth + 1, guards)?
                 {
@@ -228,8 +234,11 @@ pub(super) fn substitution(
     Ok(out)
 }
 
-/// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler.
+/// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler. Et navn
+/// som bare står i verdiene, og ikke i likningene, er heltallsparameteren i en periodisk løsning
+/// (`x = k·π`, E102): den prøves med heltall.
 pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool> {
+    let written: BTreeSet<String> = differences.iter().flat_map(Node::symbols).collect();
     let mut all = true;
     for d in differences {
         let g = assignment.iter().fold(d.clone(), |acc, (v, x)| acc.subs(v, x));
@@ -249,7 +258,12 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
             let mut h = g.clone();
             for (k, p) in symbols.iter().enumerate() {
                 let i = (round * (2 * k + 1) + 5 * k) % PARAMETER_VALUES.len();
-                h = h.subs(p, &node::num(BigRational::from_float(PARAMETER_VALUES[i])?));
+                let value = if written.contains(p) {
+                    node::num(BigRational::from_float(PARAMETER_VALUES[i])?)
+                } else {
+                    node::n(i64::try_from(i).ok()? - 7)
+                };
+                h = h.subs(p, &value);
             }
             if numeric::value(&h).is_some() {
                 if vanishes(&h) { yes = true } else { no = true }

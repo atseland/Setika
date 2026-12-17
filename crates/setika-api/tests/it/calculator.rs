@@ -77,7 +77,7 @@ fn the_condition_is_not_read_as_a_product() {
 #[test]
 fn calculating_with_a_conditional_answer_explains_why_not() {
     let s = Session::new();
-    for input in ["Løs(sqrt(x) = a)", "Løs(sin(x) = 1/2)", "Sum(a^k; k, 0, inf)"] {
+    for input in ["Løs(sqrt(x) = a)", "Løs(sin(x) = 1/2)"] {
         let first = answer(&s, input, &[]);
         let earlier = [first.reuse, "7".to_owned()];
         for again in ["ans1 + 1", "2 ans1"] {
@@ -88,6 +88,16 @@ fn calculating_with_a_conditional_answer_explains_why_not() {
         // Det andre svaret har ikke noe vilkår.
         assert_eq!(answer(&s, "ans + 1", &earlier).exact.text, "8");
     }
+}
+
+/// E61 (12): et tall med vilkår regnes videre, og vilkåret følger med.
+#[test]
+fn a_number_with_a_condition_is_calculated_with() {
+    let s = Session::new();
+    let first = answer(&s, "Sum(a^k; k, 0, inf)", &[]);
+    let earlier = [first.reuse];
+    assert_eq!(answer(&s, "ans + 1", &earlier).exact.text, "(a - 2)/(a - 1) når |a| < 1");
+    assert_eq!(answer(&s, "2 ans", &earlier).exact.text, "-2/(a - 1) når |a| < 1");
 }
 
 /// Et vilkår kan stå ved svaret selv og ledd i en liste. Andre steder ville den interne formen
