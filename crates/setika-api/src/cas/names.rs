@@ -228,6 +228,10 @@ fn name_row(
     // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`); ellers står de
     // numeriske med ≈. Vises svaret med desimaler, er det desimalene som gjelder.
     let exact = if decimal_first { Found::default() } else { points::solutions(c, main, shown) };
+    // Punktene grafikken fant, er ikke vist å være alle (U1, E20a): raden sier fra som `Løs`.
+    if exact.searched && dto.note.is_none() && dto.error.is_none() {
+        dto.note = Some(setika_expr::msg!("cas.searchedPoints").into());
+    }
     let lines_of = |o: &GeoObject| point_lines(c, cas, o, decimal_first, &exact);
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
     // får de eksakte koordinatene.

@@ -25,6 +25,27 @@ fn rows_found_by_the_search_say_there_may_be_more() {
     assert_eq!(note(&mut s, "A := Nullpunkt(sin(x) - x/10)"), points);
 }
 
+/// U1: `Skjæring` lager punktene i grafikken. Løser ikke motoren systemet uten søket, er lista
+/// ikke vist komplett, og raden sier det som `Nullpunkt`.
+#[test]
+fn intersections_found_by_the_search_say_there_may_be_more() {
+    let mut s = Session::new();
+    let points = Some("cas.searchedPoints".to_string());
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := x/10");
+    assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
+    assert_eq!(note(&mut s, "S := Skjæring(f, g)"), points);
+    assert_eq!(note(&mut s, "Skjæring(y = e^x, y = 3x)"), points);
+    // Eksakte og bevist komplette lister har ingen merknad.
+    note(&mut s, "h(x) := x^3 - 2x");
+    assert_eq!(note(&mut s, "Skjæring(h, y = 1)"), None);
+    // Periodiske skjæringer er en eksakt familie; punktene i utsnittet er alle.
+    note(&mut s, "p(x) := sin(x)");
+    assert_eq!(note(&mut s, "Skjæring(p, y = 0)"), None);
+    note(&mut s, "c := Sirkel((0, 0), 2)");
+    assert_eq!(note(&mut s, "Skjæring(c, Linje((0, 0), (1, 1)))"), None);
+}
+
 #[test]
 fn complete_lists_have_no_search_note() {
     let mut s = Session::new();
