@@ -85,8 +85,10 @@ impl Construction {
             return Err(GeoError::NotDraggable);
         }
         self.edit(|state| {
+            let before = state.get(id)?.definition.clone();
             move_point(state, id, target)?;
-            if tolerance > 0.0 {
+            // Står punktet der det sto (ingen projeksjon ved en pol), rundes ingenting av.
+            if tolerance > 0.0 && state.get(id)?.definition != before {
                 round_parameter(state, id, tolerance);
             }
             state.recompute(&[id]);
@@ -189,7 +191,9 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     let rounded = (0..=12).find_map(|digits| {
         let scale = 10f64.powi(digits);
         let rounded: Vec<f64> = exact.iter().map(|v| (v * scale).round() / scale + 0.0).collect();
-        place(&rounded).filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance).map(|_| rounded)
+        place(&rounded)
+            .filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance && !clamped(&place, &rounded))
+            .map(|_| rounded)
     });
     drop(place);
     let Some(rounded) = rounded else { return };
@@ -205,6 +209,19 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
             _ => {}
         }
     }
+}
+
+/// Ligger parameteren `v` utenfor definisjonsmengden, så stedet er klemt til en ende? Da gir
+/// små endringer til begge sider samme sted (`PunktPå(f, 2)` med `x <= 1.6` står ved 1,6).
+fn clamped(place: &Place<'_>, v: &[f64]) -> bool {
+    let [t] = v else { return false };
+    let d = 1e-9 * t.abs().max(1.0);
+    let same = |a: Option<Point2>, b: Option<Point2>| match (a, b) {
+        (Some(a), Some(b)) => a.x.to_bits() == b.x.to_bits() && a.y.to_bits() == b.y.to_bits(),
+        _ => false,
+    };
+    let here = place(v);
+    same(place(&[t - d]), here) && same(place(&[t + d]), here)
 }
 
 fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), GeoError> {
