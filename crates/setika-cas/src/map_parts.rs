@@ -124,9 +124,15 @@ pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result
                 ),
                 _ => args[1].clone(),
             };
-            match crate::space_exact::plane_line(&args[0], &through)? {
+            let line = match crate::space_exact::plane_line(&args[0], &through)? {
                 Some(equation) => go(&equation)?,
                 None => Expr::call(name.clone(), all(args)?),
+            };
+            // Kan retningen bli nullvektoren, gjelder linjen bare med vilkåret (R3).
+            let direction = crate::space_exact::written_direction(&args[0], &args[1]);
+            match direction.map(|v| crate::space_exact::direction_condition(&v)).transpose()? {
+                Some(Some(c)) => Expr::call(condition::WHEN, vec![line, c]),
+                _ => line,
             }
         }
         other if matrix::involves(other) => matrix::apply(other, f)?,

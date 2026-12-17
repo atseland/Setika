@@ -6,8 +6,9 @@
 //! Formene gjenkjennes av hvordan de er skrevet. Objekter og navn er satt inn av den som kaller.
 
 use setika_expr::commands::{self, MeasureOp, Op, SpaceOp};
-use setika_expr::{BinaryOp, EmptyEnv, Expr, eval_f64, msg};
+use setika_expr::{BinaryOp, EmptyEnv, Expr, RelOp, eval_f64, msg};
 
+use crate::condition::WHEN;
 use crate::error::{Result, invalid};
 use crate::vector::{bin, cross, difference, dot, norm};
 
@@ -94,6 +95,50 @@ fn check_degenerate(shape: &Shape) -> Result<()> {
         }
         _ => Ok(()),
     }
+}
+
+/// Retningen til `Linje(P, Q)` eller `Linje(P, v)` skrevet rett ut, i planet eller i rommet.
+pub(crate) fn written_direction(from: &Expr, to: &Expr) -> Option<Vec<Expr>> {
+    let Expr::Tuple(p) = from else { return None };
+    match to {
+        Expr::Tuple(q) if q.len() == p.len() => Some(difference(q, p)),
+        other => other.vector_items().filter(|v| v.len() == p.len()).map(<[Expr]>::to_vec),
+    }
+}
+
+/// Vilkåret om at en retning med ukjente ikke er nullvektoren: `a ≠ 0` for `[0, a]`, og
+/// `a² + b² ≠ 0` når flere koordinater kan bli null. Uten vilkåret ville `(1, 2) + t·[0, a]` vært
+/// linjen `x = 1` også for `a = 0`, der den ikke finnes (rettingsrunde R3). `None` når en
+/// koordinat er bevist ulik null, eller alle er null (da er formen ingen linje).
+pub(crate) fn direction_condition(v: &[Expr]) -> Result<Option<Expr>> {
+    if v.iter().any(is_nonzero) || all_zero(v) {
+        return Ok(None);
+    }
+    let open: Vec<&Expr> = v.iter().filter(|c| !is_zero(c)).collect();
+    let size = match open.as_slice() {
+        [one] => exact(one)?,
+        many => {
+            let squares = many.iter().map(|c| bin(BinaryOp::Pow, c, &Expr::int(2)));
+            exact(&squares.reduce(|a, b| bin(BinaryOp::Add, &a, &b)).unwrap_or(Expr::int(0)))?
+        }
+    };
+    Ok(Some(Expr::relation(RelOp::Ne, size, Expr::int(0))))
+}
+
+/// `Når(verdi, vilkår …)` med vilkårene lagt til, uten dem som står der fra før.
+fn with_conditions(value: Expr, conditions: Vec<Expr>) -> Expr {
+    let mut unique: Vec<Expr> = Vec::with_capacity(conditions.len());
+    for c in conditions {
+        if !unique.contains(&c) {
+            unique.push(c);
+        }
+    }
+    if unique.is_empty() {
+        return value;
+    }
+    let mut args = vec![value];
+    args.extend(unique);
+    Expr::call(WHEN, args)
 }
 
 fn three(items: &[Expr]) -> Option<Vec<Expr>> {
@@ -448,8 +493,20 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
     {
         return Ok(None);
     }
-    let lifted = if measure(MeasureOp::Distance) { lift_plane(args) } else { None };
-    let args = lifted.as_deref().unwrap_or(args);
+    // En linje med vilkår (`l: x = 1 når a ≠ 0`) måles uten dem, og svaret får dem med.
+    let mut conditions = Vec::new();
+    let bare: Vec<Expr> = args
+        .iter()
+        .map(|a| match a {
+            Expr::Call { name, args: inner } if name == WHEN && !inner.is_empty() => {
+                conditions.extend(inner[1..].iter().cloned());
+                inner[0].clone()
+            }
+            other => other.clone(),
+        })
+        .collect();
+    let lifted = if measure(MeasureOp::Distance) { lift_plane(&bare) } else { None };
+    let args = lifted.as_deref().unwrap_or(&bare);
     let mut shapes = Vec::with_capacity(args.len());
     for a in args {
         match shape(a)? {
@@ -459,8 +516,13 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
     }
     for s in &shapes {
         check_degenerate(s)?;
+        if let Shape::Line { direction, .. } = s
+            && let Some(c) = direction_condition(direction)?
+        {
+            conditions.push(c);
+        }
     }
-    Ok(match shapes.as_slice() {
+    let value = match shapes.as_slice() {
         [a, b] if measure(MeasureOp::Distance) => distance(a, b)?,
         [a, b] if measure(MeasureOp::Angle) => angle(a, b),
         [Shape::Sphere { radius_squared, .. } | Shape::Circle { radius_squared, .. }]
@@ -472,7 +534,8 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
             Some(tuple(center))
         }
         _ => None,
-    })
+    };
+    Ok(value.map(|v| with_conditions(v, conditions)))
 }
 
 /// Avstanden i planet mellom punkter og linjer skrevet med to koordinater regnes i rommet med
