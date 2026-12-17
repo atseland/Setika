@@ -52,8 +52,8 @@ test("en for stor fil: bytte av deloppgave stopper, og velgeren står på den so
   await app.setCode(TOO_BIG);
   await picker.selectOption("b");
   await rejected().waitFor({ timeout: 20_000 });
-  await app.until(async () => (await picker.inputValue()) === "a", "velgeren tilbake på a)");
   await app.idle();
+  // Ingen venting: velgeren står på a) så snart byttet er stoppet, ikke først når noe annet tegner den.
   assert.equal(await picker.inputValue(), "a");
   assert.equal(await page().locator(".python-panel").getAttribute("data-subtask"), "a");
   assert.match(await page().locator(".cm-line").first().innerText(), /^# x+/);

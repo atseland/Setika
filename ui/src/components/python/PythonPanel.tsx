@@ -746,14 +746,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
                 class="felt tekst"
                 value={letter()}
                 disabled={busy() || !loaded()}
-                // Blir eleven stående (koden er avvist, eller et bytte pågår), viser velgeren
-                // programmet som vises, ikke det eleven pekte på (E60 F2).
-                onChange={(e) => {
-                  const select = e.currentTarget;
-                  void chooseLetter(select.value).finally(() => {
-                    select.value = letter();
-                  });
-                }}
+                onChange={(e) => void chooseLetter(e.currentTarget.value)}
               >
                 <option value="">{t("python.subtask.none")}</option>
                 <For each={choices()}>
