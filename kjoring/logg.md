@@ -292,3 +292,10 @@ Astra: BLOCKERS. Alle tre funnene rettes i rettingsrunden (PLs valg):
 ## 2026-12-17 09:11 PL: rest flettet (595db9a0)
 - Rettingsrunden (R1 6757f69d, R2 03c80b4e, R3 01158c53) og kontrollen fra den andre modellfamilien: CLEAN, ingen regresjon. Flettet; nextest setika-num, -sheet, -geo på main 651 ok.
 - gjenstar: E62 fjernet (regnearkets `MODE` er koblet med samme regel som CAS; de andre delene var rettet eller godtatt), E103 fjernet (fokus ved oppstart, Ny og Åpne; testet i WKWebView, Chromium og webappen). E103 kjøres i Windows-VM-en i sluttserien. E98 står til koblingen etter `ytelse`.
+
+## 2026-12-17 09:19 PL: triage av review for `ytelse` (24485f5c)
+Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre runde ble heller ikke ferdig, så rettingsrunden ber om tester i stedet. Alt under rettes (PLs valg):
+- Y1 (kanttilfelle, men galt svar som ser riktig ut): `ax := 5` og `axy`, slett første rad, angre: `Reuse::clean` sjekker delstrenger bare mot `new_names`, så `axy` kan beholde tolkningen `a*x*y` (compute.rs ca. 635–640).
+- Y2 (kanttilfelle, liten retting): `reads_before_paren` (above.rs ca. 185) er kubisk i lange ord.
+- Y3 (verifisering): tester som viser at hukommelsen nullstilles ved Ny, Åpne, eksakt/tilnærmet, desimaler, vinkelenhet og språk, der de mangler.
+- Y4 (valget om flytting til rommet, F3): godtas hvis flytting til rommet tas med i den tilfeldige differensialtesten mot full utregning.
