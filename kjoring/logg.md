@@ -313,3 +313,9 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 
 ## 2026-12-17 09:47 PL: E107 til rest2
 - Årsaken ligger i `setika-geo` (`symbolic/evaluator.rs`, `symbolic/piecewise.rs`, `lists.rs`). PLs valg: rest2 får `piecewise.rs`, `lists.rs` og Maks/Min-delene av `evaluator.rs` nå (vektors to endringer i evaluator.rs ligger andre steder og står). Krav: Maks/Min på funksjoner med åpne ender gir eksakt verdi eller en feilkode, aldri uregnet `max(…)`. Avvik godtatt: `Maks(f, -1, 3)` gir feilkode som peker på definisjonsmengden.
+
+## 2026-12-17 09:53 PL: ytelse flettet (79658f7b)
+- Kontrollen etter rettingsrunden (Y1–Y4) svarte ja: indekserte navn (`ax_{1}` mot `ax_1`) i `Reuse::clean` ved angre. PL prøvde gjenskapingen med en test (824e0006): den består også uten retting, fordi raden `ax_{1} + 1` uten definisjonen er en parsefeil (`parse.product`) og feilrader alltid regnes ut på nytt. Påstanden holder ikke; testen står som vern, rettingen er ikke lagt inn (mer kode må kunne forsvares med en test som feiler uten den). Flettet uten ny kontroll.
+- Main: contract uten diff, nextest setika-api, -geo, -sheet 1937 ok.
+- Y4 med stedfortrederens to vilkår holder (Dice med flytting, frø 40–1040; `same_as_full` i debug, som e2e, smoke og e2e:app bygger).
+- E10 skrevet om til resten; godkjenning bedt om hos stedfortrederen. `docs/ytelse.md:934` (`cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)`) rettes når rest2 er flettet.
