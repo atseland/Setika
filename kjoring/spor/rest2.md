@@ -66,11 +66,12 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   - Kjørt på ae66ecc4: nextest cas/expr/geo/api 2360 ok, clippy, doc-tester, check; e2e 14 filer 147/147
     (`.git/testkjor/271f46e50c4f8fd3/4082ccf32202/`), smoke 11/11.
 
-## Venter på PL: E104
+## E104 overført til vektor (PL 2026-12-17)
 
 Årsak [kode]: `cas/rows/sync.rs` ca. linje 207 (vektors) redigerer objektet på plass med `c.edit_input`, så
 punktet beholder linjenavnet (`f = (2, 2)` i planet). I rommet blir `(1, 1, 1) + [1, 1, 1]` etter linjen ikke
-noe objekt i det hele tatt. Rettingen trenger sync.rs; spurt PL.
+noe objekt i det hele tatt. Rettingen hører i sync.rs: gi objektet et nytt automatisk navn når typen skifter på en rad
+uten skrevet navn. PL har gitt punktet til vektor.
 
 ## Venter på `ytelse` (avtalt med PL 2026-12-17)
 
