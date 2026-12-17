@@ -276,3 +276,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Sjekket: nextest setika-geo + setika-api 1844 ok, clippy rent, contract uten diff, gap_runner-stikkprøver på grenen (E102 generell form, C1–C3, Typetall med `cas.noMode`, Snitt med frekvenser, `Avstand((0,0),l)+1` gir «2 når a ≠ 0»).
 - gjenstar: E97, E100, E101, E102 fjernet; E61 (12) rettet; E62 står bare med regnearkets `MODE` (tas når `setika-sheet` er ledig etter ytelse); E99 lukkes når `vektor` flettes.
 - vektor spurte om å endre `source.rs` (flate `P(s, t)`); nei, ytelse eier filen. Tas sammen med V1/V3 etter ytelse.
+
+## 2026-12-17 08:32 PL: venter på at ytelse flettes
+- Når `ytelse` er flettet, får `vektor` `cas/rows/source.rs` (V1, V3, flaten `P(s, t)`), linja i `sync.rs` og round_parameter, og `rest` får `cas/rows/parse.rs` og `compute.rs` for to koblinger til E98 (`parameter_line_answer` i `figure_answer.rs`). Begge fletter inn main først. PLs valg: ytelse har ucommittede endringer i `compute.rs`, så filen deles ikke nå.
