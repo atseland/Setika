@@ -32,6 +32,21 @@ Commits (eldst først), med test som feiler uten rettingen:
   Testen for post 5 bare med `debug_assertions` (telleren i setika-geo finnes bare der).
 - 97df202f: tabellen i docs/ytelse.md målt på nytt etter flettingen.
 - main (2e72dd3f) flettet inn på nytt (bare logg og gjenstar).
+- 24485f5c: sporfila med sluttresultatene, rapportert til PL.
+
+Rettingsrunden etter Astra-review av 24485f5c:
+- Y1, Y2 784d0723: et navn på flere tegn som kommer, går eller endres, gjør radene der det står inni et ord
+  skitne (`Reuse::clean`). `a_name_that_comes_or_goes_splits_the_words_that_contain_it_again` (rød uten
+  rettingen). `reads_before_paren` prøver bare lengdene navnene har (`above::Variables`).
+  `a_long_word_is_tried_only_with_the_lengths_of_the_names` (136 s og rød uten).
+- Y3 8e2f8f6d, 031ec762: `settings_new_and_open_give_the_answers_of_a_full_evaluation` (numerisk rad,
+  desimalform, 5 desimaler, grader, radianer, språk, Ny, Åpne). Ingen kodefeil funnet; testen blir rød
+  hvis `Reuse::new` overser avrunding eller språk.
+- Y4 43bea6f6: Dice flytter rader til rommet (3 % av stegene, lager en `z = …`-rad hvis ingen kan flyttes).
+  Frø 40–1040 grønne: Tally 14215 steg, 719 flyttinger (`/private/tmp/claude-501/ytelse/dice-y4.log`).
+  e2e og e2e:app bygger motoren uten `--release` (`ui/e2e/harness.mjs` `buildServer`, `ui/e2e-app/bygg.sh`),
+  så `same_as_full` er på der.
+- 2c2c036c: main flettet inn.
 
 E40 (9), prøvd med `gap_runner` [kjørt]: `z = 5` er feilrad i 2D med flyttetilbud, plan i 3D;
 `q(x) := a x^2` gir `undefinedNames: [a]`; `k := 4` og `w := Sum(…)` vises ikke; `h(x) := k x^2`
@@ -67,4 +82,4 @@ doc-tester ok, clippy rent; e2e 14 filer 185 ok av 186, 0 feil
 
 ## Neste handling
 
-- Sluttstegene og sluttrapporten til PL.
+- e2e for de berørte filene, smoke og e2e:app på 2c2c036c, svardiff, `cargo clean`, rapport til PL.
