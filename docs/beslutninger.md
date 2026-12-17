@@ -15,14 +15,10 @@ Ett sted å slå opp hva brukeren har bestemt. Agenter søker her før de spør 
 
 ## Motstrid som venter på brukeren
 
-Kildene sier forskjellige ting her. Brukeren avgjør; til da gjelder den nyeste kilden.
+Kildene sier forskjellige ting her. Brukeren avgjør; til da gjelder den nyeste kilden. M1–M4 ble avgjort 2026-12-17 (D330–D333).
 
 | Kode | Tema | Det ene | Det andre |
 |---|---|---|---|
-| M1 | Histogrammets y-akse | `besvarelse.md:291-292`: heter alltid «Frekvenstetthet» (V20/B30) | `besvarelse.md:340,350`: «relativ frekvenstetthet» kan også stå (agentens valg, Q49) |
-| M2 | Desimaler i sannsynlighet og regneark | `design/AVVIK.md:43,103` (2026-12-08): fem siffer i sannsynlighet, to desimaler i regneark (A30) | `design/system/matematikk.md:14` (2026-12-15): tre desimaler som standard |
-| M3 | Navn på kurver i Lettlest-figurer i Python | `design/AVVIK.md:132` (Q11): bare forklaringsboksen | `design/system/grafikk.md:44`: navn ved enden av hver kurve i tillegg |
-| M4 | Forklaringer under CAS-svaret | `design/AVVIK.md:125,127` (2026-12-08, F1): tekstlinjene fjernes | `review/2026-12-09/en-flate-backlog.md:25` (2026-12-12): beholdes under raden. Se også T4 i `gjenstar.md` |
 | M5 | Lukkekryss i små dialoger | `design/AVVIK.md:50` (A37): ingen lukkekryss | `design/system/arbeidsomrader.md:101`: tittel med lukkeknapp til høyre |
 
 Utdatert tekst, ikke et åpent valg (den nyeste eller mest autoritative kilden gjelder): «Å4 venter på et valg» i `en-flate.md:258` (Å4 er avgjort); hodeløse skjermbildeskript i `design/system/README.md:124` (`CLAUDE.md` sier den ekte appen); eksamensmodus som «Finnes» i `review/…/gap-analyse.md` (den er avskrudd til SEB).
@@ -181,6 +177,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D330 | 2026-12-17 | M1: histogrammets y-akse heter «Frekvenstetthet»; for det relative kan det også stå «Rel. frekvenstetthet». | docs/besvarelse.md:292 | ERSTATTER «alltid Frekvenstetthet» (V20) |
 | D130 | 2026-12-17 | T20: hele regresjonsvisningen trenger ny UI/UX (brukerens vurdering). | docs/gjenstar.md:48 | IKKE BYGGET |
 | D131 | 2026-12-16 | B24/B25: diagramtypene er stolpe, gruppert stolpe, stablet stolpe, linje, sektor og histogram; sortering er utelatt. | docs/besvarelse.md:288-289 | Kodene B24/B25 her er ikke samme som B25 om akser over. |
 | D132 | 2026-12-16 | V20/B30 Q46/Q47: tittel og aksenavn er valgfrie, og histogrammets y-akse heter alltid «Frekvenstetthet». | docs/besvarelse.md:291-292 | MOTSTRID: l.340 og l.350 sier at relativ frekvenstetthet også kan stå som y-aksenavn (agentens valg, Q49). |
@@ -210,6 +207,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D331 | 2026-12-17 | M2: Sannsynlighet og Regneark viser tre desimaler som standard, som resten av appen. | docs/design/AVVIK.md:103; docs/design/system/matematikk.md:14 | ERSTATTER A30 (5 siffer / 2 desimaler). Koden er ikke sjekket, se T32 i `gjenstar.md` |
 | D154 | 2026-12-14 | B20 Q3/O3: «Sett inn i besvarelsen» lagrer utregningen som egen post under aktiv deloppgave, flere poster per oppgave, uten graf. | docs/besvarelse.md:450,452-453 |  |
 | D155 | 2026-12-08 | A31: Kumulativ/Normaltilnærming er veksleknapper (aria-pressed) i stedet for avkrysning; fordelingsfanene er segment. | docs/design/AVVIK.md:44 | Fra designet |
 | D156 | 2026-12-08 | A30: Sannsynlighet viser 5 gjeldende siffer; Regneark 2 desimaler som standard; begge kan settes i Innstillinger. | docs/design/AVVIK.md:43,103 | Mulig MOTSTRID: matematikk.md:14 (tre desimaler standard 2026-12-15) og beta/runde3/funn.md:94 (ti sifre i sannsynlighetsposten) |
@@ -218,6 +216,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D332 | 2026-12-17 | M3: Lettlest-figurer i Python har bare forklaringsboksen, ingen navn ved enden av kurvene. | docs/design/system/grafikk.md:44; docs/design/AVVIK.md:132 | Koden er ikke sjekket, se T32 i `gjenstar.md` |
 | D157 | 2026-12-17 | T27: Python-bibliotek kan ikke lastes først når eleven trykker «Kjør», unntatt SciPy; hvordan de lastes skal diskuteres før bygging. | docs/gjenstar.md:55 | IKKE BYGGET (åpen) |
 | D158 | 2026-12-17 | T28: kode skrevet uten deloppgave flyttes til deloppgaven eleven velger, med advarsel først hvis eleven alt har Python-innhold i deloppgaver. | docs/gjenstar.md:56 | IKKE BYGGET. Om koden uten deloppgave skal holdes adskilt, skal diskuteres. |
 | D159 | 2026-12-15 | B22 A5: Python kan være en deloppgave; hver deloppgave lagrer egen kode og utskrift fra siste kjøring. | docs/besvarelse.md:393,396 |  |
@@ -328,6 +327,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D333 | 2026-12-17 | M4: forklaringstekstene under CAS-svaret fjernes. | docs/design/AVVIK.md:125,127 | ERSTATTER «behold forklaringer under raden» (2026-12-12). Påvirker T4 og T6 i `gjenstar.md` |
 | D242 | 2026-12-17 | T1: mørkt tema bruker paletten «Varm kull» (O3) i stedet for den forrige. | docs/gjenstar.md:29 | Kurvefargene 3 til 6 dempet er agentens valg. Venter på brukerens dom i bruk. |
 | D243 | 2026-12-17 | T13: «Behold» flyttes fra Algebra-menyen til eksakt/numerisk-knappen i CAS-raden som tredje valg med «✓». | docs/gjenstar.md:41 | IKKE BYGGET |
 | D244 | 2026-12-17 | T14: verktøylinja får «Algebra», «Løs» og «Kalkulus» (Grense, Derivert, Integral), og kategorien «Analyse» i Algebra-menyen forsvinner. | docs/gjenstar.md:42 | IKKE BYGGET |

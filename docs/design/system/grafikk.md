@@ -41,7 +41,7 @@ Lettlest velges under Visning → Figurer fra Python, eller i Innstillinger → 
 - seriefargene `py-lettlest-1` og `py-lettlest-2` (`py-lettlest-2-tekst` er en mørkere variant av den andre, brukt til tekst, siden den under 4,5:1 mot hvitt)
 - egen strektype og egne merker per serie (rund og heltrukket, firkant og stiplet)
 - større tekst
-- navnet ved enden av hver kurve, i tillegg til forklaringsboksen
+- bare forklaringsboksen, ingen navn ved enden av kurvene (brukerens valg 2026-12-17, M3 i `beslutninger.md`)
 
 Under figuren står alltid merknaden (`.tilpasset`):
 

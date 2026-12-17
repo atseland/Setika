@@ -100,7 +100,7 @@ Nye oppgaver fra brukeren **[bruker]**:
 - A20: tekststørrelsen skal kunne stilles inn.
 - A24: Nylige filer kan høre hjemme på en startskjerm.
 - A27/A52: vurder Lettlest også for søyle-, kake- og fleraksefigurer, log-akser og store punktsett (Python).
-- A30: Sannsynlighet viser 5 gjeldende siffer; Regneark 2 desimaler som standard; begge kan settes i Innstillinger.
+- A30: ERSTATTET 2026-12-17 (brukerens valg, M2 i `beslutninger.md`): Sannsynlighet og Regneark viser tre desimaler som standard, som resten av appen. Før: Sannsynlighet 5 gjeldende siffer, Regneark 2 desimaler.
 - A36: innstilling for innrykk i Python, 4 som standard.
 - A42: 3D-tegningen etter designet skal implementeres.
 - A10–A13: syntaksfarger behandles separat i designsystemet.
