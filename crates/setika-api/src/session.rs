@@ -448,7 +448,11 @@ impl Session {
         self.continue_gesture(gesture.map(|g| (id, g)));
         self.record_traces();
         let moved = self.grouped(|s| {
-            let moved = s.surface.construction.drag_point(ObjectId(id), round(x), round(y)).is_ok();
+            let moved = s
+                .surface
+                .construction
+                .drag_point_within(ObjectId(id), round(x), round(y), units_per_px / 2.0)
+                .is_ok();
             if moved {
                 s.follow_points();
             }
