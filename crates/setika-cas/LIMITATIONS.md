@@ -255,8 +255,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   vilkårene. Kommer løsningene fra et numerisk søk, gis svaret som desimaltall.
 * Midtpunkt, sentrum, linjelikning og avstand punkt–linje i planet og midtpunkt i rommet gis eksakt når
   inndataene er hele tall eller brøker (`(5/2, 4)`, `y = -2x/3 - 1/3`); med desimaltall eller et punkt
-  som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). `Midtpunkt(Segment(A, B))` skrevet inni en annen kommando
-  gir desimaltall.
+  som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). Et punkt bygget inni en måling
+  (`Avstand(Midtpunkt(A, B), O)`, `Midtpunkt(Segment(A, B))` inni en annen kommando) gir tallet i
+  figuren merket `≈`, fordi motoren ikke regner med figurkommandoer inni et uttrykk; en senere rad
+  som bruker navnet på en slik rad, regnes ikke (E64 (3)). Skriv punktet på en egen rad først
+  (`M := Midtpunkt(A, B)`), så kan målingen brukes videre.
 * `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
   en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som

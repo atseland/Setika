@@ -317,7 +317,7 @@ pub(super) fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                        figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
                     }
                     (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -361,7 +361,7 @@ pub(super) fn pass(
                         } else if builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
-                            figure_outcome(saved, kept, c, cas, definitions, &mut circle)
+                            figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, definitions)
                         } else {

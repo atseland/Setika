@@ -129,9 +129,11 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 
 /// Svaret til en figurrad. Raden står som den er skrevet og har ikke noe svar, bortsett fra en
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
-/// svarer med verdien i figuren.
+/// svarer med verdien i figuren. Et tall uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
+/// med verdien konstruksjonen regner ut (E64 (3)).
 pub(super) fn figure_outcome(
     saved: &Row,
+    full: &Expr,
     kept: Outcome,
     c: &Construction,
     cas: &SymbolicCas,
@@ -171,6 +173,23 @@ pub(super) fn figure_outcome(
         // er (2, 0).
         let sign =
             if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+        outcome.lines = vec![result::line(sign, value.clone())];
+        outcome.output = Some(value);
+    } else if object.is_none()
+        && let Ok(v) = c.eval(full.assigned_value().unwrap_or(full))
+        && v.is_finite()
+    {
+        let mut value = format::Value::Number(v).dto();
+        let exact = setika_expr::parse(&value.text)
+            .is_ok_and(|e| setika_expr::eval_f64(&e, &setika_expr::EmptyEnv) == Ok(v));
+        if let Expr::Assign { name, params: None, .. } = full {
+            let latex = setika_expr::to_latex(&Expr::symbol(name.clone()));
+            value = ValueDto {
+                text: format!("{name} = {}", value.text),
+                latex: format!("{latex} = {}", value.latex),
+            };
+        }
+        let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
     }

@@ -210,3 +210,18 @@ fn distance_from_a_point_to_a_circle() {
         }
     }
 }
+
+/// E64 (3): en måling av et punkt konstruksjonen bygger inne i raden (`Midtpunkt(A, B)`) står
+/// ikke som et ekko, men med tallet i figuren, merket `≈`, og med navnet når raden har et.
+#[test]
+fn a_measure_of_a_point_built_in_the_row_shows_the_figure_value() {
+    use setika_api::ResultSign;
+    let mut s = crate::common::ten_digits();
+    make(&mut s, "A = (1, 2)");
+    make(&mut s, "B = (2, 5)");
+    let r = eval(&mut s, 1, "Avstand(Midtpunkt(A, B), (0, 0))", CasMode::Exact);
+    assert_eq!(answer(&r), "3.807886553");
+    assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
+    let r = eval(&mut s, 2, "d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))", CasMode::Exact);
+    assert_eq!(answer(&r), "d = 3.807886553");
+}
