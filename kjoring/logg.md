@@ -288,3 +288,7 @@ Astra: BLOCKERS. Alle tre funnene rettes i rettingsrunden (PLs valg):
 
 ## 2026-12-17 08:58 PL: unntak for rest (R1)
 - `rest` får `setika-num/src/stats.rs`, `setika-num/src/lib.rs` og i `setika-geo/src/lists.rs` bare `same` og kroppen i `mode`, for én felles grupperingsregel for typetall i CAS og regnearket (`same_value`, `mode_groups`). PLs valg; `vektor` har ingen endringer der.
+
+## 2026-12-17 09:11 PL: rest flettet (595db9a0)
+- Rettingsrunden (R1 6757f69d, R2 03c80b4e, R3 01158c53) og kontrollen fra den andre modellfamilien: CLEAN, ingen regresjon. Flettet; nextest setika-num, -sheet, -geo på main 651 ok.
+- gjenstar: E62 fjernet (regnearkets `MODE` er koblet med samme regel som CAS; de andre delene var rettet eller godtatt), E103 fjernet (fokus ved oppstart, Ny og Åpne; testet i WKWebView, Chromium og webappen). E103 kjøres i Windows-VM-en i sluttserien. E98 står til koblingen etter `ytelse`.
