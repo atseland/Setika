@@ -54,6 +54,8 @@ export async function fitPoints(
   points: [number, number][],
   valid: () => boolean = () => true,
   keep = false,
+  /** Objektet punktene står i: aksene følger det så lenge det er synlig (E80). */
+  from?: string,
 ) {
   const size = await requestFit("graphics");
   // Grafikken kan ha blitt tegnet først i en annen oppgave eller et annet dokument.
@@ -64,8 +66,14 @@ export async function fitPoints(
   cameras.graphics[1](found.camera);
   if (found.ratio === before) return false;
   const settings = docSettings();
-  const graphics = { ...settings.graphics, lockRatio: found.ratio === 1, ratio: found.ratio };
-  await applySettings({ ...settings, graphics });
+  const graphics = {
+    ...settings.graphics,
+    lockRatio: found.ratio === 1,
+    ratio: found.ratio,
+    // En målestokk satt her, er sendingens og ikke elevens (E80, `panels/axes_origin.rs`).
+    axesFrom: keep || found.ratio === 1 ? settings.graphics.axesFrom : from,
+  };
+  await applySettings({ ...settings, graphics }, true);
   return found.ratio !== 1;
 }
 

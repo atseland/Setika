@@ -22,9 +22,17 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - E85 (2) (`0c4248e3`): redigeres første rad (uten Enter) mens Skjæring venter på andre valg, slippes valget og
   statusen går tilbake til første steg. Test i `cas-tools.test.mjs`.
 
+- E80 (rest): aksenavn og målestokk følger objektet som satte dem ved sending
+  (`GraphicsView::axes_from`, format 3.12). Motoren nullstiller i `panels/axes_origin.rs` etter hver kommando som
+  endrer planet (`rpc::call`), og besvarelsen bruker `figure_view`. UI fjerner opphavet når eleven endrer aksenavn
+  eller målestokk (`applySettings` i `state/prefs.ts`), og henter valgene etter endringer så lenge et opphav står
+  (snapshotet har dem ikke med). Tester: `tests/it/axes_origin.rs` (5) og `sheet.test.mjs` (skjul fra CAS, Angre).
+- InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
+
 ## Pågår
 
-- S11 runde 5 (`e2e:dev` på filene som feilet i runde 4 og Python-filene).
+- S11: samlet `e2e:dev` over flytene på sluttkoden gjenstår. Et fullt regneark kan fortsatt gi HUGE_FAN_OUT
+  (cellene leser `props.formulas` bare når de har innhold).
 
 ## Til PL
 
@@ -34,8 +42,12 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - E40 (1) (`cas/engine.rs:236`, `tool.drawnInGraphics`), E40 (2) og (7) (`cas/rows/compute.rs`, `figure_notes.rs`) og
   E38 (23) (`cas/rows/locals.rs` `locals_before`, `parse.rs` `input_latex`) ligger i `cas/`. Beskrivelsen er sendt
   direkte til `cas2` 2026-12-17, fordi PL-tråden ikke står i øktlista.
+- E80 rører filer utenfor eierlista: `panels/stats.rs`, `rpc.rs`, testene for
+  formatet i `files.rs`, `file_compat.rs`, `probability_posts.rs` og `setika-doc/tests/format.rs` (3.12, «nyere» er nå
+  3.13), og `docs/ARCHITECTURE.md`. `fil` må vite om 3.12-bumpen. `generated/dto.ts` er skrevet med `UPDATE_TS`.
+- Køen fra PL 2026-12-17: E26 (1) `RecoveryDialog`, E36 (4) `transport.ts`, E60 F8 og nytt navn under `input()`.
 - E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
-  (én logg per panel). Testen ligger i `autocomplete.test.mjs`.
+  (én logg per panel). Testen ligger i `autocomplete.test.mjs`. Bare prøvd med deloppgavemerker.
 
 ## Valg
 

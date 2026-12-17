@@ -127,9 +127,15 @@ fn figure(
 
 /// Legg objektene inn med ledige navn: `data1` og `data1Linje`, eller `histogram1`. Histogrammet
 /// får `caption` som synlig bildetekst, så det sier hva søylene viser uansett hva aksen heter.
-fn add(c: &mut Construction, objects: Objects, caption: &str) -> Result<(), setika_geo::GeoError> {
+/// Legg diagrammet inn og gi navnet på objektet som viser det (histogrammet eller første linje).
+fn add(
+    c: &mut Construction,
+    objects: Objects,
+    caption: &str,
+) -> Result<String, setika_geo::GeoError> {
     let taken = defined_names(&document::rows(c));
     let free = |c: &Construction, name: &str| !c.name_taken(name) && !taken.contains(name);
+    let mut shown = None;
     match objects {
         Objects::Line(series) => {
             let mut n = 0;
@@ -146,7 +152,8 @@ fn add(c: &mut Construction, objects: Objects, caption: &str) -> Result<(), seti
                     commands::norwegian(Op::Path(PathOp::Polyline)),
                     vec![Expr::symbol(name)],
                 );
-                c.input(Expr::assign(line, None, call))?;
+                c.input(Expr::assign(line.clone(), None, call))?;
+                shown.get_or_insert(line);
             }
         }
         Objects::Histogram { edges, frequencies } => {
@@ -165,6 +172,7 @@ fn add(c: &mut Construction, objects: Objects, caption: &str) -> Result<(), seti
             );
             let name = format!("histogram{n}");
             c.input(Expr::assign(name.clone(), None, call))?;
+            shown = Some(name.clone());
             let histogram = c.find(&name).and_then(|id| Some((id, c.get(id)?.style.clone())));
             if let Some((id, mut style)) = histogram {
                 style.label_visible = true;
@@ -174,7 +182,7 @@ fn add(c: &mut Construction, objects: Objects, caption: &str) -> Result<(), seti
             }
         }
     }
-    Ok(())
+    Ok(shown.unwrap_or_default())
 }
 
 impl Session {
@@ -203,14 +211,17 @@ impl Session {
         &mut self,
         index: usize,
         relative: bool,
-        settings: DocSettings,
+        mut settings: DocSettings,
     ) -> Result<(), ErrorDto> {
         let shared = self.has_plane_figures();
         let (objects, _) = self.chart_objects(index, relative)?;
         let caption = &settings.graphics.y_label;
-        self.with_rows(|s| s.construction_mut().transaction(|c| add(c, objects, caption)))
+        let name = self
+            .with_rows(|s| s.construction_mut().transaction(|c| add(c, objects, caption)))
             .map_err(|e| ErrorDto::from(crate::errors::geo_error(&e, None)))?;
         if !shared {
+            // Aksene følger diagrammet så lenge det er synlig (E80, `panels/axes_origin.rs`).
+            settings.graphics.axes_from = Some(name).filter(|n| !n.is_empty());
             self.set_views_with_last_step(settings);
         }
         Ok(())

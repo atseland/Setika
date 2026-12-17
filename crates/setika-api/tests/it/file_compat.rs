@@ -98,7 +98,7 @@ const PLACES: &[&str] = &[
 
 fn newer(dir: &TempDir) -> Value {
     let mut document = ordinary(dir);
-    document["format"]["minor"] = json!(12);
+    document["format"]["minor"] = json!(13);
     for (n, place) in PLACES.iter().enumerate() {
         let object = document
             .pointer_mut(place)
@@ -133,14 +133,14 @@ fn unknown_fields_survive_open_and_save() {
     assert!(
         notices
             .iter()
-            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("3.12")),
+            .any(|n| n.kind == NoticeKind::NewerFormat && n.version.as_deref() == Some("3.13")),
         "{notices:?}"
     );
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
     assert_kept(&saved, PLACES);
     // Filen merkes med formatet den skrives i, og feltene overlever også neste runde.
-    assert_eq!(saved["format"], json!({"major": 3, "minor": 11}));
+    assert_eq!(saved["format"], json!({"major": 3, "minor": 12}));
     let mut again = Host::new(None);
     again.open(path.clone()).unwrap();
     assert!(again.take_notices().iter().all(|n| n.kind != NoticeKind::NewerFormat));
@@ -296,7 +296,7 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
     let path = dir.join("vanlig.setika");
     host.save_to(path.clone()).unwrap();
     let mut document = read(&path);
-    document["format"]["minor"] = json!(12);
+    document["format"]["minor"] = json!(13);
     let places = [
         "/tasks/0/views/graphics/viewport",
         "/tasks/0/views/view3d/camera",
@@ -325,7 +325,7 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
 fn newer_content_the_app_cannot_read_rejects_the_file_or_takes_the_default() {
     let dir = TempDir::new();
     let mut document = ordinary(&dir);
-    document["format"]["minor"] = json!(12);
+    document["format"]["minor"] = json!(13);
     let path = dir.join("ny.setika");
     for (place, value) in [
         ("/tasks/0/plane/objects/0/kind", json!("fraSenere")),

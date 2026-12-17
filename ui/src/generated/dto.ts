@@ -1132,6 +1132,12 @@ export interface GraphicsSettings {
   background: string;
   /** Utsnittet er tatt vare på og skal gjenopprettes. */
   viewportSaved: boolean;
+  /**
+   * Navnet på objektet som satte aksenavnene og målestokken da det ble sendt til grafikken
+   * (diagram, datasett). Er det ikke synlig lenger, går aksene tilbake til x/y og 1:1 (E80).
+   * Tomt når eleven har valgt dem selv.
+   */
+  axesFrom?: string;
 }
 
 /** Utsnittet av verdensplanet. */

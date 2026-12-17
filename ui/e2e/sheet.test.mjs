@@ -325,6 +325,33 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
+  it("aksene går tilbake til x og y når histogrammet skjules, og kommer igjen ved angre (E80)", async () => {
+    await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
+    await makeChart("A1:B3", "histogram");
+    await t.page.locator(".sheet-chart select").selectOption("relative");
+    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
+    await t.idle();
+    const sent = await axes();
+    assert.equal(sent.lockRatio, false);
+    await panel("CAS");
+    await t.page
+      .locator(".cas-row")
+      .last()
+      .getByRole("button", { name: /Vis i grafikk/ })
+      .click();
+    const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
+    await t.until(async () => (await yName.innerText()) === "y", "y-aksen heter y");
+    const plain = await axes();
+    assert.deepEqual(
+      { ...plain, ratio: undefined },
+      { lockRatio: true, ratio: undefined, xLabel: "", yLabel: "" },
+    );
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await t.until(async () => (await yName.innerText()) === sent.yLabel, "navnet er tilbake");
+    assert.deepEqual(await axes(), sent);
+  });
+
   it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
     await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
     await goTo("A1:B3");

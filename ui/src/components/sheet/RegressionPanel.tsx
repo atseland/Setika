@@ -22,7 +22,7 @@ import {
   type RegressionModel,
 } from "../../sheet/regression";
 import type { ManualTable } from "../../generated/dto";
-import { change, fail, revision } from "../../state";
+import { change, fail, objects, revision } from "../../state";
 import { inform } from "../../state/toast";
 import { EngineFailure } from "../../backend/transport";
 import { createWording } from "../../shared/wording";
@@ -295,7 +295,8 @@ export default function RegressionPanel() {
       const still = () => !disposed && documentEpoch() === epoch;
       if (still() && points.length > 0 && points.every((p) => p.every(Number.isFinite))) {
         // Har oppgaven andre figurer, står elevens målestokk (E80).
-        void fitPoints(points, still, reply.shared).catch(fail);
+        const from = objects().find((o) => o.id === reply.id)?.name ?? undefined;
+        void fitPoints(points, still, reply.shared, from).catch(fail);
       }
     });
   }

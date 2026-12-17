@@ -25,7 +25,7 @@ import {
   studentRatio,
 } from "../../state/prefs";
 import { render, toWorld, type Camera, type Size } from "../../canvas/render";
-import { change, fail, newGesture, objects } from "../../state";
+import { change, fail, newGesture, objects, taskList } from "../../state";
 import { colors } from "../../state/theme";
 import { click, picked, pickObject } from "../../toolbox/tools";
 import { marked } from "../../state/selection";
@@ -199,6 +199,20 @@ export default function GraphicsView(props: { view: ViewId }) {
     holdAutoRatio(view, ratio);
     setCamera(cameraFor(fit.bounds, s, ratio));
   }
+
+  // Sendingen som satte aksene, er ikke synlig lenger (E80, `panels/axes_origin.rs`): motoren har
+  // gitt tilbake x/y og 1:1 i samme angresteg, og utsnittet tilpasses det som er igjen. Et bytte
+  // av oppgave tar med seg sitt eget utsnitt.
+  createEffect(
+    () => {
+      const g = docSettings()[view];
+      const plain = !g.axesFrom && g.lockRatio && !g.xLabel && !g.yLabel;
+      return { task: taskList().active, from: g.axesFrom, plain };
+    },
+    (now, before) => {
+      if (before?.from && now.plain && before.task === now.task) void fitAll().catch(fail);
+    },
+  );
 
   // Innholdet kan endre seg etter «Vis alt»: trenger det ikke lenger en egen målestokk (en sirkel er
   // kommet til, eller grafen er borte), går aksene tilbake til 1:1.
