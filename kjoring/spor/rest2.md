@@ -113,3 +113,9 @@ uten skrevet navn. PL har gitt punktet til vektor.
 
 - Vent på PL: når `ytelse` er flettet, flett inn `main` og ta punktene under «Venter på `ytelse`» og armen i
   `figure_refusal`.
+
+## Sluttkjøring (etter fletting av main 5ab9816e)
+
+Bare kjøringsfiler kom fra main; Rust-testene fra ae66ecc4 gjelder (2360 ok). e2e 14 filer 147/147
+(`.git/testkjor/d39d57d40ec038d0/4082ccf32202/`), smoke 11/11 (`…/2a034654da95/`), `e2e:app` 45/45
+(`…/cf16a6720475/`). `cargo clean` kjørt. Alt i briefen er ferdig; E104 er overført til vektor.
