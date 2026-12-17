@@ -46,10 +46,30 @@ ved draing). Retningen i E114 er stedfortrederens forslag 2026-12-17, ikke eiere
   `locus.rs` (én linje hver), `tests/it/main.rs` (registrerer testfila),
   `tests/data/cas_rows_golden.json` (fasit); PL godkjente de fire siste i ettertid.
 
+## Rettingsrunde etter Astra (c09d2aa2), PL 2026-12-17
+Hvert funn har en test i `crates/setika-api/tests/it/point_on_angle.rs` som feiler på c09d2aa2
+(kjørt: 4/4 feiler med src fra c09d2aa2, består på ba8e4849).
+- R1 (holdt): `rewritten` la vinkelen fra `encode` i den skrevne definisjonen. Nå setter
+  `command::written_angle` argumentet eleven skrev tilbake (`rewritten` og `nested`).
+  Test: `a_written_degree_with_a_written_curve_stays_at_a_switch`.
+- R2 (holdt): samme årsak i `nested`; med vinkelen uten enhet i den skrevne definisjonen leses den i
+  den nye enheten når kurven bygges. Test: `a_bare_angle_in_a_nested_command_follows_a_switch`.
+- R3 (holdt): `follow_angle_unit` tar bare den første raden med navnet der vinkelen gir punktet
+  (også med `°`); senere rader med samme navn hoppes over. `TextRow` har ingen objekt-id, så eierskapet
+  avgjøres slik. Test: `a_rejected_redefinition_does_not_steer_a_switch`.
+- R4 (stedfortrederen via PL): parseren har ingen radianenhet, så `angle_literal` skriver alltid
+  `°` og draing runder alltid av i grader på en vinkelbærer (kommandoform, fil, draing, verktøy,
+  animasjon, sted, `PunktIAvstand`). `LinjestykkeMedLengde` tolkes med retningen `0°`, slik
+  verktøyet skriver den (ellers fant rundturtesten at en ny redefinering endret objektet).
+  Test: `a_point_dragged_in_radians_stays_at_a_switch`. Regelen står i en-flate.md (R-c) og
+  ARCHITECTURE.md som stedfortrederens forslag.
+- `cas/rows/start.rs` `same_call` (utenfor lista, 15 linjer, trengs av R4): et kall der siste
+  argument er en vinkel med `°` har samme form for `Groups`, så draing ikke bygger starten på nytt
+  (`draing::dragging_a_point_on_an_object_keeps_the_start` feilet uten).
+- Fire tester endret forventning fra radiantall til `°` (graph_points, cas_tool_rows, point_rows,
+  geo point_on_angle).
+
 ## Bevisst utelatt / åpent
-- Et punkt dratt i radianmodus skrives uten enhet og følger et senere bytte til grader (tallet
-  følger modus, som `sin`). Alternativet er å alltid skrive `°` på sirkler; ikke valgt, briefen sa
-  «i gradmodus».
 - En rad uten navn (`PunktPå(c, 30)`) leses ikke på nytt ved modusbytte. Årsak: `follow_angle_unit`
   i setika-geo knytter rad og objekt bare med navnet (`TextRow` har ingen objekt-id). Raden og
   punktet er da uenige etter byttet (30° mot teksten 30 i radianmodus). Rettingen hører hjemme i
