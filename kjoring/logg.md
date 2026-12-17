@@ -365,3 +365,6 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 
 ## 2026-12-17 11:07 PL: sporet smaa
 - Etter råd fra stedfortrederen startet PL sporet `smaa` for de mindre funnene som treffer vanlig bruk: E111, E113 og E108 (det siste bare hvis det er lite). Sporet fletter før sluttserien hvis det er ferdig når draing er det. Trenger det mer enn omtrent én time etter at draing er ferdig, går sluttserien uten det, og resten står i gjenstar. E109, E110 og E112 er kanttilfeller eller gjelder verktøy, og står i gjenstar (PLs valg).
+
+## 2026-12-17 11:09 PL: smaa får én linje i draings fil
+- E111: `move_point` i `session.rs` kaller `drag_point_within(…, units_per_px / 2.0)`, så geo kan avrunde `PunktPå`-parameteren innenfor en halv piksel, samme regel som `round_parameter`. draings gren rører ikke `move_point`. PLs valg: endringen godtas som egen commit, og smaa kjører nextest for setika-api med de differensielle testene etter at main er flettet inn.
