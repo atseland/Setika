@@ -75,10 +75,22 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   `docs/ytelse.md`. `a11y_speech` (9 500 uttrykk) tar 22–28 s etter åpning og slipp i stor fil; én av
   tre `stor`-runder feiler på ventegrensen.
 
+## Rettingsrunde (Astra, PLs brief)
+- D1: objektbufferen legger celleleserne (og det som leter i et nytt søkeutsnitt) til de endrede
+  før utvidelsen med etterkommere, så `g(x) = 1/f(x)` med `f(x) = A1*x` følger cellen. Test:
+  `draing::what_builds_on_a_cell_reader_follows_the_cell`. Andre innganger sjekket [kode]: glidere
+  endrer objektet; vinkelmodus, innstillinger, språk og dokument er i `Key`; hver oppgave har sin
+  egen buffer (`Surface`). Fargeregel gir bare objektet selv ny farge.
+- D2: et objekt som ventet sist, bygges på nytt (`dto.pending`), også når svaret kom med samme verdi.
+  Test: `draing::a_deferred_answer_that_arrives_unchanged_is_no_longer_pending`.
+- Testene sammenligner bufferen med full bygging (tom buffer); begge feilet før rettingen.
+  (0b78d2da, flettet main 395a33f2, clippy-retting etter.) nextest setika-api 1437, e2e:files
+  129/129, smoke 11/11.
+
 ## Pågår
-- Venter på rettebrief fra PL etter Astra-reviewen. PL (svar på sluttrapporten): motormålet for E10 er
-  nådd; tegnelista røres ikke (PLs valg); synlig steg i stor fil og `a11y_speech` føres som nye
-  punkter i gjenstar av PL. `cargo clean` er kjørt (12,4 GiB); release bygges på nytt ved behov.
+- Neste oppdrag (ikke startet før D1/D2 er flettet): trinnvis tegneliste, under ca. 50 ms synlig steg
+  i stor fil i `e2e:ytelse`, differensialtest trinnvis mot full; sjekk om `a11y_speech` blokkerer UI
+  etter åpning. Brief med eierskap kommer fra PL.
 
 ## Forkastet
 - Bytte `Definitions` (BTreeMap) til et persistent kart: typen går gjennom mange funksjoner i
