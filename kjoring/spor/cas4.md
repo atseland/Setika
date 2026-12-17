@@ -52,6 +52,14 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
 
 - Sluttsjekker etter `git merge main` (bf735cbe): clippy workspace, `cargo check --workspace --all-targets`, nextest geo/expr/api/cas/num 2454 bestått, doc-tester, kontrakttest (ingen endring i `generated/`), `pnpm -C ui build`, e2e-filene fra `affected` (15 filer, 147 ok, logg `.git/testkjor/f5d0117240ecbd92/51add346d5ea/logg.txt`), smoke (11 ok, `.git/testkjor/f5d0117240ecbd92/2a034654da95/logg.txt`).
 
+## Rettingsrunde (Astra på d6cf5366, PL 2026-12-17)
+- C4/C5 (`map_parts.rs`): verdien med vilkår regnes én gang; `Når()` uten verdi gir `cas.unknownCommand` i stedet for stack overflow. Tester: `setika-cas` `conditional_values::{a_lifted_value_is_rewritten_once, a_condition_without_a_value_is_refused}`. Commit e4733f65.
+- C6 (`cas/names.rs::exact_line`): retningen sjekkes relativt, og bare ett entydig treff gir «gir». Test: `missing_commands::named_tangents_from_the_figure_are_exact` (store koordinater). Commit e4733f65.
+- C7 (`lists.rs::exactly_whole`): frekvenser skrevet med tall sjekkes eksakt. Test: `missing_commands::summaries_of_a_frequency_table`. Commit e4733f65.
+- C1–C3 (`solve/systems.rs`, `solve/cases.rs`): en periodisk familie i et system godtas bare når hvert medlem er bevist. Vilkår på k, rotvilkår, udefinerte heltallsprøver i `fits` eller likninger som ikke er null for alle k, sender systemet den gamle veien (søk eller `cas.cannotSolve`). Parameteren unngår alle navn i det opprinnelige systemet (`reserved`). Test: `periodic_k::a_periodic_family_in_a_system_is_only_kept_when_every_member_holds`. Commit ae950637.
+- C8 (`solve_note::empty_solution`): `cas.noMode` under `{}` fra `Typetall`, på raden, i Kalkulator og i objektvisningen. Test: `missing_commands::no_mode_is_explained`. Commit d54c90fb.
+- Sjekker etter merge av main (04c15d91): clippy workspace, check, nextest 2457 + C8, doc-tester, kontrakt uendret, `pnpm -C ui build`, e2e 15 filer 147 ok (`.git/testkjor/e34e4948cbbf309b/51add346d5ea/logg.txt`), smoke 11 ok (`.git/testkjor/e34e4948cbbf309b/2a034654da95/logg.txt`).
+
 ## Pågår
 - Ingenting. Venter på PL om `setika-sheet` for `MODE`.
 
