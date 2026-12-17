@@ -30,7 +30,8 @@ Commits (eldst først), med test som feiler uten rettingen:
 - e45b34dc: `Above::carry` tar steget fra gjennomgangen før den siste, så en rad uten objekt ikke bryter kjeden
   (`w + 1` 101–113 → 64–75 ms). `a_row_without_an_object_does_not_break_the_walk_for_the_next`.
   Testen for post 5 bare med `debug_assertions` (telleren i setika-geo finnes bare der).
-- (denne commiten): tabellen i docs/ytelse.md målt på nytt etter flettingen.
+- 97df202f: tabellen i docs/ytelse.md målt på nytt etter flettingen.
+- main (2e72dd3f) flettet inn på nytt (bare logg og gjenstar).
 
 E40 (9), prøvd med `gap_runner` [kjørt]: `z = 5` er feilrad i 2D med flyttetilbud, plan i 3D;
 `q(x) := a x^2` gir `undefinedNames: [a]`; `k := 4` og `w := Sum(…)` vises ikke; `h(x) := k x^2`
@@ -39,9 +40,11 @@ vises. `Toppunkt(f)`-setningen står ikke i ytelse.md (heller ikke i historikken
 `Ekstremalpunkt(f, 1, -20, 20)` med `f(x) := x^3 - 3x` står uregnet uten feilkode (CAS-laget, `cas3`).
 
 Dice: frø 40–1040 grønne på siste kode (Tally 14154 steg / 3007 flyttet), 1040–2040 før carry-rettingene.
-Etter flettingen (08d4747b): nextest setika-api/geo/sheet 1929 ok (3 hoppet over), doc-tester ok,
-clippy rent; e2e 14 filer 185 ok av 186, 0 feil (`<git-common-dir>/testkjor/d5d718e30811667a/b0021b9ce388/logg.txt`);
-smoke 11/11 (`…/2a034654da95/logg.txt`). svardiff 116/116 like (skript i /tmp, motor fra 5bf9d7c6 mot grenen).
+På siste kode (etter fletting av 2e72dd3f): nextest setika-api/geo/sheet 1930 ok (3 hoppet over),
+doc-tester ok, clippy rent; e2e 14 filer 185 ok av 186, 0 feil
+(`<git-common-dir>/testkjor/b4aee0ba76ef5407/b0021b9ce388/logg.txt`); smoke 11/11
+(`…/b4aee0ba76ef5407/2a034654da95/logg.txt`). svardiff 116/116 like (skript i /tmp, motor fra
+5bf9d7c6 mot grenen, på e45b34dc).
 
 ## Pågår
 
