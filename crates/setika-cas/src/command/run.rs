@@ -246,6 +246,12 @@ fn numeric_failure(exact: CasError, searched: CasError) -> CasError {
 
 /// Den eksakte veien: likningen, ulikheten eller systemet løst symbolsk.
 fn solve_exact(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    let found = solve_exact_in(command, first, rest, wrong)?;
+    // `KLøs` løser over ℂ: «alle verdier» er da alle komplekse tall.
+    Ok(if command == Command::Solve { found } else { crate::condition::over_complex(&found) })
+}
+
+fn solve_exact_in(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
     let (vars, extra) = match rest.split_first() {
         Some((v, extra)) => match variables(v) {
             Some(vars) => (vars, extra),
@@ -605,7 +611,7 @@ fn substitute(first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
         }
         _ => false,
     };
-    let all_values = |e: &Expr| matches!(e, Expr::Call { name, args } if name == crate::condition::ALL && args.len() == 1);
+    let all_values = |e: &Expr| crate::condition::all_unknowns(e).is_some_and(|a| a.len() == 1);
     // Grenen der alle verdier løser likningen (`x ∈ ℝ når a = 0 og b = 0`), som gjelder etter
     // `Bytt`, rommer de andre røttene: den står alene (E35).
     let had_all_branch = matches!(first, Expr::List(items) if items.iter().any(|i| {

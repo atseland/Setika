@@ -51,7 +51,7 @@ pub(crate) fn is_statement(expr: &Expr) -> bool {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => true,
         Expr::List(items) => items.iter().any(is_statement),
         // Betingede løsninger: `Når(x = …, …)`.
-        Expr::Call { name, .. } if name == setika_cas::ALL => true,
+        e @ Expr::Call { .. } if setika_cas::all_unknowns(e).is_some() => true,
         Expr::Call { args, .. } => args.first().is_some_and(is_statement),
         _ => false,
     }

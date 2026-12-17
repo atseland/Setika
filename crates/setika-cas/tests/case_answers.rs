@@ -152,3 +152,35 @@ fn the_identity_case_keeps_the_parameter_requirements() {
         "{x = 0 når c ≠ 0, x = -b/a når c ≠ 0 og a ≠ 0, x ∈ ℝ når a = 0 og b = 0 og c ≠ 0}"
     );
 }
+
+/// E90: når en parameterverdi gjør likningen til en identitet på definisjonsmengden, står
+/// tilfellet også når det ikke finnes andre røtter (ellers ser `{}` ut som hele svaret), og det
+/// gjelder bare der likningen er definert.
+#[test]
+fn identities_on_the_domain_are_kept_without_other_roots() {
+    assert_eq!(text("Løs(x^2/x = a x; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x^2/x = a x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs(x/x = a; x)"), "{x < 0 når a = 1, x > 0 når a = 1}");
+    assert_eq!(text("Løs((x^2 - 1)/(x - 1) = x + a; x)"), "{x < 1 når a = 1, x > 1 når a = 1}");
+    assert_eq!(
+        text("Løs(x/x = a^2; x)"),
+        "{x < 0 når a = -1, x > 0 når a = -1, x < 0 når a = 1, x > 0 når a = 1}"
+    );
+    // Over ℂ unntas punktene der likningen ikke er definert.
+    assert_eq!(text("KLøs(x^2/x = a x; x)"), "{x ∈ ℂ når a = 1 og x ≠ 0}");
+}
+
+/// `KLøs` løser over ℂ: «alle verdier» er alle komplekse tall, med unntakene der likningen ikke
+/// er definert, og identitetstilfellene med parametre står som i `Løs`.
+#[test]
+fn complex_solve_says_all_complex_numbers() {
+    assert_eq!(text("KLøs(0x = 0)"), "{x ∈ ℂ}");
+    assert_eq!(text("KLøs(x + 1 = x + 1; x)"), "{x ∈ ℂ}");
+    assert_eq!(text("KLøs(x/x = 1; x)"), "{x ∈ ℂ når x ≠ 0}");
+    assert_eq!(text("KLøs((x^2 - 1)/(x - 1) = x + 1; x)"), "{x ∈ ℂ når x ≠ 1}");
+    assert_eq!(
+        text("KLøs(a x^2 + b x = 0; x)"),
+        "{x = 0, x = -b/a når a ≠ 0, x ∈ ℂ når a = 0 og b = 0}"
+    );
+    assert_eq!(text("Løs(0x = 0)"), "{x ∈ ℝ}");
+}
