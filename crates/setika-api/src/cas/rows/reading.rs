@@ -48,9 +48,8 @@ pub(super) fn unknown_function(expr: &Expr, c: &Construction, locals: &Locals) -
         other => other,
     };
     let Expr::Call { name, args } = call else { return None };
-    let takes_function = commands::named(name).any(|r| {
-        matches!(r.op, commands::Op::Cas(_)) && r.signature == commands::signature::FUNCTION
-    });
+    let takes_function = commands::named(name)
+        .any(|r| matches!(r.op, Op::Cas(_)) && r.signature == commands::signature::FUNCTION);
     let Some(Expr::Symbol(arg)) = args.first().filter(|_| takes_function) else { return None };
     // `Nullpunkt(g; x)`: variabelen er oppgitt.
     if matches!(args.get(1), Some(Expr::Symbol(_))) {

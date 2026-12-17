@@ -404,3 +404,14 @@ fn a_decimal_comma_in_solve_is_an_error_with_the_fix() {
     assert_eq!(cas_row(&mut s, 1, "Løs(x+y=2,5x-y=1)").output.unwrap().text, "x = 1/2, y = 3/2");
     assert_eq!(cas_row(&mut s, 1, "Løs(x^2 - 4, x > 0)").output.unwrap().text, "x = 2");
 }
+
+/// E92: et ord i definisjonen til et objekt med automatisk navn står som ett navn i LaTeX
+/// (`rådata`, `frekvenser`), ikke som bokstaver ganget sammen.
+#[test]
+fn words_in_object_definitions_stay_whole_in_latex() {
+    let mut s = session(false);
+    let raw = cas_row(&mut s, 1, "Histogram({1,2,3,4};{0,2,5},rådata)");
+    assert!(raw.output.unwrap().latex.ends_with(r"\text{rådata})"));
+    let grouped = cas_row(&mut s, 2, "Histogram({0,2,5,6};{1,2,3},frekvenser)");
+    assert!(grouped.output.unwrap().latex.ends_with(r"\mathrm{frekvenser})"));
+}

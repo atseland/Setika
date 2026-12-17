@@ -398,8 +398,9 @@ fn object_value(
         let value = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
         return prefixed(c, o, &value);
     }
-    let latex_of =
-        |text: &str| setika_expr::parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
+    // Teksten leses som dokumentet leser den, så ord som `rådata` og navn med flere bokstaver står
+    // som ett navn, ikke som bokstaver ganget sammen (E92).
+    let latex_of = |text: &str| c.parse(text).map_or_else(|_| text.to_owned(), |e| to_latex(&e));
     // En liste eller kurve er definert med `navn := verdi`; verdien står etter navnet.
     let defined = c.definition_expr(o.id).ok().and_then(|e| {
         let value = rows::value_of(&e, &o.name)?;
