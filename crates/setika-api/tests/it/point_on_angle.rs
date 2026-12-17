@@ -171,3 +171,41 @@ fn a_dragged_free_point_keeps_its_equals_sign() {
     drag(&mut s, "S", (2.0, 2.0));
     assert_eq!(inputs(&s), ["R = (6, 6)", "S := (2, 2)"]);
 }
+
+/// E115 for en glider: `k = 2` som dras til 3, skrives `k = 3` og betyr det samme som før
+/// draingen og som en ny økt med de samme radene: glideren er fortsatt global (B33), og radene
+/// under bruker verdien.
+#[test]
+fn a_dragged_slider_keeps_its_sign_and_its_meaning() {
+    let rows = ["k = 2", "f(x) := k x", "f(3)", "k + 1"];
+    let mut s = Session::new();
+    for text in rows {
+        crate::common::eval_with(&mut s, text, setika_api::Sliders::Create);
+    }
+    let before = s.cas_rows();
+    let id = s.construction().find("k").unwrap().0;
+    assert!(s.set_slider(id, 3.0, None));
+    let after = s.cas_rows();
+    assert_eq!(inputs(&s), ["k = 3", "f(x) := k x", "f(3)", "k + 1"]);
+    let mut fresh = Session::new();
+    for text in inputs(&s) {
+        crate::common::eval_with(&mut fresh, &text, setika_api::Sliders::Create);
+    }
+    let fresh = fresh.cas_rows();
+    let meaning = |r: &setika_api::CasRowDto| {
+        (
+            r.defines.clone(),
+            format!("{:?}", r.interpretation),
+            r.row_sliders.len(),
+            r.status.clone(),
+        )
+    };
+    for i in 0..rows.len() {
+        assert_eq!(meaning(&after[i]), meaning(&before[i]), "rad {}", i + 1);
+        assert_eq!(meaning(&after[i]), meaning(&fresh[i]), "rad {}", i + 1);
+        assert_eq!(after[i].output, fresh[i].output, "rad {}", i + 1);
+    }
+    let answer = |r: &setika_api::CasRowDto| r.output.as_ref().map(|o| o.text.clone());
+    assert_eq!(answer(&after[2]).as_deref(), Some("9"));
+    assert_eq!(answer(&after[3]).as_deref(), Some("4"));
+}
