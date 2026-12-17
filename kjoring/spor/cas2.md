@@ -275,7 +275,9 @@ grenen. E20a, E61 (10) og E63 (4) oppfyller ikke kravet (se Funn).
   `autocomplete.test.mjs` låste det gamle hintet (`<Variabel>` etter komma). Testen er oppdatert (utenfor cas2, følger
   E58 (4)), og bare den fila er kjørt på nytt og består, logg `.git/testkjor/582cf79db956ed63/69093dd51bac/logg.txt`; hele kjøringen
   `.git/testkjor/27e47a0b383d67df/6c9e1926ce99/logg.txt`. `pnpm -C ui smoke` 11 ok, logg
-  `.git/testkjor/586fbaafc3988551/2a034654da95/logg.txt`. `e2e:app` ikke kjørt (ingen endring i `src-tauri/`).
+  `.git/testkjor/586fbaafc3988551/2a034654da95/logg.txt`. Etter innsnevringen av E64 (3): `cargo nextest run -p
+  setika-api -p setika-expr -p setika-cas` 1847 bestått, clippy rent, ni CAS-, figur- og flatefiler i e2e 117 ok,
+  logg `.git/testkjor/493e5d07af96a34b/14aafd7c4e35/logg.txt`. `e2e:app` ikke kjørt (ingen endring i `src-tauri/`).
 
 ## Forkastet
 
