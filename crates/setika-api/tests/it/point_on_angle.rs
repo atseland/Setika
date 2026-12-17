@@ -204,3 +204,50 @@ fn a_dragged_slider_keeps_its_sign_and_its_meaning() {
     assert_eq!(answer(&after[2]).as_deref(), Some("9"));
     assert_eq!(answer(&after[3]).as_deref(), Some("4"));
 }
+
+/// R1 (review av c09d2aa2): en vinkel med `°` på en kurve eller et startpunkt skrevet rett inn står
+/// fast ved bytte fra radianer til grader.
+#[test]
+fn a_written_degree_with_a_written_curve_stays_at_a_switch() {
+    let mut s = session(AngleUnit::Radians);
+    for text in ["A = PunktPå(Sirkel((0, 0), 2), 30°)", "B = PunktIAvstand((0, 0), 2, 30°)"] {
+        eval(&mut s, text);
+    }
+    set_unit(&mut s, AngleUnit::Degrees);
+    let want = polar(2.0, 30f64.to_radians());
+    near(at(&s, "A"), want);
+    near(at(&s, "B"), want);
+}
+
+/// R2: en vinkel uten enhet i en nøstet kommando følger enheten, som om raden ble skrevet på nytt.
+#[test]
+fn a_bare_angle_in_a_nested_command_follows_a_switch() {
+    let rows = ["c = Sirkel((0, 0), 2)", "O = (0, 0)", "M = Midtpunkt(PunktPå(c, 30), O)"];
+    let mut s = session(AngleUnit::Degrees);
+    for text in rows {
+        eval(&mut s, text);
+    }
+    near(at(&s, "M"), polar(1.0, 30f64.to_radians()));
+    for unit in [AngleUnit::Radians, AngleUnit::Degrees] {
+        set_unit(&mut s, unit);
+        let mut fresh = session(unit);
+        for text in rows {
+            eval(&mut fresh, text);
+        }
+        near(at(&s, "M"), at(&fresh, "M"));
+    }
+}
+
+/// R3: en avvist omdefinering lenger ned (R-a) styrer ikke objektet ved bytte av enhet; raden som
+/// eier det, gjør.
+#[test]
+fn a_rejected_redefinition_does_not_steer_a_switch() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["c = Sirkel((0, 0), 2)", "A := PunktPå(c, 30°)", "A := PunktPå(c, 30)"] {
+        eval(&mut s, text);
+    }
+    let want = polar(2.0, 30f64.to_radians());
+    near(at(&s, "A"), want);
+    set_unit(&mut s, AngleUnit::Radians);
+    near(at(&s, "A"), want);
+}
