@@ -729,7 +729,11 @@ fn display(e: &Expr, latex: bool) -> String {
         Expr::Assign { name, params: None, pieces } => {
             let value = &pieces[0].value;
             let head = plain(&Expr::symbol(name.clone()), latex);
-            let marked = matches!(value, Expr::List(v) if v.iter().any(is_marked));
+            // En likning med vilkår (`l: x = 1 når a ≠ 0`, R3) får kolon som en likning uten.
+            let equation = parts(value).is_some_and(|(base, _)| {
+                matches!(base, Expr::Equation { .. } | Expr::Relation { .. })
+            });
+            let marked = equation || matches!(value, Expr::List(v) if v.iter().any(is_marked));
             let between = match (marked, latex) {
                 (false, _) => " = ",
                 (true, false) => ": ",

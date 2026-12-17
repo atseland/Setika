@@ -29,8 +29,8 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `Delbrøk(1/(x^3 - 2))`, `Delbrøk(1/(x - a))` | Delbrøkoppspalting støtter bare brøktall som koeffisienter og faktorer av grad 1 og 2. |
 | `Toppunkt(a x^2 - 4a x)`, `Bunnpunkt(c x^4)`, `Toppunkt(x^3 - 3 b x)`, `Bunnpunkt(c^2 x^(2/3))`, `Vendepunkt(a x e^(-k x), x >= 0)` | Topp-, bunn- og vendepunkter med parametre regnes symbolsk og gjelder generelt (`a ≠ 0`), uten betingelser i svaret, som `Nullpunkt`. Avhenger typen av fortegnet til en parameter, eller finnes løsningen bare for noen verdier, gis `cas.parameterSign`. Typen følger av den første deriverte over første orden som ikke er null i punktet (til åttende orden; ellers `cas.derivativeTestUndecided`), så `Bunnpunkt(x^4 + c)` og `Terrassepunkt(x^3 + c)` gis. En definisjonsmengde, `abs`, brøkpotenser av `x` og andre knekkpunkt gir `cas.parameterDomain`. En radglider på parameteren gir `cas.sliderNeedsValue`. |
 | `ln({1, 2})`, `{(1, 2)} + 1` | Lister regnes ledd for ledd bare med regneartene (`+ - * / ^`) og minustegn, ikke gjennom funksjonskall. Ulik lengde gir `cas.listLength`. |
-| `Sum(1/k, k, 1, n)`, `Sum(k·2^k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer, geometriske rekker og delbrøker som går opp (`Sum(1/(k(k+1)), k, 1, n)`), og ikke for produkter. |
-| `Sum(2^k, k, 0, ∞)`, `Sum(1/n^3, n, 1, ∞)`, `Sum(1/(n^2 + 1), n, 1, ∞)`, `Sum(n/2^n, n, 1, N)` | Rekken konvergerer ikke (`cas.seriesDiverges`), eller det finnes ingen lukket form her (`cas.noClosedForm`). Uendelige rekker kjennes igjen når leddet er geometrisk, `n^d·r^n`, eller en brøk av polynomer i `n` med lineære faktorer (teleskop, ζ(2k), annenhvert ledd med `(-1)^n`). Odde ζ (`ζ(3)`) og andregradsfaktorer uten reelle røtter gis ikke. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
+| `Sum(1/k, k, 1, n)`, `Produkt(k, k, 1, n)` | Lukkede former finnes bare for polynomer, geometriske rekker, polynom ganger `r^k` (`Sum(k·2^k, k, 1, n)` gir `2(n·2^n − 2^n + 1)`; med bokstav som kvotient gjelder svaret for `r ≠ 1`) og delbrøker som går opp (`Sum(1/(k(k+1)), k, 1, n)`), og ikke for produkter. Uten lukket form står en endelig sum eller et produkt uregnet; en uendelig rekke gir meldingen i raden under. |
+| `Sum(2^k, k, 0, ∞)`, `Sum(1/n^3, n, 1, ∞)`, `Sum(1/(n^2 + 1), n, 1, ∞)` | Rekken konvergerer ikke (`cas.seriesDiverges`), eller det finnes ingen lukket form her (`cas.noClosedForm`). Uendelige rekker kjennes igjen når leddet er geometrisk, `n^d·r^n`, eller en brøk av polynomer i `n` med lineære faktorer (teleskop, ζ(2k), annenhvert ledd med `(-1)^n`). Odde ζ (`ζ(3)`) og andregradsfaktorer uten reelle røtter gis ikke. Med bokstav som kvotient gis summen med vilkåret `\|r\| < 1`. |
 | Summer uten lukket form og produkter med over 100 000 ledd, produkter som går ut av flyttallenes område, og numeriske summer der leddene nuller nesten ut hverandre | Vakt mot heng og upålitelige desimaltall. |
 | `Løs((-2)^x = -9)` | Negativt grunntall gir ingen reell eksponentialfunksjon. Finner det numeriske søket røtter (`(-2)^x = 4`), gis de som tilnærming. |
 | `Løs(x = sqrt(-4))`, `Løs(sqrt(ln(1/2))^2 = x)` | Inndata inneholder tall som ikke er reelle. |
@@ -53,7 +53,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `KLøs` av høyere grad uten eksakt metode, når de komplekse tilnærmingene ikke består kontrollen (gjelder bl.a. grad over 40) | Samme grunn. |
 | `Nullpunkt(sin(x), 0, 100000)`, `Løs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
 | `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
-| `Tangent(P, f)` fra et punkt utenfor grafen der røringspunktene ikke er et endelig sett motoren finner sikkert (`sin(x)`, `e^x` fra `(0, 2)`) | `cas.tangentsFromPoint`; eleven skriver x-verdien. Et objekt laget med én tangent får ikke flere linjer når punktet dras dit det går flere (da står det udefinert), som for en sirkel. |
+| `Tangent(P, f)` fra et punkt utenfor grafen der røringspunktene ikke er et endelig sett motoren finner sikkert (`sin(x)`, `e^x` fra `(0, 2)`) | `cas.tangentsFromPoint`; eleven skriver x-verdien. For en kurve i `x` og `y` (`Tangent((2, 0), x^2 + y^2 = 1)`, også `Sirkel((0, 0), 1)` med senter og radius eller senter og punkt) løses røringspunktene eksakt for kjeglesnitt; går ingen tangent gjennom punktet, gis `cas.noTangentFromPoint`, og kan de ikke finnes sikkert, `cas.tangentOffCurve`. Et objekt laget med én tangent får ikke flere linjer når punktet dras dit det går flere (da står det udefinert), som for en sirkel. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 | `Integral(sin(x), x, 0, inf)`, `Integral(1/(1 + x^4), x, 0, inf)`, `Integral(e^(-a x^2), x, -inf, inf)` med ukjent fortegn på `a` | Uegentlige integraler gis når antideriverten har eksakte grenser, for `P(x)·e^(-a x² + b x + c)` med `a > 0` (over hele linja for alle `b`, ellers med `b = 0`), og som `cas.divergentIntegral` når `x·f(x)` har en grense som ikke er null. Andre konvergente integraler uten antiderivert gir `cas.improperUnknown`. Motoren antar ikke `s > 0` fra en annen rad, så `Integral(e^(-x^2/(2s^2)), x, -inf, inf)` gir `abs(s)` der fasit har `s`. |
@@ -92,8 +92,9 @@ Merk:
 * Uten `x` eller `t` i likningen er variabelen `x`; skriv `dN/dt` eller `N'(t)` for en annen.
 * Tolken leser `dy/dx` (to forskjellige enkeltbokstaver) som `y'(x)` overalt, med mindre `d`,
   `dy` eller `dx` er definerte navn. `dv/dt` er altså en derivert, ikke en brøk av produkter.
-* En løsning uten frie konstanter er en funksjon som tegnes; en generell løsning vises som en
-  liste og tegnes ikke.
+* En løsning uten frie konstanter tegnes når den defineres som funksjon (`f(x) := LøsODE(y' = 2y,
+  y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning vises som en
+  likning med konstantene `C_1`, `C_2` og tegnes ikke.
 
 Den numeriske kurven fra `NLøsODE` stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før
@@ -101,7 +102,11 @@ sluttverdien (grensen er 20 000 skritt i hver retning).
 
 ## Svar som kan være ufullstendige eller unøyaktige
 
-Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke utelukkes:
+Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke utelukkes. Når et svar
+bygger på et numerisk søk som ikke kan garantere en fullstendig liste (også eksakte røtter som
+søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPoints`. Det gjelder også
+`Skjæring`, `Nullpunkt` og `Ekstremalpunkt` som objekter i figuren (`S := Skjæring(f, g)` med
+`f(x) := sin(x)`, `g(x) := x/10`); en skrevet `Sirkel(…)` eller `Linje(…)` gir eksakte punkter uten merknad:
 
 * **Numerisk rotsøk** dekker `[-10^6, 10^6]` (tett i `[-100, 100]`). Røtter utenfor oppdages bare
   når funksjonen skifter fortegn i utvalgte fjerne punkter. To røtter tettere enn prøveavstanden
@@ -224,7 +229,14 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   Søket kan stoppe ved mer enn 20 000 kandidater eller når regnebudsjettet er brukt opp.
   For polynomer av partallsgrad fra 8 til 64 prøves også A² − B² når graden til B²
   er mindre enn graden til A og A og B har heltallskoeffisienter.
-  Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet.
+  Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet. Er en faktor som står
+  igjen, ikke vist irredusibel (søket ga opp, eller metodene dekker ikke formen, som `x^3 y^3 + 1`),
+  får raden merknaden `cas.factorUnproven`: faktorene som vises er riktige, men en av dem kan ha
+  flere faktorer. Det samme gjelder når en potens med eksponent over 200 ikke er skrevet ut
+  (`Faktoriser(x^300 - 1)`).
+* `Løs` slår sammen logaritmer med samme grunntall (`ln`, `lg` eller `log(b, u)` med et tall som grunntall) og
+  løser eksakt: `Løs(log(2, x) + log(2, x - 2) = 3)` gir `x = 4` uten merknad. Med ulike grunntall
+  (`Løs(log(2, x) + ln(x) = 1)`) løses likningen med søket og får merknaden.
 * `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
   grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
   det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
@@ -258,7 +270,12 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). Et mål av et punkt motoren ikke
   kan skrive eksakt (`Avstand(Midtpunkt(A, B), O)`, `Midtpunkt(Segment(A, B))` inni en annen kommando,
   eller `Avstand(M, O)` med `M := Midtpunkt(A, B)` på en CAS-rad) gir tallet i figuren merket `≈`. En
-  senere rad som regner med navnet på et slikt mål (`d + 1`), gir `cas.notPoint` (E64 (3)).
+  senere rad kan regne videre med navnet på målet (`d + 1`); målet er tallet i figuren og alltid tilnærmet,
+også når det ser helt ut (E93).
+* En linje med ukjente tall i retningen (`l: (1, 2) + t*[0, a]`, `Linje((1, 0, 0), [a, 0, 0])`) gjelder bare når
+  retningen ikke er nullvektoren. Raden får vilkåret (`l: x = 1 når a ≠ 0`; med flere ukjente
+  `a^2 + b^2 ≠ 0`), og mål på linjen i rader under tar det med (`Avstand((0, 0), l)` = `1 når a ≠ 0`). Vilkåret
+  løftes bare i rom- og linjekommandoene (`space_exact::command`).
 * `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
   en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som
@@ -270,17 +287,11 @@ Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke ute
   I 2D og 3D kan en kvadratisk matrise virke på punkter og vektorer med samme dimensjon.
   `A*(1,2)` gir punktet `(5,11)`. `Element(A; 1,2)` gir 2. Rad og kolonne telles fra 1.
   Hele figurer transformeres ikke.
-* Antall ledd i en sum kontrolleres bare når `Sum(…)` eller en av skolehjelperne står skrevet i
-  `Løs`- eller `NLøs`-raden. Står summen i en definisjon (`S(n) := Sum(2k; k, 1, n)`, så
-  `Løs(S(n) = 110)`), i en radreferanse (`$1`) eller i et likningssystem, vises også den negative
-  roten `n = -11`.
 * Et avrundet svar i eksakt modus gis videre med 15 gjeldende siffer, ikke med de ti som vises
   (`N := 8*10^9*1.01^100`, så `N/8 ≈ 2704813829`); radene som bruker det, får `≈`. Små differanser
   mellom store avrundede tall (`N - 21638510640 ≈ -4.6278`) har bare de sifrene 15 siffer i `N`
   gir. Et heltall i en ≈-rad med mer enn 15 sifre, eller med nuller i stedet for de siste
   sifrene, står på standardform. Numerisk modus gir det eksakte svaret videre.
-* `Løs(GeometriskLedd(2, -3, n) = -54)` (negativ kvotient og negativt ledd) løses ikke
-  (`cas.cannotSolve`); `GeometriskLedd(2, -3, n) = 162` gir `n = 5`.
 * `abs` regnes ut for tall på formen `a + bi` (`abs(3 + 4i) = 5`). Andre komplekse uttrykk
   (`abs(e^i)`, `abs(sqrt(i))`) står uregnet.
 * I gradmodus står `Løs(sin(x) = sin(40))` som `asin(sin(40))` uten gradtegn.

@@ -79,7 +79,8 @@ fn a_solution_set_proven_empty_stays_empty() {
 fn a_numeric_answer_is_marked_as_approximate() {
     let (text, note) = run(&["Løs(cos(x) = x)"]);
     assert_eq!(text, "x = 0.7390851332");
-    assert_eq!(note.as_deref(), Some("solve.approximate"));
+    // Funnet ved søk, som kan overse røtter (E20a).
+    assert_eq!(note.as_deref(), Some("cas.searchedSolutions"));
     let (text, note) = run(&["NLøs(x^5 - x - 1 = 0)"]);
     assert_eq!(text, "x = 1.167303978");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
@@ -290,7 +291,7 @@ fn numeric_keeps_the_notes_of_solve() {
     let mut s = crate::common::ten_digits();
     let (text, note) = eval(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric);
     assert_eq!(text, "x = 0.7390851332");
-    assert_eq!(note.as_deref(), Some("solve.approximate"));
+    assert_eq!(note.as_deref(), Some("cas.searchedSolutions"));
     assert_eq!(sign(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric), "approx");
     let (text, note) = eval(&mut s, 2, "Løs(x^2 = -1)", CasMode::Numeric);
     assert_eq!(text, "{}");
@@ -300,7 +301,7 @@ fn numeric_keeps_the_notes_of_solve() {
         run(&["Numerisk(Løs(x^2 = -1))"]),
         ("{}".into(), Some("solve.noRealComplex".into()))
     );
-    assert_eq!(run(&["Numerisk(Løs(cos(x) = x))"]).1.as_deref(), Some("solve.approximate"));
+    assert_eq!(run(&["Numerisk(Løs(cos(x) = x))"]).1.as_deref(), Some("cas.searchedSolutions"));
     // Rediger raden til en annen likning: merknaden følger den nye likningen.
     let (text, note) = eval(&mut s, 2, "Løs(x^2 = 2)", CasMode::Numeric);
     assert_eq!(text, "x = -1.414213562 ∨ x = 1.414213562");

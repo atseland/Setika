@@ -118,6 +118,8 @@ thread_local! {
     static APPROXIMATED: Cell<Approximation> = const { Cell::new(Approximation::Exact) };
     /// Kunne det numeriske søket ikke se alle løsningene?
     static INCOMPLETE: Cell<bool> = const { Cell::new(false) };
+    /// Forbeholdene ved svaret, se [`Caveat`].
+    static CAVEAT: Cell<Caveat> = const { Cell::new(Caveat { searched: false, factor_unproven: false }) };
     /// Gir et søk som ikke ser alt, det det fant (merket [`mark_incomplete`]) i stedet for en feil?
     static BEST_EFFORT: Cell<bool> = const { Cell::new(false) };
 }
@@ -130,6 +132,57 @@ pub(crate) fn mark_incomplete() {
 /// Les merket og nullstill det.
 pub(crate) fn take_incomplete() -> bool {
     INCOMPLETE.with(|f| f.replace(false))
+}
+
+/// Forbehold ved et svar som ellers er riktig: motoren kan ikke vise at det er hele svaret. Ulikt
+/// [`mark_incomplete`], der søket selv vet at det så for lite, er dette svar søket står for, men
+/// som ikke er bevist fullstendige (E20a, E20b).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Caveat {
+    /// Røtter, punkter eller grenser kommer fra et numerisk søk på et rutenett: en rot uten
+    /// fortegnsskifte eller en smal topp mellom prøvepunktene kan mangle. Polynomer og eksakte
+    /// løsninger merkes ikke; der er lista bevist komplett.
+    pub searched: bool,
+    /// `Faktoriser` ga opp uten å vise at faktorene som står, ikke kan deles videre.
+    pub factor_unproven: bool,
+}
+
+impl Caveat {
+    fn or(self, other: Caveat) -> Caveat {
+        Caveat {
+            searched: self.searched || other.searched,
+            factor_unproven: self.factor_unproven || other.factor_unproven,
+        }
+    }
+}
+
+/// Røttene i svaret er funnet ved søk, se [`Caveat::searched`].
+pub(crate) fn mark_searched() {
+    CAVEAT.with(|f| f.set(f.get().or(Caveat { searched: true, ..Caveat::default() })));
+}
+
+/// Faktoriseringen ga opp, se [`Caveat::factor_unproven`].
+pub(crate) fn mark_factor_unproven() {
+    CAVEAT.with(|f| f.set(f.get().or(Caveat { factor_unproven: true, ..Caveat::default() })));
+}
+
+/// Les forbeholdene.
+pub(crate) fn peek_caveat() -> Caveat {
+    CAVEAT.with(Cell::get)
+}
+
+/// Sett forbeholdene, brukt av kallere som husker et svar.
+pub(crate) fn set_caveat(value: Caveat) {
+    CAVEAT.with(|f| f.set(value));
+}
+
+/// Kjør `probe` uten at forbeholdene den setter, blir med i svaret: for søk som bare avgjør noe
+/// underveis og ikke gir røttene videre.
+pub(crate) fn unmarked<T>(probe: impl FnOnce() -> T) -> T {
+    let before = peek_caveat();
+    let out = probe();
+    set_caveat(before);
+    out
 }
 
 /// Gir søkene det de fant selv om de ikke ser alt, mens `job` kjører. For grafen, som viser punktene
@@ -316,19 +369,20 @@ pub(crate) fn run<T: Send>(inputs: &[&Expr], job: impl FnOnce() -> Result<T> + S
     let request = REQUEST.get();
     let effort = is_best_effort();
     let limit = LIMIT.with(Cell::get);
-    let (result, approximated, incomplete) = std::thread::scope(|scope| {
+    let (result, approximated, incomplete, caveat) = std::thread::scope(|scope| {
         let thread = std::thread::Builder::new()
             .stack_size(LARGE_STACK)
             .spawn_scoped(scope, || {
                 REQUEST.set(request);
                 LIMIT.with(|l| l.set(limit));
                 let result = best_effort_if(effort, || budgeted(job));
-                (result, take_approximated(), take_incomplete())
+                (result, take_approximated(), take_incomplete(), peek_caveat())
             })
             .map_err(|_| CasError::TooLarge)?;
         Ok::<_, CasError>(thread.join().unwrap_or_else(|panic| std::panic::resume_unwind(panic)))
     })?;
     raise_approximated(approximated);
+    set_caveat(peek_caveat().or(caveat));
     if incomplete {
         mark_incomplete();
     }
