@@ -24,7 +24,7 @@ pub(crate) struct Above {
     corrected_from: Option<usize>,
     /// Navnene (uten `{}`) som ikke er funksjoner, når en rettet gjetning kan gjøre at de leses
     /// ulikt foran `(`. Tom uten rettet gjetning.
-    variables: HashSet<String>,
+    variables: Variables,
     /// Skriver en rad fra og med `corrected_from` et av `variables` rett foran `(`? Da kan det
     /// radene gir, avhenge av gjetningen, og bare [`locals_before`] gir det samme som før.
     diverges: bool,
@@ -42,9 +42,9 @@ impl Above {
         end: Locals,
         corrected_from: Option<usize>,
     ) -> Above {
-        let variables: HashSet<String> = match corrected_from {
-            Some(_) => end.variables().map(|n| n.replace(['{', '}'], "")).collect(),
-            None => HashSet::new(),
+        let variables = match corrected_from {
+            Some(_) => Variables::new(end.variables().map(|n| n.replace(['{', '}'], ""))),
+            None => Variables::default(),
         };
         let diverges = corrected_from.is_some_and(|from| {
             rows.iter().skip(from - 1).any(|r| reads_before_paren(&r.input, &variables))
@@ -146,7 +146,38 @@ impl Above {
 /// Ordet kan være flere navn skrevet sammen (`ab(` er `a·b(`), så hver del av ordet sjekkes, men
 /// ikke delene av en kommando (`Sum(`). En `$n`, `#n` eller `\` kan gi tekst som ikke står i
 /// raden, og teller som ja.
-fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
+/// Navnene [`reads_before_paren`] leter etter, med lengdene (i tegn) de har, så et langt ord bare
+/// prøves med de lengdene og ikke med alle delstrenger (Astra Y2).
+#[derive(Default)]
+struct Variables {
+    names: HashSet<String>,
+    lengths: Vec<usize>,
+}
+
+impl Variables {
+    fn new(names: impl IntoIterator<Item = String>) -> Variables {
+        let names: HashSet<String> = names.into_iter().collect();
+        let mut lengths: Vec<usize> = names.iter().map(|n| n.chars().count()).collect();
+        lengths.sort_unstable();
+        lengths.dedup();
+        Variables { names, lengths }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
+
+    fn contains(&self, name: &str) -> bool {
+        self.names.contains(name)
+    }
+}
+
+// Delstrengene [`reads_before_paren`] har prøvd, så en test kan se at et langt ord ikke gir
+// alle delstrengene.
+#[cfg(test)]
+thread_local!(static TRIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+fn reads_before_paren(text: &str, names: &Variables) -> bool {
     if names.is_empty() {
         return false;
     }
@@ -183,7 +214,11 @@ fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
             return false;
         }
         (0..word.len()).any(|i| {
-            (i + 1..=word.len()).any(|j| names.contains(&word[i..j].iter().collect::<String>()))
+            names.lengths.iter().take_while(|&&len| i + len <= word.len()).any(|&len| {
+                #[cfg(test)]
+                TRIED.set(TRIED.get() + 1);
+                names.contains(&word[i..i + len].iter().collect::<String>())
+            })
         })
     })
 }
@@ -221,12 +256,11 @@ thread_local!(pub(crate) static FULL_READS: std::cell::Cell<usize> = const { std
 
 #[cfg(test)]
 mod tests {
-    use super::reads_before_paren;
-    use std::collections::HashSet;
+    use super::{TRIED, Variables, reads_before_paren};
 
     #[test]
     fn a_name_before_a_parenthesis_is_found_in_every_spelling() {
-        let names: HashSet<String> = ["w", "P_1", "α"].iter().map(|n| (*n).to_owned()).collect();
+        let names = Variables::new(["w", "P_1", "α"].map(str::to_owned));
         for text in
             ["w(2)", "w (2)", "3 aw(2)", "P_{1}(3)", "P_1 (3)", "α(1)", "w'(1)", "$1 + 2", "\\w"]
         {
@@ -235,9 +269,21 @@ mod tests {
         for text in ["w + 1", "w*(2)", "f(w)", "P_2(3)", "(w)", "Sum(j; j, 1, 10)"] {
             assert!(!reads_before_paren(text, &names), "{text}");
         }
-        let letters: HashSet<String> = ["u", "m", "s"].iter().map(|n| (*n).to_owned()).collect();
+        let letters = Variables::new(["u", "m", "s"].map(str::to_owned));
         assert!(!reads_before_paren("Sum(j; j, 1, 3) + Løs(x = 1) + sin(1)", &letters));
         assert!(reads_before_paren("um(2)", &letters));
-        assert!(!reads_before_paren("w(2)", &HashSet::new()));
+        assert!(!reads_before_paren("w(2)", &Variables::default()));
+    }
+
+    /// Et langt ord foran `(` prøves bare med lengdene navnene har, ikke med alle delstrenger
+    /// (5000 tegn ga 12,5 millioner strenger).
+    #[test]
+    fn a_long_word_is_tried_only_with_the_lengths_of_the_names() {
+        let names = Variables::new(["b", "cd"].map(str::to_owned));
+        let text = format!("{}(2)", "a".repeat(5000));
+        TRIED.set(0);
+        assert!(!reads_before_paren(&text, &names));
+        assert!(TRIED.get() <= 2 * 5000, "{}", TRIED.get());
+        assert!(reads_before_paren(&format!("{}cd(2)", "a".repeat(5000)), &names));
     }
 }

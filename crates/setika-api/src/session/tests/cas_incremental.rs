@@ -344,3 +344,34 @@ fn a_row_without_an_object_does_not_break_the_walk_for_the_next() {
     assert_eq!(FULL_WALKS.get(), 0);
     assert_eq!(answers(&s)[7..], ["56", "g(x) = 2*x"]);
 }
+
+/// Et navn som kommer til eller forsvinner, kan endre hvordan et sammensatt ord deles opp: uten
+/// `ax` er `axy` det samme som `a*x*y`, med er det en feil (`ax*y`?). Foran en parentes
+/// (`ag(2)`) gjelder ordet bare med `ag` definert. Navnet kommer eller går med en omskriving, en
+/// sletting, angre og gjør om (Astra Y1). `answers` sammenligner med en full utregning, og
+/// debug-bygg sammenligner hver gjenbrukte gjennomgang.
+#[test]
+fn a_name_that_comes_or_goes_splits_the_words_that_contain_it_again() {
+    for (rows, rewritten) in
+        [(&["ay := 5", "axy"][..], "ax := 5"), (&["ag(x) := 3x", "ag(2)"][..], "k := 1")]
+    {
+        let mut s = Session::new();
+        for (i, text) in rows.iter().enumerate() {
+            let written = s.cas_eval(i + 1, text, CasMode::Exact);
+            assert!(matches!(written, CasResult::Ok { .. }), "{text}");
+        }
+        let first = answers(&s);
+        assert!(matches!(s.cas_eval(1, rewritten, CasMode::Exact), CasResult::Ok { .. }));
+        let second = answers(&s);
+        assert_ne!(first.last(), second.last(), "{rewritten}");
+        assert!(s.cas_delete(1));
+        let deleted = answers(&s);
+        assert!(s.undo());
+        assert_eq!(answers(&s), second, "{rewritten}");
+        assert!(s.redo());
+        assert_eq!(answers(&s), deleted, "{rewritten}");
+        assert!(s.undo());
+        assert!(s.undo());
+        assert_eq!(answers(&s), first, "{rewritten}");
+    }
+}

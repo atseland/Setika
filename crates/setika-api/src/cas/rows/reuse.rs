@@ -249,8 +249,14 @@ impl<'a> Reuse<'a> {
         !self.last.forced.contains(&index)
             && trace.saved == *saved
             && !trace.tried
-            // Et nytt navn på flere tegn kan endre hvordan teksten deles opp (`2ab`).
-            && !self.new_names.iter().any(|n| n.chars().nth(1).is_some() && saved.input.contains(n))
+            // Et navn på flere tegn som er nytt, borte eller endret, kan endre hvordan teksten
+            // deles opp (`2ab`, `axy` med og uten `ax`, `fg(2)`). `reads` har bare delene slik
+            // teksten ble delt sist, så navnet letes etter i teksten.
+            && !self
+                .new_names
+                .iter()
+                .chain(dirty)
+                .any(|n| n.chars().nth(1).is_some() && saved.input.contains(n.as_str()))
             && self.last.dtos[index].error.is_none()
             && self.last.dtos[index].owns == owns
             && !saved.graphics.is_some_and(changed)
