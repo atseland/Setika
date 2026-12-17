@@ -272,6 +272,34 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casConstruct("Glider", [-3, -3]), 4, "raden fra glideren");
   });
 
+  // T15: menyen står i verktøylinja i DOM-en. Graf-menyen fikk linjas skillestrek-regel for
+  // `[data-family="graph"]` (position: relative), så den la seg i linja, gjorde linja høyere og
+  // ble kuttet av panelene under.
+  it("T15: Graf-menyen flyter over arbeidsflaten og endrer ikke verktøylinja", async () => {
+    const line = t.page.locator(".verktoyhode.felles");
+    const height = () => line.evaluate((b) => b.getBoundingClientRect().height);
+    const before = await height();
+    const arrow = button("Flere varianter for Graf");
+    await ((await arrow.count()) ? arrow : button("Graf")).click();
+    const menu = t.page.getByRole("menu", { name: "Graf" });
+    await menu.waitFor();
+    assert.equal(await height(), before, "linja er like høy med menyen åpen");
+    // Hvert valg er det øverste elementet der det står, ikke dekket av CAS-panelet.
+    const covered = await menu.evaluate((m) =>
+      [...m.querySelectorAll("button")]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !hit || !b.contains(hit);
+        })
+        .map((b) => b.textContent),
+    );
+    assert.deepEqual(covered, []);
+    assert.equal(await menu.evaluate((m) => getComputedStyle(m).position), "fixed");
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+  });
+
   it("klikk på gruppeknapp velger uten meny; pilen åpner variantmenyen og husker valget", async () => {
     // Klikk på selve gruppeknappen «Linje» velger standardvarianten uten å åpne meny.
     await button("Linje").click();
