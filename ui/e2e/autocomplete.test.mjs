@@ -17,24 +17,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   const combo = (name) => t.page.getByRole("combobox", { name, exact: true });
   /** Inntastingen nederst i CAS-loggen. */
   const input = () => t.field();
-  /**
-   * ARIA der skjermleseren står: i mattefeltet MathLives tastemottaker i skyggetreet, ellers feltet
-   * (E74). ID-referanser er satt som elementer der (ID-er når ikke inn i skyggetreet) og leses som ID-er.
-   */
-  const aria = (field, name) =>
-    field.evaluate((f, name) => {
-      const at =
-        f.localName === "math-field" ? f.shadowRoot.querySelector(".ML__keyboard-sink") : f;
-      const refs = {
-        "aria-describedby": "ariaDescribedByElements",
-        "aria-activedescendant": "ariaActiveDescendantElement",
-        "aria-controls": "ariaControlsElements",
-      };
-      if (at === f || !(name in refs)) return at.getAttribute(name);
-      const value = at[refs[name]];
-      const all = value == null ? [] : Array.isArray(value) ? value : [value];
-      return all.length ? all.map((e) => e.id).join(" ") : null;
-    }, name);
+  const aria = (field, name) => t.aria(field, name);
   const list = () => t.page.getByRole("listbox", { name: "Forslag" });
   const options = () => list().getByRole("option");
   const activeParam = () => t.page.locator("[data-active-param]");

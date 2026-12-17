@@ -53,6 +53,58 @@ describe("verktøyene i CAS-flaten", () => {
     await dialog.waitFor({ state: "detached" });
   });
 
+  it("søket i «Alle verktøy» finner også kommandoer og åpner hjelpen for dem", async () => {
+    await button("Alle verktøy").click();
+    const dialog = allTools();
+    await dialog.getByRole("searchbox").fill("følge");
+    const commands = dialog.locator("section", {
+      has: t.page.getByRole("heading", { name: "Kommandoer", exact: true }),
+    });
+    await commands.getByRole("button", { name: "Følge", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    const help = t.page.getByRole("dialog", { name: "Kommandohjelp" });
+    await help.locator('[aria-current="true"]', { hasText: "Følge" }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await help.waitFor({ state: "detached" });
+  });
+
+  it("med plass har Deriver og Integral egne knapper; Grense står i Algebra, trangt i Analyse", async () => {
+    await t.casField(1).fill("x^3");
+    await button("Deriver").click();
+    await t.until(async () => (await t.casRows())[0]?.mode === "derivative", "derivert");
+    assert.match((await t.casRows())[0].result[0].value.text, /^3 ?\*? ?x\^2$/);
+    assert.equal(await button("Analyse").count(), 0, "ingen Analyse-meny med plass");
+    await button("Algebra").click();
+    await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).waitFor();
+    await t.page.keyboard.press("Escape");
+
+    await t.page.setViewportSize({ width: 900, height: 900 });
+    await button("Analyse").waitFor();
+    assert.equal(await button("Deriver").count(), 0, "Deriver ligger i Analyse når det er trangt");
+    await button("Analyse").click();
+    for (const name of ["Derivert", "Integral", "Grense …"])
+      await t.page.getByRole("menuitem", { name, exact: true }).waitFor();
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("«Definisjonsmengde …» under en funksjonsrad gir en mal for definisjonsmengden", async () => {
+    await t.casTypeAll("f(x):=x^2");
+    await t.casLine(1).locator(".svar").click();
+    const steps = t.page.getByRole("group", { name: "Neste steg for rad 1" });
+    await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).click();
+    await t.page.keyboard.type("0");
+    await t.page.keyboard.press("Tab");
+    await t.page.keyboard.type("5");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => /,/.test((await t.casRows())[0]?.input ?? ""), "definisjonsmengden");
+    assert.equal((await t.casRows())[0].input, "f(x):=x^2,0≤x≤5");
+    // Med definisjonsmengde tilbys ikke knappen lenger.
+    assert.equal(
+      await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).count(),
+      0,
+    );
+  });
+
   it("et verktøy valgt fra «Alle verktøy» markerer «Alle verktøy» og gir en rad", async () => {
     assert.equal(await t.casConstruct("Glider", [-3, -3]), 1, "raden fra glideren");
     // Glider ligger utenfor de seks synlige gruppene, så «Alle verktøy» får aktiv markering.
@@ -154,7 +206,7 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal((await t.casRows())[0].result[0].value.text, "x + 1");
 
     await t.casField(2).fill("sin(x)/x");
-    await button("Analyse").click();
+    await button("Algebra").click();
     await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
     await t.until(
       async () => (await t.casField(2).inputValue()).startsWith("Grense("),
@@ -169,7 +221,7 @@ describe("verktøyene i CAS-flaten", () => {
   it("en rad redigert uten Enter gir det nye uttrykket til «Grense …» og Forenkle", async () => {
     const limit = async (answer) => {
       const row = (await t.casRows()).length + 1;
-      await button("Analyse").click();
+      await button("Algebra").click();
       await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
       await t.until(
         async () => (await t.casField(row).inputValue()).startsWith("Grense("),
@@ -265,8 +317,7 @@ describe("verktøyene i CAS-flaten", () => {
 
   it("velger analyse før grafen og lager en navngitt derivert", async () => {
     await t.casTypeAll("f(x):=x^2-4");
-    await button("Analyse").click();
-    await t.page.getByRole("menuitem", { name: "Derivert", exact: true }).click();
+    await button("Deriver").click();
     await t.click(1, -3);
     await t.until(async () => (await t.casRows())[1]?.defines === "f'", "derivert");
   });

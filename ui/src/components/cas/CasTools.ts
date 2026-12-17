@@ -14,6 +14,7 @@ import {
   operationId,
   type Operation,
 } from "../../toolbox/workTools";
+import { isMathField } from "../../cas/field";
 import { type CasCtx } from "./CasController";
 import { derive } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
@@ -76,6 +77,28 @@ function fillLimit(ctx: CasCtx, row: number) {
     ? withoutDefinition(ctx.text(row).trim(), name)
     : (name ?? (usable ? "$" + row : undefined));
   ctx.fillComposer(source ? `Grense(${source}; ` : "Grense(");
+}
+
+/**
+ * «Definisjonsmengde …» (E47, U11): mal for definisjonsmengden sist i funksjonsraden, som eleven
+ * fyller ut og sender med Enter (`f(x) := x^2, a <= x <= b`).
+ */
+export function fillDomain(ctx: CasCtx, row: number, variable: string) {
+  ctx.focusRow(row);
+  const field = document.querySelector(`[data-cas-row="${row}"]`);
+  if (field instanceof HTMLInputElement) {
+    // Lineær inntasting: markøren står der den nedre grensen skal skrives.
+    const end = field.value.length;
+    field.setRangeText(`, <= ${variable} <= `, end, end, "end");
+    field.setSelectionRange(end + 2, end + 2);
+  } else if (isMathField(field)) {
+    field.executeCommand("moveToMathfieldEnd");
+    field.insert(`,\\placeholder{}\\le ${variable}\\le\\placeholder{}`, {
+      format: "latex",
+      selectionMode: "placeholder",
+    });
+  } else return;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 export function operate(ctx: CasCtx, op: Operation, row: number, first?: number) {

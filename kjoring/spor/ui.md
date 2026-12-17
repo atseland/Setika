@@ -1,6 +1,6 @@
 # Spor ui (bølge 2)
 
-Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85 (2)–(4); E40; E38 (23); E47; E74; E67.
+Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85 (2)–(4); E40; E38 (23); E47; E74; E67; E26 (1); E36 (4)(5); E60.
 
 ## Ferdig
 
@@ -71,6 +71,24 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   følger programmet. Borte program gir den nye feilkoden `python.programGone`. Rust-test
   `python_subtasks::a_run_finished_after_a_rename_is_stored_under_the_new_name`; e2e `python-deloppgave.test.mjs` 17/17
   (testen for den gamle oppførselen er skrevet om).
+
+- E84 og E47 (U11), sporets UX-valg 2026-12-17:
+  (1) Deriver og Integral er egne knapper i verktøylinja når den er bred, som Løs; «Grense …» står da i Algebra-menyen
+  under overskriften Analyse. I kompakt form er Analyse ▾ som før. Ny ∫-ikon (`integral`). 2D-linja brøt over to rader
+  mellom 1040 og 1120 px (målt i Chromium), så grensen for kompakt 2D er 1120 px (3D uendret, 1020).
+  (2) og (6): søket i «Alle verktøy» viser også opptil 8 kommandoer fra kommandohjelpen (`help_list`) med beskrivelse;
+  et treff åpner kommandohjelpen for kommandoen (`showCommand` i `cas/help.ts`). Kommandoer med samme navn som et
+  verktøy i lista vises ikke. Sum og Følge finnes dermed ved søk.
+  (3) og E47: «Definisjonsmengde …» under en funksjonsrad i planet uten definisjonsmengde setter `, □ ≤ x ≤ □` sist i
+  raden (`fillDomain` i `CasTools.ts`, `openDomain` i `cas/functionDomain.ts`). «Tilpass graf» finnes ikke i koden
+  eller docs; jeg har tolket (3) som definisjonsmengden ved funksjonsraden.
+  (4): kompakt form har fra før én «Konstruer»-gruppe i stedet for geometrigruppene; ingen ny endring utover grensen i (1).
+  (5): Kalkulator-fanen beholdes. Før første utregning sier en tomtilstand hva den er til, med knappen «Åpne CAS».
+  Tester: `cas-tools.test.mjs` (kommandosøk, knapper bred/trang, definisjonsmengde), `cas.test.mjs`,
+  `layout-ux.test.mjs` (Kalkulator), `unit/function-domain.test.ts`. e2e cas-tools+cas 43/43,
+  layout-ux+document-state+autocomplete 67/67, numbers grønn.
+- Regresjon fra E74 rettet i testene: `layout-ux` og `document-state` leste `aria-invalid`/`aria-describedby` på
+  `<math-field>`; de står nå i tastemottakeren. Hjelperen `t.aria` ligger i `e2e/harness.mjs`.
 
 ## Pågår
 

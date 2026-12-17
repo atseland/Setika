@@ -399,7 +399,7 @@ describe("Layout og navigasjon", () => {
     await error.waitFor();
     await input().fill("");
     await error.waitFor({ state: "detached" });
-    assert.equal(await input().getAttribute("aria-invalid"), "false");
+    assert.equal(await t.aria(input(), "aria-invalid"), "false");
   });
 
   it("har 3D-verktøyene ett sted, gruppert", async () => {
@@ -538,6 +538,20 @@ describe("Layout og navigasjon", () => {
       () => input().evaluate((e) => e === document.activeElement),
       "fokus i CAS-inntastingen",
     );
+  });
+
+  it("Kalkulator sier hva den er til og har en vei til CAS før første utregning", async () => {
+    await t.app("Kalkulator");
+    const purpose = t.page.getByText(/Funksjoner, likninger og grafer lager du i CAS/);
+    await purpose.waitFor();
+    const field = t.page.getByRole("combobox", { name: "Regnestykke" });
+    await field.fill("1/2 + 1/3");
+    await field.press("Enter");
+    await purpose.waitFor({ state: "detached" });
+    await t.page.getByRole("button", { name: "Tøm historikken" }).click();
+    await t.page.getByRole("button", { name: "Åpne CAS", exact: true }).click();
+    await t.casField(1).waitFor();
+    assert.equal(await t.page.locator(".kalk").count(), 0, "Kalkulator er lukket");
   });
 
   // Skolelaptoper med Windows-skalering (E68): 1280 × 800 med 125 % gir 1008 × 536 CSS-piksler, og

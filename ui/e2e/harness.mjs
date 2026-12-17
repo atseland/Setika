@@ -883,6 +883,26 @@ export async function start({ args = [], editorClock = false } = {}) {
    * Velg `item` (f.eks. «Topp- og bunnpunkt», «Verditabell») i menyen til raden som eier
    * funksjonen (CAS-versjonen av `analyse`). `row` er radnummeret eller inntastingen på raden.
    */
+  /**
+   * ARIA der skjermleseren står: i mattefeltet MathLives tastemottaker i skyggetreet, ellers feltet
+   * (E74). ID-referanser er satt som elementer der (ID-er når ikke inn i skyggetreet) og leses som ID-er.
+   */
+  function aria(field, name) {
+    return field.evaluate((f, name) => {
+      const at =
+        f.localName === "math-field" ? f.shadowRoot.querySelector(".ML__keyboard-sink") : f;
+      const refs = {
+        "aria-describedby": "ariaDescribedByElements",
+        "aria-activedescendant": "ariaActiveDescendantElement",
+        "aria-controls": "ariaControlsElements",
+      };
+      if (at === f || !(name in refs)) return at.getAttribute(name);
+      const value = at[refs[name]];
+      const all = value == null ? [] : Array.isArray(value) ? value : [value];
+      return all.length ? all.map((e) => e.id).join(" ") : null;
+    }, name);
+  }
+
   async function casAnalyse(row, item) {
     const at = typeof row === "number" ? row : await casRowNumber(row);
     await casMenuItem(at, item);
@@ -1116,6 +1136,7 @@ export async function start({ args = [], editorClock = false } = {}) {
     casRowFor,
     casProperties,
     casAnalyse,
+    aria,
     casView,
     drawList,
     drawn,

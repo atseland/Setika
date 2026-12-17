@@ -33,7 +33,7 @@ interface Group {
 }
 function family(group: Group) {
   if (group.icon === "move" || group.icon === "graph") return group.icon;
-  return ["algebra", "solve", "analysis"].includes(group.icon) ? "algebra" : "geometry";
+  return ["algebra", "solve", "analysis", "integral"].includes(group.icon) ? "algebra" : "geometry";
 }
 
 function groups(space: boolean, compact: boolean): Group[] {
@@ -50,16 +50,32 @@ function groups(space: boolean, compact: boolean): Group[] {
   };
   const math = mathGroups(space);
   const out: Group[] = [geo(0)];
+  const solo = (id: string, label: Key, icon: string): Group => ({
+    label,
+    icon,
+    sections: [{ tools: [id] }],
+    single: id,
+  });
+  const [derivative, integral, ...rest] = math[2].tools;
+  // Med plass får Derivert og Integral egne knapper (de vanligste analysekommandoene i oppgavene, E84 (1));
+  // resten av analysen står i Algebra-menyen under egen overskrift. Trangt samles de i Analyse-menyen.
   out.push(
-    { label: "work.algebra", icon: "algebra", sections: [{ tools: math[0].tools }] },
     {
-      label: "cas.mode.solve",
-      icon: "solve",
-      sections: [{ tools: math[1].tools }],
-      single: math[1].tools[0],
+      label: "work.algebra",
+      icon: "algebra",
+      sections: compact
+        ? [{ tools: math[0].tools }]
+        : [{ tools: math[0].tools }, { title: "work.analysis", tools: rest }],
     },
+    solo(math[1].tools[0], "cas.mode.solve", "solve"),
   );
-  out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
+  if (compact)
+    out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
+  else
+    out.push(
+      solo(derivative, "cas.mode.derivative", "analysis"),
+      solo(integral, "cas.mode.integral", "integral"),
+    );
   if (!space)
     out.push({ label: "work.graph", icon: "graph", sections: [{ tools: math[3].tools }] });
   const categories = groupsOf(space ? "threeD" : "cas");
@@ -126,7 +142,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     const observer = new ResizeObserver(([entry]) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const narrow = entry.contentRect.width < (app() === "threeD" ? 1020 : 1040);
+        const narrow = entry.contentRect.width < (app() === "threeD" ? 1020 : 1120);
         if (narrow !== compact()) {
           setCompact(narrow);
           setRover(undefined);

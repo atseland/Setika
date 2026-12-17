@@ -145,6 +145,20 @@
   text-align: left;
 }
 
+/* Kommandotreff: navnet som knapp, beskrivelsen på én linje etter. */
+.alle-verktoy-liste .kommandorad .tekstknapp {
+  flex: none;
+  min-width: 8em;
+}
+
+.alle-verktoy-liste .kommandorad .hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .alle-verktoy-egne {
   display: flex;
   flex-wrap: wrap;

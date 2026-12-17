@@ -35,7 +35,7 @@ Oppgavefanene er ikke panelfaner: panelet har fortsatt aldri egne faner.
 
 Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven lager, er en rad i CAS-loggen, og loggen eier objektene. Verktøyene i grafikken gir nye rader, og øyet på hver rad viser eller skjuler objektet i grafikken. Det finnes ingen egen Utforsk-liste og ingen egne Graf- eller Geometri-faner.
 
-- **Verktøylinja** (`Verktoykolonne`) er ett kort over hele arbeidsflaten, over CAS-panelet og grafikken. Den har både regnegruppene (Algebra, Løs, Analyse, Graf) og konstruksjonsgruppene, «Alle verktøy» og en hale med «Grader», Verditabell, Regresjon, Steg for steg og «Vis grafikken». Se komponenten for grupper, kompakt form og valg av rad eller objekt.
+- **Verktøylinja** (`Verktoykolonne`) er ett kort over hele arbeidsflaten, over CAS-panelet og grafikken. Den har både regnegruppene (Algebra, Løs, Deriver, Integral og Graf; trangt Analyse i stedet for Deriver og Integral) og konstruksjonsgruppene, «Alle verktøy» og en hale med «Grader», Verditabell, Regresjon, Steg for steg og «Vis grafikken». Se komponenten for grupper, kompakt form og valg av rad eller objekt.
 - **CAS-panel** (standard 580 px) og **grafikk** (resten). «Vis grafikken» (`aria-pressed`) i verktøylinja viser eller skjuler grafikken. Skjult grafikk gir panelet hele bredden.
 - **Panelhodet** (`.panelhode`) vises i CAS-panelet bare når en drill-visning er åpen, med tilbakepilen og vinkelmerket «Grader» (bare når vinkelenheten er grader; et trykk bytter tilbake til radianer).
 - **Radene** (`.casrad`) har radnummer og øye til venstre, inndata i `mono` og svaret i `matte` i midten, og Egenskaper og Slett til høyre. En deloppgave vises som et eget merke (`b)`) som overskrift i loggen. Se komponentene CASrad og Deloppgavemerke.
@@ -51,7 +51,7 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 ## 3D
 
 - **CAS-panel** (standard 440 px) og **3D-kort**, med samme **verktøylinje** over begge som i 2D. Loggen eier objektene her også, og romverktøyene gir rader.
-- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Analyse, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Kamera ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
+- **Verktøylinja i 3D** har ikke Graf, Verditabell og Regresjon. Gruppene er Flytt, Algebra, Løs, Deriver, Integral, Punkt, Linje, Plan, Legeme og Mål (hurtigtast 1–5 for geometrigruppene). Menyen **«Kamera ▾»** (Standard visning, Ovenfra, Forfra, Fra siden) står i halen.
 - **Aksenavnene** (`.space-axis`) kan velges med tastatur og endres.
 - **Hjelpepillen** brukes også i 3D.
 - Se «Grafer og figurer» for hvordan flater og legemer tegnes.
@@ -84,10 +84,11 @@ Hver oppgave har ett Python-program. Det finnes ingen filfaner.
 Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Med talltaster på blir kolonnen 1320 px. Fra toppen:
 
 1. **Toppraden** har Radianer / Grader og Eksakt / Desimaltall. Til høyre står bryteren «Talltaster» og «Tøm historikken».
-2. **Historikken** fyller fra bunnen. Hver rad har en ans-pille til venstre, regnestykket i `matte` og svaret til høyre. Eksakte svar har desimaltilnærmingen under. Hele raden er én knapp som setter inn svaret.
-3. **Funksjonstastene** er bare det PC-tastaturet mangler: x², xʸ, √x, ⁿ√x, |x|, 1/x (stablet), ×10ⁿ, %, °, π, sin, cos, tan, de omvendte, ln, log, eˣ, e, n!, nCr, nPr, ans, piltaster, parenteser, Forrige og Tøm.
-4. **Talltastene** (valgfritt) står til høyre i samme verktøylinje.
-5. **Feltet** ligger nederst med ↑-knappen «Regn ut (Enter)», som i resten av appen.
+2. **Før første utregning** står en tomtilstand (`.kalk-tom.tomtilstand`) med én setning om hva kalkulatoren er til, og knappen «Åpne CAS» (`.tekstknapp.kant`), som bytter til 2D-fanen (E84 (5), sporets valg 2026-12-17: fanen beholdes, men formålet og veien til CAS skal være tydelige). Den forsvinner med første utregning og kommer tilbake når historikken tømmes.
+3. **Historikken** fyller fra bunnen. Hver rad har en ans-pille til venstre, regnestykket i `matte` og svaret til høyre. Eksakte svar har desimaltilnærmingen under. Hele raden er én knapp som setter inn svaret.
+4. **Funksjonstastene** er bare det PC-tastaturet mangler: x², xʸ, √x, ⁿ√x, |x|, 1/x (stablet), ×10ⁿ, %, °, π, sin, cos, tan, de omvendte, ln, log, eˣ, e, n!, nCr, nPr, ans, piltaster, parenteser, Forrige og Tøm.
+5. **Talltastene** (valgfritt) står til høyre i samme verktøylinje.
+6. **Feltet** ligger nederst med ↑-knappen «Regn ut (Enter)», som i resten av appen.
 
 ## Besvarelse og levering
 
