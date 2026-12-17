@@ -49,6 +49,7 @@ rettingen er sjekket der brukeren så feilen.
 | T21 | I CAS-flaten har inntasting og svar samme visuelle hierarki og stil (størrelse, farge, vekt), og det er veldig støyende. De må skilles tydelig. Agentens forslag: svaret som hovedsak i full `blekk`, inntastingen dempet (`blekk-dempet`) og litt mindre; vurderes i et utkast sammen med T6. | Appen, CAS-rader | Åpen. |
 | T22 | Verktøylinja har to slags nedtrekksknapper: delt knapp (verktøy + pil ved siden av, som Punkt, Linje, Mål) og ren menyknapp (pil under navnet, som Algebra, Graf, Figur). Alle skal bli delte knapper som Punkt og Linje, unntatt «Løs»: knappen er det valgte verktøyet, pila ved siden av bytter verktøy, og det nye verktøyet vises som aktivt slik Punkt og Linje gjør nå (brukerens valg 2026-12-17). Gjelder også «Kalkulus» i T14 og henger sammen med T16. | Appen, verktøylinja | Åpen. |
 | T23 | Innrykket på valgene i menyene (f.eks. Figur-menyen med gruppene «Figurer og legemer», «Sirkler», «Kjeglesnitt») er unødvendig, fordi gruppene allerede har tittel og skillelinjer. Valgene skal stå kant i kant med titlene. Gjelder alle menyer med grupper. | Appen, verktøylinja (menyer med grupper) | Åpen. |
+| T24 | Diagram-valget i regnearket er nå et skjema (type i nedtrekksliste, felt for tittel, akser og enheter, «Bruk»). Det skal være visuelt som i Excel: eleven ser forhåndsvisninger av diagrammet med de markerte dataene i menyen og velger derfra. | Appen, Regneark (Diagram) | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
