@@ -329,3 +329,10 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 
 ## 2026-12-17 10:18 PL: E104 til vektor
 - rest2 fant årsaken i `cas/rows/sync.rs` (vektors fil): objektet redigeres på plass med `edit_input`. PLs valg: E104 går til vektor, så rest2 kan gå til review nå.
+
+## 2026-12-17 10:25 PL: triage av review for `rest2` (5d98945e)
+Astra: BLOCKERS, tre funn i E107 (`piecewise.rs`), alle gjenskapt av PL med gap_runner på grenen og alle galt svar som ser riktig ut, så alle rettes (PLs valg):
+- F1: `Min((x-1)^3/(x-1))` gir 1; riktig er at minimum ikke nås (hull ved x = 1 med grense 0).
+- F2: `Min(sqrt(x^2-1))` gir `fn.minUnbounded`; riktig er 0 (naturlige endepunkter ±1). `Maks(-sqrt(1-x^2))` gir `fn.extremeUnknown`; riktig er 0.
+- F3: `f(x) := 10^16 + x, x > 0`, `Min(f)` gir 10000000000000001; riktig er at minimum ikke nås (flyttallssammenfall).
+PLs egne stikkprøver ellers riktige: `Min(x^2)`, `Maks(sin(x))`, `Maks(x^3-3x)`, `Maks(e^(-x^2))`, `Maks(x e^(-x))` = 1/e, `1/x` med `x > 0`, lukket og åpent intervall, `x/(x^2+1)`, `Maks(2, 3)`, lister, `cas.foreignVariable`, `Ekstremalpunkt(f, 2)`, `cas.intervalRemoved`.
