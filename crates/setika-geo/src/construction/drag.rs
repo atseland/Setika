@@ -45,6 +45,20 @@ impl Construction {
     /// Dra et fritt punkt, et punkt på et objekt (projiseres på bæreren) eller endepunktet til et
     /// linjestykke med fast lengde (dreies). Legg hele bevegelsen i en gruppe for ett angresteg.
     pub fn drag_point(&mut self, id: ObjectId, x: f64, y: f64) -> Result<(), GeoError> {
+        self.drag_point_within(id, x, y, 0.0)
+    }
+
+    /// Som [`Self::drag_point`], men parameteren til et punkt på et objekt (`PunktPå(c, t)`, og
+    /// ankeret på en implisitt kurve) får så få desimaler at punktet står mindre enn `tolerance`
+    /// fra der draingen førte det, så raden som viser punktet kan skrive den (E111). Med
+    /// `tolerance` 0 rundes ingenting av.
+    pub fn drag_point_within(
+        &mut self,
+        id: ObjectId,
+        x: f64,
+        y: f64,
+        tolerance: f64,
+    ) -> Result<(), GeoError> {
         let target = Point2::new(x, y);
         if !target.is_finite() {
             return Err(GeoError::InvalidDefinition(msg!("geo.finite")));
@@ -54,6 +68,9 @@ impl Construction {
         }
         self.edit(|state| {
             move_point(state, id, target)?;
+            if tolerance > 0.0 {
+                round_parameter(state, id, tolerance);
+            }
             state.recompute(&[id]);
             Ok(())
         })
@@ -122,6 +139,42 @@ fn collect_point(state: &State, id: ObjectId, movers: &mut BTreeSet<ObjectId>) -
         // Endepunktet med fast avstand følger med startpunktet.
         Ok(Definition::PointAtDistance { from, .. }) => collect_point(state, *from, movers),
         _ => false,
+    }
+}
+
+/// Stedet et punkt på `carrier` står med parameterne.
+type Place = fn(&State, ObjectId, &[f64]) -> Option<Point2>;
+
+/// Rund av parameteren til punktet `id` på et objekt til færrest mulig desimaler (opptil 12) som
+/// holder punktet innenfor `tolerance` av der det står. Andre punkter står som de er.
+fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
+    let Ok(object) = state.get(id) else { return };
+    let (exact, place): (Vec<f64>, Place) = match object.definition {
+        Definition::PointOnObject { param, .. } => {
+            (vec![param], |s, o, v| compute::point_on(s, o, v[0]))
+        }
+        Definition::PointOnImplicit { x, y, .. } => {
+            (vec![x, y], |s, o, v| crate::graph::implicit_point(s, o, Point2::new(v[0], v[1])))
+        }
+        _ => return,
+    };
+    let Some(&carrier) = object.definition.object_parents().first() else { return };
+    let Some(at) = place(state, carrier, &exact) else { return };
+    let Some(rounded) = (0..=12).find_map(|digits| {
+        let scale = 10f64.powi(digits);
+        let rounded: Vec<f64> = exact.iter().map(|v| (v * scale).round() / scale + 0.0).collect();
+        place(state, carrier, &rounded)
+            .filter(|p| (p.x - at.x).hypot(p.y - at.y) < tolerance)
+            .map(|_| rounded)
+    }) else {
+        return;
+    };
+    if let Ok(object) = state.get_mut(id) {
+        match &mut object.definition {
+            Definition::PointOnObject { param, .. } => *param = rounded[0],
+            Definition::PointOnImplicit { x, y, .. } => (*x, *y) = (rounded[0], rounded[1]),
+            _ => {}
+        }
     }
 }
 

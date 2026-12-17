@@ -1,4 +1,4 @@
-//! Rader som er frie punkter: punktene følger raden (`follow_points`, `PointRow`) og tallformen
+//! Rader som er frie punkter eller punkter på et objekt: punktene følger raden (`follow_points`, `PointRow`) og tallformen
 //! `a = 5` (`number_form`).
 
 use super::object_rows::{object_row_input, value_of};
@@ -7,7 +7,7 @@ use setika_expr::Expr;
 use setika_expr::to_text;
 use setika_geo::{Construction, Definition as Built, ObjectId};
 
-/// Radene som viser et fritt punkt eller en glider, får verdien objektet har nå, så radene etter
+/// Radene som viser et fritt punkt, et punkt på et objekt eller en glider, får verdien objektet har nå, så radene etter
 /// regnes med den. Gir den første raden (fra 1) som er endret. En rad uten navn (`(1, 2)`) følger
 /// objektet etter id og beholder formen uten navn (M6).
 pub(crate) fn follow_points(c: &Construction, rows: &mut [Row]) -> Option<usize> {
@@ -49,6 +49,10 @@ impl PointRow {
                 _ => return None,
             },
             _ if object.slider.is_some() => vec![object.value.as_number()?],
+            // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`) skriver parameteren,
+            // ikke koordinatene (E111).
+            Built::PointOnObject { param, .. } => vec![param],
+            Built::PointOnImplicit { x, y, .. } => vec![x, y],
             _ => return None,
         };
         let written = setika_expr::parse(&row.input).ok()?;
@@ -58,9 +62,23 @@ impl PointRow {
             None if !named => &written,
             None => return None,
         };
-        let written = match value {
-            Expr::Tuple(items) => items.clone(),
-            other => vec![other.clone()],
+        let written = match (&object.definition, value) {
+            (
+                Built::PointOnObject { .. } | Built::PointOnImplicit { .. },
+                Expr::Call { args, .. },
+            ) => {
+                // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
+                // rad uten parameter står som eleven skrev den.
+                let parameters = args.get(1..)?.to_vec();
+                let number = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).is_ok();
+                if parameters.len() != now.len() || !parameters.iter().all(number) {
+                    return None;
+                }
+                parameters
+            }
+            (Built::PointOnObject { .. } | Built::PointOnImplicit { .. }, _) => return None,
+            (_, Expr::Tuple(items)) => items.clone(),
+            (_, other) => vec![other.clone()],
         };
         Some(PointRow { id: object.id, named, written, now })
     }
@@ -85,5 +103,65 @@ impl PointRow {
             }
         };
         text.ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Session;
+    use crate::test_support::eval;
+
+    fn inputs(s: &Session) -> Vec<String> {
+        s.cas_rows().into_iter().map(|r| r.input).collect()
+    }
+
+    fn drag(s: &mut Session, name: &str, x: f64, y: f64) {
+        let id = s.construction().find(name).unwrap().0;
+        assert!(s.move_point(id, x, y, 0.01, None), "{name}");
+    }
+
+    /// Et punkt fra `PunktPå` som dras, skriver den nye parameteren i raden, avrundet så punktet
+    /// står innenfor en halv piksel; angre gir den gamle teksten (E111).
+    #[test]
+    fn a_dragged_point_on_an_object_writes_its_parameter() {
+        let mut s = Session::new();
+        for text in [
+            "c: x^2 + y^2 = 4",
+            "A := PunktPå(c, 0.5)",
+            "l: y = x + 1",
+            "B := PunktPå(l, 2)",
+            "f(x) := x^2",
+            "C := PunktPå(f, 1)",
+            "k: x^3 + y^3 = 9",
+            "D := PunktPå(k, 2, 1)",
+        ] {
+            eval(&mut s, text);
+        }
+        let before = inputs(&s);
+        drag(&mut s, "A", 0.0, 2.0);
+        assert_eq!(inputs(&s)[1], "A := PunktPå(c, 1.57)");
+        drag(&mut s, "C", 2.0, 4.0);
+        assert_eq!(inputs(&s)[5], "C := PunktPå(f, 2)");
+        drag(&mut s, "D", 0.0, 3.0);
+        let dragged = inputs(&s);
+        assert!(dragged[7].starts_with("D := PunktPå(k, "), "{}", dragged[7]);
+        assert_ne!(dragged[7], before[7]);
+        drag(&mut s, "B", -1.0, 0.0);
+        assert_ne!(inputs(&s)[3], before[3]);
+        // Raden står for det punktet viser: å kjøre den på nytt flytter det ikke.
+        let at = s.construction().get(s.construction().find("A").unwrap()).unwrap().value.clone();
+        let row = inputs(&s)[1].clone();
+        eval_at(&mut s, 2, &row);
+        let again =
+            s.construction().get(s.construction().find("A").unwrap()).unwrap().value.clone();
+        assert_eq!(at, again);
+        for _ in 0..4 {
+            s.undo();
+        }
+        assert_eq!(inputs(&s), before);
+    }
+
+    fn eval_at(s: &mut Session, row: usize, text: &str) {
+        let _ = s.cas_eval(row, text, crate::CasMode::Exact);
     }
 }

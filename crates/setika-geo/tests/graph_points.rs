@@ -480,3 +480,29 @@ fn a_point_on_a_graph_moves_and_drives_a_locus() {
     let GeoValue::Locus(lines) = c.value(u).unwrap() else { panic!("{:?}", c.value(u)) };
     assert!(lines.len() >= 2, "{}", lines.len());
 }
+
+/// Draing med toleranse gir parameteren og ankeret så få desimaler at punktet står innenfor
+/// toleransen, så raden kan skrive dem (E111). Uten toleranse rundes ingenting av.
+#[test]
+fn a_point_dragged_within_a_tolerance_gets_a_short_parameter() {
+    let mut c = Construction::new();
+    let circle = one(&mut c, "c: x^2 + y^2 = 4");
+    let p = add(&mut c, D::PointOnObject { object: circle, param: 0.5 });
+    c.drag_point_within(p, 0.0, 2.0, 0.005).unwrap();
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if param == 1.57)
+    );
+    let at = c.get(p).unwrap().value.as_point().unwrap();
+    assert!(at.x.hypot(at.y - 2.0) < 0.005, "{at:?}");
+    c.drag_point(p, 0.0, -2.0).unwrap();
+    assert!(
+        matches!(c.get(p).unwrap().definition, D::PointOnObject { param, .. } if param != -1.57)
+    );
+    let curve = one(&mut c, "k: x^3 + y^3 = 9");
+    let q = one(&mut c, "PunktPå(k, 2, 1)");
+    c.drag_point_within(q, 0.3, 2.1, 0.005).unwrap();
+    let D::PointOnImplicit { object, x, y } = c.get(q).unwrap().definition else { panic!() };
+    assert_eq!(object, curve);
+    let short = |v: f64| ((v * 100.0).round() / 100.0 - v).abs() < 1e-12;
+    assert!(short(x) && short(y), "{x}, {y}");
+}
