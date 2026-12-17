@@ -113,3 +113,19 @@ fn a_leading_coefficient_that_can_vanish_is_discussed() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// L2-C-9 (E33): grenser mot ∞ som før bare ble anslått, er eksakte, og `x²(1 − cos(1/x))` har
+/// grensen 1/2 (ga «ingen grense» fordi stikkprøvene mistet sifrene).
+#[test]
+fn limits_at_infinity_through_the_reciprocal_and_the_conjugate() {
+    for (input, expected) in [
+        ("Grense(sqrt(x^2 + x) - x; x, ∞)", "1/2"),
+        ("Grense(sqrt(x^2 + x) + x; x, -∞)", "-1/2"),
+        ("Grense(n sin(π/n); n, ∞)", "π"),
+        ("Grense(x^2 (1 - cos(1/x)); x, ∞)", "1/2"),
+        ("Grense(sin(x); x, ∞)", "noLimit"),
+        ("Grense(x - sqrt(x); x, ∞)", "∞"),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}

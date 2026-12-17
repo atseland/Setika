@@ -652,6 +652,36 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
 }
 
+/// `sqrt(P) + R` skrevet med konjugatsetningen som `(P − R²)/(sqrt(P) − R)`, når ett ledd er en
+/// kvadratrot som avhenger av `x` (`sqrt(x² + x) − x`, L2-C-9).
+fn conjugate(f: &Node, x: &str) -> Option<Node> {
+    let Node::Add(terms) = f else { return None };
+    let is_root = |n: &Node| {
+        matches!(n, Node::Pow(_, e) if e.as_num().is_some_and(|r| *r == num_rational::BigRational::new(1.into(), 2.into())))
+            && n.depends_on(x)
+    };
+    let mut roots = terms.iter().filter(|t| is_root(t));
+    let (Some(root), None) = (roots.next(), roots.next()) else { return None };
+    let Node::Pow(p, _) = root else { return None };
+    let rest = node::add(terms.iter().filter(|t| *t != root).cloned().collect());
+    let top = simplify(&node::sub((**p).clone(), node::pow(rest.clone(), node::n(2)))).ok()?;
+    Some(node::div(top, node::sub(root.clone(), rest)))
+}
+
+/// Grensen av `f` når `x → ±∞`, regnet som grensen av `f(±1/t²)` når `t → 0`: begge sider av 0
+/// svarer til den samme siden av ∞, så den tosidige grensen (med L'Hôpital) kan brukes. Bare
+/// eksakte svar.
+fn through_reciprocal(f: &Node, x: &str, positive: bool) -> Option<Node> {
+    let t = "\u{3}t";
+    let sign = node::n(if positive { 1 } else { -1 });
+    let at = node::mul(vec![sign, node::pow(node::sym(t), node::n(-2))]);
+    let g = simplify(&f.subs(x, &at)).ok()?;
+    match limit(&g, t, &node::n(0)) {
+        Ok((v, true)) if is_real(&v) && !v.any(&|n| matches!(n, Node::Sym(s) if s == t)) => Some(v),
+        _ => None,
+    }
+}
+
 /// Grenseverdien av `f` når `x → a`. Det andre resultatet er usant for numeriske anslag.
 pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     let f = simplify(f)?;
@@ -689,6 +719,16 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         if !names.is_empty() {
             names.sort();
             return unsupported(msg!("cas.limitParameter", names = names.join(", ")));
+        }
+        // `x = 1/t` med `t → 0` fra riktig side: L'Hôpital og forenkling der gir ofte eksakt svar
+        // (`n sin(π/n)` → π, `sqrt(x² + x) − x` → 1/2; L2-C-9, E33).
+        if let Some(v) = through_reciprocal(&f, x, positive) {
+            return Ok((v, true));
+        }
+        if let Some(g) = conjugate(&f, x)
+            && let Ok((v, true)) = limit(&g, x, a)
+        {
+            return Ok((v, true));
         }
         let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
         return numeric_limit(&f, x, at).map(|v| (v, false));
