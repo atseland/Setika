@@ -94,7 +94,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   eleven skriver (CAS-raden, egenskapsfeltene og andre felt gjennom `Construction::parse`) gir
   `unknownName` når den bruker eller definerer `a_r1`, egne verktøy tar det ikke som argument
   (`find_written`), og en celle (`#NAVN?`, `CellEnv` i `setika-geo/sheet.rs`) og `%a_r1` i en tekst
-  leser det som ukjent.
+  leser det som ukjent. Det skjulte navnet hopper over navn eleven alt har skrevet i en rad
+  (`a_r1 + 1` står som før), og får et objekt det skjulte navnet i Egenskaper, får objektet det og
+  glideren et nytt (`Construction::rename`; E51, forslag fra sporet cas2).
   Filåpning (`parse_stored`) og radens egen graf slår det opp som andre navn. Python har ingen vei
   til figuren utenom «Send til grafikk», som lager navn uten understrek. En radglider kan heller ikke
   være inngang i et eget verktøy (orkestratorens forslag, W42): den er ikke blant kandidatene

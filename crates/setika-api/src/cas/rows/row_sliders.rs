@@ -43,14 +43,27 @@ pub(crate) fn undefined_in(
     found
 }
 
-/// Det skjulte navnet på glideren raden kaller `name`: `a_r1`, `a_r2`, … Eleven skriver det ikke.
-/// Et navn med understrek (`w_1`) mister den, så navnet fortsatt leses som ett symbol.
-fn hidden_name(c: &Construction, name: &str) -> String {
+/// Det skjulte navnet på glideren raden kaller `name`: `a_r1`, `a_r2`, … Et navn med understrek
+/// (`w_1`) mister den, så navnet fortsatt leses som ett symbol. Har eleven alt skrevet navnet i en
+/// rad (`a_r1 + 1`), hoppes det over, så raden ikke plutselig viser til glideren (E51).
+fn hidden_name(c: &Construction, rows: &[Row], name: &str) -> String {
     let base = name.replace('_', "");
     (1..)
         .map(|n| format!("{base}_r{n}"))
-        .find(|candidate| !c.name_taken(candidate))
+        .find(|candidate| {
+            !c.name_taken(candidate) && !rows.iter().any(|r| writes(&r.input, candidate))
+        })
         .unwrap_or_default()
+}
+
+/// Står navnet `name` som et helt ord i teksten?
+fn writes(text: &str, name: &str) -> bool {
+    let word = |ch: char| ch.is_alphanumeric() || ch == '_';
+    text.match_indices(name).any(|(at, _)| {
+        let before = text[..at].chars().next_back();
+        let after = text[at + name.len()..].chars().next();
+        !before.is_some_and(word) && !after.is_some_and(word)
+    })
 }
 
 /// Gi rad `row` (fra 1) en glider for hvert navn i `names` (verdi 1), og la raden følge dem: er
@@ -65,7 +78,7 @@ pub(crate) fn make_sliders(
         if rows[row - 1].sliders.iter().any(|s| s.name == *name) {
             continue;
         }
-        let id = c.add_hidden_slider(&hidden_name(c, name))?;
+        let id = c.add_hidden_slider(&hidden_name(c, rows, name))?;
         rows[row - 1].sliders.push(RowSlider { name: name.clone(), id });
     }
     match rows[row - 1].object(c).map(|o| o.id) {

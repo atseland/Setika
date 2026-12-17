@@ -684,3 +684,30 @@ fn a_row_slider_is_never_an_input_of_a_custom_tool() {
     let made = crate::common::rpc(&mut host, "customtool_create", create(vec![n]));
     assert!(!made.to_string().contains("_r1"), "{made}");
 }
+
+/// E51: det skjulte navnet på en radglider tar ikke et navn eleven alt har skrevet, og et objekt
+/// som får det skjulte navnet i Egenskaper, får det; glideren får et nytt.
+#[test]
+fn hidden_slider_names_leave_the_students_names_alone() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "a_r1 + 1");
+    eval(&mut s, 2, "f(x) = a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 2, "a", 3.0);
+    // Raden over regnes ut på nytt og har fortsatt sitt eget navn.
+    assert_eq!(eval(&mut s, 1, "a_r1 + 2").output.unwrap().text, "a_r1 + 2");
+    assert_eq!(graph(&s, 2)[0][1], 3.0 * graph(&s, 2)[0][0].powi(2));
+
+    // Omdøping til navnet glideren har, gir objektet navnet.
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = a x^2");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "P := (1, 1)");
+    let b = s.cas_rows()[1].object.unwrap();
+    let patch = ObjectPatch { name: Some("a_r1".into()), ..Default::default() };
+    assert!(matches!(s.update_objects(&[b], &patch), InputResult::Ok { .. }));
+    assert!(s.objects().iter().any(|o| o.name.as_deref() == Some("a_r1")));
+    assert_eq!(values(&s, 1), [("a".to_owned(), 2.0)]);
+    assert_eq!(graph(&s, 1)[0][1], 2.0 * graph(&s, 1)[0][0].powi(2));
+}
