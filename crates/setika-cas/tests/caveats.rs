@@ -71,6 +71,9 @@ fn a_factorisation_that_gives_up_is_marked() {
         "Faktoriser(x^3 + y^3 + z^3 - 3*x*y*z)",
         // Faktoren av grad 18 kan ha faktorer av grad 9, som søket ikke prøver.
         "Faktoriser(x^20 + x + 1)",
+        // Potenser over grensen skrives ikke ut, så faktorene i dem prøves ikke (R4).
+        "Faktoriser(x^300 - 1)",
+        "Faktoriser(x^257 + 1)",
     ] {
         assert!(factor_unproven(input), "{input} skal merkes");
     }

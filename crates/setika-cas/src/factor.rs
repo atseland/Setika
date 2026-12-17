@@ -327,7 +327,7 @@ pub(crate) fn over_checked(node: &Node, domain: crate::Domain) -> Result<(Expr, 
     if rat.n.is_zero() {
         return Ok((Expr::int(0), true));
     }
-    let mut proven = true;
+    let mut proven = !gens.whole_powers;
     let (nu, nf) = decompose(&rat.n, true, &mut proven)?;
     let (du, df) = decompose(&rat.d, true, &mut proven)?;
     let coeff = nu / du;
