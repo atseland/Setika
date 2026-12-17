@@ -23,6 +23,23 @@ Gren `t3/fix-sheet-mode-cas-focus`. Punkter: E62 (1) regnearkets `MODE`, E98, E1
   (`figure_answer::tests`). Årsak [kode]: `rows/parse.rs:115` skriver raden om til `Linje(…)`; med en ukjent blir
   det ikke noe objekt, så `names.rs` ikke viser parameterformen.
 
+## Rettingsrunde etter Astra-review av 6b68b54f (ferdig)
+
+- **R1 Typetall.** Én regel for CAS og regneark: `setika_num::same_value` og `mode_groups`
+  (`crates/setika-num/src/stats.rs`). `lists.rs` bruker dem (`same` og kroppen i `mode`, PLs avtale), og
+  `Scope::mode` i `setika-sheet/src/functions.rs` samler tallene i rekkefølge (`in_order`) uten sortering.
+  `Sorted::modes` (med `approx`) er fjernet. Test i `setika-sheet::sheet mode`: 10^12-tilfellet gir `cell.noMode`
+  (feilet før: `Number(2.0)`), og et tilfelle med tre parvis nesten like tall. CAS-testene i `lists_vectors.rs` er
+  uendret og grønne. Commit 6757f69d.
+- **R2 fokus.** `claimFocus` gir opp når eleven trykker eller tabber mens MathLive lastes (oppstart, Ny, Åpne).
+  Test i `oppstart-fokus.test.mjs` (feilet før). Commit 03c80b4e.
+- **R3 affected.** `APP_PATHS` dekker `setika-geo/src/`, `setika-api/src/commands.rs` og `object.rs`;
+  enhetstesten utvidet. Commit 01158c53.
+- Kjørt etter fletting av main (2e72dd3f): fmt, clippy, nextest `setika-num setika-sheet setika-geo` (651 ok) og
+  `setika-api` (1391 ok), doc-tester; e2e `sheet lists-vectors oppstart-fokus numbers` 57/57
+  (`.git/testkjor/277bdbe973bb6288/6f1875aab173/`), smoke 11/11, `e2e:app` 45/45
+  (`.git/testkjor/277bdbe973bb6288/cf16a6720475/`).
+
 ## Venter (avtale med PL 2026-12-17)
 
 - E98 (del 2): når `ytelse` er flettet, får sporet `compute.rs` og `parse.rs`: flett inn `main`, koble
