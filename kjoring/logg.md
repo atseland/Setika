@@ -431,3 +431,9 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
   2. Etter D1/D2 og flettingen tar draing tegnelista: bare endrede elementer sendes og oppdateres i UI. Målet er e2e:ytelse i den store fila under ca. 50 ms per steg. Vernet er en differensialtest der den trinnvise tegnelista er lik den fulle. Tidsrammen er ca. 2 timer, og holder den ikke, føres tallene her og stedfortrederen avgjør.
   3. `a11y_speech`: blokkerer den UI-tråden etter åpning, er det et heng som hører til samme spor. Hvis ikke, står den i gjenstar.
 - PLs valg: sluttserien kjøres etter at tegnelista er flettet eller tidsrammen er ute, så den går på én commit.
+
+## 2026-12-17 12:02 PL: kontroll av draing og fletting (c250c8d8)
+- Rettingsrunden (D1, D2) ble gjort i 0b78d2da. Begge testene sammenligner med en full bygging og feilet før rettingen.
+- Kontrollen (andre modellfamilie) svarte nei. Den kjørte ikke nextest på grunn av sandkassen, så den bygger på kodegjennomgang alene.
+- Etter flettingen på main: contract uten diff, nextest workspace 2729 ok.
+- E10 står videre med tegnelista som rest, etter stedfortrederens beslutning. E116 (`a11y_speech`) er ført i gjenstar.
