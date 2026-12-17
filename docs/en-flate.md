@@ -232,6 +232,10 @@ Orkestratorens valg:
   ingen likning på én linje og svarer som før. `≈` når tallene i likningen er avrundet.
 - **«Fra figuren» (B1, agentens funn):** merket står fortsatt for punkter et verktøy lager uten
   egen rad («Punkter»): `Avstand(A, B)` etter sirkelverktøyet. Testen bruker det tilfellet.
+  At merket sjelden ses (E40 (2)), følger av at hvert objekt har en rad: et navn en rad viser, er
+  ikke «fra figuren», og en rad ser ikke navn som defineres i en rad under. Merket står for objekter
+  uten rad: frie punkter et verktøy lager og lister fra Python (`cas_from_figure.rs`), sjekket
+  2026-12-17 av sporet `cas2`.
 
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
 - **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
