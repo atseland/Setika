@@ -447,3 +447,10 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Retningen er stedfortrederens forslag: et tall uten enhet følger modus, og draing og verktøyet skriver ° i gradmodus.
 - Filene overlapper ikke med draing. Del 1 av draing rørte verken `point_rows.rs` eller `object_rows.rs`, og draing har fått beskjed om at de nå tilhører grader.
 - Fristen er ca. 14:05.
+
+## 2026-12-17 12:11 PL: draing del 2 endrer vei etter måling
+- CPU-profilen viser at de ca. 135 ms skripttid per steg ligger i `rowObject` (`CasRowObject.ts`). For hver av de 5000 radene gjøres et lineært søk i `objects()` ved hver endring.
+- Tegnelista og canvas tar ca. 9 ms per steg.
+- PL godkjente at årsaken rettes først, med et oppslag fra id til objekt og et memo per rad. Den trinnvise tegnelista bygges bare hvis ny måling viser at den trengs (mandatet: mer kode krever en måling).
+- Eierskapet er utvidet med `ui/src/components/cas/` og `ui/src/state/content.ts`.
+- Stedfortrederen har fått beskjed.
