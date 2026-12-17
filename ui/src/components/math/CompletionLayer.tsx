@@ -17,6 +17,7 @@ import {
   type TextTarget,
 } from "../../cas/help";
 import { ariaRef, caretBox, isMathField, setAria, setAriaRef } from "../../cas/field";
+import { announce } from "../../shared/a11y";
 import {
   helpApi,
   type Completion,
@@ -200,9 +201,13 @@ function keys(raw: Event) {
     const list = current.completion.suggestions;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       consume();
-      return void setActive(
-        (i) => (i + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length,
-      );
+      const next = (active() + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
+      setActive(next);
+      // I mattefeltet når `aria-activedescendant` ikke fram til VoiceOver i WKWebView (målt med
+      // VoiceOver-testen, E74 (2)), og heller ikke statusflaten her: forslaget sies i appens felles
+      // kunngjøringsflate. Et vanlig felt har det fra før.
+      if (isMathField(input)) announce(list[next].label, "completion");
+      return;
     }
     if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
       consume();

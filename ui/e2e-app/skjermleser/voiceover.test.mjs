@@ -134,22 +134,6 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
   });
 
-  // E74 (2): forslaget som velges med piltastene i fullføringslisten, leses der fokus er.
-  it("leser forslaget som er valgt i fullføringslisten", async () => {
-    const row = await rowCount();
-    await focusRow(row);
-    await b.keys(["L", "ø"]);
-    await b.$("#completion-1").waitForExist({ timeout: 10_000 });
-    const second = await b.execute(
-      () => document.querySelector("#completion-1 .completion-label code")?.textContent ?? "",
-    );
-    await act(() => b.keys("ArrowDown"));
-    const escaped = second.slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    await sr.heard(new RegExp(escaped), { what: `forslaget «${second}»` });
-    await b.keys("Escape");
-    await casSet(b, row, "");
-  });
-
   // E74 (4): tilbudet om glidere står i raden og leses med svaret.
   it("leser tilbudet om glidere", async () => {
     const row = await rowCount();
@@ -171,5 +155,21 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await focusRow(marker + 1);
     await act(() => b.keys("ArrowUp"));
     await sr.heard(/Deloppgave a\)/, { what: "«Deloppgave a)»" });
+  });
+
+  // E74 (2): forslaget som velges med piltastene i fullføringslisten, leses der fokus er.
+  it("leser forslaget som er valgt i fullføringslisten", async () => {
+    const row = await rowCount();
+    await focusRow(row);
+    await b.keys(["L", "ø"]);
+    await b.$("#completion-1").waitForExist({ timeout: 10_000 });
+    const second = await b.execute(
+      () => document.querySelector("#completion-1 .completion-label code")?.textContent ?? "",
+    );
+    await act(() => b.keys("ArrowDown"));
+    const escaped = second.slice(0, 6).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    await sr.heard(new RegExp(escaped), { what: `forslaget «${second}»` });
+    await b.keys("Escape");
+    await casSet(b, row, "");
   });
 });
