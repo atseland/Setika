@@ -53,7 +53,7 @@ svaret, gir den en feilmelding eller et desimalsvar merket som tilnærming (`exa
 | `KLøs` av høyere grad uten eksakt metode, når de komplekse tilnærmingene ikke består kontrollen (gjelder bl.a. grad over 40) | Samme grunn. |
 | `Nullpunkt(sin(x), 0, 100000)`, `Løs` med intervall og over 1000 røtter | En avkortet liste ville sett komplett ut. |
 | `Tangent` i et punkt der det opprinnelige uttrykket ikke er definert (`Tangent(2, (x^2-4)/(x-2))`) | Det finnes ingen tangent der. |
-| `Tangent(P, f)` fra et punkt utenfor grafen der røringspunktene ikke er et endelig sett motoren finner sikkert (`sin(x)`, `e^x` fra `(0, 2)`) | `cas.tangentsFromPoint`; eleven skriver x-verdien. For en kurve i `x` og `y` (`Tangent((2, 0), x^2 + y^2 = 1)`) løses røringspunktene eksakt for kjeglesnitt; går ingen tangent gjennom punktet, gis `cas.noTangentFromPoint`, og kan de ikke finnes sikkert, `cas.tangentOffCurve`. Et objekt laget med én tangent får ikke flere linjer når punktet dras dit det går flere (da står det udefinert), som for en sirkel. |
+| `Tangent(P, f)` fra et punkt utenfor grafen der røringspunktene ikke er et endelig sett motoren finner sikkert (`sin(x)`, `e^x` fra `(0, 2)`) | `cas.tangentsFromPoint`; eleven skriver x-verdien. For en kurve i `x` og `y` (`Tangent((2, 0), x^2 + y^2 = 1)`, også `Sirkel((0, 0), 1)` med senter og radius eller senter og punkt) løses røringspunktene eksakt for kjeglesnitt; går ingen tangent gjennom punktet, gis `cas.noTangentFromPoint`, og kan de ikke finnes sikkert, `cas.tangentOffCurve`. Et objekt laget med én tangent får ikke flere linjer når punktet dras dit det går flere (da står det udefinert), som for en sirkel. |
 | Bestemte integraler der integranden er udefinert i en del av intervallet | Integralet finnes ikke selv om en antiderivert kan settes inn i endepunktene. |
 | Sterkt svingende numeriske integraler som ikke konvergerer | Kvadraturen krever relativ feil under `1e-8`. |
 | `Integral(sin(x), x, 0, inf)`, `Integral(1/(1 + x^4), x, 0, inf)`, `Integral(e^(-a x^2), x, -inf, inf)` med ukjent fortegn på `a` | Uegentlige integraler gis når antideriverten har eksakte grenser, for `P(x)·e^(-a x² + b x + c)` med `a > 0` (over hele linja for alle `b`, ellers med `b = 0`), og som `cas.divergentIntegral` når `x·f(x)` har en grense som ikke er null. Andre konvergente integraler uten antiderivert gir `cas.improperUnknown`. Motoren antar ikke `s > 0` fra en annen rad, så `Integral(e^(-x^2/(2s^2)), x, -inf, inf)` gir `abs(s)` der fasit har `s`. |
@@ -104,7 +104,9 @@ sluttverdien (grensen er 20 000 skritt i hver retning).
 
 Disse gjelder tilnærmede svar (`exact: false`). De er sjeldne, men kan ikke utelukkes. Når et svar
 bygger på et numerisk søk som ikke kan garantere en fullstendig liste (også eksakte røtter som
-søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPoints`:
+søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPoints`. Det gjelder også
+`Skjæring`, `Nullpunkt` og `Ekstremalpunkt` som objekter i figuren (`S := Skjæring(f, g)` med
+`f(x) := sin(x)`, `g(x) := x/10`); en skrevet `Sirkel(…)` eller `Linje(…)` gir eksakte punkter uten merknad:
 
 * **Numerisk rotsøk** dekker `[-10^6, 10^6]` (tett i `[-100, 100]`). Røtter utenfor oppdages bare
   når funksjonen skifter fortegn i utvalgte fjerne punkter. To røtter tettere enn prøveavstanden
@@ -230,7 +232,11 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   Andre faktorer av høyere grad uten rasjonale røtter kan bli stående samlet. Er en faktor som står
   igjen, ikke vist irredusibel (søket ga opp, eller metodene dekker ikke formen, som `x^3 y^3 + 1`),
   får raden merknaden `cas.factorUnproven`: faktorene som vises er riktige, men en av dem kan ha
-  flere faktorer.
+  flere faktorer. Det samme gjelder når en potens med eksponent over 200 ikke er skrevet ut
+  (`Faktoriser(x^300 - 1)`).
+* `Løs` slår sammen logaritmer med samme grunntall (`ln`, `lg` eller `log(b, u)` med et tall som grunntall) og
+  løser eksakt: `Løs(log(2, x) + log(2, x - 2) = 3)` gir `x = 4` uten merknad. Med ulike grunntall
+  (`Løs(log(2, x) + ln(x) = 1)`) løses likningen med søket og får merknaden.
 * `Forenkle` slår sammen logaritmer bare når alle argumentene er positive rasjonale tall med samme
   grunntall (`ln(2) + ln(3)` blir `ln(6)`, `ln(6) - ln(2)` blir `ln(3)`); `ln(x) + ln(y)` står urørt, fordi
   det ikke gjelder for alle x og y. `Utvid` skriver ut `sin` og `cos` av en sum med 2–4 ledd
@@ -264,7 +270,12 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   som er dratt, står svaret som desimaltall, og det samme gjelder koordinater med funksjoner (`cos(90)` i gradmodus). Et mål av et punkt motoren ikke
   kan skrive eksakt (`Avstand(Midtpunkt(A, B), O)`, `Midtpunkt(Segment(A, B))` inni en annen kommando,
   eller `Avstand(M, O)` med `M := Midtpunkt(A, B)` på en CAS-rad) gir tallet i figuren merket `≈`. En
-  senere rad kan regne videre med navnet på målet (`d + 1`); tallet er da tilnærmet (E93).
+  senere rad kan regne videre med navnet på målet (`d + 1`); målet er tallet i figuren og alltid tilnærmet,
+også når det ser helt ut (E93).
+* En linje med ukjente tall i retningen (`l: (1, 2) + t*[0, a]`, `Linje((1, 0, 0), [a, 0, 0])`) gjelder bare når
+  retningen ikke er nullvektoren. Raden får vilkåret (`l: x = 1 når a ≠ 0`; med flere ukjente
+  `a^2 + b^2 ≠ 0`), og mål på linjen i rader under tar det med (`Avstand((0, 0), l)` = `1 når a ≠ 0`). Vilkåret
+  løftes bare i rom- og linjekommandoene (`space_exact::command`).
 * `Binomisk` og `Hypergeometrisk` med eksakte inndata gir en brøk i eksakt modus når nevneren er høyst 1000
   (`Binomisk(10, 1/2, 3)` gir `15/128`), ellers desimaltall, og bare når kallet står alene (ikke inni
   en sum eller et produkt). En kumulativ sum med store brøker (`Binomisk(2000, 1/6, 300, sann)`) gis som

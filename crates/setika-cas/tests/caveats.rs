@@ -58,6 +58,10 @@ fn complete_lists_are_not_marked() {
         "Ekstremalpunkt(x e^(-x))",
         "Løs(sin(x) = 1/2)",
         "Integral(abs(e^x - 3x); 0, 5)",
+        // Logaritmer med skrevet grunntall slås sammen som `ln` og `lg`, så svaret er eksakt.
+        "Løs(log(2, x) + log(2, x - 2) = 3)",
+        "Løs(log(3, x) + log(3, x + 6) = 3)",
+        "Løs(2 log(2, x) = log(2, x + 2))",
     ] {
         assert!(!searched(input), "{input} skal ikke merkes");
     }

@@ -60,9 +60,32 @@ E58 (6), E40 (9).
   `C_1`, ikke en liste. `Toppunkt(f)` er en liste (stemmer). Også oppdatert for E20a/E20b (merknadene), E63 (4)
   (Σ polynom·rᵏ), E93 (`d + 1` virker) og E94 (her og i `docs/inntasting.md`). To motstridende punkter under «Mangler» (sum i definisjon, `GeometriskLedd` med negativ kvotient) fjernet etter prøving. `docs/ytelse.md` er ikke min fil.
 
-## Pågår
-- E58 (6): målt (release 368 rader: ingen brukte opp et budsjett; debug: 3 brukte opp det eksakte 4 s, søket svarte
-  likt). Venter på valg fra PL: lukke på målingen eller senke grensen for det eksakte forsøket. wasm ikke målt.
+## Rettingsrunde (Astra på e2194847)
+- E58 (6): lukket av PL på målingen (ingen kode; wasm-tiden står som P19).
+- R1 `e201ffb8`: `series.rs` bruker interne navn (`placeholder::RATIO`, `TOP_POWER`, `LOW_POWER`) i stedet for ρ, τ₁, τ₀.
+  Test: `n8_analysis::finite_arithmetic_geometric_sums_have_a_closed_form` (grense ρ/τ, kvotient ρ).
+- R2 `287a0a1b`: et mål fra figuren er alltid ≈ og går videre som tilnærming (`figure_answer.rs`). Test:
+  `exact_measure::a_measure_built_in_the_row_can_be_used_below`.
+- R3 `7ce1a916`: linje med ukjent retning får `når`-vilkåret (`space_exact::direction_condition`, `map_parts.rs`),
+  og `space_exact::command` fører vilkårene videre til målet. Visning `l: x = 1 når a ≠ 0` (`condition.rs`). Test:
+  `space_shapes::a_line_whose_direction_can_vanish_keeps_the_condition`.
+- R4 `de8eb5d8`: `Gens::whole_powers` (potens over 200 ikke skrevet ut) gjør faktoriseringen ubevist. Test: `caveats.rs`.
+- U1 `1f43dc34`: `points.rs` sier om søket ble brukt (`Solved::searched`, én-variabel-likning `f = g` eller `f' = 0`
+  for grafer), `names.rs` setter `cas.searchedPoints`. Skrevet `Sirkel`/`Linje` leses som konstruksjon. Test:
+  `search_caveat::intersections_found_by_the_search_say_there_may_be_more`. Golden-fila (`cas_rows_golden.json`,
+  ytelse sin test) endret på én rad: `Skjæring(Sirkel((0, 0), 2), Linje((0, 0), (1, 0)))` gir nå eksakt D.
+- U2 `817e42ce`: `command/run.rs::written_circle` gjør `Sirkel(senter, r)` og `Sirkel(senter, punkt)` til likning for
+  `Tangent`. Test: `missing_commands::tangents_to_implicit_curves_through_a_point`.
+- U3: årsaken var at `solve/forms.rs::logarithms` bare kjente `ln` og `lg`; `log(b, u)` med tall som grunntall falt til
+  søket (som fant 4 som brøk og merket). Nå slås de sammen eksakt. Tester: `caveats.rs`
+  (`complete_lists_are_not_marked`) og `table.rs`. Merknaden kommer ellers bare fra søket (`candidates::search`,
+  `nsolve`, `analysis`, `sign_chart`), som ikke kan bevise en fullstendig liste; ulike grunntall
+  (`log(2, x) + ln(x) = 1`) går fortsatt dit og beholder merknaden.
+
+## Funnet, ikke rettet (fantes på main)
+- Navngitte tangenter fra geometrien viser desimaltall med «gir» (`h: y = -0.577…x + 1.15…`).
+- Et punkt på sirkelen gir to like tangenter (`k: x = 1`, `l: x = 1`).
+- `Løs({y = sin(x), y = 0}; x, y)` lister et endelig utvalg av en uendelig familie (har søkemerknaden).
 
 ## Forkastet
 

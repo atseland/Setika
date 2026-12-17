@@ -224,7 +224,8 @@ pub(super) fn absolute(
     Ok(None)
 }
 
-/// `Σ kᵢ·ln(uᵢ) + c = 0` blir `Π uᵢ^kᵢ = e^(-c)`.
+/// `Σ kᵢ·ln(uᵢ) + c = 0` blir `Π uᵢ^kᵢ = e^(-c)`, og likt for `lg` og `log(b, u)` med et fast
+/// tall som grunntall.
 pub(super) fn logarithms(
     poly: &MPoly,
     gens: &Gens,
@@ -238,6 +239,7 @@ pub(super) fn logarithms(
         let found = match &gens.list[v] {
             Node::Func(n, a) if n == "ln" && a.len() == 1 => node::e(),
             Node::Func(n, a) if n == "lg" && a.len() == 1 => node::n(10),
+            Node::Func(n, a) if n == "log" && a.len() == 2 && !a[0].has_symbols() => a[0].clone(),
             _ => return Ok(None),
         };
         if base.as_ref().is_some_and(|b| *b != found) {
@@ -261,7 +263,8 @@ pub(super) fn logarithms(
     let mut left = Vec::new();
     for (v, k) in &coefficients {
         let Node::Func(_, args) = &gens.list[*v] else { return Ok(None) };
-        left.push(node::pow(args[0].clone(), node::num(k * &scale)));
+        let Some(argument) = args.last() else { return Ok(None) };
+        left.push(node::pow(argument.clone(), node::num(k * &scale)));
     }
     let right = node::pow(base, node::mul(vec![node::num(-scale), constant.to_node(gens)]));
     let equation = node::sub(node::mul(left), right);
