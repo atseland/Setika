@@ -259,3 +259,14 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - E91, delen om `sample.rs`, er godtatt på målingen til `vektor`. Punktet var ikke med ved start, så PL avgjør det. En gaussisk topp smalere enn omtrent 0,2 px kan ingen punktvis prøving se, og veiene som ble prøvd, dobler kostnaden eller hjelper lite. Begrensningen føres i docs for grafikken. Panoreringen i 3D er rettet av `vektor`.
   - B5 er startet: Windows-appen er bygget fra 5c134df8 (run 49992516700), og matrisen 1280×800 med 100 % og 125 % og 1920×1080 med 150 % kjører.
   - Rettelse: statusen til stedfortrederen sa 07:5x, men klokka var 07:2x.
+- **07:56 PL:** B5 er kjørt på 5c134df8 (run 49992516700). App-testene ga 43 av 44 ved 1280×800 med 100 % og 125 % og ved 1920×1080 med 150 %. Den siste testen gjelder bare Mac. Filvelgerne (Lagre som, Åpne og bekreft erstatning), lagring uten endring, fil endret utenfra, krasj, gjenoppretting og åpning er prøvd for hånd i VM-en (`docs/windows-test.md`). E26 er fjernet, fordi (4) bare hadde Windows igjen og OneDrive står i P17. Nye punkter: P20 (fysisk Windows-maskin) og E103 (CAS-feltet har ikke fokus ved oppstart, ikke tildelt). B5 kjøres igjen i sluttserien.
+- **08:02 PL:** `cas4` er levert (d6cf5366). Astra-review i to deler, begge BLOCKERS. Del 1 dekket bare E102. Til rettingsrunden:
+  - C1–C3, E102: gale svar fra grenen, bekreftet av PL med `gap_runner` mot main. C1: `k·π` tar med x = 0 i `sin(x)/x`. C2: parameternavnet kolliderer med en ukjent som er eliminert. C3: `{}` der x = 2kπ er riktig.
+  - C4: dobbel innsetting i `Bytt` med `Når`.
+  - C5: krasj i `Når() + 1`.
+  - C6: tangenter ved store koordinater kan treffe samme eksakte likning.
+  - C7: frekvens som avrundes før heltallskravet sjekkes.
+
+  `Typetall({1, 1, 2, 2}) = {}` står som PLs valg. Reviewen kunne ikke bekrefte konvensjonen, men heller ikke avkrefte den.
+- **08:03 PL:** `vektor` (E21 (2)) har lagt registerraden `PointOnImplicit` i `commands.rs` (c9254e4d) og én linje i `protocol.rs`. Begge filene eies av `cas4`, og jeg godtok det som smale unntak. I tillegg gikk filformatet til 3.13 (a5fc22f4), fordi det kom en ny definisjon, og `roundtrip` dekker varianten. Ingen andre spor endrer formatet nå. Kommer en konflikt i `commands.rs`, løser den som fletter sist.
+- **08:09 PL:** stedfortrederen godtar konvensjonen `Typetall({1, 1, 2, 2}) = {}`, men bare med en merknad på raden: «alle verdiene forekommer like ofte, så det er ikke noe typetall». Lagt til i rettingsrunden for `cas4` som C8.
