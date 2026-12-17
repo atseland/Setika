@@ -354,3 +354,11 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 - Sporet målte ved høy last (9–23): `ui_snapshot` gikk fra 71–100 ms til ca. 31 ms median, og en hel runde er ca. 40 ms. Årsakene [kode]: alle objekt-DTO-er ble bygget hvert bilde, navngivingen gikk lineært gjennom radene over, oppsettet ble gjort hvert bilde, og rader ble kopiert. JSON-sammenligningen sto for ca. 5 %.
 - rest2 er flettet, så hele `compute.rs` går til draing (PLs valg).
 - PLs valg: indeksen fra navn til radene som leser det, kan startes uten nytt svar fra PL hvis en hel runde fortsatt er over 33 ms ved lav last. Vilkårene er Dice mot full `rebuild` og `same_as_full` i debug, indirekte lesing (funksjon, glider, deloppgavemerke) i den tilfeldige testen, og at de billige grepene committes først.
+
+## 2026-12-17 11:02 PL: kontroll av vektor og fletting (f6b636f4)
+- Kontrollen (andre modellfamilie) av 39168c64 svarte nei: grenen er ikke verre enn main i vanlig bruk. Den hadde to kanttilfeller:
+  - F1b: `k: x^3 + 10^30 y^3 = 1`, `PunktPå(k, 0, 0)` ga (0, 10⁻¹⁸), men riktig er y = 10⁻¹⁰. På main var det en feilkode. PL gjenskapte det. Det er et galt svar, og rettingen er liten (under 20 linjer), så den er gjort (d6203ced). `settle` halverer fram til nullpunktet før et punkt med fortegnsskift godtas. Testen `implicit_points::a_point_near_a_sign_change_is_moved_onto_the_curve` feiler uten rettingen. nextest for geo, api og space ga 1929 ok, og clippy er ren.
+  - F2b: et berøringspunkt nær 0 gir «Fant ikke». Det er en feilkode, ikke et galt svar, og main ga også en feilkode. Ført som E110.
+- PLs stikkprøver på grenen ga riktig svar: F1, F2 og F4, sirkel, ellipse, hyperbel, linje, folium, `Tangentvektor(r, C)` (var `cas.pointOperation` på main) og glider.
+- Fjernet fra gjenstar: E21, E34, E61, E88, E91, E95, E96, E99 og E104. Ført inn som mindre funn: E110 (søket etter punkter på implisitte kurver), E111 (radteksten følger ikke draing av `PunktPå`, fantes på main), E112 (kjeglesnitt i flyttall, fantes på main) og E113 (`Vinkel` i radianmodus).
+- Feilkodeteksten for `geo.implicitNoPointAtX` ble endret av vektor. Fila var rest sin, men rest er flettet, og PL godtar endringen.
