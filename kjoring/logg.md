@@ -67,17 +67,17 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `x/x → 1`) gir merknaden `cas.domainLost` med kravene, og `h(x) := x/x` gir `h(0)` udefinert. Endrer et
   tidligere agentvalg («Forenkle utvider … som i andre CAS»). Grunn: et svar uten kravet ser riktig ut der det
   ikke er det. `sqrt(-1)^2 = -1` (motorens komplekse valg) er uendret.
-- **01:30 PL:** `cas` melder også E38 (7) (934f3835) og `Hvis` med avgjort sannhetsverdi (e84d7959).
+- **00:21 PL:** `cas` melder også E38 (7) (934f3835) og `Hvis` med avgjort sannhetsverdi (e84d7959).
 - **01:45 PL:** E61 (4): `cas` committer aliaset «Sentrum»/«Center» på Space-raden nå (uten geos gren); `geo`
   begrenser «Sentrum» i romdelen til kule og sirkel i rommet, så `Sentrum(linje i rommet)` fortsatt gir
   `geo.arguments`. Samlet test (`space_shapes`, `center_asks_space_first`) kjøres av PL etter begge flettingene.
 - **01:55 PL:** `cas` 7aa3aa28 (Sentrum-alias). NB: `space_shapes::a_one_argument_centre_is_an_error_for_lines_and_circles_in_space`
   er rød på `cas`-grenen alene. Flettereglen: `cas` flettes ikke til main før geos begrensning i `space/command.rs`
   er inne (flettes samme økt, `geo` først eller samtidig); main skal aldri ha en rød test.
-- **02:05 PL:** `geo` cbcc05e0 (Sentrum bare for kule og sirkel i rommet), E57 (88e3c783, 070b77a3), E83 (fc062f8b,
+- **00:39 PL:** `geo` cbcc05e0 (Sentrum bare for kule og sirkel i rommet), E57 (88e3c783, 070b77a3), E83 (fc062f8b,
   6485de8e). Ved fletting av `cas`+`geo` oppdaterer PL forventningen i `space_shapes::the_centre_and_radius_of_a_sphere_come_from_its_equation`
   (`Sentrum(Kule(...))` gir nå et punkt, målet for E61 (4)).
-- **02:05 PL:** E61 (6) (punkter fra kurve- og flatefunksjoner: `P(1, 0)` leses som produkt, `Y = r(1)` blir et
+- **00:39 PL:** E61 (6) (punkter fra kurve- og flatefunksjoner: `P(1, 0)` leses som produkt, `Y = r(1)` blir et
   tall) bygges sammen med E88 i sporet `vektor` (bølge 3), så én eier tar hele evnen. E61 (3), (5), (7)–(11) ligger
   i cas-filer og går til `cas2` i bølge 2.
 - **02:15 stedfortreder:** (1) ikke-heltall k: P(X = 2,5) = 0 godtas, men svaret får merknad om at k ikke er et
@@ -88,7 +88,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   visning, del koden med CAS-radene.
 - **02:15 PL:** (1) og (3) lagt i `stat`s rettingsrunde (R8, R9). E80 resten blir eget delpunkt i bølge 2 (eget spor
   eller `ui`), fordi det berører flyten for deling av grafikk og trenger e2e.
-- **02:25 PL:** `Histogram(rådata, grenser)` kolliderer med `Histogram(grenser; frekvenser)` (to lister, tvetydig når
+- **00:46 PL:** `Histogram(rådata, grenser)` kolliderer med `Histogram(grenser; frekvenser)` (to lister, tvetydig når
   lengdene passer). Valg: et tredje argument, ordet `rådata`, gjør lesningen eksplisitt; uten ordet leses formen
   bare når den er entydig, og det tvetydige tilfellet gir feilkode med begge skrivemåtene utfylt (aldri gjetning).
   `geo` får endre arity-linja for `Histogram` i `commands.rs` til (1, 3) og hjelpeteksten; PL løser konflikt med `cas`.
@@ -122,29 +122,29 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   ufullstendig (fast prøvenett i `lost_conditions`), C4 gradform lagret i radianmodus, C5 `Bytt` etter `Løs(f(x)=0)`
   med funksjon. `geo` G1 Histogram bytter tolkning ved omregning, G2 åpen ende i E21 (4), G3 `sphere_gap` gjør små
   avstander til 0, G4 3D-zoom med to hendelser per bilde. Ingen avvist.
-- **00:45 PL:** utelatt mot briefen fra `geo`: E61 (2) rest, E34 (3), E22 L3-G-3 lagt inn i geos rettingsrunde (G5–G7);
+- **00:10 PL:** utelatt mot briefen fra `geo`: E61 (2) rest, E34 (3), E22 L3-G-3 lagt inn i geos rettingsrunde (G5–G7);
   `geo` får `setika-num/src/sample.rs` for G7. Godtatt: Histogram-avvikene (komma, ordet `frekvenser`), endringer
   i `setika-num/src/lib.rs` (re-eksport), `panels/sheet/graphics.rs` (kopien skriver `frekvenser`),
   `error.histogram.forms` ny tekst, `commands_help`.
-- **01:30 PL:** `stat` flettet (gren `t3/fix-statistical-distribution-inputs`, cf288694). R9-regresjonen rettet
+- **00:21 PL:** `stat` flettet (gren `t3/fix-statistical-distribution-inputs`, cf288694). R9-regresjonen rettet
   uten ny kontroll (eksakt brøkregning, `floor(1/Binomisk(2,1/6,2))` = 36). PL endret teksten i
   `sheet.csvCommaColumns` til å vise til knappen «Les komma som desimaltegn» (meldingen kommer bare ved
   innlesing fra fil, der knappen alltid vises). `gjenstar.md`: E44, E56, E81, E82 fjernet; E24 rest
   Histogram (geo), E37 rest (3) `falsk`, E38 (15), (19), (25) fjernet, E80 uten regresjonsvinduet; ny P16
   (tid for eksakt fordeling i grafikk ikke målt). Kontroll etter fletting: contract 10/10, nextest
   num/geo/sheet/api 1933/1933, e2e `sheet.test.mjs` 34/34.
-- **01:50 PL:** main var rød etter stat-flettingen: `cell.rangeOutsideFunction` sendte `{range}` uten at teksten brukte
+- **00:37 PL:** main var rød etter stat-flettingen: `cell.rangeOutsideFunction` sendte `{range}` uten at teksten brukte
   den (`setika-expr` feilkodetest; PL kjørte ikke expr ved flettingen). Rettet ved at teksten nå viser området og et
   eksempel (`=SUMMER(B1:B3)`). Nytt funn fra `cas`: E90 `Løs(x^2/x = a x; x)` mangler a = 1, ført i gjenstar og lagt til `cas2`.
-- **02:05 PL:** kontroll av `cas` (Astra): verre, én regresjon fra grenen i vanlig bruk: variabelgjettingen i
+- **00:39 PL:** kontroll av `cas` (Astra): verre, én regresjon fra grenen i vanlig bruk: variabelgjettingen i
   `symbolic/evaluator.rs` legger `; t` til likningssett, så `Løs({y=f(t), y=t+2})` med `f(t) := t^2` gir `{}`
   (main: to punkter). Sendt til `cas` som eneste retting; flettes uten ny kontroll. Utelatt mot briefen: ingenting.
-- **02:25 PL:** kontroll av `geo` (Astra): verre. Regresjoner fra grenen sendt til `geo` som eneste retting:
+- **00:46 PL:** kontroll av `geo` (Astra): verre. Regresjoner fra grenen sendt til `geo` som eneste retting:
   P1 (vanlig bruk) Histogram velger lesning på nytt når en navngitt liste endrer lengde, så et gruppert histogram
   blir et annet, gyldig-utseende rådatahistogram (main: udefinert); P2 (kanttilfelle, liten) sirkel–sirkel-toleransen
   i `geom.rs` gir falsk berøring ved store koordinater. Rester fra geo til gjenstar ved fletting: G6 hyperbel mot
   asymptote med rot i brennpunkt (falske punkter, krever eksakte punktkoordinater), G7 topper under 0,5 px, `pan` i 3D.
-- **02:55 PL:** `geo` (32d392d4) og `cas` (466ffc7e) flettet, `geo` først. Regresjonene fra kontrollene rettet uten ny
+- **01:08 PL:** `geo` (32d392d4) og `cas` (466ffc7e) flettet, `geo` først. Regresjonene fra kontrollene rettet uten ny
   kontroll (cas: likningssett i `Løs`; geo: histogramlesning står ved lengdeendring, sirkeltoleranse `64·ε·skala`).
   PL oppdaterte forventningen `Sentrum(Kule(...))` → `A = (1, -2, 3)` i `space_shapes`. Godtatt utenfor briefen:
   `cas/rows/source.rs` (3 linjer, geo). `gjenstar.md`: E65, E43, E35, E42, E22, E57, E83, E24, E37 fjernet; delpunkter
@@ -152,9 +152,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   punktkoordinater); nye E91 (sampling under 0,5 px, `pan` i 3D) og E92 (`display_latex` viser ord som bokstaver).
   E92 til `cas2`, E34 rest og E91 til `vektor`. Kontroll etter fletting: nextest workspace 2575/2575, doc-tester,
   contract, clippy, ui build grønne.
-- **03:40 PL:** full e2e (milepæl, `# godkjent-av-bruker`) på 957eb933: 674/682 ok, 0 feil, 8 hoppet over. G3 bestått
+- **01:21 PL:** full e2e (milepæl, `# godkjent-av-bruker`) på 957eb933: 674/682 ok, 0 feil, 8 hoppet over. G3 bestått
   (193 s), `main` pushet til origin (34eba951). Worktreene fra bølge 1 fjernet med `rydd-worktrees.sh --nå`; 73 GB ledig.
   Bølge 2 startet: `cas2`, `fil`, `ui` (Opus 5.5 medium, worktree). Eierskap i `plan.md`. PLs valg: E51 og B33 flyttet
   fra `ui` til `cas2` (koden ligger i `setika-api/src/cas/`); en radglider kan ikke være inngang i et eget verktøy
   (egne verktøy er av); `fil` får bruke hermes-skriptet for E73; `KLøs` med bare tall viser ℝ i stedet for ℂ lagt til `cas2`.
   Barnetråder: cas2 `…24ebb053…`, fil `…49262697…`, ui `…722c10e4…`.
+- **01:21 PL:** tidsstemplene fra 00:10 til 01:21 17.12. var feil (ikke tatt fra klokka); rettet etter
+  commit-tidene. Fra nå tas tidsstempler med `date` (tilsynet 01:10). Worktreene fra bølge 1 var fjernet før bølge 2 startet.
