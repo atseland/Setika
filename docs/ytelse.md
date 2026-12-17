@@ -78,15 +78,36 @@ mot testserveren over HTTP. Synlig er median / p95 / maks i ms; motor er summen 
 | stor fil: flytte punkt (n = 22) | 231 / 358 / 381 | 47,9 | 164 | 139 | 659 |
 
 I den store fila er motoren 35–48 ms per steg: `move_point` ca. 5, `ui_snapshot` 23–29 og
-`draw_list` ca. 6. Resten av det synlige er tegnelista: 672 kB sendes hel i hvert steg, og
-grensesnittet bruker ca. 135 ms skripttid på den. Hvor mye som er igjen over Tauri-kanalen i appen,
-er ikke målt. Tegnelista hører ikke til dette sporet.
+`draw_list` ca. 6. Skripttiden (ca. 135 ms) var ikke tegnelista, men CAS-radene: `rowObject`
+(`ui/src/components/cas/CasRowObject.ts`) søkte gjennom alle objektene for hver av de 5000 radene
+ved hvert steg, og alle radene ble regnet ut på nytt. Nå slås objektet opp i et id-kart bygd én gang
+per liste, og hver rad har et memo med likhet på referanse, så bare rader med endret objekt
+reagerer (`ui/unit/row-object.test.ts`).
+
+| Stor fil: flytte punkt | Synlig | Skript (cpu) | Runde |
+|---|---|---|---|
+| main-UI | 203 / 348 | 129 | ab1, last 1,5–3,6 |
+| radrettingen | 105 / 116 | 33 | ab1 |
+| main-UI, sluttmåling | 212 / 347 | 134 | ab3, last 3,6–7,2 |
+| radrettingen, sluttmåling | 118 / 139 | 37 | ab3 |
+
+Det som står igjen per steg: motoren ca. 31 ms i serie, canvas tegner alle objektene på nytt
+(ca. 18 ms), og Solid oppdaterer radene og mønstermerkene (`shared/a11y.ts` `marks` bygges for alle
+objekter per steg). Under 50 ms er ikke nådd.
+
+**Trinnvis tegneliste, prøvd og forkastet.** `draw_list` med merket til lista som vises, og svar med
+bare de endrede bitene per objekt (ced446c7, med differensialtest), ga 659 → 3,3 kB per steg, men
+ingen synlig gevinst: 104 / 107 → 103 / 105 ms. Kolonnen «transport» i måleskriptet summerer kall som
+overlapper, så ventetid i motorkøen telles dobbelt; den er ikke tiden det tar å sende bytene. I små
+filer kom flere steg ett bilde for sent (18 mot 4 av 88 steg over 22 ms), uten funnet årsak. Hva
+672 kB per steg koster over Tauri-kanalen i appen, er ikke målt.
 
 To ting til fra målingen:
 
-- `a11y_speech` med 9 500 uttrykk tar 22–28 s i motoren etter åpning og slipp i den store fila.
-  Da blir grensesnittet ikke ledig innen 30 s, og én av tre `stor`-runder feiler. Koden er ikke
-  rørt på grenen (`a11y.rs`, `setika-geo`), så dette fantes trolig på `main`; det er ikke målt der.
+- E116: `a11y_speech` med 9 500 uttrykk tok 22–28 s i motoren etter åpning og slipp i den store
+  fila. Motoren i appen er én tråd, så alt annet ventet så lenge. Årsaken var at hver tekst ble tolket
+  med en ny tolkekontekst over alle objektene (`Construction::parse`); nå bygges den én gang
+  (`parse_over`). «Ferdig» etter slipp: 21,9 s → 650 ms.
 - Måleskriptet talte ingen kall: transporten leser svaret med `text()`, og instrumenteringen fanget
   bare `json()`. Nå fanges begge. Tolkingen av svaret regnes da med i hovedtråden, så kolonnene
   «tolking» og «hovedtråd» kan ikke sammenlignes med eldre tabeller.

@@ -87,12 +87,57 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
   (0b78d2da, flettet main 395a33f2, clippy-retting etter.) nextest setika-api 1437, e2e:files
   129/129, smoke 11/11.
 
+## Del 2 (PLs brief 2026-12-17: tegneliste under ca. 50 ms, E116)
+### Ferdig
+- Profil (umifisert bygg med kildekart, `e2e:ytelse --profil --scenario stor`): skript per steg
+  ~135 ms kom fra CAS-radene, ikke fra tegnelista. `rowObject` gjorde `objects().find` for hver av
+  5000 rader ved hver endring av `objects()`, så O(rader × objekter) per steg. Tegnelista: 672 kB
+  per steg, ca. 9 ms canvas per steg, JSON-tolking 17 ms totalt i scenariet. [kjørt]
+- Radrettingen (20b935b2): `rowObject` slår opp i et id-kart bygd én gang per liste;
+  `rowObjectMemo` gir ett memo per rad (likhet på referanse), brukt i `CasRow`, `CasRowBelow`,
+  `CasRowSide` og `CasRowSlider`. Verditabellen bruker radens memo. Mønstermerket i `CasRow` er et
+  memo med likhet på innhold. Test: `ui/unit/row-object.test.ts`; feiler både uten memo (raden
+  regnes på nytt) og med memo som står igjen med gammelt objekt. [kode]
+- E116 (47a547c0): `a11y_speech_as` tolket hver tekst med `construction.parse`, som bygger
+  tolkekonteksten over alle objektene hver gang: O(objekter × tekster). Nå bygges konteksten én gang
+  (`parse_over`). Motoren i appen er én tråd (`src-tauri/src/engine.rs`), så kallet på 22–28 s
+  blokkerte alle motorkall bak seg: eleven kunne klikke og skrive, men ingenting svarte (heng).
+  Test: `a11y::tests::speech_for_many_texts_does_not_grow_with_the_objects_for_each_text`
+  (100 mot 1600 objekter: med rettingen 9,7 / 10,1 ms, uten 145 ms / 1,78 s, feiler). [kode]
+- Trinnvis tegneliste bygd (ced446c7, cbe669dd): `draw_list` med `known`, svar med `parts` per
+  objekt, motoren husker 3 lister per visning, UI-en henter hele lista ved feil `base`.
+  Differensialtest med draing, nytt og slettet objekt, nytt utsnitt, tapt svar, nyere tegning,
+  åpning av fil og nytt dokument; feilet når diffen ikke sammenlignet innholdet. Enhetstest for
+  feil `base`, feilet uten sjekken. **Tilbakeført (74da63a8)**, se «Forkastet». [kode]
+
+### Målt [kjørt] (`e2e:ytelse --runder 3/4`, median / p95 ms, synlig)
+- Stor fil, flytte punkt: main-UI 203 / 348 → radrettingen 105 / 116 (ab1, last 1,5–3,6);
+  sluttmåling 212 / 347 → 118 / 139 (ab3, last 3,6–7,2). Skript per steg 129 → 33 ms.
+- Med trinnvis tegneliste i tillegg (ab2): 104 / 107 → 103 / 105; kB per steg 659 → 3,3. Ingen synlig
+  gevinst: «transport» i måleskriptet summerer kall som overlapper, så køventing i motoren telles
+  dobbelt. Det reelle per steg i stor fil: motor ~31 ms i serie (`ui_snapshot` 24, `draw_list`
+  5,6, `move_point` 5) og hovedtråden ~64 ms (skript 33, canvas-tegning ~18 ms).
+- Tegnelista gjorde p95 verre i små filer: trege steg (> 22 ms, ett bilde for sent) 18 av 88 mot 4
+  av 88 (ab4: dra 18,0 / 19,0 → 18,5 / 23,3, glider 17,0 / 23,4 → 16,9 / 26,7). Årsaken er ikke funnet.
+- Dra punkt og glider med radrettingen alene: uendret (19 / 20 og 17 / 18).
+- E116: «ferdig» etter slipp i stor fil (til opplesningen er hentet) 21,9 s → 650 ms.
+- Under 50 ms per steg i stor fil er ikke nådd. Det som står igjen: `ui_snapshot` 24 ms i motoren,
+  canvas tegner alle 5000 objekter på nytt per steg (~18 ms), Solid-oppdatering av radene og
+  mønstermerkene (`shared/a11y.ts` `marks` bygges for alle objekter per steg).
+- Rådata: scratchpad `ab1`–`ab4`, `prof3` (ikke i repoet).
+
+### Kontroller
+- På ced446c7 + E116: clippy ren, nextest setika-api 1441, doc-tester ok, `cargo check --workspace
+  --all-targets` ok, e2e:files 25 filer 341 ok / 0 feil, unit 143, smoke 11.
+- Etter tilbakeføringen (74da63a8): se «Neste handling».
+
 ## Pågår
-- Neste oppdrag (ikke startet før D1/D2 er flettet): trinnvis tegneliste, under ca. 50 ms synlig steg
-  i stor fil i `e2e:ytelse`, differensialtest trinnvis mot full; sjekk om `a11y_speech` blokkerer UI
-  etter åpning. Brief med eierskap kommer fra PL.
+- Rapport til PL.
 
 ## Forkastet
+- Trinnvis tegneliste (del 2): ingen synlig gevinst i `e2e:ytelse`, og p95 ett bilde verre i små
+  filer. Kan gi noe i den ekte appen (672 kB gjennom WKWebView-IPC per steg), men det er ikke målt.
+  Koden ligger i ced446c7 og cbe669dd med testene.
 - Bytte `Definitions` (BTreeMap) til et persistent kart: typen går gjennom mange funksjoner i
   omregningsgrenen; ikke nødvendig da porten holdt.
 - Hoppe over `define_*` i `Locals::pass`: konteksten bygges rad for rad og trengs (setika-expr er
