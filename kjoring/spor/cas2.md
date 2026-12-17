@@ -67,9 +67,18 @@ E55, E63, E64 (1)–(5), (7), E62 (2)–(5), (7), E20a, E20b; E61 (3), (5), (7)�
   `t Vektor(A, B)`, `x f(x)` gir feil med forslag om gangetegn (E55 K4, E58 (7), E61 (5), E63 (8)). Test:
   `domain::products_without_a_sign_get_the_rule_and_a_suggestion`.
 
+- **E33, resten**: `9bb41ebd` `e^(qπi)` med eksakte vinkler gir cos + i sin (`node/powers.rs::euler`, test
+  `beta_r1_cas::euler_gives_exact_values`). `a87429a0` grenser mot ±∞ prøver x = ±1/t² og konjugatsetningen før
+  tallsøket (`calculus.rs`; `x²(1−cos(1/x))` gav før «ingen grense», nå 1/2; test
+  `g10_limits::limits_at_infinity_through_the_reciprocal_and_the_conjugate`). `42a54bd6` en likning som holder på et
+  stykke gir stykket også med grenser (`Løs(abs(x) = x, -5 <= x <= 5; x)` = `{0 <= x and x <= 5}`; test
+  `solve_wrong_answers::a_stretch_with_bounds_is_the_answer`). `8e13bc85` en periodisk familie der bare noen medlemmer
+  er i definisjonsmengden deles i restklasser (`solve/candidates.rs::residue_classes`; `Løs(cos(x)/(1 + sin(x)) = 0)`
+  gir π/2 + 2kπ i stedet for `cas.veryManySolutions`; test `solve_wrong_answers::families_with_excluded_members_keep_the_rest`).
+
 ## Pågår
 
-- Punkt 4: E33, E45, E58, E59, E55, E63, E64, E62, E20a, E20b.
+- Punkt 4: E55, E63, E64, E62, E20a, E20b.
 
 ## Forkastet
 
