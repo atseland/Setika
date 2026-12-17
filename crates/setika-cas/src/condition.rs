@@ -19,7 +19,7 @@ use crate::sign::{integer_exponent, negative, nonneg, nonpos, nonzero, positive}
 use crate::simplify::simplify;
 
 /// Kallet som bærer en betinget løsning: `Når(x = a^2, a >= 0)`.
-pub(crate) const WHEN: &str = "Når";
+pub const WHEN: &str = "Når";
 
 /// Kallet som sier at alle verdier av flere ukjente er løsning: `Alle(x, y)`, vist `x, y ∈ ℝ`.
 pub const ALL: &str = "Alle";

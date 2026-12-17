@@ -21,7 +21,7 @@ pub(crate) fn parse_row(
     c: &Construction,
     locals: &Locals,
 ) -> Result<(Expr, Vec<usize>), RowError> {
-    parse_row_read(saved, row, c, locals).map(|(expr, refs, _)| (expr, refs))
+    parse_row_read(saved, row, c, locals).map(|read| (read.expr, read.refs))
 }
 
 /// Celleområdet som `:` på byte `at` hører til, skrevet som regnearket gjør det (`A2:B5`).
@@ -63,12 +63,25 @@ fn refs_written_back(message: &mut Message, refs: &[usize]) {
 }
 
 /// Som [`parse_row`], med hva eleven kan velge når raden både kan være definisjon og likning.
+/// En rad slik motoren leser den.
+pub(super) struct Read {
+    /// Uttrykket som regnes.
+    pub expr: Expr,
+    /// Radene `$n` viser til.
+    pub refs: Vec<usize>,
+    /// Hvordan en tvetydig rad er lest.
+    pub choice: Option<InterpretationDto>,
+    /// Raden slik eleven skrev den, når den er skrevet om før regningen: en parameterlinje
+    /// (`l: (1, 0, 0) + t*[1, a, 0]`) regnes som `Linje(…)`, men vises som skrevet (E98).
+    pub written: Option<Expr>,
+}
+
 pub(super) fn parse_row_read(
     saved: &Row,
     row: usize,
     c: &Construction,
     locals: &Locals,
-) -> Result<(Expr, Vec<usize>, Option<InterpretationDto>), RowError> {
+) -> Result<Read, RowError> {
     let text = saved.input.as_str();
     let (source, refs) = placeholders(text);
     for &n in &refs {
@@ -112,9 +125,12 @@ pub(super) fn parse_row_read(
     if let Some(hidden) = c.hidden_name_in(&expr) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
     }
-    let expr = parameter_line(&expr, c, locals).unwrap_or(expr);
+    let (expr, written) = match parameter_line(&expr, c, locals) {
+        Some(line) => (line, Some(expr)),
+        None => (expr, None),
+    };
     let (expr, choice) = interpret(saved, expr, c, locals);
-    Ok((expr, refs, choice))
+    Ok(Read { expr, refs, choice, written })
 }
 
 /// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet (og `(1, 2) + t*[1, 1]` i planet) er linjen gjennom punktet med retningen, så den lages

@@ -323,3 +323,29 @@ Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre r
 ## 2026-12-17 10:00 PL: stedfortrederen om E10, måling av draing
 - Stedfortrederen godtok den første raden etter en endring midt i (100–116 ms) og `is_stale_point`, men ikke øyeblikksbilder under draing før de er målt.
 - PL målte (`bench_dokument`, release, last ca. 19): draing av punkt, motorsteg 8,5 ms median; `ui_snapshot` med merker 78 ms median, 113 p95; hel runde 88 / 129 ms. Glidertrekk: motorsteg 11 / 17 ms, hel runde 98 / 149 ms. Over målet (16–33 ms), så sporet `draing` er startet.
+
+## 2026-12-17 10:18 PL: eierskap for draing
+- Profilen til draing: `ui_snapshot` under draing er 76 % `Session::rows_of` (radgjennomgangen 37 %, `name_rows` 28 %, kloning rundt `Memo::get` ca. 10 %) og 18 % `object::dto_with`; JSON og sammenligning ca. 5 % (årsaken i docs stemte ikke). draing får gjenbruksgrenen i `pass` og oppsettet før løkka i `compute.rs` (resten er rest2s), `name_rows` og `is_stale_point` i `names.rs`, `object.rs` og `cas/engine.rs`. vektor får tilbake `curve_points.rs` og `round_parameter` i `object_rows.rs`. PLs valg.
+
+## 2026-12-17 10:18 PL: E104 til vektor
+- rest2 fant årsaken i `cas/rows/sync.rs` (vektors fil): objektet redigeres på plass med `edit_input`. PLs valg: E104 går til vektor, så rest2 kan gå til review nå.
+
+## 2026-12-17 10:25 PL: triage av review for `rest2` (5d98945e)
+Astra: BLOCKERS, tre funn i E107 (`piecewise.rs`), alle gjenskapt av PL med gap_runner på grenen og alle galt svar som ser riktig ut, så alle rettes (PLs valg):
+- F1: `Min((x-1)^3/(x-1))` gir 1; riktig er at minimum ikke nås (hull ved x = 1 med grense 0).
+- F2: `Min(sqrt(x^2-1))` gir `fn.minUnbounded`; riktig er 0 (naturlige endepunkter ±1). `Maks(-sqrt(1-x^2))` gir `fn.extremeUnknown`; riktig er 0.
+- F3: `f(x) := 10^16 + x, x > 0`, `Min(f)` gir 10000000000000001; riktig er at minimum ikke nås (flyttallssammenfall).
+PLs egne stikkprøver ellers riktige: `Min(x^2)`, `Maks(sin(x))`, `Maks(x^3-3x)`, `Maks(e^(-x^2))`, `Maks(x e^(-x))` = 1/e, `1/x` med `x > 0`, lukket og åpent intervall, `x/(x^2+1)`, `Maks(2, 3)`, lister, `cas.foreignVariable`, `Ekstremalpunkt(f, 2)`, `cas.intervalRemoved`.
+
+## 2026-12-17 10:44 PL: kontroll av rest2 og fletting (02a67d95)
+- Kontrollen (andre modellfamilie) av 47ba63ab svarte ja, regresjon fra grenen, vanlig bruk: `f(x) := tan(x), 0 <= x <= 1`, `Min(f)` ga `fn.extremeUnknown`, mens main gir 0, fordi `cas::domain_breaks` lette etter nullpunktene til `cos(x)` på hele tallinja. PL gjenskapte det med gap_runner og rettet bare den regresjonen (46ce28db). Med begge ender på definisjonsmengden brukes nå de eksakte medlemmene av familien i intervallet (`analysis::exact_zeros`). Først prøvde PL å sende intervallet til `roots_found`, men det ga numeriske røtter og nye feil for `sqrt(x^2 - 1)` og `1/(x - 1)`, så den veien ble forkastet. Testen i `extreme_points.rs` feiler uten rettingen. Grenen er flettet uten ny kontroll.
+- Etter rettingen: `tan(x)` gir `Min` 0 og `Maks` tan(1) på [0, 1] og `fn.minUnbounded` på [1, 2]. `1/sin(x)` på [1, 2] gir 1, `sqrt(x^2-1)` på [-3, 3] gir 0 og 2√2, `1/(x-1)` på [0, 3] gir `fn.minUnbounded`, og F1 gir `fn.notAttained`. nextest for cas, geo og api: 2232 ok, og clippy er ren.
+- Fjernet fra gjenstar: E40, E98, E105, E106 og E107. Ført inn som mindre funn: E108 (ingen rett-knapp for `cas.sliderOfPoint`) og E109 (`affected` mangler en regel for `dto.rs`). `docs/ytelse.md:934` står med sin merknad, fordi den er en historisk måling.
+
+## 2026-12-17 10:44 PL: triage av review for `vektor` (ecd26b99)
+Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på grenen og på main. F3 følger av koden, og sporet skrev det selv i rapporten. Alle fire rettes (PLs valg):
+- F1 (kanttilfelle, under 20 linjer, galt svar): `PunktPå(k, 0, 0)` på `x^3 + 10^25 y^3 = 1` gir et punkt som ikke ligger på kurven. Restfeilen må kontrolleres.
+- F2 (galt svar som ser riktig ut): `PunktPå(k, 1)` på `x^4 + (y - 1/3)^2 = 1` sier at det ikke finnes noe punkt, men `(1, 1/3)` finnes. Main ga `geo.arguments`.
+- F3 (vanlig bruk): ved omdøping etter E104 blir henvisninger i CAS-rader under ikke oppdatert.
+- F4 (vanlig bruk, regresjon): `Punkt(k)` på en forskjøvet implisitt kurve blir `PunktPå(k, 0)` og feiler. Main ga et punkt.
+- V3 endrer et tidligere agentvalg (godtatt av PL): `B := Punkt((k, 1))` med én vist glider kan dras, og med to viste står det i ro. Det gir bedre UX, fordi punktet følger glideren eleven ser.

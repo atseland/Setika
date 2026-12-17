@@ -79,8 +79,8 @@ pub use command::{
     is_command, takes_function,
 };
 pub use condition::{
-    ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, all_unknowns, condition_text, display_latex,
-    display_text, has_conditions, join_solutions, solution_groups, split_condition,
+    ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
+    display_latex, display_text, has_conditions, join_solutions, solution_groups, split_condition,
 };
 pub use constraint::{computed_scope, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
@@ -350,7 +350,7 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
             let branches = cases
                 .into_iter()
                 .map(|(value, condition)| {
-                    Ok(Expr::call(condition::WHEN, vec![convert::to_expr(&value)?, condition]))
+                    Ok(Expr::call(WHEN, vec![convert::to_expr(&value)?, condition]))
                 })
                 .collect::<Result<Vec<_>>>()?;
             return Ok(Expr::List(branches));
@@ -553,6 +553,47 @@ pub fn in_domain(expr: &Expr, var: &str, at: &Expr) -> Result<bool> {
         let conditions = domain_of(expr, var)?;
         let root = solve::Root::exact(at);
         Ok(conditions.iter().all(|c| c.holds(var, &root)))
+    })
+}
+
+/// Punktene der funksjonen kan få eller miste definisjon: de reelle nullpunktene til nevnere,
+/// røtter og logaritmer, og endene av en oppgitt definisjonsmengde, eksakt og stigende. Mellom to
+/// nabopunkter er funksjonen enten definert overalt eller ingen steder. Gir `Err` når punktene
+/// ikke kan finnes eksakt og alle sammen (`tan(x)` har uendelig mange), så den som spør, ikke
+/// overser et hull eller en ende (E107). Med `range` letes det bare mellom de to endene, så
+/// `tan(x)` på `[0, 1]` har ingen punkter og `tan(x)` på `[1, 2]` bare `π/2`.
+pub fn domain_breaks(expr: &Expr, var: &str, range: Option<(f64, f64)>) -> Result<Vec<Expr>> {
+    budget::run(&[expr], || {
+        let none = Assumptions::default();
+        let mut found: Vec<(f64, Expr)> = Vec::new();
+        for c in domain_of(expr, var)? {
+            if c.proven(&none) {
+                continue;
+            }
+            let g = convert::to_expr(c.argument())?;
+            if !g.free_symbols().contains(var) {
+                return Err(CasError::CannotSolve);
+            }
+            // `tan(x)` har uendelig mange poler, men i et avgrenset intervall bare de heltallene
+            // familien `π/2 + k·π` gir der.
+            let roots = match roots_found(&g, var, None) {
+                Ok(list) => list,
+                Err(e) => range
+                    .and_then(|r| analysis::exact_zeros(c.argument(), var, r, &[]))
+                    .map(|(list, _)| list)
+                    .ok_or(e)?,
+            };
+            for root in roots {
+                if !root.exact || root.param.is_some() || !root.conditions.is_empty() {
+                    return Err(CasError::CannotSolve);
+                }
+                let x = numeric::value(&root.value).ok_or(CasError::CannotSolve)?;
+                found.push((x, convert::to_expr(&root.value)?));
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.dedup_by(|a, b| a.0.to_bits() == b.0.to_bits());
+        Ok(found.into_iter().map(|(_, e)| e).collect())
     })
 }
 

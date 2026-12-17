@@ -915,16 +915,27 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        if matches!(op, lists::Op::Max | lists::Op::Min)
-            && let [Expr::Symbol(s)] = args
+        // Oppsummeringer på en funksjon (E107): `Maks(f)` og `Min(f)` er største og minste verdi,
+        // `Maks(f, a, b)` peker på definisjonsmengden, og de andre tar ikke funksjoner.
+        let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
+        let on_values = op.summarizes()
+            && !matches!(op, lists::Op::Sum | lists::Op::Product | lists::Op::Count);
+        if on_values
+            && let [Expr::Symbol(s), rest @ ..] = args
+            && matches!(rest.len(), 0 | 2)
             && !bound.contains(s)
             && !keep.contains(s)
             && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
             && let [var] = params.as_slice()
-            && pieces.iter().all(|p| p.condition.is_some())
         {
-            let parts = self.function_pieces(s, var, keep, depth)?;
-            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+            return match (extreme, rest) {
+                (true, []) => {
+                    let parts = self.extreme_parts(s, var, &pieces, keep, depth)?;
+                    piecewise::global_value(&parts, var, op == lists::Op::Max, name)
+                }
+                (true, _) => Err(msg!("list.summaryInterval", name = name)),
+                (false, _) => Err(msg!("list.summaryFunction", name = name)),
+            };
         }
         let walked = if op == lists::Op::Zip {
             lists::zip_names(args)?;
@@ -952,6 +963,9 @@ impl Evaluator<'_> {
         } else {
             self.walk_all(args, bound, keep, depth)?
         };
+        if on_values && let Some(message) = piecewise::summary_of_expression(op, name, &walked) {
+            return message;
+        }
         lists::apply(op, name, &walked)
     }
 

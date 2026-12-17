@@ -745,3 +745,21 @@ fn a_curve_point_on_a_shared_slider_can_be_dragged() {
     assert!((value - 3.0).abs() < 0.06, "{value}");
     assert!(close(point_of(&s, &last(&s)).1, [value, value * value]));
 }
+
+/// E105: glideren til punktraden `A := Punkt(r)` gjelder bare den raden (G1). På en annen rad er
+/// `Tangentvektor(r, a)` et kall som ikke kan tegnes, og feilen peker på punktet.
+#[test]
+fn a_tangent_vector_at_another_rows_slider_points_to_the_point() {
+    let mut s = with(Plane, "r(t) := (cos(t), sin(t))");
+    put(&mut s, "A := Punkt(r)");
+    for text in ["Tangentvektor(r, a)", "v := Tangentvektor(r, a)"] {
+        let row = put(&mut s, text);
+        assert_eq!(code(&row), Some("cas.sliderOfPoint"), "{text}");
+        let fix = row.error.as_ref().and_then(|e| e.params.get("fix")).cloned();
+        assert_eq!(fix, Some(setika_expr::Param::Text("Tangentvektor(r, A)".into())), "{text}");
+    }
+    // Det punktet raden peker på, virker; og et tall `a` for alle radene også.
+    assert_eq!(code(&put(&mut s, "Tangentvektor(r, A)")), None);
+    put(&mut s, "a := 1");
+    assert_eq!(code(&put(&mut s, "Tangentvektor(r, a)")), None);
+}

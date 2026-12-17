@@ -417,6 +417,11 @@ pub struct CasRowDto {
     /// ingenting å vise, så grensesnittet skjuler øyet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub number_only: bool,
+    /// Raden er den generelle løsningen av en differensiallikning, med konstantene `C_1`, `C_2`:
+    /// den har ingen graf, så grensesnittet skjuler øyet og merknaden om manglende verdier, og
+    /// `note` ber om en startverdi.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub general_solution: bool,
     /// Navnet raden definerer for senere rader. En rad uten navn som viser et objekt med synlig
     /// navnelapp i grafikken (`(1, 2)` blir `A`), definerer også navnet, og svaret står som
     /// `A = (1, 2)` (`cas_names`).
