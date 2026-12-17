@@ -392,12 +392,13 @@ pub(super) fn may_draw(
     {
         // En funksjon av én variabel er en kurve i planet. I 3D tegnes den bare når den gir et
         // punkt i rommet (`r(t) := (t, t^2, 3t)`, en romkurve); en tallfunksjon regnes ut, men
-        // tegnes ikke (to flater, `docs/to-flater.md`).
+        // tegnes ikke (to flater, `docs/to-flater.md`). `a(t) := v'(t)` for en romkurve `v` er en
+        // romkurve når den regnes ut (E88).
         return !space
             || (!pieces.is_empty()
                 && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)))
             || graphics_source_over(above, rows, row, c)
-                .is_ok_and(|e| e.curve_function().is_some_and(|f| f.coordinates.len() == 3));
+                .is_ok_and(|e| c.curve_function_size(&e) == Some(3));
     }
     if engine::command_of(saved.mode).is_some() {
         return false;

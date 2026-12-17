@@ -441,3 +441,15 @@ fn a_point_on_a_shown_surface_is_a_point_in_space() {
     // cos α = 3/√84.
     assert!((a.radians - (3.0 / 84f64.sqrt()).acos()).abs() < 1e-9, "{}", a.radians);
 }
+
+/// E88: `a(t) := v'(t)` for en romkurve `v` er selv en romkurve og tegnes i rommet.
+#[test]
+fn the_derivative_of_a_space_curve_is_drawn_in_space() {
+    let mut s = session_on(Space);
+    put(&mut s, "v(t) := (t, t^2, t^3)");
+    assert_eq!(drawn_as(&mut s, "a(t) := v'(t)"), ObjectKind::Curve3);
+    for [x, y, z] in drawn3(&s, "a") {
+        assert!((x - 1.0).abs() < 1e-6, "({x}, {y}, {z})");
+        assert!((z - 3.0 * (y / 2.0).powi(2)).abs() < 0.05, "({x}, {y}, {z})");
+    }
+}
