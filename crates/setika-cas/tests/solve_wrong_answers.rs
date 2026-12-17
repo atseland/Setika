@@ -1,6 +1,6 @@
 //! Bølge 6, W16: svar fra `Løs` som så riktige ut, men var gale eller manglet (E33, E35).
 
-use setika_cas::{Mode, eval_command};
+use setika_cas::{Mode, clear_approximation, eval_command, was_approximated};
 use setika_expr::{Expr, parse, to_text};
 
 fn answer(input: &str) -> String {
@@ -99,4 +99,23 @@ fn requirements_in_list_summaries_are_kept() {
         to_text(&setika_cas::eval_command_written("Løs", &args, Mode::Exact, &written).unwrap()),
         "{n = 3}"
     );
+}
+
+/// E58 (2): en ulikhet med grenser funnet ved søk er en tilnærming og merkes slik (vises med «≈»),
+/// mens eksakte grenser ikke merkes.
+#[test]
+fn searched_inequality_bounds_are_approximations() {
+    let approximated = |input: &str| {
+        clear_approximation();
+        let out = answer(input);
+        (out, was_approximated())
+    };
+    for input in ["Løs(e^x > x^2)", "Løs(e^x >= x + 2)", "Løs(x^3 - 3x + 1 > 0)"] {
+        let (out, flag) = approximated(input);
+        assert!(flag, "{input} gir {out} uten merket for tilnærming");
+    }
+    for input in ["Løs(x^2 < 2)", "Løs(x > 3/2)"] {
+        let (out, flag) = approximated(input);
+        assert!(!flag, "{input} gir {out} med merket for tilnærming");
+    }
 }
