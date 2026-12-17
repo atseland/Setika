@@ -26,7 +26,6 @@ rettingen er sjekket der brukeren så feilen.
 
 | Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
 |---|---|---|---|
-| T1 | «Jeg liker ikke fargepaletten i mørk modus. Den er anstrengende å se på.» Skal rettes med en gang. | Appen, mørkt tema (`ui/src/design/tokens.css`) | Rettet 2026-12-17: brukeren valgte O3 «Varm kull». Kurvefargene 3 til 6 i `ui/src/styles.css` er dempet tilsvarende (agentens valg). Sett i skjermbilder fra den ekte appen. Venter på brukerens dom i bruk. |
 | T2 | Forslagsmenyen i CAS-inntastingen (kommandoer som `Toppunkt(`) er «for voldsom visuelt». Brukerens forslag: vis bare kommandoen på én linje, med en liten info-knapp som henter fram dokumentasjonen. Noteres, ikke rettet ennå. | Appen, CAS-inntasting (forslagsmenyen) | Åpen. |
 | T3 | Når en CAS-rad finner et punkt på grafen (eksempel: `Toppunkt(f)` ≈ {(0.552, 0.038)}), skal punktet vises i grafikken automatisk. Nå står raden skjult (øyet er overstreket). | Appen, CAS-rad og 2D-grafikk | Åpen. |
 | T4 | Merknaden under numeriske svar («Funnet ved numerisk søk, som kan overse punkter. Det kan finnes flere; sjekk med grafen.») kortes ned til «Numerisk løsning». | Appen, CAS-rad (merknad under svaret) | Åpen. Brukerens valg M4 (2026-12-17): forklaringstekstene under CAS-svaret fjernes; da er spørsmålet om merknaden forsvinner helt eller blir merket fra T6. |
