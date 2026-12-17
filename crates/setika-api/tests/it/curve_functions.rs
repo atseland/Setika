@@ -378,3 +378,22 @@ fn punkt_without_a_vector_says_what_it_needs() {
         assert!(code(&row).is_none(), "{row:?}");
     }
 }
+
+/// E88: den deriverte av en kurvefunksjon er selv en kurve og tegnes. Er den konstant (en rett
+/// linje), er kurven ett punkt og tegnes som en prikk (to like punkter).
+#[test]
+fn the_derivative_of_a_curve_function_is_drawn() {
+    let mut s = session_on(Plane);
+    put(&mut s, "v(t) := (t, t^2)");
+    assert_eq!(drawn_as(&mut s, "a(t) := v'(t)"), ObjectKind::Curve);
+    let points = drawn(&s, "a");
+    assert!(points.iter().all(|p| (p[0] - 1.0).abs() < 1e-9), "{points:?}");
+    assert!(points.len() > 2, "{points:?}");
+
+    for line in ["w(t) := (t, 2t)", "w(t) := [t, 2t]"] {
+        let mut s = session_on(Plane);
+        put(&mut s, line);
+        assert_eq!(drawn_as(&mut s, "b(t) := w'(t)"), ObjectKind::Curve, "{line}");
+        assert_eq!(drawn(&s, "b"), vec![[1.0, 2.0], [1.0, 2.0]], "{line}");
+    }
+}

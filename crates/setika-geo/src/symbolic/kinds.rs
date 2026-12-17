@@ -9,6 +9,15 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
         return kind;
     }
     match expr {
+        // `a(t) := v'(t)` for en kurvefunksjon `v` er selv en kurve (E88).
+        Expr::Assign { params: Some(p), .. }
+            if p.len() == 1
+                && evaluate(expr, &StateLookup(state)).is_ok_and(|r| {
+                    r.curve_function().is_some_and(|f| f.coordinates.len() == 2)
+                }) =>
+        {
+            ObjectKind::Curve
+        }
         Expr::Assign { params: Some(_), .. } => ObjectKind::Function,
         Expr::List(_) => ObjectKind::List,
         Expr::Tuple(v) if v.len() == 2 => ObjectKind::Point,

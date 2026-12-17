@@ -63,10 +63,21 @@ fn sampled_curves(
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::plane_curve(expr)
             .map_or_else(Vec::new, |c| {
+                let constant = [c.x, c.y].iter().all(|e| !e.free_symbols().contains(c.param));
+                if constant {
+                    return point_curve(c.x, c.y, env);
+                }
                 sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
             }),
         _ => Vec::new(),
     }
+}
+
+/// En kurve som ikke avhenger av parameteren (`a(t) := v'(t)` for en rett linje), er ett punkt.
+/// Den tegnes som en polylinje med to like punkter, som tegneren viser som en prikk (E88).
+fn point_curve(x: &Expr, y: &Expr, env: &GeoEnv<'_>) -> Vec<Vec<(f64, f64)>> {
+    let p = (eval_f64(x, env).unwrap_or(f64::NAN), eval_f64(y, env).unwrap_or(f64::NAN));
+    if p.0.is_finite() && p.1.is_finite() { vec![vec![p, p]] } else { Vec::new() }
 }
 
 /// Hver bit tegnes for seg på sitt eget intervall, så det ikke blir en strek over et sprang eller
