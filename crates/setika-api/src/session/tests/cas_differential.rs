@@ -339,3 +339,13 @@ fn reused_rows_match_a_full_evaluation() {
     assert!(tally.moved > 0, "{tally:?}");
     assert!(tally.answered * 2 > tally.rows, "{tally:?}");
 }
+
+/// Frø som har funnet feil i gjenbruken. 1232: en sletting gjør at ingen rad viser `k` lenger,
+/// og radene som leser `k`, får det fra figuren (E10).
+#[test]
+fn seeds_that_found_errors_still_match() {
+    let mut tally = Tally::default();
+    for seed in [1232] {
+        run(seed, 25, &mut tally);
+    }
+}
