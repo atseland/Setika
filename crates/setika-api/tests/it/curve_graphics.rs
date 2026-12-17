@@ -688,3 +688,30 @@ fn a_point_on_an_implicit_curve_in_cas_follows_the_curve() {
     assert!(last.starts_with("B := PunktPå(c, "), "{last}");
     assert!(folium(at(&s, "B")).abs() < 1e-9);
 }
+
+/// E88: grenser eleven setter selv på glideren til et kurvepunkt, står når kurven får en ny
+/// definisjonsmengde de fortsatt ligger innenfor, og snevres inn når den nye er smalere.
+#[test]
+fn the_students_own_slider_range_survives_a_changed_domain() {
+    let mut s = with(Plane, "r(t) := [t, t^2], 0 <= t <= 3");
+    put(&mut s, "A := Punkt(r)");
+    let slider = last(&s).row_sliders[0].id;
+    let patch = setika_api::ObjectPatch {
+        slider_min: Some(1.0),
+        slider_max: Some(2.0),
+        ..Default::default()
+    };
+    s.update_objects(&[slider], &patch);
+    let range = |s: &Session| {
+        let slider = last(s).row_sliders[0].slider;
+        (slider.min, slider.max)
+    };
+    assert_eq!(range(&s), (1.0, 2.0));
+    s.cas_eval(1, "r(t) := [t, t^2], 0 <= t <= 4", CasMode::Exact);
+    assert_eq!(range(&s), (1.0, 2.0));
+    s.cas_eval(1, "r(t) := [t, t^2], 0 <= t <= 1.5", CasMode::Exact);
+    assert_eq!(range(&s), (1.0, 1.5));
+    // Ligger den nye helt utenfor, får glideren kurvens grenser.
+    s.cas_eval(1, "r(t) := [t, t^2], 5 <= t <= 8", CasMode::Exact);
+    assert_eq!(range(&s), (5.0, 8.0));
+}

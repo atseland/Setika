@@ -167,8 +167,9 @@ pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, Sl
 }
 
 /// Gi gliderne de nye grensene der kurven gir andre enn i `before`, og hold verdien innenfor.
-/// Ellers står grensene slik eleven har satt dem. En radglider som ikke lenger setter et punkt på
-/// en kurve, mister merket, så punktet ikke kan dras med den.
+/// Grenser eleven har satt selv, står så langt de ligger i kurvens nye grenser, og snevres inn
+/// ellers; ligger de helt utenfor, får glideren kurvens (E88). En radglider som ikke lenger setter
+/// et punkt på en kurve, mister merket, så punktet ikke kan dras med den.
 pub(crate) fn follow_ranges(
     c: &mut Construction,
     rows: &[Row],
@@ -176,9 +177,19 @@ pub(crate) fn follow_ranges(
 ) -> Result<(), GeoError> {
     let now = slider_ranges(rows, c);
     for &(id, spec) in &now {
-        if !before.contains(&(id, spec)) {
-            c.set_slider_range(id, spec)?;
+        if before.contains(&(id, spec)) {
+            continue;
         }
+        let was = before.iter().find(|(b, _)| *b == id).map(|(_, spec)| spec);
+        let current = c.get(id).and_then(|o| o.slider);
+        let own = current.filter(|s| was.is_some_and(|w| (w.min, w.max) != (s.min, s.max)));
+        let spec = match own {
+            Some(own) if own.min.max(spec.min) < own.max.min(spec.max) => {
+                SliderSpec { min: own.min.max(spec.min), max: own.max.min(spec.max), ..own }
+            }
+            _ => spec,
+        };
+        c.set_slider_range(id, spec)?;
     }
     for id in rows.iter().flat_map(|r| &r.sliders).map(|s| s.id) {
         if now.iter().any(|(curve, _)| *curve == id) {
