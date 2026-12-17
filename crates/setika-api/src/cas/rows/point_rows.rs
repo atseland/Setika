@@ -60,7 +60,8 @@ impl PointRow {
         };
         let written = setika_expr::parse(&row.input).ok()?;
         let named = matches!(written, Expr::Assign { .. } | Expr::Equation { .. });
-        let equals = matches!(written, Expr::Equation { .. });
+        // `P = …` og `P := …` tolkes likt; bare teksten viser tegnet.
+        let equals = named && row.input.find('=').is_some_and(|at| !row.input[..at].ends_with(':'));
         let value = match value_of(&written, &object.name) {
             Some(value) => value,
             None if !named => &written,

@@ -1,0 +1,113 @@
+//! E114 i CAS-radene: et punkt på en sirkel som dras eller settes med verktøyet i gradmodus, får
+//! parameteren skrevet med `°` og avrundet i grader, så et bytte av vinkelenhet ikke flytter det.
+//! Et tall uten enhet følger enheten, slik `sin(30)` gjør. E115: raden beholder `=`.
+
+use crate::common::{eval, inputs};
+use setika_api::{CasMode, CasResult, Session, ToolClick, ToolStatus};
+use setika_doc::AngleUnit;
+
+fn session(unit: AngleUnit) -> Session {
+    let mut s = crate::common::ten_digits();
+    set_unit(&mut s, unit);
+    s
+}
+
+fn set_unit(s: &mut Session, unit: AngleUnit) {
+    let mut settings = s.settings();
+    settings.angle_unit = unit;
+    s.set_settings(settings);
+}
+
+fn at(s: &Session, name: &str) -> (f64, f64) {
+    let object = s.construction().objects().find(|o| o.name == name).expect(name);
+    let p = object.value.as_point().expect(name);
+    (p.x, p.y)
+}
+
+fn near(p: (f64, f64), q: (f64, f64)) {
+    assert!((p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9, "{p:?} != {q:?}");
+}
+
+fn polar(r: f64, radians: f64) -> (f64, f64) {
+    (r * radians.cos(), r * radians.sin())
+}
+
+fn drag(s: &mut Session, name: &str, (x, y): (f64, f64)) {
+    let id = s.construction().find(name).unwrap().0;
+    assert!(s.move_point(id, x, y, 0.01, None), "{name}");
+}
+
+/// Draing i gradmodus skriver vinkelen med `°`, avrundet i grader, og raden beholder `=`. En
+/// skrevet rad uten enhet står som eleven skrev den når et annet punkt dras.
+#[test]
+fn a_dragged_point_on_a_circle_writes_degrees() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["c = Sirkel((0, 0), 2)", "A = PunktPå(c, 30)", "B = PunktPå(c, 30)"] {
+        eval(&mut s, text);
+    }
+    drag(&mut s, "B", polar(2.0, 61.2345f64.to_radians()));
+    let rows = inputs(&s);
+    assert_eq!(rows[1], "A = PunktPå(c, 30)");
+    let written = rows[2].strip_prefix("B = PunktPå(c, ").and_then(|r| r.strip_suffix("°)"));
+    let degrees: f64 = written.and_then(|d| d.parse().ok()).unwrap_or_else(|| panic!("{rows:?}"));
+    assert!((degrees - 61.2345).abs() < 1.0, "{rows:?}");
+    assert!(written.unwrap().split('.').nth(1).is_none_or(|d| d.len() <= 2), "{rows:?}");
+    // Raden står for det punktet viser: en ny økt med radene gir samme punkt.
+    let mut fresh = session(AngleUnit::Degrees);
+    for text in &rows {
+        eval(&mut fresh, text);
+    }
+    near(at(&fresh, "B"), at(&s, "B"));
+    near(at(&fresh, "A"), polar(2.0, 30f64.to_radians()));
+}
+
+/// Et punkt på en sirkel fra verktøyet i gradmodus står med `°` og leses likt igjen.
+#[test]
+fn the_point_tool_on_a_circle_writes_degrees() {
+    let mut s = session(AngleUnit::Degrees);
+    eval(&mut s, "c = Sirkel((0, 0), 4)");
+    let click = ToolClick {
+        tool: "pointOnObject".into(),
+        view: "graphics".into(),
+        x: 4.0 * 0.6,
+        y: 4.0 * 0.8 + 0.013,
+        units_per_px: 0.02,
+        object: None,
+        x_range: None,
+    };
+    assert_eq!(s.tool_click(&click).status, ToolStatus::Created);
+    let row = inputs(&s)[1].clone();
+    assert_eq!(row, "A := PunktPå(c, 53.2°)");
+    let place = at(&s, "A");
+    assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));
+    near(at(&s, "A"), place);
+}
+
+/// Et bytte av vinkelenhet: et tall uten enhet følger enheten, et dratt punkt med `°` står.
+#[test]
+fn a_switch_of_angle_unit_moves_only_bare_numbers() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["c = Sirkel((0, 0), 2)", "A = PunktPå(c, 30)", "B = PunktPå(c, 30)"] {
+        eval(&mut s, text);
+    }
+    drag(&mut s, "B", polar(2.0, 120f64.to_radians()));
+    assert_eq!(inputs(&s)[2], "B = PunktPå(c, 120°)");
+    let dragged = at(&s, "B");
+    set_unit(&mut s, AngleUnit::Radians);
+    near(at(&s, "A"), polar(2.0, 30.0));
+    near(at(&s, "B"), dragged);
+    set_unit(&mut s, AngleUnit::Degrees);
+    near(at(&s, "A"), polar(2.0, 30f64.to_radians()));
+    near(at(&s, "B"), dragged);
+}
+
+/// E115: et punkt skrevet med `=` beholder `=` når det dras.
+#[test]
+fn a_dragged_free_point_keeps_its_equals_sign() {
+    let mut s = Session::new();
+    eval(&mut s, "R = (5, 5)");
+    eval(&mut s, "S := (1, 1)");
+    drag(&mut s, "R", (6.0, 6.0));
+    drag(&mut s, "S", (2.0, 2.0));
+    assert_eq!(inputs(&s), ["R = (6, 6)", "S := (2, 2)"]);
+}
