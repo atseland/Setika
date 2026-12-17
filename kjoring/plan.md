@@ -37,8 +37,9 @@ Nye feilkoder: `fil` og `ui` legger bare til nøkler med eget prefiks.
 
 | Spor | Delpunkter |
 |---|---|
-| `ytelse` | E10 |
-| `vektor` | E88 og E61 (6), E21 (2) punkt på implisitt kurve, og rester fra bølge 1 og 2 (blant annet E34 rest og E91) |
+| `ytelse` | E10. Eier `setika-api/src/cas/rows/` utenom `figure_answer.rs`, `cas/engine.rs`, `cas/mod.rs`, `session/`, `setika-geo/src/sheet.rs` og `construction/`, `examples/bench_*`, `docs/ytelse.md`. Startet midt i bølge 2. |
+| `cas3` | E20a, E20b, E61 (10), E63 (4), E93, E94, E58 (6), E40 (9). Eier `setika-cas/` med `LIMITATIONS.md`, `setika-expr/` med `commands.rs`, `setika-num/`, `setika-api/src/cas/{names,points,sequences}.rs`, `cas/rows/figure_answer.rs`, `result.rs`, DTO-ene, `ui/src/generated/`, feilkodene og `docs/inntasting.md`. Startet midt i bølge 2 (PLs valg). |
+| `vektor` | E88 og E61 (6), E21 (2) punkt på implisitt kurve, E34 rest, E91 og E62 (1). Starter når `ui` er flettet (rører `ui/src/space/` og `setika-sheet/`). |
 | PL | B5 (Windows-VM, 100/125/150 %, filvelgeren, E26 (4) «endret på disk» og sikkerhetskopier, E38 (4) NSIS på norsk), sluttserien (punkt 5) |
 
 Fordelingen i bølge 2 og 3 justeres etter bølge 1. Starter et spor i bølge 2 før hele bølge 1 er flettet,

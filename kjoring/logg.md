@@ -226,3 +226,12 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   den virker bare når antiderivert finnes (`1/(1 + x^2)` gir π/2), mens integralene som gir denne feilen (`1/(1 + x^4)`) gir
   `cas.cannotIntegrate` også med variabel grense. Rådet er derfor: sjekk om integralet konvergerer, for eksempel ved å sammenligne
   med et kjent integral. `cas.noClosedForm` beholder «tall som øvre grense» (endelig sum).
+- **05:46 PL:** `ui` levert (6dd597c7). Astra-review i to deler (første del dekket bare lagring og gjenoppretting og sa selv at den
+  ikke var fullstendig). Til retting: A1 «Bekreft at filen ble lagret» etter mislykket skriving (datatap), A2 avbrutt «Lagre som»
+  åpner velgeren på nytt (PL sjekket i koden), A3 E26 (1) bare rettet via «Forkast», B1 `axes_from` følger ikke omdøping,
+  B2 Python-konsollen tømmes ved omdøping under `input()`, B3 mellomnivået i verktøylinja uten Analyse-meny, B4 linjediagram med
+  flere serier, B5 ensidig definisjonsmengde i lineær inntasting, B6/B7 `e2e:dev`-harnessen (lukking, faner). Utelatt mot briefen,
+  tilbake i runden: S11 i 3D, innstillinger og åpne/lagre (U1) og E40 (9) (U2). Sporet kjørte bare et utvalg av de 52 berørte
+  e2e-filene; rettingsrunden kjører alle. Ny E95: `sheet.test` i webmodus.
+- **05:48 PL:** stedfortrederen sa ja til å pushe `main` midt i bølge 2, med G3 som sjekk og uten `--no-verify`. Begrunnelse: `main` har bare flettede og kontrollerte grener. Grunnen er at `rydd-worktrees.sh` bare frigjør worktrees der grenen ligger i `origin/main`. Etter push frigjøres `fil` og `cas2`, og bølge 3 starter med `ytelse` (E10) og `cas3`. `cas3` tar E20a, E20b, E61 (10), E63 (4), E93, E94, E58 (6) og E40 (9), og rører ingen filer `ui` retter (PLs valg). `vektor` venter til `ui` er flettet, fordi E91 er i `ui/src/space/`, som `ui` eier.
+- **05:59 PL:** to smale unntak fra eierlistene (PLs valg). `ui` (B4) gjør `axes_from` om til `Vec<String>` og tar med de tre linjene dette endrer i `generated/dto.ts`, som `cas3` eier. Fila lages på nytt med `UPDATE_TS` ved fletting, og formatet er fortsatt 3.12. `cas3` (E20a/E20b) gjør til sammen ca. 9 linjer i to filer `ytelse` eier: `caveat` i `Remembered` i `cas/engine.rs`, og valg av merknad i `cas/rows/run.rs`. Endringene ligger i én egen commit, og `ytelse` er orientert. Den som fletter sist, løser konflikten.
