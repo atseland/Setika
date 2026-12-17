@@ -146,3 +146,13 @@ fn a_stretch_with_bounds_is_the_answer() {
         ("Løs(abs(x - 3) + abs(x + 1) = 4, 0 <= x <= 5)", "{0 <= x and x <= 3}"),
     ]);
 }
+
+/// E33: en periodisk familie der bare annenhvert medlem er i definisjonsmengden, gir de som er det.
+#[test]
+fn families_with_excluded_members_keep_the_rest() {
+    table(&[
+        ("Løs(cos(x)/(1 + sin(x)) = 0)", "{Når(x = 2*π*k + π/2, Heltall(k))}"),
+        ("Løs(sin(x)/(1 - cos(x)) = 0)", "{Når(x = 2*π*k + π, Heltall(k))}"),
+        ("Løs(sin(x)/(1 + cos(x)) = 0)", "{Når(x = 2*π*k, Heltall(k))}"),
+    ]);
+}
