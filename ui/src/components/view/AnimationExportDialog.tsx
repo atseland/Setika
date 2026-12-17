@@ -177,7 +177,7 @@ function ExportDialog(props: { onClose: () => void }) {
       : t("animation.locus", { name: o.name, driver: o.driver });
 
   return (
-    <Dialog title={t("animation.title")} onCancel={props.onClose}>
+    <Dialog title={t("animation.title")} onCancel={props.onClose} closable>
       <form class="wide-form" onSubmit={start}>
         <Show when={found()?.length === 0}>
           <p class="hint">{t("animation.none")}</p>

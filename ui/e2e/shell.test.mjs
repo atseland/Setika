@@ -88,7 +88,7 @@ describe("skallet", () => {
     assert.equal(await value("Fokus tapt$"), "1");
     assert.equal(await value("Forsøk på å lukke"), "1");
     assert.equal(await value("Filvelger framme"), "1");
-    await summary.getByRole("button", { name: "Lukk" }).click();
+    await summary.getByRole("button", { name: "Lukk", exact: true }).click();
     await t.until(async () => !(await t.rpc("exam_status")).logPending, "at loggen er sett");
 
     await t.reload();

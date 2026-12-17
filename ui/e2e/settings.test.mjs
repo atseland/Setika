@@ -645,7 +645,7 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     );
     assert.match(log, /Fokus tapt: 1/);
     assert.match(log, /Stoppede innlimninger: 1/);
-    await done.getByRole("button", { name: "Lukk" }).click();
+    await done.getByRole("button", { name: "Lukk", exact: true }).click();
     await t.closed(done);
 
     // Alt som ble hentet under eksamen, kom fra appen selv.

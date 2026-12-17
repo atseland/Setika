@@ -178,7 +178,7 @@ describe("Kjeglesnitt og 3D", () => {
     const clear = await inspect(await t.written("klar.png", save));
     assert.equal(clear.corner, 0);
     assert.ok(clear.inked > 0.05, `${clear.inked}`);
-    await box.getByRole("button", { name: "Lukk" }).click();
+    await box.getByRole("button", { name: "Lukk", exact: true }).click();
 
     await t.menu("Skriv ut …");
     const print = t.page.getByRole("dialog", { name: "Utskrift" });
