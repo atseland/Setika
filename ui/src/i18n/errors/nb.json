@@ -103,6 +103,7 @@
   "error.cas.boundUndecided": "Klarer ikke å avgjøre om løsningene oppfyller grensene. Løs likningen for seg og sjekk grensene selv.",
   "error.cas.trigInequality": "Trigonometriske ulikheter løses på et intervall, f.eks. Løs(sin(x) > 1/2, x, 0, 2π).",
   "error.cas.inequalityUnknowns": "Ulikheter med flere ukjente støttes ikke.",
+  "error.cas.inequalityParameterSign": "Retningen på ulikheten avhenger av fortegnet til {coefficient}. Skriv fortegnet etter ulikheten, for eksempel Løs(ulikhet, a > 0; {var}).",
   "error.cas.inequalityComplex": "Ulikheter med komplekse tall gir ikke mening.",
   "error.cas.inequalitySteps": "Ulikheter med avrunding, fortegn eller rest støttes ikke ennå.",
   "error.cas.expectedInequality": "Forventet en ulikhet.",

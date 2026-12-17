@@ -103,6 +103,7 @@
   "error.cas.boundUndecided": "Cannot decide whether the solutions satisfy the bounds. Solve the equation on its own and check the bounds yourself.",
   "error.cas.trigInequality": "Trigonometric inequalities are solved on an interval, e.g. Solve(sin(x) > 1/2, x, 0, 2π).",
   "error.cas.inequalityUnknowns": "Inequalities with several unknowns are not supported.",
+  "error.cas.inequalityParameterSign": "The direction of the inequality depends on the sign of {coefficient}. Write the sign after the inequality, for example Løs(inequality, a > 0; {var}).",
   "error.cas.inequalityComplex": "Inequalities with complex numbers do not make sense.",
   "error.cas.inequalitySteps": "Inequalities with rounding, sign or remainder are not supported yet.",
   "error.cas.expectedInequality": "Expected an inequality.",

@@ -119,3 +119,21 @@ fn searched_inequality_bounds_are_approximations() {
         assert!(!flag, "{input} gir {out} med merket for tilnærming");
     }
 }
+
+/// E58 (5): lineære ulikheter med parameter. Fortegnet fra antakelsen avgjør retningen; uten
+/// antakelse og med én parameter drøftes tilfellene.
+#[test]
+fn linear_inequalities_with_a_parameter() {
+    table(&[
+        ("Løs(a x > 1, a > 0; x)", "{x > 1/a}"),
+        ("Løs(a x > 1, a < 0; x)", "{x < 1/a}"),
+        ("Løs(1 < a x, a > 0; x)", "{x > 1/a}"),
+        ("Løs(a x + b > 0, a > 0; x)", "{x > -b/a}"),
+        ("Løs(x/a > 1, a > 0; x)", "{x > a}"),
+        ("Løs(2x + k >= 3; x)", "{x >= 3/2 - k/2}"),
+        ("Løs(a x > 1; x)", "{Når(x > 1/a, a > 0), Når(x < 1/a, a < 0)}"),
+        ("Løs(a x <= a; x)", "{Når(x <= 1, a > 0), Når(x >= 1, a < 0), Når(Alle(x), a = 0)}"),
+        ("Løs((a - 1) x > 2; x)", "{Når(x > 2/(a - 1), a > 1), Når(x < 2/(a - 1), a < 1)}"),
+        ("Løs(a x + b > 0; x)", "cas.inequalityParameterSign"),
+    ]);
+}

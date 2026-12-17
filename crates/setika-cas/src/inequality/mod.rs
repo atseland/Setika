@@ -1,5 +1,6 @@
 //! Ulikheter i én variabel, løst med fortegnsskjema og vindusfront.
 
+mod parametric;
 mod pieces;
 mod sign_chart;
 mod window;
@@ -110,6 +111,9 @@ fn put(e: &Expr, fixed: &[(String, Expr)]) -> Expr {
 }
 
 fn solved(expr: &Expr, var: &str, assumptions: &Assumptions) -> Result<Vec<Solution>> {
+    if let Some(solutions) = parametric::linear(expr, var, assumptions)? {
+        return Ok(solutions);
+    }
     if let Some(solutions) = equation_with_bounds(expr, var, assumptions)? {
         return Ok(solutions);
     }
