@@ -70,5 +70,12 @@ E88 (alt under «Ikke rettet» og kanttilfellene), E21 (2) punkt på implisitt k
 - E96: observere alle elementene uten signatur: prøveformene lager nye elementer, og den første observasjonen av dem utløste ny måling, så linja målte i ring (knappene ble hele tiden byttet ut).
 - Eksakt likning med rot alltid først: motoren gir opp (300 ms) på generelle tilfeller (fem punkter med rot mot `x^2 - 1`), og da manglet alle punkter uten utsnitt. Nå prøves den bare når flyttallene ikke fant noe.
 
+## Rettingsrunde (PL 2026-12-17, Astra F1–F4), commit `47c1d181`
+- F1 `graph/implicit.rs` `point_near`: Newton-punktet godtas bare når `F` er null eller skifter fortegn innen 10⁻⁹ (`on_curve`); ellers søkes nærmeste null langs gradienten og aksene fra ankeret (`nearest_zero`, halvering). Gjelder `PunktPå(k, x, y)`, round_parameter og draing. Test `implicit_points::a_point_on_a_steep_implicit_curve_lies_on_it` (feilet før: y = 10⁻¹³).
+- F2 `point_at_x`: finner også berøringspunkter (minimum av |F| der den sentrale differansen skifter fortegn, godtatt når F er null i flyttall). `geo.implicitNoPointAtX` sier nå «Fant ikke …» (nb/nn/en), ikke at kurven mangler punktet. Test `implicit_points::a_touch_point_on_an_implicit_curve_is_found_at_x` (feilet før).
+- F3 `sync.rs`: omdøpingen fra E104 går gjennom `rename_rows`, så `B := f` blir `B := A`; raden selv står uten navn. Test `space_shapes::rows_using_a_renamed_line_follow_the_new_name` (begge veier, angre og gjør om; feilet før).
+- F4 `curve_points.rs` `path_point`: `Punkt(k)` på en implisitt kurve får et anker på kurven, `PunktPå(k, x, y)` (to desimaler når det holder; `Construction::point_on_implicit`, `is_implicit_curve` i `construction/drag.rs`). Finnes ikke noe punkt, står raden som skrevet. `PunktPå(k, x)` beholder x-kravet. Test `curve_graphics::punkt_on_a_path_is_a_point_on_it` utvidet med `(x - 3)^4 + y^4 = 1`.
+- Radteksten følger ikke draing av et `PunktPå`-punkt: fantes på main (sirkel, `session/` urørt på grenen). [kode]
+
 ## Neste
-Alle delpunkter i E88, E61 (6) og E104 er committet (siste `cab1513b`). Flett inn main, kjør sluttkontrollene, `cargo clean`, og meld PL at grenen er klar for review.
+Rettingsrunden er committet og main (rest2) flettet inn. Flett inn main, kjør sluttkontrollene, `cargo clean`, og meld PL at grenen er klar for review.
