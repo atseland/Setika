@@ -437,3 +437,7 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Kontrollen (andre modellfamilie) svarte nei. Den kjørte ikke nextest på grunn av sandkassen, så den bygger på kodegjennomgang alene.
 - Etter flettingen på main: contract uten diff, nextest workspace 2729 ok.
 - E10 står videre med tegnelista som rest, etter stedfortrederens beslutning. E116 (`a11y_speech`) er ført i gjenstar.
+
+## 2026-12-17 12:06 PL: draing del 2 startet
+- Briefen: trinnvis tegneliste, med mål under ca. 50 ms per steg i `e2e:ytelse` i den store fila. Vernet er en differensialtest der trinnvis er lik full. I tillegg skal E116 sjekkes for blokkering av UI-tråden. Rammen er ca. 2 timer.
+- Sluttserien kjøres på én commit, etter at del 2 er flettet eller rammen er ute (PLs valg).
