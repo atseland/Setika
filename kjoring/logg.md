@@ -480,3 +480,26 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Endringene i `motion.rs`, `locus.rs` (én linje hver, med test), `tests/it/main.rs` og `cas_rows_golden.json` er godkjent i ettertid. Draing kan få en konflikt i fasiten og løser den med `UPDATE_GOLDEN=1`.
 - En rad uten navn (`PunktPå(c, 30)`) leses ikke på nytt ved modusbytte. Rettingen trenger koblingen rad → objekt i api-laget, som draing eier. PLs valg: den rettes ikke i grader og føres i gjenstar, med mindre den kan gjøres med under 20 linjer i grader sine filer.
 - E115 gjelder alle frie punkter og glidere: draing beholder `=` eller `:=` slik eleven skrev det. PLs valg er å godta det, fordi draing før endret betydningen av raden (`=` → `:=` gjør glideren global etter B33). Kravene er en test av at betydningen ikke endres, og at regelen skrives i `en-flate.md`, som grader nå eier.
+
+## 2026-12-17 12:40 PL: review av grader (c09d2aa2) og triage
+- Sporet melder grønt:
+  - nextest geo og api: 1924 ok
+  - affected e2e: 98 ok
+  - smoke: 11 ok
+  - e2e:app: 45 ok
+- PLs stikkprøver med gap_runner på grenen:
+  - Sirkel, `PunktPå(c, 30)` i gradmodus: (1,732, 1).
+  - `30°` i radianmodus: riktig.
+  - Linje og graf: uendret mot main.
+  - Ellipse, `PunktPå(el, 90)` i gradmodus: toppunktet, mot et feil punkt på main.
+  - `PunktIAvstand(P, 2, 90)`: (1, 3).
+  - `π/2` i gradmodus blir 1,57°, slik `sin(π/2)` gjør.
+- Astra: BLOCKERS (statisk gjennomgang), tre funn. Alle gir galt svar som ser riktig ut, og alle er regresjoner fra grenen:
+  - R1 (vanlig bruk): en kurve skrevet rett inn mister `°` ved modusbytte.
+  - R2 (kanttilfelle): en nøstet `PunktPå` følger ikke modus.
+  - R3 (kanttilfelle): en avvist redefinisjon flytter A ved modusbytte.
+- PL: alle tre rettes. Kanttilfellene tas fordi de gir galt svar og rettingen trolig er liten. Rettingsrunden er sendt til grader.
+
+## 2026-12-17 12:41 Stedfortrederen: draing og verktøyet skriver alltid med enhet (R4)
+- Stedfortrederens avgjørelse: draing og verktøyet skriver alltid vinkelen med eksplisitt enhet. Det er radianenheten i radianmodus hvis parseren har en, ellers `°` i begge moduser. Ingen ny enhet innføres.
+- Det tas i grader-rettingsrunden som R4 og skal stå i `en-flate.md` som stedfortrederens forslag.
