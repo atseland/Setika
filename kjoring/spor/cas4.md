@@ -27,8 +27,14 @@ Gren `t3/fix-cas-search-results`, worktree `t3-d7a2d8bf-…`. Brief fra PL: E62 
   nå bare `f: x = 1`. Utelatt: dras punktet etterpå inn på sirkelen, står to like linjer (`geom.rs`, ikke min fil).
   `cargo nextest run -p setika-geo` 454 ok.
 
+- E100: `setika-api/src/cas/names.rs`. Årsak [kode]: følgeobjektene på raden (`f`, `g` fra `Tangent(A, c)`) får linjene fra
+  `object::dto`, som er flyttall, og `result::decimal` gir alltid «gir» for likninger. Nå: (1) en linje som ligger på en av
+  likningene i radens eksakte svar (én likning, liste eller `a ∨ b`; `answer_equations`/`exact_line`), står eksakt først
+  (`exact_first`, samme mønster som punktene); (2) en desimallikning som ikke er vist eksakt, står med ≈ (`object_lines`).
+  Test: `missing_commands::named_tangents_from_the_figure_are_exact` (feilet før). `cargo nextest run -p setika-api` 1385 ok.
+
 ## Pågår
-- E100 (`names.rs`).
+- E61 (12).
 
 ## Forkastet
 - E99 i `scan_points` (støysjekk: et nullpunkt der begge ender er avrundingsstøy godtas bare med klart fortegn lenger ute;

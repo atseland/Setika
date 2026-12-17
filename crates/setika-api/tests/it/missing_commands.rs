@@ -348,3 +348,37 @@ fn tangents_through_a_point_off_the_graph() {
         (&["Tangent((1, 1), x^2)"], "f: y = 2*x - 1"),
     ]);
 }
+
+/// Alle svarlinjene i siste rad: tegnet (`gir`, `≈`, `=`) og teksten.
+fn result_lines(rows: &[&str]) -> Vec<String> {
+    let mut session = crate::common::ten_digits();
+    let mut last = Vec::new();
+    for (i, text) in rows.iter().enumerate() {
+        let setika_api::CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact)
+        else {
+            panic!("{text}: kunne ikke leses")
+        };
+        last = row.result.iter().map(|l| format!("{:?} {}", l.sign, l.value.text)).collect();
+    }
+    last
+}
+
+/// E100: tangentene figuren lager fra et punkt til en sirkel, står eksakt på raden, som svaret
+/// motoren ga. Et tall regnet med flyttall står aldri med «gir».
+#[test]
+fn named_tangents_from_the_figure_are_exact() {
+    let lines = result_lines(&["A := (2, 0)", "c := Sirkel((0, 0), 1)", "Tangent(A, c)"]);
+    assert_eq!(
+        lines[..3],
+        [
+            "Gives y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
+            "Gives f: y = 2*sqrt(3)/3 - sqrt(3)*x/3",
+            "Approx f: y = -0.5773502692x + 1.154700538",
+        ],
+        "{lines:?}"
+    );
+    assert!(lines.iter().all(|l| !(l.starts_with("Gives") && l.contains('.'))), "{lines:?}");
+    let lines = result_lines(&["Tangent((5, 5), Sirkel((0, 0), 5))"]);
+    assert!(lines.iter().any(|l| l == "Gives f: y = 5" || l == "Gives g: y = 5"), "{lines:?}");
+    assert!(lines.iter().all(|l| !(l.starts_with("Gives") && l.contains('.'))), "{lines:?}");
+}
