@@ -622,6 +622,16 @@ fn answers(dir: &std::path::Path) {
             more.push(eval(&mut h, next, text));
         }
         write("16-rettet", &mut h);
+        // Sletting av en rad høyt oppe og av en rad andre leser (`w`), og angring av dem.
+        assert!(h.session.cas_delete(4));
+        write("17-slettet-oppe", &mut h);
+        assert!(h.session.undo());
+        write("18-angret-slettingen", &mut h);
+        let sum = h.session.cas_rows().iter().position(|r| r.input.starts_with("w :=")).expect("w");
+        assert!(h.session.cas_delete(sum + 1));
+        write("19-slettet-summen", &mut h);
+        assert!(h.session.undo());
+        write("20-angret-summen", &mut h);
         std::fs::write(dir.join(format!("{name}-mer.txt")), more.join("\n")).expect("skriving");
     }
     let _ = std::fs::remove_dir_all(files);
