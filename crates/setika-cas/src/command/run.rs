@@ -881,8 +881,14 @@ fn tangents_through(f: &Expr, var: &str, x0: &Expr, y0: &Expr) -> Result<Expr> {
     }
     let at = |a: &Expr| eval_f64(a, &EmptyEnv).unwrap_or(f64::NAN);
     touching.sort_by(|a, b| at(a).total_cmp(&at(b)));
-    let mut lines =
-        touching.iter().map(|a| crate::tangent(f, var, a)).collect::<Result<Vec<_>>>()?;
+    // F4: to røringspunkter kan gi samme linje (`(x² − 1)²` og `y = 0` i begge bunnpunktene).
+    let mut lines: Vec<Expr> = Vec::new();
+    for a in &touching {
+        let line = crate::tangent(f, var, a)?;
+        if !lines.iter().any(|l| crate::same_value(l, &line)) {
+            lines.push(line);
+        }
+    }
     match lines.len() {
         0 => Err(CasError::InvalidInput(msg!("cas.noTangentFromPoint"))),
         1 => Ok(lines.remove(0)),
@@ -908,9 +914,10 @@ fn implicit_tangent(curve: Expr, at: &Expr, wrong: Wrong) -> Result<Expr> {
     let [x0, y0] = p.as_slice() else { return Err(wrong()) };
     let values = [("x".to_owned(), x0.clone()), ("y".to_owned(), y0.clone())];
     let at_point = |e: &Expr| crate::simplify(&crate::substitute_all(e, &values)?);
-    let zero = |e: &Expr| {
-        crate::decide(&Expr::equation(e.clone(), Expr::int(0))) == Some(true)
-            || eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9)
+    // Eksakt der det kan avgjøres (F3: `1/10^10` er ikke null); toleransen bare ellers.
+    let zero = |e: &Expr| match crate::decide(&Expr::equation(e.clone(), Expr::int(0))) {
+        Some(answer) => answer,
+        None => eval_f64(e, &EmptyEnv).is_ok_and(|v| v.abs() <= 1e-9),
     };
     if !zero(&at_point(&curve)?) {
         return Err(CasError::InvalidInput(msg!("cas.tangentOffCurve")));

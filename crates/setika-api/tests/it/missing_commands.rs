@@ -298,6 +298,8 @@ fn tangents_to_implicit_curves() {
         (&["Tangent((3, 4), x^2 + y^2 = 25)"], "f: y = 25/4 - 3*x/4"),
         (&["Tangent((5, 0), x^2 + y^2 = 25)"], "f: x = 5"),
         (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "f: y = 25/4 - 3*x/4"),
+        // F3: en svært liten, men eksakt ikke-null F_y gir ikke en loddrett linje.
+        (&["Tangent((0, 0), x + y/10000000000 = 0)"], "f: y = -10000000000*x"),
     ]);
 }
 
@@ -314,6 +316,9 @@ fn tangents_through_a_point_off_the_graph() {
         (&["f(x) := x^2", "Tangent((0, -1), f, 3)"], "ERR cas.tangentNumber"),
         (&["Tangent((0, 1), x^2)"], "ERR cas.noTangentFromPoint"),
         (&["Tangent((0, 2), sin(x))"], "ERR cas.tangentsFromPoint"),
+        // F4: to røringspunkter med samme linje gir én tangent, og nummereringen følger den.
+        (&["Tangent((0, 0), (x^2 - 1)^2)"], "f: y = 0"),
+        (&["Tangent((0, 0), (x^2 - 1)^2, 2)"], "ERR cas.tangentNumber"),
         // På grafen er det tangenten i punktet, som før.
         (&["Tangent((1, 1), x^2)"], "f: y = 2*x - 1"),
     ]);
