@@ -499,3 +499,7 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
   - R2 (kanttilfelle): en nøstet `PunktPå` følger ikke modus.
   - R3 (kanttilfelle): en avvist redefinisjon flytter A ved modusbytte.
 - PL: alle tre rettes. Kanttilfellene tas fordi de gir galt svar og rettingen trolig er liten. Rettingsrunden er sendt til grader.
+
+## 2026-12-17 12:41 Stedfortrederen: draing og verktøyet skriver alltid med enhet (R4)
+- Stedfortrederens avgjørelse: draing og verktøyet skriver alltid vinkelen med eksplisitt enhet. Det er radianenheten i radianmodus hvis parseren har en, ellers `°` i begge moduser. Ingen ny enhet innføres.
+- Det tas i grader-rettingsrunden som R4 og skal stå i `en-flate.md` som stedfortrederens forslag.
