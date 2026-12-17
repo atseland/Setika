@@ -28,7 +28,7 @@
 // gjelder «synlig»:
 //   motor      tiden i motoren, med svaret som tekst (summen over kallene i steget)
 //   transport  HTTP og lesing av svaret, uten motor og tolking
-//   tolking    JSON.parse av svarene
+//   tolking    JSON.parse av svarene (0 når transporten tolker selv; da er tolkingen i hovedtråden)
 //   hovedtråd  resten: fra inndata til første kall, mellom kallene og fra siste svar til første
 //              bilde som er tegnet etterpå. Måles med et bilde-ur (rAF og en melding etter
 //              tegningen), så den har en oppløsning på et bilde (ca. 16,7 ms).
@@ -139,7 +139,15 @@ const INSTRUMENT = `(() => {
     const timing = response.headers.get("server-timing") || "";
     call.motor = Number((/motor;dur=([0-9.]+)/.exec(timing) || [])[1]);
     call.bytes = Number(response.headers.get("content-length") || 0);
+    // Transporten leser svaret som tekst og tolker det selv (\`parsed\` i transport.ts); da regnes
+    // tolkingen med i hovedtråden. Et svar lest med \`json()\` tolkes her.
     const text = response.text.bind(response);
+    response.text = async () => {
+      const body = await text();
+      call.body = performance.now();
+      call.parsed = call.body;
+      return body;
+    };
     response.json = async () => {
       const body = await text();
       call.body = performance.now();
