@@ -612,7 +612,14 @@ pub(super) fn pass(
             // Raden er regnet ut på nytt. Gir den radene under noe annet enn navnene, numrene og
             // punktene den ga sist, kan de ikke brukes om igjen.
             // Under den nederste raden er det ingen.
-            if index + 1 < rows.len()
+            if r.last.inserted.contains(&index) {
+                // En rad som er satt inn, gir radene under det den skriver og definerer; punktene
+                // den nevner først, ville flyttet dem fra radene under.
+                if !trace.listed.is_empty() {
+                    return None;
+                }
+                dirty.extend(words(&saved.input));
+            } else if index + 1 < rows.len()
                 && r.last.traces.get(index).is_some_and(|before| !before.same_for_others(&trace))
             {
                 return None;

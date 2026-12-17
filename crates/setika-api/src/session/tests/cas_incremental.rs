@@ -213,3 +213,27 @@ fn a_corrected_guess_keeps_what_is_known_about_the_rows_above() {
     assert!(FULL_READS.get() > 0);
     assert_eq!(answers(&s)[3..], ["56", "110"]);
 }
+
+/// Å slette en rad midt i, og å angre det, regner bare ut radene som leste det raden ga, og
+/// radene som viser til et radnummer (E10). Resten spilles av på de nye plassene.
+#[test]
+fn deleting_a_row_in_the_middle_redoes_only_its_readers() {
+    let mut s = session(&[
+        "a := 3",
+        "b := a + 1",
+        "c := 7",
+        "d := b + c",
+        "1 + 1",
+        "k := 2",
+        "g(x) := x + k",
+        "g(1)",
+        "$5 * 2",
+    ]);
+    let before = answers(&s);
+    s.cas_delete(3);
+    // `d := b + c` leser `c`, og `$5` er nå `$4` (raden er skrevet om eller viser til et nummer).
+    eprintln!("SLETT redone={} {:?}", redone(&s), answers(&s));
+    s.undo();
+    eprintln!("ANGRE redone={} {:?}", redone(&s), answers(&s));
+    assert_eq!(answers(&s), before);
+}

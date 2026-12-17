@@ -70,7 +70,7 @@ impl Memo {
         {
             return last.dtos.clone();
         }
-        let previous = self.last.take();
+        let previous = self.last.take().map(|last| last.realigned(rows, c));
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
         let at = reuse.map(|r| r.at);
@@ -118,6 +118,9 @@ impl Memo {
             view: c.search_view(),
             names,
             above,
+            inserted: Default::default(),
+            forced: Default::default(),
+            gone: Default::default(),
         });
         dtos
     }

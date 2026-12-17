@@ -195,16 +195,22 @@ impl<'a> Reuse<'a> {
     /// eie nye objekter, eller objekter radene fra sist alt eide.
     pub(super) fn owns_other(&self, owned: &[Vec<String>]) -> bool {
         let before = &self.last.owned;
-        let Some((old, new)) = owned.split_at_checked(before.len()) else { return true };
+        if owned.len() < before.len() {
+            return true;
+        }
         let was_owned = |name: &String| before.iter().any(|names| names.contains(name));
-        old != before.as_slice()
-            || !new.iter().flatten().all(|n| self.new_names.contains(n) || was_owned(n))
+        // En rad som er satt inn siden sist ([`Last::realigned`]), er som en ny rad nederst.
+        owned.iter().enumerate().any(|(i, names)| match before.get(i) {
+            Some(old) if !self.last.inserted.contains(&i) => names != old,
+            _ => !names.iter().all(|n| self.new_names.contains(n) || was_owned(n)),
+        })
     }
 
     /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
     /// som er andre enn sist.
     pub(super) fn dirty_names(&self, figure_definitions: &Definitions) -> BTreeSet<String> {
         let mut names = self.changed_names.clone();
+        names.extend(self.last.gone.iter().cloned());
         let before = &self.last.figure_definitions;
         for (name, definition) in figure_definitions {
             if before.get(name) != Some(definition) {
@@ -229,7 +235,8 @@ impl<'a> Reuse<'a> {
         let changed = |id: ObjectId| self.changed.contains(&id);
         // En rad med feil har kanskje ikke fått sett alt den leser (motoren ga opp underveis), så
         // den regnes alltid ut på nytt (Codex F1).
-        trace.saved == *saved
+        !self.last.forced.contains(&index)
+            && trace.saved == *saved
             && !trace.tried
             // Et nytt navn på flere tegn kan endre hvordan teksten deles opp (`2ab`).
             && !self.new_names.iter().any(|n| n.chars().nth(1).is_some() && saved.input.contains(n))
@@ -258,4 +265,86 @@ pub(crate) struct Last {
     pub(super) view: Option<(f64, f64)>,
     pub(super) names: Names,
     pub(super) above: Option<std::sync::Arc<Above>>,
+    /// Radene (fra 0) som er satt inn siden sist ([`Last::realigned`]): de har ingen gjennomgang
+    /// fra sist, og regnes ut som en ny rad.
+    pub(super) inserted: BTreeSet<usize>,
+    /// Radene (fra 0) som må regnes ut på nytt fordi de er flyttet: de satt inn, og de som
+    /// viser til et radnummer.
+    pub(super) forced: BTreeSet<usize>,
+    /// Navnene radene som er tatt bort, definerte eller skrev: radene som leser dem, regnes ut
+    /// på nytt.
+    pub(super) gone: BTreeSet<String>,
+}
+
+impl Last {
+    /// Forrige gjennomgang lagt over `rows` når ett sammenhengende stykke rader er tatt bort,
+    /// satt inn eller byttet ut (slette en rad, angre slettingen): radene over og under stykket
+    /// står som sist, bare med nye numre under, så de kan spilles av (E10). Stykket regnes som
+    /// skrevet om: navnene radene som er tatt bort, ga eller skrev, er endret, og radene som er
+    /// satt inn, regnes ut. Radene under som viser til et radnummer, regnes ut på nytt. Med
+    /// like mange rader som sist, eller bare nye rader nederst, er gjennomgangen som den var.
+    pub(super) fn realigned(mut self, rows: &[Row], c: &Construction) -> Last {
+        let old = self.traces.len();
+        let new = rows.len();
+        let prefix = rows.iter().zip(&self.traces).take_while(|(r, t)| t.saved == **r).count();
+        if new == old || prefix == old {
+            return self;
+        }
+        // Radene under stykket står like langt fra slutten som sist. Er en av dem skrevet om
+        // (`$5` blir `$4`), regnes den ut som en omskrevet rad.
+        let suffix = old.min(new) - prefix;
+        let removed = prefix..old - suffix;
+        let added = prefix..new - suffix;
+        // Svaret til en rad som er satt inn, regnes ut (`forced`); plassen fylles med et annet.
+        let Some(placeholder) = self.dtos.first().cloned() else { return self };
+        // Punktene en rad nevner først, står under en annen rad når raden er borte.
+        if prefix + suffix == 0 || self.traces[removed.clone()].iter().any(|t| !t.listed.is_empty())
+        {
+            return self;
+        }
+        for trace in &self.traces[removed.clone()] {
+            self.gone.extend(words(&trace.saved.input));
+            self.gone.extend(trace.passed.as_ref().map(|(name, ..)| name.clone()));
+        }
+        shift(&mut self.traces, &removed, added.clone().map(|i| Trace::marker(&rows[i])));
+        shift(&mut self.dtos, &removed, added.clone().map(|_| placeholder.clone()));
+        let mut owned = self.owned.as_ref().clone();
+        shift(&mut owned, &removed, added.clone().map(|_| Vec::new()));
+        self.owned = std::sync::Arc::new(owned);
+        self.inserted = added.clone().collect();
+        self.forced = self.inserted.clone();
+        let gap = removed.end;
+        for (index, (dto, trace)) in self.dtos.iter_mut().zip(&mut self.traces).enumerate() {
+            let moved = index >= added.end;
+            // `$n` til en rad som er tatt bort, har ikke noe svar fra sist. Under stykket har
+            // de andre nye numre.
+            if trace.refs.iter().any(|n| (prefix + 1..=gap).contains(n)) {
+                self.forced.insert(index);
+            }
+            for n in &mut trace.refs {
+                if *n > gap {
+                    *n = *n - removed.len() + added.len();
+                }
+            }
+            // Raden et navn er definert i, og lesingen av `a = 3`, har radnumre.
+            if moved && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
+                self.forced.insert(index);
+            }
+            dto.row = index + 1;
+        }
+        // Objektene radene som er tatt bort, eide, er borte; de andre står i samme rekkefølge.
+        let ids: HashSet<ObjectId> = c.objects().map(|o| o.id).collect();
+        self.objects.retain(|o| ids.contains(&o.id));
+        self.names = Names::default();
+        self.above = None;
+        self
+    }
+}
+
+/// `v` med plassene `removed` byttet ut med `added`.
+fn shift<T>(v: &mut Vec<T>, removed: &std::ops::Range<usize>, added: impl Iterator<Item = T>) {
+    let tail = v.split_off(removed.end);
+    v.truncate(removed.start);
+    v.extend(added);
+    v.extend(tail);
 }
