@@ -199,7 +199,8 @@ fn a_function_that_is_zero_on_a_stretch_says_so() {
     ] {
         stretch(input, "cas.zeroOnInterval", from, to);
     }
-    stretch("Løs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval", "0", "5");
+    // E33: ulikhetene gir stykket eksakt, så meldingen trengs ikke her.
+    assert_eq!(shown("Løs(abs(x) = x, -5 <= x <= 5; x)"), "{0 <= x and x <= 5}");
     stretch("Løs(sign(x) = 1, -3 <= x <= 3; x)", "cas.holdsOnInterval", "0", "3");
 }
 

@@ -47,8 +47,8 @@ fn absolute_values_constant_on_an_interval() {
         ("Løs(abs(x) + abs(x - 1) = 1)", "{0 <= x and x <= 1}"),
         ("Løs(abs(x - 2) - abs(x + 2) = 4)", "{x <= -2}"),
         ("Løs(abs(x - 3) + abs(x + 1) = 4, x > 0)", "{0 < x and x <= 3}"),
-        // Med søkeområde står den gamle meldingen om at likningen gjelder på et intervall.
-        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "cas.holdsOnInterval"),
+        // Med søkeområde gir ulikhetene stykket innenfor grensene (E33, rettet 2026-12-17).
+        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "{0 <= x and x <= 5}"),
     ]);
 }
 
@@ -135,5 +135,14 @@ fn linear_inequalities_with_a_parameter() {
         ("Løs(a x <= a; x)", "{Når(x <= 1, a > 0), Når(x >= 1, a < 0), Når(Alle(x), a = 0)}"),
         ("Løs((a - 1) x > 2; x)", "{Når(x > 2/(a - 1), a > 1), Når(x < 2/(a - 1), a < 1)}"),
         ("Løs(a x + b > 0; x)", "cas.inequalityParameterSign"),
+    ]);
+}
+
+/// E33: en likning som holder på et helt stykke, gir stykket også med grenser på den ukjente.
+#[test]
+fn a_stretch_with_bounds_is_the_answer() {
+    table(&[
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, -5 <= x <= 5)", "{-1 <= x and x <= 3}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, 0 <= x <= 5)", "{0 <= x and x <= 3}"),
     ]);
 }
