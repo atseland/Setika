@@ -212,6 +212,22 @@ fn the_slope_of_a_line_in_the_plane_written_out() {
     assert_eq!(text_of(&s.cas_rows()[0]), "5");
 }
 
+/// E61 (3): en loddrett linje og en linje i rommet har ingen stigning, og det sies med en kode i
+/// stedet for at kallet blir stående uregnet.
+#[test]
+fn vertical_and_space_lines_have_no_slope() {
+    let mut plane = crate::common::ten_digits_on(SurfaceKind::Plane);
+    for text in ["Stigning(x = 3)", "Stigning(Linje((1, 1), (1, 4)))"] {
+        assert_eq!(run(&mut plane, text), "ERR cas.slopeVertical", "{text}");
+    }
+    assert_eq!(run(&mut plane, "Stigning(2x - 3y = 1)"), "2/3");
+    let rows = ["A := (1, 1)", "B := (1, 4)", "l := Linje(A, B)", "Stigning(l)"];
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    let got: Vec<String> = rows.iter().map(|r| run(&mut s, r)).collect();
+    assert_eq!(got[3], "ERR cas.slopeVertical");
+    assert_eq!(last(&["m := Linje((0, 0, 0), (1, 2, 3))", "Stigning(m)"]), "ERR cas.slopeSpace");
+}
+
 /// N3: en vektor fra en funksjon eller et navn gir vinkelen i grader (24,1°), ikke i radianer.
 #[test]
 fn an_angle_of_vectors_from_names_and_functions_is_in_degrees() {

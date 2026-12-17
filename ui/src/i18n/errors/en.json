@@ -910,5 +910,7 @@
   "error.cas.pointMidpoint": "Write Midpoint({lhs}, {rhs}).",
   "error.cas.tangentCurve": "TangentVector needs a curve: a point or vector function, as in TangentVector(r, 2).",
   "error.cas.pointSum": "Two points cannot be added.",
-  "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}."
+  "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}.",
+  "error.cas.slopeVertical": "A vertical line has no slope: it is undefined. The line can be written x = number.",
+  "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane."
 }

@@ -910,5 +910,7 @@
   "error.cas.pointMidpoint": "Skriv Midtpunkt({lhs}, {rhs}).",
   "error.cas.tangentCurve": "Tangentvektor treng ei kurve: ein punkt- eller vektorfunksjon, som Tangentvektor(r, 2).",
   "error.cas.pointSum": "To punkt kan ikkje leggjast saman.",
-  "error.parse.solveSystem": "Eit likningssett skrivast utan klammer, med dei ukjende etter semikolon. Skriv {example}."
+  "error.parse.solveSystem": "Eit likningssett skrivast utan klammer, med dei ukjende etter semikolon. Skriv {example}.",
+  "error.cas.slopeVertical": "Ei loddrett linje har inga stiging: ho er ikkje definert. Linja kan skrivast x = tal.",
+  "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan."
 }
