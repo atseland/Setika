@@ -274,3 +274,24 @@ fn a_point_dragged_in_radians_stays_at_a_switch() {
         near(at(&s, "B"), placed.1);
     }
 }
+
+/// En CAS-rad uten navn (`PunktPå(c, 30)`) følger et bytte av vinkelenhet som en rad med navn:
+/// raden og punktet er enige etter byttet (kontrollen av grader, F1).
+#[test]
+fn a_row_without_a_name_follows_a_switch() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["c = Sirkel((0, 0), 2)", "PunktPå(c, 30)"] {
+        eval(&mut s, text);
+    }
+    let point = |s: &Session| {
+        let mut points = s.construction().objects().filter_map(|o| o.value.as_point());
+        let p = points.next().expect("punktet");
+        assert!(points.next().is_none());
+        (p.x, p.y)
+    };
+    near(point(&s), polar(2.0, 30f64.to_radians()));
+    set_unit(&mut s, AngleUnit::Radians);
+    near(point(&s), polar(2.0, 30.0));
+    set_unit(&mut s, AngleUnit::Degrees);
+    near(point(&s), polar(2.0, 30f64.to_radians()));
+}

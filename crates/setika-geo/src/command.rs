@@ -506,13 +506,46 @@ impl crate::Construction {
 /// Les vinklene uten enhet i radene på nytt før et bytte til vinkelenheten `degrees`: radene
 /// står for punktene de definerer (E114). Raden som står for et punkt, er den første med navnet
 /// der vinkelen gir punktet; en avvist omdefinering lenger ned (R-a) styrer det ikke. En rad uten
-/// navn (`PunktPå(c, 30)`) kan ikke knyttes til objektet sitt her og står.
+/// navn (`PunktPå(c, 30)`) står for punktene uten radnavn som har nøyaktig den definisjonen raden
+/// gir nå.
 pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
     let rows = state.rows.clone();
+    let parsed: Vec<Expr> = rows.iter().filter_map(|r| setika_expr::parse(&r.input).ok()).collect();
+    let named: std::collections::BTreeSet<&str> = parsed
+        .iter()
+        .filter_map(|e| match e {
+            Expr::Assign { name, .. } => Some(name.as_str()),
+            Expr::Equation { lhs, .. } => match &**lhs {
+                Expr::Symbol(name) => Some(name.as_str()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    let mut changes = Vec::new();
+    for call in &parsed {
+        let Expr::Call { name, args } = call else { continue };
+        if !matches!(tag_of(name), Some("PointOnObject" | "PointAtDistance")) {
+            continue;
+        }
+        let Ok(found) = interpret(state, name, args) else { continue };
+        for object in state.objects.values() {
+            if named.contains(object.name.as_str()) || !found.contains(&object.definition) {
+                continue;
+            }
+            if let Some(Some(def)) = reread_angle(state, &object.definition, call, degrees) {
+                changes.push((object.id, def));
+            }
+        }
+    }
+    for (id, def) in changes {
+        if let Ok(object) = state.get_mut(id) {
+            object.definition = def;
+        }
+    }
     let mut owned = std::collections::BTreeSet::new();
-    for row in rows.iter() {
-        let Ok(expr) = setika_expr::parse(&row.input) else { continue };
-        let (name, call) = match &expr {
+    for expr in &parsed {
+        let (name, call) = match expr {
             Expr::Assign { name, params, pieces } if params.is_none() && pieces.len() == 1 => {
                 (name.as_str(), &pieces[0].value)
             }

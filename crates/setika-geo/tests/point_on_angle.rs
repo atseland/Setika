@@ -205,3 +205,25 @@ fn a_fixed_segment_reads_back_in_degrees() {
     let s = input(&mut c, "s = LinjestykkeMedLengde(A, 3)");
     assert_eq!(to_text(&c.definition_expr(s).unwrap()), "s = LinjestykkeMedLengde(A, 3)");
 }
+
+/// En rad uten navn (`PunktPå(c, 30)`) står for punktet sitt også ved et bytte av vinkelenhet:
+/// tallet leses på nytt, så raden og punktet er enige (kontrollen av grader, F1).
+#[test]
+fn a_switch_of_angle_unit_rereads_a_row_without_a_name() {
+    let mut c = with_mode(true);
+    let texts = ["c = Sirkel((0, 0), 2)", "PunktPå(c, 30)", "B = PunktPå(c, 30°)"];
+    let ids: Vec<ObjectId> = texts.iter().map(|t| input(&mut c, t)).collect();
+    c.set_rows(
+        texts.iter().map(|t| TextRow { input: (*t).to_owned(), tag: String::new() }).collect(),
+    );
+    let (a, b) = (ids[1], ids[2]);
+    let (x, y) = polar(2.0, 30f64.to_radians());
+    near(at(&c, a), x, y);
+    c.set_degrees(false);
+    let (rx, ry) = polar(2.0, 30.0);
+    near(at(&c, a), rx, ry);
+    near(at(&c, b), x, y);
+    c.set_degrees(true);
+    near(at(&c, a), x, y);
+    near(at(&c, b), x, y);
+}
