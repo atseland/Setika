@@ -451,7 +451,7 @@ pub(crate) fn reread_angle(state: &State, def: &Definition, call: &Expr) -> Opti
         return None;
     }
     let read = read_angle(state.degrees, written).ok()?;
-    if read == current {
+    if read.to_bits() == current.to_bits() {
         return None;
     }
     let mut def = def.clone();

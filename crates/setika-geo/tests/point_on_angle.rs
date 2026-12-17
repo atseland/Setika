@@ -154,9 +154,8 @@ fn a_dragged_point_rounds_its_parameter_in_degrees() {
     for (id, name) in [(a, "A"), (b, "B")] {
         let text = to_text(&c.definition_expr(id).unwrap());
         let written = text.rsplit(", ").next().and_then(|t| t.strip_suffix("°)"));
-        let degrees: f64 = written
-            .and_then(|t| t.parse().ok())
-            .unwrap_or_else(|| panic!("{name}: {text}"));
+        let degrees: f64 =
+            written.and_then(|t| t.parse().ok()).unwrap_or_else(|| panic!("{name}: {text}"));
         assert!((degrees - 61.2345).abs() < 2.0, "{text}");
         // Avrundet i grader: få desimaler, ikke radianer omregnet.
         assert!(written.unwrap().split('.').nth(1).is_none_or(|d| d.len() <= 2), "{text}");
