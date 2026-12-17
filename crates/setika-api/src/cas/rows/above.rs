@@ -6,6 +6,7 @@ use super::locals::{Locals, locals_before};
 use super::row::Row;
 use setika_geo::Construction;
 use std::borrow::Cow;
+use std::collections::HashSet;
 
 /// Navnene radene gir, før den siste raden og etter alle, slik [`locals_before`] ville gitt dem.
 pub(crate) struct Above {
@@ -15,17 +16,51 @@ pub(crate) struct Above {
     rows: Vec<Row>,
     before_last: Locals,
     end: Locals,
+    /// Den første raden der gjetningen om en `holding`-definisjon ble rettet med svaret. Fra den
+    /// raden er navnene her rettet, mens [`locals_before`] gjetter fra teksten: `w(2)` er et
+    /// produkt her og et kall der når `w := Sum(…)`. Ellers ser de det samme.
+    corrected_from: Option<usize>,
+    /// Navnene (uten `{}`) som ikke er funksjoner, når en rettet gjetning kan gjøre at de leses
+    /// ulikt foran `(`. Tom uten rettet gjetning.
+    variables: HashSet<String>,
+    /// Skriver en rad fra og med `corrected_from` et av `variables` rett foran `(`? Da kan det
+    /// radene gir, avhenge av gjetningen, og bare [`locals_before`] gir det samme som før.
+    diverges: bool,
 }
 
 impl Above {
-    pub(super) fn new(rows: &[Row], c: &Construction, before_last: Locals, end: Locals) -> Above {
+    pub(super) fn new(
+        rows: &[Row],
+        c: &Construction,
+        before_last: Locals,
+        end: Locals,
+        corrected_from: Option<usize>,
+    ) -> Above {
+        let variables: HashSet<String> = match corrected_from {
+            Some(_) => end.variables().map(|n| n.replace(['{', '}'], "")).collect(),
+            None => HashSet::new(),
+        };
+        let diverges = corrected_from.is_some_and(|from| {
+            rows.iter().skip(from - 1).any(|r| reads_before_paren(&r.input, &variables))
+        });
         Above {
             revision: c.revision(),
             degrees: c.degrees(),
             rows: rows.to_vec(),
             before_last,
             end,
+            corrected_from,
+            variables,
+            diverges,
         }
+    }
+
+    /// Kan `text` leses annerledes med navnene her enn med [`locals_before`]? Bare når en rettet
+    /// gjetning står over, og radene eller teksten skriver et navn som ikke er en funksjon rett
+    /// foran `(`.
+    fn reads_differently(&self, text: &str) -> bool {
+        self.corrected_from.is_some()
+            && (self.diverges || reads_before_paren(text, &self.variables))
     }
 
     /// Det rad `row` (fra 1) i `rows` ser av radene over seg, når de er de samme som sist: raden
@@ -48,23 +83,71 @@ impl Above {
         {
             return None;
         }
+        // Med en rettet gjetning over er bare lesingen av `navn(` ulik (`locals_for`).
         debug_assert!(
-            locals.sees_the_same(&locals_before(rows, row, c)),
+            match self.corrected_from.is_some_and(|from| from < row) {
+                false => locals.sees_the_same(&locals_before(rows, row, c)),
+                true => locals.defines_the_same(&locals_before(rows, row, c)),
+            },
             "rad {row}: de huskede navnene er ikke de samme som en ny gjennomgang gir"
         );
         Some(locals)
     }
 }
 
-/// [`locals_before`], uten å tolke radene over når `above` husker dem.
+/// Står et ord som inneholder et av `names` rett foran `(` i `text` (mellomrom kan stå mellom)?
+/// Ordet kan være flere navn skrevet sammen (`ab(` er `a·b(`), så hver del av ordet sjekkes. En
+/// `$n` eller `\` kan gi tekst som ikke står i raden, og teller som ja.
+fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
+    if names.is_empty() {
+        return false;
+    }
+    if text.contains(['$', '\\']) {
+        return true;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    chars.iter().enumerate().filter(|(_, ch)| **ch == '(').any(|(at, _)| {
+        let mut end = at;
+        while end > 0 && chars[end - 1].is_whitespace() {
+            end -= 1;
+        }
+        let mut start = end;
+        while start > 0
+            && (chars[start - 1].is_alphanumeric()
+                || matches!(chars[start - 1], '_' | '{' | '}' | '\''))
+        {
+            start -= 1;
+        }
+        let word: Vec<char> = chars[start..end]
+            .iter()
+            .copied()
+            .filter(|ch| !matches!(ch, '{' | '}' | '\''))
+            .collect();
+        (0..word.len()).any(|i| {
+            (i + 1..=word.len()).any(|j| names.contains(&word[i..j].iter().collect::<String>()))
+        })
+    })
+}
+
+/// [`locals_before`] for å lese `text` på rad `row`, uten å tolke radene over når `above` husker
+/// dem og leser teksten likt.
 pub(crate) fn locals_for<'a>(
     above: Option<&'a Above>,
     rows: &[Row],
     row: usize,
     c: &Construction,
+    text: &str,
 ) -> Cow<'a, Locals> {
-    match above.and_then(|above| above.locals(rows, row, c)) {
-        Some(locals) => Cow::Borrowed(locals),
+    let known = above.filter(|above| !above.reads_differently(text));
+    match known.and_then(|above| above.locals(rows, row, c)) {
+        Some(locals) => {
+            debug_assert_eq!(
+                super::parse::parse_input(text, locals.context()),
+                super::parse::parse_input(text, locals_before(rows, row, c).context()),
+                "rad {row}: `{text}` leses ulikt med de huskede navnene"
+            );
+            Cow::Borrowed(locals)
+        }
         None => Cow::Owned(locals_before(rows, row, c)),
     }
 }

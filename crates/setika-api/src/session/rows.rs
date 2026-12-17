@@ -35,8 +35,13 @@ impl Session {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
         let above = self.above();
-        let locals =
-            crate::cas::rows::locals_for(above.as_deref(), &rows, rows.len() + 1, construction);
+        let locals = crate::cas::rows::locals_for(
+            above.as_deref(),
+            &rows,
+            rows.len() + 1,
+            construction,
+            text,
+        );
         crate::cas::rows::edit_latex(text, locals.context())
     }
 
@@ -50,7 +55,7 @@ impl Session {
         let construction = &self.surface.construction;
         let rows = document::rows(construction);
         let above = self.above();
-        let locals = crate::cas::rows::locals_for(above.as_deref(), &rows, row, construction);
+        let locals = crate::cas::rows::locals_for(above.as_deref(), &rows, row, construction, text);
         crate::cas::rows::parse_input(text, locals.context())
     }
 
@@ -121,8 +126,13 @@ impl Session {
             return Ok(());
         }
         let above = self.above();
-        let locals =
-            crate::cas::rows::locals_for(above.as_deref(), rows, row, &self.surface.construction);
+        let locals = crate::cas::rows::locals_for(
+            above.as_deref(),
+            rows,
+            row,
+            &self.surface.construction,
+            &saved.input,
+        );
         crate::cas::rows::parse_row(saved, row, &self.surface.construction, &locals)
             .map(drop)
             .map_err(|e| row_failure(&saved.input, e))

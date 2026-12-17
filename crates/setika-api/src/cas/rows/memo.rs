@@ -99,8 +99,9 @@ impl Memo {
         };
         let mut names = names;
         names.set_companions(all.companions);
-        let above =
-            all.seen.map(|(before, end)| std::sync::Arc::new(Above::new(rows, c, before, end)));
+        let above = all.seen.map(|(before, end, corrected_from)| {
+            std::sync::Arc::new(Above::new(rows, c, before, end, corrected_from))
+        });
         #[cfg(test)]
         {
             self.computed += 1;

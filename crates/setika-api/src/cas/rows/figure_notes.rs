@@ -28,7 +28,7 @@ pub(super) fn wanted_sliders(
     row: usize,
     locals: &Locals,
     // Det raden ser av radene over, og etter alle radene, når utregningen har det.
-    known: Option<(&Locals, &Locals)>,
+    known: Option<(&Locals, &Locals, Option<usize>)>,
     trial: &mut Option<Construction>,
 ) -> Option<Vec<String>> {
     let saved = &rows[row - 1];
@@ -46,7 +46,9 @@ pub(super) fn wanted_sliders(
     if !unknown {
         return None;
     }
-    let above = known.map(|(before, end)| Above::new(rows, c, before.clone(), end.clone()));
+    let above = known.map(|(before, end, corrected_from)| {
+        Above::new(rows, c, before.clone(), end.clone(), corrected_from)
+    });
     if !may_draw(saved, row, rows, c, above.as_ref()) {
         return None;
     }

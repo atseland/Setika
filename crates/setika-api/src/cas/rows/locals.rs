@@ -50,6 +50,21 @@ impl Locals {
             && self.context == other.context
     }
 
+    /// Som [`Locals::sees_the_same`], men uten om navnene holder et uttrykk (`context`): etter
+    /// en rettet gjetning er det bare den som er ulik (`Above`).
+    pub(super) fn defines_the_same(&self, other: &Locals) -> bool {
+        self.names == other.names
+            && self.defined_in == other.defined_in
+            && self.sequences == other.sequences
+            && self.below == other.below
+            && self.figure == other.figure
+    }
+
+    /// Navnene radene definerer som ikke er funksjoner.
+    pub(super) fn variables(&self) -> impl Iterator<Item = &str> {
+        self.names.iter().filter(|(_, function)| !**function).map(|(name, _)| name.as_str())
+    }
+
     /// Navnene raden leses med.
     pub(crate) fn context(&self) -> &ParseContext {
         &self.context

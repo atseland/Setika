@@ -61,10 +61,10 @@ pub(super) struct Pass {
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
     pub(super) redone: Vec<bool>,
-    /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser.
-    /// `None` når gjetningen om en `holding`-definisjon ble rettet med svaret (da ser
-    /// `locals_before` noe annet enn gjennomgangen).
-    pub(super) seen: Option<(Locals, Locals)>,
+    /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser,
+    /// og den første raden der gjetningen om en `holding`-definisjon ble rettet med svaret (fra
+    /// den raden kan `locals_before` lese `navn(` annerledes enn gjennomgangen).
+    pub(super) seen: Option<(Locals, Locals, Option<usize>)>,
     /// Følgeobjektene til objektet hver rad viser (`Groups::of`).
     pub(super) companions: Vec<Vec<ObjectId>>,
 }
@@ -108,7 +108,8 @@ pub(super) fn pass(
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
     let mut before_last = None;
-    let mut corrected = false;
+    // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
+    let mut corrected_from = None;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         if row == rows.len() {
@@ -154,7 +155,9 @@ pub(super) fn pass(
             // Raden leser ingenting som er endret: svaret og det den gir radene under, er det
             // samme som sist.
             let trace = &r.last.traces[index];
-            corrected |= trace.corrected;
+            if trace.corrected {
+                corrected_from.get_or_insert(row);
+            }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
                 if let Some(d) = &trace.parameterized {
@@ -476,7 +479,9 @@ pub(super) fn pass(
             row_corrected = *holds;
             *holds = false;
         }
-        corrected |= row_corrected;
+        if row_corrected {
+            corrected_from.get_or_insert(row);
+        }
         locals.pass(
             row,
             passed
@@ -497,8 +502,8 @@ pub(super) fn pass(
                 // på nytt.
                 let above = before_last
                     .as_ref()
-                    .filter(|_| row == rows.len() && !corrected)
-                    .map(|before: &Locals| (before, &locals));
+                    .filter(|_| row == rows.len())
+                    .map(|before: &Locals| (before, &locals, corrected_from));
                 wanted_sliders(c, rows, row, &locals, above, &mut trial)
             }
             false => None,
@@ -684,7 +689,7 @@ pub(super) fn pass(
         });
     }
     let owned = locals.owned.clone();
-    let seen = before_last.filter(|_| !corrected).map(|before| (before, locals));
+    let seen = before_last.map(|before| (before, locals, corrected_from));
     let companions =
         rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
     Some(Pass { seen, companions, dtos: out, results, figure_definitions, owned, redone, traces })

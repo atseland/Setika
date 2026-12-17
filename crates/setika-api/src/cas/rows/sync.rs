@@ -364,7 +364,7 @@ pub(super) fn may_draw(
     above: Option<&Above>,
 ) -> bool {
     let space = c.dimension() == Dimension::Space;
-    let locals = locals_for(above, rows, row, c);
+    let locals = locals_for(above, rows, row, c, &saved.input);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
     // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
     match &expr {
