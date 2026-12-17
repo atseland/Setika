@@ -7,11 +7,13 @@ import { api } from "../../backend/api";
 import { t } from "../../i18n";
 import { fail } from "../../state";
 import SliderControl from "../view/SliderControl";
-import { rowObject } from "./CasRowObject";
+import { rowObjectMemo } from "./CasRowObject";
 import { type CasRowSlotProps } from "./CasRowExtras";
 
 export default function CasRowSlider(props: CasRowSlotProps) {
-  const object = () => rowObject(props.slot());
+  // `slot` er en accessor som står så lenge raden lever (CasRow); memoet leser den.
+  // oxlint-disable-next-line solid/reactivity
+  const object = rowObjectMemo(props.slot);
   const own = () => props.slot().rowSliders ?? [];
   // Nøkkelen er glider-ID-en: hver verdi under et drag gir nye objekter fra øyeblikksbildet, og
   // elementene må stå (ellers avbrytes draget og grensefeltene lukkes).

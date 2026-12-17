@@ -421,7 +421,14 @@ impl Session {
         approximate: &[bool],
         lang: Language,
     ) -> Vec<String> {
-        let parse = |t: &str| self.surface.construction.parse(t).ok();
+        // Tolkekonteksten koster like mye som antall objekter; den bygges én gang for alle tekstene,
+        // ikke én gang per tekst (E116: 9500 tekster i en fil med 5000 objekter tok 22–28 s, og
+        // motoren svarte ikke på noe annet så lenge).
+        let c = &self.surface.construction;
+        let base = std::cell::OnceCell::new();
+        let parse = |t: &str| {
+            c.parse_over(base.get_or_init(|| std::sync::Arc::new(c.parse_context())), t).ok()
+        };
         let say = |text: &str| {
             speak_conditions(text, lang, &parse)
                 .or_else(|| parse(text).map(|expr| speak(&expr, lang)))
@@ -683,6 +690,43 @@ mod tests {
         width_px: 720.0,
         height_px: 480.0,
     };
+
+    /// Opplesningen av mange tekster tolker dem over én kontekst, ikke én per tekst: tiden skal
+    /// ikke vokse med antall objekter ganger antall tekster (E116). Testen sammenligner samme
+    /// tekster i en liten og en 16 ganger så stor konstruksjon, så maskinens fart går ut.
+    #[test]
+    fn speech_for_many_texts_does_not_grow_with_the_objects_for_each_text() {
+        let texts: Vec<String> = (0..400).map(|i| format!("x^2 + {i}")).collect();
+        // Punktene legges i fila direkte; å skrive dem inn ett for ett tar minutter i debug.
+        let mut sample = Session::new();
+        eval(&mut sample, "A = (1, 2)");
+        let mut document = sample.to_document().expect("dokument");
+        let point = document.tasks[0].plane.objects[0].clone();
+        let mut time = |objects: usize| {
+            document.tasks[0].plane.objects = (0..objects)
+                .map(|k| {
+                    let mut record = point.clone();
+                    record.name = format!("P_{k}");
+                    record.definition = format!("P_{k} = ({k}, 1)");
+                    let tool = record.tool_definition.as_mut().expect("verktøy");
+                    tool["order"] = serde_json::json!(k + 1);
+                    tool["args"] = serde_json::json!([k.to_string(), "1"]);
+                    record
+                })
+                .collect();
+            let mut s = Session::new();
+            s.load_document(&document).expect("lasting");
+            assert_eq!(s.objects().len(), objects);
+            let start = std::time::Instant::now();
+            let said = s.a11y_speech(&texts, Language::Nb);
+            assert_eq!(said.len(), texts.len());
+            start.elapsed()
+        };
+        let small = time(100);
+        let large = time(1600);
+        eprintln!("100 objekter: {small:?}, 1600 objekter: {large:?}");
+        assert!(large < small * 4, "100 objekter: {small:?}, 1600 objekter: {large:?}");
+    }
 
     #[test]
     fn named_equations_are_read_with_their_name_once() {
