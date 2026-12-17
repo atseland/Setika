@@ -7,7 +7,8 @@ use super::figure_answer::{
     figure_row, in_degrees, parameter_line_answer,
 };
 use super::figure_notes::{
-    figure_message, figure_refusal, left_as_written, no_crossing, used_sliders, wanted_sliders,
+    figure_message, figure_refusal, left_as_written, no_crossing, slider_of_curve_point,
+    used_sliders, wanted_sliders,
 };
 use super::give_rows::{new_points, owned_with};
 use super::groups::Groups;
@@ -397,7 +398,10 @@ pub(super) fn pass(
                 reads.extend(outcome.used.iter().cloned());
                 let outcome = match refused {
                     Some(message) => Outcome::failed(message),
-                    None => outcome,
+                    None => match slider_of_curve_point(&expr, rows, row, c, &locals) {
+                        Some(message) if outcome.error.is_none() => Outcome::failed(message),
+                        _ => outcome,
+                    },
                 };
                 if outcome.error.is_none() {
                     for name in &outcome.used {

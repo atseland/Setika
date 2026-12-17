@@ -11,7 +11,7 @@ use crate::ErrorDto;
 use crate::cas::engine::SymbolicCas;
 use setika_expr::Expr;
 use setika_expr::Message;
-use setika_expr::commands::{self};
+use setika_expr::commands::{self, Op, VectorOp};
 use setika_expr::msg;
 use setika_geo::Sliders;
 use setika_geo::{Construction, GeoError, ObjectKind};
@@ -140,6 +140,56 @@ pub(super) fn figure_refusal(
     }
 }
 
+/// E105: `Tangentvektor(r, a)` der `a` er glideren til punktraden `A := Punkt(r)` (G1). Glideren
+/// gjelder bare den raden, så `a` er et ukjent tall her og pilen kan ikke tegnes; raden peker på
+/// punktet i stedet. Et tall `a` som er definert for alle radene, virker som før.
+pub(super) fn slider_of_curve_point(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+    locals: &Locals,
+) -> Option<Message> {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = value else { return None };
+    if !commands::named(name).any(|r| r.op == Op::Vector(VectorOp::Tangent)) {
+        return None;
+    }
+    let [Expr::Symbol(curve), Expr::Symbol(arg)] = args.as_slice() else { return None };
+    if locals.defined_at(arg).is_some() || c.find_written(arg).is_some() {
+        return None;
+    }
+    rows.iter().enumerate().filter(|(i, _)| i + 1 != row).find_map(|(i, other)| {
+        if !other.sliders.iter().any(|s| &s.name == arg) {
+            return None;
+        }
+        let point =
+            other.object(c).filter(|o| matches!(o.kind, ObjectKind::Point | ObjectKind::Point3))?;
+        let written = setika_expr::parse(&other.input).ok()?;
+        let on_curve = match written.assigned_value().unwrap_or(&written) {
+            Expr::Call { args, .. } => match args.first() {
+                Some(Expr::Symbol(s)) => s == curve,
+                Some(Expr::Call { name, .. }) => name == curve,
+                _ => false,
+            },
+            _ => false,
+        };
+        on_curve.then(|| {
+            let fix = format!("{name}({curve}, {})", point.name);
+            msg!(
+                "cas.sliderOfPoint",
+                name = arg.clone(),
+                point = point.name.clone(),
+                row = i + 1,
+                fix = fix
+            )
+        })
+    })
+}
+
 /// `Skjæring(c, l)` der ingen av punktene raden eier, har verdi (sirkelen og linjen møtes ikke,
 /// linjene er parallelle): raden får «Objektene skjærer ikke hverandre» som merknad, og punktene
 /// står, så de får verdi når figuren dras (E34 (4); forslag fra sporet `cas`, 2026-12-16).
@@ -158,8 +208,8 @@ pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
         })
 }
 
-fn is_intersection(op: &commands::Op) -> bool {
-    matches!(op, commands::Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
+fn is_intersection(op: &Op) -> bool {
+    matches!(op, Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
 }
 
 /// Gliderne raden bruker uten å eie dem: navn i raden som ikke er definert i en tidligere rad,

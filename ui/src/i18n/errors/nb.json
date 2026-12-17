@@ -600,6 +600,7 @@
   "error.cas.subtaskAgain": "{letter}) står allerede i rad {row}. Radene under hører også til {letter}).",
   "error.cas.subtasksUsedUp": "Alle bokstavene fra a) til z) er brukt.",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
+  "error.cas.sliderOfPoint": "«{name}» er glideren til punktet {point} på rad {row} og gjelder bare der. Skriv {fix} for vektoren i punktet.",
   "error.cas.ode.general": "Den generelle løsningen har konstanter (C_1, C_2) og ingen graf. Gi en startverdi for å tegne den, for eksempel LøsODE(y' = 2y, y(0) = 1).",
   "error.cas.domainLost": "Svaret gjelder bare når {conditions}. Forenklingen tok bort kravet; uttrykket slik det er skrevet, er ikke definert ellers.",
   "error.cas.nameTaken": "{name} er definert i rad {row}. I CAS kan et navn bare defineres ett sted, så bruk et annet navn.",
