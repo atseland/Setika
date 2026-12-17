@@ -4,7 +4,7 @@ import { pickFromRow, graphTarget, setGraphTarget } from "../../toolbox/workTool
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
 // «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
 // fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
-import { type Accessor, Show } from "solid-js";
+import { type Accessor, createMemo, Show } from "solid-js";
 import { type CasRow as CasRowDto } from "../../backend/api";
 import { errorText, t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
@@ -19,7 +19,7 @@ import Note from "./Note";
 import NextSteps from "./CasNextSteps";
 import MathField from "../math/MathField";
 import { CasRowBelow, CasRowSide } from "./CasRowExtras";
-import { rowObject } from "./CasRowObject";
+import { rowObjectMemo } from "./CasRowObject";
 import { patternOf } from "../../shared/a11y";
 import PatternBadge from "./PatternBadge";
 import { clearMarks, marked, toggleMark } from "../../state/selection";
@@ -38,7 +38,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const row = index + 1;
   const flipLabel = () => t(slot().showingDecimal ? "cas.toExact" : "cas.toDecimal", { row });
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
-  const object = () => rowObject(slot());
+  const object = rowObjectMemo(slot);
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
   const subtask = () => (changed(row) ? undefined : slot().subtask);
   // Merket må stå i navnet: MathLive sender bare navnet videre til tekstfeltet som får fokus,
@@ -55,6 +55,16 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // En post fra sannsynlighetspanelet (B20) skrives ikke i: den endres i panelet og slettes her.
   const editing = () =>
     !slot().post && (current() === row || changed(row) || failure() !== undefined);
+  // Merkene bygges på nytt for hvert steg i en draing; et likt merke skal ikke tegne merket om.
+  const mark = createMemo(() => (slot().shown ? patternOf(slot().object) : undefined), {
+    equals: (a, b) =>
+      a === b ||
+      (!!a &&
+        !!b &&
+        a.shape === b.shape &&
+        a.stroke === b.stroke &&
+        a.dash?.join() === b.dash?.join()),
+  });
   const latex = () => slot().inputDisplay ?? (slot().inputViewLatex || undefined);
   const isMarked = () => {
     const found = object();
@@ -156,7 +166,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               </Show>
             </svg>
           </button>
-          <Show when={slot().shown ? patternOf(slot().object) : undefined}>
+          <Show when={mark()}>
             {(mark) => <PatternBadge mark={mark()} color={object()?.color} />}
           </Show>
         </Show>

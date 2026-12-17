@@ -17,7 +17,7 @@ import { calmRevision, casRows, change, documentState, fail } from "../../state"
 import { type CasCtx } from "./CasController";
 import { type MenuItem } from "../common/ContextMenu";
 import CasRowSlider from "./CasRowSlider";
-import { rowObject } from "./CasRowObject";
+import { rowObject, rowObjectMemo } from "./CasRowObject";
 import SearchNotes, { ExtremumNote } from "./SearchNotes";
 import { FunctionTable } from "../sheet/TablePanel";
 
@@ -39,8 +39,10 @@ function toggleTable(id: number) {
   setTables(next);
 }
 
-const isFunction = (slot: CasRowDto | undefined) => {
-  const object = rowObject(slot);
+const isFunction = (slot: CasRowDto | undefined) => functionOf(rowObject(slot));
+
+/** `object` når det er en funksjon med navn i planet, ellers `undefined`. */
+const functionOf = (object: ObjectDto | undefined) => {
   // Verditabellen regnes ut i planet (`table_*` går alltid dit), så den hører til 2D.
   if (documentState().surface !== "plane") return undefined;
   return object?.kind === "function" && !!object.name ? object : undefined;
@@ -51,9 +53,11 @@ const isFunction = (slot: CasRowDto | undefined) => {
  * og verditabellen. Vises bare når raden ikke er redigert.
  */
 export function CasRowBelow(props: CasRowSlotProps) {
-  const object = () => rowObject(props.slot());
+  // `slot` er en accessor som står så lenge raden lever (CasRow); memoet leser den.
+  // oxlint-disable-next-line solid/reactivity
+  const object = rowObjectMemo(props.slot);
   const table = () => {
-    const found = isFunction(props.slot());
+    const found = functionOf(object());
     return found && tables().has(found.id) ? found : undefined;
   };
   return (
@@ -99,7 +103,9 @@ export function CasRowBelow(props: CasRowSlotProps) {
 
 /** Knapper i høyre kolonne på en lagret rad, før Slett: Egenskaper for objektet raden eier. */
 export function CasRowSide(props: CasRowSlotProps) {
-  const object = () => rowObject(props.slot());
+  // `slot` er en accessor som står så lenge raden lever (CasRow); memoet leser den.
+  // oxlint-disable-next-line solid/reactivity
+  const object = rowObjectMemo(props.slot);
   return (
     <Show when={object()}>
       {(found) => (
