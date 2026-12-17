@@ -263,18 +263,14 @@ pub(super) fn pass(
                     }
                     None => definitions,
                 };
-                let asked = if c.degrees() {
-                    // Vinkelen mellom navngitte vektorer regnes i radianer av motoren, så
-                    // verdiene settes inn før omregningen til grader (N3).
-                    let written = angles::with_written_vectors(written_as, &|name| {
-                        let d = definitions.get(name)?;
-                        let plain = d.params.is_none() && d.sequence.is_none();
-                        plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
-                    });
-                    angles::radian_form(&written)
-                } else {
-                    written_as.clone()
-                };
+                // Vinkelen mellom navngitte vektorer regner motoren eksakt når verdiene står i
+                // kallet, i begge vinkelmodi (N3, E113); i gradmodus regnes den så om.
+                let written = angles::with_written_vectors(written_as, &|name| {
+                    let d = definitions.get(name)?;
+                    let plain = d.params.is_none() && d.sequence.is_none();
+                    plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
+                });
+                let asked = if c.degrees() { angles::radian_form(&written) } else { written };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let full = substitute(&asked, |i| {
                     #[cfg(test)]
