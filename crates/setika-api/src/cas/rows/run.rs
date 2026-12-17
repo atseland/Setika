@@ -214,6 +214,8 @@ fn run_rounded(
     // `rounded_by_command`: `Numerisk` avrundet et tall; sifrene står, men svaret og radene som
     // bruker det, får `≈` (rettingsrunde 1).
     let approximate = setika_cas::was_approximated();
+    // Leses før neste kall til motoren nullstiller det (E20a, E20b).
+    let caveat = setika_cas::caveat();
     let rounded_by_command = setika_cas::approximation() == setika_cas::Approximation::Rounded;
     let asked = engine::with_command(mode, &expr);
     let solve = crate::solve_note::operation(&asked);
@@ -389,7 +391,7 @@ fn run_rounded(
             };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
-            if approximate && let Some(note) = crate::solve_note::approximation(solve) {
+            if let Some(note) = crate::solve_note::caveat(solve, caveat, approximate) {
                 outcome.note = Some(note);
             }
             outcome.decimal = result::decimal_lines(mode, &read, &outcome.lines, c.degrees());
