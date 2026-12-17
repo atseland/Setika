@@ -68,7 +68,7 @@ describe("verktøylinja i den ekte appen (WKWebView)", () => {
   });
 
   it("T17: ikonknappene i halen har tips under knappen, innenfor vinduet", async () => {
-    // WebDriver flytter ikke pekeren i WKWebView (moveTo gir ingen pointerover), så hendelsen
+    // `moveTo` fra WebDriver ga ingen pointerover i WKWebView (prøvd 2026-12-17), så hendelsen
     // sendes fra siden. Det som prøves her, er plasseringen og at tipset ikke kuttes i WebKit.
     await b.execute(() =>
       document
