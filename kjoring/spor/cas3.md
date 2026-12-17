@@ -13,7 +13,7 @@ E58 (6), E40 (9).
 - E20a: `Løs(sin(x) = x/10)` og `Nullpunkt(sin(x) - x/10)` gir sju røtter; `Nullpunkt` uten merknad, `Løs` med
   `solve.approximate` («kan finnes flere»), som også står under `Løs(x^5 - x + 1 = 0)` der lista er bevist komplett.
 - E20b: `Faktoriser(x^3 y^3 + 1)` står urørt uten merknad (= (xy+1)(x²y²−xy+1)).
-- E61 (10), E63 (4), E93, E94: som i `docs/gjenstar.md`.
+- E63 (4), E93, E94: som i `docs/gjenstar.md`.
 
 ## Funn
 - Hvorfor `incomplete` ikke settes [kode]: `budget::mark_incomplete` settes bare i `numeric::all_roots_in` under
@@ -43,10 +43,17 @@ E58 (6), E40 (9).
   desimaltallet med alle sifrene, så `≈` følger med), så `define` husker det. Test:
   `exact_measure::a_measure_built_in_the_row_can_be_used_below` (feiler uten rettingen med `cas.notPoint`).
 
+- E61 (10): `rows/parse.rs` gjør `P + t*v` om til `Linje(P, v)`; motoren ga `cas.notPoint` fordi `simplify` ikke
+  kjente kallet. `map_parts.rs::written_line`: en linje med ukjente tall står som `Linje(P, v)` (rommet) eller som
+  likning (planet, via `space_exact::plane_line`), så `Avstand((0, 0, 0), l)` gir `abs(a)/sqrt(a^2 + 1)`. Linjer av
+  bare tall går figurveien som før. `plane_line` med ukjent Δx gir `Δx·(y − y₀) = Δy·(x − x₀)` (ikke `y = a x/b`, som
+  er galt for b = 0). Test: `space_shapes::a_parameter_line_with_an_unknown_is_used_below`. Valg: raden viser
+  `l = Linje((1, 0, 0), [1, a, 0])`, ikke parameterformen (den finnes bare for objekter, `names.rs::with_parameter`).
+
 ## Pågår
-- E61 (10).
+- E63 (4).
 
 ## Forkastet
 
 ## Neste handling
-- E61 (10), E63 (4), E58 (6), E40 (9).
+- E63 (4), E58 (6), E40 (9).

@@ -522,6 +522,14 @@ pub fn plane_line(from: &Expr, to: &Expr) -> Result<Option<Expr>> {
     }
     let run = exact(&bin(BinaryOp::Sub, &q[0], &p[0]))?;
     let rise = exact(&bin(BinaryOp::Sub, &q[1], &p[1]))?;
+    // Med ukjente i `Δx` kan linjen være loddrett (`Linje((0, 0), (b, a))` med b = 0): da står
+    // den på formen `Δx·(y − y₀) = Δy·(x − x₀)`, som gjelder for alle verdier (E61 (10)).
+    if !run.free_symbols().is_empty() {
+        let side = |d: &Expr, v: &str, at: &Expr| {
+            exact(&bin(BinaryOp::Mul, d, &bin(BinaryOp::Sub, &Expr::symbol(v), at)))
+        };
+        return Ok(Some(Expr::equation(side(&run, "y", &p[1])?, side(&rise, "x", &p[0])?)));
+    }
     if is_zero(&run) {
         if is_zero(&rise) {
             return Ok(None);

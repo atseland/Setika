@@ -679,3 +679,18 @@ fn tangents_through_a_point_are_one_line_each() {
         s.construction().objects().filter(|o| matches!(o.value, setika_geo::GeoValue::Line(_)));
     assert_eq!(drawn.count(), 2);
 }
+
+/// E61 (10): en parameterlinje med et ukjent tall i retningen kan ikke tegnes, men er et svar
+/// radene under regner med: avstanden står i det ukjente tallet. I planet er linjen en likning,
+/// også når den kan være loddrett.
+#[test]
+fn a_parameter_line_with_an_unknown_is_used_below() {
+    assert_eq!(
+        answers(&["l: (1, 0, 0) + t*[1, a, 0]", "Avstand((0, 0, 0), l)"]),
+        ["l = Linje((1, 0, 0), [1, a, 0])", "abs(a)/sqrt(a^2 + 1)"]
+    );
+    let mut s = crate::common::ten_digits();
+    assert_eq!(run(&mut s, "l: (1, 0) + t*[1, a]"), "l: y = a*x - a");
+    assert_eq!(run(&mut s, "Avstand((0, 0), l)"), "abs(a)/sqrt(a^2 + 1)");
+    assert_eq!(run(&mut s, "Linje((0, 0), (b, a))"), "b*y = a*x");
+}
