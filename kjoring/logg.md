@@ -375,3 +375,8 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 ## 2026-12-17 11:26 PL: smaa levert (da4ad934)
 - E111, E113 og E108 er rettet på grenen. Hvert punkt har en test som feilet før rettingen (sporets rapport, [kode]). Avviket `figure_notes.rs` (E108) var ikke i eierlista, men ingen annen gren rører fila. PL godtar det. Review er startet.
 - Sporet fant to forhold som fantes på main: `PunktPå(c, 30)` i gradmodus tolkes som 30 radianer, og `R = (5, 5)` skrives om til `R := (6, 6)` ved draing. Begge føres i gjenstar.
+
+## 2026-12-17 11:27 PL: triage av review for `smaa` (da4ad934)
+Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
+- S1 (vanlig bruk, del av E111): `PunktPå(k, 2)` på en implisitt kurve får ikke ny radtekst ved draing. Det nye ankeret skal skrives som `PunktPå(k, x, y)`.
+- S2 (kanttilfelle, liten retting): avrundingen skjer to ganger i `move_point` og `drag_point_within`, så punktet kan havne opptil cirka 0,9 piksel fra slippstedet. Punktet skal projiseres fra de uavrundede koordinatene.
