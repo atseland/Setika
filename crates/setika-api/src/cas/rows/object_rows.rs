@@ -197,7 +197,8 @@ fn defined_name(input: &str) -> Option<String> {
 /// mangekant), fjernes, siden ingen rad viser dem. Gir objektene som står igjen.
 /// Et punkt på et objekt fra verktøyet (`PunktPå(c, 0.9292401586969873)`) får så få desimaler i
 /// parameteren at det flytter seg mindre enn `tolerance`, så raden kan leses og objektet står der
-/// raden sier (V6). Ellers står det som det er.
+/// raden sier (V6). Ellers står det som det er. På en implisitt kurve er tallene stedet punktet
+/// hentes fra (`PunktPå(c, x, y)`), og de avrundes sammen (E88).
 fn round_parameter(c: &mut Construction, id: ObjectId, tolerance: f64) {
     let point_on = |name: &str| {
         commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: "PointOnObject", .. }))
@@ -206,18 +207,30 @@ fn round_parameter(c: &mut Construction, id: ObjectId, tolerance: f64) {
     let setika_geo::GeoValue::Point(at) = object.value else { return };
     let Ok(expr) = c.definition_expr(id) else { return };
     let Some(Expr::Call { name, args }) = value_of(&expr, &object.name).cloned() else { return };
-    let [path, parameter] = args.as_slice() else { return };
-    let Ok(t) = setika_expr::eval_f64(parameter, &setika_expr::EmptyEnv) else { return };
-    if !point_on(&name) {
+    let [path, parameters @ ..] = args.as_slice() else { return };
+    if !matches!(parameters.len(), 1 | 2) || !point_on(&name) {
         return;
     }
+    let Ok(values) = parameters
+        .iter()
+        .map(|p| setika_expr::eval_f64(p, &setika_expr::EmptyEnv))
+        .collect::<Result<Vec<_>, _>>()
+    else {
+        return;
+    };
     for digits in 0..=12 {
         let scale = 10f64.powi(digits);
-        let Some(rounded) = written((t * scale).round() / scale + 0.0) else { continue };
-        if *parameter == rounded {
+        let Some(rounded) = values
+            .iter()
+            .map(|t| written((t * scale).round() / scale + 0.0))
+            .collect::<Option<Vec<_>>>()
+        else {
+            continue;
+        };
+        if parameters == rounded.as_slice() {
             return;
         }
-        let call = Expr::call(name.clone(), vec![path.clone(), rounded]);
+        let call = Expr::call(name.clone(), [vec![path.clone()], rounded].concat());
         let near = c.transaction(|c| {
             c.edit_input(id, call)?;
             match c.get(id).map(|o| &o.value) {

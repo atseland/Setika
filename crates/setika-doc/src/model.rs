@@ -46,6 +46,7 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.13: punkt på en implisitt kurve (`PointOnImplicit` med ankeret, E21 (2)).
     /// 3.12: objektet som satte aksenavn og målestokk ved sending til grafikken
     /// (`GraphicsView::axes_from`, E80).
     /// 3.11: visningsvalgene (`Task::views`: aksenavn, målestokk, rutenett, akser, bakgrunn og
@@ -64,7 +65,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 12 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 13 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {

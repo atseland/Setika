@@ -64,6 +64,62 @@ fn local_and_global_extrema_use_different_endpoint_rules() {
     assert_eq!(run_rows(&["f(x) := ln(x), 0 < x <= 2", "Bunnpunkt(f)"]), "{}");
 }
 
+/// E107: `Maks`/`Min` på en funksjon med åpen definisjonsmengde gir verdien
+/// når den finnes, og ellers en kode som sier hvorfor. Aldri et uregnet `max(…)`.
+#[test]
+fn max_and_min_on_an_open_domain_give_the_value_or_say_why_not() {
+    let cases: &[(&[&str], &str)] = &[
+        (&["f(x) := x^2", "Min(f)"], "0"),
+        (&["Min(x^2)"], "0"),
+        (&["f(x) := x^2, x >= 0", "Min(f)"], "0"),
+        (&["Maks(sin(x))"], "1"),
+        (&["Min(sin(x) + cos(x))"], "-sqrt(2)"),
+        (&["Min(x^2 + 1/x^2)"], "2"),
+        (&["Maks(x*e^(-x))"], "1/e"),
+        (&["f(x) := x^2", "Maks(f)"], "ERR fn.maxUnbounded"),
+        (&["Maks(x^3 - 3x)"], "ERR fn.maxUnbounded"),
+        (&["Min(x^3 - 3x)"], "ERR fn.minUnbounded"),
+        (&["Maks(-x^2 + 1/x)"], "ERR fn.maxUnbounded"),
+        (&["f(x) := ln(x), x > 0", "Maks(f)"], "ERR fn.maxUnbounded"),
+        (&["f(x) := x^2, x > 1", "Min(f)"], "ERR fn.notAttained"),
+        (&["Min(1/(x^2 + 1))"], "ERR fn.notAttained"),
+        (&["Maks(atan(x))"], "ERR fn.notAttained"),
+        (&["f(x) := x^2", "Maks(f, -1, 3)"], "ERR list.summaryInterval"),
+        (&["Maks(x^2, -1, 3)"], "ERR list.summaryInterval"),
+        (&["f(x) := x^2", "Snitt(f)"], "ERR list.summaryFunction"),
+        (&["Median(x^2)"], "ERR list.summaryFunction"),
+        // Hull: grensen der funksjonen mangler et punkt, nås ikke (F1 i reviewen).
+        (&["Min((x-1)^3/(x-1))"], "ERR fn.notAttained"),
+        (&["Min((x^3 - x)/(x - 1))"], "-1/4"),
+        (&["Min((x^2 + 1)*(x + 3)/(x + 3))"], "1"),
+        (&["f(x) := (x-1)^3/(x-1), 0 <= x <= 2", "Min(f)"], "ERR fn.notAttained"),
+        // Naturlige endepunkter inne på tallinja er med (F2).
+        (&["Min(sqrt(x^2 - 1))"], "0"),
+        (&["Maks(-sqrt(1 - x^2))"], "0"),
+        (&["Min(sqrt(x))"], "0"),
+        (&["Maks(sqrt(4 - x^2))"], "2"),
+        (&["Maks(1/(x^2 - 1))"], "ERR fn.maxUnbounded"),
+        (&["Min(x*ln(x))"], "-1/e"),
+        // En grense som f64 ikke skiller fra prøvepunktet, avgjøres eksakt (F3).
+        (&["f(x) := 10^16 + x, x > 0", "Min(f)"], "ERR fn.notAttained"),
+        // `tan(x)` har uendelig mange poler, men i en avgrenset mengde teller bare de som ligger der.
+        (&["f(x) := tan(x), 0 <= x <= 1", "Min(f)"], "0"),
+        (&["f(x) := tan(x), 0 <= x <= 1", "Maks(f)"], "tan(1)"),
+        (&["f(x) := tan(x), 1 <= x <= 2", "Min(f)"], "ERR fn.minUnbounded"),
+        (&["h(x) := 1/sin(x), 1 <= x <= 2", "Min(h)"], "1"),
+        // Stykkevis med hopp.
+        (&["k(x) := -x^2, x < 1; 2, x >= 1", "Maks(k)"], "2"),
+        (&["m(x) := x^2, x < 1; 0.5, x > 1", "Min(m)"], "0"),
+        // Lister og tall er som før.
+        (&["Maks({1, 5, 2})"], "5"),
+        (&["Maks(3, 7)"], "7"),
+        (&["a := 2", "Maks(a, 1, 2)"], "2"),
+    ];
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+}
+
 #[test]
 fn a_domain_gives_exact_points_when_the_whole_line_does() {
     assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");
@@ -108,6 +164,69 @@ fn the_interval_form_is_gone_and_says_where_the_domain_goes() {
     ] {
         assert_eq!(run_rows(&[row]), "ERR cas.intervalRemoved", "{row}");
     }
+}
+
+/// E106: nummeret på punktet med et intervall etter (`Ekstremalpunkt(f, 1, -20, 20)`) sto som ekko
+/// av inndata uten feil. Intervallet er fjernet også etter nummeret, og et nummer som ikke er et helt
+/// tall fra 1, sier hva som gjelder. Et gyldig nummer gir fortsatt punktet.
+#[test]
+fn a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo() {
+    let f = "f(x) := x^3 - 3x";
+    for row in [
+        "Ekstremalpunkt(f, 1, -20, 20)",
+        "Nullpunkt(f, 1, -20, 20)",
+        "A := Nullpunkt(f, 2, -2, 2)",
+        "Extremum(f, 1, -20, 20)",
+        "Ekstremalpunkt(x^3 - 3x, 1, -20, 20)",
+        "Ekstremalpunkt(f, 1, -20)",
+        // Med variabelen der nummeret står: figuren nektet kallet, og raden ble ekko.
+        "Ekstremalpunkt(f, x, -20, 20)",
+        "Nullpunkt(f, x, -20, 20)",
+        "A := Ekstremalpunkt(f, x, -20, 20)",
+        // Med ukjente grenser nekter CAS-motoren kallet inne i figuren; meldingen er svaret.
+        "Ekstremalpunkt(f, x, a, b)",
+        "Nullpunkt(f, 1, a, b)",
+    ] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.intervalRemoved", "{row}");
+    }
+    for row in ["Ekstremalpunkt(f, 0)", "Ekstremalpunkt(f, -1)", "Nullpunkt(f, 1.5)"] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.pointNumber", "{row}");
+    }
+    assert_eq!(run_rows(&[f, "Ekstremalpunkt(f, 2)"]), "A = (1, -2)");
+    // Topp- og bunnpunkt har ingen form med nummer: bruken står som før.
+    assert_eq!(run_rows(&[f, "Bunnpunkt(f, 1, -20, 20)"]), "ERR cas.usage");
+}
+
+/// En variabel som ikke står i funksjonen (`Ekstremalpunkt(f, a)` med `a` udefinert) ga svaret for
+/// en konstant funksjon, `{}`, som så ut som «ingen ekstremalpunkter». Nå sier raden hvilken
+/// variabel funksjonen har, i alle kommandoene som tar en funksjon og en variabel.
+#[test]
+fn a_variable_the_function_does_not_have_is_an_error_not_an_empty_answer() {
+    let f = "f(x) := x^3 - 3x";
+    for row in [
+        "Ekstremalpunkt(f, a)",
+        "Ekstremalpunkt(f; t)",
+        "Nullpunkt(f, a)",
+        "Toppunkt(f; a)",
+        "Bunnpunkt(f; a)",
+        "Vendepunkt(f; a)",
+        "Terrassepunkt(f; a)",
+        "Asymptote(f; a)",
+        "Derivert(f; a)",
+        "Integral(f; a)",
+        "Integral(f; a, 0, 1)",
+        "Grense(f; a, 2)",
+        "Taylor(f; a, 0, 3)",
+        "Ekstremalpunkt(x^3 - 3x; a)",
+        "Asymptote(1/x; a)",
+    ] {
+        assert_eq!(run_rows(&[f, row]), "ERR cas.foreignVariable", "{row}");
+    }
+    // Funksjonens egen variabel, en bokstav som står i uttrykket, og derivert av en konstant.
+    assert_eq!(run_rows(&[f, "Ekstremalpunkt(f; x)"]), "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}");
+    assert_eq!(run_rows(&["Ekstremalpunkt(x^3 - a x; a)"]), "{}");
+    assert_eq!(run_rows(&["Derivert(x^2; a)"]), "0");
+    assert_eq!(run_rows(&["Integral(5; x)"]), "5*x");
 }
 
 /// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.

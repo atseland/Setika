@@ -30,7 +30,7 @@ use crate::curve_point;
 use crate::expression::{self, Checked, GeoEnv};
 use crate::polynomial;
 use crate::symbolic;
-use crate::{Construction, Definition, Dimension, GeoError, ObjectId, ObjectKind};
+use crate::{Construction, Definition, Dimension, GeoError, GeoValue, ObjectId, ObjectKind};
 
 pub(crate) use gate::{check as gate, check_row as gate_row, room};
 pub(crate) use measure::{accepts, apply, involves_space};
@@ -345,8 +345,16 @@ pub(crate) fn evaluate(state: &State, kind: ObjectKind, expr: &Expr) -> Option<S
             }
         });
     }
-    let Expr::Call { name, args } = expr else { return None };
-    command::evaluate(state, command::find(state, name, args)?, args)
+    if let Expr::Call { name, args } = expr
+        && let Some(cmd) = command::find(state, name, args)
+    {
+        return command::evaluate(state, cmd, args);
+    }
+    // Regnestykker med punkter og vektorer (`A + 2*[1, 1, 1]`, E88).
+    match crate::vectors::value(state, expr)? {
+        GeoValue::Space(value) => Some(value),
+        _ => None,
+    }
 }
 
 /// Kjernens gjenkjenning, med de definerte funksjonene satt inn der den ser på oppbygningen.

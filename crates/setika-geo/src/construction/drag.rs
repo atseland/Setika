@@ -11,6 +11,20 @@ use crate::expression::GeoEnv;
 use crate::{Definition, GeoError, ObjectId, ObjectKind, Point2, modes};
 
 impl Construction {
+    /// Punktet på den implisitte kurven `id` (en likning som ikke er en graf) som ankeret `near`
+    /// fører til, slik `PunktPå(k, x, y)` gir det. `None` for andre objekter, eller når kurven ikke
+    /// finnes fra ankeret. `Punkt(k)` bruker det til et anker på kurven (F4).
+    pub fn point_on_implicit(&self, id: ObjectId, near: Point2) -> Option<Point2> {
+        self.is_implicit_curve(id).then(|| crate::graph::implicit_point(&self.state, id, near))?
+    }
+
+    /// Er `id` en implisitt kurve: en likning i `x` og `y` som ikke er en graf?
+    pub fn is_implicit_curve(&self, id: ObjectId) -> bool {
+        self.state
+            .get(id)
+            .is_ok_and(|o| o.kind == ObjectKind::Equation && !crate::graph::carries(o))
+    }
+
     /// Kan objektet flyttes, enten som punkt eller ved å flytte punktene det hviler på?
     pub fn is_movable(&self, id: ObjectId) -> bool {
         let Some(object) = self.get(id) else { return false };
@@ -123,6 +137,16 @@ fn move_point(state: &mut State, id: ObjectId, target: Point2) -> Result<(), Geo
     let new_param = match &state.get(id)?.definition {
         Definition::FreePoint { .. } => None,
         Definition::PointOnObject { object, .. } => compute::project_on(state, *object, target),
+        // Ankeret blir punktet pekeren fører til på kurven; finnes det ikke, står punktet.
+        Definition::PointOnImplicit { object, .. } => {
+            let on = crate::graph::implicit_point(state, *object, target);
+            if let (Some(p), Definition::PointOnImplicit { x, y, .. }) =
+                (on, &mut state.get_mut(id)?.definition)
+            {
+                (*x, *y) = (p.x, p.y);
+            }
+            return Ok(());
+        }
         Definition::PointAtDistance { from, angle, .. } => {
             let object = state.get(id)?;
             let anchor = state.get(*from)?.value.as_point();

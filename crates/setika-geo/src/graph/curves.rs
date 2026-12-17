@@ -6,7 +6,7 @@ use crate::construction::{GeoObject, State};
 use crate::expression::{self, GeoEnv};
 use crate::geom::{self, Point2};
 use crate::{Definition, GeoValue, ObjectId, ObjectKind};
-use setika_expr::{BinaryOp, BindVar, Expr, Piece, eval_f64, pieces};
+use setika_expr::{BindVar, Expr, Piece, eval_f64, pieces};
 use setika_num::{Viewport, implicit_curve, sample_function, sample_parametric};
 
 /// Rutebredden i piksler når implisitte kurver spores.
@@ -63,10 +63,21 @@ fn sampled_curves(
         }
         (ObjectKind::Curve, GeoValue::Curve { from, to }) => expression::plane_curve(expr)
             .map_or_else(Vec::new, |c| {
+                let constant = [c.x, c.y].iter().all(|e| !e.free_symbols().contains(c.param));
+                if constant {
+                    return point_curve(c.x, c.y, env);
+                }
                 sample_parametric(c.x, c.y, c.param, env, (*from, *to), view)
             }),
         _ => Vec::new(),
     }
+}
+
+/// En kurve som ikke avhenger av parameteren (`a(t) := v'(t)` for en rett linje), er ett punkt.
+/// Den tegnes som en polylinje med to like punkter, som tegneren viser som en prikk (E88).
+fn point_curve(x: &Expr, y: &Expr, env: &GeoEnv<'_>) -> Vec<Vec<(f64, f64)>> {
+    let p = (eval_f64(x, env).unwrap_or(f64::NAN), eval_f64(y, env).unwrap_or(f64::NAN));
+    if p.0.is_finite() && p.1.is_finite() { vec![vec![p, p]] } else { Vec::new() }
 }
 
 /// Hver bit tegnes for seg på sitt eget intervall, så det ikke blir en strek over et sprang eller
@@ -234,18 +245,10 @@ pub(crate) fn distance(state: &State, id: ObjectId, p: Point2, tolerance: f64) -
     let expr = object.effective_expr()?;
     match (object.kind, &object.value) {
         (ObjectKind::Equation, _) => {
-            let Expr::Equation { lhs, rhs } = expr else { return None };
-            let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
-            let f = |x: f64, y: f64| {
-                let with_x = BindVar { name: "x", value: x, parent: &env };
-                let both = BindVar { name: "y", value: y, parent: &with_x };
-                eval_f64(&difference, &both).unwrap_or(f64::NAN)
-            };
+            let f = super::implicit::difference(object)?;
             // Første ordens anslag: |F| / |∇F|.
-            let h = tolerance * 1e-3;
-            let gradient = ((f(p.x + h, p.y) - f(p.x - h, p.y)) / (2.0 * h))
-                .hypot((f(p.x, p.y + h) - f(p.x, p.y - h)) / (2.0 * h));
-            let d = f(p.x, p.y).abs() / gradient;
+            let g = super::implicit::gradient(&f, &env, p, tolerance * 1e-3);
+            let d = super::implicit::at(&f, &env, p.x, p.y).abs() / g.x.hypot(g.y);
             (d <= tolerance).then_some(d)
         }
         (ObjectKind::Curve, _) if crate::ode::is_call(expr) => {

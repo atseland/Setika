@@ -6,7 +6,7 @@ use setika_expr::msg;
 
 use super::Tool;
 use super::resolve::{Choice, Pick, intersections_between};
-use crate::compute::{project_on, total};
+use crate::compute::{bind_point, project_on, total};
 use crate::construction::literal;
 use crate::picks::Picks;
 use crate::{
@@ -45,6 +45,13 @@ pub(super) fn build(
         (T::Slider, _) => {
             created.push(slider(c, value, at)?);
             Vec::new()
+        }
+        (T::PointOnObject, [carrier])
+            if c.get(*carrier)
+                .is_some_and(|o| o.kind == ObjectKind::Equation && !crate::graph::carries(o)) =>
+        {
+            let bound = bind_point(&c.state, *carrier, at);
+            vec![bound.ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?]
         }
         (T::PointOnObject, [carrier]) => {
             let projected = project_on(&c.state, *carrier, at);

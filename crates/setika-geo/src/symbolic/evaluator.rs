@@ -252,6 +252,11 @@ impl Evaluator<'_> {
         if bound.contains(curve) || keep.contains(curve) {
             return Err(msg!("cas.tangentCurve"));
         }
+        // Et punkt har ingen parameter, med mindre det er laget med `Punkt(r…)` (det skrives om
+        // til parameteren før raden kommer hit).
+        if self.walk(at, bound, keep, depth + 1)?.coordinates().is_some() {
+            return Err(msg!("cas.tangentAtPoint"));
+        }
         let derived =
             self.call(&format!("{curve}'"), std::slice::from_ref(at), bound, keep, depth)?;
         match derived.coordinates() {
@@ -312,6 +317,20 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `Punkt(5)` og `Punkt(f)` for en vanlig funksjon har ingen vektor å lage punktet av (E88).
+        if self.lookup.binding(name).is_none()
+            && vectors::is_point_of_vector(name)
+            && let ([arg], [value]) = (args, walked.as_slice())
+            && value.coordinates().is_none()
+            && (value.free_symbols().is_empty()
+                || matches!(arg, Expr::Symbol(f) if matches!(
+                    self.lookup.binding(f),
+                    Some(Binding::Function { pieces, .. })
+                        if pieces.iter().all(|p| p.value.coordinates().is_none())
+                )))
+        {
+            return Err(msg!("cas.pointNeedsVector"));
+        }
         // Vinkel mellom tallpar regnes i radianer, så gradmodus må kunne omregne den.
         if self.lookup.binding(name).is_none()
             && vectors::is_literal_angle(name, args)
@@ -896,16 +915,27 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        if matches!(op, lists::Op::Max | lists::Op::Min)
-            && let [Expr::Symbol(s)] = args
+        // Oppsummeringer på en funksjon (E107): `Maks(f)` og `Min(f)` er største og minste verdi,
+        // `Maks(f, a, b)` peker på definisjonsmengden, og de andre tar ikke funksjoner.
+        let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
+        let on_values = op.summarizes()
+            && !matches!(op, lists::Op::Sum | lists::Op::Product | lists::Op::Count);
+        if on_values
+            && let [Expr::Symbol(s), rest @ ..] = args
+            && matches!(rest.len(), 0 | 2)
             && !bound.contains(s)
             && !keep.contains(s)
             && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
             && let [var] = params.as_slice()
-            && pieces.iter().all(|p| p.condition.is_some())
         {
-            let parts = self.function_pieces(s, var, keep, depth)?;
-            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+            return match (extreme, rest) {
+                (true, []) => {
+                    let parts = self.extreme_parts(s, var, &pieces, keep, depth)?;
+                    piecewise::global_value(&parts, var, op == lists::Op::Max, name)
+                }
+                (true, _) => Err(msg!("list.summaryInterval", name = name)),
+                (false, _) => Err(msg!("list.summaryFunction", name = name)),
+            };
         }
         let walked = if op == lists::Op::Zip {
             lists::zip_names(args)?;
@@ -933,6 +963,9 @@ impl Evaluator<'_> {
         } else {
             self.walk_all(args, bound, keep, depth)?
         };
+        if on_values && let Some(message) = piecewise::summary_of_expression(op, name, &walked) {
+            return message;
+        }
         lists::apply(op, name, &walked)
     }
 

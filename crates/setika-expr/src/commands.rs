@@ -971,6 +971,7 @@ pub static COMMANDS: &[Command] = &[
     ),
     // Konstruksjoner i planet. Varianter som deler navn prøves i denne rekkefølgen.
     build("PointOnObject", &[O, Number], 2, &[nb("PunktPå"), en("PointOn")]),
+    build("PointOnImplicit", &[O, Number, Number], 3, &[nb("PunktPå"), en("PointOn")]),
     build("Intersection", &[O, O, Index], 2, &[nb("Skjæring"), alt("Skjering"), en("Intersect")]),
     build(
         "GraphIntersection",

@@ -4,15 +4,16 @@
 use super::curve_points::tangent_at_point;
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
-    figure_row, in_degrees,
+    figure_row, in_degrees, parameter_line_answer,
 };
 use super::figure_notes::{
-    figure_message, figure_refusal, left_as_written, no_crossing, used_sliders, wanted_sliders,
+    figure_message, figure_refusal, left_as_written, no_crossing, slider_of_curve_point,
+    used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
 use super::measure::{bare_r_squared, distribution_lines};
-use super::parse::{edit_latex, input_latex, parse_row_read};
+use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
@@ -224,6 +225,7 @@ pub(super) fn pass(
         let mut after = None;
         let mut defined = None;
         let mut equation = false;
+        let mut general_solution = false;
         let mut interpretation = None;
         let mut is_figure = false;
         let mut figure = BTreeSet::new();
@@ -241,7 +243,7 @@ pub(super) fn pass(
         let edit_latex = edit_latex(&saved.input, &locals.context);
         let mut derivative = saved.mode == CasMode::Derivative;
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
-            Ok((expr, refs, choice)) => {
+            Ok(Read { expr, refs, choice, written }) => {
                 if let Expr::Call { name, .. } = &expr {
                     derivative |=
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
@@ -259,7 +261,7 @@ pub(super) fn pass(
                         (name.to_owned(), function, sequence.is_some(), holds)
                     });
                 sliders = used_sliders(saved, &expr, c, &locals);
-                let latex = input_latex(&saved.input, &expr, &refs);
+                let latex = input_latex(&saved.input, written.as_ref().unwrap_or(&expr), &refs);
                 // Et likningssett og en sjekk (`a == 3`, med ≟) vises som formel over svaret.
                 let set = setika_expr::is_equation_set(&expr)
                     || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
@@ -399,7 +401,7 @@ pub(super) fn pass(
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, definitions)
                         } else {
-                            in_degrees(saved, outcome, c)
+                            in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
                         }
                     }
                     (_, _, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
@@ -413,7 +415,10 @@ pub(super) fn pass(
                 reads.extend(outcome.used.iter().cloned());
                 let outcome = match refused {
                     Some(message) => Outcome::failed(message),
-                    None => outcome,
+                    None => match slider_of_curve_point(&expr, rows, row, c, &locals) {
+                        Some(message) if outcome.error.is_none() => Outcome::failed(message),
+                        _ => outcome,
+                    },
                 };
                 if outcome.error.is_none() {
                     for name in &outcome.used {
@@ -494,6 +499,16 @@ pub(super) fn pass(
                 equation = outcome.error.is_none()
                     && outcome.boolean.is_none()
                     && crate::solve_note::unsolved(saved.mode, &expr);
+                // Den generelle løsningen av en differensiallikning har konstantene `C_1`, `C_2`
+                // og ingen graf: raden får ikke øye, og merknaden ber om en startverdi (E40 (9),
+                // PLs valg). Konstantene får ikke glidere.
+                general_solution = outcome.error.is_none()
+                    && crate::solve_note::operation(&expr) == Some(CasOp::Ode)
+                    && outcome.result.as_ref().is_some_and(has_integration_constant);
+                let outcome = match general_solution && outcome.note.is_none() {
+                    true => Outcome { note: Some(msg!("cas.ode.general")), ..outcome },
+                    false => outcome,
+                };
                 (latex, set, outcome)
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
@@ -711,6 +726,7 @@ pub(super) fn pass(
             status: outcome.status,
             shown,
             number_only,
+            general_solution,
             defines: defined,
             equation,
             interpretation,
@@ -773,6 +789,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         boolean: None,
         shown: false,
         number_only: false,
+        general_solution: false,
         defines: None,
         equation: false,
         interpretation: None,
@@ -812,6 +829,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         result,
         error,
         number_only: true,
+        general_solution: false,
         subtask: None,
         post: true,
         // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
@@ -869,3 +887,11 @@ thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { s
 // regner ut alle.
 #[cfg(test)]
 thread_local!(pub(crate) static FULL_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Står en integrasjonskonstant fra `LøsODE` (`C_1`, `C_2`, …) i svaret?
+fn has_integration_constant(result: &Expr) -> bool {
+    result.free_symbols().iter().any(|name| {
+        name.strip_prefix("C_")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    })
+}

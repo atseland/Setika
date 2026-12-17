@@ -217,7 +217,7 @@ fn tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing() {
 }
 
 #[test]
-fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point() {
+fn a_carrier_below_an_implicit_curve_still_gets_the_point() {
     let mut c = Construction::new();
     let line = one(&mut c, "l: y = 0");
     let curve = one(&mut c, "k: x^3 + y^3 = 3x y");
@@ -227,14 +227,15 @@ fn an_implicit_curve_is_no_carrier_and_a_carrier_below_it_still_gets_the_point()
     assert!(
         matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == line)
     );
-    // Et klikk på bare den implisitte kurven gir et fritt punkt, ikke en feil.
+    // Et klikk på bare den implisitte kurven binder punktet til den (E21 (2)), med begge verktøyene.
     let q = run(&mut c, Tool::Point, &[(1.5, 1.5)])[0];
-    assert!(matches!(c.get(q).unwrap().definition, D::FreePoint { .. }));
-    // «Punkt på objekt» ignorerer den og lager ingenting.
-    let before = c.len();
-    let mut s = ToolSession::new(Tool::PointOnObject);
-    assert!(!matches!(s.click_world(&mut c, pt(1.5, 1.5), TOL), Ok(ToolOutcome::Created(_))));
-    assert_eq!(c.len(), before);
+    assert!(
+        matches!(c.get(q).unwrap().definition, D::PointOnImplicit { object, .. } if object == curve)
+    );
+    let r = run(&mut c, Tool::PointOnObject, &[(1.5, 1.5)])[0];
+    assert!(
+        matches!(c.get(r).unwrap().definition, D::PointOnImplicit { object, .. } if object == curve)
+    );
 }
 
 #[test]
@@ -297,13 +298,15 @@ fn point_on_object_beside_the_start_of_a_graph_leaves_nothing() {
 }
 
 #[test]
-fn point_on_object_picks_a_line_below_an_implicit_curve() {
+fn point_on_object_takes_the_implicit_curve_on_top_of_a_line() {
+    // Den implisitte kurven bærer punkter (E21 (2)), så det øverste objektet får punktet, som
+    // for andre bærere.
     let mut c = Construction::new();
-    let line = one(&mut c, "l: y = 1.5");
-    one(&mut c, "k: x^3 + y^3 = 3x y");
+    one(&mut c, "l: y = 1.5");
+    let curve = one(&mut c, "k: x^3 + y^3 = 3x y");
     let p = run(&mut c, Tool::PointOnObject, &[(1.5, 1.5)])[0];
     assert!(
-        matches!(c.get(p).unwrap().definition, D::PointOnObject { object, .. } if object == line)
+        matches!(c.get(p).unwrap().definition, D::PointOnImplicit { object, .. } if object == curve)
     );
 }
 
@@ -355,8 +358,14 @@ fn a_point_on_a_curve_is_dragged_by_its_hidden_slider() {
     c.drag_point(point, 40.0, 40.0).unwrap();
     assert_eq!(c.get(slider).unwrap().value.as_number(), Some(5.0));
 
-    input(&mut c, "k := 2");
-    let free = input(&mut c, "B := Punkt((k, 1))");
+    // Et punkt på én vist glider dras med den (E88); på to står det i ro.
+    let k = input(&mut c, "k := 2");
+    let shared = input(&mut c, "B := Punkt((k, 1))");
+    assert!(c.is_draggable_point(shared) && c.is_movable(shared));
+    c.drag_point(shared, 1.0, 1.0).unwrap();
+    assert_eq!(c.get(k).unwrap().value.as_number(), Some(1.0));
+    input(&mut c, "m := 3");
+    let free = input(&mut c, "D := Punkt((k, m))");
     assert!(!c.is_draggable_point(free) && !c.is_movable(free));
     assert!(c.drag_point(free, 1.0, 1.0).is_err());
 

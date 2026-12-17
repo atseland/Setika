@@ -9,6 +9,14 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
         return kind;
     }
     match expr {
+        // `a(t) := v'(t)` for en kurvefunksjon `v` er selv en kurve (E88).
+        Expr::Assign { .. } if let Some(n) = computed_curve(state, expr) => {
+            if n == 3 {
+                ObjectKind::Curve3
+            } else {
+                ObjectKind::Curve
+            }
+        }
         Expr::Assign { params: Some(_), .. } => ObjectKind::Function,
         Expr::List(_) => ObjectKind::List,
         Expr::Tuple(v) if v.len() == 2 => ObjectKind::Point,
@@ -28,6 +36,30 @@ fn kind_of(state: &State, expr: &Expr) -> ObjectKind {
         Expr::Unary { op: UnaryOp::Degree, .. } => ObjectKind::Angle,
         _ => ObjectKind::Number,
     }
+}
+
+/// Antall koordinater i `a(t) := …` når den regnes ut til en kurvefunksjon (`a(t) := v'(t)` for en
+/// kurvefunksjon `v`). Den regnes bare ut når den nevner en kurve, så en vanlig funksjon av én
+/// variabel ikke regnes en ekstra gang (E88).
+pub(crate) fn computed_curve(state: &State, expr: &Expr) -> Option<usize> {
+    fn mentions_curve(state: &State, e: &Expr) -> bool {
+        let curve = |name: &str| {
+            state
+                .by_name(name.trim_end_matches('\''))
+                .is_ok_and(|o| matches!(o.kind, ObjectKind::Curve | ObjectKind::Curve3))
+        };
+        match e {
+            Expr::Call { name, .. } | Expr::Symbol(name) if curve(name) => true,
+            other => other.children().into_iter().any(|c| mentions_curve(state, c)),
+        }
+    }
+    let Expr::Assign { params: Some(params), pieces, .. } = expr else { return None };
+    let ([_], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+    if !mentions_curve(state, &piece.value) {
+        return None;
+    }
+    let worked = evaluate(expr, &StateLookup(state)).ok()?;
+    worked.curve_function().map(|f| f.coordinates.len())
 }
 
 fn transformed(state: &State, expr: &Expr) -> Option<ObjectKind> {

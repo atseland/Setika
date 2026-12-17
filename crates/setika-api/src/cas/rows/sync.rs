@@ -111,7 +111,8 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
 }
 
 /// Som [`sync`] etter at eleven har skrevet om rad `row`. Gir den nye teksten et svar objektet ikke
-/// kan holde (en linje skrevet om til punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
+/// kan holde, går objektet. Blir en linje uten eget navn et punkt (`(1, 1) + [1, 1]`, E61 (9)), eller
+/// tilbake, får den navnet en ny rad med samme tekst får (E104).
 ///
 /// `before` er radene før omskrivingen. Ventet raden på navn (objektet skjult fordi teksten manglet
 /// navn, E40 (7)), og har den nye teksten alle navnene, vises objektet igjen, som en ny rad ved
@@ -204,8 +205,32 @@ fn sync_where(
         #[cfg(test)]
         REDEFINED.set(REDEFINED.get() + 1);
         let sides = companions(c, rows, id);
+        let was_point = c.get(id).is_some_and(is_point);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
+            // En omskrevet rad uten eget navn som går fra linje til punkt (eller tilbake), får
+            // navnet en ny rad med samme tekst får (E104). Objektet er det samme, så det som
+            // bygger på det, følger med.
+            if rewritten == Some(row)
+                && !matches!(expr, Expr::Assign { .. })
+                && let Some(object) = c.get(id)
+                && is_point(object) != was_point
+                && !matches!(
+                    object.kind,
+                    ObjectKind::Number | ObjectKind::Angle | ObjectKind::Text | ObjectKind::List
+                )
+            {
+                let old = object.name.clone();
+                let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
+                if c.rename(id, &name).is_ok() {
+                    // Radene som bruker navnet, følger, som når eleven gir nytt navn; raden selv
+                    // står uten navn.
+                    let own = rows[row - 1].input.clone();
+                    super::object_rows::rename_rows(c, rows, id, &old);
+                    rows[row - 1].input = own;
+                    walked = None;
+                }
+            }
         } else {
             // Raden lager flere løsninger av samme kall (`Skjæring(c, l)` med to punkter): alle
             // oppdateres, ikke bare det første (M5).
@@ -236,6 +261,10 @@ fn sync_where(
             }
         }
     }
+}
+
+fn is_point(o: &setika_geo::GeoObject) -> bool {
+    matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
 }
 
 // Radene `sync` redefinerte objektet til, så en test kan se at de uendrede hoppes over.
@@ -392,12 +421,13 @@ pub(super) fn may_draw(
     {
         // En funksjon av én variabel er en kurve i planet. I 3D tegnes den bare når den gir et
         // punkt i rommet (`r(t) := (t, t^2, 3t)`, en romkurve); en tallfunksjon regnes ut, men
-        // tegnes ikke (to flater, `docs/to-flater.md`).
+        // tegnes ikke (to flater, `docs/to-flater.md`). `a(t) := v'(t)` for en romkurve `v` er en
+        // romkurve når den regnes ut (E88).
         return !space
             || (!pieces.is_empty()
                 && pieces.iter().all(|p| p.value.coordinates().is_some_and(|v| v.len() == 3)))
             || graphics_source_over(above, rows, row, c)
-                .is_ok_and(|e| e.curve_function().is_some_and(|f| f.coordinates.len() == 3));
+                .is_ok_and(|e| c.curve_function_size(&e) == Some(3));
     }
     if engine::command_of(saved.mode).is_some() {
         return false;

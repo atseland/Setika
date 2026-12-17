@@ -161,6 +161,26 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = acos(sqrt(5)/5)");
 }
 
+/// E98: med en ukjent i punktet eller retningen blir det ingen figur, men raden står i formen
+/// eleven skrev, både inndata og svar, ikke som `Linje(…)`.
+#[test]
+fn a_line_on_parameter_form_with_an_unknown_is_shown_as_written() {
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    for (text, view, answer) in [
+        (
+            "l: (1, 0, 0) + t*[1, a, 0]",
+            "l = (1, 0, 0) + t [1, a, 0]",
+            "l = (1, 0, 0) + t·[1, a, 0]",
+        ),
+        ("(1, b, 0) + s*[1, 2, 0]", "(1, b, 0) + s [1, 2, 0]", "(1, b, 0) + s·[1, 2, 0]"),
+    ] {
+        let row = put(&mut s, text);
+        assert_eq!(code(&row), None, "{text}");
+        assert_eq!(text_of(&row), answer, "{text}");
+        assert_eq!(row.input_view_latex, view, "{text}");
+    }
+}
+
 #[test]
 fn a_line_on_parameter_form_follows_its_row() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
@@ -193,9 +213,9 @@ fn a_point_times_a_number_is_an_error_with_the_vector_as_the_fix() {
     let row = put(&mut s, "Plan((1, 2, 3), (2, 0, 1))");
     assert_eq!(code(&row), Some("space.pointAsNormal"));
     assert_eq!(row.offer, Some(RowOfferDto::Rewrite { text: "Plan((1, 2, 3), [2, 0, 1])".into() }));
-    // Vektoren og tallet virker som før.
-    assert_eq!(run(&mut s, "2*[1, 2, 3]"), "[2, 4, 6]");
-    assert_eq!(run(&mut s, "(1, 2, 3) + [1, 1, 1]"), "(2, 3, 4)");
+    // Vektoren og tallet virker, og gir objekter som i planet (E88).
+    assert_eq!(run(&mut s, "2*[1, 2, 3]"), "u = [2, 4, 6]");
+    assert_eq!(run(&mut s, "(1, 2, 3) + [1, 1, 1]"), "A = (2, 3, 4)");
 }
 
 #[test]
@@ -333,7 +353,8 @@ fn only_a_row_without_a_parameter_list_becomes_a_line() {
     put(&mut s, "v := [1, 0, 0]");
     // E61 (7): som skrevet, med `k` og ikke `t`, som er et tall her.
     assert_eq!(run(&mut s, "q: P + k*v"), "q = (1, 2, 3) + k·[1, 0, 0]");
-    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Vector3, K::Line3]);
+    // `n` er et punkt, som i planet (E88).
+    assert_eq!(kinds(&s), [K::Curve3, K::Point3, K::Point3, K::Point3, K::Vector3, K::Line3]);
 }
 
 #[test]
@@ -453,7 +474,7 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     assert!(!kinds(&s).contains(&K::Line3));
     // Parameteren er definert fra før: da er det et punkt, ikke en linje.
     put(&mut s, "t := 2");
-    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "(5, -2, 5)");
+    assert_eq!(run(&mut s, "(1, -2, 3) + t*[2, 0, 1]"), "A = (5, -2, 5)");
 }
 
 #[test]
@@ -640,19 +661,32 @@ fn a_line_meets_a_sphere_in_exact_points() {
 }
 
 /// E61 (9): en rad med en automatisk navngitt linje skrevet om til en punktsum tar linjen bort,
-/// og raden viser det samme som en ny rad med samme tekst.
+/// og raden viser det samme som en ny rad med samme tekst, også navnet: et punkt får et
+/// punktnavn (E104), i planet og i rommet.
 #[test]
 fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
-    let kinds =
-        |s: &Session| s.objects().iter().map(|o| format!("{:?}", o.kind)).collect::<Vec<_>>();
-    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
-    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
-    assert_eq!(kinds(&s), ["Line3"]);
-    let row = put_at(&mut s, 1, "(1, 1, 1) + [1, 1, 1]");
-    assert_eq!(text_of(&row), "(2, 2, 2)");
-    let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
-    put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
-    assert_eq!(kinds(&s), kinds(&fresh));
+    let kinds = |s: &Session| {
+        s.objects().iter().map(|o| format!("{:?} {}", o.kind, o.text)).collect::<Vec<_>>()
+    };
+    for (kind, line, sum, drawn) in [
+        (SurfaceKind::Space, "(1, 1, 1) + t*[1, 1, 1]", "(1, 1, 1) + [1, 1, 1]", "Line3"),
+        (SurfaceKind::Plane, "(1, 1) + t*[1, 1]", "(1, 1) + [1, 1]", "Line"),
+    ] {
+        let mut s = crate::common::ten_digits_on(kind);
+        put_at(&mut s, 1, line);
+        assert!(kinds(&s)[0].starts_with(&format!("{drawn} ")), "{:?}", kinds(&s));
+        let row = put_at(&mut s, 1, sum);
+        // Summen er et punkt, i rommet som i planet (E88).
+        assert!(text_of(&row).starts_with("A = "), "{}", text_of(&row));
+        let mut fresh = crate::common::ten_digits_on(kind);
+        put_at(&mut fresh, 1, sum);
+        assert_eq!(kinds(&s), kinds(&fresh));
+        // Skrevet tilbake blir det en linje med linjenavn igjen.
+        put_at(&mut s, 1, line);
+        let mut fresh = crate::common::ten_digits_on(kind);
+        put_at(&mut fresh, 1, line);
+        assert_eq!(kinds(&s), kinds(&fresh));
+    }
     // En omskriving som gir en feil, beholder linjen til raden er rettet.
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
@@ -660,7 +694,32 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
         panic!()
     };
     assert_eq!(code(&row), Some("space.planePoint"));
-    assert_eq!(kinds(&s), ["Line3"]);
+    assert_eq!(kinds(&s), ["Line3 g = Linje((1, 1, 1), [1, 1, 1])"]);
+}
+
+/// E104: får objektet et nytt navn når raden skrives om fra linje til punkt, følger radene som
+/// bruker navnet med, som når eleven gir nytt navn. Angre og gjør om tar begge med.
+#[test]
+fn rows_using_a_renamed_line_follow_the_new_name() {
+    let inputs = |s: &Session| s.cas_rows().iter().map(|r| r.input.clone()).collect::<Vec<_>>();
+    let names = |s: &Session| s.objects().iter().map(|o| o.text.clone()).collect::<Vec<_>>();
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
+    put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
+    put_at(&mut s, 2, "B := f");
+    let line = (inputs(&s), names(&s));
+    assert_eq!(line.0, ["(1, 1) + t*[1, 1]", "B := f"]);
+    put_at(&mut s, 1, "(1, 1) + [1, 1]");
+    // Raden selv får ikke navn foran; raden under følger punktet.
+    let point = (inputs(&s), names(&s));
+    assert_eq!(point.0, ["(1, 1) + [1, 1]", "B := A"], "{:?}", point.1);
+    assert!(point.1.iter().any(|t| t.starts_with("A = ")), "{:?}", point.1);
+    assert!(s.undo());
+    assert_eq!((inputs(&s), names(&s)), line);
+    assert!(s.redo());
+    assert_eq!((inputs(&s), names(&s)), point);
+    // Tilbake til linja: navnet blir et linjenavn igjen, og raden under følger.
+    put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
+    assert_eq!(inputs(&s), ["(1, 1) + t*[1, 1]", "B := f"], "{:?}", names(&s));
 }
 
 /// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
@@ -687,7 +746,7 @@ fn tangents_through_a_point_are_one_line_each() {
 fn a_parameter_line_with_an_unknown_is_used_below() {
     assert_eq!(
         answers(&["l: (1, 0, 0) + t*[1, a, 0]", "Avstand((0, 0, 0), l)"]),
-        ["l = Linje((1, 0, 0), [1, a, 0])", "abs(a)/sqrt(a^2 + 1)"]
+        ["l = (1, 0, 0) + t·[1, a, 0]", "abs(a)/sqrt(a^2 + 1)"]
     );
     let mut s = crate::common::ten_digits();
     assert_eq!(run(&mut s, "l: (1, 0) + t*[1, a]"), "l: y = a*x - a");

@@ -4,7 +4,7 @@ import { reducedMotion } from "../shared/a11y";
 import type { Vec3 } from "../backend/spaceApi";
 import type { Vec2 } from "../backend/api";
 import { clampElevation, clampHalf, screenAxes, unitsPerPx, zoomToward } from "./camera";
-import { orbit, setOrbit } from "./orbit";
+import { setOrbit } from "./orbit";
 import type { SpaceRenderer } from "./renderer";
 
 /** Radianer i sekundet når visningen roterer av seg selv. */
@@ -36,11 +36,15 @@ export function zoomAt(view: SpaceRenderer | undefined, factor: number, at: Vec2
 /** Flytt boksen så innholdet følger `(dx, dy)` piksler på skjermen. */
 export function pan(view: SpaceRenderer | undefined, dx: number, dy: number) {
   if (!view) return;
-  const o = orbit();
-  const units = view.unitsPerPx(o.center);
-  const { right, up } = screenAxes(o);
-  const center = o.center.map((c, i) => c - right[i] * dx * units + up[i] * dy * units) as Vec3;
-  setOrbit({ ...o, center });
+  const { width, height } = view.viewSize();
+  // Som i `zoomAt` bygger flyttet på kameraet slik det er nå, ikke slik det sist ble tegnet: et
+  // klyp gir zoom og panorering før neste bilde, og da ville skalaen være feil og zoomen gå tapt.
+  setOrbit((o) => {
+    const units = unitsPerPx(o, width, height);
+    const { right, up } = screenAxes(o);
+    const center = o.center.map((c, i) => c - right[i] * dx * units + up[i] * dy * units) as Vec3;
+    return { ...o, center };
+  });
 }
 
 /** Roter jevnt rundt så lenge `spinning` er sann. */

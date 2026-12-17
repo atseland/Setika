@@ -323,7 +323,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 12}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 13}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -443,7 +443,7 @@ fn newer_major_version_is_refused_in_norwegian() {
 #[test]
 fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     let mut value = serde_json::to_value(full_document()).unwrap();
-    value["format"]["minor"] = json!(13);
+    value["format"]["minor"] = json!(14);
     value["nyttFelt"] = json!({"a": 1});
     value["metadata"]["forfatter"] = json!("x");
     let task = &mut value["tasks"][0];
@@ -453,7 +453,7 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     task["layout"]["subApp"] = json!("statistikk");
     value["settings"]["language"] = json!("se");
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.format, FormatVersion { major: 3, minor: 13 });
+    assert_eq!(document.format, FormatVersion { major: 3, minor: 14 });
     let task = first(&document);
     assert_eq!(task.plane.objects[0].style.line_dash, LineDash::Solid);
     assert_eq!(task.views.graphics.grid_type, GridType::Major);
