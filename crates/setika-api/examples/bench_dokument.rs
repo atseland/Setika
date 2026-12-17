@@ -615,8 +615,8 @@ fn answers(dir: &std::path::Path) {
             "v := w + 1",
             "v(2)",
             "k := 4",
-            "h(x) := k x^2",
-            "h(3) + w",
+            "g_9(x) := k x^2",
+            "g_9(3) + w",
         ] {
             let next = h.session.cas_rows().len() + 1;
             more.push(eval(&mut h, next, text));
