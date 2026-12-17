@@ -353,16 +353,14 @@ impl Last {
                 self.forced.insert(index);
                 continue;
             };
-            let mut trace = self.traces[at].clone();
+            let trace = self.traces[at].clone();
             let mut dto = self.dtos[at].clone();
-            // `$n` følger raden den viser til; er den borte, har raden ikke noe svar fra sist.
-            for n in &mut trace.refs {
-                match n.checked_sub(1).and_then(|k| to.get(k).copied().flatten()) {
-                    Some(k) => *n = k + 1,
-                    None => {
-                        self.forced.insert(index);
-                    }
-                }
+            // `$n` med samme tekst viser nå til en annen rad når raden den viste til, er borte
+            // eller har fått nytt nummer.
+            if trace.refs.iter().any(|n| {
+                n.checked_sub(1).and_then(|k| to.get(k).copied().flatten()) != n.checked_sub(1)
+            }) {
+                self.forced.insert(index);
             }
             // Raden et navn er definert i, og lesingen av `a = 3`, har radnumre.
             if at != index && (dto.defined_in.is_some() || dto.interpretation.is_some()) {
@@ -376,8 +374,11 @@ impl Last {
         self.traces = traces;
         self.dtos = dtos;
         self.owned = std::sync::Arc::new(owned);
-        // Objektene radene som er tatt bort, eide, er borte; de andre står i samme rekkefølge.
+        // Objektene radene som er tatt bort, eide, er borte, også de uten navn i teksten (`A` for
+        // `(1, 2)`, sidene i en mangekant): radene som leser dem, regnes ut på nytt.
         let ids: HashSet<ObjectId> = c.objects().map(|o| o.id).collect();
+        self.gone
+            .extend(self.objects.iter().filter(|o| !ids.contains(&o.id)).map(|o| o.name.clone()));
         self.objects.retain(|o| ids.contains(&o.id));
         self.names = Names::default();
         self.above = None;

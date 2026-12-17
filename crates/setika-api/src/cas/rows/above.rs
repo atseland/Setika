@@ -97,13 +97,13 @@ impl Above {
 
 /// Står et ord som inneholder et av `names` rett foran `(` i `text` (mellomrom kan stå mellom)?
 /// Ordet kan være flere navn skrevet sammen (`ab(` er `a·b(`), så hver del av ordet sjekkes, men
-/// ikke delene av en kommando (`Sum(`). En
-/// `$n` eller `\` kan gi tekst som ikke står i raden, og teller som ja.
+/// ikke delene av en kommando (`Sum(`). En `$n`, `#n` eller `\` kan gi tekst som ikke står i
+/// raden, og teller som ja.
 fn reads_before_paren(text: &str, names: &HashSet<String>) -> bool {
     if names.is_empty() {
         return false;
     }
-    if text.contains(['$', '\\']) {
+    if text.contains(['$', '#', '\\']) {
         return true;
     }
     let chars: Vec<char> = text.chars().collect();

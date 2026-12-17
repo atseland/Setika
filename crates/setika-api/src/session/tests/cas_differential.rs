@@ -92,6 +92,12 @@ const TEMPLATES: &[&str] = &[
     "Punkt(r)",
     "h(2) + b",
     "2ab + g(1)",
+    // Et tall som bestemmer om navnet under holder et uttrykk (`d(2)`), og et punkt uten navn i
+    // teksten som en regnerad leser: sletting av raden over må nå radene under (E10).
+    "c := 7",
+    "d := c + 1",
+    "d(2)",
+    "x(A) + 1",
 ];
 
 fn template(dice: &mut Dice, line: usize) -> String {
@@ -153,6 +159,9 @@ struct Tally {
     /// Steg der teksten i en rad ble skrevet om eller en rad kom til, og bare noen av radene ble
     /// regnet ut på nytt.
     edited: usize,
+    /// Steg der en rad ble tatt bort eller satt inn midt i (slette, angre, gjør om), og bare noen
+    /// av radene ble regnet ut på nytt ([`crate::cas::rows`] `Last::realigned`).
+    moved: usize,
 }
 
 /// Lagre dokumentet og last det inn igjen: objektene uten rad får rader, som i en åpnet fil.
@@ -291,6 +300,10 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         if written != before.0 && passes(&s) > before.1 {
             let partial = s.surface.row_memo.borrow().redone < written.len();
             tally.edited += usize::from(partial);
+            let middle = written.len() != before.0.len()
+                && written.first() == before.0.first()
+                && written.len().min(before.0.len()) > 1;
+            tally.moved += usize::from(partial && middle);
         }
         // En tredjedel av gangene hentes ikke radene, så neste gjennomgang ser to endringer.
         if dice.below(3) == 0 {
@@ -323,5 +336,6 @@ fn reused_rows_match_a_full_evaluation() {
     // Testen må faktisk prøve gjenbruken, også etter endret tekst, med rader som har svar.
     assert!(tally.partial * 3 > tally.steps, "{tally:?}");
     assert!(tally.edited * 10 > tally.steps, "{tally:?}");
+    assert!(tally.moved > 0, "{tally:?}");
     assert!(tally.answered * 2 > tally.rows, "{tally:?}");
 }
