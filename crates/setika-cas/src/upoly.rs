@@ -225,9 +225,14 @@ impl UPoly {
 
     /// Alle rasjonale røtter (uten multiplisitet).
     pub(crate) fn rational_roots(&self) -> Vec<BigRational> {
+        self.rational_roots_checked().0
+    }
+
+    /// Som [`Self::rational_roots`], og om alle kandidatene ble prøvd (`false` når søket ga opp).
+    fn rational_roots_checked(&self) -> (Vec<BigRational>, bool) {
         let mut roots = Vec::new();
         if self.degree() == 0 {
-            return roots;
+            return (roots, true);
         }
         let p = self.primitive().1;
         let low = p.0.iter().position(|c| !c.is_zero()).unwrap_or(0);
@@ -236,11 +241,11 @@ impl UPoly {
         }
         let q = UPoly::new(p.0[low..].to_vec());
         if q.degree() == 0 {
-            return roots;
+            return (roots, true);
         }
         if q.degree() == 1 {
             roots.push(-q.coeff(0) / q.coeff(1));
-            return roots;
+            return (roots, true);
         }
         if q.degree() == 2 {
             let (a, b, c) = (q.coeff(2), q.coeff(1), q.coeff(0));
@@ -251,20 +256,20 @@ impl UPoly {
                     roots.push((-&b - &s) / &two_a);
                 }
             }
-            return roots;
+            return (roots, true);
         }
         let (Some(tops), Some(bottoms)) =
             (arith::divisors(q.coeff(0).numer()), arith::divisors(q.lead().numer()))
         else {
-            return roots;
+            return (roots, false);
         };
         if tops.len() * bottoms.len() > 20_000 {
-            return roots;
+            return (roots, false);
         }
         for t in &tops {
             for b in &bottoms {
                 if crate::budget::charge(q.0.len() as u64 * 4) {
-                    return roots;
+                    return (roots, false);
                 }
                 for sign in [1i64, -1] {
                     let r = BigRational::new(t * sign, b.clone());
@@ -274,11 +279,12 @@ impl UPoly {
                 }
             }
         }
-        roots
+        (roots, true)
     }
 
-    /// En andregradsfaktor med heltallskoeffisienter (Kroneckers metode).
-    fn quadratic_factor(&self) -> Option<UPoly> {
+    /// En andregradsfaktor med heltallskoeffisienter (Kroneckers metode). `None`: søket ga opp;
+    /// `Some(None)`: det finnes ingen.
+    fn quadratic_factor(&self) -> Option<Option<UPoly>> {
         let p = self.primitive().1;
         let at = |x: i64| p.eval(&arith::int(x));
         let leads = arith::divisors(p.lead().numer())?;
@@ -300,18 +306,19 @@ impl UPoly {
                             [c, b, a.clone()].into_iter().map(BigRational::from_integer).collect(),
                         );
                         if p.exact_div(&q).is_some() {
-                            return Some(q.primitive().1);
+                            return Some(Some(q.primitive().1));
                         }
                     }
                 }
             }
         }
-        None
+        Some(None)
     }
 
     /// Kronecker for tredjegrad. Ledende koeffisient og verdiene i
-    /// 0, 1 og −1 bestemmer kandidaten entydig.
-    fn cubic_factor(&self) -> Option<UPoly> {
+    /// 0, 1 og −1 bestemmer kandidaten entydig. `None`: søket ga opp; `Some(None)`: det finnes
+    /// ingen.
+    fn cubic_factor(&self) -> Option<Option<UPoly>> {
         let p = self.primitive().1;
         let signed = |x| {
             let values = arith::divisors(p.eval(&arith::int(x)).numer())?;
@@ -347,13 +354,13 @@ impl UPoly {
                                 .collect(),
                         );
                         if p.exact_div(&q).is_some() {
-                            return Some(q.primitive().1);
+                            return Some(Some(q.primitive().1));
                         }
                     }
                 }
             }
         }
-        None
+        Some(None)
     }
 
     // De øverste koeffisientene bestemmer A entydig når p = A² - B²
@@ -391,8 +398,9 @@ impl UPoly {
 
     /// Kronecker med Newton-interpolasjon. En heltallsfaktor må ta en
     /// divisorverdi i hvert prøvepunkt, og alle delte differanser må
-    /// være heltall. Forkast en umulig gren før neste prøvepunkt.
-    fn interpolated_factor(&self) -> Option<Self> {
+    /// være heltall. Forkast en umulig gren før neste prøvepunkt. Prøver faktorer av grad 4 til 8;
+    /// `None`: søket ga opp, `Some(None)`: det finnes ingen av de gradene.
+    fn interpolated_factor(&self) -> Option<Option<Self>> {
         fn search(
             p: &UPoly,
             leads: &[BigInt],
@@ -458,10 +466,13 @@ impl UPoly {
                 &UPoly::constant(arith::int(1)),
                 &mut left,
             ) {
-                return Some(q);
+                return Some(Some(q));
+            }
+            if left == 0 || crate::budget::exhausted() {
+                return None;
             }
         }
-        None
+        Some(None)
     }
 
     // En rasjonal rot a i polynomet i t = x^k gir faktoren x^k - a.
@@ -483,10 +494,13 @@ impl UPoly {
         Some(Self::new(coeffs).primitive().1)
     }
 
-    fn split_square_free(&self, extended: bool) -> Vec<UPoly> {
+    /// Faktorene i et kvadratfritt polynom, og om hver av dem er vist irredusibel (`false` når et
+    /// søk ga opp eller ikke prøver alle gradene en faktor kan ha, E20b).
+    fn split_square_free(&self, extended: bool) -> (Vec<UPoly>, bool) {
         let mut rest = self.primitive().1;
         let mut out = Vec::new();
-        for r in rest.rational_roots() {
+        let (roots, mut proven) = rest.rational_roots_checked();
+        for r in roots {
             let f = UPoly::new(vec![
                 BigRational::from_integer(-r.numer()),
                 BigRational::from_integer(r.denom().clone()),
@@ -497,23 +511,42 @@ impl UPoly {
             }
         }
         while rest.degree() >= 4 {
+            let gave_up = std::cell::Cell::new(false);
+            let tried = |found: Option<Option<UPoly>>| {
+                found.unwrap_or_else(|| {
+                    gave_up.set(true);
+                    None
+                })
+            };
             let Some(f) = (if extended { rest.power_factor() } else { None })
-                .or_else(|| rest.quadratic_factor())
-                .or_else(|| if rest.degree() >= 6 { rest.cubic_factor() } else { None })
+                .or_else(|| tried(rest.quadratic_factor()))
+                .or_else(|| if rest.degree() >= 6 { tried(rest.cubic_factor()) } else { None })
                 .or_else(|| {
                     if extended && rest.degree() >= 8 {
-                        rest.difference_of_squares().or_else(|| rest.interpolated_factor())
+                        rest.difference_of_squares().or_else(|| tried(rest.interpolated_factor()))
                     } else {
                         None
                     }
                 })
             else {
+                // Det som står igjen, er irredusibelt bare når hver grad en faktor kan ha (opptil
+                // halve graden), er prøvd helt: 2 og 3 alltid, 4 til 8 bare i det utvidede søket.
+                let all_degrees = match extended {
+                    true => rest.degree() / 2 <= 8,
+                    false => rest.degree() < 8,
+                };
+                proven &= all_degrees && !gave_up.get();
                 break;
             };
-            let Some(q) = rest.exact_div(&f) else { break };
+            let Some(q) = rest.exact_div(&f) else {
+                proven = false;
+                break;
+            };
             rest = q;
             if f.degree() >= 4 {
-                out.extend(f.split_square_free(extended));
+                let (parts, whole) = f.split_square_free(extended);
+                proven &= whole;
+                out.extend(parts);
             } else {
                 out.push(f);
             }
@@ -521,7 +554,7 @@ impl UPoly {
         if rest.degree() > 0 {
             out.push(rest.primitive().1);
         }
-        out
+        (out, proven)
     }
 
     /// Faktorisering over Q: tallfaktor og primitive faktorer med multiplisitet.
@@ -530,16 +563,25 @@ impl UPoly {
     }
 
     pub(crate) fn factor_with_search(&self, extended: bool) -> (BigRational, Vec<(UPoly, u32)>) {
+        let (unit, factors, _) = self.factor_checked(extended);
+        (unit, factors)
+    }
+
+    /// Som [`Self::factor_with_search`], og om faktorene er vist irredusible (E20b).
+    pub(crate) fn factor_checked(&self, extended: bool) -> (BigRational, Vec<(UPoly, u32)>, bool) {
         let mut out = Vec::new();
+        let mut proven = true;
         for (part, mult) in self.square_free() {
-            for f in part.split_square_free(extended) {
+            let (parts, whole) = part.split_square_free(extended);
+            proven &= whole;
+            for f in parts {
                 out.push((f, mult));
             }
         }
         let product_lead = out.iter().fold(BigRational::one(), |acc, (f, m): &(UPoly, u32)| {
             acc * num_traits::pow(f.lead(), *m as usize)
         });
-        (self.lead() / product_lead, out)
+        (self.lead() / product_lead, out, proven)
     }
 }
 

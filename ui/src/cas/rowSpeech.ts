@@ -3,7 +3,7 @@
 // den testes i node (`ui/unit/row-speech.test.ts`).
 import type { CasRow, ResultSign } from "../backend/api";
 import type { Key } from "../i18n";
-import type { EngineError } from "../generated/dto";
+import type { EngineError, ObjectDto } from "../generated/dto";
 
 /** En linje av svaret, med tegnet raden viser foran den (`=`, `≈`, pil). */
 export interface SpokenLine {
@@ -31,7 +31,17 @@ export function answerLines(
   ];
 }
 
-/** Merknadene under svaret, i rekkefølgen de står i raden. */
+/** Det raden har under svaret som gjelder objektet den eier: punkt, søk og graf (E74 (4)). */
+export type RowObjectNotes = Pick<
+  ObjectDto,
+  "extremum" | "searched" | "incomplete" | "approximate" | "noValues" | "tooHeavy"
+>;
+
+/**
+ * Merknadene under svaret, i rekkefølgen de står i raden, og til slutt tilbudet om glidere med
+ * tasten. Det som står i raden, leses også (E74 (4)): ellers hører eleven ikke at grafen mangler
+ * eller at «Lag glidere» venter.
+ */
 export function rowHints(
   row: Pick<
     CasRow,
@@ -42,9 +52,11 @@ export function rowHints(
     | "newPoints"
     | "error"
     | "note"
+    | "undefinedNames"
   >,
-  t: (key: Key, params?: Record<string, string>) => string,
+  t: (key: Key, params?: Record<string, string | number>) => string,
   errorText: (note: EngineError) => string,
+  object?: RowObjectNotes,
 ): string[] {
   const decimal = row.decimalSuggestion
     ? row.pairDecimal
@@ -58,7 +70,27 @@ export function rowHints(
     // Forklaringen vises ikke sammen med en feil.
     row.error ? undefined : row.note,
   ].flatMap((note) => (note ? [errorText(note)] : []));
-  return decimal ? [decimal, ...notes] : notes;
+  const found = object
+    ? [
+        object.extremum && t(`row.extremum.${object.extremum}`),
+        object.searched &&
+          t("search.limited", { from: object.searched[0], to: object.searched[1] }),
+        object.incomplete && t("search.incomplete"),
+        object.approximate && t("search.approximate"),
+        object.noValues && t("flow.noGraph"),
+        object.tooHeavy && t("flow.tooHeavy"),
+      ].filter((text): text is string => !!text)
+    : [];
+  // Raden spør om glidere bare uten feil; feilkortet har sin egen knapp og leses som varsel.
+  const names = row.error ? [] : (row.undefinedNames ?? []);
+  const sliders = names.length
+    ? [
+        `${t(names.length === 1 ? "algebra.makeSlider" : "algebra.makeSliders", {
+          names: names.join(", "),
+        })}, ${t("algebra.makeSlidersKey")}`,
+      ]
+    : [];
+  return [...(decimal ? [decimal] : []), ...notes, ...found, ...sliders];
 }
 
 /** Setter delene sammen til én opplesning, med pause mellom og uten dobbelt punktum. */

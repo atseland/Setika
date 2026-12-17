@@ -166,7 +166,9 @@ export default function SheetGrid(props: {
                           aria-colindex={col() + 1}
                           aria-selected={ariaBool(marked())}
                           title={
-                            props.formulas || content()?.kind === "error"
+                            // Tomme celler leser ikke «Vis formler»: ellers abonnerer hver celle
+                            // i rutenettet på bryteren (HUGE_FAN_OUT i Solid 2).
+                            content() && (content()?.kind === "error" || props.formulas)
                               ? content()?.input
                               : undefined
                           }
@@ -181,7 +183,7 @@ export default function SheetGrid(props: {
                             width: `${offsets()[col() + 1] - offsets()[col()]}px`,
                           }}
                         >
-                          {props.formulas && content()?.input.trimStart().startsWith("=")
+                          {content()?.input.trimStart().startsWith("=") && props.formulas
                             ? content()?.input
                             : content()?.text}
                         </div>

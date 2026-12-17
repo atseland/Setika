@@ -7,7 +7,8 @@ import { isDataset, openRegression } from "../../sheet/regression";
 import { casRows, documentState } from "../../state";
 import { selectTool } from "../../toolbox/geometryTools";
 import { operationId, operationTitle, type Operation } from "../../toolbox/workTools";
-import { operate } from "./CasTools";
+import { fillDomain, operate } from "./CasTools";
+import { openDomain } from "../../cas/functionDomain";
 import { rowObject } from "./CasRowObject";
 import { PRIMARY, type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
@@ -29,6 +30,13 @@ export default function CasNextSteps(props: {
       return ["roots", "extrema", "derivative", "intersections"];
     if (slot && !slot.defines && slot.input.includes("=")) return ["solve", "factor"];
     return PRIMARY;
+  };
+  /** Variabelen når raden er en funksjon i planet uten definisjonsmengde (E47). */
+  const domainVariable = () => {
+    if (props.figure || !props.saved || documentState().surface !== "plane") return undefined;
+    const slot = casRows().at(props.row - 1);
+    if (!slot || rowObject(slot)?.kind !== "function") return undefined;
+    return openDomain(slot.input);
   };
   const label = (op: Operation) =>
     props.saved && op === "solve" && !ctx.text(props.row).includes("=")
@@ -55,6 +63,17 @@ export default function CasNextSteps(props: {
           </button>
         )}
       </For>
+      <Show when={domainVariable()}>
+        {(variable) => (
+          <button
+            type="button"
+            class="tekstknapp kant"
+            onClick={() => fillDomain(ctx, props.row, variable())}
+          >
+            {t("cas.next.domain")}
+          </button>
+        )}
+      </Show>
       <Show when={props.saved && documentState().surface === "plane" && isDataset(props.object)}>
         <button type="button" class="tekstknapp kant" onClick={() => openRegression(props.object)}>
           {t("cas.next.regression")}

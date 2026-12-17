@@ -4,6 +4,25 @@ En Windows 11-VM på hermes, for å teste Setika i WebView2 på ekte x64-Windows
 2026-12-09 og 2026-12-10. `ui/e2e-app` (16 tester den gang, 37 per 2026-12-13) var grønn der 2026-12-10, to løyper på rad
 (docs/gjenstar.md B5).
 
+## Kontroll 2026-12-17 (B5, langkjøringen)
+
+App fra main 5c134df8 ([run 49992516700](https://github.com/atseland/Setika/actions/runs/49992516700)), kjørt av PL med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=<prosent> E2E_WINDOWS_SKJERMBILDER=1 sh ui/e2e-app/windows/kjor.sh 49992516700`.
+
+| Skjerm | Skalering | App-tester | Skjermbilder |
+|---|---|---|---|
+| 1280 × 800 | 100 % | 43 av 44, 1 hoppet over (bare Mac) | uten funn |
+| 1280 × 800 | 125 % | 43 av 44, 1 hoppet over (bare Mac) | regnearket viser rad 2 til 8, som etter W41 |
+| 1920 × 1080 | 150 % | 43 av 44, 1 hoppet over (bare Mac) | uten funn (CAS, grafikk, regneark lest) |
+
+Filvelgeren og filene, prøvd for hånd i VM-en (1280 × 800, 100 %). Tastene ble sendt med QEMU-monitorens `sendkey`, klikk med `SetCursorPos`/`mouse_event` i en jobb, og bildene er tatt med `screendump`:
+- **Ctrl+S** i et nytt dokument åpner Windows' «Lagre som» i Dokumenter med `Uten navn.setika` og filteret «Setika (*.setika)». Fila ble lagret.
+- **Lagring uten endring** skriver ikke fila på nytt (samme `LastWriteTime`, E36 (1)).
+- **Fila endret utenfra** (én byte lagt til): neste Ctrl+S skriver dokumentet på nytt (riktig størrelse igjen).
+- **Sikkerhetskopi:** en ulagret rad, så `Stop-Process -Force`. Ved neste start kommer «Gjenopprette arbeid?» med navnet på dokumentet, og «Gjenopprett» gir raden tilbake. Ctrl+S etterpå åpner «Lagre som» i samme mappe med samme navn, og Windows spør om fila skal erstattes.
+- **Ctrl+O** åpner Windows' «Åpne» med filteret «Setika (*.setika)», og fila åpnes med raden og «Lagret».
+- Debug-appen bruker datamappen `%APPDATA%\no.setika.desktop.dev\` (ikke `no.setika.desktop`).
+- Funn: ved oppstart har ikke CAS-feltet fokus, og et tall (4) valgte da verktøyet Punkt (E103).
+
 ## Kontroll 2026-12-16 (W41): E68 trang flate
 
 App fra main 3a2f5a54 ([run 49783542440](https://github.com/atseland/Setika/actions/runs/49783542440)), kjørt av orkestratoren med `E2E_WINDOWS_OPPLOSNING=<BxH> E2E_WINDOWS_SKALA=125 E2E_WINDOWS_SKJERMBILDER=1`.

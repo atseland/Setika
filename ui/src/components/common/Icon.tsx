@@ -3,6 +3,7 @@ import { For } from "solid-js";
 
 const PATHS = {
   analysis: ["M17 4c-6-3-5 5-6 10s-2 8-6 6M7 12h9"],
+  integral: ["M16 4c-4-2-4 3-4 8s0 10-4 8"],
   graph: ["M3 12h18M12 3v18M4 4Q12 31 20 4"],
   solve: ["M3 8l6 8M9 8l-6 8M13 10h8M13 14h8"],
   algebra: ["M5 7h6M5 17h6", "M8 4v6", "M14 9l5 6M19 9l-5 6"],
@@ -103,6 +104,7 @@ const toolMarks: Partial<
   algebra: { path: "M2 7h8M6 3v8M2 17h8M13 9q2-2 4 4t5 4M13 17q2 2 4-4t5-4" },
   solve: { path: "M2 7q2-2 5 5t5 5M2 17q2 2 5-5t5-5M15 9h7M15 15h7" },
   analysis: { path: "M3 21Q8 24 10 13L12 7Q13 1 17 3M6 10h10M21 3l-2 5" },
+  integral: { path: "M7 22Q11 24 11.5 15L12.5 9Q13 0 17 2" },
   graph: { path: "M5 2v18h17M2 6Q9 28 21 3", dots: [[11, 16, 2.2]] },
   point: { path: "M12 2v3M12 19v3M2 12h3M19 12h3", dots: [[12, 12, 4.5]] },
   segment: {

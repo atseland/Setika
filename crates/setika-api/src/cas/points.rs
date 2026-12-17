@@ -56,6 +56,10 @@ pub(crate) struct Exact {
 pub(crate) struct Found {
     points: Vec<Exact>,
     linked: HashMap<ObjectId, usize>,
+    /// Motoren løste ikke systemet, eller løsningene kom fra et numerisk søk: lista over punkter
+    /// (grafikkens) er ikke vist komplett, og raden får `cas.searchedPoints` (U1, E20a). `false`
+    /// når motoren ikke ble spurt (desimaltall, tiden gikk ut): da vet vi det ikke.
+    pub searched: bool,
 }
 
 impl Found {
@@ -79,7 +83,8 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     if query.equations.iter().any(setika_cas::has_decimal) {
         return Found::default();
     }
-    let branches = lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
+    let Solved { branches, searched } =
+        lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     let mut points: Vec<Exact> = Vec::new();
     let mut others = Vec::new();
     for b in branches {
@@ -92,7 +97,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let located: Vec<(ObjectId, (f64, f64))> =
         objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
     let linked = link(&points, &others, &located);
-    Found { points, linked }
+    Found { points, linked, searched }
 }
 
 /// Kobler objektene til løsningene. Et objekt hører til den nærmeste eksakte løsningen når den
@@ -210,9 +215,13 @@ fn curve(cx: &Ctx, arg: &Expr) -> Option<Expr> {
         Expr::Symbol(name) => Some(cx.c.get(cx.c.find(name)?)?),
         _ => None,
     };
-    match object {
-        Some(o) => object_curve(cx, o),
-        None => written_curve(cx, arg),
+    match (object, arg) {
+        (Some(o), _) => object_curve(cx, o),
+        // `Sirkel((0, 0), 2)` skrevet i raden er en kurve, ikke `y = Sirkel(…)`.
+        (None, Expr::Call { name, args }) if is_construction(name) => {
+            constructed_curve(cx, name, args)
+        }
+        (None, _) => written_curve(cx, arg),
     }
 }
 
@@ -263,6 +272,10 @@ fn object_curve(cx: &Ctx, o: &GeoObject) -> Option<Expr> {
         Expr::Call { name, args } => constructed_curve(cx, name, args),
         _ => None,
     }
+}
+
+fn is_construction(name: &str) -> bool {
+    commands::named(name).any(|r| matches!(r.op, Op::Construction { .. }))
 }
 
 /// Likningen til `Sirkel(M, r)`, `Sirkel(M, P)` og `Linje(P, Q)`.
@@ -328,7 +341,7 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
 
 /// Det som er husket om et oppslag.
 enum Entry {
-    Done(Vec<Branch>),
+    Done(Solved),
     /// Tiden gikk ut (eller regnestykket var for stort) ved dette tidspunktet.
     Expired(Instant),
 }
@@ -350,18 +363,18 @@ fn lookup_cached(
     degrees: bool,
     limit: Duration,
     now: Instant,
-) -> Vec<Branch> {
+) -> Solved {
     let key = format!("{degrees}{:?}{:?}", query.equations, query.derive);
     match cache.0.lock().unwrap_or_else(PoisonError::into_inner).get(&key) {
         Some(Entry::Done(branches)) => return branches.clone(),
         Some(Entry::Expired(at)) if now.saturating_duration_since(*at) < RETRY_AFTER => {
-            return Vec::new();
+            return Solved::default();
         }
         _ => {}
     }
     let (entry, branches) = match run(query, limit) {
-        Ok(branches) => (Entry::Done(branches.clone()), branches),
-        Err(Expired) => (Entry::Expired(now), Vec::new()),
+        Ok(solved) => (Entry::Done(solved.clone()), solved),
+        Err(Expired) => (Entry::Expired(now), Solved::default()),
     };
     let mut map = cache.0.lock().unwrap_or_else(PoisonError::into_inner);
     if map.len() >= 256 {
@@ -374,22 +387,79 @@ fn lookup_cached(
 /// Tiden gikk ut, eller regnestykket var for stort.
 struct Expired;
 
-fn run(query: &Query, limit: Duration) -> Result<Vec<Branch>, Expired> {
+/// Løsningene av systemet, og om lista ikke er vist komplett (se [`Found::searched`]).
+#[derive(Clone, Default)]
+struct Solved {
+    branches: Vec<Branch>,
+    searched: bool,
+}
+
+fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
+    // Merket hører til dette oppslaget, ikke til raden som kanskje er i gang.
+    let outer = setika_cas::caveat();
+    setika_cas::set_caveat(setika_cas::Caveat::default());
+    let solved = solve(query, limit);
+    let mut searched = setika_cas::caveat().searched;
+    // Grafer (`y = f`, `y = g`, eller `f' = 0`): systemløseren lister en periodisk familie med
+    // søket, men likningen i `x` gir familien eksakt, og da er grafikkens liste i utsnittet komplett.
+    if let (Ok(_), Some(single)) = (&solved, graphs_meet(query)) {
+        setika_cas::set_caveat(setika_cas::Caveat::default());
+        let answer =
+            setika_cas::with_time_limit(limit, || setika_cas::solve(&single, &["x".to_owned()]));
+        // Gikk tiden ut, vet vi ikke, og merknaden står ikke.
+        searched = match answer {
+            Ok(_) => setika_cas::caveat().searched,
+            Err(CasError::TooLarge) => false,
+            Err(_) => true,
+        };
+    }
+    setika_cas::set_caveat(outer);
+    solved.map(|(branches, answered)| Solved {
+        branches,
+        searched: searched || (!answered && graphs_meet(query).is_none()),
+    })
+}
+
+/// `f(x) = g(x)` når spørsmålet er skjæringen mellom grafene `y = f(x)` og `y = g(x)` (også
+/// nullpunktene, med `y = 0`), og `f'(x) = 0` for ekstremalpunktene.
+fn graphs_meet(query: &Query) -> Option<Expr> {
+    let graph = |e: &Expr| match e {
+        Expr::Equation { lhs, rhs }
+            if matches!(&**lhs, Expr::Symbol(y) if y == "y")
+                && !rhs.free_symbols().contains("y") =>
+        {
+            Some((**rhs).clone())
+        }
+        _ => None,
+    };
+    match (query.derive.as_ref(), query.equations.as_slice()) {
+        (None, [a, b]) => Some(Expr::equation(graph(a)?, graph(b)?)),
+        // Ekstremalpunktene: `f'(x) = 0`.
+        (Some(body), [_]) => {
+            Some(Expr::equation(setika_cas::derivative(body, "x", 1).ok()?, Expr::int(0)))
+        }
+        _ => None,
+    }
+}
+
+/// Løsningene, og om motoren svarte (`false` når den ikke fant noe å stå for).
+fn solve(query: &Query, limit: Duration) -> Result<(Vec<Branch>, bool), Expired> {
     setika_cas::with_time_limit(limit, || {
         let mut equations = query.equations.clone();
         if let Some(body) = &query.derive {
             match setika_cas::derivative(body, "x", 1) {
                 Ok(d) => equations.push(Expr::equation(d, Expr::int(0))),
                 Err(CasError::TooLarge) => return Err(Expired),
-                Err(_) => return Ok(Vec::new()),
+                Err(_) => return Ok((Vec::new(), false)),
             }
         }
         let vars = ["x".to_owned(), "y".to_owned()];
         match setika_cas::solve(&Expr::List(equations), &vars) {
-            Ok(solutions) => Ok(solutions.iter().filter_map(branch).collect()),
+            Ok(solutions) => Ok((solutions.iter().filter_map(branch).collect(), true)),
             Err(CasError::TooLarge) => Err(Expired),
-            // Finner motoren ingenting, er det ingen eksakte punkter.
-            Err(_) => Ok(Vec::new()),
+            // Finner motoren ingenting, er det ingen eksakte punkter, og grafikkens liste er
+            // ikke vist komplett.
+            Err(_) => Ok((Vec::new(), false)),
         }
     })
 }
@@ -450,15 +520,17 @@ mod tests {
         let system = parse_system("{x^2 + y^2 = 4, y = x}");
         let t0 = Instant::now();
         // Grensen null: tiden går ut.
-        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, t0).is_empty());
+        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, t0).branches.is_empty());
         // Før perioden er gått, prøves det ikke igjen, selv med rikelig tid.
         let soon = t0 + RETRY_AFTER / 2;
-        assert!(lookup_cached(&cache, &system, false, Duration::from_secs(5), soon).is_empty());
+        assert!(
+            lookup_cached(&cache, &system, false, Duration::from_secs(5), soon).branches.is_empty()
+        );
         // Etterpå prøves det, og svaret huskes.
         let later = t0 + RETRY_AFTER + Duration::from_secs(1);
         let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), later);
-        assert_eq!(found.len(), 2);
-        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, later).len() == 2);
+        assert_eq!(found.branches.len(), 2);
+        assert!(lookup_cached(&cache, &system, false, Duration::ZERO, later).branches.len() == 2);
     }
 
     /// F6: derivasjonen til `Ekstremalpunkt` hører til oppslaget (grensen og bufferen).
@@ -471,7 +543,7 @@ mod tests {
             derive: Some(body),
         };
         let found = lookup_cached(&cache, &system, false, Duration::from_secs(5), Instant::now());
-        assert_eq!(found.iter().filter(|b| b.exact).count(), 2);
+        assert_eq!(found.branches.iter().filter(|b| b.exact).count(), 2);
     }
 
     fn parse_system(text: &str) -> Query {

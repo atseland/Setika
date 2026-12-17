@@ -29,6 +29,10 @@ pub(crate) struct Gens {
     /// Største felles enhet for eksponentene til samme grunntall og samme ukjente del, så
     /// `e^(-0.368 t)` er én generator (`e^(46 t/125)` i første potens) og ikke grad 46.
     units: Vec<(Node, Node, BigRational)>,
+    /// En potens med ukjente i grunntallet og heltallseksponent over [`MAX_EXPONENT`] er blitt én
+    /// generator, så polynomet i den er ikke skrevet ut (`x^300 - 1`). Faktoriseringen kan da ikke
+    /// vise at den er ferdig (rettingsrunde R4).
+    pub(crate) whole_powers: bool,
 }
 
 /// Største rasjonale `g` slik at hver av tallene er et helt multiplum av `g`.
@@ -613,7 +617,10 @@ fn power(whole: &Node, b: &Node, x: &Node, gens: &mut Gens) -> Result<Rat> {
         if r.is_integer() {
             return match arith::to_i64(r).filter(|k| k.abs() <= MAX_EXPONENT) {
                 Some(k) => to_rat(b, gens)?.pow(k, gens),
-                None => generator(whole.clone(), 1, gens),
+                None => {
+                    gens.whole_powers |= b.has_symbols();
+                    generator(whole.clone(), 1, gens)
+                }
             };
         }
         // `e^(104/25)` er ett tall, ikke `(e^(1/25))^104`: en potens av en ukjent størrelse med så

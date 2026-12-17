@@ -11,6 +11,7 @@ import { numberKeys, setNumberKeys } from "../../state/choices";
 import { errorText, language, t, type Key } from "../../i18n";
 import { inDegrees, setDegrees } from "../../state/prefs";
 import { fail } from "../../state";
+import { setApp } from "../../state/layout";
 import { inform } from "../../state/toast";
 import "../../styles/calculator.css";
 import Formula from "../common/Formula";
@@ -478,6 +479,15 @@ export default function CalculatorPanel() {
           {t("calc.clear")}
         </button>
       </div>
+      {/* Før første utregning: hva kalkulatoren er til, og veien til CAS (E84 (5)). */}
+      <Show when={history().length === 0}>
+        <div class="kalk-tom tomtilstand">
+          <p>{t("calc.purpose")}</p>
+          <button type="button" class="tekstknapp kant" onClick={() => setApp("cas")}>
+            {t("calc.toCas")}
+          </button>
+        </div>
+      </Show>
       <ol ref={log} class="liste kalk-historikk" aria-label={t("calc.history")}>
         <For each={history()}>
           {(entry, index) => (

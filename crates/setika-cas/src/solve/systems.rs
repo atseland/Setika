@@ -86,12 +86,16 @@ pub(super) fn near_zero(f: &Node, exact: bool) -> bool {
 }
 
 /// Innsettingsmetoden. Hver løsning er en tilordning og om den er eksakt.
+///
+/// `reserved` er navnene i det opprinnelige systemet: en heltallsparameter får aldri et av dem,
+/// heller ikke navnet på en ukjent som alt er eliminert (C2).
 pub(super) fn substitution(
     equations: Vec<Node>,
     vars: &[String],
     exact: bool,
     depth: u32,
     guards: &mut Vec<Node>,
+    reserved: &BTreeSet<String>,
 ) -> Result<Vec<(Assignment, bool)>> {
     if depth > MAX_DEPTH {
         return Err(CasError::CannotSolve);
@@ -125,7 +129,7 @@ pub(super) fn substitution(
         for g in factors {
             let mut branch = remaining.clone();
             branch[i] = g;
-            for solution in substitution(branch, vars, exact, depth + 1, guards)? {
+            for solution in substitution(branch, vars, exact, depth + 1, guards, reserved)? {
                 if !out.contains(&solution) {
                     out.push(solution);
                 }
@@ -154,7 +158,14 @@ pub(super) fn substitution(
         if !numeric_only && let Some(i) = remaining.iter().position(|f| count(f) == 1) {
             let f = &remaining[i];
             let name = vars.iter().find(|v| f.depends_on(v)).cloned().unwrap_or_default();
-            let roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
+            let mut roots = zeros(&prepare(f, &name), &name, Domain::Real, 0)?;
+            let taken: BTreeSet<String> = remaining
+                .iter()
+                .flat_map(Node::symbols)
+                .chain(vars.iter().cloned())
+                .chain(reserved.iter().cloned())
+                .collect();
+            name_parameter(&mut roots, &taken);
             if roots.all {
                 return substitution(
                     others(i, &name, &node::n(0))?,
@@ -162,16 +173,27 @@ pub(super) fn substitution(
                     exact,
                     depth + 1,
                     guards,
+                    reserved,
                 );
             }
             let mut out = Vec::new();
             for root in roots.list {
-                if root.param.is_some() {
+                let rest = without(&name);
+                // En periodisk familie (`x = k·π`) kan bare stå i svaret når de andre ukjente er
+                // bestemt: satt inn i en likning til, ville parameteren bli en ukjent til (E102).
+                // Heltallsparameteren merkes som i `Løs` med én likning (`angle::mark_periodic`).
+                // Familien godtas bare når hvert medlem er bevist: roten har ingen egne vilkår, og
+                // hver likning som står igjen, er null for hver k. Ellers går systemet den gamle
+                // veien, aldri `{}` (C3).
+                if root.param.is_some() && (!rest.is_empty() || !root.conditions.is_empty()) {
                     return Err(CasError::CannotSolve);
                 }
-                let rest = without(&name);
                 let next = others(i, &name, &root.value)?;
-                for (mut a, e) in substitution(next, &rest, exact && root.exact, depth + 1, guards)?
+                if root.param.is_some() && !next.iter().all(simplify::is_zero) {
+                    return Err(CasError::CannotSolve);
+                }
+                for (mut a, e) in
+                    substitution(next, &rest, exact && root.exact, depth + 1, guards, reserved)?
                 {
                     a.push((name.clone(), root.value.clone()));
                     out.push((a, e));
@@ -210,9 +232,11 @@ pub(super) fn substitution(
         let mut branch = remaining.clone();
         branch[i] = divisor;
         branch.push(remainder);
-        out = substitution(branch, vars, exact, depth + 1, guards)?;
+        out = substitution(branch, vars, exact, depth + 1, guards, reserved)?;
     }
-    for (mut a, e) in substitution(others(i, &name, &value)?, &rest, exact, depth + 1, guards)? {
+    for (mut a, e) in
+        substitution(others(i, &name, &value)?, &rest, exact, depth + 1, guards, reserved)?
+    {
         let mut v = value.clone();
         for (w, x) in &a {
             v = v.subs(w, x);
@@ -228,8 +252,22 @@ pub(super) fn substitution(
     Ok(out)
 }
 
-/// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler.
+/// Navnene som bare står i verdiene til en tilordning, ikke i likningene: heltallsparameteren i en
+/// periodisk løsning (`x = k·π`, E102).
+pub(super) fn parameters(differences: &[Node], assignment: &Assignment) -> BTreeSet<String> {
+    let written: BTreeSet<String> = differences.iter().flat_map(Node::symbols).collect();
+    assignment
+        .iter()
+        .flat_map(|(_, x)| x.symbols())
+        .filter(|s| !written.contains(s) && assignment.iter().all(|(v, _)| v != s))
+        .collect()
+}
+
+/// Oppfyller tilordningen alle likningene? `None` når det avhenger av frie variabler. En
+/// heltallsparameter ([`parameters`]) prøves med heltall, og et heltall der likningen ikke er
+/// definert (`sin(x)/x` med `x = 0·π`) gjør svaret uavgjort (C1).
 pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool> {
+    let integers = parameters(differences, assignment);
     let mut all = true;
     for d in differences {
         let g = assignment.iter().fold(d.clone(), |acc, (v, x)| acc.subs(v, x));
@@ -249,10 +287,17 @@ pub(super) fn fits(differences: &[Node], assignment: &Assignment) -> Option<bool
             let mut h = g.clone();
             for (k, p) in symbols.iter().enumerate() {
                 let i = (round * (2 * k + 1) + 5 * k) % PARAMETER_VALUES.len();
-                h = h.subs(p, &node::num(BigRational::from_float(PARAMETER_VALUES[i])?));
+                let value = if integers.contains(p) {
+                    node::n(i64::try_from(i).ok()? - 7)
+                } else {
+                    node::num(BigRational::from_float(PARAMETER_VALUES[i])?)
+                };
+                h = h.subs(p, &value);
             }
             if numeric::value(&h).is_some() {
                 if vanishes(&h) { yes = true } else { no = true }
+            } else if symbols.iter().any(|p| integers.contains(p)) {
+                return None;
             }
         }
         match (yes, no) {

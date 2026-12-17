@@ -1,108 +1,39 @@
 // Verktøylinjen hører til hele arbeidsflaten. Tastene 1–6 følger alltid
 // de opprinnelige geometrigruppene, også når flere grupper deler meny.
 import type { JSX } from "@solidjs/web";
-import { createSignal, createMemo, For, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, createMemo, flush, For, onSettled, Show } from "solid-js";
 import { ariaBool } from "../../shared/aria";
 import { loadTools } from "../../toolbox/customTools";
 import {
   allToolsOpen,
-  coreOfApp,
   coreTools,
   displayTitle,
-  groupsOf,
   iconFor,
   selectTool,
   setAllToolsOpen,
   variantOf,
-  type CoreTool,
 } from "../../toolbox/geometryTools";
-import { t, type Key } from "../../i18n";
+import { language, t } from "../../i18n";
 import { app, tool } from "../../state/layout";
-import { mathGroups, operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
+import { operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
 import ContextMenu from "../common/ContextMenu";
 import { ToolIcon } from "../common/Icon";
+import { groups, type Group } from "../../toolbox/toolbarGroups";
 
-interface Group {
-  label: Key;
-  icon: string;
-  sections: { title?: Key; tools: string[] }[];
-  core?: CoreTool;
-  /** En gruppe som bare er én handling: knappen gjør den, uten meny. */
-  single?: string;
-  shortcut?: number;
-}
 function family(group: Group) {
   if (group.icon === "move" || group.icon === "graph") return group.icon;
-  return ["algebra", "solve", "analysis"].includes(group.icon) ? "algebra" : "geometry";
-}
-
-function groups(space: boolean, compact: boolean): Group[] {
-  const cores = coreOfApp(space ? "threeD" : "cas");
-  const geo = (i: number): Group => {
-    const core = cores[i];
-    return {
-      label: core.label,
-      icon: core.tools[0] ?? "line",
-      sections: core.sections ?? [{ tools: core.tools }],
-      core,
-      shortcut: i + 1,
-    };
-  };
-  const math = mathGroups(space);
-  const out: Group[] = [geo(0)];
-  out.push(
-    { label: "work.algebra", icon: "algebra", sections: [{ tools: math[0].tools }] },
-    {
-      label: "cas.mode.solve",
-      icon: "solve",
-      sections: [{ tools: math[1].tools }],
-      single: math[1].tools[0],
-    },
-  );
-  out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
-  if (!space)
-    out.push({ label: "work.graph", icon: "graph", sections: [{ tools: math[3].tools }] });
-  const categories = groupsOf(space ? "threeD" : "cas");
-  if (compact)
-    out.push({
-      label: "work.construct",
-      icon: "tools",
-      sections: categories.filter(
-        (g) =>
-          ![
-            "group.basic",
-            "group.measure",
-            "group.other",
-            "group.transform",
-            "group.triangle",
-            "group.locus",
-            "group.arcs",
-          ].includes(g.title),
-      ),
-    });
-  else if (space) out.push(geo(1), geo(2), geo(3), geo(4));
-  else
-    out.push(geo(1), geo(2), {
-      label: "work.shape",
-      icon: "polygon",
-      sections: categories.filter((g) =>
-        ["group.shapes", "group.circles", "group.conics"].includes(g.title),
-      ),
-    });
-  if (space)
-    out.push({
-      label: "toolcolumn.measure",
-      icon: "distance",
-      sections: [{ tools: ["distance", "volume"] }],
-    });
-  else out.push(geo(5));
-  return out;
+  return ["algebra", "solve", "analysis", "integral"].includes(group.icon) ? "algebra" : "geometry";
 }
 
 export default function ToolColumn(props: { trailing?: JSX.Element }) {
   let bar!: HTMLDivElement;
   void loadTools();
-  const [compact, setCompact] = createSignal(false);
+  /**
+   * 3: Derivert og Integral har egne knapper; 2: bred linje med Analyse ▾; 1: kompakt;
+   * 0: kompakt med ikonet over teksten.
+   */
+  const [level, setLevel] = createSignal(3);
+  const compact = () => level() <= 1;
   const [menu, setMenu] = createSignal<{
     group: Group;
     x: number;
@@ -110,7 +41,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     opener: HTMLElement;
   }>();
   const [rover, setRover] = createSignal<string | undefined>(undefined, { ownedWrite: true });
-  const shown = createMemo(() => groups(app() === "threeD", compact()));
+  const shown = createMemo(() => groups(app() === "threeD", level()));
   const active = () => {
     const job = pendingOperation();
     return job ? operationId(job.op) : tool();
@@ -121,20 +52,56 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     return index < 0 ? "all" : "core:" + index;
   };
   const stop = (key: string) => ((rover() ?? activeKey()) === key ? 0 : -1);
+  // Formen velges ved å måle (E84 (1)): den rikeste som står på én rad. Bredden linja trenger,
+  // avhenger av språket, arbeidsområdet og halen («Grader»), så faste grenser holder ikke.
+  function wraps() {
+    const boxes = [
+      ...bar.querySelectorAll<HTMLElement>(
+        ":scope > .verktoy-gruppe, :scope > .alle-verktoy-knapp, :scope > .verktoyhode-hale",
+      ),
+    ]
+      .filter((e) => e.offsetWidth > 0)
+      .map((e) => e.getBoundingClientRect());
+    const bottom = Math.min(...boxes.map((b) => b.bottom));
+    return boxes.some((b) => b.top >= bottom - 1);
+  }
+  function choose() {
+    const before = level();
+    let next = 3;
+    for (; next > 0; next--) {
+      setLevel(next);
+      flush();
+      if (!wraps()) break;
+    }
+    if (next === 0) {
+      setLevel(0);
+      flush();
+      // Bryter linja uansett, gir vanlig kompakt form de laveste radene.
+      if (wraps()) {
+        next = 1;
+        setLevel(1);
+        flush();
+      }
+    }
+    if (next !== before) {
+      setRover(undefined);
+      setMenu(undefined);
+    }
+  }
+  let frame = 0;
+  const later = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(choose);
+  };
+  createEffect(
+    () => [app(), language()] as const,
+    () => later(),
+  );
   onSettled(() => {
-    let frame = 0;
-    const observer = new ResizeObserver(([entry]) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const narrow = entry.contentRect.width < (app() === "threeD" ? 1020 : 1040);
-        if (narrow !== compact()) {
-          setCompact(narrow);
-          setRover(undefined);
-          setMenu(undefined);
-        }
-      });
-    });
+    const observer = new ResizeObserver(later);
     observer.observe(bar);
+    const tail = bar.querySelector(".verktoyhode-hale");
+    if (tail) observer.observe(tail);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -176,7 +143,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
   }
   return (
     <div
-      class={["verktoyhode felles", { kompakt: compact() }]}
+      class={["verktoyhode felles", { kompakt: compact(), stablet: level() === 0 }]}
       ref={bar}
       role="toolbar"
       aria-label={t("work.label")}

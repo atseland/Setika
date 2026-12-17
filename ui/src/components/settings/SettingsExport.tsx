@@ -1,5 +1,5 @@
 // Eksport av grafikkvisningen som bilde, og av CAS-radene og objektene som tekstfiler.
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import type { ViewId } from "../../backend/api";
 import { copyImage, imageRequest, savePng } from "../../document/exporting";
 import { t } from "../../i18n";
@@ -14,7 +14,8 @@ import { reasonText } from "../../backend/transport";
 export default function SettingsExport(props: { onClose: () => void }) {
   // Rommet har bare 3D-visningen, og planet bare 2D-visningene.
   type Source = ViewId | "graphics3d";
-  const only3d = surfaceOf(app()) === "space";
+  // Delappen da dialogen ble åpnet.
+  const only3d = surfaceOf(untrack(app)) === "space";
   const [view, setView] = createSignal<Source>(only3d ? "graphics3d" : "graphics");
   const [scale, setScale] = createSignal(2);
   const [transparent, setTransparent] = createSignal(false);

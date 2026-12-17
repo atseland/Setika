@@ -87,6 +87,7 @@ fn graphics_view(offset: f64, grid_type: GridType) -> GraphicsView {
         ratio: offset,
         background: "#102030".into(),
         viewport_saved: true,
+        axes_from: vec!["data1Linje".into(), "data2Linje".into()],
         unknown: later("visning"),
     }
 }
@@ -322,7 +323,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 11}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 12}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -335,6 +336,8 @@ fn json_uses_the_agreed_names() {
     assert_eq!(task["name"], "Oppgave 1 – æøå");
     assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(task["layout"]["subApp"], "3d");
+    // Alle seriene i et linjediagram (E80, B4).
+    assert_eq!(task["views"]["graphics"]["axesFrom"], json!(["data1Linje", "data2Linje"]));
     assert_eq!(value["settings"]["language"], "nn");
     assert_eq!(value["header"]["candidate"], "1234");
     assert_eq!(task["plane"]["objects"][0]["toolDefinition"]["tool"], "Midpoint");
@@ -440,7 +443,7 @@ fn newer_major_version_is_refused_in_norwegian() {
 #[test]
 fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     let mut value = serde_json::to_value(full_document()).unwrap();
-    value["format"]["minor"] = json!(12);
+    value["format"]["minor"] = json!(13);
     value["nyttFelt"] = json!({"a": 1});
     value["metadata"]["forfatter"] = json!("x");
     let task = &mut value["tasks"][0];
@@ -450,7 +453,7 @@ fn unknown_fields_and_choices_from_newer_minor_versions_are_ignored() {
     task["layout"]["subApp"] = json!("statistikk");
     value["settings"]["language"] = json!("se");
     let document = from_bytes(&file_with(&value)).unwrap();
-    assert_eq!(document.format, FormatVersion { major: 3, minor: 12 });
+    assert_eq!(document.format, FormatVersion { major: 3, minor: 13 });
     let task = first(&document);
     assert_eq!(task.plane.objects[0].style.line_dash, LineDash::Solid);
     assert_eq!(task.views.graphics.grid_type, GridType::Major);

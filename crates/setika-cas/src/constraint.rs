@@ -274,7 +274,10 @@ pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> 
 /// `≥ 0` kan brytes). Tom når likningen ikke kan løses eksakt.
 fn zeros_around(argument: &Node, var: &str) -> Vec<Node> {
     let Ok(expr) = convert::to_expr(argument) else { return Vec::new() };
-    let Ok(roots) = crate::solve::equation(&expr, var, crate::solve::Domain::Real) else {
+    // Bare eksakte røtter brukes; et søk her er ikke en del av svaret.
+    let roots =
+        crate::budget::unmarked(|| crate::solve::equation(&expr, var, crate::solve::Domain::Real));
+    let Ok(roots) = roots else {
         return Vec::new();
     };
     let quarter = node::num(num_rational::BigRational::new(1.into(), 4.into()));

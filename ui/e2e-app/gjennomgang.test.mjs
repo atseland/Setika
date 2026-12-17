@@ -174,7 +174,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     assert.doesNotMatch(await answer(1), /i/);
     assert.match(await answer(2), /i/);
     await until("forklaring under løsningen", async () =>
-      b.execute(() => document.body.innerText.includes("Fant ingen eksakt løsning")),
+      b.execute(() => document.body.innerText.includes("Funnet ved numerisk søk")),
     );
   });
 

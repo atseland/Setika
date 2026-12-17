@@ -110,9 +110,56 @@ pub(crate) fn map_parts(expr: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Result
             }
             if out.len() == 1 { out.remove(0) } else { Expr::call(name.clone(), out) }
         }
+        // En linje med ukjente tall (`Linje((1, 0, 0), [1, a, 0])`, fra `(1, 0, 0) + t*[1, a, 0]`)
+        // kan ikke tegnes, men er et svar senere rader kan regne med (E61 (10)). I planet er den
+        // likningen `y = …`, som linjer gjennom tall.
+        Expr::Call { name, args } if written_line(name, args) => {
+            // `Linje(P, v)` i planet går gjennom `P + v`.
+            let through = match (&args[0], args[1].vector_items()) {
+                (Expr::Tuple(p), Some(v)) if p.len() == 2 => Expr::Tuple(
+                    p.iter()
+                        .zip(v)
+                        .map(|(a, b)| Expr::binary(BinaryOp::Add, a.clone(), b.clone()))
+                        .collect(),
+                ),
+                _ => args[1].clone(),
+            };
+            let line = match crate::space_exact::plane_line(&args[0], &through)? {
+                Some(equation) => go(&equation)?,
+                None => Expr::call(name.clone(), all(args)?),
+            };
+            // Kan retningen bli nullvektoren, gjelder linjen bare med vilkåret (R3).
+            let direction = crate::space_exact::written_direction(&args[0], &args[1]);
+            match direction.map(|v| crate::space_exact::direction_condition(&v)).transpose()? {
+                Some(Some(c)) => Expr::call(condition::WHEN, vec![line, c]),
+                _ => line,
+            }
+        }
+        // Et svar med vilkår regnet videre (`Avstand((0, 0), l) + 1` med `l: x = 1 når a ≠ 0`):
+        // verdien regnes uten vilkårene, og de følger med svaret (E61 (12)).
+        // `Når`-grenen regner verdien, så den regnes én gang (C4).
+        other if has_inner_when(other) => {
+            let mut conditions = Vec::new();
+            let mut args = vec![without_when(other, &mut conditions)?];
+            args.extend(conditions);
+            go(&Expr::call(condition::WHEN, args))?
+        }
         other if matrix::involves(other) => matrix::apply(other, f)?,
         other => f(convert::from_expr(other)?)?,
     })
+}
+
+/// `Linje(P, Q)` eller `Linje(P, v)` med punkter og vektorer skrevet rett ut, med ukjente tall.
+/// En linje av bare tall er figurens: den tegnes og svarer der.
+fn written_line(name: &str, args: &[Expr]) -> bool {
+    use setika_expr::commands::{self, Op, SpaceOp};
+    let size = |e: &Expr| match e {
+        Expr::Tuple(v) => Some(v.len()),
+        other => other.vector_items().map(<[Expr]>::len),
+    };
+    commands::named(name).any(|c| c.op == Op::Space(SpaceOp::Line))
+        && matches!(args, [Expr::Tuple(p), q] if matches!(p.len(), 2 | 3) && size(q) == Some(p.len()))
+        && args.iter().any(|a| !a.free_symbols().is_empty())
 }
 
 /// `Når(verdi, betingelser)` der en betingelse er et tallutsagn som ikke stemmer, som
@@ -163,4 +210,56 @@ fn false_unequal(e: &Expr, f: &dyn Fn(Node) -> Result<Expr>) -> Option<Expr> {
 
 fn is_when(e: &Expr) -> bool {
     matches!(e, Expr::Call { name, .. } if name == condition::WHEN)
+}
+
+/// Delene av et regneuttrykk vilkår kan løftes ut av: regneoperasjoner og funksjoner, ikke
+/// kommandoer (de tar vilkårene selv, som `Avstand` med en linje med vilkår) eller logikk.
+fn arithmetic_parts(e: &Expr) -> Vec<&Expr> {
+    match e {
+        Expr::Unary { expr, .. } => vec![expr],
+        Expr::Binary { op, lhs, rhs } if !matches!(op, BinaryOp::And | BinaryOp::Or) => {
+            vec![lhs, rhs]
+        }
+        Expr::Call { name, args } if !crate::command::is_command(name) => args.iter().collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Står `Når(verdi, vilkår …)` inne i et regneuttrykk (ikke ytterst)?
+fn has_inner_when(e: &Expr) -> bool {
+    fn inside(e: &Expr) -> bool {
+        is_when(e) || arithmetic_parts(e).into_iter().any(inside)
+    }
+    !is_when(e) && arithmetic_parts(e).into_iter().any(inside)
+}
+
+/// `e` med hver `Når(verdi, vilkår …)` i regneuttrykket byttet med verdien; vilkårene samles i
+/// `conditions`, hvert én gang. `Når()` uten verdi er ingen verdi med vilkår (C5).
+fn without_when(e: &Expr, conditions: &mut Vec<Expr>) -> Result<Expr> {
+    if let Expr::Call { name, args } = e
+        && name == condition::WHEN
+    {
+        let Some((value, given)) = args.split_first() else {
+            return error::invalid(msg!("cas.unknownCommand", name = condition::WHEN));
+        };
+        for c in given {
+            if !conditions.contains(c) {
+                conditions.push(c.clone());
+            }
+        }
+        return without_when(value, conditions);
+    }
+    Ok(match e {
+        Expr::Unary { op, expr } => {
+            Expr::Unary { op: *op, expr: Box::new(without_when(expr, conditions)?) }
+        }
+        Expr::Binary { op, lhs, rhs } if !matches!(op, BinaryOp::And | BinaryOp::Or) => {
+            Expr::binary(*op, without_when(lhs, conditions)?, without_when(rhs, conditions)?)
+        }
+        Expr::Call { name, args } if !crate::command::is_command(name) => Expr::call(
+            name.clone(),
+            args.iter().map(|a| without_when(a, conditions)).collect::<Result<_>>()?,
+        ),
+        other => other.clone(),
+    })
 }

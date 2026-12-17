@@ -9,6 +9,7 @@
       "!src/generated",
       "!!dist",
       "!!dist-web",
+      "!!dist-dev",
       "!!public",
       "!!e2e-traces"
     ]

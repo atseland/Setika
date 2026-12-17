@@ -29,9 +29,34 @@ fn command(question: &Expr) -> Option<&Expr> {
     }
 }
 
-pub(crate) fn approximation(op: Option<CasOp>) -> Option<Message> {
+/// Merknaden om hvor sikkert svaret er: røtter funnet ved søk kan mangle (E20a), en faktorisering
+/// som ga opp kan ha flere faktorer (E20b), og et numerisk svar på `Løs` er tilnærmet. Den går
+/// foran de andre merknadene: den sier noe om hele svaret.
+pub(crate) fn caveat(
+    op: Option<CasOp>,
+    caveat: setika_cas::Caveat,
+    approximate: bool,
+) -> Option<Message> {
+    let op = op?;
+    let solving = matches!(op, CasOp::Solve | CasOp::ComplexSolve);
+    let points = matches!(
+        op,
+        CasOp::Roots
+            | CasOp::Extremum
+            | CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::Inflection
+            | CasOp::StationaryInflection
+            | CasOp::Tangent
+            | CasOp::FunctionAsymptote
+    );
     match op {
-        Some(CasOp::Solve | CasOp::ComplexSolve) => Some(msg!("solve.approximate")),
+        CasOp::Factor | CasOp::ComplexFactor if caveat.factor_unproven => {
+            Some(msg!("cas.factorUnproven"))
+        }
+        _ if caveat.searched && solving => Some(msg!("cas.searchedSolutions")),
+        _ if caveat.searched && points => Some(msg!("cas.searchedPoints")),
+        _ if approximate && solving => Some(msg!("solve.approximate")),
         _ => None,
     }
 }
@@ -54,6 +79,12 @@ pub(crate) fn empty_solution(
         return None;
     }
     let Expr::Call { name, args } = command(question)? else { return None };
+    // `{}` fra `Typetall`: ingen verdi forekommer oftere enn de andre (C8).
+    if commands::find(commands::Owner::List, name)
+        .is_some_and(|row| row.op == Op::List(commands::ListOp::Mode))
+    {
+        return Some(msg!("cas.noMode"));
+    }
     match setika_cas::command_op(name)? {
         CasOp::Solve => {
             let asked = commands::norwegian(Op::Cas(CasOp::ComplexSolve));

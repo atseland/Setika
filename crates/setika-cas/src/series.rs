@@ -17,6 +17,7 @@ use crate::decimal;
 use crate::error::{CasError, Result, invalid, unsupported};
 use crate::node::{self, Cn, Node};
 use crate::numeric;
+use crate::placeholder;
 use crate::sign;
 use crate::simplify::{self, simplify};
 use crate::solve;
@@ -453,13 +454,32 @@ fn classify(term: &Node, var: &str) -> Option<Term> {
 
 /// `Σ_{n=0}^{∞} nᵈ·rⁿ` som funksjon av `r`: `1/(1 − r)` for `d = 0`, og `r·g'` for neste grad.
 fn arithmetic_geometric(degree: usize, r: &Node) -> Result<Node> {
-    let rho = "ρ";
+    let rho = placeholder::RATIO;
     let mut g = node::div(node::n(1), node::sub(node::n(1), node::sym(rho)));
     for _ in 0..degree {
         let d = calculus::differentiate(&g, rho)?;
         g = simplify(&node::mul(vec![node::sym(rho), d]))?;
     }
     simplify(&g.subs(rho, r))
+}
+
+/// `G_d(m) = Σ_{n=0}^{m} nᵈ·rⁿ` for `r ≠ 1`, med `rᵐ` som symbolet `power`: `(1 − r·T)/(1 − r)`
+/// for `d = 0`, og `r·dG/dr` for neste grad, der `dT/dr = m·T/r`. Med `T` som eget symbol slås
+/// `r^(m+1)` og `r^(m+2)` sammen, og svaret blir `2 − (N + 2)·(1/2)^N`, ikke en rekke potenser.
+/// Med `m = −1` er summen tom og formelen `0`.
+fn finite_arithmetic_geometric(degree: usize, r: &Node, m: &Node, power: &str) -> Result<Node> {
+    let (rho, t) = (node::sym(placeholder::RATIO), node::sym(power));
+    let past = node::mul(vec![rho.clone(), t.clone()]);
+    let mut g = node::div(node::sub(node::n(1), past), node::sub(node::n(1), rho.clone()));
+    for _ in 0..degree {
+        let along = calculus::differentiate(&g, placeholder::RATIO)?;
+        let through = calculus::differentiate(&g, power)?;
+        g = simplify(&node::add(vec![
+            node::mul(vec![rho.clone(), along]),
+            node::mul(vec![m.clone(), t.clone(), through]),
+        ]))?;
+    }
+    simplify(&g.subs(placeholder::RATIO, r))
 }
 
 /// `F_d(n) = 1^d + … + n^d` for `d = 0..=degree`, som polynomer i `n`.
@@ -523,9 +543,9 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
         }
     }
     let infinite = *b == node::inf();
-    // `Σ k·rᵏ` og lignende har bare lukket form for uendelig øvre grense med kjent startverdi.
-    if !mixed.is_empty() && (!infinite || lower.is_none_or(|k| !(0..=SYMBOLIC_TERMS).contains(&k)))
-    {
+    // `Σ k·rᵏ` mot uendelig har lukket form med kjent startverdi; en endelig sum har det alltid
+    // (E63 (4)).
+    if !mixed.is_empty() && infinite && lower.is_none_or(|k| !(0..=SYMBOLIC_TERMS).contains(&k)) {
         return Ok(None);
     }
     let mut total = Vec::new();
@@ -563,7 +583,27 @@ fn closed(body: &Expr, var: &str, a: &Node, b: &Node, lower: Option<i64>) -> Res
         }
         Ok(())
     };
-    for (c, d, r) in &mixed {
+    for (c, d, r) in mixed.iter().filter(|_| !infinite) {
+        // `Σ_{k=a}^{b} kᵈ·rᵏ = G_d(b) − G_d(a − 1)`; `r = 1` er en potenssum og regnes over.
+        if r.has_symbols() {
+            conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(1)));
+            if lower.is_none_or(|k| k < 0) && !sign::nonzero(r, &none) {
+                conditions.push(Expr::relation(RelOp::Ne, convert::to_expr(r)?, Expr::int(0)));
+            }
+        }
+        let before = node::sub(a.clone(), node::n(1));
+        let (top, low) = (placeholder::TOP_POWER, placeholder::LOW_POWER);
+        let range = node::sub(
+            finite_arithmetic_geometric(*d, r, b, top)?,
+            finite_arithmetic_geometric(*d, r, &before, low)?,
+        );
+        let range = simplify::expand(&simplify(&range)?)?;
+        let range = range
+            .subs(top, &node::pow(r.clone(), b.clone()))
+            .subs(low, &node::pow(r.clone(), before));
+        total.push(node::mul(vec![c.clone(), range]));
+    }
+    for (c, d, r) in mixed.iter().filter(|_| infinite) {
         converges(r, &mut conditions)?;
         // Fra `n = 0` minus leddene før startverdien.
         let from = lower.unwrap_or(0);

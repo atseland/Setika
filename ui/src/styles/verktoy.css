@@ -145,6 +145,20 @@
   text-align: left;
 }
 
+/* Kommandotreff: navnet som knapp, beskrivelsen på én linje etter. */
+.alle-verktoy-liste .kommandorad .tekstknapp {
+  flex: none;
+  min-width: 8em;
+}
+
+.alle-verktoy-liste .kommandorad .hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .alle-verktoy-egne {
   display: flex;
   flex-wrap: wrap;
@@ -339,10 +353,9 @@
   border-radius: var(--radius-m);
   color: var(--blekk);
 }
-@media (max-width: 880px) {
-  .felles.kompakt .verktoyknapp {
-    flex-direction: column;
-    gap: 2px;
-    padding: 2px 4px;
-  }
+/* Når kompakt form ikke får plass på én rad (målt i ToolColumn), står ikonet over teksten. */
+.felles.kompakt.stablet .verktoyknapp {
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px;
 }

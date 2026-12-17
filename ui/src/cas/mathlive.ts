@@ -47,7 +47,6 @@ export function harden(field: MathfieldElement) {
   field.mathVirtualKeyboardPolicy = "manual";
   field.menuItems = [];
   field.environmentPopoverPolicy = "off";
-  field.placeholderSymbol = "\\placeholder{}";
   field.keybindings = field.keybindings.filter((binding) => !ours(binding));
 }
 

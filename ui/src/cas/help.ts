@@ -68,6 +68,11 @@ export async function openHelp(input?: TextTarget) {
   setHelpRequest({ topic, origin });
 }
 
+/** Vis hjelpen for kommandoen `topic`; eksempler settes inn i feltet som sist hadde fokus. */
+export function showCommand(topic: string) {
+  setHelpRequest({ topic, origin: last?.isConnected ? last : undefined });
+}
+
 /** Vis hjelpen for Python-editoren, med ordet ved markøren som søk. */
 export function openPythonHelp(query: string, insert: (code: string) => void) {
   setHelpRequest({ python: { query, insert } });

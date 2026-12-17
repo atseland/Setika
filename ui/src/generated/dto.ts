@@ -581,6 +581,11 @@ export interface CsvImport {
 /** Programmet slik det er lagret. Teksten er tom når oppgaven ikke har noe program. */
 export interface PythonProgramDto extends PythonRunState {
   text: string;
+  /**
+   * Programmet i økten, som en kjøring tar med seg (`PythonRunInput::program`); `None` uten
+   * program.
+   */
+  id: number | null;
 }
 
 /** Hva som er lagret fra siste kjøring, uten selve utskriften. */
@@ -589,6 +594,15 @@ export interface PythonRunState {
   ran: boolean;
   /** Koden er endret etter siste kjøring: utskriften hører til en annen kode enn den som står. */
   outdated: boolean;
+}
+
+/**
+ * Kjøringen er lagret: tilstanden, og deloppgaven programmet står under nå (`None`: uten
+ * deloppgave). Bokstaven er en annen enn den kjøringen startet på når deloppgaven har fått nytt
+ * navn mens programmet kjørte (E60).
+ */
+export interface PythonRunSaved extends PythonRunState {
+  letter: string | null;
 }
 
 /**
@@ -1132,6 +1146,12 @@ export interface GraphicsSettings {
   background: string;
   /** Utsnittet er tatt vare på og skal gjenopprettes. */
   viewportSaved: boolean;
+  /**
+   * Navnene på objektene som satte aksenavnene og målestokken da de ble sendt til grafikken
+   * (diagram med alle seriene, datasett). Er ingen av dem synlige lenger, går aksene tilbake til
+   * x/y og 1:1 (E80). Tomt når eleven har valgt dem selv.
+   */
+  axesFrom?: string[];
 }
 
 /** Utsnittet av verdensplanet. */

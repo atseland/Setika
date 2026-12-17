@@ -19124,7 +19124,7 @@
         "mode": "exact",
         "object": 6,
         "output": {
-          "latex": "D = ({-2, 0})",
+          "latex": "D = ({-2}, 0)",
           "text": "D = (-2, 0)"
         },
         "owns": [
@@ -19135,12 +19135,12 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "D = ({-2, 0})",
+              "latex": "D = ({-2}, 0)",
               "text": "D = (-2, 0)"
             }
           },
           {
-            "sign": "approx",
+            "sign": "gives",
             "value": {
               "latex": "E = (2, 0)",
               "text": "E = (2, 0)"
@@ -19365,7 +19365,7 @@
           "mode": "exact",
           "object": 6,
           "output": {
-            "latex": "D = ({-2, 0})",
+            "latex": "D = ({-2}, 0)",
             "text": "D = (-2, 0)"
           },
           "owns": [
@@ -19376,12 +19376,12 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "D = ({-2, 0})",
+                "latex": "D = ({-2}, 0)",
                 "text": "D = (-2, 0)"
               }
             },
             {
-              "sign": "approx",
+              "sign": "gives",
               "value": {
                 "latex": "E = (2, 0)",
                 "text": "E = (2, 0)"

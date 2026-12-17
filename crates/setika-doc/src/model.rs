@@ -46,6 +46,8 @@ pub struct FormatVersion {
 }
 
 impl FormatVersion {
+    /// 3.12: objektet som satte aksenavn og målestokk ved sending til grafikken
+    /// (`GraphicsView::axes_from`, E80).
     /// 3.11: visningsvalgene (`Task::views`: aksenavn, målestokk, rutenett, akser, bakgrunn og
     /// navnene på 3D-aksene) hører til oppgaven og kan være ulike i oppgavene (E80).
     /// 3.10: enhetene og «Vis verdier» i diagrammene (B30).
@@ -62,7 +64,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 11 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 12 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -471,6 +473,11 @@ pub struct GraphicsView {
     pub background: String,
     /// Utsnittet er tatt vare på og skal gjenopprettes.
     pub viewport_saved: bool,
+    /// Navnene på objektene som satte aksenavnene og målestokken da de ble sendt til grafikken
+    /// (diagram med alle seriene, datasett). Er ingen av dem synlige lenger, går aksene tilbake til
+    /// x/y og 1:1 (E80). Tomt når eleven har valgt dem selv.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub axes_from: Vec<String>,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }
@@ -489,6 +496,7 @@ impl Default for GraphicsView {
             ratio: 1.0,
             background: String::new(),
             viewport_saved: false,
+            axes_from: Vec::new(),
             unknown: UnknownFields::new(),
         }
     }

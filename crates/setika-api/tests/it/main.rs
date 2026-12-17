@@ -4,6 +4,7 @@
 
 mod answer_form;
 mod answers;
+mod axes_origin;
 mod beta_r1_cas;
 mod beta_r2_cas;
 mod beta_r2_geo;
@@ -71,6 +72,7 @@ mod regression_view;
 mod roundtrip;
 mod row_sliders;
 mod school;
+mod search_caveat;
 mod sequences;
 mod shared_names;
 mod sheet;

@@ -5,8 +5,8 @@ import { answerLines, rowHints, sentences } from "../src/cas/rowSpeech";
 
 const value = (text: string) => ({ text, latex: text });
 const note = (code: string) => ({ code, params: {}, message: code });
-const t = (key: string, params?: Record<string, string>) =>
-  params ? `${key} ${params.number}` : key;
+const t = (key: string, params?: Record<string, string | number>) =>
+  params ? `${key} ${Object.values(params).join(" ")}` : key;
 const text = (n: { code: string }) => `${n.code}.`;
 
 describe("answerLines", () => {
@@ -59,6 +59,23 @@ describe("rowHints", () => {
   it("leser desimalhintet også når det ikke er et par, og ingen forklaring ved feil", () => {
     const row = { error: note("feil"), note: note("forklaring"), decimalSuggestion: "Maks(2.5)" };
     expect(rowHints(row, t, text)).toEqual(["input.commaSeparates"]);
+  });
+
+  it("leser punktet, søket, en graf som mangler og tilbudet om glidere (E74 (4))", () => {
+    const row = { ...none, undefinedNames: ["a", "b"] };
+    const object = {
+      extremum: "max" as const,
+      searched: [-10, 10] as [number, number],
+      noValues: true,
+    };
+    expect(rowHints(row, t, text, object)).toEqual([
+      "row.extremum.max",
+      "search.limited -10 10",
+      "flow.noGraph",
+      "algebra.makeSliders a, b, algebra.makeSlidersKey",
+    ]);
+    // Med feil har feilkortet tilbudet, og raden spør ikke.
+    expect(rowHints({ ...row, error: note("feil") }, t, text)).toEqual([]);
   });
 });
 

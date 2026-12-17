@@ -108,11 +108,23 @@ pub fn set_approximation(value: Approximation) {
     budget::set_approximated(value);
 }
 
-/// Nullstill merket før et nytt spørsmål.
+/// Nullstill merket og forbeholdene ([`caveat`]) før et nytt spørsmål.
 pub fn clear_approximation() {
     budget::set_approximated(Approximation::Exact);
+    budget::set_caveat(Caveat::default());
 }
-pub use budget::Approximation;
+
+/// Forbeholdene ved svarene siden forrige [`clear_approximation`]: røtter funnet ved søk, eller en
+/// faktorisering som ga opp. Leses av kalleren, som viser en merknad (E20a, E20b).
+pub fn caveat() -> Caveat {
+    budget::peek_caveat()
+}
+
+/// Sett forbeholdene; brukes av en kaller som husker et svar sammen med dem.
+pub fn set_caveat(value: Caveat) {
+    budget::set_caveat(value);
+}
+pub use budget::{Approximation, Caveat};
 pub use ode::{OdeNames, ode_names};
 pub use partial::partial_fractions;
 pub use reduce::{balanced, reduce};
@@ -200,12 +212,22 @@ pub fn expand(expr: &Expr) -> Result<Expr> {
 
 /// Faktoriser med komplekse røtter også for andregradsfaktorer.
 pub fn complex_factor(expr: &Expr) -> Result<Expr> {
-    budget::run(&[expr], || map_parts(expr, &|n| factor::over(&n, Domain::Complex)))
+    budget::run(&[expr], || map_parts(expr, &|n| checked_factor(&n, Domain::Complex)))
+}
+
+/// Faktoriseringen til `Faktoriser`: merker svaret når en faktor som står, ikke er vist
+/// irredusibel (E20b).
+fn checked_factor(node: &Node, domain: Domain) -> Result<Expr> {
+    let (factored, proven) = factor::over_checked(node, domain)?;
+    if !proven {
+        budget::mark_factor_unproven();
+    }
+    Ok(factored)
 }
 
 /// Faktoriser med reelle røtter. Heltall primtallsfaktoriseres.
 pub fn factor(expr: &Expr) -> Result<Expr> {
-    budget::run(&[expr], || map_parts(expr, &|n| factor::factor(&n)))
+    budget::run(&[expr], || map_parts(expr, &|n| checked_factor(&n, Domain::Real)))
 }
 
 /// Løs en likning, ulikhet eller et system (liste, eller likninger bundet med «og») over de

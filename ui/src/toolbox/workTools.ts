@@ -52,7 +52,7 @@ export const operationIcon = (id: Operation) =>
       regression: "line",
       protocol: "cas",
       derivative: "analysis",
-      integral: "analysis",
+      integral: "integral",
       limit: "analysis",
     }) as Partial<Record<Operation, string>>
   )[id] ?? "algebra";
