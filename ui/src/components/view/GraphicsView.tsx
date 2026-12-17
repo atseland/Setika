@@ -1,6 +1,6 @@
 import { registerPick } from "../../toolbox/workTools";
 import { toolHint } from "../../toolbox/customTools";
-import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import { patterned, patternMarks, type A11yObject } from "../../shared/a11y";
 import { api, type Vec2, type ViewId } from "../../backend/api";
 import { fitCanvas } from "../../canvas/canvas";
@@ -210,7 +210,8 @@ export default function GraphicsView(props: { view: ViewId }) {
       return { task: taskList().active, from: g.axesFrom, plain };
     },
     (now, before) => {
-      if (before?.from && now.plain && before.task === now.task) void fitAll().catch(fail);
+      // Størrelsen og målestokken leses som de er nå, ikke som kilder for effekten.
+      if (before?.from && now.plain && before.task === now.task) void untrack(fitAll).catch(fail);
     },
   );
 
