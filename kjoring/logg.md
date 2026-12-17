@@ -399,3 +399,6 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
   - To skrivere må skrive og avrunde i grader: draing (`point_rows.rs`) og verktøyet (`object_rows.rs`).
   - Det må avgjøres hva et modusbytte gjør med raden.
 - E114 står derfor som prioritert punkt i gjenstar med denne beskrivelsen (PLs vurdering etter stedfortrederens regel).
+
+## 2026-12-17 11:43 PL: E114, retning fra stedfortrederen
+- Stedfortrederen er enig: E114 tas ikke før sluttserien. Stedfortrederens forslag for modusbytte, som ikke er eierens valg: et tall uten enhet følger gjeldende vinkelmodus, og draing og verktøyet skriver `PunktPå(c, 30°)` i gradmodus. Forslaget er ført i E114.
