@@ -279,3 +279,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 
 ## 2026-12-17 08:32 PL: venter på at ytelse flettes
 - Når `ytelse` er flettet, får `vektor` `cas/rows/source.rs` (V1, V3, flaten `P(s, t)`), linja i `sync.rs` og round_parameter, og `rest` får `cas/rows/parse.rs` og `compute.rs` for to koblinger til E98 (`parameter_line_answer` i `figure_answer.rs`). Begge fletter inn main først. PLs valg: ytelse har ucommittede endringer i `compute.rs`, så filen deles ikke nå.
+
+## 2026-12-17 08:58 PL: triage av review for `rest` (6b68b54f)
+Astra: BLOCKERS. Alle tre funnene rettes i rettingsrunden (PLs valg):
+- R1 (kanttilfelle, men galt svar som ser riktig ut): regnearkets `Typetall` grupperer med en annen tallikhet enn CAS (`statistics.rs` mot `lists.rs` `same`), så regnearket kan gi et entydig tall der CAS sier at det ikke finnes noe typetall.
+- R2 (kanttilfelle, liten retting): `claimFocus` med `always=true` kan ta fokus tilbake fra et felt eller grafikken eleven har valgt mens MathLive lastes.
+- R3 (vanlig bruk): `affected` ber ikke om `e2e:app` ved endringer i CAS-svarveiene i `setika-geo` (`lists.rs`, `symbolic/`).
