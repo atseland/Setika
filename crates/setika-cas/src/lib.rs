@@ -79,8 +79,8 @@ pub use command::{
     is_command, takes_function,
 };
 pub use condition::{
-    ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, all_unknowns, condition_text, display_latex,
-    display_text, has_conditions, join_solutions, solution_groups, split_condition,
+    ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
+    display_latex, display_text, has_conditions, join_solutions, solution_groups, split_condition,
 };
 pub use constraint::{computed_scope, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
@@ -350,7 +350,7 @@ pub fn limit_side(expr: &Expr, var: &str, point: &Expr, above: Option<bool>) -> 
             let branches = cases
                 .into_iter()
                 .map(|(value, condition)| {
-                    Ok(Expr::call(condition::WHEN, vec![convert::to_expr(&value)?, condition]))
+                    Ok(Expr::call(WHEN, vec![convert::to_expr(&value)?, condition]))
                 })
                 .collect::<Result<Vec<_>>>()?;
             return Ok(Expr::List(branches));

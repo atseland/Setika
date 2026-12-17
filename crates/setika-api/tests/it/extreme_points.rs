@@ -64,6 +64,40 @@ fn local_and_global_extrema_use_different_endpoint_rules() {
     assert_eq!(run_rows(&["f(x) := ln(x), 0 < x <= 2", "Bunnpunkt(f)"]), "{}");
 }
 
+/// E107: `Maks`/`Min` på en funksjon med åpen definisjonsmengde gir verdien
+/// når den finnes, og ellers en kode som sier hvorfor. Aldri et uregnet `max(…)`.
+#[test]
+fn max_and_min_on_an_open_domain_give_the_value_or_say_why_not() {
+    let cases: &[(&[&str], &str)] = &[
+        (&["f(x) := x^2", "Min(f)"], "0"),
+        (&["Min(x^2)"], "0"),
+        (&["f(x) := x^2, x >= 0", "Min(f)"], "0"),
+        (&["Maks(sin(x))"], "1"),
+        (&["Min(sin(x) + cos(x))"], "-sqrt(2)"),
+        (&["Min(x^2 + 1/x^2)"], "2"),
+        (&["Maks(x*e^(-x))"], "1/e"),
+        (&["f(x) := x^2", "Maks(f)"], "ERR fn.maxUnbounded"),
+        (&["Maks(x^3 - 3x)"], "ERR fn.maxUnbounded"),
+        (&["Min(x^3 - 3x)"], "ERR fn.minUnbounded"),
+        (&["Maks(-x^2 + 1/x)"], "ERR fn.maxUnbounded"),
+        (&["f(x) := ln(x), x > 0", "Maks(f)"], "ERR fn.maxUnbounded"),
+        (&["f(x) := x^2, x > 1", "Min(f)"], "ERR fn.notAttained"),
+        (&["Min(1/(x^2 + 1))"], "ERR fn.notAttained"),
+        (&["Maks(atan(x))"], "ERR fn.notAttained"),
+        (&["f(x) := x^2", "Maks(f, -1, 3)"], "ERR list.summaryInterval"),
+        (&["Maks(x^2, -1, 3)"], "ERR list.summaryInterval"),
+        (&["f(x) := x^2", "Snitt(f)"], "ERR list.summaryFunction"),
+        (&["Median(x^2)"], "ERR list.summaryFunction"),
+        // Lister og tall er som før.
+        (&["Maks({1, 5, 2})"], "5"),
+        (&["Maks(3, 7)"], "7"),
+        (&["a := 2", "Maks(a, 1, 2)"], "2"),
+    ];
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+}
+
 #[test]
 fn a_domain_gives_exact_points_when_the_whole_line_does() {
     assert_eq!(on("Toppunkt", "x*sqrt(2 - ln(x))", "1", "5"), "{(e^(3/2), sqrt(2)*e^(3/2)/2)}");

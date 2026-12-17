@@ -47,8 +47,12 @@ fn read(piece: &Piece, var: &str, name: &str) -> Result<Bounds, Message> {
     domain::bounds(condition, var).map_err(|_| unsupported(name))
 }
 
-/// Sammenlign oppnådde verdier med ensidige grenser. En åpen ende kan
-/// hindre at et maksimum finnes, men kan aldri selv gi svaret.
+/// Største eller minste verdi (`Maks(f)`, `Min(f)`) av en funksjon med biter. En bit uten
+/// betingelse gjelder hele tallinja, og en ende som mangler (`x >= 0`), er uendelig (E107).
+/// Oppnådde verdier (lukkede ender, topp- og bunnpunkter, et punkt inni) sammenlignes med
+/// grenseverdier mot åpne ender, mot uendelig og mot poler, som bare nærmes. Vinner en grense,
+/// finnes ikke verdien: `fn.notAttained`, eller `fn.maxUnbounded`/`fn.minUnbounded` når den er
+/// uendelig. Svaret er eksakt.
 pub(super) fn global_value(
     parts: &[Piece],
     var: &str,
@@ -57,48 +61,18 @@ pub(super) fn global_value(
 ) -> Result<Expr, Message> {
     let mut candidates = Vec::new();
     for p in parts {
-        let bounds = read(p, var, name)?;
-        let (Some(l), Some(u)) = (bounds.lower, bounds.upper) else {
-            return Err(msg!("fn.boundedRequired", name = name));
+        let bounds = match &p.condition {
+            Some(_) => read(p, var, name)?,
+            None => Bounds::default(),
         };
-        let (Some(a), Some(b)) = (number(&l.value), number(&u.value)) else {
-            return Err(unsupported(name));
-        };
-        if cas::has_pole(&p.value, var, a, b).map_err(|e| e.message())? {
-            return Err(unsupported(name));
-        }
-        for (e, above) in [(&l, true), (&u, false)] {
-            let limit =
-                cas::limit_side(&p.value, var, &e.value, Some(above)).map_err(|e| e.message())?;
-            candidates.push((limit, false));
-            if e.closed {
-                let at = substitute(&p.value, &[(var.to_owned(), e.value.clone())]);
-                candidates.push((cas::simplify(&at).map_err(|e| e.message())?, true));
-            }
-        }
-        let mid = substitute(
-            &p.value,
-            &[(
-                var.to_owned(),
-                Expr::binary(
-                    BinaryOp::Div,
-                    Expr::binary(BinaryOp::Add, l.value, u.value),
-                    Expr::int(2),
-                ),
-            )],
-        );
-        candidates.push((cas::simplify(&mid).map_err(|e| e.message())?, true));
-        for point in cas::extrema(&p.value, var, Some((a, b))).map_err(|e| e.message())? {
-            if let Expr::Tuple(mut coords) = point
-                && let Some(y) = coords.pop()
-            {
-                candidates.push((y, true));
-            }
+        match (&bounds.lower, &bounds.upper) {
+            (Some(l), Some(u)) => bounded(p, var, name, l, u, &mut candidates)?,
+            _ => unbounded(p, var, name, &bounds, &mut candidates)?,
         }
     }
     let mut best = None;
     for (value, attained) in candidates {
-        let x = number(&value).ok_or_else(|| unsupported(name))?;
+        let x = number(&value).ok_or_else(|| msg!("fn.extremeUnknown", name = name))?;
         let score = if maximum { x } else { -x };
         if best.as_ref().is_none_or(|(s, t, _)| (score, attained) > (*s, *t)) {
             best = Some((score, attained, value));
@@ -106,7 +80,252 @@ pub(super) fn global_value(
     }
     match best {
         Some((_, true, value)) => Ok(value),
+        Some((score, false, _)) if score.is_infinite() => Err(match maximum {
+            true => msg!("fn.maxUnbounded", name = name),
+            false => msg!("fn.minUnbounded", name = name),
+        }),
         _ => Err(msg!("fn.notAttained", name = name)),
+    }
+}
+
+/// Kandidatene på et avgrenset intervall `[l, u]` (eller med åpne ender).
+fn bounded(
+    p: &Piece,
+    var: &str,
+    name: &str,
+    l: &Bound,
+    u: &Bound,
+    candidates: &mut Vec<(Expr, bool)>,
+) -> Result<(), Message> {
+    let (Some(a), Some(b)) = (number(&l.value), number(&u.value)) else {
+        return Err(unsupported(name));
+    };
+    if cas::has_pole(&p.value, var, a, b).map_err(|e| e.message())? {
+        return Err(unsupported(name));
+    }
+    for (e, above) in [(l, true), (u, false)] {
+        let limit =
+            cas::limit_side(&p.value, var, &e.value, Some(above)).map_err(|e| e.message())?;
+        candidates.push((limit, false));
+        if e.closed {
+            candidates.push((value_at(&p.value, var, &e.value)?, true));
+        }
+    }
+    let mid = Expr::binary(
+        BinaryOp::Div,
+        Expr::binary(BinaryOp::Add, l.value.clone(), u.value.clone()),
+        Expr::int(2),
+    );
+    candidates.push((value_at(&p.value, var, &mid)?, true));
+    for point in cas::extrema(&p.value, var, Some((a, b))).map_err(|e| e.message())? {
+        if let Expr::Tuple(mut coords) = point
+            && let Some(y) = coords.pop()
+        {
+            candidates.push((y, true));
+        }
+    }
+    Ok(())
+}
+
+/// En ende av definisjonsmengden som tall, sammen med enden.
+fn end<'a>(b: Option<&'a Bound>, name: &str) -> Result<Option<(f64, &'a Bound)>, Message> {
+    match b {
+        Some(b) => Ok(Some((number(&b.value).ok_or_else(|| unsupported(name))?, b))),
+        None => Ok(None),
+    }
+}
+
+fn value_at(f: &Expr, var: &str, at: &Expr) -> Result<Expr, Message> {
+    cas::simplify(&substitute(f, &[(var.to_owned(), at.clone())])).map_err(|e| e.message())
+}
+
+/// Kandidatene når minst én ende er uendelig: grensene mot endene, topp- og bunnpunktene inni,
+/// ensidige grenser ved polene og verdien i et punkt inni. Det motoren ikke kan avgjøre, gir
+/// `fn.extremeUnknown`, som ber eleven avgrense definisjonsmengden.
+fn unbounded(
+    p: &Piece,
+    var: &str,
+    name: &str,
+    bounds: &Bounds,
+    candidates: &mut Vec<(Expr, bool)>,
+) -> Result<(), Message> {
+    let unknown = || msg!("fn.extremeUnknown", name = name);
+    let f = &p.value;
+    let (lower, upper) = (end(bounds.lower.as_ref(), name)?, end(bounds.upper.as_ref(), name)?);
+    let inside = |x: f64| {
+        lower.is_none_or(|(a, b)| x > a || (b.closed && x >= a))
+            && upper.is_none_or(|(c, b)| x < c || (b.closed && x <= c))
+    };
+    let strictly_inside =
+        |x: f64| lower.is_none_or(|(a, _)| x > a) && upper.is_none_or(|(c, _)| x < c);
+    // Endene: en grense som bare nærmes, og verdien i en lukket ende.
+    let mut oscillates = false;
+    for (b, above, infinity) in [(lower, true, "-∞"), (upper, false, "∞")] {
+        let limit = match b {
+            Some((_, b)) => {
+                if b.closed {
+                    candidates.push((value_at(f, var, &b.value)?, true));
+                }
+                cas::limit_side(f, var, &b.value, Some(above))
+            }
+            None => {
+                let point = setika_expr::parse(infinity).map_err(|_| unknown())?;
+                cas::limit_side(f, var, &point, None)
+            }
+        };
+        match limit {
+            Ok(value) => candidates.push((value, false)),
+            // Svinger uten grense (`sin(x)`): da må topp- og bunnpunktene gi svaret.
+            Err(cas::CasError::NoLimit) if b.is_none() => oscillates = true,
+            Err(_) => return Err(unknown()),
+        }
+    }
+    // Et punkt inni, så en konstant funksjon har en verdi.
+    let sample = match (&bounds.lower, &bounds.upper) {
+        (Some(l), None) => Expr::binary(BinaryOp::Add, l.value.clone(), Expr::int(1)),
+        (None, Some(u)) => Expr::binary(BinaryOp::Sub, u.value.clone(), Expr::int(1)),
+        _ => Expr::int(0),
+    };
+    if cas::in_domain(f, var, &sample).unwrap_or(false) {
+        candidates.push((value_at(f, var, &sample)?, true));
+    }
+    // Topp- og bunnpunktene inni.
+    match cas::extrema(f, var, None) {
+        Ok(points) if !oscillates => {
+            for point in points {
+                if let Expr::Tuple(mut coords) = point
+                    && let Some(y) = coords.pop()
+                    && let Some(x) = coords.first().and_then(number)
+                    && inside(x)
+                {
+                    candidates.push((y, true));
+                }
+            }
+        }
+        // Uendelig mange topp- og bunnpunkter (`sin(x)`): familiene, der høyden ikke avhenger av
+        // heltallet. En halvlinje eller tallinja inneholder punkter fra hver familie.
+        Err(cas::CasError::Unsupported(m)) if m.is("cas.infinitelyManyPoints") => {
+            for kind in [CasOp::LocalMaximum, CasOp::LocalMinimum] {
+                let command = commands::norwegian(Op::Cas(kind));
+                let Ok(Expr::List(items)) =
+                    cas::eval_command(command, std::slice::from_ref(f), cas::Mode::Exact)
+                else {
+                    return Err(unknown());
+                };
+                for item in items {
+                    let point = match item {
+                        Expr::Call { name: when, args } if when == cas::WHEN => {
+                            args.into_iter().next()
+                        }
+                        other => Some(other),
+                    };
+                    let Some(Expr::Tuple(mut coords)) = point else { return Err(unknown()) };
+                    match coords.pop() {
+                        Some(y) if y.free_symbols().is_empty() => candidates.push((y, true)),
+                        _ => return Err(unknown()),
+                    }
+                }
+            }
+        }
+        _ => return Err(unknown()),
+    }
+    // Polene inni: ensidige grenser på begge sider.
+    if !cas::defined_everywhere(f, var) {
+        let Ok(Expr::List(asymptotes)) = cas::eval_command(
+            commands::norwegian(Op::Cas(CasOp::FunctionAsymptote)),
+            std::slice::from_ref(f),
+            cas::Mode::Exact,
+        ) else {
+            return Err(unknown());
+        };
+        for asymptote in asymptotes {
+            match asymptote {
+                Expr::Equation { lhs, rhs } if matches!(&*lhs, Expr::Symbol(s) if s == var) => {
+                    let Some(x) = number(&rhs) else { return Err(unknown()) };
+                    if strictly_inside(x) {
+                        for above in [true, false] {
+                            let limit = cas::limit_side(f, var, &rhs, Some(above))
+                                .map_err(|_| unknown())?;
+                            candidates.push((limit, false));
+                        }
+                    }
+                }
+                Expr::Equation { .. } => {}
+                // En familie av loddrette asymptoter (`tan(x)`).
+                _ => return Err(unknown()),
+            }
+        }
+    }
+    Ok(())
+}
+
+/// En oppsummering av ett uttrykk med en ukjent (`Maks(x^2)`, `Snitt(x^2)`) eller av et uttrykk
+/// med et intervall (`Maks(x^2, -1, 3)`), etter at navnene er satt inn: `Maks` og `Min` gir
+/// største og minste verdi, de andre en feil. `None` når kallet er en vanlig liste (E107).
+pub(super) fn summary_of_expression(
+    op: lists::Op,
+    name: &str,
+    walked: &[Expr],
+) -> Option<Result<Expr, Message>> {
+    let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
+    match walked {
+        [e] if function_like(e) => Some(match extreme {
+            true => {
+                let symbols = e.free_symbols();
+                let var = match symbols.len() {
+                    1 => symbols.into_iter().next().unwrap_or_default(),
+                    _ if symbols.contains("x") => "x".to_owned(),
+                    _ => return Some(Err(msg!("fn.extremeUnknown", name = name))),
+                };
+                global_value(&[Piece::new(e.clone(), None)], &var, op == lists::Op::Max, name)
+            }
+            false => Err(msg!("list.summaryFunction", name = name)),
+        }),
+        [e, a, b]
+            if extreme
+                && !matches!(e, Expr::Symbol(_))
+                && function_like(e)
+                && number(a).is_some()
+                && number(b).is_some() =>
+        {
+            Some(Err(msg!("list.summaryInterval", name = name)))
+        }
+        _ => None,
+    }
+}
+
+/// Et uttrykk med ukjente som ikke er en liste eller et kall som ikke kunne regnes ut.
+fn function_like(e: &Expr) -> bool {
+    fn has_command(e: &Expr) -> bool {
+        matches!(e, Expr::Call { name, .. } if commands::named(name).next().is_some())
+            || e.children().into_iter().any(has_command)
+    }
+    !matches!(e, Expr::List(_) | Expr::Tuple(_) | Expr::Matrix(_))
+        && !e.free_symbols().is_empty()
+        && !has_command(e)
+}
+
+impl Evaluator<'_> {
+    /// Bitene til en funksjon for `Maks` og `Min`: med definisjonsmengde som
+    /// [`Self::function_pieces`], og en forskrift uten betingelse gjelder hele tallinja.
+    pub(super) fn extreme_parts(
+        &mut self,
+        name: &str,
+        var: &str,
+        pieces: &[Piece],
+        keep: &Names,
+        depth: u32,
+    ) -> Result<Vec<Piece>, Message> {
+        match pieces {
+            [Piece { value, condition: None }] => {
+                let inner: Names = Names::from([var.to_owned()]);
+                Ok(vec![Piece::new(self.walk(value, &inner, keep, depth + 1)?, None)])
+            }
+            _ if pieces.iter().all(|p| p.condition.is_some()) => {
+                self.function_pieces(name, var, keep, depth)
+            }
+            _ => Err(unsupported(name)),
+        }
     }
 }
 

@@ -34,6 +34,21 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   `extreme_points::a_variable_the_function_does_not_have_is_an_error_not_an_empty_answer` (feilet før: `{}`).
   `LIMITATIONS.md` beskriver regelen.
 
+- **E107 (PL 2026-12-17, eierskap til `piecewise.rs`, `lists.rs` og Maks/Min-delen av `evaluator.rs`).**
+  Årsak [kode]: `evaluator.rs` `list()` sendte `Maks`/`Min` til `piecewise::global_value` bare når alle bitene
+  hadde betingelse, og `global_value` krevde både nedre og øvre grense; ellers ble `max(x^2)` stående uregnet.
+  Retting: `global_value` tar en ubegrenset side (`unbounded()`): verdi i lukkede ender, ensidige grenser mot
+  åpne ender og ±∞, `cas::extrema` på hele intervallet (familiene fra `LocalMaximum`/`LocalMinimum` for
+  `sin(x)`), og grensene på begge sider av loddrette asymptoter inni. `list()` sender en funksjon (med eller
+  uten betingelse) og et uttrykk med én ukjent dit. Nye koder (nb/nn/en): `fn.maxUnbounded`,
+  `fn.minUnbounded`, `fn.extremeUnknown`, `list.summaryInterval` (`Maks(f, -1, 3)`, PLs godkjente avvik),
+  `list.summaryFunction` (`Snitt(f)`, `Median(x^2)`); `fn.notAttained` har fått råd; `fn.boundedRequired` er
+  fjernet (ubrukt). Lister og tall er uendret (`Maks(3, 7)` = 7, `Maks(x, 2)` = `max(x, 2)`). Kjent grense:
+  `Min(sqrt(x))` uten skrevet definisjonsmengde gir `fn.extremeUnknown` (ingen naturlig definisjonsmengde i
+  CAS); med `x >= 0` gir den 0. Test: `extreme_points::max_and_min_on_an_open_domain_give_the_value_or_say_why_not`
+  (feilet før: `min(x^2)`). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver det. Midlertidig
+  `cas::WHEN` er gjort offentlig for familiene.
+
 ## Venter på `ytelse` (avtalt med PL 2026-12-17)
 
 - E98 del 2, E105, E104 (se `rest.md` og briefen).
@@ -41,35 +56,6 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   si hva eleven kan gjøre (startverdi, `LøsODE(y' = 2y, (0, 1))`). Ingen glidere for `C_1`, `C_2` nå. Føres i
   `docs/inntasting.md`.
 - `docs/ytelse.md:844` retter PL selv.
-
-## E107 `Maks`/`Min` på funksjoner (PL 2026-12-17): årsaken ligger i `vektor`s filer
-
-Kartlagt med gap_runner [kode]:
-- `f(x) := x^2` uten definisjonsmengde: `Min(f)` = `min(x^2)`, `Maks(f)` = `max(x^2)` (uregnet; riktig er 0
-  og «finnes ikke»). Samme for `Maks(x^3 - 3x)`, `Maks(x^2)`, `Min(sin(x))`.
-- `f(x) := x^2, x >= 0`: `fn.boundedRequired` («trenger både nedre og øvre grense»), selv om `Min(f)` = 0.
-- `Maks(f, -1, 3)` = `max(x^2, -1, 3)`: leses som tre ledd, ser ut som et svar.
-- Uendret og riktig: `Maks({1,5,2})` = 5, `Maks(3, 7)` = 7, `Maks(x, 2)` = `max(x, 2)`, `Maks(f)` med
-  avgrenset definisjonsmengde. `Snitt(f)` = `x^2` (snitt av ett ledd) og `Median(f)` = `list.numbersOnly`.
-
-Årsak [kode]: `setika-geo/src/symbolic/evaluator.rs` `list()` (ca. linje 899) sender `Maks`/`Min` til
-`piecewise::global_value` bare når *alle* bitene har en betingelse; ellers går kallet til `lists::apply`, som
-lar `max(…)` stå med ukjente. `piecewise::global_value` (`symbolic/piecewise.rs` ca. linje 50) krever både
-nedre og øvre grense. Begge filene og `setika-geo/src/lists.rs` eier `vektor`; ingenting i mine filer.
-
-Foreslått retting (venter på filene):
-1. `piecewise::global_value`: en ende som mangler (`x >= 0`, eller ingen betingelse = hele tallinja) gir
-   kandidaten `cas::limit_side(f, x, ±∞)` (ikke oppnådd); midtpunktet tas fra en endelig ende eller 0;
-   `cas::extrema(f, x, None)` på ubegrenset intervall. Poler: kandidatene er ensidige grenser ved de
-   loddrette asymptotene (`Asymptote(f)`), ellers `fn.piecewiseUnsupported` som i dag. Ikke oppnådd
-   gir `fn.notAttained` med ny tekst for uendelig («`Maks(f)` finnes ikke: funksjonen har ingen største
-   verdi. Legg en definisjonsmengde på funksjonen …»).
-2. `evaluator.rs` `list()`: `Maks`/`Min` med ett argument som er en funksjon av én variabel (med eller uten
-   betingelse) eller et uttrykk med nøyaktig én ukjent, går til (1).
-3. `lists.rs` `misuse`: `Maks(f, a, b)` (første ledd ikke-konstant, to tall etter) gir en melding som peker på
-   definisjonsmengden (`f(x) := …, a <= x <= b`, så `Maks(f)`), i tråd med `cas.intervalRemoved`. PL skrev
-   «et intervall `Maks(f, a, b)` gir en»; jeg foreslår feilkode, fordi intervallet i kommandoene er fjernet.
-Tester: radtester i `setika-api/tests/it/extreme_points.rs` (feiler i dag).
 
 ## Pågår: E106 er ikke lukket
 
