@@ -1,5 +1,74 @@
 # Ytelse
 
+## Inkrementell gjenberegning (E10) 2026-12-17
+
+Release på Mac mini, `bench_dokument --cas` (5 000 objekter, 10 000 celler), median av tre hele
+kjøringer på `t3/cas-performance-benchmarks`. Maskinen hadde andre spor i gang: last 6 til 8 nå,
+13 til 16 da «før» ble målt (på `main` før sporet, med benken rettet så generatoren ikke gir `n_g`
+en glider appen aldri gir; den feilen ga 24 s og 8 s i tabellen fra 16. desember under). Tall i
+millisekunder.
+
+| Steg | Før | Nå |
+|---|---|---|
+| Ny CAS-rad (`z = 5`, en feilrad i 2D) | 118 | 71 |
+| Ny funksjonsrad (`p(x) = x^2`) | 160 | 61 |
+| Ny rad som leser radene over (`x(M_3) + n_3`) | 377 | 65 |
+| Ny rad med et navn uten verdi (`q(x) := a x^2`) | 390 | 70 |
+| Skrive om et tall midt i (`n_500 := 7`) | 12 600–18 500 | 140 |
+| Skrive om et punkt midt i (`P_500 := (1, 2)`) | 11 400–13 900 | 167 |
+| Ny rad som leser et tall uten objekt (`h(x) := k x^2`), første / neste | 118–121 | 106 / 67 |
+| Ny rad som leser en sum (`w + 1`), første / neste | 140 | 109 / 62 |
+| Slette en rad midt i (`P_250`) og hente radene | 424–441 | 175 |
+| Angre slettingen | 362 | 128 |
+| Flytte en rad til rommet og hente radene | 317 | 17 |
+
+«Neste» er `--gjenta 4`: en ny rad med nytt navn rett etter en annen ny rad (61–69 ms, last 8).
+Den første raden etter en åpning eller en endring midt i går gjennom radene over én gang for å
+finne uttrykkene til objektene (ca. 30 ms); de neste fører gjennomgangen videre et steg
+(`Above::carry`). I den hele kjøringen kommer `h` og `w + 1` etter omskrivingene, så de er første.
+
+**Målene.** Ny rad: under 100 ms for hver radtype i benken, med unntak av den første raden som
+leser radene over etter en endring midt i (93–114 ms ved last 6–8). Omskriving midt i: under
+200 ms (forslag fra sporet). Grensen er satt fordi et svar innen et par tideler av et sekund etter
+Enter oppleves som med en gang i en matteapp, mens sekunder (som før) får eleven til å tro at
+appen henger. 140 og 167 ms ligger under. Sletting og flytting regner ut radene som leser den
+slettede eller flyttede raden (`Last::realigned`), ikke alle.
+
+**Like svar.** `session/tests/cas_differential.rs` (Dice) kjører tilfeldige endringer (ny rad,
+omskriving, sletting, angre) og sammenligner hver gjennomgang med en full utregning;
+debug-bygg sammenligner i tillegg hver gjenbrukte gjennomgang (`memo::same_as_full`). Frø 40–2040
+er grønne, og frø som har funnet feil, står fast (`seeds_that_found_errors_still_match`). Svarene
+på den store fila og tre kjeder (116 filer fra `--svar`, med omskriving, rettet gjetning,
+sletting og angring) er like før og etter sporet.
+
+Det som ble gjort (testene står i `session/tests/cas_incremental.rs` der ikke annet står):
+
+1. `sync` hopper over rader der objektet alt er det raden sier (`Construction::defined_as`).
+   Det var omskrivingen midt i: hver rad under redefinerte objektet sitt
+   (`a_rewrite_in_the_middle_redefines_only_the_rows_that_read_it`).
+2. Prøvene for «Lag glidere» og manglende navn går med `try_out`, uten å holde regnearket i takt
+   (`trying_out_a_row_does_not_settle_the_sheet`).
+3. `Sheet::set_parse_context` tolker bare formler som kan lese navn
+   (`setika-sheet`: `a_new_name_gives_the_same_sheet_as_a_full_rebuild`).
+4. En rettet gjetning slår ikke av det huskede om radene over
+   (`a_corrected_guess_keeps_what_is_known_about_the_rows_above`).
+5. Sletting, innsetting og angre stiller opp radene parvis og kjenner objektene igjen på id
+   (`deleting_a_row_in_the_middle_redoes_only_its_readers`).
+6. `Above` husker gjennomgangen av radene over og fører den videre når én rad er lagt til nederst
+   (`a_second_row_reading_a_number_above_walks_no_rows`).
+7. Flytting til rommet bruker tilbudet fra de huskede radene i stedet for å regne ut alle
+   (`moving_a_row_to_space_does_not_redo_all_rows`). Codex F3 (11. desember) krevde en ny
+   utregning fordi gjenbruken da ikke var sjekket; nå er den det (Dice, `same_as_full`, og
+   `cas_rows_unchanged` sammenligner tilbudet med en full utregning).
+
+Det som står igjen:
+
+- `names::is_stale_point` (eies av `cas3`) er ca. 12–20 % av en ny rad (stikkprøve med `sample`).
+- Første rad som leser radene over etter en endring midt i: én gjennomgang (ca. 30 ms). Å føre
+  gjennomgangen videre forbi en endret rad krever tilstanden ved hver rad, ikke bare de to siste.
+- Øyeblikksbilder under draing: ikke rørt og ikke målt i dette sporet.
+- K3 (kontrakten) trengtes ikke; ingen DTO er endret.
+
 ## Inkrementell gjenberegning (E10) 2026-12-16
 
 Release på Mac mini, median av tre kjøringer, før (`main`, `5efec902`) og etter annenhver gang.
@@ -847,6 +916,7 @@ medianen og motortiden er nesten lik; det er ikke målt nok til å skille fra st
 `bench_interaktiv` a, b, c, d, f og g ga samme tall i gammel og ny utgave, innenfor 0,01 ms i
 median (motorsteg a 1,08 / 1,09, b 0,24, c 2,41, d 0,87, f 1,66, g 0,10–0,30 ms). Scenario e og
 siste del av g stopper med `cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)` i begge utgavene.
+(Prøvd 2026-12-17: scenario e går nå gjennom, og ingen benk bruker lenger det kallet.)
 
 `bench_dokument`: `Host::new` ca. 0,2 ms, første skjerm av tomt dokument ca. 0,1 ms, lese og pakke
 ut den store filen ca. 9 ms. Å åpne den store filen (5000 objekter, 10 000 celler) tar 6,1–6,6 s i
