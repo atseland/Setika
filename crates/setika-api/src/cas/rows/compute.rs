@@ -618,7 +618,12 @@ pub(super) fn pass(
                 if !trace.listed.is_empty() {
                     return None;
                 }
-                dirty.extend(words(&saved.input));
+                // Ordene som er navn: et kommandonavn (`Strekning`) betyr det samme som før.
+                dirty.extend(
+                    words(&saved.input)
+                        .into_iter()
+                        .filter(|w| locals.contains_key(w) || c.find(w).is_some()),
+                );
             } else if index + 1 < rows.len()
                 && r.last.traces.get(index).is_some_and(|before| !before.same_for_others(&trace))
             {
