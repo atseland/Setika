@@ -93,19 +93,27 @@ pub(crate) fn set_shown(
 }
 
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
-/// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
+/// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var, unntatt for rad `from`:
+/// den er skrevet om, og gir teksten et svar objektet ikke kan holde (en linje skrevet om til
+/// punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, |_| true);
+    sync_where(c, rows, from, Some(from), |_| true);
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
 /// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
 /// sekundet (M2).
 pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, |r| r.input.contains('$'));
+    sync_where(c, rows, from, None, |r| r.input.contains('$'));
 }
 
-fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn(&Row) -> bool) {
+fn sync_where(
+    c: &mut Construction,
+    rows: &mut [Row],
+    from: usize,
+    rewritten: Option<usize>,
+    only: impl Fn(&Row) -> bool,
+) {
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
     // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
     let mut walked: Option<(u64, Walk)> = None;
@@ -158,7 +166,14 @@ fn sync_where(c: &mut Construction, rows: &mut [Row], from: usize, only: impl Fn
             let group: Vec<ObjectId> =
                 std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
             let dropped = lost_slider(c, rows, row, id, &expr);
-            if c.edit_input_all(&group, expr).is_err() && dropped {
+            // Den omskrevne raden gir et svar som ikke er et objekt. Mangler det bare navn, står
+            // det gamle til eleven ber om glidere; hører raden til den andre flaten, står det til
+            // raden er flyttet.
+            let fits = c.check_room(&expr).is_ok();
+            let no_object = |e: &GeoError| {
+                rewritten == Some(row) && fits && matches!(e, GeoError::InvalidExpression(_))
+            };
+            if c.edit_input_all(&group, expr).is_err_and(|e| dropped || no_object(&e)) {
                 let _ = withdraw(c, rows, id);
                 rows[row - 1].graphics = None;
                 walked = None;

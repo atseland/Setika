@@ -618,3 +618,19 @@ fn a_line_meets_a_sphere_in_exact_points() {
         ["c = M = (1/3, 1/3, 1/3), r = sqrt(33)/3"]
     );
 }
+
+/// E61 (9): en rad med en automatisk navngitt linje skrevet om til en punktsum tar linjen bort,
+/// og raden viser det samme som en ny rad med samme tekst.
+#[test]
+fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
+    let kinds =
+        |s: &Session| s.objects().iter().map(|o| format!("{:?}", o.kind)).collect::<Vec<_>>();
+    let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut s, 1, "(1, 1, 1) + t*[1, 1, 1]");
+    assert_eq!(kinds(&s), ["Line3"]);
+    let row = put_at(&mut s, 1, "(1, 1, 1) + [1, 1, 1]");
+    assert_eq!(text_of(&row), "(2, 2, 2)");
+    let mut fresh = crate::common::ten_digits_on(SurfaceKind::Space);
+    put_at(&mut fresh, 1, "(1, 1, 1) + [1, 1, 1]");
+    assert_eq!(kinds(&s), kinds(&fresh));
+}
