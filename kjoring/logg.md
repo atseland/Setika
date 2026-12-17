@@ -160,3 +160,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Barnetråder: cas2 `…24ebb053…`, fil `…49262697…`, ui `…722c10e4…`.
 - **01:21 PL:** tidsstemplene fra 00:10 til 01:21 17.12. var feil (ikke tatt fra klokka); rettet etter
   commit-tidene. Fra nå tas tidsstempler med `date` (tilsynet 01:10). Worktreene fra bølge 1 var fjernet før bølge 2 startet.
+- **02:06 PL:** E80 (spørsmål fra `ui`): opphavet til aksenavn og målestokk lagres i fila, som et felt i
+  `GraphicsView` (`setika-doc/src/model.rs`), ikke bare i minnet; grunn: ellers forsvinner oppførselen ved ny åpning
+  (halv løsning), og bakoverkompatibilitet gjelder ikke. `ui` eier bare det feltet; `fil` har fått beskjed. Eleven som
+  selv endrer aksenavn eller målestokk, overstyrer. Valget føres i `en-flate.md` av PL ved fletting (filen eies av `cas2`).
+  CAS-punktene `ui` fant (E85 (3) med `setika-api/src/result.rs`, E40 (1), (2), (7), E38 (23)) flyttet til `cas2`.
