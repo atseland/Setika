@@ -698,6 +698,30 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       await t.until(async () => (await t.named("c"))?.text === "c = 1", "c fra filen");
     });
 
+    // Rettingsrunden F4: motoren kan ikke lese fila tilbake i nettleseren, så et åpnet dokument som
+    // lagres uten endring, skal gi de samme bytene (samme `metadata.modified`).
+    it("lagrer en åpnet fil uten endring med de samme bytene", async () => {
+      await noQuestion();
+      await t.type("a = 5");
+      await fs({ next: "Elev.setika" });
+      await t.page.keyboard.press("Control+s");
+      await receipt("Elev").waitFor();
+      const bytes = () =>
+        t.page.evaluate(() => [...(window.__fs.files.get("Elev.setika") ?? [])].join());
+      const first = await bytes();
+      await t.menu("Ny");
+      await t.until(async () => (await t.named("a")) === undefined, "tomt dokument");
+      await t.menu("Åpne …");
+      await t.until(async () => (await t.named("a"))?.text === "a = 5", "a fra filen");
+      await t.idle();
+      // Tidsstemplet er i millisekunder: uten grunnlaget fra åpningen ville det blitt nytt.
+      await t.page.waitForTimeout(20);
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await fs()).writes.length === 2, "skrivingen tilbake");
+      await t.idle();
+      assert.equal(await bytes(), first, "nye bytes uten endring");
+    });
+
     // E39: lagringsdialogen i «Lagre endringene?» bruker opp klikket, så Åpne viser velgeren først og
     // spør om lagring etter at eleven har valgt fil. Velgerne her krever aktivering som Chromium.
     describe("Åpne med ulagrede endringer (E39)", () => {

@@ -782,3 +782,33 @@ fn saving_without_changes_leaves_the_file_as_it_was() {
     other.save_to(path.clone()).unwrap();
     assert_ne!(fs::read(&path).unwrap(), first);
 }
+
+/// Rettingsrunden F4: i webappen kan fila ikke leses tilbake, så grunnlaget for «uten endringer» må
+/// settes ved åpning. Her gir en omdøpt fil andre bytes enn dokumentet ville blitt lagret som (tittelen
+/// følger filnavnet), som når fila ikke kan sammenlignes: Ctrl+S uten endring beholder likevel
+/// tidspunktet.
+#[test]
+fn saving_an_opened_file_without_changes_keeps_its_modified_time() {
+    let dir = TempDir::new();
+    let first = dir.join("forst.setika");
+    let mut host = Host::new(None);
+    input(&mut host, "a := 2");
+    host.save_to(first.clone()).unwrap();
+    let modified = setika_doc::load(&first).unwrap().metadata.modified;
+    let renamed = dir.join("omdopt.setika");
+    fs::rename(&first, &renamed).unwrap();
+
+    let mut other = Host::new(None);
+    other.open(renamed.clone()).unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    other.save_to(renamed.clone()).unwrap();
+    let saved = setika_doc::load(&renamed).unwrap().metadata;
+    assert_eq!(saved.title, "omdopt");
+    assert_eq!(saved.modified, modified, "uendret dokument fikk nytt tidspunkt");
+
+    // En endring gir nytt tidspunkt.
+    std::thread::sleep(Duration::from_millis(20));
+    input(&mut other, "b := 3");
+    other.save_to(renamed.clone()).unwrap();
+    assert!(setika_doc::load(&renamed).unwrap().metadata.modified > modified);
+}

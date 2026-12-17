@@ -28,6 +28,14 @@ fn remove_stale_temp_files_beside(path: &Path) {
     }
 }
 
+/// Avtrykk av bytene i en fil, til [`Host::write_to`].
+fn fingerprint(bytes: &[u8]) -> u64 {
+    use std::hash::{DefaultHasher, Hasher};
+    let mut hasher = DefaultHasher::new();
+    hasher.write(bytes);
+    hasher.finish()
+}
+
 /// Ligger nøyaktig `bytes` i fila `path`? Alltid nei i nettleseren, der lagring er en nedlasting
 /// som må skje hver gang.
 fn on_disk(path: &Path, bytes: &[u8]) -> bool {
@@ -79,9 +87,10 @@ pub struct Host {
     pub(crate) exam_enabled: bool,
     /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
     pub(crate) sent: crate::snapshot::Sent,
-    /// Fila [`Host::write_to`] sist skrev, og et avtrykk av bytene, så Lagre uten endringer gir
-    /// samme fil med samme tidsstempel også der fila ikke kan leses tilbake (webappen).
-    written: Option<(PathBuf, u64)>,
+    /// Avtrykk av bytene [`Host::write_to`] sist skrev, eller ville skrevet rett etter åpning, så
+    /// Lagre uten endringer gir samme fil med samme tidsstempel også der fila ikke kan leses tilbake
+    /// (webappen, rettingsrunden F4).
+    written: Option<u64>,
 }
 
 impl Host {
@@ -371,6 +380,19 @@ impl Host {
         self.discard_autosave()
     }
 
+    /// Dokumentet slik [`Host::write_to`] ville skrevet det til `path` uten endringer siden sist:
+    /// tittelen fra filnavnet og `metadata.modified` som før. Gir også tidspunktet nå, til en lagring
+    /// med endringer.
+    fn saved_form(&self, path: &Path) -> Result<(Document, Vec<u8>, u64), Message> {
+        let mut out = self.to_document()?;
+        if let Some(stem) = path.file_stem() {
+            out.metadata.title = stem.to_string_lossy().into_owned();
+        }
+        let now = std::mem::replace(&mut out.metadata.modified, self.tasks.metadata.modified);
+        let unchanged = setika_doc::to_bytes(&out).map_err(Reason::reason)?;
+        Ok((out, unchanged, now))
+    }
+
     /// Skriv alle oppgavene til `path`. Kan noe ikke åpnes igjen, blir den gamle fila stående.
     ///
     /// Er innholdet det samme som sist det ble lagret (eller åpnet), beholder dokumentet tidspunktet
@@ -384,21 +406,8 @@ impl Host {
                 document::check_saveable(construction)?;
             }
         }
-        let mut out = self.to_document()?;
-        if let Some(stem) = path.file_stem() {
-            out.metadata.title = stem.to_string_lossy().into_owned();
-        }
-        let now = out.metadata.modified;
-        out.metadata.modified = self.tasks.metadata.modified;
-        let unchanged = setika_doc::to_bytes(&out).map_err(Reason::reason)?;
-        let fingerprint = |bytes: &[u8]| {
-            use std::hash::{DefaultHasher, Hasher};
-            let mut hasher = DefaultHasher::new();
-            hasher.write(bytes);
-            hasher.finish()
-        };
-        let written_before =
-            self.written.as_ref() == Some(&(path.to_owned(), fingerprint(&unchanged)));
+        let (mut out, unchanged, now) = self.saved_form(path)?;
+        let written_before = self.written == Some(fingerprint(&unchanged));
         let bytes = if written_before || on_disk(path, &unchanged) {
             unchanged
         } else {
@@ -408,7 +417,7 @@ impl Host {
         if !on_disk(path, &bytes) {
             setika_doc::write_atomic(path, &bytes).map_err(Reason::reason)?;
         }
-        self.written = Some((path.to_owned(), fingerprint(&bytes)));
+        self.written = Some(fingerprint(&bytes));
         self.tasks.metadata = out.metadata;
         self.kept_in(path);
         remove_stale_temp_files_beside(path);
@@ -433,6 +442,8 @@ impl Host {
             }
         };
         self.document_replaced();
+        // Grunnlaget for Lagre uten endringer: det dokumentet ville blitt lagret som nå.
+        self.written = self.saved_form(&path).ok().map(|(_, bytes, _)| fingerprint(&bytes));
         self.remember(&path);
         remove_stale_temp_files_beside(&path);
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -443,6 +454,7 @@ impl Host {
 
     pub fn new_document(&mut self) -> Result<(), Message> {
         self.reset_tasks();
+        self.written = None;
         self.document_replaced();
         self.discard_autosave()
     }
