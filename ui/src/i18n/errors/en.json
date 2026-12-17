@@ -109,7 +109,7 @@
   "error.cas.expectedInequality": "Expected an inequality.",
   "error.cas.holdsOnInterval": "The equation holds on a whole interval (including from {from} to {to}), so the solutions cannot be listed.",
   "error.cas.integralImprecise": "The integral could not be computed accurately enough numerically. The integrand may be improper, or hard to evaluate in floating point.",
-  "error.cas.improperUnknown": "The improper integral cannot be computed: no exact limit was found, and numerical integration does not support infinite bounds. It may well converge. Compute the integral with a large finite bound, for example 1000, and see what the answer approaches.",
+  "error.cas.improperUnknown": "The improper integral cannot be computed: no exact limit was found, and numerical integration does not support infinite bounds. It may well converge. Check whether the integral converges, for example by comparing it with an integral you know.",
   "error.cas.finiteBounds": "The bounds of the interval must be finite numbers.",
   "error.cas.formulaNotValid": "The answer only holds when {condition}. Substitute the value into the equation and solve it again.",
   "error.cas.endpointUnknown": "Cannot decide whether a solution lies on the edge of the interval.",

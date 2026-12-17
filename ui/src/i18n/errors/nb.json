@@ -109,7 +109,7 @@
   "error.cas.expectedInequality": "Forventet en ulikhet.",
   "error.cas.holdsOnInterval": "Likningen gjelder på et helt intervall (blant annet fra {from} til {to}), så løsningene kan ikke listes opp.",
   "error.cas.integralImprecise": "Klarte ikke å regne ut integralet nøyaktig nok numerisk. Integranden kan være uegentlig, eller vanskelig å regne ut i flyttall.",
-  "error.cas.improperUnknown": "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere. Regn ut integralet med en stor endelig grense, for eksempel 1000, og se hva svaret nærmer seg.",
+  "error.cas.improperUnknown": "Kan ikke regne ut det uegentlige integralet: fant ingen eksakt grense, og numerisk integrasjon støtter ikke uendelige grenser. Det kan godt konvergere. Sjekk om integralet konvergerer, for eksempel ved å sammenligne med et integral du kjenner.",
   "error.cas.finiteBounds": "Grensene i intervallet må være endelige tall.",
   "error.cas.formulaNotValid": "Svaret gjelder bare når {condition}. Sett verdien inn i likningen, og løs den på nytt.",
   "error.cas.endpointUnknown": "Kan ikke avgjøre om en løsning ligger på kanten av intervallet.",

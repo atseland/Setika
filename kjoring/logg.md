@@ -221,3 +221,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   med `gap_runner`; numerisk modus er ikke nevnt fordi den gir samme feil for uendelige grenser. E64 er fjernet fra gjenstar,
   E62 og E63 står med (1) og (4). E20b godtas bare med merknad når søket gir opp; det er ikke en liten retting (søket gir opp
   stille flere steder i `factor.rs`/`upoly.rs`), så E20b går til bølge 3 sammen med E20a.
+- **05:21 PL:** etter stedfortrederens retting: rådet i `cas.improperUnknown` nevner ikke lenger 1000 (et endelig svar til 1000 kan få et
+  divergent integral til å se konvergent ut). Skolemetoden (`Integral(f; x, a, t)` og `Grense(…; t, inf)`) er prøvd med `gap_runner`:
+  den virker bare når antiderivert finnes (`1/(1 + x^2)` gir π/2), mens integralene som gir denne feilen (`1/(1 + x^4)`) gir
+  `cas.cannotIntegrate` også med variabel grense. Rådet er derfor: sjekk om integralet konvergerer, for eksempel ved å sammenligne
+  med et kjent integral. `cas.noClosedForm` beholder «tall som øvre grense» (endelig sum).
