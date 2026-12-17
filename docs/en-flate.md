@@ -76,11 +76,12 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3; bygget i backend og UI, se
   av navnene** (`f(x) := a x e^(-k x)`). Den tilbys ikke på `f(1/k)` eller `Løs(…)`; et `a` definert
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er fortsatt
   `Reject`.
-- **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`) oppfører
-  seg som en ny rad: objektet skjules (det står for angre og for det som bygger på det), raden er
-  ikke vist og tilbyr «Lag glidere», som tegner den nye definisjonen. Retter eleven raden i stedet,
-  står den uvist til eleven viser den (E40 (7), sporets forslag 2026-12-17; før sto raden som vist
-  mens figuren tegnet den gamle definisjonen).
+- **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`, også et
+  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står for angre og for
+  det som bygger på det), raden er ikke vist og tilbyr «Lag glidere», som tegner den nye
+  definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
+  et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
+  2026-12-17; før sto raden som vist mens figuren tegnet den gamle definisjonen).
 - **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
   En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
   `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
