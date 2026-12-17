@@ -380,6 +380,8 @@
   "error.cell.walrus": "«:=» kan ikke brukes i en formel.",
   "error.cell.containsText": "{cell} inneholder tekst.",
   "error.cell.noNumbers": "Det er ingen tall i området.",
+  "error.cell.noMode": "Ingen verdi forekommer oftere enn de andre, så det er ikke noe typetall.",
+  "error.cell.severalModes": "Det er flere typetall: {values}. En celle viser bare ett tall. Skriv Typetall(…) i CAS for å få alle som en liste.",
   "error.cell.criterion": "Ugyldig vilkår «{text}».",
   "error.cell.rangeOutsideFunction": "Området {range} kan bare brukes i en funksjon, for eksempel =SUMMER({range}).",
   "error.cell.sumProductArea": "SummerProdukt trenger områder, for eksempel SummerProdukt(A2:A6; B2:B6).",

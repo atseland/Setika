@@ -92,6 +92,15 @@ const TEMPLATES: &[&str] = &[
     "Punkt(r)",
     "h(2) + b",
     "2ab + g(1)",
+    // Et tall som bestemmer om navnet under holder et uttrykk (`d(2)`), og et punkt uten navn i
+    // teksten som en regnerad leser: sletting av raden over må nå radene under (E10).
+    "c := 7",
+    "d := c + 1",
+    "d(2)",
+    "x(A) + 1",
+    // Rader som hører hjemme i 3D: de tilbyr flytting til rommet (`RowOfferDto::MoveToSpace`).
+    "z = %",
+    "(%, 1, 2)",
 ];
 
 fn template(dice: &mut Dice, line: usize) -> String {
@@ -153,6 +162,11 @@ struct Tally {
     /// Steg der teksten i en rad ble skrevet om eller en rad kom til, og bare noen av radene ble
     /// regnet ut på nytt.
     edited: usize,
+    /// Steg der en rad ble tatt bort eller satt inn midt i (slette, angre, gjør om), og bare noen
+    /// av radene ble regnet ut på nytt ([`crate::cas::rows`] `Last::realigned`).
+    moved: usize,
+    /// Rader som ble flyttet til rommet.
+    to_space: usize,
 }
 
 /// Lagre dokumentet og last det inn igjen: objektene uten rad får rader, som i en åpnet fil.
@@ -198,7 +212,7 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         let before = (inputs(&s), passes(&s));
         let roll = dice.below(100);
         let step = match roll {
-            0..25 => {
+            0..22 => {
                 let name = if dice.below(4) == 0 { "Q" } else { "P" };
                 let (x, y) = (dice.small(), dice.small());
                 match id(&s, name) {
@@ -208,6 +222,29 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
                     }
                     None => continue,
                 }
+            }
+            // Flytting til rommet regner ikke ut radene i 2D på nytt (E10), så den prøves her mot
+            // en full utregning: 2D mister raden slik en sletting gjør, og angre gir den tilbake.
+            22..25 => {
+                let movable: Vec<usize> = s
+                    .cas_rows()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.offer == Some(crate::RowOfferDto::MoveToSpace))
+                    .map(|(i, _)| i + 1)
+                    .collect();
+                // Ingen rad å flytte: en ny rad for rommet kommer sist først.
+                let (line, made) = if movable.is_empty() {
+                    let text = format!("z = {}", dice.small());
+                    s.cas_eval(rows + 1, &text, CasMode::Exact);
+                    (rows + 1, format!("ny rad {}: {text}, ", rows + 1))
+                } else {
+                    (movable[dice.below(movable.len())], String::new())
+                };
+                let moved = s.cas_move_to_space(line);
+                s.set_surface(SurfaceKind::Plane);
+                tally.to_space += usize::from(moved.is_ok());
+                format!("{made}flytt rad {line} til rommet: {moved:?}")
             }
             25..40 => {
                 let v = dice.small();
@@ -291,6 +328,10 @@ fn run(seed: u64, steps: usize, tally: &mut Tally) {
         if written != before.0 && passes(&s) > before.1 {
             let partial = s.surface.row_memo.borrow().redone < written.len();
             tally.edited += usize::from(partial);
+            let middle = written.len() != before.0.len()
+                && written.first() == before.0.first()
+                && written.len().min(before.0.len()) > 1;
+            tally.moved += usize::from(partial && middle);
         }
         // En tredjedel av gangene hentes ikke radene, så neste gjennomgang ser to endringer.
         if dice.below(3) == 0 {
@@ -323,5 +364,14 @@ fn reused_rows_match_a_full_evaluation() {
     // Testen må faktisk prøve gjenbruken, også etter endret tekst, med rader som har svar.
     assert!(tally.partial * 3 > tally.steps, "{tally:?}");
     assert!(tally.edited * 10 > tally.steps, "{tally:?}");
+    assert!(tally.moved > 0, "{tally:?}");
+    assert!(tally.to_space > 0, "{tally:?}");
     assert!(tally.answered * 2 > tally.rows, "{tally:?}");
+}
+
+/// Frø som har funnet feil i gjenbruken. 1232: en sletting gjør at ingen rad viser `k` lenger,
+/// og radene som leser `k`, får det fra figuren (E10).
+#[test]
+fn seeds_that_found_errors_still_match() {
+    run(1232, 25, &mut Tally::default());
 }

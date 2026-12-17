@@ -50,6 +50,21 @@ impl Locals {
             && self.context == other.context
     }
 
+    /// Som [`Locals::sees_the_same`], men uten om navnene holder et uttrykk (`context`): etter
+    /// en rettet gjetning er det bare den som er ulik (`Above`).
+    pub(super) fn defines_the_same(&self, other: &Locals) -> bool {
+        self.names == other.names
+            && self.defined_in == other.defined_in
+            && self.sequences == other.sequences
+            && self.below == other.below
+            && self.figure == other.figure
+    }
+
+    /// Navnene radene definerer som ikke er funksjoner.
+    pub(super) fn variables(&self) -> impl Iterator<Item = &str> {
+        self.names.iter().filter(|(_, function)| !**function).map(|(name, _)| name.as_str())
+    }
+
     /// Navnene raden leses med.
     pub(crate) fn context(&self) -> &ParseContext {
         &self.context
@@ -261,6 +276,8 @@ pub(super) fn figure_context(rows: &[Row], c: &Construction) -> std::sync::Arc<P
 
 /// Det rad `row` (fra 1) ser av radene over seg.
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
+    #[cfg(test)]
+    ROWS_READ.set(ROWS_READ.get() + 1);
     let mut locals = Locals::start(rows, c);
     for (index, saved) in rows.iter().take(row.saturating_sub(1)).enumerate() {
         let parsed = parse_row(saved, index + 1, c, &locals).ok();
@@ -268,6 +285,11 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
     }
     locals
 }
+
+// Gangene [`locals_before`] tolket radene over, så en test kan se at det som bare trenger
+// figurnavnene ([`figure_context`]), ikke tolker radene (ytelse.md, post 4).
+#[cfg(test)]
+thread_local!(pub(crate) static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
 /// Viser en rad objektet `name`? Da er det objektet, ikke teksten, som gjelder for alt som
 /// bygger på navnet.

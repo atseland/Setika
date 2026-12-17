@@ -7,7 +7,7 @@ use super::locals::{Locals, defines};
 use super::object_rows::value_of;
 use super::parse::parse_row;
 use super::row::Row;
-use super::source::{Walk, collect_sources, graphics_source_over};
+use super::source::{Known, Walk, collect_sources, graphics_source_over, graphics_source_with};
 use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::Expr;
@@ -49,6 +49,18 @@ pub(crate) fn set_shown(
     on: bool,
     above: Option<&Above>,
 ) -> Result<(), GeoError> {
+    let known = Known::of(above, rows, row, c);
+    set_shown_with(c, rows, row, on, known)
+}
+
+/// [`set_shown`] med det radene over gir (se [`graphics_source_with`]).
+pub(crate) fn set_shown_with(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    on: bool,
+    known: Option<Known<'_>>,
+) -> Result<(), GeoError> {
     let Some(saved) = rows.get(row.wrapping_sub(1)).cloned() else {
         return Err(GeoError::Symbolic(msg!("row.missing")));
     };
@@ -68,7 +80,7 @@ pub(crate) fn set_shown(
             Ok(())
         }
         (true, None) => {
-            let expr = graphics_source_over(above, rows, row, c)?;
+            let expr = graphics_source_with(known, rows, row, c)?;
             // En handling (`Farge(A, "red")`, `Skjul(A)`) gjøres, men raden eier ikke objektet den
             // virker på: å skjule eller slette raden skal ikke ta med seg punktet.
             if is_action(&expr) {
@@ -163,8 +175,10 @@ fn sync_where(
         };
         let walk = &mut walked.insert(walk).1;
         let (source, redefines) = walk.source(rows, row, c);
+        // Sammenligningen med en ny gjennomgang går gjennom radene over for hver rad; i store
+        // dokumenter ville debug-bygget brukt minutter.
         debug_assert!(
-            {
+            rows.len() > SMALL || {
                 let mut fresh = false;
                 let mut sources =
                     collect_sources(rows, row..=row, c, Locals::start(rows, c), |at| {
@@ -181,6 +195,14 @@ fn sync_where(
             continue;
         }
         let Some(Ok(expr)) = source else { continue };
+        // Står objektet alt definert slik raden sier, endrer ikke en ny redefinering noe
+        // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
+        // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).
+        if rewritten != Some(row) && unchanged(c, id, &expr) {
+            continue;
+        }
+        #[cfg(test)]
+        REDEFINED.set(REDEFINED.get() + 1);
         let sides = companions(c, rows, id);
         if c.edit_input(id, expr.clone()).is_ok() {
             drop_old_sides(c, &sides);
@@ -214,6 +236,28 @@ fn sync_where(
             }
         }
     }
+}
+
+// Radene `sync` redefinerte objektet til, så en test kan se at de uendrede hoppes over.
+#[cfg(test)]
+thread_local!(pub(crate) static REDEFINED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Dokumenter med flere rader enn dette sjekkes ikke mot en ny gjennomgang i debug-bygg.
+const SMALL: usize = 200;
+
+/// [`Construction::defined_as`]. Debug-bygg prøver redigeringen på en kopi og krever at den ikke
+/// endrer noe.
+fn unchanged(c: &Construction, id: ObjectId, expr: &Expr) -> bool {
+    let same = c.defined_as(id, expr);
+    debug_assert!(
+        !same || c.len() > SMALL || {
+            let mut copy = c.clone();
+            let before = copy.revision();
+            copy.edit_input(id, expr.clone()).is_err() || copy.revision() == before
+        },
+        "objektet {id:?} er definert med {expr:?}, men en ny redefinering endrer det"
+    );
+    same
 }
 
 /// Følger objektet til rad `row` (fra 1) en glider en annen rad eier, som teksten ikke lenger
@@ -320,7 +364,7 @@ pub(super) fn may_draw(
     above: Option<&Above>,
 ) -> bool {
     let space = c.dimension() == Dimension::Space;
-    let locals = locals_for(above, rows, row, c);
+    let locals = locals_for(above, rows, row, c, &saved.input);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
     // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
     match &expr {

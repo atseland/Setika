@@ -70,37 +70,52 @@ impl Memo {
         {
             return last.dtos.clone();
         }
-        let previous = self.last.take();
+        let previous = self.last.take().map(|last| last.realigned(rows, c));
+        let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
         let at = reuse.map(|r| r.at);
-        let (all, objects, names) = match (reused, previous, at) {
-            (Some(all), Some(previous), Some(at)) => {
-                // Bare objektene som er endret, kopieres på nytt.
-                let mut objects = previous.objects;
-                let kept = objects.len();
-                let mut at = at.into_iter().peekable();
-                for (i, o) in c.objects().enumerate().take(kept) {
-                    if at.next_if_eq(&i).is_some() {
-                        objects[i] = o.clone();
-                    }
+        let (all, objects, names, settled) =
+            match (reused, previous, at) {
+                (Some(all), Some(previous), Some(at)) => {
+                    // Ingen gamle objekter er endret, og de gamle radene som ble regnet ut på nytt,
+                    // ga det samme: gjennomgangen av radene over kan føres videre (`Above::carry`).
+                    let settled =
+                        at.is_empty()
+                            && all.redone.iter().enumerate().take(previous.dtos.len()).all(
+                                |(i, redone)| !redone || previous.dtos.get(i) == all.dtos.get(i),
+                            );
+                    // Bare objektene som er endret eller nye, kopieres på nytt, i rekkefølgen
+                    // konstruksjonen har dem nå (angre setter et slettet objekt tilbake på plassen).
+                    let mut before: std::collections::HashMap<_, _> =
+                        previous.objects.into_iter().map(|o| (o.id, o)).collect();
+                    let objects = c
+                        .objects()
+                        .map(|o| match before.remove(&o.id) {
+                            Some(kept) if !at.contains(&o.id) => kept,
+                            _ => o.clone(),
+                        })
+                        .collect();
+                    #[cfg(debug_assertions)]
+                    same_as_full(&all, rows, c, form);
+                    let names = previous.names.kept(&all.redone);
+                    (all, objects, names, settled)
                 }
-                objects.extend(c.objects().skip(kept).cloned());
-                #[cfg(debug_assertions)]
-                same_as_full(&all, rows, c, form);
-                let names = previous.names.kept(&all.redone);
-                (all, objects, names)
-            }
-            _ => {
-                let all =
-                    pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
-                (all, c.objects().cloned().collect(), Names::default())
-            }
-        };
+                _ => {
+                    let all = pass(rows, c, cas, form, None)
+                        .expect("uten gjenbruk gir gjennomgangen svar");
+                    (all, c.objects().cloned().collect(), Names::default(), false)
+                }
+            };
         let mut names = names;
         names.set_companions(all.companions);
-        let above =
-            all.seen.map(|(before, end)| std::sync::Arc::new(Above::new(rows, c, before, end)));
+        let above = all.seen.map(|(before, end, corrected_from)| {
+            let above = Above::new(rows, c, before, end, corrected_from);
+            if let Some(last) = last_above.as_deref().filter(|_| settled) {
+                above.carry(last, c);
+            }
+            std::sync::Arc::new(above)
+        });
         #[cfg(test)]
         {
             self.computed += 1;
@@ -117,6 +132,10 @@ impl Memo {
             view: c.search_view(),
             names,
             above,
+            inserted: Default::default(),
+            shown: all.shown,
+            forced: Default::default(),
+            gone: Default::default(),
         });
         dtos
     }
@@ -141,7 +160,20 @@ impl Memo {
 #[expect(clippy::expect_used, reason = "pass uten gjenbruk (None) gir alltid Some")]
 fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm) {
     let fresh = SymbolicCas::default();
+    // Sjekken tolker radene på nytt; det teller ikke som gjennomgangens lesing.
+    #[cfg(test)]
+    let reads = (
+        super::above::FULL_READS.get(),
+        super::compute::ANSWERS_READ.get(),
+        super::compute::FULL_ROWS.get(),
+    );
     let full = pass(rows, c, &fresh, form, None).expect("uten gjenbruk gir gjennomgangen svar");
+    #[cfg(test)]
+    {
+        super::above::FULL_READS.set(reads.0);
+        super::compute::ANSWERS_READ.set(reads.1);
+        super::compute::FULL_ROWS.set(reads.2);
+    }
     for (i, (a, b)) in reused.dtos.iter().zip(&full.dtos).enumerate() {
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
     }

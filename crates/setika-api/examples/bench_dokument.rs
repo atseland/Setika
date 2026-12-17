@@ -87,6 +87,12 @@ fn document_with(groups: u32, points_only: bool) -> Document {
         sample.tasks[0].plane.objects.iter().find(|o| o.name == name).expect("prøve").clone()
     };
     let [a, s, m, n, c] = ["A", "s", "M", "n", "c"].map(template);
+    // Malen `n = 2.5` er en glider. Appen gir bare et skrevet tall glider (`dress`), så `n_g = g +
+    // 0.5` får ingen; ellers tar første omskriving over raden gliderne fra alle tallene under.
+    let mut number = n.clone();
+    if let Some(tool) = number.tool_definition.as_mut().and_then(Value::as_object_mut) {
+        tool.remove("slider");
+    }
     let mut objects: Vec<ObjectRecord> = Vec::with_capacity(5 * groups as usize);
     let mut push =
         |mut record: ObjectRecord, name: String, definition: String, args: Vec<String>| {
@@ -133,7 +139,7 @@ fn document_with(groups: u32, points_only: bool) -> Document {
             _ => push(c.clone(), format!("c_{g}"), String::new(), pair.clone()),
         }
         push(m.clone(), format!("M_{g}"), String::new(), pair);
-        push(n.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
+        push(number.clone(), format!("n_{g}"), format!("n_{g} = {g} + 0.5"), Vec::new());
     }
     let mut document = sample.clone();
     document.tasks[0].plane.objects = objects;
@@ -244,7 +250,14 @@ fn chain_document(n: u32, kind: Chain) -> Document {
                 (Chain::Points, _) => format!("A_{k} = (x(A_{0}) + 1, y(A_{0}))", k - 1),
                 (Chain::Independent, _) => format!("a_{k} = {k} + 1"),
             };
-            record.tool_definition.as_mut().expect("verktøy")["order"] = json!(k + 1);
+            let tool = record.tool_definition.as_mut().expect("verktøy");
+            tool["order"] = json!(k + 1);
+            // Appen gir bare et skrevet tall en glider, ikke `a_1 = a_0 + 1` eller `a_1 = 1 + 1`.
+            if k > 0
+                && let Some(tool) = tool.as_object_mut()
+            {
+                tool.remove("slider");
+            }
             record
         })
         .collect();
@@ -566,6 +579,60 @@ fn answers(dir: &std::path::Path) {
         let reply = eval(&mut h, next, "y = 2x + 1");
         std::fs::write(dir.join(format!("{name}-graf.txt")), reply).expect("skriving");
         write("07-graf", &mut h);
+        // Omskrivinger midt i som gir radene under et annet navn eller slag, en rad med et navn
+        // uten verdi, flytting av en rad til rommet, og angre og gjøre om etter dem.
+        let first = |h: &Host, row: usize| {
+            let input = h.session.cas_rows()[row - 1].input.clone();
+            input.split(' ').next().unwrap_or_default().to_owned()
+        };
+        let mid = n / 2;
+        let mut more: Vec<String> = Vec::new();
+        more.push(eval(&mut h, mid, "w_1 := 4"));
+        write("08-nytt-navn", &mut h);
+        let renamed = first(&h, mid + 2);
+        more.push(eval(&mut h, mid + 2, &format!("{renamed} := (1, 2)")));
+        write("09-nytt-slag", &mut h);
+        let next = h.session.cas_rows().len() + 1;
+        more.push(eval(&mut h, next, "q(x) := w x^2"));
+        write("10-uten-verdi", &mut h);
+        let moved_row = h.session.cas_move_to_space(n / 3).map_err(|e| format!("{e:?}"));
+        more.push(format!("{moved_row:?}"));
+        write("11-til-rommet", &mut h);
+        assert!(h.session.undo());
+        write("12-angret", &mut h);
+        assert!(h.session.undo());
+        write("13-angret-to", &mut h);
+        assert!(h.session.redo());
+        write("14-gjort-om", &mut h);
+        assert!(h.session.cas_delete(mid + 1));
+        write("15-slettet-midt", &mut h);
+        // Rader under en gjetning som rettes (`w` holder et tall, ikke et uttrykk), og en rad som
+        // leser et tall uten objekt.
+        for text in [
+            "w := Sum(j; j, 1, 10)",
+            "w + 1",
+            "w(2)",
+            "v := w + 1",
+            "v(2)",
+            "k := 4",
+            "g_9(x) := k x^2",
+            "g_9(3) + w",
+        ] {
+            let next = h.session.cas_rows().len() + 1;
+            more.push(eval(&mut h, next, text));
+        }
+        write("16-rettet", &mut h);
+        // Sletting av en rad høyt oppe og av en rad andre leser (`w`), og angring av dem.
+        assert!(h.session.cas_delete(4));
+        write("17-slettet-oppe", &mut h);
+        assert!(h.session.undo());
+        write("18-angret-slettingen", &mut h);
+        let sum = h.session.cas_rows().iter().position(|r| r.input.starts_with("w :=")).expect("w");
+        assert!(h.session.cas_delete(sum + 1));
+        write("19-slettet-summen", &mut h);
+        assert!(h.session.undo());
+        write("20-angret-summen", &mut h);
+        std::fs::write(dir.join(format!("{name}-mer.txt")), more.join("\n")).expect("skriving");
     }
     let _ = std::fs::remove_dir_all(files);
 }
@@ -639,6 +706,12 @@ fn main() {
             Some(found.unwrap_or_else(|| panic!("ingen rad for {name}")) + 1)
         };
         let (number, point) = (at(&h, "n_500"), at(&h, "P_500"));
+        let repeat: usize = args
+            .iter()
+            .position(|a| a == "--gjenta")
+            .and_then(|at| args.get(at + 1)?.parse().ok())
+            .unwrap_or(0);
+        let only = args.iter().position(|a| a == "--steg").and_then(|at| args.get(at + 1));
         for (label, row, text) in [
             ("ny funksjonsrad (p(x) = x^2)", None, "p(x) = x^2"),
             ("ny rad som leser radene over", None, "x(M_3) + n_3"),
@@ -646,12 +719,104 @@ fn main() {
             ("skrive om et tall midt i (n_500 := 7)", number, "n_500 := 7"),
             ("skrive om et punkt midt i (P_500 := (1, 2))", point, "P_500 := (1, 2)"),
         ] {
+            // `--steg <tekst>`: bare stegene med teksten i navnet.
+            if only.is_some_and(|only| !label.contains(only.as_str())) {
+                continue;
+            }
+            let fresh = row.is_none();
             let row = row.unwrap_or_else(|| h.session.cas_rows().len() + 1);
+            // `--gjenta n`: en ny rad n ganger før den målte, med nytt navn hver gang (`p_1(x)`),
+            // så en stikkprøve (`sample`) rekker å se steget. Angre imellom ville gitt en annen vei
+            // (hukommelsen husker ikke stedet før angre).
+            for i in 0..if fresh { repeat } else { 0 } {
+                let text = text.replacen("p(", &format!("p_{i}("), 1).replacen(
+                    "q(",
+                    &format!("q_{i}("),
+                    1,
+                );
+                let at = h.session.cas_rows().len() + 1;
+                timed(label, || {
+                    call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+                });
+            }
+            // En omskriving gjentas fram og tilbake mellom den gamle og den nye teksten.
+            if !fresh {
+                let old = h.session.cas_rows()[row - 1].input.clone();
+                for i in 0..repeat {
+                    let text = if i % 2 == 0 { text } else { old.as_str() };
+                    timed(label, || {
+                        call(
+                            &mut h,
+                            "cas_eval",
+                            json!({ "row": row, "text": text, "mode": "exact" }),
+                        )
+                    });
+                }
+                if repeat % 2 == 1 {
+                    call(&mut h, "cas_eval", json!({ "row": row, "text": old, "mode": "exact" }));
+                }
+            }
+            let row = if fresh { h.session.cas_rows().len() + 1 } else { row };
             timed(label, || {
                 call(&mut h, "cas_eval", json!({ "row": row, "text": text, "mode": "exact" }))
             });
             let shown = &h.session.cas_rows()[row - 1];
             println!("    {shown:.200?}");
+        }
+        // Rader som leser et navn uten objekt i figuren: `k := 4` og en sum vises ikke, så raden
+        // under får det de gir fra radene over.
+        for (label, setup, text) in [
+            ("ny rad som leser et tall uten objekt (h(x) := k x^2)", "k := 4", "h(x) := k x^2"),
+            ("ny rad som leser en sum (w + 1)", "w := Sum(j; j, 1, 10)", "w + 1"),
+        ] {
+            if only.is_some_and(|only| !label.contains(only.as_str())) {
+                continue;
+            }
+            let at = h.session.cas_rows().len() + 1;
+            call(&mut h, "cas_eval", json!({ "row": at, "text": setup, "mode": "exact" }));
+            // Gjentakelsene definerer et nytt navn hver gang (`h_0(x)`), som det målte steget.
+            for i in 0..repeat {
+                let text = format!("{text} + {i}").replacen("h(", &format!("h_{i}("), 1);
+                let at = h.session.cas_rows().len() + 1;
+                timed(label, || {
+                    call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+                });
+            }
+            let at = h.session.cas_rows().len() + 1;
+            timed(label, || {
+                call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+            });
+            let shown = &h.session.cas_rows()[at - 1];
+            println!("    {shown:.200?}");
+        }
+        // Sletting midt i, slik grensesnittet gjør det: slette, så hente radene.
+        if only.is_none_or(|only| "slette en rad midt i".contains(only.as_str())) {
+            for i in 0..repeat {
+                let row = at(&h, &format!("P_{}", 100 + i)).expect("rad");
+                timed("slette en rad midt i (P_250)", || {
+                    call(&mut h, "cas_delete", json!({ "row": row }));
+                    call(&mut h, "cas_rows", json!({}))
+                });
+            }
+            let row = at(&h, "P_250").expect("rad");
+            timed("slette en rad midt i (P_250)", || {
+                call(&mut h, "cas_delete", json!({ "row": row }));
+                call(&mut h, "cas_rows", json!({}))
+            });
+            timed("angre slettingen", || {
+                call(&mut h, "undo", json!({}));
+                call(&mut h, "cas_rows", json!({}))
+            });
+        }
+        // Flytte `z = 5` (en feilrad i 2D, et plan i rommet) til rommet, slik grensesnittet gjør
+        // det: flytte, så hente radene. Radene etter den flyttes én opp.
+        if only.is_none_or(|only| "flytte en rad til rommet".contains(only.as_str())) {
+            let row = at(&h, "z").expect("rad");
+            timed("flytte en rad til rommet", || {
+                h.session.cas_move_to_space(row).expect("flytt til rommet");
+                call(&mut h, "cas_rows", json!({}))
+            });
+            println!("    rad {row}");
         }
         let _ = std::fs::remove_dir_all(&dir);
         return;

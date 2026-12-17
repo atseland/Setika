@@ -276,3 +276,46 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Sjekket: nextest setika-geo + setika-api 1844 ok, clippy rent, contract uten diff, gap_runner-stikkprøver på grenen (E102 generell form, C1–C3, Typetall med `cas.noMode`, Snitt med frekvenser, `Avstand((0,0),l)+1` gir «2 når a ≠ 0»).
 - gjenstar: E97, E100, E101, E102 fjernet; E61 (12) rettet; E62 står bare med regnearkets `MODE` (tas når `setika-sheet` er ledig etter ytelse); E99 lukkes når `vektor` flettes.
 - vektor spurte om å endre `source.rs` (flate `P(s, t)`); nei, ytelse eier filen. Tas sammen med V1/V3 etter ytelse.
+
+## 2026-12-17 08:32 PL: venter på at ytelse flettes
+- Når `ytelse` er flettet, får `vektor` `cas/rows/source.rs` (V1, V3, flaten `P(s, t)`), linja i `sync.rs` og round_parameter, og `rest` får `cas/rows/parse.rs` og `compute.rs` for to koblinger til E98 (`parameter_line_answer` i `figure_answer.rs`). Begge fletter inn main først. PLs valg: ytelse har ucommittede endringer i `compute.rs`, så filen deles ikke nå.
+
+## 2026-12-17 08:58 PL: triage av review for `rest` (6b68b54f)
+Astra: BLOCKERS. Alle tre funnene rettes i rettingsrunden (PLs valg):
+- R1 (kanttilfelle, men galt svar som ser riktig ut): regnearkets `Typetall` grupperer med en annen tallikhet enn CAS (`statistics.rs` mot `lists.rs` `same`), så regnearket kan gi et entydig tall der CAS sier at det ikke finnes noe typetall.
+- R2 (kanttilfelle, liten retting): `claimFocus` med `always=true` kan ta fokus tilbake fra et felt eller grafikken eleven har valgt mens MathLive lastes.
+- R3 (vanlig bruk): `affected` ber ikke om `e2e:app` ved endringer i CAS-svarveiene i `setika-geo` (`lists.rs`, `symbolic/`).
+
+## 2026-12-17 08:58 PL: unntak for rest (R1)
+- `rest` får `setika-num/src/stats.rs`, `setika-num/src/lib.rs` og i `setika-geo/src/lists.rs` bare `same` og kroppen i `mode`, for én felles grupperingsregel for typetall i CAS og regnearket (`same_value`, `mode_groups`). PLs valg; `vektor` har ingen endringer der.
+
+## 2026-12-17 09:11 PL: rest flettet (595db9a0)
+- Rettingsrunden (R1 6757f69d, R2 03c80b4e, R3 01158c53) og kontrollen fra den andre modellfamilien: CLEAN, ingen regresjon. Flettet; nextest setika-num, -sheet, -geo på main 651 ok.
+- gjenstar: E62 fjernet (regnearkets `MODE` er koblet med samme regel som CAS; de andre delene var rettet eller godtatt), E103 fjernet (fokus ved oppstart, Ny og Åpne; testet i WKWebView, Chromium og webappen). E103 kjøres i Windows-VM-en i sluttserien. E98 står til koblingen etter `ytelse`.
+
+## 2026-12-17 09:19 PL: triage av review for `ytelse` (24485f5c)
+Astra kjørt i to runder, fordi første runde ikke rakk alle scenariene. Andre runde ble heller ikke ferdig, så rettingsrunden ber om tester i stedet. Alt under rettes (PLs valg):
+- Y1 (kanttilfelle, men galt svar som ser riktig ut): `ax := 5` og `axy`, slett første rad, angre: `Reuse::clean` sjekker delstrenger bare mot `new_names`, så `axy` kan beholde tolkningen `a*x*y` (compute.rs ca. 635–640).
+- Y2 (kanttilfelle, liten retting): `reads_before_paren` (above.rs ca. 185) er kubisk i lange ord.
+- Y3 (verifisering): tester som viser at hukommelsen nullstilles ved Ny, Åpne, eksakt/tilnærmet, desimaler, vinkelenhet og språk, der de mangler.
+- Y4 (valget om flytting til rommet, F3): godtas hvis flytting til rommet tas med i den tilfeldige differensialtesten mot full utregning.
+
+## 2026-12-17 09:20 Stedfortrederen om Y4 (ytelse)
+- Valget om flytting til rommet uten full utregning i release godtas bare hvis (1) en tilfeldig test sammenligner trinnvis utregning med full rebuild etter hvert steg, også med flytting, og (2) sjekken står i debug og e2e. Holder ikke (1), beholdes sjekken i release der den koster lite. Sendt til ytelse.
+
+## 2026-12-17 09:36 PL: rest2 delvis levert
+- E106 (fd0b7660): `Ekstremalpunkt`/`Nullpunkt` med nummer og intervall gir `cas.intervalRemoved`, ugyldig nummer `cas.pointNumber`. Formen med variabel og intervall står fortsatt som ekko til armen `GeoError::Symbolic` i `figure_refusal` (ytelses fil) er lagt inn etter flettingen.
+- E40 (9) (5e808ace): sjekket i appen; `LIMITATIONS.md` beskriver nå at en generell løsning står med `noValues` uten graf.
+- Nye avgjørelser (PLs valg): `Ekstremalpunkt(f, a)` med udefinert `a` gir `{}` (galt svar som ser riktig ut) og rettes nå av rest2. En rad med generell ODE-løsning får ikke et øye som ikke tegner noe, og merknaden skal be om startverdi; glidere for `C_1`, `C_2` bygges ikke nå.
+
+## 2026-12-17 09:45 PL: rest2 punkt 1 (7dafe1ea)
+- `cas.foreignVariable` for en variabel funksjonen ikke har. Avviket (en bokstav som står i uttrykket, er fortsatt lov, N2) godtas: `Ekstremalpunkt(x^3 - a x; a)` = `{}` er riktig, siden uttrykket er lineært i `a`. Nytt funn E107 (`Maks(f)` står uregnet) gitt til rest2.
+
+## 2026-12-17 09:47 PL: E107 til rest2
+- Årsaken ligger i `setika-geo` (`symbolic/evaluator.rs`, `symbolic/piecewise.rs`, `lists.rs`). PLs valg: rest2 får `piecewise.rs`, `lists.rs` og Maks/Min-delene av `evaluator.rs` nå (vektors to endringer i evaluator.rs ligger andre steder og står). Krav: Maks/Min på funksjoner med åpne ender gir eksakt verdi eller en feilkode, aldri uregnet `max(…)`. Avvik godtatt: `Maks(f, -1, 3)` gir feilkode som peker på definisjonsmengden.
+
+## 2026-12-17 09:53 PL: ytelse flettet (79658f7b)
+- Kontrollen etter rettingsrunden (Y1–Y4) svarte ja: indekserte navn (`ax_{1}` mot `ax_1`) i `Reuse::clean` ved angre. PL prøvde gjenskapingen med en test (824e0006): den består også uten retting, fordi raden `ax_{1} + 1` uten definisjonen er en parsefeil (`parse.product`) og feilrader alltid regnes ut på nytt. Påstanden holder ikke; testen står som vern, rettingen er ikke lagt inn (mer kode må kunne forsvares med en test som feiler uten den). Flettet uten ny kontroll.
+- Main: contract uten diff, nextest setika-api, -geo, -sheet 1937 ok.
+- Y4 med stedfortrederens to vilkår holder (Dice med flytting, frø 40–1040; `same_as_full` i debug, som e2e, smoke og e2e:app bygger).
+- E10 skrevet om til resten; godkjenning bedt om hos stedfortrederen. `docs/ytelse.md:934` (`cas.usage` på `Ekstremalpunkt(f, 1, -20, 20)`) rettes når rest2 er flettet.

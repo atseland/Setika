@@ -105,6 +105,9 @@ pub use record::{LoadError, Record};
 pub use setika_num::Viewport;
 pub use setika_sheet as spreadsheet;
 pub use shapes::{ArcValue, ShapeDef};
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub use sheet::sheet_settled;
 pub use sheet::{SheetCell, SheetChart, SheetExtras};
 pub use space::{Solid, SpaceClick, SpaceTool, SpaceToolSession, SpaceValue};
 pub use style::{DEPENDENT, INK, PALETTE, SliderSpec, Style};

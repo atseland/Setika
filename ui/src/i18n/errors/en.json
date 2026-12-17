@@ -380,6 +380,8 @@
   "error.cell.walrus": "“:=” cannot be used in a formula.",
   "error.cell.containsText": "{cell} contains text.",
   "error.cell.noNumbers": "There are no numbers in the range.",
+  "error.cell.noMode": "No value occurs more often than the others, so there is no mode.",
+  "error.cell.severalModes": "There are several modes: {values}. A cell shows only one number. Type Mode(…) in CAS to get them all as a list.",
   "error.cell.criterion": "Invalid criterion “{text}”.",
   "error.cell.rangeOutsideFunction": "The range {range} can only be used in a function, for example =SUM({range}).",
   "error.cell.sumProductArea": "SumProduct needs ranges, for example SumProduct(A2:A6; B2:B6).",
