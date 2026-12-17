@@ -75,36 +75,43 @@ impl Memo {
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r)));
         let at = reuse.map(|r| r.at);
-        let (all, objects, names) = match (reused, previous, at) {
-            (Some(all), Some(previous), Some(at)) => {
-                // Bare objektene som er endret eller nye, kopieres på nytt, i rekkefølgen
-                // konstruksjonen har dem nå (angre setter et slettet objekt tilbake på plassen).
-                let mut before: std::collections::HashMap<_, _> =
-                    previous.objects.into_iter().map(|o| (o.id, o)).collect();
-                let objects = c
-                    .objects()
-                    .map(|o| match before.remove(&o.id) {
-                        Some(kept) if !at.contains(&o.id) => kept,
-                        _ => o.clone(),
-                    })
-                    .collect();
-                #[cfg(debug_assertions)]
-                same_as_full(&all, rows, c, form);
-                let names = previous.names.kept(&all.redone);
-                (all, objects, names)
-            }
-            _ => {
-                let all =
-                    pass(rows, c, cas, form, None).expect("uten gjenbruk gir gjennomgangen svar");
-                (all, c.objects().cloned().collect(), Names::default())
-            }
-        };
+        let (all, objects, names, settled) =
+            match (reused, previous, at) {
+                (Some(all), Some(previous), Some(at)) => {
+                    // Ingen gamle objekter er endret, og de gamle radene som ble regnet ut på nytt,
+                    // ga det samme: gjennomgangen av radene over kan føres videre (`Above::carry`).
+                    let settled =
+                        at.is_empty()
+                            && all.redone.iter().enumerate().take(previous.dtos.len()).all(
+                                |(i, redone)| !redone || previous.dtos.get(i) == all.dtos.get(i),
+                            );
+                    // Bare objektene som er endret eller nye, kopieres på nytt, i rekkefølgen
+                    // konstruksjonen har dem nå (angre setter et slettet objekt tilbake på plassen).
+                    let mut before: std::collections::HashMap<_, _> =
+                        previous.objects.into_iter().map(|o| (o.id, o)).collect();
+                    let objects = c
+                        .objects()
+                        .map(|o| match before.remove(&o.id) {
+                            Some(kept) if !at.contains(&o.id) => kept,
+                            _ => o.clone(),
+                        })
+                        .collect();
+                    #[cfg(debug_assertions)]
+                    same_as_full(&all, rows, c, form);
+                    let names = previous.names.kept(&all.redone);
+                    (all, objects, names, settled)
+                }
+                _ => {
+                    let all = pass(rows, c, cas, form, None)
+                        .expect("uten gjenbruk gir gjennomgangen svar");
+                    (all, c.objects().cloned().collect(), Names::default(), false)
+                }
+            };
         let mut names = names;
         names.set_companions(all.companions);
-        let no_old_row_redone = all.redone.iter().rev().skip(1).all(|r| !r);
         let above = all.seen.map(|(before, end, corrected_from)| {
             let above = Above::new(rows, c, before, end, corrected_from);
-            if let Some(last) = last_above.as_deref().filter(|_| no_old_row_redone) {
+            if let Some(last) = last_above.as_deref().filter(|_| settled) {
                 above.carry(last);
             }
             std::sync::Arc::new(above)

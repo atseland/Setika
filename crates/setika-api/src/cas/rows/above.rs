@@ -64,7 +64,7 @@ impl Above {
     }
 
     /// Fører gjennomgangen etter alle radene sist videre som gjennomgangen før den siste nå:
-    /// én rad er lagt til nederst, og ingen rad over er regnet ut på nytt (E10).
+    /// én rad er lagt til nederst, og radene over gir det samme som sist (`Memo::get`, E10).
     pub(super) fn carry(&self, last: &Above) {
         let one_more = self.rows.len() == last.rows.len() + 1
             && self.rows.get(..last.rows.len()) == Some(last.rows.as_slice());
