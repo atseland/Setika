@@ -376,6 +376,20 @@ fn a_name_that_comes_or_goes_splits_the_words_that_contain_it_again() {
     }
 }
 
+/// Et navn med indeks kan skrives med og uten klammer (`ax_{1}` er `ax_1`); når definisjonen
+/// slettes og kommer tilbake med angre, regnes raden som leser det ut på nytt (kontrollen etter Y1).
+#[test]
+fn a_name_with_an_index_in_braces_is_found_again_after_undo() {
+    let mut s = session(&["ax_1 := 5", "ax_{1} + 1"]);
+    let first = answers(&s);
+    assert_eq!(first.last().map(String::as_str), Some("6"));
+    assert!(s.cas_delete(1));
+    let deleted = answers(&s);
+    assert_ne!(deleted.last(), first.last());
+    assert!(s.undo());
+    assert_eq!(answers(&s), first);
+}
+
 /// Svarene og regnearket etter en endring av dokumentet utenom radene: det huskede (`Above`,
 /// `Memo`, gjenbruken, regnearkets tolking) er nullstilt eller gir det samme som en full
 /// utregning. Regnearket sammenlignes med en ny økt som åpner det samme dokumentet (Astra Y3).
