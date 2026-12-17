@@ -64,3 +64,64 @@ fn dragging_a_point_in_the_middle_rebuilds_only_what_reads_it() {
     assert_eq!(new.len(), 1, "rader som ikke er de samme som sist: {new:?}");
     compare(&s, &["dra punktet i rad 12".to_owned()]);
 }
+
+/// Grafikken er panorert: søkeutsnittet er nytt. Radene ser det bare gjennom objektene som leter
+/// i det, så de andre radene regnes ikke ut på nytt. Før ble alt regnet ut, ca. 300 ms i den
+/// store fila ved første dra etter åpning og etter hver panorering (E10).
+#[test]
+fn a_new_search_view_keeps_rows_that_do_not_search() {
+    let mut s = many_points(24);
+    let before = s.shared_cas_rows();
+    pan(&mut s, 500.0);
+    let rows = s.shared_cas_rows();
+    let new: Vec<usize> = rows
+        .iter()
+        .zip(&before)
+        .enumerate()
+        .filter(|(_, (now, was))| !Arc::ptr_eq(now, was))
+        .map(|(i, _)| i + 1)
+        .collect();
+    assert!(new.is_empty(), "rader regnet ut på nytt med nytt utsnitt: {new:?}");
+    compare(&s, &["panorer".to_owned()]);
+}
+
+/// Rader som eier punkter funnet i utsnittet, og rader som leser dem (`x(A)`), får det nye
+/// utsnittet med seg, også uten annen endring: radene er de samme som en full utregning gir, også
+/// når et punkt er dratt etterpå.
+#[test]
+fn rows_that_search_follow_the_search_view() {
+    let mut s = Session::new();
+    for (row, text) in
+        ["f(x) := sin(x)", "A := Nullpunkt(f)", "Ekstremalpunkt(f)", "x(A)", "(1, 2)"]
+            .iter()
+            .enumerate()
+    {
+        write(&mut s, row + 1, text);
+    }
+    let point = shown_by(&s, 5);
+    let at_home = s.shared_cas_rows();
+    pan(&mut s, 500.0);
+    let rows = s.shared_cas_rows();
+    compare(&s, &["panorer til x = 500".to_owned()]);
+    let json = |rows: &[Arc<CasRowDto>]| {
+        rows.iter().map(|r| serde_json::to_string(&**r).unwrap_or_default()).collect::<Vec<_>>()
+    };
+    assert_ne!(
+        json(&rows),
+        json(&at_home),
+        "radene er de samme i det nye utsnittet; testen prøver ikke det den skal"
+    );
+    frame(&mut s, point, 3.0);
+    compare(&s, &["panorer, så dra".to_owned()]);
+    pan(&mut s, -500.0);
+    frame(&mut s, point, 3.1);
+    compare(&s, &["panorer tilbake, så dra".to_owned()]);
+}
+
+/// Panorer grafikken så utsnittet begynner ved `x`, slik `set_view_state` gjør.
+fn pan(s: &mut Session, x: f64) {
+    let view = &mut s.frame.views.graphics.viewport;
+    view.xmax = x + (view.xmax - view.xmin);
+    view.xmin = x;
+    s.sync_search_view();
+}

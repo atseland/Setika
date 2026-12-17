@@ -167,8 +167,8 @@ pub(crate) fn changed_since_with(
 /// Forrige gjennomgang og det som er endret siden: radene som ikke leser noe av det, spilles av.
 ///
 /// Gjenbruk krever at radene fra sist står på samme plass ([`Last::realigned`] flytter dem etter
-/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at søkeutsnittet og valgene er de samme. Nye rader kan komme til nederst,
-/// og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
+/// sletting og innsetting), at objektene fra sist finnes med samme id, navn og slag, og at
+/// valgene er de samme. Nye rader kan komme til nederst, og nye objekter etter de gamle. En endret rad regnes ut på nytt. Ellers regnes alt ut.
 /// Velg heller å regne en rad for mye enn å spille av en som er feil.
 pub(crate) struct Reuse<'a> {
     pub(super) last: &'a Last,
@@ -203,10 +203,12 @@ impl<'a> Reuse<'a> {
         if rows.len() < last.traces.len()
             || rows.iter().zip(&last.traces).any(|(now, t)| !same_place(now, &t.saved))
             || c.len() < last.objects.len()
-            || c.search_view() != last.view
         {
             return None;
         }
+        // Et nytt søkeutsnitt (etter åpning og hver panorering) gir ikke full utregning: radene
+        // ser det bare gjennom punktene på grafer, og et punkt som har flyttet seg, er endret
+        // under (E10).
         let mut at = HashSet::new();
         let mut changed = HashSet::new();
         // Objektene kjennes igjen på id: angre setter et slettet objekt tilbake på plassen sin.

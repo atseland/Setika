@@ -68,8 +68,11 @@ impl Memo {
         cas: &SymbolicCas,
         form: AnswerForm,
     ) -> Vec<std::sync::Arc<CasRowDto>> {
+        // Et nytt søkeutsnitt gir ikke innholdet nytt nummer, men punkter på grafer kan ha flyttet
+        // seg, og radene som leser dem, må regnes ut på nytt ([`Reuse::new`]).
         if let Some(last) = &self.last
             && last.stamp == stamp
+            && last.view == c.search_view()
         {
             return last.dtos.clone();
         }
