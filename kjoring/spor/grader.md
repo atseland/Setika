@@ -24,8 +24,17 @@ ved draing). Retningen i E114 er stedfortrederens forslag 2026-12-17, ikke eiere
 - Tester: `crates/setika-geo/tests/point_on_angle.rs` (9) og
   `crates/setika-api/tests/it/point_on_angle.rs` (4). Alle unntatt «linje uendret» og «`°`
   eksplisitt» (vakter) feiler på 3915056a (kjørt).
+- E115 rettet ved årsaken (`follow_points` for alle frie punkter og glidere, ikke bare `R`): fasiten
+  `tests/data/cas_rows_golden.json` er skrevet på nytt med `UPDATE_GOLDEN=1`; diffen er bare
+  `:=` → `=` i rader eleven skrev med `=`, pluss tolkningsmerket en `=`-rad alltid har.
 - Docs: ARCHITECTURE.md, punktet under «Én vinkelenhet per dokument».
-- Commits: ac9e05d6, 51042911, (denne).
+- Sjekker på siste commit (etter `git merge main` 281c8bf7): fmt, clippy `-D warnings` ren,
+  nextest setika-geo + setika-api 1918/1918, doc-tester ok, `cargo check --workspace
+  --all-targets` ok, `e2e:files` (cas-review, cas-row-sliders, cas-rows, cas-tools, cas,
+  geometry-dynamics, pupil-ux) 98/98, `smoke` 11/11. gap_runner: `PunktPå(c, 30)` i gradmodus gir
+  (1,732, 1). `e2e:app` ikke kjørt (ingen endring i src-tauri eller WebGL).
+- Filer utenfor første liste: `modes.rs` (gitt av PL), `motion.rs` og `locus.rs` (én linje hver),
+  `tests/it/main.rs` (registrerer testfila), `tests/data/cas_rows_golden.json` (fasit).
 
 ## Bevisst utelatt / åpent
 - Et punkt dratt i radianmodus skrives uten enhet og følger et senere bytte til grader (tallet
@@ -35,4 +44,4 @@ ved draing). Retningen i E114 er stedfortrederens forslag 2026-12-17, ikke eiere
   objektet i setika-geo).
 
 ## Neste
-Sluttsjekk (fmt, clippy, nextest, doc, check, affected e2e), `git merge main`, rapport til PL.
+Ferdig; venter på PL (review og fletting).
