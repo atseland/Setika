@@ -100,8 +100,28 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
 
 /// Som [`sync`] etter at eleven har skrevet om rad `row`. Gir den nye teksten et svar objektet ikke
 /// kan holde (en linje skrevet om til punktsummen `(1, 1, 1) + [1, 1, 1]`, E61 (9)), går objektet.
-pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize) {
+///
+/// `before` er radene før omskrivingen. Ventet raden på navn (objektet skjult fordi teksten manglet
+/// navn, E40 (7)), og har den nye teksten alle navnene, vises objektet igjen, som en ny rad ved
+/// Enter. Et objekt eleven selv har skjult, står skjult.
+pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize, before: &[Row]) {
+    let hidden = |c: &Construction, rows: &[Row]| {
+        rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
+    };
+    let waiting = hidden(c, rows).is_some_and(|id| {
+        before.get(row - 1).is_some_and(|b| b.graphics == Some(id))
+            && !super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
+    });
     sync_where(c, rows, row, Some(row), |_| true);
+    if waiting
+        && let Some(id) = hidden(c, rows)
+        && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
+    {
+        let sides = companions(c, rows, id);
+        for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
+            let _ = c.set_visible(id, true);
+        }
+    }
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder
@@ -183,8 +203,8 @@ fn sync_where(
                 }
                 // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`): figuren
                 // viser ikke den gamle definisjonen som om den var radens. Objektet står skjult
-                // (for angre og det som bygger på det), og raden er ikke vist, som en ny rad, til
-                // eleven trykker «Lag glidere» eller viser den rettede raden (E40 (7)).
+                // (for angre og det som bygger på det), og raden er ikke vist, til eleven trykker
+                // «Lag glidere» eller retter raden ([`sync_rewritten`], E40 (7)).
                 Err(GeoError::UndefinedNames(_)) if rewritten == Some(row) => {
                     for &id in &group {
                         let _ = c.set_visible(id, false);

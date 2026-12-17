@@ -358,7 +358,7 @@ pub(crate) fn decimal_lines(
 
 /// Desimalformen av et svar med frie navn eller betingelser (E85 (3)): `sqrt(2)*a` blir
 /// `1.414213562*a`, og `x = sqrt(2)/a når a ≠ 0` får tallene som desimaltall og beholder
-/// betingelsen, på egen linje når alle løsningene har den. En funksjonsdefinisjon har ingen slik
+/// betingelsen. En funksjonsdefinisjon har ingen slik
 /// form; `None` også når ingen tall endres (`x = sqrt(a)`).
 fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
     if read.free_symbols().is_empty() || matches!(read, Expr::Assign { params: Some(_), .. }) {
@@ -377,7 +377,9 @@ fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
     } else {
         ResultSign::Approx
     };
-    Some(vec![split_line(sign, value, &decimal)])
+    // Betingelsen står i verdien, ikke på egen linje: verdien er også svaret som lagres, leses
+    // opp og eksporteres for den snudde raden.
+    Some(vec![line(sign, value)])
 }
 
 /// Hvor mange desimaltall uttrykket har.

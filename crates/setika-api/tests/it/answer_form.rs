@@ -161,8 +161,8 @@ fn answers_with_parameters_and_conditions_have_a_decimal_form() {
         (
             "Løs(x^2 = 2a; x)",
             ResultSign::Gives,
-            "{x = -1.414*sqrt(a), x = 1.414*sqrt(a)}",
-            Some("når a ≥ 0"),
+            "{x = -1.414*sqrt(a) når a ≥ 0, x = 1.414*sqrt(a) når a ≥ 0}",
+            None,
         ),
         ("Løs(a x = sqrt(2); x)", ResultSign::Gives, "{x = 1.414/a når a ≠ 0, {} når a = 0}", None),
         (
@@ -182,5 +182,35 @@ fn answers_with_parameters_and_conditions_have_a_decimal_form() {
     // Ingen tall blir desimaltall, eller raden er en funksjonsdefinisjon: ingen knapp.
     for (at, text) in ["Løs(x^2 = a; x)", "x/2 + a", "f(x) := sqrt(2) x"].into_iter().enumerate() {
         assert!(!row(&mut s, at + 6, text).alternate, "{text}");
+    }
+}
+
+/// E85 (3): den snudde raden beholder betingelsen også i svaret som lagres og eksporteres.
+#[test]
+fn a_flipped_conditional_answer_keeps_its_condition() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "Løs(x^2 = 2a; x)");
+    s.cas_flip(1);
+    let r = s.cas_rows().swap_remove(0);
+    let output = r.output.unwrap().text;
+    assert!(output.contains("1.414") && output.contains("når a ≥ 0"), "{output}");
+    let text = s.export_markdown().unwrap();
+    assert!(text.contains("når a ≥ 0"), "{text}");
+}
+
+/// E85 (3), sporets valg: i et dokument med desimalsvar står svar med parametere som desimaltall
+/// når et tall blir desimaltall; uttrykk uten slike tall står som de er.
+#[test]
+fn a_decimal_document_shows_parameters_with_decimals() {
+    let mut s = session(AnswerForm::Decimal);
+    for (at, (text, shown)) in [
+        ("2 pi r", (ResultSign::Approx, "6.283*r")),
+        ("Integral(x^2; x)", (ResultSign::Equals, "x^3/3")),
+        ("Løs(3x = a; x)", (ResultSign::Gives, "x = a/3")),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        assert_eq!(shown_of(&row(&mut s, at + 1, text)), [(shown.0, shown.1.to_owned())], "{text}");
     }
 }

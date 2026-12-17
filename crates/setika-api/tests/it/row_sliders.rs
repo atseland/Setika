@@ -754,3 +754,37 @@ fn a_shown_row_rewritten_with_a_missing_name_is_not_shown_until_sliders_are_made
     assert!(f.style.visible);
     assert_eq!(s.cas_rows()[0].output.as_ref().unwrap().text, "f(x) = x^2");
 }
+
+/// E40 (7) for alle slags rader: en rettet rad vises igjen som en ny rad ved Enter, også når en
+/// annen rad bygger på objektet; et objekt eleven selv har skjult, står skjult.
+#[test]
+fn a_row_waiting_for_names_is_shown_again_once_fixed() {
+    let visible = |s: &Session, name: &str| {
+        s.construction().objects().find(|o| o.name == name).unwrap().style.visible
+    };
+    for (first, below, missing, fixed, name) in [
+        ("f(x) = x^2", "", "f(x) = b x^2", "f(x) = 2x^2", "f"),
+        ("A = (1, 2)", "Linjestykke(A, (3, 4))", "A = (b, 2)", "A = (3, 2)", "A"),
+        ("c: x^2 + y^2 = 4", "", "c: x^2 + y^2 = r", "c: x^2 + y^2 = 9", "c"),
+    ] {
+        let mut s = Session::new();
+        eval(&mut s, 1, first);
+        if !below.is_empty() {
+            eval(&mut s, 2, below);
+        }
+        let row = eval(&mut s, 1, missing);
+        assert!(!row.shown && !row.undefined_names.is_empty(), "{missing}");
+        assert!(!visible(&s, name), "{missing}");
+        let row = eval(&mut s, 1, fixed);
+        assert!(row.shown, "{fixed}");
+        assert!(visible(&s, name), "{fixed}");
+        assert!(s.construction().objects().all(|o| o.name.contains("_r") || o.style.visible));
+    }
+    // Skjult av eleven i Egenskaper: å skrive raden om viser den ikke.
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) = x^2");
+    let f = s.construction().objects().find(|o| o.name == "f").unwrap().id.0;
+    s.update_objects(&[f], &ObjectPatch { visible: Some(false), ..ObjectPatch::default() });
+    assert!(!eval(&mut s, 1, "f(x) = 2x^2").shown);
+    assert!(!visible(&s, "f"));
+}
