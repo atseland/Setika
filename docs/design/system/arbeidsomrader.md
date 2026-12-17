@@ -98,7 +98,7 @@ Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Me
 
 ## Dialoger
 
-- **Modale dialoger** har `scrim` bak og `radius-xl`. Tittelen står øverst til venstre med lukkeknapp til høyre.
+- **Modale dialoger** har `scrim` bak og `radius-xl`. Tittelen står øverst til venstre. Dialoger som kan lukkes uten følger (Innstillinger, Eksporter), har lukkeknapp til høyre; dialoger som krever et svar («Ble filen lagret?», «Dokumentet er ikke lagret»), har ingen, og Esc gjør det samme som lukkeknappen ville gjort (brukerens valg 2026-12-17, M5 i `beslutninger.md`).
 - **Feltene** har etikett over og hjelpetekst under.
 - **Knappene** står nederst til høyre, med hovedknappen sist og et verb («Gi nytt navn», «Lagre …»). Et valg som «Ikke lagre» står til venstre.
 - **Innstillinger** har navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn) og innhold til høyre. Navigasjonen er et eget tilfelle av faner (`role="tab"`) inne i en dialog. Nederst står «Bruk også i nye dokumenter», Avbryt og Bruk.

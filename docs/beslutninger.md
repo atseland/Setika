@@ -15,11 +15,10 @@ Ett sted å slå opp hva brukeren har bestemt. Agenter søker her før de spør 
 
 ## Motstrid som venter på brukeren
 
-Kildene sier forskjellige ting her. Brukeren avgjør; til da gjelder den nyeste kilden. M1–M4 ble avgjort 2026-12-17 (D330–D333).
+Kildene sier forskjellige ting her. Brukeren avgjør; til da gjelder den nyeste kilden. M1–M5 ble avgjort 2026-12-17 (D330–D334). Ingen motstrid venter nå.
 
 | Kode | Tema | Det ene | Det andre |
 |---|---|---|---|
-| M5 | Lukkekryss i små dialoger | `design/AVVIK.md:50` (A37): ingen lukkekryss | `design/system/arbeidsomrader.md:101`: tittel med lukkeknapp til høyre |
 
 Utdatert tekst, ikke et åpent valg (den nyeste eller mest autoritative kilden gjelder): «Å4 venter på et valg» i `en-flate.md:258` (Å4 er avgjort); hodeløse skjermbildeskript i `design/system/README.md:124` (`CLAUDE.md` sier den ekte appen); eksamensmodus som «Finnes» i `review/…/gap-analyse.md` (den er avskrudd til SEB).
 
@@ -327,6 +326,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D334 | 2026-12-17 | M5: dialoger som kan lukkes uten følger (Innstillinger, Eksporter), har lukkekryss; dialoger som krever et svar («Ble filen lagret?», «Dokumentet er ikke lagret»), har ikke, og Esc oppfører seg likt. | docs/design/system/arbeidsomrader.md:101; docs/design/AVVIK.md:50 | Koden er ikke sjekket, se T32 i `gjenstar.md` |
 | D333 | 2026-12-17 | M4: forklaringstekstene under CAS-svaret fjernes. | docs/design/AVVIK.md:125,127 | ERSTATTER «behold forklaringer under raden» (2026-12-12). Påvirker T4 og T6 i `gjenstar.md` |
 | D242 | 2026-12-17 | T1: mørkt tema bruker paletten «Varm kull» (O3) i stedet for den forrige. | docs/gjenstar.md:29 | Kurvefargene 3 til 6 dempet er agentens valg. Venter på brukerens dom i bruk. |
 | D243 | 2026-12-17 | T13: «Behold» flyttes fra Algebra-menyen til eksakt/numerisk-knappen i CAS-raden som tredje valg med «✓». | docs/gjenstar.md:41 | IKKE BYGGET |
