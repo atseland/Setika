@@ -646,7 +646,7 @@ fn dragging(rounds: u32) {
     let path = dir.join("stor.setika");
     setika_doc::save(&large_document(), &path).expect("lagring");
     let mut h = host();
-    h.open(path.clone()).expect("åpning");
+    h.open(path).expect("åpning");
     // Første punkt, et midt i fila og et nær slutten: en snarvei som bare gjelder øverst eller
     // nederst, og et arbeid som vokser med plassen i fila, skal synes.
     for (name, gesture) in [("P_0", 1000), ("P_500", 1001), ("P_999", 1002)] {

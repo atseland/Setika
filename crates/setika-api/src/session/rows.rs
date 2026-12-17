@@ -91,11 +91,8 @@ impl Session {
         let rows = document::rows(construction);
         let form = settings.answer_form;
         let mut memo = surface.row_memo.borrow_mut();
-        let __t0 = std::time::Instant::now();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
-        let __t1 = std::time::Instant::now();
         let above = memo.above(surface.generation);
-        let start = memo.start();
         // Gliderne radene eier, med verdiene de har nå; verdiene endrer ikke svarene.
         crate::cas::rows::slider_rows(&mut answers, &rows, construction);
         // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
@@ -108,11 +105,7 @@ impl Session {
             form,
             memo.names(),
             above.as_deref(),
-            start.as_deref(),
         );
-        if std::env::var_os("SETIKA_TID").is_some() {
-            eprintln!("rows_of: memo {:?} navn {:?}", __t1 - __t0, __t1.elapsed());
-        }
         answers
     }
 

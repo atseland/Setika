@@ -73,15 +73,11 @@ impl Memo {
         {
             return last.dtos.clone();
         }
-        let __t0 = std::time::Instant::now();
         let previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
-        let __t1 = std::time::Instant::now();
         let start = self.starts.get(rows, c);
-        let __t2 = std::time::Instant::now();
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r), &start));
-        let __t3 = std::time::Instant::now();
         let at = reuse.map(|r| r.at);
         let (all, objects, names, settled) =
             match (reused, previous, at) {
@@ -117,6 +113,7 @@ impl Memo {
             };
         let mut names = names;
         names.set_companions(all.companions);
+        names.set_start(std::sync::Arc::clone(&start));
         // Etter en rettet gjetning kan en rad under lese `navn(` annerledes enn gjennomgangen
         // (`Above::reads_differently`); de radene går navngivingen gjennom på vanlig måte.
         let corrected_from = all.seen.as_ref().and_then(|(_, _, from)| *from);
@@ -139,15 +136,6 @@ impl Memo {
             self.redone = all.redone.iter().filter(|r| **r).count();
         }
         let dtos = all.dtos.clone();
-        if std::env::var_os("SETIKA_TID").is_some() {
-            eprintln!(
-                "memo: reuse {:?} start {:?} pass {:?} etter {:?}",
-                __t1 - __t0,
-                __t2 - __t1,
-                __t3 - __t2,
-                __t3.elapsed()
-            );
-        }
         self.last = Some(Last {
             stamp,
             dtos: all.dtos,
@@ -172,9 +160,10 @@ impl Memo {
         last.above.clone()
     }
 
-    /// Det siste gjennomgangen startet med ([`Starts`]).
-    pub(crate) fn start(&self) -> Option<std::sync::Arc<Start>> {
-        self.starts.last()
+    /// Ganger starten er bygget ([`Starts`]); testene ser at den huskes.
+    #[cfg(test)]
+    pub(crate) fn starts_built(&self) -> usize {
+        self.starts.built
     }
 
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.

@@ -224,9 +224,8 @@ fn objects_since(
                 .iter()
                 .zip(&encoded)
                 .zip(&base.items)
-                .filter_map(|((item, now), was)| {
-                    (!Arc::ptr_eq(&now.1, &was.1) && now.1 != was.1).then(|| owned(item))
-                })
+                .filter(|((_, now), was)| !Arc::ptr_eq(&now.1, &was.1) && now.1 != was.1)
+                .map(|((item, _), _)| owned(item))
                 .collect();
             ObjectList::Changes { changed, removed: Vec::new(), order: None }
         }
@@ -372,26 +371,19 @@ impl Host {
     /// Innholdet slik det vises nå, med objektene og radene som endringer siden merkene i
     /// `known`. Endrer ikke dokumentet, bare hva motoren husker at den har sendt.
     pub fn snapshot(&mut self, known: &Known) -> Result<Snapshot, ErrorDto> {
-        let __t0 = std::time::Instant::now();
         let scope = self.scope();
-        let __objs = self.session.shown_objects();
-        let __t1 = std::time::Instant::now();
-        let (objects, objects_base) =
-            objects_since(self.sent.objects.as_ref(), &known.objects, scope, __objs)?;
-        let __t2 = std::time::Instant::now();
-        let __rows = self.session.shared_cas_rows();
-        let __t3 = std::time::Instant::now();
-        let (cas_rows, rows_base) =
-            rows_since(self.sent.rows.as_ref(), &known.cas_rows, scope, __rows)?;
-        if std::env::var_os("SETIKA_TID").is_some() {
-            eprintln!(
-                "snapshot: objects {:?} objekt-diff {:?} rader {:?} rad-diff {:?}",
-                __t1 - __t0,
-                __t2 - __t1,
-                __t3 - __t2,
-                __t3.elapsed()
-            );
-        }
+        let (objects, objects_base) = objects_since(
+            self.sent.objects.as_ref(),
+            &known.objects,
+            scope,
+            self.session.shown_objects(),
+        )?;
+        let (cas_rows, rows_base) = rows_since(
+            self.sent.rows.as_ref(),
+            &known.cas_rows,
+            scope,
+            self.session.shared_cas_rows(),
+        )?;
         let (subtasks, subtasks_stamp) = unless_known(self.session.subtasks(), &known.subtasks)?;
         let (tools, tools_stamp) = unless_known(self.custom_tools(), &known.tools)?;
         let snapshot = Snapshot {

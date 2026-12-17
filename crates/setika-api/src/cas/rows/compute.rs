@@ -62,7 +62,7 @@ pub(super) struct Pass {
     pub(super) results: Vec<Option<Expr>>,
     pub(super) traces: Vec<Arc<Trace>>,
     pub(super) figure_definitions: Definitions,
-    pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
+    pub(super) owned: Arc<Vec<Vec<String>>>,
     /// Hvilke rader som ble regnet ut (ikke spilt av).
     pub(super) redone: Vec<bool>,
     /// Det [`Above`](super::above::Above) husker: det den siste raden og en ny rad under ser,
@@ -97,7 +97,6 @@ pub(super) fn pass(
     if reuse.is_none() {
         FULL_ROWS.set(FULL_ROWS.get() + rows.len());
     }
-    let __t0 = std::time::Instant::now();
     cas.make_room(rows.len());
     let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
@@ -110,12 +109,10 @@ pub(super) fn pass(
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
-    let __ta = std::time::Instant::now();
     let figure_definitions = match reuse {
         Some(r) => r.figure_definitions(c),
         None => engine::definitions(c),
     };
-    let __tb = std::time::Instant::now();
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
@@ -125,7 +122,6 @@ pub(super) fn pass(
         .filter(|(name, _)| !locals.is_below(name))
         .map(|(name, d)| (name.clone(), d.clone()))
         .collect();
-    let __tc = std::time::Instant::now();
     // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
     // hva et radlokalt navn bygger på.
     let mut marks: Vec<BTreeSet<String>> = Vec::new();
@@ -146,8 +142,6 @@ pub(super) fn pass(
     // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
     let mut corrected_from = None;
     let mut seen_by = Vec::new();
-    let __t1 = std::time::Instant::now();
-    let mut __redone = 0usize;
     for (index, saved) in rows.iter().enumerate() {
         let row = index + 1;
         if row == rows.len() {
@@ -216,7 +210,6 @@ pub(super) fn pass(
             redone.push(false);
             continue;
         }
-        __redone += 1;
         if reuse.is_some() && saved.shown_id().is_some() && seen_by.len() < SEEN_BY_ROWS {
             seen_by.push((index, locals.clone()));
         }
@@ -740,17 +733,6 @@ pub(super) fn pass(
             subtask: None,
             post: false,
         }));
-    }
-    if std::env::var_os("SETIKA_TID").is_some() {
-        eprintln!(
-            "pass: før {:?} (start {:?} defs {:?} seq {:?}) løkke {:?} omregnet {}",
-            __t1 - __t0,
-            __ta - __t0,
-            __tb - __ta,
-            __tc - __tb,
-            __t1.elapsed(),
-            __redone
-        );
     }
     let owned = locals.owned.clone();
     let seen = before_last.map(|before| (before, locals, corrected_from));

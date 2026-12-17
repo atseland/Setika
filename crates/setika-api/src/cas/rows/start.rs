@@ -65,11 +65,6 @@ pub(crate) struct Starts {
 }
 
 impl Starts {
-    /// Den siste starten.
-    pub(crate) fn last(&self) -> Option<Arc<Start>> {
-        self.last.clone()
-    }
-
     /// Starten for `rows` i `c`: den forrige når ingenting den hviler på er endret.
     pub(crate) fn get(&mut self, rows: &[Row], c: &Construction) -> Arc<Start> {
         let mut same = true;

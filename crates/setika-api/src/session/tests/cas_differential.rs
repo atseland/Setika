@@ -135,7 +135,7 @@ pub(super) fn compare(s: &Session, log: &[String]) {
     // Radgliderne og navnene grafikken viser, som `Session::cas_rows` legger på, uten noe husket.
     crate::cas::rows::slider_rows(&mut fresh, &rows, c);
     let mut names = crate::cas::names::Names::default();
-    crate::cas::names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names, None, None);
+    crate::cas::names::name_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
     let fresh: Vec<_> = fresh.into_iter().map(std::sync::Arc::unwrap_or_clone).collect();
     if remembered != fresh {
         for (a, b) in remembered.iter().zip(&fresh) {

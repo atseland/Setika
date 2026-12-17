@@ -44,6 +44,8 @@ pub(crate) struct Names {
     /// Det noen rader som ble regnet ut på nytt, så av radene over (indeksen fra 0), fra
     /// gjennomgangen: kilden deres finnes uten å gå gjennom radene over.
     seen_by: Vec<(usize, Locals)>,
+    /// Det gjennomgangen startet med ([`Start`]): det den første raden ser.
+    start: Option<Arc<Start>>,
 }
 
 /// En rad med navnene lagt på ([`name_row`]), og det den ble laget av. Raden er den samme når
@@ -67,12 +69,24 @@ impl Names {
             true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
             false => Vec::new(),
         };
-        Names { companions: None, follows, named: self.named, seen: self.seen, seen_by: Vec::new() }
+        Names {
+            companions: None,
+            follows,
+            named: self.named,
+            seen: self.seen,
+            seen_by: Vec::new(),
+            start: None,
+        }
     }
 
     /// Følgeobjektene gjennomgangen av radene alt har funnet.
     pub(crate) fn set_companions(&mut self, companions: Vec<Vec<ObjectId>>) {
         self.companions = Some(companions);
+    }
+
+    /// Det gjennomgangen startet med ([`Names::start`]).
+    pub(crate) fn set_start(&mut self, start: Arc<Start>) {
+        self.start = Some(start);
     }
 
     /// Det radene som ble regnet ut på nytt, så av radene over ([`Names::seen_by`]).
@@ -91,7 +105,6 @@ pub(crate) fn name_rows(
     form: AnswerForm,
     names: &mut Names,
     above: Option<&Above>,
-    start: Option<&Start>,
 ) {
     // Alt under regnes én gang for alle radene, ikke én gang per rad.
     let companions = names.companions.get_or_insert_with(|| {
@@ -137,7 +150,9 @@ pub(crate) fn name_rows(
         let source = rows::graphics_source_over(above, rows, index + 1, c);
         names.follows[index] = Some(follows_text(c, rows, index + 1, &source));
     } else if let Some(index) = unknown {
-        let locals = match start {
+        #[cfg(test)]
+        NAME_WALKS.set(NAME_WALKS.get() + 1);
+        let locals = match &names.start {
             Some(start) => start.locals.clone(),
             None => Locals::start(rows, c),
         };
@@ -200,6 +215,11 @@ pub(crate) fn name_rows(
         names.named[index] = Some(Named { before, decimal_first, objects, after: Arc::clone(dto) });
     }
 }
+
+// Gangene navngivingen gikk gjennom radene over for å finne kildene, så en test kan se at det
+// gjennomgangen så ([`Names::seen_by`]), ble brukt.
+#[cfg(test)]
+thread_local!(pub(crate) static NAME_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
 /// Legg navnene på rad `saved` (`dto`), som viser `main` og `shown`.
 fn name_one(
