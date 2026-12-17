@@ -120,6 +120,7 @@ impl Memo {
             names,
             above,
             inserted: Default::default(),
+            shown: all.shown,
             forced: Default::default(),
             gone: Default::default(),
         });

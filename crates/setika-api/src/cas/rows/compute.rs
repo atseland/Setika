@@ -67,6 +67,8 @@ pub(super) struct Pass {
     pub(super) seen: Option<(Locals, Locals, Option<usize>)>,
     /// Følgeobjektene til objektet hver rad viser (`Groups::of`).
     pub(super) companions: Vec<Vec<ObjectId>>,
+    /// Navnene radene viser objektet til. En rad som leser et av dem, har det ikke fra figuren.
+    pub(super) shown: BTreeSet<String>,
 }
 
 /// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
@@ -103,6 +105,12 @@ pub(super) fn pass(
     let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
+    let shown: BTreeSet<String> = shown_by_rows.iter().map(|n| (*n).to_owned()).collect();
+    // Et navn en rad har sluttet eller begynt å vise, er et annet «fra figuren» for radene som
+    // leser det.
+    if let Some(r) = reuse {
+        dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
+    }
     let mut listed_points = BTreeSet::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
@@ -707,7 +715,17 @@ pub(super) fn pass(
     let seen = before_last.map(|before| (before, locals, corrected_from));
     let companions =
         rows.iter().map(|r| r.graphics.map(|id| groups.of(id)).unwrap_or_default()).collect();
-    Some(Pass { seen, companions, dtos: out, results, figure_definitions, owned, redone, traces })
+    Some(Pass {
+        seen,
+        companions,
+        shown,
+        dtos: out,
+        results,
+        figure_definitions,
+        owned,
+        redone,
+        traces,
+    })
 }
 
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i

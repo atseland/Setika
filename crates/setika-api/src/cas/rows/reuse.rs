@@ -279,6 +279,8 @@ pub(crate) struct Last {
     /// Radene (fra 0) som er satt inn siden sist ([`Last::realigned`]): de har ingen gjennomgang
     /// fra sist, og regnes ut som en ny rad.
     pub(super) inserted: BTreeSet<usize>,
+    /// Navnene radene viste objektet til ([`super::compute::Pass::shown`]).
+    pub(super) shown: BTreeSet<String>,
     /// Radene (fra 0) som må regnes ut på nytt fordi de er flyttet: de satt inn, og de som
     /// viser til et radnummer.
     pub(super) forced: BTreeSet<usize>,
