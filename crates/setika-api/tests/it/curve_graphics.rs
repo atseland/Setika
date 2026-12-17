@@ -105,11 +105,10 @@ fn tangentvektor_at_a_point_without_a_parameter_asks_for_the_parameter() {
         put(&mut s, point);
         put(&mut s, "P(t) := (t, 2t)");
         put(&mut s, "A := P(2)");
-        put(&mut s, "C := r(2)");
+        // `C := r(2)` står utenfor: med V1 (E88) skal det være et punkt på kurven.
         for text in [
             "Tangentvektor(r, B)",
             "Tangentvektor(r, A)",
-            "Tangentvektor(r, C)",
             "Tangentvektor(r, (1, 1))",
         ] {
             let row = put(&mut s, text);
