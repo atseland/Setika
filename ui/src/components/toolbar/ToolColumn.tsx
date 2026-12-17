@@ -30,6 +30,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     x: number;
     y: number;
     opener: HTMLElement;
+    arrow: HTMLElement;
   }>();
   const [rover, setRover] = createSignal<string | undefined>(undefined, { ownedWrite: true });
   const shown = createMemo(() => groups(app() === "threeD", level()));
@@ -121,9 +122,11 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
       document.fonts.removeEventListener("loadingdone", later);
     };
   });
-  function open(group: Group, opener: HTMLElement) {
-    const box = (opener.parentElement ?? opener).getBoundingClientRect();
-    setMenu({ group, x: box.left, y: box.bottom + 4, opener });
+  /** Åpne menyen fra `from` (pila, eller hovedknappen med Pil ned). Pila lukker den alltid igjen. */
+  function open(group: Group, from: HTMLElement) {
+    const box = (from.parentElement ?? from).getBoundingClientRect();
+    const arrow = from.parentElement?.querySelector<HTMLElement>(".verktoy-pil") ?? from;
+    setMenu({ group, x: box.left, y: box.bottom + 4, opener: from, arrow });
   }
   function keys(event: KeyboardEvent) {
     const target = event.target as HTMLElement;
@@ -251,6 +254,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
             label={t(m().group.label)}
             toolFamily={m().group.family}
             returnFocus={m().opener}
+            opener={m().arrow}
             onClose={() => setMenu(undefined)}
             sections={m().group.sections.map((s) => ({
               heading: s.title ? t(s.title) : undefined,

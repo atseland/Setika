@@ -171,7 +171,7 @@ function DrillButton(props: { id: "table" | "regression" | "protocol"; class?: s
       aria-label={t(`panel.${props.id}`)}
       data-tips={t(`panel.${props.id}`)}
       onClick={() => {
-        if (!open()) selectTool(operationId(props.id));
+        if (!open()) selectTool(operationId(props.id), undefined, { remember: false });
         // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
         else if (props.id === "regression") void closeRegression();
         else setDrill(undefined);

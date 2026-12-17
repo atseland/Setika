@@ -66,7 +66,14 @@ export function watchTips(root: HTMLElement): () => void {
     ["keydown", escape as EventListener],
   ];
   for (const [type, fn] of listeners) root.addEventListener(type, fn);
+  // Linja bytter form uten at pekeren flytter seg: forsvinner eller skjules knappen med tipset
+  // (Verditabell og Regresjon i kompakt form), skjules tipset også.
+  const gone = new MutationObserver(() => {
+    if (shown && (!shown.isConnected || shown.offsetWidth === 0)) hide();
+  });
+  gone.observe(root, { attributes: true, childList: true, subtree: true });
   return () => {
+    gone.disconnect();
     hide();
     for (const [type, fn] of listeners) root.removeEventListener(type, fn);
     tip.remove();

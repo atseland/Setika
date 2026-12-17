@@ -39,6 +39,8 @@ export default function ContextMenu(props: {
   onClose: () => void;
   /** Hvor fokus går når menyen lukkes; ellers dit fokus var da den ble åpnet. */
   returnFocus?: HTMLElement;
+  /** Knappen et nytt klikk lukker menyen med; ellers `returnFocus` når den har `aria-haspopup`. */
+  opener?: HTMLElement;
 }) {
   let menu!: HTMLDivElement;
   // oxlint-disable-next-line solid/reactivity -- med vilje: der fokus skulle tilbake da menyen åpnet
@@ -81,7 +83,10 @@ export default function ContextMenu(props: {
       onEscape: escape,
       // Et nytt klikk på knappen som åpnet menyen, lukker den (T16).
       opener:
-        before instanceof HTMLElement && before.hasAttribute("aria-haspopup") ? before : undefined,
+        untrack(() => props.opener) ??
+        (before instanceof HTMLElement && before.hasAttribute("aria-haspopup")
+          ? before
+          : undefined),
     });
   });
   const sections = () =>

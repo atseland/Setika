@@ -102,8 +102,18 @@ export function iconFor(id: string): string {
 /** Verktøyet gruppeknappen starter: varianten som sist ble valgt, ellers standardvarianten. */
 export const variantOf = (core: CoreTool): ToolId => {
   const all = coreTools(core);
-  return all.find((id) => chosenVariants().includes(id)) ?? all[0];
+  return lastChosen(all) ?? all[0];
 };
+
+/**
+ * Det av `tools` som sist ble valgt. Søket går bakfra i historikken, fordi samme verktøy kan høre
+ * til ulike grupper i 2D og 3D (Linje), så lista kan ha flere fra samme gruppe.
+ */
+export function lastChosen<T extends string>(tools: readonly T[]): T | undefined {
+  return [...chosenVariants()]
+    .reverse()
+    .find((id): id is T => (tools as readonly string[]).includes(id));
+}
 
 /** Gruppen verktøyet `id` hører til i gjeldende (eller angitt) delapp. */
 export const coreOf = (id: string, on: AppId = app()): CoreTool | undefined =>
@@ -131,10 +141,12 @@ export function onToolAction(id: string, run: () => void): () => void {
   };
 }
 
-const PANELS = (["table", "regression", "protocol"] as const).map(operationId);
-
-/** Velg et verktøy fra verktøyhodet, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
-export function selectTool(id: string, runAction?: () => void) {
+/**
+ * Velg et verktøy fra verktøyhodet, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt.
+ * `remember: false` lar gruppeknappene være: panelknappene i halen (Verditabell, Regresjon, Steg
+ * for steg) skal ikke gjøre Graf-knappen til en panelknapp, men et valg i Graf-menyen skal.
+ */
+export function selectTool(id: string, runAction?: () => void, { remember = true } = {}) {
   const action = runAction ?? toolActions.get(id);
   setPendingOperation(undefined);
   if (!action && operationOf(id)) return;
@@ -143,13 +155,10 @@ export function selectTool(id: string, runAction?: () => void) {
   action?.();
   if (id === "move") return;
   // Valget huskes for gruppeknappene: én variant per geometrigruppe, og det nyeste sist, så en
-  // gruppe i linja som spenner over flere (Figur, Konstruer, Algebra) viser det siste. Panelene
-  // (Verditabell, Regresjon, Steg for steg) har egne knapper i halen og huskes ikke, så en av dem
-  // gjør ikke Graf-knappen til en panelknapp.
+  // gruppe i linja som spenner over flere (Figur, Konstruer, Algebra) viser det siste.
   const core = coreOf(id);
   const same: string[] = core ? coreTools(core) : [id];
-  if (!PANELS.includes(id))
-    setChosenVariants([...chosenVariants().filter((v) => !same.includes(v)), id]);
+  if (remember) setChosenVariants([...chosenVariants().filter((v) => !same.includes(v)), id]);
   setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
 }
 

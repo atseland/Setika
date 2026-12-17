@@ -89,4 +89,15 @@ describe("verktøylinjas grupper", () => {
     expect(groupChoice(shape)).toBe("circle");
     setChosenVariants([]);
   });
+
+  // F2: Linjestykke i 2D, så Linje i 3D (der Linje-gruppen bare har Linje, så valget fjerner ikke
+  // Linjestykke fra historikken). Tilbake i 2D er Linje det siste valget.
+  it("kjernegruppene velger også det som sist ble valgt, ikke en fast rekkefølge", () => {
+    const line = group(false, WIDEST, "tool.line");
+    setChosenVariants(["segment", "line"]);
+    expect(groupChoice(line)).toBe("line");
+    setChosenVariants(["line", "segment"]);
+    expect(groupChoice(line)).toBe("segment");
+    setChosenVariants([]);
+  });
 });

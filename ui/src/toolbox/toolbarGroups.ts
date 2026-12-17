@@ -1,7 +1,6 @@
 // Gruppene i verktøylinja for hele arbeidsflaten, på hvert nivå linja kan stå i (`ToolColumn`).
 import type { Key } from "../i18n";
-import { chosenVariants } from "../state/choices";
-import { coreOfApp, groupsOf, variantOf, type CoreTool } from "./geometryTools";
+import { coreOfApp, groupsOf, lastChosen, variantOf, type CoreTool } from "./geometryTools";
 import { mathGroups, operationId } from "./workTools";
 
 /** Fargefamilien til gruppen: ikonfarge, skillestreker og fargen i menyen. */
@@ -31,9 +30,7 @@ export function groupChoice(group: Group): string {
   if (group.single) return group.single;
   if (group.core) return variantOf(group.core);
   const tools = groupTools(group);
-  return (
-    [...chosenVariants()].reverse().find((id) => tools.includes(id)) ?? group.fallback ?? tools[0]
-  );
+  return lastChosen(tools) ?? group.fallback ?? tools[0];
 }
 
 /** Det høyeste nivået: bred linje med geometrigruppene. */

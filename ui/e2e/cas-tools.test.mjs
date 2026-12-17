@@ -561,6 +561,49 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await button("Graf").getAttribute("title"), graph);
   });
 
+  // F1: et panel valgt i Graf-menyen huskes som Grafs valg; panelknappene i halen gjør det ikke.
+  it("Regresjon valgt i Graf-menyen blir Graf-knappens valg, men ikke fra halen", async () => {
+    await (await openMenu("Graf")).getByRole("menuitemradio", { name: "Regresjon" }).click();
+    await t.until(
+      async () => /^Regresjon/.test(await button("Graf").getAttribute("title")),
+      "Graf husker Regresjon",
+    );
+    const tail = (name) => bar().getByRole("button", { name, exact: true }).last();
+    await tail("Regresjon").click();
+    await t.until(
+      async () => (await tail("Regresjon").getAttribute("aria-pressed")) === "false",
+      "lukket",
+    );
+    await tail("Verditabell").click();
+    await t.until(
+      async () => (await tail("Verditabell").getAttribute("aria-pressed")) === "true",
+      "åpen",
+    );
+    assert.match(await button("Graf").getAttribute("title"), /^Regresjon/);
+  });
+
+  // F3: menyen åpnet med pil ned på hovedknappen lukkes av et klikk på pila.
+  it("pila lukker en meny som ble åpnet med pil ned på gruppeknappen", async () => {
+    await button("Algebra").focus();
+    await t.page.keyboard.press("ArrowDown");
+    const menu = t.page.getByRole("menu", { name: "Algebra" });
+    await menu.waitFor();
+    await button("Flere varianter for Algebra").click();
+    await menu.waitFor({ state: "detached" });
+    await t.page.waitForTimeout(200);
+    assert.equal(await t.page.getByRole("menu").count(), 0, "menyen åpnes ikke igjen");
+  });
+
+  // F4: tipset forsvinner med knappen når linja bytter til kompakt form.
+  it("tipset skjules når knappen det hører til skjules", async () => {
+    const tip = t.page.locator(".tips");
+    await bar().locator(".ekstra-handling").first().hover();
+    await tip.filter({ hasText: "Verditabell" }).waitFor();
+    await t.page.setViewportSize({ width: 900, height: 900 });
+    await button("Konstruer").waitFor();
+    await tip.waitFor({ state: "hidden" });
+  });
+
   it("ikonknappene i linja har tips ved tastaturfokus og hover (T17)", async () => {
     const tip = t.page.locator(".tips");
     // Piltastene flytter fokus fra «Alle verktøy» til halen, som et tastaturtrykk.
