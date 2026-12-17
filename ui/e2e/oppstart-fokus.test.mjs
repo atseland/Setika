@@ -3,7 +3,7 @@
 // for verktøygruppene når fokus står i grafikken).
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { start, WEB } from "./harness.mjs";
 
 let t;
 
@@ -47,17 +47,24 @@ describe("fokus ved oppstart", () => {
 
   it("CAS-feltet har fokus etter Ny og etter at et dokument er åpnet", async () => {
     await t.casTypeAll("1 + 1");
-    await t.rpc("test_set_dialog_path", { name: "fokus.setika" });
-    await t.page.keyboard.press("Control+s");
-    await t.until(async () => (await t.page.title()) === "fokus – Setika", "lagringen");
+    // Lagring og åpning gjennom testens fildialog finnes bare i skrivebordsappen.
+    if (!WEB) {
+      await t.rpc("test_set_dialog_path", { name: "fokus.setika" });
+      await t.page.keyboard.press("Control+s");
+      await t.until(async () => (await t.page.title()) === "fokus – Setika", "lagringen");
+    }
     const canvas = t.page.locator(".graphics canvas").first();
 
     await canvas.focus();
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
+    // Webappen spør om det ulagrede skal forkastes.
+    const ask = t.page.getByRole("dialog", { name: "Lagre endringene?" });
+    if (WEB) await ask.getByRole("button", { name: "Ikke lagre" }).click();
     await t.until(async () => (await t.casRows()).length === 0, "et tomt dokument");
     await focused();
     await digitGoesToTheField();
+    if (WEB) return;
 
     await canvas.focus();
     // Utkastet i feltet gjør ikke dokumentet ulagret, så det åpnes uten spørsmål.
