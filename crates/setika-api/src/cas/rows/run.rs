@@ -145,9 +145,8 @@ fn run_rounded(
     // `r(t)` etter `r(t) := …`: funksjonen med sine egne parametre.
     let own_call = match &expr {
         Expr::Call { name, args } => definitions.get(name).filter(|d| {
-            // For en kurvefunksjon gir et bundet argument (`t := 3`) verdien, ikke funksjonen.
-            let curve = d.pieces.first().is_some_and(|p| p.value.coordinates().is_some());
-            let free = |p: &str| !curve || (!definitions.contains_key(p) && c.find(p).is_none());
+            // Et bundet argument (`t := 3`) gir verdien, ikke funksjonen.
+            let free = |p: &str| !definitions.contains_key(p) && c.find(p).is_none();
             d.params.as_ref().is_some_and(|params| {
                 params.len() == args.len()
                     && params

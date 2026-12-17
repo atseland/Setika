@@ -316,20 +316,26 @@ fn a_call_with_a_slider_is_undefined_outside_the_domain() {
 
 #[test]
 fn a_bound_argument_gives_the_value_not_the_function() {
-    for (definition, expected) in [
-        ("P(t) := (t, t^2)", "(3, 9)"),
-        ("P(t) := (t, t^2), 0 <= t <= 5", "(3, 9)"),
-        ("r(t) := [t, t^2]", "[3, 9]"),
+    for (definition, call, expected) in [
+        ("P(t) := (t, t^2)", "P(t)", "(3, 9)"),
+        ("P(t) := (t, t^2), 0 <= t <= 5", "P(t)", "(3, 9)"),
+        ("r(t) := [t, t^2]", "r(t)", "[3, 9]"),
+        // E88: også en vanlig funksjon med definisjonsmengde.
+        ("f(t) := t^2, t > 0", "f(t)", "9"),
     ] {
         let mut s = session_on(Plane);
         put(&mut s, "t := 3");
         put(&mut s, definition);
-        let call = format!("{}(t)", &definition[..1]);
-        let row = put(&mut s, &call);
+        let row = put(&mut s, call);
         let latex = shown_latex(&row);
         assert!(!latex.contains("cases"), "{definition}: {latex}");
         assert!(answer(&row).ends_with(expected), "{definition}: {}", answer(&row));
     }
+    // Uten verdi på argumentet viser kallet definisjonen med definisjonsmengden.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2, x > 0");
+    let row = put(&mut s, "f(x)");
+    assert!(answer(&row).contains("x > 0"), "{}", answer(&row));
 }
 
 /// Opplesningen og «Kopier som tekst» (inndataen og svarets tekst) for en punktfunksjon og en
