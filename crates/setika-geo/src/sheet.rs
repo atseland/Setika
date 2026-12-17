@@ -419,6 +419,18 @@ fn changed_names(before: &State, after: &State) -> BTreeSet<String> {
     names
 }
 
+// Gangene regnearket ble holdt i takt med objektene. Bare i debug, så en test kan se at en
+// prøvekjøring ([`Construction::try_out`]) ikke gjør det (ytelse.md, post 5).
+#[cfg(debug_assertions)]
+thread_local!(static SETTLED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Gangene regnearket er holdt i takt med objektene i denne tråden. Bare for tester, i debug.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn sheet_settled() -> usize {
+    SETTLED.get()
+}
+
 /// Etter en endring: regn om celler og objekter som viser til hverandre til alt stemmer.
 pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> {
     check_names(after)?;
@@ -426,6 +438,8 @@ pub(crate) fn settle(before: &State, after: &mut State) -> Result<(), GeoError> 
     if empty(before) && empty(after) {
         return Ok(());
     }
+    #[cfg(debug_assertions)]
+    SETTLED.set(SETTLED.get() + 1);
     let rewired = references_changed(before, after);
     sync_names(after);
     // Hvilke objekter som leser celler, trengs ikke før noe krever det.

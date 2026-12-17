@@ -95,7 +95,12 @@ Postene, i den rekkefølgen de ble rettet:
    nå `Construction::try_out`, som ikke holder cellene i takt (ca. 60 ms av ny rad).
 
 Testene `a_long_chain_does_not_walk_all_ancestors_for_each_number` (teller besøk, ikke tid) og
-`behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2. Punkt 1, 4 og 5 har ingen test mot tilbakefall. Svarene fra motoren på den
+`behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2. Punkt 1, 4 og 5 voktes
+av tellere i `session/tests/cas_incremental.rs`: `a_reference_looks_up_only_the_row_it_names`
+(svarene `$n` slår opp), `curve_points_and_row_sliders_read_no_rows_for_the_figure_names`
+(gangene `locals_before` tolker radene over) og `trying_out_a_row_does_not_settle_the_sheet`
+(gangene regnearket holdes i takt, `setika_geo::sheet_settled`, bare i debug). Telleren for `$n`
+ser bare oppslagene; en kopi som bygges utenom oppslaget, fanger den ikke. Svarene fra motoren på den
 store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).
 
 Det som sto igjen av ny rad før rettingen over (fra stikkprøver med `sample`, avrundet): ca. 250 ms regner ut alle

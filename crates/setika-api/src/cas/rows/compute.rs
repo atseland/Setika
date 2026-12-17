@@ -271,6 +271,8 @@ pub(super) fn pass(
                 };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let full = substitute(&asked, |i| {
+                    #[cfg(test)]
+                    ANSWERS_READ.set(ANSWERS_READ.get() + 1);
                     traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
                 });
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
@@ -836,3 +838,8 @@ fn solved_again(asked: &Expr, traces: &[Trace]) -> Option<Expr> {
     });
     Some(Expr::call(solve.clone(), std::iter::once(inserted).chain(rest.iter().cloned()).collect()))
 }
+
+// Svarene radene over slo opp for `$n`, så en test kan se at en rad ikke kopierer alle svarene
+// over seg (ytelse.md, post 1).
+#[cfg(test)]
+thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });

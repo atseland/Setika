@@ -276,6 +276,8 @@ pub(super) fn figure_context(rows: &[Row], c: &Construction) -> std::sync::Arc<P
 
 /// Det rad `row` (fra 1) ser av radene over seg.
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
+    #[cfg(test)]
+    ROWS_READ.set(ROWS_READ.get() + 1);
     let mut locals = Locals::start(rows, c);
     for (index, saved) in rows.iter().take(row.saturating_sub(1)).enumerate() {
         let parsed = parse_row(saved, index + 1, c, &locals).ok();
@@ -283,6 +285,11 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
     }
     locals
 }
+
+// Gangene [`locals_before`] tolket radene over, så en test kan se at det som bare trenger
+// figurnavnene ([`figure_context`]), ikke tolker radene (ytelse.md, post 4).
+#[cfg(test)]
+thread_local!(pub(crate) static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
 /// Viser en rad objektet `name`? Da er det objektet, ikke teksten, som gjelder for alt som
 /// bygger på navnet.

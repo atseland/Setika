@@ -3,13 +3,13 @@
 //! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
 
 pub(crate) mod above;
-mod compute;
+pub(crate) mod compute;
 mod curve_points;
 mod figure_answer;
 mod figure_notes;
 mod give_rows;
 mod groups;
-mod locals;
+pub(crate) mod locals;
 mod measure;
 mod memo;
 mod object_rows;

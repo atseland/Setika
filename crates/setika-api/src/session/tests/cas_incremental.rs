@@ -253,3 +253,60 @@ fn a_second_row_reading_a_number_above_walks_no_rows() {
     assert_eq!(FULL_WALKS.get(), 0);
     assert_eq!(answers(&s)[3..], ["p(x) = 4*x^2", "q(x) = 4*x^2 + 3"]);
 }
+
+/// Kurvepunktene og radgliderne trenger bare figurnavnene, ikke det radene over definerer. Før
+/// tolket de alle radene over for hver rad, så grensene til gliderne gikk i annen potens med
+/// antallet rader (ytelse.md, post 4).
+#[test]
+fn curve_points_and_row_sliders_read_no_rows_for_the_figure_names() {
+    use crate::cas::rows::locals::ROWS_READ;
+    use crate::cas::rows::{drop_unused_sliders, slider_ranges, use_values_text};
+    let mut s = session(&["a := 3", "r(t) := (t, t^2)", "Punkt(r)", "h(x) := k x^2"]);
+    assert!(matches!(s.cas_show_with(4, true, Sliders::Create), CasResult::Ok { .. }));
+    let mut rows = document::rows(&s.surface.construction);
+    let c = &mut s.surface.construction;
+    ROWS_READ.set(0);
+    assert_eq!(slider_ranges(&rows, c).len(), 1);
+    assert!(use_values_text(c, &rows, 4).is_ok());
+    drop_unused_sliders(c, &mut rows, 3).unwrap();
+    drop_unused_sliders(c, &mut rows, 4).unwrap();
+    assert_eq!(ROWS_READ.get(), 0);
+}
+
+/// `$n` slår opp svaret på rad `n`. Før kopierte hver rad alle svarene over seg for å sette det
+/// inn (ytelse.md, post 1).
+#[test]
+fn a_reference_looks_up_only_the_row_it_names() {
+    use crate::cas::rows::compute::ANSWERS_READ;
+    let texts: Vec<String> = (1..=30).map(|i| format!("{i} + 1")).collect();
+    let mut s = session(&texts.iter().map(String::as_str).collect::<Vec<_>>());
+    ANSWERS_READ.set(0);
+    add(&mut s, "$3 * 2");
+    s.cas_rows();
+    // Én gang for å se at svaret finnes, én gang for å sette det inn.
+    assert_eq!(ANSWERS_READ.get(), 2);
+    assert_eq!(answers(&s).last().unwrap(), "8");
+}
+
+/// Prøven på om en rad som ikke vises, mangler navn, holder ikke regnearket i takt. Før tolket
+/// den alle formlene i regnearket for hver ny rad (ytelse.md, post 5).
+#[test]
+fn trying_out_a_row_does_not_settle_the_sheet() {
+    use crate::cas::rows::undefined_in;
+    use setika_geo::spreadsheet::CellRef;
+    let mut s = session(&["a := 2", "g(x) := a x"]);
+    assert!(matches!(s.cas_show_with(2, false, Sliders::Reject), CasResult::Ok { .. }));
+    s.surface
+        .construction
+        .edit_sheet(|sheet, env| {
+            sheet.set("A1".parse::<CellRef>().unwrap(), "=a*10", env);
+            Ok(())
+        })
+        .unwrap();
+    let rows = document::rows(&s.surface.construction);
+    let mut copy = s.surface.construction.clone();
+    assert!(rows[1].object(&copy).is_none());
+    let before = setika_geo::sheet_settled();
+    assert!(undefined_in(&mut copy, &rows, 2, None).is_empty());
+    assert_eq!(setika_geo::sheet_settled(), before);
+}
