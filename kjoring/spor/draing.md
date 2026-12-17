@@ -129,10 +129,16 @@ hel runde (endring + `ui_snapshot` + tegneliste) rundt ett skjermbilde, 16–33 
 ### Kontroller
 - På ced446c7 + E116: clippy ren, nextest setika-api 1441, doc-tester ok, `cargo check --workspace
   --all-targets` ok, e2e:files 25 filer 341 ok / 0 feil, unit 143, smoke 11.
-- Etter tilbakeføringen (74da63a8): se «Neste handling».
+- Etter tilbakeføringen (74da63a8): clippy ren, nextest setika-api 1438, doc-tester og kontrakt ok,
+  e2e:files 20 filer 279 ok / 0 feil.
+- Etter fletting av main 7f0b4064 (grader, uten konflikter): clippy ren, nextest setika-api 1451,
+  `cargo check --workspace --all-targets` ok, e2e:files 9 filer (a11y, cas*, list-changes,
+  pupil-ux, vis-alt, ytelse, graph-search) 111 ok, unit 139.
+- `e2e:app` ikke kjørt (G3 via PL). Filer som berører CAS-radene: `gjennomgang`, `oppgaver`,
+  `smoke`, `en-kopi`.
 
 ## Pågår
-- Rapport til PL.
+- Ingenting. Venter på PL.
 
 ## Forkastet
 - Trinnvis tegneliste (del 2): ingen synlig gevinst i `e2e:ytelse`, og p95 ett bilde verre i små
