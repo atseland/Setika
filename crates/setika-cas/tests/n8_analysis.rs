@@ -160,6 +160,34 @@ fn arithmetic_geometric_series() {
     assert_eq!(shown("Sum(n^2 / 3^n; n, 2, inf)"), "7/6");
 }
 
+/// E63 (4): en endelig sum av polynom ganger `rⁿ` med symbolsk øvre grense har lukket form, og den
+/// stemmer med summen av leddene for hver grense.
+#[test]
+fn finite_arithmetic_geometric_sums_have_a_closed_form() {
+    assert_eq!(shown("Sum(n/2^n; n, 1, N)"), "-(N*(1/2)^N + 2*(1/2)^N - 2)");
+    assert_eq!(shown("Sum(n*2^n; n, 3, N)"), "2*(N*2^N - 2^N - 4)");
+    for term in ["n/2^n", "n^2*3^n", "(n + 1)*2^(-n)", "n^3*(-2)^n", "n*r^n"] {
+        let general = parse(&format!("Sum({term}; n, 1, N)")).unwrap();
+        let Expr::Call { name, args } = &general else { unreachable!() };
+        let closed =
+            eval_command(name, args, Mode::Exact).unwrap_or_else(|e| panic!("{term}: {e:?}"));
+        for top in 0..=6 {
+            let at = setika_cas::substitute(&closed, "N", &Expr::int(top)).unwrap();
+            let at = setika_cas::substitute(&at, "r", &Expr::int(5)).unwrap();
+            let summed = format!("Sum({term}; n, 1, {top})").replace('r', "5");
+            let summed = parse(&summed).unwrap();
+            let Expr::Call { name, args } = &summed else { unreachable!() };
+            let summed = eval_command(name, args, Mode::Exact).unwrap();
+            assert!(
+                setika_cas::same_value(&at, &summed),
+                "{term}, N = {top}: {} ≠ {}",
+                to_text(&at),
+                to_text(&summed)
+            );
+        }
+    }
+}
+
 #[test]
 fn series_without_a_closed_form_or_that_diverge_give_codes() {
     assert_eq!(run("Sum(1/n; n, 1, inf)").0, "cas.seriesDiverges");

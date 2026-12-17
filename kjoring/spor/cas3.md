@@ -50,10 +50,15 @@ E58 (6), E40 (9).
   er galt for b = 0). Test: `space_shapes::a_parameter_line_with_an_unknown_is_used_below`. Valg: raden viser
   `l = Linje((1, 0, 0), [1, a, 0])`, ikke parameterformen (den finnes bare for objekter, `names.rs::with_parameter`).
 
+- E63 (4): `series.rs::closed` regner endelige Σ kᵈ·rᵏ med `finite_arithmetic_geometric` (G₀ = (1 − r·T)/(1 − r),
+  G_{d+1} = r·∂G/∂r + m·T·∂G/∂T med T = rᵐ som eget symbol), så `Sum(n/2^n; n, 1, N)` gir
+  `-(N*(1/2)^N + 2*(1/2)^N - 2)`. Symbolsk r gir vilkåret `r ≠ 1`. Test:
+  `n8_analysis::finite_arithmetic_geometric_sums_have_a_closed_form` (sammenligner med summen av leddene, N = 0..6).
+
 ## Pågår
-- E63 (4).
+- E58 (6).
 
 ## Forkastet
 
 ## Neste handling
-- E63 (4), E58 (6), E40 (9).
+- E58 (6), E40 (9).
