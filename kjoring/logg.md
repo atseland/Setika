@@ -503,3 +503,15 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 ## 2026-12-17 12:41 Stedfortrederen: draing og verktøyet skriver alltid med enhet (R4)
 - Stedfortrederens avgjørelse: draing og verktøyet skriver alltid vinkelen med eksplisitt enhet. Det er radianenheten i radianmodus hvis parseren har en, ellers `°` i begge moduser. Ingen ny enhet innføres.
 - Det tas i grader-rettingsrunden som R4 og skal stå i `en-flate.md` som stedfortrederens forslag.
+
+## 2026-12-17 12:59 PL: kontroll av grader og fletting (7104e897)
+- Rettingsrunden R1–R4 er i 4319eb25. Hvert funn har en test som feilet på c09d2aa2.
+- Sporet godkjenner i ettertid endringen i `start.rs` (ca. 15 linjer, `same_call` med `°`). Draing har ikke rørt fila.
+- Kontrollen (andre modellfamilie, statisk) svarte ja: grenen er verre enn main.
+  - F1 (P1, vanlig bruk): en rad uten navn (`PunktPå(c, 30)`) blir ikke lest på nytt ved modusbytte. På main var den feil før byttet og riktig etter det. Grenen snudde det.
+  - F2 (P2): lange gradtall i Egenskaper i radianmodus.
+- PL rettet F1 (d71daeb2). `follow_angle_unit` lar en rad uten navn stå for punktene uten radnavn som har nøyaktig den definisjonen raden gir nå. Bare `PunktPå` og `PunktIAvstand` tolkes.
+  - Testene `point_on_angle::a_switch_of_angle_unit_rereads_a_row_without_a_name` (geo) og `a_row_without_a_name_follows_a_switch` (api) feilet uten rettingen.
+- F2 er ikke et galt svar: verdien er riktig, men skrevet lang. PL valgte å føre den i gjenstar som E118, fordi fristen er nær.
+- Etter flettingen på main: contract uten diff, nextest workspace 2754 ok.
+- E114 og E115 er fjernet fra gjenstar. E117 (dratt `PunktIAvstand`, fantes på main) og E118 er ført.
