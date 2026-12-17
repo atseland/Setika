@@ -49,6 +49,11 @@ pub(crate) fn pow(base: Node, exp: Node) -> Node {
             None => raw_pow(base, exp),
         };
     }
+    if base == Node::Const(Cn::E)
+        && let Some(v) = euler(&exp)
+    {
+        return v;
+    }
     match &exp {
         Node::Num(x) if x.is_integer() => pow_integer(base, x.clone()),
         Node::Num(x) => pow_fraction(base, x.clone()),
@@ -238,4 +243,24 @@ pub(super) fn pow_symbolic(base: Node, exp: Node) -> Node {
         Node::Pow(b, c) if is_positive(&b) => pow(*b, mul(vec![*c, exp])),
         other => raw_pow(other, exp),
     }
+}
+
+/// `e^(qπi)` for et rasjonalt `q` der cosinus og sinus har eksakte verdier: `cos(qπ) + i·sin(qπ)`
+/// (`e^(iπ) = -1`, E33). `None` ellers, så potensen står som før.
+fn euler(exp: &Node) -> Option<Node> {
+    let (c, rest) = split_coeff(exp);
+    let Node::Mul(factors) = &rest else { return None };
+    let ([a, b], true) = (factors.as_slice(), !c.is_zero()) else { return None };
+    let pi_i = matches!(
+        (a, b),
+        (Node::Const(Cn::Pi), Node::Const(Cn::I)) | (Node::Const(Cn::I), Node::Const(Cn::Pi))
+    );
+    if !pi_i {
+        return None;
+    }
+    let angle = mul(vec![num(c), Node::Const(Cn::Pi)]);
+    let cos = func1("cos", angle.clone());
+    let sin = func1("sin", angle);
+    let exact = |v: &Node| !v.any(&|x| matches!(x, Node::Func(..)));
+    (exact(&cos) && exact(&sin)).then(|| add(vec![cos, mul(vec![Node::Const(Cn::I), sin])]))
 }

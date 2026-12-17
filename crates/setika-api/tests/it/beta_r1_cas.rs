@@ -124,3 +124,13 @@ fn an_inverse_of_its_own_function_gives_the_principal_angle() {
     assert_eq!(radians("atan(tan(3))"), ["equals 3 - π"]);
     assert_eq!(radians("atan(tan(π/2))"), ["ERR cas.undefined"]);
 }
+
+/// E33 (L2-C-7): `e^(qπi)` med eksakte vinkelverdier regnes ut med Eulers formel.
+#[test]
+fn euler_gives_exact_values() {
+    let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
+    assert_eq!(radians("e^(iπ)"), ["equals -1"]);
+    assert_eq!(radians("e^(iπ/2)"), ["equals i"]);
+    assert_eq!(radians("e^(2πi)"), ["equals 1"]);
+    assert_eq!(radians("e^(i x)"), ["equals e^(i*x)"]);
+}
