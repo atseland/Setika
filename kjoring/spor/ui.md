@@ -46,6 +46,31 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   Fil-menyen tilbyr «Bekreft at filen ble lagret» så lenge nedlastingen er ubekreftet, fordi beskjeden kan avløses av
   en annen (testet i `web.test.mjs`, 43/43).
 - InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
+- main (9053d75c, med `fil`) er flettet inn i 4d615f52, uten konflikt.
+- E74 (a1bc8117, 066ddbe3): MathLive legger fokus i tastemottakeren i skyggetreet (`.ML__keyboard-sink`). Rollen
+  `combobox`, `aria-expanded`, `aria-invalid` og beskrivelsen står nå der, ikke på `<math-field>` (som får `group` fra
+  MathLive). ID-er når ikke inn i skyggetreet, så `aria-describedby`/`activedescendant`/`controls` settes som elementer
+  (ARIA-refleksjon), via `ariaField`/`setAriaRef` i `ui/src/cas/field.ts`. MathLive lager tastemottakeren på nytt når
+  feltet settes inn igjen, så tilstandene settes også ved fokus (`describe` i `MathField.tsx`). (2): VoiceOver i
+  WKWebView leser ikke `aria-activedescendant` på tastemottakeren, heller ikke statusflaten i fullføringslisten (målt,
+  tre kjøringer); valgt forslag i mattefeltet sies derfor i den felles kunngjøringsflaten (`announce`). (4): glidertilbudet,
+  topp-/bunnpunkt, søkemerknadene og «ingen graf»/«for tung» leses med raden (`rowHints` i `cas/rowSpeech.ts`, enhetstest).
+  Tester: `autocomplete.test.mjs` (ARIA på tastemottakeren, 11/11), `unit/row-speech.test.ts`, og VoiceOver-testene for
+  (1), (2) og (4): `pnpm -C ui a11y:voiceover` 11/11 (logg `.git/testkjor/…/0481d96b7cb0`). Testene for (1) og (2) er
+  kjørt uten rettingen og feilet.
+- E67 (066ddbe3, 0345b1cb): feltnavntesten prøver ny blur og fokus inntil tre ganger og skriver ut det som ble sagt;
+  `isVoiceOver` kaster når `ps` feiler på annen måte enn «finnes ikke», og `rydd.mjs` melder det. De to andre
+  kanttilfellene (to VoiceOver-prosesser, død mellom `open -a` og notert PID) er ikke rørt.
+- E36 (4) (62e41680): filvelgeren i webappen åpnes før motorkøen. `runSave` kaller `pickBeforeQueue` før
+  `settleEdits`/`flushView`, og `raw` gir velgeren til `webCall` (`webPickNow` i `web/engine.ts`); lesekommandoene
+  (`FILE_READS`) får det samme i `raw`. Test i `web.test.mjs` holder workeren opptatt og sjekker at velgeren kommer
+  før motoren svarer; feilet uten rettingen. e2e:web web 49/49, web-lagring 25/25.
+- E60, nytt navn under `input()` (d9957348): `PythonProgram::id` (`ProgramId` i `setika-doc/src/python.rs`, lagres
+  aldri, lik ved sammenligning) følger programmet ved omdøping. Panelet henter id-en når kjøringen starter
+  (`programAt`), `python_set_run` lagrer der programmet står nå og svarer med bokstaven (`PythonRunSaved`), og panelet
+  følger programmet. Borte program gir den nye feilkoden `python.programGone`. Rust-test
+  `python_subtasks::a_run_finished_after_a_rename_is_stored_under_the_new_name`; e2e `python-deloppgave.test.mjs` 17/17
+  (testen for den gamle oppførselen er skrevet om).
 
 ## Pågår
 
@@ -63,14 +88,6 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - PL har godtatt filene utenfor eierlista (2026-12-17): `panels/stats.rs`, `rpc.rs`, `Host::recover` i `storage/host.rs`, testene for
   formatet i `files.rs`, `file_compat.rs`, `probability_posts.rs` og `setika-doc/tests/format.rs` (3.12, «nyere» er nå
   3.13), og `docs/ARCHITECTURE.md`. `fil` må vite om 3.12-bumpen. `generated/dto.ts` er skrevet med `UPDATE_TS`.
-- E36 (4) er ikke gjort: velgeren startes i `saveToFile` i `web/engine.ts`, etter køen (`posts` i `raw`). En retting
-  må la `transport.ts` starte `pickSaveFile` før køen og gi håndtaket til `engine.ts`, og den venter til `fil` er flettet
-  (PL 2026-12-17: da overtar jeg `web/engine.ts`).
-- E60, nytt navn under `input()`, er ikke gjort. `PythonPanel.tsx` (`components/python/`) sjekker og lagrer
-  under bokstaven kjøringen startet på. Forslag: programmet får en id i økten som følger med ved omdøping
-  (`apply_rename`), panelet tar den med når kjøringen starter, og `python_set_run` finner programmet ut fra den.
-  PL har godkjent forslaget; det venter til `fil` er flettet, og da overtar jeg `components/python/`.
-- Flett inn main etter `fil` før ferdigmelding.
 - E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
   (én logg per panel). Testen ligger i `autocomplete.test.mjs`. Bare prøvd med deloppgavemerker.
 
