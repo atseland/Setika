@@ -68,27 +68,88 @@ describe("verktøyene i CAS-flaten", () => {
     await help.waitFor({ state: "detached" });
   });
 
-  it("med plass har Derivert og Integral egne knapper; Grense står i Algebra, trangt i Analyse", async () => {
+  /** Åpne menyen til gruppen `name` med pila ved siden av knappen. */
+  const openMenu = async (name) => {
+    await button(`Flere varianter for ${name}`).click();
+    const menu = t.page.getByRole("menu", { name, exact: true });
+    await menu.waitFor();
+    return menu;
+  };
+  const menuItems = async (menu) =>
+    (await menu.locator(".menu-label").allInnerTexts()).map((s) => s.trim());
+
+  it("Algebra, Løs og Kalkulus er delte knapper; Kalkulus har Grense, Derivert og Integral (T14, T22)", async () => {
+    // Algebra uten Eksakt, Numerisk og analyse (T11, T14).
+    let menu = await openMenu("Algebra");
+    assert.deepEqual(await menuItems(menu), [
+      "Behold ✓",
+      "Forenkle",
+      "Faktoriser",
+      "Utvid",
+      "Bytt",
+    ]);
+    // Et nytt klikk på pila lukker menyen (T16).
+    await button("Flere varianter for Algebra").click();
+    await menu.waitFor({ state: "detached" });
+    menu = await openMenu("Kalkulus");
+    assert.deepEqual(await menuItems(menu), ["Grense …", "Derivert", "Integral"]);
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    assert.equal(await button("Analyse").count(), 0);
+    assert.equal(await button("Derivert").count(), 0);
+
+    // Valget i menyen blir knappens verktøy: neste klikk på Kalkulus gjør det samme.
     await t.casField(1).fill("x^3");
-    await button("Derivert").click();
+    await (await openMenu("Kalkulus"))
+      .getByRole("menuitem", { name: "Derivert", exact: true })
+      .click();
     await t.until(async () => (await t.casRows())[0]?.mode === "derivative", "derivert");
     assert.match((await t.casRows())[0].result[0].value.text, /^3 ?\*? ?x\^2$/);
-    assert.equal(await button("Analyse").count(), 0, "ingen Analyse-meny med plass");
-    await button("Algebra").click();
-    await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).waitFor();
-    await t.page.keyboard.press("Escape");
-
-    await t.page.setViewportSize({ width: 900, height: 900 });
-    await button("Analyse").waitFor();
-    assert.equal(
-      await button("Derivert").count(),
-      0,
-      "Derivert ligger i Analyse når det er trangt",
+    assert.equal(await button("Kalkulus").getAttribute("title"), "Derivert");
+    await (await openMenu("Kalkulus"))
+      .getByRole("menuitem", { name: "Integral", exact: true })
+      .click();
+    assert.equal(await button("Kalkulus").getAttribute("title"), "Integral");
+    // Knappen viser ikonet til verktøyet den velger, det samme som i menyen.
+    const mark = (el) =>
+      el
+        .locator("svg.ik")
+        .first()
+        .evaluate((svg) => svg.innerHTML);
+    const menuMark = await mark(
+      (await openMenu("Kalkulus")).getByRole("menuitem", { name: "Integral", exact: true }),
     );
-    await button("Analyse").click();
-    for (const name of ["Derivert", "Integral", "Grense …"])
-      await t.page.getByRole("menuitem", { name, exact: true }).waitFor();
     await t.page.keyboard.press("Escape");
+    assert.equal(await mark(button("Kalkulus")), menuMark);
+    assert.notEqual(await mark(button("Kalkulus")), await mark(button("Punkt")));
+    assert.notEqual(await mark(button("Løs")), await mark(button("Algebra")));
+    await t.casField(2).fill("2x");
+    await button("Kalkulus").click();
+    await t.until(async () => (await t.casRows())[1]?.mode === "integral", "integral");
+
+    // Det samme i kompakt form.
+    await t.page.setViewportSize({ width: 900, height: 900 });
+    await button("Konstruer").waitFor();
+    menu = await openMenu("Kalkulus");
+    assert.deepEqual(await menuItems(menu), ["Grense …", "Derivert", "Integral"]);
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("et nytt klikk på pila lukker menyen, også for geometrigruppene (T16)", async () => {
+    for (const name of ["Graf", "Figur", "Linje"]) {
+      const menu = await openMenu(name);
+      await button(`Flere varianter for ${name}`).click();
+      await menu.waitFor({ state: "detached" });
+      assert.equal(
+        await button(`Flere varianter for ${name}`).getAttribute("aria-expanded"),
+        "false",
+        name,
+      );
+    }
+    // Figur-menyen: valget blir knappens verktøy og vises som aktivt.
+    await (await openMenu("Figur")).getByRole("menuitemradio", { name: "Ellipse" }).click();
+    await chosen("Figur");
+    assert.match(await button("Figur").getAttribute("title"), /^Ellipse/);
   });
 
   it("verktøylinja står på én rad i alle bredder og språk, også med «Grader»", async () => {
@@ -120,8 +181,7 @@ describe("verktøyene i CAS-flaten", () => {
     await t.app("2D");
     await t.page.setViewportSize({ width: 1093, height: 614 });
     await button("Punkt").waitFor();
-    await button("Analyse").waitFor();
-    assert.equal(await button("Derivert").count(), 0);
+    await button("Kalkulus").waitFor();
   });
 
   it("verktøylinja velger samme form for samme bredde, uansett vei dit, og går tilbake når innholdet blir smalere (E96)", async () => {
@@ -272,6 +332,33 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casConstruct("Glider", [-3, -3]), 4, "raden fra glideren");
   });
 
+  // T15: menyen står i verktøylinja i DOM-en. Graf-menyen fikk linjas skillestrek-regel for
+  // `[data-family="graph"]` (position: relative), så den la seg i linja, gjorde linja høyere og
+  // ble kuttet av panelene under.
+  it("T15: Graf-menyen flyter over arbeidsflaten og endrer ikke verktøylinja", async () => {
+    const line = t.page.locator(".verktoyhode.felles");
+    const height = () => line.evaluate((b) => b.getBoundingClientRect().height);
+    const before = await height();
+    await button("Flere varianter for Graf").click();
+    const menu = t.page.getByRole("menu", { name: "Graf" });
+    await menu.waitFor();
+    assert.equal(await height(), before, "linja er like høy med menyen åpen");
+    // Hvert valg er det øverste elementet der det står, ikke dekket av CAS-panelet.
+    const covered = await menu.evaluate((m) =>
+      [...m.querySelectorAll("button")]
+        .filter((b) => {
+          const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !hit || !b.contains(hit);
+        })
+        .map((b) => b.textContent),
+    );
+    assert.deepEqual(covered, []);
+    assert.equal(await menu.evaluate((m) => getComputedStyle(m).position), "fixed");
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+  });
+
   it("klikk på gruppeknapp velger uten meny; pilen åpner variantmenyen og husker valget", async () => {
     // Klikk på selve gruppeknappen «Linje» velger standardvarianten uten å åpne meny.
     await button("Linje").click();
@@ -335,7 +422,7 @@ describe("verktøyene i CAS-flaten", () => {
       assert.equal((await t.casRows())[row - 1].result[0].value.text, answer);
     };
     await solve("x^2 = 4", "x = -2 ∨ x = 2");
-    await button("Algebra").click();
+    await button("Flere varianter for Algebra").click();
     await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
     await solve("x^2 = 9", "x = -3 ∨ x = 3");
     await button("Punkt").click();
@@ -345,13 +432,13 @@ describe("verktøyene i CAS-flaten", () => {
 
   it("Forenkle regner ut det skrevne, og «Grense …» fyller inn kommandomalen", async () => {
     await t.casField(1).fill("(x^2 - 1)/(x - 1)");
-    await button("Algebra").click();
+    await button("Flere varianter for Algebra").click();
     await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
     await t.until(async () => (await t.casRows())[0]?.mode === "simplify", "forenklet");
     assert.equal((await t.casRows())[0].result[0].value.text, "x + 1");
 
     await t.casField(2).fill("sin(x)/x");
-    await button("Algebra").click();
+    await button("Flere varianter for Kalkulus").click();
     await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
     await t.until(
       async () => (await t.casField(2).inputValue()).startsWith("Grense("),
@@ -366,7 +453,7 @@ describe("verktøyene i CAS-flaten", () => {
   it("en rad redigert uten Enter gir det nye uttrykket til «Grense …» og Forenkle", async () => {
     const limit = async (answer) => {
       const row = (await t.casRows()).length + 1;
-      await button("Algebra").click();
+      await button("Flere varianter for Kalkulus").click();
       await t.page.getByRole("menuitem", { name: "Grense …", exact: true }).click();
       await t.until(
         async () => (await t.casField(row).inputValue()).startsWith("Grense("),
@@ -387,7 +474,7 @@ describe("verktøyene i CAS-flaten", () => {
     await limit("4");
 
     await t.casField(1).fill("(x^2 - 9)/(x - 3)");
-    await button("Algebra").click();
+    await button("Flere varianter for Algebra").click();
     await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
     await t.until(async () => (await t.casRows())[0]?.mode === "simplify", "forenklet");
     // Raden eier `f`, så svaret står med navnet.
@@ -437,6 +524,64 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casField(2).inputValue(), "1 +", "utkastet står der fortsatt");
   });
 
+  // «Flere» under en CAS-rad prøves ikke: menyen er høyere enn plassen under raden og legger seg
+  // over knappen, så knappen kan ikke klikkes igjen.
+  it("et nytt klikk på ☰ og på «Kamera» i 3D lukker menyen (T16)", async () => {
+    const twice = async (opener, name) => {
+      await opener.click();
+      const menu = t.page.getByRole("menu", { name, exact: true });
+      await menu.waitFor();
+      await opener.click();
+      await menu.waitFor({ state: "detached" });
+      assert.equal(await opener.getAttribute("aria-expanded"), "false", name);
+    };
+    await twice(t.page.getByRole("button", { name: "Meny", exact: true }), "Arkiv");
+    await t.app("3D");
+    await twice(button("Kamera"), "Kameravinkler");
+  });
+
+  it("Verditabell, Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
+    await t.casTypeAll("f(x):=x^2");
+    const title = (text) =>
+      t.page.locator("#panel-cas .panelhode h2", { hasText: new RegExp(`^${text}$`) });
+    const graph = await button("Graf").getAttribute("title");
+    for (const name of ["Verditabell", "Regresjon", "Steg for steg"]) {
+      const toggle = bar().getByRole("button", { name, exact: true });
+      for (let round = 0; round < 2; round++) {
+        await toggle.click();
+        await title(name).waitFor();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "true", `${name} vises`);
+        await toggle.click();
+        await title(name).waitFor({ state: "detached" });
+        await t.page.locator(".cas-panel").waitFor();
+        assert.equal(await toggle.getAttribute("aria-pressed"), "false", `${name} er skjult`);
+      }
+    }
+    // Panelknappene i halen gjør ikke Graf-knappen til en panelknapp.
+    assert.equal(await button("Graf").getAttribute("title"), graph);
+  });
+
+  it("ikonknappene i linja har tips ved tastaturfokus og hover (T17)", async () => {
+    const tip = t.page.locator(".tips");
+    // Piltastene flytter fokus fra «Alle verktøy» til halen, som et tastaturtrykk.
+    await button("Alle verktøy").focus();
+    await t.page.keyboard.press("ArrowRight");
+    const focused = await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    await tip.filter({ hasText: focused }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
+    await button("Flere varianter for Linje").hover();
+    await tip.filter({ hasText: "Flere varianter for Linje" }).waitFor();
+    // Tipset står under knappen, ikke kuttet av linja.
+    const [arrow, box] = await Promise.all([
+      button("Flere varianter for Linje").boundingBox(),
+      tip.boundingBox(),
+    ]);
+    assert.ok(box.y >= arrow.y + arrow.height, JSON.stringify({ arrow, box }));
+    await t.page.mouse.move(0, 600);
+    await tip.waitFor({ state: "hidden" });
+  });
+
   it("velger første funksjon i grafen og andre i CAS", async () => {
     await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
     await t.casField(3).fill("4 +");
@@ -464,7 +609,9 @@ describe("verktøyene i CAS-flaten", () => {
 
   it("velger analyse før grafen og lager en navngitt derivert", async () => {
     await t.casTypeAll("f(x):=x^2-4");
-    await button("Derivert").click();
+    await (await openMenu("Kalkulus"))
+      .getByRole("menuitem", { name: "Derivert", exact: true })
+      .click();
     await t.click(1, -3);
     await t.until(async () => (await t.casRows())[1]?.defines === "f'", "derivert");
   });

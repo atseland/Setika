@@ -1,0 +1,74 @@
+// Verktøytips for knapper som bare er ikon (T17). Knappen får `data-tips` med teksten (og
+// `aria-label` med det samme for skjermleseren). Tipset vises under knappen etter en kort pause ved
+// hover, og med en gang ved tastaturfokus. Det står i `body` med fast plass, så en flate med
+// `overflow: hidden` (verktøylinja) ikke kutter det. Native `title` viser seg ikke ved fokus, og
+// ikke alltid i appens webvisning.
+
+const DELAY = 500;
+
+/** Vis tips for `[data-tips]` inne i `root`. Returverdien fjerner tipset og lytterne. */
+export function watchTips(root: HTMLElement): () => void {
+  const tip = document.createElement("div");
+  tip.className = "tips";
+  tip.setAttribute("aria-hidden", "true");
+  tip.hidden = true;
+  document.body.append(tip);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let shown: HTMLElement | undefined;
+
+  const hide = () => {
+    clearTimeout(timer);
+    shown = undefined;
+    tip.hidden = true;
+  };
+  const place = (el: HTMLElement) => {
+    // Med større skrift er siden forstørret, og da regnes målene om til sidens egne piksler.
+    const zoom = Number(document.documentElement.style.zoom) || 1;
+    const box = el.getBoundingClientRect();
+    tip.textContent = el.dataset.tips ?? "";
+    tip.hidden = false;
+    const width = window.innerWidth / zoom;
+    const left = (box.left + box.width / 2) / zoom - tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(4, Math.min(left, width - tip.offsetWidth - 4))}px`;
+    tip.style.top = `${box.bottom / zoom + 6}px`;
+  };
+  const show = (el: HTMLElement, delay: number) => {
+    if (shown === el) return;
+    hide();
+    shown = el;
+    timer = setTimeout(() => {
+      if (shown === el && el.isConnected && el.dataset.tips) place(el);
+    }, delay);
+  };
+  const target = (event: Event) => {
+    const el = (event.target as Element).closest<HTMLElement>("[data-tips]");
+    return el && root.contains(el) ? el : undefined;
+  };
+  const over = (event: Event) => {
+    const el = target(event);
+    if (el) show(el, DELAY);
+    else hide();
+  };
+  const focus = (event: Event) => {
+    const el = target(event);
+    if (el?.matches(":focus-visible")) show(el, 0);
+    else hide();
+  };
+  const escape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") hide();
+  };
+  const listeners: [string, EventListener][] = [
+    ["pointerover", over],
+    ["pointerleave", hide],
+    ["pointerdown", hide],
+    ["focusin", focus],
+    ["focusout", hide],
+    ["keydown", escape as EventListener],
+  ];
+  for (const [type, fn] of listeners) root.addEventListener(type, fn);
+  return () => {
+    hide();
+    for (const [type, fn] of listeners) root.removeEventListener(type, fn);
+    tip.remove();
+  };
+}

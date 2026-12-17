@@ -160,41 +160,45 @@ const HEADED: PanelId[] = ["cas", "sheet"];
 /** SpaceView legger visningsmenyen i den felles verktøylinjen. */
 const OWN_HEADER: PanelId[] = ["graphics3d"];
 
+/** Verditabell, Regresjon og Steg for steg i verktøylinja: knappen viser og skjuler panelet (T19). */
+function DrillButton(props: { id: "table" | "regression" | "protocol"; class?: string }) {
+  const open = () => drill() === props.id;
+  return (
+    <button
+      type="button"
+      class={["ikonknapp", props.class]}
+      aria-pressed={ariaBool(open())}
+      aria-label={t(`panel.${props.id}`)}
+      data-tips={t(`panel.${props.id}`)}
+      onClick={() => {
+        if (!open()) selectTool(operationId(props.id));
+        // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
+        else if (props.id === "regression") void closeRegression();
+        else setDrill(undefined);
+      }}
+    >
+      <Glyph d={ICON[props.id]} />
+    </button>
+  );
+}
+
 function SharedActions() {
   return (
     <>
       <AngleBadge />
       <Show when={app() === "cas"}>
         <For each={["table", "regression"] as const}>
-          {(id) => (
-            <button
-              type="button"
-              class="ikonknapp ekstra-handling"
-              aria-label={t(`panel.${id}`)}
-              title={t(`panel.${id}`)}
-              onClick={() => selectTool(operationId(id))}
-            >
-              <Glyph d={ICON[id]} />
-            </button>
-          )}
+          {(id) => <DrillButton id={id} class="ekstra-handling" />}
         </For>
       </Show>
-      <button
-        type="button"
-        class="ikonknapp"
-        aria-label={t("panel.protocol")}
-        title={t("panel.protocol")}
-        onClick={() => selectTool(operationId("protocol"))}
-      >
-        <Glyph d={ICON.protocol} />
-      </button>
+      <DrillButton id="protocol" />
       <Show when={graphicsHideable()}>
         <button
           type="button"
           class="ikonknapp"
           aria-pressed={ariaBool(graphicsShown())}
           aria-label={t("panel.showGraphics")}
-          title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
+          data-tips={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
           onClick={toggleGraphics}
         >
           <Glyph d={ICON.graphics} />

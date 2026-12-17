@@ -13,12 +13,40 @@ export interface Dismiss {
   onEscape: (event: KeyboardEvent) => void;
   /** Lytt i fangstfasen, så appens egne tastesnarveier ikke tar Escape først. */
   escapeCapture?: boolean;
+  /**
+   * Knappen som åpnet flaten. Et klikk på den lukker flaten, og klikket når ikke knappen, så den
+   * ikke åpner flaten igjen (T16: knappen veksler). Bare for flater som ikke regner knappen som inne.
+   */
+  opener?: HTMLElement;
+}
+
+/** Klikket som følger `pointerdown` på `button` tas bort, så knappen ikke gjør noe av det. */
+function swallowClick(button: HTMLElement, start: Event) {
+  const stop = () => {
+    window.removeEventListener("click", swallow, true);
+    window.removeEventListener("pointerdown", stale, true);
+  };
+  const swallow = (event: Event) => {
+    stop();
+    if (!button.contains(event.target as Node)) return;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+  // Ble trykket dratt bort fra knappen, kommer det ikke noe klikk; neste trykk rydder opp.
+  const stale = (event: Event) => {
+    if (event !== start) stop();
+  };
+  window.addEventListener("click", swallow, true);
+  window.addEventListener("pointerdown", stale, true);
 }
 
 /** Lytt etter klikk utenfor og Escape på dokumentet. Returverdien fjerner lytterne. */
 export function watchDismiss(dismiss: Dismiss): () => void {
   const outside = (event: Event) => {
-    if (!dismiss.inside(event.target as Node)) dismiss.onOutside();
+    const target = event.target as Node;
+    if (dismiss.inside(target)) return;
+    if (dismiss.opener?.contains(target)) swallowClick(dismiss.opener, event);
+    dismiss.onOutside();
   };
   const capture = dismiss.escapeCapture ?? false;
   document.addEventListener("pointerdown", outside, true);

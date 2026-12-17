@@ -95,7 +95,7 @@ export const [answersOpen, setAnswersOpen] = remembered("answers.open", false, o
 /** Verktøyene som er brukt sist, det nyeste først («Sist brukt» i «Alle verktøy»). */
 export const [recentTools, setRecentTools] = remembered<string[]>("tools.recent", [], texts);
 
-/** Varianten som sist ble valgt for hvert kjerneverktøy med flere varianter. */
+/** Verktøyene som er valgt, det nyeste sist: én per geometrigruppe, til gruppeknappene. */
 export const [chosenVariants, setChosenVariants] = remembered<string[]>(
   "tools.variants",
   [],

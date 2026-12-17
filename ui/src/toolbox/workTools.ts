@@ -45,15 +45,21 @@ export const operationOf = (id: string) => operations.find((op) => operationId(o
 export const operationIcon = (id: Operation) =>
   (
     ({
-      roots: "graph",
-      extrema: "graph",
+      solve: "solve",
+      keep: "keep",
+      simplify: "simplify",
+      factor: "factor",
+      expand: "expand",
+      substitute: "substitute",
+      roots: "roots",
+      extrema: "extrema",
       intersections: "intersect",
       table: "table",
       regression: "line",
       protocol: "cas",
       derivative: "analysis",
       integral: "integral",
-      limit: "analysis",
+      limit: "limit",
     }) as Partial<Record<Operation, string>>
   )[id] ?? "algebra";
 export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
@@ -63,7 +69,7 @@ export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
       tools: ["exact", "numeric", "keep", "simplify", "factor", "expand", "substitute"],
     },
     { title: "cas.mode.solve", tools: ["solve"] },
-    { title: "work.analysis", tools: ["derivative", "integral", "limit"] },
+    { title: "work.calculus", tools: ["limit", "derivative", "integral"] },
   ];
   if (!space)
     groups.push({

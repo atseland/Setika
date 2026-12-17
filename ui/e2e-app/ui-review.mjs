@@ -5,6 +5,7 @@
 //   UI_REVIEW_DESKTOP=1          Windows: ta også hele skrivebordet (`<navn>-skjerm.png`, windows/skjerm.ps1)
 //   UI_REVIEW_SET=extra          et ekstra sett (dialoger, sannsynlighet, Python, fokus, feil, glidere)
 //                                i stedet for standardsettet
+//   UI_REVIEW_SET=verktoy        verktøylinja og menyene Algebra, Kalkulus, Graf og Figur
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
 // Standardmappe: ui/e2e-app/skjermbilder/ui-review/. Samme eksempelinnhold hver gang, så rundene
@@ -420,7 +421,32 @@ try {
   const casTab = names[0];
 
   const extra = process.env.UI_REVIEW_SET === "extra";
-  if (!extra) {
+  if (process.env.UI_REVIEW_SET === "verktoy") {
+    for (const text of ["f(x) = x^2 - 2", "h(x) := x^3 - 3x"]) await type(text);
+    await step("40-verktoylinje", async () => {
+      await settle();
+      await shot("40-verktoylinje");
+    });
+    for (const [i, name] of ["Algebra", "Kalkulus", "Graf", "Figur"].entries()) {
+      await step(`4${i + 1}-meny-${slug(name)}`, async () => {
+        await clickX(`//button[@aria-label="Flere varianter for ${name}"]`);
+        await until("menyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));
+        await b.pause(300);
+        await shot(`4${i + 1}-meny-${slug(name)}`);
+        await press("Escape");
+      });
+    }
+    // En meny med et valgt verktøy: haken står etter navnet (T23).
+    await step("45-meny-linje-valgt", async () => {
+      await clickX('//button[@aria-label="Flere varianter for Linje"]');
+      await clickX('//*[@role="menuitemradio"][normalize-space()="Normal"]');
+      await clickX('//button[@aria-label="Flere varianter for Linje"]');
+      await until("menyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));
+      await b.pause(300);
+      await shot("45-meny-linje-valgt");
+      await press("Escape");
+    });
+  } else if (!extra) {
     await step("cas-tom", async () => {
       await settle();
       await shot("01-cas-tom");

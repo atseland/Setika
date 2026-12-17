@@ -1,70 +1,94 @@
 // Gruppene i verktøylinja for hele arbeidsflaten, på hvert nivå linja kan stå i (`ToolColumn`).
 import type { Key } from "../i18n";
-import { coreOfApp, groupsOf, type CoreTool } from "./geometryTools";
-import { mathGroups } from "./workTools";
+import { chosenVariants } from "../state/choices";
+import { coreOfApp, groupsOf, variantOf, type CoreTool } from "./geometryTools";
+import { mathGroups, operationId } from "./workTools";
+
+/** Fargefamilien til gruppen: ikonfarge, skillestreker og fargen i menyen. */
+export type Family = "move" | "algebra" | "graph" | "geometry";
 
 export interface Group {
   label: Key;
-  icon: string;
+  family: Family;
   sections: { title?: Key; tools: string[] }[];
+  /** Verktøyet knappen velger før et annet verktøy i gruppen er valgt; ellers det første. */
+  fallback?: string;
   core?: CoreTool;
   /** En gruppe som bare er én handling: knappen gjør den, uten meny. */
   single?: string;
   shortcut?: number;
 }
+
+/** Alle verktøyene i gruppen, i rekkefølge. */
+export const groupTools = (group: Group) => group.sections.flatMap((s) => s.tools);
+
 /**
- * Gruppene i verktøylinja på nivå `level` (velges ved måling i `ToolColumn`): 3 gir Derivert og
- * Integral egne knapper og «Grense …» i Algebra-menyen, 2 samler analysen i Analyse ▾, 1 og 0 er
- * kompakte (Konstruer ▾ i stedet for geometrigruppene). Alle nivåer har alle verktøyene.
+ * Verktøyet gruppeknappen velger: det som sist ble valgt i gruppen (fra linja, menyen, «Alle
+ * verktøy» eller en CAS-rad), ellers `fallback` eller det første. En gruppe kan spenne over flere
+ * geometrigrupper (Figur, Konstruer), så det nyeste valget vinner.
+ */
+export function groupChoice(group: Group): string {
+  if (group.single) return group.single;
+  if (group.core) return variantOf(group.core);
+  const tools = groupTools(group);
+  return (
+    [...chosenVariants()].reverse().find((id) => tools.includes(id)) ?? group.fallback ?? tools[0]
+  );
+}
+
+/** Det høyeste nivået: bred linje med geometrigruppene. */
+export const WIDEST = 2;
+
+/**
+ * Gruppene i verktøylinja på nivå `level` (velges ved måling i `ToolColumn`): 2 er bred med
+ * geometrigruppene, 1 og 0 er kompakte (Konstruer i stedet for geometrigruppene; 0 har ikonet over
+ * teksten). Alle nivåer har alle verktøyene i linja.
  */
 export function groups(space: boolean, level: number): Group[] {
   const compact = level <= 1;
-  const split = level === 3;
   const cores = coreOfApp(space ? "threeD" : "cas");
   const geo = (i: number): Group => {
     const core = cores[i];
     return {
       label: core.label,
-      icon: core.tools[0] ?? "line",
+      family: i === 0 ? "move" : "geometry",
       sections: core.sections ?? [{ tools: core.tools }],
       core,
       shortcut: i + 1,
     };
   };
-  const math = mathGroups(space);
-  const out: Group[] = [geo(0)];
-  const solo = (id: string, label: Key, icon: string): Group => ({
-    label,
-    icon,
-    sections: [{ tools: [id] }],
-    single: id,
-  });
-  const [derivative, integral, ...rest] = math[2].tools;
-  // Med god plass får Derivert og Integral egne knapper (de vanligste analysekommandoene i oppgavene,
-  // E84 (1)); resten av analysen står i Algebra-menyen under egen overskrift. Ellers samles de i Analyse.
-  out.push(
+  const [algebra, solve, calculus, graph] = mathGroups(space);
+
+  // Eksakt og Numerisk har egne knapper på CAS-radene (T11), så linja har dem ikke.
+  const onRows = new Set([operationId("exact"), operationId("numeric")]);
+  const out: Group[] = [
+    geo(0),
     {
       label: "work.algebra",
-      icon: "algebra",
-      sections: split
-        ? [{ tools: math[0].tools }, { title: "work.analysis", tools: rest }]
-        : [{ tools: math[0].tools }],
+      family: "algebra",
+      sections: [{ tools: algebra.tools.filter((id) => !onRows.has(id)) }],
+      fallback: operationId("simplify"),
     },
-    solo(math[1].tools[0], "cas.mode.solve", "solve"),
-  );
-  if (split)
-    out.push(
-      solo(derivative, "analyze.derivative", "analysis"),
-      solo(integral, "cas.mode.integral", "integral"),
-    );
-  else out.push({ label: "work.analysis", icon: "analysis", sections: [{ tools: math[2].tools }] });
+    {
+      label: "cas.mode.solve",
+      family: "algebra",
+      sections: [{ tools: solve.tools }],
+      single: solve.tools[0],
+    },
+    {
+      label: "work.calculus",
+      family: "algebra",
+      sections: [{ tools: calculus.tools }],
+      fallback: operationId("derivative"),
+    },
+  ];
   if (!space)
-    out.push({ label: "work.graph", icon: "graph", sections: [{ tools: math[3].tools }] });
+    out.push({ label: "work.graph", family: "graph", sections: [{ tools: graph.tools }] });
   const categories = groupsOf(space ? "threeD" : "cas");
   if (compact)
     out.push({
       label: "work.construct",
-      icon: "tools",
+      family: "geometry",
       sections: categories.filter(
         (g) =>
           ![
@@ -82,7 +106,7 @@ export function groups(space: boolean, level: number): Group[] {
   else
     out.push(geo(1), geo(2), {
       label: "work.shape",
-      icon: "polygon",
+      family: "geometry",
       sections: categories.filter((g) =>
         ["group.shapes", "group.circles", "group.conics"].includes(g.title),
       ),
@@ -90,7 +114,7 @@ export function groups(space: boolean, level: number): Group[] {
   if (space)
     out.push({
       label: "toolcolumn.measure",
-      icon: "distance",
+      family: "geometry",
       sections: [{ tools: ["distance", "volume"] }],
     });
   else out.push(geo(5));

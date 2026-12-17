@@ -301,8 +301,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     // Neste steg fører svaret på rad 4 videre i en ny rad.
     await t.page
       .locator(".verktoyhode")
-      .getByRole("button", { name: "Integral", exact: true })
+      .getByRole("button", { name: "Flere varianter for Kalkulus", exact: true })
       .click();
+    await t.page.getByRole("menuitem", { name: "Integral", exact: true }).click();
     await line(5)
       .getByText(/antiderivert/)
       .waitFor();

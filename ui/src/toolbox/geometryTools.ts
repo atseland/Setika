@@ -131,6 +131,8 @@ export function onToolAction(id: string, run: () => void): () => void {
   };
 }
 
+const PANELS = (["table", "regression", "protocol"] as const).map(operationId);
+
 /** Velg et verktøy fra verktøyhodet, hurtigtasten eller «Alle verktøy»; det huskes som sist brukt. */
 export function selectTool(id: string, runAction?: () => void) {
   const action = runAction ?? toolActions.get(id);
@@ -139,16 +141,16 @@ export function selectTool(id: string, runAction?: () => void) {
   if (!action && id !== "move" && app() === "cas" && !graphicsShown()) toggleGraphics();
   setTool(action ? "move" : id);
   action?.();
+  if (id === "move") return;
+  // Valget huskes for gruppeknappene: én variant per geometrigruppe, og det nyeste sist, så en
+  // gruppe i linja som spenner over flere (Figur, Konstruer, Algebra) viser det siste. Panelene
+  // (Verditabell, Regresjon, Steg for steg) har egne knapper i halen og huskes ikke, så en av dem
+  // gjør ikke Graf-knappen til en panelknapp.
   const core = coreOf(id);
-  if (core) {
-    const all = coreTools(core);
-    if (all.length > 1) {
-      const others = chosenVariants().filter((v) => !(all as string[]).includes(v));
-      setChosenVariants([...others, id]);
-    }
-  }
-  if (id !== "move")
-    setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
+  const same: string[] = core ? coreTools(core) : [id];
+  if (!PANELS.includes(id))
+    setChosenVariants([...chosenVariants().filter((v) => !same.includes(v)), id]);
+  setRecentTools([id, ...recentTools().filter((r) => r !== id)].slice(0, MAX_RECENT));
 }
 
 /** Sist brukte verktøy som finnes i delappen, det nyeste først. */
