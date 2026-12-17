@@ -33,6 +33,13 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
   UI-rettingen). Kommentarene om `forgetLaunchedFile` beskriver nå `fil` sin oppførsel (d47d7fb3, E38 (22)).
 - E60 F8: like bilder i samme kjøring parres i rekkefølge med de gamle og beholder hvert sitt ukjente felt
   (`panels/python.rs` `python_set_run`). Test `python_images::two_equal_images_keep_their_own_unknown_fields`.
+- E36 (5): «Ble filen lagret?» etter Lagre/Ctrl+S i webappen uten File System Access er en beskjed med «Ja, lagret»
+  og «Last ned på nytt» (`document/files.ts` `offerDownloaded`, `state/toast.ts` `second`, `Toasts.tsx`). Før Ny/Åpne
+  er spørsmålet fortsatt en dialog: dokumentet byttes ut rett etterpå (sporets valg). Harnessen svarer ja i beskjeden
+  selv til `answerDownloads`. Test `web.test.mjs` («spør i en beskjed …»); `sheet.test.mjs` sjekker nå også
+  formellinjen etter Ctrl+S i webappen. e2e:web web+web-lagring 68/68. `sheet.test.mjs` i webmodus (første gang): to
+  feil som ikke kommer fra grenen: linjediagramtesten trykker Angre etter omlasting (webappen mister angrehistorikken,
+  `docs/webapp.md`), og E44-eksporten sjekker fila før nedlastingen er ferdig.
 - InputError: rett-knappen godtar også `parse.spacedProduct` (etter ønske fra `cas2`, deres commit `1ea59e21`).
 
 ## Pågår
@@ -48,17 +55,17 @@ Gren `t3/ui-accessibility-graphics-fixes`. Punkter: S11; E80 rest; E48; E84; E85
 - E40 (1) (`cas/engine.rs:236`, `tool.drawnInGraphics`), E40 (2) og (7) (`cas/rows/compute.rs`, `figure_notes.rs`) og
   E38 (23) (`cas/rows/locals.rs` `locals_before`, `parse.rs` `input_latex`) ligger i `cas/`. Beskrivelsen er sendt
   direkte til `cas2` 2026-12-17, fordi PL-tråden ikke står i øktlista.
-- E80 rører filer utenfor eierlista: `panels/stats.rs`, `rpc.rs`, testene for
+- PL har godtatt filene utenfor eierlista (2026-12-17): `panels/stats.rs`, `rpc.rs`, `Host::recover` i `storage/host.rs`, testene for
   formatet i `files.rs`, `file_compat.rs`, `probability_posts.rs` og `setika-doc/tests/format.rs` (3.12, «nyere» er nå
   3.13), og `docs/ARCHITECTURE.md`. `fil` må vite om 3.12-bumpen. `generated/dto.ts` er skrevet med `UPDATE_TS`.
 - E36 (4) er ikke gjort: velgeren startes i `saveToFile` i `web/engine.ts`, etter køen (`posts` i `raw`). En retting
-  må la `transport.ts` starte `pickSaveFile` før køen og gi håndtaket til `engine.ts`, og PL har sagt at jeg ikke skal
-  røre `engine.ts` nå.
-- E60, nytt navn under `input()`, er ikke gjort. `PythonPanel.tsx` (`components/python/`, ikke min fil) sjekker og lagrer
+  må la `transport.ts` starte `pickSaveFile` før køen og gi håndtaket til `engine.ts`, og den venter til `fil` er flettet
+  (PL 2026-12-17: da overtar jeg `web/engine.ts`).
+- E60, nytt navn under `input()`, er ikke gjort. `PythonPanel.tsx` (`components/python/`) sjekker og lagrer
   under bokstaven kjøringen startet på. Forslag: programmet får en id i økten som følger med ved omdøping
   (`apply_rename`), panelet tar den med når kjøringen starter, og `python_set_run` finner programmet ut fra den.
-- Køen fra PL 2026-12-17: E36 (5) ikke-modal
-  «Ble filen lagret?» i webappen (flett inn main etter `fil`, rør ikke `web/engine.ts`).
+  PL har godkjent forslaget; det venter til `fil` er flettet, og da overtar jeg `components/python/`.
+- Flett inn main etter `fil` før ferdigmelding.
 - E40 (8) er verifisert uten kodeendring: med deloppgavemerker er feltet nederst fortsatt det siste CAS-feltet i DOM
   (én logg per panel). Testen ligger i `autocomplete.test.mjs`. Bare prøvd med deloppgavemerker.
 

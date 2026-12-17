@@ -81,21 +81,20 @@ export default function Toasts() {
               onFocusOut={() => setHeld(false)}
             >
               <span>{shown().text()}</span>
-              <Show when={shown().action}>
+              <For each={[shown().action, shown().second].filter((o) => o !== undefined)}>
                 {(offer) => (
                   <button
                     type="button"
                     class="tekstknapp kant toast-action"
                     onClick={() => {
-                      const { run } = offer();
                       close();
-                      run();
+                      offer.run();
                     }}
                   >
-                    {offer().label()}
+                    {offer.label()}
                   </button>
                 )}
-              </Show>
+              </For>
               <Close onClose={close} />
             </div>
           )}

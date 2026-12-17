@@ -226,8 +226,12 @@ export async function start({ args = [], editorClock = false } = {}) {
   const downloadQuestion = () =>
     page.getByRole("dialog", { name: "Ble filen lagret?", exact: true });
 
-  /** Webmodus: testen svarer selv på «Ble filen lagret?» til neste `reset`. */
-  const answerDownloads = () => page.removeLocatorHandler(downloadQuestion());
+  /** Webmodus: testen svarer selv på «Ble filen lagret?» til neste `reset`, både i dialogen (før
+   * Ny/Åpne) og i beskjeden etter en vanlig lagring. */
+  const answerDownloads = async () => {
+    await page.evaluate(() => sessionStorage.setItem("e2e-svarer-selv", "1"));
+    await page.removeLocatorHandler(downloadQuestion());
+  };
 
   /** En ny nettleserkontekst: tomt lager, ingen tidtakere eller kall fra før. */
   async function open() {
@@ -283,6 +287,17 @@ export async function start({ args = [], editorClock = false } = {}) {
       await page.addLocatorHandler(downloadQuestion(), (question) =>
         question.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click(),
       );
+      // Etter Lagre og Ctrl+S står spørsmålet i en beskjed som ikke stopper noe (E36 (5)), så en
+      // lokatorhåndterer slår ikke til. Siden svarer ja selv når beskjeden kommer.
+      await context.addInitScript(() => {
+        new MutationObserver(() => {
+          // Sider som about:blank har ikke sessionStorage.
+          if (location.protocol === "about:" || sessionStorage.getItem("e2e-svarer-selv")) return;
+          for (const button of document.querySelectorAll(".toast-action")) {
+            if (button.textContent === "Ja, lagret") button.click();
+          }
+        }).observe(document, { childList: true, subtree: true });
+      });
     }
     if (editorClock) await page.clock.install();
     page.setDefaultTimeout(TIMEOUT);

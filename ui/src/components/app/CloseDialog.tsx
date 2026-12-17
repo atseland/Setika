@@ -82,13 +82,13 @@ export default function CloseDialog() {
         {(question) => (
           <Dialog title={t("replace.downloadTitle")} onCancel={() => question().answer(false)}>
             <p>
-              {t(question().replacing ? "replace.downloadText" : "save.downloadText", {
+              {t("replace.downloadText", {
                 name: question().name,
               })}
             </p>
             <div class="actions">
               <button type="button" onClick={() => question().answer(false)}>
-                {t(question().replacing ? "replace.downloadNo" : "save.downloadNo")}
+                {t("replace.downloadNo")}
               </button>
               <button
                 type="button"

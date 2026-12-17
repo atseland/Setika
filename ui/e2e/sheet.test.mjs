@@ -898,14 +898,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       .getByText(/^Lagret «/)
       .waitFor();
     assert.equal((await t.rpc("document_state")).dirty, false, "lagret etter Ctrl+S");
-    // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med. Ikke i
-    // webappen: der tar «Ble filen lagret?» fokus, og formellinjen tar ikke imot tegn etterpå før
-    // den klikkes igjen (fantes før R3, også uten endring i cellen).
-    if (!WEB) {
-      await formula().pressSequentially("5");
-      await key("Enter");
-      await expect("A1", "7315");
-    }
+    // Markøren står fortsatt i formellinjen, og det som skrives videre, kommer med, også i
+    // webappen, der spørsmålet om nedlastingen er en beskjed som ikke tar fokus (E36 (5)).
+    await formula().pressSequentially("5");
+    await key("Enter");
+    await expect("A1", "7315");
     // Fila har det som stod i formellinjen ved Ctrl+S.
     await t.rpc("new_document");
     await t.rpc("open", {});

@@ -62,7 +62,7 @@ export const documentDirty = () => documentState().dirty || saveUnconfirmed();
 /** Webappen: spørsmålet «Ble filen lagret?» står åpent; `answer` svarer og lukker det. */
 interface DownloadQuestion {
   name: string;
-  /** Lagringen kom fra spørsmålet før Ny/Åpne; teksten og nei-knappen sier det. */
+  /** Lagringen kom fra spørsmålet før Ny/Åpne (bare da spørres det i en dialog, E36 (5)). */
   replacing: boolean;
   answer: (saved: boolean) => void;
 }
@@ -79,6 +79,26 @@ const askDownloaded = (name: string, replacing: boolean) =>
       },
     }),
   );
+
+/**
+ * Webappen uten File System Access, etter Lagre, Lagre som og Ctrl+S: beskjeden spør om filen ble
+ * lagret og tilbyr å laste ned på nytt. Til eleven svarer ja, regnes dokumentet som ulagret, og
+ * lukking av fanen advarer. Beskjeden trekkes når det ikke lenger gjelder (bekreftet eller byttet).
+ */
+function offerDownloaded(name: string): SaveOutcome {
+  inform(() => t("save.downloadStarted", { name }), "info", {
+    action: {
+      label: () => t("save.downloadConfirm"),
+      run: () => {
+        setSaveUnconfirmed(false);
+        inform(() => t("filemenu.saved", { name }));
+      },
+    },
+    second: { label: () => t("save.downloadAgain"), run: () => void save() },
+    valid: () => saveUnconfirmed(),
+  });
+  return "unconfirmed";
+}
 
 /** Webappen fikk ikke skrevet dokumentet til filen eleven valgte (`saveToFile` i `web/engine.ts`). */
 const isWebWriteFailure = (reason: unknown) =>
@@ -132,11 +152,13 @@ async function runSave(saveAs: boolean, replacing: boolean): Promise<SaveOutcome
     return "failed";
   }
   const name = documentState().name ?? t("document.untitled");
-  if (inWeb) {
-    // Med File System Access er filen skrevet når svaret kommer; nedlastingen må eleven bekrefte.
-    if (!webFileAccess() && !(await askDownloaded(name, replacing))) return "unconfirmed";
-    setSaveUnconfirmed(false);
+  if (inWeb && !webFileAccess()) {
+    // Nedlastingen må eleven bekrefte. Før Ny/Åpne spørres det før dokumentet byttes ut; ellers
+    // står spørsmålet som en beskjed som ikke stopper arbeidet (E36 (5)).
+    if (!replacing) return offerDownloaded(name);
+    if (!(await askDownloaded(name, true))) return "unconfirmed";
   }
+  if (inWeb) setSaveUnconfirmed(false);
   // Kvittering: filnavnet øverst er lett å overse.
   inform(() => t("filemenu.saved", { name }));
   return "saved";

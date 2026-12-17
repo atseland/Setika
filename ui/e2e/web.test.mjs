@@ -333,14 +333,17 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   // R2-WEB L1-G-1: også en vanlig lagring er en nedlasting siden ikke får vite utfallet av. «Lagret»
-  // vises først etter ja; etter nei spør både Ny og nettleseren før dokumentet forkastes. Slik er
-  // det i nettlesere uten File System Access (Firefox, Safari); harnessen tar API-et bort (B19).
-  it("spør om filen ble lagret etter Ctrl+S, og regner dokumentet som ulagret ved nei", async () => {
+  // vises først etter ja; til da spør både Ny og nettleseren før dokumentet forkastes. Slik er det i
+  // nettlesere uten File System Access (Firefox, Safari); harnessen tar API-et bort (B19). Spørsmålet
+  // står i en beskjed som ikke stopper arbeidet, med en vei til å laste ned på nytt (E36 (5)).
+  it("spør i en beskjed om filen ble lagret etter Ctrl+S, uten å stoppe arbeidet", async () => {
     assert.equal(await t.page.evaluate(() => typeof window.showSaveFilePicker), "undefined");
     await t.answerDownloads();
     await t.type("a = 5");
     const dialog = (name) => t.page.getByRole("dialog", { name, exact: true });
-    const confirm = dialog("Ble filen lagret?");
+    const offer = t.page.getByRole("status").filter({ hasText: "Ble filen lagret?" });
+    const yes = offer.getByRole("button", { name: "Ja, lagret", exact: true });
+    const again = offer.getByRole("button", { name: "Last ned på nytt", exact: true });
     const receipt = t.page.getByRole("status").getByText(/^Lagret «/);
     // Filstatusen og markøren i tittelen viser ulagret til eleven har svart ja.
     const shown = async () => ({
@@ -348,29 +351,37 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       marked: (await t.page.title()).includes("•"),
     });
     const unsaved = { status: "Ikke lagret", marked: true };
+    const download = () => t.page.waitForEvent("download");
+    let started = download();
     await t.page.keyboard.press("Control+s");
-    await confirm.waitFor();
+    await started;
+    await yes.waitFor();
     await t.idle();
+    assert.equal(await dialog("Ble filen lagret?").count(), 0, "ingen dialog");
     assert.equal(await asks(), true, "mens spørsmålet står");
     assert.equal(await receipt.count(), 0, "ingen kvittering før svaret");
     assert.deepEqual(await shown(), unsaved, "mens spørsmålet står");
-    await confirm.getByRole("button", { name: "Nei, ikke lagret", exact: true }).click();
+    // Arbeidet går videre mens beskjeden står.
+    await t.type("b = 6");
+    assert.equal((await t.named("b"))?.text, "b = 6");
+    await yes.waitFor();
+    // Kom ikke filen, lastes den ned på nytt fra beskjeden.
+    started = download();
+    await again.click();
+    await started;
+    await yes.waitFor();
+    // Lukkes beskjeden, er dokumentet fortsatt ulagret.
+    await offer.getByRole("button", { name: "Lukk" }).click();
+    await yes.waitFor({ state: "detached" });
     await t.idle();
-    assert.equal(await asks(), true, "etter nei");
-    assert.equal(await receipt.count(), 0, "ingen kvittering etter nei");
-    assert.deepEqual(await shown(), unsaved, "etter nei");
-    await t.page.keyboard.press("Control+s");
-    await confirm.waitFor();
-    await t.page.keyboard.press("Escape");
-    await confirm.waitFor({ state: "hidden" });
-    await t.idle();
-    assert.deepEqual(await shown(), unsaved, "etter Esc");
+    assert.equal(await asks(), true, "etter lukking");
+    assert.deepEqual(await shown(), unsaved, "etter lukking");
     await t.menu("Ny");
     await dialog("Lagre endringene?").getByRole("button", { name: "Avbryt", exact: true }).click();
     await t.idle();
     assert.equal((await t.named("a"))?.text, "a = 5", "Ny spurte, og dokumentet står");
     await t.page.keyboard.press("Control+s");
-    await confirm.getByRole("button", { name: "Ja, filen er lagret", exact: true }).click();
+    await yes.click();
     await receipt.waitFor();
     await t.idle();
     assert.equal(await asks(), false, "etter ja");
@@ -489,6 +500,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     const noQuestion = async () => {
       await t.answerDownloads();
       assert.equal(await dialog("Ble filen lagret?").count(), 0);
+      assert.equal(await t.page.getByRole("button", { name: "Ja, lagret" }).count(), 0);
     };
 
     beforeEach(install);
