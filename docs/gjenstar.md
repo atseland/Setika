@@ -30,6 +30,8 @@ rettingen er sjekket der brukeren så feilen.
 | T2 | Forslagsmenyen i CAS-inntastingen (kommandoer som `Toppunkt(`) er «for voldsom visuelt». Brukerens forslag: vis bare kommandoen på én linje, med en liten info-knapp som henter fram dokumentasjonen. Noteres, ikke rettet ennå. | Appen, CAS-inntasting (forslagsmenyen) | Åpen. |
 | T3 | Når en CAS-rad finner et punkt på grafen (eksempel: `Toppunkt(f)` ≈ {(0.552, 0.038)}), skal punktet vises i grafikken automatisk. Nå står raden skjult (øyet er overstreket). | Appen, CAS-rad og 2D-grafikk | Åpen. |
 | T4 | Merknaden under numeriske svar («Funnet ved numerisk søk, som kan overse punkter. Det kan finnes flere; sjekk med grafen.») kortes ned til «Numerisk løsning». | Appen, CAS-rad (merknad under svaret) | Åpen. |
+| T5 | En referanse til en rad (`$2`) skal gi det eleven ser i raden: resultatet, ikke kommandoen. `$2` etter `Toppunkt(f)` viser nå `liste1 = Toppunkt(f)`, mens `$3` etter `f(x) = 0` viser løsningene. Hvis eksakte verdier skal brukes bak kulissene, skal det ikke synes i visningen (brukerens antakelse om hvorfor kommandoen refereres, ikke sjekket i koden). | Appen, CAS-rader med `$n` | Åpen. Årsaken er ikke undersøkt. |
+| T6 | «≈» foran tilnærmede svar er forstyrrende. Brukerens idé: marker eksakt og tilnærmet på en annen måte, for eksempel med samme «≈»-knapp som står til høyre i raden ved eksakte svar, men med bakgrunnsfarge når svaret bare kan gis tilnærmet. Agentens merknad: knappen er en handling (vis tilnærmet), så en egen merkelapp for tilstanden kan være tydeligere. | Appen, CAS-rad (svarlinjen og knappen til høyre) | Åpen, ideen er ikke avgjort. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
