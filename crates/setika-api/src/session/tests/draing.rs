@@ -164,7 +164,7 @@ fn same_as_full_build(s: &Session, after: &str) {
 }
 
 fn object(s: &mut Session, text: &str) -> u64 {
-    match crate::test_support::eval(s, text) {
+    match eval(s, text) {
         InputResult::Ok { object } => object.id,
         other => panic!("{text}: {other:?}"),
     }
@@ -191,7 +191,7 @@ fn what_builds_on_a_cell_reader_follows_the_cell() {
 #[test]
 fn a_deferred_answer_that_arrives_unchanged_is_no_longer_pending() {
     let mut s = Session::new();
-    s.set_defer_policy(Some(setika_geo::DeferPolicy { budget: std::time::Duration::ZERO }));
+    s.set_defer_policy(Some(DeferPolicy { budget: std::time::Duration::ZERO }));
     let a = object(&mut s, "a = 1");
     let g = object(&mut s, "g = Deriver(x^3 + 7*a; x)");
     object(&mut s, "h(x) = g(x) + 1");
