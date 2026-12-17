@@ -528,3 +528,8 @@ Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge gjelder bufferen i `ses
 - Etter flettingen: contract uten diff, nextest workspace 2755 ok.
 - Skaleringstesten i `a11y.rs` er tidsbasert (`large < small * 4`, målt 1,04×). Marginen er stor, men den følges med i G3 i tilfelle den blir ustabil.
 - E116 er fjernet fra gjenstar. E10 er oppdatert med 105 / 116 ms og de tre delene som står igjen. Stedfortrederen avgjør om resten godtas.
+
+## 2026-12-17 13:15 PL: sluttserien startet på ed2583c9
+- G3 besto ved pushen (177 s, e2e:app ok på 48 s).
+- Full e2e (`# godkjent-av-bruker`) og Linux på hermes (`ui/e2e-app/linux/kjor.sh`) kjører.
+- Windows-appen bygges på GitHub (run 50050519390). Deretter kjøres B5-matrisen med 100, 125 og 150 % og filvelgeren.
