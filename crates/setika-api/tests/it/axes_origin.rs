@@ -191,3 +191,37 @@ fn a_line_chart_keeps_its_axes_until_no_series_shows() {
     hide(&mut h, "data2Linje");
     assert!(plain(&h), "{:?}", h.session.settings().graphics);
 }
+
+// Kontrollen etter rettingsrunden: et oppgavebytte er ingen omdøping. Objekt-id-ene i to oppgaver
+// overlapper, så id-en til histogrammet i den ene oppgaven kan høre til et annet objekt i den andre.
+#[test]
+fn switching_task_does_not_move_the_axes_of_the_other_task() {
+    let mut h = Host::new(None);
+    sent_histogram(&mut h);
+    for p in
+        ["P := (1, 1)", "Q := (2, 2)", "R := (3, 3)", "S := (4, 4)", "T := (5, 5)", "U := (6, 6)"]
+    {
+        eval(&mut h, p);
+    }
+    rpc(&mut h, "task_add", json!({}));
+    // Punkter som slettes før sendingen, gir histogrammet høyere id-er her enn i første oppgave.
+    for p in ["A := (1, 1)", "B := (2, 2)", "C := (3, 3)", "D := (4, 4)"] {
+        eval(&mut h, p);
+    }
+    for _ in 0..4 {
+        rpc(&mut h, "cas_delete", json!({ "row": 1 }));
+    }
+    sent_histogram(&mut h);
+    let ids: Vec<u64> = rpc(&mut h, "task_list", json!({}))["tasks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["id"].as_u64().unwrap())
+        .collect();
+    for id in [ids[0], ids[1], ids[0]] {
+        assert!(rpc(&mut h, "task_select", json!({ "id": id }))["error"].is_null());
+        let view = h.session.settings().graphics;
+        assert_eq!(view.axes_from, ["histogram1"], "oppgave {id}");
+        assert_eq!((view.y_label.as_str(), view.lock_ratio), (LABEL, false), "oppgave {id}");
+    }
+}

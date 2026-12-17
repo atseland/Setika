@@ -225,6 +225,9 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
     let surface = take_surface(command, &mut args)?;
     let before = host_plane_revision(host);
     let origin = host.session.axes_origin();
+    // Id-ene i opphavet gjelder oppgaven de ble tatt fra. Et bytte av oppgave eller dokument er
+    // ingen endring i den, og oppgave-id-er brukes aldri på nytt (`next_task_id`).
+    let task = host.active_task_id();
     let reply = match surface {
         Some(kind) if is_surface_bound(command) => {
             on_surface(host, kind, |host| owning_rows(host, command, args))
@@ -232,7 +235,10 @@ pub fn call(host: &mut Host, command: &str, mut args: Value) -> Result<Value, Er
         _ => owning_rows(host, command, args),
     };
     // Aksene følger det som er synlig (E80). Angre og gjør om tar tilbake valgene selv.
-    if !["undo", "redo"].contains(&command) && host_plane_revision(host) != before {
+    if !["undo", "redo"].contains(&command)
+        && host.active_task_id() == task
+        && host_plane_revision(host) != before
+    {
         host.session.follow_axes_origin(&origin);
     }
     Ok(reply?)
