@@ -375,3 +375,96 @@ fn a_name_that_comes_or_goes_splits_the_words_that_contain_it_again() {
         assert_eq!(answers(&s), first, "{rewritten}");
     }
 }
+
+/// Svarene og regnearket etter en endring av dokumentet utenom radene: det huskede (`Above`,
+/// `Memo`, gjenbruken, regnearkets tolking) er nullstilt eller gir det samme som en full
+/// utregning. Regnearket sammenlignes med en ny økt som åpner det samme dokumentet (Astra Y3).
+#[test]
+fn settings_new_and_open_give_the_answers_of_a_full_evaluation() {
+    use setika_doc::{AngleUnit, AnswerForm, Language, Rounding, RoundingMode};
+    use setika_geo::spreadsheet::CellRef;
+    let cells = ["A1", "A2", "A3"].map(|c| c.parse::<CellRef>().unwrap());
+    let built = || {
+        let mut s = session(&[
+            "a := 1/3",
+            "b := 2a + 0.5",
+            "Løs(x^2 = 2)",
+            "sin(30)",
+            "1 < 2",
+            "P := (a, 2)",
+            "Vinkel((1, 0), (0, 0), (0, 1))",
+            "z = 5",
+        ]);
+        s.surface
+            .construction
+            .edit_sheet(|sheet, env| {
+                for (cell, text) in cells.iter().zip(["=SIN(30)", "=x(P)*3", "=A1+A2"]) {
+                    sheet.set(*cell, text, env);
+                }
+                Ok(())
+            })
+            .unwrap();
+        s
+    };
+    // Regnearket og svarene slik en ny økt med det samme dokumentet gir dem.
+    let check = |s: &mut Session, what: &str| -> Vec<String> {
+        let found = answers(s);
+        let mut fresh = Session::new();
+        fresh.set_language(s.language);
+        fresh.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(answers(&fresh), found, "{what}: radene i en ny økt");
+        for cell in cells {
+            assert_eq!(
+                s.surface.construction.sheet().value(cell),
+                fresh.surface.construction.sheet().value(cell),
+                "{what}: {cell:?}"
+            );
+        }
+        // En ny rad nederst etter endringen bygger på det som er husket etter den.
+        add(s, "b + 1");
+        answers(s);
+        assert!(s.undo());
+        assert_eq!(answers(s), found, "{what}: angre den nye raden");
+        found
+    };
+    let mut s = built();
+    let start = check(&mut s, "start");
+    let changes: [(&str, fn(&mut Session)); 6] = [
+        ("numerisk rad", |s| {
+            let text = s.cas_rows()[2].input.clone();
+            assert!(matches!(s.cas_eval(3, &text, CasMode::Numeric), CasResult::Ok { .. }));
+        }),
+        ("desimaltall", |s| {
+            s.set_settings(DocSettings { answer_form: AnswerForm::Decimal, ..s.settings() })
+        }),
+        ("fem desimaler", |s| {
+            let rounding = Rounding { mode: RoundingMode::Decimals, digits: 5 };
+            s.set_settings(DocSettings { rounding, ..s.settings() })
+        }),
+        ("grader", |s| {
+            s.set_settings(DocSettings { angle_unit: AngleUnit::Degrees, ..s.settings() })
+        }),
+        ("radianer", |s| {
+            s.set_settings(DocSettings { angle_unit: AngleUnit::Radians, ..s.settings() })
+        }),
+        ("engelsk", |s| s.set_language(Language::En)),
+    ];
+    for (what, change) in changes {
+        let before = s.cas_rows();
+        change(&mut s);
+        // Endringen har noe å si for radene, ellers prøver testen ingenting. Språket endrer ingen
+        // av disse radene (meldingene er koder); der må alle radene være regnet ut på nytt.
+        let all = redone(&s) == count(&s);
+        assert!(s.cas_rows() != before || all, "{what}");
+        check(&mut s, what);
+    }
+    // Ny og Åpne: ingenting fra dokumentet før gjelder.
+    s.new_document();
+    assert!(answers(&s).is_empty());
+    add(&mut s, "a := 7");
+    assert_eq!(answers(&s), ["a = 7"]);
+    let document = built().to_document().unwrap();
+    s.load_document(&document).unwrap();
+    s.set_language(Language::Nb);
+    assert_eq!(check(&mut s, "åpnet"), start);
+}
