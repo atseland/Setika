@@ -49,6 +49,29 @@ E40 (9); etter at `ytelse` er flettet: E98 del 2, E105, E104.
   (feilet før: `min(x^2)`). `LIMITATIONS.md` (Funksjonsdrøfting) beskriver det.
   `cas::WHEN` er gjort offentlig for familiene.
 
+- **Etter ytelse-flettingen (main 0f11223f flettet inn).**
+  - E106-armen: `GeoError::Symbolic(m) => Some(m)` i `figure_refusal` (`figure_notes.rs`), og `points` i
+    `setika-cas/command/run.rs` gir `cas.intervalRemoved` også for `Ekstremalpunkt(f, x, -20, 20)`. Test:
+    `extreme_points::a_numbered_point_…` med radene `(f, x, -20, 20)`, `(f, x, a, b)`, `Nullpunkt(f, 1, a, b)`
+    (de to siste feiler uten armen).
+  - E40 (9) UX: nytt DTO-felt `general_solution` (compute.rs, `has_integration_constant`); UI skjuler øyet
+    og «ingen verdier»-hintet, merknaden `cas.ode.general` ber om startverdi. Test:
+    `ode::a_general_solution_defined_as_a_function_is_not_drawn`. Ført i `docs/inntasting.md`, CASrad-README og
+    `LIMITATIONS.md`.
+  - E98 del 2: `parse_row_read` gir `Read { written }`; inndata vises som skrevet, og `parameter_line_answer`
+    er koblet i compute.rs. Test: `space_shapes::a_line_on_parameter_form_with_an_unknown_is_shown_as_written`,
+    og `a_parameter_line_with_an_unknown_is_used_below` er oppdatert. Ført i `docs/inntasting.md`.
+  - E105: `slider_of_curve_point` (figure_notes.rs) gir `cas.sliderOfPoint` som peker på
+    `Tangentvektor(r, A)`. Test: `curve_graphics::a_tangent_vector_at_another_rows_slider_points_to_the_point`.
+  - Kjørt på ae66ecc4: nextest cas/expr/geo/api 2360 ok, clippy, doc-tester, check; e2e 14 filer 147/147
+    (`.git/testkjor/271f46e50c4f8fd3/4082ccf32202/`), smoke 11/11.
+
+## Venter på PL: E104
+
+Årsak [kode]: `cas/rows/sync.rs` ca. linje 207 (vektors) redigerer objektet på plass med `c.edit_input`, så
+punktet beholder linjenavnet (`f = (2, 2)` i planet). I rommet blir `(1, 1, 1) + [1, 1, 1]` etter linjen ikke
+noe objekt i det hele tatt. Rettingen trenger sync.rs; spurt PL.
+
 ## Venter på `ytelse` (avtalt med PL 2026-12-17)
 
 - E98 del 2, E105, E104 (se `rest.md` og briefen).
