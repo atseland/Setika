@@ -1082,9 +1082,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   Går eleven mellom CAS-radene med piltastene, bygger `a11y_row` hele setningen: inntastingen går
   gjennom samme taleomforming (`a11y::speech::speak_input`), tolket med navnene raden så da den ble
   regnet ut, og bindes til svaret etter tegnet.
-  Regnearkets celler uten eget format følger ikke avrundingen (arket har egne knapper for
-  desimaler, som i Excel; orkestratorens valg i rettingsrunden); statistikk og tabeller fra arket
-  følger den.
+  Regnearkets celler uten eget format følger avrundingen i dokumentet, som resten av appen
+  (brukerens valg D331, standard tre desimaler; `panels::sheet::shown_text`). Arkets egne
+  desimalknapper gjelder cellene de settes på. Sannsynlighet viser momenter, tilnærminger,
+  avlesninger og testverdier med samme avrunding (`probability::text::value_text`). En fil uten
+  `rounding` får `Rounding::DEFAULT` (tre desimaler), som er den eneste kilden til standarden.
 - **Resultatlinjer**: `ObjectDto`, `CasRowDto` og `CalcDto` har `result: Vec<ResultLine>` med
   tegnet (`=`, `≈`, `→`, `✓`) og verdien. Eksakt er standard. Regelen for når `≈` står i tillegg
   ligger i `setika_api::result` (modulkommentaren) og testes i `setika-api/tests/it/numbers.rs`.

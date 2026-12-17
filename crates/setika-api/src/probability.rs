@@ -25,7 +25,8 @@ pub(crate) use post::Post;
 use setika_expr::Message;
 use setika_expr::msg;
 pub(crate) use text::{
-    percent_text, probability_exact, probability_text, shows_exactly, significant, value_exact, value_text,
+    percent_text, probability_exact, probability_text, shows_exactly, significant, value_exact,
+    value_text,
 };
 
 use serde::Deserialize;

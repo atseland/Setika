@@ -402,8 +402,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
                 sample: vec![Quantity {
-                    symbol: "p̂".to_owned(),
-                    text: value_text(test.estimate),
+                    symbol: "p̂".to_owned(), text: value_text(test.estimate)
                 }],
                 warnings: if expected < 5.0 {
                     vec![TestWarning::SmallProportion]

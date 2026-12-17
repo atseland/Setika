@@ -215,8 +215,8 @@ fn sheet_cells_without_a_format_follow_the_documents_rounding() {
 /// En fil uten `rounding` får standarden, tre desimaler, ikke en annen standard i filformatet.
 #[test]
 fn a_document_without_rounding_gets_three_decimals() {
-    assert_eq!(setika_doc::Rounding::default(), setika_doc::Rounding::DEFAULT);
-    assert_eq!(setika_doc::Rounding::DEFAULT.digits, 3);
+    assert_eq!(Rounding::default(), Rounding::DEFAULT);
+    assert_eq!(Rounding::DEFAULT.digits, 3);
     let settings: setika_doc::Settings = serde_json::from_str("{}").unwrap();
     assert_eq!(settings.rounding.digits, 3);
 }
