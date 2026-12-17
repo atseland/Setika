@@ -2,11 +2,21 @@
 
 Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, står i `docs/beslutninger.md`.
 
+**Fasen nå (2026-12-17):** appen er nesten ferdig. Brukeren tester og bruker den og melder feil i chatten. Se «Feil brukeren melder».
+
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
-Ingen bakoverkompatibilitet før appen er signert for Mac (public beta): det finnes ingen gamle filer som skal kunne åpnes. Ikke skriv kode, tester eller docs for å lese eldre format, navn eller oppsett, og fjern slike spor du finner. Bevaring av ukjente felt fra nyere filer er framoverkompatibilitet og gjelder ikke.
-Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Sonnet, high) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
-Remote: `origin` er det offentlige repoet github.com/atseland/Setika.
+Ingen bakoverkompatibilitet før brukeren eksplisitt ber om det, heller ikke for brukerens egne testfiler: et formatbytte kan gjøre dem uleselige, og det er greit. Ikke skriv kode, tester eller docs for å lese eldre format, navn eller oppsett, og fjern slike spor du finner. Bevaring av ukjente felt fra nyere filer er framoverkompatibilitet og gjelder ikke.
+Roller: orkestrator (hovedøkt) fletter worktrees og gjør små endringer (tekst, oppsett, noen få linjer) selv rett på `main`; `implementer` (Opus 5.5, medium) tar større arbeid i worktrees; `reader` (Haiku) gjør store leseoperasjoner; `advisor` (Fable 5.2, medium) gir råd.
+Remote: `origin` er det offentlige repoet github.com/atseland/Setika. Derfor skrives NDLA-oppgavetekster og tall fra NDLA-oppgaver aldri inn i repoet, bare antall og kommandonavn, og ingen hemmeligheter.
+Push av `main` til `origin` er tillatt uten å spørre når G3 består. Utrulling av webappen til Hostinger eller VPS-en krever brukerens ja, og det gjør `git push --no-verify` også.
+Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen).
+
+## Feil brukeren melder
+1. Gjenskap feilen før du retter den: CAS-rader med `crates/setika-api/examples/gap_runner.rs` (`cargo run -p setika-api --example gap_runner < saker.jsonl`, kjører radene slik appen gjør), ellers e2e eller den ekte appen.
+2. Skriv en test på laveste lag som feiler uten rettingen. Rett årsaken, også i nærliggende tilfeller, ikke bare eksempelet.
+3. Sjekk rettingen der brukeren så feilen (den ekte appen, webappen eller nettleseren), ikke bare i en proxy. Ytelse måles i det eleven ser (`pnpm -C ui e2e:ytelse` eller den ekte appen), ikke bare i motoren.
+4. Svar kort: årsak, retting, hva som er sjekket, og hva som ikke er det. Fjern punktet fra `docs/gjenstar.md` hvis det sto der, eller før restene der.
 
 ## Før commit
 - `cargo fmt --all` og `pnpm -C ui format` (Biome; `pnpm -C ui build` feiler på uformatert kode).
@@ -18,13 +28,13 @@ Remote: `origin` er det offentlige repoet github.com/atseland/Setika.
 ## Tester
 `docs/TESTING.md` er delvis innført (se «Status» der). Reglene under gjelder. CI er slått av til lansering; `python-selftest.yml` startes bare for hånd.
 - **Agenten i worktreen:** tester og clippy for det berørte cratet, `cargo check --workspace --all-targets`, og de berørte e2e-filene i én kommando i forgrunnen med Bash-timeout 600000: `pnpm -C ui e2e:files e2e/<område>.test.mjs …`. `pnpm -C ui affected` skriver ut hvilke e2e-filer og om `pnpm -C ui smoke` trengs. Ren UI-logikk: `pnpm -C ui unit`. Python uten UI: `pnpm -C ui python:core`. Endringer bare i CSS, tekst eller docs trenger ingen e2e. Hele loggen ligger i `<git-common-dir>/testkjor/`.
-- **Den ekte appen:** `pnpm -C ui e2e:app` (44 tester, under ett minutt varm) når endringen gjelder `src-tauri/`, 3D/WebGL eller noe som kan oppføre seg annerledes i WKWebView. Macen må være låst opp. Featuren `e2e-webdriver` må aldri med i et bygg som sendes ut. Skjermbilder for UI-review tas fra den ekte appen, lyst tema først: `pnpm -C ui skjermbilder:app [mappe]` (valg i `ui/e2e-app/ui-review.mjs`).
+- **Den ekte appen:** `pnpm -C ui e2e:app` (under ett minutt varm) når endringen gjelder `src-tauri/`, 3D/WebGL eller noe som kan oppføre seg annerledes i WKWebView. Macen må være låst opp. Featuren `e2e-webdriver` må aldri med i et bygg som sendes ut. Skjermbilder for UI-review tas fra den ekte appen, lyst tema først: `pnpm -C ui skjermbilder:app [mappe]` (valg i `ui/e2e-app/ui-review.mjs`).
 - **Webappen:** `pnpm -C ui smoke:web` og `pnpm -C ui e2e:web e2e/<fil>.test.mjs …` når endringen gjelder `crates/setika-web`, `ui/src/web/` eller transportveien.
 - **Linux:** `sh ui/e2e-app/linux/kjor.sh [e2e-app/<fil>.test.mjs …]` bygger og kjører appen (WebKitGTK) på hermes uten push, se `docs/linux-test.md` (forslag fra W34, ikke brukerens valg).
 - **Windows:** VM-en på hermes kjører `ui/e2e-app` med `sh ui/e2e-app/windows/kjor.sh <run-id>`. Appen bygges på GitHub, så grenen må være pushet. Se `docs/windows-test.md`.
 - **Før push av `main` (G3):** `.githooks/pre-push` kjører fmt, build, clippy, alle Rust-tester og doc-tester, `python:core`, `unit`, `smoke` og `e2e:app`, og stopper pushen ved feil. `git push --no-verify` bare når brukeren sier det.
 - **Etter å ha flettet inn `main`:** kjør de berørte e2e-filene igjen.
-- **Orkestratoren:** kan kjøre full e2e uten å spørre ved milepæler: før en stor gren flettes, og etter siste merge i en bølge som rører mye av grensesnittet. Kommandoen merkes `# godkjent-av-bruker`. Ellers kjøres bare de berørte filene, og agenter i worktrees kjører aldri hele suiten. Etter siste merge i en bølge pushes `main`, og neste bølge startes med en gang.
+- **Orkestratoren:** kan kjøre full e2e uten å spørre ved milepæler: før en stor gren flettes, og etter siste merge i en bølge som rører mye av grensesnittet. Kommandoen merkes `# godkjent-av-bruker`. Ellers kjøres bare de berørte filene, og agenter i worktrees kjører aldri hele suiten.
 - **Kø og kapasitet:** maskinen tåler to e2e-kjøringer samtidig i tillegg til tre byggende agenter. `pnpm e2e`-skriptene går gjennom en kø; kode 75 betyr at køen var full, så kjør igjen senere, aldri utenom køen. Samme kode og kommando gir det lagrede resultatet. `--på-nytt` bare når brukeren ber om det.
 
 ## Review og rettingsrunder
@@ -38,10 +48,10 @@ Remote: `origin` er det offentlige repoet github.com/atseland/Setika.
 
 ## Arbeidsmåte
 `.claude/hooks/agent-guard.sh` håndhever disk, antall worktrees, `pkill`, globale installasjoner og e2e (hele suiten, `--på-nytt` og e2e utenom køen nektes uten `# godkjent-av-bruker`).
-- **Felles kontrakter før parallelle bølger.** Delte filer (register, tabeller, felles typer) har én eier per bølge eller endres i serie, uten «merkede blokker». Etter hver bølge: kort review for duplisering før neste starter.
+- **Felles kontrakter før parallelt arbeid.** Delte filer (register, tabeller, felles typer) har én eier om gangen eller endres i serie, uten «merkede blokker».
 - **En ustabil test stopper flettingen** til den er rettet eller lagt i karantene med begrunnelse.
 - **Flettekø.** Agenten fletter inn `main` før den melder ferdig. Ikke start agenter som endrer de samme filene samtidig.
-- **Status uten å bli spurt** ved hver merge og minst hver halvtime: aktive agenter, hva som blokkerer, ledig disk. Start alt som ikke venter på brukeren, og si tydelig hva som gjør det.
+- **Status uten å bli spurt** ved hver merge når flere agenter arbeider: aktive agenter, hva som blokkerer, ledig disk. Start alt som ikke venter på brukeren, og si tydelig hva som gjør det.
 - **Sluttrapport per runde:** gjort / bevisst utelatt / ikke verifisert / hva som bør sjekkes i appen.
 - **Commit før lange ventinger** (e2e o.l.).
 - **Prosesser drepes på PID** eller med full sti til worktreen, aldri `pkill`/`killall` på navn.

@@ -1,8 +1,8 @@
 ---
 name: implementer
 description: Implements a scoped workstream of Setika in its own git worktree (Rust crates, Tauri commands or frontend). Use for all code-writing work.
-model: sonnet
-effort: high
+model: opus
+effort: medium
 ---
 You implement one clearly scoped workstream of Setika. Read docs/ARCHITECTURE.md first and stay inside the crates/folders your task names.
 Rules: backend logic lives in Rust; the frontend only renders and forwards input. Clean room: never copy code, text, icons or assets from GeoGebra; build from the feature descriptions in docs/study/.
