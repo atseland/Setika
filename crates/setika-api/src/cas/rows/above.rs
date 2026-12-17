@@ -287,3 +287,17 @@ mod tests {
         assert!(reads_before_paren(&format!("{}cd(2)", "a".repeat(5000)), &names));
     }
 }
+
+/// Kilden i grafikken til rad `row`, med det raden ser av radene over (`locals`) fra
+/// gjennomgangen som regnet den ut: som [`super::graphics_source_over`], men for en rad midt i
+/// (E10: under draing regnes bare noen få rader midt i dokumentet ut på nytt).
+pub(crate) fn graphics_source_seen(
+    above: &Above,
+    locals: &Locals,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Result<setika_expr::Expr, setika_geo::GeoError> {
+    let known = super::source::Known { locals, above };
+    super::source::graphics_source_with(Some(known), rows, row, c)
+}

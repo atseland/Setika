@@ -40,6 +40,9 @@ pub(crate) struct Names {
     named: Vec<Option<Named>>,
     /// Objektene slik de var da `named` ble laget ([`rows::changed_since`]).
     seen: HashMap<ObjectId, GeoObject>,
+    /// Det noen rader som ble regnet ut på nytt, så av radene over (indeksen fra 0), fra
+    /// gjennomgangen: kilden deres finnes uten å gå gjennom radene over.
+    seen_by: Vec<(usize, Locals)>,
 }
 
 /// En rad med navnene lagt på ([`name_row`]), og det den ble laget av. Raden er den samme når
@@ -63,12 +66,17 @@ impl Names {
             true => self.follows.into_iter().zip(redone).map(|(f, r)| f.filter(|_| !r)).collect(),
             false => Vec::new(),
         };
-        Names { companions: None, follows, named: self.named, seen: self.seen }
+        Names { companions: None, follows, named: self.named, seen: self.seen, seen_by: Vec::new() }
     }
 
     /// Følgeobjektene gjennomgangen av radene alt har funnet.
     pub(crate) fn set_companions(&mut self, companions: Vec<Vec<ObjectId>>) {
         self.companions = Some(companions);
+    }
+
+    /// Det radene som ble regnet ut på nytt, så av radene over ([`Names::seen_by`]).
+    pub(crate) fn set_seen_by(&mut self, seen_by: Vec<(usize, Locals)>) {
+        self.seen_by = seen_by;
     }
 }
 
@@ -104,6 +112,15 @@ pub(crate) fn name_rows(
         })
         .collect();
     names.follows.resize(rows.len(), None);
+    // Radene gjennomgangen husket det de så for, trenger bare kilden sin (E10).
+    if let Some(above) = above {
+        for (index, locals) in std::mem::take(&mut names.seen_by) {
+            if index < rows.len() && shown[index].is_some() && names.follows[index].is_none() {
+                let source = rows::graphics_source_seen(above, &locals, rows, index + 1, c);
+                names.follows[index] = Some(follows_text(c, rows, index + 1, &source));
+            }
+        }
+    }
     let wanted = |(index, shown): (usize, &Option<_>)| shown.is_some().then_some(index);
     // Kildene regnes bare fram til den siste raden som viser noe og ikke er husket.
     let unknown =

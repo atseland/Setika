@@ -27,7 +27,7 @@ mod start;
 mod surface;
 mod sync;
 
-pub(crate) use above::{Above, locals_for};
+pub(crate) use above::{Above, graphics_source_seen, locals_for};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };

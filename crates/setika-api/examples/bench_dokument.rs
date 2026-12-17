@@ -639,7 +639,7 @@ fn answers(dir: &std::path::Path) {
 
 /// Draing i den store fila slik grensesnittet gjør det, `-- --draing [runder]`: endringen,
 /// `ui_snapshot` med merkene fra forrige svar, og tegnelisten (utsnittet i regnearket for
-/// glideren). Først et punkt (`P_0`), så glideren `a` som 1000 celler bygger på.
+/// glideren). Først punktene `P_0`, `P_500` og `P_999`, så glideren `a` som 1000 celler bygger på.
 fn dragging(rounds: u32) {
     let dir = std::env::temp_dir().join(format!("setika-draing-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("mappe");
@@ -647,8 +647,9 @@ fn dragging(rounds: u32) {
     setika_doc::save(&large_document(), &path).expect("lagring");
     let mut h = host();
     h.open(path.clone()).expect("åpning");
-    // Første punkt og et midt i fila: en snarvei som bare gjelder øverst eller nederst, skal synes.
-    for (name, gesture) in [("P_0", 1000), ("P_500", 1001)] {
+    // Første punkt, et midt i fila og et nær slutten: en snarvei som bare gjelder øverst eller
+    // nederst, og et arbeid som vokser med plassen i fila, skal synes.
+    for (name, gesture) in [("P_0", 1000), ("P_500", 1001), ("P_999", 1002)] {
         let point = id_of(&h, name);
         let mut known = json!({});
         let mut drag = Step::default();

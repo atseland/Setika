@@ -117,6 +117,15 @@ impl Memo {
             };
         let mut names = names;
         names.set_companions(all.companions);
+        // Etter en rettet gjetning kan en rad under lese `navn(` annerledes enn gjennomgangen
+        // (`Above::reads_differently`); de radene går navngivingen gjennom på vanlig måte.
+        let corrected_from = all.seen.as_ref().and_then(|(_, _, from)| *from);
+        names.set_seen_by(
+            all.seen_by
+                .into_iter()
+                .filter(|(index, _)| corrected_from.is_none_or(|from| from > index + 1))
+                .collect(),
+        );
         let above = all.seen.map(|(before, end, corrected_from)| {
             let above = Above::new(rows, c, before, end, corrected_from);
             if let Some(last) = last_above.as_deref().filter(|_| settled) {

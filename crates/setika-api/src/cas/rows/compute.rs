@@ -71,7 +71,15 @@ pub(super) struct Pass {
     pub(super) companions: Vec<Vec<ObjectId>>,
     /// Navnene radene viser objektet til. En rad som leser et av dem, har det ikke fra figuren.
     pub(super) shown: BTreeSet<String>,
+    /// Det noen av radene som ble regnet ut på nytt og viser et objekt, så av radene over, når
+    /// gjennomgangen brukte de andre om igjen ([`SEEN_BY_ROWS`]). Navnene i raden
+    /// (`names::name_rows`) slipper da å gå gjennom alle radene over den for å finne kilden.
+    pub(super) seen_by: Vec<(usize, Locals)>,
 }
+
+/// Høyst så mange rader får det de så, med i [`Pass::seen_by`]: hver kopi koster, og når mange
+/// rader er regnet ut, går navngivingen gjennom radene likevel.
+const SEEN_BY_ROWS: usize = 16;
 
 /// Som [`compute`]. Med `reuse` spilles radene som ikke kan være endret, av fra forrige
 /// gjennomgang i stedet for å regnes ut; `None` når det likevel ikke går, og alt må regnes ut.
@@ -126,6 +134,7 @@ pub(super) fn pass(
     let mut before_last = None;
     // Den første raden der gjetningen ble rettet ([`Pass::seen`]).
     let mut corrected_from = None;
+    let mut seen_by = Vec::new();
     let __t1 = std::time::Instant::now();
     let mut __redone = 0usize;
     for (index, saved) in rows.iter().enumerate() {
@@ -197,6 +206,9 @@ pub(super) fn pass(
             continue;
         }
         __redone += 1;
+        if reuse.is_some() && saved.shown_id().is_some() && seen_by.len() < SEEN_BY_ROWS {
+            seen_by.push((index, locals.clone()));
+        }
         // Det raden leser: navnene i teksten, i uttrykket, de motoren slo opp, og objektene
         // svaret bygger på.
         let mut reads = words(&saved.input);
@@ -734,6 +746,7 @@ pub(super) fn pass(
         owned,
         redone,
         traces,
+        seen_by,
     })
 }
 
