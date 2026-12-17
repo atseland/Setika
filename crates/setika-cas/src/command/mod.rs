@@ -61,6 +61,8 @@ enum Command {
     Asymptote,
     StandardForm,
     StepSum(Rule),
+    /// Venstre (`false`) eller høyre (`true`) side av en likning.
+    Side(bool),
 }
 
 /// Operasjonen i kommandoregisteret ([`setika_expr::commands`]) som den motoren her utfører.
@@ -114,6 +116,8 @@ fn command(op: CasOp) -> Command {
         CasOp::LowerSum => Command::StepSum(Rule::Lower),
         CasOp::UpperSum => Command::StepSum(Rule::Upper),
         CasOp::TrapezoidRule => Command::StepSum(Rule::Trapezoid),
+        CasOp::LeftSide => Command::Side(false),
+        CasOp::RightSide => Command::Side(true),
     }
 }
 

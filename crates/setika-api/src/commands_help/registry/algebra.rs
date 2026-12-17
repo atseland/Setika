@@ -91,6 +91,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(SYM, "Bytt(x^2 + 1; x = 3)"), ex(SYM, "Bytt(a*b + 1; a = 2, b = 5)")],
     ),
+    command(
+        Category::Algebra,
+        &["Høyreside", "Hoyreside", "Høgreside", "RightSide"],
+        &[f(SYM, signature::SIDE), f(SYM, &["Likning"])],
+        [
+            "Høyresiden av likning nummer n, for eksempel løsning n fra Løs i en rad over ($3). Uten nummer gir én likning høyresiden sin og flere en liste av høyresidene.",
+            "Høgresida av likning nummer n, til dømes løysing n frå Løys i ei rad over ($3). Utan nummer gir éi likning høgresida si og fleire ei liste av høgresidene.",
+            "The right side of equation number n, for example solution n from Solve in a row above ($3). Without a number, one equation gives its right side and several give a list of right sides.",
+        ],
+        &[ex(SYM, "Høyreside(Løs(x^2 = 4), 2)"), ex(SYM, "Høyreside(x + 1 = 3)")],
+    ),
+    command(
+        Category::Algebra,
+        &["Venstreside", "LeftSide"],
+        &[f(SYM, signature::SIDE), f(SYM, &["Likning"])],
+        [
+            "Venstresiden av likning nummer n. Uten nummer gir én likning venstresiden sin og flere en liste av venstresidene.",
+            "Venstresida av likning nummer n. Utan nummer gir éi likning venstresida si og fleire ei liste av venstresidene.",
+            "The left side of equation number n. Without a number, one equation gives its left side and several give a list of left sides.",
+        ],
+        &[ex(SYM, "Venstreside(x^2 + 1 = 5)"), ex(SYM, "Venstreside({x + y = 3, x - y = 1}, 2)")],
+    ),
     constant(
         &["pi", "π"],
         CONSTANT,

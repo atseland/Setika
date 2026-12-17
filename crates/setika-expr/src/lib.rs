@@ -80,7 +80,7 @@ pub mod format;
 pub mod pieces;
 pub mod polynomial;
 pub mod sequence;
-pub use latex::{cases_block, fenced, is_equation_set, parametric_latex, to_latex};
+pub use latex::{cases_block, fenced, is_equation_set, parametric_latex, to_latex, with_vectors};
 pub use latex_input::{editable_latex, input_latex, latex_to_input, to_input_latex};
 pub use lexer::{ParseContext, is_command_name};
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};

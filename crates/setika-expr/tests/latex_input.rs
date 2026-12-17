@@ -231,3 +231,21 @@ fn defined_names_decide_how_products_are_written() {
         round_trip(text, &ctx).unwrap();
     }
 }
+
+/// T10: et skrevet gangetegn står som `\cdot` (·) i feltet, også med luft rundt, og `\cdot` fra
+/// feltet (tasten `*`) leses som gange. Teksten som lagres og kopieres, er den samme.
+#[test]
+fn a_written_times_sign_is_a_dot_in_the_field_and_back() {
+    let ctx = ParseContext::new();
+    for (text, want) in [("A * B", r"A\cdot B"), ("A*B", r"A\cdot B"), ("u * v", r"u\cdot v")] {
+        assert_eq!(input_latex(text, &ctx).as_deref(), Some(want), "{text}");
+        round_trip(text, &ctx).unwrap();
+    }
+    // Tall ganger navn og navn inntil hverandre står fortsatt uten tegn.
+    assert_eq!(input_latex("2 * x", &ctx).as_deref(), Some("2x"));
+    assert_eq!(input_latex("a b", &ctx).as_deref(), Some(r"a\,b"));
+    // Prikken fra feltet er gange; teksten raden lagrer, har prikken (`A·B`).
+    assert_eq!(latex_to_input(r"A\cdot B").unwrap(), "A·B");
+    assert_eq!(input_latex("A·B", &ctx).as_deref(), Some(r"A\cdot B"));
+    assert_eq!(parse(&latex_to_input(r"A\cdot B").unwrap()).unwrap(), parse("A * B").unwrap());
+}

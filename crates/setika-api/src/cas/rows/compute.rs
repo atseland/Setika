@@ -261,7 +261,15 @@ pub(super) fn pass(
                         (name.to_owned(), function, sequence.is_some(), holds)
                     });
                 sliders = used_sliders(saved, &expr, c, &locals);
-                let latex = input_latex(&saved.input, written.as_ref().unwrap_or(&expr), &refs);
+                // Et produkt av to vektorer står med gangetegn: skalarproduktet (T10).
+                let vectors = expr
+                    .free_symbols()
+                    .into_iter()
+                    .filter(|name| is_vector_name(name, definitions, c))
+                    .collect();
+                let latex = setika_expr::with_vectors(vectors, || {
+                    input_latex(&saved.input, written.as_ref().unwrap_or(&expr), &refs)
+                });
                 // Et likningssett og en sjekk (`a == 3`, med ≟) vises som formel over svaret.
                 let set = setika_expr::is_equation_set(&expr)
                     || (is_check(saved) && matches!(expr, Expr::Equation { .. }));
@@ -338,7 +346,7 @@ pub(super) fn pass(
                     }
                     (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
                     (_, _, Some(full), None)
-                        if figure_row(saved, full, c)
+                        if figure_row(saved, &asked, full, c)
                             && !(answered_by_cas(saved, full, c)
                                 && run(saved.mode, full.clone(), c, cas, definitions)
                                     .error
@@ -593,7 +601,14 @@ pub(super) fn pass(
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
         let alternate = outcome.decimal.is_some() && conic.is_none();
-        let showing_decimal = alternate && (form == AnswerForm::Decimal) != saved.flipped;
+        let refs = placeholders(&saved.input).1;
+        // `$n` til en rad som viser desimaltall, viser også desimaltall: det eleven ser i rad n
+        // (T5). Bare visningen; `result` er fortsatt det eksakte svaret.
+        let decimal_refs = refs
+            .iter()
+            .any(|n| n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.shows_decimal));
+        let decimal_form = form == AnswerForm::Decimal || decimal_refs;
+        let showing_decimal = alternate && decimal_form != saved.flipped;
         let mut lines = outcome.lines;
         let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
@@ -615,7 +630,6 @@ pub(super) fn pass(
         let new_points = new_points(c, saved, &shown_by_rows, &mut listed_points, &mut listed);
         reads.extend(figure.iter().cloned());
         reads.extend(seen.finish());
-        let refs = placeholders(&saved.input).1;
         let approximate = outcome.approximate
             || refs.iter().any(|n| {
                 n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| t.approximate)
@@ -636,6 +650,7 @@ pub(super) fn pass(
         }
         let trace = Trace {
             approximate,
+            shows_decimal: saved.mode == CasMode::Numeric || showing_decimal,
             saved: saved.clone(),
             result: result.clone(),
             question,
@@ -883,6 +898,20 @@ thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { s
 // regner ut alle.
 #[cfg(test)]
 thread_local!(pub(crate) static FULL_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Er navnet en vektor: et vektorobjekt i figuren eller en definisjon med en vektor som verdi?
+fn is_vector_name(name: &str, definitions: &Definitions, c: &Construction) -> bool {
+    match definitions.get(name) {
+        Some(d) => {
+            d.params.is_none()
+                && matches!(d.pieces.as_slice(), [p] if p.value.vector_items().is_some())
+        }
+        None => c
+            .find(name)
+            .and_then(|id| c.get(id))
+            .is_some_and(|o| matches!(o.kind, ObjectKind::Vector | ObjectKind::Vector3)),
+    }
+}
 
 /// Står en integrasjonskonstant fra `LøsODE` (`C_1`, `C_2`, …) i svaret?
 fn has_integration_constant(result: &Expr) -> bool {

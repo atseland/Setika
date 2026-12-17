@@ -67,6 +67,8 @@ pub(super) fn family(name: &str) -> Option<Family> {
         | CasOp::ArithmeticSum
         | CasOp::GeometricTerm
         | CasOp::StandardForm
+        | CasOp::LeftSide
+        | CasOp::RightSide
         | CasOp::GeometricSum => Family::Rewrite,
     })
 }

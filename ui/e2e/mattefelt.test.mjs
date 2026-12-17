@@ -120,6 +120,19 @@ describe("mattefeltet i CAS", () => {
     assert.match(await t.field().inputValue(), /^f'\s*\*?\s*x$/);
   });
 
+  it("`*` blir et gangetegn i feltet og leses som ganging (T10a)", async () => {
+    await t.casOpen();
+    await t.field().focus();
+    await t.page.keyboard.type("a*b");
+    const latex = await t.page.evaluate(
+      (selector) => document.querySelector(selector).getValue("latex"),
+      COMPOSER,
+    );
+    assert.equal(latex, "a\\cdot b");
+    await t.idle();
+    assert.match(await t.field().inputValue(), /^a\s*[*·]\s*b$/);
+  });
+
   it("en ufullstendig tekst med `^` står hel i feltet og stemmer med feilen (S-4)", async () => {
     await t.casOpen();
     // Tekst motoren ikke kan gjøre om til LaTeX, vises som tekst i feltet. `\^` ble lest som en

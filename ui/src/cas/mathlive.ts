@@ -33,13 +33,14 @@ function ours(binding: { key: string; command: unknown }) {
 
 /**
  * Innstillingene CAS bruker (brukerens valg e og F3/F4):
- * - ingen snarveier (`inlineShortcuts`) og ingen «smarte» parenteser: de ødela kommandonavn;
+ * - ingen snarveier (`inlineShortcuts`) og ingen «smarte» parenteser: de ødela kommandonavn.
+ *   Unntaket er `*`, som skrives som gangeprikken `\cdot` (T10); motoren leser den som gange;
  * - `smartSuperscript`: et siffer i en tom eksponent hopper ut (`x^2+1`). Brøk og eksponent
  *   avsluttes ellers ikke av seg selv; høyrepil og mellomrom går ut (MathLives egen oppførsel);
  * - ingen meny, intet MathLive-tastatur (vi har `MathKeyboard`), ingen miljøknapp.
  */
 export function harden(field: MathfieldElement) {
-  field.inlineShortcuts = {};
+  field.inlineShortcuts = { "*": "\\cdot" };
   field.smartFence = false;
   field.smartSuperscript = true;
   field.smartMode = false;

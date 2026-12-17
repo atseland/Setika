@@ -68,6 +68,7 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
         Command::StandardForm => standard_form(first, rest, wrong),
         Command::StepSum(rule) => step_sum(rule, first, rest, wrong),
         Command::Ode => crate::solve_ode(args),
+        Command::Side(right) => side(right, first, rest, wrong),
         Command::School(helper) => {
             if args.len() != helper.arity() {
                 return Err(wrong());
@@ -1237,4 +1238,69 @@ fn step_sum(rule: Rule, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Exp
         CasError::InvalidInput(msg!("cas.stepSumParts", max = crate::riemann::MAX_PARTS))
     })?;
     crate::riemann::step_sum(rule, &f, &var, (a, b), parts)
+}
+
+/// `Høyreside(likninger, n)` og `Venstreside(…)`: siden av likning nummer n i en liste av likninger
+/// eller løsninger (`Løs(x^2 = 4)` gir `x = -2 ∨ x = 2`, så `Høyreside($1, 2)` er 2). Uten nummer
+/// gir én likning siden sin og flere en liste av sidene. En løsning av et likningssett
+/// (`x = 2, y = 1`) gir sidene som en liste (T8).
+fn side(right: bool, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result<Expr> {
+    fn statements(e: &Expr, out: &mut Vec<Expr>) {
+        match e {
+            Expr::Binary { op: BinaryOp::Or, lhs, rhs } => {
+                statements(lhs, out);
+                statements(rhs, out);
+            }
+            Expr::List(items) => items.iter().for_each(|i| out.push(i.clone())),
+            other => out.push(other.clone()),
+        }
+    }
+    fn of(right: bool, e: &Expr) -> Result<Expr> {
+        match e {
+            Expr::Equation { lhs, rhs } | Expr::Relation { lhs, rhs, .. } => {
+                crate::simplify(if right { rhs } else { lhs })
+            }
+            // Én løsning av et likningssett: `x = 2 ∧ y = 1` eller `(x = 2, y = 1)`.
+            Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+                let mut sides = match of(right, lhs)? {
+                    Expr::List(items) if matches!(**lhs, Expr::Binary { .. }) => items,
+                    one => vec![one],
+                };
+                sides.push(of(right, rhs)?);
+                Ok(Expr::List(sides))
+            }
+            Expr::Tuple(items) | Expr::List(items) if !items.is_empty() => {
+                Ok(Expr::List(items.iter().map(|i| of(right, i)).collect::<Result<_>>()?))
+            }
+            // En periodisk løsning (`x = k·π` der k er et helt tall): siden har k i seg. Andre
+            // vilkår ville falt bort uten at det synes, så de gir feil.
+            Expr::Call { name, args } if name == crate::condition::WHEN => match args.as_slice() {
+                [equation, Expr::Call { name: kind, .. }] if kind == angle::INTEGER => {
+                    of(right, equation)
+                }
+                _ => invalid(msg!("cas.sideNotEquation")),
+            },
+            _ => invalid(msg!("cas.sideNotEquation")),
+        }
+    }
+    let mut all = Vec::new();
+    statements(first, &mut all);
+    if matches!(first, Expr::List(items) if items.is_empty()) {
+        return invalid(msg!("cas.sideNoSolutions"));
+    }
+    match rest {
+        [] => match all.as_slice() {
+            [one] => of(right, one),
+            many => Ok(Expr::List(many.iter().map(|e| of(right, e)).collect::<Result<_>>()?)),
+        },
+        [n] => {
+            let count = all.len();
+            let index = eval_f64(n, &EmptyEnv)
+                .ok()
+                .filter(|v| v.fract() == 0.0 && *v >= 1.0 && *v <= count as f64)
+                .ok_or_else(|| CasError::InvalidInput(msg!("cas.sideNumber", count = count)))?;
+            of(right, &all[index as usize - 1])
+        }
+        _ => Err(wrong()),
+    }
 }

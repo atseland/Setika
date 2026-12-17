@@ -113,6 +113,10 @@ pub enum CasOp {
     UpperSum,
     /// `Trapesmetoden(f; a, b, n)`.
     TrapezoidRule,
+    /// `Venstreside(likning, n)`: venstresiden av likning nummer n (T8).
+    LeftSide,
+    /// `Høyreside(likning, n)`: høyresiden av likning nummer n, f.eks. løsning n fra `Løs` (T8).
+    RightSide,
 }
 
 /// Slaget argument en konstruksjonskommando tar.
@@ -722,6 +726,7 @@ pub mod signature {
     pub const PARTIAL_FRACTIONS: &[&str] = &["Brøk", "Variabel"];
     pub const SERIES: &[&str] = &["Uttrykk", "Variabel", "Fra", "Til"];
     pub const FACTORIAL: &[&str] = &["Heltall"];
+    pub const SIDE: &[&str] = &["Likning", "Nummer"];
     pub const MATRIX: &[&str] = &["Matrise"];
     pub const NUMBER: &[&str] = &["Tall"];
     pub const TAYLOR: &[&str] = &["Funksjon", "Variabel", "Punkt", "Orden"];
@@ -892,6 +897,13 @@ pub static COMMANDS: &[Command] = &[
     ),
     cas(C::Product, (4, 4), signature::SERIES, &[nb("Produkt"), en("Product")]),
     cas(C::Factorial, (1, 1), signature::FACTORIAL, &[nb("Fakultet"), en("Factorial")]),
+    cas(C::LeftSide, (1, 2), signature::SIDE, &[nb("Venstreside"), en("LeftSide")]),
+    cas(
+        C::RightSide,
+        (1, 2),
+        signature::SIDE,
+        &[nb("Høyreside"), alt("Hoyreside"), alt("Høgreside"), en("RightSide")],
+    ),
     cas(C::Determinant, (1, 1), signature::MATRIX, &[both("Determinant")]),
     cas(C::Inverse, (1, 1), signature::MATRIX, &[nb("Invers"), en("Inverse")]),
     cas(C::Transpose, (1, 1), signature::MATRIX, &[nb("Transponer"), en("Transpose")]),

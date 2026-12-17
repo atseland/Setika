@@ -395,7 +395,7 @@ fn circle_answer(
 
 /// En rad som viser en figur laget med en konstruksjonskommando (`c = Sirkel(A, B)`). Motoren har
 /// ikke noe svar på den, så raden står som den er skrevet.
-pub(super) fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
+pub(super) fn figure_row(saved: &Row, written: &Expr, expr: &Expr, c: &Construction) -> bool {
     use ObjectKind as K;
     let Some(object) = saved.object(c) else { return false };
     let (name, kind) = (object.name.as_str(), Some(object.kind));
@@ -414,9 +414,12 @@ pub(super) fn figure_row(saved: &Row, expr: &Expr, c: &Construction) -> bool {
         )
     );
     let value = value_of(expr, name).unwrap_or(expr);
-    // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet.
+    // En punktliste (fra Python, regnearket eller statistikken) står som den er skrevet. Bare en
+    // liste som står skrevet i raden: `L := $2` etter `Toppunkt(f)` svarer med punktene, ikke
+    // med kommandoen objektet er laget av (T5).
+    let written = value_of(written, name).unwrap_or(written);
     let points = kind == Some(K::List)
-        && matches!(value, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
+        && matches!(written, Expr::List(items) if items.iter().all(|i| matches!(i, Expr::Tuple(_))));
     points
         || (figure && matches!(value, Expr::Call { .. }))
         || (kind == Some(K::Vector)

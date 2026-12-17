@@ -16,6 +16,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 #[derive(Clone)]
 pub(super) struct Trace {
     pub(super) approximate: bool,
+    /// Raden viser svaret med desimaltall (numerisk modus eller byttet til desimalform). `$n` til
+    /// raden viser da også desimaltall (T5).
+    pub(super) shows_decimal: bool,
     pub(super) saved: Row,
     /// Det `$n` til raden gir.
     pub(super) result: Option<Expr>,
@@ -51,6 +54,7 @@ impl Trace {
     pub(super) fn marker(saved: &Row) -> Trace {
         Trace {
             approximate: false,
+            shows_decimal: false,
             saved: saved.clone(),
             result: None,
             question: None,
@@ -74,6 +78,7 @@ impl Trace {
     /// leser det gamle eller det nye navnet, regnes ut på nytt.
     pub(super) fn same_for_others(&self, now: &Trace) -> bool {
         self.approximate == now.approximate
+            && self.shows_decimal == now.shows_decimal
             && self.listed == now.listed
             && (self.saved.input == now.saved.input
                 || (words(&self.saved.input) == words(&now.saved.input) && self.refs == now.refs))

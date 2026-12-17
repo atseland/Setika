@@ -6,6 +6,43 @@ use crate::msg;
 use crate::text::{LEVEL_ADD, LEVEL_ATOM, LEVEL_MUL, LEVEL_NEG, LEVEL_REL, level};
 use crate::{BinaryOp, Constant, Expr, Number, Piece, RelOp, UnaryOp};
 
+thread_local! {
+    /// Navnene som er vektorer mens [`with_vectors`] skriver.
+    static VECTORS: std::cell::RefCell<std::collections::BTreeSet<String>> =
+        const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
+}
+
+/// Kjør `f` med navnene i `vectors` som vektorer: i [`to_latex`] er et produkt av to vektorer
+/// skalarproduktet og står med `\cdot` (`u \cdot v`), ikke som `u v` (T10).
+///
+/// ```
+/// use setika_expr::{parse, to_latex, with_vectors};
+/// let e = parse("u*v").unwrap();
+/// assert_eq!(to_latex(&e), "u v");
+/// let names = ["u".to_owned(), "v".to_owned()].into();
+/// assert_eq!(with_vectors(names, || to_latex(&e)), r"u \cdot v");
+/// ```
+pub fn with_vectors<R>(vectors: std::collections::BTreeSet<String>, f: impl FnOnce() -> R) -> R {
+    let before = VECTORS.with(|v| std::mem::replace(&mut *v.borrow_mut(), vectors));
+    let out = f();
+    VECTORS.with(|v| *v.borrow_mut() = before);
+    out
+}
+
+/// En vektor: skrevet som vektor (`[1, 2]`), et navn på en vektor, eller regning med dem som gir
+/// en vektor (`2u`, `u + v`, `-u`).
+fn is_vector(e: &Expr) -> bool {
+    match e {
+        Expr::Symbol(name) => VECTORS.with(|v| v.borrow().contains(name)),
+        Expr::Unary { op: UnaryOp::Neg, expr } => is_vector(expr),
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => is_vector(lhs) != is_vector(rhs),
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
+            is_vector(lhs) && is_vector(rhs)
+        }
+        other => other.vector_items().is_some(),
+    }
+}
+
 /// Uttrykket som LaTeX.
 pub fn to_latex(e: &Expr) -> String {
     match e {
@@ -311,7 +348,9 @@ fn product(lhs: &Expr, rhs: &Expr) -> String {
             if s.starts_with(|c: char| c.is_alphabetic()
                 && !lexical::is_greek(c)
                 && !builtins::FACTOR_LETTERS.contains(c)));
-    let dot = (!wrap_right && starts_with_digit(rhs))
+    // Skalarproduktet av to vektorer.
+    let dot = (is_vector(lhs) && is_vector(rhs))
+        || (!wrap_right && starts_with_digit(rhs))
         || starts_negative(rhs)
         || fraction
         || looks_like_call

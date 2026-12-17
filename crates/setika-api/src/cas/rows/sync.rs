@@ -395,9 +395,14 @@ pub(super) fn may_draw(
     let space = c.dimension() == Dimension::Space;
     let locals = locals_for(above, rows, row, c, &saved.input);
     let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
-    // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet.
+    // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet. `$n` alene er
+    // også et oppslag: raden viser svaret på rad n, ikke en kopi tegnet av kommandoen der (T5).
     match &expr {
-        Expr::Symbol(name) if locals.defined_at(name).is_some() || c.find(name).is_some() => {
+        Expr::Symbol(name)
+            if locals.defined_at(name).is_some()
+                || c.find(name).is_some()
+                || super::references::placeholder(name).is_some() =>
+        {
             return false;
         }
         Expr::Call { name, args }
@@ -449,6 +454,8 @@ pub(super) fn may_draw(
             // I 3D er `x = 3` et plan; i 2D en likning i x som løses.
             free.contains("y") || free.contains("z") || (space && free.contains("x"))
         }
+        // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
+        Expr::Call { name, .. } if space && graph_points(name) => false,
         Expr::Call { name, .. } => {
             drawn_by_cas(name)
                 || !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
@@ -457,12 +464,32 @@ pub(super) fn may_draw(
     }
 }
 
-/// CAS-kommandoene som svarer med løsningene og også tegnes: `Nullpunkt(f)`, `Ekstremalpunkt(f)`
-/// og `Tangent(1, f)` (`Skjæring(f, g)` er en konstruksjon og tegnes alltid). Svaret er motorens;
-/// punktene eller linjen i grafikken eies av raden.
+/// CAS-kommandoene som svarer med løsningene og også tegnes: punktene på en graf
+/// ([`graph_points`]) og `Tangent(1, f)` (`Skjæring(f, g)` er en konstruksjon og tegnes alltid).
+/// Svaret er motorens; punktene eller linjen i grafikken eies av raden.
 pub(super) fn drawn_by_cas(name: &str) -> bool {
+    graph_points(name)
+        || commands::named(name).any(|r| matches!(r.op, Op::Cas(commands::CasOp::Tangent)))
+}
+
+/// CAS-kommandoene som finner punkter på grafen til en funksjon: `Nullpunkt`, `Ekstremalpunkt`,
+/// `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt`. Punktene vises i grafikken med en
+/// gang (T3).
+pub(crate) fn graph_points(name: &str) -> bool {
     use setika_expr::commands::CasOp as C;
-    commands::named(name).any(|r| matches!(r.op, Op::Cas(C::Roots | C::Extremum | C::Tangent)))
+    commands::named(name).any(|r| {
+        matches!(
+            r.op,
+            Op::Cas(
+                C::Roots
+                    | C::Extremum
+                    | C::LocalMaximum
+                    | C::LocalMinimum
+                    | C::Inflection
+                    | C::StationaryInflection
+            )
+        )
+    })
 }
 
 /// Kan objektet tegnes? Tall, matriser, tekst uten plass og lister uten punkter kan ikke; en

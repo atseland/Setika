@@ -71,6 +71,7 @@ mod python_images;
 mod python_subtasks;
 mod regression_view;
 mod roundtrip;
+mod row_references;
 mod row_sliders;
 mod school;
 mod search_caveat;

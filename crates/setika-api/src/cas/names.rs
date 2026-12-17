@@ -348,6 +348,11 @@ fn name_row(
     if named.is_empty() {
         return;
     }
+    // `Toppunkt(f)` tegner punktene som en liste uten navnelapp: svaret står som motoren ga det,
+    // uten listenavnet (T3).
+    if named[0].id == main.id && main.kind == ObjectKind::List && lists_graph_points(c, main) {
+        return;
+    }
     let mut others = named;
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
@@ -498,6 +503,13 @@ fn exact_line<'e>(equations: &'e [Expr], o: &GeoObject) -> Option<&'e Expr> {
     });
     let hit = hits.next()?;
     hits.next().is_none().then_some(hit)
+}
+
+/// Er listen punktene en kommando fant på en graf (`Toppunkt(f)`)?
+fn lists_graph_points(c: &Construction, list: &GeoObject) -> bool {
+    c.definition_expr(list.id).ok().is_some_and(|e| {
+        matches!(rows::value_of(&e, &list.name), Some(Expr::Call { name, .. }) if rows::graph_points(name))
+    })
 }
 
 /// Står det første svaret bare som kallet raden består av (`Skjæring(x^2, x + 2)`)?

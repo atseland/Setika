@@ -260,7 +260,9 @@ fn write(out: &mut L, e: &Expr) {
             let after_letter = !left.0.ends_with(|c: char| c.is_ascii_digit());
             let explicit =
                 left.0.chars().next_back().zip(right.0.chars().next()).is_some_and(|(a, b)| {
-                    a.is_alphabetic() && b.is_alphabetic() && out.3.contains(&format!("{a}*{b}"))
+                    a.is_alphabetic()
+                        && b.is_alphabetic()
+                        && ["*", "·"].iter().any(|t| out.3.contains(&format!("{a}{t}{b}")))
                 });
             if explicit || (out.1 && after_letter && (long_name(rightmost(lhs)) || long_name(rhs)))
             {
@@ -486,7 +488,9 @@ pub fn to_input_latex(e: &Expr, src: &str, tight: bool) -> String {
         .filter_map(|(l, r)| Some((l.chars().next_back()?, r.chars().next()?)))
         .filter(|(a, b)| a.is_alphabetic() && b.is_alphabetic())
         .collect();
-    let mut out = L(String::new(), tight, &gaps, src);
+    // Et skrevet gangetegn mellom to navn står som `\cdot` også med luft rundt (`A * B`, T10).
+    let compact: String = src.chars().filter(|c| !c.is_whitespace()).collect();
+    let mut out = L(String::new(), tight, &gaps, &compact);
     statement_into(&mut out, e, Top::of(src));
     let latex = out.0.trim_end();
     // MathLive ignorerer vanlige mellomrom. Behold bevisste skilletegn ved
