@@ -737,6 +737,31 @@ fn main() {
             let shown = &h.session.cas_rows()[row - 1];
             println!("    {shown:.200?}");
         }
+        // Rader som leser et navn uten objekt i figuren: `k := 4` og en sum vises ikke, så raden
+        // under får det de gir fra radene over.
+        for (label, setup, text) in [
+            ("ny rad som leser et tall uten objekt (h(x) := k x^2)", "k := 4", "h(x) := k x^2"),
+            ("ny rad som leser en sum (w + 1)", "w := Sum(j; j, 1, 10)", "w + 1"),
+        ] {
+            if only.is_some_and(|only| !label.contains(only.as_str())) {
+                continue;
+            }
+            let at = h.session.cas_rows().len() + 1;
+            call(&mut h, "cas_eval", json!({ "row": at, "text": setup, "mode": "exact" }));
+            for i in 0..repeat {
+                let text = format!("{text} + {i}");
+                let at = h.session.cas_rows().len() + 1;
+                timed(label, || {
+                    call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+                });
+            }
+            let at = h.session.cas_rows().len() + 1;
+            timed(label, || {
+                call(&mut h, "cas_eval", json!({ "row": at, "text": text, "mode": "exact" }))
+            });
+            let shown = &h.session.cas_rows()[at - 1];
+            println!("    {shown:.200?}");
+        }
         // Sletting midt i, slik grensesnittet gjør det: slette, så hente radene.
         if only.is_none_or(|only| "slette en rad midt i".contains(only.as_str())) {
             for i in 0..repeat {
