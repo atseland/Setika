@@ -380,3 +380,15 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 Astra ga BLOCKERS med to funn fra kodegjennomgang. Begge rettes (PLs valg):
 - S1 (vanlig bruk, del av E111): `PunktPå(k, 2)` på en implisitt kurve får ikke ny radtekst ved draing. Det nye ankeret skal skrives som `PunktPå(k, x, y)`.
 - S2 (kanttilfelle, liten retting): avrundingen skjer to ganger i `move_point` og `drag_point_within`, så punktet kan havne opptil cirka 0,9 piksel fra slippstedet. Punktet skal projiseres fra de uavrundede koordinatene.
+
+## 2026-12-17 11:39 PL: kontroll av smaa og fletting (eda97975)
+- Rettingsrunden (S1, S2) er ferdig (c848a5e7). Kontrollen (andre modellfamilie) svarte ja. Den fant to regresjoner fra grenen ved draing på grafer, begge påvist i koden:
+  - F1 (vanlig bruk): en avrundet parameter utenfor definisjonsmengden ble godtatt fordi grafen klemmer den til enden, så raden sa `PunktPå(f, 2)` for et punkt ved 1,6.
+  - F2 (kanttilfelle): ved en pol ble den gamle parameteren rundet av, selv om punktet ikke flyttet seg.
+- PL rettet bare de to (3f5c47d2):
+  - En kandidat der små endringer til begge sider gir samme sted (klemt), godtas ikke.
+  - Det rundes bare av når draingen endret definisjonen.
+- To tester i `graph_points.rs` feiler uten rettingen. Grenen er flettet uten ny kontroll.
+- På main: contract uten diff, nextest workspace 2723 ok.
+- Fjernet fra gjenstar: E108, E111 og E113. Nye: E114 (`PunktPå(c, 30)` i gradmodus) og E115 (`R = (5, 5)` blir `R := …` ved draing), begge fantes på main.
+- draing må kjøre nextest for setika-api på nytt etter at main er flettet inn. `move_point` og vinkelblokka i `compute.rs` er endret av smaa.
