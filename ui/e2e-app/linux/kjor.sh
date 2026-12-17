@@ -23,7 +23,9 @@ oppl=${E2E_LINUX_OPPLOSNING:-1280x800}
 case $oppl in [0-9]*x[0-9]*) ;; *) echo "ugyldig E2E_LINUX_OPPLOSNING (BxH): $oppl" >&2; exit 2 ;; esac
 
 ssh "$host" "mkdir -p $dir"
-(cd "$root" && git ls-files -z --cached --others --exclude-standard | rsync -a --from0 --files-from=- ./ "$host:$dir/")
+# Speil arbeidstreet: filer som ikke finnes her lenger (også rester fra et annet spor som brukte mappen),
+# fjernes. Det .gitignore utelater (target/, node_modules/, dist/), er unntatt og blir stående.
+(cd "$root" && rsync -a --delete --exclude=.git --filter=':- .gitignore' ./ "$host:$dir/")
 echo "tester fra $(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff --quiet HEAD -- . || echo ' (med ucommittede endringer)')"
 log="$(git -C "$ui" rev-parse --path-format=absolute --git-common-dir)/linux-e2e"
 mkdir -p "$log"
