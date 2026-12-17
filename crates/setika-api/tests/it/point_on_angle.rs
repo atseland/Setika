@@ -193,12 +193,7 @@ fn a_dragged_slider_keeps_its_sign_and_its_meaning() {
     }
     let fresh = fresh.cas_rows();
     let meaning = |r: &setika_api::CasRowDto| {
-        (
-            r.defines.clone(),
-            format!("{:?}", r.interpretation),
-            r.row_sliders.len(),
-            r.status.clone(),
-        )
+        (r.defines.clone(), format!("{:?}", r.interpretation), r.row_sliders.len(), r.status)
     };
     for i in 0..rows.len() {
         assert_eq!(meaning(&after[i]), meaning(&before[i]), "rad {}", i + 1);
