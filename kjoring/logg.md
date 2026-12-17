@@ -362,3 +362,6 @@ Astra ga BLOCKERS med fire funn. PL kjørte F1, F2 og F4 med gap_runner på gren
 - PLs stikkprøver på grenen ga riktig svar: F1, F2 og F4, sirkel, ellipse, hyperbel, linje, folium, `Tangentvektor(r, C)` (var `cas.pointOperation` på main) og glider.
 - Fjernet fra gjenstar: E21, E34, E61, E88, E91, E95, E96, E99 og E104. Ført inn som mindre funn: E110 (søket etter punkter på implisitte kurver), E111 (radteksten følger ikke draing av `PunktPå`, fantes på main), E112 (kjeglesnitt i flyttall, fantes på main) og E113 (`Vinkel` i radianmodus).
 - Feilkodeteksten for `geo.implicitNoPointAtX` ble endret av vektor. Fila var rest sin, men rest er flettet, og PL godtar endringen.
+
+## 2026-12-17 11:07 PL: sporet smaa
+- Etter råd fra stedfortrederen startet PL sporet `smaa` for de mindre funnene som treffer vanlig bruk: E111, E113 og E108 (det siste bare hvis det er lite). Sporet fletter før sluttserien hvis det er ferdig når draing er det. Trenger det mer enn omtrent én time etter at draing er ferdig, går sluttserien uten det, og resten står i gjenstar. E109, E110 og E112 er kanttilfeller eller gjelder verktøy, og står i gjenstar (PLs valg).
