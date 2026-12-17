@@ -45,6 +45,7 @@ export const operationOf = (id: string) => operations.find((op) => operationId(o
 export const operationIcon = (id: Operation) =>
   (
     ({
+      solve: "solve",
       keep: "keep",
       simplify: "simplify",
       factor: "factor",

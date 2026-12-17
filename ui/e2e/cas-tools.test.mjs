@@ -122,6 +122,7 @@ describe("verktøyene i CAS-flaten", () => {
     await t.page.keyboard.press("Escape");
     assert.equal(await mark(button("Kalkulus")), menuMark);
     assert.notEqual(await mark(button("Kalkulus")), await mark(button("Punkt")));
+    assert.notEqual(await mark(button("Løs")), await mark(button("Algebra")));
     await t.casField(2).fill("2x");
     await button("Kalkulus").click();
     await t.until(async () => (await t.casRows())[1]?.mode === "integral", "integral");
@@ -523,10 +524,31 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await t.casField(2).inputValue(), "1 +", "utkastet står der fortsatt");
   });
 
+  it("et nytt klikk på ☰ og på «Flere» under en CAS-rad lukker menyen (T16)", async () => {
+    const twice = async (opener, name) => {
+      await opener.click();
+      const menu = t.page.getByRole("menu", { name, exact: true });
+      await menu.waitFor();
+      await opener.click();
+      await menu.waitFor({ state: "detached" });
+      assert.equal(await opener.getAttribute("aria-expanded"), "false", name);
+    };
+    await twice(t.page.getByRole("button", { name: "Meny", exact: true }), "Arkiv");
+    await t.casTypeAll("x^2");
+    await t.casField(1).focus();
+    await twice(
+      t.page
+        .getByRole("group", { name: "Neste steg for rad 1", exact: true })
+        .getByRole("button", { name: "Flere", exact: true }),
+      "Flere",
+    );
+  });
+
   it("Verditabell, Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
     await t.casTypeAll("f(x):=x^2");
     const title = (text) =>
       t.page.locator("#panel-cas .panelhode h2", { hasText: new RegExp(`^${text}$`) });
+    const graph = await button("Graf").getAttribute("title");
     for (const name of ["Verditabell", "Regresjon", "Steg for steg"]) {
       const toggle = bar().getByRole("button", { name, exact: true });
       for (let round = 0; round < 2; round++) {
@@ -539,6 +561,8 @@ describe("verktøyene i CAS-flaten", () => {
         assert.equal(await toggle.getAttribute("aria-pressed"), "false", `${name} er skjult`);
       }
     }
+    // Panelknappene i halen gjør ikke Graf-knappen til en panelknapp.
+    assert.equal(await button("Graf").getAttribute("title"), graph);
   });
 
   it("ikonknappene i linja har tips ved tastaturfokus og hover (T17)", async () => {
