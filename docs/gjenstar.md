@@ -26,6 +26,7 @@ rettingen er sjekket der brukeren så feilen.
 
 | Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
 |---|---|---|---|
+| T1 | «Jeg liker ikke fargepaletten i mørk modus. Den er anstrengende å se på.» Skal rettes med en gang. | Appen, mørkt tema (`ui/src/design/tokens.css`) | Under arbeid. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
