@@ -41,6 +41,7 @@ rettingen er sjekket der brukeren så feilen.
 | T13 | «Behold» (la inntastingen stå uregnet, `CasMode::Keep`) flyttes fra Algebra-menyen til knappen for eksakt/numerisk til høyre i CAS-raden, som et tredje valg med «✓» som symbol (brukerens valg 2026-12-17). Henger sammen med T6 (samme knapp). | Appen, CAS-rad (knappen til høyre) og Algebra-menyen | Åpen. |
 | T14 | Verktøylinja får «Algebra», «Løs» og «Kalkulus» (i stedet for Algebra, Løs, Derivert, Integral). «Kalkulus» samler Grense, Derivert og Integral, og kategorien «Analyse» i Algebra-menyen forsvinner (brukerens valg 2026-12-17). | Appen, verktøylinja | Åpen. |
 | T15 | Feil: et klikk på «Graf» i verktøylinja ødelegger grensesnittet. Det kommer et tomt felt mellom verktøylinja og arbeidsflaten (CAS og grafikk skyves ned), og Graf-menyen (Nullpunkt, Ekstremalpunkt …) havner bak CAS-panelet og blir kuttet. Sett i dev-appen (`cargo tauri dev`) 2026-12-17. | Appen, verktøylinja (Graf-menyen) | Åpen, ikke gjenskapt av agenten. |
+| T16 | En knapp med nedtrekksmeny skal lukke menyen når en klikker på den igjen (veksle åpen/lukket). Gjelder alle slike knapper. | Appen, verktøylinja og andre knapper med nedtrekksmeny | Åpen. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
