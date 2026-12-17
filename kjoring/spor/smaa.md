@@ -25,6 +25,11 @@ Worktree fra `main` c0498f34. Eier: `cas/rows/{object_rows,curve_points,surface,
 ## Forkastet
 - Avrunde bare i radteksten og la konstruksjonen beholde den eksakte parameteren: raden og objektet ville vært uenige, og neste `sync` ville flyttet punktet.
 
+## Rettingsrunde (Astra, PLs triage)
+- **S1**: `PunktPå(k, 2)` på en implisitt kurve sammenlignes nå med ankeret `x = 2` gir (`Construction::implicit_anchor_at_x`). Etter draing skrives ankeret med begge koordinatene (`PunktPå(k, x, y)`), avrundet. Draing av et annet punkt rører ikke raden, og angre gir `PunktPå(k, 2)`. `PointRow::written` er nå tall (`Option<f64>`). Test: `point_rows::tests::a_dragged_point_on_an_implicit_curve_by_x_writes_its_anchor`, feilet uten.
+- **S2**: `move_point` runder ikke av stedet for et punkt der geo runder parameteren (`Construction::rounds_parameter`), så punktet projiseres fra slippstedet og står innenfor en halv piksel av det. Frie punkter rundes som før. Session-endringen ligger i egen commit. Test: `a_point_on_an_object_lands_within_half_a_pixel_of_the_drop` (linjestykke til (1.012, 0), slipp i 0.5149), feilet uten.
+- Sjekker: clippy (workspace), nextest api+geo 1897 bestått (med `cas_differential`), doc-tester, build, e2e-filene fra `affected` 135 ok.
+
 ## Pågår
 - Ingenting.
 
