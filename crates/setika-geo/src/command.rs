@@ -430,35 +430,48 @@ fn has_degree(expr: &Expr) -> bool {
         || expr.children().into_iter().any(has_degree)
 }
 
-/// Definisjonen `def` med vinkelen lest på nytt fra kommandoen `call` den ble skrevet med, i
-/// vinkelenheten `state` har nå. Bare en vinkel skrevet uten enhet følger enheten (som
-/// `sin(30)`); `30°` og andre definisjoner gir `None` (E114).
-pub(crate) fn reread_angle(state: &State, def: &Definition, call: &Expr) -> Option<Definition> {
-    let Expr::Call { name, args } = call else { return None };
-    let tag = tag_of(name)?;
-    let (slot, current) = match def {
-        Definition::PointOnObject { object, param } if tag == "PointOnObject" => {
-            if !angle_parameter(state, *object) {
-                return None;
-            }
-            (1, *param)
+/// Plassen og verdien (radianer) til vinkelen i en definisjon fra `PunktPå` på en bærer med
+/// vinkelparameter eller fra `PunktIAvstand`, også med objekter skrevet rett inn.
+fn angle_of(state: &State, def: &Definition) -> Option<(&'static str, usize, f64)> {
+    match def {
+        Definition::PointOnObject { object, param } if angle_parameter(state, *object) => {
+            Some(("PointOnObject", 1, *param))
         }
-        Definition::PointAtDistance { angle, .. } if tag == "PointAtDistance" => (2, *angle),
-        _ => return None,
-    };
+        Definition::PointAtDistance { angle, .. } => Some(("PointAtDistance", 2, *angle)),
+        Definition::Inline(inline) => {
+            let (scratch, plain) = inline::plain(state, inline)?;
+            angle_of(&scratch, &plain)
+        }
+        _ => None,
+    }
+}
+
+/// Definisjonen `def` med vinkelen lest på nytt i vinkelenheten `degrees` fra kommandoen `call`
+/// den står med i raden. `state` har ennå den gamle enheten. Bare en vinkel skrevet uten enhet
+/// følger enheten (som `sin(30)`), og bare når raden står for punktet: den skrevne vinkelen lest i
+/// den gamle enheten er den punktet har. `None` ellers (E114).
+fn reread_angle(state: &State, def: &Definition, call: &Expr, degrees: bool) -> Option<Definition> {
+    let Expr::Call { name, args } = call else { return None };
+    let (tag, slot, current) = angle_of(state, def)?;
+    if tag_of(name)? != tag {
+        return None;
+    }
     let written = args.get(slot).filter(|_| args.len() == slot + 1)?;
     if has_degree(written) {
         return None;
     }
-    let read = read_angle(state.degrees, written).ok()?;
-    if read.to_bits() == current.to_bits() {
+    let before = read_angle(state.degrees, written).ok()?;
+    if (before - current).abs() > 1e-9 * current.abs().max(1.0) {
         return None;
     }
+    let read = read_angle(degrees, written).ok()?;
     let mut def = def.clone();
     match &mut def {
         Definition::PointOnObject { param, .. } => *param = read,
         Definition::PointAtDistance { angle, .. } => *angle = read,
-        _ => {}
+        // Den skrevne vinkelen uten enhet leses i enheten konstruksjonen har.
+        Definition::Inline(inline) => *inline = inline.with_argument(slot, written.clone()),
+        _ => return None,
     }
     Some(def)
 }
@@ -487,10 +500,10 @@ impl crate::Construction {
     }
 }
 
-/// Les vinklene uten enhet i radene på nytt etter et bytte av vinkelenhet: radene står for
-/// punktene de definerer (E114). En rad uten navn (`PunktPå(c, 30)`) kan ikke knyttes til
+/// Les vinklene uten enhet i radene på nytt før et bytte til vinkelenheten `degrees`: radene
+/// står for punktene de definerer (E114). En rad uten navn (`PunktPå(c, 30)`) kan ikke knyttes til
 /// objektet sitt her og står.
-pub(crate) fn follow_angle_unit(state: &mut State) {
+pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
     let rows = state.rows.clone();
     for row in rows.iter() {
         let Ok(expr) = setika_expr::parse(&row.input) else { continue };
@@ -506,7 +519,7 @@ pub(crate) fn follow_angle_unit(state: &mut State) {
         };
         let Ok(object) = state.by_name(name) else { continue };
         let id = object.id;
-        if let Some(def) = reread_angle(state, &object.definition, call)
+        if let Some(def) = reread_angle(state, &object.definition, call, degrees)
             && let Ok(object) = state.get_mut(id)
         {
             object.definition = def;
@@ -545,7 +558,8 @@ pub(crate) fn describe(state: &State, def: &Definition) -> Option<Expr> {
         && tag_of(name) == Some("PointAtDistance")
         && let [base, length, angle] = end.as_slice()
         && start == base
-        && *angle == Expr::int(0)
+        && (*angle == Expr::int(0)
+            || *angle == Expr::unary(setika_expr::UnaryOp::Degree, Expr::int(0)))
     {
         return Some(Expr::call(written_name("FixedSegment")?, vec![base.clone(), length.clone()]));
     }

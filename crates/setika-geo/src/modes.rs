@@ -82,8 +82,8 @@ impl Construction {
     /// Gi tilstanden gjeldende vinkelenhet, f.eks. etter angring.
     pub(crate) fn sync_mode(&mut self) {
         if self.state.degrees != self.degrees {
+            crate::command::follow_angle_unit(&mut self.state, self.degrees);
             self.state.degrees = self.degrees;
-            crate::command::follow_angle_unit(&mut self.state);
             for id in self.state.topological_order() {
                 self.state.refresh(id);
             }

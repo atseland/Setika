@@ -83,9 +83,14 @@ impl InlineDef {
 
     /// Punktet på samme skrevne kurve med parameteren `t`.
     pub(crate) fn with_parameter(&self, t: Expr) -> InlineDef {
+        self.with_argument(1, t)
+    }
+
+    /// Samme kommando med argument nr. `i` byttet med `value`.
+    pub(crate) fn with_argument(&self, i: usize, value: Expr) -> InlineDef {
         let mut args = self.arguments().to_vec();
-        if let Some(slot) = args.get_mut(1) {
-            *slot = t;
+        if let Some(slot) = args.get_mut(i) {
+            *slot = value;
         }
         InlineDef::new(&self.tag, args)
     }
@@ -197,6 +202,11 @@ fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError
         .collect::<Result<Vec<_>, GeoError>>()?;
     let plain = command::decode(&scratch, &def.tag, &args)?;
     Ok((scratch, plain))
+}
+
+/// Kladden og definisjonen med id-er for en kommando med skrevne argumenter.
+pub(crate) fn plain(state: &State, def: &InlineDef) -> Option<(State, Definition)> {
+    build(state, def).ok()
 }
 
 /// Objektene i `state` (ikke de midlertidige) som de nye objektene i kladden bygger på.

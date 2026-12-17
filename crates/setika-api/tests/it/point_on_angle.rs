@@ -101,6 +101,66 @@ fn a_switch_of_angle_unit_moves_only_bare_numbers() {
     near(at(&s, "B"), dragged);
 }
 
+/// Et bytte av vinkelenhet med kurven eller punktet skrevet rett inn: raden og punktet sier det
+/// samme som en ny økt med de samme radene i samme enhet.
+#[test]
+fn a_switch_of_angle_unit_follows_written_arguments() {
+    let rows = [
+        "D = PunktPå(Sirkel((0, 0), 2), 30)",
+        "E = PunktIAvstand((0, 0), 2, 30)",
+        "P = (0, 0)",
+        "F = PunktIAvstand(P, 2, 30)",
+    ];
+    let mut s = session(AngleUnit::Degrees);
+    for text in rows {
+        eval(&mut s, text);
+    }
+    for unit in [AngleUnit::Radians, AngleUnit::Degrees] {
+        set_unit(&mut s, unit);
+        let mut fresh = session(unit);
+        for text in inputs(&s) {
+            eval(&mut fresh, &text);
+        }
+        for name in ["D", "E", "F"] {
+            near(at(&s, name), at(&fresh, name));
+        }
+    }
+    near(at(&s, "D"), polar(2.0, 30f64.to_radians()));
+}
+
+/// Et dratt `PunktIAvstand` flytter seg ikke ved et bytte av vinkelenhet, selv om raden ikke er
+/// skrevet om.
+#[test]
+fn a_dragged_point_at_distance_stays_at_a_switch() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["P = (0, 0)", "F = PunktIAvstand(P, 2, 30)"] {
+        eval(&mut s, text);
+    }
+    drag(&mut s, "F", polar(2.0, 100f64.to_radians()));
+    let dragged = at(&s, "F");
+    set_unit(&mut s, AngleUnit::Radians);
+    near(at(&s, "F"), dragged);
+}
+
+/// En vinkel i nedre halvdel av sirkelen skrives og leses likt, og raden står når et annet
+/// punkt dras.
+#[test]
+fn a_negative_angle_reads_back_the_same_point() {
+    let mut s = session(AngleUnit::Degrees);
+    for text in ["c = Sirkel((0, 0), 2)", "A = PunktPå(c, 30)", "R = (5, 5)"] {
+        eval(&mut s, text);
+    }
+    drag(&mut s, "A", polar(2.0, (-120f64).to_radians()));
+    let row = inputs(&s)[1].clone();
+    // Retningen fra projeksjonen er 0° til 360°.
+    assert_eq!(row, "A = PunktPå(c, 240°)");
+    let place = at(&s, "A");
+    drag(&mut s, "R", (6.0, 6.0));
+    assert_eq!(inputs(&s)[1], row);
+    assert!(matches!(s.cas_eval(2, &row, CasMode::Exact), CasResult::Ok { .. }));
+    near(at(&s, "A"), place);
+}
+
 /// E115: et punkt skrevet med `=` beholder `=` når det dras.
 #[test]
 fn a_dragged_free_point_keeps_its_equals_sign() {

@@ -172,3 +172,30 @@ fn animation_on_a_written_circle_in_degrees_puts_the_point_at_the_angle() {
     near(at(&c, a), 0.0, 2.0);
     assert_eq!(to_text(&c.definition_expr(a).unwrap()), "A = PunktPå(Sirkel((0, 0), 2), 90°)");
 }
+
+/// Et sted drevet av et punkt på en skrevet sirkel i gradmodus går hele sirkelen rundt.
+#[test]
+fn a_locus_on_a_written_circle_in_degrees_covers_the_circle() {
+    let mut c = with_mode(true);
+    input(&mut c, "A = PunktPå(Sirkel((0, 0), 2), 30)");
+    input(&mut c, "B = (4, 0)");
+    input(&mut c, "M = Midtpunkt(A, B)");
+    let s = input(&mut c, "s = GeometriskSted(M, A)");
+    let Some(setika_geo::GeoValue::Locus(lines)) = c.value(s) else { panic!("sted") };
+    let found: Vec<Point2> = lines.iter().flatten().copied().collect();
+    // Midtpunktene ligger på sirkelen med sentrum (2, 0) og radius 1, og går hele veien rundt.
+    for p in &found {
+        assert!(((p.x - 2.0).hypot(p.y) - 1.0).abs() < 1e-6, "{p:?}");
+    }
+    assert!(found.iter().any(|p| p.x < 1.1) && found.iter().any(|p| p.x > 2.9), "{found:?}");
+    assert!(found.iter().any(|p| p.y > 0.9) && found.iter().any(|p| p.y < -0.9), "{found:?}");
+}
+
+/// `LinjestykkeMedLengde` bygger på `PunktIAvstand` med retning 0 og skrives likt i gradmodus.
+#[test]
+fn a_fixed_segment_reads_back_in_degrees() {
+    let mut c = with_mode(true);
+    input(&mut c, "A = (1, 1)");
+    let s = input(&mut c, "s = LinjestykkeMedLengde(A, 3)");
+    assert_eq!(to_text(&c.definition_expr(s).unwrap()), "s = LinjestykkeMedLengde(A, 3)");
+}
