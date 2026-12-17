@@ -131,7 +131,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             !changed(row) &&
             !subtask() &&
             (slot().status === "ok" || slot().shown) &&
-            !slot().numberOnly
+            !slot().numberOnly &&
+            !slot().generalSolution
           }
         >
           <button

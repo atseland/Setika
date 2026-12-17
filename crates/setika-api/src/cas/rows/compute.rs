@@ -207,6 +207,7 @@ pub(super) fn pass(
         let mut after = None;
         let mut defined = None;
         let mut equation = false;
+        let mut general_solution = false;
         let mut interpretation = None;
         let mut is_figure = false;
         let mut figure = BTreeSet::new();
@@ -477,6 +478,16 @@ pub(super) fn pass(
                 equation = outcome.error.is_none()
                     && outcome.boolean.is_none()
                     && crate::solve_note::unsolved(saved.mode, &expr);
+                // Den generelle løsningen av en differensiallikning har konstantene `C_1`, `C_2`
+                // og ingen graf: raden får ikke øye, og merknaden ber om en startverdi (E40 (9),
+                // PLs valg). Konstantene får ikke glidere.
+                general_solution = outcome.error.is_none()
+                    && crate::solve_note::operation(&expr) == Some(CasOp::Ode)
+                    && outcome.result.as_ref().is_some_and(has_integration_constant);
+                let outcome = match general_solution && outcome.note.is_none() {
+                    true => Outcome { note: Some(msg!("cas.ode.general")), ..outcome },
+                    false => outcome,
+                };
                 (latex, set, outcome)
             }
             Err(e) => (String::new(), false, Outcome::failed(e.error)),
@@ -694,6 +705,7 @@ pub(super) fn pass(
             status: outcome.status,
             shown,
             number_only,
+            general_solution,
             defines: defined,
             equation,
             interpretation,
@@ -756,6 +768,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         boolean: None,
         shown: false,
         number_only: false,
+        general_solution: false,
         defines: None,
         equation: false,
         interpretation: None,
@@ -795,6 +808,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         result,
         error,
         number_only: true,
+        general_solution: false,
         subtask: None,
         post: true,
         // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
@@ -852,3 +866,11 @@ thread_local!(pub(crate) static ANSWERS_READ: std::cell::Cell<usize> = const { s
 // regner ut alle.
 #[cfg(test)]
 thread_local!(pub(crate) static FULL_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Står en integrasjonskonstant fra `LøsODE` (`C_1`, `C_2`, …) i svaret?
+fn has_integration_constant(result: &Expr) -> bool {
+    result.free_symbols().iter().any(|name| {
+        name.strip_prefix("C_")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    })
+}

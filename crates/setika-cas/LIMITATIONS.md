@@ -95,10 +95,10 @@ Merk:
 * En løsning uten frie konstanter tegnes når den defineres som funksjon (`f(x) := LøsODE(y' = 2y,
   y(0) = 3)`); står den alene, vises likningen `y = …` uten figur. En generell løsning har
   konstantene `C_1`, `C_2`: alene vises den som likningen `y = C_1·e^(2x)`, og definert som funksjon
-  (`g(x) := LøsODE(y' = 2y)`) står den som `g(x) = C_1·e^(2x)` med merknaden om at funksjonen ikke
-  har verdier. Den tegnes ikke, heller ikke når `C_1` har en verdi, og konstantene får ingen
-  glider; gi startverdier for å få en graf (test `ode::a_general_solution_defined_as_a_function_is_not_drawn`
-  i `setika-api`, sjekket i appen med e2e).
+  (`g(x) := LøsODE(y' = 2y)`) står den som `g(x) = C_1·e^(2x)`. Den tegnes ikke, heller ikke når
+  `C_1` har en verdi, så raden har ikke øye, konstantene får ingen glider, og merknaden
+  `cas.ode.general` ber om en startverdi (`LøsODE(y' = 2y, y(0) = 1)`; test
+  `ode::a_general_solution_defined_as_a_function_is_not_drawn` i `setika-api`).
 
 Den numeriske kurven fra `NLøsODE` stopper ved
 singulariteter og når den har gått langt utenfor utsnittet; svært stive likninger kan stoppe før

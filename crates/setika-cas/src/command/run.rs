@@ -743,7 +743,12 @@ fn points(command: Command, first: &Expr, rest: &[Expr], wrong: Wrong) -> Result
         // Definisjonsmengden hører til funksjonen; et intervall som argument finnes ikke lenger,
         // heller ikke etter et nummer på punktet (`Ekstremalpunkt(f, 1, -20, 20)`, E106).
         [_, _] => return invalid(msg!("cas.intervalRemoved")),
-        [n, _, _] if numbered && n.free_symbols().is_empty() => {
+        [n, a, b]
+            if numbered
+                && (n.free_symbols().is_empty() || matches!(n, Expr::Symbol(_)))
+                && a.free_symbols().is_empty()
+                && b.free_symbols().is_empty() =>
+        {
             return invalid(msg!("cas.intervalRemoved"));
         }
         _ => return Err(wrong()),

@@ -157,6 +157,13 @@ fn a_numbered_point_with_an_interval_or_a_bad_number_is_an_error_not_an_echo() {
         "Extremum(f, 1, -20, 20)",
         "Ekstremalpunkt(x^3 - 3x, 1, -20, 20)",
         "Ekstremalpunkt(f, 1, -20)",
+        // Med variabelen der nummeret står: figuren nektet kallet, og raden ble ekko.
+        "Ekstremalpunkt(f, x, -20, 20)",
+        "Nullpunkt(f, x, -20, 20)",
+        "A := Ekstremalpunkt(f, x, -20, 20)",
+        // Med ukjente grenser nekter CAS-motoren kallet inne i figuren; meldingen er svaret.
+        "Ekstremalpunkt(f, x, a, b)",
+        "Nullpunkt(f, 1, a, b)",
     ] {
         assert_eq!(run_rows(&[f, row]), "ERR cas.intervalRemoved", "{row}");
     }

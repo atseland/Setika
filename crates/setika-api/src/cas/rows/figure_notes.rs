@@ -133,6 +133,9 @@ pub(super) fn figure_refusal(
         }
         // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
         GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
+        // CAS-motoren nektet kallet inne i figuren (`Ekstremalpunkt(f, x, -20, 20)`): meldingen er
+        // svaret, ikke et ekko av inndata (E106).
+        GeoError::Symbolic(m) => Some(m),
         _ => None,
     }
 }
