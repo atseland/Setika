@@ -191,3 +191,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Disken hadde 39 GB ledig. PL slettet `target/debug/incremental` på `main` (3,1 GB), som bare er cache. Etterpå var det 42 GB ledig.
 - Sporet `data` er startet fra fdd9da6b. Det gjør D338 med T37 først og melder D338 for seg, deretter D339.
 - Disse sporene kjører nå: `flate`, `sannsynlighet` og `data`. `klikk` venter på at `flate` blir flettet.
+
+## 2026-12-18, sannsynlighet levert (D340, D346, bildeposten)
+- Grenen `t3/probability-hypothesis-images` er levert med ece91045. Astra går gjennom den i to deler, Rust og UI.
+- Sporet endret filer utenfor eierskapet for å fjerne den gamle posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts` og `ui-review.mjs`. PL tar konfliktene med `flate` ved fletting.
+- Utelatt med grunn: skjemafeltene i Hypotesetest har ikke symbol foran etiketten, og testgrafen mangler verditekst når det er mange søyler. PL sender dette til stedfortrederen sammen med skjermbildene.
+- TIL STEDFORTREDEREN: D340, skjermbilder i kjoring/skjermbilder/D340/. TIL STEDFORTREDEREN: D346, skjermbilder i kjoring/skjermbilder/D346/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-2e181d21-ff1091874b6d527a`.
