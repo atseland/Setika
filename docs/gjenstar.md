@@ -30,8 +30,6 @@ starter og peker hit.
 | D338 (T20, T37) | Regresjon i tre steg; T37 rettes i den nye tabellen (C4) | [a2-regresjon.html](design/utkast/a2-regresjon.html) |
 | D339 (T24, T25) | Regnearkets verktøylinje og diagramgalleri | [a3-regneark.html](design/utkast/a3-regneark.html) |
 | D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
-| D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger; verktøylinja (rekkefølge, Graf-gruppa, Regresjon ved grafknappen, kompakt form) | [d344-verktoylinje-full.png](design/utkast/d344-verktoylinje-full.png), [d344-verktoylinje-kompakt.png](design/utkast/d344-verktoylinje-kompakt.png) |
-| D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | T37 | Feil fra testingen (inngår i D338) | Ingen |
 
 Rekkefølge (C4): T35 før Tangent i Graf (D344; T35 er bygget, 8536b7b4); T37 inngår i D338. Alt i køen er avklart.
