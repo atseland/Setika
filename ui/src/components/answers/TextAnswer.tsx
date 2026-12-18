@@ -431,15 +431,21 @@ export default function TextAnswer(props: {
   // Trykket på et svar holder formelen åpen til klikket er brukt (D342): klikket setter inn der
   // markøren sto, slik tastaturet gjør. Et drag eller et klikk uten verdi forlater boksen etterpå.
   let held = false;
+  /** Klikket satte inn en verdi mens trykket holdt formelen åpen. */
+  let used = false;
   function hold() {
     held = true;
+    used = false;
     const release = () => {
       window.removeEventListener("pointerup", release, true);
       window.removeEventListener("pointercancel", release, true);
       // Klikket kommer etter `pointerup` i samme tur; det er brukt når dette kjører.
       setTimeout(() => {
         held = false;
-        if (!box.contains(document.activeElement)) leave();
+        if (box.contains(document.activeElement)) return;
+        // WKWebView flytter fokuset til siden etter klikket; eleven skriver videre i formelen.
+        if (used && editing) editing.field.focus();
+        else leave();
       }, 0);
     };
     window.addEventListener("pointerup", release, true);
@@ -450,6 +456,7 @@ export default function TextAnswer(props: {
     hold,
     insert: (latex: string) => {
       if (editing) {
+        used = held;
         editing.field.insert(latex, { format: "latex", selectionMode: "after" });
         editing.field.focus();
         return;

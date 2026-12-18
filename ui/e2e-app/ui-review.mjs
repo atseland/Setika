@@ -626,6 +626,28 @@ async function clickSet(names, casTab) {
     await b.pause(600);
     await shot("75-tekstsvar-formel-satt-inn");
   });
+  await step("78-apen-formel-far-verdien", async () => {
+    // R7: klikk på en verdi mens en formel er åpen, setter den inn i samme formel (WKWebView).
+    await clickX('//button[contains(@class, "ta-mode")]');
+    await until("formelfeltet", () =>
+      b.execute(() => !!document.querySelector(".ta-editing math-field")),
+    );
+    await b.keys("x=");
+    await b.pause(300);
+    const flate = await b.$(
+      '(//*[contains(@class, "answer-section")]//*[contains(@class, "svar-flate")][@data-part="3"])[1]',
+    );
+    await flate.click();
+    await b.pause(600);
+    const value = await b.execute(() =>
+      document.activeElement?.closest(".ta-editing")
+        ? document.querySelector(".ta-editing math-field")?.getValue?.("latex")
+        : "(uten fokus)",
+    );
+    console.log(`78: formelen er «${value}»`);
+    if (!/^x=0$/.test(value)) throw new Error(`verdien havnet ikke i den åpne formelen: ${value}`);
+    await shot("78-apen-formel-far-verdien");
+  });
 }
 
 async function regressionSet() {
