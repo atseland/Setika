@@ -5,7 +5,8 @@
 //   UI_REVIEW_DESKTOP=1          Windows: ta også hele skrivebordet (`<navn>-skjerm.png`, windows/skjerm.ps1)
 //   UI_REVIEW_SET=extra          et ekstra sett (dialoger, sannsynlighet, Python, fokus, feil, glidere)
 //                                i stedet for standardsettet
-//   UI_REVIEW_SET=verktoy        verktøylinja og menyene Algebra, Kalkulus, Graf og Figur
+//   UI_REVIEW_SET=verktoy        verktøylinja i fire bredder og menyene Algebra, Kalkulus, Graf,
+//                                Figur og Vektor
 //   UI_REVIEW_SET=svarform       CAS-rader med svarformknappen i alle former (D337)
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
@@ -452,7 +453,16 @@ try {
       await settle();
       await shot("40-verktoylinje");
     });
-    for (const [i, name] of ["Algebra", "Kalkulus", "Graf", "Figur"].entries()) {
+    // Full og kompakt form (D344): linja måler seg selv etter bredden.
+    for (const size of ["1280x800", "1024x768", "900x700", "800x700"]) {
+      await step(`40-verktoylinje-${size}`, async () => {
+        await resizeWindow(b, size);
+        await settle();
+        await shot(`40-verktoylinje-${size}`);
+      });
+    }
+    await resizeWindow(b, process.env.UI_REVIEW_SIZE ?? "1280x800");
+    for (const [i, name] of ["Algebra", "Kalkulus", "Graf", "Figur", "Vektor"].entries()) {
       await step(`4${i + 1}-meny-${slug(name)}`, async () => {
         await clickX(`//button[@aria-label="Flere varianter for ${name}"]`);
         await until("menyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));

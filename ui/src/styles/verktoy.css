@@ -343,8 +343,15 @@
   flex-direction: row;
   gap: 5px;
   min-height: calc(var(--verktoyknapp) - 12px);
-  padding: 3px 7px 0;
+  padding: 3px 5px 0;
   border-radius: calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px) 0 0;
+}
+/* Kompakt form skal få plass ned til 800 px: tettere skillestreker. */
+.felles.kompakt .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"]))) {
+  margin-right: 9px;
+}
+.felles.kompakt .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"])))::after {
+  right: -7px;
 }
 .felles.kompakt .verktoy-gruppe:not(.har-varianter) .verktoyknapp {
   padding-bottom: 3px;
