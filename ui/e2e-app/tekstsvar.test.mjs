@@ -1,0 +1,55 @@
+// ⌘M i tekstsvaret i den ekte appen (D341): menylinjen har «Minimer» på ⌘M, så tasten sendes som
+// et ekte tastetrykk fra System Events (WebDriver går utenom menyen). Tasten skal lage en formel og
+// ikke minimere vinduet. Bare macOS; trenger tilgang til tilgjengelighet for den som kjører testen.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { after, before, describe, it } from "node:test";
+import { casSet, startApp } from "./app.mjs";
+
+const MAC = process.platform === "darwin";
+let app;
+let b;
+
+const until = (what, check, timeout = 30_000) =>
+  b.waitUntil(check, { timeout, timeoutMsg: `ventet på: ${what}`, interval: 100 });
+const events = (script) =>
+  execFileSync("osascript", ["-e", `tell application "System Events" to ${script}`], {
+    encoding: "utf8",
+  }).trim();
+const ours = () => `(first process whose unix id is ${app.pid})`;
+
+describe("Tekstsvar i appen", { skip: !MAC && "bare macOS har ⌘M i menylinjen" }, () => {
+  before(
+    async () => {
+      app = await startApp();
+      b = app.browser;
+    },
+    { timeout: 600_000 },
+  );
+  after(() => app?.stop());
+
+  it("⌘M lager en formel og minimerer ikke vinduet", async () => {
+    await casSet(b, 1, "a)");
+    await b.keys("Enter");
+    await until("rad 2", () =>
+      b.execute(() => !!document.querySelector('[aria-label="CAS-inntasting for rad 2"]')),
+    );
+    const segment = await b.$('//div[@role="group"]//button[normalize-space()="Besvarelse"]');
+    await segment.click();
+    const field = await b.$('[role="textbox"][aria-label="Svar på a)"]');
+    await field.waitForDisplayed({ timeout: 30_000 });
+    await field.click();
+    const mode = () =>
+      b.execute(() => document.querySelector(".ta-box")?.getAttribute("data-mode"));
+    await until("tekst", async () => (await mode()) === "text");
+    events(`set frontmost of ${ours()} to true`);
+    await until("appen foran", async () => events(`frontmost of ${ours()}`) === "true");
+    events('keystroke "m" using command down');
+    await until("formel", async () => (await mode()) === "math");
+    assert.equal(events(`value of attribute "AXMinimized" of window 1 of ${ours()}`), "false");
+    // Esc går ut igjen; vinduet står.
+    events("key code 53");
+    await until("tekst igjen", async () => (await mode()) === "text");
+    assert.equal(events(`value of attribute "AXMinimized" of window 1 of ${ours()}`), "false");
+  });
+});

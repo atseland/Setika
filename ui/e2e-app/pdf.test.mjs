@@ -363,7 +363,8 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     assert.ok(layout, "sidene ble aldri lagt ut");
     const { rows, ...checks } = layout;
     assert.ok(rows >= 42, `${rows} rader på sidene`);
-    assert.deepEqual(checks, { stacked: true, pages: true, overflow: false, clipped: [] });
+    // D341: brede rader brytes ved siden av figuren i stedet for å skyve den under.
+    assert.deepEqual(checks, { stacked: false, pages: true, overflow: false, clipped: [] });
     const pdf = await readPdf(target);
     assert.ok(
       pdf.pages.some((page) => /y\s*90/.test(page.text)),
