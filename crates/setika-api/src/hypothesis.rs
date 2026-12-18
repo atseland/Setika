@@ -1,5 +1,9 @@
 //! Hypotesetestene i sannsynlighetspanelet: feltene tolkes her, utregningen ligger i
 //! [`setika_num`]. Konklusjonsteksten settes sammen av grensesnittet ut fra `reject`.
+//!
+//! Grafikkfeltet viser fordelingen til testobservatoren under H₀ med området som gir p-verdien
+//! fremhevet (D346): søylene eller halene som er minst like ekstreme som observasjonen, med en
+//! klamme og sannsynligheten. Områdene følger samme regel som p-verdien, så de summerer til den.
 
 use setika_expr::Param;
 use setika_expr::msg;
@@ -10,14 +14,16 @@ use serde::{Deserialize, Serialize};
 use setika_expr::find_decimal_comma;
 use setika_geo::Construction;
 use setika_num::{
-    Alternative, ChiTest, Test, binomial_test, chi_squared_fit, chi_squared_independence, mean,
-    proportion_test, stddev_sample, sum, t_test, welch_test, z_test,
+    Alternative, Binomial, ChiTest, Discrete, Test, binomial_test, chi_squared_fit,
+    chi_squared_independence, mean, proportion_test, stddev_sample, sum, t_test, welch_test,
+    z_test,
 };
 
 use crate::Session;
 use crate::format::field_value;
 use crate::probability::{
-    FieldError, field_error, percent_text, probability_text, significant, unread, value_text,
+    Chart, FieldError, Region, box_text, chart, field_error, model, probability_exact,
+    probability_text, significant, unread, value_text,
 };
 
 /// Flest tall i en dataliste.
@@ -98,14 +104,13 @@ pub struct Quantity {
     pub text: String,
 }
 
+/// Fordelingen testobservatoren har under H₀, slik tittelen over grafen viser den.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct ConfidenceInterval {
-    pub parameter: String,
-    /// F.eks. `95 %`.
-    pub level: String,
-    pub low: f64,
-    pub high: f64,
-    pub text: String,
+pub struct NullDistribution {
+    /// En fordeling i panelet: `binomial`, `normal`, `studentT` eller `chiSquared`.
+    pub distribution: &'static str,
+    /// Parametrene: `n = 25`, `p = 0.3`.
+    pub params: Vec<Quantity>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -126,7 +131,11 @@ pub struct TestOutcome {
     pub hypotheses: Option<Hypotheses>,
     /// Størrelser regnet ut fra utvalget.
     pub sample: Vec<Quantity>,
-    pub interval: Option<ConfidenceInterval>,
+    /// Fordelingen under H₀ og grafen over den med p-verdiområdet fremhevet.
+    pub null: NullDistribution,
+    pub chart: Chart,
+    /// Kommandoen som gir p-verdien i en CAS-rad.
+    pub command: String,
     /// Forventede frekvenser i kjikvadrattestene.
     pub expected: Option<Vec<Vec<String>>>,
     pub warnings: Vec<TestWarning>,
@@ -233,8 +242,8 @@ impl Form<'_> {
 fn sample_quantities((m, s, n): (f64, f64, u64), index: &str) -> [Quantity; 3] {
     let quantity = |symbol: String, text: String| Quantity { symbol, text };
     [
-        quantity(format!("x̄{index}"), value_text(m)),
-        quantity(format!("s{index}"), value_text(s)),
+        quantity(format!("x̄{index}"), box_text(m)),
+        quantity(format!("s{index}"), box_text(s)),
         quantity(format!("n{index}"), n.to_string()),
     ]
 }
@@ -255,6 +264,9 @@ struct Level {
     alpha: f64,
 }
 
+/// Nivået `setika_num` regner et konfidensintervall med. Panelet viser ikke intervallet (D346).
+const INTERVAL_LEVEL: f64 = 0.95;
+
 /// p-verdien med dokumentets avrunding, eller med flere gjeldende siffer når avrundingen ville
 /// motsagt konklusjonen: 0.0499 med tre desimaler blir 0.05, og «0.05 er mindre enn α = 0.05»
 /// stemmer ikke (Astra F1, api).
@@ -270,16 +282,160 @@ fn p_value_text(p: f64, alpha: f64) -> String {
     (2..=15).map(|digits| significant(p, digits)).find(|t| agrees(t)).unwrap_or(text)
 }
 
-impl Level {
-    fn confidence(&self) -> f64 {
-        1.0 - self.alpha
+/// Testobservatorens fordeling under H₀.
+enum Null {
+    Binomial { n: u64, p0: f64 },
+    Normal,
+    StudentT(f64),
+    ChiSquared(f64),
+}
+
+/// Et tall i en kommando: den korteste desimalteksten som gir nøyaktig samme tall tilbake, så
+/// kommandoen regner med det testen regnet med (K2). Visningen avrunder for seg.
+fn exact(value: f64) -> String {
+    format!("{value}")
+}
+
+impl Null {
+    fn describe(&self) -> NullDistribution {
+        let q = |symbol: &str, text: String| Quantity { symbol: symbol.to_owned(), text };
+        let (distribution, params) = match *self {
+            Null::Binomial { n, p0 } => {
+                ("binomial", vec![q("n", n.to_string()), q("p", significant(p0, 6))])
+            }
+            Null::Normal => ("normal", vec![q("μ", "0".to_owned()), q("σ", "1".to_owned())]),
+            Null::StudentT(df) => ("studentT", vec![q("df", value_text(df))]),
+            Null::ChiSquared(df) => ("chiSquared", vec![q("df", value_text(df))]),
+        };
+        NullDistribution { distribution, params }
     }
 
-    fn outcome(&self, symbol: &'static str, statistic: f64, p_value: f64) -> TestOutcome {
+    fn values(&self) -> Vec<f64> {
+        match *self {
+            Null::Binomial { n, p0 } => vec![n as f64, p0],
+            Null::Normal => vec![0.0, 1.0],
+            Null::StudentT(df) | Null::ChiSquared(df) => vec![df],
+        }
+    }
+
+    /// `Normal(0, 1, 1.96, sann)`: P(T ≤ x) som CAS-kommando.
+    fn cdf(&self, x: f64) -> String {
+        let d = self.describe().distribution;
+        let family = setika_num::DistributionFamily::ALL
+            .into_iter()
+            .find(|f| f.id() == d)
+            .map_or("", |f| f.command());
+        let mut args: Vec<String> = match *self {
+            Null::Binomial { n, p0 } => vec![n.to_string(), exact(p0)],
+            Null::Normal => vec!["0".to_owned(), "1".to_owned()],
+            Null::StudentT(df) | Null::ChiSquared(df) => vec![exact(df)],
+        };
+        args.push(exact(x));
+        format!("{family}({}, sann)", args.join(", "))
+    }
+
+    /// Områdene som gir p-verdien og kommandoen som gir den i CAS; `statistic` er verdien
+    /// testobservatoren fikk.
+    fn tails(&self, statistic: f64, side: Alternative) -> (Vec<(f64, f64)>, String) {
+        let below = |x: f64| self.cdf(x);
+        let above = |x: f64| {
+            // P(X ≥ k) = 1 − P(X ≤ k − 1) for heltall.
+            let edge = if matches!(self, Null::Binomial { .. }) { x - 1.0 } else { x };
+            format!("1 - {}", self.cdf(edge))
+        };
+        let (low, high) = (f64::NEG_INFINITY, f64::INFINITY);
+        match (self, side) {
+            (Null::ChiSquared(_), _) | (_, Alternative::Greater) => {
+                (vec![(statistic, high)], above(statistic))
+            }
+            (_, Alternative::Less) => (vec![(low, statistic)], below(statistic)),
+            (Null::Binomial { n, p0 }, Alternative::TwoSided) => {
+                match binomial_tails(*n, *p0, statistic as i64) {
+                    None => (vec![(low, high)], "1".to_owned()),
+                    Some((l, u)) => (
+                        vec![(low, l as f64), (u as f64, high)],
+                        format!("{} + {}", below(l as f64), above(u as f64)),
+                    ),
+                }
+            }
+            (_, Alternative::TwoSided) => {
+                let z = statistic.abs();
+                (vec![(low, -z), (z, high)], format!("2*({})", above(z)))
+            }
+        }
+    }
+}
+
+/// Halene i en tosidig binomisk test, med samme regel som p-verdien i [`binomial_test`]: utfallene
+/// som ikke er mer sannsynlige enn `k`. Gir `(l, u)`: X ≤ l og X ≥ u; `None` når alle utfall
+/// teller (p-verdien er 1).
+fn binomial_tails(n: u64, p0: f64, k: i64) -> Option<(i64, i64)> {
+    let d = Binomial::new(n, p0)?;
+    let n = n as i64;
+    let observed = d.pmf(k) * (1.0 + 1e-7);
+    let mode = (((n + 1) as f64 * p0).floor() as i64).clamp(0, n);
+    if d.pmf(mode) <= observed {
+        return None;
+    }
+    if k < mode {
+        let (mut lo, mut hi) = (mode, n + 1);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if d.pmf(mid) <= observed { hi = mid } else { lo = mid }
+        }
+        Some((k, hi))
+    } else {
+        let (mut lo, mut hi) = (-1, mode);
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if d.pmf(mid) <= observed { lo = mid } else { hi = mid }
+        }
+        Some((lo, k))
+    }
+}
+
+/// Områdene med klammeteksten: `P(X ≥ 12) ≈ 0.044`, regnet i fordelingen under H₀.
+fn regions(null: &Null, symbol: &str, areas: &[(f64, f64)]) -> Vec<Region> {
+    let Ok(m) = model(null.describe().distribution, &null.values()) else { return Vec::new() };
+    areas
+        .iter()
+        .map(|&(low, high)| {
+            let p = crate::probability::region_probability(&m, low, high);
+            let sign = if probability_exact(p) { "=" } else { "≈" };
+            let event = match (low.is_finite(), high.is_finite()) {
+                (false, true) => format!("P({symbol} ≤ {})", value_text(high)),
+                (true, false) => format!("P({symbol} ≥ {})", value_text(low)),
+                _ => "P".to_owned(),
+            };
+            Region { low, high, label: format!("{event} {sign} {}", probability_text(p)) }
+        })
+        .collect()
+}
+
+impl Level {
+    /// Resultatet med grafen under H₀: `symbol` er testobservatoren slik klammen skriver den.
+    fn outcome(
+        &self,
+        symbol: &'static str,
+        statistic: f64,
+        p_value: f64,
+        null: Null,
+        side: Alternative,
+    ) -> TestOutcome {
+        let letter = match symbol {
+            "z" => "Z",
+            "t" => "T",
+            other => other,
+        };
+        let (areas, command) = null.tails(statistic, side);
+        let regions = regions(&null, letter, &areas);
+        let drawn = model(null.describe().distribution, &null.values())
+            .map(|m| chart(&m, &regions, false))
+            .unwrap_or_default();
         TestOutcome {
             symbol,
             statistic,
-            statistic_text: value_text(statistic),
+            statistic_text: box_text(statistic),
             df: None,
             p_value,
             p_value_text: p_value_text(p_value, self.alpha),
@@ -288,31 +444,31 @@ impl Level {
             reject: p_value < self.alpha,
             hypotheses: None,
             sample: Vec::new(),
-            interval: None,
+            null: null.describe(),
+            chart: drawn,
+            command,
             expected: None,
             warnings: Vec::new(),
         }
     }
 
-    fn parameter(&self, symbol: &'static str, parameter: &str, test: Test) -> TestOutcome {
-        let (low, high) = test.interval;
+    fn parameter(
+        &self,
+        symbol: &'static str,
+        test: Test,
+        null: Null,
+        side: Alternative,
+    ) -> TestOutcome {
         TestOutcome {
-            df: test.df.map(value_text),
-            interval: Some(ConfidenceInterval {
-                parameter: parameter.to_owned(),
-                level: percent_text(self.confidence()),
-                low,
-                high,
-                text: format!("[{}, {}]", value_text(low), value_text(high)),
-            }),
-            ..self.outcome(symbol, test.statistic, test.p_value)
+            df: test.df.map(box_text),
+            ..self.outcome(symbol, test.statistic, test.p_value, null, side)
         }
     }
 
     fn chi(&self, test: ChiTest) -> TestOutcome {
         let small = test.expected.iter().flatten().any(|e| *e < 5.0);
         TestOutcome {
-            df: Some(value_text(test.df)),
+            df: Some(box_text(test.df)),
             expected: Some(
                 test.expected
                     .iter()
@@ -320,7 +476,13 @@ impl Level {
                     .collect(),
             ),
             warnings: if small { vec![TestWarning::SmallExpected] } else { Vec::new() },
-            ..self.outcome("χ²", test.statistic, test.p_value)
+            ..self.outcome(
+                "χ²",
+                test.statistic,
+                test.p_value,
+                Null::ChiSquared(test.df),
+                Alternative::Greater,
+            )
         }
     }
 }
@@ -353,25 +515,30 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 (m, values.len() as u64)
             };
             let test =
-                z_test(m, sigma, n, mu0, alternative, level.confidence()).ok_or_else(impossible)?;
+                z_test(m, sigma, n, mu0, alternative, INTERVAL_LEVEL).ok_or_else(impossible)?;
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("μ", &significant(mu0, 6), alternative)),
                 sample: vec![
-                    Quantity { symbol: "x̄".to_owned(), text: value_text(m) },
+                    Quantity { symbol: "x̄".to_owned(), text: box_text(m) },
                     Quantity { symbol: "n".to_owned(), text: n.to_string() },
                 ],
-                ..level.parameter("z", "μ", test)
+                ..level.parameter("z", test, Null::Normal, alternative)
             })
         }
         TestKind::TMean => {
             let mu0 = form.number("mu0", "μ₀")?;
             let sample = form.sample("")?;
-            let test = t_test(sample.0, sample.1, sample.2, mu0, alternative, level.confidence())
+            let test = t_test(sample.0, sample.1, sample.2, mu0, alternative, INTERVAL_LEVEL)
                 .ok_or_else(impossible)?;
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("μ", &significant(mu0, 6), alternative)),
                 sample: sample_quantities(sample, "").into(),
-                ..level.parameter("t", "μ", test)
+                ..level.parameter(
+                    "t",
+                    test,
+                    Null::StudentT(test.df.unwrap_or(f64::NAN)),
+                    alternative,
+                )
             })
         }
         TestKind::Proportion | TestKind::Binomial => {
@@ -385,43 +552,46 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                 return Err(field_error("p0", msg!("prob.p0")));
             }
             if kind == TestKind::Binomial {
-                let test = binomial_test(successes, n, p0, alternative, level.confidence())
+                let test = binomial_test(successes, n, p0, alternative, INTERVAL_LEVEL)
                     .ok_or_else(impossible)?;
                 return Ok(TestOutcome {
                     hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
                     sample: vec![Quantity {
                         symbol: "p̂".to_owned(),
-                        text: value_text(test.estimate),
+                        text: box_text(test.estimate),
                     }],
-                    ..level.parameter("X", "p", test)
+                    ..level.parameter("X", test, Null::Binomial { n, p0 }, alternative)
                 });
             }
-            let test = proportion_test(successes, n, p0, alternative, level.confidence())
+            let test = proportion_test(successes, n, p0, alternative, INTERVAL_LEVEL)
                 .ok_or_else(impossible)?;
             let expected = n as f64 * p0.min(1.0 - p0);
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
-                sample: vec![Quantity {
-                    symbol: "p̂".to_owned(), text: value_text(test.estimate)
-                }],
+                sample: vec![Quantity { symbol: "p̂".to_owned(), text: box_text(test.estimate) }],
                 warnings: if expected < 5.0 {
                     vec![TestWarning::SmallProportion]
                 } else {
                     Vec::new()
                 },
-                ..level.parameter("z", "p", test)
+                ..level.parameter("z", test, Null::Normal, alternative)
             })
         }
         TestKind::Welch => {
             let (first, second) = (form.sample("1")?, form.sample("2")?);
-            let test = welch_test(first, second, alternative, level.confidence())
-                .ok_or_else(impossible)?;
+            let test =
+                welch_test(first, second, alternative, INTERVAL_LEVEL).ok_or_else(impossible)?;
             let mut sample: Vec<Quantity> = sample_quantities(first, "₁").into();
             sample.extend(sample_quantities(second, "₂"));
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("μ₁ − μ₂", "0", alternative)),
                 sample,
-                ..level.parameter("t", "μ₁ − μ₂", test)
+                ..level.parameter(
+                    "t",
+                    test,
+                    Null::StudentT(test.df.unwrap_or(f64::NAN)),
+                    alternative,
+                )
             })
         }
         TestKind::ChiFit => {

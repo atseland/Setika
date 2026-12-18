@@ -1,0 +1,9 @@
+VERDICT: BLOCKERS (F1, F2). VERDICT: JA (verre) med F1 i vanlig bruk og F2 i et kanttilfelle. De opprinnelige scenarioene for R1–R5, R7 og S1 ser rettet ut i koden, men kontrollen avdekker fortsatt feil ved fanebytte og i CAS-kommandoen; jeg har ikke kjørt appen eller verifisert lagring og PDF ende til ende.
+
+Full review comments:
+
+- [P1] F1: Bind piltastberegningen til fanen som startet den — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-2e181d21-ff1091874b6d527a/ui/src/probability/probability.ts:122-124
+  [kode] Regresjon fra grenen, vanlig bruk, påvist ved kodegjennomgang. Lag b) som kopi av a), flytt en grense med piltasten i a) og bytt til b) før beregningen svarer. `nudge()` i `ProbabilityDistribution.tsx:193–204` sjekker beregningsgrunnlag og grenser, men ikke fanen. Begge kontrollene passer derfor i b), og `commit()` lagrer endringen i feil deloppgave. Bruk samme fanebinding som rettingen av R4, også for steg som venter i køen. Dette bryter D346 om egen tilstand per deloppgave.
+
+- [P2] F2: Behold presisjonen i hypotesetestens CAS-kommando — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-2e181d21-ff1091874b6d527a/crates/setika-api/src/hypothesis.rs:294-296
+  [kode] Regresjon fra grenen, kanttilfelle, påvist ved kodegjennomgang. Ved høyresidig binomisk test med n = 1, x = 1, p₀ = 0.049999999999 og α = 0.05 er p-verdien mindre enn α. `exact()` avrunder p₀ til 0.05 i CAS-kommandoen, som dermed gir p = α og motsatt konklusjon etter testens strenge sammenligning. Bruk en talltekst som bevarer verdien i kommandoen, uavhengig av visningsavrundingen. Se [mandatet om riktige svar](CLAUDE.md#L7).

@@ -90,7 +90,8 @@ fn commas_between_arguments_and_elements_still_work() {
 #[test]
 fn number_fields_do_not_accept_a_comma() {
     let mut h = host();
-    let mut settings = rpc(&mut h, "probability_settings", json!({}));
+    let mut settings =
+        rpc(&mut h, "probability_settings", json!({}))["tabs"][0]["settings"].clone();
     settings["params"] = json!({ "binomial": { "n": "10", "p": "0,3" } });
     let computed = rpc(&mut h, "probability_compute", json!({ "settings": settings }));
     assert_eq!(computed["error"]["field"], "p", "{computed}");
@@ -126,7 +127,8 @@ fn every_number_field_reads_data_numbers_alike() {
     let read = rpc(&mut h, "number_fields", json!({ "texts": ["2e-3", "1.5E1"] }));
     assert_eq!(read["values"], json!([0.002, 15.0]));
 
-    let mut settings = rpc(&mut h, "probability_settings", json!({}));
+    let mut settings =
+        rpc(&mut h, "probability_settings", json!({}))["tabs"][0]["settings"].clone();
     settings["params"] = json!({ "binomial": { "n": "1e1", "p": "2e-1" } });
     let computed = rpc(&mut h, "probability_compute", json!({ "settings": settings }));
     assert!(computed["error"].is_null(), "{computed}");

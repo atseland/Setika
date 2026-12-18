@@ -1,24 +1,26 @@
-// Grafen over en fordeling: stolper eller tetthetskurve med skravert intervall. Tallene kommer
-// ferdig regnet ut fra Rust; her tegnes de bare.
+// Grafen over en fordeling: stolper eller tetthetskurve med de merkede områdene og klammer med
+// sannsynligheten over dem. Tallene kommer ferdig regnet ut fra Rust; her tegnes de bare. Tegningen
+// tar fargene som en funksjon, så bildet til besvarelsen kan tegnes i faste lyse farger.
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../../i18n";
+import { barLabel, showsLabels } from "../../probability/labels";
 import type { Bar, Chart, Sample, Tick } from "../../probability/probability";
 import { colors } from "../../state/theme";
 import { cssColors, fitCanvas } from "../../canvas/canvas";
 
-interface Props {
-  chart: Chart | undefined;
+/** Det tegningen trenger utenom tallene. */
+export interface Look {
   discrete: boolean;
   cumulative: boolean;
-  /** Modusen P(a ≤ X ≤ b): to grenser, så Skift velger den nedre. */
-  twoBounds: boolean;
-  describedBy: string;
-  /** Teksten i klammen over intervallet, f.eks. «P(X ≤ 3) = 0.171875». */
-  label?: string;
   /** Teksten under x-aksen. */
   axis: string;
-  /** Piltast på grafen: flytt en grense (`shift` velger den nedre). */
-  onMove: (shift: boolean, direction: number) => void;
+}
+
+interface Props extends Look {
+  chart: Chart | undefined;
+  describedBy?: string;
+  /** Piltast på grafen: flytt en grense (`shift` velger den nedre). Uten den flyttes ingenting. */
+  onMove?: (shift: boolean, direction: number) => void;
 }
 
 const MARGIN = { left: 64, right: 24, top: 40, bottom: 60 };
@@ -61,14 +63,17 @@ function nearestSample(samples: Sample[], x: number): number {
   return x - samples[at - 1][0] < samples[at][0] - x ? at - 1 : at;
 }
 
-function draw(
+/** Tegn grafen i `width` × `height` CSS-piksler. */
+export function drawChart(
   ctx: CanvasRenderingContext2D,
   chart: Chart,
-  f: Frame,
-  props: Props,
-  hover: number | undefined,
+  props: Look,
+  width: number,
+  height: number,
+  color: (name: string) => string,
+  hover?: number,
 ) {
-  const color = cssColors(ctx.canvas);
+  const f = frame(chart, props.cumulative, width, height);
   const value = (s: Sample) => (props.cumulative ? s[2] : s[1]);
   const base = f.y(0);
   const right = f.width - MARGIN.right;
@@ -88,6 +93,35 @@ function draw(
   };
   /** Midt i en piksel, så tynne streker blir skarpe. */
   const crisp = (v: number) => Math.round(v) + 0.5;
+  /** Klammen over et område, med sannsynligheten over seg. */
+  const bracket = (from: number, to: number, at: number, label: string) => {
+    const left = Math.max(MARGIN.left, from);
+    const end = Math.min(right, to);
+    const y = Math.max(34, at);
+    ctx.strokeStyle = color("--blekk");
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(left, y + 10);
+    ctx.lineTo(left, y);
+    ctx.lineTo(end, y);
+    ctx.lineTo(end, y + 10);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.font = `19px ${color("--font-matte")}`;
+    const text = ctx.measureText(label);
+    const middle = Math.min(
+      Math.max((left + end) / 2, MARGIN.left + text.width / 2 + 8),
+      right - text.width / 2 - 8,
+    );
+    ctx.fillStyle = color("--flate");
+    ctx.fillRect(middle - text.width / 2 - 8, y - 32, text.width + 16, 26);
+    ctx.fillStyle = color("--blekk");
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(label, middle, y - 12);
+    ctx.font = `14px ${color("--font-mono")}`;
+  };
 
   const mono = color("--font-mono");
   ctx.font = `14px ${mono}`;
@@ -130,16 +164,11 @@ function draw(
     const slot = f.x(chart.stride) - f.x(0);
     // Stolpene er opptil 44 piksler brede, med luft imellom.
     const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
-    // Verdiene over stolpene vises bare når den lengste får plass uten å treffe naboen.
-    const widest = Math.max(
-      ...chart.bars.map((b) => ctx.measureText(props.cumulative ? b.cText : b.pText).width),
-    );
-    const labelled = slot >= widest + 6;
-    const raised: number[] = [];
+    const text = (b: Bar) => (props.cumulative ? b.cText : b.pText);
+    const labelled = showsLabels(slot, chart.bars.map(text), (t) => ctx.measureText(t).width);
     for (const bar of chart.bars) {
       const height = base - f.y(props.cumulative ? bar.c : bar.p);
       const left = f.x(bar.x) - width / 2;
-      if (bar.selected) raised.push(base - height, left, left + width);
       if (height > 0) {
         // Utvalget er fylt; resten har bare kant, så de skilles på mer enn farge.
         ctx.fillStyle = color(bar.selected ? "--matte" : "--papir");
@@ -156,53 +185,25 @@ function draw(
         ctx.fill();
         ctx.stroke();
       }
-      if (labelled) {
+      const label = labelled ? barLabel(text(bar)) : undefined;
+      if (label !== undefined) {
         ctx.fillStyle = color("--blekk-dempet");
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
-        ctx.fillText(props.cumulative ? bar.cText : bar.pText, f.x(bar.x), base - height - 8);
+        ctx.fillText(label, f.x(bar.x), base - height - 8);
       }
     }
-    // Klammen over de valgte stolpene, med uttrykket over seg.
-    if (raised.length > 0 && props.label) {
-      let top = Infinity;
-      let from = Infinity;
-      let to = -Infinity;
-      for (let i = 0; i < raised.length; i += 3) {
-        top = Math.min(top, raised[i]);
-        from = Math.min(from, raised[i + 1]);
-        to = Math.max(to, raised[i + 2]);
-      }
-      const y = Math.max(34, top - (labelled ? 44 : 24));
-      ctx.strokeStyle = color("--blekk");
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(from, y + 10);
-      ctx.lineTo(from, y);
-      ctx.lineTo(to, y);
-      ctx.lineTo(to, y + 10);
-      ctx.stroke();
-      ctx.lineCap = "butt";
-      ctx.font = `19px ${color("--font-matte")}`;
-      const text = ctx.measureText(props.label);
-      const middle = Math.min(
-        Math.max((from + to) / 2, MARGIN.left + text.width / 2 + 8),
-        right - text.width / 2 - 8,
-      );
-      ctx.fillStyle = color("--flate");
-      ctx.fillRect(middle - text.width / 2 - 8, y - 32, text.width + 16, 26);
-      ctx.fillStyle = color("--blekk");
-      ctx.textAlign = "center";
-      ctx.textBaseline = "alphabetic";
-      ctx.fillText(props.label, middle, y - 12);
-      ctx.font = `14px ${mono}`;
+    for (const m of chart.marks) {
+      const inside = chart.bars.filter((bar) => bar.x >= m.low && bar.x <= m.high);
+      const top = Math.min(base, ...inside.map((bar) => f.y(props.cumulative ? bar.c : bar.p)));
+      bracket(f.x(m.low) - width / 2, f.x(m.high) + width / 2, top - (labelled ? 44 : 24), m.label);
     }
   } else {
-    if (chart.shade.length > 1) {
-      path(chart.shade);
-      ctx.lineTo(f.x(chart.shade[chart.shade.length - 1][0]), base);
-      ctx.lineTo(f.x(chart.shade[0][0]), base);
+    for (const shade of chart.shades) {
+      if (shade.length < 2) continue;
+      path(shade);
+      ctx.lineTo(f.x(shade[shade.length - 1][0]), base);
+      ctx.lineTo(f.x(shade[0][0]), base);
       ctx.closePath();
       ctx.fillStyle = color("--accent");
       ctx.globalAlpha = 0.3;
@@ -210,7 +211,7 @@ function draw(
       ctx.globalAlpha = 1;
       mark(ctx, color("--accent"));
       ctx.strokeStyle = color("--accent");
-      for (const s of [chart.shade[0], chart.shade[chart.shade.length - 1]]) {
+      for (const s of [shade[0], shade[shade.length - 1]]) {
         line(f.x(s[0]), base, f.x(s[0]), f.y(value(s)));
       }
     }
@@ -219,6 +220,11 @@ function draw(
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
     ctx.stroke();
+    for (const m of chart.marks) {
+      const inside = chart.curve.filter((p) => p[0] >= m.low && p[0] <= m.high);
+      const top = Math.min(base, ...inside.map((p) => f.y(value(p))));
+      bracket(f.x(m.low), f.x(m.high), top - 24, m.label);
+    }
   }
 
   if (chart.approximation.length > 0) {
@@ -288,15 +294,11 @@ export default function ProbabilityChart(props: Props) {
     () => {
       colors();
       // Verdiene `draw` leser, som vanlige verdier: tegningen kjører utenfor sporingen.
-      const shown: Props = {
+      const shown = {
         chart: props.chart,
         discrete: props.discrete,
         cumulative: props.cumulative,
-        twoBounds: props.twoBounds,
-        describedBy: props.describedBy,
-        label: props.label,
         axis: props.axis,
-        onMove: props.onMove,
       };
       return { size: size(), shown, hover: hover() };
     },
@@ -304,7 +306,7 @@ export default function ProbabilityChart(props: Props) {
       const chart = shown.chart;
       const { ctx } = fitCanvas(canvas, width, height);
       if (!ctx || !chart || width < 80 || height < 60) return;
-      draw(ctx, chart, frame(chart, shown.cumulative, width, height), shown, hover);
+      drawChart(ctx, chart, shown, width, height, cssColors(canvas), hover);
     },
   );
 
@@ -364,20 +366,18 @@ export default function ProbabilityChart(props: Props) {
           onPointerLeave={() => setHover(undefined)}
           onKeyDown={(e) => {
             const direction = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-            if (!direction) return;
+            if (!direction || !props.onMove) return;
             e.preventDefault();
             props.onMove(e.shiftKey, direction);
           }}
         />
         <Show when={readout()}>{(text) => <p class="probability-readout">{text()}</p>}</Show>
       </div>
-      <figcaption class="probability-help">
-        {t(props.twoBounds ? "probability.keysTwo" : "probability.keys")}
-        <Show when={(props.chart?.stride ?? 1) > 1}>
-          {" "}
+      <Show when={(props.chart?.stride ?? 1) > 1}>
+        <figcaption class="probability-help">
           {t("probability.stride", { k: props.chart?.stride ?? 1 })}
-        </Show>
-      </figcaption>
+        </figcaption>
+      </Show>
     </figure>
   );
 }

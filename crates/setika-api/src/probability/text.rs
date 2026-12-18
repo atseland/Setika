@@ -1,4 +1,4 @@
-//! Tallene i panelet som tekst: gjeldende siffer, sannsynlighet og prosent, og om teksten står
+//! Tallene i panelet som tekst: gjeldende siffer og sannsynlighet, og om teksten står
 //! uavkortet.
 
 use setika_expr::format::{round_significant, significant_text};
@@ -32,21 +32,17 @@ pub(crate) fn value_exact(value: f64) -> bool {
     (value - shown).abs() <= 1e-12 * value.abs()
 }
 
+/// Et tall i boksen i grafikkfeltet: [`value_text`], med `≈ ` foran når tallet er avrundet, så
+/// `σ ≈ 1.4` ikke ser eksakt ut, mens `E(X) = 4` står uten (S1).
+pub(crate) fn box_text(value: f64) -> String {
+    let text = value_text(value);
+    if value_exact(value) { text } else { format!("≈ {text}") }
+}
+
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
 /// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12; relativt for
 /// sannsynligheter under 1, så 9.09·10^-13 ikke regnes som 0), ellers `≈`.
 pub(crate) fn probability_exact(p: f64) -> bool {
     let shown: f64 = probability_text(p).replace("·10^", "e").parse().unwrap_or(f64::NAN);
     (p - shown).abs() <= 1e-12 * p.abs().min(1.0)
-}
-
-/// Står `value` uavkortet når det skrives med `digits` gjeldende siffer? Relativ toleranse 1e-12.
-pub(crate) fn shows_exactly(value: f64, digits: u8) -> bool {
-    let rounded: f64 =
-        format!("{:.*e}", usize::from(digits.max(1)) - 1, value).parse().unwrap_or(f64::NAN);
-    (value - rounded).abs() <= 1e-12 * value.abs()
-}
-
-pub(crate) fn percent_text(p: f64) -> String {
-    format!("{} %", significant(100.0 * p, 4))
 }

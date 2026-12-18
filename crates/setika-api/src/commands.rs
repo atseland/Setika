@@ -194,7 +194,6 @@ registry! {
         "nudge_point" => Flow,
         "perspective_delete" => Perspectives,
         "perspective_save" => Perspectives,
-        "probability_post" => Probability,
         "probability_save" => Probability,
         "protocol_step" => Protocol,
         "python_delete" => Python,
