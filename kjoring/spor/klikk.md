@@ -15,10 +15,18 @@ Gren `t3/cas-answer-click-insertion`. Brief fra PL i T3-tråden.
 - Resultater på siste kode (etter `git merge main`): 19 berørte e2e-filer 285 ok av 287, 0 feil, 2 hoppet over (`.git/testkjor/98ffc4f35a51ee1b/f8fb76b526fb/logg.txt`); `unit` 185/185; `smoke` 11/11 (`.git/testkjor/0b2a3fa468c05376/2a034654da95/logg.txt`); `e2e:app` 51/51 (`.git/testkjor/0b2a3fa468c05376/6d630963bb88/logg.txt`); Rust `cargo nextest run -p setika-api` grønn (Rust uendret siden).
 - `ui/e2e/affected-rules.mjs`: regel for `klikk-svar`.
 
+## Rettingsrunden (R1–R7, K-når, K-øye)
+- `b0ab07dd` R1 (≈-svaret settes inn med `=` og de viste tallene), R2 (løsningen i tilfeller er flate, betingelsen glue), R3 (høyresiden av objektlikninger ut fra objekttypen, `names.rs`), K-øye (Løs-rad uten navn får `noGraph`: øyet laget en liste `L` som ikke tegnet noe). Tester i `tests/it/answer_parts.rs` og `answer_form.rs`.
+- `4b1b36e9` R6 i motoren: `AnswerPick.at` (UTF-16-posisjonen i `value.text`), invarianten sjekker den.
+- `524ccefb`, `0a2b2d43` (merge main): R4 (`forgetAnswerPress` i `markPress`), R5 (klikkflaten er `.result-answer`, betingelsen utenfor), R6 (`ResultLines linear`), R7 (`hold` i TextAnswer holder formelen åpen gjennom trykket), K-når (`ui/src/cas/textAccents.ts`: KaTeX deler å i a + ˚ i `<mover>`, slått sammen til ett tegn; unit `text-accents.test.ts` sjekker også at i18n og motortekstene er NFC). E2e i `klikk-svar.test.mjs`; R4, R5 og R7 er sjekket å feile uten rettingen, R6 har ingen flater uten.
+- `86af7ba0`: «Definisjonsmengde …» venter på mattefeltet når menyen er åpnet fra svaret (fantes fra før; kom fram i `cas-tools` fordi høyreklikket i lineær visning nå treffer svaret).
+- Skjermbilder 70–76 tatt på nytt; 74 viser «gjelder når» riktig. Luften foran `=` (E127) står igjen.
+
 ## Avgjort av sporet (agentens forslag)
 - Et klikk på svaret velger ikke lenger raden (før gjorde det det).
 - I tekstsvaret er «raden over» for Alt+↑ siste rad med svar over i samme deloppgave; rammen vises bare mens et tekstsvar er i bruk.
-- Tilfeller (`\begin{cases}`) deles ikke i flater; hele svaret settes bare inn når motoren kan lese teksten igjen.
+- Hele svaret settes bare inn når motoren kan lese teksten igjen; tilfeller har derfor bare flater.
+- Klikk på betingelsen under svaret gjør ingenting (velger heller ikke raden).
 
 ## Forkastet
 - `\htmlData`/`\htmlClass` i KaTeX: mathmlBuilder dropper attributtene (katex.mjs, `type: "html"`).
@@ -31,4 +39,4 @@ Gren `t3/cas-answer-click-insertion`. Brief fra PL i T3-tråden.
 - [kode] Fantes fra før (ikke fra grenen): i WKWebView står ringen i «når» (`\text{gjelder når}`) løsrevet, og en linjebrutt formel (`math-part`) får ekstra luft foran `=`. Bilde 74 er byte-likt med og uten flatene; ikke sammenlignet med et bygg av `main`.
 
 ## Neste
-Ferdig. Meldt til PL; `cargo clean` kjørt.
+Rettingsrunden ferdig. Meldt til PL; `cargo clean` kjørt.
