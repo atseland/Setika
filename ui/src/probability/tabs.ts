@@ -8,6 +8,8 @@ export interface Removed {
   tab: Tab;
   /** Fanen som ble vist etterpå, når den slettede var den eneste. */
   fresh: boolean;
+  /** Valgene den nye fanen fikk fra Rust (`fresh`), så «Angre» ser om eleven har brukt den. */
+  left?: string;
 }
 
 /** Fanen som vises. */
@@ -21,6 +23,14 @@ export const tabLetters = (p: Panel): string[] => p.tabs.map((tab) => tab.letter
 export function withSettings(p: Panel, settings: Settings): Panel {
   const at = currentTab(p);
   return { ...p, tabs: p.tabs.map((tab) => (tab === at ? { ...tab, settings } : tab)) };
+}
+
+/** Panelet med nye innstillinger i fanen med bokstaven `letter`, uansett hvilken som vises. */
+export function withTabSettings(p: Panel, letter: string, settings: Settings): Panel {
+  return {
+    ...p,
+    tabs: p.tabs.map((tab) => (tab.letter === letter ? { ...tab, settings } : tab)),
+  };
 }
 
 /** Fanen som vises, får bokstaven `letter` («Gjør til deloppgave», eller ny bokstav fra ▾). `""`
@@ -67,13 +77,22 @@ export function remove(p: Panel): { panel: Panel; removed: Removed } {
   return { panel: { selected: shown.letter, tabs: rest }, removed: { index, tab, fresh: false } };
 }
 
-/** «Angre» etter sletting: fanen kommer tilbake på plassen den hadde og vises. Har en annen fane
- * fått bokstaven i mellomtiden, gjør angringen ingenting (`undefined`). */
+/** «Angre» etter sletting: fanen kommer tilbake på plassen den hadde og vises. Angre forkaster
+ * aldri nytt arbeid (R5): har en annen fane fått bokstaven, er den nye fanen uten deloppgave tatt i
+ * bruk, eller står det igjen en fane uten deloppgave som eleven har gjort til det, gjør angringen
+ * ingenting (`undefined`). */
 export function restore(p: Panel, removed: Removed): Panel | undefined {
   const { tab } = removed;
   if (p.tabs.some((other) => other.letter === tab.letter)) return undefined;
-  // Fanen uten deloppgave som slettingen etterlot, går ut igjen.
   const lone = p.tabs.length === 1 && p.tabs[0].letter === "";
+  if (lone) {
+    // Bare den urørte fanen slettingen etterlot, kan gå ut igjen.
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- fanen kan mangle valg til Rust har fylt dem inn
+    const now = p.tabs[0].settings as Settings | undefined;
+    if (!removed.fresh || (now !== undefined && JSON.stringify(now) !== removed.left)) {
+      return undefined;
+    }
+  }
   const tabs = lone ? [] : [...p.tabs];
   if (!lone && tab.letter === "") return undefined;
   tabs.splice(Math.min(removed.index, tabs.length), 0, tab);

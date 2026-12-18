@@ -405,7 +405,7 @@ fn approximation(d: &dyn Discrete, i: &Interval) -> Option<Approximation> {
     };
     Some(Approximation {
         probability: p,
-        text: probability_text(p),
+        text: box_text(p),
         mean: box_text(mean),
         deviation: box_text(variance.sqrt()),
         reasonable: variance >= 5.0,

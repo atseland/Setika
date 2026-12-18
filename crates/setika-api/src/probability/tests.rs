@@ -720,6 +720,10 @@ fn rounded_numbers_in_the_box_have_approx() {
         moments("hypergeometric", &[("population", "50"), ("successes", "20"), ("draws", "10")]),
         ["4", "≈ 1.959", "≈ 1.4"]
     );
+    let mut s = settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "3");
+    s.normal_approximation = true;
+    let approx = session.probability(&s, None).result.unwrap().approximation.unwrap();
+    assert!(approx.text.starts_with("≈ "), "{}", approx.text);
     let test = |t: serde_json::Value| {
         let settings: TestSettings = serde_json::from_value(t).unwrap();
         session.hypothesis_test(&settings).result.unwrap()

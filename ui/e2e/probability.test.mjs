@@ -294,10 +294,10 @@ describe("Sannsynlighet", () => {
     await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
     assert.equal(await panel().getByRole("button", { name: "Utfør testen" }).count(), 0);
     const p = panel().locator("output[data-result=p]");
-    await field("μ₀ under H₀").fill("50");
-    await field("Gjennomsnitt x̄").fill("52");
-    await field("Standardavvik s").fill("sqrt(10)");
-    await field("Antall n").fill("10");
+    await field("μ₀").fill("50");
+    await field("x̄").fill("52");
+    await field("s").fill("sqrt(10)");
+    await field("n").fill("10");
     await t.until(async () => (await box("t").textContent()) === "2", "teststatistikken");
     assert.equal(await box("Frihetsgrader").textContent(), "9");
     // Referanse: numerisk integrasjon av t-tettheten med 9 frihetsgrader.
@@ -312,7 +312,7 @@ describe("Sannsynlighet", () => {
     await panel().getByLabel("Test", { exact: true }).selectOption("chiIndependence");
     await field("Krysstabell, én rad per linje").fill("10 20\n20 10");
     await panel().getByText("Det er en sammenheng mellom variablene").waitFor();
-    await t.until(async () => (await box("χ²").textContent()) === "6.667", "χ²");
+    await t.until(async () => (await box("χ²").textContent()) === "≈ 6.667", "χ²");
     assert.equal(await panel().locator(".probability-expected td").count(), 4);
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
   });
@@ -321,9 +321,9 @@ describe("Sannsynlighet", () => {
     await open();
     await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
     await panel().getByLabel("Test", { exact: true }).selectOption("binomial");
-    await field("p₀ under H₀").fill("0.3");
-    await field("Antall suksesser").fill("12");
-    await field("Antall n").fill("25");
+    await field("p₀").fill("0.3");
+    await field("x").fill("12");
+    await field("n").fill("25");
     await panel().getByRole("button", { name: "Høyresidig (>)", exact: true }).click();
     await t.until(
       async () => (await panel().locator("output[data-result=p]").textContent()) === "0.044",
@@ -405,6 +405,64 @@ describe("Sannsynlighet", () => {
         '["a","b"]',
       "fanene i fila",
     );
+  });
+
+  /** Hold igjen motorens utregninger i panelet (`probability_compute`) til `release` kalles. */
+  async function holdComputing() {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData()).command === "probability_compute") await gate;
+      await route.continue();
+    });
+    return async () => {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+      await t.idle();
+    };
+  }
+  const tab = (value) => bar().locator(`[role="tab"][data-letter="${value}"]`);
+  /** To faner: a) med n = 10 og b) med n = 30, b) vises. */
+  const twoTabs = async () => {
+    await open();
+    await letter("Gjør til deloppgave", "a");
+    await enter("Øvre grense b", "3");
+    await letter("Ny deloppgave", "b");
+    await enter("n", "30");
+    await t.until(async () => (await box("E\\(X\\)").textContent()) === "15", "b) er regnet ut");
+  };
+
+  it("bildet viser fanen som vises, også når svaret er underveis (R3)", async () => {
+    await twoTabs();
+    const insert = panel().getByRole("button", { name: "Sett inn i besvarelsen", exact: true });
+    const done = await holdComputing();
+    await tab("a").click();
+    // Svaret for a) er ikke kommet: det gamle for b) kan ikke settes inn.
+    await t.until(() => insert.isDisabled(), "innsettingen er sperret");
+    await done();
+    await insert.click();
+    await t.idle();
+    const view = (await t.rpc("delivery_view")).tasks[0];
+    const alt = view.sections.find((x) => x.letter === "a").images[0].alt;
+    assert.match(alt, /n = 10/);
+    assert.match(alt, /E\(X\) = 5/);
+  });
+
+  it("grensene fra en sannsynlighet havner i fanen utregningen startet i (R4)", async () => {
+    await twoTabs();
+    await tab("a").click();
+    await t.until(async () => (await field("n").inputValue()) === "10", "a) vises");
+    const before = await t.rpc("probability_settings");
+    const b = before.tabs.find((x) => x.letter === "b").settings;
+    const done = await holdComputing();
+    await field("Sannsynlighet").fill("0.5");
+    // Feltet mister fokus når b) velges, og utregningen starter i a).
+    await tab("b").click();
+    await done();
+    const after = await t.rpc("probability_settings");
+    assert.deepEqual(after.tabs.find((x) => x.letter === "b").settings, b, "b) er urørt");
+    const a = after.tabs.find((x) => x.letter === "a").settings;
+    assert.notEqual(a.b, "3", "a) fikk grensen som gir 0.5");
   });
 
   it("fordelingene virker som kommandoer i CAS-raden", async () => {

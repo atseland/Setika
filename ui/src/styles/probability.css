@@ -145,7 +145,7 @@
 }
 
 .probability-parameter-top label {
-  width: 18px;
+  min-width: 22px;
   font-size: 20px;
 }
 

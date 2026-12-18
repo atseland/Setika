@@ -4,7 +4,15 @@
 import { createEffect, Match, Show, Switch } from "solid-js";
 import { t } from "../../i18n";
 import { commitPanel, load, panel, section, settings } from "../../probability/probability";
-import { add, relabel, remove, restore, select, tabLetters } from "../../probability/tabs";
+import {
+  add,
+  currentTab,
+  relabel,
+  remove,
+  restore,
+  select,
+  tabLetters,
+} from "../../probability/tabs";
 import { revision } from "../../state";
 import { inform } from "../../state/toast";
 import "../../styles/probability.css";
@@ -21,7 +29,11 @@ export default function ProbabilityPanel() {
     const p = panel();
     if (!p) return;
     const { panel: next, removed } = remove(p);
-    commitPanel(next);
+    // Valgene den nye fanen får, så «Angre» ser om eleven har tatt den i bruk.
+    void commitPanel(next).then(() => {
+      const left = panel();
+      if (removed.fresh && left) removed.left = JSON.stringify(currentTab(left).settings);
+    });
     const letter = removed.tab.letter;
     inform(() => t("probability.subtaskDeleted", { letter }), "info", {
       action: {
@@ -29,7 +41,7 @@ export default function ProbabilityPanel() {
         run: () => {
           const now = panel();
           const back = now && restore(now, removed);
-          if (back) commitPanel(back);
+          if (back) void commitPanel(back);
         },
       },
     });
@@ -42,10 +54,10 @@ export default function ProbabilityPanel() {
           <SubtaskBar
             tabs={tabLetters(p())}
             selected={p().selected}
-            onMake={(letter) => commitPanel(relabel(p(), letter))}
-            onAdd={(letter) => commitPanel(add(p(), letter))}
-            onSelect={(letter) => commitPanel(select(p(), letter))}
-            onRelabel={(letter) => commitPanel(relabel(p(), letter))}
+            onMake={(letter) => void commitPanel(relabel(p(), letter))}
+            onAdd={(letter) => void commitPanel(add(p(), letter))}
+            onSelect={(letter) => void commitPanel(select(p(), letter))}
+            onRelabel={(letter) => void commitPanel(relabel(p(), letter))}
             remove={{ label: t("probability.removeSubtask"), onPick: removeTab }}
           />
         )}

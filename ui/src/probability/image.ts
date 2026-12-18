@@ -16,6 +16,8 @@ export interface Figure {
   box: [string, string][];
   /** Linjen under radene i boksen (konklusjonen i en hypotesetest). */
   note?: string;
+  /** Tegnforklaringen over grafen når normaltilnærmingen er tegnet: fordelingen og tilnærmingen. */
+  legend?: [string, string];
   /** Kommandoen som gir samme verdi i en CAS-rad. */
   command?: string;
   /** Teksten til skjermleser: hele utregningen. */
@@ -50,7 +52,8 @@ const LIGHT: Record<string, string> = {
 export function figurePng(figure: Figure): string {
   const fonts = cssColors(document.documentElement);
   const color = (name: string) => LIGHT[name] ?? fonts(name);
-  const top = PAD + LINE + 12 + Math.max(0, figure.box.length + (figure.note ? 1 : 0)) * LINE;
+  const lines = Math.max(figure.box.length + (figure.note ? 1 : 0), figure.legend ? 2 : 0);
+  const top = PAD + LINE + 12 + lines * LINE;
   const height = top + CHART_HEIGHT + (figure.command ? LINE + PAD : PAD);
   const canvas = document.createElement("canvas");
   canvas.width = WIDTH * SCALE;
@@ -67,6 +70,31 @@ export function figurePng(figure: Figure): string {
   ctx.font = `600 17px ${text}`;
   ctx.textAlign = "left";
   ctx.fillText(figure.title, PAD, PAD + 17);
+
+  // Tegnforklaringen under tittelen, som over grafen i grafikkfeltet.
+  if (figure.legend) {
+    ctx.font = `14px ${text}`;
+    const y = PAD + 17 + LINE + 4;
+    let x = PAD;
+    figure.legend.forEach((label, i) => {
+      if (i === 0) {
+        ctx.fillStyle = LIGHT["--matte"];
+        ctx.fillRect(x, y - 9, 16, 8);
+      } else {
+        ctx.strokeStyle = LIGHT["--obj-2"];
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(x, y - 5);
+        ctx.lineTo(x + 16, y - 5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.fillStyle = LIGHT["--blekk"];
+      ctx.fillText(label, x + 22, y);
+      x += 22 + ctx.measureText(label).width + 20;
+    });
+  }
 
   // Boksen øverst til høyre, som i grafikkfeltet.
   if (figure.box.length > 0) {

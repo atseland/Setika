@@ -209,7 +209,7 @@ async function probabilitySet(names) {
     await clickX(`//*[contains(@class, "bokstavliste")]//*[@data-letter="${value}"]`);
     await b.pause(500);
   };
-  const field = (label) => `${region}//label[.//span[normalize-space()="${label}"]]//input`;
+  const field = (key) => `${region}//input[@id="probability-${key}"]`;
 
   await step("70-binomisk", async () => {
     await settle();
@@ -256,9 +256,9 @@ async function probabilitySet(names) {
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await b.pause(500);
-    await fill(field("p₀ under H₀"), "0.3");
-    await fill(field("Antall suksesser"), "12");
-    await fill(field("Antall n"), "25");
+    await fill(field("p0"), "0.3");
+    await fill(field("successes"), "12");
+    await fill(field("n"), "25");
     await clickX(`${region}//button[contains(., "Høyresidig (>)")]`);
     await settle();
     await shot("76-hypotesetest");

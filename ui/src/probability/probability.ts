@@ -121,18 +121,18 @@ export function preview(next: Settings) {
 /** Vis og lagre endringen i fanen som vises. */
 export function commit(next: Settings) {
   const p = panel();
-  if (p) commitPanel(withSettings(p, next));
+  if (p) void commitPanel(withSettings(p, next));
 }
 
 /** Vis og lagre fanene. Lagringene sendes i rekkefølge. En fane uten valg (den som står igjen
  * når den eneste deloppgaven er slettet) får standardvalgene fra Rust, så den hentes på nytt. */
-export function commitPanel(next: Panel) {
+export function commitPanel(next: Panel): Promise<void> {
   previewing = false;
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- fanen kan mangle valg, se over
   const fresh = next.tabs.some((tab) => !tab.settings);
   setPanel(next);
   saving += 1;
-  void saves(async () => {
+  return saves(async () => {
     try {
       const changed = await probabilityApi.save(next);
       saving -= 1;

@@ -76,4 +76,18 @@ describe("fanene i sannsynlighetspanelet", () => {
     const { panel, removed } = remove(two);
     assert.equal(restore(add(panel, "b"), removed), undefined);
   });
+
+  it("«Angre» forkaster aldri nytt arbeid i fanen uten deloppgave (R5)", () => {
+    // Den eneste deloppgaven slettes; Rust fyller inn standardvalgene i fanen som står igjen.
+    const one = relabel(lone, "a");
+    const { removed } = remove(one);
+    const left: Panel = { selected: "", tabs: [{ letter: "", settings: settings("10") }] };
+    removed.left = JSON.stringify(left.tabs[0].settings);
+    assert.deepEqual(restore(left, removed), one);
+    // Eleven endrer fanen: Angre gjør ingenting.
+    assert.equal(restore(withSettings(left, settings("40")), removed), undefined);
+    // b) slettes, og a) blir «Ingen deloppgave»: Angre gjør ingenting.
+    const gone = remove(two);
+    assert.equal(restore(relabel(gone.panel, ""), gone.removed), undefined);
+  });
 });

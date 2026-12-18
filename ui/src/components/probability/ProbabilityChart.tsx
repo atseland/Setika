@@ -3,6 +3,7 @@
 // tar fargene som en funksjon, så bildet til besvarelsen kan tegnes i faste lyse farger.
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { t } from "../../i18n";
+import { barLabel, showsLabels } from "../../probability/labels";
 import type { Bar, Chart, Sample, Tick } from "../../probability/probability";
 import { colors } from "../../state/theme";
 import { cssColors, fitCanvas } from "../../canvas/canvas";
@@ -163,11 +164,8 @@ export function drawChart(
     const slot = f.x(chart.stride) - f.x(0);
     // Stolpene er opptil 44 piksler brede, med luft imellom.
     const width = Math.max(1, Math.min(44, slot > 6 ? slot - Math.max(2, slot * 0.2) : slot));
-    // Verdiene over stolpene vises bare når den lengste får plass uten å treffe naboen.
-    const widest = Math.max(
-      ...chart.bars.map((b) => ctx.measureText(props.cumulative ? b.cText : b.pText).width),
-    );
-    const labelled = slot >= widest + 6;
+    const text = (b: Bar) => (props.cumulative ? b.cText : b.pText);
+    const labelled = showsLabels(slot, chart.bars.map(text), (t) => ctx.measureText(t).width);
     for (const bar of chart.bars) {
       const height = base - f.y(props.cumulative ? bar.c : bar.p);
       const left = f.x(bar.x) - width / 2;
@@ -187,11 +185,12 @@ export function drawChart(
         ctx.fill();
         ctx.stroke();
       }
-      if (labelled) {
+      const label = labelled ? barLabel(text(bar)) : undefined;
+      if (label !== undefined) {
         ctx.fillStyle = color("--blekk-dempet");
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
-        ctx.fillText(props.cumulative ? bar.cText : bar.pText, f.x(bar.x), base - height - 8);
+        ctx.fillText(label, f.x(bar.x), base - height - 8);
       }
     }
     for (const m of chart.marks) {

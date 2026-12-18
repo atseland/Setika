@@ -10,6 +10,7 @@ import { arrowNav } from "../../shared/focus";
 import { t, type Key } from "../../i18n";
 import {
   commit,
+  commitPanel,
   MODES,
   panel,
   preview,
@@ -23,13 +24,15 @@ import {
   type BoundKey,
   type Distribution,
   type Mode,
+  type Panel,
   type Parameter,
   type Settings,
   fieldErrorText,
 } from "../../probability/probability";
 import { fail, revision } from "../../state";
 import { inform } from "../../state/toast";
-import { currentTab } from "../../probability/tabs";
+import { currentTab, withTabSettings } from "../../probability/tabs";
+import { distributionFigure } from "../../probability/figures";
 import { insertFigure } from "../../probability/image";
 import CopyButton from "./CopyButton";
 import ContextMenu from "../common/ContextMenu";
@@ -75,7 +78,14 @@ const used = (mode: Mode): BoundKey[] =>
 
 export default function ProbabilityDistribution() {
   const s = () => settings() as Settings;
-  const [computed, setComputed] = createSignal<Computed>();
+  /** Hva et svar gjelder: fanen, innstillingene og dokumentets versjon (R3). */
+  const keyOf = (x: Settings) =>
+    JSON.stringify([currentTab(panel() as Panel).letter, x, revision()]);
+  const [answer, setAnswer] = createSignal<{ key: string; reply: Computed }>();
+  const computed = () => answer()?.reply;
+  const setComputed = (reply: Computed) => setAnswer({ key: keyOf(s()), reply });
+  /** Gjelder svaret det som vises nå? Ellers venter det på et nytt, og innsetting er sperret. */
+  const current = () => answer()?.key === keyOf(s());
   /** Feilen og merknaden fra sist grensene ble løst fra en sannsynlighet. */
   const [solveError, setSolveError] = createSignal<string>();
   const [inexact, setInexact] = createSignal(false);
@@ -85,13 +95,12 @@ export default function ProbabilityDistribution() {
   const ask = newest();
 
   createEffect(
-    () => {
-      revision();
-      return s();
-    },
-    (current) => {
+    // Et nytt objekt hver gang, så også en ny versjon av dokumentet gir et nytt svar med riktig nøkkel.
+    () => ({ version: revision(), asked: s() }),
+    ({ asked }) => {
       const valid = ask();
-      probabilityApi.compute(current).then((reply) => valid() && setComputed(reply), fail);
+      const key = keyOf(asked);
+      probabilityApi.compute(asked).then((reply) => valid() && setAnswer({ key, reply }), fail);
     },
   );
 
@@ -135,24 +144,36 @@ export default function ProbabilityDistribution() {
   /** Det en løsning bygger på, utenom grensene den skal finne. */
   const basis = (x: Settings) => JSON.stringify([x.distribution, x.mode, x.params[x.distribution]]);
 
-  async function solve(text: string): Promise<void> {
+  /** Finn grensene som gir sannsynligheten `text`, i fanen `letter` der utregningen startet, også
+   * når eleven bytter fane mens det regnes (R4). */
+  async function solve(text: string, letter = currentTab(panel() as Panel).letter): Promise<void> {
     if (text.trim() === "") return;
-    const asked = s();
+    const tab = () => panel()?.tabs.find((x) => x.letter === letter)?.settings;
+    const asked = tab();
+    if (!asked) return;
     const born = documentEpoch();
     try {
       const reply = await probabilityApi.compute(asked, text);
       // Innstillingene kan være endret mens det ble regnet.
       if (born !== documentEpoch()) return;
-      const now = s();
+      const now = tab();
+      if (!now) return;
       // Er grensene skrevet om, gjelder det brukeren skrev sist.
       if (now.a !== asked.a || now.b !== asked.b) return;
-      if (basis(now) !== basis(asked)) return solve(text);
+      if (basis(now) !== basis(asked)) return solve(text, letter);
+      const here = () => currentTab(panel() as Panel).letter === letter;
       const solved = reply.result?.solved ? reply.result : undefined;
       if (!solved) {
-        setSolveError(reply.error ? fieldErrorText(reply.error) : undefined);
+        if (here()) setSolveError(reply.error ? fieldErrorText(reply.error) : undefined);
         return;
       }
       const bounds = Object.fromEntries(used(now.mode).map((k) => [k, solved[k].text]));
+      if (!here()) {
+        // Fanen vises ikke lenger: grensene lagres i den, uten å røre fanen som vises.
+        const p = panel();
+        if (p) void commitPanel(withTabSettings(p, letter, { ...now, ...bounds }));
+        return;
+      }
       change({ ...now, ...bounds });
       setComputed(reply);
       setInexact(solved.inexact);
@@ -184,27 +205,31 @@ export default function ProbabilityDistribution() {
   }
 
   /** Grafikkfeltet som et bilde i deloppgaven til fanen (D340, D341). Står tabellen, er bildet
-   * likevel grafen. */
+   * likevel grafen (godkjent av stedfortrederen). Bare et svar som gjelder det som vises (R3). */
   async function insert() {
     const shown = computed();
     const r = result();
     const p = panel();
-    if (!shown?.moments || !r || !p) return;
-    const letter = currentTab(p).letter;
-    const title = titleText();
-    const m = shown.moments;
-    const id = await insertFigure(letter, {
-      title,
-      chart: r.chart,
-      look: { discrete: discrete(), cumulative: s().cumulative, axis: axis() },
-      box: [
-        ["E(X)", m.mean],
-        ["Var(X)", m.variance],
-        ["σ", m.deviation],
-      ],
-      command: r.command ? `${t("probability.command")} ${r.command}` : undefined,
-      alt: `${title}. ${resultLabel() ?? ""}. E(X) = ${m.mean}, Var(X) = ${m.variance}, σ = ${m.deviation}.`,
-    });
+    if (!current() || !shown?.moments || !r || !p) return;
+    const figure = distributionFigure(
+      {
+        title: titleText(),
+        chart: r.chart,
+        look: { discrete: discrete(), cumulative: s().cumulative, axis: axis() },
+        moments: shown.moments,
+        approximation: r.approximation,
+        command: r.command,
+        result: resultLabel(),
+      },
+      {
+        approximation: t("probability.normalApproximation"),
+        poor: t("probability.approximationPoor"),
+        exact: t("probability.legend.exact"),
+        normal: t("probability.legend.normal"),
+        command: t("probability.command"),
+      },
+    );
+    const id = await insertFigure(currentTab(p).letter, figure);
     if (id !== undefined) inform(() => t("probability.inserted"));
   }
 
@@ -570,7 +595,7 @@ export default function ProbabilityDistribution() {
             <button
               type="button"
               class="tekstknapp primar probability-insert"
-              disabled={!result()}
+              disabled={!result() || !current()}
               onClick={() => void insert().catch(fail)}
             >
               {t("probability.insert")}

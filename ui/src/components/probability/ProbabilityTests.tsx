@@ -2,6 +2,7 @@
 // eleven skriver. Grafikkfeltet viser fordelingen under H₀ med p-verdien merket, og boksen med H₀, H₁,
 // α, utvalget, p-verdien og konklusjonen.
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t, type Key } from "../../i18n";
 import {
   commit,
@@ -11,6 +12,7 @@ import {
   settings,
   TEST_SIDES,
   TESTS,
+  type Panel,
   type Settings,
   type TestKind,
   type TestOutcome,
@@ -32,31 +34,49 @@ import { ariaBool } from "../../shared/aria";
 interface Field {
   key: string;
   label: Key;
+  /** Symbolet foran teksten, som i Fordelinger (S3); datalister og tabeller har ingen. */
+  symbol?: string;
   /** Flere linjer (datalister og tabeller). */
   area?: boolean;
   placeholder?: string;
 }
 
-const field = (key: string): Field => ({ key, label: `probability.field.${key}` as Key });
+const field = (key: string, symbol: string, label = key): Field => ({
+  key,
+  symbol,
+  label: `probability.field.${label}` as Key,
+});
 const area = (key: string, placeholder?: string): Field => ({
-  ...field(key),
+  key,
+  label: `probability.field.${key}` as Key,
   area: true,
   placeholder,
 });
 
+const SUB: Record<string, string> = { "": "", "1": "₁", "2": "₂" };
+
 /** Oppsummerte tall, og datalisten som kan brukes i stedet. */
 const sample = (suffix: string) => [
-  field(`mean${suffix}`),
-  field(`s${suffix}`),
-  field(`n${suffix}`),
+  field(`mean${suffix}`, `x̄${SUB[suffix]}`),
+  field(`s${suffix}`, `s${SUB[suffix]}`),
+  field(`n${suffix}`, `n${SUB[suffix]}`),
   area(`data${suffix}`),
 ];
 
+/** En andel: p₀, n, x og α, i den rekkefølgen (S3, som i utkastet). */
+const proportion = [field("p0", "p₀"), field("n", "n", "trials"), field("successes", "x")];
+
 const FIELDS: Record<TestKind, Field[]> = {
-  zMean: [field("mu0"), field("sigma"), field("mean"), field("n"), area("data")],
-  tMean: [field("mu0"), ...sample("")],
-  proportion: [field("p0"), field("successes"), field("n")],
-  binomial: [field("p0"), field("successes"), field("n")],
+  zMean: [
+    field("mu0", "μ₀"),
+    field("sigma", "σ"),
+    field("mean", "x̄"),
+    field("n", "n"),
+    area("data"),
+  ],
+  tMean: [field("mu0", "μ₀"), ...sample("")],
+  proportion,
+  binomial: proportion,
   welch: [...sample("1"), ...sample("2")],
   chiFit: [area("observed", "18 22 20"), area("expected", "1 1 1")],
   chiIndependence: [area("table", "10 20\n20 10")],
@@ -86,20 +106,25 @@ export default function ProbabilityTests() {
   /** Det eleven holder på å skrive i et felt, før feltet forlates og verdien lagres. */
   const [draft, setDraft] = createSignal<TestSettings>();
   const test = () => draft() ?? s().test;
-  const [reply, setReply] = createSignal<TestReply>();
+  /** Hva et svar gjelder: fanen, testen og dokumentets versjon (R3). */
+  const keyOf = (x: TestSettings) =>
+    JSON.stringify([currentTab(panel() as Panel).letter, x, revision()]);
+  const [answer, setAnswer] = createSignal<{ key: string; reply: TestReply }>();
+  const reply = () => answer()?.reply;
+  /** Gjelder svaret det som vises nå? Ellers venter det på et nytt, og innsetting er sperret. */
+  const current = () => answer()?.key === keyOf(test());
   const errorId = createUniqueId();
   const titleId = createUniqueId();
   const ask = newest();
 
   // Regn ut på nytt ved hver endring, også mens eleven skriver; bare det siste svaret vises.
   createEffect(
-    () => {
-      revision();
-      return test();
-    },
-    (current) => {
+    // Et nytt objekt hver gang, så også en ny versjon av dokumentet gir et nytt svar med riktig nøkkel.
+    () => ({ version: revision(), asked: test() }),
+    ({ asked }) => {
       const valid = ask();
-      probabilityApi.test(current).then((r) => valid() && setReply(r), fail);
+      const key = keyOf(asked);
+      probabilityApi.test(asked).then((r) => valid() && setAnswer({ key, reply: r }), fail);
     },
   );
   // En annen fane eller et nytt dokument: det som ble skrevet, hører til den forrige.
@@ -150,7 +175,7 @@ export default function ProbabilityTests() {
   async function insert() {
     const r = result();
     const p = panel();
-    if (!r || !p) return;
+    if (!current() || !r || !p) return;
     const letter = currentTab(p).letter;
     const title = titleText(r);
     const box = rows(r);
@@ -188,10 +213,23 @@ export default function ProbabilityTests() {
       name={key}
       value={text()}
       aria-invalid={ariaBool(invalid(key))}
-      aria-describedby={describedBy(key)}
+      aria-describedby={[`probability-about-${key}`, describedBy(key)].filter(Boolean).join(" ")}
       onInput={(e) => type(patch(e.currentTarget.value))}
       onChange={(e) => save(patch(e.currentTarget.value))}
     />
+  );
+
+  /** En rad som i Fordelinger: symbolet (feltets navn), en kort tekst og feltet (S3). */
+  const row = (key: string, symbol: string, about: string, control: JSX.Element) => (
+    <div class="probability-parameter-top probability-field">
+      <label for={`probability-${key}`} class="mat">
+        <i>{symbol}</i>
+      </label>
+      <span id={`probability-about-${key}`} class="liten dempet">
+        {about}
+      </span>
+      {control}
+    </div>
   );
 
   return (
@@ -206,6 +244,7 @@ export default function ProbabilityTests() {
             <select
               id="probability-test"
               class="felt tekst"
+              title={t(`probability.test.${test().kind}`)}
               value={test().kind}
               onChange={(e) => save({ kind: e.currentTarget.value as TestKind })}
             >
@@ -224,37 +263,54 @@ export default function ProbabilityTests() {
               {(item) => {
                 const text = createMemo(() => test().fields[item.key] ?? "");
                 return (
-                  <label class={["probability-field", { wide: item.area }]}>
-                    <span class="liten">{t(item.label)}</span>
-                    <Show
-                      when={item.area}
-                      fallback={input(item.key, text, (v) => fields(item.key, v))}
-                    >
-                      <textarea
-                        class="felt probability-area"
-                        rows={item.key === "table" ? 4 : 2}
-                        spellcheck="false"
-                        name={item.key}
-                        placeholder={item.placeholder}
-                        value={text()}
-                        aria-invalid={ariaBool(invalid(item.key))}
-                        aria-describedby={describedBy(item.key)}
-                        onInput={(e) => type(fields(item.key, e.currentTarget.value))}
-                        onChange={(e) => save(fields(item.key, e.currentTarget.value))}
-                      />
-                    </Show>
-                  </label>
+                  <Show
+                    when={!item.area && item.symbol}
+                    fallback={
+                      <label class="probability-field wide">
+                        <span class="liten">{t(item.label)}</span>
+                        <textarea
+                          class="felt probability-area"
+                          rows={item.key === "table" ? 4 : 2}
+                          spellcheck="false"
+                          name={item.key}
+                          placeholder={item.placeholder}
+                          value={text()}
+                          aria-invalid={ariaBool(invalid(item.key))}
+                          aria-describedby={describedBy(item.key)}
+                          onInput={(e) => type(fields(item.key, e.currentTarget.value))}
+                          onChange={(e) => save(fields(item.key, e.currentTarget.value))}
+                        />
+                      </label>
+                    }
+                  >
+                    {(symbol) =>
+                      row(
+                        item.key,
+                        symbol(),
+                        t(item.label),
+                        input(
+                          item.key,
+                          text,
+                          (v) => fields(item.key, v),
+                          `probability-${item.key}`,
+                        ),
+                      )
+                    }
+                  </Show>
                 );
               }}
             </For>
-            <label class="probability-field">
-              <span class="liten">{t("probability.alpha")}</span>
-              {input(
+            {row(
+              "alpha",
+              "α",
+              t("probability.field.alpha"),
+              input(
                 "alpha",
                 () => test().alpha,
                 (alpha) => ({ alpha }),
-              )}
-            </label>
+                "probability-alpha",
+              ),
+            )}
           </div>
           <div class="probability-calc">
             <Show when={COMPARED[test().kind]}>
@@ -320,7 +376,7 @@ export default function ProbabilityTests() {
             <button
               type="button"
               class="tekstknapp primar probability-insert"
-              disabled={!result()}
+              disabled={!result() || !current()}
               onClick={() => void insert().catch(fail)}
             >
               {t("probability.insert")}
