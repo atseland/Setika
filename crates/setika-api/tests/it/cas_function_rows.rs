@@ -126,3 +126,19 @@ fn a_hidden_point_stays_hidden_when_edited() {
     assert!(!eval(&mut s, 1, "A := (2, 2)").shown);
     assert!(names(&s).is_empty());
 }
+
+/// T35: en funksjon definert med en kommando som gir en linjelikning (`Tangent`), eller skrevet
+/// som `y = …`, er funksjonen på høyre side, med graf og verdier.
+#[test]
+fn a_line_equation_defines_the_function_on_its_right_side() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := x^2 - 4x + 3");
+    let row = eval(&mut s, 2, "t(x) := Tangent(4, f)");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("t(x) = 4*x - 13"));
+    assert!(row.shown, "{row:?}");
+    let t = s.construction().find("t").expect("t finnes");
+    assert_eq!(s.construction().eval_function(t, &[1.0]), Some(-9.0));
+    assert_eq!(eval(&mut s, 3, "t(1)").output.map(|o| o.text), Some("-9".into()));
+    let row = eval(&mut s, 4, "g(x) := y = 2x + 1");
+    assert_eq!(row.output.map(|o| o.text), Some("g(x) = 2*x + 1".into()));
+}
