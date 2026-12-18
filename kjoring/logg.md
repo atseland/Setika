@@ -191,3 +191,17 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Disken hadde 39 GB ledig. PL slettet `target/debug/incremental` på `main` (3,1 GB), som bare er cache. Etterpå var det 42 GB ledig.
 - Sporet `data` er startet fra fdd9da6b. Det gjør D338 med T37 først og melder D338 for seg, deretter D339.
 - Disse sporene kjører nå: `flate`, `sannsynlighet` og `data`. `klikk` venter på at `flate` blir flettet.
+
+## 2026-12-18, sannsynlighet levert (D340, D346, bildeposten)
+- Grenen `t3/probability-hypothesis-images` er levert med ece91045. Astra går gjennom den i to deler, Rust og UI.
+- Sporet endret filer utenfor eierskapet for å fjerne den gamle posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts` og `ui-review.mjs`. PL tar konfliktene med `flate` ved fletting.
+- Utelatt med grunn: skjemafeltene i Hypotesetest har ikke symbol foran etiketten, og testgrafen mangler verditekst når det er mange søyler. PL sender dette til stedfortrederen sammen med skjermbildene.
+- TIL STEDFORTREDEREN: D340, skjermbilder i kjoring/skjermbilder/D340/. TIL STEDFORTREDEREN: D346, skjermbilder i kjoring/skjermbilder/D346/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-2e181d21-ff1091874b6d527a`.
+- Triage av Astra-reviewen av sannsynlighet (`kjoring/review-sannsynlighet.md`). Alle sju funnene rettes:
+  - R1: CAS-kommandoen gir 0 for en svært liten p-verdi. Det er et kanttilfelle, men et galt svar som ser riktig ut.
+  - R2: p-området mangler når observasjonen ligger utenfor utsnittet.
+  - R3 (F1): et gammelt resultat kan settes inn etter fanebytte.
+  - R4 (F2): en inversberegning kan endre en annen fane.
+  - R5 (F3): Angre forkaster nytt arbeid.
+  - R6 (F4): Tabell gir bilde av grafen. PL bestemmer at bildet skal vise visningen eleven har valgt, fordi D341 sier «bilde av grafikkfeltet».
+  - R7 (F5): normaltilnærmingen og advarselen mangler i bildet.
