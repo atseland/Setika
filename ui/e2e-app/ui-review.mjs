@@ -484,16 +484,19 @@ try {
     };
     await step("50-svarform", async () => {
       for (const text of [
+        "f(x) := x^3 - 2x",
         "Løs(x^2 = 2)",
         "Løs(cos(x) = x)",
         "2/3 + 1/4",
         "(x + 1)^2",
-        "f(x) := x^3 - 2x",
       ])
         await type(text);
-      await cycleTo(3, "decimal");
-      await cycleTo(4, "keep");
+      // Definisjonen først, så (x + 1)^2 får et annet navn enn f.
+      await cycleTo(4, "decimal");
+      await cycleTo(5, "keep");
       await settle();
+      await b.execute(() => document.querySelector('li:has([data-cas-row="1"])')?.scrollIntoView());
+      await b.pause(300);
       await shot("50-svarform");
     });
   } else if (!extra) {
