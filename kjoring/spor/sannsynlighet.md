@@ -32,6 +32,11 @@ Commits: 93af9ac4 (R1, R2, S1), 815f5d92 (R3, R4, R5, R7, S2, S3, S4), acdd6400 
 - S1 `box_text` i Rust, S2 `ui/src/probability/labels.ts`, S3 symbol pluss kort tekst i Hypotesetest, S4 kortere testnavn og verktøytips.
 - Sjekker etter merge: clippy rent, nextest setika-api + setika-num 1634/1634, build, unit 181/181, e2e probability/besvarelse/a11y-axe/a11y/document-state/vindusbytte 128 ok 0 feil (`testkjor/4e7f5364d2cadb29/0864d6e52ca2/logg.txt`), `e2e:app` 51/51 (`.../6d630963bb88/logg.txt`). Skjermbilder 70–77 tatt på nytt.
 
+## Regresjoner fra kontrollen (kontroll-sannsynlighet.md)
+- K1: `nudge()` i `ProbabilityDistribution.tsx` binder fanen når steget tas, også mens det venter i køen, og lagrer i den fanen med `withTabSettings`. e2e «et steg med piltasten havner i fanen det ble tatt i (K1)» feilet uten rettingen (`testkjor/9ac3bbdd53141d23/9f158d252f13/logg.txt`).
+- K2: `exact()` i `hypothesis.rs` skriver korteste tekst som gir samme f64 tilbake. Test `the_command_keeps_the_numbers_the_test_used` feilet uten rettingen («0.05»).
+- Sjekker: clippy rent, nextest setika-api 1513/1513, unit 181/181, `e2e/probability.test.mjs` 14/14 (`testkjor/47b095c07b3ec88b/4de90e41c441/logg.txt`).
+
 ## Pågår
 - Ingenting. Rettingsrunden levert til PL.
 

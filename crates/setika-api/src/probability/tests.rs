@@ -684,6 +684,21 @@ fn the_command_gives_the_panels_value_far_out_in_the_tail() {
     }
 }
 
+/// K2: kommandoen bruker tallene testen regnet med, ikke avrundede, så den gir samme konklusjon.
+#[test]
+fn the_command_keeps_the_numbers_the_test_used() {
+    let session = Session::new();
+    let settings: TestSettings = serde_json::from_value(json!({
+        "kind": "binomial",
+        "fields": { "successes": "1", "n": "1", "p0": "0.049999999999" },
+        "alternative": "greater",
+    }))
+    .unwrap();
+    let r = session.hypothesis_test(&settings).result.unwrap();
+    assert!(r.reject, "p = p₀ < α");
+    assert_eq!(r.command, "1 - Binomisk(1, 0.049999999999, 0, sann)");
+}
+
 /// R2: halene og klammene synes også når observasjonen ligger langt utenfor standardutsnittet.
 #[test]
 fn the_tails_show_however_far_out_the_observation_is() {

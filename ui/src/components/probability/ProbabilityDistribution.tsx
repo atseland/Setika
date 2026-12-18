@@ -192,15 +192,22 @@ export default function ProbabilityDistribution() {
   /** Flytt en grense ett steg; motoren regner steget, avrundingen og klemmingen. */
   function nudge(key: BoundKey, up: boolean) {
     const born = documentEpoch();
+    // Steget hører til fanen det ble tatt i, også om det venter i køen mens eleven bytter (K1).
+    const letter = currentTab(panel() as Panel).letter;
+    const tab = () => panel()?.tabs.find((x) => x.letter === letter)?.settings;
     void nudges(async () => {
-      if (born !== documentEpoch()) return;
-      const asked = s();
+      const asked = tab();
+      if (born !== documentEpoch() || !asked) return;
       const next = await probabilityApi.nudge(asked, key, up);
-      const now = s();
+      const now = tab();
       // Har brukeren endret noe mens det ble regnet, gjelder det brukeren gjorde.
-      if (!next || born !== documentEpoch() || basis(now) !== basis(asked)) return;
+      if (!next || !now || born !== documentEpoch() || basis(now) !== basis(asked)) return;
       if (now.a !== asked.a || now.b !== asked.b) return;
-      change({ ...now, a: next.a, b: next.b });
+      const moved = { ...now, a: next.a, b: next.b };
+      if (currentTab(panel() as Panel).letter === letter) return change(moved);
+      // Fanen vises ikke lenger: steget lagres i den, uten å røre fanen som vises.
+      const p = panel();
+      if (p) await commitPanel(withTabSettings(p, letter, moved));
     }).catch(fail);
   }
 

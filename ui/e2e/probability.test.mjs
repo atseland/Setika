@@ -408,11 +408,11 @@ describe("Sannsynlighet", () => {
   });
 
   /** Hold igjen motorens utregninger i panelet (`probability_compute`) til `release` kalles. */
-  async function holdComputing() {
+  async function holdComputing(command = "probability_compute") {
     let release;
     const gate = new Promise((done) => (release = done));
     await t.page.route("**/rpc", async (route) => {
-      if (JSON.parse(route.request().postData()).command === "probability_compute") await gate;
+      if (JSON.parse(route.request().postData()).command === command) await gate;
       await route.continue();
     });
     return async () => {
@@ -468,6 +468,23 @@ describe("Sannsynlighet", () => {
     assert.deepEqual(after.tabs.find((x) => x.letter === "b").settings, b, "b) er urørt");
     const a = after.tabs.find((x) => x.letter === "a").settings;
     assert.notEqual(a.b, "3", "a) fikk grensen som gir 0.5");
+  });
+
+  it("et steg med piltasten havner i fanen det ble tatt i (K1)", async () => {
+    await open();
+    await letter("Gjør til deloppgave", "a");
+    await enter("Øvre grense b", "3");
+    // b) er en kopi av a), så bare fanen skiller dem.
+    await letter("Ny deloppgave", "b");
+    await tab("a").click();
+    await t.until(async () => (await field("Øvre grense b").inputValue()) === "3", "a) vises");
+    const done = await holdComputing("probability_nudge");
+    await field("Øvre grense b").press("ArrowUp");
+    await tab("b").click();
+    await done();
+    const after = (await t.rpc("probability_settings")).tabs;
+    assert.equal(after.find((x) => x.letter === "b").settings.b, "3", "b) er urørt");
+    assert.equal(after.find((x) => x.letter === "a").settings.b, "4", "a) fikk steget");
   });
 
   it("fordelingene virker som kommandoer i CAS-raden", async () => {

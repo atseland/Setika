@@ -290,9 +290,10 @@ enum Null {
     ChiSquared(f64),
 }
 
-/// Et tall i en kommando: nok siffer til at kommandoen gir p-verdien som vises.
+/// Et tall i en kommando: den korteste desimalteksten som gir nøyaktig samme tall tilbake, så
+/// kommandoen regner med det testen regnet med (K2). Visningen avrunder for seg.
 fn exact(value: f64) -> String {
-    significant(value, 10)
+    format!("{value}")
 }
 
 impl Null {
