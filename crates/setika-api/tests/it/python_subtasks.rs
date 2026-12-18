@@ -502,3 +502,30 @@ fn a_deleted_program_comes_back_with_undo_but_never_over_a_newer_one() {
     rpc(&mut host, "new_document", json!({}));
     assert_eq!(refused(&mut host, "python_restore", json!({})), "python.nothingToRestore");
 }
+
+/// T28-blandingen (kode uten deloppgave ved siden av b) fra før): Angre gir tilbake det som ble
+/// slettet, i begge retninger, men aldri ved siden av et program som er laget etter slettingen.
+#[test]
+fn undo_brings_back_a_mixed_state_that_existed_when_the_program_was_deleted() {
+    for gone in [None, Some("b")] {
+        let mut host = Host::new(None);
+        set_code(&mut host, Some("b"), "print('b')");
+        set_code(&mut host, None, "print('løs')");
+        let text = code(&mut host, gone);
+        rpc(&mut host, "python_delete", json!({ "letter": gone }));
+        assert_eq!(code(&mut host, gone), "");
+        assert_eq!(rpc(&mut host, "python_restore", json!({})), json!({ "letter": gone }));
+        assert_eq!(code(&mut host, gone), text);
+        assert_eq!(code(&mut host, Some("b")), "print('b')");
+        assert_eq!(code(&mut host, None), "print('løs')");
+    }
+    // Det som sto ved siden av, er slettet og skrevet på nytt etterpå: ingen ny blanding.
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_code(&mut host, None, "print('løs')");
+    rpc(&mut host, "python_delete", json!({ "letter": null }));
+    set_code(&mut host, Some("b"), "");
+    set_code(&mut host, Some("b"), "print('ny b')");
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
+    assert_eq!(code(&mut host, Some("b")), "print('ny b')");
+}

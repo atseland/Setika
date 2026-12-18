@@ -248,6 +248,9 @@ pub struct Deleted {
     key: String,
     program: PythonProgram,
     generation: u64,
+    /// Id-ene til programmene som sto ved siden av da det ble slettet. Angre gir tilbake en
+    /// blanding (uten deloppgave ved siden av bokstaver, T28) bare når den fantes da.
+    beside: Vec<u32>,
 }
 
 #[derive(Deserialize)]
@@ -458,14 +461,16 @@ impl Session {
         };
         self.frame_revision += 1;
         let generation = self.document_generation;
-        self.python_deleted = Some(Deleted { key, program, generation });
+        let beside = self.frame.python.values().map(|p| p.id.0).collect();
+        self.python_deleted = Some(Deleted { key, program, generation, beside });
         Ok(PythonDeleted { deleted: true })
     }
 
     /// «Angre» etter «Slett programmet»: programmet står under bokstaven igjen, med utskriften.
     /// Avvises når bokstaven har fått et nytt program, og når programmet ville stått uten
-    /// deloppgave sammen med andre (eller med bokstav ved siden av et uten): da står det som er
-    /// skrevet etter slettingen, og ingenting overskrives.
+    /// deloppgave sammen med andre (eller med bokstav ved siden av et uten) som ikke sto der da
+    /// det ble slettet: da står det som er skrevet etter slettingen, og ingenting overskrives.
+    /// En blanding som fantes ved slettingen (T28), kommer tilbake.
     pub fn python_restore(&mut self) -> Result<PythonRestored, Message> {
         let generation = self.document_generation;
         let deleted = self.python_deleted.take_if(|d| d.generation == generation);
@@ -474,8 +479,9 @@ impl Session {
         let refusal = if python.contains_key(&deleted.key) && !deleted.key.is_empty() {
             Some(msg!("python.letterInUse", letter = deleted.key.as_str()))
         } else if python.contains_key(&deleted.key)
-            || (deleted.key.is_empty() && !python.is_empty())
-            || (!deleted.key.is_empty() && python.contains_key(""))
+            || python.iter().any(|(key, program)| {
+                key.is_empty() != deleted.key.is_empty() && !deleted.beside.contains(&program.id.0)
+            })
         {
             Some(msg!("python.restoreBlocked"))
         } else {

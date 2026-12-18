@@ -1131,6 +1131,8 @@
   "python.moveTitle": "Move the code to {letter})?",
   "python.deletedUnlettered": "The program has been deleted.",
   "python.deleted": "The program in {letter}) has been deleted.",
+  "python.restored": "The program in {letter}) is back.",
+  "python.restoredUnlettered": "The program without a subtask is back.",
   "python.program.delete": "Delete the program",
   "python.view": "Python options",
   "python.view.layout": "Layout",

@@ -704,6 +704,34 @@ test("«Slett programmet» nederst i ⋯-menyen, med «Angre» i meldingen", asy
   assert.match(await editorText(), /print\('b'\)/);
 });
 
+// Angre mens et annet program venter på input(): programmet kommer tilbake, og kjøringen går videre.
+test("«Angre» mens et annet program kjører, gir programmet tilbake", async () => {
+  await app.subtask("b");
+  await app.setCode("print('b')");
+  await app.until(async () => (await stored("b")).text === "print('b')", "b lagret");
+  await app.subtask("d");
+  await app.setCode(ASK);
+  await app.until(async () => (await stored("d")).text === ASK, "d lagret");
+  await app.tab("b").click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  await page().locator(".python-menu .ikonknapp").click();
+  await page().locator(".python-menu-panel .menyvalg").last().click();
+  const toast = page().locator(".toast").filter({ hasText: "Programmet i b) er slettet." });
+  await toast.waitFor();
+  await app.panel().and(page().locator('[data-subtask="d"]')).waitFor();
+  await app.run();
+  await app.answerField().waitFor({ timeout: 120_000 });
+  await toast.getByRole("button", { name: "Angre" }).click();
+  await app.until(async () => (await stored("b")).text === "print('b')", "b tilbake");
+  await app.until(async () => (await tabLetters()).join() === "b,d", "fanen b) tilbake");
+  // Panelet blir stående på kjøringen i d).
+  assert.equal(await app.panel().getAttribute("data-subtask"), "d");
+  await app.answerField().fill("7");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored("d")).ran, "kjøringen i d) lagret");
+});
+
 // T28: koden uten deloppgave står ved siden av andre programmer (fra før): advarsel før flytting.
 test("koden uten deloppgave ved siden av andre programmer: advarsel før den flyttes", async () => {
   await app.rpc("python_set_code", { letter: "b", text: "print('b')" });

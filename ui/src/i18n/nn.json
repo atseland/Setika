@@ -1131,6 +1131,8 @@
   "python.moveTitle": "Flytte koden til {letter})?",
   "python.deletedUnlettered": "Programmet er sletta.",
   "python.deleted": "Programmet i {letter}) er sletta.",
+  "python.restored": "Programmet i {letter}) er tilbake.",
+  "python.restoredUnlettered": "Programmet utan deloppgåve er tilbake.",
   "python.program.delete": "Slett programmet",
   "python.view": "Val for Python",
   "python.view.layout": "Plassering",

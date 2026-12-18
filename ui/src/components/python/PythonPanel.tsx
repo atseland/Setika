@@ -673,9 +673,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     });
   }
 
-  /** «Angre» etter slettingen: programmet står under bokstaven igjen og vises. */
+  /** «Angre» etter slettingen: programmet står under bokstaven igjen og vises. Meldingen er
+   * lukket når dette kalles, så angre virker også mens et annet program kjører: da kommer fanen
+   * tilbake uten at panelet bytter, og skjermleseren får beskjed. */
   async function restoreDeleted() {
-    if (!canChange()) return;
+    if (!loaded()) return;
+    // Et bytte eller en sletting som pågår, er ferdig om et øyeblikk; angre venter på det.
+    while (switching) await new Promise((done) => setTimeout(done, 50));
+    if (disposed) return;
     switching = true;
     let back: string;
     try {
@@ -689,7 +694,10 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       switching = false;
     }
     if (back === "") setUnlettered(true);
-    await chooseLetter(back, { force: true });
+    if (!busy()) return await chooseLetter(back, { force: true });
+    announcer.say(
+      back === "" ? t("python.restoredUnlettered") : t("python.restored", { letter: back }),
+    );
   }
 
   /** Bytt til programmet til en annen deloppgave. Det som er skrevet, lagres først, så ingenting
