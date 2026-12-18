@@ -146,6 +146,19 @@ fn a_line_equation_defines_the_function_on_its_right_side() {
     assert_eq!(s.construction().eval_function(u, &[0.0]), Some(2.0));
 }
 
+/// R2: en definisjon med en linjelikning skrevet ut (`g(x) := y = 2x + 1`) er funksjonen på høyre
+/// side, med graf og verdier, som T35.
+#[test]
+fn a_written_line_equation_defines_the_function_on_its_right_side() {
+    let mut s = Session::new();
+    let row = eval(&mut s, 1, "g(x) := y = 2x + 1");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("g(x) = 2*x + 1"));
+    assert!(row.shown, "{row:?}");
+    let g = s.construction().find("g").expect("g finnes");
+    assert_eq!(s.construction().eval_function(g, &[1.0]), Some(3.0));
+    assert_eq!(eval(&mut s, 2, "g(1)").output.map(|o| o.text), Some("3".into()));
+}
+
 /// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven
 /// velger generell form, med navnet foran når raden har et.
 #[test]
