@@ -19,10 +19,26 @@ Gren: `t3/setika-motor-answer-logic`. Punkter i rekkefølge: T38, T35, T36, T34,
   for `$n` (`missing_row` i `compute.rs`) og `#n` (`copy_outputs` i `references.rs`). Test
   `cas_function_rows::a_reference_to_a_subtask_marker_says_so`.
 
+- **D345** commits `8b9b76aa` og `a323cf16`:
+  - H1: en definisjon der forenklingen tok bort et krav, vises slik den er skrevet
+    (`run_rounded` i `cas/rows/run.rs`); andre definisjoner forenkles som før (agentens forslag; en
+    bredere «Behold»-vei brøt `a := 3; f(x) := a x^2` → `3*x^2` og ble forkastet).
+  - Meldinger: `cas.undefinedAt` «Ikke definert for x = −1.», `cas.undefined` «Ikke definert.»
+    (`symbolic/evaluator.rs`, `piecewise.rs`). `fn.outsideDomain` og `cas.domainLost` er fjernet (B1).
+  - B2: test `written_definition::conditions_in_the_answer_stay`.
+  - Hull: `setika_cas::holes` (eksakte nullpunkter i nevnerne, endelig grense) → åpen ring i
+    `graph::ends` (`setika-geo/src/graph/curves.rs`, husket per uttrykk). Tegnes av den samme
+    `Marker Ring` som lerretet og PDF-en alt har; ingen UI-endring trengtes. Tester
+    `constraint::hole_tests`, `piecewise_graph::a_hole_*`, `written_definition::the_graph_has_an_open_ring_in_the_hole`.
+- **D344 K1** commit `9b4b077a`: `may_draw` (`cas/rows/sync.rs`) tegner ikke et regneuttrykk med en
+  udefinert variabel i en rad uten navn; rader med navn (`a := x + 1`) som før (agentens forslag).
+  En delt forskrift uten navn vises som bitene (`setika-expr` text/latex). Test
+  `cas_names::functions_planes_and_spheres_get_their_name_in_the_form_a_definition_has`.
+
 T35-hash: a4055360
 
 ## Pågår
-- D345
+- `git merge main` gjort; berørte e2e (`pnpm -C ui affected`), skjermbilder (T38, T36, D345, D344-K1).
 
 ## Avtaler med PL
 - T35-hashen skrives her straks den finnes (sporet `flate` trenger den).
@@ -33,4 +49,4 @@ T35-hash: a4055360
   er en geometrilinje gir `cas.notPoint`; geometrikommandoer regnes ikke ut symbolsk i definisjoner.
 
 ## Neste handling
-- T34, så D345 og K1.
+- e2e, skjermbilder, sluttrapport til PL, `cargo clean`.
