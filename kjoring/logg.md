@@ -179,3 +179,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Avvik mot utkastet: «Slett programmet» ligger i ⋯-menyen, slik D343 sier, mens bilde 3 i a8-python-deloppgaver viser det i bokstavlista. Meldingen med «Angre» er lys fordi den bruker den felles toast-komponenten.
 - TIL STEDFORTREDEREN: D343, skjermbilder i kjoring/skjermbilder/D343/ (på grenen `t3/python-subtask-tabs-run-stop`, worktree `~/.t3/worktrees/SkoleCAS/t3-fc7ab5fc-c48cca2a09740bdb`).
 - Disken har 35 GB ledig, under grensen på 40 GB. Ingen nye worktrees før noe er ryddet.
+- Triage av Astra-reviewen av D343 (`kjoring/review-deloppgave-b.md`). Alle funnene rettes:
+  - R1 = F1 i Rust og det andre funnet i UI: Angre nektes i den blandede T28-tilstanden. Det er et kanttilfelle, men eleven mister kode.
+  - R2: Angre mens et annet program kjører. Meldingen lukkes og ingenting gjenopprettes. Dette er vanlig bruk, og eleven mister kode.
