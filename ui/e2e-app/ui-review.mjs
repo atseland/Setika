@@ -473,7 +473,7 @@ try {
   } else if (process.env.UI_REVIEW_SET === "svarform") {
     // Klikk svarformknappen på raden til den viser formen (= exact, ≈ decimal, ✓ keep).
     const cycleTo = async (row, form) => {
-      const sel = `[data-cas-row="${row}"] .cas-form`;
+      const sel = `li:has([data-cas-row="${row}"]) .cas-form`;
       for (let i = 0; i < 3; i++) {
         const now = await b.execute((q) => document.querySelector(q)?.dataset.form, sel);
         if (now === form) return;
