@@ -160,6 +160,15 @@ fn bars(d: &dyn Discrete, regions: &[Region], approximate: bool) -> Chart {
             last = last.max(bound.ceil() as i64).min(top);
         }
     }
+    // Et område som ligger helt utenfor, tas alltid med til nærmeste ende, så halene i en test
+    // og klammene over dem synes uansett hvor langt ute observasjonen er (R2).
+    for r in regions {
+        if r.low > last as f64 && r.low.is_finite() {
+            last = (r.low.ceil() as i64).min(top);
+        } else if r.high < first as f64 && r.high.is_finite() {
+            first = (r.high.floor() as i64).max(min);
+        }
+    }
     let count = last - first + 1;
     let stride = (count + MAX_BARS - 1) / MAX_BARS;
     let mut total = discrete_cdf(d, (first - 1) as f64);
@@ -230,6 +239,14 @@ fn curve(family: &str, d: &dyn Continuous, regions: &[Region]) -> Chart {
         if bound >= x_min - reach && bound <= x_max + reach {
             x_min = x_min.min(bound - 0.02 * reach);
             x_max = x_max.max(bound + 0.02 * reach);
+        }
+    }
+    // Et område som ligger helt utenfor, tas alltid med til nærmeste ende (R2).
+    for r in regions {
+        if r.low > x_max && r.low.is_finite() {
+            x_max = r.low + 0.05 * (r.low - x_min);
+        } else if r.high < x_min && r.high.is_finite() {
+            x_min = r.high - 0.05 * (x_max - r.high);
         }
     }
     // Der tettheten gjør et hopp, må kurven ha et punkt på hver side.

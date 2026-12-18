@@ -630,3 +630,108 @@ fn the_calculator_computes_distributions_inside_a_sum() {
     };
     assert_eq!(answer.decimal.text, "1", "{answer:?}");
 }
+
+/// R1: kommandoen panelet viser, gir samme tall i CAS også langt ute i halen, der `1 − F(x)` og
+/// `F(b) − F(a)` ellers blir 0 fordi to nesten like tall trekkes fra hverandre.
+#[test]
+fn the_command_gives_the_panels_value_far_out_in_the_tail() {
+    let mut session = Session::new();
+    let mut row = 0;
+    let mut check = |session: &mut Session, command: &str, expected: f64| {
+        row += 1;
+        let CasResult::Ok { row } = session.cas_eval(row, command, CasMode::Numeric) else {
+            panic!("{command} ble avvist");
+        };
+        // Raden viser tre gjeldende sifre (`8.67*10^-19`).
+        let text = row.output.unwrap().text.replace("*10^", "e");
+        let value: f64 = text.parse().unwrap_or_else(|_| panic!("{command}: {text}"));
+        assert!(expected > 0.0, "{command}: panelet ga 0");
+        assert!((value - expected).abs() <= 1e-2 * expected, "{command}: {value} mot {expected}");
+    };
+    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], Mode, &'a str, &'a str);
+    let cases: &[Case] = &[
+        ("binomial", &[("n", "60"), ("p", "0.5")], Mode::Right, "60", ""),
+        ("binomial", &[("n", "60"), ("p", "0.5")], Mode::Between, "59", "60"),
+        ("binomial", &[("n", "200"), ("p", "0.137")], Mode::Right, "120", ""),
+        (
+            "hypergeometric",
+            &[("population", "200"), ("successes", "50"), ("draws", "50")],
+            Mode::Right,
+            "45",
+            "",
+        ),
+        ("poisson", &[("lambda", "2")], Mode::Right, "30", ""),
+        ("normal", &[("mu", "0"), ("sigma", "1")], Mode::Right, "10", ""),
+        ("normal", &[("mu", "0"), ("sigma", "1")], Mode::Between, "9", "10"),
+        ("exponential", &[("lambda", "1")], Mode::Right, "50", ""),
+        ("studentT", &[("df", "3")], Mode::Right, "1000", ""),
+        ("chiSquared", &[("df", "2")], Mode::Right, "100", ""),
+    ];
+    for (distribution, params, mode, a, b) in cases {
+        let s = settings(distribution, params, *mode, a, b);
+        let r = session.probability(&s, None).result.unwrap();
+        check(&mut session, &r.command.unwrap(), r.probability);
+    }
+    let tests = [
+        json!({ "kind": "binomial", "fields": { "successes": "60", "n": "60", "p0": "0.5" }, "alternative": "greater" }),
+        json!({ "kind": "binomial", "fields": { "successes": "60", "n": "60", "p0": "0.5" }, "alternative": "two" }),
+        json!({ "kind": "zMean", "fields": { "mean": "60", "sigma": "10", "n": "100", "mu0": "50" }, "alternative": "two" }),
+    ];
+    for t in tests {
+        let settings: TestSettings = serde_json::from_value(t).unwrap();
+        let r = session.hypothesis_test(&settings).result.unwrap();
+        check(&mut session, &r.command, r.p_value);
+    }
+}
+
+/// R2: halene og klammene synes også når observasjonen ligger langt utenfor standardutsnittet.
+#[test]
+fn the_tails_show_however_far_out_the_observation_is() {
+    let session = Session::new();
+    let tests = [
+        json!({ "kind": "tMean", "fields": { "data": "39 41", "mu0": "0" }, "alternative": "two" }),
+        json!({ "kind": "zMean", "fields": { "mean": "60", "sigma": "10", "n": "100", "mu0": "50" }, "alternative": "greater" }),
+    ];
+    for t in tests {
+        let settings: TestSettings = serde_json::from_value(t.clone()).unwrap();
+        let r = session.hypothesis_test(&settings).result.unwrap_or_else(|| panic!("{t}"));
+        let expected = if t["alternative"] == "two" { 2 } else { 1 };
+        assert_eq!(r.chart.marks.len(), expected, "{t}");
+        assert_eq!(r.chart.shades.len(), expected, "{t}");
+    }
+    // Fordelinger: P(X ≥ 30) for Poisson med λ = 2 får stolper og klamme.
+    let s = settings("poisson", &[("lambda", "2")], Mode::Right, "30", "");
+    let r = session.probability(&s, None).result.unwrap();
+    assert_eq!(r.chart.marks.len(), 1);
+    assert!(r.chart.bars.iter().any(|b| b.selected));
+}
+
+/// S1: et avrundet tall i boksen har `≈` foran; eksakte tall står uten.
+#[test]
+fn rounded_numbers_in_the_box_have_approx() {
+    let session = Session::new();
+    let moments = |distribution: &str, params: &[(&str, &str)]| {
+        let s = settings(distribution, params, Mode::Left, "", "3");
+        let m = session.probability(&s, None).moments.unwrap();
+        [m.mean, m.variance, m.deviation]
+    };
+    assert_eq!(moments("binomial", &[("n", "10"), ("p", "0.5")]), ["5", "2.5", "≈ 1.581"]);
+    assert_eq!(
+        moments("hypergeometric", &[("population", "50"), ("successes", "20"), ("draws", "10")]),
+        ["4", "≈ 1.959", "≈ 1.4"]
+    );
+    let test = |t: serde_json::Value| {
+        let settings: TestSettings = serde_json::from_value(t).unwrap();
+        session.hypothesis_test(&settings).result.unwrap()
+    };
+    let r = test(
+        json!({ "kind": "tMean", "fields": { "data": "1 2 4", "mu0": "0" }, "alternative": "two" }),
+    );
+    let sample: Vec<_> = r.sample.iter().map(|q| (q.symbol.as_str(), q.text.as_str())).collect();
+    assert_eq!(sample, [("x̄", "≈ 2.333"), ("s", "≈ 1.528"), ("n", "3")]);
+    assert_eq!(r.statistic_text, "≈ 2.646");
+    let r = test(
+        json!({ "kind": "binomial", "fields": { "successes": "12", "n": "25", "p0": "0.3" }, "alternative": "greater" }),
+    );
+    assert_eq!(r.sample[0].text, "0.48");
+}

@@ -22,8 +22,8 @@ use setika_num::{
 use crate::Session;
 use crate::format::field_value;
 use crate::probability::{
-    Chart, FieldError, Region, chart, field_error, model, probability_exact, probability_text,
-    significant, unread, value_text,
+    Chart, FieldError, Region, box_text, chart, field_error, model, probability_exact,
+    probability_text, significant, unread, value_text,
 };
 
 /// Flest tall i en dataliste.
@@ -242,8 +242,8 @@ impl Form<'_> {
 fn sample_quantities((m, s, n): (f64, f64, u64), index: &str) -> [Quantity; 3] {
     let quantity = |symbol: String, text: String| Quantity { symbol, text };
     [
-        quantity(format!("x̄{index}"), value_text(m)),
-        quantity(format!("s{index}"), value_text(s)),
+        quantity(format!("x̄{index}"), box_text(m)),
+        quantity(format!("s{index}"), box_text(s)),
         quantity(format!("n{index}"), n.to_string()),
     ]
 }
@@ -434,7 +434,7 @@ impl Level {
         TestOutcome {
             symbol,
             statistic,
-            statistic_text: value_text(statistic),
+            statistic_text: box_text(statistic),
             df: None,
             p_value,
             p_value_text: p_value_text(p_value, self.alpha),
@@ -459,7 +459,7 @@ impl Level {
         side: Alternative,
     ) -> TestOutcome {
         TestOutcome {
-            df: test.df.map(value_text),
+            df: test.df.map(box_text),
             ..self.outcome(symbol, test.statistic, test.p_value, null, side)
         }
     }
@@ -467,7 +467,7 @@ impl Level {
     fn chi(&self, test: ChiTest) -> TestOutcome {
         let small = test.expected.iter().flatten().any(|e| *e < 5.0);
         TestOutcome {
-            df: Some(value_text(test.df)),
+            df: Some(box_text(test.df)),
             expected: Some(
                 test.expected
                     .iter()
@@ -518,7 +518,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("μ", &significant(mu0, 6), alternative)),
                 sample: vec![
-                    Quantity { symbol: "x̄".to_owned(), text: value_text(m) },
+                    Quantity { symbol: "x̄".to_owned(), text: box_text(m) },
                     Quantity { symbol: "n".to_owned(), text: n.to_string() },
                 ],
                 ..level.parameter("z", test, Null::Normal, alternative)
@@ -557,7 +557,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
                     hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
                     sample: vec![Quantity {
                         symbol: "p̂".to_owned(),
-                        text: value_text(test.estimate),
+                        text: box_text(test.estimate),
                     }],
                     ..level.parameter("X", test, Null::Binomial { n, p0 }, alternative)
                 });
@@ -567,9 +567,7 @@ fn run(c: &Construction, settings: &TestSettings) -> Read<TestOutcome> {
             let expected = n as f64 * p0.min(1.0 - p0);
             Ok(TestOutcome {
                 hypotheses: Some(hypotheses("p", &significant(p0, 6), alternative)),
-                sample: vec![Quantity {
-                    symbol: "p̂".to_owned(), text: value_text(test.estimate)
-                }],
+                sample: vec![Quantity { symbol: "p̂".to_owned(), text: box_text(test.estimate) }],
                 warnings: if expected < 5.0 {
                     vec![TestWarning::SmallProportion]
                 } else {

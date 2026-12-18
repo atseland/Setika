@@ -23,7 +23,9 @@ pub use dto::{
 pub(crate) use dto::{field_error, unread};
 use setika_expr::Message;
 use setika_expr::msg;
-pub(crate) use text::{probability_exact, probability_text, significant, value_exact, value_text};
+pub(crate) use text::{
+    box_text, probability_exact, probability_text, significant, value_exact, value_text,
+};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -254,7 +256,7 @@ fn moments(model: &Model) -> Moments {
         Model::Discrete(d) => (d.mean(), d.variance()),
         Model::Continuous { d, .. } => (d.mean(), d.variance()),
     };
-    let text = |v: f64| if v.is_nan() { "–".to_owned() } else { value_text(v) };
+    let text = |v: f64| if v.is_nan() { "–".to_owned() } else { box_text(v) };
     Moments { mean: text(mean), variance: text(variance), deviation: text(variance.sqrt()) }
 }
 
@@ -404,8 +406,8 @@ fn approximation(d: &dyn Discrete, i: &Interval) -> Option<Approximation> {
     Some(Approximation {
         probability: p,
         text: probability_text(p),
-        mean: value_text(mean),
-        deviation: value_text(variance.sqrt()),
+        mean: box_text(mean),
+        deviation: box_text(variance.sqrt()),
         reasonable: variance >= 5.0,
     })
 }

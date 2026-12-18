@@ -32,6 +32,13 @@ pub(crate) fn value_exact(value: f64) -> bool {
     (value - shown).abs() <= 1e-12 * value.abs()
 }
 
+/// Et tall i boksen i grafikkfeltet: [`value_text`], med `≈ ` foran når tallet er avrundet, så
+/// `σ ≈ 1.4` ikke ser eksakt ut, mens `E(X) = 4` står uten (S1).
+pub(crate) fn box_text(value: f64) -> String {
+    let text = value_text(value);
+    if value_exact(value) { text } else { format!("≈ {text}") }
+}
+
 /// Står `p` uavkortet i `probability_text(p)`? Regelen for `=` og `≈` i sannsynlighetsvisningen:
 /// `=` bare når avrundingen ikke endret verdien (utover regnefeil, 1e-12; relativt for
 /// sannsynligheter under 1, så 9.09·10^-13 ikke regnes som 0), ellers `≈`.
