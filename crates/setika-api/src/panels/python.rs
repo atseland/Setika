@@ -199,6 +199,57 @@ pub struct PythonOpened {
     pub text: String,
 }
 
+/// Flytt programmet fra én nøkkel til en annen (D343): «Gjør til deloppgave», ny bokstav på fanen,
+/// og «Ingen deloppgave». `None` er programmet uten deloppgave.
+#[derive(Debug, Clone, Deserialize)]
+pub struct PythonMove {
+    #[serde(default)]
+    pub from: Option<String>,
+    #[serde(default)]
+    pub to: Option<String>,
+    /// Eleven har sagt ja til advarselen (T28): koden uten deloppgave flyttes selv om andre
+    /// deloppgaver alt har Python-kode.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+/// Svaret på `python_move`. Er `moved` usann, er ingenting flyttet, og `others` er deloppgavene
+/// som alt har Python-kode: eleven må svare på advarselen og prøve igjen med `confirmed`.
+#[derive(Debug, Clone, Serialize)]
+pub struct PythonMoved {
+    pub moved: bool,
+    pub others: Vec<String>,
+}
+
+/// Programmet som slettes (`python_delete`) eller gis tilbake (`python_restore`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct PythonLetter {
+    #[serde(default)]
+    pub letter: Option<String>,
+}
+
+/// Svaret på `python_delete`: om det fantes et program å slette. Et program som aldri ble
+/// skrevet i (en ny fane), finnes ikke i dokumentet, og da er det ingenting å angre.
+#[derive(Debug, Clone, Serialize)]
+pub struct PythonDeleted {
+    pub deleted: bool,
+}
+
+/// Svaret på `python_restore`: deloppgaven programmet står under igjen (`None`: uten deloppgave).
+#[derive(Debug, Clone, Serialize)]
+pub struct PythonRestored {
+    pub letter: Option<String>,
+}
+
+/// Programmet eleven slettet sist, til «Angre» gir det tilbake. Hører til dokumentet det ble
+/// slettet fra (`generation`), så et nytt eller åpnet dokument aldri får det.
+#[derive(Debug, Clone)]
+pub struct Deleted {
+    key: String,
+    program: PythonProgram,
+    generation: u64,
+}
+
 #[derive(Deserialize)]
 struct Export {
     name: String,
@@ -351,6 +402,95 @@ impl Session {
         Ok(PythonImageData { base64: base64::encode(&image.png) })
     }
 
+    /// Bokstavene som har et Python-program, alfabetisk (ikke programmet uten deloppgave): «i
+    /// bruk» i bokstavlistene i Python (C1), og fanene i baren.
+    pub(crate) fn python_program_letters(&self) -> Vec<String> {
+        self.frame.python.keys().filter(|k| !k.is_empty()).cloned().collect()
+    }
+
+    /// Flytt programmet fra `from` til `to` med kjøringen, bildene og id-en (E60), og bare Python:
+    /// CAS-merker og svar står (å lage a) i CAS flytter heller ikke Python-koden). Målet må være
+    /// ledig, og uten deloppgave kan programmet bare stå når det er det eneste (D343, Q50). Flyttes
+    /// koden uten deloppgave mens andre deloppgaver alt har Python-kode, flyttes ingenting før
+    /// eleven har svart på advarselen (T28, `confirmed`). Finnes ikke programmet (en ny fane som
+    /// ikke er skrevet i), er det ingenting å flytte.
+    pub fn python_move(
+        &mut self,
+        from: Option<&str>,
+        to: Option<&str>,
+        confirmed: bool,
+    ) -> Result<PythonMoved, Message> {
+        let (from, to) = (program_key(from)?, program_key(to)?);
+        let moved = PythonMoved { moved: true, others: Vec::new() };
+        if from == to {
+            return Ok(moved);
+        }
+        if self.frame.python.contains_key(&to) {
+            return Err(msg!("python.letterInUse", letter = to));
+        }
+        if to.is_empty() && self.frame.python.keys().any(|k| *k != from) {
+            return Err(msg!("python.notOnlyProgram"));
+        }
+        let Some(program) = self.frame.python.get(&from) else { return Ok(moved) };
+        let others: Vec<String> = self
+            .frame
+            .python
+            .iter()
+            .filter(|(k, p)| !k.is_empty() && **k != from && !p.text.is_empty())
+            .map(|(k, _)| k.clone())
+            .collect();
+        if from.is_empty() && !program.text.is_empty() && !others.is_empty() && !confirmed {
+            return Ok(PythonMoved { moved: false, others });
+        }
+        if let Some(program) = self.frame.python.remove(&from) {
+            self.frame.python.insert(to, program);
+        }
+        self.frame_revision += 1;
+        Ok(moved)
+    }
+
+    /// «Slett programmet»: programmet og utskriften går ut av oppgaven, men kan gis tilbake med
+    /// [`Session::python_restore`] til et annet program slettes eller dokumentet byttes ut.
+    pub fn python_delete(&mut self, letter: Option<&str>) -> Result<PythonDeleted, Message> {
+        let key = program_key(letter)?;
+        let Some(program) = self.frame.python.remove(&key) else {
+            return Ok(PythonDeleted { deleted: false });
+        };
+        self.frame_revision += 1;
+        let generation = self.document_generation;
+        self.python_deleted = Some(Deleted { key, program, generation });
+        Ok(PythonDeleted { deleted: true })
+    }
+
+    /// «Angre» etter «Slett programmet»: programmet står under bokstaven igjen, med utskriften.
+    /// Avvises når bokstaven har fått et nytt program, og når programmet ville stått uten
+    /// deloppgave sammen med andre (eller med bokstav ved siden av et uten): da står det som er
+    /// skrevet etter slettingen, og ingenting overskrives.
+    pub fn python_restore(&mut self) -> Result<PythonRestored, Message> {
+        let generation = self.document_generation;
+        let deleted = self.python_deleted.take_if(|d| d.generation == generation);
+        let Some(deleted) = deleted else { return Err(msg!("python.nothingToRestore")) };
+        let python = &self.frame.python;
+        let refusal = if python.contains_key(&deleted.key) && !deleted.key.is_empty() {
+            Some(msg!("python.letterInUse", letter = deleted.key.as_str()))
+        } else if python.contains_key(&deleted.key)
+            || (deleted.key.is_empty() && !python.is_empty())
+            || (!deleted.key.is_empty() && python.contains_key(""))
+        {
+            Some(msg!("python.restoreBlocked"))
+        } else {
+            None
+        };
+        if let Some(refusal) = refusal {
+            self.python_deleted = Some(deleted);
+            return Err(refusal);
+        }
+        let letter = (!deleted.key.is_empty()).then(|| deleted.key.clone());
+        self.frame.python.insert(deleted.key, deleted.program);
+        self.frame_revision += 1;
+        Ok(PythonRestored { letter })
+    }
+
     /// Bokstavene til deloppgavene som har Python-kode (ikke programmet uten deloppgave).
     pub(crate) fn python_letters(&self) -> impl Iterator<Item = &str> {
         self.frame
@@ -371,6 +511,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             reply(host.session.python_set_code(a.letter.as_deref(), a.text)?)
         }
         "python_set_run" => reply(host.session.python_set_run(arguments::<PythonRunInput>(args)?)?),
+        "python_move" => {
+            let a: PythonMove = arguments(args)?;
+            reply(host.session.python_move(a.from.as_deref(), a.to.as_deref(), a.confirmed)?)
+        }
+        "python_delete" => {
+            reply(host.session.python_delete(arguments::<PythonLetter>(args)?.letter.as_deref())?)
+        }
+        "python_restore" => reply(host.session.python_restore()?),
         "python_to_graphics" => {
             reply(host.session.python_to_graphics(arguments::<PythonSeries>(args)?)?)
         }

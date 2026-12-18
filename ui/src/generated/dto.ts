@@ -670,6 +670,28 @@ export interface PythonOpened {
   text: string;
 }
 
+/**
+ * Svaret på `python_move`. Er `moved` usann, er ingenting flyttet, og `others` er deloppgavene
+ * som alt har Python-kode: eleven må svare på advarselen og prøve igjen med `confirmed`.
+ */
+export interface PythonMoved {
+  moved: boolean;
+  others: string[];
+}
+
+/**
+ * Svaret på `python_delete`: om det fantes et program å slette. Et program som aldri ble
+ * skrevet i (en ny fane), finnes ikke i dokumentet, og da er det ingenting å angre.
+ */
+export interface PythonDeleted {
+  deleted: boolean;
+}
+
+/** Svaret på `python_restore`: deloppgaven programmet står under igjen (`None`: uten deloppgave). */
+export interface PythonRestored {
+  letter: string | null;
+}
+
 export type SeriesKind = "line" | "points";
 
 /** En serie fra plottet. */
@@ -786,6 +808,11 @@ export interface Subtasks {
    * (C1). Python-programmene og regnearkets skiller teller ikke der.
    */
   cas: string[];
+  /**
+   * Bokstavene som har et Python-program, alfabetisk: «i bruk» i bokstavlistene i Python (C1)
+   * og fanene i Python-baren (D343). Programmet uten deloppgave er ikke med.
+   */
+  python: string[];
 }
 
 /** En rad i besvarelsen. */
