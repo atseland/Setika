@@ -152,6 +152,10 @@ fn rows_without_a_graph_have_nothing_to_show() {
     assert!(!row(&mut s, 6, "(1, 2)").no_graph);
     assert!(!row(&mut s, 7, "y = 2x + 1").no_graph);
     assert!(!row(&mut s, 8, "g := x^2").no_graph);
+    // En navngitt rad med en kommando som gir en funksjon, kan vises med øyet.
+    assert!(!row(&mut s, 9, "h = Deriver(a*x^3 + x; x)").no_graph);
+    assert!(matches!(s.cas_show(9, true), setika_api::CasResult::Ok { .. }));
+    assert!(s.cas_rows()[8].shown, "raden vises");
 }
 
 #[test]

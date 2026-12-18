@@ -1,7 +1,7 @@
 // Regresjon i CAS-panelet (docs/regresjon.md): måledata skrives i en x/y-tabell og blir raden
 // `data := {…}`, modellene vises med R², «Bruk modellen» skriver `f(x) := RegLin(data)`, og
-// modellen følger med når et tall rettes. Inngangen er knappen i CAS-hodet (knappen «Regresjon …» under en
-// listerad er fjernet, D344). Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
+// modellen følger med når et tall rettes. Inngangen er knappen Regresjon (knappen «Regresjon …»
+// under en listerad er fjernet, D344). Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -103,14 +103,11 @@ describe("regresjon i CAS", () => {
     const first = await answer();
     assert.match(first, /^20\.\d/);
 
-    // Knappen i CAS-hodet åpner visningen med dataene fra dataraden igjen.
-    await open();
-    await t.until(
-      async () => (await cell("y", 2).inputValue()) === "4.1" || undefined,
-      "dataene i tabellen",
-    );
-    await cell("y", 2).fill("5");
-    await cell("y", 2).press("Enter");
+    // Et tall rettes i dataraden (inngang B under raden er fjernet, D344).
+    const row = (await inputs()).indexOf("data := {(1, 2), (2, 4.1), (3, 5.9), (4, 8.2)}") + 1;
+    assert.ok(row > 0, "dataraden");
+    await t.casField(row).fill("data := {(1, 2), (2, 5), (3, 5.9), (4, 8.2)}");
+    await t.casField(row).press("Enter");
     await rowWith("data := {(1, 2), (2, 5), (3, 5.9), (4, 8.2)}");
     await t.until(
       async () => ((await answer()) !== first ? true : undefined),

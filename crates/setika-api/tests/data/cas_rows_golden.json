@@ -1744,7 +1744,6 @@
         "inputLatex": "u(1):=4",
         "inputViewLatex": "u(1) \\coloneqq 4",
         "mode": "exact",
-        "noGraph": true,
         "output": {
           "latex": "u(1) = 4",
           "text": "u(1) = 4"
@@ -1773,7 +1772,6 @@
         "inputLatex": "u(n):=u(n-1)+3",
         "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
         "mode": "exact",
-        "noGraph": true,
         "output": {
           "latex": "u(n) = u(n - 1) + 3",
           "text": "u(n) = u(n - 1) + 3"
@@ -1930,7 +1928,6 @@
           "inputLatex": "u(1):=2",
           "inputViewLatex": "u(1) \\coloneqq 2",
           "mode": "exact",
-          "noGraph": true,
           "output": {
             "latex": "u(1) = 2",
             "text": "u(1) = 2"
@@ -1962,7 +1959,6 @@
           "inputLatex": "u(n):=u(n-1)+3",
           "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
           "mode": "exact",
-          "noGraph": true,
           "output": {
             "latex": "u(n) = u(n - 1) + 3",
             "text": "u(n) = u(n - 1) + 3"
@@ -2119,7 +2115,6 @@
             "inputLatex": "u(1):=2",
             "inputViewLatex": "u(1) \\coloneqq 2",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(1) = 2",
               "text": "u(1) = 2"
@@ -2148,7 +2143,6 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2208,7 +2202,6 @@
           "inputLatex": "u(1):=4",
           "inputViewLatex": "u(1) \\coloneqq 4",
           "mode": "exact",
-          "noGraph": true,
           "output": {
             "latex": "u(1) = 4",
             "text": "u(1) = 4"
@@ -2334,7 +2327,6 @@
             "inputLatex": "u(1):=4",
             "inputViewLatex": "u(1) \\coloneqq 4",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
@@ -2363,7 +2355,6 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2517,7 +2508,6 @@
             "inputLatex": "u(1):=4",
             "inputViewLatex": "u(1) \\coloneqq 4",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
@@ -2546,7 +2536,6 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
-            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
