@@ -30,7 +30,6 @@ starter og peker hit.
 | D338 (T20, T37) | Regresjon i tre steg; T37 rettes i den nye tabellen (C4) | [a2-regresjon.html](design/utkast/a2-regresjon.html) |
 | D339 (T24, T25) | Regnearkets verktøylinje og diagramgalleri | [a3-regneark.html](design/utkast/a3-regneark.html) |
 | D340 (T29) | Sannsynlighet: kontroller i panelet, utledet i grafikkfeltet | [a4-sannsynlighet.html](design/utkast/a4-sannsynlighet.html) |
-| D341 (T18) | Besvarelsen som én redigerbar forhåndsvisning, tekstsvar med matte | [a5-besvarelse-1.png](design/utkast/a5-besvarelse-1.png), [a5-besvarelse-2.png](design/utkast/a5-besvarelse-2.png), [a5-tekstsvar-matte.png](design/utkast/a5-tekstsvar-matte.png) |
 | D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
 | D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
 | D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger; verktøylinja (rekkefølge, Graf-gruppa, Regresjon ved grafknappen, kompakt form) | [d344-verktoylinje-full.png](design/utkast/d344-verktoylinje-full.png), [d344-verktoylinje-kompakt.png](design/utkast/d344-verktoylinje-kompakt.png) |
@@ -49,7 +48,6 @@ rettingen er sjekket der brukeren så feilen.
 | Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
 |---|---|---|---|
 | T7 | Større funksjon: klikk på en løsning eller verdi i et svar for å sette den inn ved markøren i inntastingsfeltet. I `≈ x = 0.101 ∨ x = 0.728` skal en kunne ta hele `x = 0.101`, bare `0.101`, eller hele svaret med begge løsningene. Brukerens idé: flere overlappende (nøstede) klikkbokser. | Appen, CAS-rad (svarlinjen) og inntastingsfeltet | Avklart i D342, ikke bygget. |
-| T18 | «Besvarelse» og «Forhåndsvis PDF» er i praksis duplikater og skal bli én visning som heter «Besvarelse». Den ser ut som PDF-en blir, men er ikke en PDF: eleven redigerer direkte i den, slik som i dagens besvarelsesvisning (brukerens ønske 2026-12-17). Større endring. | Appen, oppgavelinja (Besvarelse, Arbeid, Forhåndsvis PDF) | Avklart i D341, ikke bygget. |
 | T20 | Hele regresjonsvisningen trenger ny UI/UX (brukerens vurdering 2026-12-17). Agentens observasjoner fra skjermbildet: datatabellen har x og y langt fra hverandre; alle sju modellene står under hverandre, og «For få ulike x-verdier til denne modellen» gjentas i de fleste; knappene «Logaritmisk/Direkte» og «a·bˣ/a·eᵏˣ» er store og har en annen stil enn resten; nedtrekkslista for grad har også egen stil. Mulig feil som ser riktig ut: med ett datapunkt viser Proporsjonal og Omvendt proporsjonal R² = 1.0000, som ikke sier noe. | Appen, Regresjon-panelet | Åpen. Redesign må avklares med brukeren. |
 | T24 | Diagram-valget i regnearket er nå et skjema (type i nedtrekksliste, felt for tittel, akser og enheter, «Bruk»). Det skal være visuelt som i Excel: eleven ser forhåndsvisninger av diagrammet med de markerte dataene i menyen og velger derfra. | Appen, Regneark (Diagram) | Åpen. |
 | T25 | Formatvelgeren i regnearket ser ikke bra ut og må redesignes (knapper i ulike stiler, to nedtrekkslister med «Automatisk», «Desimaler» som løs etikett, fargefelt). Brukerens forslag: redesign hele linja over regnearket (import/eksport, formler, format, diagram, statistikk) i Excel-stil, sammen med T24. | Appen, Regneark (verktøylinja over arket) | Åpen. |
@@ -89,6 +87,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E121 | `Parallell(m, (0,0))` og `Vinkelrett` viser svaret med desimaler (`y = -0.5x`) der eksakt form finnes. | Sporet `motor` (kjøringen 2026-12-18), sett, ikke rettet | [kode] sporets rapport. Fantes på `main`. |
 | E122 | I Besvarelse angrer ikke Ctrl+Z og Ctrl+Y ●/○ (om et element tas med), fordi snarveiene for arbeidet er av mens flaten er åpen. | Sporet `besvarelse` (kjøringen 2026-12-18), sett, ikke rettet | [kode] sporets rapport. |
 | E123 | Går eleven ut av en formel i et tekstsvar før MathLive er lastet, legges tegn som `\`, `{` og `}` uendret inn i LaTeX-en og kan gi en formel som ikke kan vises. | Sporet `besvarelse` (kjøringen 2026-12-18), ikke sjekket | [kode] sporets rapport. Kanttilfelle ved første lasting. |
+| E124 | Figuren i besvarelsen har ikke alltid nok luft: i b) står navnet «f» oppå x-aksen, i a) står aksenavnet «x» helt i øvre kant, og luften over nullpunktene er mindre enn under bunnpunktet. Eleven kan rette det med «Juster». | Stedfortrederen ved godkjenning av D341 (kjøringen 2026-12-18) | [kode] skjermbildene `kjoring/skjermbilder/D341/d341-a-etter.png` og `d341-b-etter.png`. |
 
 ## Senere (S)
 
