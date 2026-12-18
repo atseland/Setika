@@ -84,6 +84,18 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
   `e2e:app` 51/51 `.git/testkjor/01110943d6ae83e9/6d630963bb88`. Skjermbilder 40–45 og 50–53 tatt
   på nytt.
 
+## Fletting av main etter `sannsynlighet` og V2b
+- `1d9c04cf`: main `d4cbf412` er flettet inn. Konflikter: `compute.rs` og CASrad-README (posten
+  fra Sannsynlighet er borte, mains side), `CasRow.tsx` («Neste steg» er fortsatt borte, min side),
+  `i18n-text.test.mjs` (begge: `SkjæringYAkse` og `Var`) og `commands.ts` (generert på nytt).
+  `post: None` er fjernet i `object_rows.rs`.
+- `616e4385`: V2b, med test `the_standard_form_is_named_by_the_kind_of_conic`.
+- V3-sjekk i den ekte appen ved 800×700: grafikkpanelet starter ved y=728 under CAS-panelet
+  (167–727). Etter rulling (scrollTop 561) fyller grafikken flaten med grafene synlige.
+- Sjekket: clippy, nextest api+num 1634, build, unit 182, e2e 38 filer 476/479 ok, 0 feil
+  `.git/testkjor/a274342917fd5af3/e3a24bd7b5bd`, smoke 11/11, `e2e:app` 51/51
+  `.git/testkjor/a274342917fd5af3/6d630963bb88`.
+
 ## Avtaler med PL
 - Q1: en rad uten objekt åpner ingen meny (PLs valg, i CASrad-README).
 - Q2: halen flyttes til `ui/src/components/toolbar/`; i `Workspace.tsx` bare `trailing` ut og
@@ -95,9 +107,9 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
 
 ## Avvik (til rapporten)
 - Ett klikk fra Graf gjelder funksjonsgrafer; en implisitt kurve venter på punktet som før.
-- V2: linjepar, punkt og tom mengde får bryteren «Vis på standardform» (agentens forslag; PL nevnte
-  bare sirkel, ellipse, hyperbel og parabel). Parabelen har alltid en standardform i
-  `conic_answer`, så bryteren står for den.
+- V2b: bryteren vises bare når standardform og generell form gir ulik likning (`ConicDto.standard`
+  er `None` ellers; stedfortrederens presisering). Navnene «Vis faktorisert» (linjepar), «Vis med
+  punktet» og «Vis som tom mengde» er agentens forslag. Punktet i origo får ingen bryter.
 - `Workspace.tsx` utover Q2: `Glyph` → `ToolIcon` i `Header`, importrydding, `inflection` i
   `work-pick`-lista.
 
