@@ -157,3 +157,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 ## 2026-12-18, D341 godkjent
 - Stedfortrederen godkjente G1 og G2 for D341 (`d341-a-etter`, `d341-b-etter`, `d341-regneark-etter`). D341-raden og T18 er fjernet fra `docs/gjenstar.md`.
 - Det mindre funnet om luft og plassering av navn i figuren er ført som E124, ikke som en ny retting.
+
+## 2026-12-18, push og sporet sannsynlighet
+- Stedfortrederen pushet `main`, og `origin/main` er nå 83dd67dc. Webappen er rullet ut (build:web, smoke:web og publiseringen gikk ok). Worktreen til `besvarelse` var allerede borte da PL skulle rydde den.
+- Sporet `sannsynlighet` (D340, D346 og bildeposten fra D341) er startet fra 83dd67dc. Claude-kvoten er 82 %, og stedfortrederen ba om å starte neste spor.
+- PL har bestemt at baren med «Gjør til deloppgave», fanene og «+» er den samme i D343 og D346 og bygges én gang. `deloppgave` B lager den som en felles komponent i `ui/src/components/common/` og committer den tidlig. `sannsynlighet` gjør D340, Hypotesetest og bildeposten først, og får hashen til baren av PL.
+- `data` og `klikk` er ikke startet. `klikk` venter på at `flate` blir flettet.
