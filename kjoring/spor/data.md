@@ -63,8 +63,16 @@ Punkter: D338 (T20) med T37, deretter D339 (T24, T25). Gren: `t3/regression-spre
     `e2e:app` 51/51 (`.git/testkjor/13f50d5ea4b415c6/6d630963bb88/logg.txt`).
   - Skjermbilder D338 70–74 og D339 80–84 tatt på nytt.
 
+- F1 fra kontrollen (commit `b13944bf` + docs): «Flere/Færre desimaler» går ut fra det lagrede
+  formatet (`currentDecimals` i `ui/src/sheet/decimals.ts`), og fra teksten bare når cellen er
+  «Automatisk»; gjelder også når knappene er grå. Test: `ui/unit/sheet-decimals.test.ts` (tomt
+  område ×2, område som starter med tekst; feiler uten rettingen). Kjørt: unit 185/185, build,
+  `e2e/sheet.test.mjs` 38/38 (`.git/testkjor/7437ed0285caf5c3/5c6bfc8f8d56/logg.txt`).
+  Docs: 36 px-avviket i Ikonknapp-README og `arbeidsomrader.md`; histogrammets y uten enhet i
+  `docs/besvarelse.md`.
+
 ## Pågår
-- Ingenting. Rettingsrunden meldt til PL.
+- Ingenting. F1 meldt til PL.
 
 ## Forkastet
 - Indre rulleboks med `scroll-padding-top`: beholder to rullefelt; fjernet i stedet.

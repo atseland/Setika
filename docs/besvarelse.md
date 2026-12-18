@@ -293,6 +293,9 @@ Eleven markerer datakolonnene og velger type i galleriet under «Diagram ▾» (
 Brukerens valg 2026-12-16 (V20, B30 Q46 og Q47):
 - Tittel og aksenavn er valgfrie. Histogrammets y-akse heter «Frekvenstetthet»; for det relative kan det også stå «Rel. frekvenstetthet» (brukerens valg 2026-12-17, M1 i `beslutninger.md`).
 - Enheten skrives i aksenavnet, f.eks. «Høyde (cm)» (D339 erstatter de egne enhetsfeltene).
+  Unntaket er histogrammets y-akse: i regnearket heter den alltid «Frekvenstetthet» og har ingen
+  enhet (D330/M1). Navnet kan ikke endres, og motoren godtar ikke en fil med et annet navn.
+  «Relativ frekvenstetthet» finnes når histogrammet sendes til grafikken.
   Aksenavnene foreslås fra kolonneoverskriftene når diagrammet settes inn, og eleven endrer
   tittel og aksenavn rett på diagrammet.
 - «Vis verdier» er av som standard. På: tallet på hver søyle, i hvert segment av stablede
