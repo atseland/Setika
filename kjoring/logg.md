@@ -242,3 +242,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - K1: steg med piltasten kan lagres i feil fane. Det er vanlig bruk.
   - K2: p₀ avrundes i CAS-kommandoen i hypotesetesten og kan gi motsatt konklusjon. Det er et kanttilfelle, men et galt svar.
 - Etter mandatet rettes bare disse to, med tester. Deretter flettes grenen uten ny kontroll.
+- Stedfortrederen har godkjent S1–S4 i bildene 71 og 76. Dermed er D340 og D346 godkjent i sin helhet. Radene fjernes når grenen er flettet.
