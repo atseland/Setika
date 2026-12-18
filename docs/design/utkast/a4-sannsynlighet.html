@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="nb"><head><meta charset="utf-8"><title>A4: Sannsynlighet, utkast 9c</title>
+<!-- Utkast 9c 2026-12-18 for A4 (T29), valgt av brukeren (D340). Kontroller i venstre panel, det som utledes i grafikkfeltet. Plassen til parametrene har høyden av tre parametre (maks, hypergeometrisk), så utregningen står fast rett under. -->
+<style>
+:root{--teal:#44b6ad;--teal-m:#006b63;--teal-l:#e3f4f2;--flate:#fff;--papir:#f0f5f5;--blekk:#152936;--dempet:#506171;--linje:#d6e0e1;
+--tekst:"Atkinson Hyperlegible Next",Verdana,system-ui,sans-serif;--mono:"Atkinson Hyperlegible Mono",ui-monospace,Menlo,monospace;--matte:"STIX Two Math","Cambria Math","Times New Roman",serif}
+*{box-sizing:border-box}body{margin:0;font-size:14px}
+.app{display:grid;grid-template-columns:320px 1fr;width:1398px;height:676px;background:var(--flate);color:var(--blekk);border:1px solid var(--linje);font-family:var(--tekst)}
+.v{border-right:1px solid var(--linje);display:flex;flex-direction:column}
+.faner{display:flex;gap:20px;padding:0 16px;border-bottom:1px solid var(--linje)}
+.faner span{padding:12px 0 10px;color:var(--dempet);border-bottom:2px solid transparent}
+.faner .paa{color:var(--blekk);font-weight:600;border-color:var(--teal-m)}
+.del{padding:14px 16px;border-bottom:1px solid var(--linje)}
+.sel{border:1px solid var(--linje);border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between}
+.par{margin-top:14px}
+.par .top{display:flex;align-items:center;gap:8px}
+.par .s{font-family:var(--matte);font-style:italic;font-size:18px;width:14px}
+.par .ord{color:var(--dempet);font-size:13px;margin-right:auto}
+.felt{border:1px solid var(--linje);border-radius:6px;padding:4px 8px;font-family:var(--mono);font-size:14px;text-align:right;min-width:60px}
+.glid{position:relative;height:4px;background:var(--linje);border-radius:2px;margin:12px 2px 2px}
+.glid i{position:absolute;left:0;top:0;bottom:0;background:var(--teal);border-radius:2px}
+.glid b{position:absolute;top:-6px;width:16px;height:16px;border-radius:50%;background:var(--flate);border:2px solid var(--teal-m)}
+.seg{display:flex;border:1px solid var(--linje);border-radius:8px;overflow:hidden;font-family:var(--matte);font-size:15px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-right:1px solid var(--linje)}.seg span:last-child{border-right:0}
+.seg .paa{background:var(--teal-l);color:var(--teal-m);font-weight:600}
+.seg.tekst{font-family:var(--tekst);font-size:13px}
+.svar{font-family:var(--matte);font-size:26px;margin-top:16px;display:flex;align-items:center;gap:6px}
+.svar .felt{font-family:var(--matte);font-size:20px;padding:2px 8px;min-width:44px;text-align:center}
+.svar .felt.r{min-width:82px;font-weight:600;border-color:var(--teal-m);border-width:1.5px}
+.valg{display:flex;gap:18px;margin-top:12px}
+.bryter{font-size:13px;display:inline-flex;align-items:center;gap:7px}
+.bryter i{width:15px;height:15px;border:1.5px solid var(--dempet);border-radius:3px;display:inline-block}
+.plass{min-height:198px}
+.regn{padding:14px 16px 16px;border-top:1px solid var(--linje)}
+.regn .prim{margin-top:16px}
+.slutt{margin-top:auto;padding:14px 16px;border-top:1px solid var(--linje)}
+.prim{display:block;text-align:center;background:var(--teal-m);color:#fff;border-radius:8px;padding:9px 0;font-weight:600}
+.hoyre{position:relative}
+.boks{position:absolute;top:18px;right:22px;border:1px solid var(--linje);border-radius:8px;padding:8px 12px;background:var(--flate);display:grid;grid-template-columns:auto auto;column-gap:18px;row-gap:4px;font-family:var(--matte);font-size:16px}
+.boks span:nth-child(odd){color:var(--dempet)}.boks span:nth-child(even){text-align:right}
+.cas{position:absolute;left:22px;bottom:14px;font-family:var(--mono);font-size:12.5px;color:var(--dempet);display:flex;align-items:center;gap:6px}
+.cas svg{width:15px;height:15px;stroke:var(--dempet);fill:none;stroke-width:1.6}
+</style></head><body>
+<div class="app">
+ <div class="v">
+  <div class="faner"><span class="paa">Fordelinger</span><span>Hypotesetest</span></div>
+  <div class="del" style="border-bottom:0;padding-bottom:2px">
+   <div class="seg tekst"><span class="paa">Graf</span><span>Tabell</span></div>
+  </div>
+  <div class="del" style="border-bottom:0">
+   <div class="sel"><span>Binomisk fordeling</span><span style="color:var(--dempet)">▾</span></div>
+   <div class="valg"><span class="bryter"><i></i>Kumulativ</span><span class="bryter"><i></i>Normaltilnærming</span></div>
+   <div class="plass">
+   <div class="par"><div class="top"><span class="s">n</span><span class="ord">antall forsøk</span><span class="felt">10</span></div><div class="glid"><i style="width:20%"></i><b style="left:18%"></b></div></div>
+   <div class="par"><div class="top"><span class="s">p</span><span class="ord">sannsynlighet</span><span class="felt">0.5</span></div><div class="glid"><i style="width:50%"></i><b style="left:47%"></b></div></div>
+   </div>
+  </div>
+  <div class="regn">
+   <div class="seg"><span class="paa">P(X ≤ b)</span><span>P(a ≤ X ≤ b)</span><span>P(X ≥ a)</span></div>
+   <div class="svar"><i>P</i>(<i>X</i> ≤ <span class="felt">7</span>) ≈ <span class="felt r">0.945</span></div>
+   <span class="prim">Sett inn i besvarelsen</span>
+  </div>
+ </div>
+ <div class="hoyre">
+  <svg viewBox="0 0 1060 660" width="1060" height="660" font-family="Atkinson Hyperlegible Next, Verdana"><text x="22" y="34" font-size="16" fill="#152936" font-weight="600">Binomisk fordeling, <tspan font-family="STIX Two Math, Cambria Math, serif" font-style="italic" font-weight="400" font-size="18">n</tspan> = 10, <tspan font-family="STIX Two Math, Cambria Math, serif" font-style="italic" font-weight="400" font-size="18">p</tspan> = 0.5</text><text x="416" y="112" text-anchor="middle" font-family="STIX Two Math, Cambria Math, serif" font-size="20" fill="#152936">P(X ≤ 7) ≈ 0.945</text><path d="M77 128 V136 H756 V128" stroke="#006b63" fill="none" stroke-width="1.5"/><path d="M50 404H1040" stroke="#edf2f2"/><text x="44" y="408" text-anchor="end" font-size="13" fill="#506171">0.1</text><path d="M50 248H1040" stroke="#edf2f2"/><text x="44" y="252" text-anchor="end" font-size="13" fill="#506171">0.2</text><text x="44" y="564" text-anchor="end" font-size="13" fill="#506171">0</text><rect x="76.9" y="558.4" width="55.2" height="1.6" fill="#006b63" stroke="none"/><text x="104.5" y="550.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.001</text><text x="104.5" y="584" text-anchor="middle" font-size="14" fill="#152936">0</text><rect x="166.0" y="544.4" width="55.2" height="15.6" fill="#006b63" stroke="none"/><text x="193.6" y="536.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.010</text><text x="193.6" y="584" text-anchor="middle" font-size="14" fill="#152936">1</text><rect x="255.1" y="491.4" width="55.2" height="68.6" fill="#006b63" stroke="none"/><text x="282.7" y="483.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.044</text><text x="282.7" y="584" text-anchor="middle" font-size="14" fill="#152936">2</text><rect x="344.2" y="377.5" width="55.2" height="182.5" fill="#006b63" stroke="none"/><text x="371.8" y="369.5" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.117</text><text x="371.8" y="584" text-anchor="middle" font-size="14" fill="#152936">3</text><rect x="433.3" y="240.2" width="55.2" height="319.8" fill="#006b63" stroke="none"/><text x="460.9" y="232.2" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.205</text><text x="460.9" y="584" text-anchor="middle" font-size="14" fill="#152936">4</text><rect x="522.4" y="176.2" width="55.2" height="383.8" fill="#006b63" stroke="none"/><text x="550.0" y="168.2" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.246</text><text x="550.0" y="584" text-anchor="middle" font-size="14" fill="#152936">5</text><rect x="611.5" y="240.2" width="55.2" height="319.8" fill="#006b63" stroke="none"/><text x="639.1" y="232.2" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.205</text><text x="639.1" y="584" text-anchor="middle" font-size="14" fill="#152936">6</text><rect x="700.6" y="377.5" width="55.2" height="182.5" fill="#006b63" stroke="none"/><text x="728.2" y="369.5" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.117</text><text x="728.2" y="584" text-anchor="middle" font-size="14" fill="#152936">7</text><rect x="789.7" y="491.4" width="55.2" height="68.6" fill="#f0f5f5" stroke="#c9d4d6"/><text x="817.3" y="483.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.044</text><text x="817.3" y="584" text-anchor="middle" font-size="14" fill="#152936">8</text><rect x="878.7" y="544.4" width="55.2" height="15.6" fill="#f0f5f5" stroke="#c9d4d6"/><text x="906.4" y="536.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.010</text><text x="906.4" y="584" text-anchor="middle" font-size="14" fill="#152936">9</text><rect x="967.8" y="558.4" width="55.2" height="1.6" fill="#f0f5f5" stroke="#c9d4d6"/><text x="995.5" y="550.4" text-anchor="middle" font-size="12.5" fill="#506171" font-family="Atkinson Hyperlegible Mono, Menlo, monospace">0.001</text><text x="995.5" y="584" text-anchor="middle" font-size="14" fill="#152936">10</text><path d="M50 560H1040" stroke="#506171" stroke-width="1.2"/><text x="550" y="616" text-anchor="middle" font-size="15" fill="#506171">Antall suksesser, X</text></svg>
+  <div class="boks"><span><i>E</i>(<i>X</i>)</span><span>5</span><span>Var(<i>X</i>)</span><span>2.5</span><span><i>σ</i></span><span>≈ 1.581</span></div>
+  <div class="cas">I CAS: Binomisk(10, 0.5, 7, sann)<svg viewBox="0 0 16 16"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg></div>
+ </div>
+</div>
+</body></html>
