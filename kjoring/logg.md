@@ -25,3 +25,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   ruller da også ut webappen …»), så sitatet står ikke ordrett og den stående loven gjelder ikke for vakta. Forslag:
   endre sitatet til «Push av `main` til `origin` er tillatt uten å spørre når G3 består» (uten punktum). PL endrer
   ikke vakta selv. Kjøringen avhenger ikke av svaret før første push etter bølge 1.
+- **16:00 PL:** `cargo clean` på `main` (14,3 GB) før start: 75 GB ledig. Grunn: tre spor samtidig og vaktas grense på
+  40 GB. Følge: første G3 på `main` bygger kaldt.
+- **16:00 PL:** Bølge 1 startet fra 41c926f0, Opus 5.5 medium:
+  - `motor`: worktree `~/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288`, gren `t3/setika-motor-answer-logic`.
+  - `deloppgave` del A: worktree `~/.t3/worktrees/SkoleCAS/t3-ce8cb922-ff8640e290d56561`, gren `t3/cas-subtask-letter-list`.
+  - `besvarelse`: worktree `~/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5`, gren `t3/answer-preview-editor`.
+  Del A av `deloppgave` er en egen leveranse; del B (D343) startes som nytt spor fra `main` etter flettingen.
