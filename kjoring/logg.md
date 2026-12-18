@@ -300,3 +300,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - K-øye: øyet på Løs-rader uten navn. Sporet sjekker om det er riktig etter D344 K1.
   Begge er lagt til i rettingsrunden.
 - PL beholder R1 (hele svaret med ≈) og R2 (flater for løsningene i `cases`), selv om stedfortrederen godkjente sporets forslag om det motsatte. Begge følger teksten i D342: «det som vises settes inn, også avrundet ved ≈» og «hver løsning er en klikkflate». Stedfortrederen er informert og kan si nei.
+- Stedfortrederen er enig i at R1 og R2 følger D342 og skal rettes. Der beslutningen og sporets forslag kolliderer, gjelder beslutningen. Stedfortrederens godkjenning gjaldt forslagene, ikke unntak fra beslutningen.
