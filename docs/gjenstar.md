@@ -33,11 +33,11 @@ starter og peker hit.
 | D341 (T18) | Besvarelsen som én redigerbar forhåndsvisning, tekstsvar med matte | [a5-besvarelse-1.png](design/utkast/a5-besvarelse-1.png), [a5-besvarelse-2.png](design/utkast/a5-besvarelse-2.png), [a5-tekstsvar-matte.png](design/utkast/a5-tekstsvar-matte.png) |
 | D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
 | D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
-| D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger | Ingen |
+| D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger; verktøylinja (rekkefølge, Graf-gruppa, Regresjon ved grafknappen, kompakt form) | [d344-verktoylinje-full.png](design/utkast/d344-verktoylinje-full.png), [d344-verktoylinje-kompakt.png](design/utkast/d344-verktoylinje-kompakt.png) |
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | T34, T35, T36, T37, T38 | Feil fra testingen | Ingen |
 
-Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
+Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; verktøylinja under ca. 800 px (Q75, D344); navnet på
 «Vis standardform» (agentens forslag: «Vis med sentrum og radius», D344).
 
 ## Fra brukerens testing (T)
