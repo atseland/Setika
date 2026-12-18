@@ -19,8 +19,11 @@ Gren `t3/cas-answer-click-insertion`. Brief fra PL i T3-tråden.
 - `b0ab07dd` R1 (≈-svaret settes inn med `=` og de viste tallene), R2 (løsningen i tilfeller er flate, betingelsen glue), R3 (høyresiden av objektlikninger ut fra objekttypen, `names.rs`), K-øye (Løs-rad uten navn får `noGraph`: øyet laget en liste `L` som ikke tegnet noe). Tester i `tests/it/answer_parts.rs` og `answer_form.rs`.
 - `4b1b36e9` R6 i motoren: `AnswerPick.at` (UTF-16-posisjonen i `value.text`), invarianten sjekker den.
 - `524ccefb`, `0a2b2d43` (merge main): R4 (`forgetAnswerPress` i `markPress`), R5 (klikkflaten er `.result-answer`, betingelsen utenfor), R6 (`ResultLines linear`), R7 (`hold` i TextAnswer holder formelen åpen gjennom trykket), K-når (`ui/src/cas/textAccents.ts`: KaTeX deler å i a + ˚ i `<mover>`, slått sammen til ett tegn; unit `text-accents.test.ts` sjekker også at i18n og motortekstene er NFC). E2e i `klikk-svar.test.mjs`; R4, R5 og R7 er sjekket å feile uten rettingen, R6 har ingen flater uten.
-- `86af7ba0`: «Definisjonsmengde …» venter på mattefeltet når menyen er åpnet fra svaret (fantes fra før; kom fram i `cas-tools` fordi høyreklikket i lineær visning nå treffer svaret).
-- Skjermbilder 70–76 tatt på nytt; 74 viser «gjelder når» riktig. Luften foran `=` (E127) står igjen.
+- `86af7ba0`: «Definisjonsmengde …» venter på mattefeltet når radmenyen er åpnet fra svaret (raden var ikke i bruk). Feiler uten rettingen også i vanlig visning (testen «radmenyen fra svaret» i `klikk-svar.test.mjs`); ikke kjørt på `main`, så «fantes fra før» er ikke verifisert. Rører `CasTools.ts`, som ikke sto i briefen.
+- `34ae1a49`: lineær visning like høy som før (`span.kode` som omslag; en `div.kode` fikk 24 px padding), «når» én gang i betingelsen i lineær visning (motorteksten er «når a ≥ 0»; den gamle `linearAnswer` viste «gjelder når når»), og merkene tåler at KaTeX slår `\text{@@e1@@}` sammen med lettlest-«eller» (unit i `answer-marks.test.ts`).
+- `767b7a95`: R7 i WKWebView: verdien kom i den åpne formelen, men fokuset gikk til siden og formelen ble lukket etterpå; nå går fokuset tilbake til formelen. Bilde 78 sjekker det i den ekte appen.
+- Skjermbilder 70–78 på endelig kode; 74 viser «gjelder når» riktig, 77 lineær visning, 78 åpen formel. Luften foran `=` (E127) står igjen.
+- Golden: 573 flater (`"kind"`) før og etter `4b1b36e9`.
 
 ## Avgjort av sporet (agentens forslag)
 - Et klikk på svaret velger ikke lenger raden (før gjorde det det).
