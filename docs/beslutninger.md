@@ -178,6 +178,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D338 | 2026-12-18 | A2 (T20): regresjonsvisningen har tre steg under hverandre: 1) datatabellen med x og y tett sammen; 2) modellvalg i en nedtrekksliste med alle modellene i fast rekkefølge (ikke sortert etter R²), formel og R² per modell, grå med grunn når modellen ikke kan brukes på dataene; 3) modellen med uttrykk, formvalg, R² og knappen «Velg denne modellen», som låser valget som en funksjon i CAS. Å bla i modellvalget oppdaterer forslaget i grafikkfeltet med en gang. Ingen tolkning av konstantene i ord (det er pensum) og ingen «Regn ut» (eleven regner i CAS). Agentens forslag: R² vises som «–» når den ikke sier noe; kurveikon per modell; utkast i scratchpad a2-regresjon-v2.html. | samtalen 2026-12-18 | ERSTATTER listen med alle modellene under hverandre; bygger på D140–D150 |
 | D330 | 2026-12-17 | M1: histogrammets y-akse heter «Frekvenstetthet»; for det relative kan det også stå «Rel. frekvenstetthet». | docs/besvarelse.md:292 | ERSTATTER «alltid Frekvenstetthet» (V20) |
 | D130 | 2026-12-17 | T20: hele regresjonsvisningen trenger ny UI/UX (brukerens vurdering). | docs/gjenstar.md:48 | IKKE BYGGET |
 | D131 | 2026-12-16 | B24/B25: diagramtypene er stolpe, gruppert stolpe, stablet stolpe, linje, sektor og histogram; sortering er utelatt. | docs/besvarelse.md:288-289 | Kodene B24/B25 her er ikke samme som B25 om akser over. |
