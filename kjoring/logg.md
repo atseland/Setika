@@ -205,3 +205,35 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R5 (F3): Angre forkaster nytt arbeid.
   - R6 (F4): Tabell gir bilde av grafen. PL bestemmer at bildet skal vise visningen eleven har valgt, fordi D341 sier «bilde av grafikkfeltet».
   - R7 (F5): normaltilnærmingen og advarselen mangler i bildet.
+- Stedfortrederen har godkjent D340 og D346 mot beslutningene og utkastene, med fire rettinger:
+  - S1: avrundede tall i boksen skal ha ≈ (σ og Var). Avviket «σ uten ≈» er avvist.
+  - S2: samme regel for verditekst over søylene i alle fordelinger.
+  - S3: etiketter med symbol og kort tekst i Hypotesetest, i rekkefølgen p₀, n, x, α.
+  - S4: hele testnavnet skal synes i velgeren.
+- Stedfortrederen godkjente også valget om at bildet alltid viser grafen. PL har derfor trukket R6 fra rettingsrunden. S1–S4 er lagt til i samme runde. Nye skjermbilder av 71 og 76 sendes til stedfortrederen etter rettingen.
+
+## 2026-12-18, flate levert (D344 utenom K1, S1, S2)
+- Grenen `t3/revise-toolbox-row-menus` er levert med 112016f7. Astra går gjennom den i to deler, Rust og UI.
+- Utelatt med grunn:
+  - x-aksen i Skjæring. Nullpunkter dekker den.
+  - `suggest.rs` og `Construction::duplicate`, som bare brukes av tester.
+  - Statusteksten for y-aksen i `Workspace.tsx`.
+  - Kommentaren i `App.tsx`.
+  - PL sammenholder dette med briefen etter reviewen.
+- Agentens forslag:
+  - Et punkt på et objekt får egen CAS-rad for alle verktøy (`own_row_part`).
+  - Kompakt vinkelmerke.
+  - Tettere avstander i verktøylinja.
+  - Regresjon står bare i 2D og cas.
+- Avvik: graf først og så et punkt utenfor grafen gir tangenten i klikket på grafen. Punkt først og så graf virker som før.
+- TIL STEDFORTREDEREN: D344, skjermbilder i kjoring/skjermbilder/D344/ (radmeny/, verktoylinje/), og S1/S2 i kjoring/skjermbilder/D345/ekte-minus-app.png og D344-K1/uttrykk-uten-navn-app.png. Alle ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-da375b17-d292ffa8a0a9aea2`.
+- Triage av Astra-reviewen av flate (`kjoring/review-flate.md`). Alle fire funnene rettes:
+  - R1: under Linje tok ettklikk fra Graf bort flyten «graf først, så punkt». Det er en regresjon i vanlig bruk. Ettklikk skal bare gjelde når verktøyet startes fra Graf. Dermed trekkes også avviket sporet meldte.
+  - R2 (F1): langt trykk kan også utløse klikket på øyet eller Slett.
+  - R3 (F2): kompakt form skal brukes under 1024 px også når full form får plass (D344). Rettingen er liten.
+  - R4 (F3): Regresjon mangler under «Sist brukt». Rettingen er liten.
+- Stedfortrederen har godkjent D344 utenom K1, sammen med S1 og S2. Godkjenningen gjelder verktøylinja ved 1280–800 px, menyene, radmenyen, «Flere» og alle sporets forslag og avvik. Det kommer tre rettinger:
+  - V1: overskriften «Linjer» i stedet for «Linjer og vektorer».
+  - V2: bryterteksten skal følge kjeglesnittet. Sirkel får «sentrum og radius», ellipse og hyperbel «sentrum og halvakser», og parabel «toppunkt» eller ingen bryter.
+  - V3: «Vis grafikken» ser aktiv ut ved 800 px uten grafikkfelt. Årsaken skal finnes.
+- PL har lagt V1–V3 til i rettingsrunden sammen med R1–R4. Bildene 40-800, 45, 50, 52 og 53 tas på nytt etter at `main` er flettet inn.
