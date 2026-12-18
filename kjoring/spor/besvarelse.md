@@ -39,14 +39,26 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
 - Utenfor eierlista (rapporteres): `AdjustFigure.tsx` (`source`-prop), `shared/shortcuts.ts` (`KEYS.math`),
   `state/choices.ts` (`answersOpen` fjernet), designsystem-README for Oppgavefaner/Knapp.
 
+- d51e8fdf e2e `tekstsvar.test.mjs` (⌘M, to mellomrom, →, Esc, LaTeX-lagring, delen uten bokstav, tom
+  besvarelse); 81f9f931 `docs/besvarelse.md` (D341-seksjonen); e76def9e e2e-filene skrevet om til flaten
+  (besvarelse, besvarelse-pdf, cas-row-sliders, python-deloppgave, sheet, web, layout-ux, affected-rules,
+  e2e-app/pdf, e2e-app/oppgaver); ba47fef4 sideinndeling mellom deloppgaver og redigering uten fanebytte;
+  08867933 `e2e-app/tekstsvar.test.mjs` med ekte ⌘M (osascript), vinduet minimeres ikke.
+- f43dd766 skjermbilder `kjoring/skjermbilder/D341/` (7 bilder, `UI_REVIEW_SET=besvarelse`) og
+  `avvik.md`; 84496aac én pil, formler i tekststørrelse, MathLive-menyer skjult, vedlegg er ikke tom.
+- 786e8144 `git merge main` (konflikter i `it/python_subtasks.rs` og `ui-review.mjs`); format fortsatt 3.14.
+  Etterpå: e2e for autoforslag rettet (D344 K1 på main ga ikke lenger `x + 1` navnet f).
+- Etter fletting: nextest setika-api+setika-doc 1558/1558, doc-tester, contract 10/10 (uendret
+  generert), clippy, build, unit 164/164, e2e:files (38 filer fra `affected`) 449 med autoforslag
+  rettet, smoke 11/11, smoke:web 11/11, e2e:web 77/78 (web-lagring «tilbyr ikke en fane uten ulagrede
+  endringer» ustabil under last, 27/27 alene), e2e:app 51/51.
+
 ## Pågår
-- Feller som gjenstår: ⌘M mot minimize i ekte app med ekte tast (osascript); `pageImages.ts` (SEB).
+- Ingenting. Rapport til PL.
 
 ## Forkastet
 - Eksponere motorverdien fra `cas/rows/memo.rs` (motor eier) for Løs-punktene: unødvendig, svarteksten
   kan leses av parseren.
 
 ## Neste
-- docs/besvarelse.md; e2e-filene (besvarelse, besvarelse-pdf, cas-row-sliders, python-deloppgave, sheet,
-  web, layout-ux, e2e-app/pdf, e2e-app/oppgaver, ui-review.mjs, affected-rules.mjs) + nye e2e for
-  redigering, ⌘M og PDF; e2e:app; skjermbilder D341; merge main; rapport.
+- Svar fra PL; `cargo clean`.
