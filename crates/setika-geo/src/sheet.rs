@@ -37,10 +37,8 @@ pub struct SheetChart {
     pub anchor: CellRef,
     pub title: String,
     pub x: String,
+    /// Aksenavnene; enheten står i navnet, som «Høyde (cm)» (D339).
     pub y: String,
-    /// Valgfrie enheter til aksene.
-    pub x_unit: String,
-    pub y_unit: String,
     /// «Vis verdier»: tallene står på søylene, punktene og i sektorene.
     pub show_values: bool,
     /// Histogram: tallet er frekvensen, ellers frekvenstettheten.

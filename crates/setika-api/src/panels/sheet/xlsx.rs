@@ -492,11 +492,11 @@ mod tests {
         let mut s = Session::new();
         s.sheet_paste("A1", "[0, 5>\t10\t=B1*2\n[5, 15>\t10").unwrap();
         s.add_chart(ChartArgs {
-            range: "A1:B2".into(),
-            kind: "histogram".into(),
-            title: "Test".into(),
-            x: "Verdi".into(),
-            y: "Frekvenstetthet".into(),
+            range: Some("A1:B2".into()),
+            kind: Some("histogram".into()),
+            title: Some("Test".into()),
+            x: Some("Verdi".into()),
+            y: Some("Frekvenstetthet".into()),
             ..ChartArgs::default()
         })
         .unwrap();
@@ -522,21 +522,20 @@ mod tests {
             zip::ZipArchive::new(Cursor::new(png)).unwrap().by_name("xl/media/image1.png").is_ok()
         );
     }
-    /// «Vis verdier», enheten og teksten som sier hva tallet er, i Excel-diagrammene.
+    /// «Vis verdier», aksenavnet og teksten som sier hva tallet er, i Excel-diagrammene.
     #[test]
-    fn values_and_units_follow_into_excel() {
+    fn values_and_axis_names_follow_into_excel() {
         let mut s = Session::new();
         s.sheet_paste("A1", "a\t1\nb\t\nc\t2").unwrap();
         s.sheet_paste("D1", "[0, 5>\t10\n[5, 15>\t10").unwrap();
         s.sheet_paste("A5", "d\t1\ne\t2").unwrap();
         let chart = |range: &str, kind: &str, show_values| ChartArgs {
-            range: range.into(),
-            kind: kind.into(),
-            y: "Antall".into(),
-            y_unit: "stk".into(),
-            show_values,
-            value_note: "Tall på søylene: frekvens".into(),
-            frequency: true,
+            range: Some(range.into()),
+            kind: Some(kind.into()),
+            y: Some("Antall (stk)".into()),
+            show_values: Some(show_values),
+            value_note: Some("Tall på søylene: frekvens".into()),
+            frequency: Some(true),
             ..ChartArgs::default()
         };
         // Hvert sitt festepunkt: to diagrammer i samme celle overskriver hverandre i eksporten
@@ -591,9 +590,9 @@ mod tests {
             s.set_settings(settings);
             s.sheet_paste("A1", cells).unwrap();
             s.add_chart(ChartArgs {
-                range: "A1:B2".into(),
-                kind: "pie".into(),
-                show_values: true,
+                range: Some("A1:B2".into()),
+                kind: Some("pie".into()),
+                show_values: Some(true),
                 ..ChartArgs::default()
             })
             .unwrap();
@@ -617,11 +616,11 @@ mod tests {
             let mut s = Session::new();
             s.sheet_paste("A1", cells).unwrap();
             s.add_chart(ChartArgs {
-                range: "A1:B2".into(),
-                kind: "histogram".into(),
-                show_values,
-                frequency: true,
-                value_note: "Tall på søylene: frekvens".into(),
+                range: Some("A1:B2".into()),
+                kind: Some("histogram".into()),
+                show_values: Some(show_values),
+                frequency: Some(true),
+                value_note: Some("Tall på søylene: frekvens".into()),
                 ..ChartArgs::default()
             })
             .unwrap();
@@ -678,11 +677,8 @@ mod tests {
         s.sheet_paste("A1", "a\t1\nb\t2\nc\t3").unwrap();
         for range in ["A1:B3", "A2:B2"] {
             s.add_chart(ChartArgs {
-                range: range.into(),
-                kind: "column".into(),
-                title: String::new(),
-                x: String::new(),
-                y: String::new(),
+                range: Some(range.into()),
+                kind: Some("column".into()),
                 ..ChartArgs::default()
             })
             .unwrap();

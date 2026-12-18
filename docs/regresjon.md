@@ -19,7 +19,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   Første verdi lager raden `data := {(x, y)}`, nye punkter legges i samme rad og tegnes med en gang.
   To kolonner kan limes inn. Grafen zoomer til dataene. Markert rad i tabellen markerer punktet, og
   omvendt. Modellen eleven peker på, vises stiplet over punktene (forhåndsvisning, ikke et objekt).
-  «Bruk modellen» skriver `g(x) := …` som bygger på `data`, så modellen følger med når et tall rettes.
+  «Velg denne modellen» skriver `g(x) := …` som bygger på `data`, så modellen følger med når et tall rettes.
 - **Q7** Måledata er låst i grafikken; de rettes i tabellen (ikke ved å dra punkter).
 - **Q8** Innganger i første versjon: A (knapp i CAS-hodet) og B («Regresjon …» i «Neste steg» under
   en listerad). C er lagt til 2026-12-12. B er fjernet med D344 K2.
@@ -38,7 +38,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Q14** Brukerens valg 2026-12-12. Logaritmisk tilpasning er standard. Direkte minste kvadrater er et valg for potens og begge eksponentialformene. Metoden følger CAS-raden, for eksempel `RegPot(data; "L2")`.
 
 ## Agentens forslag (godtatt eller ikke motsagt 2026-12-10)
-- «Bruk modellen» legger til raden og lar visningen stå, så eleven kan prøve en modell til
+- «Velg denne modellen» legger til raden og lar visningen stå, så eleven kan prøve en modell til
   (`h(x) := RegLin(data)`). Tilbakepilen lukker.
 - Avbrudd: dataraden blir stående uten modell; tom tabell lager ingen rad.
 - «+ Nytt» gir et nytt datasett (`data_2`) med egen farge.
@@ -59,7 +59,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
 - **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
   `crates/setika-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
-  konstruksjonen, så R² og den stiplede grafen er de samme som etter «Bruk modellen».
+  konstruksjonen, så R² og den stiplede grafen er de samme som etter «Velg denne modellen».
 - **Desimaltegn (brukerens valg 2026-12-03 og 2026-12-10, O2b):** punktum som ellers i appen. Skrevet
   for hånd gir `2,5` feilen «Bruk punktum som desimaltegn: 2.5» (`number` i
   `crates/setika-api/src/panels/regression.rs`). Tall med komma som limes inn fra et regneark (`1,5`), gjøres
@@ -67,7 +67,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - **Agentens valg (forslag, ikke vedtatt av brukeren):** punktene sendes mens eleven skriver når feltene er rene tall, ellers når feltet forlates; Enter
   etter Tab går til x-kolonnen på neste rad, som i et regneark; halvfylte rader sendes ikke, og blir
   borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
-  bygger på den, ikke slettes; «Bruk modellen» gir en kort beskjed med raden, siden loggen er skjult
+  bygger på den, ikke slettes; «Velg denne modellen» gir en kort beskjed med raden, siden loggen er skjult
   mens visningen er åpen.
 - **Etter review (rettingsrunde 1, agentens forslag, ikke vedtatt av brukeren):** flere enn 1000
   punkter avvises hele med en feilmelding, og utkastet står; konstanter i egen modell settes aldri inn
@@ -76,7 +76,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   «ikke definert»; punktlister med talluttrykk (`1/2`) kan åpnes, og uttrykkene står som de er når en
   annen rad rettes; en liste et deloppgavemerke holder skjult, er ikke et datasett; tabellen er stengt
   fra sendingen til et datasettbytte eller en lukking er ferdig, og en avvist skriving stopper
-  lagring, bytte og lukking (som besvarelsen); R² og «Bruk modellen» gjelder bare svaret for data og
+  lagring, bytte og lukking (som besvarelsen); R² og «Velg denne modellen» gjelder bare svaret for data og
   valg slik de er nå; en linje i et utklipp som ikke kan deles sikkert i x og y (mellomrom som
   tusenskille), limes ikke inn.
 
@@ -90,6 +90,30 @@ punktene igjen. For et nytt datasett uten godkjente punkter blir tabellen tom.
   «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
 - Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
   den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
+
+## Tre steg (D338, bygget 2026-12-18)
+Beslutningen D338 erstatter listen med alle modellene under hverandre. Visningen har tre steg:
+1) datatabellen med x og y tett sammen, 2) modellvalget, 3) modellen med uttrykk, formvalg, R² og
+«Velg denne modellen». Ingen tolkning av konstantene i ord og ingen «Regn ut» (brukerens valg).
+- **Modellvalget** er en liste (`ModelPicker.tsx`) med alle modellene i fast rekkefølge, ikke
+  sortert etter R²: Lineær, Polynom, Eksponentiell, Potens | Proporsjonal, Omvendt proporsjonal,
+  Logaritmisk, Logistisk, Harmonisk, Egen modell (`MODEL_KINDS`, rekkefølgen fra utkastet
+  a2-regresjon.html, agentens forslag). Modellen som er aktiv i lista, vises med en gang i
+  grafikkfeltet; Esc viser den valgte igjen. Grå modeller kan nås med tastene, men ikke velges.
+  Lineær er valgt når visningen åpnes (først i rekkefølgen, agentens forslag).
+- **R² som «–»** (agentens forslag i D338; negativ R² stedfortrederens valg 2026-12-18): motoren
+  gir ingen R² når R² er negativ, når alle y er like (0/0), eller når
+  modellen har minst like mange konstanter som det er ulike punkter (`constants` og
+  `distinct_points` i `panels/regression.rs`), for da går modellen gjennom alle punktene uansett.
+  Modellen kan fortsatt velges. R² vises med tre desimaler (D331).
+- **Uttrykket i steg 3** er svaret fra samme forsøk som R², avrundet som CAS-raden
+  (`ModelFit.expression`), så det er det samme eleven får etter «Velg denne modellen».
+- **Formvalgene** bruker designsystemets Segment (Form, Tilpasning) og nedtrekksliste (Grad).
+- **T37** (første rad under kolonneoverskriftene): tabellen hadde eget rullefelt med klebende
+  overskrift; når fokus gikk til nederste rad, rullet feltet, og rad 1 havnet under overskriften.
+  Tabellen ruller nå med panelet.
+- **Kjent rest:** `Forklaringsgrad(f)` skrevet i CAS gir fortsatt 1 for en modell som går gjennom
+  alle punktene (`crates/setika-geo/src/fit.rs`, ikke en del av D338).
 
 ## Clean room
 GeoGebras offentlige manual er lest for atferd (hvilke modeller, datakrav, R²), ikke kildekode.

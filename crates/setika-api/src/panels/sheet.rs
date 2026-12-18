@@ -27,9 +27,9 @@ pub(crate) use storage::{read, write};
 /// Flest celler ett utsnitt, en kopi eller en innliming kan omfatte.
 const MAX_BLOCK: usize = 100_000;
 
-/// Felles for innsetting, dokumentlesing og diagramvelgeren.
+/// Felles for innsetting, dokumentlesing og diagramgalleriet, i galleriets rekkefølge (D339).
 pub const SHEET_CHART_TYPES: &[&str] =
-    &["column", "grouped", "stacked", "line", "pie", "histogram"];
+    &["column", "line", "pie", "grouped", "stacked", "histogram"];
 
 /// Hva en celle inneholder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -82,10 +82,15 @@ pub struct ChartView {
     pub col: u16,
     pub row: u16,
     pub kind: String,
+    /// Området diagrammet er laget av, som `A1:B5`.
+    pub range: String,
     pub title: String,
-    /// Aksenavnene slik de vises, med enheten i parentes.
+    /// Aksenavnene; enheten skriver eleven i navnet (D339).
     pub x: String,
     pub y: String,
+    /// Valgene slik de er lagret, så diagrammet kan redigeres.
+    pub show_values: bool,
+    pub frequency: bool,
     pub labels: Vec<String>,
     pub series: Vec<String>,
     pub values: Vec<Vec<f64>>,
@@ -96,11 +101,42 @@ pub struct ChartView {
     pub value_note: String,
 }
 
-/// Forslaget til aksenavn fra overskriftsraden i området; tomt uten overskrifter.
+/// Hvorfor en diagramtype ikke passer til de markerte dataene; teksten står i `sheet.unfit.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChartUnfit {
+    /// Området må ha en kolonne med navn og minst én med tall.
+    Area,
+    /// Typen viser én tallkolonne.
+    OneSeries,
+    /// Typen trenger minst to tallkolonner.
+    TwoSeries,
+    /// Første kolonne må være intervaller som henger sammen, som `[0, 5>`.
+    Intervals,
+    /// Tallene kan ikke være negative (histogram og sektor).
+    NotNegative,
+    /// Et sektordiagram trenger minst ett tall som ikke er 0.
+    Zero,
+    /// Kolonnene etter den første må ha tall.
+    Numbers,
+}
+
+/// Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at
+/// typen er grå.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ChartCard {
+    pub kind: String,
+    pub preview: Option<ChartView>,
+    pub unfit: Option<ChartUnfit>,
+}
+
+/// Diagramgalleriet for et område: kortene og forslaget til aksenavn fra overskriftsraden (tomt
+/// uten overskrifter).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
-pub struct ChartHeaders {
+pub struct ChartGallery {
     pub x: String,
     pub y: String,
+    pub cards: Vec<ChartCard>,
 }
 
 /// En celle, 0-basert.
@@ -269,19 +305,29 @@ struct Style {
     property: String,
     value: String,
 }
+/// Et nytt diagram (`range` og `kind` må være med), eller endringen av diagram `index`: bare
+/// feltene som er med, endres, så to raske endringer ikke overskriver hverandre (D339).
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChartArgs {
-    range: String,
-    kind: String,
-    title: String,
-    x: String,
-    y: String,
-    x_unit: String,
-    y_unit: String,
-    show_values: bool,
-    frequency: bool,
-    value_note: String,
+    #[serde(default)]
+    index: Option<usize>,
+    #[serde(default)]
+    range: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    x: Option<String>,
+    #[serde(default)]
+    y: Option<String>,
+    #[serde(default)]
+    show_values: Option<bool>,
+    #[serde(default)]
+    frequency: Option<bool>,
+    #[serde(default)]
+    value_note: Option<String>,
 }
 #[derive(Deserialize)]
 struct Figure {
@@ -353,7 +399,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let a: Style = arguments(args)?;
             reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
         }
-        "sheet_chart_headers" => reply(s.sheet_chart_headers(&arguments::<Range>(args)?.range)),
+        "sheet_chart_gallery" => reply(s.sheet_chart_gallery(&arguments::<Range>(args)?.range)),
         "sheet_chart" => {
             let a: ChartArgs = arguments(args)?;
             reply(outcome(s.add_chart(a)))
@@ -392,6 +438,31 @@ mod tests {
         s.sheet_set("A1", &input).unwrap();
         assert_eq!(s.sheet_cell("A1").unwrap().text, "25%");
         assert_eq!(s.sheet_cell("B1").unwrap().input, "=1/4");
+    }
+
+    /// Desimalknappene og tusenskillet tar utgangspunkt i «Automatisk» og endrer bare cellene
+    /// eleven har markert (D339).
+    #[test]
+    fn decimals_and_thousands_start_from_automatic() {
+        let mut s = crate::Session::new();
+        s.sheet_paste("A1", "=pi\t1234.5678\t2").unwrap();
+        let cell = |s: &crate::Session, c: &str| {
+            let d = s.sheet_cell(c).unwrap();
+            (d.text, d.decimals, d.thousands)
+        };
+        assert_eq!(cell(&s, "A1"), ("3.142".into(), None, false));
+        assert_eq!(cell(&s, "B1"), ("1234.568".into(), None, false));
+        assert_eq!(cell(&s, "C1"), ("2".into(), None, false));
+        // «Flere desimaler» fra 3 viste gir 4; «Færre» to ganger gir 2.
+        s.sheet_style("A1", "decimals", "4").unwrap();
+        assert_eq!(cell(&s, "A1"), ("3.1416".into(), Some(4), false));
+        s.sheet_style("A1:C1", "decimals", "2").unwrap();
+        assert_eq!(cell(&s, "A1"), ("3.14".into(), Some(2), false));
+        assert_eq!(cell(&s, "C1"), ("2.00".into(), Some(2), false));
+        s.sheet_style("B1", "thousands", "1").unwrap();
+        assert_eq!(cell(&s, "B1"), ("1\u{202f}234.57".into(), Some(2), true));
+        s.sheet_style("B1", "thousands", "0").unwrap();
+        assert_eq!(cell(&s, "B1"), ("1234.57".into(), Some(2), false));
     }
 
     #[test]

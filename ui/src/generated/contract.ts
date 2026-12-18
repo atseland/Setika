@@ -133,7 +133,7 @@ export type Command =
   | "sheet_bold"
   | "sheet_chart"
   | "sheet_chart_figure"
-  | "sheet_chart_headers"
+  | "sheet_chart_gallery"
   | "sheet_chart_to_graphics"
   | "sheet_clear"
   | "sheet_clip"
@@ -222,10 +222,10 @@ export const MAX_FILE_BYTES = 41943040;
 
 export const SHEET_CHART_TYPES = [
   "column",
-  "grouped",
-  "stacked",
   "line",
   "pie",
+  "grouped",
+  "stacked",
   "histogram",
 ] as const;
 export type SheetChartType = (typeof SHEET_CHART_TYPES)[number];

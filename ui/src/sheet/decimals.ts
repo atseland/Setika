@@ -15,7 +15,22 @@ export function shownDecimals(text: string): number {
   return Math.max(0, digits - (Number.isNaN(exponent) ? 0 : exponent));
 }
 
+/** Det knappene trenger av den aktive cellen. */
+export interface DecimalsCell {
+  text: string;
+  decimals: number | null;
+}
+
+/**
+ * Antall desimaler knappene går ut fra: det lagrede formatet når cellen har et, ellers det cellen
+ * viser. Formatet gjelder hele markeringen, så en tom celle eller en tekstoverskrift som første
+ * celle må ikke lese 0 fra teksten (da ga to trykk på «Flere desimaler» én desimal begge gangene).
+ */
+export function currentDecimals(cell: DecimalsCell | undefined): number {
+  return cell?.decimals ?? shownDecimals(cell?.text ?? "");
+}
+
 /** Antall desimaler etter «Flere desimaler» (`step` 1) eller «Færre desimaler» (`step` −1). */
-export function stepDecimals(text: string, step: 1 | -1): number {
-  return Math.min(MAX_DECIMALS, Math.max(0, shownDecimals(text) + step));
+export function stepDecimals(cell: DecimalsCell | undefined, step: 1 | -1): number {
+  return Math.min(MAX_DECIMALS, Math.max(0, currentDecimals(cell) + step));
 }

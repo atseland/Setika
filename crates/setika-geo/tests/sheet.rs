@@ -202,8 +202,6 @@ fn review_chart_range_tracks_deletions() {
         title: String::new(),
         x: String::new(),
         y: String::new(),
-        x_unit: String::new(),
-        y_unit: String::new(),
         show_values: false,
         frequency: false,
         value_note: String::new(),

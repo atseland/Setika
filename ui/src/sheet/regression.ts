@@ -2,14 +2,14 @@
 // crates/setika-api/src/panels/regression.rs og det visningen deler med grafikken (modellen som vises
 // stiplet og punktet som er valgt i tabellen). Dataene og modellene er vanlige CAS-rader; her lagres
 // ingenting av dem.
-import { createEffect, createRoot, createSignal, runWithOwner } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "../state/documentScope";
 import type { DrawList, ViewId } from "../backend/api";
 import type { ModelFit, RegressionModel, RegressionOptions } from "../generated/dto";
 import { drill, setDrill, showPanel } from "../state/layout";
 import type { Camera, Size } from "../canvas/render";
 import { coalescing } from "../backend/queue";
-import { calmRevision, change, fail, revision } from "../state";
+import { change, fail, revision } from "../state";
 import { EngineFailure, call } from "../backend/transport";
 import { viewportOf } from "../state/viewstate";
 export { REGRESSION_MODELS } from "../generated/dto";
@@ -98,33 +98,6 @@ export async function closeRegression() {
   }
   setDrill(undefined);
   return true;
-}
-
-/** Datasettene i dokumentet, for «Regresjon …» under en listerad. */
-const [datasets, setDatasets] = createSignal<ReadonlySet<number>>(new Set<number>());
-let watching = false;
-/** Er objektet `id` et datasett (en liste med punkter skrevet rett ut)? */
-export function isDataset(id: number | undefined) {
-  if (!watching) {
-    watching = true;
-    // Uten eier: i Solid 2 hører en indre `createRoot` ellers til komponenten som spør først, og
-    // forsvinner med den. Effekten skal leve hele økten, som i 1.9.
-    runWithOwner(null, () =>
-      createRoot(() =>
-        createEffect(
-          // Står stille mens noe dras, så drabevegelsen ikke henter datasettene for hvert steg.
-          calmRevision,
-          () => {
-            regressionApi
-              .datasets()
-              .then((found) => setDatasets(new Set(found.map((d) => d.id))))
-              .catch(fail);
-          },
-        ),
-      ),
-    );
-  }
-  return id !== undefined && datasets().has(id);
 }
 
 function clear() {

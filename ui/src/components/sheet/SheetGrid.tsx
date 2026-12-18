@@ -1,7 +1,6 @@
 // Rutenettet: overskriftene, cellene i utsnittet, merkingen og inntastingsfeltet over den aktive
 // cellen.
-import SheetChart from "./SheetChart";
-import ChartSend from "./ChartSend";
+import ChartFrame from "./ChartFrame";
 import RenameSubtask from "./RenameSubtask";
 import { createMemo, For, Show } from "solid-js";
 import { t } from "../../i18n";
@@ -217,59 +216,20 @@ export default function SheetGrid(props: {
               </div>
             )}
           </For>
-          <For each={view.view().charts}>
-            {(chart, index) => {
-              let grab: { x: number; y: number } | undefined;
-              return (
-                <div
-                  class="sheet-chart"
-                  style={{
-                    left: `${view.offsets()[chart.col]}px`,
-                    top: `${view.rowTop(chart.row)}px`,
-                  }}
-                  onDblClick={(e) => e.stopPropagation()}
-                  onContextMenu={(e) => e.stopPropagation()}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    if (e.button !== 0 || e.target.closest("button, select")) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }}
-                  onPointerMove={(e) => {
-                    if (!grab) return;
-                    const box = dom.content.getBoundingClientRect();
-                    e.currentTarget.style.left = Math.max(0, e.clientX - box.left - grab.x) + "px";
-                    e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
-                  }}
-                  onPointerUp={(e) => {
-                    if (!grab) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    grab = undefined;
-                    const p = view.positionOf(
-                      new MouseEvent("mouseup", { clientX: rect.left + 1, clientY: rect.top + 1 }),
-                    );
-                    void edit(() => sheetApi.style(cellName(p), "moveChart", String(index())));
-                  }}
-                  title={t("sheet.moveChart")}
-                >
-                  <button
-                    type="button"
-                    class="tekstknapp"
-                    aria-label={t("sheet.removeChart")}
-                    onClick={() =>
-                      void edit(() => sheetApi.style("A1", "removeChart", String(index())))
-                    }
-                  >
-                    ×
-                  </button>
-                  <SheetChart data={chart} />
-                  <Show when={chart.kind === "line" || chart.kind === "histogram"}>
-                    <ChartSend index={index()} data={chart} />
-                  </Show>
-                </div>
-              );
-            }}
+          {/* Uten nøkkel: et diagram beholder feltet eleven skriver i når arket hentes på nytt. */}
+          <For keyed={false} each={view.view().charts}>
+            {(chart, index) => (
+              <ChartFrame
+                chart={chart()}
+                index={index}
+                left={view.offsets()[chart().col]}
+                top={view.rowTop(chart().row)}
+                cellAt={(clientX, clientY) =>
+                  cellName(view.positionOf(new MouseEvent("mouseup", { clientX, clientY })))
+                }
+                content={() => dom.content}
+              />
+            )}
           </For>
           <div class="sheet-selection" style={view.box(selection())}>
             <span class="sheet-fill" aria-hidden="true" onPointerDown={pointer.startFill} />

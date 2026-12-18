@@ -68,9 +68,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     t.until(async () => (await copy(range)) === wanted, `${range} = ${JSON.stringify(wanted)}`);
   const shows = (name, text) =>
     t.until(async () => (await cell(name).textContent()) === text, `at ${name} viser «${text}»`);
-  /** «Eksporter data» samler de to formatene i én meny. */
+  /** «Fil ▾» har import og de to eksportformatene. */
   const exportAs = async (format) => {
-    await t.page.getByRole("button", { name: "Eksporter data", exact: true }).click();
+    await t.page.getByRole("button", { name: "Fil", exact: true }).click();
     await t.page.getByRole("menuitem", { name: `Eksporter ${format} …`, exact: true }).click();
   };
   const open = async () => {
@@ -101,14 +101,33 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.getByRole("menuitem", { name: item, exact: true }).click();
     await t.idle();
   };
+  const graphicsView = async () => (await t.rpc("view_state")).settings.graphics;
+  const named = async () => (await t.objects()).map((o) => o.name);
+  const gallery = () => t.page.locator(".sheet-gallery");
+  const card = (kind) => gallery().locator(`.sheet-gallery-card[data-kind="${kind}"]`);
+  /** «Diagram ▾» med `range` markert, og kortet for `kind` i galleriet (D339). */
+  const makeChart = async (range, kind) => {
+    await goTo(range);
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await card(kind).click();
+    await gallery().waitFor({ state: "detached" });
+    await t.page.locator(".sheet-chart").first().waitFor();
+    await t.idle();
+  };
+  /** Et valg i menyen ⋯ på diagram `n`. */
+  const chartMenu = async (item, n = 0) => {
+    const chart = t.page.locator(".sheet-chart").nth(n);
+    await chart.getByRole("button", { name: "Diagramvalg" }).click();
+    await t.page.locator(`[role="menu"] [data-item="${item}"]`).click();
+    await t.idle();
+  };
   const points = async (id) =>
     (await t.drawList()).filter((i) => i.type === "point" && i.object === id).map((i) => i.pos);
 
   it("E44 prosent ved inntasting, formatering og uendret redigering", async () => {
     await paste("A1", "0.25");
     await goTo("A1:A3");
-    await t.page.getByRole("button", { name: "Format", exact: true }).click();
-    await t.page.getByRole("button", { name: "%", exact: true }).click();
+    await t.page.getByRole("button", { name: "Prosent", exact: true }).click();
     await shows("A1", "25%");
     await cell("A1").dblclick();
     await editor().waitFor();
@@ -130,7 +149,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("E38 (11) Flere og Færre desimaler starter fra det cellen viser nå", async () => {
     await paste("A1", "0.5");
     await goTo("A1");
-    await t.page.getByRole("button", { name: "Format", exact: true }).click();
     const more = t.page.getByRole("button", { name: "Flere desimaler", exact: true });
     const fewer = t.page.getByRole("button", { name: "Færre desimaler", exact: true });
     await more.click();
@@ -144,6 +162,51 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await fewer.click();
     await shows("A1", "1");
     assert.equal(await fewer.isDisabled(), true, "ingen færre enn 0 desimaler");
+    // «Automatisk antall desimaler» gir desimalene motoren velger, også for et nytt tall (R5).
+    const auto = t.page.getByRole("button", { name: "Automatisk antall desimaler", exact: true });
+    await auto.click();
+    await shows("A1", "0.5");
+    assert.equal(await auto.isDisabled(), true, "automatisk fra før");
+    await more.click();
+    await shows("A1", "0.50");
+    assert.equal(await auto.isDisabled(), false);
+  });
+
+  it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
+    await open();
+    const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    const more = bar.getByRole("button", { name: "Flere verktøy", exact: true });
+    const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
+    /** Gruppene står på samme linje, og ingenting stikker ut av linja. */
+    const oneRow = () =>
+      bar.evaluate((el) => {
+        const tops = [...el.querySelectorAll(":scope > .sheet-group")].map((g) => g.offsetTop);
+        return new Set(tops).size === 1 && el.scrollWidth <= el.clientWidth;
+      });
+    await splitter.focus();
+    await t.page.keyboard.press("Enter");
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 680);
+    await t.until(oneRow, "én rad ved 680 px");
+    assert.equal(await more.count(), 0, "alt får plass ved 680 px");
+    await bar.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
+    // Smalere panel: gruppene fra høyre flyttes til «⋯», og linja brytes ikke.
+    await splitter.focus();
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 520);
+    await more.waitFor();
+    await t.until(oneRow, "én rad ved 520 px");
+    assert.equal(await bar.getByRole("button", { name: "Fil", exact: true }).isVisible(), true);
+    await more.click();
+    const menu = t.page.locator(".sheet-more-menu");
+    await menu.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
+    await menu.getByRole("button", { name: "Diagram", exact: true }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    await splitter.focus();
+    await t.page.keyboard.press("Enter");
+    await more.waitFor({ state: "detached" });
+    await t.until(oneRow, "én rad igjen ved 680 px");
   });
 
   it("E44 åpning uten celleinnhold lager ikke et angresteg for skillet", async () => {
@@ -176,10 +239,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   });
   it("tegner histogram med riktige klassebredder", async () => {
     await paste("A1", "[0, 5>\t10\n[5, 15>\t10");
-    await goTo("A1:B2");
-    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
-    await t.page.locator(".sheet-options select").selectOption("histogram");
-    await t.page.locator(".sheet-options button").click();
+    await makeChart("A1:B2", "histogram");
     const bars = t.page.locator(".sheet-chart rect");
     await bars.first().waitFor();
     const [a, b] = await bars.evaluateAll((nodes) =>
@@ -188,24 +248,12 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.ok(Math.abs(b.width / a.width - 2) < 0.01 && Math.abs(a.height / b.height - 2) < 0.01);
   });
 
-  const graphicsView = async () => (await t.rpc("view_state")).settings.graphics;
-  const named = async () => (await t.objects()).map((o) => o.name);
-  const makeChart = async (range, kind) => {
-    await goTo(range);
-    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
-    await t.page.locator(".sheet-options select").selectOption(kind);
-    await t.page.locator(".sheet-options").getByRole("button", { name: "Bruk" }).click();
-    await t.page.locator(".sheet-chart").waitFor();
-    await t.idle();
-  };
   const headerButton = (name) => t.page.locator("header").getByRole("button", { name });
 
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
     await paste("A1", "Uke\tElever\n1\t20\n2\t35\n4\t30");
     await makeChart("A1:B4", "line");
-    const card = t.page.locator(".sheet-chart");
-    await card.getByText("Koblet til cellene").waitFor();
-    await card.getByRole("button", { name: "Send til grafikk" }).click();
+    await chartMenu("Send til grafikk");
     await t.until(async () => (await named()).join() === "data1,data1Linje", "punktene og linjen");
     await t.idle();
     const view = await graphicsView();
@@ -233,7 +281,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("linjediagram med tekst på x-aksen sendes ikke, med melding om cellen (B30 Q49)", async () => {
     await paste("A1", "Dag\tElever\nmandag\t4\ntirsdag\t5");
     await makeChart("A1:B3", "line");
-    await t.page.getByRole("button", { name: "Send til grafikk" }).click();
+    await chartMenu("Send til grafikk");
     await t.page
       .getByText(/med tall på x-aksen\. A2 er ikke et tall/)
       .first()
@@ -244,10 +292,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("kopierer histogrammet som relativ frekvenstetthet, lagrer det og viser det i PDF-en (B30 Q49)", async () => {
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
-    const card = t.page.locator(".sheet-chart");
-    await card.getByText("Kopi, følger ikke cellene").waitFor();
-    await card.locator("select").selectOption("relative");
-    const copy = card.getByRole("button", { name: "Kopier til grafikk" });
+    const copy = { click: () => chartMenu("Send til grafikk: relativ frekvenstetthet") };
     await copy.click();
     await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
     await t.idle();
@@ -325,8 +370,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
-    await t.page.locator(".sheet-chart select").selectOption("relative");
-    const copy = t.page.getByRole("button", { name: "Kopier til grafikk" });
+    const copy = { click: () => chartMenu("Send til grafikk: relativ frekvenstetthet") };
     await copy.click();
     await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
     await t.idle();
@@ -364,8 +408,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("aksene går tilbake til x og y når histogrammet skjules, og kommer igjen ved angre (E80)", async () => {
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
-    await t.page.locator(".sheet-chart select").selectOption("relative");
-    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await chartMenu("Send til grafikk: relativ frekvenstetthet");
     await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
     await t.idle();
     const sent = await axes();
@@ -391,7 +434,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
   it("aksenavnet eleven skriver selv, står når histogrammet skjules (E80)", async () => {
     await paste("A1", "[0, 3>\t6\n[3, 8>\t20\n[8, 10>\t4");
     await makeChart("A1:B3", "histogram");
-    await t.page.getByRole("button", { name: "Kopier til grafikk" }).click();
+    await chartMenu("Send til grafikk: frekvenstetthet");
     await t.until(async () => (await named()).join() === "histogram1", "histogrammet");
     await t.idle();
     const yName = t.page.getByRole("button", { name: /^Navn på y-aksen: / });
@@ -411,66 +454,87 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(async () => (await yName.innerText()) === "Tetthet", "navnet står");
   });
 
-  it("foreslår aksenavn fra overskriftene og viser verdier og enhet (B30)", async () => {
-    await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
-    await goTo("A1:B3");
+  it("galleriet viser de markerte dataene og gråer ut typene som ikke passer (D339)", async () => {
+    await paste("A1", "Transport\tAntall\nBuss\t12\nBil\t7\nSykkel\t5");
+    await goTo("A1:B4");
     await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
-    const options = t.page.locator(".sheet-options");
-    const field = (name) => options.getByRole("textbox", { name, exact: true });
-    await t.until(async () => (await field("Vannrett akse").inputValue()) === "År", "forslag");
-    assert.equal(await field("Loddrett akse").inputValue(), "Elever");
-    await field("Vannrett akse").fill("Skoleår");
-    await field("Enhet, loddrett akse").fill("elever per år");
-    // Et nytt område overskriver ikke det eleven har skrevet.
-    await goTo("A1:B2");
-    assert.equal(await field("Vannrett akse").inputValue(), "Skoleår");
-    await goTo("A1:B3");
-    await options.getByRole("checkbox", { name: "Vis verdier" }).check();
-    await options.getByRole("button", { name: "Bruk" }).click();
+    await gallery().getByText("Diagram med de markerte dataene. Klikk for å sette inn.").waitFor();
+    const cards = gallery().locator(".sheet-gallery-card");
+    await t.until(async () => (await cards.count()) === 6, "seks kort");
+    const kinds = await cards.evaluateAll((all) =>
+      all.map((n) => [n.dataset.kind, n.getAttribute("aria-disabled")]),
+    );
+    assert.deepEqual(kinds, [
+      ["column", "false"],
+      ["line", "false"],
+      ["pie", "false"],
+      ["grouped", "true"],
+      ["stacked", "true"],
+      ["histogram", "true"],
+    ]);
+    // Grunnen står på kortet, og et grått kort setter ikke inn noe.
+    await card("grouped").getByText("trenger to tallkolonner").waitFor();
+    await card("histogram").getByText("trenger intervaller som [0, 5>").waitFor();
+    assert.equal((await card("column").locator("rect").count()) >= 3, true, "forhåndsvisningen");
+    // `aria-disabled`: knappen tar klikket, men gjør ingenting.
+    await card("grouped").dispatchEvent("click");
+    await t.idle();
+    assert.equal(await gallery().isVisible(), true);
+    assert.equal(await t.page.locator(".sheet-chart").count(), 0);
+    // Esc lukker galleriet.
+    await t.page.keyboard.press("Escape");
+    await gallery().waitFor({ state: "detached" });
+    // Åpnet med tastaturet får første kort som kan brukes, fokus når kortene har kommet (R6).
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).focus();
+    await t.page.keyboard.press("Enter");
+    await t.until(
+      () => card("column").evaluate((n) => n === document.activeElement),
+      "fokus på Stolpe",
+    );
+    await t.page.keyboard.press("Enter");
+    await gallery().waitFor({ state: "detached" });
+    await t.page.locator(".sheet-chart").first().waitFor();
+  });
+
+  it("tittel og akser skrives rett på diagrammet, og typen byttes fra galleriet (D339)", async () => {
+    await paste("A1", "År\tElever\n2020\t1200\n2021\t1500");
+    await makeChart("A1:B3", "column");
     const chart = t.page.locator(".sheet-chart");
+    const field = (name) => chart.getByRole("textbox", { name, exact: true });
+    // Aksenavnene er foreslått fra overskriftene, og diagrammet er markert.
+    assert.equal(await field("Vannrett akse").inputValue(), "År");
+    assert.equal(await field("Loddrett akse").inputValue(), "Elever");
+    assert.match((await chart.getAttribute("class")) ?? "", /er-valgt/);
+    await field("Tittel").fill("Elever per år");
+    await field("Tittel").press("Enter");
+    await field("Loddrett akse").fill("Elever (stk)");
+    await field("Loddrett akse").press("Tab");
+    const stored = async () =>
+      (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).charts[0];
+    await t.until(async () => (await stored()).y === "Elever (stk)", "aksenavnet er lagret");
+    assert.equal((await stored()).title, "Elever per år");
+    // Esc angrer det som er skrevet i feltet.
+    await field("Tittel").fill("Feil");
+    await field("Tittel").press("Escape");
+    assert.equal(await field("Tittel").inputValue(), "Elever per år");
+    // «Vis verdier» i menyen ⋯.
+    await chartMenu("Vis verdier");
     const values = chart.locator("text.sheet-value");
     await values.first().waitFor();
     assert.deepEqual(await values.allTextContents(), ["1200", "1500"]);
-    const texts = await chart.locator("text").allTextContents();
-    assert.ok(texts.includes("Skoleår") && texts.includes("Elever (elever per år)"), texts.join());
+    // Med diagrammet markert bytter galleriet typen, og tekstene blir stående.
+    await chart.click({ position: { x: 240, y: 150 } });
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await gallery().getByText("Klikk for å bytte type på det markerte diagrammet.").waitFor();
+    await card("line").click();
+    await t.until(async () => (await stored()).kind === "line", "linjediagram");
+    assert.equal((await stored()).title, "Elever per år");
+    assert.equal(await t.page.locator(".sheet-chart").count(), 1);
     const undo = t.page.locator("header").getByRole("button", { name: "Angre" });
     await undo.click();
+    await t.until(async () => (await stored()).kind === "column", "angret");
+    await chartMenu("Fjern diagram");
     await chart.waitFor({ state: "detached" });
-    await t.page.locator("header").getByRole("button", { name: "Gjør om" }).click();
-    await values.first().waitFor();
-    assert.deepEqual(await values.allTextContents(), ["1200", "1500"]);
-  });
-
-  it("beholder aksenavn og enheter når området avvises (B30)", async () => {
-    await paste("A1", "År\tElever\tLærere\n2020\t1200\t80\n2021\t1500\t90");
-    await goTo("A1:C3");
-    const toggle = t.page.getByRole("button", { name: "Diagram", exact: true });
-    await toggle.click();
-    const options = t.page.locator(".sheet-options");
-    const field = (name) => options.getByRole("textbox", { name, exact: true });
-    const names = [
-      "Vannrett akse",
-      "Enhet, vannrett akse",
-      "Loddrett akse",
-      "Enhet, loddrett akse",
-    ];
-    const typed = ["Skoleår", "år", "Antall", "personer"];
-    const values = () => Promise.all(names.map((name) => field(name).inputValue()));
-    // Forslagene kommer fra motoren etter at panelet åpnes; skrives det før de er kommet, kan
-    // forslaget settes inn foran det eleven skrev («ÅrSkoleår»).
-    await t.until(async () => (await field(names[0]).inputValue()) === "År", "forslag");
-    for (const [i, name] of names.entries()) await field(name).fill(typed[i]);
-    await options.getByRole("button", { name: "Bruk" }).click();
-    await t.page.getByText("Kontroller merkingen.").waitFor();
-    await toggle.click();
-    assert.deepEqual(await values(), typed);
-    // Etter en vellykket innsetting er feltene tømt, og forslagene gjelder igjen.
-    await goTo("A1:B3");
-    await options.getByRole("button", { name: "Bruk" }).click();
-    await t.page.locator(".sheet-chart").waitFor();
-    await toggle.click();
-    await t.until(async () => (await field(names[0]).inputValue()) === "År", "forslag");
-    assert.deepEqual(await values(), ["År", "", "Elever", ""]);
   });
 
   it("holder tallene klar av hverandre i stablede søyler, linjer og sektor", async () => {
@@ -487,8 +551,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
         title: "",
         x: "",
         y: "",
-        xUnit: "",
-        yUnit: "",
         showValues: true,
         frequency: false,
         valueNote: "",
@@ -900,7 +962,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(() => existsSync(join(t.work, "ut.xlsx")), "Excel-filen");
     assert.equal(readFileSync(join(t.work, "ut.xlsx")).subarray(0, 2).toString(), "PK");
     await goTo("A4");
-    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await tools.getByRole("button", { name: "Fil", exact: true }).click();
+    await t.page.getByRole("menuitem", { name: "Importer CSV / XLSX …" }).click();
     await shows("B4", "12");
     assert.equal(await copy("B4", true), "=A4*3");
   });
@@ -929,7 +992,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     await t.rpc("test_set_dialog_path", { name: "inn.csv" });
-    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await tools.getByRole("button", { name: "Fil", exact: true }).click();
+    await t.page.getByRole("menuitem", { name: "Importer CSV / XLSX …" }).click();
     await shows("B2", "3.14");
     await t.rpc("test_set_dialog_path", { name: "ut.csv" });
     assert.equal(await t.page.getByRole("button", { name: "Vis grafikken" }).count(), 1);
@@ -954,7 +1018,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await open();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     await t.rpc("test_set_dialog_path", { name: "komma.csv" });
-    await tools.getByRole("button", { name: "Importer CSV" }).click();
+    await tools.getByRole("button", { name: "Fil", exact: true }).click();
+    await t.page.getByRole("menuitem", { name: "Importer CSV / XLSX …" }).click();
     await shows("B2", "5");
     const notice = t.page.locator(".sheet p.hint[role=status]");
     await notice.waitFor();
