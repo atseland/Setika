@@ -721,10 +721,10 @@ try {
       await menuOn(2);
       await clickX('//*[@role="menuitem"][normalize-space()="Innstillinger …"]');
       await b.pause(800);
-      // Bryteren «Vis med sentrum og radius» (Q60) står lenger ned i dialogen.
+      // Bryteren «Vis med sentrum og …» (Q60) står lenger ned i dialogen.
       const found = await b.execute(() => {
         const label = [...document.querySelectorAll("dialog label")].find((e) =>
-          e.textContent.includes("Vis med sentrum og radius"),
+          e.textContent.includes("Vis med sentrum og"),
         );
         for (const e of document.querySelectorAll("dialog *")) {
           if (e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== "visible")

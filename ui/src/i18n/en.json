@@ -200,7 +200,7 @@
   "tools.aliases": "perpendicular:normal orthogonal 90 degrees|parallel:parallel|perpBisector:bisector|angleBisector:bisector|tangents:tangent|graphTangent:tangent|reflect:mirror reflection|rotate:turn rotation|translate:shift|dilate:scale similarity|slider:parameter|intersect:crossing|midpoint:middle|distance:length|area:surface|slope:gradient|segment:line segment|polygon:triangle square|compass:radius|cas:roots:zeros root|cas:extrema:maximum minimum turning point|cas:intersections:crossing|cas:solve:equation|cas:substitute:replace|unitVector:normalize length 1|projection:project|pointVector:position vector point|crossProduct:vector product normal",
   "group.basic": "Basics",
   "group.points": "Points",
-  "group.lines": "Lines and vectors",
+  "group.lines": "Lines",
   "group.constructions": "Constructions",
   "group.vectors": "Vectors",
   "group.shapes": "Shapes and solids",
@@ -1440,5 +1440,8 @@
   "cas.helpers": "Helpers for the input",
   "cas.rowMenu": "Menu for row {row}",
   "cas.domain": "Domain …",
-  "props.conicCentre": "Show with centre and radius"
+  "props.conicStandard.radius": "Show with centre and radius",
+  "props.conicStandard.semiAxes": "Show with centre and semi-axes",
+  "props.conicStandard.vertex": "Show with vertex",
+  "props.conicStandard.other": "Show in standard form"
 }

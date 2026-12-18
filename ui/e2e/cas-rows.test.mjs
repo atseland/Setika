@@ -191,6 +191,42 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await focusRow()) === String(row), "fokus i raden");
   });
 
+  it("langt trykk på øyet eller Slett åpner radmenyen uten å klikke knappen; et kort trykk virker", async () => {
+    const row = await t.casType("f(x) := x^2");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
+    /** Et trykk med fingeren på knappen: ned, `ms` millisekunder, opp og klikket som følger. */
+    const touch = (selector, ms) =>
+      t
+        .casLine(row)
+        .locator(selector)
+        .evaluate(async (button, ms) => {
+          const box = button.getBoundingClientRect();
+          const at = { clientX: box.left + 4, clientY: box.top + 4, bubbles: true };
+          const send = (type) =>
+            button.dispatchEvent(
+              new PointerEvent(type, { ...at, pointerId: 21, pointerType: "touch" }),
+            );
+          send("pointerdown");
+          await new Promise((done) => setTimeout(done, ms));
+          send("pointerup");
+          button.click();
+        }, ms);
+    const menu = t.page.getByRole("menu");
+    for (const selector of [".cas-eye", `[aria-label="Slett rad ${row}"]`]) {
+      await touch(selector, 650);
+      await menu.waitFor();
+      await t.idle();
+      const rows = await t.casRows();
+      assert.equal(rows.length >= row, true, `${selector}: raden ble slettet`);
+      assert.equal(rows[row - 1]?.shown, true, `${selector}: øyet skjulte grafen`);
+      await t.page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+    }
+    // Et kort trykk på øyet skjuler grafen som før.
+    await touch(".cas-eye", 30);
+    await t.until(async () => (await t.casRows())[row - 1]?.shown === false, "grafen skjules");
+  });
+
   it("en rad uten objekt åpner ingen meny, og det står ingen «Neste steg» under en valgt rad", async () => {
     const row = await t.casType("2 + 3");
     await t.idle();

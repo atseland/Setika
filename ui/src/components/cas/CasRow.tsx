@@ -140,11 +140,15 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   }
   let press: { id: number; x: number; y: number; timer: number } | undefined;
   const LONG_PRESS_MS = 500;
+  // Klikket som følger et fullført langt trykk, er bare slutten på trykket: det skal ikke også
+  // utløse knappen under fingeren (øyet, Slett).
+  let swallowClick = false;
   const endPress = () => {
     if (press) clearTimeout(press.timer);
     press = undefined;
   };
   function touchDown(event: PointerEvent) {
+    swallowClick = false;
     if (event.pointerType !== "touch") return;
     endPress();
     const { pointerId: id, clientX: x, clientY: y } = event;
@@ -154,6 +158,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       y,
       timer: window.setTimeout(() => {
         press = undefined;
+        swallowClick = true;
         ctx.openRowMenu(row, x, y);
       }, LONG_PRESS_MS),
     };
@@ -165,9 +170,16 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     )
       endPress();
   }
+  function swallow(event: MouseEvent) {
+    if (!swallowClick) return;
+    swallowClick = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
   return (
     <li
       ref={(el) => {
+        el.addEventListener("click", swallow, true);
         el.addEventListener("click", markClick, true);
         el.addEventListener("mousedown", markPress, true);
         // I capture-fasen: mattefeltet tar ellers høyreklikket selv.

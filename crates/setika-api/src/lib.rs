@@ -92,7 +92,7 @@ pub use panels::sheet::{CellDto, CellKind, SHEET_CHART_TYPES, SheetReply, SheetV
 pub use panels::stats::{BinDto, Model, OneVariable, Regression, StatRow, StatsCopy, StatsReply};
 pub use panels::table::{FunctionDto, ManualReply, ManualTable, TableDto, TableRow};
 pub use props::{ObjectPatch, PropsDto};
-pub use render::conic::ConicDto;
+pub use render::conic::{ConicDto, ConicStandard};
 pub use render::export::ImageRequest;
 pub use render::space::{SceneQuality, SpaceToolClick};
 pub use session::{Session, SurfaceKind, SweepPhase};

@@ -46,13 +46,16 @@ export default function ToolColumn() {
   const stop = (key: string) => ((rover() ?? activeKey()) === key ? 0 : -1);
   // Formen velges ved å måle (E84 (1)): full form når den får plass på én rad, ellers kompakt
   // (D344). Bredden linja trenger, avhenger av språket, arbeidsområdet og halen («Grader»), så
-  // faste grenser holder ikke. Linja brytes aldri; får heller ikke kompakt form plass, klippes den.
+  // faste grenser holder ikke. Under 1024 px vindusbredde står kompakt form uansett (D344), også
+  // når full form ville fått plass. Linja brytes aldri; får heller ikke kompakt form plass,
+  // klippes den.
+  const COMPACT_BELOW = 1024;
   const overflows = () => bar.scrollWidth > bar.clientWidth + 1;
   function choose() {
     const before = level();
-    setLevel(WIDEST);
+    setLevel(window.innerWidth < COMPACT_BELOW ? 0 : WIDEST);
     flush();
-    if (overflows()) {
+    if (level() > 0 && overflows()) {
       setLevel(0);
       flush();
     }

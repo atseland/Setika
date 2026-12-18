@@ -28,11 +28,33 @@ const EXACT: f64 = 1e-11;
 pub struct ConicDto {
     /// Likningen vises på generell form i stedet for standardform.
     pub general: bool,
+    /// Hva standardformen viser, så bryteren i Innstillinger kan si det (D344).
+    pub standard: ConicStandard,
+}
+
+/// Hva standardformen til et kjeglesnitt viser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConicStandard {
+    /// Sirkel: sentrum og radius.
+    Radius,
+    /// Ellipse og hyperbel: sentrum og halvakser.
+    SemiAxes,
+    /// Parabel: toppunktet.
+    Vertex,
+    /// Linjepar, punkt eller tom mengde: faktorene eller punktet.
+    Other,
 }
 
 pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
-    let GeoValue::Conic(_) = &object.value else { return None };
-    Some(ConicDto { general: object.style.look.general_form })
+    let GeoValue::Conic(conic) = &object.value else { return None };
+    let standard = match &conic.shape {
+        ConicShape::Ellipse { .. } if conic.kind() == ConicType::Circle => ConicStandard::Radius,
+        ConicShape::Ellipse { .. } | ConicShape::Hyperbola { .. } => ConicStandard::SemiAxes,
+        ConicShape::Parabola { .. } => ConicStandard::Vertex,
+        ConicShape::Lines(_) | ConicShape::Point(_) | ConicShape::Empty => ConicStandard::Other,
+    };
+    Some(ConicDto { general: object.style.look.general_form, standard })
 }
 
 /// `v` som brøk med liten nevner.
@@ -451,6 +473,21 @@ mod tests {
                     assert!(b.distance(p).unwrap() < 1e-6, "{input} → {text}");
                 }
             }
+        }
+    }
+
+    /// Bryteren i Innstillinger sier hva standardformen viser (D344).
+    #[test]
+    fn the_standard_form_is_named_by_the_kind_of_conic() {
+        let mut s = Session::new();
+        for (text, standard) in [
+            ("(x - 1)^2 + y^2 = 4", ConicStandard::Radius),
+            ("x^2/9 + y^2/4 = 1", ConicStandard::SemiAxes),
+            ("x^2/9 - y^2/4 = 1", ConicStandard::SemiAxes),
+            ("y^2 = 4x", ConicStandard::Vertex),
+            ("x^2 - y^2 = 0", ConicStandard::Other),
+        ] {
+            assert_eq!(ok(&mut s, text).conic.unwrap().standard, standard, "{text}");
         }
     }
 

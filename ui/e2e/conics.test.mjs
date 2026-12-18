@@ -30,10 +30,10 @@ describe("Kjeglesnitt og 3D", () => {
     assert.match(said, /^Ellipsen .* med sentrum \(0, 0\) og halvakser 3 og 2; likning/);
   });
 
-  it("viser den generelle formen når «Vis med sentrum og radius» slås av i Egenskaper", async () => {
+  it("viser den generelle formen når «Vis med sentrum og halvakser» slås av i Egenskaper", async () => {
     await t.type("x^2/9 + y^2/4 = 1");
     const box = await t.casProperties(1);
-    await box.getByRole("checkbox", { name: "Vis med sentrum og radius" }).uncheck();
+    await box.getByRole("checkbox", { name: "Vis med sentrum og halvakser" }).uncheck();
     await t.until(async () => (await only("conic")).conic.general, "generell form");
     await t.until(async () => (await t.casLine(1).innerText()).includes("36"), "likningen i raden");
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();

@@ -138,6 +138,8 @@ export function toolsOf(on: AppId = app()): string[] {
   const own = groupsOf(on).flatMap((group) => group.tools) as string[];
   if (hasToolHeader(on))
     own.push(...mathGroups(on === "threeD").flatMap((g) => g.tools), operationId("protocol"));
+  // Regresjon står i halen av linja i 2D, ikke i en gruppe, men er et verktøy i delappen (D344).
+  if (on === "cas") own.push(operationId("regression"));
   return on === "cas" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 

@@ -556,10 +556,15 @@ export type CalcRun =
   | { status: "ok"; answer: CalcAnswer; kept: number }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
+/** Hva standardformen til et kjeglesnitt viser. */
+export type ConicStandard = "radius" | "semiAxes" | "vertex" | "other";
+
 /** Det CAS-raden trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
+  /** Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). */
+  standard: ConicStandard;
 }
 
 /** Hva som er galt med en fil. */

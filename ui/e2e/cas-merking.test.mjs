@@ -22,12 +22,12 @@ describe("CAS-raden: form, merking og taster", () => {
 
   /**
    * Velg formen på kjeglesnittet i raden `row` i Egenskaper-dialogen (radmenyen «Innstillinger …»):
-   * avkrysset «Vis med sentrum og radius» er standardform, ikke avkrysset er generell form.
+   * avkrysset «Vis med …» (sentrum og radius, halvakser eller toppunkt) er standardform, ikke avkrysset er generell form.
    */
   async function conicForm(row, general) {
     await t.casMenuItem(row, "Innstillinger …");
     const box = t.properties();
-    const centre = box.getByRole("checkbox", { name: "Vis med sentrum og radius" });
+    const centre = box.getByRole("checkbox", { name: /^Vis (med|på) / });
     await centre.waitFor();
     if ((await centre.isChecked()) === general) await centre.setChecked(!general);
     await box.getByRole("button", { name: "Ferdig", exact: true }).click();

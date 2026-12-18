@@ -93,6 +93,7 @@ const TYPES: &[Entry] = &[
     out(DTO, "CalcTranslation", "CalcTranslation"),
     out("setika-api/src/panels/calculator/history.rs", "CalcEntry", "CalcEntry"),
     out("setika-api/src/panels/calculator/history.rs", "CalcRun", "CalcRun"),
+    out("setika-api/src/render/conic.rs", "ConicStandard", "ConicStandard"),
     out("setika-api/src/render/conic.rs", "ConicDto", "ConicInfo"),
     out("setika-api/src/storage/appdata.rs", "NoticeKind", "NoticeKind"),
     out("setika-api/src/storage/appdata.rs", "AppNotice", "AppNotice"),

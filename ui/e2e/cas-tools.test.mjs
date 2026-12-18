@@ -190,6 +190,17 @@ describe("verktøyene i CAS-flaten", () => {
       );
     }
     assert.deepEqual(forms, ["radians 1", "degrees 1"]);
+    // Under 1024 px står kompakt form, også i 3D der full form ville fått plass (D344).
+    await t.app("3D");
+    await t.page.setViewportSize({ width: 1000, height: 768 });
+    await button("Konstruer").waitFor();
+    assert.equal(await t.page.locator(".verktoyhode.felles").getAttribute("data-form"), "0");
+    await t.page.setViewportSize({ width: 1024, height: 768 });
+    await t.until(
+      async () => (await t.page.locator(".verktoyhode.felles").getAttribute("data-form")) === "1",
+      "full form i 3D ved 1024 px",
+    );
+    await t.app("2D");
     // Skolelaptop med 125 % (ca. 1093 px): full form står, også med «Grader» (D344: fra ca.
     // 1024 px). Smalere samler linja geometrien i Konstruer, og halen står helt innenfor vinduet
     // ned til 800 px. Formen er den samme etter ny last, så den avhenger bare av innholdet (E96).
@@ -575,6 +586,15 @@ describe("verktøyene i CAS-flaten", () => {
       await t.page.locator(".cas-panel").waitFor();
       assert.equal(await regression.getAttribute("aria-pressed"), "false", "Regresjon er skjult");
     }
+    // Regresjon står under «Sist brukt» i «Alle verktøy», uten å ligge i Graf-gruppa.
+    await button("Alle verktøy").click();
+    const dialog = allTools();
+    const recentSection = dialog.locator("section", {
+      has: t.page.getByRole("heading", { name: "Sist brukt", exact: true }),
+    });
+    await recentSection.getByRole("button", { name: "Regresjon", exact: true }).waitFor();
+    await dialog.getByRole("button", { name: "Lukk", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
     // Steg for steg er en bryter i «Visning».
     const view = t.page.getByRole("button", { name: "Visning", exact: true });
     const protocol = t.page.getByRole("switch", { name: "Steg for steg" });

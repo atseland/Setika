@@ -200,7 +200,7 @@
   "tools.aliases": "perpendicular:vinkelrett normal 90 grader|parallel:parallell|perpBisector:midtnormal|angleBisector:halveringslinje|tangents:tangent|graphTangent:tangent|reflect:speil speiling|rotate:roter rotasjon drei|translate:forskyv translasjon|dilate:formlikhet skaler|slider:glider parameter|intersect:skjæring krysning|midpoint:midtpunkt|distance:lengde avstand|area:areal flate|slope:stigningstall stigning|segment:linjestykke|polygon:trekant firkant mangekant|compass:passer|cas:roots:nullpunkter røtter rot|cas:extrema:toppunkt bunnpunkt maksimum minimum|cas:intersections:skjæringspunkt kryss|cas:solve:likning ligning|cas:substitute:sett inn substituer|cas:limit:grenseverdi|unitVector:enhetsvektor lengde 1|projection:projeksjon projiser|pointVector:stedsvektor punkt vektor|crossProduct:kryssprodukt vektorprodukt normalvektor",
   "group.basic": "Grunnleggende",
   "group.points": "Punkter",
-  "group.lines": "Linjer og vektorer",
+  "group.lines": "Linjer",
   "group.constructions": "Konstruksjoner",
   "group.vectors": "Vektorer",
   "group.shapes": "Figurer og legemer",
@@ -1440,5 +1440,8 @@
   "cas.helpers": "Hjelpeknapper for inntastingen",
   "cas.rowMenu": "Meny for rad {row}",
   "cas.domain": "Definisjonsmengde …",
-  "props.conicCentre": "Vis med sentrum og radius"
+  "props.conicStandard.radius": "Vis med sentrum og radius",
+  "props.conicStandard.semiAxes": "Vis med sentrum og halvakser",
+  "props.conicStandard.vertex": "Vis med toppunkt",
+  "props.conicStandard.other": "Vis på standardform"
 }

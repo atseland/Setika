@@ -200,7 +200,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       <Show when={single() && conicOf(props.found[0].id)}>
         {(conic) => (
           <Check
-            label={t("props.conicCentre")}
+            label={t(`props.conicStandard.${conic().standard}`)}
             checked={!conic().general}
             onChange={(v) => void change(conicApi.form(props.found[0].id, !v))}
           />
