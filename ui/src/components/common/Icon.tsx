@@ -47,6 +47,15 @@ const PATHS = {
   pointOnObject: ["M3 18C8 7 15 6 21 11M7 10.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0"],
   segmentFixed: ["M5 15h14", "M5 12v6M19 12v6", "M9 7h6"],
   vector: ["M5 19 19 5M11 5h8v8"],
+  // Vektor-gruppa (D344), egne tegninger.
+  unitVector: ["M4 20 12 12M7.5 12H12v4.5", "M17 4v8M15 6l2-2"],
+  projection: ["M4 20 15 7M10.5 7H15v4.5", "M4 20h13M14 17.5l3 2.5-3 2.5", "M15 10v2M15 14v2"],
+  pointVector: ["M4 20 13 11M8.5 11H13v4.5", "M18.5 5.5h.01"],
+  crossProduct: [
+    "M4 19h11M12 16.5l3 2.5-3 2.5",
+    "M4 19l8-6M8 13h4v3",
+    "M4 19V5M1.5 7.5 4 5l2.5 2.5",
+  ],
   perpBisector: ["M3 14h18M12 4v16M7 12v4M17 12v4"],
   angleBisector: ["M4 20h16M4 20 17 7M4 20l16-7"],
   tangents: ["M13 13a5 5 0 1 0 .01 0", "M3 11L17 4M3 11l9 10"],
@@ -129,6 +138,7 @@ const toolMarks: Partial<
     ],
   },
   extrema: { path: "M3 21Q12-5 21 21M6 8h12", dots: [[12, 8, 2.4]] },
+  pointVector: { path: "M4 20 13 11M8.5 11H13v4.5", dots: [[18.5, 5.5, 2.6]] },
   inflection: { path: "M3 20c6 0 5-8 9-8s3-8 9-8", dots: [[12, 12, 2.4]] },
   graphTangent: { path: "M4 21C8 9 12 7 21 6M3.5 19 14 4.6", dots: [[8.4, 11.7, 2.4]] },
   graph: { path: "M5 2v18h17M2 6Q9 28 21 3", dots: [[11, 16, 2.2]] },

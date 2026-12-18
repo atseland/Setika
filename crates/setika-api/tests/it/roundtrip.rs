@@ -139,6 +139,9 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::SegmentFixedLength => "segmentFixed",
         Tool::Ray => "ray",
         Tool::Vector => "vector",
+        Tool::UnitVector => "unitVector",
+        Tool::Projection => "projection",
+        Tool::PointVector => "pointVector",
         Tool::Parallel => "parallel",
         Tool::Perpendicular => "perpendicular",
         Tool::PerpBisector => "perpBisector",
@@ -179,7 +182,7 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 46] = [
+const TOOLS: [Tool; 49] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -190,6 +193,9 @@ const TOOLS: [Tool; 46] = [
     Tool::SegmentFixedLength,
     Tool::Ray,
     Tool::Vector,
+    Tool::UnitVector,
+    Tool::Projection,
+    Tool::PointVector,
     Tool::Parallel,
     Tool::Perpendicular,
     Tool::PerpBisector,
@@ -330,6 +336,11 @@ fn everything() -> Session {
     written(&mut s);
     lists(&mut s);
     dynamics(&mut s);
+    // Vektorverktøyene (D344) på vektoren fra (10, 50) til (11, 52) og linja gjennom (2, 20.65),
+    // til slutt: resultatene står ved origo, der de ellers ville fanget andre klikk.
+    tool(&mut s, "unitVector", &[(10.5, 51.0)], None);
+    tool(&mut s, "projection", &[(10.5, 51.0), (2.0, 20.65)], None);
+    tool(&mut s, "pointVector", &[(10.5, 51.0)], None);
     s
 }
 

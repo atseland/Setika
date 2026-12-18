@@ -74,6 +74,14 @@ fn is_between(state: &State, name: &str, args: &[Expr]) -> bool {
         && args.iter().all(|a| pairish(state, a))
 }
 
+/// `Kryssprodukt(u, v)` av to vektorer i rommet (D344). I planet er det ingen vektor.
+fn is_cross(state: &State, name: &str, args: &[Expr]) -> bool {
+    state.dimension == Dimension::Space
+        && args.len() == 2
+        && commands::named(name).any(|c| c.op == Op::Measure(MeasureOp::Cross))
+        && args.iter().all(|a| pairish(state, a))
+}
+
 /// Står uttrykket for et tallpar: et punkt eller en vektor?
 fn pairish(state: &State, expr: &Expr) -> bool {
     match expr {
@@ -89,6 +97,7 @@ fn pairish(state: &State, expr: &Expr) -> bool {
         Expr::Call { name, args } => {
             written_space_vector(state, expr).is_some()
                 || is_call(state, name, args)
+                || is_cross(state, name, args)
                 || is_between(state, name, args)
                 || lists::claims(name, args, &StateLookup(state)) == Some(lists::Op::Element)
                     && matches!(
@@ -110,6 +119,7 @@ pub(crate) fn is_operation(state: &State, expr: &Expr) -> bool {
         }
         Expr::Call { name, args } => {
             is_call(state, name, args)
+                || is_cross(state, name, args)
                 || name == "abs" && matches!(args.as_slice(), [a] if pairish(state, a))
         }
         _ => false,
@@ -231,6 +241,35 @@ fn number(state: &State, expr: &Expr) -> Result<Expr, GeoError> {
     }
 }
 
+/// Den rette linja, strålen eller linjestykket `expr` står for, i planet.
+fn straight<'a>(state: &'a State, expr: &Expr) -> Option<&'a crate::GeoObject> {
+    let Expr::Symbol(name) = expr else { return None };
+    let object = state.by_name(name).ok()?;
+    (state.dimension == Dimension::Plane && object.kind.is_straight()).then_some(object)
+}
+
+/// Retningen til en rett linje som tall, slik den står nå. `Projeksjon(u, l)` projiserer på
+/// linja; lengden og fortegnet på retningen faller bort i formelen. Linja blir en forelder i
+/// [`check`], så projeksjonen regnes på nytt når linja flytter seg.
+fn direction(object: &crate::GeoObject) -> Result<Vec<Expr>, GeoError> {
+    let undefined = || invalid(msg!("geo.noValueDefined"));
+    let d = object.value.as_linear().ok_or_else(undefined)?.dir;
+    [d.x, d.y].into_iter().map(|c| symbolic::number(c).map_err(invalid)).collect()
+}
+
+/// De rette linjene uttrykket projiserer på (`Projeksjon(u, l)`).
+fn projected_on(state: &State, expr: &Expr, into: &mut BTreeSet<crate::ObjectId>) {
+    if let Expr::Call { name, args } = expr
+        && matches!(function(name, args.len()), Some(Function::Projection))
+        && let Some(object) = args.get(1).and_then(|a| straight(state, a))
+    {
+        into.insert(object.id);
+    }
+    for child in expr.children() {
+        projected_on(state, child, into);
+    }
+}
+
 /// Uttrykket skrevet med komponenter.
 fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
     let components = |sort| {
@@ -299,7 +338,10 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             let v = tuple(state, &args[0])?;
             match function(name, args.len()) {
                 Some(Function::Projection) => {
-                    let onto = tuple(state, &args[1])?;
+                    let onto = match straight(state, &args[1]) {
+                        Some(object) => direction(object)?,
+                        None => tuple(state, &args[1])?,
+                    };
                     let k = bin(BinaryOp::Div, dot_all(&v, &onto), dot_all(&onto, &onto));
                     Low::Tuple(each(onto, |c| bin(BinaryOp::Mul, k.clone(), c)), Sort::Vector)
                 }
@@ -312,6 +354,26 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
                 Some(Function::Tangent) => return Err(invalid(msg!("cas.tangentCurve"))),
                 _ => Low::Tuple(v, Sort::Vector),
             }
+        }
+        Expr::Call { name, args } if is_cross(state, name, args) => {
+            let (a, b) = (tuple(state, &args[0])?, tuple(state, &args[1])?);
+            let [a1, a2, a3] = a.as_slice() else {
+                return Err(invalid(msg!("geo.vectorRequired")));
+            };
+            let [b1, b2, b3] = b.as_slice() else {
+                return Err(invalid(msg!("geo.vectorRequired")));
+            };
+            let term = |p: &Expr, q: &Expr, r: &Expr, t: &Expr| {
+                bin(
+                    BinaryOp::Sub,
+                    bin(BinaryOp::Mul, p.clone(), q.clone()),
+                    bin(BinaryOp::Mul, r.clone(), t.clone()),
+                )
+            };
+            Low::Tuple(
+                vec![term(a2, b3, a3, b2), term(a3, b1, a1, b3), term(a1, b2, a2, b1)],
+                Sort::Vector,
+            )
         }
         Expr::Call { name, args } if is_between(state, name, args) => {
             let (a, b) = (tuple(state, &args[0])?, tuple(state, &args[1])?);
@@ -350,6 +412,7 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
     }
     let check = || {
         let mut parents = BTreeSet::new();
+        projected_on(state, expr, &mut parents);
         let kind = match lower(state, expr)? {
             Low::Scalar(e) => {
                 expression::walk(state, &e, &[], &mut parents)?;

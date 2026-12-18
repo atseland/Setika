@@ -34,6 +34,12 @@ pub enum Tool {
     SegmentFixedLength,
     Ray,
     Vector,
+    /// En vektor; gir enhetsvektoren (D344).
+    UnitVector,
+    /// Vektoren som projiseres, så vektoren eller den rette linja den projiseres på (D344).
+    Projection,
+    /// Et punkt blir stedsvektoren, en vektor punktet den peker på fra origo (D344).
+    PointVector,
     Parallel,
     Perpendicular,
     PerpBisector,

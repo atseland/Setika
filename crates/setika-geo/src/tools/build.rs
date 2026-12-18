@@ -1,7 +1,7 @@
 //! Det valgene blir til.
 
 use setika_expr::Expr;
-use setika_expr::commands::{self, CasOp, MeasureOp, Op, TextOp};
+use setika_expr::commands::{self, CasOp, MeasureOp, Op, TextOp, VectorOp};
 use setika_expr::msg;
 
 use super::Tool;
@@ -46,23 +46,7 @@ pub(super) fn build(
             created.push(slider(c, value, at)?);
             Vec::new()
         }
-        (T::PointOnObject, [carrier])
-            if c.get(*carrier)
-                .is_some_and(|o| o.kind == ObjectKind::Equation && !crate::graph::carries(o)) =>
-        {
-            let bound = bind_point(&c.state, *carrier, at);
-            vec![bound.ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?]
-        }
-        (T::PointOnObject, [carrier]) => {
-            let projected = project_on(&c.state, *carrier, at);
-            // En graf uten verdi ved klikket gir ingen `x` å binde punktet til.
-            let param = if c.get(*carrier).is_some_and(|o| o.kind.may_be_graph()) {
-                projected.ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?
-            } else {
-                projected.unwrap_or(0.0)
-            };
-            vec![D::PointOnObject { object: *carrier, param }]
-        }
+        (T::PointOnObject, [carrier]) => vec![point_on(c, *carrier, at)?],
         (T::Intersect, [a, b]) => intersection_points(c, [*a, *b], &kinds, view)?,
         (T::Midpoint, [object]) => vec![D::Center { object: *object }],
         (T::Midpoint, [a, b]) => vec![D::Midpoint { a: *a, b: *b }],
@@ -92,12 +76,22 @@ pub(super) fn build(
         }
         // D344: ett klikk på grafen gir et punkt der og tangenten i punktet.
         (T::Tangents, [graph]) => {
-            let param = project_on(&c.state, *graph, at)
-                .ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?;
-            let point = c.add(D::PointOnObject { object: *graph, param })?;
+            let point = point_on(c, *graph, at)?;
+            let point = c.add(point)?;
             created.push(point);
             created.extend(graph_tangent(c, point, *graph)?);
             return Ok(created);
+        }
+        // D344: vektorverktøyene skriver kommandoen eleven ville skrevet, så raden og verktøyet
+        // gir det samme.
+        (T::UnitVector, [u]) => return command(c, created, Op::Vector(VectorOp::Unit), &[*u]),
+        (T::Projection, [u, onto]) => {
+            return command(c, created, Op::Vector(VectorOp::Projection), &[*u, *onto]);
+        }
+        (T::PointVector, [object]) => {
+            let point = c.get(*object).is_some_and(|o| o.kind == ObjectKind::Point);
+            let op = if point { VectorOp::Position } else { VectorOp::Point };
+            return command(c, created, Op::Vector(op), &[*object]);
         }
         (T::Tangents, [_, _]) => {
             let (circle, point) = point_last(&ids);
@@ -198,6 +192,23 @@ pub(super) fn build(
     Ok(created)
 }
 
+/// Punktet på `carrier` nærmest `at`. En implisitt kurve som ikke bærer et punkt, binder det
+/// (`bind_point`); en graf uten verdi ved klikket gir ingen `x` å binde punktet til.
+fn point_on(c: &Construction, carrier: ObjectId, at: Point2) -> Result<Definition, GeoError> {
+    let none = || GeoError::InvalidDefinition(msg!("geo.noValueDefined"));
+    let object = c.get(carrier).ok_or(GeoError::UnknownObject(carrier))?;
+    if object.kind == ObjectKind::Equation && !crate::graph::carries(object) {
+        return bind_point(&c.state, carrier, at).ok_or_else(none);
+    }
+    let projected = project_on(&c.state, carrier, at);
+    let param = if object.kind.may_be_graph() {
+        projected.ok_or_else(none)?
+    } else {
+        projected.unwrap_or(0.0)
+    };
+    Ok(Definition::PointOnObject { object: carrier, param })
+}
+
 /// Tangenten til grafen `graph` i punktet `point`: kommandoen `Tangent(punkt, graf)`, så linjen
 /// følger både punktet og funksjonen. Ligger punktet utenfor grafen, blir hver tangent gjennom det
 /// en egen linje (`Tangent(punkt, graf, n)`, E21 (3)).
@@ -212,6 +223,23 @@ fn graph_tangent(
         name(graph).ok_or(GeoError::UnknownObject(graph))?,
     ];
     c.input(Expr::call(commands::norwegian(Op::Cas(CasOp::Tangent)), args))
+}
+
+/// Kommandoen `op` med objektene som argumenter, lagt til det `created` alt har.
+fn command(
+    c: &mut Construction,
+    mut created: Vec<ObjectId>,
+    op: Op,
+    objects: &[ObjectId],
+) -> Result<Vec<ObjectId>, GeoError> {
+    let args = objects
+        .iter()
+        .map(|id| {
+            c.get(*id).map(|o| Expr::symbol(o.name.clone())).ok_or(GeoError::UnknownObject(*id))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    created.extend(c.input(Expr::call(commands::norwegian(op), args))?);
+    Ok(created)
 }
 
 /// Vinkelen mellom to linjer: kommandoen `Vinkel(l, m)`, slik eleven ville skrevet den, så

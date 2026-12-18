@@ -248,6 +248,15 @@ fn a_carrier_below_an_implicit_curve_still_gets_the_point() {
 }
 
 #[test]
+fn tangent_tool_waits_for_a_point_after_an_implicit_curve() {
+    // Ett klikk gjelder funksjonsgrafer (D344); en implisitt kurve venter på punktet som før.
+    let mut c = Construction::new();
+    one(&mut c, "k: x^3 + y^3 = 3x y");
+    let mut s = ToolSession::new(Tool::Tangents);
+    assert_eq!(click(&mut s, &mut c, 1.5, 1.5), ToolOutcome::Pending);
+}
+
+#[test]
 fn a_point_on_a_domain_that_shrinks_stands_at_the_end_until_the_domain_returns() {
     let mut c = Construction::new();
     let f = one(&mut c, "f(x) = x^2, 0 <= x <= 3");

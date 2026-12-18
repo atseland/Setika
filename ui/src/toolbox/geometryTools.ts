@@ -57,7 +57,7 @@ export const CORE_2D: readonly CoreTool[] = [
       },
     ],
   },
-  { label: "tool.vector", tools: ["vector"] },
+  { label: "tool.vector", tools: ["vector", "unitVector", "projection", "pointVector"] },
   {
     label: "work.shape",
     tools: [],
@@ -70,11 +70,12 @@ export const CORE_2D: readonly CoreTool[] = [
   { label: "toolcolumn.measure", tools: ["angle", "distance", "area", "slope"] },
 ];
 
-/** 3D-gruppene i verktøyhodet, med hurtigtast 1–6 i denne rekkefølgen; Mål sist, som i 2D. */
+/** 3D-gruppene i verktøyhodet, med hurtigtast 1–7 i denne rekkefølgen; Mål sist, som i 2D. */
 export const CORE_3D: readonly CoreTool[] = [
   { label: "tool.move", tools: ["move"] },
   { label: "tool.point", tools: ["point", "intersect"] },
   { label: "tool.line", tools: ["line"] },
+  { label: "tool.vector", tools: ["crossProduct", "pointVector"] },
   { label: "toolcolumn.plane", tools: ["plane"] },
   { label: "toolcolumn.solid", tools: ["sphere", "prism", "pyramid"] },
   { label: "toolcolumn.measure", tools: ["distance", "volume"] },

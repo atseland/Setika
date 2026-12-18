@@ -284,6 +284,9 @@ export const TOOL_IDS = [
   "segmentFixed",
   "ray",
   "vector",
+  "unitVector",
+  "projection",
+  "pointVector",
   "parallel",
   "perpendicular",
   "perpBisector",
@@ -326,6 +329,7 @@ export const TOOL_IDS = [
   "prism",
   "pyramid",
   "volume",
+  "crossProduct",
 ] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 

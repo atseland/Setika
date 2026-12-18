@@ -107,8 +107,9 @@ impl Tool {
             (T::Angle, 1) => Some(Object(K::has_direction)),
             (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
             (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
-            // D344: ett klikk på en graf er nok; punktet lages der.
-            (T::Tangents, 1) if first.is_some_and(K::may_be_graph) => None,
+            // D344: ett klikk på en funksjonsgraf er nok; punktet lages der. En likning venter på
+            // punktet som før.
+            (T::Tangents, 1) if first == Some(K::Function) => None,
             (T::Tangents, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),
@@ -122,6 +123,9 @@ impl Tool {
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
             (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
+            (T::UnitVector | T::Projection, 0) => Some(Object(is_vector)),
+            (T::Projection, 1) => Some(Object(|k| is_vector(k) || k.is_straight())),
+            (T::PointVector, 0) => Some(Object(|k| k == K::Point || is_vector(k))),
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
             (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
