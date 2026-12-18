@@ -227,3 +227,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - Regresjon står bare i 2D og cas.
 - Avvik: graf først og så et punkt utenfor grafen gir tangenten i klikket på grafen. Punkt først og så graf virker som før.
 - TIL STEDFORTREDEREN: D344, skjermbilder i kjoring/skjermbilder/D344/ (radmeny/, verktoylinje/), og S1/S2 i kjoring/skjermbilder/D345/ekte-minus-app.png og D344-K1/uttrykk-uten-navn-app.png. Alle ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-da375b17-d292ffa8a0a9aea2`.
+- Triage av Astra-reviewen av flate (`kjoring/review-flate.md`). Alle fire funnene rettes:
+  - R1: under Linje tok ettklikk fra Graf bort flyten «graf først, så punkt». Det er en regresjon i vanlig bruk. Ettklikk skal bare gjelde når verktøyet startes fra Graf. Dermed trekkes også avviket sporet meldte.
+  - R2 (F1): langt trykk kan også utløse klikket på øyet eller Slett.
+  - R3 (F2): kompakt form skal brukes under 1024 px også når full form får plass (D344). Rettingen er liten.
+  - R4 (F3): Regresjon mangler under «Sist brukt». Rettingen er liten.
