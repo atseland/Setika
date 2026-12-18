@@ -27,7 +27,7 @@ starter og peker hit.
 
 | Punkt | Hva | Utkast |
 |---|---|---|
-| D338 (T20) | Regresjon i tre steg | [a2-regresjon.html](design/utkast/a2-regresjon.html) |
+| D338 (T20, T37) | Regresjon i tre steg; T37 rettes i den nye tabellen (C4) | [a2-regresjon.html](design/utkast/a2-regresjon.html) |
 | D339 (T24, T25) | Regnearkets verktøylinje og diagramgalleri | [a3-regneark.html](design/utkast/a3-regneark.html) |
 | D340 (T29) | Sannsynlighet: kontroller i panelet, utledet i grafikkfeltet | [a4-sannsynlighet.html](design/utkast/a4-sannsynlighet.html) |
 | D341 (T18) | Besvarelsen som én redigerbar forhåndsvisning, tekstsvar med matte | [a5-besvarelse-1.png](design/utkast/a5-besvarelse-1.png), [a5-besvarelse-2.png](design/utkast/a5-besvarelse-2.png), [a5-tekstsvar-matte.png](design/utkast/a5-tekstsvar-matte.png) |
@@ -39,8 +39,7 @@ starter og peker hit.
 | D347 | «Start deloppgave ▾» med bokstavliste i CAS; besvarelsen viser bare deloppgaver med merke | Ingen (mocken viser flater som andre utkast endrer) |
 | T34, T35, T36, T37, T38 | Feil fra testingen | Ingen |
 
-Ikke avklart ennå, og må avklares før runden starter: navnet på «Vis standardform» (agentens forslag: «Vis med
-sentrum og radius», D344).
+Rekkefølge (C4): T35 før Tangent i Graf (D344); T37 inngår i D338. Alt i køen er avklart.
 
 ## Fra brukerens testing (T)
 
