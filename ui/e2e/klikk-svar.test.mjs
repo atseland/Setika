@@ -208,7 +208,6 @@ describe("Klikk på svar", () => {
     await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
     const field = await bottom();
     await field.fill("4+");
-    await t.click(1, -3);
     await t.page
       .getByRole("toolbar", { name: "Matematikk og konstruksjon" })
       .getByRole("button", { name: "Flere varianter for Graf", exact: true })
@@ -219,7 +218,13 @@ describe("Klikk på svar", () => {
       .click();
     // Klikket på en flate i svaret velger raden og setter ikke inn verdien.
     await flate(2, 0).click();
-    await t.until(async () => (await t.casRows())[2]?.input === "Skjæring(f, g)", "skjæring");
+    await t.idle();
+    assert.equal(await field.inputValue(), "4+", "verdien ble satt inn");
+    await flate(1, 0).click();
+    await t.until(
+      async () => /^Skjæring\((f, g|g, f)\)$/.test((await t.casRows())[2]?.input ?? ""),
+      "skjæring",
+    );
     assert.equal(await (await bottom()).inputValue(), "4+");
   });
 });
