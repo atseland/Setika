@@ -142,3 +142,20 @@ fn a_line_equation_defines_the_function_on_its_right_side() {
     let row = eval(&mut s, 4, "g(x) := y = 2x + 1");
     assert_eq!(row.output.map(|o| o.text), Some("g(x) = 2*x + 1".into()));
 }
+
+/// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven
+/// velger generell form, med navnet foran når raden har et.
+#[test]
+fn a_conic_row_answers_in_standard_form_until_general_is_chosen() {
+    let mut s = Session::new();
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    let row = eval(&mut s, 1, "c: (x-2)^2+(y+1)^2=9");
+    assert_eq!(text(&row).as_deref(), Some("c: (x - 2)^2 + (y + 1)^2 = 9"));
+    let row = eval(&mut s, 2, "x^2 + y^2 - 4x + 2y = 4");
+    assert_eq!(text(&row).as_deref(), Some("d: (x - 2)^2 + (y + 1)^2 = 9"));
+    let row = eval(&mut s, 3, "e1: 4x^2 + 9y^2 - 16x + 18y - 11 = 0");
+    assert_eq!(text(&row).as_deref(), Some("e1: (x - 2)^2/9 + (y + 1)^2/4 = 1"));
+    let id = s.cas_rows()[0].object.expect("raden eier kjeglesnittet");
+    assert!(s.conic_form(id, true));
+    assert_eq!(text(&s.cas_rows()[0]).as_deref(), Some("c: x^2 + y^2 - 4x + 2y - 4 = 0"));
+}

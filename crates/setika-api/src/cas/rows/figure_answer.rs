@@ -239,10 +239,10 @@ fn measures_a_number(e: &Expr) -> bool {
     })
 }
 
-/// Likningen til kjeglesnittet raden eier, på formen eleven har valgt i radmenyen
-/// (`conic_form`, spor M1). En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen,
-/// som en sirkel gjør; en likningsrad (`x^2/9 + y^2/4 = 1`) står med motorens svar til eleven
-/// velger generell form.
+/// Likningen til kjeglesnittet raden eier, på formen eleven har valgt (`conic_form`):
+/// standardform (sentrum og radius, `(x - 2)^2 + (y + 1)^2 = 9`) til eleven velger generell form
+/// (T36). En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen, som en sirkel gjør,
+/// med desimaltall når den eksakte formen ikke finnes; en likningsrad står da med motorens svar.
 pub(super) fn conic_answer(
     saved: &Row,
     c: &Construction,
@@ -250,12 +250,12 @@ pub(super) fn conic_answer(
 ) -> Option<(ValueDto, ResultSign)> {
     let object = saved.object(c)?;
     let setika_geo::GeoValue::Conic(conic) = &object.value else { return None };
-    if !is_figure && !object.style.look.general_form {
-        return None;
-    }
     match crate::render::conic::exact(object) {
         Some(equation) => Some((equation, ResultSign::Gives)),
-        None => crate::render::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx)),
+        None if is_figure => {
+            crate::render::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx))
+        }
+        None => None,
     }
 }
 

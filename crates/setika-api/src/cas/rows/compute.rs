@@ -620,7 +620,18 @@ pub(super) fn pass(
             output = decimal.first().map(|l| l.value.clone()).or(output);
             lines = decimal;
         }
-        if let Some((equation, sign)) = conic {
+        if let Some((mut equation, sign)) = conic {
+            // En likningsrad med navn (`c: (x - 2)^2 + (y + 1)^2 = 9`) beholder navnet foran.
+            if let Some(shown) = &output
+                && let Some(object) = saved.object(c)
+                && shown.text.starts_with(&format!("{}: ", object.name))
+                && let Some(at) = shown.latex.find(r"\colon\ ")
+            {
+                equation = crate::ValueDto {
+                    text: format!("{}: {}", object.name, equation.text),
+                    latex: format!("{}{}", &shown.latex[..at + r"\colon\ ".len()], equation.latex),
+                };
+            }
             // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
             lines = vec![result::line(sign, equation.clone())];
             output = Some(equation);
