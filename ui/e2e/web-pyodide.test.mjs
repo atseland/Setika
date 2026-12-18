@@ -68,10 +68,21 @@ describe("Pyodide hentes på forhånd i webappen", {
       page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
       await page.goto(url);
       await page.getByRole("tablist").first().waitFor();
+      // Appen er ferdig startet (som `idle()` i harness.mjs) før Python åpnes.
+      await page.waitForFunction(() => window.__setikaIdle);
+      await page.evaluate(() => window.__setikaIdle());
       await prepare(page);
       const from = requests.length;
       await page.getByRole("tab", { name: "Python", exact: true }).click();
-      await page.locator('.python-panel[data-phase="ready"]').waitFor({ timeout: 120_000 });
+      await page
+        .locator('.python-panel[data-phase="ready"]')
+        .waitFor({ timeout: 120_000 })
+        .catch(async (error) => {
+          const phase = await page.locator(".python-panel").getAttribute("data-phase");
+          throw new Error(`Python ble ikke klar (${phase}): ${errors.join("; ")}`, {
+            cause: error,
+          });
+        });
       // Pakkene lastes i bakgrunnen etter at Python er klar; vent til de er lastet.
       await page.waitForFunction(
         () => {
