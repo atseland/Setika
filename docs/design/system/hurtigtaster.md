@@ -28,7 +28,7 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Gjør om | Ctrl+Y | ⇧⌘Z | Ctrl+Shift+Z |
 | Gi nytt navn … | F2 | F2 | Søk+2 |
 | Slett | Delete | ⌫ | Alt+Backspace |
-| Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
+| Kjør (Python) | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |
 | Legg til / Regn ut / Send svaret | Enter | Return | Enter |
 | Verktøygruppene i linja (2D 1–6, 3D 1–7) | 1–7 | 1–7 | 1–7 |

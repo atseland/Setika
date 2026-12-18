@@ -26,6 +26,20 @@
 - Fokus tilbake med vanlig `focus()` på `<math-field>`: MathLive tar fokus etter 60 ms og gir opp når loggen tegnes på nytt, og taster i pausen gikk tapt (sjekket: Alt+D, Enter, «5+5», Enter ga ingen rad). Nå fokuseres `.ML__keyboard-sink` direkte, synkront i `close`.
 - `pointerenter` for markering: en ny liste under en stillestående musepeker stjal markeringen. Bruker `pointermove`.
 
-## Del B
+## Del B: D343 Python (gren t3/python-subtask-tabs-run-stop), ferdig
 
-Ikke startet; venter på at PL fletter del A.
+- **Felles bar** `ui/src/components/common/SubtaskBar.tsx` (aa29c77f, også for D346): «Gjør til deloppgave» uten bokstav; ellers «Deloppgaver:», faner (`role=tablist`, ▾ på den valgte), «+». README `docs/design/system/components/Deloppgavebar/README.md`. CSS `.deloppgavebar*` i `ui/src/design/components.css`.
+- **Rust** (6012a7d5): `python_move {from,to,confirmed}` (T28: advarsel med `others` når koden uten bokstav flyttes ved siden av andre programmer med innhold), `python_delete`, `python_restore` (angre, bare i samme dokument, aldri over et nyere program). `Subtasks.python`. Nye feilkoder `python.letterInUse`, `notOnlyProgram`, `nothingToRestore`, `restoreBlocked`. Tester i `crates/setika-api/tests/it/python_subtasks.rs` (5 nye).
+- **UI** (9b7460d3, f323a662): ▶/■ først i kodehodet (`PythonRunButtons`), select og «main.py» borte, «Slett programmet» nederst i ⋯ med «Angre», T28-dialog, eksportnavn `programFile(oppgave, bokstav)` (`ui/src/python/fileName.ts`, `ui/unit/python-file-name.test.ts`). Retting f323a662: editoren sendte endringer under nøkkelen programmet ble åpnet med, så skriving etter «Gjør til deloppgave» ble forkastet.
+- **Filer utenfor eierskap**: `crates/setika-api/src/commands.rs` (tre RPC-navn), `session.rs` (felt `python_deleted`), `ui/src/state/content.ts` (`python: []`), `tests/contract/*`, `ui/e2e-app/ui-review.mjs` (sett `python`).
+- **Skjermbilder**: `kjoring/skjermbilder/D343/` (`UI_REVIEW_SET=python pnpm -C ui skjermbilder:app ../kjoring/skjermbilder/D343`).
+- **Avvik fra agentens forslag**: ⌘. stopper fortsatt (forslaget sa ingen snarvei for Stopp); tomme programmer lagres ikke (en ny fane fra «+» finnes bare mens den vises).
+- Retting 3803522e: statuslinja viste markøren fra forrige program etter bytte av fane (sett i 06-angre); `PythonEditor` melder posisjonen etter `setState`. e2e-assert i slettetesten.
+- Avvik mot utkastet: «Slett programmet» står i ⋯-menyen (D343 sier det; utkastet a8-python-deloppgaver bilde 3 viser det i bokstavlista). Meldingen er lys (felles toast), utkastet mørk.
+- Tester: nextest setika-api+setika-doc 1568, clippy workspace, fmt, unit 166, build (etter merge av main, som bare tok inn docs). Python-e2e 17 filer grønne før merge; python-deloppgave+python-ui (37) grønne etter siste retting. Øvrige berørte e2e 12 filer: 182/185, én 404-feil i files.test.mjs fordi `pnpm build` skrev `dist` samtidig, grønn på ny kjøring; de hoppede er eksamenstester (avskrudd). smoke 11, e2e:app 51 (på siste kode).
+
+### Rettingsrunde del B (review R1–R2), ferdig (dcd5a98d)
+
+- R1: `Deleted.beside` (id-ene til programmene ved siden av ved slettingen); `python_restore` gir tilbake en T28-blanding som fantes da, men aldri ved siden av et program laget etterpå. Test: `python_subtasks.rs::undo_brings_back_a_mixed_state_that_existed_when_the_program_was_deleted` (feilet uten rettingen).
+- R2: `restoreDeleted()` krever ikke lenger `canChange()`: venter på et bytte som pågår, gjenoppretter også under kjøring; da bytter ikke panelet, fanen kommer tilbake og skjermleseren får `python.restored`/`python.restoredUnlettered` (nye tekster). e2e: `python-deloppgave.test.mjs` «Angre» mens et annet program kjører … (feilet uten rettingen, logg testkjor/ecb5842d2779bde5/646468464738).
+- Grønt: nextest setika-api+setika-doc 1569, clippy, fmt, build; python-deloppgave/ui/save/files 54/54 (testkjor/03aa2c62b80d8cdf/2857a6fec0a5). `git merge main` (bare docs) etterpå.

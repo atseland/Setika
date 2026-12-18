@@ -1,7 +1,7 @@
 // GENERERT fra Rust av crates/setika-api/tests/contract. Ikke rediger.
 // Oppdater med: UPDATE_TS=1 cargo test -p setika-api --test contract
 import type { Language, ViewId } from "./contract";
-import type { A11yView, AddedImage, Animatable, AnimationRequest, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonImageData, PythonImageInput, PythonOpened, PythonProgramDto, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
+import type { A11yView, AddedImage, Animatable, AnimationRequest, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonDeleted, PythonImageData, PythonImageInput, PythonMoved, PythonOpened, PythonProgramDto, PythonRestored, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
 
 export interface Commands {
   a11y_describe: {
@@ -408,9 +408,21 @@ export interface Commands {
     args: { name: string; text: string };
     reply: Done;
   };
+  python_delete: {
+    args: { letter?: string | null };
+    reply: PythonDeleted;
+  };
+  python_move: {
+    args: { from?: string | null; to?: string | null; confirmed?: boolean };
+    reply: PythonMoved;
+  };
   python_open_file: {
     args: object;
     reply: PythonOpened;
+  };
+  python_restore: {
+    args: object;
+    reply: PythonRestored;
   };
   python_save_bytes: {
     args: { name: string; base64: string };

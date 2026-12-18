@@ -12,6 +12,8 @@
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
+//   UI_REVIEW_SET=python         Python-baren (D343): «Gjør til deloppgave», faner og «+», bokstavlista
+//                                fra fanen, ⋯-menyen med «Slett programmet», «Angre» og ▶/■
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
 // Standardmappe: ui/e2e-app/skjermbilder/ui-review/. Samme eksempelinnhold hver gang, så rundene
@@ -319,7 +321,7 @@ plt.show()
         .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
     }, code);
     await b.pause(500);
-    await clickX('//button[normalize-space()="Kjør main.py"]');
+    await clickX('//*[contains(@class,"python-head")]//button[@aria-label="Kjør"]');
     await until(
       "programmet er ferdig",
       () =>
@@ -338,6 +340,92 @@ plt.show()
     await settle();
     await shot("d341-python");
     await toWork();
+  });
+}
+
+/** Python-programmene som deloppgaver (D343): bildene sporet sammenligner med utkastene a8-python-*. */
+async function pythonSet(names) {
+  const python = names.find((n) => /Python/.test(n));
+  await (await tab(python)).click();
+  await until(
+    "Python klar",
+    () => b.execute(() => !!document.querySelector('.python-panel[data-phase="ready"]')),
+    120_000,
+  );
+  const bar = (q) => `//*[contains(@class,"deloppgavebar")]${q}`;
+  const pick = (letter) =>
+    clickX(`//*[contains(@class,"bokstavliste")]//*[@data-letter="${letter}"]`);
+  const subtask = async (letter) =>
+    until(`deloppgave ${letter})`, () =>
+      b.execute(
+        (l) => document.querySelector(".python-panel")?.getAttribute("data-subtask") === l,
+        letter,
+      ),
+    );
+  const paste = async (code) => {
+    await (await b.$(".cm-content")).click();
+    await b.keys([MOD, "a"]);
+    await b.keys("Delete");
+    await b.execute((text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+    }, code);
+    await b.pause(600);
+  };
+  await step("01-gjor-til-deloppgave", async () => {
+    await settle();
+    await shot("01-gjor-til-deloppgave");
+  });
+  await step("02-faner", async () => {
+    await clickX(bar('//button[normalize-space()="Gjør til deloppgave"]'));
+    await pick("a");
+    await subtask("a");
+    await paste("print('a')");
+    for (const letter of ["b", "c"]) {
+      await clickX(bar('//button[@aria-label="Ny deloppgave"]'));
+      await pick(letter);
+      await subtask(letter);
+      await paste(`print('${letter}')`);
+    }
+    await settle();
+    await shot("02-faner");
+  });
+  await step("03-bokstavliste-fra-fanen", async () => {
+    await clickX(bar('//*[@role="tab"][@aria-selected="true"]'));
+    await until("bokstavlista", () => b.execute(() => !!document.querySelector(".bokstavliste")));
+    await b.pause(400);
+    await shot("03-bokstavliste-fra-fanen");
+    await press("Escape");
+  });
+  await step("04-kjor-stopp", async () => {
+    await paste("import time\nfor i in range(200):\n    print(i)\n    time.sleep(0.05)");
+    await clickX('//*[contains(@class,"python-head")]//button[@aria-label="Kjør"]');
+    await until("programmet går", () =>
+      b.execute(() => !!document.querySelector('.python-panel[data-phase="running"]')),
+    );
+    await b.pause(1200);
+    await shot("04-kjor-stopp-under-kjoring");
+    await clickX('//*[contains(@class,"python-head")]//button[@aria-label="Stopp"]');
+    await b.pause(1500);
+    await settle();
+    await shot("04b-kjor-stopp-ferdig");
+  });
+  await step("05-meny-slett", async () => {
+    await clickX('//button[@aria-label="Program: åpne, eksporter og del"]');
+    await until("menyen", () => b.execute(() => !!document.querySelector(".python-menu-panel")));
+    await b.pause(300);
+    await shot("05-meny-slett");
+  });
+  await step("06-angre", async () => {
+    await clickX(
+      '//*[contains(@class,"python-menu-panel")]//*[normalize-space()="Slett programmet"]',
+    );
+    await until("meldingen", () => b.execute(() => !!document.querySelector(".toast")));
+    await b.pause(400);
+    await shot("06-angre");
   });
 }
 
@@ -516,7 +604,7 @@ plt.show()
         .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
     }, code);
     await b.pause(500);
-    await clickX('//button[normalize-space()="Kjør main.py"]');
+    await clickX('//*[contains(@class,"python-head")]//button[@aria-label="Kjør"]');
     await (await b.$(".python-answer-form input")).waitForDisplayed({ timeout: 120_000 });
     await settle();
     await shot("28-python-venter");
@@ -739,6 +827,8 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "besvarelse") {
     await answerSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "python") {
+    await pythonSet(names);
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
     // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.
     for (const text of ["a)", "f(x) = x^2 - 2", "c)", "f(3)"]) await type(text);

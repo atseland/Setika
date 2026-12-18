@@ -1,7 +1,7 @@
-// Resultathodet: «▶ Kjør main.py» som eneste hovedknapp (blir Stopp mens programmet kjører), et
-// statuschip og Tøm. Én knapp skifter ord og funksjon, så fokus blir stående når kjøringen starter og
-// slutter. En knapp som ikke kan brukes er aria-disabled og beholder fokus. Ordet «Resultat» er bare
-// for skjermleseren.
+// Kjøreknappene og resultathodet (D343). ▶ Kjør og ■ Stopp er kvadratiske ikonknapper først i
+// kodepanelets topplinje (`PythonRunButtons`); ■ er grå når ingenting kjører. Resultathodet har
+// statuschipet og Tøm. En knapp som ikke kan brukes er aria-disabled og beholder fokus. Ordet
+// «Resultat» er bare for skjermleseren.
 import { Show } from "solid-js";
 import { t } from "../../i18n";
 import { shortcut } from "../../shared/shortcuts";
@@ -40,62 +40,58 @@ const CHIP: Record<Phase, string> = {
   failed: "feil",
 };
 
-export const runKeys = () => shortcut("run");
+/** ▶ og ■ først i kodepanelets topplinje. */
+export function PythonRunButtons(props: {
+  canRun: boolean;
+  canStop: boolean;
+  onRun: () => void;
+  onStop: () => void;
+}) {
+  return (
+    <span class="python-run-buttons">
+      <button
+        type="button"
+        class="ikonknapp python-run"
+        aria-label={t("python.run")}
+        aria-disabled={ariaBool(!props.canRun)}
+        aria-keyshortcuts={shortcut("run").keys}
+        title={`${t("python.run")} (${shortcut("run").spaced})`}
+        onClick={() => props.canRun && props.onRun()}
+      >
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="ikonknapp python-stop"
+        aria-label={t("python.stop")}
+        aria-disabled={ariaBool(!props.canStop)}
+        aria-keyshortcuts={shortcut("stop").keys}
+        title={`${t("python.stopTitle")} (${shortcut("stop").spaced})`}
+        onClick={() => props.canStop && props.onStop()}
+      >
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="7" y="7" width="10" height="10" rx="1.5" />
+        </svg>
+      </button>
+    </span>
+  );
+}
 
 export default function PythonRunStrip(props: {
   phase: Phase;
-  /** Programmet som kjøres, for eksempel «main.py». */
-  file: string;
   /** Teksten i statuschipet, for eksempel «Ferdig på 0,6 s». */
   status: string;
   /** Et rolig hint ved siden av statusen, for eksempel etter 30 s kjøring. */
   hint: string | null;
-  canRun: boolean;
-  canStop: boolean;
   /** Det er noe å tømme. */
   canClear: boolean;
-  onRun: () => void;
-  onStop: () => void;
   onClear: () => void;
 }) {
-  // «Kjør {file}» med filnavnet i mono: teksten deles der navnet skal stå.
-  const run = () => t("python.run", { file: "\u0001" }).split("\u0001");
   return (
     <div class="korthode python-strip" role="toolbar" aria-label={t("python.strip")}>
       <h2 class="skjult">{t("python.output")}</h2>
-      <button
-        type="button"
-        class={[
-          "tekstknapp python-run",
-          { primar: !props.canStop, kant: props.canStop, "python-stop": props.canStop },
-        ]}
-        aria-disabled={ariaBool(!props.canStop && !props.canRun)}
-        aria-keyshortcuts={props.canStop ? shortcut("stop").keys : shortcut("run").keys}
-        title={
-          props.canStop
-            ? `${t("python.stopTitle")} (${shortcut("stop").spaced})`
-            : `${t("python.run", { file: props.file })} (${shortcut("run").spaced})`
-        }
-        onClick={() => (props.canStop ? props.onStop() : props.canRun && props.onRun())}
-      >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <Show when={props.canStop} fallback={<path d="M8 5v14l11-7z" />}>
-            <rect x="6" y="6" width="12" height="12" rx="2" />
-          </Show>
-        </svg>
-        <Show
-          when={props.canStop}
-          fallback={
-            <>
-              {run()[0]}
-              <span class="mono">{props.file}</span>
-              {run()[1]}
-            </>
-          }
-        >
-          {t("python.stop")}
-        </Show>
-      </button>
       <span
         class={["statuschip python-phase", `python-phase-${props.phase}`, CHIP[props.phase]]}
         data-phase={props.phase}

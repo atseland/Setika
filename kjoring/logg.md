@@ -171,3 +171,69 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Worktreen til `besvarelse` var allerede borte fra disk og fra `git worktree list`. Grenen `t3/answer-preview-editor` står igjen og er flettet.
 - Fra nå committer ikke PL på `main` mens stedfortrederen pusher. PL venter på kvittering for pushen før neste commit.
 - Deloppgavebaren `SubtaskBar` er levert av `deloppgave` B i aa29c77f, som én frittstående commit på 86b31e51. `sannsynlighet` henter den inn med cherry-pick. Når D343 flettes, er endringen den samme på begge sider.
+
+## 2026-12-18, deloppgave B levert (D343)
+- Grenen `t3/python-subtask-tabs-run-stop` er levert med 16eae5af. Astra går gjennom den i to deler, Rust og UI.
+- PL lar ⌘. bli stående som snarvei for Stopp. Den fantes fra før, og forslaget om at Stopp ikke skal ha snarvei, var agentens og ikke eierens. Å fjerne en snarvei som virker, gir ingenting. PL godtar også at tomme programmer ikke lagres (sporets forslag, ført i `docs/python.md`).
+- Sporet endret filer utenfor eierskapet: tre RPC-navn i `crates/setika-api/src/commands.rs`, `python_deleted` i `session.rs`, `ui/src/state/content.ts`, `tests/contract/*` og `ui/e2e-app/ui-review.mjs`. PL tar konfliktene med `flate` ved fletting.
+- Avvik mot utkastet: «Slett programmet» ligger i ⋯-menyen, slik D343 sier, mens bilde 3 i a8-python-deloppgaver viser det i bokstavlista. Meldingen med «Angre» er lys fordi den bruker den felles toast-komponenten.
+- TIL STEDFORTREDEREN: D343, skjermbilder i kjoring/skjermbilder/D343/ (på grenen `t3/python-subtask-tabs-run-stop`, worktree `~/.t3/worktrees/SkoleCAS/t3-fc7ab5fc-c48cca2a09740bdb`).
+- Disken har 35 GB ledig, under grensen på 40 GB. Ingen nye worktrees før noe er ryddet.
+- Triage av Astra-reviewen av D343 (`kjoring/review-deloppgave-b.md`). Alle funnene rettes:
+  - R1 = F1 i Rust og det andre funnet i UI: Angre nektes i den blandede T28-tilstanden. Det er et kanttilfelle, men eleven mister kode.
+  - R2: Angre mens et annet program kjører. Meldingen lukkes og ingenting gjenopprettes. Dette er vanlig bruk, og eleven mister kode.
+- Stedfortrederen godkjente D343 mot beslutningen og a8-utkastene (bilde 01–06). Godkjenningen gjelder baren, fanene, ▾ og bokstavlista; ▶/■ og hjelpeteksten; begge avvikene (Slett i ⋯ og den lyse meldingen); og PL-valgene om ⌘. og om at tomme programmer ikke lagres. Raden fjernes fra gjenstar når grenen er flettet.
+- Rettingsrunden for D343 er ferdig (dcd5a98d, 2936f812). R1 og R2 er rettet, med tester som feilet før rettingen. Kontrollen fra Astra (`kjoring/kontroll-deloppgave-b.md`) sier CLEAN: grenen er ikke verre enn `main` i vanlig bruk. Den fant ett kanttilfelle som er regresjon fra grenen: Angre kan gi en T28-blanding som ikke fantes, men overskriver ikke kode. Det er ført som E125 og ikke rettet, fordi kontrollen sa nei til regresjon i vanlig bruk.
+- D343 er flettet i `main`. Kontrakten er uendret. D343-raden og T28 er fjernet fra gjenstar.
+
+## 2026-12-18, push fdd9da6b og sporet data
+- Stedfortrederen pushet fdd9da6b (83dd67dc..fdd9da6b) og ga hashen eksplisitt. Webappen er rullet ut. Worktreen til `deloppgave` B er ryddet med `rydd-worktrees.sh --nå`, og det frigjorde 896 MB.
+- Disken hadde 39 GB ledig. PL slettet `target/debug/incremental` på `main` (3,1 GB), som bare er cache. Etterpå var det 42 GB ledig.
+- Sporet `data` er startet fra fdd9da6b. Det gjør D338 med T37 først og melder D338 for seg, deretter D339.
+- Disse sporene kjører nå: `flate`, `sannsynlighet` og `data`. `klikk` venter på at `flate` blir flettet.
+
+## 2026-12-18, sannsynlighet levert (D340, D346, bildeposten)
+- Grenen `t3/probability-hypothesis-images` er levert med ece91045. Astra går gjennom den i to deler, Rust og UI.
+- Sporet endret filer utenfor eierskapet for å fjerne den gamle posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts` og `ui-review.mjs`. PL tar konfliktene med `flate` ved fletting.
+- Utelatt med grunn: skjemafeltene i Hypotesetest har ikke symbol foran etiketten, og testgrafen mangler verditekst når det er mange søyler. PL sender dette til stedfortrederen sammen med skjermbildene.
+- TIL STEDFORTREDEREN: D340, skjermbilder i kjoring/skjermbilder/D340/. TIL STEDFORTREDEREN: D346, skjermbilder i kjoring/skjermbilder/D346/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-2e181d21-ff1091874b6d527a`.
+- Triage av Astra-reviewen av sannsynlighet (`kjoring/review-sannsynlighet.md`). Alle sju funnene rettes:
+  - R1: CAS-kommandoen gir 0 for en svært liten p-verdi. Det er et kanttilfelle, men et galt svar som ser riktig ut.
+  - R2: p-området mangler når observasjonen ligger utenfor utsnittet.
+  - R3 (F1): et gammelt resultat kan settes inn etter fanebytte.
+  - R4 (F2): en inversberegning kan endre en annen fane.
+  - R5 (F3): Angre forkaster nytt arbeid.
+  - R6 (F4): Tabell gir bilde av grafen. PL bestemmer at bildet skal vise visningen eleven har valgt, fordi D341 sier «bilde av grafikkfeltet».
+  - R7 (F5): normaltilnærmingen og advarselen mangler i bildet.
+- Stedfortrederen har godkjent D340 og D346 mot beslutningene og utkastene, med fire rettinger:
+  - S1: avrundede tall i boksen skal ha ≈ (σ og Var). Avviket «σ uten ≈» er avvist.
+  - S2: samme regel for verditekst over søylene i alle fordelinger.
+  - S3: etiketter med symbol og kort tekst i Hypotesetest, i rekkefølgen p₀, n, x, α.
+  - S4: hele testnavnet skal synes i velgeren.
+- Stedfortrederen godkjente også valget om at bildet alltid viser grafen. PL har derfor trukket R6 fra rettingsrunden. S1–S4 er lagt til i samme runde. Nye skjermbilder av 71 og 76 sendes til stedfortrederen etter rettingen.
+
+## 2026-12-18, flate levert (D344 utenom K1, S1, S2)
+- Grenen `t3/revise-toolbox-row-menus` er levert med 112016f7. Astra går gjennom den i to deler, Rust og UI.
+- Utelatt med grunn:
+  - x-aksen i Skjæring. Nullpunkter dekker den.
+  - `suggest.rs` og `Construction::duplicate`, som bare brukes av tester.
+  - Statusteksten for y-aksen i `Workspace.tsx`.
+  - Kommentaren i `App.tsx`.
+  - PL sammenholder dette med briefen etter reviewen.
+- Agentens forslag:
+  - Et punkt på et objekt får egen CAS-rad for alle verktøy (`own_row_part`).
+  - Kompakt vinkelmerke.
+  - Tettere avstander i verktøylinja.
+  - Regresjon står bare i 2D og cas.
+- Avvik: graf først og så et punkt utenfor grafen gir tangenten i klikket på grafen. Punkt først og så graf virker som før.
+- TIL STEDFORTREDEREN: D344, skjermbilder i kjoring/skjermbilder/D344/ (radmeny/, verktoylinje/), og S1/S2 i kjoring/skjermbilder/D345/ekte-minus-app.png og D344-K1/uttrykk-uten-navn-app.png. Alle ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-da375b17-d292ffa8a0a9aea2`.
+- Triage av Astra-reviewen av flate (`kjoring/review-flate.md`). Alle fire funnene rettes:
+  - R1: under Linje tok ettklikk fra Graf bort flyten «graf først, så punkt». Det er en regresjon i vanlig bruk. Ettklikk skal bare gjelde når verktøyet startes fra Graf. Dermed trekkes også avviket sporet meldte.
+  - R2 (F1): langt trykk kan også utløse klikket på øyet eller Slett.
+  - R3 (F2): kompakt form skal brukes under 1024 px også når full form får plass (D344). Rettingen er liten.
+  - R4 (F3): Regresjon mangler under «Sist brukt». Rettingen er liten.
+- Stedfortrederen har godkjent D344 utenom K1, sammen med S1 og S2. Godkjenningen gjelder verktøylinja ved 1280–800 px, menyene, radmenyen, «Flere» og alle sporets forslag og avvik. Det kommer tre rettinger:
+  - V1: overskriften «Linjer» i stedet for «Linjer og vektorer».
+  - V2: bryterteksten skal følge kjeglesnittet. Sirkel får «sentrum og radius», ellipse og hyperbel «sentrum og halvakser», og parabel «toppunkt» eller ingen bryter.
+  - V3: «Vis grafikken» ser aktiv ut ved 800 px uten grafikkfelt. Årsaken skal finnes.
+- PL har lagt V1–V3 til i rettingsrunden sammen med R1–R4. Bildene 40-800, 45, 50, 52 og 53 tas på nytt etter at `main` er flettet inn.

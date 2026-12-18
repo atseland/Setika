@@ -10,7 +10,6 @@ after(() => app?.stop());
 beforeEach(() => app.fresh());
 
 const page = () => app.page;
-const picker = () => page().locator(".python-subtask select");
 const chip = () => page().locator(".python-outdated");
 const stored = (letter) => app.rpc("python_code", { letter });
 
@@ -96,7 +95,7 @@ async function previewText() {
 }
 
 test("kjør, endre, kjør på nytt: utskriften hører til koden, også i PDF-en", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('først')");
   await runAndStore("a");
   assert.equal(await chip().count(), 0);
@@ -144,7 +143,7 @@ test("eksempelet kjørt uendret: utskriften lagres, uten varsel om at programmet
 });
 
 test("en feil som utskrift: feilmeldingen står i besvarelsen", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print(1/0)");
   await runAndStore("a");
   const text = await previewText();
@@ -152,11 +151,11 @@ test("en feil som utskrift: feilmeldingen står i besvarelsen", async () => {
 });
 
 test("hver deloppgave har sin egen kode, og de byttes uten å miste noe", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("x = 'A'");
-  await picker().selectOption("b");
+  await app.subtask("b");
   await app.setCode("x = 'B'");
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.until(
     async () => /x = 'A'/.test(await page().locator(".cm-content").innerText()),
     "a) tilbake",
@@ -167,7 +166,7 @@ test("hver deloppgave har sin egen kode, og de byttes uten å miste noe", async 
 });
 
 test("tømmer eleven koden, forsvinner programmet og utskriften", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('bort')");
   await runAndStore("a");
   await app.setCode("");
@@ -189,7 +188,7 @@ async function answerPanelPython(letter) {
 }
 
 test("besvarelsen viser koden og den kortede utskriften, og merker utdatert", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("for i in range(30):\n    print('linje', i)");
   await runAndStore("a");
   let text = await answerPanelPython("a");
@@ -212,7 +211,7 @@ const outputOf = async (letter) =>
 
 // E60: programmet har en id i økten som følger det til det nye navnet.
 test("nytt navn mens programmet venter på input(): utskriften lagres under det nye navnet, og panelet følger programmet", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   // Programmet skriver også en fil: den finnes bare i kjøreresultatet i panelet.
   await app.setCode(`${ASK}\nopen("svar.txt", "w").write(n)`);
   await app.until(async () => (await stored("a")).text !== "", "koden er lagret");
@@ -226,7 +225,10 @@ test("nytt navn mens programmet venter på input(): utskriften lagres under det 
   await app.rpc("answer_attachments", { python: true });
   assert.deepEqual(await outputOf("b"), ["n? 7", "fikk 7"]);
   assert.equal((await stored("a")).text, "");
-  await app.until(async () => (await picker().inputValue()) === "b", "panelet viser b");
+  await app.until(
+    async () => (await app.panel().getAttribute("data-subtask")) === "b",
+    "panelet viser b",
+  );
   await app.idle();
   assert.equal(
     await page()
@@ -242,7 +244,7 @@ test("nytt navn mens programmet venter på input(): utskriften lagres under det 
 });
 
 test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke utskriften til a)", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode(ASK);
   await app.until(async () => (await stored("a")).text !== "", "lagret");
   await app.run();
@@ -254,7 +256,7 @@ test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke 
   await app.rpc("answer_attachments", { python: true });
   assert.deepEqual(await outputOf("a"), ["n? 1", "fikk 1"]);
 
-  await picker().selectOption("b");
+  await app.subtask("b");
   await app.setCode(ASK);
   await app.until(async () => (await stored("b")).text !== "", "lagret");
   await app.run();
@@ -286,7 +288,7 @@ test("programmet uten deloppgave vises én gang i besvarelsen, også med CAS-rad
 });
 
 test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("x = 1");
   await app.until(async () => (await stored("a")).text === "x = 1", "x = 1 lagret");
   await page().route("**/rpc", async (route) => {
@@ -297,12 +299,17 @@ test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", 
   await page().locator(".cm-content").click();
   await page().keyboard.press("ControlOrMeta+End");
   await page().keyboard.type("#1");
-  await picker().selectOption("b");
+  // «+» og b), uten å vente på byttet.
+  await app.bar().getByRole("button", { name: "Ny deloppgave" }).click();
+  await app.pickLetter("b");
   // Byttet venter på lagringen; eleven skriver videre i a) mens det pågår.
   await page().locator(".cm-content").click();
   await page().keyboard.press("ControlOrMeta+End");
   await page().keyboard.type("2");
-  await app.until(async () => (await picker().inputValue()) === "b", "byttet til b");
+  await app.until(
+    async () => (await app.panel().getAttribute("data-subtask")) === "b",
+    "byttet til b",
+  );
   await app.until(
     async () => (await stored("a")).text === "x = 1#12",
     "alt som ble skrevet, er lagret",
@@ -320,7 +327,7 @@ const loaded = (images) =>
   images.evaluateAll((all) => all.map((img) => img.complete && img.naturalWidth > 0));
 
 test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsen og PDF-en", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode(FIGURES);
   await runAndStore("a");
   await app.rpc("answer_attachments", { python: true });
@@ -360,10 +367,10 @@ test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsen og PD
 });
 
 test("bildene hører til bokstaven kjøringen startet på, også etter bytte og lagring", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("import matplotlib.pyplot as plt\nplt.plot([1, 2])\nplt.show()");
   await runAndStore("a");
-  await picker().selectOption("b");
+  await app.subtask("b");
   await app.setCode("print('bare tekst i b')");
   await runAndStore("b");
   await app.rpc("answer_attachments", { python: true });
@@ -380,7 +387,7 @@ test("bildene hører til bokstaven kjøringen startet på, også etter bytte og 
 });
 
 test("en stoppet kjøring lagrer verken utskrift eller bilder", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('først')");
   await runAndStore("a");
   await app.setCode(
@@ -405,14 +412,14 @@ const tab = (name) =>
     .getByRole("tab", { name, exact: true });
 
 test("kjøringen lagres i oppgaven den startet i, også når eleven bytter oppgave mens turtle-bildet lages", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('to')");
   await runAndStore("a");
   await page().getByRole("button", { name: "Ny oppgave", exact: true }).click();
   await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
   await app.app("Python");
   await app.ready();
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('to')");
   await runAndStore("a");
   await app.rpc("answer_attachments", { python: true });
@@ -429,7 +436,7 @@ test("kjøringen lagres i oppgaven den startet i, også når eleven bytter oppga
       setTimeout(() => toBlob.apply(this, args), 1500);
     };
   });
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\nprint('en')");
   await app.run();
   await app.finished();
@@ -453,7 +460,7 @@ test("kjøringen lagres i oppgaven den startet i, også når eleven bytter oppga
 });
 
 test("en avvist kjøring merker forrige utdatert i besvarelsen også", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode(
     "import matplotlib.pyplot as plt\nn = int(input('n? '))\nfor i in range(n):\n    plt.figure()\n    plt.plot([1, i + 2])\n    plt.show()\nprint('ferdig', n)",
   );
@@ -484,7 +491,7 @@ test("en avvist kjøring merker forrige utdatert i besvarelsen også", async () 
 });
 
 test("et bilde som ikke lar seg dekode, stopper verken besvarelsen eller PDF-en", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("print('tekst')");
   await runAndStore("a");
   // Bare signatur og hode (gyldig for Rust, ikke for nettleseren), og en gyldig PNG etter.
@@ -537,7 +544,7 @@ const TURTLE_ASK =
   "import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\nn = input('n? ')\nprint('ferdig', n)";
 
 test("to kjøringer på rad: den eldste lagres ikke sist, selv om bildet hennes tar lengst tid", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode(TURTLE_ASK);
   await holdImages(1);
   for (const answer of ["1", "2"]) {
@@ -557,7 +564,7 @@ test("to kjøringer på rad: den eldste lagres ikke sist, selv om bildet hennes 
 });
 
 test("det eleven skriver mens et bytte venter på lagringen av en kjøring, går ikke tapt", async () => {
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.setCode("import turtle\nt = turtle.Turtle()\nt.speed(0)\nt.forward(50)\n");
   await page().getByRole("button", { name: "Ny oppgave", exact: true }).click();
   await app.until(async () => (await tab("Oppgave 2").getAttribute("aria-selected")) === "true");
@@ -566,7 +573,7 @@ test("det eleven skriver mens et bytte venter på lagringen av en kjøring, går
   await app.app("Python");
   await app.ready();
   await holdImages(1);
-  await picker().selectOption("a");
+  await app.subtask("a");
   await app.run();
   await app.finished();
   await tab("Oppgave 2").click();
@@ -579,4 +586,175 @@ test("det eleven skriver mens et bytte venter på lagringen av en kjøring, går
   await tab("Oppgave 1").click();
   await app.until(async () => (await tab("Oppgave 1").getAttribute("aria-selected")) === "true");
   assert.match((await stored("a")).text, /#skrevet$/);
+});
+
+// -- Baren over flaten (D343) --------------------------------------------------------------------
+
+const bar = () => app.bar();
+const tabLetters = async () =>
+  bar()
+    .locator('[role="tab"]')
+    .evaluateAll((tabs) => tabs.map((tab) => tab.dataset.letter));
+const letterItem = (letter) => page().locator(`.bokstavliste .menyvalg[data-letter="${letter}"]`);
+const editorText = () => page().locator(".cm-content").innerText();
+
+test("baren: «Gjør til deloppgave» flytter koden til d), så faner, «+» og bytte", async () => {
+  // Det første programmet har ingen bokstav: bare knappen, ingen faner og ingen «+».
+  await bar().getByRole("button", { name: "Gjør til deloppgave" }).waitFor();
+  assert.equal(await bar().getByRole("button", { name: "Ny deloppgave" }).count(), 0);
+  await app.setCode("print('min kode')");
+  await app.until(async () => (await stored(null)).text !== "", "koden er lagret");
+  await bar().getByRole("button", { name: "Gjør til deloppgave" }).click();
+  // d) kan velges selv om d) ikke finnes i CAS.
+  await letterItem("d").click();
+  await app.panel().and(page().locator('[data-subtask="d"]')).waitFor();
+  assert.equal((await stored("d")).text, "print('min kode')");
+  assert.equal((await stored(null)).text, "");
+  assert.match(await editorText(), /min kode/);
+  // Ett program: én fane med ▾, «Deloppgaver:» og «+».
+  assert.deepEqual(await tabLetters(), ["d"]);
+  await bar().getByText("Deloppgaver:").waitFor();
+  assert.equal(await app.tab("d").getAttribute("aria-haspopup"), "menu");
+
+  // «+» krever bokstav først; d) er grå.
+  await bar().getByRole("button", { name: "Ny deloppgave" }).click();
+  assert.equal(await letterItem("d").getAttribute("aria-disabled"), "true");
+  assert.equal(
+    await page().locator(".bokstavliste .menyvalg.er-aktiv").getAttribute("data-letter"),
+    "e",
+  );
+  await letterItem("b").click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  assert.equal((await editorText()).trim(), "");
+  await app.setCode("print('b')");
+  await app.until(async () => (await stored("b")).text === "print('b')", "b lagret");
+  await app.subtask("f");
+  await app.setCode("print('f')");
+  await app.until(async () => (await stored("f")).text === "print('f')", "f lagret");
+  assert.deepEqual(await tabLetters(), ["b", "d", "f"]);
+
+  // Klikk på en annen fane bytter program; bare den valgte har ▾.
+  await app.tab("d").click();
+  await app.panel().and(page().locator('[data-subtask="d"]')).waitFor();
+  assert.match(await editorText(), /min kode/);
+  assert.equal(await app.tab("b").getAttribute("aria-haspopup"), null);
+  assert.equal(await app.tab("d").getAttribute("aria-selected"), "true");
+});
+
+test("baren: ▾ på den valgte fanen bytter bokstav; «Ingen deloppgave» bare for det eneste programmet", async () => {
+  await app.setCode("print('x')");
+  await app.until(async () => (await stored(null)).text !== "", "koden er lagret");
+  await bar().getByRole("button", { name: "Gjør til deloppgave" }).click();
+  await letterItem("a").click();
+  await app.tab("a").waitFor();
+  // Det eneste programmet: lista har «Ingen deloppgave», og a) er valgt.
+  await app.tab("a").click();
+  assert.equal(await letterItem("a").getAttribute("aria-checked"), "true");
+  await page().locator(".bokstavliste").getByText("Ingen deloppgave").waitFor();
+  assert.equal(await page().locator(".bokstavliste").getByText("Slett").count(), 0);
+  await letterItem("c").click();
+  await app.panel().and(page().locator('[data-subtask="c"]')).waitFor();
+  assert.equal((await stored("c")).text, "print('x')");
+  assert.equal((await stored("a")).text, "");
+  // Med to programmer har lista ingen «Ingen deloppgave», og den andre bokstaven er grå.
+  await app.subtask("e");
+  await app.setCode("print('e')");
+  await app.until(async () => (await stored("e")).text !== "", "e lagret");
+  await app.tab("e").click();
+  assert.equal(await page().locator(".bokstavliste").getByText("Ingen deloppgave").count(), 0);
+  assert.equal(await letterItem("c").getAttribute("aria-disabled"), "true");
+  await page().keyboard.press("Escape");
+  // Tilbake til ett program og «Ingen deloppgave»: knappen kommer igjen.
+  await app.tab("c").click();
+  await app.panel().and(page().locator('[data-subtask="c"]')).waitFor();
+  await page().locator(".python-menu .ikonknapp").click();
+  await page().getByRole("menuitem", { name: "Slett programmet" }).click();
+  await app.panel().and(page().locator('[data-subtask="e"]')).waitFor();
+  await app.tab("e").click();
+  await page().locator(".bokstavliste").getByText("Ingen deloppgave").click();
+  await bar().getByRole("button", { name: "Gjør til deloppgave" }).waitFor();
+  assert.equal((await stored(null)).text, "print('e')");
+});
+
+test("«Slett programmet» nederst i ⋯-menyen, med «Angre» i meldingen", async () => {
+  await app.subtask("b");
+  await app.setCode("print('b')");
+  await runAndStore("b");
+  await app.subtask("d");
+  await app.setCode("x = 1\nprint('d')");
+  await app.until(async () => (await stored("d")).text !== "", "d lagret");
+  await app.tab("b").click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  // Statuslinja viser markøren i b), ikke den i d) (linje 2).
+  assert.match(await page().locator(".python-position").innerText(), /Linje 1,/);
+  await page().locator(".python-menu .ikonknapp").click();
+  const items = page().locator(".python-menu-panel .menyvalg");
+  assert.equal(await items.last().innerText(), "Slett programmet");
+  await items.last().click();
+  const toast = page().locator(".toast").filter({ hasText: "Programmet i b) er slettet." });
+  await toast.waitFor();
+  await app.panel().and(page().locator('[data-subtask="d"]')).waitFor();
+  assert.deepEqual(await tabLetters(), ["d"]);
+  assert.equal((await stored("b")).text, "");
+  await toast.getByRole("button", { name: "Angre" }).click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  assert.deepEqual(await tabLetters(), ["b", "d"]);
+  assert.equal((await stored("b")).text, "print('b')");
+  assert.equal((await stored("b")).ran, true);
+  assert.match(await editorText(), /print\('b'\)/);
+});
+
+// Angre mens et annet program venter på input(): programmet kommer tilbake, og kjøringen går videre.
+test("«Angre» mens et annet program kjører, gir programmet tilbake", async () => {
+  await app.subtask("b");
+  await app.setCode("print('b')");
+  await app.until(async () => (await stored("b")).text === "print('b')", "b lagret");
+  await app.subtask("d");
+  await app.setCode(ASK);
+  await app.until(async () => (await stored("d")).text === ASK, "d lagret");
+  await app.tab("b").click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  await page().locator(".python-menu .ikonknapp").click();
+  await page().locator(".python-menu-panel .menyvalg").last().click();
+  const toast = page().locator(".toast").filter({ hasText: "Programmet i b) er slettet." });
+  await toast.waitFor();
+  await app.panel().and(page().locator('[data-subtask="d"]')).waitFor();
+  await app.run();
+  await app.answerField().waitFor({ timeout: 120_000 });
+  await toast.getByRole("button", { name: "Angre" }).click();
+  await app.until(async () => (await stored("b")).text === "print('b')", "b tilbake");
+  await app.until(async () => (await tabLetters()).join() === "b,d", "fanen b) tilbake");
+  // Panelet blir stående på kjøringen i d).
+  assert.equal(await app.panel().getAttribute("data-subtask"), "d");
+  await app.answerField().fill("7");
+  await app.answerField().press("Enter");
+  await app.finished();
+  await app.until(async () => (await stored("d")).ran, "kjøringen i d) lagret");
+});
+
+// T28: koden uten deloppgave står ved siden av andre programmer (fra før): advarsel før flytting.
+test("koden uten deloppgave ved siden av andre programmer: advarsel før den flyttes", async () => {
+  await app.rpc("python_set_code", { letter: "b", text: "print('b')" });
+  await app.rpc("python_set_code", { letter: null, text: "print('løs')" });
+  // Panelet bygges opp på nytt og viser programmet uten deloppgave først, med egen fane.
+  await page().reload();
+  await app.idle();
+  await app.app("Python");
+  await app.ready();
+  assert.deepEqual(await tabLetters(), ["", "b"]);
+  assert.match(await editorText(), /løs/);
+  await app.tab("").click();
+  await letterItem("a").click();
+  const dialog = page().locator("dialog").filter({ hasText: "Flytte koden til a)?" });
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /Deloppgave b\) har alt Python-kode/);
+  await dialog.getByRole("button", { name: "Avbryt" }).click();
+  assert.equal((await stored(null)).text, "print('løs')");
+  await app.tab("").click();
+  await letterItem("a").click();
+  await dialog.getByRole("button", { name: "Flytt" }).click();
+  await app.panel().and(page().locator('[data-subtask="a"]')).waitFor();
+  assert.deepEqual(await tabLetters(), ["a", "b"]);
+  assert.equal((await stored("a")).text, "print('løs')");
+  assert.equal((await stored(null)).text, "");
 });

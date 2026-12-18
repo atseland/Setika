@@ -391,11 +391,11 @@ export default function PythonEditor(props: {
     });
 
   // Innstillingene leses som et øyeblikksbilde, som i `settings`: kalles fra effekten som bytter dokument.
-  function createState(doc: string, key: string, python: boolean, label: string) {
-    return untrack(() => createStateNow(doc, key, python, label));
+  function createState(doc: string, python: boolean, label: string) {
+    return untrack(() => createStateNow(doc, python, label));
   }
 
-  function createStateNow(doc: string, key: string, python: boolean, label: string) {
+  function createStateNow(doc: string, python: boolean, label: string) {
     return EditorState.create({
       doc,
       extensions: [
@@ -445,7 +445,8 @@ export default function PythonEditor(props: {
         ]),
         // oxlint-disable-next-line solid/reactivity -- kalles av CodeMirror ved hver endring, som en hendelse
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) props.onChange(key, update.state.doc.toString());
+          // Bare tilstanden som vises, er i visningen; `shown` følger også et nytt navn (rename).
+          if (update.docChanged) props.onChange(shown, update.state.doc.toString());
           if (update.selectionSet || update.docChanged) {
             const head = update.state.selection.main.head;
             const line = update.state.doc.lineAt(head);
@@ -468,7 +469,7 @@ export default function PythonEditor(props: {
     const editor = new EditorView({
       parent: host,
       // oxlint-disable-next-line solid/reactivity -- redigereren lages én gang; oppryddingen skal ødelegge akkurat den
-      state: createState(doc.text, doc.key, doc.python, doc.label),
+      state: createState(doc.text, doc.python, doc.label),
     });
     view = editor;
 
@@ -558,8 +559,12 @@ export default function PythonEditor(props: {
       if (!doc || !view || doc.key === shown) return;
       states.set(shown, view.state);
       shown = doc.key;
-      view.setState(states.get(doc.key) ?? createState(doc.text, doc.key, doc.python, doc.label));
+      view.setState(states.get(doc.key) ?? createState(doc.text, doc.python, doc.label));
       states.delete(doc.key);
+      // Statuslinja viser markøren i programmet som vises nå (setState gir ingen oppdatering).
+      const head = view.state.selection.main.head;
+      const at = view.state.doc.lineAt(head);
+      props.onPosition(at.number, head - at.from + 1);
       // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
       view.dispatch({ effects: settings(doc.python, doc.label) });
       view.dispatch({

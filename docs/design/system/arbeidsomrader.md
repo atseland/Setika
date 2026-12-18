@@ -65,14 +65,15 @@ Fanen «2D» viser CAS-panelet til venstre og grafikken til høyre. Alt eleven l
 
 ## Python
 
-Hver oppgave har ett Python-program. Det finnes ingen filfaner.
+Hver oppgave har ett Python-program uten deloppgave, eller ett per deloppgave (D343). Det finnes ingen filfaner.
 
+- **Deloppgavebaren** (Deloppgavebar) over hele flaten, både kode og resultat: «Gjør til deloppgave» før det første programmet har bokstav, så «Deloppgaver:» med én fane per program og «+».
 - **Editor**, **delelinje (12 px)** og **Resultat**. Fordelingen er 50/50 som standard og kan justeres fra 25 til 75 %. Valget huskes, og dobbeltklikk gir resultatet hele bredden. I «Valg for Python» kan plasseringen settes til Automatisk, Side ved side eller Over hverandre.
-- **Editorhodet** viser programnavnet, knappen «Valg for Python» og ⋯-menyen (åpne et program, eksporter som .py, kopier resultatet som bilde). Ingen kjørknapp.
+- **Editorhodet** har først ▶ Kjør og ■ Stopp (kvadratiske ikonknapper), så knappen «Valg for Python» og ⋯-menyen (åpne et program, eksporter som .py, kopier resultatet som bilde, «Slett programmet» nederst).
 - **Editoren** er CodeMirror med linjenummer og innrykksguider. Bunnlinjen (`.kodefot`) viser «Esc og så Tab går ut av editoren» (bare når editoren har fokus) og «Linje *n*, kolonne *m*» til høyre.
-- **Resultathodet** har fra venstre: «▶ Kjør main.py» (`primar`, blir Stopp under kjøring), statuschip og «Tøm». Ordet «Resultat» er bare synlig for skjermleser.
+- **Resultathodet** har statuschip og «Tøm». Ordet «Resultat» er bare synlig for skjermleser.
 - **Resultatet** viser utskrift i `mono`, figurkort, feilkort, og input med appens vanlige inntastingsfelt og ↑-knapp.
-- **Tom tilstand** (`Tomtilstand`): et grått terminalikon, «Resultatet kommer her» og hvordan du kjører.
+- **Tom tilstand** (`Tomtilstand`): et grått terminalikon, «Resultatet kommer her» og «Trykk ▶ eller ⌘↩ for å kjøre programmet».
 
 ## Sannsynlighet
 
