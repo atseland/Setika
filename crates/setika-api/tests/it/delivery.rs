@@ -856,7 +856,8 @@ const PNG2: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAA";
 #[test]
 fn d341_an_image_without_a_letter_stands_once() {
     let mut host = Host::new(None);
-    for text in ["a)", "x + 1"] {
+    // Delen uten bokstav har en rad, så den står med i besvarelsen.
+    for text in ["x + 1", "a)", "x + 2"] {
         put(&mut host.session, text);
     }
     rpc(&mut host, "answer_add_image", json!({ "letter": null, "base64": PNG }));
