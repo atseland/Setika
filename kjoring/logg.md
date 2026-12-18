@@ -211,3 +211,19 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - S3: etiketter med symbol og kort tekst i Hypotesetest, i rekkefølgen p₀, n, x, α.
   - S4: hele testnavnet skal synes i velgeren.
 - Stedfortrederen godkjente også valget om at bildet alltid viser grafen. PL har derfor trukket R6 fra rettingsrunden. S1–S4 er lagt til i samme runde. Nye skjermbilder av 71 og 76 sendes til stedfortrederen etter rettingen.
+
+## 2026-12-18, flate levert (D344 utenom K1, S1, S2)
+- Grenen `t3/revise-toolbox-row-menus` er levert med 112016f7. Astra går gjennom den i to deler, Rust og UI.
+- Utelatt med grunn:
+  - x-aksen i Skjæring. Nullpunkter dekker den.
+  - `suggest.rs` og `Construction::duplicate`, som bare brukes av tester.
+  - Statusteksten for y-aksen i `Workspace.tsx`.
+  - Kommentaren i `App.tsx`.
+  - PL sammenholder dette med briefen etter reviewen.
+- Agentens forslag:
+  - Et punkt på et objekt får egen CAS-rad for alle verktøy (`own_row_part`).
+  - Kompakt vinkelmerke.
+  - Tettere avstander i verktøylinja.
+  - Regresjon står bare i 2D og cas.
+- Avvik: graf først og så et punkt utenfor grafen gir tangenten i klikket på grafen. Punkt først og så graf virker som før.
+- TIL STEDFORTREDEREN: D344, skjermbilder i kjoring/skjermbilder/D344/ (radmeny/, verktoylinje/), og S1/S2 i kjoring/skjermbilder/D345/ekte-minus-app.png og D344-K1/uttrykk-uten-navn-app.png. Alle ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-da375b17-d292ffa8a0a9aea2`.
