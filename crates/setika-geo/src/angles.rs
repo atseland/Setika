@@ -194,6 +194,24 @@ pub fn degree_form(expr: &Expr) -> Expr {
     }
 }
 
+/// Som [`degree_form`], men uten forenkling: en definisjon som vises slik den er skrevet
+/// (D345 H1), får `atan(x)` og `sin(x)` tilbake uten at `x/x` blir 1.
+pub fn written_degree_form(expr: &Expr) -> Expr {
+    if let Some(inverse) = written_inverse(expr) {
+        return inverse.map_children(written_degree_form);
+    }
+    match expr {
+        Expr::Call { name, args } if takes_angle(name) && args.len() == 1 => {
+            let angle = match &args[0] {
+                Expr::Unary { op: UnaryOp::Degree, expr } => written_degree_form(expr),
+                other => in_degrees(other),
+            };
+            Expr::call(name.clone(), vec![angle])
+        }
+        other => other.map_children(written_degree_form),
+    }
+}
+
 /// En vinkelfunksjon med ukjente i argumentet (`sin(x)`, `asin(x/2)`).
 fn free_angle_call(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args }

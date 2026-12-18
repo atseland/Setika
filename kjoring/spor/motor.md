@@ -56,6 +56,15 @@ T35-hash: a4055360
 - Sluttserie etter `git merge main`: nextest 2812/2812, clippy, doc-tester, 13 berørte e2e 151/151,
   `e2e:app` 50/50.
 
+- Kontrollfunn fra Astra, begge bekreftet og rettet i `run.rs`:
+  - K1: kjente verdier settes inn i den skrevne formen før kravkontrollen, så `(x-a)/(x-a)` med `a := 2`
+    (og med en glider) ikke er definert i 2.
+  - K2: i gradmodus vises `angles::written_degree_form` (ny, uten forenkling), så `atan(x) + x/x` vises
+    som skrevet, uten `180/π`, og `sin(x)` i stedet for `sin(x°)`.
+  - Tester: `written_definition::a_known_value_in_a_requirement_is_inserted_first`,
+    `an_inverse_function_in_degrees_is_shown_as_written` og gradvisningen i
+    `a_definition_kept_as_written_keeps_its_angles`. setika-api og setika-geo 1986/1986, clippy grønn.
+
 ## Pågår
 - Ingenting.
 

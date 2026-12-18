@@ -119,10 +119,34 @@ fn a_definition_kept_as_written_keeps_its_angles() {
                 "f(0)",
             ],
         );
+        // Visningen er gradformen i gradmodus (K2).
+        assert_eq!(got[0].1, "f(x) = sin(x) + x/x", "{unit:?}: {got:?}");
         assert_eq!(got[1].1, "2", "{unit:?}: {got:?}");
         assert_eq!(got[3].1, "3", "{unit:?}: {got:?}");
         assert_eq!(got[4].1, "ERR cas.undefinedAt", "{unit:?}: {got:?}");
     }
+}
+
+/// K2: `atan` i gradmodus vises som skrevet, uten motorens faktor `180/π`, og regner i grader.
+#[test]
+fn an_inverse_function_in_degrees_is_shown_as_written() {
+    let got = rows_in(setika_doc::AngleUnit::Degrees, &["f(x) := atan(x) + x/x", "f(1)"]);
+    assert_eq!(got[0].1, "f(x) = atan(x) + x/x", "{got:?}");
+    assert_eq!(got[1].1, "46", "{got:?}");
+}
+
+/// K1: en kjent verdi i et krav settes inn før kravet sjekkes, så visningen og regningen er
+/// enige: `f(x) := (x - a)/(x - a)` med `a := 2` er ikke definert i 2. Også med en glider.
+#[test]
+fn a_known_value_in_a_requirement_is_inserted_first() {
+    let got =
+        rows(&["a := 2", "f(x) := (x-a)/(x-a)", "f(2)", "g(x) := (x^2-a^2)/(x-a)", "g(a)", "g(3)"]);
+    assert_eq!(got[1].1, "f(x) = (x - 2)/(x - 2)", "{got:?}");
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[4].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[5].1, "5", "{got:?}");
+    let got = rows(&["a = 2", "g(x) := (x^2-a^2)/(x-a)", "g(a)"]);
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
 }
 
 /// B2: betingelser som er en del av svaret, blir; forkortingen gir ingen falsk løsning.

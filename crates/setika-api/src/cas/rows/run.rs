@@ -326,8 +326,44 @@ fn run_rounded(
                     setika_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
-            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
-            let lost: Vec<Expr> = lost_domain(&inserted, &result)
+            // Definisjonen slik den er skrevet, med kjente verdier satt inn: `(a x + 3)/3` med
+            // `a := 3` er `(3x + 3)/3`. Kravene sjekkes på den, så `(x - a)/(x - a)` med `a := 2`
+            // ikke er definert i 2, slik den vises (K1). `written` er motorens form (radianer) og
+            // regnes videre med; `displayed` er gradformen i gradmodus (K2).
+            let bound: &[String] = match &inserted {
+                Expr::Assign { params: Some(p), .. } => p,
+                _ => &[],
+            };
+            let known = |e: &Expr| match e {
+                Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
+                    Definition { params: None, sequence: None, pieces } if pieces.len() == 1 => {
+                        Some(pieces[0].value.clone())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            let with_values = |e: &Expr| match e {
+                Expr::Assign { name, params, pieces } => Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: pieces
+                        .iter()
+                        .map(|w| Piece {
+                            value: rewrite(&w.value, &known),
+                            condition: w.condition.as_ref().map(|c| rewrite(c, &known)),
+                        })
+                        .collect(),
+                },
+                other => other.clone(),
+            };
+            let written = with_values(&inserted);
+            let displayed = match c.degrees() {
+                true => with_values(&angles::written_degree_form(&inserted)),
+                false => written.clone(),
+            };
+            // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
+            let lost: Vec<Expr> = lost_domain(&written, &result)
                 .into_iter()
                 .filter(|l| {
                     l.free_symbols()
@@ -355,32 +391,18 @@ fn run_rounded(
                     .is_none_or(|d| setika_expr::to_text(&d) != "0")
             };
             if let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
-                (&inserted, &read)
+                (&written, &read)
+                && let Expr::Assign { pieces: displayed, .. } = &displayed
                 && params.is_some()
                 && written.len() == pieces.len()
+                && displayed.len() == pieces.len()
                 && (!lost.is_empty() || written.iter().zip(pieces).any(|(w, r)| cancelled(w, r)))
             {
-                // Kjente verdier står som tall: `(a x + 3)/3` med `a := 3` viser `(3x + 3)/3`.
-                let bound = params.iter().flatten().collect::<Vec<_>>();
-                let known = |e: &Expr| match e {
-                    Expr::Symbol(n) if !bound.contains(&n) => match definitions.get(n)? {
-                        Definition { params: None, sequence: None, pieces }
-                            if pieces.len() == 1 =>
-                        {
-                            Some(pieces[0].value.clone())
-                        }
-                        _ => None,
-                    },
-                    _ => None,
+                read = Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: displayed.clone(),
                 };
-                let pieces = written
-                    .iter()
-                    .map(|w| Piece {
-                        value: rewrite(&w.value, &known),
-                        condition: w.condition.clone(),
-                    })
-                    .collect();
-                read = Expr::Assign { name: name.clone(), params: params.clone(), pieces };
             }
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
@@ -424,7 +446,7 @@ fn run_rounded(
             // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket
             // slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1). Merknaden om kravet
             // er fjernet (D345 B1).
-            let passed = match (&inserted, passed) {
+            let passed = match (&written, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
                 {
