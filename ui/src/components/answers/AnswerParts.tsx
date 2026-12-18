@@ -35,6 +35,8 @@ export function RowView(props: {
   row: CasRow;
   surface: SurfaceKind;
   off?: boolean;
+  /** Svaret kan settes inn i tekstsvaret som er i bruk (klikk på svar, D342). */
+  pick?: boolean;
   children?: JSX.Element;
 }) {
   const row = () => props.row;
@@ -63,8 +65,8 @@ export function RowView(props: {
         </Show>
         <Show when={!failed() && row().result.length > 0}>
           <span class="d-out">
-            <span class="d-result">
-              <ResultLines lines={rowLines(row())} wrap />
+            <span class="d-result" data-answer={props.pick ? "" : undefined}>
+              <ResultLines lines={rowLines(row())} wrap pick={props.pick} />
             </span>
           </span>
         </Show>

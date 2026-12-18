@@ -5,7 +5,8 @@
 // (inntastingen nederst), CasComposerHelpers (hjelpeknappene og «Flere» ved inntastingen), CasTools
 // (verktøyenes virkning på loggen) og CasRowExtras (radfunksjonene og radmenyen). Her settes de
 // sammen, med menyene og dialogen til slutt.
-import { Show } from "solid-js";
+import { onSettled, Show } from "solid-js";
+import { registerCasTarget } from "../../cas/answerPick";
 import { t } from "../../i18n";
 import "../../styles/cas.css";
 import ContextMenu from "../common/ContextMenu";
@@ -18,9 +19,17 @@ import { useCasTools } from "./CasTools";
 export default function CasPanel() {
   const ctx = createCasController();
   useCasTools(ctx);
+  let panel!: HTMLDivElement;
+  onSettled(() => registerCasTarget(panel, ctx.insertAnswer));
 
   return (
-    <div class="panel-body cas-panel">
+    <div
+      class="panel-body cas-panel"
+      // Klikk på svar (D342): svarene her settes inn i CAS-feltet; Alt+↑ henter fra radene her.
+      data-answer-scope
+      data-answers-cas
+      ref={panel}
+    >
       <CasLog ctx={ctx} />
       <CasComposer ctx={ctx} />
       <Show when={ctx.more()}>

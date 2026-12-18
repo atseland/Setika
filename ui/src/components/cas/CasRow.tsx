@@ -123,7 +123,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         event.stopPropagation();
         return;
       }
-      if ((event.target as Element).closest(".svar")) setActive(row);
+      // Klikk på et svar setter inn verdien (D342) og lar feltet eleven skrev i, være valgt.
+      const target = event.target as Element;
+      if (target.closest(".svar") && !target.closest("[data-pickable]")) setActive(row);
     }
     if (event.ctrlKey || event.metaKey) {
       if (object()) event.preventDefault();
@@ -335,13 +337,13 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
         </Show>
         <Show when={!changed(row) && !subtask()}>
           <Show when={!slot().figure || slot().result.length > 0}>
-            <div class="svar">
+            <div class="svar" data-answer>
               <Show when={slot().result.length > 0}>
                 <Clip>
                   <output class="mat">
                     <Show
                       when={linearCas()}
-                      fallback={<ResultLines lines={rowLines(slot())} wrap bare />}
+                      fallback={<ResultLines lines={rowLines(slot())} wrap bare pick />}
                     >
                       <span class="kode" style={{ "white-space": "pre-wrap" }}>
                         {linearAnswer(slot(), true)}

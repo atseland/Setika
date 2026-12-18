@@ -314,7 +314,8 @@ function SectionView(props: {
   const source = () => props.task.source;
   const active = () => taskList().active === source();
   return (
-    <div class="answer-section" data-letter={letter() ?? ""}>
+    // Alt+↑ i tekstsvaret henter fra radene i samme deloppgave (klikk på svar, D342).
+    <div class="answer-section" data-letter={letter() ?? ""} data-answer-scope>
       <Show when={letter()}>
         {(shown) => (
           <h3 class="d-letter">
@@ -367,7 +368,7 @@ function ToggleRow(props: { source: number; row: AnswerRow }) {
     t(props.row.included ? "answers.exclude" : "answers.include", { row: row().row });
   let button!: HTMLButtonElement;
   return (
-    <RowView row={row()} surface={props.row.surface} off={!props.row.included}>
+    <RowView row={row()} surface={props.row.surface} off={!props.row.included} pick>
       <button
         ref={button}
         type="button"

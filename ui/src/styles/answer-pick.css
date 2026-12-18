@@ -1,0 +1,24 @@
+/* Klikk på svar (D342): en linje som kan settes inn, og flatene i den. Rammen rundt en flate
+   vises bare under pekeren; tastaturet markerer linjen eller flaten med `svar-markert`. */
+.result-line[data-pickable] {
+  cursor: pointer;
+}
+
+.result-line[data-pickable] .svar-flate {
+  border-radius: 3px;
+  outline: 1px solid transparent;
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .result-line[data-pickable] .svar-flate:hover {
+    outline-color: var(--fokus);
+  }
+}
+
+.result-line.svar-markert,
+.result-line .svar-flate.svar-markert {
+  border-radius: 3px;
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
+}

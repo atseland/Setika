@@ -21,6 +21,7 @@ import { ariaBool } from "../../shared/aria";
 import { pressed, shortcut } from "../../shared/shortcuts";
 import { t } from "../../i18n";
 import Formula from "../common/Formula";
+import { registerTextAnswerTarget } from "../../cas/answerPick";
 import "../../styles/text-answer.css";
 
 /** Knappene i formelmodus: LaTeX-en som settes inn, og navnet skjermleseren leser. */
@@ -47,6 +48,11 @@ type Mode = "done" | "text" | "math";
 
 /** Feltet som er i bruk, for klikk på svar (D342). */
 let current: { insert: (latex: string) => void } | undefined;
+// Målet fanges ved trykket på svaret, før tekstsvaret mister fokus.
+registerTextAnswerTarget(() => {
+  const api = current;
+  return api && ((value) => api.insert(value.latex));
+});
 
 /**
  * Sett inn en ferdig formel der markøren står i tekstsvaret som er i bruk (klikk på svar, D342).
@@ -432,6 +438,12 @@ export default function TextAnswer(props: {
         editing.field.insert(latex, { format: "latex", selectionMode: "after" });
         editing.field.focus();
         return;
+      }
+      // Etter et klikk på et svar har feltet mistet fokus: markøren settes tilbake der den sto.
+      if (!box.contains(document.activeElement)) {
+        const at = lastRange?.cloneRange();
+        edit.focus();
+        if (at && edit.contains(at.startContainer)) placeCaret(at);
       }
       const span = newFormula(latex);
       const range = document.createRange();

@@ -3,7 +3,9 @@
 import { For, Show } from "solid-js";
 import type { ResultLine, ResultSign } from "../../backend/api";
 import { t, type Key } from "../../i18n";
-import Formula from "../common/Formula";
+import Formula, { hole } from "../common/Formula";
+import { clickAnswer, pickable, pressAnswer, registerLine } from "../../cas/answerPick";
+import "../../styles/answer-pick.css";
 
 export const SIGNS: Record<ResultSign, { latex: string; lead: Key }> = {
   equals: { latex: "=", lead: "a11y.equals" },
@@ -28,13 +30,22 @@ export function ResultFormula(props: {
   wrap?: boolean;
   /** Uten ≈ og ✓ foran svaret; skjermleseren får dem fortsatt lest. */
   bare?: boolean;
+  /** Flatene fra motoren vises (klikk på svar, D342). */
+  parts?: boolean;
 }) {
   const sign = () => SIGNS[props.line.sign];
   const shown = () =>
     props.bare && SHOWN_BY_BUTTON.includes(props.line.sign) ? "" : `${sign().latex} `;
+  // Med flater står hver flate som en plassholder Formula fyller med sitt eget `<mrow>`.
+  const parts = () => (props.parts && props.line.parts?.length ? props.line.parts : undefined);
+  const value = () =>
+    parts()
+      ?.map((p, i) => (p.pick ? hole(i) : p.latex))
+      .join("") ?? props.line.value.latex;
   return (
     <Formula
-      latex={`${props.space ?? ""}${shown()}${props.line.value.latex}`}
+      latex={`${props.space ?? ""}${shown()}${value()}`}
+      holes={parts()?.map((p) => p.latex)}
       text={props.line.value.text}
       lead={sign().lead}
       approximate={props.line.sign === "approx"}
@@ -49,13 +60,31 @@ export default function ResultLines(props: {
   wrap?: boolean;
   /** CAS-raden: ≈ og ✓ står på knappen, ikke foran svaret (`bareAnswer`). */
   bare?: boolean;
+  /**
+   * Klikk på svar (D342): en flate setter inn verdien, et klikk ellers på linjen hele svaret.
+   * Bare i CAS-loggen og besvarelsen, ikke i kalkulatoren.
+   */
+  pick?: boolean;
 }) {
   const bare = () => !!props.bare && bareAnswer(props.lines);
   return (
     <For keyed={false} each={props.lines}>
       {(line) => (
-        <div class="result-line" data-sign={line().sign}>
-          <ResultFormula line={line()} space={props.space} wrap={props.wrap} bare={bare()} />
+        <div
+          class="result-line"
+          data-sign={line().sign}
+          data-pickable={props.pick && pickable(line()) ? "" : undefined}
+          ref={(el) => registerLine(el, line)}
+          onPointerDown={(e) => props.pick && pickable(line()) && pressAnswer(e.currentTarget)}
+          onClick={(e) => props.pick && clickAnswer(e, line())}
+        >
+          <ResultFormula
+            line={line()}
+            space={props.space}
+            wrap={props.wrap}
+            bare={bare()}
+            parts={props.pick}
+          />
           {/* Betingelsen som gjelder alle løsningene: under svaret, og leses etter det. */}
           <Show when={line().condition}>
             {(condition) => (
