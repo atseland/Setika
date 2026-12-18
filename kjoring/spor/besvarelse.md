@@ -49,9 +49,12 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
 - 786e8144 `git merge main` (konflikter i `it/python_subtasks.rs` og `ui-review.mjs`); format fortsatt 3.14.
   Etterpå: e2e for autoforslag rettet (D344 K1 på main ga ikke lenger `x + 1` navnet f).
 - Etter fletting: nextest setika-api+setika-doc 1558/1558, doc-tester, contract 10/10 (uendret
-  generert), clippy, build, unit 164/164, e2e:files (38 filer fra `affected`) 449 med autoforslag
-  rettet, smoke 11/11, smoke:web 11/11, e2e:web 77/78 (web-lagring «tilbyr ikke en fane uten ulagrede
-  endringer» ustabil under last, 27/27 alene), e2e:app 51/51.
+  generert), clippy, build, unit 164/164, e2e:files (38 filer fra `affected`) 444 ok, 4 hoppet over, 1 feil
+  (autoforslag, rettet og kjørt alene 12/12), smoke 11/11, smoke:web 11/11, e2e:web 77/78 (web-lagring «tilbyr ikke en fane uten ulagrede
+  endringer» ustabil under last, 27/27 alene; feilet også 15.12 i andre worktrees), e2e:app 51/51. Skjermbildene tatt på nytt
+  etter flettingen: uendret.
+- Ikke verifisert: `pageImages.ts` (SEB) tegner de nye elementene. Den legger hele siden i en SVG
+  (`foreignObject`) med fonter og bilder; e2e:web for SEB teller sidene, men ser ikke på innholdet.
 
 ## Pågår
 - Ingenting. Rapport til PL.
