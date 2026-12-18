@@ -31,8 +31,6 @@ impl Drop for TempDir {
 }
 
 fn view(host: &mut Host) -> AnswerView {
-    // Kommandoen er dekket av kontrakttesten; her leses Rust-typen direkte.
-    rpc(host, "answer_view", json!({}));
     host.session.answer_view()
 }
 
@@ -494,7 +492,7 @@ fn b25_a_stretched_view_is_saved_and_gives_the_same_figure_in_the_answer_and_the
     let panel = rpc(
         &mut host,
         "answer_figure",
-        json!({ "letter": "a", "widthPx": 264.0, "heightPx": 208.0 }),
+        json!({ "letter": "a", "widthPx": 340.0, "heightPx": 255.0 }),
     );
     assert_eq!(Some(pdf.as_str()), panel["svg"].as_str());
 

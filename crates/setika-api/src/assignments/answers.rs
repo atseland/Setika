@@ -378,6 +378,9 @@ fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64, ratio: f64
 
 #[derive(Deserialize)]
 struct SetAnswer {
+    /// Oppgaven svaret hører til; `None` er den valgte (som i alle `answer_*`-kommandoene).
+    #[serde(default)]
+    source: Option<u64>,
     letter: String,
     text: String,
 }
@@ -385,6 +388,8 @@ struct SetAnswer {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Figure {
+    #[serde(default)]
+    source: Option<u64>,
     #[serde(default)]
     letter: Option<String>,
     #[serde(default)]
@@ -398,21 +403,26 @@ struct Figure {
 #[derive(Deserialize)]
 struct SetFigure {
     #[serde(default)]
+    source: Option<u64>,
+    #[serde(default)]
     letter: Option<String>,
     #[serde(default)]
     bounds: Option<ViewportBounds>,
 }
 
+#[derive(Deserialize)]
+struct Choices {
+    #[serde(default)]
+    source: Option<u64>,
+    sheet: Option<bool>,
+    python: Option<bool>,
+}
+
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "answer_attachments" => {
-            #[derive(Deserialize)]
-            struct Choices {
-                sheet: Option<bool>,
-                python: Option<bool>,
-            }
             let a: Choices = arguments(args)?;
-            let s = &mut host.session;
+            let s = host.session_by_id_mut(a.source)?;
             let sheet = a.sheet.unwrap_or(s.frame.attach_sheet);
             let python = a.python.unwrap_or(s.frame.attach_python);
             if (sheet, python) != (s.frame.attach_sheet, s.frame.attach_python) {
@@ -430,10 +440,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 view: setika_space::ViewBox,
             }
             let a: Request = arguments(args)?;
-            let (_, _, s) = host
-                .delivery_sessions()
-                .find(|(id, _, _)| *id == a.source)
-                .ok_or(msg!("task.notFound"))?;
+            let s = host.session_by_id(Some(a.source))?;
             let _format = s.format_scope();
             let ids = s.figure_objects(&s.section_rows(a.letter.as_deref()), SurfaceKind::Space);
             reply(s.answer_scene(a.view, &ids))
@@ -446,21 +453,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 id: String,
             }
             let a: PythonImage = arguments(args)?;
-            let (_, _, s) = host
-                .delivery_sessions()
-                .find(|(id, _, _)| *id == a.source)
-                .ok_or(msg!("task.notFound"))?;
+            let s = host.session_by_id(Some(a.source))?;
             reply(s.python_image(a.letter.as_deref(), &a.id)?)
         }
-        "answer_view" => reply(host.session.answer_view()),
         "answer_set" => {
             let a: SetAnswer = arguments(args)?;
-            host.session.answer_set(&a.letter, a.text)?;
+            host.session_by_id_mut(a.source)?.answer_set(&a.letter, a.text)?;
             reply(host.task_list())
         }
         "answer_figure" => {
             let a: Figure = arguments(args)?;
-            reply(host.session.answer_figure(
+            let s = host.session_by_id(a.source)?;
+            reply(s.answer_figure(
                 a.letter.as_deref(),
                 a.bounds,
                 a.fitted,
@@ -470,7 +474,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "answer_set_figure" => {
             let a: SetFigure = arguments(args)?;
-            host.session.answer_set_figure(a.letter.as_deref(), a.bounds)?;
+            host.session_by_id_mut(a.source)?.answer_set_figure(a.letter.as_deref(), a.bounds)?;
             reply(serde_json::Map::new())
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),

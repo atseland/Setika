@@ -67,7 +67,7 @@ fn header(candidate: &str, subject: &str, date: &str) -> Value {
 }
 
 #[test]
-fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
+fn the_delivery_has_every_task_with_every_row_marked_and_the_answers() {
     let mut host = Host::new(None);
     two_tasks(&mut host);
     let v = view(&mut host);
@@ -82,7 +82,10 @@ fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
     let inputs =
         |i: usize| first.sections[i].rows.iter().map(|r| r.row.input.as_str()).collect::<Vec<_>>();
     assert_eq!(inputs(0), ["x + 1"]);
-    assert!(inputs(1).is_empty(), "raden som er ute (○), står ikke i PDF-en");
+    // Raden som er ute (○), sendes med til besvarelsen; PDF-en lar den ligge (D341).
+    assert_eq!(inputs(1), ["2 + 3"]);
+    assert!(!first.sections[1].rows[0].included);
+    assert!(first.sections[0].rows[0].included && first.sections[2].rows[0].included);
     assert_eq!(inputs(2), ["x^2 = 4"]);
     assert_eq!(first.sections[1].answer.as_deref(), Some("Svaret er 5."));
     assert!(!first.sections[1].missing);
@@ -95,7 +98,7 @@ fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
 }
 
 #[test]
-fn the_rows_before_the_first_marker_are_left_out_when_none_is_included() {
+fn the_rows_before_the_first_marker_stay_when_none_is_included() {
     let mut host = Host::new(None);
     for text in ["2 + 3", "a)", "x + 1"] {
         put(&mut host.session, text);
@@ -103,7 +106,9 @@ fn the_rows_before_the_first_marker_are_left_out_when_none_is_included() {
     rpc(&mut host, "cas_include", json!({ "row": 1, "input": "2 + 3", "included": false }));
     let v = view(&mut host);
     let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
-    assert_eq!(letters, [Some("a")]);
+    // Eleven kan ta dem med igjen i besvarelsen; PDF-en viser delen bare når noe er med.
+    assert_eq!(letters, [None, Some("a")]);
+    assert!(!v.tasks[0].sections[0].rows[0].included);
 }
 
 #[test]
@@ -729,4 +734,74 @@ fn formatted_sheet_and_charts_survive_reopening() {
     let percent = cells.iter().find(|c| c.row == 3 && c.col == 1).unwrap();
     assert_eq!(percent.formula.as_deref(), Some("=25/100"));
     assert_eq!(percent.text, "25.00%");
+}
+
+#[test]
+fn d341_the_answer_edits_any_task_by_its_source() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    let first = host.task_list().tasks[0].id;
+    let second = host.task_list().active;
+    assert_ne!(first, second);
+    // Besvarelsen viser alle oppgavene; et svar i en annen oppgave enn den valgte havner der.
+    rpc(&mut host, "answer_set", json!({ "source": first, "letter": "b", "text": "To." }));
+    let chosen = json!({ "xmin": -1.0, "xmax": 3.0, "ymin": -1.0, "ymax": 2.0 });
+    rpc(
+        &mut host,
+        "answer_set_figure",
+        json!({ "source": first, "letter": "a", "bounds": chosen }),
+    );
+    rpc(&mut host, "answer_attachments", json!({ "source": first, "sheet": true }));
+    assert_eq!(host.task_list().active, second, "redigeringen bytter ikke oppgave");
+    let v = view(&mut host);
+    assert_eq!(v.tasks[0].sections[2].answer.as_deref(), Some("To."));
+    assert!(v.tasks[0].attach_sheet && !v.tasks[1].attach_sheet);
+    assert!(v.tasks[1].sections[0].answer.as_deref().unwrap_or_default().is_empty());
+    let figure = json!({ "source": first, "letter": "a", "widthPx": 340.0, "heightPx": 255.0 });
+    assert_eq!(rpc(&mut host, "answer_figure", figure)["adjusted"], true);
+    let unknown =
+        call(&mut host, "answer_set", json!({ "source": 999, "letter": "a", "text": "x" }));
+    assert_eq!(unknown.unwrap_err().code, "task.notFound");
+}
+
+#[test]
+fn d343_a_program_without_a_letter_comes_first_under_the_task() {
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "python_set_code", json!({ "letter": "a", "text": "print(1)" }));
+    rpc(&mut host, "python_set_code", json!({ "text": "print(0)" }));
+    rpc(&mut host, "answer_attachments", json!({ "python": true }));
+    let v = view(&mut host);
+    let python = v.tasks[0].python.as_ref().unwrap();
+    let letters: Vec<_> = python.iter().map(|p| p.letter.as_deref()).collect();
+    assert_eq!(letters, [None, Some("a")]);
+    assert!(v.tasks[0].has_python && !v.tasks[0].has_sheet);
+}
+
+#[test]
+fn d347_only_the_letters_with_a_marker_are_sections() {
+    let mut host = Host::new(None);
+    for text in ["d)", "x + 1", "b)", "2 + 2"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    // Etter bokstav, og a) og c), som eleven har gjort på papir, nevnes ikke.
+    assert_eq!(letters, [Some("b"), Some("d")]);
+}
+
+#[test]
+fn q28_a_regression_row_has_no_coefficient_of_determination() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := RegLin({(1, 2), (2, 4), (3, 7)})"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let row = &v.tasks[0].sections[0].rows[0].row;
+    let shown = row.output.as_ref().map(|o| format!("{} {}", o.text, o.latex)).unwrap();
+    assert!(!shown.contains("R²") && !shown.contains("R^2") && !shown.contains("R2"), "{shown}");
+    let figure = v.tasks[0].sections[0].figure.as_deref().unwrap();
+    assert!(!figure.contains("R²"), "R² står ikke i figuren heller");
 }

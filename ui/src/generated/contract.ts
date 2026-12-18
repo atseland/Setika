@@ -19,7 +19,6 @@ export type Command =
   | "answer_scene"
   | "answer_set"
   | "answer_set_figure"
-  | "answer_view"
   | "app_notices"
   | "app_settings"
   | "apply_suggestion"

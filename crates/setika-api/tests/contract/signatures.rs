@@ -51,7 +51,6 @@ pub const SIGNATURES: &[Signature] = &[
     sig("answer_scene", of(ANSWERS, "Request"), "SceneDto"),
     sig("answer_set", of(ANSWERS, "SetAnswer"), "TaskList"),
     sig("answer_set_figure", of(ANSWERS, "SetFigure"), "ts:Record<string, never>"),
-    sig("answer_view", Args::None, "AnswerView"),
     sig("app_notices", Args::None, "Vec<AppNotice>"),
     sig("app_settings", Args::None, "AppSettings"),
     sig("apply_suggestion", of(RPC, "Suggest"), "SuggestionResult"),

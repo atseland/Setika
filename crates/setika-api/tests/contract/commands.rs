@@ -217,9 +217,10 @@ fn reading_commands_change_nothing() {
     call(&mut host, "python_set_run", json!({ "code": code, "output": "", "images": images }))
         .expect("kjøring");
     call(&mut host, "answer_attachments", json!({ "python": true })).expect("vedlegg");
-    let image = call(&mut host, "answer_view", json!({})).expect("besvarelsen")["python"][0]
-        ["images"][0]["id"]
-        .clone();
+    let image =
+        call(&mut host, "delivery_view", json!({})).expect("besvarelsen")["tasks"][0]["python"][0]
+            ["images"][0]["id"]
+            .clone();
     // Det som kan angres og gjøres om, skal begge stå urørt.
     call(&mut host, "cas_eval", json!({ "row": 4, "text": "b = 1", "mode": "exact" }))
         .expect("inndata");

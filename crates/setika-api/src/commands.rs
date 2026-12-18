@@ -94,7 +94,6 @@ registry! {
         "answer_figure" => Answers,
         "answer_python_image" => Answers,
         "answer_scene" => Answers,
-        "answer_view" => Answers,
         "app_settings" => Settings,
         "calc_history" => Core,
         "cas_rows" => Core,

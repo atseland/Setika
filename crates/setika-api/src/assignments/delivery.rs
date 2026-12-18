@@ -12,16 +12,16 @@ use serde_json::Value;
 use setika_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use setika_expr::{Message, msg};
 
-use crate::assignments::answers::OrphanAnswer;
+use crate::assignments::answers::{AnswerRow, OrphanAnswer};
 use crate::panels::python::OutputClip;
 use crate::panels::sheet::ChartView;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
-/// Figuren per deloppgave i PDF-en, i CSS-piksler: dobbelt så stor som i panelet, med samme
-/// sideforhold, så et utsnitt eleven har justert viser det samme.
-pub const FIGURE_W: f64 = 264.0;
-pub const FIGURE_H: f64 = 208.0;
+/// Figuren per deloppgave i besvarelsen og PDF-en, i CSS-piksler (D341, agentens forslag 340 px).
+/// Samme størrelse begge steder, så et utsnitt eleven har justert viser det samme.
+pub const FIGURE_W: f64 = 340.0;
+pub const FIGURE_H: f64 = 255.0;
 
 /// Toppteksten på hver side (K11).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ pub struct HeaderDto {
     pub date: String,
 }
 
-/// En CAS-rad i PDF-en.
+/// En CAS-rad i CAS-loggen bak i PDF-en.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryRow {
@@ -41,14 +41,14 @@ pub struct DeliveryRow {
     pub row: CasRowDto,
 }
 
-/// En deloppgave i PDF-en.
+/// En deloppgave i besvarelsen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliverySection {
     /// `None` for radene før første merke.
     pub letter: Option<String>,
-    /// Radene som er med (●), 2D før 3D.
-    pub rows: Vec<DeliveryRow>,
+    /// Alle radene, 2D før 3D, med ●/○; PDF-en viser bare dem som er med.
+    pub rows: Vec<AnswerRow>,
     /// Elevens svar; `None` for radene uten bokstav. Tomt eller bare mellomrom gir «(ikke
     /// besvart)» (K9), se `missing`.
     pub answer: Option<String>,
@@ -101,12 +101,19 @@ pub struct DeliveryPython {
     pub outdated: bool,
 }
 
-/// En oppgave i PDF-en.
+/// En oppgave i besvarelsen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryTask {
     pub source: u64,
     pub camera: Option<OrbitState>,
+    /// Regnearket har innhold, så det kan legges ved.
+    pub has_sheet: bool,
+    /// Oppgaven har Python-kode, så den kan legges ved.
+    pub has_python: bool,
+    pub attach_sheet: bool,
+    pub attach_python: bool,
+    /// Cellene (`None`: regnearket er ikke lagt ved).
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
     pub charts: Vec<ChartView>,
@@ -163,13 +170,8 @@ impl Session {
         let view = self.answer_view();
         let mut sections = Vec::with_capacity(view.sections.len());
         for section in view.sections {
-            let rows: Vec<DeliveryRow> = section
-                .rows
-                .into_iter()
-                .filter(|r| r.included)
-                .map(|r| DeliveryRow { surface: r.surface, row: r.row })
-                .collect();
-            // Radene før første merke står bare med når noe av dem er med.
+            let rows = section.rows;
+            // Radene før første merke står bare med når det finnes noen.
             if section.letter.is_none() && rows.is_empty() {
                 continue;
             }
@@ -238,9 +240,14 @@ impl Session {
                 .collect()
         });
         let python = view.attach_python.then_some(view.python);
+        let data = self.construction_of(SurfaceKind::Plane).sheet();
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),
+            has_sheet: data.cells().any(|cell| !data.input(cell).is_empty()),
+            has_python: !self.python_programs().is_empty(),
+            attach_sheet: view.attach_sheet,
+            attach_python: view.attach_python,
             markers: self
                 .construction_of(SurfaceKind::Plane)
                 .sheet_extras()
