@@ -303,3 +303,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Stedfortrederen er enig i at R1 og R2 følger D342 og skal rettes. Der beslutningen og sporets forslag kolliderer, gjelder beslutningen. Stedfortrederens godkjenning gjaldt forslagene, ikke unntak fra beslutningen.
 - Kontroll av data (`kjoring/kontroll-data.md`): JA (verre), F1. Desimalknappene tar utgangspunkt i den tomme visningsteksten, ikke i det lagrede formatet, så tomme områder og områder som starter med tekst får alltid én desimal. Dette er en regresjon fra grenen i vanlig bruk. R1–R6 og R-R² er rettet. R4 gjør ikke nye filer uleselige. Etter mandatet rettes bare F1, med en test, og så flettes grenen uten ny kontroll.
 - TIL STEDFORTREDEREN: D338/D339 etter rettingsrunden, skjermbilder i kjoring/skjermbilder/D338/ og D339/ (på grenen, worktree `~/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca`).
+- Stedfortrederen godkjente D338/D339 etter rettingsrunden (bilde 70–74 og 80–84 ved c6ecc30e) og alle tre valgene sporet tok:
+  - Knappene er 36 px. Avviket fra 44 px skal stå i README-en for Ikonknapp og for regnearket.
+  - «Auto» for desimaler.
+  - Y-aksen på histogrammet er alltid «Frekvenstetthet» (D330/M1). Det skal stå i `docs/besvarelse.md`.
+
+  Sporet tar med disse to endringene i docs i F1-rettingen. Det nye mindre funnet («1 234…» i en smal kolonne) er ført som E128.
