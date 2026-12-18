@@ -17,8 +17,8 @@ export default function CasComposer(props: { ctx: CasCtx }) {
   // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
   const ctx = props.ctx;
   let chip: HTMLButtonElement | undefined;
-  // «I bruk» i CAS er 2D og 3D sammen (C1); motoren gir bokstavene fra begge flatene.
-  const used = () => subtasks().groups.flatMap((g) => (g.letter ? [g.letter] : []));
+  // «I bruk» i CAS er merkene i CAS 2D og 3D sammen (C1), ikke Python eller regnearket.
+  const used = () => subtasks().cas;
   const {
     composer,
     composerFailure,

@@ -197,9 +197,16 @@ impl Session {
     /// Legg deloppgavemerket `letter)` (bokstavlista, D347) til nederst på den valgte flaten, i ett
     /// angresteg. Motoren velger raden, så grensesnittet aldri sender et radnummer som kan peke på
     /// en rad som er kommet tilbake med gjør om (review F1).
+    ///
+    /// En bokstav som alt har merke i CAS (2D eller 3D), avvises, så to raske valg av samme bokstav
+    /// ikke gir to like merker. Et merke eleven skriver selv på en rad, følger de vanlige reglene.
     pub fn cas_add_subtask(&mut self, letter: char) -> CasResult {
+        let text = format!("{letter})");
+        if self.cas_letters().contains(&letter) {
+            return input_failure(msg!("cas.subtaskInUse", letter = letter.to_string()), &text);
+        }
         let row = document::rows(&self.surface.construction).len() + 1;
-        self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
+        self.cas_eval(row, &text, CasMode::Exact)
     }
 
     /// Legg posten til nederst på den valgte flaten, i ett angresteg (B20). Den havner i den

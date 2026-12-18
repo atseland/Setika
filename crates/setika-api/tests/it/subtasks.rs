@@ -124,6 +124,15 @@ fn adding_a_subtask_appends_the_chosen_letter_after_redo() {
     assert!(s.redo());
     assert_eq!(added(&mut s, 'b'), (3, "b)".to_owned()));
     assert_eq!(inputs(&s), ["x + 1", "d)", "b)"]);
+    // To raske valg av samme bokstav gir ett merke: den andre avvises, også når merket står i 3D.
+    let CasResult::Error { error, .. } = s.cas_add_subtask('d') else { panic!("d) to ganger") };
+    assert_eq!(error.code, "cas.subtaskInUse", "{error:?}");
+    s.set_surface(Space);
+    put(&mut s, "e)");
+    s.set_surface(Plane);
+    assert!(matches!(s.cas_add_subtask('e'), CasResult::Error { .. }), "e) står i 3D");
+    assert_eq!(inputs(&s), ["x + 1", "d)", "b)"]);
+    assert_eq!(s.subtasks().cas, ["b", "d", "e"]);
     // Gjennom rpc, uten radnummer; bare en liten bokstav godtas.
     let mut host = Host::new(None);
     let reply = call(&mut host, "cas_add_subtask", json!({ "letter": "c" })).unwrap();

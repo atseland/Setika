@@ -72,6 +72,7 @@
   "error.cas.noMode": "No value occurs more often than the others, so there is no mode.",
   "error.cas.zeroOnInterval": "The function is zero on a whole interval (including from {from} to {to}), so the zeros cannot be listed.",
   "error.cas.zeroEverywhere": "The expression is zero for all values.",
+  "error.cas.subtaskInUse": "Part {letter}) is already in CAS.",
   "error.cas.infinitelyManyPoints": "There are infinitely many points. Put the domain on the function: f(x) := …, 0 <= x <= 5",
   "error.cas.intervalRemoved": "The interval is no longer an argument of the command. Put the domain on the function: f(x) := …, 0 <= x <= 5",
   "error.cas.pointNumber": "The number of the point must be a whole number from 1, for example Extremum(f, 1). Without a number the command gives all the points.",

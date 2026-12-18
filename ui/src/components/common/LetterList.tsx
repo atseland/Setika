@@ -109,7 +109,9 @@ export default function LetterList(props: LetterListProps) {
     items()[untrack(active)]?.focus();
     return watchDismiss({
       inside: (target) => menu.contains(target),
-      onOutside: () => props.onClose(),
+      // Lukket med knappen som åpnet den: fokus tilbake som ved Esc. Et klikk andre steder flytter
+      // fokuset selv.
+      onOutside: (byOpener) => (byOpener ? close() : props.onClose()),
       onEscape: (event) => {
         if (event.defaultPrevented) return;
         if (document.activeElement && document.activeElement !== document.body) return;

@@ -97,6 +97,13 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.keyboard.type("1+1");
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2", "b)", "1+1"], "merket b) og så raden");
+    // Et nytt klikk på knappen lukker lista, og fokus går tilbake til feltet (review F3).
+    await composer().press("Alt+KeyD");
+    await list().waitFor();
+    await chip().click();
+    await list().waitFor({ state: "detached" });
+    await t.page.keyboard.type("3");
+    await t.until(async () => (await composer().inputValue()) === "3", "3 i feltet nederst");
   });
 
   it("knappen og Alt+D åpner bokstavlista: standardbokstaven, i bruk, bokstavtaster og Esc", async () => {

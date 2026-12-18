@@ -93,6 +93,9 @@ pub struct Subtasks {
     pub groups: Vec<Subtask>,
     /// Merket Alt+D setter inn (`"d"`), eller `None` når z er brukt.
     pub next: Option<String>,
+    /// Bokstavene med merke i CAS-loggene (2D og 3D), alfabetisk: «i bruk» i bokstavlista i CAS
+    /// (C1). Python-programmene og regnearkets skiller teller ikke der.
+    pub cas: Vec<String>,
 }
 
 impl Session {
@@ -105,6 +108,18 @@ impl Session {
                 (kind, rows.iter().map(|r| r.input.clone()).collect())
             })
             .collect()
+    }
+
+    /// Bokstavene med merke i CAS-loggene, 2D og 3D sammen, alfabetisk og uten dubletter.
+    pub(crate) fn cas_letters(&self) -> Vec<char> {
+        let mut letters: Vec<char> = self
+            .row_inputs()
+            .iter()
+            .flat_map(|(_, inputs)| inputs.iter().filter_map(|i| marker(i)))
+            .collect();
+        letters.sort_unstable();
+        letters.dedup();
+        letters
     }
 
     /// Deloppgavene i oppgaven (P3) og neste ledige merke. Leser bare inndataene, så ingen rad
@@ -129,6 +144,7 @@ impl Session {
         Subtasks {
             groups,
             next: next_letter(all.chain(extra.iter().map(String::as_str))).map(|c| c.to_string()),
+            cas: self.cas_letters().iter().map(char::to_string).collect(),
         }
     }
 }

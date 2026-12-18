@@ -72,6 +72,7 @@
   "error.cas.noMode": "Ingen verdi førekjem oftare enn dei andre, så det er ikkje noko typetal.",
   "error.cas.zeroOnInterval": "Funksjonen er null på eit heilt intervall (mellom anna frå {from} til {to}), så nullpunkta kan ikkje listast opp.",
   "error.cas.zeroEverywhere": "Uttrykket er null for alle verdiar.",
+  "error.cas.subtaskInUse": "Deloppgåve {letter}) står allereie i CAS.",
   "error.cas.infinitelyManyPoints": "Det finst uendeleg mange punkt. Legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.cas.intervalRemoved": "Intervallet blir ikkje lenger lagt i kommandoen. Legg definisjonsmengda på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.cas.pointNumber": "Nummeret på punktet må vere eit heilt tal frå 1, til dømes Ekstremalpunkt(f, 1). Utan nummer gir kommandoen alle punkta.",
