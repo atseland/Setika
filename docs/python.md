@@ -34,8 +34,21 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
   har skrevet, er med i fila. Visningsvalgene er `AppSettings.python` (`components/python/pythonSettings.ts` leser og
   skriver dem gjennom `prefsApi.setAppSettings`, samlet). Ingenting havner i `localStorage`; kode og
   filer bor bare i dokumentet. Rust sjekker filnavn og størrelse; panelet leser opp feilen.
-- **Programmet heter `main.py`** i panelhodet og ved eksport (SkolePy kalte det `program.py`). Hver
-  oppgave har ett program; det finnes ingen filfaner.
+- **Programmene og deloppgavene (D343).** Hver oppgave har ett program uten deloppgave, eller ett per
+  deloppgave; Deloppgavebaren over flaten viser dem (`components/common/SubtaskBar.tsx`). Det finnes
+  ingen filfaner og ikke noe programnavn i hodet. Rust eier reglene (`panels/python.rs`):
+  `python_move` flytter et program med utskriften og id-en («Gjør til deloppgave», ny bokstav,
+  «Ingen deloppgave» bare for det eneste programmet) og flytter bare Python, ikke CAS-merker eller
+  svar; flyttes koden uten deloppgave mens andre deloppgaver har kode, svarer `moved: false` med
+  bokstavene, og panelet spør først (T28). `python_delete` og `python_restore` er «Slett programmet»
+  og «Angre» (én plass i økten, ikke lagret). `Subtasks.python` er bokstavene med program: fanene og
+  «i bruk» i lista (C1). En ny fane fra «+» finnes ikke i dokumentet før eleven skriver i den, og
+  forsvinner når eleven går fra den tom (agentens forslag: et tomt program er det samme som ingen
+  Python, som før). Programmet uten deloppgave står bare ved siden av andre når det kommer fra før;
+  da har det egen fane, «Ingen deloppgave», og flyttes med advarsel.
+- **Eksportnavnet** følger oppgaven og deloppgaven: `oppgave1-d.py` (`python/fileName.ts`), og
+  figurer og resultatbildet bruker samme stamme. Arkivoppføringen heter fortsatt `main.py`
+  (filformatet).
 - **Delappen Python viser Python-panelet alene.** Panelet har to felter (kode og resultat) og
   stables over hverandre når det er smalt. Delappen har ingen andre paneler. Panelet hører bare til delappen Python (`PRESETS` i `state/layout.ts`); det finnes
   ikke noe sidefelt, så det erstatter ingen andre.
