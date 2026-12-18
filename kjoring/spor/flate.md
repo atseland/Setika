@@ -27,7 +27,7 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
 - `7defbcbd` punkt 3: grupper i `toolbarGroups.ts` (full: Flytt | Punkt, Linje, Vektor, Figur,
   Mål | Graf | Løs, Algebra, Kalkulus; kompakt: Konstruer + Mål), `CORE_2D`/`CORE_3D` i
   `geometryTools.ts`, Graf = Nullpunkter, Ekstremalpunkt, Vendepunkt (ny `cas:inflection`),
-  Skjæring, Tangent (`graphTangent` = `Tool::Tangents`, ett klikk på funksjonsgraf), Verditabell.
+  Skjæring, Tangent (`graphTangent` = `Tool::GraphTangent`, ett klikk på funksjonsgraf; R1), Verditabell.
   Halen i `ToolbarTail.tsx` (Grader, Regresjon, Vis grafikken). Steg for steg er bryter i
   `ViewMenu.tsx` og står i «Alle verktøy» med Regresjon. CSS i `styles/verktoy.css`, måling med
   `scrollWidth` i `ToolColumn.tsx`. Unit `toolbar-groups.test.ts`. README Verktoykolonne.
@@ -59,6 +59,31 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
   Angring av Tangent fra Graf i CAS testet. Resten av `affected` (19 filer), `smoke` og
   `e2e:app` 51/51 kjørt grønt på denne koden (logger `.git/testkjor/1dfa5af13237892f/`).
 
+## Rettingsrunden (R1–R4) og V1–V3
+- R1 `28162c90`: ny `Tool::GraphTangent` (`graphTangent`); bare den har ett klikk på en
+  funksjonsgraf (`slots.rs`, `build.rs`). Under Linje gir graf og så punkt utenfor grafen
+  tangentene gjennom punktet igjen; testene fra `f2bbcf59` er tilbake i `graph_points.rs`, og de
+  feiler med ettklikksregelen på `Tangents` (sjekket). `roundtrip.rs` bruker `graphTangent`.
+- R2 `d1a72717`: `CasRow.tsx` stopper klikket etter et fullført langt trykk (capture,
+  `swallowClick`). E2e i `cas-rows` (øyet og Slett, kort trykk virker).
+- R3 `d1a72717`/`47eb3713`: `ToolColumn.tsx` setter kompakt form under 1024 px vindusbredde før
+  målingen. E2e i `cas-tools`: 3D ved 1023 px kompakt, 1024 full. (Ved 1000 px fikk full form ikke
+  plass i Chromium, så testen fanget ikke feilen der.)
+- R4 `d1a72717`: `toolsOf("cas")` har `cas:regression`, så `recent()` viser den. E2e i T19-testen.
+- R2–R4 feiler uten rettingen (sjekket med filene fra `28162c90`, logger
+  `.git/testkjor/0b47008b6487ff94/` og `ae8bec6e6a3dd2e7/`).
+- V1: «Linjer» / «Linjer» / «Lines».
+- V2: `ConicDto.standard` (`radius`, `semiAxes`, `vertex`, `other`), test
+  `the_standard_form_is_named_by_the_kind_of_conic`; tekstene `props.conicStandard.*`.
+- V3: ikke en feil fra grenen. Under 900 px stables panelene (`shell.css`, fra 2026-12-08):
+  grafikken står under CAS-panelet og nås ved å rulle, så knappen viser riktig tilstand. Ikke sett
+  i appen ved å rulle.
+- Main flettet inn (`461b3f72`): eneste konflikt `ui/src/generated/commands.ts`, generert på nytt.
+- Sjekket: clippy, nextest workspace 2833, doc-tester, build, unit 167, e2e 9 filer 172/174
+  (2 hoppet over) `.git/testkjor/c14cebde22bca46d/`, cas-tools+conics 37/37 etter siste endring,
+  `e2e:app` 51/51 `.git/testkjor/01110943d6ae83e9/6d630963bb88`. Skjermbilder 40–45 og 50–53 tatt
+  på nytt.
+
 ## Avtaler med PL
 - Q1: en rad uten objekt åpner ingen meny (PLs valg, i CASrad-README).
 - Q2: halen flyttes til `ui/src/components/toolbar/`; i `Workspace.tsx` bare `trailing` ut og
@@ -69,9 +94,10 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
   dagens tekster passer.
 
 ## Avvik (til rapporten)
-- Tangenter under Linje: graf først, så punkt utenfor grafen, virker ikke lenger (graf først gir
-  tangenten der). Punkt først, så graf, gir fortsatt tangentene gjennom punktet (E21 (3)).
-- Ett klikk gjelder funksjonsgrafer; en implisitt kurve venter på punktet som før.
+- Ett klikk fra Graf gjelder funksjonsgrafer; en implisitt kurve venter på punktet som før.
+- V2: linjepar, punkt og tom mengde får bryteren «Vis på standardform» (agentens forslag; PL nevnte
+  bare sirkel, ellipse, hyperbel og parabel). Parabelen har alltid en standardform i
+  `conic_answer`, så bryteren står for den.
 - `Workspace.tsx` utover Q2: `Glyph` → `ToolIcon` i `Header`, importrydding, `inflection` i
   `work-pick`-lista.
 
@@ -81,4 +107,4 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
 - Kommentaren i `App.tsx` sier fortsatt «1–5 (3D)»; 3D har 7 grupper. `App.tsx` er ikke min.
 
 ## Neste handling
-Rapport til PL, så `cargo clean`.
+Rapport til PL for rettingsrunden, så `cargo clean`.
