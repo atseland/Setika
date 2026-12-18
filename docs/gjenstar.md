@@ -37,7 +37,7 @@ starter og peker hit.
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | D346 | Deloppgaver i Sannsynlighet, Hypotesetest uten «Utfør testen», med graf og innsetting | [d346-sannsynlighet.html](design/utkast/d346-sannsynlighet.html), [d346-sannsynlighet.png](design/utkast/d346-sannsynlighet.png) |
 | D347 | «Start deloppgave ▾» med bokstavliste i CAS; besvarelsen viser bare deloppgaver med merke | Ingen (mocken viser flater som andre utkast endrer) |
-| T36, T37, T38 | Feil fra testingen | Ingen |
+| T37 | Feil fra testingen (inngår i D338) | Ingen |
 
 Rekkefølge (C4): T35 før Tangent i Graf (D344; T35 er bygget, 8536b7b4); T37 inngår i D338. Alt i køen er avklart.
 
@@ -60,9 +60,7 @@ rettingen er sjekket der brukeren så feilen.
 | T29 | Sannsynlighet-flaten (Fordelinger/Hypotesetest, fordelingsvelger, n og p med glidere, P(X ≤ b)-valg, resultatboks) kan redesignes til noe roligere: boksene og de andre elementene er for store. | Appen, Sannsynlighet | Avklart i D340, ikke bygget. |
 | T31 | Kritisk feil i webappen: brukeren kom ikke ut av siden ved oppdatering. Hver omlasting ga appens dialog «Dokumentet er ikke lagret» (Fortsett å arbeide / Last ned dokumentet), og etter nedlasting kom den samme dialogen igjen. Årsak [kode]: «Last ned dokumentet» lot dokumentet være ulagret, så `beforeunload` spurte ved hver omlasting, selv om omlasting henter kopien fram igjen. Rettet (R1): etter nedlastingen spør siden ikke før neste endring. Brukeren brukte nettleseren i T3 Code. Antakelig (ikke sjekket): den innebygde nettleseren viser ikke nettleserens eget spørsmål, men avbryter omlastingen stille, så eleven bare får appens dialog og ikke kommer ut før nedlasting. Gjenstår: et valg i appens dialog som lar siden lastes på nytt likevel. | Webappen, oppdatering og lukking av fanen | R1 og «Last inn siden på nytt» rettet og testet i e2e:web (2026-12-17). Ikke sjekket i nettleseren i T3 Code. Fjernes når brukeren har sett det. |
 | T33 | Rester fra rettingen av T2, T32 og verktøylinja 2026-12-17 [kode]: (1) (i) i forslagslisten er ikke en knapp (axe nekter nestet kontroll), så uten mus når eleven hjelpen bare med F1; (2) avvik fra D331 som står: R² i Regresjon med 4 desimaler (`RegressionPanel.tsx`, henger sammen med T20), musepekerteksten i regnearkdiagram med 5 gjeldende sifre (`SheetChart.tsx`), prosentteksten i Sannsynlighet med 4 gjeldende sifre; (3) «Flere» under en CAS-rad legger menyen over knappen når plassen under er for liten, så et nytt klikk på knappen lukker den ikke. | Appen, CAS-inntasting, Regresjon, Regneark, Sannsynlighet | Mindre funn, ikke rettet. |
-| T36 | Feil: likningsraden `c: (x-2)^2+(y+1)^2=9` svarer «c: x² + y² − 4x + 2y + 5 = 9», en halvt utvidet form som verken er standardform eller generell form. Svaret bør stå på standardform (sentrum og radius) til eleven velger generell form i Innstillinger. Sett av agenten med gap_runner 2026-12-18 (F3), brukeren vil ha det med i neste byggerunde. | Motoren, CAS (likningsrad for kjeglesnitt) | Åpen. |
 | T37 | Feil: i regresjonsvisningen havner første rad i datatabellen under kolonneoverskriftene. Sett av agenten på skjermbildet 2026-12-18 (A2). | Appen, CAS (regresjonsvisningen) | Åpen. Med i neste byggerunde. |
-| T38 | Feil: negativ teller eller nevner vises inne i brøken: `-3/4` gir (−3)/4, `Løs(2x=-1; x)` gir x = (−1)/2, `Grenseverdi` gir (−1)/2. Brukerens regel 2026-12-18: negativ teller eller nevner gir minustegn foran brøken. Kjørt med gap_runner 2026-12-18. | Motoren, alle svar med brøk | Åpen. Med i neste byggerunde. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 

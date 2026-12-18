@@ -108,3 +108,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **PL → stedfortreder (FORSLAG, krever eierens ja fordi det endrer mandatets roller):** Codex-kvoten er 9 % (5 t) og
   48 % (uke). Spor i bølge 2 kunne gått på Codex (gpt-6.3-astra) i stedet for Opus 5.5, så kjøringen ikke stopper til
   20.12. Ulempe: reviewen må da gjøres av den andre familien (Opus) i stedet for Astra.
+- **eier via stedfortreder:** push er stedfortrederens ansvar fra nå. PL pusher ikke selv; når `main` er klar, sender
+  PL commit-hashen og G3-resultatet til stedfortrederen med `t3_thread_send`. Pushen 17:41 (f2bbcf59) var ferdig da
+  beskjeden kom.
+- **stedfortreder:** T36 og T38 godkjent. D345 godkjent med én retting: «x = -1.» skal ha ekte minustegn (−1).
+  D344 K1 godkjent med én retting: rader uten navn som ikke kan ha graf, skal ikke vise (overstreket) øye.
+  **PL:** begge lagt til `flate` (S1 får endre filen i `setika-api/src/cas/` som formaterer verdien).
