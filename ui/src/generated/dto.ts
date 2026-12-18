@@ -781,6 +781,11 @@ export interface Subtasks {
   groups: Subtask[];
   /** Merket Alt+D setter inn (`"d"`), eller `None` når z er brukt. */
   next: string | null;
+  /**
+   * Bokstavene med merke i CAS-loggene (2D og 3D), alfabetisk: «i bruk» i bokstavlista i CAS
+   * (C1). Python-programmene og regnearkets skiller teller ikke der.
+   */
+  cas: string[];
 }
 
 /** En rad i besvarelsen. */

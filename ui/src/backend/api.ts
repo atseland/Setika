@@ -128,8 +128,8 @@ export const api = {
   casRows: () => call("cas_rows"),
   casEval: (row: number, text: string, mode: CasMode, request = 0) =>
     call("cas_eval", { row, text, mode, request }),
-  /** Legg neste ledige deloppgavemerke til nederst; motoren velger bokstaven og raden. */
-  casAddSubtask: () => call("cas_add_subtask"),
+  /** Legg merket `letter)` til nederst; motoren velger raden (D347). */
+  casAddSubtask: (letter: string) => call("cas_add_subtask", { letter }),
   /** Slett raden med det som bygger på objektet den viser; rapporten sier hva som gikk med. */
   casDelete: (row: number) => call("cas_delete", { row }),
   casSubstitution: (row: number, text: string, variable: string, value: string) =>

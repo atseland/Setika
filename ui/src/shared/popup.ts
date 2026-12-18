@@ -8,7 +8,8 @@ import { createEffect, createSignal, createUniqueId } from "solid-js";
 export interface Dismiss {
   /** Er klikket inne i flaten (eller på knappen som åpnet den)? Da lukkes ikke flaten. */
   inside: (target: Node) => boolean;
-  onOutside: () => void;
+  /** `byOpener`: trykket var på knappen som åpnet flaten (`opener`), som da lukker den. */
+  onOutside: (byOpener: boolean) => void;
   /** Kalles for Escape; avgjør selv om tasten tas. */
   onEscape: (event: KeyboardEvent) => void;
   /** Lytt i fangstfasen, så appens egne tastesnarveier ikke tar Escape først. */
@@ -45,8 +46,9 @@ export function watchDismiss(dismiss: Dismiss): () => void {
   const outside = (event: Event) => {
     const target = event.target as Node;
     if (dismiss.inside(target)) return;
-    if (dismiss.opener?.contains(target)) swallowClick(dismiss.opener, event);
-    dismiss.onOutside();
+    const byOpener = !!dismiss.opener?.contains(target);
+    if (byOpener && dismiss.opener) swallowClick(dismiss.opener, event);
+    dismiss.onOutside(byOpener);
   };
   const capture = dismiss.escapeCapture ?? false;
   document.addEventListener("pointerdown", outside, true);

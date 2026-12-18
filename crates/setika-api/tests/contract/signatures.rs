@@ -59,7 +59,7 @@ pub const SIGNATURES: &[Signature] = &[
     sig("calc_history", Args::None, "Vec<CalcEntry>"),
     sig("calc_restore", Args::None, "Vec<CalcEntry>"),
     sig("calc_run", of(RPC, "Text"), "CalcRun"),
-    sig("cas_add_subtask", Args::None, "CasResult"),
+    sig("cas_add_subtask", of(RPC, "SubtaskLetter"), "CasResult"),
     sig("cas_check", of(RPC, "Check"), "CasResult"),
     sig("cas_cycle", of(RPC, "Row"), "CasResult"),
     sig("cas_delete", of(RPC, "Row"), "Option<DeleteReport>"),

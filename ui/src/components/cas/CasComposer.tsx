@@ -1,10 +1,13 @@
 import { setGraphTarget, graphTarget } from "../../toolbox/workTools";
 // Inntastingen nederst i CAS-flaten: den neste raden, som ennå ikke er lagret, med «Neste steg»,
-// feilen for det som er skrevet og knappen «Ny deloppgave d)» (Alt+D, U5).
-import { Show } from "solid-js";
+// feilen for det som er skrevet og knappen «Start deloppgave ▾» med bokstavlista (Alt+D, D347).
+import { Show, untrack } from "solid-js";
 import { t } from "../../i18n";
 import { subtasks } from "../../state";
 import Komponist from "../math/Komponist";
+import LetterList from "../common/LetterList";
+import { ariaBool } from "../../shared/aria";
+import { nextLetter } from "../common/letters";
 import InputError from "../math/InputError";
 import NextSteps from "./CasNextSteps";
 import { cancelCalculation } from "../../backend/transport";
@@ -13,6 +16,9 @@ import { slowRequests, NEW_SUBTASK_SHORTCUT, type CasCtx } from "./CasController
 export default function CasComposer(props: { ctx: CasCtx }) {
   // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
   const ctx = props.ctx;
+  let chip: HTMLButtonElement | undefined;
+  // «I bruk» i CAS er merkene i CAS 2D og 3D sammen (C1), ikke Python eller regnearket.
+  const used = () => subtasks().cas;
   const {
     composer,
     composerFailure,
@@ -26,74 +32,111 @@ export default function CasComposer(props: { ctx: CasCtx }) {
     show,
   } = ctx;
   return (
-    <Komponist
-      label={t("cas.label", { row: composer() })}
-      id="cas-ny"
-      name={t("cas.input", { row: composer() })}
-      placeholder={t("cas.placeholder")}
-      value={text(composer())}
-      onInput={(value) => setDraft(composer(), value)}
-      onSubmit={() => run(composer(), enterMode(composer()), true)}
-      send={t("cas.send")}
-      onKeyDown={(event) => keys(event, composer())}
-      onFocus={() => {
-        setGraphTarget(undefined);
-        setActive(composer());
-      }}
-      invalid={composerFailure() !== undefined}
-      describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}
-      rowNumber={composer()}
-      aside={
-        <Show
-          when={slowRequests()[0]}
-          fallback={
-            <Show when={subtasks().next}>
-              {(letter) => (
-                <button
-                  type="button"
-                  class="tekstknapp kant chip cas-new-subtask"
-                  aria-keyshortcuts={NEW_SUBTASK_SHORTCUT}
-                  title={t("cas.newSubtaskKey")}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => props.ctx.newSubtask()}
-                >
-                  {t("cas.newSubtask", { letter: letter() })}{" "}
-                  <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
-                </button>
-              )}
-            </Show>
-          }
-        >
-          {(id) => (
-            <button
-              type="button"
-              class="tekstknapp kant chip"
-              onClick={() => void cancelCalculation(id())}
-            >
-              {t("common.cancel")}
-            </button>
-          )}
-        </Show>
-      }
-    >
-      <Show
-        when={
-          graphTarget() === undefined && current() === composer() && text(composer()).trim() !== ""
+    <>
+      <Show when={ctx.subtaskList()}>
+        {(open) => {
+          // Fast så lenge lista er åpen; brukt også etter at den er lukket.
+          const fromChip = untrack(open).fromChip;
+          return (
+            <LetterList
+              // Knappen er byttet med «Avbryt» mens en utregning er treg; da står lista ved feltet.
+              anchor={
+                chip?.isConnected ? chip : (document.getElementById("cas-ny") ?? document.body)
+              }
+              align="end"
+              label={t("cas.subtaskList")}
+              used={used()}
+              preferred={nextLetter(used())}
+              // Knappen får fokus tilbake når den hadde det; ellers raden med en gang, så tastene
+              // etter valget havner i feltet, og igjen når merket står i loggen (`newSubtask`).
+              restoreFocus={() => {
+                if (fromChip) chip?.focus();
+                else ctx.focusRow(ctx.current(), true);
+              }}
+              onPick={(letter) => ctx.newSubtask(letter, !fromChip)}
+              onClose={() => ctx.setSubtaskList(undefined)}
+            />
+          );
+        }}
+      </Show>
+      <Komponist
+        label={t("cas.label", { row: composer() })}
+        id="cas-ny"
+        name={t("cas.input", { row: composer() })}
+        placeholder={t("cas.placeholder")}
+        value={text(composer())}
+        onInput={(value) => setDraft(composer(), value)}
+        onSubmit={() => run(composer(), enterMode(composer()), true)}
+        send={t("cas.send")}
+        onKeyDown={(event) => keys(event, composer())}
+        onFocus={() => {
+          setGraphTarget(undefined);
+          setActive(composer());
+        }}
+        invalid={composerFailure() !== undefined}
+        describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}
+        rowNumber={composer()}
+        aside={
+          <Show
+            when={slowRequests()[0]}
+            fallback={
+              <button
+                ref={chip}
+                type="button"
+                class="tekstknapp kant chip cas-new-subtask"
+                aria-haspopup="menu"
+                aria-expanded={ariaBool(ctx.subtaskList() !== undefined)}
+                aria-keyshortcuts={NEW_SUBTASK_SHORTCUT}
+                title={t("cas.startSubtaskKey")}
+                // Fokus blir i feltet ved klikk, så lista gir det tilbake dit.
+                onPointerDown={(e) => e.preventDefault()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() =>
+                  ctx.setSubtaskList(
+                    ctx.subtaskList() ? undefined : { fromChip: document.activeElement === chip },
+                  )
+                }
+              >
+                {t("cas.startSubtask")}
+                <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+                <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
+              </button>
+            }
+          >
+            {(id) => (
+              <button
+                type="button"
+                class="tekstknapp kant chip"
+                onClick={() => void cancelCalculation(id())}
+              >
+                {t("common.cancel")}
+              </button>
+            )}
+          </Show>
         }
       >
-        <NextSteps ctx={props.ctx} row={composer()} saved={false} />
-      </Show>
-      <Show when={composerFailure()}>
-        {(e) => (
-          <InputError
-            error={e()}
-            id={`cas-error-${composer()}`}
-            onCorrect={(source) => ctx.rewrite(composer(), source)}
-            onCreateSliders={() => void show(composer(), true, true)}
-          />
-        )}
-      </Show>
-    </Komponist>
+        <Show
+          when={
+            graphTarget() === undefined &&
+            current() === composer() &&
+            text(composer()).trim() !== ""
+          }
+        >
+          <NextSteps ctx={props.ctx} row={composer()} saved={false} />
+        </Show>
+        <Show when={composerFailure()}>
+          {(e) => (
+            <InputError
+              error={e()}
+              id={`cas-error-${composer()}`}
+              onCorrect={(source) => ctx.rewrite(composer(), source)}
+              onCreateSliders={() => void show(composer(), true, true)}
+            />
+          )}
+        </Show>
+      </Komponist>
+    </>
   );
 }
