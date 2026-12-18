@@ -182,3 +182,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Triage av Astra-reviewen av D343 (`kjoring/review-deloppgave-b.md`). Alle funnene rettes:
   - R1 = F1 i Rust og det andre funnet i UI: Angre nektes i den blandede T28-tilstanden. Det er et kanttilfelle, men eleven mister kode.
   - R2: Angre mens et annet program kjører. Meldingen lukkes og ingenting gjenopprettes. Dette er vanlig bruk, og eleven mister kode.
+- Stedfortrederen godkjente D343 mot beslutningen og a8-utkastene (bilde 01–06). Godkjenningen gjelder baren, fanene, ▾ og bokstavlista; ▶/■ og hjelpeteksten; begge avvikene (Slett i ⋯ og den lyse meldingen); og PL-valgene om ⌘. og om at tomme programmer ikke lagres. Raden fjernes fra gjenstar når grenen er flettet.
