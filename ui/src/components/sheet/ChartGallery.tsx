@@ -93,7 +93,7 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
   }
 
   return (
-    <span class="sheet-popup-anker">
+    <span class="sheet-popup-anker sheet-gallery-anker">
       <button
         ref={popup.setButton}
         type="button"

@@ -339,10 +339,11 @@ dialog:has(.stats) .dialog-subtitle {
 
 /* Verktøylinja i Excel-stil (D339): én rad med grupper skilt av en strek. */
 .sheet-tools {
+  position: relative;
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0;
+  gap: 4px 0;
 }
 
 .sheet-group {
@@ -429,9 +430,15 @@ dialog:has(.stats) .dialog-subtitle {
   cursor: pointer;
 }
 
-/* Galleriet: fire kort per rad med forhåndsvisning av de markerte dataene. */
+/* Galleriet: opptil fire kort per rad med forhåndsvisning av de markerte dataene. */
+/* Galleriet står under hele verktøylinja, ikke under knappen, så det aldri går ut av et smalt panel. */
+.sheet-popup-anker.sheet-gallery-anker {
+  position: static;
+}
+
 .sheet-gallery {
-  width: 460px;
+  left: 12px;
+  width: min(460px, calc(100% - 24px));
   padding: 8px;
 }
 
@@ -441,7 +448,7 @@ dialog:has(.stats) .dialog-subtitle {
 
 .sheet-gallery-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 6px;
 }
 
