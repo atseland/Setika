@@ -237,3 +237,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - V2: bryterteksten skal følge kjeglesnittet. Sirkel får «sentrum og radius», ellipse og hyperbel «sentrum og halvakser», og parabel «toppunkt» eller ingen bryter.
   - V3: «Vis grafikken» ser aktiv ut ved 800 px uten grafikkfelt. Årsaken skal finnes.
 - PL har lagt V1–V3 til i rettingsrunden sammen med R1–R4. Bildene 40-800, 45, 50, 52 og 53 tas på nytt etter at `main` er flettet inn.
+- Rettingsrunden for sannsynlighet er levert (662b3dd7). R1–R5 og R7 er rettet, og S1–S4 likeså.
+- Kontrollen fra Astra (`kjoring/kontroll-sannsynlighet.md`) svarer JA, altså at grenen er verre enn `main`. Det er to regresjoner fra grenen:
+  - K1: steg med piltasten kan lagres i feil fane. Det er vanlig bruk.
+  - K2: p₀ avrundes i CAS-kommandoen i hypotesetesten og kan gi motsatt konklusjon. Det er et kanttilfelle, men et galt svar.
+- Etter mandatet rettes bare disse to, med tester. Deretter flettes grenen uten ny kontroll.
