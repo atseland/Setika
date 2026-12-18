@@ -7,27 +7,23 @@
 mod cas;
 mod chart;
 mod dto;
-mod post;
 #[cfg(test)]
 mod tests;
 mod text;
 
 use crate::errors::Reason;
 use crate::wire::{arguments, reply};
-use cas::full_number;
 pub(crate) use cas::{cas_value, computed_in_answer, fraction_note};
+pub use chart::Chart;
+pub(crate) use chart::{Region, chart};
 pub use dto::{
-    Approximation, Bound, BoundKey, Computed, FieldError, Mode, Moments, Outcome, Parameter,
-    Settings,
+    Approximation, Bound, BoundKey, Computed, FieldError, Mode, Moments, Outcome, Panel, Parameter,
+    Settings, Tab,
 };
 pub(crate) use dto::{field_error, unread};
-pub(crate) use post::Post;
 use setika_expr::Message;
 use setika_expr::msg;
-pub(crate) use text::{
-    percent_text, probability_exact, probability_text, shows_exactly, significant, value_exact,
-    value_text,
-};
+pub(crate) use text::{probability_exact, probability_text, significant, value_exact, value_text};
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -128,7 +124,7 @@ fn whole(value: f64, max: f64) -> Option<u64> {
 }
 
 /// Lag fordelingen, eller si hvilken parameter som er ugyldig.
-fn model(family: &'static str, v: &[f64]) -> Result<Model, FieldError> {
+pub(crate) fn model(family: &'static str, v: &[f64]) -> Result<Model, FieldError> {
     let discrete = |d: Box<dyn Discrete>| Ok(Model::Discrete(d));
     let continuous = |d: Box<dyn Continuous>| Ok(Model::Continuous { family, d });
     let positive = |key: &str, symbol: &str, x: f64| {
@@ -350,6 +346,19 @@ fn interval(
     Ok((bound(a), bound(b), Interval { mode, low, high }))
 }
 
+/// Sannsynligheten for at verdien ligger i `[low, high]` (grensene kan være uendelige).
+pub(crate) fn region_probability(model: &Model, low: f64, high: f64) -> f64 {
+    let mode = match (low.is_finite(), high.is_finite()) {
+        (false, _) => Mode::Left,
+        (true, false) => Mode::Right,
+        (true, true) => Mode::Between,
+    };
+    if !low.is_finite() && !high.is_finite() {
+        return 1.0;
+    }
+    probability(model, &Interval { mode, low, high })
+}
+
 fn probability(model: &Model, i: &Interval) -> f64 {
     let p = match model {
         Model::Discrete(d) => match i.mode {
@@ -409,10 +418,21 @@ fn values(params: &[Parameter]) -> Vec<f64> {
     params.iter().filter_map(|p| p.value).collect()
 }
 
-/// F.eks. `Binomisk(10, 0.5, 3, sann)`, med parametrene slik de står i feltene.
-fn command(family: &Family, params: &[Parameter], b: &Bound) -> String {
+/// Kommandoen som gir sannsynligheten i en CAS-rad, med parametrene slik de står i feltene:
+/// `Binomisk(10, 0.5, 3, sann)` for `P(X ≤ 3)`, `1 - Binomisk(10, 0.5, 2, sann)` for `P(X ≥ 3)`.
+/// `None` når en grense er uendelig.
+fn command(family: &Family, params: &[Parameter], i: &Interval) -> Option<String> {
     let args: Vec<&str> = params.iter().map(|p| p.text.as_str()).collect();
-    format!("{}({}, {}, sann)", family.kind.command(), args.join(", "), b.text)
+    let cdf =
+        |x: f64| format!("{}({}, {}, sann)", family.kind.command(), args.join(", "), field_text(x));
+    // P(X ≥ a) = 1 − P(X ≤ a − 1) for heltall; kontinuerlig er P(X = a) = 0.
+    let below = |a: f64| if family.kind.discrete() { a - 1.0 } else { a };
+    let finite = |v: f64| v.is_finite().then_some(v);
+    match i.mode {
+        Mode::Left => Some(cdf(finite(i.high)?)),
+        Mode::Right => Some(format!("1 - {}", cdf(below(finite(i.low)?)))),
+        Mode::Between => Some(format!("{} - {}", cdf(finite(i.high)?), cdf(below(finite(i.low)?)))),
+    }
 }
 
 /// Flytt en grense ett piltaststeg, klemt mot den andre grensen. Begge grensene modusen bruker
@@ -520,21 +540,25 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
                 }
                 _ => None,
             };
-            let command = (i.mode == Mode::Left).then(|| command(family, &computed.params, &b));
+            let expression = expression(i.mode, &a, &b);
+            let sign = if probability_exact(p) { "=" } else { "≈" };
+            let region = Region {
+                low: i.low,
+                high: i.high,
+                label: format!("{expression} {sign} {}", probability_text(p)),
+            };
             computed.result = Some(Outcome {
-                expression: expression(i.mode, &a, &b),
+                command: command(family, &computed.params, &i),
+                chart: chart(&model, &[region], settings.normal_approximation),
+                expression,
                 a,
                 b,
                 probability: p,
                 probability_text: probability_text(p),
                 probability_exact: probability_exact(p),
-                percent_text: percent_text(p),
-                percent_exact: shows_exactly(100.0 * p, 4),
                 solved: wanted.is_some(),
                 inexact: wanted.is_some_and(|w| (w - p).abs() > 1e-6),
                 approximation,
-                command,
-                chart: chart::chart(&model, i.low, i.high, settings.normal_approximation),
             });
         }
         Err(e) => computed.error = Some(e),
@@ -545,34 +569,27 @@ fn compute(c: &Construction, settings: &Settings, target: Option<&str>) -> Compu
 // Økten.
 
 impl Session {
-    /// Panelets innstillinger i dette dokumentet.
-    pub fn probability_settings(&self) -> Settings {
+    /// Panelets tilstand i dokumentet: fanene, én per deloppgave (D346), og fanen som vises.
+    pub fn probability_panel(&self) -> Panel {
         self.construction()
             .panel_state(PANEL)
-            .and_then(|text| serde_json::from_str(text).ok())
+            .and_then(|text| serde_json::from_str::<Panel>(text).ok())
+            .filter(|panel| panel.check().is_ok())
             .unwrap_or_default()
     }
 
-    /// Lagre innstillingene i dokumentet, som ett angresteg. `false` når ingenting endret seg.
-    pub fn set_probability_settings(&mut self, settings: &Settings) -> Result<bool, Message> {
-        let text = serde_json::to_string(settings).map_err(Reason::reason)?;
+    /// Lagre tilstanden i dokumentet, som ett angresteg. `false` når ingenting endret seg.
+    pub fn set_probability_panel(&mut self, panel: &Panel) -> Result<bool, Message> {
+        panel.check()?;
+        let text = serde_json::to_string(panel).map_err(Reason::reason)?;
         if text.len() > MAX_STATE {
             return Err(msg!("prob.tooLargeSettings"));
         }
-        if *settings == self.probability_settings() {
+        if *panel == self.probability_panel() {
             return Ok(false);
         }
         self.panel_construction().set_panel_state(PANEL, text);
         Ok(true)
-    }
-
-    /// «Sett inn i besvarelsen» (B20): utregningen panelet viser med `settings`, som en post nederst
-    /// i CAS-loggen i 2D. Ett angresteg. Panelets egen tilstand (`probability_save`) endres ikke.
-    pub fn probability_post(&mut self, settings: &Settings) -> crate::CasResult {
-        self.on_plane(|s| match Post::from_panel(s.construction(), settings) {
-            Ok(post) => s.cas_add_post(post),
-            Err(error) => crate::CasResult::Error { error, start: 0, end: 0 },
-        })
     }
 
     /// Alt panelet viser for disse innstillingene. Endrer ingenting.
@@ -608,7 +625,7 @@ struct Nudge {
 
 #[derive(Deserialize)]
 struct Save {
-    settings: Settings,
+    panel: Panel,
 }
 
 #[derive(Deserialize)]
@@ -620,14 +637,10 @@ struct Run {
 /// Panelets kommandoer, se [`crate::rpc`].
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "probability_settings" => reply(session.probability_settings()),
+        "probability_settings" => reply(session.probability_panel()),
         "probability_save" => {
             let a: Save = arguments(args)?;
-            reply(session.set_probability_settings(&a.settings)?)
-        }
-        "probability_post" => {
-            let a: Save = arguments(args)?;
-            reply(session.probability_post(&a.settings))
+            reply(session.set_probability_panel(&a.panel)?)
         }
         "probability_compute" => {
             let a: Compute = arguments(args)?;

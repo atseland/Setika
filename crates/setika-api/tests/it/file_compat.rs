@@ -47,9 +47,9 @@ fn ordinary(dir: &TempDir) -> Value {
     host.session.sheet_bold("A1", true).unwrap();
     // En celle med bare formatering.
     host.session.sheet_bold("C5", true).unwrap();
-    let mut probability = host.session.probability_settings();
-    probability.cumulative = true;
-    host.session.set_probability_settings(&probability).unwrap();
+    let mut probability = host.session.probability_panel();
+    probability.tabs[0].settings.cumulative = true;
+    host.session.set_probability_panel(&probability).unwrap();
     let state = host.session.view_state();
     host.session.set_view_state(ViewUpdate {
         generation: state.generation,

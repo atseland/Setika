@@ -41,8 +41,10 @@ pub struct Chart {
     /// Avstanden mellom stolpene; større enn 1 når bare noen verdier vises.
     pub stride: i64,
     pub curve: Vec<Sample>,
-    /// Delen av kurven innenfor intervallet.
-    pub shade: Vec<Sample>,
+    /// Delene av kurven innenfor områdene: ett for et intervall, to for en tosidig p-verdi.
+    pub shades: Vec<Vec<Sample>>,
+    /// Klammene over områdene, med sannsynligheten: `P(X ≤ 7) ≈ 0.945`.
+    pub marks: Vec<Mark>,
     /// Normaltilnærmingen til en diskret fordeling.
     pub approximation: Vec<Sample>,
     /// Delestrekene på x-aksen, tetthetsaksen og den kumulative aksen.
@@ -51,6 +53,28 @@ pub struct Chart {
     pub cumulative_ticks: Vec<Tick>,
     /// Teksten under pekeren for hvert punkt i `curve`.
     pub readouts: Vec<String>,
+}
+
+/// En klamme over et område i grafen, fra `low` til `high` (innenfor utsnittet).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Mark {
+    pub low: f64,
+    pub high: f64,
+    pub label: String,
+}
+
+/// Et område grafen fremhever: et intervall i Fordelinger, en hale i en hypotesetest. Grensene kan
+/// være uendelige.
+pub(crate) struct Region {
+    pub low: f64,
+    pub high: f64,
+    pub label: String,
+}
+
+impl Region {
+    fn contains(&self, x: f64) -> bool {
+        x >= self.low && x <= self.high
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -98,7 +122,17 @@ fn readout([x, density, total]: Sample) -> String {
 }
 
 impl Chart {
-    fn with_marks(mut self, discrete: bool) -> Chart {
+    fn with_marks(mut self, discrete: bool, regions: &[Region]) -> Chart {
+        let (x_min, x_max) = (self.x_min, self.x_max);
+        self.marks = regions
+            .iter()
+            .filter(|r| r.high >= x_min && r.low <= x_max)
+            .map(|r| Mark {
+                low: r.low.max(x_min),
+                high: r.high.min(x_max),
+                label: r.label.clone(),
+            })
+            .collect();
         self.x_ticks = ticks(self.x_min, self.x_max, X_PARTS, discrete);
         self.y_ticks = ticks(0.0, self.y_max, Y_PARTS, false);
         self.cumulative_ticks = ticks(0.0, CUMULATIVE_TOP, Y_PARTS, false);
@@ -107,7 +141,7 @@ impl Chart {
     }
 }
 
-fn bars(d: &dyn Discrete, low: f64, high: f64, approximate: bool) -> Chart {
+fn bars(d: &dyn Discrete, regions: &[Region], approximate: bool) -> Chart {
     let (min, max) = d.support();
     let top = max.unwrap_or(i64::MAX);
     let (mean, sd) = (d.mean(), d.variance().sqrt());
@@ -120,7 +154,7 @@ fn bars(d: &dyn Discrete, low: f64, high: f64, approximate: bool) -> Chart {
     };
     // Ta med grensene når de ligger i nærheten.
     let reach = (last - first).max(10) as f64;
-    for bound in [low, high] {
+    for bound in regions.iter().flat_map(|r| [r.low, r.high]) {
         if bound >= first as f64 - reach && bound <= last as f64 + reach {
             first = first.min(bound.floor() as i64).max(min);
             last = last.max(bound.ceil() as i64).min(top);
@@ -136,7 +170,7 @@ fn bars(d: &dyn Discrete, low: f64, high: f64, approximate: bool) -> Chart {
         if (x - first) % stride != 0 {
             continue;
         }
-        let inside = x as f64 >= low && x as f64 <= high;
+        let inside = regions.iter().any(|r| r.contains(x as f64));
         out.push(Bar {
             x,
             p,
@@ -189,10 +223,10 @@ fn window(family: &str, d: &dyn Continuous) -> (f64, f64) {
     }
 }
 
-fn curve(family: &str, d: &dyn Continuous, low: f64, high: f64) -> Chart {
+fn curve(family: &str, d: &dyn Continuous, regions: &[Region]) -> Chart {
     let (mut x_min, mut x_max) = window(family, d);
     let reach = x_max - x_min;
-    for bound in [low, high] {
+    for bound in regions.iter().flat_map(|r| [r.low, r.high]) {
         if bound >= x_min - reach && bound <= x_max + reach {
             x_min = x_min.min(bound - 0.02 * reach);
             x_max = x_max.max(bound + 0.02 * reach);
@@ -225,8 +259,11 @@ fn curve(family: &str, d: &dyn Continuous, low: f64, high: f64) -> Chart {
         .fold(0.0, f64::max);
     let y_max = if highest > 0.0 { highest * 1.12 } else { 1.0 };
     let sample = |x: f64| [x, d.pdf(x).min(y_max * 20.0), d.cdf(x)];
-    let (from, to) = (low.max(x_min), high.min(x_max));
-    let shade = if from < to {
+    let shade = |low: f64, high: f64| -> Vec<Sample> {
+        let (from, to) = (low.max(x_min), high.min(x_max));
+        if from >= to {
+            return Vec::new();
+        }
         let mut inside = points(from, to);
         // Endene ligger rett innenfor et eventuelt hopp.
         if let [start, .., end] = inside.as_mut_slice() {
@@ -238,23 +275,25 @@ fn curve(family: &str, d: &dyn Continuous, low: f64, high: f64) -> Chart {
             }
         }
         inside.into_iter().map(sample).collect()
-    } else {
-        Vec::new()
     };
+    let shades = regions.iter().map(|r| shade(r.low, r.high)).filter(|s| s.len() > 1).collect();
     Chart {
         x_min,
         x_max,
         y_max,
         stride: 1,
         curve: xs.into_iter().map(sample).collect(),
-        shade,
+        shades,
         ..Chart::default()
     }
 }
 
-pub(super) fn chart(model: &Model, low: f64, high: f64, approximate: bool) -> Chart {
+/// Grafen over fordelingen med `regions` fremhevet og en klamme over hvert.
+pub(crate) fn chart(model: &Model, regions: &[Region], approximate: bool) -> Chart {
     match model {
-        Model::Discrete(d) => bars(d.as_ref(), low, high, approximate).with_marks(true),
-        Model::Continuous { family, d } => curve(family, d.as_ref(), low, high).with_marks(false),
+        Model::Discrete(d) => bars(d.as_ref(), regions, approximate).with_marks(true, regions),
+        Model::Continuous { family, d } => {
+            curve(family, d.as_ref(), regions).with_marks(false, regions)
+        }
     }
 }

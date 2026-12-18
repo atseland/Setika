@@ -100,6 +100,61 @@ impl Settings {
     }
 }
 
+/// Én fane i panelet: én deloppgave (D346). `letter` er bokstaven (`"b"`), eller `""` for fanen uten
+/// deloppgave, som bare finnes når den er den eneste.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tab {
+    pub letter: String,
+    pub settings: Settings,
+}
+
+/// Panelets tilstand i dokumentet: fanene i den rekkefølgen de står, og bokstaven til fanen som
+/// vises. Hver fane husker sine egne valg i begge delene (Fordelinger og Hypotesetest).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Panel {
+    pub selected: String,
+    pub tabs: Vec<Tab>,
+}
+
+impl Default for Panel {
+    fn default() -> Self {
+        Panel { selected: String::new(), tabs: vec![Tab::default()] }
+    }
+}
+
+impl Panel {
+    /// Er fanene slik grensesnittet kan lage dem? Minst én fane, bokstavene a–z og ulike, fanen uten
+    /// bokstav bare når den er den eneste, og den valgte fanen finnes.
+    pub fn check(&self) -> Result<(), Message> {
+        let bad = || Err(setika_expr::msg!("probability.badTabs"));
+        if self.tabs.is_empty() || self.tabs.len() > MAX_TABS {
+            return bad();
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for tab in &self.tabs {
+            let letter = tab.letter.as_str();
+            let lettered = setika_doc::is_subtask_letter(letter);
+            if !(lettered || letter.is_empty() && self.tabs.len() == 1) || !seen.insert(letter) {
+                return bad();
+            }
+        }
+        if !seen.contains(self.selected.as_str()) {
+            return bad();
+        }
+        Ok(())
+    }
+
+    /// Innstillingene i fanen som vises.
+    pub fn current(&self) -> Option<&Settings> {
+        self.tabs.iter().find(|t| t.letter == self.selected).map(|t| &t.settings)
+    }
+}
+
+/// Flest faner: én per bokstav a–z.
+const MAX_TABS: usize = 26;
+
 /// En feil i ett felt.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FieldError {
@@ -170,15 +225,12 @@ pub struct Outcome {
     pub probability_text: String,
     /// `probability_text` er verdien uten avrunding (grensesnittet skriver `=`, ellers `≈`).
     pub probability_exact: bool,
-    pub percent_text: String,
-    /// Samme for `percent_text`; prosenten er rundet av til fire siffer og er oftere avrundet.
-    pub percent_exact: bool,
     /// Grensene ble regnet ut fra en oppgitt sannsynlighet.
     pub solved: bool,
     /// Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger).
     pub inexact: bool,
     pub approximation: Option<Approximation>,
-    /// Kommandoen som gir samme verdi i en CAS-rad; bare `P(X ≤ b)` har en.
+    /// Kommandoen som gir samme verdi i en CAS-rad; `None` når en grense er uendelig.
     pub command: Option<String>,
     pub chart: chart::Chart,
 }

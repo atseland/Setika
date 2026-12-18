@@ -363,9 +363,9 @@ fn a_task_with_only_panel_settings_is_not_empty() {
     let mut host = Host::new(None);
     rpc(&mut host, "task_add", json!({}));
     assert_eq!(list(&mut host)["tasks"][1]["empty"], true);
-    let mut probability = host.session.probability_settings();
-    probability.cumulative = true;
-    host.session.set_probability_settings(&probability).unwrap();
+    let mut probability = host.session.probability_panel();
+    probability.tabs[0].settings.cumulative = true;
+    host.session.set_probability_panel(&probability).unwrap();
     assert_eq!(list(&mut host)["tasks"][1]["empty"], false, "sannsynlighetspanelet");
 }
 

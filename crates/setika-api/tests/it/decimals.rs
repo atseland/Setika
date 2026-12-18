@@ -108,15 +108,7 @@ fn panel(mode: &str, a: &str, b: &str) -> Settings {
 }
 
 #[test]
-fn the_probability_panel_and_the_post_show_the_same() {
-    for digits in [3, 6] {
-        let mut s = with_decimals(digits);
-        let settings = panel("right", "8", "");
-        let panel_text = s.probability(&settings, None).result.unwrap().probability_text;
-        let CasResult::Ok { row } = s.probability_post(&settings) else { panic!() };
-        let post = row.result[0].value.text.clone();
-        assert_eq!(post, panel_text, "{digits} desimaler");
-    }
+fn the_probability_panel_follows_the_rounding() {
     let s = Session::new();
     assert_eq!(
         s.probability(&panel("right", "8", ""), None).result.unwrap().probability_text,

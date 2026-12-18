@@ -75,9 +75,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // matte (brukerens valg g), og fokus på den gjør den til et felt.
   const chosen = () =>
     graphTarget() !== undefined ? graphTarget() === slot().object : current() === row;
-  // En post fra sannsynlighetspanelet (B20) skrives ikke i: den endres i panelet og slettes her.
-  const editing = () =>
-    !slot().post && (current() === row || changed(row) || failure() !== undefined);
+  const editing = () => current() === row || changed(row) || failure() !== undefined;
   // Merkene bygges på nytt for hvert steg i en draing; et likt merke skal ikke tegne merket om.
   const mark = createMemo(() => (slot().shown ? patternOf(slot().object) : undefined), {
     equals: (a, b) =>
@@ -223,14 +221,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   setGraphTarget(undefined);
                   setActive(row);
                 }}
-                // En post blir ikke et felt; piltastene flytter likevel som fra et felt.
-                onKeyDown={(event) => {
-                  if (!slot().post) return;
-                  if (event.key === "ArrowUp") ctx.step(row, row - 1);
-                  else if (event.key === "ArrowDown") ctx.step(row, row + 1);
-                  else return;
-                  event.preventDefault();
-                }}
               >
                 <Show when={!linearCas() && !subtask() && latex()} fallback={slot().input}>
                   {(shown) => <Formula latex={shown()} text={slot().input} wrap />}
@@ -364,9 +354,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                     </Show>
                   )}
                 </Show>
-              </Show>
-              <Show when={slot().post}>
-                <span class="cas-tag">{t("cas.tag.post")}</span>
               </Show>
               {/* Formen svaret står i (= ≈ ✓); et klikk gir neste form (D337). Grå når formen ikke
                 kan byttes, rav når svaret bare finnes tilnærmet. */}
@@ -504,7 +491,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
-          <Show when={chosen() && slot().status === "ok" && !slot().post}>
+          <Show when={chosen() && slot().status === "ok"}>
             <NextSteps ctx={ctx} row={row} saved figure={slot().figure} object={slot().object} />
           </Show>
         </Show>
