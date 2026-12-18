@@ -3981,7 +3981,7 @@
         "mode": "exact",
         "object": 10,
         "output": {
-          "latex": "h(x) = \\frac{-1}{k - x}",
+          "latex": "h(x) = {-\\frac{1}{k - x}}",
           "text": "h(x) = -1/(k - x)"
         },
         "owns": [
@@ -3991,7 +3991,7 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "h(x) = \\frac{-1}{k - x}",
+              "latex": "h(x) = {-\\frac{1}{k - x}}",
               "text": "h(x) = -1/(k - x)"
             }
           }
@@ -4381,7 +4381,7 @@
           "mode": "exact",
           "object": 10,
           "output": {
-            "latex": "h(x) = \\frac{-1}{k - x}",
+            "latex": "h(x) = {-\\frac{1}{k - x}}",
             "text": "h(x) = -1/(k - x)"
           },
           "owns": [
@@ -4391,7 +4391,7 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "h(x) = \\frac{-1}{k - x}",
+                "latex": "h(x) = {-\\frac{1}{k - x}}",
                 "text": "h(x) = -1/(k - x)"
               }
             }
@@ -4604,7 +4604,7 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "h(x) = \\frac{-1}{k - x}",
+              "latex": "h(x) = {-\\frac{1}{k - x}}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
@@ -4614,7 +4614,7 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = \\frac{-1}{k - x}",
+                  "latex": "h(x) = {-\\frac{1}{k - x}}",
                   "text": "h(x) = -1/(k - x)"
                 }
               }
@@ -4824,7 +4824,7 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "h(x) = \\frac{-1}{k - x}",
+              "latex": "h(x) = {-\\frac{1}{k - x}}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
@@ -4834,7 +4834,7 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = \\frac{-1}{k - x}",
+                  "latex": "h(x) = {-\\frac{1}{k - x}}",
                   "text": "h(x) = -1/(k - x)"
                 }
               }
@@ -5152,14 +5152,14 @@
         "mode": "exact",
         "numberOnly": true,
         "output": {
-          "latex": "\\frac{-1}{3}",
+          "latex": "-\\frac{1}{3}",
           "text": "-1/3"
         },
         "result": [
           {
             "sign": "equals",
             "value": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             }
           }
@@ -6598,14 +6598,14 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "\\frac{-1}{3}",
+                  "latex": "-\\frac{1}{3}",
                   "text": "-1/3"
                 }
               }
@@ -6904,14 +6904,14 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "\\frac{-1}{3}",
+                  "latex": "-\\frac{1}{3}",
                   "text": "-1/3"
                 }
               }
@@ -7210,14 +7210,14 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "\\frac{-1}{3}",
+                  "latex": "-\\frac{1}{3}",
                   "text": "-1/3"
                 }
               }
@@ -7516,14 +7516,14 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "\\frac{-1}{3}",
+                  "latex": "-\\frac{1}{3}",
                   "text": "-1/3"
                 }
               }
@@ -7822,14 +7822,14 @@
             "mode": "exact",
             "numberOnly": true,
             "output": {
-              "latex": "\\frac{-1}{3}",
+              "latex": "-\\frac{1}{3}",
               "text": "-1/3"
             },
             "result": [
               {
                 "sign": "equals",
                 "value": {
-                  "latex": "\\frac{-1}{3}",
+                  "latex": "-\\frac{1}{3}",
                   "text": "-1/3"
                 }
               }
@@ -8280,14 +8280,14 @@
         "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
         "mode": "exact",
         "output": {
-          "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+          "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
           "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
         },
         "result": [
           {
             "sign": "gives",
             "value": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             }
           }
@@ -9737,14 +9737,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -10249,14 +10249,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -10761,14 +10761,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -11260,14 +11260,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -11772,14 +11772,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -12271,14 +12271,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -13268,14 +13268,14 @@
             "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
             "mode": "exact",
             "output": {
-              "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
               "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
             },
             "result": [
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "x = \\frac{-\\sqrt{6}}{3} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
                   "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
                 }
               }
@@ -18210,7 +18210,7 @@
         "mode": "exact",
         "object": 6,
         "output": {
-          "latex": "x = \\frac{-3}{2}",
+          "latex": "x = {-\\frac{3}{2}}",
           "text": "x = -3/2"
         },
         "owns": [
@@ -18220,14 +18220,14 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "x = \\frac{-3}{2}",
+              "latex": "x = {-\\frac{3}{2}}",
               "text": "x = -3/2"
             }
           },
           {
             "sign": "gives",
             "value": {
-              "latex": "A = \\left(\\frac{-3}{2}, 0\\right)",
+              "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
               "text": "A = (-3/2, 0)"
             }
           },
@@ -18597,7 +18597,7 @@
           "mode": "exact",
           "object": 6,
           "output": {
-            "latex": "x = \\frac{-3}{2}",
+            "latex": "x = {-\\frac{3}{2}}",
             "text": "x = -3/2"
           },
           "owns": [
@@ -18607,14 +18607,14 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "x = \\frac{-3}{2}",
+                "latex": "x = {-\\frac{3}{2}}",
                 "text": "x = -3/2"
               }
             },
             {
               "sign": "gives",
               "value": {
-                "latex": "A = \\left(\\frac{-3}{2}, 0\\right)",
+                "latex": "A = \\left({-\\frac{3}{2}}, 0\\right)",
                 "text": "A = (-3/2, 0)"
               }
             },
