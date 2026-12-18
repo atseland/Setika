@@ -603,7 +603,6 @@
   "error.cas.newPoints": "Punkt: {names}",
   "error.cas.alreadyDefined": "{name} er alt definert i rad {row}.",
   "error.cas.subtaskAgain": "{letter}) står alt i rad {row}. Radene under høyrer òg til {letter}).",
-  "error.cas.subtasksUsedUp": "Alle bokstavane frå a) til z) er brukte.",
   "error.cas.definedAbove": "{name} er definert i rad {row}.",
   "error.cas.sliderOfPoint": "«{name}» er glidaren til punktet {point} på rad {row} og gjeld berre der. Skriv {fix} for vektoren i punktet.",
   "error.cas.ode.general": "Den generelle løysinga har konstantar (C_1, C_2) og ingen graf. Gi ein startverdi for å teikne henne, til dømes LøysODE(y' = 2y, y(0) = 1).",

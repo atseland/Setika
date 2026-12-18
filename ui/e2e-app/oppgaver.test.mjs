@@ -138,20 +138,24 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.deepEqual(names, ["Derivasjon", "Oppgave 2"]);
   });
 
-  // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Oppgave 1 (nå «Derivasjon») har
-  // f på rad 1, så merket kommer på rad 2, og feltet nederst blir tomt igjen.
-  it("Alt+D setter inn neste deloppgavemerke, og ∂ skrives ikke", async () => {
+  // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Alt+D åpner bokstavlista med a)
+  // markert (D347), og Enter legger merket nederst. Oppgave 1 (nå «Derivasjon») har f på rad 1, så
+  // merket kommer på rad 2, og feltet nederst blir tomt igjen.
+  it("Alt+D åpner bokstavlista, Enter setter inn merket, og ∂ skrives ikke", async () => {
     await (await field(2)).waitForDisplayed();
     await casFocus(b, 2);
     await b.keys(["Alt", "d"]);
+    await until("lista med a) markert", () =>
+      b.execute(
+        () =>
+          document.activeElement?.closest(".bokstavliste") &&
+          document.activeElement.dataset.letter === "a",
+      ),
+    );
+    await b.keys(["Enter"]);
     await until(
       "merket a) på rad 2",
       async () => (await rows()) === 2 && (await casValue(b, 2)) === "a)",
-    );
-    await until("knappen viser b)", () =>
-      b.execute(() =>
-        document.querySelector(".cas-new-subtask")?.textContent.startsWith("Ny deloppgave b)"),
-      ),
     );
     assert.equal(await casValue(b, 3), "", "ingen ∂ i feltet nederst");
     assert.ok(

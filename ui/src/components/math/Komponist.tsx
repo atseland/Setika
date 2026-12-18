@@ -29,7 +29,7 @@ export default function Komponist(props: {
   invalid?: boolean;
   describedBy?: string;
   rowNumber: number;
-  /** Står til høyre for etiketten, f.eks. «Ny deloppgave d)». */
+  /** Står til høyre for etiketten, f.eks. «Start deloppgave ▾». */
   aside?: JSX.Element;
   children?: JSX.Element;
 }) {

@@ -276,10 +276,10 @@ alt står over i loggen); `check_row` slipper det gjennom. Skrives en rad med ob
 tar `write_row` bort objektet ut fra den gamle teksten; bygger andre på det, står det skjult, og
 merket holder på det (`Row::parked`, mens `Row::object` er tom for et merke), så raden tar det igjen
 når den skrives tilbake til samme navn. `Session::subtasks` grupperer radene i begge logger (2D før
-3D) og gir neste bokstav; den følger med `ui_snapshot` til knappen «Ny deloppgave d)» og
-<kbd>Alt</kbd>+<kbd>D</kbd> (`event.code === "KeyD"`, `CasController.newSubtask`), som kaller
-`cas_add_subtask`: motoren velger bokstaven og legger merket nederst, og grensesnittet sender ikke
-noe radnummer.
+3D) og gir neste bokstav; den følger med `ui_snapshot` til knappen «Start deloppgave ▾» og
+<kbd>Alt</kbd>+<kbd>D</kbd> (`event.code === "KeyD"`), som åpner bokstavlista (`LetterList`, D347).
+Valget går til `CasController.newSubtask(letter)`, som kaller `cas_add_subtask` med bokstaven:
+motoren legger merket nederst, og grensesnittet sender ikke noe radnummer.
 
 **Besvarelsen (B9 fase 3, filformat 3.1).** `setika-api/src/assignments/answers.rs` eier visningen
 (`answer_view`: grupperingen fra `subtasks` med radene slik CAS viser dem), svarene per bokstav

@@ -194,13 +194,10 @@ impl Session {
         result.unwrap_or_else(|| input_failure(msg!("notFound"), text))
     }
 
-    /// Legg neste ledige deloppgavemerke (`d)`) til nederst på den valgte flaten, i ett angresteg.
-    /// Motoren velger bokstaven og raden, så grensesnittet aldri sender et radnummer som kan peke
-    /// på en rad som er kommet tilbake med gjør om (review F1).
-    pub fn cas_add_subtask(&mut self) -> CasResult {
-        let Some(letter) = self.subtasks().next else {
-            return input_failure(msg!("cas.subtasksUsedUp"), "");
-        };
+    /// Legg deloppgavemerket `letter)` (bokstavlista, D347) til nederst på den valgte flaten, i ett
+    /// angresteg. Motoren velger raden, så grensesnittet aldri sender et radnummer som kan peke på
+    /// en rad som er kommet tilbake med gjør om (review F1).
+    pub fn cas_add_subtask(&mut self, letter: char) -> CasResult {
         let row = document::rows(&self.surface.construction).len() + 1;
         self.cas_eval(row, &format!("{letter})"), CasMode::Exact)
     }

@@ -329,6 +329,8 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await t.app("2D");
     await t.casTypeAll("x + 1");
     await t.casField(2).press("Alt+KeyD");
+    await t.page.getByRole("menu", { name: "Deloppgave", exact: true }).waitFor();
+    await t.page.keyboard.press("Enter");
     await t.casTypeAll("x + 2");
     const insert = async (row) => {
       await row.fill("Nullpunkt");

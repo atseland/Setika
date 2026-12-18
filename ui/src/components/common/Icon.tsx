@@ -24,6 +24,7 @@ const PATHS = {
   pause: ["M9 5v14M15 5v14"],
   more: ["M6 12h.01M12 12h.01M18 12h.01"],
   close: ["M6 6l12 12M18 6L6 18"],
+  trash: ["M4 7h16", "M9 7V4h6v3", "M6 7l1 13h10l1-13", "M10 11v5M14 11v5"],
   info: ["M12 3a9 9 0 1 0 .01 0", "M12 11v6M12 7.5v.01"],
   sliders: ["M4 8h16M4 16h16", "M9 5v6M15 13v6"],
   theme: ["M12 4a8 8 0 1 0 0 16z", "M12 4a8 8 0 0 1 0 16"],

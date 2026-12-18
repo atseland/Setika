@@ -1,6 +1,7 @@
-// Deloppgavemerker i CAS (B9 fase 2, docs/besvarelse.md P3 og P6): `b)` alene på en rad er en
-// overskrift uten svar, samme bokstav to ganger gir en melding, og Alt+D eller knappen over feltet
-// legger til neste merke. Merkene følger angring og oppgavebytte.
+// Deloppgavemerker i CAS (B9 fase 2, docs/besvarelse.md P3 og P6, D347): `b)` alene på en rad er
+// en overskrift uten svar, samme bokstav to ganger gir en melding, og Alt+D eller «Start deloppgave»
+// over feltet åpner bokstavlista, der valgt bokstav legges nederst. Merkene følger angring og
+// oppgavebytte.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -20,11 +21,29 @@ describe("Deloppgavemerker i CAS", () => {
   const rowsAre = (wanted, what) =>
     t.until(async () => JSON.stringify(await inputs()) === JSON.stringify(wanted), what);
   const chip = () => t.page.locator(".cas-new-subtask");
-  const chipSays = (letter) =>
-    t.until(
-      async () => (await chip().innerText()).startsWith(`Ny deloppgave ${letter})`),
-      `knappen ${letter})`,
+  const list = () => t.page.getByRole("menu", { name: "Deloppgave", exact: true });
+  const focusedLetter = () =>
+    t.page.evaluate(
+      () =>
+        document.activeElement?.closest(".bokstavliste") && document.activeElement.dataset.letter,
     );
+  /** Lista er åpen med `letter` markert (standardbokstaven). */
+  const marked = (letter) =>
+    t.until(async () => (await focusedLetter()) === letter, `${letter}) markert i lista`);
+  /** Åpne lista fra knappen og se hvilken bokstav som er markert, så lukk den. */
+  const chipSays = async (letter) => {
+    await chip().click();
+    await marked(letter);
+    await t.page.keyboard.press("Escape");
+    await list().waitFor({ state: "detached" });
+  };
+  /** Åpne lista med Alt+D fra feltet og velg standardbokstaven med Enter. */
+  const altD = async (field = composer()) => {
+    await field.press("Alt+KeyD");
+    await list().waitFor();
+    await t.page.keyboard.press("Enter");
+    await list().waitFor({ state: "detached" });
+  };
   const composer = () => t.field();
 
   it("et merke er en overskrift uten svar, og samme bokstav to ganger gir en melding", async () => {
@@ -58,75 +77,82 @@ describe("Deloppgavemerker i CAS", () => {
       await t.page.locator(".cas-panel").screenshot({ path: process.env.SHOTS });
   });
 
-  it("Enter rett etter Alt+D legger raden under merket, ikke over det", async () => {
+  it("Enter rett etter valget i lista legger raden under merket, ikke over det", async () => {
     await t.casType("x + 1");
     await composer().fill("x + 2");
-    // Begge tastene sendes før motoren svarer på den første.
-    await composer().evaluate((field) => {
-      const key = (init) =>
-        field.shadowRoot.querySelector(".ML__keyboard-sink").dispatchEvent(
-          new KeyboardEvent("keydown", {
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-            ...init,
-          }),
-        );
-      key({ key: "∂", code: "KeyD", altKey: true });
-      key({ key: "Enter", code: "Enter" });
-    });
+    await composer().press("Alt+KeyD");
+    await marked("a");
+    // Valget og Enter i feltet sendes før motoren svarer på det første.
+    await t.page.keyboard.press("Enter");
+    await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
-    // To raske Alt+D gir to bokstaver.
-    await composer().evaluate((field) => {
-      for (let i = 0; i < 2; i++) {
-        field.shadowRoot.querySelector(".ML__keyboard-sink").dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "∂",
-            code: "KeyD",
-            altKey: true,
-            bubbles: true,
-            cancelable: true,
-            composed: true,
-          }),
-        );
-      }
-    });
-    await rowsAre(["x + 1", "a)", "x + 2", "b)", "c)"], "b) og c)");
   });
 
-  it("Alt+D og knappen legger til neste merke, også når det trykkes raskt", async () => {
+  it("knappen og Alt+D åpner bokstavlista: standardbokstaven, i bruk, bokstavtaster og Esc", async () => {
     await t.casOpen();
+    assert.equal((await chip().innerText()).startsWith("Start deloppgave"), true);
     await chipSays("a");
     await t.casType("x + 1");
     // Et utkast i feltet nederst blir stående under merket.
     await composer().fill("2 + 2");
-    await composer().press("Alt+KeyD");
+    await altD();
     await rowsAre(["x + 1", "a)"], "merket a)");
-    await chipSays("b");
     assert.equal(await composer().inputValue(), "2 + 2", "utkastet");
     assert.equal(
       await t.page.evaluate(() => document.activeElement?.id),
       "cas-ny",
       "markøren i feltet nederst",
     );
-    // To raske trykk gir to bokstaver, ikke samme bokstav to ganger.
+    // a–c på papir, d i CAS: bokstavtasten velger d; etterpå er e markert og a grå «i bruk».
     await composer().press("Alt+KeyD");
-    await composer().press("Alt+KeyD");
-    await rowsAre(["x + 1", "a)", "b)", "c)"], "to merker til");
-    // Knappen gjør det samme; ∂ skrives ikke i feltet.
+    await marked("b");
+    await t.page.keyboard.press("d");
+    await rowsAre(["x + 1", "a)", "d)"], "d) fra bokstavtasten");
     await chip().click();
-    await rowsAre(["x + 1", "a)", "b)", "c)", "d)"], "merket fra knappen");
+    await marked("e");
+    const a = list().locator('[data-letter="a"]');
+    assert.equal(await a.getAttribute("aria-disabled"), "true");
+    assert.match(await a.innerText(), /i bruk/);
+    assert.equal(await list().locator('[data-letter="b"]').getAttribute("aria-disabled"), null);
+    assert.equal(await list().getByRole("menuitem").count(), 0, "ingen «Slett» i CAS");
+    assert.equal(await list().getByText("Ingen deloppgave").count(), 0);
+    // Klikk på en bokstav i bruk gjør ingenting; piltaster og Enter velger en annen.
+    await a.click();
+    await t.page.keyboard.press("ArrowUp");
+    await marked("d");
+    await t.page.keyboard.press("ArrowUp");
+    await marked("c");
+    await t.page.keyboard.press("Enter");
+    await rowsAre(["x + 1", "a)", "d)", "c)"], "c) med piltastene");
+    // Esc lukker uten merke, og markøren er i feltet igjen.
+    await composer().press("Alt+KeyD");
+    await list().waitFor();
+    await t.page.keyboard.press("Escape");
+    await list().waitFor({ state: "detached" });
+    assert.equal(await t.page.evaluate(() => document.activeElement?.id), "cas-ny");
     assert.equal(await composer().inputValue(), "2 + 2");
     // Fra en lagret rad virker tasten også, og merket kommer nederst.
-    await t.casField(1).press("Alt+KeyD");
-    await rowsAre(["x + 1", "a)", "b)", "c)", "d)", "e)"], "merket fra rad 1");
+    await altD(t.casField(1));
+    await rowsAre(["x + 1", "a)", "d)", "c)", "e)"], "merket fra rad 1");
+  });
+
+  it("`k)` skrevet på en rad virker etter h, og da er første ledige markert", async () => {
+    await t.casTypeAll("h)", "1 + 1", "k)");
+    const rows = await t.casRows();
+    assert.deepEqual(
+      rows.map((r) => r.subtask ?? null),
+      ["h", null, "k"],
+    );
+    await composer().press("Alt+KeyD");
+    await marked("a");
+    await t.page.keyboard.press("Escape");
   });
 
   it("feilen på utkastet i feltet nederst flytter ned med utkastet (review F4)", async () => {
     await t.casType("x + 1");
     const row = await t.casType("x +", { rejected: true });
     assert.equal(row, 2);
-    await composer().press("Alt+KeyD");
+    await altD();
     await rowsAre(["x + 1", "a)"], "merket");
     await t.until(async () => (await t.casError(3).count()) === 1, "feilen under feltet nederst");
     assert.equal(await t.casError(2).count(), 0, "ikke på overskriften");
@@ -137,6 +163,8 @@ describe("Deloppgavemerker i CAS", () => {
     await t.casOpen();
     await composer().fill("2 + 2");
     await chip().click();
+    await marked("a");
+    await t.page.keyboard.press("Enter");
     await rowsAre(["a)"], "merket");
     assert.equal(await composer().inputValue(), "2 + 2");
     // Mattefeltet tar fokus ca. 60 ms etter klikket; uten ventingen kommer fokuset etter `blur`.
@@ -178,7 +206,7 @@ describe("Deloppgavemerker i CAS", () => {
     await t.until(async () => (await tabs.getByRole("tab").count()) === 2, "den nye oppgaven");
     await t.idle();
     await chipSays("a");
-    await composer().press("Alt+KeyD");
+    await altD();
     await rowsAre(["a)"], "a) i oppgave 2");
     await tabs.getByRole("tab", { name: "Oppgave 1", exact: true }).click();
     await t.idle();
@@ -188,5 +216,14 @@ describe("Deloppgavemerker i CAS", () => {
     await t.rpc("cas_eval", { row: 1, text: "c)", mode: "exact", surface: "space" });
     await t.casType("1 + 1");
     await chipSays("d");
+    // c) i 3D er i bruk også i 2D (C1).
+    await chip().click();
+    await marked("d");
+    assert.equal(
+      await list().locator('[data-letter="c"]').getAttribute("aria-disabled"),
+      "true",
+      "c) fra 3D er grå",
+    );
+    await t.page.keyboard.press("Escape");
   });
 });

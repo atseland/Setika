@@ -110,7 +110,7 @@ function sameRow(a: CasRow, b: CasRow): boolean {
  */
 let nextRequest = inWeb ? 0 : Date.now();
 export const [slowRequests, setSlowRequests] = createSignal<number[]>([]);
-/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+/** Hurtigtasten for bokstavlista «Start deloppgave», som `aria-keyshortcuts`. */
 export const NEW_SUBTASK_SHORTCUT = "Alt+D";
 
 /** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
@@ -212,8 +212,12 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
-  /** Legg neste ledige deloppgavemerke (`d)`) til nederst (Alt+D). */
-  newSubtask: () => void;
+  /** Legg merket `letter)` til nederst (bokstavlista, D347). */
+  newSubtask: (letter: string) => void;
+  /** Bokstavlista «Start deloppgave» er åpen; `returnFocus` er der fokus var da den ble åpnet. */
+  subtaskList: () => { returnFocus?: HTMLElement } | undefined;
+  /** Åpne bokstavlista (knappen og Alt+D), eller lukk den. */
+  setSubtaskList: (open: { returnFocus?: HTMLElement } | undefined) => void;
   /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
@@ -239,6 +243,10 @@ export function createCasController(): CasCtx {
   // `ownedWrite`: fokus som settes tilbake når en dialog lukkes (i dens opprydding), velger raden.
   const [active, setActive] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   const [error, setError] = createSignal<RowFailure>();
+  const [subtaskList, setSubtaskList] = createSignal<{ returnFocus?: HTMLElement } | undefined>(
+    undefined,
+    { ownedWrite: true },
+  );
   /** Rader der feltets LaTeX ikke kunne leses som tekst; vises først når raden sendes. */
   const unreadable = new Map<number, unknown>();
   const [substituting, setSubstituting] = createSignal<number>();
@@ -377,18 +385,20 @@ export function createCasController(): CasCtx {
    * flyttes ett hakk ned, så det ikke havner på den nye raden.
    */
   /**
-   * Alt+D og «Ny deloppgave»: motoren legger neste ledige merke (`d)`) til nederst (P3) og sier
-   * hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet venter på sin
-   * tur i køen, så to raske trykk gir to bokstaver. Det som hørte til feltet nederst (utkastet,
-   * feilen på det og det som venter i køen, som Enter rett etter Alt+D), flyttes ned under merket.
+   * Bokstavlista (Alt+D og «Start deloppgave», D347): motoren legger merket `letter)` til nederst
+   * (P3) og sier hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet
+   * venter på sin tur i køen. Det som hørte til feltet nederst (utkastet, feilen på det og det som
+   * venter i køen, som Enter rett etter valget), flyttes ned under merket.
    */
-  function newSubtask() {
+  function newSubtask(letter: string) {
     const born = documentEpoch();
     void evaluations(async () => {
       if (born !== documentEpoch()) return;
       const inComposer = onScreen() && current() === count() + 1;
       evaluating++;
-      const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
+      const result = await change(onHome(() => api.casAddSubtask(letter))).finally(
+        () => evaluating--,
+      );
       if (!result || born !== documentEpoch()) return;
       if (result.status === "error") {
         if (onScreen()) inform(() => errorText(result), "error");
@@ -577,10 +587,10 @@ export function createCasController(): CasCtx {
 
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
-    // Alt+D: ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
+    // Alt+D: bokstavlista for ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
     if (isNewSubtaskKey(event)) {
       event.preventDefault();
-      newSubtask();
+      setSubtaskList({});
       return;
     }
     if (
@@ -864,6 +874,8 @@ export function createCasController(): CasCtx {
     next,
     append,
     newSubtask,
+    subtaskList,
+    setSubtaskList,
     fillComposer,
     keys,
     reference,

@@ -27,7 +27,7 @@ ord: eleven skal få det de trenger for å svare, ikke et system de må vedlikeh
 ## Bestemt av brukeren (2026-12-10, runde 2)
 Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - **Merket (K2, K13).** `b)` alene på en rad starter deloppgave b, og alt til neste merke hører
-  til den. <kbd>Alt</kbd>+<kbd>D</kbd> setter inn neste merke.
+  til den. <kbd>Alt</kbd>+<kbd>D</kbd> åpner bokstavlista (D347; før: satte inn neste merke).
 - **Figuren viser objektene radene i deloppgaven lager, og det de bygger på fra radene over.**
 - **●/○ per rad (K8).** Tar en rad inn i eller ut av besvarelsen. Rader med feil er ute fra start.
 - **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
@@ -99,7 +99,7 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 - **U2** «Besvarelse» i toppfeltet åpner besvarelsen som panel til høyre, i alle arbeidsområder.
 - **U3** «Arbeid / Forhåndsvis PDF» og «Eksporter PDF …» (hovedhandlingen) ligger på faneraden.
 - **U4** Kandidatnummer, fag og dato (K11) fylles inn i forhåndsvisningen.
-- **U5** «Ny deloppgave d)» med hurtigtasten står over inntastingsfeltet i CAS.
+- **U5** «Start deloppgave ▾» med hurtigtasten står over inntastingsfeltet i CAS og åpner bokstavlista a–h (D347, endrer U5).
 - **U6** «Juster» på hver figur åpner flytting og zoom av utsnittet (A3).
 
 ## Faser (forslag)
@@ -124,7 +124,8 @@ sjekket i den ekte appen.
   leses som små; en rad som skrives om til et merke, gir slipp på objektet sitt. Etter review
   (agentens forslag, ikke vedtatt av brukeren): bygger andre objekter på det, står det skjult, og
   merket holder på det, så raden tar det igjen når den skrives tilbake til samme navn; motoren
-  velger bokstav og rad for nytt merke (`cas_add_subtask`), og Alt+D etter `z)` gir en melding.
+  velger raden for nytt merke (`cas_add_subtask`). Etter D347 velger eleven bokstaven i bokstavlista
+  (a–h); merker etter h skrives som rad.
 - **Fase 3: Besvarelsespanelet (K3–K5, K8–K10, K12, A3, P4, P5).** Nytt panel ved siden av CAS.
   Rader per deloppgave, ●/○, svarfelt, «Mangler svar» og prikk på fanen. Figuren per deloppgave
   bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med
