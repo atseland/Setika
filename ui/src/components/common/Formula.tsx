@@ -3,6 +3,7 @@ import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../../shared/a11y";
 import { t, type Key } from "../../i18n";
 import { breakLatex } from "../../cas/mathBreak";
+import { markParts } from "../../cas/answerMarks";
 import { appSettings } from "../../state/prefs";
 
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
@@ -39,50 +40,6 @@ const prefixSigns = (mathml: string) =>
     BEFORE_SIGN.has(op) ? `${prev}<mo form="prefix">${sign}</mo>` : all,
   );
 
-/** Plassholderen for flate nummer `i` i LaTeX-en (klikk på svar, D342). */
-export const hole = (i: number) => `\\text{@@part${i}@@}`;
-const HOLE = /<mtext>@@part(\d+)@@<\/mtext>/g;
-const HOLE_LATEX = /\\text\{@@part(\d+)@@\}/g;
-
-const escapeHtml = (text: string) =>
-  text.replace(
-    /[&<>"]/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c,
-  );
-
-/** MathML-en inne i `<semantics>` for `latex`, uten `<math>` rundt. */
-function innerMathml(latex: string) {
-  const html = katex.renderToString(latex, {
-    throwOnError: false,
-    output: "mathml",
-    macros: { ...MACROS },
-  });
-  const start = html.indexOf("<semantics>");
-  const end = html.indexOf("<annotation");
-  const inner = start < 0 || end < 0 ? html : html.slice(start + "<semantics>".length, end);
-  // Uten en ekstra `<mrow>` rundt, og et fortegn først er et prefiks: ellers løfter WebKit minus.
-  const bare = /^<mrow>([\s\S]*)<\/mrow>$/.exec(inner)?.[1] ?? inner;
-  return bare.replace(/^<mo>([−+])<\/mo>/, '<mo form="prefix">$1</mo>');
-}
-
-/**
- * Sett flatene inn der plassholderne står: hver blir et eget `<mrow>` med `data-part`, som
- * klikk og tastatur finner (D342). Annotasjonen får tilbake den ekte LaTeX-en.
- */
-function fillHoles(mathml: string, holes: readonly string[]) {
-  return mathml
-    .replace(
-      HOLE,
-      (_, i: string) =>
-        `<mrow class="svar-flate" data-part="${i}">${prefixSigns(innerMathml(holes[Number(i)] ?? ""))}</mrow>`,
-    )
-    .replace(
-      /(<annotation[^>]*>)([^<]*)(<\/annotation>)/,
-      (_, open, body: string, close) =>
-        `${open}${body.replace(HOLE_LATEX, (_m, i: string) => escapeHtml(holes[Number(i)] ?? ""))}${close}`,
-    );
-}
-
 export default function Formula(props: {
   latex: string;
   /** Uttrykket som tekst; da får formelen en opplest etikett laget i Rust. */
@@ -93,8 +50,8 @@ export default function Formula(props: {
   approximate?: boolean;
   /** Lange formler får linjebrudd ved relasjoner og regnetegn (CAS-radene). */
   wrap?: boolean;
-  /** LaTeX-en til flatene `hole(i)` i `latex` står for (klikk på svar, D342). */
-  holes?: readonly string[];
+  /** `latex` har flater laget med `hole` (klikk på svar, D342). */
+  parts?: boolean;
 }) {
   const said = useSpeech(
     () => props.text,
@@ -112,15 +69,18 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
+    // Flaten som er åpen ved slutten av forrige del av et linjebrudd.
+    let open: string | undefined;
     const render = (source: string) => {
-      const mathml = prefixSigns(
-        katex.renderToString(source, {
-          throwOnError: false,
-          output: "mathml",
-          macros: { ...MACROS },
-        }),
-      );
-      return props.holes ? fillHoles(mathml, props.holes) : mathml;
+      const mathml = katex.renderToString(source, {
+        throwOnError: false,
+        output: "mathml",
+        macros: { ...MACROS },
+      });
+      if (!props.parts) return prefixSigns(mathml);
+      const [marked, after] = markParts(mathml, open);
+      open = after;
+      return prefixSigns(marked);
     };
     const parts = props.wrap ? breakLatex(latex) : [latex];
     if (parts.length === 1) return render(latex);

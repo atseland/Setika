@@ -3,7 +3,8 @@
 import { For, Show } from "solid-js";
 import type { ResultLine, ResultSign } from "../../backend/api";
 import { t, type Key } from "../../i18n";
-import Formula, { hole } from "../common/Formula";
+import Formula from "../common/Formula";
+import { hole } from "../../cas/answerMarks";
 import { clickAnswer, pickable, pressAnswer, registerLine } from "../../cas/answerPick";
 import "../../styles/answer-pick.css";
 
@@ -36,16 +37,16 @@ export function ResultFormula(props: {
   const sign = () => SIGNS[props.line.sign];
   const shown = () =>
     props.bare && SHOWN_BY_BUTTON.includes(props.line.sign) ? "" : `${sign().latex} `;
-  // Med flater står hver flate som en plassholder Formula fyller med sitt eget `<mrow>`.
+  // Med flater står hver flate mellom merker som Formula gjør om til sitt eget `<mrow>`.
   const parts = () => (props.parts && props.line.parts?.length ? props.line.parts : undefined);
   const value = () =>
     parts()
-      ?.map((p, i) => (p.pick ? hole(i) : p.latex))
+      ?.map((p, i) => (p.pick ? hole(i, p.latex) : p.latex))
       .join("") ?? props.line.value.latex;
   return (
     <Formula
       latex={`${props.space ?? ""}${shown()}${value()}`}
-      holes={parts()?.map((p) => p.latex)}
+      parts={parts() !== undefined}
       text={props.line.value.text}
       lead={sign().lead}
       approximate={props.line.sign === "approx"}

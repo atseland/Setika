@@ -2,6 +2,10 @@
 // ved relasjoner og regnetegn på øverste nivå (utenfor parenteser, klammer og brøker) og hver del
 // settes som egen formel som kan havne på neste linje.
 
+// Merkene rundt en flate (klikk på svar) teller ikke når det avgjøres om et tegn er et fortegn
+// eller om delen har innhold.
+import { MARK_LATEX } from "./answerMarks";
+
 /** Kommandoer som en ny linje kan begynne med: sammenligninger og «eller/og». */
 const BREAK_BEFORE = new Set([
   "approx",
@@ -47,6 +51,7 @@ export function breakLatex(latex: string): string[] {
   const hasBody = (end: number) =>
     latex
       .slice(start, end)
+      .replace(MARK_LATEX, "")
       .replace(/\\(?:rightarrow|to|approx|checkmark|Rightarrow)\b|[=\s]|\\[ ,;:!]/g, "") !== "";
   const cut = (at: number) => {
     if (depth === 0 && !bars && hasBody(at)) {
@@ -89,7 +94,11 @@ export function breakLatex(latex: string): string[] {
     else if (c === "}" || c === ")" || c === "]") depth -= 1;
     else if (c === "|") bars = !bars;
     else if (c === "=" || c === "<" || c === ">") cut(i);
-    else if ((c === "+" || c === "-") && !OPERATOR.test(latex.slice(start, i).trimEnd())) cut(i);
+    else if (
+      (c === "+" || c === "-") &&
+      !OPERATOR.test(latex.slice(start, i).replace(MARK_LATEX, "").trimEnd())
+    )
+      cut(i);
   }
   parts.push(latex.slice(start));
   return parts;

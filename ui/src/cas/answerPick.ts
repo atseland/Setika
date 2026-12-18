@@ -96,7 +96,7 @@ export function clickAnswer(event: MouseEvent, line: ResultLine) {
 
 interface Stop {
   /** Elementet som markeres: linjen eller flaten. */
-  element: Element;
+  elements: Element[];
   line: ResultLine;
   part?: number;
 }
@@ -125,11 +125,14 @@ function stopsIn(group: Element): Stop[] {
   for (const element of group.querySelectorAll(".result-line[data-pickable]")) {
     const line = linesOf.get(element)?.();
     if (!line) continue;
-    if (line.insert !== undefined) stops.push({ element, line });
+    if (line.insert !== undefined) stops.push({ elements: [element], line });
+    // En flate som er brutt over flere linjer, er flere elementer med samme nummer.
+    const parts = new Map<number, Element[]>();
     for (const part of element.querySelectorAll("[data-part]")) {
       const index = Number(part.getAttribute("data-part"));
-      if (line.parts?.[index]?.pick) stops.push({ element: part, line, part: index });
+      if (line.parts?.[index]?.pick) parts.set(index, [...(parts.get(index) ?? []), part]);
     }
+    for (const [part, elements] of parts) stops.push({ elements, line, part });
   }
   return stops;
 }
@@ -158,8 +161,9 @@ function show(state: Picking) {
   for (const old of document.querySelectorAll(`.${MARK}`)) old.classList.remove(MARK);
   const stop = state.stops.at(state.stop);
   if (!stop) return;
-  stop.element.classList.add(MARK);
-  (stop.element.closest(".result-line") ?? stop.element).scrollIntoView({ block: "nearest" });
+  for (const element of stop.elements) element.classList.add(MARK);
+  const first = stop.elements[0];
+  (first.closest(".result-line") ?? first).scrollIntoView({ block: "nearest" });
   void describe(stop).then((message) => {
     if (picking === state && state.stops.at(state.stop) === stop) announce(message, "answer-pick");
   });

@@ -504,6 +504,22 @@ async function clickSet(names, casTab) {
     );
     await shot("74-gjelder-naar");
   });
+  await step("76-lang-flate-brytes", async () => {
+    await type("f(x) := x^9 + 2x^8 + 3x^7 + 4x^6 + 5x^5 + 6x^4 + 7x^3 + 8x^2 + 9x + 10");
+    await settle();
+    const lines = await b.execute(() => {
+      const line = document.querySelector('li:has([data-cas-row="3"]) .result-line');
+      const tops = new Set(
+        [...(line?.querySelectorAll(".math-part") ?? [])].map((p) =>
+          Math.round(p.getBoundingClientRect().top),
+        ),
+      );
+      return { lines: tops.size, flates: line?.querySelectorAll('[data-part="1"]').length ?? 0 };
+    });
+    console.log(`76: ${lines.lines} linjer, ${lines.flates} biter av flaten`);
+    if (lines.lines < 2) throw new Error("den lange høyresiden ble ikke brutt");
+    await shot("76-lang-flate-brytes");
+  });
   await step("75-tekstsvar", async () => {
     await clickX('//button[normalize-space()="Besvarelse"]');
     await b.pause(1500);
