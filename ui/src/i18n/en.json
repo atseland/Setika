@@ -1444,5 +1444,7 @@
   "props.conicStandard.radius": "Show with centre and radius",
   "props.conicStandard.semiAxes": "Show with centre and semi-axes",
   "props.conicStandard.vertex": "Show with vertex",
-  "props.conicStandard.other": "Show in standard form"
+  "props.conicStandard.lines": "Show factored",
+  "props.conicStandard.point": "Show with the point",
+  "props.conicStandard.empty": "Show as the empty set"
 }

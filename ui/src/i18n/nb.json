@@ -1444,5 +1444,7 @@
   "props.conicStandard.radius": "Vis med sentrum og radius",
   "props.conicStandard.semiAxes": "Vis med sentrum og halvakser",
   "props.conicStandard.vertex": "Vis med toppunkt",
-  "props.conicStandard.other": "Vis på standardform"
+  "props.conicStandard.lines": "Vis faktorisert",
+  "props.conicStandard.point": "Vis med punktet",
+  "props.conicStandard.empty": "Vis som tom mengde"
 }

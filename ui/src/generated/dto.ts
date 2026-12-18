@@ -551,14 +551,17 @@ export type CalcRun =
   | ({ status: "error"; start: number; end: number } & EngineError);
 
 /** Hva standardformen til et kjeglesnitt viser. */
-export type ConicStandard = "radius" | "semiAxes" | "vertex" | "other";
+export type ConicStandard = "radius" | "semiAxes" | "vertex" | "lines" | "point" | "empty";
 
 /** Det CAS-raden trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
-  /** Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). */
-  standard: ConicStandard;
+  /**
+   * Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). `None` når
+   * standardformen og den generelle formen er like; da vises ikke bryteren.
+   */
+  standard: ConicStandard | null;
 }
 
 /** Hva som er galt med en fil. */

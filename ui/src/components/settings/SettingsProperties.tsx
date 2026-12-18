@@ -199,11 +199,16 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
       {/* Q60: formen på kjeglesnittet i CAS-raden og i grafikken (`conic_answer`). */}
       <Show when={single() && conicOf(props.found[0].id)}>
         {(conic) => (
-          <Check
-            label={t(`props.conicStandard.${conic().standard}`)}
-            checked={!conic().general}
-            onChange={(v) => void change(conicApi.form(props.found[0].id, !v))}
-          />
+          // Bare når bryteren endrer likningen som vises (`standard` mangler ellers).
+          <Show when={conic().standard}>
+            {(standard) => (
+              <Check
+                label={t(`props.conicStandard.${standard()}`)}
+                checked={!conic().general}
+                onChange={(v) => void change(conicApi.form(props.found[0].id, !v))}
+              />
+            )}
+          </Show>
         )}
       </Show>
       <Check
