@@ -195,10 +195,14 @@ impl Task {
         if !taken(fingerprint) {
             return fingerprint.to_owned();
         }
-        (2..)
-            .map(|n| format!("{fingerprint}-{n}"))
-            .find(|id| !taken(id))
-            .expect("uendelig mange id-er")
+        let mut n = 2;
+        loop {
+            let id = format!("{fingerprint}-{n}");
+            if !taken(&id) {
+                return id;
+            }
+            n += 1;
+        }
     }
 
     /// Navnet arkivoppføringen til bilde nummer `image` (fra 0) i besvarelsen til deloppgaven `key`

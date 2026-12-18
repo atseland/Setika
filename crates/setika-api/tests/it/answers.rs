@@ -642,7 +642,8 @@ fn d341_the_figure_frames_the_points_the_rows_find() {
 fn d341_the_figure_has_room_around_every_point() {
     // Hvert punkt utsnittet rammer inn, har luft til kanten: minst en fast andel av bredden og
     // høyden. Bunnpunktet mellom nullpunktene og x-aksen nær punktene er med (D341).
-    let cases: [(&[&str], &[(f64, f64)]); 3] = [
+    type Case<'a> = (&'a [&'a str], &'a [(f64, f64)]);
+    let cases: [Case; 3] = [
         (
             &["f(x) := x^2 - 2x - 3", "Løs(f(x) = 0)"],
             &[(-1.0, 0.0), (3.0, 0.0), (0.0, -3.0), (1.0, -4.0)],

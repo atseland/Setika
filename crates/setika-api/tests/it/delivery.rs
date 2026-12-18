@@ -879,7 +879,7 @@ fn d341_equal_images_are_separate_posts_also_after_opening() {
     rpc(&mut host, "answer_delete_image", json!({ "letter": "a", "id": second }));
     let ids: Vec<_> =
         view(&mut host).tasks[0].sections[0].images.iter().map(|i| i.id.clone()).collect();
-    assert_eq!(ids, [first.clone()], "sletting tar posten som ble valgt");
+    assert_eq!(ids, std::slice::from_ref(&first), "sletting tar posten som ble valgt");
     rpc(&mut host, "answer_add_image", add());
     let path = dir.0.join("like.setika");
     host.save_to(path.clone()).unwrap();
