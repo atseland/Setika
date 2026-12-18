@@ -314,3 +314,13 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Kontrollen av klikk (`kjoring/kontroll-klikk.md`) sa JA (verre) med F1: innsettingen kan gå tapt når et annet mattefelt hadde fokus sist, for eksempel en formel i tekstsvaret. Årsaken er at `insertValue` bruker det globale feltet før `focusin` har oppdatert det (`CasController.ts:669`). Dette er en regresjon fra grenen i vanlig bruk. Etter mandatet rettes bare F1, med test, og så flettes grenen uten ny kontroll. TIL STEDFORTREDEREN: bilde 74, 77 og 78 for D342 er sendt.
 - Stedfortrederen godkjente D342 ved 8303a1a9 (bilde 70–78, K-når, K-øye og de tre ekstra rettingene), med én liten retting: K-mellomrom. Det er ekstra luft før `=` i løsning nummer to av `Løs(x^2 = a; x)` i WKWebView, trolig fra flateinnpakningen. Rettingen går til sporet sammen med F1. Er den ikke liten, føres den i gjenstar, og grenen flettes uten den.
 - Klikk er flettet (D342 ved 8001cb76). Sporet sier at F1-testen ikke feiler uten rettingen: fokuset kommer fram synkront i Chromium og WKWebView, så feilen kontrollen fant, er ikke bekreftet. Rettingen fjerner likevel avhengigheten, og testen står som vakt. PL har godtatt det. K-mellomrom er rettet i 1c40ef04 med én linje CSS (`.math-part` er nå inline), og testen i e2e-app feilet uten rettingen. Det retter også E127, og ringen i «når» ble rettet av K-når. Fjernet fra gjenstar: D342, T7 og E127. «Neste byggerunde» er tom.
+- Stedfortrederen pushet e82185d8 (de2619fc..e82185d8), og webappen er publisert. Worktreen til klikk er ryddet.
+- Sluttserien på e82185d8:
+  - G3 er grønn, også e2e:app (52).
+  - Full e2e: 740 ok, 0 feil, 8 hoppet over (`.git/testkjor/573bf9ba6ba66fc0/eea243dc29e9/logg.txt`).
+  - smoke:web: 11/11.
+  - Linux (hermes): 53/54, 1 hoppet over (`.git/linux-e2e/20261218-231758.log`).
+  - i18n nb/nn/en: samme nøkler.
+  - Windows-VM-en (GitHub-kjøring 50401667126) gir 49/51 ved 100, 125 og 150 %. Testen `e2e-app/smoke.test.mjs:237` feiler fordi «Om Setika» ikke lukkes med Esc i WebView2. Den besto på ed2583c9. Det har ikke vært kjørt Windows mellom ed2583c9 og 103309e3 (137 commits), så feilen kan være eldre enn kjøringen.
+  - PL kjørte Windows-oppsettet én gang med feil oppløsning («800 100») på grunn av ordsplitting i zsh. Den kjøringen teller ikke.
+- Sluttstreken gir én rettingsrunde. Sporet `windows-esc` finner årsaken i VM-en mot bygget fra e82185d8 og retter den. Deretter fletter PL, stedfortrederen pusher, og stegene som berøres, kjøres på nytt på den nye commiten.
