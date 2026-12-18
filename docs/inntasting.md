@@ -71,7 +71,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - Samme endring gjelder `Binding::Function` (geo) og `cas::engine::Definition` (api).
 - **Kontroll ved inntasting (forslag).** Hver betingelse leses med `domain::bounds` til et intervall i parameteren. Intervallene sorteres. Overlapp gir en feil med egen `msg!`-kode. Hull er lov, og hullet ligger da utenfor definisjonsmengden.
 - **Kommandoene deler opp per bit (forslag).** Hver kommando som støtter delt forskrift kjører per bit med bitens betingelse (samme vei som `keep_domain`/`restricted_solve` i dag), og slår svarene sammen.
-  - `f(a)` velger biten der a ligger. Ligger a utenfor alle biter, gis `fn.outsideDomain`.
+  - `f(a)` velger biten der a ligger. Ligger a utenfor alle biter, gis `cas.undefinedAt` («Ikke definert for x = a», D345).
   - `Grense(f(x), x, a, −/+)` velger biten som grenser til a fra den siden. Uten side brukes begge sider, og svaret gis bare hvis de er like.
   - `Løs`/`NLøs`/`Nullpunkt`/`Topp`/`Bunn`/`Terrasse`/`Vendepunkt`/`Ekstremalpunkt` regnes per bit og slås sammen.
     Et knekkpunkt kan være topp- eller bunnpunkt når f er definert der (lukket ende hos én bit). Svaret følger samme regel for endepunkter som P1.

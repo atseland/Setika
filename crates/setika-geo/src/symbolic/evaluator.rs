@@ -56,27 +56,27 @@ fn contains_complex_part(expr: &Expr) -> bool {
         || expr.children().into_iter().any(contains_complex_part)
 }
 
+/// «Ikke definert for x = −1»: verdien ligger utenfor definisjonsmengden, eller uttrykket er ikke
+/// definert der (D345).
+pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
+    msg!("cas.undefinedAt", variable = variable, value = setika_expr::to_text(value))
+}
+
+/// Er argumentet et tall (ingen ukjente)?
+fn argument_is_number(values: &[(String, Expr)]) -> bool {
+    values.iter().all(|(_, v)| v.free_symbols().is_empty())
+}
+
 impl Evaluator<'_> {
-    /// Funksjonen `name` settes inn med argumentet `argument`: ligger det utenfor
+    /// En funksjon settes inn med argumentet `argument`: ligger det utenfor
     /// definisjonsmengden `domain` (ulikheter om parameteren), er det en feil. Kan det ikke
     /// avgjøres ennå, huskes betingelsen for kommandoen funksjonen står i.
-    fn within(
-        &mut self,
-        name: &str,
-        param: &str,
-        domain: &Expr,
-        argument: &Expr,
-    ) -> Result<(), Message> {
+    fn within(&mut self, param: &str, domain: &Expr, argument: &Expr) -> Result<(), Message> {
         let condition = substitute(domain, &[(param.to_owned(), argument.clone())]);
         match cas::decide(&condition) {
             Some(true) => {}
             Some(false) => {
-                return Err(msg!(
-                    "fn.outsideDomain",
-                    name = name,
-                    value = setika_expr::to_text(argument),
-                    domain = setika_expr::domain::text(domain)
-                ));
+                return Err(undefined_at(param, argument));
             }
             None => self.restrictions.push(condition),
         }
@@ -84,7 +84,7 @@ impl Evaluator<'_> {
     }
 
     /// Biten av en delt forskrift som gjelder for argumentet: den første der betingelsen holder.
-    /// Ligger argumentet utenfor alle bitene, er det `fn.outsideDomain`. Kan det ikke avgjøres
+    /// Ligger argumentet utenfor alle bitene, er det `cas.undefinedAt`. Kan det ikke avgjøres
     /// (argumentet har en ukjent), støttes det ikke ennå.
     #[expect(
         clippy::too_many_arguments,
@@ -116,16 +116,7 @@ impl Evaluator<'_> {
         if !decided_all {
             return Err(msg!("fn.piecewiseUnsupported", name = name));
         }
-        let domain: Vec<String> = pieces
-            .iter()
-            .filter_map(|p| p.condition.as_ref().map(setika_expr::domain::text))
-            .collect();
-        Err(msg!(
-            "fn.outsideDomain",
-            name = name,
-            value = setika_expr::to_text(&walked[0]),
-            domain = domain.join("; ")
-        ))
+        Err(undefined_at(&params[0], &walked[0]))
     }
 
     pub(super) fn binding(&mut self, name: &str, depth: u32) -> Result<Option<Binding>, Message> {
@@ -179,7 +170,7 @@ impl Evaluator<'_> {
         let (param, domain) = (param.clone(), domain.clone());
         let inner = Names::from([param.clone()]);
         let domain = self.walk(&domain, &inner, keep, depth + 1)?;
-        self.within(base, &param, &domain, argument)
+        self.within(&param, &domain, argument)
     }
 
     /// Sett inn definisjonene og regn ut kommandoene. `bound` er variablene til en funksjon,
@@ -377,7 +368,7 @@ impl Evaluator<'_> {
                     let piece = if let [only] = pieces.as_slice() {
                         if let Some(domain) = &only.condition {
                             let domain = self.walk(domain, &inner, keep, depth + 1)?;
-                            self.within(name, &params[0], &domain, &walked[0])?;
+                            self.within(&params[0], &domain, &walked[0])?;
                         }
                         only
                     } else {
@@ -386,6 +377,14 @@ impl Evaluator<'_> {
                     let body = self.walk(&piece.value, &inner, keep, depth + 1)?;
                     let values: Vec<(String, Expr)> = params.into_iter().zip(walked).collect();
                     let out = substitute(&body, &values);
+                    // `f(-1)` der uttrykket ikke er definert (`(x + 1)/(x^2 - 1)`): feilen sier
+                    // hvor (D345).
+                    if let ([(param, argument)], true) =
+                        (values.as_slice(), argument_is_number(&values))
+                        && cas::simplify(&out).is_err_and(|e| e.message().code == "cas.undefined")
+                    {
+                        return Err(undefined_at(param, argument));
+                    }
                     // Et ledd `a(n)` i funksjonen kan først regnes ut når `n` har fått en verdi.
                     if self.has_sequence_call(&out) || contains_complex_part(&out) {
                         return self.walk(&out, bound, keep, depth + 1);

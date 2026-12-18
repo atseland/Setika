@@ -3874,7 +3874,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "1 / ($1 - 2)",
         "inputLatex": "\\frac{1}{\\$1-2}",
@@ -3956,7 +3956,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "1 / ($5 - 2)",
         "inputLatex": "\\frac{1}{\\$5-2}",
@@ -4005,8 +4005,12 @@
       },
       {
         "error": {
-          "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "code": "cas.undefinedAt",
+          "message": "Ikke definert for x = 2.",
+          "params": {
+            "value": "2",
+            "variable": "x"
+          }
         },
         "input": "h(2)",
         "inputLatex": "h(2)",
@@ -4086,7 +4090,7 @@
         "row": {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "1 / ($1 - 2)",
           "inputLatex": "\\frac{1}{\\$1-2}",
@@ -4277,7 +4281,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / ($1 - 2)",
             "inputLatex": "\\frac{1}{\\$1-2}",
@@ -4353,7 +4357,7 @@
         "row": {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "1 / ($5 - 2)",
           "inputLatex": "\\frac{1}{\\$5-2}",
@@ -4408,8 +4412,12 @@
       {
         "row": {
           "error": {
-            "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "code": "cas.undefinedAt",
+            "message": "Ikke definert for x = 2.",
+            "params": {
+              "value": "2",
+              "variable": "x"
+            }
           },
           "input": "h(2)",
           "inputLatex": "h(2)",
@@ -4484,7 +4492,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / ($1 - 2)",
             "inputLatex": "\\frac{1}{\\$1-2}",
@@ -4717,7 +4725,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / ($1 - 2)",
             "inputLatex": "\\frac{1}{\\$1-2}",
@@ -4799,7 +4807,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / ($5 - 2)",
             "inputLatex": "\\frac{1}{\\$5-2}",
@@ -4848,8 +4856,12 @@
           },
           {
             "error": {
-              "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "code": "cas.undefinedAt",
+              "message": "Ikke definert for x = 2.",
+              "params": {
+                "value": "2",
+                "variable": "x"
+              }
             },
             "input": "h(2)",
             "inputLatex": "h(2)",
@@ -6296,7 +6308,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / (x(A) - 2)",
             "inputLatex": "\\frac{1}{x(A)-2}",
@@ -16586,7 +16598,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "a := 1 / (k - 2)",
         "inputLatex": "a:=\\frac{1}{k-2}",
@@ -16662,7 +16674,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "c := 1 / (k - 2)",
         "inputLatex": "c:=\\frac{1}{k-2}",
@@ -16759,7 +16771,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "d := 1 / (x(P) - 2)",
         "inputLatex": "d:=\\frac{1}{x(P)-2}",
@@ -16847,7 +16859,7 @@
         "row": {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "a := 1 / (k - 2)",
           "inputLatex": "a:=\\frac{1}{k-2}",
@@ -16932,7 +16944,7 @@
         "row": {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "c := 1 / (k - 2)",
           "inputLatex": "c:=\\frac{1}{k-2}",
@@ -17265,7 +17277,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "a := 1 / (k - 2)",
             "inputLatex": "a:=\\frac{1}{k-2}",
@@ -17341,7 +17353,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "c := 1 / (k - 2)",
             "inputLatex": "c:=\\frac{1}{k-2}",
@@ -17454,7 +17466,7 @@
         "row": {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "d := 1 / (x(P) - 2)",
           "inputLatex": "d:=\\frac{1}{x(P)-2}",
@@ -17576,7 +17588,7 @@
         {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "a := 1 / (k - 2)",
           "inputLatex": "a:=\\frac{1}{k-2}",
@@ -17652,7 +17664,7 @@
         {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "c := 1 / (k - 2)",
           "inputLatex": "c:=\\frac{1}{k-2}",
@@ -17749,7 +17761,7 @@
         {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "d := 1 / (x(P) - 2)",
           "inputLatex": "d:=\\frac{1}{x(P)-2}",
@@ -17846,7 +17858,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "a := 1 / (k - 2)",
             "inputLatex": "a:=\\frac{1}{k-2}",
@@ -17922,7 +17934,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "c := 1 / (k - 2)",
             "inputLatex": "c:=\\frac{1}{k-2}",
@@ -18019,7 +18031,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "d := 1 / (x(P) - 2)",
             "inputLatex": "d:=\\frac{1}{x(P)-2}",
@@ -22223,7 +22235,7 @@
       {
         "error": {
           "code": "cas.undefined",
-          "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+          "message": "Ikke definert."
         },
         "input": "1 / (x(P) - 2)",
         "inputLatex": "\\frac{1}{x(P)-2}",
@@ -22725,7 +22737,7 @@
         {
           "error": {
             "code": "cas.undefined",
-            "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+            "message": "Ikke definert."
           },
           "input": "1 / (x(P) - 2)",
           "inputLatex": "\\frac{1}{x(P)-2}",
@@ -23406,7 +23418,7 @@
           {
             "error": {
               "code": "cas.undefined",
-              "message": "Uttrykket er ikke definert (for eksempel divisjon med null)."
+              "message": "Ikke definert."
             },
             "input": "1 / (x(P) - 2)",
             "inputLatex": "\\frac{1}{x(P)-2}",

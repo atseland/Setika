@@ -1,5 +1,6 @@
-//! E85 (1): en rad der forenklingen tar bort et krav, sier det i en merknad, og en definisjon
-//! regner videre med uttrykket slik det er skrevet.
+//! D345: en definisjon vises og regner videre med uttrykket slik det er skrevet (H1), og ingen
+//! rad får en merknad om krav forenklingen tok bort (B1). En verdi der uttrykket ikke er definert,
+//! gir «Ikke definert for x = …».
 
 use serde_json::{Value, to_value};
 use setika_api::{CasMode, CasResult};
@@ -37,33 +38,48 @@ fn rows_in(unit: setika_doc::AngleUnit, texts: &[&str]) -> Vec<(Option<String>, 
         .collect()
 }
 
-fn says(note: &Option<String>, condition: &str) -> bool {
-    note.as_deref().is_some_and(|n| {
-        n.starts_with("cas.domainLost") && n.contains(&format!("når {condition}."))
-    })
-}
-
 #[test]
-fn a_simplification_that_removes_a_requirement_says_so() {
+fn a_simplification_that_removes_a_requirement_has_no_note() {
     let got = rows(&[
         "Forenkle(sqrt(x)^2)",
         "e^(ln(x))",
         "Faktoriser((x^2 - 1)/(x - 1))",
         "Utvid((x^2 - 1)/(x - 1))",
         "x/x",
+        "f(x) := (x+1)/(x^2-1)",
+        "Forenkle(f(x))",
     ]);
-    for ((note, answer), condition) in got.iter().zip(["x ≥ 0", "x > 0", "x ≠ 1", "x ≠ 1", "x ≠ 0"])
-    {
-        assert!(says(note, condition), "{answer}: {note:?}");
+    for (note, answer) in &got {
+        assert_eq!(note, &None, "{answer}");
     }
 }
 
 #[test]
-fn a_definition_keeps_the_requirement_it_was_written_with() {
-    let got = rows(&["h(x) := x/x", "h(0)", "h(2)"]);
-    assert!(says(&got[0].0, "x ≠ 0"), "{got:?}");
-    assert_eq!(got[1].1, "ERR cas.undefined", "{got:?}");
+fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
+    let got = rows(&["h(x) := x/x", "h(0)", "h(2)", "5/0"]);
+    assert_eq!(got[0].1, "h(x) = x/x", "{got:?}");
+    assert_eq!(got[1].1, "ERR cas.undefinedAt", "{got:?}");
     assert_eq!(got[2].1, "1", "{got:?}");
+    assert_eq!(got[3].1, "ERR cas.undefined", "{got:?}");
+    let got = rows(&["f(x) := (x+1)/(x^2-1)", "m(x) := f(x) + 1", "m(-1)", "g(x) := (-3)/4*x"]);
+    assert_eq!(got[0].1, "f(x) = (x + 1)/(x^2 - 1)", "{got:?}");
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[3].1, "g(x) = -3*x/4", "{got:?}");
+}
+
+/// «Ikke definert for x = -1», uten forklaring, også utenfor en oppgitt definisjonsmengde.
+#[test]
+fn an_undefined_value_says_where() {
+    let mut s = crate::common::ten_digits();
+    for (i, text) in
+        ["f(x) := (x+1)/(x^2-1)", "f(-1)", "g(t) := t^2, t >= 0", "g(-4)", "5/0"].iter().enumerate()
+    {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let message = |row: usize| s.cas_rows()[row - 1].error.as_ref().map(|e| e.message.clone());
+    assert_eq!(message(2).as_deref(), Some("Ikke definert for x = -1."));
+    assert_eq!(message(4).as_deref(), Some("Ikke definert for t = -4."));
+    assert_eq!(message(5).as_deref(), Some("Ikke definert."));
 }
 
 /// Definisjonen som regnes videre med, er motorens form (radianer), ikke gradformen som vises:
@@ -82,30 +98,18 @@ fn a_definition_kept_as_written_keeps_its_angles() {
                 "f(0)",
             ],
         );
-        assert!(says(&got[0].0, "x ≠ 0"), "{unit:?}: {got:?}");
         assert_eq!(got[1].1, "2", "{unit:?}: {got:?}");
         assert_eq!(got[3].1, "3", "{unit:?}: {got:?}");
-        assert_eq!(got[4].1, "ERR cas.undefined", "{unit:?}: {got:?}");
+        assert_eq!(got[4].1, "ERR cas.undefinedAt", "{unit:?}: {got:?}");
     }
 }
 
+/// B2: betingelser som er en del av svaret, blir; forkortingen gir ingen falsk løsning.
 #[test]
-fn no_note_when_nothing_is_lost() {
-    for texts in [
-        &["sqrt(x)"][..],
-        &["1/x"],
-        &["2 ln(x)"],
-        &["sqrt(x^2 + 1)^2"],
-        &["p(x) := sqrt(x)^2, x > 0"],
-        &["a := 3", "sqrt(a)^2"],
-        &["Løs(x/x = 1)"],
-        &["Deriver(sqrt(x)^2)"],
-    ] {
-        let got = rows(texts);
-        let last = got.last().unwrap();
-        assert!(
-            last.0.as_deref().is_none_or(|n| !n.starts_with("cas.domainLost")),
-            "{texts:?}: {last:?}"
-        );
-    }
+fn conditions_in_the_answer_stay() {
+    let got = rows(&["Løs((x^2-1)/(x+1)=0; x)", "Løs(a*x=b; x)", "q(x) := 2x+3x"]);
+    assert_eq!(got[0].1, "x = 1", "{got:?}");
+    assert!(got[1].1.contains("når a ≠ 0"), "{got:?}");
+    // Bare en forkorting som tar bort et krav, gir skrevet form (agentens forslag).
+    assert_eq!(got[2].1, "q(x) = 5*x", "{got:?}");
 }

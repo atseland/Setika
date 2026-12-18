@@ -130,7 +130,7 @@ fn the_tangent_of_a_piecewise_function_uses_its_piece() {
     );
     let mut jump = host_with("r(x) := x^2, 0 <= x <= 2; 4, x > 2");
     assert_eq!(text(&mut jump, "Tangent(2, r)"), "FEIL \"cas.tangentBreak\"");
-    assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"cas.undefinedAt\"");
     let mut smooth = host_with("s(x) := x^2, x < 1; 2x - 1, x >= 1");
     assert_eq!(line(&mut smooth, "Tangent(1, s)"), "y = 2*x - 1");
 }
@@ -178,9 +178,9 @@ fn a_break_is_an_extremum_only_when_both_sides_agree() {
 fn gaps_are_errors_not_guesses() {
     let mut host = host_with("j(x) := x, x < 0; x + 1, x > 1");
     assert_eq!(text(&mut host, "Integral(j; x, -1, 0)"), "-1/2");
-    assert_eq!(text(&mut host, "Integral(j; x, -1, 2)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut host, "Integral(j; x, -1, 2)"), "FEIL \"cas.undefinedAt\"");
     assert_eq!(text(&mut host, "Grense(j(x); x, 0.5)"), "FEIL \"cas.limitNoDomain\"");
-    assert_eq!(text(&mut host, "j(0.5)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut host, "j(0.5)"), "FEIL \"cas.undefinedAt\"");
 }
 
 #[test]

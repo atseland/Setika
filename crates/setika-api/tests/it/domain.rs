@@ -36,21 +36,21 @@ fn every_notation_defines_the_same_domain() {
     ] {
         assert_eq!(run(&[definition, "f(4)"]), "16", "{definition}");
         assert_eq!(run(&[definition, "f(0)"]), "0", "{definition}");
-        assert_eq!(run(&[definition, "f(5)"]), "ERR fn.outsideDomain", "{definition}");
-        assert_eq!(run(&[definition, "f(-1)"]), "ERR fn.outsideDomain", "{definition}");
+        assert_eq!(run(&[definition, "f(5)"]), "ERR cas.undefinedAt", "{definition}");
+        assert_eq!(run(&[definition, "f(-1)"]), "ERR cas.undefinedAt", "{definition}");
     }
 }
 
 #[test]
 fn one_sided_and_exact_bounds_are_read() {
     assert_eq!(run(&["f(x) := ln(x), x > 0", "f(1)"]), "0");
-    assert_eq!(run(&["f(x) := ln(x), x > 0", "f(0)"]), "ERR fn.outsideDomain");
+    assert_eq!(run(&["f(x) := ln(x), x > 0", "f(0)"]), "ERR cas.undefinedAt");
     assert_eq!(run(&["f(x) := x, 0 < x"]), "f(x) = x, x > 0");
-    assert_eq!(run(&["f(x) := x^2, x <= 2", "f(3)"]), "ERR fn.outsideDomain");
+    assert_eq!(run(&["f(x) := x^2, x <= 2", "f(3)"]), "ERR cas.undefinedAt");
     assert_eq!(run(&["f(x) := x^2, x <= 2", "f(2)"]), "4");
     assert_eq!(run(&["f(x) := x, 0 < x < e", "f(2)"]), "2");
-    assert_eq!(run(&["f(x) := x, 0 < x < e", "f(3)"]), "ERR fn.outsideDomain");
-    assert_eq!(run(&["f(x) := x, 0 <= x <= sqrt(2)", "f(2)"]), "ERR fn.outsideDomain");
+    assert_eq!(run(&["f(x) := x, 0 < x < e", "f(3)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["f(x) := x, 0 <= x <= sqrt(2)", "f(2)"]), "ERR cas.undefinedAt");
     assert_eq!(run(&["f(x) := x, 0 <= x <= pi/2", "f(sqrt(2))"]), "sqrt(2)");
 }
 
@@ -148,7 +148,7 @@ fn comma_conditions_in_each_piece() {
     let f = "f(x) := x^2, x >= 0, x < 3; x, x >= 3, x < 4";
     assert_eq!(run(&[f, "f(2)"]), "4");
     assert_eq!(run(&[f, "f(3)"]), "3");
-    assert_eq!(run(&[f, "f(4)"]), "ERR fn.outsideDomain");
+    assert_eq!(run(&[f, "f(4)"]), "ERR cas.undefinedAt");
     for text in ["x ∈ [0, 5]", "⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
         assert_eq!(run(&[text]), "ERR parse.inequality");
     }

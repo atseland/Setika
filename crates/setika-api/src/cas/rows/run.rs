@@ -326,6 +326,30 @@ fn run_rounded(
                     setika_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
+            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
+            let lost: Vec<Expr> = lost_domain(&inserted, &result)
+                .into_iter()
+                .filter(|l| {
+                    l.free_symbols()
+                        .iter()
+                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
+                })
+                .collect();
+            // D345 H1: tok forenklingen bort et krav (en forkorting), vises definisjonen slik den
+            // er skrevet: `f(x) := (x + 1)/(x^2 - 1)` svarer `f(x) = (x + 1)/(x^2 - 1)`, ikke
+            // `1/(x - 1)`. Ellers vises den forenklet som før (agentens forslag).
+            if !lost.is_empty()
+                && let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
+                    (&inserted, &read)
+                && params.is_some()
+                && written.len() == pieces.len()
+            {
+                read = Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: written.clone(),
+                };
+            }
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
@@ -355,15 +379,6 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
-            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
-            let lost: Vec<Expr> = lost_domain(&inserted, &result)
-                .into_iter()
-                .filter(|l| {
-                    l.free_symbols()
-                        .iter()
-                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
-                })
-                .collect();
             // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
             // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
             let passed = carried
@@ -374,8 +389,9 @@ fn run_rounded(
                         .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
                 })
                 .unwrap_or(result);
-            // E85 (1): et krav forenklingen tok bort, står som merknad, og en definisjon regner
-            // videre med uttrykket slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1).
+            // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket
+            // slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1). Merknaden om kravet
+            // er fjernet (D345 B1).
             let passed = match (&inserted, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
@@ -383,10 +399,6 @@ fn run_rounded(
                     Expr::Assign { name, params, pieces: written.clone() }
                 }
                 (_, passed) => passed,
-            };
-            let note = match note {
-                None if !lost.is_empty() => Some(domain_lost(&lost)),
-                note => note,
             };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
@@ -497,18 +509,6 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
         (q, r) if rewritten(q) && answer(r) => setika_cas::lost_conditions(q, r, None),
         _ => Vec::new(),
     }
-}
-
-/// Merknaden om kravene svaret ikke viser: «Svaret gjelder bare når x ≥ 0.»
-fn domain_lost(lost: &[Expr]) -> Message {
-    let entries: Vec<Message> = lost
-        .iter()
-        .map(|c| {
-            msg!("math.value", text = setika_cas::condition_text(c, false))
-                .with("latex", setika_cas::condition_text(c, true))
-        })
-        .collect();
-    msg!("cas.domainLost", conditions = entries)
 }
 
 pub(super) fn define_sequence(
