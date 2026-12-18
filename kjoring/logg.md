@@ -270,3 +270,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R4 (F2): y-aksen på histogrammet kan overskrives. Dette er en regresjon fra D330.
   - R5 (F3): det finnes ingen vei tilbake til automatiske desimaler.
   - R6 (F4): fokuset havner ikke i galleriet.
+- Stedfortrederen godkjente D338, T37 og D339 i hovedsak: de tre stegene, modellvalget, T37, galleriet, redigering på diagrammet (82 uten markør holder), menyen og knappene for desimaler og tusenskille. Det kommer fire rettinger, som PL har lagt til i rettingsrunden sammen med R1–R6:
+  - R-V: verktøylinja skal stå på én rad ved 680 px og aldri brytes. Er panelet smalere, legges grupper i en ⋯-meny. «Én rad» er brukerens valg, og PLs spørsmål er dermed besvart.
+  - R-R²: negativ eller udefinert R² vises som «–».
+  - R-diagramtekst: lesbar tekst i regnearkdiagrammet, med samme `textScale`-tilnærming som G2.
+  - R-main: flette inn main, ta 70, 71, 74, 80 og 82 på nytt, og sjekke at Regresjon står ved Vis grafikken.
