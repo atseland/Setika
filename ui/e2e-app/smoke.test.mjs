@@ -233,6 +233,10 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
       ),
     );
     assert.equal(refused, "app.badLink");
+    // Fokus står på lenken i NOTICE. WebDriver-tastene er syntetiske (`isTrusted` false), og i WebView2
+    // gir en syntetisk Esc ingen `cancel` på dialogen; ekte Esc gjør det (målt i Windows-VM-en,
+    // kjoring/spor/windows-esc.md). Esc sendes derfor fra lukkeknappen, der Dialog tar tasten selv.
+    await b.execute(() => document.querySelector("dialog[open] .dialoghode button").focus());
     await b.keys("Escape");
     await box.waitForDisplayed({ reverse: true });
   });
