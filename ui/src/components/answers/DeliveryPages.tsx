@@ -254,8 +254,9 @@ async function fontsLoaded() {
 const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
 
 /**
- * Få radene i `node` innenfor plassen; de klippes aldri. Er en rad for bred ved siden av figuren,
- * flyttes figuren under radene, og det som ennå er for bredt, krympes til det får plass.
+ * Få radene og formlene i tekstsvarene i `node` innenfor plassen; de klippes aldri. Er en rad for
+ * bred ved siden av figuren, flyttes figuren under radene, og det som ennå er for bredt, krympes
+ * til det får plass.
  */
 function fitWidth(node: HTMLElement) {
   // WebKit bytter ellers x med matematisk kursiv-𝑥 før PDF-skriften velges.
@@ -291,6 +292,27 @@ function fitWidth(node: HTMLElement) {
     row.style.transform = `scale(${scale})`;
     // Høyden måles etter at bredden er satt: den er raden slik den står.
     row.style.marginBottom = -(1 - scale) * row.offsetHeight + "px";
+  }
+  // En formel i et tekstsvar brytes ikke; er den bredere enn linja, krympes den som en rad.
+  const answers = node.matches(".d-answer") ? [node] : node.querySelectorAll(".d-answer");
+  for (const answer of answers) {
+    const available = answer.clientWidth;
+    if (available === 0) continue;
+    for (const math of answer.querySelectorAll<HTMLElement>(".ta-math")) {
+      math.style.display = "inline-block";
+      const width = math.scrollWidth + 2;
+      if (width <= available) {
+        math.style.display = "";
+        continue;
+      }
+      const scale = available / width;
+      math.style.width = width + "px";
+      math.style.verticalAlign = "top";
+      math.style.transformOrigin = "top left";
+      math.style.transform = `scale(${scale})`;
+      math.style.marginRight = -(1 - scale) * width + "px";
+      math.style.marginBottom = -(1 - scale) * math.offsetHeight + "px";
+    }
   }
 }
 

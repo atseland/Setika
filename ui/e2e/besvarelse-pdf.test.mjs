@@ -452,6 +452,22 @@ describe("PDF-sidene", () => {
     ]);
   });
 
+  it("en bred formel i et tekstsvar krympes til linja i PDF-en, ikke klippet", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    const wide = Array.from({ length: 40 }, (_, n) => `x_{${n}}`).join("+");
+    await t.rpc("answer_set", { letter: "a", text: `Summen er \\(${wide}\\).` });
+    const fit = await pdfPages((pages) =>
+      pages.first().evaluate((page) => {
+        const answer = page.querySelector(".d-answer");
+        const math = answer.querySelector(".ta-math");
+        const line = answer.getBoundingClientRect();
+        const box = math.getBoundingClientRect();
+        return { left: box.left >= line.left - 1, right: box.right <= line.right + 1 };
+      }),
+    );
+    assert.deepEqual(fit, { left: true, right: true });
+  });
+
   it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
     const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
     // Svært bred: brytes ved siden av figuren (punktet A).

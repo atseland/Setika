@@ -97,6 +97,51 @@ describe("Tekstsvar", () => {
     await storedIs("a", "Brøken \\(\\frac12\\)\\(y\\)");
   });
 
+  it("Esc på en tom formel lar markøren stå der den var", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.type("Svaret er ");
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await modeIs("a", "math");
+    await t.until(
+      () => t.page.evaluate(() => document.activeElement?.tagName === "MATH-FIELD"),
+      "formelen har fokus",
+    );
+    await t.page.keyboard.press("Escape");
+    await modeIs("a", "text");
+    await t.page.keyboard.type("5.");
+    await storedIs("a", "Svaret er 5.");
+  });
+
+  it("klikk i teksten lukker formelen, og det som skrives, havner der eleven klikket", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.type("Svaret er ");
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await t.until(
+      () => t.page.evaluate(() => document.activeElement?.tagName === "MATH-FIELD"),
+      "formelen har fokus",
+    );
+    await t.page.keyboard.type("y");
+    await field("a").click({ position: { x: 2, y: 6 } });
+    await modeIs("a", "text");
+    await t.page.keyboard.type("A");
+    await storedIs("a", "ASvaret er \\(y\\)");
+  });
+
+  it("tegn skrevet rett etter Ctrl+M havner i formelen", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await t.page.keyboard.type("z");
+    await modeIs("a", "math");
+    await t.page.keyboard.press("Escape");
+    await storedIs("a", "\\(z\\)");
+  });
+
   it("en skråstrek i teksten lagres slik at den ikke starter en formel", async () => {
     await t.casTypeAll("a)", "1 + 1");
     await open();

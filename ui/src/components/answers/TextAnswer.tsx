@@ -80,6 +80,8 @@ export default function TextAnswer(props: {
   const formulas = new Map<HTMLElement, () => void>();
   /** Formelen som redigeres nå, og feltet i den. */
   let editing: { span: HTMLElement; field: MathfieldElement } | undefined;
+  /** En formel som åpnes mens MathLive lastes, med tegnene som er skrevet i mellomtiden. */
+  let pending: { span: HTMLElement; typed: string } | undefined;
   /** Markøren i teksten sist den stod der, så «Sett inn matte» finner den igjen. */
   let lastRange: Range | undefined;
 
@@ -201,11 +203,23 @@ export default function TextAnswer(props: {
     return span;
   }
 
+  /** Tegnene skrevet mens formelen `span` ventet på MathLive; `undefined` når åpningen er avbrutt. */
+  function claimPending(span: HTMLElement) {
+    const waiting = pending;
+    if (waiting?.span !== span) return undefined;
+    pending = undefined;
+    return waiting.typed;
+  }
+
   async function openFormula(span: HTMLElement) {
-    if (editing?.span === span) return;
+    if (editing?.span === span || pending?.span === span) return;
     if (editing) closeFormula("stay");
+    // Åpningen er registrert med en gang, så tegn som kommer mens MathLive lastes, går til formelen.
+    pending = { span, typed: "" };
+    setMode("math");
     const { MathfieldElement } = await loadMathlive();
-    if (!span.isConnected) return;
+    const typed = claimPending(span);
+    if (typed === undefined || !span.isConnected) return;
     const field = new MathfieldElement();
     formulas.get(span)?.();
     formulas.delete(span);
@@ -255,30 +269,47 @@ export default function TextAnswer(props: {
     );
     field.focus();
     field.executeCommand("moveToMathfieldEnd");
+    if (typed) field.executeCommand(["typedText", typed]);
   }
 
   /**
    * Gå ut av formelen. `after`/`before`: markøren i teksten etter eller foran den; `space`: med et
-   * mellomrom etter; `stay`: fokus er alt på vei et annet sted.
+   * mellomrom etter; `stay`: fokus er alt på vei et annet sted; `click`: eleven klikket i teksten,
+   * og nettleseren setter markøren der.
    */
-  function closeFormula(where: "after" | "before" | "space" | "stay") {
+  function closeFormula(where: "after" | "before" | "space" | "stay" | "click") {
     const open = editing;
-    if (!open) return;
+    if (!open) {
+      // Gikk eleven ut før MathLive var lastet, tas den tomme formelen bort.
+      if (pending) {
+        pending.span.remove();
+        pending = undefined;
+        setMode(where === "stay" ? "done" : "text");
+      }
+      return;
+    }
     editing = undefined;
     const { span, field } = open;
     const latex = field.value.trim();
     field.remove();
     span.classList.remove("ta-editing");
     let anchor: Node | null = span;
+    // Står markøren etter `anchor` (teksten foran en tom formel) eller foran den?
+    let afterAnchor = false;
     if (latex) setFormula(span, latex);
     else {
       // En tom formel tas bort; markøren står der den var.
+      afterAnchor = span.previousSibling !== null;
       anchor = span.previousSibling ?? span.nextSibling;
       span.remove();
     }
     changed();
     if (where === "stay") {
       setMode("done");
+      return;
+    }
+    if (where === "click") {
+      setMode("text");
       return;
     }
     setMode("text");
@@ -306,9 +337,11 @@ export default function TextAnswer(props: {
       }
       if (where === "space") changed();
     } else if (anchor instanceof Text) {
-      range.setStart(anchor, anchor === span.previousSibling ? anchor.length : 0);
-    } else {
+      range.setStart(anchor, afterAnchor ? anchor.length : 0);
+    } else if (afterAnchor) {
       range.setStartAfter(anchor);
+    } else {
+      range.setStartBefore(anchor);
     }
     range.collapse(true);
     placeCaret(range);
@@ -320,7 +353,7 @@ export default function TextAnswer(props: {
   }
 
   function finish() {
-    if (editing) closeFormula("stay");
+    if (editing || pending) closeFormula("stay");
     (document.activeElement as HTMLElement | null)?.blur();
     setMode("done");
   }
@@ -328,7 +361,13 @@ export default function TextAnswer(props: {
   /** Lim inn og slipp gir ren tekst; Enter gir et linjeskift, ikke en ny blokk. */
   function beforeInput(event: InputEvent) {
     const type = event.inputType;
-    // Tegn skrevet rett etter Ctrl+M, før formelfeltet har fått fokus, hører til formelen.
+    // Tegn skrevet rett etter Ctrl+M, før formelfeltet finnes eller har fått fokus, hører til
+    // formelen.
+    if (pending && event.target === edit) {
+      event.preventDefault();
+      if (type === "insertText" && event.data) pending.typed += event.data;
+      return;
+    }
     if (editing && event.target === edit) {
       event.preventDefault();
       if (type === "insertText" && event.data) {
@@ -429,7 +468,7 @@ export default function TextAnswer(props: {
           // Fokus går til feltet inne i formelen (skyggetreet) når den åpnes.
           if (editing && (to === editing.field || editing.field.contains(to as Node | null)))
             return;
-          if (editing) closeFormula("stay");
+          if (editing || pending) closeFormula("stay");
           setMode("done");
           if (current === api) current = undefined;
         }}
@@ -449,6 +488,10 @@ export default function TextAnswer(props: {
           onPaste={paste}
           onInput={changed}
           onKeyDown={keyDown}
+          onMouseDown={(event) => {
+            // Klikk i teksten lukker formelen som er åpen; markøren havner der eleven klikket.
+            if (editing && !editing.span.contains(event.target)) closeFormula("click");
+          }}
           onClick={(event) => {
             const span = event.target.closest(".ta-math");
             if (span instanceof HTMLElement && !span.classList.contains("ta-editing"))
