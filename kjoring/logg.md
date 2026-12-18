@@ -81,3 +81,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   og bølge 2 (`data`, `sannsynlighet`, `deloppgave` B) kan ikke startes. Push er blokkert av push-vakta (sitatet i
   `push-lov.json`, se over). Trenger: at sitatet rettes, eller et ja til push av `main` fra eieren. PL kjører G3 på
   `main` når `motor` er flettet, så pushen er klar.
+- **PL:** `motor` rettingsrunde ferdig (cb1921c3): R1/R5 (≈ ved avrundede eller irrasjonale kjeglesnitt), R3 (testen
+  målte veggtid; måler nå CPU-tid på tråden, ny dev-avhengighet `libc`), R2 del 1 (`g(x) := y = 2x+1`), R4 (brøk som
+  ble forkortet, vises som skrevet; ca. 30 linjer, godtatt). R2 del 2 (`l(x) := Linje(A,B)`, `Parallell`,
+  `Vinkelrett` i definisjon gir `cas.notPoint`) krever ny arkitektur (geo-kommandoer regnes bare i figurveien) og
+  føres i gjenstar. Kontroll fra Astra (`kjoring/kontroll-motor.md`): to regresjoner fra R4 (kjent verdi i nevneren
+  gir verdi i hullet; gradmodus viser radianformen). Rettes etter mandatet uten ny kontroll.
