@@ -6,6 +6,7 @@
 //   UI_REVIEW_SET=extra          et ekstra sett (dialoger, sannsynlighet, Python, fokus, feil, glidere)
 //                                i stedet for standardsettet
 //   UI_REVIEW_SET=verktoy        verktøylinja og menyene Algebra, Kalkulus, Graf og Figur
+//   UI_REVIEW_SET=svarform       CAS-rader med svarformknappen i alle former (D337)
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
 // Standardmappe: ui/e2e-app/skjermbilder/ui-review/. Samme eksempelinnhold hver gang, så rundene
@@ -468,6 +469,37 @@ try {
       await b.pause(300);
       await shot("45-meny-linje-valgt");
       await press("Escape");
+    });
+  } else if (process.env.UI_REVIEW_SET === "svarform") {
+    // Klikk svarformknappen på raden til den viser formen (= exact, ≈ decimal, ✓ keep).
+    const cycleTo = async (row, form) => {
+      for (let i = 0; i < 3; i++) {
+        const now = await b.execute(
+          (r) => document.querySelector(`[data-cas-row="${r}"] .cas-form`)?.dataset.form,
+          row,
+        );
+        if (now === form) return;
+        await b.execute(
+          (r) => document.querySelector(`[data-cas-row="${r}"] .cas-form`)?.click(),
+          row,
+        );
+        await b.pause(600);
+      }
+      throw new Error(`rad ${row} kom ikke til ${form}`);
+    };
+    await step("50-svarform", async () => {
+      for (const text of [
+        "Løs(x^2 = 2)",
+        "Løs(cos(x) = x)",
+        "2/3 + 1/4",
+        "(x + 1)^2",
+        "f(x) := x^3 - 2x",
+      ])
+        await type(text);
+      await cycleTo(3, "decimal");
+      await cycleTo(4, "keep");
+      await settle();
+      await shot("50-svarform");
     });
   } else if (!extra) {
     await step("cas-tom", async () => {
