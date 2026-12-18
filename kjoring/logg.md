@@ -232,3 +232,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R2 (F1): langt trykk kan også utløse klikket på øyet eller Slett.
   - R3 (F2): kompakt form skal brukes under 1024 px også når full form får plass (D344). Rettingen er liten.
   - R4 (F3): Regresjon mangler under «Sist brukt». Rettingen er liten.
+- Stedfortrederen har godkjent D344 utenom K1, sammen med S1 og S2. Godkjenningen gjelder verktøylinja ved 1280–800 px, menyene, radmenyen, «Flere» og alle sporets forslag og avvik. Det kommer tre rettinger:
+  - V1: overskriften «Linjer» i stedet for «Linjer og vektorer».
+  - V2: bryterteksten skal følge kjeglesnittet. Sirkel får «sentrum og radius», ellipse og hyperbel «sentrum og halvakser», og parabel «toppunkt» eller ingen bryter.
+  - V3: «Vis grafikken» ser aktiv ut ved 800 px uten grafikkfelt. Årsaken skal finnes.
+- PL har lagt V1–V3 til i rettingsrunden sammen med R1–R4. Bildene 40-800, 45, 50, 52 og 53 tas på nytt etter at `main` er flettet inn.
