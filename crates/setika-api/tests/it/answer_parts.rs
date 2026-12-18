@@ -38,6 +38,13 @@ fn invariants(line: &ResultLine) {
         assert!(!text.contains('−'), "{text}");
         same_value(&text);
     }
+    // Den lineære visningen finner flaten i teksten: `at` er der teksten står (UTF-16).
+    let units: Vec<u16> = line.value.text.encode_utf16().collect();
+    for pick in line.parts.iter().filter_map(|p| p.pick.as_ref()) {
+        let text: Vec<u16> = pick.text.encode_utf16().collect();
+        let at = pick.at as usize;
+        assert_eq!(units.get(at..at + text.len()), Some(&text[..]), "{}", pick.text);
+    }
     // Hele svaret er det som vises; et avrundet svar settes inn med `=` (motoren leser ikke `≈`).
     if let Some(whole) = &line.insert {
         assert_eq!(whole, &line.value.text.replace(" ≈ ", " = "));

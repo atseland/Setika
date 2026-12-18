@@ -43,7 +43,7 @@ pub(crate) fn equation_parts(value: &ValueDto, head: &ValueDto) -> Option<Vec<An
     let latex = value.latex.strip_prefix(&head.latex)?;
     let sides = split_both(text, latex, BINDINGS[0])?;
     let [(_, left_latex), (right, right_latex)] = sides[..] else { return None };
-    let mut out = Parts::default();
+    let mut out = Parts::new(&value.text);
     out.glue(&head.latex);
     out.glue(left_latex);
     out.glue(BINDINGS[0].1);
@@ -53,7 +53,7 @@ pub(crate) fn equation_parts(value: &ValueDto, head: &ValueDto) -> Option<Vec<An
 
 /// Delene av svaret `value`. Tom når svaret ikke har noen flate utenom hele svaret.
 pub(crate) fn parts(value: &ValueDto) -> Vec<AnswerPart> {
-    let mut out = Parts::default();
+    let mut out = Parts::new(&value.text);
     let found = match cases(&value.text, &value.latex, &mut out) {
         Some(found) => found,
         None => line(&value.text, &value.latex, &mut out),
@@ -71,7 +71,7 @@ fn checked(out: &Parts, value: &ValueDto) -> bool {
 /// Et svar med flere tilfeller (`{x = 1/a når a ≠ 0, {} når a = 0}`, vist som klamme): løsningen
 /// i hvert tilfelle er en flate, og betingelsen står som tekst. `None` når svaret ikke er en
 /// klamme.
-fn cases(text: &str, latex: &str, out: &mut Parts) -> Option<bool> {
+fn cases(text: &str, latex: &str, out: &mut Parts<'_>) -> Option<bool> {
     const OPEN: &str = r"\begin{cases} ";
     const CLOSE: &str = r" \end{cases}";
     let body = latex.strip_prefix(OPEN)?.strip_suffix(CLOSE)?;
@@ -107,10 +107,14 @@ fn readable(text: &str) -> bool {
     !text.contains('−') && setika_expr::parse(text).is_ok()
 }
 
-#[derive(Default)]
-struct Parts(Vec<AnswerPart>);
+/// Delene, og hele teksten flatene er biter av.
+struct Parts<'a>(Vec<AnswerPart>, &'a str);
 
-impl Parts {
+impl<'a> Parts<'a> {
+    fn new(whole: &'a str) -> Self {
+        Parts(Vec::new(), whole)
+    }
+
     /// LaTeX mellom flatene.
     fn glue(&mut self, latex: &str) {
         if latex.is_empty() {
@@ -124,8 +128,14 @@ impl Parts {
 
     /// En flate, når teksten kan leses; ellers står LaTeX-en som tekst mellom flatene.
     fn pick(&mut self, latex: &str, text: &str, said: &str, kind: PickKind) {
-        if readable(text) {
-            let pick = AnswerPick { text: text.to_string(), said: said.to_string(), kind };
+        // Flaten er en bit av hele teksten; posisjonen er der biten står.
+        let start = (text.as_ptr() as usize).checked_sub(self.1.as_ptr() as usize);
+        let at = start.filter(|&s| self.1.get(s..s + text.len()) == Some(text));
+        if let Some(at) = at
+            && readable(text)
+        {
+            let at = u32::try_from(self.1[..at].encode_utf16().count()).unwrap_or(u32::MAX);
+            let pick = AnswerPick { text: text.to_string(), said: said.to_string(), kind, at };
             self.0.push(AnswerPart { latex: latex.to_string(), pick: Some(pick) });
         } else {
             self.glue(latex);
@@ -178,7 +188,7 @@ fn periodic<'a>(text: &'a str, latex: &'a str) -> (&'a str, &'a str, &'a str) {
 }
 
 /// Hele linjen: løsninger med ∨ mellom, et likningssett, et navn med en verdi eller en liste.
-fn line(text: &str, latex: &str, out: &mut Parts) -> bool {
+fn line(text: &str, latex: &str, out: &mut Parts<'_>) -> bool {
     let (text, latex, tail) = periodic(text, latex);
     let Some(groups) = split_both(text, latex, OR) else { return false };
     let many = groups.len() > 1;
@@ -195,7 +205,7 @@ fn line(text: &str, latex: &str, out: &mut Parts) -> bool {
 }
 
 /// Én løsning, ett likningssett eller hele svaret når det ikke står ∨ i det.
-fn group(text: &str, latex: &str, many: bool, out: &mut Parts) -> bool {
+fn group(text: &str, latex: &str, many: bool, out: &mut Parts<'_>) -> bool {
     // Likningssett med flere løsninger står i parentes: `(x = 1, y = 2) ∨ (x = 2, y = 1)`.
     if many && let (Some(t), Some(l)) = (inner(text), inner(latex)) {
         out.glue("(");
@@ -219,7 +229,7 @@ fn inner(s: &str) -> Option<&str> {
 }
 
 /// Verdiene i et likningssett: `x = 2, y = 1`.
-fn system(text: &str, latex: &str, out: &mut Parts) -> bool {
+fn system(text: &str, latex: &str, out: &mut Parts<'_>) -> bool {
     let Some(items) = split_both(text, latex, COMMA) else { return false };
     for (i, (t, l)) in items.into_iter().enumerate() {
         if i > 0 {
@@ -254,7 +264,7 @@ fn is_head(text: &str) -> bool {
 
 /// `navn = verdi` eller `navn ≈ verdi`: verdien er flaten. `said` er det som leses for flaten;
 /// tomt betyr verdien selv.
-fn binding(text: &str, latex: &str, kind: PickKind, said: &str, out: &mut Parts) -> bool {
+fn binding(text: &str, latex: &str, kind: PickKind, said: &str, out: &mut Parts<'_>) -> bool {
     for sep in BINDINGS {
         let Some(sides) = split_both(text, latex, sep) else { continue };
         let [(head, head_latex), (value, value_latex)] = sides[..] else { continue };
@@ -274,7 +284,7 @@ fn binding(text: &str, latex: &str, kind: PickKind, said: &str, out: &mut Parts)
 }
 
 /// En liste med en flate per element. En matrise (liste av lister) er én verdi og deles ikke.
-fn list(text: &str, latex: &str, out: &mut Parts) -> bool {
+fn list(text: &str, latex: &str, out: &mut Parts<'_>) -> bool {
     let Some(inner) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) else {
         return false;
     };

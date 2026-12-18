@@ -236,6 +236,9 @@ pub struct AnswerPick {
     /// Det skjermleseren leser for flaten, som tekst motoren leser opp («x = -1»).
     pub said: String,
     pub kind: PickKind,
+    /// Hvor `text` står i `value.text`, i UTF-16-enheter: den lineære visningen (bare tekst) finner
+    /// flaten der.
+    pub at: u32,
 }
 
 /// Hva en klikkflate er, for skjermleseren («løsning 1 av 2»).
