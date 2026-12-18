@@ -48,11 +48,12 @@ export const PRESETS: Record<AppId, Preset> = {
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
-      { title: "group.lines", tools: ["line", "segment", "segmentFixed", "ray", "vector"] },
+      { title: "group.lines", tools: ["line", "segment", "segmentFixed", "ray"] },
       {
         title: "group.constructions",
         tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
       },
+      { title: "group.vectors", tools: ["vector"] },
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
       { title: "group.circles", tools: ["circle", "circleRadius", "circle3", "compass"] },
       { title: "group.arcs", tools: ["semicircle", "arc", "arc3", "sector", "sector3"] },

@@ -131,7 +131,7 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number,
     return;
   }
   const saved = !!slot && !ctx.changed(row);
-  const graph = op === "roots" || op === "extrema" || op === "intersections";
+  const graph = op === "intersections" || isPointOperation(op);
   if (
     !ctx.text(row).trim() ||
     slot?.subtask ||
@@ -157,11 +157,9 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number,
     const right = slot.defines ?? "$" + row;
     const command = "Skjæring";
     ctx.append(`${command}(${left}, ${right})`, "exact");
-  } else if (op === "roots" || op === "extrema") {
-    ctx.append(
-      (op === "roots" ? "Nullpunkt" : "Ekstremalpunkt") + "(" + (slot?.defines ?? "$" + row) + ")",
-      "exact",
-    );
+  } else if (isPointOperation(op)) {
+    const command = POINT_COMMANDS[op];
+    ctx.append(`${command}(${slot?.defines ?? "$" + row})`, "exact");
   } else if (op === "substitute") ctx.setSubstituting(row);
   else if (!saved) ctx.run(row, op, false);
   else if (op === "derivative" && obj?.kind === "function" && obj.name && app() === "cas")
@@ -171,6 +169,15 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number,
   setPendingOperation(undefined);
   setGraphTarget(undefined);
 }
+
+/** Graf-operasjonene som gir punkter på én graf, og kommandoen de skriver i en ny rad. */
+const POINT_COMMANDS = {
+  roots: "Nullpunkt",
+  extrema: "Ekstremalpunkt",
+  inflection: "Vendepunkt",
+} as const;
+const isPointOperation = (op: Operation): op is keyof typeof POINT_COMMANDS =>
+  Object.hasOwn(POINT_COMMANDS, op);
 
 export function useCasTools(ctx: CasCtx) {
   // Redigeres den første valgte raden mens den andre velges, er valget ikke lenger gyldig: statusen

@@ -289,6 +289,7 @@ export const TOOL_IDS = [
   "perpBisector",
   "angleBisector",
   "tangents",
+  "graphTangent",
   "polygon",
   "regularPolygon",
   "circle",

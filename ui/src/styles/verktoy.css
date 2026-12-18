@@ -279,7 +279,9 @@
   white-space: nowrap;
 }
 
-/* Én linje for hele arbeidsflaten. Bredden følger også besvarelsespanelet. */
+/* Én linje for hele arbeidsflaten, aldri over to rader (D344). Bredden følger også
+   besvarelsespanelet. Full form har ikonet over navnet og ▾ ved navnet; kompakt form (målt i
+   ToolColumn) har ikon og navn side om side og ▾ på egen linje under. */
 .verktoyhode.felles {
   margin: 0;
   border: 0;
@@ -287,7 +289,7 @@
   border-radius: 0;
   height: auto;
   min-height: var(--verktoyrad);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   padding: 4px 8px;
   gap: 4px;
 }
@@ -299,12 +301,13 @@
 [data-family="graph"] { --tool-color: var(--graf); }
 [data-family="geometry"] { --tool-color: var(--geometri); }
 .felles .verktoyknapp .ik, .meny[data-family] .menyvalg .ik { color: var(--tool-color); }
+.felles .verktoy-gruppe { position: relative; }
 .felles .verktoy-gruppe.er-valgt { border-color: transparent; box-shadow: inset 0 -3px var(--matte); }
-.felles:not(.kompakt) .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="algebra"]:has(+ [data-family="graph"])) {
-  position: relative;
+/* Skillestreker etter Flytt, etter den siste geometrigruppa og etter Graf. */
+.felles .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"]))) {
   margin-right: 14px;
 }
-.felles:not(.kompakt) .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="algebra"]:has(+ [data-family="graph"]))::after {
+.felles .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"])))::after {
   content: "";
   position: absolute;
   inset: 5px -11px 5px auto;
@@ -316,21 +319,46 @@
   padding-left: 5px;
   gap: 2px;
 }
+/* Full form: ▾ står nede til høyre, ved navnet. */
+.felles:not(.kompakt) .verktoy-gruppe.har-varianter .verktoyknapp {
+  padding-right: 18px;
+  border-radius: calc(var(--radius-m) - 2px);
+}
+.felles:not(.kompakt) .verktoy-pil {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  min-width: 18px;
+  min-height: 0;
+  height: 22px;
+  padding: 0;
+  border-left: 0;
+  border-radius: 0 0 calc(var(--radius-m) - 2px) 0;
+}
+.felles:not(.kompakt) .verktoy-gruppe:hover .verktoy-pil { border-left-color: transparent; }
+.felles:not(.kompakt) .verktoy-pil .ik { width: 12px; height: 12px; }
+/* Kompakt form: ikon og navn side om side, ▾ på egen linje under. */
+.felles.kompakt .verktoy-gruppe { flex-direction: column; }
 .felles.kompakt .verktoyknapp {
   flex-direction: row;
   gap: 5px;
-  min-height: calc(var(--verktoyknapp) - 4px);
-  padding: 3px 7px;
+  min-height: calc(var(--verktoyknapp) - 12px);
+  padding: 3px 7px 0;
+  border-radius: calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px) 0 0;
+}
+.felles.kompakt .verktoy-gruppe:not(.har-varianter) .verktoyknapp {
+  padding-bottom: 3px;
+  border-radius: calc(var(--radius-m) - 2px);
 }
 .felles.kompakt .verktoy-pil {
-  min-height: calc(var(--verktoyknapp) - 4px);
+  min-height: 0;
+  height: 14px;
+  border-left: 0;
+  border-radius: 0 0 calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px);
 }
-.felles.kompakt {
-  min-height: calc(var(--verktoyrad) - 8px);
-}
-.felles.kompakt .ekstra-handling {
-  display: none;
-}
+.felles.kompakt .verktoy-gruppe:not(.har-varianter) { justify-content: center; }
+.felles.kompakt .verktoy-pil .ik { width: 12px; height: 12px; }
+.felles.kompakt .alle-verktoy-knapp { padding: 0 10px; }
 .work-pick {
   display: flex;
   align-items: center;
@@ -342,10 +370,4 @@
   background: var(--matte-flate);
   border-radius: var(--radius-m);
   color: var(--blekk);
-}
-/* Når kompakt form ikke får plass på én rad (målt i ToolColumn), står ikonet over teksten. */
-.felles.kompakt.stablet .verktoyknapp {
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px 4px;
 }

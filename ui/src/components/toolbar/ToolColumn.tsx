@@ -1,6 +1,5 @@
 // Verktøylinjen hører til hele arbeidsflaten. Tastene 1–6 følger alltid
 // de opprinnelige geometrigruppene, også når flere grupper deler meny.
-import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, createMemo, flush, For, onSettled, Show } from "solid-js";
 import { ariaBool } from "../../shared/aria";
 import { loadTools } from "../../toolbox/customTools";
@@ -17,14 +16,15 @@ import { operationOf, pendingOperation, operationId } from "../../toolbox/workTo
 import ContextMenu from "../common/ContextMenu";
 import { watchTips } from "../../shared/tips";
 import { ToolIcon } from "../common/Icon";
+import ToolbarTail from "./ToolbarTail";
 import { groupChoice, groups, groupTools, WIDEST, type Group } from "../../toolbox/toolbarGroups";
 
-export default function ToolColumn(props: { trailing?: JSX.Element }) {
+export default function ToolColumn() {
   let bar!: HTMLDivElement;
   void loadTools();
-  /** 2: bred linje med geometrigruppene; 1: kompakt; 0: kompakt med ikonet over teksten. */
+  /** 1: full form med geometrigruppene for seg; 0: kompakt med «Konstruer» (D344). */
   const [level, setLevel] = createSignal(WIDEST);
-  const compact = () => level() <= 1;
+  const compact = () => level() < WIDEST;
   const [menu, setMenu] = createSignal<{
     group: Group;
     x: number;
@@ -44,38 +44,19 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
     return index < 0 ? "all" : "core:" + index;
   };
   const stop = (key: string) => ((rover() ?? activeKey()) === key ? 0 : -1);
-  // Formen velges ved å måle (E84 (1)): den rikeste som står på én rad. Bredden linja trenger,
-  // avhenger av språket, arbeidsområdet og halen («Grader»), så faste grenser holder ikke.
-  function wraps() {
-    const boxes = [
-      ...bar.querySelectorAll<HTMLElement>(
-        ":scope > .verktoy-gruppe, :scope > .alle-verktoy-knapp, :scope > .verktoyhode-hale",
-      ),
-    ]
-      .filter((e) => e.offsetWidth > 0)
-      .map((e) => e.getBoundingClientRect());
-    const bottom = Math.min(...boxes.map((b) => b.bottom));
-    return boxes.some((b) => b.top >= bottom - 1);
-  }
+  // Formen velges ved å måle (E84 (1)): full form når den får plass på én rad, ellers kompakt
+  // (D344). Bredden linja trenger, avhenger av språket, arbeidsområdet og halen («Grader»), så
+  // faste grenser holder ikke. Linja brytes aldri; får heller ikke kompakt form plass, klippes den.
+  const overflows = () => bar.scrollWidth > bar.clientWidth + 1;
   function choose() {
     const before = level();
-    let next = WIDEST;
-    for (; next > 0; next--) {
-      setLevel(next);
-      flush();
-      if (!wraps()) break;
-    }
-    if (next === 0) {
+    setLevel(WIDEST);
+    flush();
+    if (overflows()) {
       setLevel(0);
       flush();
-      // Bryter linja uansett, gir vanlig kompakt form de laveste radene.
-      if (wraps()) {
-        next = 1;
-        setLevel(1);
-        flush();
-      }
     }
-    if (next !== before) {
+    if (level() !== before) {
       setRover(undefined);
       setMenu(undefined);
     }
@@ -160,7 +141,7 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
   }
   return (
     <div
-      class={["verktoyhode felles", { kompakt: compact(), stablet: level() === 0 }]}
+      class={["verktoyhode felles", { kompakt: compact() }]}
       ref={bar}
       data-form={level()}
       role="toolbar"
@@ -237,15 +218,20 @@ export default function ToolColumn(props: { trailing?: JSX.Element }) {
         aria-expanded={ariaBool(allToolsOpen())}
         aria-pressed={ariaBool(allToolsOpen() || activeKey() === "all")}
         aria-keyshortcuts="Alt+V"
+        aria-label={compact() ? t("tools.all") : undefined}
         title={t("toolcolumn.tip", { name: t("tools.all"), key: "Alt+V" })}
         onClick={() => setAllToolsOpen(!allToolsOpen())}
       >
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
         </svg>
-        <span>{t("tools.all")}</span>
+        <Show when={!compact()}>
+          <span>{t("tools.all")}</span>
+        </Show>
       </button>
-      <div class="verktoyhode-hale">{props.trailing}</div>
+      <div class="verktoyhode-hale">
+        <ToolbarTail />
+      </div>
       <Show when={menu()}>
         {(m) => (
           <ContextMenu

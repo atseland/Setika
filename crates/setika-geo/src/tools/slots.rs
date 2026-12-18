@@ -107,6 +107,8 @@ impl Tool {
             (T::Angle, 1) => Some(Object(K::has_direction)),
             (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
             (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
+            // D344: ett klikk på en graf er nok; punktet lages der.
+            (T::Tangents, 1) if first.is_some_and(K::may_be_graph) => None,
             (T::Tangents, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),

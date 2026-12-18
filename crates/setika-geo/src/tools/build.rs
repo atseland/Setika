@@ -90,6 +90,15 @@ pub(super) fn build(
         (T::AngleBisector, [a, b]) => {
             (0..2).map(|index| D::LineBisector { a: *a, b: *b, index }).collect()
         }
+        // D344: ett klikk på grafen gir et punkt der og tangenten i punktet.
+        (T::Tangents, [graph]) => {
+            let param = project_on(&c.state, *graph, at)
+                .ok_or(GeoError::InvalidDefinition(msg!("geo.noValueDefined")))?;
+            let point = c.add(D::PointOnObject { object: *graph, param })?;
+            created.push(point);
+            created.extend(graph_tangent(c, point, *graph)?);
+            return Ok(created);
+        }
         (T::Tangents, [_, _]) => {
             let (circle, point) = point_last(&ids);
             if c.get(circle).is_some_and(|o| o.kind.may_be_graph()) {

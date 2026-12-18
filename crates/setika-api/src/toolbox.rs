@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use setika_geo::{SpaceTool, Tool};
 
 /// Verktøyene i planet.
-const PLANE: [(&str, Tool); 46] = [
+const PLANE: [(&str, Tool); 47] = [
     ("move", Tool::Move),
     ("point", Tool::Point),
     ("pointOnObject", Tool::PointOnObject),
@@ -21,6 +21,8 @@ const PLANE: [(&str, Tool); 46] = [
     ("perpBisector", Tool::PerpBisector),
     ("angleBisector", Tool::AngleBisector),
     ("tangents", Tool::Tangents),
+    // «Tangent» i Graf er samme verktøy som Tangenter under Linje (D344).
+    ("graphTangent", Tool::Tangents),
     ("polygon", Tool::Polygon),
     ("regularPolygon", Tool::RegularPolygon),
     ("circle", Tool::CircleCenterPoint),
