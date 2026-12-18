@@ -43,6 +43,9 @@ describe("Elev- og lærerflyt", () => {
     await address.press("Enter");
     await t.idle();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    // I et smalt panel ligger «Statistikk» i «⋯» (D339).
+    const more = tools.getByRole("button", { name: "Flere verktøy", exact: true });
+    if (await more.isVisible()) await t.press(more);
     await t.press(tools.getByRole("button", { name: "Statistikk", exact: true }));
     const dialog = t.page.getByRole("dialog");
     await dialog.locator("[data-formula]").waitFor();
