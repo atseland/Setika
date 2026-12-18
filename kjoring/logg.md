@@ -121,3 +121,16 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **eier via stedfortreder:** nei til Codex for sporene i bølge 2. Sporene går på Opus, reviewen på Astra, som mandatet
   sier. Astra har kreditter som `kvote.py` ikke viser, så Codex-kvoten er ingen grense for review. Mandatet følges ved
   90 % av Claude-kvoten.
+- **PL:** `besvarelse` meldte ferdig (0917ee91): D341 med D347-, D343- og Q28-delene; format 3.14; `answer_add_image`
+  for bildeposter. nextest 1558, unit 164, e2e 444 ok/1 feil (autocomplete, rettet: forventet auto-navn som K1 fjernet
+  på `main`), smoke, smoke:web, e2e:app 51/51; e2e:web 77/78 (ustabil web-lagring-test, fantes før). Agentens valg
+  godtatt: hver oppgave på ny side, brede rader brytes ved figuren, delen uten bokstav regnes aldri som manglende svar.
+  Astra-review i to deler (`kjoring/review-besvarelse-rust.md`, `-ui.md`). Triage:
+  - Rettes: Rust F1 (bilde uten bokstav vises to ganger), F2 (y-skjæringen skal med, brukerens valg i D341), F3/F4
+    (bilder ved navnebytte og angre), F5 (lik PNG gir lik ID, sletter feil post), F6 (samlet størrelse, hvis lite);
+    UI U1 (markøren etter Esc på tom formel), U2 (klikk i tekst lukker ikke formelen), U3 (tegn under lasting av
+    MathLive, hvis lite), U4 (bred formel klippes i PDF), U5 (ustabil web-lagring-test: rett eller karantene).
+  - Avvist: deling inne i en deloppgave som er høyere enn en side (må deles; D341 sier «prøver»).
+  - Til gjenstar: Ctrl+Z angrer ikke ●/○ i Besvarelse.
+- **TIL STEDFORTREDEREN: D341, skjermbilder i kjoring/skjermbilder/D341/** (7 bilder, den ekte appen, lyst tema;
+  avvik mot utkastene med grunn i `avvik.md` der). Rettingsrunden endrer ikke utseendet vesentlig.

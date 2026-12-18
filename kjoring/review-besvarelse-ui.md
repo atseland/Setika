@@ -1,0 +1,18 @@
+VERDICT: BLOCKERS (F1, F2, F3, F4, F5). Formelredigeringen kan plassere inndata feil, og PDF-en kan klippe svarformler og dele deloppgaver i strid med bestillingen. Funnene er basert på kodegjennomgang, ikke kjøring i nettleser eller kontroll av eksporterte PDF-er.
+
+Full review comments:
+
+- [P1] Behold markørplassen når en tom formel avbrytes — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5/ui/src/components/answers/TextAnswer.tsx:308-309
+  [kode] Vanlig bruk, påvist i koden: Skriv «Svaret er », trykk Ctrl+M og avbryt med Esc uten å skrive matte. `closeFormula` fjerner `span` før den sammenligner `anchor` med `span.previousSibling`. Da er sistnevnte alltid `null`, og markøren settes først i den foregående tekstnoden i stedet for sist. Videre skriving havner dermed foran «Svaret er ». Husk hvilken side av formelen ankeret lå på før elementet fjernes.
+
+- [P1] Avslutt formelredigering ved klikk i vanlig svartekst — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5/ui/src/components/answers/TextAnswer.tsx:426-432
+  [kode] Vanlig bruk, påvist i hendelsesflyten: Åpne en formel, klikk midt i den vanlige teksten i samme svar og skriv en bokstav. `onFocusOut` returnerer fordi tekstfeltet ligger i `box`, slik at `editing` fortsatt er satt. `beforeInput` på linje 332–338 stopper derfor skrivingen og sender bokstaven tilbake til formelen. Backspace og andre redigeringer stoppes helt. Avslutt formelen når fokus går til selve tekstfeltet, uten å flytte markøren eleven nettopp satte.
+
+- [P1] Fang opp tastetrykk mens MathLive lastes — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5/ui/src/components/answers/TextAnswer.tsx:204-209
+  [kode] Kanttilfelle ved første innlasting, påvist i koden: Trykk Ctrl+M og skriv `x²` før den dynamiske importen er ferdig. `editing` settes først etter `await loadMathlive()`, så beskyttelsen i `beforeInput` gjelder ikke ennå. Tegnene går til vanlig tekst i stedet for formelen. Esc eller fokusbytte i samme tidsrom kan også etterfølges av at den forsinkede åpningen tar fokus tilbake. Registrer den ventende åpningen synkront, og håndter inndata og avbrudd fram til feltet er klart. E2E-testen venter på matematikkmodus før den skriver og dekker ikke dette.
+
+- [P1] Tilpass brede formler i tekstsvar til PDF-bredden — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5/ui/src/components/answers/DeliveryPages.tsx:270-270
+  [kode] Vanlig bruk med lange uttrykk, påvist i koden: Sett inn en formel med eksempelvis 60 ledd i tekstsvaret. `AnswerMath` bruker `Formula` uten `wrap`, og `fitWidth` skalerer bare `.d-row`, ikke formlene i `.d-answer`. En sammenhengende MathML-formel som er bredere enn arket, blir dermed klippet av `.d-body` med `overflow: hidden`. PDF-en kan vise et ufullstendig matematisk svar uten varsel, i strid med [CLAUDE.md:7](CLAUDE.md#L7). Mål og tilpass også svarformlene før utskrift.
+
+- [P1] Unngå sideskift inne i en deloppgave — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5/ui/src/answers/paginate.ts:27-29
+  [kode] Vanlig bruk med lange besvarelser, påvist i både kode og test: Lag én deloppgave med 40 CAS-rader og et langt tekstsvar. `keepTogether` returnerer `split` når gruppen er høyere enn siden, og `paginate` fordeler deretter radene og tekstsvaret over flere sider. Dette bryter bestillingen om aldri å dele inne i en deloppgave. Testen i `besvarelse-pdf.test.mjs:433` begrenser uttrykkelig garantien til deloppgaver som får plass på én side, mens testen etterpå godtar oppdeling. Bevar deloppgaven som en samlet blokk og tilpass den til siden, eller stopp eksporten tydelig hvis det ikke går.
