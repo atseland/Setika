@@ -43,3 +43,30 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - Q2: e2e-filene som bruker `.d-page`/`.answer-panel`, oppdateres i `besvarelse`s diff.
   - Q3: formatversjonen tar neste nummer ved fletting hvis `main` har bumpet.
 - **PL:** disk 48 GB ledig 16:1x (fra 75). Følges før bølge 2.
+- **PL:** `motor` meldte ferdig (7b7f9f6e): T38, T35, T36, T34, D345 og D344 K1. `cargo nextest run --workspace`
+  2810/2810, e2e:app 50/50, berørte e2e grønne etter retting av to K1-forventninger (PLs ja). Astra-review i
+  `kjoring/review-motor.md` (F1–F5). Triage:
+  - Rettes: F4 (avrundet kjeglesnitt med likhetstegn, galt svar som ser riktig ut); fra briefen (utelatt):
+    `l(x):=Linje(A,B)`, `Parallell`/`Vinkelrett` og `g(x) := y = 2x+1` som funksjonsdefinisjon (nærliggende til
+    T35); den ustabile `g5_decimals::logistic_models_with_decimals_give_decimal_answers` (mandatet: ustabil test
+    stopper flettingen).
+  - Rettes hvis lite: F1 (H1 gjelder bare når et krav forsvinner; C3 sier «uten forkorting»), F5 (irrasjonale
+    kjeglesnitt faller tilbake til generell form).
+  - Ikke nå, til gjenstar: F2 (hull ved felles endepunkt i delt funksjon med `x/x`), F3 (hull fra `Positive`-krav,
+    `e^(ln(x^2))`). Kanttilfeller, ikke små.
+  - Godtatt agentens valg: K1 gjelder bare rader uten navn (`a := x + 1` tegnes som før); innsetting av kjente verdier
+    og samling av ledd i definisjoner skjer fortsatt (`a x^2` → `3x^2`).
+- **PL → stedfortreder (SPØRSMÅL om eierens valg C3):** C3 sier at `f(x) := (-3)/4·x` vises som −¾·x. `motor` viser
+  −3x/4: minuset står foran brøken (T38-regelen), men ifølge sporet skriver appen ikke brøken som koeffisient, heller ikke i andre
+  svar (ikke sjekket av PL). PL leser C3 som at T38-regelen gjelder definisjoner, og eksempelet som skrevet løst.
+  Skal −¾·x (brøkkoeffisient) inn likevel? Det endrer visningen av alle svar med brøkkoeffisient, ikke bare
+  definisjoner. Flettingen venter ikke på svaret; blir svaret ja, legges det i et senere spor.
+- **PL:** rettingsrunde for `motor` startet i samme tråd og worktree.
+- **PL:** `deloppgave` del A meldte ferdig (7168119d): `LetterList.tsx`/`letters.ts` med README i
+  `docs/design/system/components/Bokstavliste/`, D347 i CAS, rettet tapte taster rett etter valget (MathLive-fokus).
+  unit 155, e2e 277/280 (0 feil), smoke 11/11, e2e:app 50/50. Utenfor eierskap: `rpc.rs`, `session/rows.rs`,
+  `ui/src/backend/api.ts`, `error.cas.subtasksUsedUp` fjernet (nødvendig når `d)` virker etter h). Godtatt.
+  Agentens avvik godtatt av PL: 44 px rader, lista høyrejustert mot knappen, «i bruk», bokstavtast velger straks,
+  fokus til feltet etter museklikk. Astra-review i `kjoring/review-deloppgave-a.md`. Alle tre funn rettes: F1 (CAS
+  teller Python- og regnearkbokstaver som i bruk, bryter C1), F2 (dobbelt merke ved raske valg), F3 (fokus tapt når
+  åpneren lukker lista). Rettingsrunde startet.
