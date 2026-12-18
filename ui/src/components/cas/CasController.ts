@@ -646,8 +646,6 @@ export function createCasController(): CasCtx {
 
   function reference(row: number, copy: boolean) {
     const text = `${copy ? "#" : "$"}${row}`;
-    // En post fra sannsynlighetspanelet er ikke et felt; henvisningen går da til feltet nederst.
-    if (casRows()[current() - 1]?.post) return fillComposer(text);
     focusRow(current() > row ? current() : count() + 1);
     insert(text);
   }

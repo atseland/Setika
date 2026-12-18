@@ -1,9 +1,9 @@
 //! Fordelingskommandoer i CAS-radene (`Binomisk(10, 0.5, 3, sann)` o.l.): den symbolske motoren
 //! kjenner dem ikke, så de regnes ut numerisk her.
 
-use setika_expr::{Expr, Message, msg};
+use setika_expr::{BinaryOp, Expr, Message, UnaryOp, msg};
 use setika_geo::Construction;
-use setika_num::distribution_command;
+use setika_num::{DistributionCommand, distribution_command};
 
 use super::model;
 use crate::CasMode;
@@ -88,7 +88,9 @@ pub(crate) fn cas_value(
             None => exact,
         }));
     }
-    let value = match exact_decimal(target).map_or_else(|| eval(target, c), Ok) {
+    let value = match tail_value(target, c)
+        .map_or_else(|| exact_decimal(target).map_or_else(|| eval(target, c), Ok), Ok)
+    {
         Ok(v) if v.is_finite() => v,
         // Udefinert, uendelig eller avvist: med bare tall som argumenter er det parametrene som er galt.
         _ => {
@@ -107,6 +109,109 @@ pub(crate) fn cas_value(
         Some(name) => Expr::assign(name.clone(), None, number),
         None => number,
     }))
+}
+
+/// Verdien av en sum der en kumulativ fordeling trekkes fra 1 (`1 - Binomisk(60, 0.5, 59, sann)`)
+/// eller fra en kumulativ i samme fordeling (`Binomisk(…, 6, sann) - Binomisk(…, 2, sann)`), med
+/// halen regnet direkte, så en liten sannsynlighet ikke blir 0 når to nesten like tall trekkes fra
+/// hverandre. Det er slik panelet regner, og kommandoen panelet viser, gir da samme tall (R1).
+/// `None` når summen ikke har noe slikt par; da gjelder vanlig utregning.
+fn tail_value(e: &Expr, c: &Construction) -> Option<f64> {
+    let mut paired = false;
+    let value = stable(e, c, &mut paired)?;
+    paired.then_some(value)
+}
+
+/// Et kumulativt fordelingskall med argumentene regnet ut.
+fn cumulative(e: &Expr, c: &Construction) -> Option<(DistributionCommand, Vec<f64>)> {
+    let Expr::Call { name, args } = e else { return None };
+    let found = distribution_command(name).filter(|d| d.accepts(args.len()))?;
+    let value = |a: &Expr| match a {
+        Expr::Symbol(s) if matches!(s.as_str(), "sann" | "true") => Some(1.0),
+        Expr::Symbol(s) if matches!(s.as_str(), "usann" | "false") => Some(0.0),
+        a => eval(a, c).ok(),
+    };
+    let values = args.iter().map(value).collect::<Option<Vec<f64>>>()?;
+    found.upper(&values)?;
+    Some((found, values))
+}
+
+#[expect(clippy::float_cmp, reason = "leddet 1 står skrevet som tallet 1")]
+fn stable(e: &Expr, c: &Construction, paired: &mut bool) -> Option<f64> {
+    match e {
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => {
+            let mut terms = Vec::new();
+            flatten(e, 1.0, &mut terms);
+            let calls: Vec<_> = terms.iter().map(|(_, t)| cumulative(t, c)).collect();
+            let mut used = vec![false; terms.len()];
+            let mut sum = 0.0;
+            for (i, (sign, _)) in terms.iter().enumerate() {
+                let Some((command, args)) = calls[i].as_ref().filter(|_| *sign < 0.0) else {
+                    continue;
+                };
+                let parameters = usize::from(command.family().parameters());
+                let value = parameters;
+                // F(b) − F(a) i samme fordeling: P(X > a) − P(X > b) når F(a) er nær 1.
+                let partner = (0..terms.len()).find(|&j| {
+                    !used[j]
+                        && terms[j].0 > 0.0
+                        && calls[j].as_ref().is_some_and(|(other, other_args)| {
+                            other == command
+                                && other_args.len() == args.len()
+                                && other_args[..parameters] == args[..parameters]
+                                && other_args[value] >= args[value]
+                        })
+                });
+                if let Some(j) = partner
+                    && command.evaluate(args) > 0.5
+                    && let Some((_, high)) = calls[j].as_ref()
+                {
+                    sum += command.upper(args)? - command.upper(high)?;
+                    (used[i], used[j]) = (true, true);
+                    *paired = true;
+                    continue;
+                }
+                // 1 − F(a) = P(X > a).
+                let one = (0..terms.len()).find(|&j| {
+                    !used[j]
+                        && terms[j].0 > 0.0
+                        && matches!(&terms[j].1, Expr::Number(n) if n.to_f64() == 1.0)
+                });
+                if let Some(j) = one {
+                    sum += command.upper(args)?;
+                    (used[i], used[j]) = (true, true);
+                    *paired = true;
+                }
+            }
+            for (i, (sign, term)) in terms.iter().enumerate() {
+                if !used[i] {
+                    sum += sign * stable(term, c, paired)?;
+                }
+            }
+            Some(sum)
+        }
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+            Some(stable(lhs, c, paired)? * stable(rhs, c, paired)?)
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some(-stable(expr, c, paired)?),
+        _ => eval(e, c).ok(),
+    }
+}
+
+/// Leddene i en sum med fortegn: `a - (b + c)` gir `+a`, `−b`, `−c`.
+fn flatten<'a>(e: &'a Expr, sign: f64, terms: &mut Vec<(f64, &'a Expr)>) {
+    match e {
+        Expr::Binary { op: BinaryOp::Add, lhs, rhs } => {
+            flatten(lhs, sign, terms);
+            flatten(rhs, sign, terms);
+        }
+        Expr::Binary { op: BinaryOp::Sub, lhs, rhs } => {
+            flatten(lhs, sign, terms);
+            flatten(rhs, -sign, terms);
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => flatten(expr, -sign, terms),
+        other => terms.push((sign, other)),
+    }
 }
 
 /// Et kall av en fordelingskommando med tall som argumenter, regnet eksakt og avrundet én gang, så
@@ -142,8 +247,7 @@ fn parameter_error(command: &str, args: &[Expr], c: &Construction) -> Message {
         return msg!("cas.notList");
     }
     let general = msg!("prob.commandParameters", name = command);
-    let Some(family) = distribution_command(command).map(setika_num::DistributionCommand::family)
-    else {
+    let Some(family) = distribution_command(command).map(DistributionCommand::family) else {
         return general;
     };
     let values: Option<Vec<f64>> = args

@@ -11,13 +11,21 @@ const t = await start();
 try {
   await t.reset();
   await t.rpc("probability_save", {
-    settings: {
-      distribution: "binomial",
-      params: { binomial: { n: "30", p: "0.4" } },
-      mode: "between",
-      a: "9",
-      b: "15",
-      normalApproximation: true,
+    panel: {
+      selected: "",
+      tabs: [
+        {
+          letter: "",
+          settings: {
+            distribution: "binomial",
+            params: { binomial: { n: "30", p: "0.4" } },
+            mode: "between",
+            a: "9",
+            b: "15",
+            normalApproximation: true,
+          },
+        },
+      ],
     },
   });
   await t.reload();

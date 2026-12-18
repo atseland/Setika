@@ -210,7 +210,6 @@ fn full_task() -> Task {
                 flipped: true,
                 kept_from: None,
                 included: Some(false),
-                probability: Some(json!({"distribution": "poisson", "mode": "left", "b": "2"})),
                 sliders: vec![CasSlider { name: "a".into(), object: "a_r1".into() }],
                 mode: CasMode::Numeric,
                 output: Some(CasOutput {
@@ -334,7 +333,6 @@ fn json_uses_the_agreed_names() {
     assert_eq!(task["answers"]["a"], "x = 2 – æøå");
     assert_eq!(task["figures"]["b"], json!({"xmin": -1.0, "xmax": 4.0, "ymin": -2.0, "ymax": 3.0}));
     assert_eq!(task["plane"]["casRows"][0]["included"], false);
-    assert_eq!(task["plane"]["casRows"][0]["probability"]["distribution"], "poisson");
     assert_eq!(task["name"], "Oppgave 1 – æøå");
     assert_eq!(task["plane"]["casRows"][0]["mode"], "numeric");
     assert_eq!(task["layout"]["subApp"], "3d");
@@ -838,7 +836,6 @@ fn markdown_export_escapes_table_syntax() {
             flipped: false,
             kept_from: None,
             included: None,
-            probability: None,
             sliders: Vec::new(),
             unknown: UnknownFields::new(),
         },

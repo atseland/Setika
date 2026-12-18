@@ -393,9 +393,9 @@ describe("Besvarelsen", () => {
     assert.equal(figure.adjusted, true, "utsnittet er lagret");
   });
 
-  // B20 (O3): utregningen i sannsynlighetspanelet blir en post nederst i CAS-loggen, altså i den
-  // siste deloppgaven, og står i besvarelsen og i fila.
-  it("poster fra sannsynlighetspanelet står i deloppgavene og i fila", async () => {
+  // D340, D346, D341 Q26–27: «Sett inn i besvarelsen» i sannsynlighetspanelet legger grafikkfeltet
+  // som et bilde i deloppgaven fanen hører til. Bildene står i fila, og står når fanen slettes.
+  it("bilder fra sannsynlighetspanelet står i deloppgavene og i fila", async () => {
     const probability = () => t.page.getByRole("region", { name: "Sannsynlighet", exact: true });
     const enter = async (name, text) => {
       await t.idle();
@@ -409,7 +409,7 @@ describe("Besvarelsen", () => {
       await probability().getByRole("button", { name, exact: true }).click();
       await t.idle();
     };
-    const post = async (shown) => {
+    const insert = async (shown) => {
       await t.until(
         async () =>
           (await probability().locator(".probability-value output").textContent()) === shown,
@@ -418,96 +418,85 @@ describe("Besvarelsen", () => {
       await probability()
         .getByRole("button", { name: "Sett inn i besvarelsen", exact: true })
         .click();
+      await t.page.getByText("Bildet er satt inn i besvarelsen.").first().waitFor();
       await t.idle();
     };
-    /** Radene per deloppgave slik besvarelsen har dem: «● inndata ≈ svar». */
-    // Delen uten bokstav står bare med når den har noe (en tom oppgave har den alltid).
-    const answered = async () =>
+    const bar = () => probability().locator(".deloppgavebar");
+    const pick = async (button, letter) => {
+      await bar().getByRole("button", { name: button, exact: true }).click();
+      await t.page.locator(`.bokstavliste [data-letter="${letter}"]`).click();
+      await t.idle();
+    };
+    /** Bildene per deloppgave slik besvarelsen har dem: alternativteksten. */
+    const images = async () =>
       (await taskView()).sections
-        .filter((s) => s.letter !== null || s.rows.length || s.answer)
-        .map((s) => [
-          s.letter,
-          s.rows.map((r) => `${r.included ? "●" : "○"} ${r.row.input} ${r.row.output?.text ?? ""}`),
-        ]);
+        .filter((s) => s.images.length)
+        .map((s) => [s.letter, s.images.map((i) => i.alt.split(". ")[1])]);
     const expected = [
-      ["a", ["● Binomisk(20, 0.3): P(X ≥ 8) 0.228"]],
-      ["b", ["● Binomisk(20, 0.3): P(3 ≤ X ≤ 6) 0.573"]],
+      ["a", ["P(X ≥ 8) ≈ 0.228"]],
+      ["b", ["P(3 ≤ X ≤ 6) ≈ 0.573", "P(3 ≤ X ≤ 5) ≈ 0.381"]],
     ];
 
-    await t.casTypeAll("a)");
     await t.app("Sannsynlighet");
     await probability().locator(".probability-value output").waitFor();
+    await pick("Gjør til deloppgave", "a");
     await enter("n", "20");
     await enter("p", "0.3");
     await mode("P(X ≥ a)");
     await enter("Nedre grense a", "8");
-    await post("P(X ≥ 8) ≈ 0.228");
-    await t.casTypeAll("b)");
-    await t.app("Sannsynlighet");
+    await insert("P(X ≥ 8) ≈ 0.228");
+    await pick("Ny deloppgave", "b");
     await mode("P(a ≤ X ≤ b)");
     await enter("Nedre grense a", "3");
     await enter("Øvre grense b", "6");
-    await post("P(3 ≤ X ≤ 6) ≈ 0.573");
-    await t.until(async () => (await answered()).length === 2, "to deloppgaver");
-    assert.deepEqual(await answered(), expected);
+    await insert("P(3 ≤ X ≤ 6) ≈ 0.573");
+    // Flere innsettinger i samme deloppgave er lov.
+    await enter("Øvre grense b", "5");
+    await insert("P(3 ≤ X ≤ 5) ≈ 0.381");
+    await t.until(async () => (await images()).length === 2, "to deloppgaver");
+    assert.deepEqual(await images(), expected);
 
-    // I CAS-loggen: kompakt, merket og ikke et felt.
-    await t.app("2D");
-    const posts = t.page.locator(".cas-row", {
-      has: t.page.locator(".cas-tag", { hasText: "Sannsynlighet" }),
-    });
-    await t.until(async () => (await posts.count()) === 2, "to poster i loggen");
-    await posts.first().locator(".cas-input-vist").click();
-    await t.idle();
-    assert.equal(await posts.first().locator("math-field").count(), 0, "posten skrives ikke i");
-    // Piltastene går inn i og ut av posten som mellom felt.
-    const focused = () =>
-      t.page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null);
-    const reaches = (row, subtask = "") =>
-      t.until(
-        async () => (await focused()) === `CAS-inntasting for rad ${row}${subtask}`,
-        `rad ${row}`,
-      );
-    // Rad 3 er merket «b)», og navnet sier det (E72).
-    await t.page.keyboard.press("ArrowDown");
-    await reaches(3, ", Deloppgave b)");
-    await t.casField(3).press("ArrowDown");
-    await reaches(4);
-    await t.page.keyboard.press("ArrowUp");
-    await reaches(3, ", Deloppgave b)");
-    // En henvisning mens posten er valgt, havner i feltet nederst; posten står urørt.
-    await posts.nth(1).locator(".cas-input-vist").click();
-    await t.idle();
-    await t.page.locator(".cas-row").nth(1).locator(".cas-number").click();
-    await t.until(async () => (await t.casField(5).inputValue()) === "$2", "henvisningen nederst");
-    assert.equal(await posts.nth(1).locator(".svar output").count(), 1, "svaret står");
-    // Henvisningen gir sannsynligheten videre (GPT-kontrollen F1).
-    await t.casField(5).fill("1-$2");
-    await t.casField(5).press("Enter");
-    await t.until(async () => (await t.casRows())[4]?.output?.text === "0.772", "1 - P(X ≥ 8)");
-    await t.rpc("cas_delete", { row: 5 });
-    await t.idle();
-
-    // Besvarelsen viser posten med svaret.
+    // Besvarelsen viser bildene.
     await openSheet();
-    const rows = sheet().locator(".d-row");
-    await t.until(async () => (await rows.count()) === 2, "to rader i besvarelsen");
-    const first = await rows.first().innerText();
-    assert.ok(first.includes("Binomisk(20, 0.3): P(X ≥ 8)"), first);
-    assert.ok(first.includes("0.228"), first);
-
+    await sheet().locator('.answer-section[data-letter="a"] .answer-image img').waitFor();
+    assert.equal(
+      await sheet().locator('.answer-section[data-letter="b"] .answer-image').count(),
+      2,
+    );
     // Og PDF-en.
-    const printed = (await pdfPages((pages) => pages.allInnerTexts())).join("\n");
-    for (const text of ["Binomisk(20, 0.3): P(X ≥ 8)", "0.228", "P(3 ≤ X ≤ 6)"]) {
-      assert.ok(printed.includes(text), `${text} i PDF-en:\n${printed}`);
+    const printed = await pdfPages((pages) =>
+      pages.locator("img").evaluateAll((all) => all.map((img) => img.alt)),
+    );
+    for (const text of expected.flatMap(([, alts]) => alts)) {
+      assert.ok(
+        printed.some((alt) => alt.includes(text)),
+        `${text} i PDF-en: ${printed.join(" | ")}`,
+      );
     }
+    await toWork();
 
-    await t.rpc("test_set_dialog_path", { name: "poster.setika" });
-    await t.rpc("save", { saveAs: true });
-    await t.rpc("new_document", {});
-    await t.until(async () => (await answered()).length === 0, "nytt dokument");
-    await t.rpc("open", {});
-    await t.until(async () => (await answered()).length === 2, "fila er åpnet");
-    assert.deepEqual(await answered(), expected);
+    // Lagret og åpnet fra grensesnittet, så det kjenner oppgaven når fanen slettes under.
+    await t.rpc("test_set_dialog_path", { name: "bilder.setika" });
+    await t.page.keyboard.press("Control+s");
+    await t.until(async () => (await t.page.title()) === "bilder – Setika", "lagringen");
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: "Ny", exact: true }).click();
+    await t.until(async () => (await images()).length === 0, "nytt dokument");
+    await t.page.keyboard.press("Control+o");
+    await t.until(async () => (await images()).length === 2, "fila er åpnet");
+    assert.deepEqual(await images(), expected);
+
+    // «Slett deloppgaven» tar fanen, ikke bildene som er satt inn.
+    await t.app("Sannsynlighet");
+    // Fila husker at b) var valgt; et klikk på den valgte fanen åpner lista.
+    const tabB = bar().locator('[role="tab"][data-letter="b"]');
+    assert.equal(await tabB.getAttribute("aria-selected"), "true");
+    await tabB.click();
+    await t.page.getByRole("menuitem", { name: "Slett deloppgaven" }).click();
+    await t.until(
+      async () => (await t.rpc("probability_settings")).tabs.length === 1,
+      "fanen er slettet",
+    );
+    assert.deepEqual(await images(), expected);
   });
 });

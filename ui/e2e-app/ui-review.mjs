@@ -10,6 +10,9 @@
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
+//   UI_REVIEW_SET=sannsynlighet  sannsynlighetspanelet (D340, D346): binomisk, hypergeometrisk,
+//                                tabell, deloppgavebaren, bokstavlista, «Angre», hypotesetest og
+//                                bildet i besvarelsen
 //   UI_REVIEW_SET=python         Python-baren (D343): «Gjør til deloppgave», faner og «+», bokstavlista
 //                                fra fanen, ⋯-menyen med «Slett programmet», «Angre» og ▶/■
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
@@ -182,6 +185,99 @@ const engine = (command, args = {}) =>
   );
 
 /** Besvarelsen (D341): bildene sporet sammenligner med utkastene a5-besvarelse-*. */
+/** Sannsynlighetspanelet (D340, D346), med bildet fra «Sett inn i besvarelsen» i besvarelsen. */
+async function probabilitySet(names) {
+  const prob = names.find((n) => /Sannsynlighet/.test(n));
+  await (await tab(prob)).click();
+  await b.pause(800);
+  const region = '//*[contains(@class, "panel-probability")]';
+  const choose = async (label) => {
+    await b.execute(() => document.querySelector("#probability-distribution")?.click());
+    await b.pause(200);
+    await b.execute((/** @type {string} */ wanted) => {
+      const item = [...document.querySelectorAll('[role="menu"] [role="menuitemradio"]')].find(
+        (o) => o.textContent.replace("✓", "").trim() === wanted,
+      );
+      if (!item) throw new Error(`fant ikke fordelingen «${wanted}»`);
+      item.click();
+    }, label);
+    await b.pause(500);
+  };
+  const letter = async (button, value) => {
+    await clickX(`${region}//button[normalize-space()="${button}" or @aria-label="${button}"]`);
+    await until("bokstavlista", () => b.execute(() => !!document.querySelector(".bokstavliste")));
+    await clickX(`//*[contains(@class, "bokstavliste")]//*[@data-letter="${value}"]`);
+    await b.pause(500);
+  };
+  const field = (key) => `${region}//input[@id="probability-${key}"]`;
+
+  await step("70-binomisk", async () => {
+    await settle();
+    await shot("70-binomisk");
+  });
+  await step("71-hypergeometrisk", async () => {
+    await choose("Hypergeometrisk fordeling");
+    await settle();
+    await shot("71-hypergeometrisk");
+    await choose("Binomisk fordeling");
+  });
+  await step("72-tabell", async () => {
+    await clickX(`${region}//button[normalize-space()="Tabell"]`);
+    await settle();
+    await shot("72-tabell");
+    await clickX(`${region}//button[normalize-space()="Graf"]`);
+  });
+  await step("73-deloppgavebar", async () => {
+    await letter("Gjør til deloppgave", "a");
+    await letter("Ny deloppgave", "b");
+    await fill("#probability-bound-b", "4");
+    await settle();
+    await shot("73-deloppgavebar");
+  });
+  await step("74-bokstavliste", async () => {
+    await clickX(`${region}//*[@role="tab"][@data-letter="b"]`);
+    await until("bokstavlista", () => b.execute(() => !!document.querySelector(".bokstavliste")));
+    await b.pause(400);
+    await shot("74-bokstavliste");
+  });
+  await step("75-angre", async () => {
+    await clickX('//*[@role="menuitem"][contains(., "Slett deloppgaven")]');
+    await b.pause(600);
+    await shot("75-angre");
+    await clickX('//button[contains(@class, "toast-action")][contains(., "Angre")]');
+    await b.pause(600);
+  });
+  await step("76-hypotesetest", async () => {
+    await clickX(`${region}//*[@role="tab"][normalize-space()="Hypotesetest"]`);
+    await b.pause(400);
+    await b.execute(() => {
+      const select = /** @type {HTMLSelectElement} */ (document.querySelector("#probability-test"));
+      select.value = "binomial";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await b.pause(500);
+    await fill(field("p0"), "0.3");
+    await fill(field("successes"), "12");
+    await fill(field("n"), "25");
+    await clickX(`${region}//button[contains(., "Høyresidig (>)")]`);
+    await settle();
+    await shot("76-hypotesetest");
+  });
+  await step("77-besvarelse", async () => {
+    await clickX(`${region}//button[normalize-space()="Sett inn i besvarelsen"]`);
+    await b.pause(800);
+    await clickX(`${region}//*[@role="tab"][normalize-space()="Fordelinger"]`);
+    await b.pause(400);
+    await clickX(`${region}//button[normalize-space()="Sett inn i besvarelsen"]`);
+    await b.pause(800);
+    await clickX('//button[normalize-space()="Besvarelse"]');
+    await b.pause(1500);
+    await shot("77-besvarelse");
+    await clickX('//button[normalize-space()="Arbeid"]');
+    await b.pause(500);
+  });
+}
+
 async function answerSet(names, casTab) {
   const find = (re) => names.find((n) => re.test(n));
   const tabByName = async (name) => {
@@ -569,7 +665,7 @@ async function extraSet(names, casTab) {
   await step("27-hypotesetest", async () => {
     await tabByName(prob);
     await clickX(
-      '//*[@role="group"][@aria-label="Deler av sannsynlighetspanelet"]//button[contains(., "Hypotesetest")]',
+      '//*[@role="tablist"][@aria-label="Deler av sannsynlighetspanelet"]//*[@role="tab"][contains(., "Hypotesetest")]',
     );
     await settle();
     await shot("27-hypotesetest");
@@ -742,6 +838,8 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "besvarelse") {
     await answerSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "sannsynlighet") {
+    await probabilitySet(names);
   } else if (process.env.UI_REVIEW_SET === "python") {
     await pythonSet(names);
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {

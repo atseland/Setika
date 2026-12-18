@@ -60,10 +60,6 @@ const KEPT: char = '<';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
-/// Først i merket til en post fra sannsynlighetspanelet (B20), fulgt av posten som JSON. Et merke
-/// for en vanlig rad starter med modusen, et ord.
-const POST: char = '@';
-
 /// Sist i merket til en vanlig rad: gliderne raden eier (G1), `navn=objekt` skilt med komma, der
 /// objektet er id-en med [`BY_ID`] foran, eller navnet slik det står i en fil.
 const SLIDERS: char = '&';
@@ -81,14 +77,6 @@ pub(crate) fn text_row(row: &Row) -> TextRow {
 /// Raden med `shown` (id-en med [`BY_ID`] foran, eller navnet) som objektet den viser, og
 /// `sliders` (navnet i raden og objektet, på samme måte) som gliderne den eier.
 fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> TextRow {
-    if let Some(post) = &row.post {
-        let mut tag = format!("{POST}{}", serde_json::to_string(post).unwrap_or_default());
-        if let Some(included) = row.included {
-            tag.push(INCLUDE);
-            tag.push(if included { '1' } else { '0' });
-        }
-        return TextRow { input: row.input.clone(), tag };
-    }
     let mode_name = |mode: CasMode| {
         serde_json::to_value(mode)
             .ok()
@@ -127,7 +115,7 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
 /// Eier noen rader glidere? Rimelig å spørre i varme løkker; svaret er `false` i de fleste
 /// dokumenter.
 pub(crate) fn has_row_sliders(c: &Construction) -> bool {
-    c.rows().iter().any(|r| !r.tag.starts_with(POST) && r.tag.contains(SLIDERS))
+    c.rows().iter().any(|r| r.tag.contains(SLIDERS))
 }
 
 pub(crate) fn rows(c: &Construction) -> Vec<Row> {
@@ -135,7 +123,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
         .iter()
         .map(|r| {
             let (tag, slider_refs) = match r.tag.rsplit_once(SLIDERS) {
-                Some((rest, list)) if !r.tag.starts_with(POST) => (rest, list),
+                Some((rest, list)) => (rest, list),
                 _ => (r.tag.as_str(), ""),
             };
             let sliders = slider_refs
@@ -154,22 +142,6 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some((rest, "0")) => (rest, Some(false)),
                 _ => (tag, None),
             };
-            // JSON-en i en post slutter med `}`, så `*` over er valget ●/○, ikke en del av posten.
-            if let Some(post) =
-                tag.strip_prefix(POST).and_then(|json| serde_json::from_str(json).ok())
-            {
-                return Row {
-                    input: r.input.clone(),
-                    mode: CasMode::Exact,
-                    graphics: None,
-                    interpretation: None,
-                    flipped: false,
-                    kept_from: None,
-                    included,
-                    post: Some(post),
-                    sliders: Vec::new(),
-                };
-            }
             let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
                 Some(rest) => (rest, true),
                 None => (tag, false),
@@ -204,7 +176,6 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 flipped,
                 kept_from,
                 included,
-                post: None,
                 sliders,
             }
         })
@@ -396,7 +367,6 @@ pub(crate) fn write(
             flipped: row.flipped,
             kept_from: row.kept_from,
             included: row.included,
-            probability: row.post.as_ref().and_then(|p| serde_json::to_value(p).ok()),
             sliders: row
                 .sliders
                 .iter()
@@ -507,20 +477,14 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
         .cas_rows
         .iter()
         .map(|r| {
-            // En post som kan leses, er fasit for teksten; ellers står raden som en vanlig rad.
-            let post: Option<crate::probability::Post> =
-                r.probability.as_ref().and_then(|p| serde_json::from_value(p.clone()).ok());
             let row = Row {
-                input: post
-                    .as_ref()
-                    .map_or_else(|| r.input.clone(), crate::probability::Post::text),
+                input: r.input.clone(),
                 mode: r.mode,
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
                 kept_from: r.kept_from.filter(|_| r.mode == CasMode::Keep),
                 included: r.included,
-                post,
                 sliders: Vec::new(),
             };
             let sliders = r.sliders.iter().map(|s| (s.name.clone(), s.object.clone())).collect();
@@ -579,34 +543,11 @@ mod tests {
                             flipped,
                             kept_from: None,
                             included,
-                            post: None,
                             sliders: Vec::new(),
                         });
                     }
                 }
             }
-        }
-        // En post (B20) med tegnene merket ellers deles på, i parametrene og grensene.
-        let post: crate::probability::Post = serde_json::from_value(serde_json::json!({
-            "distribution": "binomial",
-            "params": { "n": "|a|*1", "p": "1/3~d^" },
-            "mode": "between",
-            "a": "#1|*0",
-            "b": "@b*1",
-        }))
-        .unwrap();
-        for included in [None, Some(true), Some(false)] {
-            written.push(Row {
-                input: post.text(),
-                mode: CasMode::Exact,
-                graphics: None,
-                interpretation: None,
-                flipped: false,
-                kept_from: None,
-                included,
-                post: Some(post.clone()),
-                sliders: Vec::new(),
-            });
         }
         // Glidere raden eier (G1) kommer sist i taggen, med og uten valg ellers.
         let one = || Definition::Expression(Expr::Number(Number::from(1)));
@@ -623,7 +564,6 @@ mod tests {
                         flipped: true,
                         kept_from: None,
                         included,
-                        post: None,
                         sliders: vec![
                             RowSlider { name: "a".to_owned(), id: a },
                             RowSlider { name: "k".to_owned(), id: k },
@@ -643,7 +583,6 @@ mod tests {
                     flipped: false,
                     kept_from,
                     included: Some(true),
-                    post: None,
                     sliders: vec![RowSlider { name: "a".to_owned(), id: a }],
                 });
             }

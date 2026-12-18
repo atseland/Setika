@@ -145,7 +145,7 @@ pub struct Task {
     /// men skrives bare én gang i filen, i dokumentet.
     #[serde(skip)]
     pub settings: Settings,
-    /// Sannsynlighetspanelets innstillinger. Tolkes ikke her.
+    /// Sannsynlighetspanelets tilstand, med én fane per deloppgave (D346). Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
     /// Navngitte perspektiver og spor brukeren vil beholde. Tolkes ikke her.
@@ -427,11 +427,6 @@ pub struct CasRow {
     /// rader med feil er ute, resten inne (P5).
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
     pub included: Option<bool>,
-    /// Raden er en post fra sannsynlighetspanelet (B20, 3.5): fordelingen med parametrene og
-    /// hendelsen. Svaret regnes ut på nytt når raden leses; `output` er bare mellomlagret.
-    /// `input` er posten skrevet ut, så eldre apper viser noe lesbart. Tolkes ikke her.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub probability: Option<Value>,
     /// Gliderne raden eier («Lag glidere», G1): bare raden og grafen den viser følger dem, og de
     /// går med raden. Hver glider er et vanlig tall-objekt i `objects` med et navn eleven ikke
     /// skriver.

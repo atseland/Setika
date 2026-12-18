@@ -25,8 +25,6 @@ pub(crate) struct Row {
     /// Elevens valg om raden er med i besvarelsen (●/○); `None` gir regelen i
     /// [`crate::assignments::answers::included_by_rule`].
     pub included: Option<bool>,
-    /// Raden er en post fra sannsynlighetspanelet (B20); `input` er posten skrevet ut.
-    pub post: Option<crate::probability::Post>,
     /// Gliderne raden eier («Lag glidere», G1, brukerens valg 2026-12-14): bare raden og grafen den
     /// viser følger dem, og de går med raden. Navnene i raden (`a`) står for dem i grafen
     /// ([`super::source::graphics_source`]); i alle andre rader er `a` fortsatt et fritt navn.
