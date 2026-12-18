@@ -46,6 +46,8 @@ pub enum Tool {
     /// Tre punkter (det midterste er toppunktet), eller to rette linjer.
     AngleBisector,
     Tangents,
+    /// «Tangent» i Graf (D344): som `Tangents`, men ett klikk på en funksjonsgraf er nok.
+    GraphTangent,
     /// Klikk hjørnene og avslutt på det første.
     Polygon,
     /// To punkter og antall hjørner.

@@ -105,12 +105,15 @@ impl Tool {
             (T::Angle, 0) => Some(ObjectOrPoint(K::has_direction)),
             (T::Angle, 1 | 2) if first == Some(K::Point) => Some(Point),
             (T::Angle, 1) => Some(Object(K::has_direction)),
-            (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
-            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
-            // D344: ett klikk på en funksjonsgraf er nok; punktet lages der. En likning venter på
-            // punktet som før.
-            (T::Tangents, 1) if first == Some(K::Function) => None,
-            (T::Tangents, 1) => Some(Point),
+            (T::Tangents | T::GraphTangent, 0) => Some(ObjectOrPoint(is_tangent_target)),
+            (T::Tangents | T::GraphTangent, 1) if first == Some(K::Point) => {
+                Some(Object(is_tangent_target))
+            }
+            // D344: fra Graf er ett klikk på en funksjonsgraf nok; punktet lages der. En likning
+            // venter på punktet som før, og under Linje gir graf og så punkt tangentene gjennom
+            // punktet.
+            (T::GraphTangent, 1) if first == Some(K::Function) => None,
+            (T::Tangents | T::GraphTangent, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),
             (T::Distance, 1) if first == Some(K::Point) => Some(ObjectOrPoint(K::is_straight)),

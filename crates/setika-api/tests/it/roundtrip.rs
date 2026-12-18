@@ -147,6 +147,7 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::PerpBisector => "perpBisector",
         Tool::AngleBisector => "angleBisector",
         Tool::Tangents => "tangents",
+        Tool::GraphTangent => "graphTangent",
         Tool::Polygon => "polygon",
         Tool::RegularPolygon => "regularPolygon",
         Tool::CircleCenterPoint => "circle",
@@ -182,7 +183,7 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 49] = [
+const TOOLS: [Tool; 50] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -201,6 +202,7 @@ const TOOLS: [Tool; 49] = [
     Tool::PerpBisector,
     Tool::AngleBisector,
     Tool::Tangents,
+    Tool::GraphTangent,
     Tool::Polygon,
     Tool::RegularPolygon,
     Tool::CircleCenterPoint,
@@ -341,6 +343,8 @@ fn everything() -> Session {
     tool(&mut s, "unitVector", &[(10.5, 51.0)], None);
     tool(&mut s, "projection", &[(10.5, 51.0), (2.0, 20.65)], None);
     tool(&mut s, "pointVector", &[(10.5, 51.0)], None);
+    // Tangent fra Graf (D344): ett klikk på grafen til fn2 langt fra de andre figurene.
+    tool(&mut s, "graphTangent", &[(700.0, 100.1)], None);
     s
 }
 

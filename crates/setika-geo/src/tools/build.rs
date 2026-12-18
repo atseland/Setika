@@ -74,8 +74,8 @@ pub(super) fn build(
         (T::AngleBisector, [a, b]) => {
             (0..2).map(|index| D::LineBisector { a: *a, b: *b, index }).collect()
         }
-        // D344: ett klikk på grafen gir et punkt der og tangenten i punktet.
-        (T::Tangents, [graph]) => {
+        // D344: fra Graf gir ett klikk på grafen et punkt der og tangenten i punktet.
+        (T::GraphTangent, [graph]) => {
             let point = point_on(c, *graph, at)?;
             let point = c.add(point)?;
             created.push(point);
@@ -93,7 +93,7 @@ pub(super) fn build(
             let op = if point { VectorOp::Position } else { VectorOp::Point };
             return command(c, created, Op::Vector(op), &[*object]);
         }
-        (T::Tangents, [_, _]) => {
+        (T::Tangents | T::GraphTangent, [_, _]) => {
             let (circle, point) = point_last(&ids);
             if c.get(circle).is_some_and(|o| o.kind.may_be_graph()) {
                 created.extend(graph_tangent(c, point, circle)?);

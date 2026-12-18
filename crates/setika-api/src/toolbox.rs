@@ -25,7 +25,7 @@ const PLANE: [(&str, Tool); 50] = [
     ("angleBisector", Tool::AngleBisector),
     ("tangents", Tool::Tangents),
     // «Tangent» i Graf er samme verktøy som Tangenter under Linje (D344).
-    ("graphTangent", Tool::Tangents),
+    ("graphTangent", Tool::GraphTangent),
     ("polygon", Tool::Polygon),
     ("regularPolygon", Tool::RegularPolygon),
     ("circle", Tool::CircleCenterPoint),

@@ -183,10 +183,10 @@ fn tangent_tool_gives_the_tangent_of_a_graph_at_a_point_on_it() {
 
 #[test]
 fn tangent_tool_takes_one_click_on_the_graph() {
-    // D344: klikket på grafen lager punktet der og tangenten i det.
+    // D344: fra Graf lager klikket på grafen punktet der og tangenten i det.
     let mut c = Construction::new();
     let f = one(&mut c, "f(x) = x^2");
-    let made = run(&mut c, Tool::Tangents, &[(1.0, 1.0)]);
+    let made = run(&mut c, Tool::GraphTangent, &[(1.0, 1.0)]);
     assert_eq!(made.len(), 2, "{made:?}");
     assert!(
         matches!(c.get(made[0]).unwrap().definition, D::PointOnObject { object, .. } if object == f)
@@ -201,27 +201,37 @@ fn tangent_tool_takes_one_click_on_the_graph() {
 }
 
 #[test]
-fn tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing() {
-    // Under parabelen (5, 20) går det to tangenter gjennom punktet (E21 (3)). Punktet velges
-    // først; et klikk på grafen først gir tangenten der (D344).
+fn tangent_tool_takes_the_graph_first_and_then_a_click_on_it() {
     let mut c = Construction::new();
     one(&mut c, "f(x) = x^2");
-    run(&mut c, Tool::Point, &[(5.0, 20.0)]);
+    let made = run(&mut c, Tool::Tangents, &[(0.5, 0.25), (1.0, 1.0)]);
+    let t = *made.last().unwrap();
+    assert_eq!(c.get(t).unwrap().kind, K::Line);
+    assert_near(line_y(&c, t, 3.0), 5.0);
+    // Ett angresteg tar bort både punktet og tangenten.
+    assert!(c.undo());
+    assert_eq!(c.len(), 1);
+}
+
+#[test]
+fn tangent_tool_from_a_point_off_the_graph_gives_each_tangent_or_nothing() {
+    // Under parabelen (5, 20) går det to tangenter gjennom punktet (E21 (3)).
+    let mut c = Construction::new();
+    one(&mut c, "f(x) = x^2");
     let mut s = ToolSession::new(Tool::Tangents);
-    click(&mut s, &mut c, 5.0, 20.0);
+    click(&mut s, &mut c, 0.5, 0.25);
     let before = c.len();
-    let made = s.click_world(&mut c, pt(0.5, 0.25), TOL).unwrap();
+    let made = s.click_world(&mut c, pt(5.0, 20.0), TOL).unwrap();
     let lines: Vec<_> = c.objects().filter(|o| matches!(o.value, GeoValue::Line(_))).collect();
     assert_eq!(lines.len(), 2, "{made:?}");
     assert!(c.len() > before);
     // Inni parabelen (0, 1) går det ingen, og ingenting blir stående.
     let mut c = Construction::new();
     one(&mut c, "f(x) = x^2");
-    run(&mut c, Tool::Point, &[(0.0, 1.0)]);
     let mut s = ToolSession::new(Tool::Tangents);
-    click(&mut s, &mut c, 0.0, 1.0);
+    click(&mut s, &mut c, 0.5, 0.25);
     let before = c.len();
-    assert!(s.click_world(&mut c, pt(0.5, 0.25), TOL).is_err());
+    assert!(s.click_world(&mut c, pt(0.0, 1.0), TOL).is_err());
     assert_eq!(c.len(), before);
 }
 
@@ -249,10 +259,10 @@ fn a_carrier_below_an_implicit_curve_still_gets_the_point() {
 
 #[test]
 fn tangent_tool_waits_for_a_point_after_an_implicit_curve() {
-    // Ett klikk gjelder funksjonsgrafer (D344); en implisitt kurve venter på punktet som før.
+    // Ett klikk fra Graf gjelder funksjonsgrafer (D344); en implisitt kurve venter på punktet.
     let mut c = Construction::new();
     one(&mut c, "k: x^3 + y^3 = 3x y");
-    let mut s = ToolSession::new(Tool::Tangents);
+    let mut s = ToolSession::new(Tool::GraphTangent);
     assert_eq!(click(&mut s, &mut c, 1.5, 1.5), ToolOutcome::Pending);
 }
 
