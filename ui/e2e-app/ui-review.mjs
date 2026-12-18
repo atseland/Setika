@@ -188,7 +188,7 @@ async function probabilitySet(names) {
   const prob = names.find((n) => /Sannsynlighet/.test(n));
   await (await tab(prob)).click();
   await b.pause(800);
-  const region = '//*[@role="region"][@aria-label="Sannsynlighet"]';
+  const region = '//*[contains(@class, "panel-probability")]';
   const choose = async (label) => {
     await b.execute(() => document.querySelector("#probability-distribution")?.click());
     await b.pause(200);

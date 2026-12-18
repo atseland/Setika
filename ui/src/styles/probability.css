@@ -75,10 +75,23 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   min-height: 0;
-  padding: 16px;
+  padding: 12px 16px;
   overflow: auto;
+}
+
+/* Tettere enn standard, så utregningen får plass under parametrene i et vanlig vindu. */
+.probability-body .segment {
+  padding: 3px;
+}
+
+.probability-body .segment button {
+  min-height: 34px;
+}
+
+.probability-body .felt.liten-felt {
+  height: 40px;
 }
 
 .probability-view {
@@ -91,6 +104,7 @@
 
 /* Fordelingsvelgeren: en knapp som åpner appens meny (T30), med pilen fra `.velg`. */
 .probability-select {
+  height: 40px;
   padding-right: 44px;
   overflow: hidden;
   text-align: left;
@@ -106,7 +120,7 @@
 }
 
 .probability-toggles .avkryss {
-  min-height: 36px;
+  min-height: 32px;
   font-size: 15px;
 }
 
@@ -114,8 +128,14 @@
 .probability-params {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 228px;
+  gap: 6px;
+  min-height: 198px;
+}
+
+.probability-parameter .glider {
+  display: block;
+  width: 100%;
+  height: 24px;
 }
 
 .probability-parameter-top {
@@ -134,7 +154,8 @@
 }
 
 .probability-parameter-top .felt {
-  width: 80px;
+  width: 76px;
+  padding: 0 10px;
   text-align: right;
 }
 
@@ -146,8 +167,8 @@
 .probability-calc {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-top: 14px;
+  gap: 10px;
+  padding-top: 10px;
   border-top: 1px solid var(--linje);
 }
 
@@ -173,16 +194,24 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  font-size: 24px;
+  gap: 4px;
+  font-size: 21px;
 }
 
 .probability-formula .formelfelt {
-  width: 3.2em;
+  width: 3em;
+  height: 40px;
+  font-size: 20px;
 }
 
 .probability-formula .formelfelt.bred {
-  width: 4.4em;
+  width: 4.2em;
+}
+
+.probability-formula output.formelfelt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .probability-insert {
@@ -199,7 +228,8 @@
 }
 
 .probability-field .felt {
-  width: 80px;
+  width: 76px;
+  padding: 0 10px;
   text-align: right;
 }
 
