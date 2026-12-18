@@ -128,10 +128,15 @@ function attachments(
   const program = programs?.find((p) => p.letter === letter);
   if (program) {
     blocks.push({ node: el(<PythonCode code={program.code} />) });
-    if (program.output)
+    const output = program.output;
+    if (output)
       blocks.push({
         node: el(
-          <PythonRun program={program} picture={(image) => loaded.images.get(image.id) ?? null} />,
+          <PythonRun
+            program={program}
+            output={output}
+            picture={(image) => loaded.images.get(image.id) ?? null}
+          />,
         ),
       });
   }
@@ -376,6 +381,34 @@ function splitChildren(block: Block, overflows: () => boolean): Block | undefine
     moved.unshift(last);
   };
   while (overflows() && list.childElementCount > 1) take();
+  // En kodelinje eller utskriftslinje som alene er høyere enn plassen, deles mellom tegn. Bare ren
+  // tekst deles slik, aldri en formel.
+  const last = list.lastElementChild;
+  let cut = false;
+  if (overflows() && last?.matches("li, pre") && !last.childElementCount) {
+    const full = last.textContent;
+    let fits = 0;
+    let low = 1;
+    let high = full.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      last.textContent = full.slice(0, mid);
+      if (overflows()) high = mid - 1;
+      else {
+        fits = mid;
+        low = mid + 1;
+      }
+    }
+    last.textContent = full.slice(0, fits || full.length);
+    if (fits) {
+      const tail = last.cloneNode(false) as Element;
+      tail.textContent = full.slice(fits);
+      // Fortsettelsen av en nummerert linje får ikke nytt nummer.
+      tail.classList.add("d-cont");
+      moved.unshift(tail);
+      cut = true;
+    }
+  }
   // En overskrift eller et tabellhode står ikke alene nederst.
   while (list.childElementCount > 1 && list.lastElementChild?.matches("h4, .d-columns")) take();
   if (!moved.length || overflows()) {
@@ -390,7 +423,7 @@ function splitChildren(block: Block, overflows: () => boolean): Block | undefine
     moved.unshift(columns.cloneNode(true) as Element);
   restList.replaceChildren(...moved);
   if (restList instanceof HTMLOListElement)
-    restList.start = (list as HTMLOListElement).start + list.childElementCount;
+    restList.start = (list as HTMLOListElement).start + list.childElementCount - (cut ? 1 : 0);
   const stacked = rest.classList.contains("d-stacked");
   for (const aside of rest.querySelectorAll("[data-aside]")) {
     const figure = aside.querySelector(".d-figure");

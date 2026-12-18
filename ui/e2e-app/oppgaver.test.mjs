@@ -160,8 +160,8 @@ describe("oppgavefaner i den ekte appen", () => {
     );
   });
 
-  // Besvarelsen (B9 fase 3): panelet åpnes fra toppfeltet, svaret skrives uten at feltet forlates,
-  // og står der etter et oppgavebytte. Prikken på fanen følger svaret.
+  // Besvarelsen (B9 fase 3, D341): flaten åpnes fra oppgaveraden, svaret skrives uten at feltet
+  // forlates, og står der etter et oppgavebytte. Prikken på fanen følger svaret.
   it("besvarelsen åpnes, og svaret overlever et oppgavebytte", async () => {
     const dot = (name) =>
       b.execute(
@@ -173,7 +173,10 @@ describe("oppgavefaner i den ekte appen", () => {
       );
     await until("prikk på fanen med a) uten svar", () => dot("Derivasjon"));
     await (await b.$("button=Besvarelse")).click();
-    const answer = await b.$('textarea[aria-label="Svar på a)"]');
+    // Flaten viser alle oppgavene; feltet er et contenteditable-felt i oppgaven «Derivasjon».
+    const field =
+      'section.answer-task[aria-label="Derivasjon"] [role="textbox"][aria-label="Svar på a)"]';
+    const answer = await b.$(field);
     await answer.waitForDisplayed();
     await answer.click();
     await b.keys("Ingen svar ennå");
@@ -181,10 +184,10 @@ describe("oppgavefaner i den ekte appen", () => {
     await selected("Oppgave 2");
     await (await tab("Derivasjon")).click();
     await selected("Derivasjon");
-    const back = await b.$('textarea[aria-label="Svar på a)"]');
-    await until("svaret står i feltet", async () => (await back.getValue()) === "Ingen svar ennå");
+    const back = await b.$(field);
+    await until("svaret står i feltet", async () => (await back.getText()) === "Ingen svar ennå");
     assert.equal(await dot("Derivasjon"), false, "ingen prikk når a) har svar");
-    // Panelets lesinger fra oppgaven som ble forlatt, gir ingen feilmelding.
+    // Flatens lesinger fra oppgaven som ble forlatt, gir ingen feilmelding.
     assert.equal(
       await b.execute(() => document.body.innerText.includes("byttet før endringen")),
       false,

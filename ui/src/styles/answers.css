@@ -130,7 +130,7 @@
   position: relative;
 }
 
-.answer-figure > .answer-adjust,
+.answer-figure > .answer-adjust-button,
 .answer-image > .chip,
 .answer-orphan .chip {
   padding: 1px 8px;
@@ -142,7 +142,7 @@
   cursor: pointer;
 }
 
-.answer-figure > .answer-adjust {
+.answer-figure > .answer-adjust-button {
   position: absolute;
   right: 4px;
   bottom: 4px;

@@ -4,7 +4,7 @@
 //
 // Et blad som kan deles over sider, har én beholder merket `data-split` med barna det deles
 // mellom; det som står ved siden av (figur, diagram, plott), er merket `data-aside`.
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type {
   CasRow,
@@ -12,6 +12,7 @@ import type {
   DeliveryCell,
   DeliveryImage,
   DeliveryPython,
+  OutputClip,
   SurfaceKind,
 } from "../../generated/dto";
 import { errorText, t } from "../../i18n";
@@ -231,36 +232,33 @@ export function PythonCode(props: { code: string }) {
  */
 export function PythonRun(props: {
   program: DeliveryPython;
+  output: OutputClip;
   picture: (image: DeliveryImage) => string | null | undefined;
 }) {
-  const output = () => props.program.output;
+  // Roten er et element, ikke en `Show`: sidedelingen setter blokken rett inn i siden.
   return (
-    <Show when={output()}>
-      {(out) => (
-        <div class="d-work d-pyrun">
-          <div class="d-rows" data-split>
-            <h4 class="d-sub">{t("delivery.output")}</h4>
-            <Show when={props.program.outdated}>
-              <p class="d-outdated">{t("delivery.outputOutdated")}</p>
-            </Show>
-            <For each={out().head}>{(line) => <pre class="d-code">{line || " "}</pre>}</For>
-            <Show when={out().omitted > 0}>
-              <pre class="d-code d-omitted">
-                {t("delivery.outputOmitted", { n: out().omitted })}
-              </pre>
-            </Show>
-            <For each={out().tail}>{(line) => <pre class="d-code">{line || " "}</pre>}</For>
-          </div>
-          <Show when={props.program.images.length}>
-            <div class="d-aside d-plots" data-aside>
-              <For each={props.program.images}>
-                {(image) => <Picture image={image} src={props.picture(image)} />}
-              </For>
-            </div>
-          </Show>
+    <div class="d-work d-pyrun">
+      <div class="d-rows" data-split>
+        <h4 class="d-sub">{t("delivery.output")}</h4>
+        <Show when={props.program.outdated}>
+          <p class="d-outdated">{t("delivery.outputOutdated")}</p>
+        </Show>
+        <For each={props.output.head}>{(line) => <pre class="d-code">{line || " "}</pre>}</For>
+        <Show when={props.output.omitted > 0}>
+          <pre class="d-code d-omitted">
+            {t("delivery.outputOmitted", { n: props.output.omitted })}
+          </pre>
+        </Show>
+        <For each={props.output.tail}>{(line) => <pre class="d-code">{line || " "}</pre>}</For>
+      </div>
+      <Show when={props.program.images.length}>
+        <div class="d-aside d-plots" data-aside>
+          <For each={props.program.images}>
+            {(image) => <Picture image={image} src={props.picture(image)} />}
+          </For>
         </div>
-      )}
-    </Show>
+      </Show>
+    </div>
   );
 }
 
@@ -270,9 +268,11 @@ export function Picture(props: {
   src: string | null | undefined;
   class?: string;
 }) {
+  // Et bilde motoren godtar, kan likevel være umulig for nettleseren å dekode.
+  const [broken, setBroken] = createSignal(false);
   return (
     <Show
-      when={props.src !== null}
+      when={props.src !== null && !broken()}
       fallback={
         <p class="d-outdated">
           {props.image.alt} ({t("delivery.imageBroken")})
@@ -285,6 +285,7 @@ export function Picture(props: {
         alt={props.image.alt}
         width={props.image.width}
         height={props.image.height}
+        onError={() => setBroken(true)}
       />
     </Show>
   );

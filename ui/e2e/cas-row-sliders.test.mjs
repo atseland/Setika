@@ -18,6 +18,44 @@ describe("glidere som raden eier", () => {
 
   const outputs = async () => (await t.casRows()).map((r) => r.output?.text);
 
+  /**
+   * PDF-sidene finnes bare under eksporten: «Eksporter PDF …» legger dem i `.delivery-print` og
+   * kaller så `export_pdf`. Kallet holdes til `read` har lest sidene, og svarer at ingenting ble
+   * lagret. Mens kallet holdes, blir grensesnittet ikke ledig: `read` bruker bare lokatorer (CSS,
+   * ikke roller: kopien er `aria-hidden`) og `t.rpc`, ikke `t.idle`/`t.until`.
+   */
+  async function pdfPages(read) {
+    let release;
+    let asked;
+    const gate = new Promise((done) => (release = done));
+    const printing = new Promise((done) => (asked = done));
+    await t.idle();
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command !== "export_pdf")
+        return route.fallback();
+      asked();
+      await gate;
+      await route.fulfill({ json: { ok: { done: false } } });
+    });
+    let result;
+    try {
+      await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+      await Promise.race([
+        printing,
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("eksporten kom aldri til export_pdf")), 30_000).unref(),
+        ),
+      ]);
+      result = await read(t.page.locator(".delivery-print .d-page"));
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    await t.page.locator(".delivery-print").waitFor({ state: "detached" });
+    await t.idle();
+    return result;
+  }
+
   it("dras under raden, raden under står symbolsk, og «Bruk verdiene» fyller feltet", async () => {
     assert.equal(await t.casTypeWithSliders("f(x) := a x^2"), "Lag glider a");
     // Ingen nye rader, og glideren står under raden med navnet foran.
@@ -129,13 +167,14 @@ describe("glidere som raden eier", () => {
     await t.casLine(1).getByRole("slider", { name: "Glider a" }).fill("3");
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
     await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
-    const answer = t.page.locator(".answer-panel .answer-row").first();
+    const answer = t.page.locator(".answer-sheet .d-row").first();
     await answer.getByText("a = 3, b = 1", { exact: true }).waitFor();
     assert.ok(!(await answer.innerText()).includes("_r"), "skjult navn i besvarelsen");
     // PDF-en.
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    const page = t.page.locator(".delivery-preview .d-page").first();
-    await page.getByText("a = 3, b = 1", { exact: true }).waitFor();
+    const inPdf = await pdfPages((pages) =>
+      pages.first().getByText("a = 3, b = 1", { exact: true }).count(),
+    );
+    assert.equal(inPdf, 1, "verdiene på PDF-siden");
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
     // Utskriften.
     await t.menu("Skriv ut …");

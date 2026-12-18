@@ -21,17 +21,78 @@ async function runAndStore(letter) {
   await app.until(async () => (await stored(letter)).ran, "lagret utskrift");
 }
 
-/** Åpne forhåndsvisningen av PDF-en og gi teksten på sidene; tilbake til Python etterpå. */
+/** Besvarelsen (`delivery_view`) for oppgaven som er valgt. */
+async function activeTask() {
+  const { active } = await app.rpc("task_list");
+  return (await app.rpc("delivery_view")).tasks.find((task) => task.source === active);
+}
+
+const sheet = () => page().locator(".answer-sheet");
+const openSheet = async () => {
+  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
+  await sheet().waitFor();
+  await app.idle();
+};
+/** Tilbake til «Arbeid»: arbeidet under flaten tar ikke imot noe mens Besvarelse står. */
+const toWork = async () => {
+  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
+  await sheet().waitFor({ state: "detached" });
+  await app.idle();
+};
+/** Python-delen til `letter` i besvarelsen; `null`: programmet uten deloppgave (står i oppgaven). */
+const sheetPython = (letter) =>
+  letter
+    ? sheet().locator(`.answer-section[data-letter="${letter}"]`)
+    : sheet().locator(".answer-task").first().locator(":scope > .d-python, :scope > .d-pyrun");
+/** Merket «Koden er endret etter siste kjøring» i en Python-del. */
+const outdatedMark = (part) =>
+  part.locator(".d-outdated", { hasText: /endret etter siste kjøring/ });
+
+/**
+ * PDF-sidene finnes bare under eksporten: «Eksporter PDF …» legger dem i `.delivery-print` og kaller
+ * så `export_pdf`. Kallet holdes til `read` har lest sidene, og svarer at ingenting ble lagret. Mens
+ * kallet holdes, blir grensesnittet ikke ledig: `read` bruker bare lokatorer og `app.rpc`.
+ */
+async function pdfPages(read) {
+  let release;
+  let asked;
+  const gate = new Promise((done) => (release = done));
+  const printing = new Promise((done) => (asked = done));
+  let answered = Promise.resolve();
+  const hold = async (route) => {
+    if (JSON.parse(route.request().postData() ?? "{}").command !== "export_pdf")
+      return route.fallback();
+    answered = gate.then(() => route.fulfill({ json: { ok: { done: false } } }));
+    asked();
+    await answered;
+  };
+  await app.idle();
+  await page().route("**/rpc", hold);
+  let result;
+  try {
+    await page().getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+    await Promise.race([
+      printing,
+      new Promise((_, failed) =>
+        setTimeout(() => failed(new Error("eksporten kom aldri til export_pdf")), 30_000).unref(),
+      ),
+    ]);
+    result = await read(page().locator(".delivery-print .d-page"));
+  } finally {
+    release();
+    // Svaret på utskriften må være sendt før ruten fjernes.
+    await answered;
+    await page().unroute("**/rpc", hold);
+  }
+  await page().locator(".delivery-print").waitFor({ state: "detached" });
+  await app.idle();
+  return result;
+}
+
+/** Teksten på PDF-sidene. */
 async function previewText() {
   await app.rpc("answer_attachments", { python: true });
-  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
-  await page().getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-  await page().locator(".delivery-preview .d-page").first().waitFor();
-  await app.idle();
-  const text = (await page().locator(".delivery-preview .d-page").allInnerTexts()).join("\n");
-  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
-  await app.app("Python");
-  return text;
+  return (await pdfPages((pages) => pages.allInnerTexts())).join("\n");
 }
 
 test("kjør, endre, kjør på nytt: utskriften hører til koden, også i PDF-en", async () => {
@@ -116,19 +177,18 @@ test("tømmer eleven koden, forsvinner programmet og utskriften", async () => {
   assert.doesNotMatch(text, /bort/);
 });
 
-/** Besvarelsespanelet med Python-delen til en bokstav; panelet lukkes igjen etterpå. */
+/** Python-delen til en bokstav i besvarelsen; tilbake til «Arbeid» etterpå. */
 async function answerPanelPython(letter) {
   await app.rpc("answer_attachments", { python: true });
-  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
-  await toggle.click();
-  const box = page().locator(`.answer-python[data-letter="${letter}"]`);
-  await box.waitFor();
+  await openSheet();
+  const box = sheetPython(letter);
+  await box.locator(".d-python").waitFor();
   const text = await box.innerText();
-  await toggle.click();
+  await toWork();
   return text;
 }
 
-test("besvarelsespanelet viser koden og den kortede utskriften, og merker utdatert", async () => {
+test("besvarelsen viser koden og den kortede utskriften, og merker utdatert", async () => {
   await picker().selectOption("a");
   await app.setCode("for i in range(30):\n    print('linje', i)");
   await runAndStore("a");
@@ -148,7 +208,7 @@ test("besvarelsespanelet viser koden og den kortede utskriften, og merker utdate
 
 const ASK = 'n = input("n? ")\nprint("fikk", n)';
 const outputOf = async (letter) =>
-  (await app.rpc("answer_view")).python.find((p) => p.letter === letter)?.output?.head;
+  (await activeTask()).python?.find((p) => p.letter === letter)?.output?.head;
 
 // E60: programmet har en id i økten som følger det til det nye navnet.
 test("nytt navn mens programmet venter på input(): utskriften lagres under det nye navnet, og panelet følger programmet", async () => {
@@ -212,17 +272,17 @@ test("lik kode i a) og b): tømmes b) mens programmet kjører, overskrives ikke 
   assert.equal((await stored("b")).ran, false);
 });
 
-test("programmet uten deloppgave vises én gang i besvarelsespanelet, også med CAS-rader", async () => {
+test("programmet uten deloppgave vises én gang i besvarelsen, også med CAS-rader", async () => {
   await app.rpc("cas_eval", { row: 1, text: "1 + 1", mode: "exact" });
   await app.setCode("print('hele')");
   await runAndStore(null);
   await app.rpc("answer_attachments", { python: true });
-  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
-  await toggle.click();
-  await page().locator('.answer-python[data-letter=""]').first().waitFor();
+  await openSheet();
+  await sheetPython(null).first().waitFor();
   await app.idle();
-  assert.equal(await page().locator('.answer-python[data-letter=""]').count(), 1);
-  await toggle.click();
+  assert.equal(await sheet().locator(".d-python").count(), 1, "koden står én gang");
+  assert.equal(await sheetPython(null).filter({ hasText: "print('hele')" }).count(), 1);
+  await toWork();
 });
 
 test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", async () => {
@@ -254,12 +314,12 @@ const FIGURES =
   "import matplotlib.pyplot as plt\nimport turtle\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.show()\n" +
   "t = turtle.Turtle()\nt.speed(0)\nfor _ in range(4):\n    t.forward(60)\n    t.left(90)\nprint('tegnet')";
 const imagesOf = async (letter) =>
-  (await app.rpc("answer_view")).python.find((p) => p.letter === letter)?.images ?? [];
+  (await activeTask()).python?.find((p) => p.letter === letter)?.images ?? [];
 /** Bildene som vises i et element: alle er ferdig lastet. */
 const loaded = (images) =>
   images.evaluateAll((all) => all.map((img) => img.complete && img.naturalWidth > 0));
 
-test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsespanelet og PDF-en", async () => {
+test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsen og PDF-en", async () => {
   await picker().selectOption("a");
   await app.setCode(FIGURES);
   await runAndStore("a");
@@ -271,28 +331,24 @@ test("figur og turtle-tegning lagres med kjøringen og vises i besvarelsespanele
   assert.match(images[1].alt, /^Figur 2: Skilpaddetegning/);
   assert.ok(images.every((i) => i.width > 0 && i.height > 0));
 
-  const toggle = page().getByRole("button", { name: "Besvarelse", exact: true });
-  await toggle.click();
-  const shown = page().locator('.answer-python[data-letter="a"] img.answer-python-image');
+  await openSheet();
+  const shown = sheetPython("a").locator(".d-plots img");
   await shown.first().waitFor();
-  await app.until(async () => (await shown.count()) === 2, "begge bildene i panelet");
+  await app.until(async () => (await shown.count()) === 2, "begge bildene i besvarelsen");
   await app.until(async () => (await loaded(shown)).every(Boolean), "bildene er lastet");
   assert.deepEqual(await shown.evaluateAll((all) => all.map((img) => img.alt)), [
     images[0].alt,
     images[1].alt,
   ]);
-  await toggle.click();
 
   // Samme bilder i PDF-en, under utskriften.
-  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
-  await page().getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-  const pages = page().locator(".delivery-preview .d-page");
-  await pages.first().waitFor();
-  await app.idle();
-  const pdf = pages.locator(".d-pyimage img");
-  assert.equal(await pdf.count(), 2);
-  assert.ok((await loaded(pdf)).every(Boolean));
-  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
+  const [count, ready] = await pdfPages(async (pages) => {
+    const pdf = pages.locator(".d-plots img");
+    return [await pdf.count(), (await loaded(pdf)).every(Boolean)];
+  });
+  assert.equal(count, 2);
+  assert.ok(ready, "bildene i PDF-en er lastet");
+  await toWork();
   await app.app("Python");
 
   // Endret kode: bildene står igjen, merket utdatert; ny kjøring uten bilder fjerner dem.
@@ -396,7 +452,7 @@ test("kjøringen lagres i oppgaven den startet i, også når eleven bytter oppga
   assert.equal((await stored("a")).outdated, false);
 });
 
-test("en avvist kjøring merker forrige utdatert i besvarelsespanelet også", async () => {
+test("en avvist kjøring merker forrige utdatert i besvarelsen også", async () => {
   await picker().selectOption("a");
   await app.setCode(
     "import matplotlib.pyplot as plt\nn = int(input('n? '))\nfor i in range(n):\n    plt.figure()\n    plt.plot([1, i + 2])\n    plt.show()\nprint('ferdig', n)",
@@ -408,10 +464,12 @@ test("en avvist kjøring merker forrige utdatert i besvarelsespanelet også", as
   await app.finished();
   await app.until(async () => (await stored("a")).ran, "lagret utskrift");
   await app.rpc("answer_attachments", { python: true });
-  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
-  const section = page().locator('.answer-python[data-letter="a"]');
-  await section.waitFor();
-  assert.equal(await section.locator(".answer-python-outdated").count(), 0);
+  await openSheet();
+  const section = sheetPython("a");
+  await section.locator(".d-pyrun").waitFor();
+  assert.equal(await outdatedMark(section).count(), 0);
+  // Kjøringen startes i «Arbeid»: Python-panelet under besvarelsen tar ikke imot noe.
+  await toWork();
 
   // Samme kode, men nå 11 figurer: over grensen. Forrige kjøring er ikke lenger fersk.
   await app.run();
@@ -419,7 +477,8 @@ test("en avvist kjøring merker forrige utdatert i besvarelsespanelet også", as
   await app.answerField().fill("11");
   await app.answerField().press("Enter");
   await app.finished();
-  await section.locator(".answer-python-outdated").waitFor();
+  await openSheet();
+  await outdatedMark(section).waitFor();
   assert.equal((await stored("a")).outdated, true);
   assert.equal((await imagesOf("a")).length, 1);
 });
@@ -443,17 +502,17 @@ test("et bilde som ikke lar seg dekode, stopper verken besvarelsen eller PDF-en"
     ],
   });
   await app.rpc("answer_attachments", { python: true });
-  await page().getByRole("button", { name: "Besvarelse", exact: true }).click();
-  const shown = page().locator('.answer-python[data-letter="a"]');
-  await shown.locator("img.answer-python-image").first().waitFor();
+  await openSheet();
+  const shown = sheetPython("a");
+  await shown.locator(".d-plots img").first().waitFor();
   await shown.getByText("Ødelagt (Bildet kan ikke vises)").waitFor();
-  await page().getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-  const pages = page().locator(".delivery-preview .d-page");
-  await pages.first().waitFor();
-  await app.idle();
-  assert.match((await pages.allInnerTexts()).join("\n"), /Ødelagt \(Bildet kan ikke vises\)/);
-  assert.equal(await pages.locator(".d-pyimage img").count(), 1);
-  await page().getByRole("button", { name: "Arbeid", exact: true }).click();
+  const [text, images] = await pdfPages(async (pages) => [
+    (await pages.allInnerTexts()).join("\n"),
+    await pages.locator(".d-plots img").count(),
+  ]);
+  assert.match(text, /Ødelagt \(Bildet kan ikke vises\)/);
+  assert.equal(images, 1);
+  await toWork();
 });
 
 /** Hold turtle-bildene tilbake til `release()` kalles; `window.__made` teller de ferdige. */

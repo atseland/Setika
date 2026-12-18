@@ -286,10 +286,15 @@ function Attachments(props: {
         {(p) => (
           <>
             <PythonCode code={p().code} />
-            <PythonRun
-              program={p()}
-              picture={(image) => pythonPicture(props.task.source, props.letter, image)}
-            />
+            <Show when={p().output}>
+              {(output) => (
+                <PythonRun
+                  program={p()}
+                  output={output()}
+                  picture={(image) => pythonPicture(props.task.source, props.letter, image)}
+                />
+              )}
+            </Show>
           </>
         )}
       </Show>
@@ -402,7 +407,7 @@ function FigureBox(props: { source: number; letter: string | null; svg: string }
       />
       <button
         type="button"
-        class="chip answer-adjust"
+        class="chip answer-adjust-button"
         title={t("answers.adjustHint")}
         onClick={() => setAdjusting(true)}
       >

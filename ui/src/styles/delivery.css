@@ -390,6 +390,10 @@
   font-size: 8.5pt;
 }
 
+.d-codelines li.d-cont::marker {
+  content: "";
+}
+
 .d-plots {
   display: flex;
   flex-direction: column;

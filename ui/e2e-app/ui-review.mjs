@@ -229,7 +229,8 @@ async function extraSet(names, casTab) {
   await step("23-eksport", async () => {
     await tabByName(casTab);
     const file = path.join(dir, "eksport-test.pdf");
-    await clickX('//button[normalize-space()="Forhåndsvis PDF"]');
+    // Besvarelsen (D341) er visningen av det som eksporteres.
+    await clickX('//button[normalize-space()="Besvarelse"]');
     await b.pause(1500);
     await shot("23-eksport");
     await b.execute((f) => window.__TAURI_INTERNALS__.invoke("e2e_next_path", { path: f }), file);

@@ -1,6 +1,7 @@
-// Forhåndsvisningen av PDF-en (B9 fase 4, docs/besvarelse.md K9–K11, Q8, U3, U4): sidene slik de
-// leveres, toppteksten fra feltene, «(ikke besvart)» og CAS-loggen som vedlegg. Selve utskriften
-// til PDF gjør webviewen; den er dekket av ui/e2e-app/pdf.test.mjs.
+// PDF-sidene (B9 fase 4, D341, docs/besvarelse.md K9–K11, Q8, U3, U4): sidene slik de leveres,
+// toppteksten fra feltene i Besvarelse, «(ikke besvart)» og CAS-loggen som vedlegg. Sidene leses
+// under «Eksporter PDF …» (`pdfPages`); selve utskriften til PDF gjør webviewen, og den er dekket
+// av ui/e2e-app/pdf.test.mjs.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { deflateSync } from "node:zlib";
@@ -42,7 +43,7 @@ function solidPng(width, height, [r, g, b]) {
 
 let t;
 
-describe("PDF-forhåndsvisningen", () => {
+describe("PDF-sidene", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
@@ -52,13 +53,54 @@ describe("PDF-forhåndsvisningen", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const pages = () => t.page.locator(".delivery-preview .d-page");
-  const preview = async () => {
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    await pages().first().waitFor();
+  const sheet = () => t.page.locator(".answer-sheet");
+  const openSheet = async () => {
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await sheet().waitFor();
     await t.idle();
   };
-  const pageTexts = () => pages().evaluateAll((all) => all.map((page) => page.innerText));
+  const pageTexts = (pages) => pages.evaluateAll((all) => all.map((page) => page.innerText));
+  /** Teksten på hver side i PDF-en som eksporteres nå. */
+  const exportedTexts = () => pdfPages(pageTexts);
+
+  /**
+   * PDF-sidene finnes bare under eksporten: «Eksporter PDF …» legger dem i `.delivery-print` og
+   * kaller så `export_pdf`. Kallet holdes til `read` har lest sidene, og svarer at ingenting ble
+   * lagret. Mens kallet holdes, blir grensesnittet ikke ledig: `read` bruker bare lokatorer (CSS,
+   * ikke roller: kopien er `aria-hidden`) og `t.rpc`, ikke `t.idle`/`t.until`. `idle: false` klikker
+   * eksporten uten å vente på utkast som ikke er sendt.
+   */
+  async function pdfPages(read, { idle = true } = {}) {
+    let release;
+    let asked;
+    const gate = new Promise((done) => (release = done));
+    const printing = new Promise((done) => (asked = done));
+    if (idle) await t.idle();
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command !== "export_pdf")
+        return route.fallback();
+      asked();
+      await gate;
+      await route.fulfill({ json: { ok: { done: false } } });
+    });
+    let result;
+    try {
+      await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+      await Promise.race([
+        printing,
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("eksporten kom aldri til export_pdf")), 30_000).unref(),
+        ),
+      ]);
+      result = await read(t.page.locator(".delivery-print .d-page"));
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    await t.page.locator(".delivery-print").waitFor({ state: "detached" });
+    await t.idle();
+    return result;
+  }
   const tab = (name) =>
     t.page
       .getByRole("tablist", { name: "Oppgave", exact: true })
@@ -83,36 +125,21 @@ describe("PDF-forhåndsvisningen", () => {
     await t.rpc("sheet_set", { cell: "C7", text: "=2+3" });
     await t.rpc("sheet_set", { cell: "Z90", text: "1234" });
     await t.rpc("python_set_code", { text: "if True:\n    print(42)" });
-    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
-    const panel = t.page.locator(".answer-panel");
+    await openSheet();
     for (const name of ["Regneark", "Python-kode"])
-      await panel.getByRole("checkbox", { name, exact: true }).check();
+      await sheet().getByRole("checkbox", { name, exact: true }).check();
     await t.idle();
-    await preview();
-    const texts = await pageTexts();
+    const read = await pdfPages(async (pages) => ({
+      texts: await pageTexts(pages),
+      cells: await pages.first().locator(".d-cells span").allTextContents(),
+      columns: await pages.first().locator(".d-columns b").allTextContents(),
+      code: await pages.first().locator(".d-codelines li").allTextContents(),
+    }));
     // Python følger regnearket på samme side når det er plass.
-    assert.equal(texts.length, 1, texts.join("|"));
-    const sheet = pages().first();
-    assert.deepEqual(await sheet.locator(".d-cells span").allTextContents(), [
-      "5",
-      "1234",
-      "=2+3",
-      "1234",
-    ]);
-    assert.deepEqual(await sheet.locator(".d-columns b").allTextContents(), [
-      "#",
-      "C",
-      "#",
-      "Z",
-      "#",
-      "C",
-      "#",
-      "Z",
-    ]);
-    assert.deepEqual(await pages().first().locator(".d-code").allTextContents(), [
-      "if True:",
-      "    print(42)",
-    ]);
+    assert.equal(read.texts.length, 1, read.texts.join("|"));
+    assert.deepEqual(read.cells, ["5", "1234", "=2+3", "1234"]);
+    assert.deepEqual(read.columns, ["#", "C", "#", "Z", "#", "C", "#", "Z"]);
+    assert.deepEqual(read.code, ["if True:", "    print(42)"]);
   });
 
   it("fordeler regneark, formler og diagram etter deloppgave", async () => {
@@ -137,11 +164,14 @@ describe("PDF-forhåndsvisningen", () => {
       valueNote: "",
     });
     await t.rpc("answer_attachments", { sheet: true });
-    await preview();
-    const body = (await pageTexts()).join(" ");
-    assert.ok(body.indexOf("Ekstra") < body.indexOf("=B1"), body);
-    assert.equal(await pages().locator(".d-chart rect").count(), 2);
-    assert.equal(await pages().locator(".d-cells span").filter({ hasText: "=B1" }).count(), 1);
+    const read = await pdfPages(async (pages) => ({
+      body: (await pageTexts(pages)).join(" "),
+      rects: await pages.locator(".d-chart rect").count(),
+      formulas: await pages.locator(".d-cells span").filter({ hasText: "=B1" }).count(),
+    }));
+    assert.ok(read.body.indexOf("Ekstra") < read.body.indexOf("=B1"), read.body);
+    assert.equal(read.rects, 2);
+    assert.equal(read.formulas, 1);
   });
 
   it("skriver tallene, enheten og hvilket tall histogrammet viser i PDF-en (B30)", async () => {
@@ -159,10 +189,14 @@ describe("PDF-forhåndsvisningen", () => {
       valueNote: "Tall på søylene: frekvens",
     });
     await t.rpc("answer_attachments", { sheet: true });
-    await preview();
-    const chart = pages().locator(".d-chart");
-    assert.deepEqual(await chart.locator("text.sheet-value").allTextContents(), ["12", "30"]);
-    const texts = await chart.locator("text").allTextContents();
+    const [values, texts] = await pdfPages(async (pages) => {
+      const chart = pages.locator(".d-chart");
+      return [
+        await chart.locator("text.sheet-value").allTextContents(),
+        await chart.locator("text").allTextContents(),
+      ];
+    });
+    assert.deepEqual(values, ["12", "30"]);
     for (const wanted of [
       "Alder (år)",
       "Frekvenstetthet (elever per år)",
@@ -175,18 +209,19 @@ describe("PDF-forhåndsvisningen", () => {
     const text = "# " + "a".repeat(500_000) + "SLUTTMERKE";
     await t.rpc("python_set_code", { text });
     await t.rpc("answer_attachments", { python: true });
-    await preview();
-    const code = pages().locator(".d-code");
-    assert.ok((await pages().count()) > 2);
-    assert.equal((await code.allTextContents()).join(""), text);
-    assert.ok(
-      await pages()
+    const read = await pdfPages(async (pages) => ({
+      count: await pages.count(),
+      code: (await pages.locator(".d-codelines li").allTextContents()).join(""),
+      fits: await pages
         .locator(".d-body")
         .evaluateAll(
           (bodies) =>
             bodies.length > 0 && bodies.every((b) => b.scrollHeight <= b.clientHeight + 1),
         ),
-    );
+    }));
+    assert.ok(read.count > 2, `${read.count} sider`);
+    assert.equal(read.code, text);
+    assert.ok(read.fits, "ingen side flyter over");
   });
 
   it("viser figurene fra siste Python-kjøring under utskriften, i rekkefølge, og merker dem utdatert", async () => {
@@ -202,41 +237,42 @@ describe("PDF-forhåndsvisningen", () => {
       ],
     });
     await t.rpc("answer_attachments", { python: true });
-    await preview();
-    const images = pages().locator(".d-pyimage img");
-    assert.deepEqual(await images.evaluateAll((all) => all.map((img) => img.alt)), [
-      "Figur 1: rød",
-      "Figur 2: blå",
-    ]);
+    const read = await pdfPages(async (pages) => {
+      const images = pages.locator(".d-plots img");
+      return {
+        alts: await images.evaluateAll((all) => all.map((img) => img.alt)),
+        loaded: await images.evaluateAll((all) =>
+          all.every((img) => img.complete && img.naturalWidth > 0),
+        ),
+        body: (await pageTexts(pages)).join(" "),
+        order: await pages.evaluateAll((all) =>
+          all
+            .flatMap((page) => [...page.querySelectorAll(".d-codelines li, .d-code, .d-plots img")])
+            .map((el) => (el.tagName === "IMG" ? el.alt : "kode")),
+        ),
+        fits: await pages
+          .locator(".d-body")
+          .evaluateAll((bodies) => bodies.every((b) => b.scrollHeight <= b.clientHeight + 1)),
+      };
+    });
+    assert.deepEqual(read.alts, ["Figur 1: rød", "Figur 2: blå"]);
     // De er ferdig lastet og står etter utskriften.
-    assert.ok(
-      await images.evaluateAll((all) => all.every((img) => img.complete && img.naturalWidth > 0)),
-    );
-    const body = (await pageTexts()).join(" ");
+    assert.ok(read.loaded);
+    const body = read.body;
     assert.ok(body.indexOf("ferdig") > 0 && body.indexOf("Utskrift") < body.indexOf("ferdig"));
-    const order = await pages().evaluateAll((all) =>
-      all
-        .flatMap((page) => [...page.querySelectorAll(".d-code, .d-pyimage img")])
-        .map((el) => (el.tagName === "IMG" ? el.alt : "kode")),
-    );
-    assert.deepEqual(order.slice(-2), ["Figur 1: rød", "Figur 2: blå"]);
-    assert.ok(
-      await pages()
-        .locator(".d-body")
-        .evaluateAll((bodies) => bodies.every((b) => b.scrollHeight <= b.clientHeight + 1)),
-      "siden flyter over",
-    );
+    assert.deepEqual(read.order.slice(-2), ["Figur 1: rød", "Figur 2: blå"]);
+    assert.ok(read.fits, "siden flyter over");
     // Endret kode: bildene blir stående med utdatert-merket.
-    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
     await t.rpc("python_set_code", { text: "plt.plot([1])" });
-    await preview();
-    assert.equal(await pages().locator(".d-pyimage img").count(), 2);
-    assert.ok((await pageTexts()).join(" ").includes("endret etter siste kjøring"));
+    const changed = await pdfPages(async (pages) => ({
+      images: await pages.locator(".d-plots img").count(),
+      body: (await pageTexts(pages)).join(" "),
+    }));
+    assert.equal(changed.images, 2);
+    assert.ok(changed.body.includes("endret etter siste kjøring"));
     // Valgt bort: ingen bilder.
-    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
     await t.rpc("answer_attachments", { python: false });
-    await preview();
-    assert.equal(await pages().locator(".d-pyimage img").count(), 0);
+    assert.equal(await pdfPages((pages) => pages.locator(".d-plots img").count()), 0);
   });
 
   it("på Linux har regnearket de samme sifrene når sidene måles som i utskriften", async () => {
@@ -246,11 +282,12 @@ describe("PDF-forhåndsvisningen", () => {
     );
     await t.rpc("sheet_set", { cell: "A1", text: "98765" });
     await t.rpc("answer_attachments", { sheet: true, python: false });
-    await preview();
-    const numeric = await pages()
-      .locator(".d-cells span")
-      .first()
-      .evaluate((cell) => getComputedStyle(cell).fontVariantNumeric);
+    const numeric = await pdfPages((pages) =>
+      pages
+        .locator(".d-cells span")
+        .first()
+        .evaluate((cell) => getComputedStyle(cell).fontVariantNumeric),
+    );
     assert.equal(numeric, "normal");
   });
 
@@ -260,25 +297,29 @@ describe("PDF-forhåndsvisningen", () => {
       text: Array.from({ length: 95 }, (_, i) => String(i + 1)).join("\n"),
     });
     await t.rpc("answer_attachments", { sheet: true });
-    await preview();
-    const sheets = pages().filter({ has: t.page.locator(".d-cells") });
-    assert.ok((await sheets.count()) > 1);
-    assert.ok((await sheets.locator(".d-columns").count()) >= (await sheets.count()));
+    const read = await pdfPages(async (pages) => {
+      const sheets = pages.filter({ has: t.page.locator(".d-cells") });
+      return {
+        pages: await sheets.count(),
+        columns: await sheets.locator(".d-columns").count(),
+        cells: await sheets.locator(".d-cells span").allTextContents(),
+      };
+    });
+    assert.ok(read.pages > 1);
+    assert.ok(read.columns >= read.pages);
     assert.deepEqual(
-      await sheets.locator(".d-cells span").allTextContents(),
+      read.cells,
       Array.from({ length: 190 }, (_, i) => String((i % 95) + 1)),
     );
   });
 
-  it("tegner inkluderte 3D-rader i panelet og på arket", async () => {
+  it("tegner inkluderte 3D-rader i besvarelsen og på arket", async () => {
     await t.app("3D");
     await t.casTypeAll("a)", "A := (1,2,3)", "b)", "B := (-2,-1,0)");
-    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
-    await t.page.locator(".answer-space").waitFor({ timeout: 10000 });
-    await preview();
-    const image = pages().locator(".d-space img");
-    const pictures = async () =>
-      image.evaluateAll(async (images) =>
+    await openSheet();
+    await sheet().locator(".d-space img").first().waitFor({ timeout: 10000 });
+    const pictures = (pages) =>
+      pages.locator(".d-space img").evaluateAll(async (images) =>
         Promise.all(
           images.map(async (i) => {
             await i.decode();
@@ -294,7 +335,7 @@ describe("PDF-forhåndsvisningen", () => {
           }),
         ),
       );
-    const original = await pictures();
+    const original = await pdfPages(pictures);
     assert.equal(original.length, 2);
     assert.ok(original.every((i) => i.width === 960 && i.colors > 2));
     assert.ok(original[0].src !== original[1].src, "deloppgavene har ulike punkter");
@@ -302,8 +343,7 @@ describe("PDF-forhåndsvisningen", () => {
     await t.page.locator(".space canvas").focus();
     await t.page.keyboard.press("ArrowLeft");
     await t.idle();
-    await preview();
-    const turned = await pictures();
+    const turned = await pdfPages(pictures);
     assert.equal(turned.length, 2);
     assert.ok(
       turned.every((img, i) => img.src !== original[i].src),
@@ -313,8 +353,8 @@ describe("PDF-forhåndsvisningen", () => {
 
   it("viser alle oppgavene fra ny side, svarene, «(ikke besvart)» og bare radene som er med", async () => {
     await twoTasks();
-    await preview();
-    const texts = await pageTexts();
+    await openSheet();
+    const texts = await exportedTexts();
     assert.equal(texts.length, 2, "hver oppgave på sin side");
     assert.match(texts[0], /Oppgave 1/);
     assert.match(texts[0], /Summen er 5\./);
@@ -323,54 +363,52 @@ describe("PDF-forhåndsvisningen", () => {
     assert.doesNotMatch(texts[0], /\(3\)/, "rad 3 er ute (○)");
     assert.match(texts[1], /Oppgave 2[\s\S]*\(ikke besvart\)/);
     for (const text of texts) assert.match(text, /side \d/, "toppteksten står på hver side");
-    // Arbeidet står urørt under forhåndsvisningen.
+    // Arbeidet står urørt under besvarelsen.
     await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
     await t.casField(3).waitFor();
   });
 
   it("E38 (10) «(ikke besvart)» kan slås av i løsningsforslaget, og valget lagres", async () => {
     await twoTasks();
-    await preview();
-    assert.match((await pageTexts())[0], /\(ikke besvart\)/);
-    await t.page.getByRole("checkbox", { name: /Ikke skriv «\(ikke besvart\)»/ }).check();
-    await t.until(
-      async () => !/\(ikke besvart\)/.test((await pageTexts()).join(" ")),
-      "uten merket",
-    );
-    assert.equal((await t.rpc("delivery_view")).unansweredHidden, true);
-    assert.match((await pageTexts())[0], /Summen er 5\./, "svarene står igjen");
+    await openSheet();
+    assert.match((await exportedTexts())[0], /\(ikke besvart\)/);
+    await sheet()
+      .getByRole("checkbox", { name: /Ikke skriv «\(ikke besvart\)»/ })
+      .check();
+    await t.until(async () => (await t.rpc("delivery_view")).unansweredHidden, "valget lagret");
+    const texts = await exportedTexts();
+    assert.doesNotMatch(texts.join(" "), /\(ikke besvart\)/, "uten merket");
+    assert.match(texts[0], /Summen er 5\./, "svarene står igjen");
   });
 
   it("toppteksten skrives i feltene, står på hver side og lagres i dokumentet", async () => {
     await twoTasks();
-    await preview();
+    await openSheet();
     await headerField("Kandidatnummer").fill("1234");
     await headerField("Fag").fill("Matematikk 1T");
     await headerField("Dato").fill("10.12.2026");
-    // Sidene viser det med en gang, før motoren har det.
-    const metas = () =>
-      pages()
-        .locator(".d-meta")
-        .evaluateAll((all) => all.map((m) => m.innerText.replace(/\s+/g, " ")));
-    await t.until(
-      async () => (await metas()).every((m) => /Kandidat 1234 · Matematikk 1T/.test(m)),
-      "toppteksten",
+    // Rett til eksporten, før pausen før sending er over: sidene har det likevel.
+    const all = await pdfPages(
+      (pages) =>
+        pages
+          .locator(".d-meta")
+          .evaluateAll((all) => all.map((m) => m.innerText.replace(/\s+/g, " "))),
+      { idle: false },
     );
-    await t.until(async () => (await t.rpc("delivery_view")).header.date === "10.12.2026", "sendt");
+    for (const meta of all) assert.match(meta, /Kandidat 1234 · Matematikk 1T/);
     assert.deepEqual((await t.rpc("delivery_view")).header, {
       candidate: "1234",
       subject: "Matematikk 1T",
       date: "10.12.2026",
     });
     assert.equal((await t.rpc("document_state")).dirty, true);
-    const all = await metas();
     assert.equal(all.length, 2);
     assert.match(all[1], /10\.12\.2026 · side 2/);
   });
 
   it("en topptekst som ikke er sendt, kommer med før oppgavebytte", async () => {
     await twoTasks();
-    await preview();
+    await openSheet();
     await headerField("Fag").fill("R1");
     // Rett til en annen oppgave, før pausen før sending er over.
     await tab("Oppgave 1").click();
@@ -380,10 +418,12 @@ describe("PDF-forhåndsvisningen", () => {
 
   it("CAS-loggen som vedlegg viser hele loggen, også radene som er ute", async () => {
     await twoTasks();
-    await preview();
-    await t.page.getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
-    await t.until(async () => (await pageTexts()).length === 3, "vedlegget");
-    const appendix = (await pageTexts())[2];
+    await openSheet();
+    await sheet().getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
+    await t.until(async () => (await t.rpc("delivery_view")).casLogAttached, "valget lagret");
+    const texts = await exportedTexts();
+    assert.equal(texts.length, 3, "vedlegget på egen side");
+    const appendix = texts[2];
     assert.match(appendix, /Vedlegg: CAS-logg/);
     assert.match(appendix, /\(3\)/, "rad 3 (○) står i loggen");
     assert.equal((await t.rpc("delivery_view")).casLogAttached, true);
@@ -391,34 +431,35 @@ describe("PDF-forhåndsvisningen", () => {
 
   it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
     const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
-    // Svært bred: får ikke plass ved siden av figuren (punktet A), og heller ikke alene uten å krympes.
+    // Svært bred: brytes ved siden av figuren (punktet A).
     const widest = Array.from({ length: 90 }, (_, i) => `y_${i + 1}`).join(" + ");
     const rows = ["a)", "A := (1, 2)", `${wide} + ${wide}`, widest];
     for (let i = 1; i <= 40; i++) rows.push(`${i} + ${i}`);
     for (const [i, text] of rows.entries())
       await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
     await t.rpc("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
-    await preview();
-    const layout = await pages().evaluateAll((all) =>
-      all.map((page) => {
-        const body = page.querySelector(".d-body");
-        const box = body.getBoundingClientRect();
-        const outside = [...body.querySelectorAll(".d-row, .d-answer, .d-figure")].filter((e) => {
-          const r = e.getBoundingClientRect();
-          return r.right > box.right + 1 || r.bottom > box.bottom + 1;
-        }).length;
-        // Klippet inne i raden: innholdet er bredere enn raden.
-        const clipped = [...body.querySelectorAll(".d-row")].filter(
-          (e) => e.scrollWidth > e.clientWidth + 1,
-        ).length;
-        return {
-          overflow: body.scrollHeight > body.clientHeight + 1,
-          outside,
-          clipped,
-          stacked: body.querySelectorAll(".d-stacked .d-figure[role=img]").length,
-          rows: body.querySelectorAll(".d-row").length,
-        };
-      }),
+    const layout = await pdfPages((pages) =>
+      pages.evaluateAll((all) =>
+        all.map((page) => {
+          const body = page.querySelector(".d-body");
+          const box = body.getBoundingClientRect();
+          const outside = [...body.querySelectorAll(".d-row, .d-answer, .d-figure")].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.right > box.right + 1 || r.bottom > box.bottom + 1;
+          }).length;
+          // Klippet inne i raden: innholdet er bredere enn raden.
+          const clipped = [...body.querySelectorAll(".d-row")].filter(
+            (e) => e.scrollWidth > e.clientWidth + 1,
+          ).length;
+          return {
+            overflow: body.scrollHeight > body.clientHeight + 1,
+            outside,
+            clipped,
+            stacked: body.querySelectorAll(".d-stacked .d-figure[role=img]").length,
+            rows: body.querySelectorAll(".d-row").length,
+          };
+        }),
+      ),
     );
     assert.ok(layout.length >= 3, `${layout.length} sider`);
     for (const [n, page] of layout.entries()) {
@@ -426,7 +467,8 @@ describe("PDF-forhåndsvisningen", () => {
       assert.equal(page.outside, 0, `side ${n + 1} har noe utenfor`);
       assert.equal(page.clipped, 0, `side ${n + 1} har en rad som er klippet`);
     }
-    assert.equal(layout[0].stacked, 1, "figuren står under de brede radene");
+    // D341: lange rader brytes ved siden av figuren i stedet for å skyve den under.
+    assert.equal(layout[0].stacked, 0, "figuren står ved siden av radene");
     assert.equal(
       layout.reduce((sum, page) => sum + page.rows, 0),
       43,
@@ -448,7 +490,7 @@ describe("PDF-forhåndsvisningen", () => {
 
   it("et felt som nettopp er sendt, skrives ikke tilbake før visningen har den nye toppteksten", async () => {
     await t.casTypeAll("a)", "2 + 3");
-    await preview();
+    await openSheet();
     // Visningen henger etter: den har ennå den gamle (tomme) toppteksten.
     await t.page.route("**/rpc", async (route) => {
       if (JSON.parse(route.request().postData()).command !== "delivery_view")
@@ -478,9 +520,9 @@ describe("PDF-forhåndsvisningen", () => {
   });
 
   it("feltene i toppteksten tar ikke imot tekst mens dokumentet byttes", async () => {
-    // Under et oppgavebytte er hele arbeidsflaten med forhåndsvisningen `inert`; under et bytte av
+    // Under et oppgavebytte er hele arbeidsflaten med besvarelsen `inert`; under et bytte av
     // dokument stenges feltene selv, som svarfeltene.
-    await preview();
+    await openSheet();
     const field = t.page.locator(".delivery-side input[type=text]").nth(1);
     await t.until(() => field.evaluate((e) => !e.disabled), "visningen er klar");
     let release;
@@ -507,12 +549,13 @@ describe("PDF-forhåndsvisningen", () => {
     }
   });
 
-  it("i forhåndsvisningen angrer ikke Ctrl+Z i det skjulte arbeidet, og sifrene velger ikke verktøy", async () => {
+  it("i besvarelsen angrer ikke Ctrl+Z i det skjulte arbeidet, og sifrene velger ikke verktøy", async () => {
     await t.casTypeAll("1 + 1", "2 + 2");
     await t.idle();
-    await preview();
+    await openSheet();
     const before = (await t.rpc("cas_rows")).length;
-    await t.page.locator(".delivery-scroll").focus();
+    // Ikke i et tekstfelt: der tar feltet selv Ctrl+Z.
+    await t.page.evaluate(() => document.activeElement?.blur?.());
     await t.page.keyboard.press("Control+z");
     await t.page.keyboard.press("Meta+z");
     await t.page.keyboard.press("2");
@@ -533,16 +576,18 @@ describe("PDF-forhåndsvisningen", () => {
   // inndataen og i svaret. Selve PDF-en (tekstuttrekk) er dekket av e2e-app/pdf.test.mjs.
   it("vektorer står med hakeparenteser i inndata og svar", async () => {
     await t.casTypeAll("a)", "u := [3, 4]", "u + [1, 2]");
-    await preview();
-    const math = await pages().evaluateAll((all) =>
-      all.flatMap((page) =>
-        [...page.querySelectorAll(".d-row math")].map((m) => m.textContent.replace(/\s+/g, "")),
+    const [math, texts] = await pdfPages(async (pages) => [
+      await pages.evaluateAll((all) =>
+        all.flatMap((page) =>
+          [...page.querySelectorAll(".d-row math")].map((m) => m.textContent.replace(/\s+/g, "")),
+        ),
       ),
-    );
+      await pageTexts(pages),
+    ]);
     const flat = math.join("\n");
     assert.match(flat, /\[3,4\]/, `inndata og svar med [3, 4]:\n${flat}`);
     assert.match(flat, /\[4,6\]/, `svaret [4, 6]:\n${flat}`);
-    const text = (await pageTexts()).join("\n").replace(/\s+/g, "");
+    const text = texts.join("\n").replace(/\s+/g, "");
     assert.ok(text.includes("[3,4]") && text.includes("[4,6]"), text);
   });
 
@@ -553,18 +598,20 @@ describe("PDF-forhåndsvisningen", () => {
     const [circle, broken] = await t.rpc("cas_rows");
     assert.ok(circle.newPoints, "raden har nye punkter");
     assert.equal(broken.status, "error");
-    await preview();
-    await t.page.getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
-    await t.until(
-      async () => (await pageTexts()).some((text) => /Vedlegg: CAS-logg/.test(text)),
-      "vedlegget",
-    );
-    const appendix = (await pageTexts()).find((text) => /Vedlegg: CAS-logg/.test(text));
+    await openSheet();
+    await sheet().getByRole("checkbox", { name: "Legg ved CAS-loggen" }).check();
+    await t.until(async () => (await t.rpc("delivery_view")).casLogAttached, "valget lagret");
+    const [texts, buttons] = await pdfPages(async (pages) => [
+      await pageTexts(pages),
+      await pages.locator("button").count(),
+    ]);
+    const appendix = texts.find((text) => /Vedlegg: CAS-logg/.test(text));
+    assert.ok(appendix, "vedlegget");
     assert.match(appendix, /Punkter:/);
     assert.ok(
       appendix.includes(broken.error.message),
       `feilmeldingen «${broken.error.message}» står i vedlegget`,
     );
-    assert.equal(await pages().locator("button").count(), 0, "ingen knapper på sidene");
+    assert.equal(buttons, 0, "ingen knapper på sidene");
   });
 });

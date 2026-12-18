@@ -100,7 +100,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     if (out) rmSync(out, { recursive: true, force: true });
   });
 
-  it("første eksport fra Arbeid trenger ingen forhåndsvisning eller ny utskrift", async () => {
+  it("første eksport fra Arbeid trenger ikke Besvarelse eller ny utskrift", async () => {
     await until(
       "Oppgave 1",
       async () => (await (await tab("Oppgave 1")).getAttribute("aria-selected")) === "true",
@@ -148,7 +148,8 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       async () => (await (await tab("Oppgave 2")).getAttribute("aria-selected")) === "true",
     );
     for (const text of ["a)", "1 + 1"]) await row(text);
-    await (await button("Forhåndsvis PDF")).click();
+    // Toppteksten og valgene står i sidekolonnen i Besvarelse.
+    await (await button("Besvarelse")).click();
     await until(
       "topptekst",
       async () => (await b.$$(".delivery-side input[type=text]:enabled")).length === 3,
@@ -195,7 +196,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
       assert.match(page.text, /Kandidat 1234 · Matematikk 1T/, `toppteksten på side ${n + 1}`);
       assert.match(page.text, new RegExp(`side ${n + 1}`));
       assert.equal(page.images, 0, `side ${n + 1} har bilder; matten skal være tekst`);
-      assert.doesNotMatch(page.text, /Eksporter|Forhåndsvis|Arbeid/, "ingen knapper i PDF-en");
+      assert.doesNotMatch(page.text, /Eksporter|Juster|Arbeid/, "ingen knapper i PDF-en");
     }
     // a) har en figur (punktet A). Den skrives ut som vektorgrafikk (ingen bilder, se over) med
     // aksetekstene og punktnavnet som egne tekstbiter. Kontroller også loggen uten figur.
@@ -295,7 +296,7 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     assert.equal(view.casLogAttached, true);
   });
 
-  it("brede rader får plass og forhåndsvisningen skjermer arbeidet", async () => {
+  it("brede rader får plass på sidene, og besvarelsen skjermer arbeidet", async () => {
     await (await b.$('button[aria-label="Ny oppgave"]')).click();
     await until(
       "Oppgave 3",
@@ -307,65 +308,62 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     for (let i = 1; i <= 40; i++) await row(`${i} + ${i}`);
     await engine("answer_set", { letter: "a", text: "Ord ".repeat(1500).trim() });
     const before = await inputs();
-    await (await button("Forhåndsvis PDF")).click();
+    await (await button("Besvarelse")).click();
     await until(
-      "flere sider med figur",
+      "radene i besvarelsen",
       async () =>
-        await b.execute(() => document.querySelectorAll(".delivery-scroll .d-row").length >= 42),
+        await b.execute(() => document.querySelectorAll(".answer-sheet .d-row").length >= 42),
       5000,
-    ).catch(async (err) => {
-      throw new Error(
-        await b.execute(() =>
-          JSON.stringify([
-            document.body.innerText.slice(-450),
-            document.querySelectorAll(".d-row").length,
-            document.querySelectorAll(".d-body").length,
-          ]),
-        ),
-        { cause: err },
-      );
-    });
-    const checks = await b.execute(() => {
-      const bodies = [...document.querySelectorAll(".delivery-scroll .d-body")];
-      const scroll = document.querySelector(".delivery-scroll");
-      scroll.focus();
+    );
+    // Ctrl+Z og sifrene i besvarelsen når ikke arbeidet under.
+    const hidden = await b.execute(() => {
+      const scroll = document.querySelector(".answer-scroll");
       for (const key of ["z", "2"])
         scroll.dispatchEvent(
           new KeyboardEvent("keydown", { key, ctrlKey: key === "z", bubbles: true }),
         );
-      return {
-        stacked: !!document.querySelector(".delivery-scroll .d-stacked .d-figure"),
-        pages: bodies.length > 1,
-        hidden: document.querySelector(".body > .content").hasAttribute("inert"),
-        overflow: bodies.some((el) => el.scrollHeight > el.clientHeight + 1),
-        clipped: bodies.flatMap((el) =>
-          [...el.querySelectorAll(".d-row")]
-            .filter(
-              (r) =>
-                r.scrollWidth > r.clientWidth + 1 ||
-                r.getBoundingClientRect().right > el.getBoundingClientRect().right + 1,
-            )
-            .map((r) => [
-              r.scrollWidth,
-              r.clientWidth,
-              r.style.transform,
-              r.innerText.slice(0, 20),
-            ]),
-        ),
-      };
+      return document.querySelector(".body > .content").hasAttribute("inert");
     });
-    assert.deepEqual(checks, {
-      stacked: true,
-      pages: true,
-      hidden: true,
-      overflow: false,
-      clipped: [],
+    assert.equal(hidden, true, "arbeidet er inert under besvarelsen");
+    // Sidene finnes bare under eksporten (`.delivery-print`). Sidedelingen er synkron, så siste
+    // måling med sider i er oppsettet som skrives ut.
+    await b.execute(() => {
+      window.__layout = null;
+      new MutationObserver(() => {
+        const bodies = [...document.querySelectorAll(".delivery-print .d-body")];
+        if (!bodies.length) return;
+        window.__layout = {
+          rows: document.querySelectorAll(".delivery-print .d-row").length,
+          stacked: !!document.querySelector(".delivery-print .d-stacked .d-figure"),
+          pages: bodies.length > 1,
+          overflow: bodies.some((el) => el.scrollHeight > el.clientHeight + 1),
+          clipped: bodies.flatMap((el) =>
+            [...el.querySelectorAll(".d-row")]
+              .filter(
+                (r) =>
+                  r.scrollWidth > r.clientWidth + 1 ||
+                  r.getBoundingClientRect().right > el.getBoundingClientRect().right + 1,
+              )
+              .map((r) => [
+                r.scrollWidth,
+                r.clientWidth,
+                r.style.transform,
+                r.innerText.slice(0, 20),
+              ]),
+          ),
+        };
+      }).observe(document.body, { childList: true, subtree: true });
     });
     assert.deepEqual(await inputs(), before);
     const target = path.join(out, "brede-rader.pdf");
     await nextPath(target);
     await (await button("Eksporter PDF …")).click();
     await until("brede rader i PDF", () => existsSync(target) && statSync(target).size > 0);
+    const layout = await b.execute(() => window.__layout);
+    assert.ok(layout, "sidene ble aldri lagt ut");
+    const { rows, ...checks } = layout;
+    assert.ok(rows >= 42, `${rows} rader på sidene`);
+    assert.deepEqual(checks, { stacked: true, pages: true, overflow: false, clipped: [] });
     const pdf = await readPdf(target);
     assert.ok(
       pdf.pages.some((page) => /y\s*90/.test(page.text)),
