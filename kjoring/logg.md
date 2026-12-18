@@ -170,3 +170,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Kroken markerte `utrullet-86b31e51` (18:59). Publiseringsloggen sier `serves 20261218-175855-83dd67dc`, altså bygget fra arbeidstreet, som da sto på 83dd67dc. Webappen og GitHub viser samme commit. Forskjellen fra 86b31e51 er bare docs.
 - Worktreen til `besvarelse` var allerede borte fra disk og fra `git worktree list`. Grenen `t3/answer-preview-editor` står igjen og er flettet.
 - Fra nå committer ikke PL på `main` mens stedfortrederen pusher. PL venter på kvittering for pushen før neste commit.
+- Deloppgavebaren `SubtaskBar` er levert av `deloppgave` B i aa29c77f, som én frittstående commit på 86b31e51. `sannsynlighet` henter den inn med cherry-pick. Når D343 flettes, er endringen den samme på begge sider.
