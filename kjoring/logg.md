@@ -35,3 +35,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **PL:** `motor` meldte T35 = a4055360 og T38 = 5808add1 (gren `t3/setika-motor-answer-logic`). `flate` venter
   fortsatt på at hele `motor` er flettet (eier `commands.rs`, DTO-ene og feilkodene i bølgen). Funksjonsdefinisjon
   med geometrikommandoer (`l(x):=Linje(A,B)`) gir `cas.notPoint`, fantes før; sporet vurderer det som nærliggende.
+- **PL:** `besvarelse` mellomstatus: 41e3112b (utsnitt), f3947b88 (redigering), f6a140b1 (bildeposter, `Task::images`,
+  format 3.14). Svar til sporet:
+  - Q1: tekstsvar i den delen av en oppgave som ikke har bokstav (oppgave uten deloppgaver, og radene øverst før
+    a)). Grunn: utkastet a5-besvarelse-1 viser det og er godkjent; D341 motsier det ikke; uten det kan ikke eleven
+    svare med ord på en oppgave uten deloppgaver. Modellen endres uten migrering. PLs valg.
+  - Q2: e2e-filene som bruker `.d-page`/`.answer-panel`, oppdateres i `besvarelse`s diff.
+  - Q3: formatversjonen tar neste nummer ved fletting hvis `main` har bumpet.
+- **PL:** disk 48 GB ledig 16:1x (fra 75). Følges før bølge 2.
