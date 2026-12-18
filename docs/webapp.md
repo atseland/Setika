@@ -30,7 +30,8 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   `pyodide/`, og en ny utrulling laster ikke de ca. 45 MB på nytt. Nytt innhold (ny Pyodide, nye
   pakker, ny py-compile) gir ny nøkkel. Bygget har bare den gjeldende nøkkelen: en fane som var åpen
   fra før en utrulling som byttet nøkkel, får 404 på Pyodide til siden lastes på nytt (som de andre
-  filene i `assets/`). `serve:web` sender ingen slik header.
+  filene i `assets/`). `serve:web` sender den samme headeren for Pyodide-filene, og webappen henter
+  dem på forhånd etter oppstart (se python.md, `e2e/web-pyodide.test.mjs`).
 
 ## Tester
 

@@ -17,7 +17,7 @@ const files = new Set();
 let smoke = false;
 // Webappen (docs/webapp.md): det bare den bruker, og delte filer der den har egen kode.
 const WEB_ONLY =
-  /^crates\/setika-web\/|^ui\/src\/web\/|^ui\/src\/shared\/seb\.ts$|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web(-lagring)?\.test/;
+  /^crates\/setika-web\/|^ui\/src\/web\/|^ui\/src\/shared\/seb\.ts$|^ui\/scripts\/(serve|build)-web|^ui\/e2e\/web(-lagring|-pyodide)?\.test/;
 const WEB_TOO = /^ui\/src\/backend\/transport\.ts$|web_files\.rs$|^ui\/vite\.config/;
 let web = false;
 for (const path of paths) {
@@ -46,7 +46,7 @@ if (smoke) console.log("pnpm -C ui smoke");
 for (const line of appRun(paths)) console.log(line);
 if (web)
   console.log(
-    "pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs e2e/web-lagring.test.mjs",
+    "pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs e2e/web-lagring.test.mjs e2e/web-pyodide.test.mjs",
   );
 if (files.size)
   console.log("pnpm -C ui e2e:files", ...[...files].sort((a, b) => a.localeCompare(b)));
