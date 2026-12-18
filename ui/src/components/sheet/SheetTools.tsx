@@ -7,7 +7,7 @@ import { edit, selection, rangeName, sheetApi, type CellDto } from "../../sheet/
 import { ariaBool } from "../../shared/aria";
 import { arrowNav } from "../../shared/focus";
 import { createPopup } from "../../shared/popup";
-import { MAX_DECIMALS, shownDecimals, stepDecimals } from "../../sheet/decimals";
+import { MAX_DECIMALS, currentDecimals, stepDecimals } from "../../sheet/decimals";
 
 /** Ikonene, tegnet for appen (clean room). */
 const ALIGN = {
@@ -68,11 +68,10 @@ export default function SheetTools(props: {
   const style = (key: string, v: string) => void edit(() => sheetApi.style(range(), key, v));
   const flag = (key: "percent" | "thousands" | "border") =>
     style(key, props.active?.[key] ? "0" : "1");
-  // Som i Excel: ett steg fra antallet cellen viser nå («Automatisk» til eleven trykker);
-  // formatet gjelder hele markeringen.
-  const step = (by: 1 | -1) =>
-    style("decimals", String(stepDecimals(props.active?.text ?? "", by)));
-  const shown = () => shownDecimals(props.active?.text ?? "");
+  // Som i Excel: ett steg fra det lagrede formatet, eller fra det cellen viser når den er
+  // «Automatisk»; formatet gjelder hele markeringen.
+  const step = (by: 1 | -1) => style("decimals", String(stepDecimals(props.active, by)));
+  const shown = () => currentDecimals(props.active);
   const align = () => props.active?.align ?? "auto";
   // Trykk på valgt justering gir «Automatisk» igjen (tall til høyre, tekst til venstre).
   const setAlign = (a: keyof typeof ALIGN) => style("align", align() === a ? "auto" : a);
