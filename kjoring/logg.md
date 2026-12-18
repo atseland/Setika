@@ -114,3 +114,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **stedfortreder:** T36 og T38 godkjent. D345 godkjent med én retting: «x = -1.» skal ha ekte minustegn (−1).
   D344 K1 godkjent med én retting: rader uten navn som ikke kan ha graf, skal ikke vise (overstreket) øye.
   **PL:** begge lagt til `flate` (S1 får endre filen i `setika-api/src/cas/` som formaterer verdien).
+- **PL (svar til `flate`):** en CAS-rad uten objekt åpner ingen radmeny (K2/F3 gir den ingen punkter); PLs valg,
+  føres i README. Halen i verktøylinja flyttes fra `SharedActions` i `Workspace.tsx` (eies av `besvarelse`) til
+  `ui/src/components/toolbar/`; `flate` endrer bare de linjene i `Workspace.tsx`, PL tar konflikten ved fletting.
+  `ui/src/state/layout.ts` (`PRESETS`) gis til `flate`.
