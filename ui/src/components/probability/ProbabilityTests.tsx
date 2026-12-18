@@ -270,12 +270,12 @@ export default function ProbabilityTests() {
                       <button
                         type="button"
                         aria-pressed={ariaBool(test().alternative === side)}
-                        aria-label={t(`probability.alternative.${side}`)}
                         onClick={() => save({ alternative: side })}
                       >
                         <span class="mat" aria-hidden="true">
                           <i>{pair()[0]}</i> {SIGN[side]} <i>{pair()[1]}</i>
                         </span>
+                        <span class="visually-hidden">{t(`probability.alternative.${side}`)}</span>
                       </button>
                     )}
                   </For>

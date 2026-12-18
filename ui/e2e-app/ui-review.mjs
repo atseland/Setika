@@ -257,7 +257,7 @@ async function probabilitySet(names) {
     await fill(field("p₀ under H₀"), "0.3");
     await fill(field("Antall suksesser"), "12");
     await fill(field("Antall n"), "25");
-    await clickX(`${region}//button[@aria-label="Høyresidig (>)"]`);
+    await clickX(`${region}//button[contains(., "Høyresidig (>)")]`);
     await settle();
     await shot("76-hypotesetest");
   });
