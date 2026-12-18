@@ -15,12 +15,13 @@ use setika_expr::{Message, msg};
 use setika_geo::ObjectId;
 
 use super::delivery::{DeliveryImage, DeliveryPython};
+use super::figure_points::found_points;
 use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{drawable, fitted, fitted_stretching, has_form};
+use crate::render::view_fit::{drawable, fitted_points, fitted_points_stretching, has_form};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -253,7 +254,8 @@ impl Session {
         if !(size(width_px) && size(height_px)) {
             return Err(msg!("export.badSize"));
         }
-        let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
+        let rows = self.section_rows(letter);
+        let ids = self.figure_objects(&rows, SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
         // Aksenavn og målestokk fra en sending gjelder bare figurer der den er med (E80).
         let view = self.figure_view(&ids);
@@ -277,13 +279,15 @@ impl Session {
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let window = width_px / height_px;
+            // Punktene radene finner og y-skjæringen (D341); uten dem elevens utsnitt.
+            let points = found_points(c, &rows, &ids);
             // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
             let fit = if view.lock_ratio {
-                fitted_stretching(c, &ids, window, true).map(|f| f.bounds)
+                fitted_points_stretching(c, &ids, &points, window).map(|f| f.bounds)
             } else {
-                fitted(c, &ids, window * ratio)
+                fitted_points(&points, window * ratio)
             };
             fit.map_or_else(
                 || with_aspect(view.viewport, width_px, height_px, ratio),

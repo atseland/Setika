@@ -3,5 +3,6 @@
 pub(crate) mod answers;
 pub(crate) mod delivery;
 pub(crate) mod exam;
+pub(crate) mod figure_points;
 pub(crate) mod subtasks;
 pub(crate) mod tasks;

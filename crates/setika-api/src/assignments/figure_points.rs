@@ -1,0 +1,193 @@
+//! Punktene radene i en deloppgave finner (D341, Q24): figuren i besvarelsen rammer inn dem og
+//! skjæringen med y-aksen, med luft rundt. Finner radene ingen punkt, brukes elevens utsnitt
+//! (`Session::answer_figure`).
+//!
+//! Agentens valg (sporet `besvarelse`, 2026-12-18):
+//! - Et punkt radene finner er et punkt raden viser (`A := (2, -1)`, `Ekstremalpunkt(f)`,
+//!   `Nullpunkt(f)`, `Skjæring(f, g)`), en løsning av `Løs`/`Nullpunkt` lagt på grafene raden
+//!   nevner (`Løs(f(x) = 0)` gir `(1, 0)` og `(3, 0)`; uten graf står løsningen på x-aksen), og
+//!   tangeringspunktet i `Tangent(a, f)`.
+//! - Alt figuren viser som ikke er en graf eller en rett linje (punkter, linjestykker, mangekanter,
+//!   sirkler, punktlister, diagrammer sendt fra regnearket) teller som funnet: en trekant eller et
+//!   histogram skal ikke falle tilbake til elevens utsnitt.
+//! - Løsningene leses fra radens eget svar (motorens tekstform), så figuren og raden er enige; ingen
+//!   likning løses på nytt her.
+
+use std::collections::BTreeSet;
+
+use setika_expr::commands::{self, CasOp, Op};
+use setika_expr::{BinaryOp, Expr};
+use setika_geo::{Construction, ObjectId, Shape};
+
+use super::answers::AnswerRow;
+use crate::SurfaceKind;
+use crate::render::view_fit::{AXES_FACTOR, SEARCH, anchors, near_enough};
+
+/// Punktene `rows` finner i planet, og skjæringen med y-aksen for grafene blant `ids` (objektene
+/// figuren viser) når den ikke drar rammen langt ut. Tom når radene ikke finner noe.
+pub(crate) fn found_points(
+    c: &Construction,
+    rows: &[AnswerRow],
+    ids: &BTreeSet<ObjectId>,
+) -> Vec<(f64, f64)> {
+    let mut points = Vec::new();
+    for &id in ids {
+        shown_points(c, id, &mut points);
+    }
+    for row in rows.iter().filter(|r| r.included && r.surface == SurfaceKind::Plane) {
+        let Some(op) = command_of(c, &row.row.input) else { continue };
+        match op {
+            Found::Solutions(call) => {
+                let output = row.row.output.as_ref().map(|o| o.text.as_str()).unwrap_or_default();
+                solution_points(c, &call, output, &mut points);
+            }
+            Found::Tangent(args) => tangent_point(c, &args, &mut points),
+        }
+    }
+    points.retain(|(x, y)| x.is_finite() && y.is_finite());
+    if points.is_empty() {
+        return points;
+    }
+    let graphs: Vec<ObjectId> = ids.iter().copied().collect();
+    let frame = c.graph_frame(&graphs, SEARCH);
+    near_enough(&mut points, &frame.y_axis, AXES_FACTOR);
+    points
+}
+
+/// Punktene et objekt figuren viser, gir: et punkt, punktene i en liste, og endene og hjørnene til
+/// figurer, og knekkpunktene i stykkevise kurver som diagrammer. Grafer, kurver og rette linjer gir
+/// ingenting selv; det er punktene på dem raden finner.
+fn shown_points(c: &Construction, id: ObjectId, out: &mut Vec<(f64, f64)>) {
+    if c.get(id).is_some_and(|o| o.kind.is_sampled()) {
+        return;
+    }
+    for primitive in c.primitives_of(id) {
+        match &primitive.shape {
+            Shape::Line { .. } => {}
+            shape => anchors(shape, out),
+        }
+    }
+}
+
+/// Hva en rad finner: løsninger (`Løs`, `Nullpunkt` uten vist punkt) eller et tangeringspunkt.
+enum Found {
+    /// Kallet raden gjør, for å finne grafene løsningene ligger på.
+    Solutions(Expr),
+    /// Argumentene til `Tangent`.
+    Tangent(Vec<Expr>),
+}
+
+/// Kommandoen raden kjører, når den finner punkter.
+fn command_of(c: &Construction, input: &str) -> Option<Found> {
+    let parsed = c.parse(input).ok()?;
+    let value = parsed.assigned_value().cloned().unwrap_or(parsed);
+    let Expr::Call { name, args } = &value else { return None };
+    let op = commands::named(name).find_map(|command| match command.op {
+        Op::Cas(op) => Some(op),
+        _ => None,
+    })?;
+    match op {
+        CasOp::Solve | CasOp::Roots => Some(Found::Solutions(value)),
+        CasOp::Tangent => Some(Found::Tangent(args.clone())),
+        _ => None,
+    }
+}
+
+/// Løsningene i svaret `output` (`x = 1 ∨ x = 3`, `{x = 1, x = 3}`) som punkter på grafene `call`
+/// nevner; uten graf på x-aksen.
+fn solution_points(c: &Construction, call: &Expr, output: &str, out: &mut Vec<(f64, f64)>) {
+    let Ok(answer) = c.parse(output) else { return };
+    let mut xs = Vec::new();
+    let mut tuples = Vec::new();
+    collect(c, &answer, &mut xs, &mut tuples);
+    out.extend(tuples);
+    let mut graphs = BTreeSet::new();
+    functions_in(c, call, &mut graphs);
+    for x in xs {
+        if graphs.is_empty() {
+            out.push((x, 0.0));
+        }
+        for &graph in &graphs {
+            if let Some(y) = c.eval_function(graph, &[x]).filter(|y| y.is_finite()) {
+                out.push((x, y));
+            }
+        }
+    }
+}
+
+/// Løsninger `v = tall` og punkter i et svar.
+fn collect(c: &Construction, expr: &Expr, xs: &mut Vec<f64>, tuples: &mut Vec<(f64, f64)>) {
+    match expr {
+        Expr::Binary { op: BinaryOp::Or | BinaryOp::And, lhs, rhs } => {
+            collect(c, lhs, xs, tuples);
+            collect(c, rhs, xs, tuples);
+        }
+        Expr::List(items) => items.iter().for_each(|item| collect(c, item, xs, tuples)),
+        Expr::Equation { lhs, rhs } => match (&**lhs, &**rhs) {
+            (_, Expr::Tuple(_)) => collect(c, rhs, xs, tuples),
+            (Expr::Symbol(_), value) => xs.extend(c.eval(value).ok()),
+            _ => {}
+        },
+        Expr::Assign { pieces, .. } if pieces.len() == 1 => {
+            collect(c, &pieces[0].value, xs, tuples);
+        }
+        Expr::Tuple(items) if items.len() == 2 => {
+            if let (Ok(x), Ok(y)) = (c.eval(&items[0]), c.eval(&items[1])) {
+                tuples.push((x, y));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Funksjonene et uttrykk kaller (`f` i `Løs(f(x) = g(x))`), eller nevner som argument
+/// (`Nullpunkt(f)`).
+fn functions_in(c: &Construction, expr: &Expr, out: &mut BTreeSet<ObjectId>) {
+    let mut function = |name: &str| {
+        if let Some(id) =
+            c.find(name).filter(|id| c.get(*id).is_some_and(|o| o.kind.may_be_graph()))
+        {
+            out.insert(id);
+        }
+    };
+    match expr {
+        Expr::Symbol(name) => function(name),
+        Expr::Call { name, args } => {
+            function(name);
+            args.iter().for_each(|a| functions_in(c, a, out));
+        }
+        Expr::Binary { lhs, rhs, .. }
+        | Expr::Equation { lhs, rhs }
+        | Expr::Relation { lhs, rhs, .. } => {
+            functions_in(c, lhs, out);
+            functions_in(c, rhs, out);
+        }
+        Expr::Unary { expr, .. } => functions_in(c, expr, out),
+        Expr::List(items) | Expr::Tuple(items) => {
+            items.iter().for_each(|a| functions_in(c, a, out));
+        }
+        _ => {}
+    }
+}
+
+/// Tangeringspunktet i `Tangent(a, f)`: `(a, f(a))`, eller punktet når det er gitt som punkt.
+fn tangent_point(c: &Construction, args: &[Expr], out: &mut Vec<(f64, f64)>) {
+    let [at, graph, ..] = args else { return };
+    let mut graphs = BTreeSet::new();
+    functions_in(c, graph, &mut graphs);
+    match at {
+        Expr::Tuple(items) if items.len() == 2 => {
+            if let (Ok(x), Ok(y)) = (c.eval(&items[0]), c.eval(&items[1])) {
+                out.push((x, y));
+            }
+        }
+        at => {
+            let Ok(x) = c.eval(at) else { return };
+            for graph in graphs {
+                if let Some(y) = c.eval_function(graph, &[x]).filter(|y| y.is_finite()) {
+                    out.push((x, y));
+                }
+            }
+        }
+    }
+}
