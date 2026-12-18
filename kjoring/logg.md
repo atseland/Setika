@@ -256,3 +256,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 ## 2026-12-18, push e66ab6b5 og sporet klikk
 - Stedfortrederen pushet e66ab6b5 (d4cbf412..e66ab6b5), og webappen er rullet ut. Stedfortrederen godkjente også V2b-navnene og V3-sjekken.
 - Sporet `klikk` (D342) startet fra e66ab6b5. Det er det siste sporet. Claude-kvoten er 84 %, og disken har 50 GB ledig. Nå kjører `data` og `klikk`.
+
+## 2026-12-18, data levert (D338 med T37, D339)
+- Grenen `t3/regression-spreadsheet-ui` er levert med 386b027c. Astra går gjennom den i to deler, Rust og UI.
+- PL godtar at `sheet_chart_headers` er byttet med `sheet_chart_gallery` i `crates/setika-api/src/commands.rs`. Ingen andre spor endrer den lista nå, og `flate` er flettet.
+- Sporet har lest «én rad» i D339 som én linje i stedet for to (formatlinja og verktøylinja). Linja brytes derfor over to rader i 680 px. Spørsmålet er sendt til stedfortrederen.
+- Den ustabile tidstesten `speech_for_many_texts_does_not_grow…` i a11y feilet én gang mens maskinen var travel. PL følger med på den i sluttserien.
+- TIL STEDFORTREDEREN: D338, skjermbilder i kjoring/skjermbilder/D338/. TIL STEDFORTREDEREN: D339, skjermbilder i kjoring/skjermbilder/D339/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca`.
