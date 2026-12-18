@@ -276,3 +276,22 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R-diagramtekst: lesbar tekst i regnearkdiagrammet, med samme `textScale`-tilnærming som G2.
   - R-main: flette inn main, ta 70, 71, 74, 80 og 82 på nytt, og sjekke at Regresjon står ved Vis grafikken.
 - Eieren har bestemt, via stedfortrederen, at kvotegrensen for pause er 99 % i stedet for 90 %. Mandatet er endret i 9b4ec238. Kjøringen fortsetter til Claudes vindu er over 99 %. Da committer sporene det de har, og PL vekker seg etter nullstillingen 20.12 kl. 01.
+
+## 2026-12-18, klikk levert (D342)
+- Grenen `t3/cas-answer-click-insertion` er levert med 2bcf5ee2. Astra går gjennom den i to deler, Rust og UI. Det meste av differansen (7569 linjer) er den regenererte `cas_rows_golden.json`.
+- Agentens forslag:
+  - Et klikk på et svar velger ikke lenger raden.
+  - «Raden over» i et tekstsvar betyr siste rad med svar i samme deloppgave.
+  - `cases` deles ikke i flater.
+  - Hele svaret settes bare inn når motoren kan lese det igjen.
+- Utelatt: det er ingen e2e for «gjelder når». Det er dekket på laveste lag og i bilde 74.
+- Funn som sporet mener fantes fra før: ringen i «når» står løsrevet i WKWebView, og et brutt svar får ekstra luft foran `=`. PL sjekker dette og fører det i gjenstar hvis det holder.
+- TIL STEDFORTREDEREN: D342, skjermbilder i kjoring/skjermbilder/D342/ (på grenen, worktree `~/.t3/worktrees/SkoleCAS/t3-46c23ce6-fe277f2971d19a0a`).
+- Triage av Astra-reviewen av klikk (`kjoring/review-klikk.md`). PL har bestemt at alle sju funnene rettes:
+  - R1: hele svaret med ≈ kan ikke settes inn. Sporets forslag om bare lesbar tekst gjør at hele svaret faller bort i desimalvisning, og det er vanlig bruk.
+  - R2: løsningene i `cases` har ingen flater. D342 sier bare at betingelsen ikke skal være klikkbar.
+  - R3: høyresiden av implisitte linjer kan ikke velges.
+  - R4 (UI F1): et klikk med verktøy setter også inn svaret. Det er en regresjon.
+  - R5 (UI F2): «gjelder når» er klikkbar.
+  - R6 (UI F3): lineær matematikk mangler flater og tastatur.
+  - R7 (UI F4): verdien settes ikke inn i en åpen formel i tekstsvaret.
