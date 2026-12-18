@@ -69,6 +69,12 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
 - Etter fletting: nextest 1563/1563, doc-tester, contract 10/10, clippy, check, build, unit 164/164,
   e2e:files (8 filer) 146/146, e2e:web (3 filer) 78/78, e2e:app 51/51, smoke 11/11.
 
+- Regresjon fra U3 (Astra-kontrollen): gikk eleven ut av en formel før MathLive var lastet, fjernet
+  `closeFormula` den selv om den fantes fra før, og tegnene ventet forgjeves. Nå står en formel som fantes,
+  tegnene legges til LaTeX-en, og bare en ny, tom formel tas bort; åpnes en annen formel mens en venter,
+  lukkes den ventende først. Test i `e2e/tekstsvar.test.mjs` (klikk, tegn og fokus ut i samme oppgave i
+  siden) feilet uten rettingen («Svaret er .»). build, unit 164/164, tekstsvar 10/10.
+
 ## Pågår
 - Ingenting. Rapport til PL.
 
@@ -77,4 +83,4 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
   kan leses av parseren.
 
 ## Neste
-- Svar fra PL; `cargo clean`.
+- Svar fra PL.

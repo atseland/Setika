@@ -213,7 +213,7 @@ export default function TextAnswer(props: {
 
   async function openFormula(span: HTMLElement) {
     if (editing?.span === span || pending?.span === span) return;
-    if (editing) closeFormula("stay");
+    if (editing || pending) closeFormula("stay");
     // Åpningen er registrert med en gang, så tegn som kommer mens MathLive lastes, går til formelen.
     pending = { span, typed: "" };
     setMode("math");
@@ -280,10 +280,17 @@ export default function TextAnswer(props: {
   function closeFormula(where: "after" | "before" | "space" | "stay" | "click") {
     const open = editing;
     if (!open) {
-      // Gikk eleven ut før MathLive var lastet, tas den tomme formelen bort.
+      // Gikk eleven ut før MathLive var lastet, står en formel som fantes, og tegnene som er
+      // skrevet, legges til den; bare en ny, tom formel tas bort.
       if (pending) {
-        pending.span.remove();
+        const { span, typed } = pending;
         pending = undefined;
+        const latex = (span.dataset.latex ?? "") + typed;
+        if (!latex.trim()) span.remove();
+        else if (typed) {
+          setFormula(span, latex);
+          changed();
+        }
         setMode(where === "stay" ? "done" : "text");
       }
       return;

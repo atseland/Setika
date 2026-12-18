@@ -142,6 +142,45 @@ describe("Tekstsvar", () => {
     await storedIs("a", "\\(z\\)");
   });
 
+  it("en formel som fantes, og tegn skrevet før MathLive er klar, står når eleven går ut", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.type("Svaret er ");
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await modeIs("a", "math");
+    await t.page.keyboard.type("x^2");
+    await t.page.keyboard.press("Escape");
+    await storedIs("a", "Svaret er \\(x^2\\)");
+    // Klikk på formelen, et tegn og fokus ut i samme oppgave: åpningen venter ennå på MathLive.
+    const leaveWhileOpening = (typed) =>
+      t.page.evaluate((typed) => {
+        const edit = document.querySelector(".answer-sheet .ta-edit");
+        const span = edit.querySelector(".ta-math");
+        span.click();
+        for (const data of typed)
+          edit.dispatchEvent(
+            new InputEvent("beforeinput", {
+              inputType: "insertText",
+              data,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        edit.blur();
+      }, typed);
+    await field("a").click();
+    await leaveWhileOpening("");
+    await modeIs("a", "done");
+    await field("a").click();
+    await t.page.keyboard.press("ControlOrMeta+End");
+    await t.page.keyboard.type(".");
+    await storedIs("a", "Svaret er \\(x^2\\).");
+    await field("a").click();
+    await leaveWhileOpening("+1");
+    await storedIs("a", "Svaret er \\(x^2+1\\).");
+  });
+
   it("en skråstrek i teksten lagres slik at den ikke starter en formel", async () => {
     await t.casTypeAll("a)", "1 + 1");
     await open();
