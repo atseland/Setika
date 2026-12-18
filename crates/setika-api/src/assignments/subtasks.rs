@@ -96,6 +96,9 @@ pub struct Subtasks {
     /// Bokstavene med merke i CAS-loggene (2D og 3D), alfabetisk: «i bruk» i bokstavlista i CAS
     /// (C1). Python-programmene og regnearkets skiller teller ikke der.
     pub cas: Vec<String>,
+    /// Bokstavene som har et Python-program, alfabetisk: «i bruk» i bokstavlistene i Python (C1)
+    /// og fanene i Python-baren (D343). Programmet uten deloppgave er ikke med.
+    pub python: Vec<String>,
 }
 
 impl Session {
@@ -151,6 +154,7 @@ impl Session {
             groups,
             next: next_letter(all.chain(extra.iter().map(String::as_str))).map(|c| c.to_string()),
             cas: self.cas_letters().iter().map(char::to_string).collect(),
+            python: self.python_program_letters(),
         }
     }
 }

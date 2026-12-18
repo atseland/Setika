@@ -72,6 +72,9 @@ pub struct Session {
     pub(crate) clipboard: crate::panels::sheet::clipboard::Clipboard,
     /// Grensesnittets språk, til tekstene motoren skriver. Hører ikke til dokumentet.
     pub(crate) language: setika_doc::Language,
+    /// Python-programmet eleven slettet sist («Slett programmet»), med nøkkelen og dokumentet det
+    /// hørte til, til «Angre» gir det tilbake (`python_restore`). Lagres ikke.
+    pub(crate) python_deleted: Option<crate::panels::python::Deleted>,
 }
 
 pub(crate) fn input_error(e: Message, text: &str) -> InputResult {
@@ -130,6 +133,7 @@ impl Session {
             tools: Default::default(),
             clipboard: Default::default(),
             language: Default::default(),
+            python_deleted: None,
         };
         session.file = FileStatus::untouched(session.document_revision());
         session.sync_search_view();

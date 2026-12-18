@@ -29,7 +29,7 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Gi nytt navn … | F2 | F2 | Søk+2 |
 | Dupliser | Ctrl+D | ⌘D | Ctrl+D |
 | Slett | Delete | ⌫ | Alt+Backspace |
-| Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
+| Kjør (Python) | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |
 | Legg til / Regn ut / Send svaret | Enter | Return | Enter |
 | Verktøy i grafikken 1–6 | 1–6 | 1–6 | 1–6 |

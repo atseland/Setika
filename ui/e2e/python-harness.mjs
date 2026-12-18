@@ -66,7 +66,34 @@ export async function start({ isolated = true, ...options } = {}) {
   /** Trykk Kjør. Vent på resultatet med finished(). */
   async function run() {
     runs = Number(await panel().getAttribute("data-runs"));
-    await app.page.getByRole("button", { name: /^Kjør main\.py$/ }).click();
+    await runButton().click();
+  }
+  /** ▶ først i kodehodet (D343). */
+  const runButton = () =>
+    app.page.locator(".python-head").getByRole("button", { name: "Kjør", exact: true });
+  const bar = () => app.page.locator(".deloppgavebar");
+  /** Fanen til programmet med bokstaven (`""`: uten deloppgave, når det står ved siden av andre). */
+  const tab = (letter) => bar().locator(`[role="tab"][data-letter="${letter}"]`);
+  /** Velg en bokstav i bokstavlista som er åpen. */
+  const pickLetter = (letter) =>
+    app.page.locator(`.bokstavliste .menyvalg[data-letter="${letter}"]`).click();
+  /**
+   * Vis programmet til deloppgaven `letter` slik eleven gjør det i baren (D343): klikk på fanen når
+   * den finnes, ellers «+» og bokstaven, eller «Gjør til deloppgave» og bokstaven når programmet
+   * ikke har bokstav ennå (da flytter koden med).
+   */
+  async function subtask(letter) {
+    const at = panel();
+    if ((await at.getAttribute("data-subtask")) === letter) return;
+    if (await tab(letter).count()) await tab(letter).click();
+    else if (await bar().locator(".deloppgavebar-gjor").count()) {
+      await bar().locator(".deloppgavebar-gjor").click();
+      await pickLetter(letter);
+    } else {
+      await bar().getByRole("button", { name: "Ny deloppgave" }).click();
+      await pickLetter(letter);
+    }
+    await app.page.locator(`.python-panel[data-subtask="${letter}"]`).waitFor();
   }
   /** Vent til kjøringen er ferdig og utskriften er tegnet. */
   const finished = () => app.page.locator(`.python-panel[data-runs="${runs + 1}"]`).waitFor();
@@ -98,6 +125,11 @@ export async function start({ isolated = true, ...options } = {}) {
     output,
     panel,
     run,
+    runButton,
+    bar,
+    tab,
+    pickLetter,
+    subtask,
     finished,
     ready,
     fresh,

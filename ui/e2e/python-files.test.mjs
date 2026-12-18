@@ -21,7 +21,8 @@ beforeEach(() => app.fresh());
 test("Python-panelet har ingen filfaner og ingen «Ny fil»", async () => {
   assert.equal(await page().locator(".python-head").getByRole("tab").count(), 0);
   assert.equal(await button("Ny fil").count(), 0);
-  assert.equal(await page().locator(".python-program-name").innerText(), "main.py");
+  // Ingen «main.py» i hodet (D343): programmet har bare deloppgaven i baren.
+  assert.equal(await page().locator(".python-panel").getByText("main.py").count(), 0);
 });
 
 test("filer programmet skriver, kan lastes ned", async () => {
