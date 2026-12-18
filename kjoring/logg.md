@@ -57,8 +57,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - Godtatt agentens valg: K1 gjelder bare rader uten navn (`a := x + 1` tegnes som før); innsetting av kjente verdier
     og samling av ledd i definisjoner skjer fortsatt (`a x^2` → `3x^2`).
 - **PL → stedfortreder (SPØRSMÅL om eierens valg C3):** C3 sier at `f(x) := (-3)/4·x` vises som −¾·x. `motor` viser
-  −3x/4: minuset står foran brøken (T38-regelen), men appen skriver aldri brøken som koeffisient, heller ikke i andre
-  svar (`3/4 x` vises som 3x/4). PL leser C3 som at T38-regelen gjelder definisjoner, og eksempelet som skrevet løst.
+  −3x/4: minuset står foran brøken (T38-regelen), men ifølge sporet skriver appen ikke brøken som koeffisient, heller ikke i andre
+  svar (ikke sjekket av PL). PL leser C3 som at T38-regelen gjelder definisjoner, og eksempelet som skrevet løst.
   Skal −¾·x (brøkkoeffisient) inn likevel? Det endrer visningen av alle svar med brøkkoeffisient, ikke bare
   definisjoner. Flettingen venter ikke på svaret; blir svaret ja, legges det i et senere spor.
 - **PL:** rettingsrunde for `motor` startet i samme tråd og worktree.
