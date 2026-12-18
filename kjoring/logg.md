@@ -263,3 +263,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Sporet har lest «én rad» i D339 som én linje i stedet for to (formatlinja og verktøylinja). Linja brytes derfor over to rader i 680 px. Spørsmålet er sendt til stedfortrederen.
 - Den ustabile tidstesten `speech_for_many_texts_does_not_grow…` i a11y feilet én gang mens maskinen var travel. PL følger med på den i sluttserien.
 - TIL STEDFORTREDEREN: D338, skjermbilder i kjoring/skjermbilder/D338/. TIL STEDFORTREDEREN: D339, skjermbilder i kjoring/skjermbilder/D339/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca`.
+- Triage av Astra-reviewen av data (`kjoring/review-data.md`). PL har bestemt at alle seks funnene rettes:
+  - R1: R² = 1 for konstante y. Det er et galt svar.
+  - R2: galleriet oppgir feil grunn for grå typer.
+  - R3 (F1): polynomgraden låser modellen.
+  - R4 (F2): y-aksen på histogrammet kan overskrives. Dette er en regresjon fra D330.
+  - R5 (F3): det finnes ingen vei tilbake til automatiske desimaler.
+  - R6 (F4): fokuset havner ikke i galleriet.
