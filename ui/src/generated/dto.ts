@@ -1539,8 +1539,8 @@ export interface NumberFields {
   error: EngineError | null;
 }
 
-export const REGRESSION_MODELS = ["proportional", "linear", "inverseProportional", "polynomial", "power", "exponential", "logarithmic", "logistic", "sine", "custom"] as const;
-/** Modellene, i rekkefølgen visningen viser dem (docs/regresjon.md, Q10). */
+export const REGRESSION_MODELS = ["linear", "polynomial", "exponential", "power", "proportional", "inverseProportional", "logarithmic", "logistic", "sine", "custom"] as const;
+/** Modellene, i rekkefølgen i `MODEL_KINDS` (den genererte `REGRESSION_MODELS` følger variantene). */
 export type RegressionModel = (typeof REGRESSION_MODELS)[number];
 
 /**
@@ -1563,10 +1563,16 @@ export interface ModelFit {
   /** Modellen er tilpasset dataene, så den kan forhåndsvises og brukes. */
   fitted: boolean;
   /**
-   * Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke er
-   * definert (alle y-verdiene er like og modellen treffer dem ikke).
+   * Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke
+   * sier noe: alle y-verdiene er like, eller det er ikke flere ulike punkter enn konstanter i
+   * modellen, så den treffer alle punktene uansett (D338, vises som «–»).
    */
   rSquared: number | null;
+  /**
+   * Funksjonsuttrykket modellen gir, avrundet som svaret i CAS-raden etter «Velg denne
+   * modellen» (`12.069*1.117^x`); `None` når modellen ikke er tilpasset.
+   */
+  expression: Value | null;
   /**
    * Hvorfor modellen ikke passer dataene. `None` sammen med `fitted: false` betyr at den egne
    * modellen ikke er skrevet ennå.

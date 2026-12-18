@@ -707,8 +707,8 @@ så lagring, angring og navnebytte følger med.
   til uttrykk og egen modell (`RegModell`, lineær i konstantene) i `setika-geo/src/fit.rs`.
   `regression/nonlinear.rs` (ekte minste kvadrater, Q14) er skyggekode med tester, ikke koblet inn.
   Kommandonavnene står i `COMMANDS` (`Op::Regression`).
-- **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): x/y-tabell, modelliste med R²,
-  stiplet forhåndsvisning og «Bruk modellen». Motorsiden er `setika-api/src/panels/regression.rs`
+- **Regresjonsvisningen** i CAS-panelet (`Drill` `regression`): tre steg (x/y-tabell, modellvalget `ModelPicker.tsx` og modellen),
+  stiplet forhåndsvisning og «Velg denne modellen». Motorsiden er `setika-api/src/panels/regression.rs`
   (`regression_*`), som prøver modellene i en kopi av konstruksjonen; grensesnittet er
   `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`. Valg og det som er åpent:
   [regresjon.md](regresjon.md).

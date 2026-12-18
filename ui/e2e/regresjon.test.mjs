@@ -1,5 +1,6 @@
-// Regresjon i CAS-panelet (docs/regresjon.md): måledata skrives i en x/y-tabell og blir raden
-// `data := {…}`, modellene vises med R², «Bruk modellen» skriver `f(x) := RegLin(data)`, og
+// Regresjon i CAS-panelet (docs/regresjon.md, D338): måledata skrives i en x/y-tabell og blir raden
+// `data := {…}`, modellvalget viser modellene med R², «Velg denne modellen» skriver
+// `f(x) := RegLin(data)`, og
 // modellen følger med når et tall rettes. Inngang A er knappen i CAS-hodet, inngang B «Regresjon …»
 // under datalisten. Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
 import assert from "node:assert/strict";
@@ -24,7 +25,21 @@ describe("regresjon i CAS", () => {
   const panel = () => t.page.locator(".regression-panel");
   const cell = (axis, row) =>
     panel().getByRole("textbox", { name: `${axis} i rad ${row}`, exact: true });
-  const model = (kind) => panel().locator(`[data-model="${kind}"]`);
+  const result = () => panel().locator(".regression-result");
+  const picker = () => panel().locator(".model-picker");
+  const option = (kind) => t.page.locator(`.regression-model-list [data-model="${kind}"]`);
+  const apply = () => panel().getByRole("button", { name: "Velg denne modellen", exact: true });
+  /** R² for den valgte modellen, slik steg 3 viser den. */
+  const r2 = () => result().locator(".model-r2").innerText();
+  /** Velg modellen `kind` i modellvalget med musa. */
+  async function choose(kind) {
+    await picker().click();
+    await option(kind).click();
+    await t.until(
+      async () => (await result().getAttribute("data-model")) === kind || undefined,
+      kind,
+    );
+  }
   const inputs = async () => (await t.casRows()).map((r) => r.input);
 
   async function open() {
@@ -84,16 +99,21 @@ describe("regresjon i CAS", () => {
       "punktene kan dras",
     );
 
-    // Modellene står med R², med punktum som motorens tall ellers, og y = k/x passer.
-    await t.until(
-      async () => /R² = 0\.99/.test(await model("linear").innerText()) || undefined,
-      "R² for lineær",
+    // Lineær er valgt først (fast rekkefølge), med R² med tre desimaler og punktum.
+    await t.until(async () => /^0\.99\d$/.test(await r2()) || undefined, "R² for lineær");
+    // Uttrykket står som svaret i CAS-raden etterpå.
+    const shown = result().locator(".regression-expression");
+    const text = await t.until(
+      async () => (await shown.getAttribute("data-text")) ?? undefined,
+      "uttrykket",
     );
-    assert.match(await model("proportional").innerText(), /gjennom origo/);
-    await model("linear").getByRole("radio").check();
-    await panel().getByRole("button", { name: "Bruk modellen", exact: true }).click();
+    assert.match(text, /^2\.04\d?\*x/);
+    await picker().click();
+    assert.match(await option("proportional").innerText(), /gjennom origo/);
+    await t.page.keyboard.press("Escape");
+    await apply().click();
     await rowWith("f(x) := RegLin(data)");
-    // Visningen står åpen etter «Bruk», og tilbakepilen lukker.
+    // Visningen står åpen etter «Velg», og tilbakepilen lukker.
     assert.equal(await panel().count(), 1);
     await header().getByRole("button", { name: "Tilbake til CAS", exact: true }).click();
     await panel().waitFor({ state: "detached" });
@@ -139,13 +159,15 @@ describe("regresjon i CAS", () => {
         ) || undefined,
       "beskjed om komma",
     );
-    // Eksponentiell passer eksakt; omvendt proporsjonal står som utilgjengelig med grunnen.
+    // Eksponentiell passer eksakt; omvendt proporsjonal er grå med grunnen.
+    await picker().click();
     await t.until(
-      async () => /R² = 1\.0000/.test(await model("exponential").innerText()) || undefined,
+      async () => /1\.000/.test(await option("exponential").innerText()) || undefined,
       "R²",
     );
-    assert.equal(await model("inverseProportional").getByRole("radio").isDisabled(), true);
-    assert.match(await model("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
+    assert.equal(await option("inverseProportional").getAttribute("aria-disabled"), "true");
+    assert.match(await option("inverseProportional").innerText(), /ingen x-verdi kan være 0/);
+    await t.page.keyboard.press("Escape");
 
     const first = "data := {(0, 1.5), (1, 3), (2, 6), (3, 12)}";
     await panel().getByRole("button", { name: "+ Nytt", exact: true }).click();
@@ -256,32 +278,109 @@ describe("regresjon i CAS", () => {
     assert.equal(await cell("y", 1).evaluate((el) => el === document.activeElement), true);
   });
 
-  it("R² og «Bruk modellen» venter på svaret for valgene slik de er nå", async () => {
+  it("R² og «Velg denne modellen» venter på svaret for valgene slik de er nå", async () => {
     await open();
     await typePoints([
       ["1", "2"],
       ["2", "4"],
       ["3", "6.5"],
+      ["4", "7"],
     ]);
-    await rowWith("data := {(1, 2), (2, 4), (3, 6.5)}");
-    const apply = panel().getByRole("button", { name: "Bruk modellen", exact: true });
-    await model("linear").getByRole("radio").check();
-    await t.until(async () => (await apply.isEnabled()) || undefined, "Bruk er klar");
+    await rowWith("data := {(1, 2), (2, 4), (3, 6.5), (4, 7)}");
+    await choose("polynomial");
+    await t.until(async () => (await apply().isEnabled()) || undefined, "Velg er klar");
     // Graden byttes: i samme øyeblikk gjelder ikke svaret lenger.
     const disabled = await t.page.evaluate(() => {
-      const degree = document.querySelector('[data-model="polynomial"] select');
+      const degree = document.querySelector(".regression-result select");
       degree.value = "7";
       degree.dispatchEvent(new Event("change", { bubbles: true }));
       return document.querySelector(".regression-actions button").disabled;
     });
-    assert.equal(disabled, true, "Bruk venter på svaret");
-    await t.until(async () => (await apply.isEnabled()) || undefined, "Bruk er klar igjen");
-    // Grad 7 passer ikke tre punkter: grunnen står, og R² for grad 2 er borte.
+    assert.equal(disabled, true, "Velg venter på svaret");
+    // Grad 7 passer ikke fire punkter: grunnen står, uten R², og modellen kan ikke velges.
     await t.until(
-      async () => (await model("polynomial").getByRole("radio").isDisabled()) || undefined,
-      "grad 7",
+      async () => (await result().locator(".model-why").count()) > 0 || undefined,
+      "grunnen",
     );
-    assert.doesNotMatch(await model("polynomial").innerText(), /R²/);
+    assert.equal(await r2(), "");
+    assert.equal(await apply().isDisabled(), true);
+    // Grad 3 med fire punkter går gjennom alle: R² sier ingenting og vises som «–».
+    await result().locator("select").selectOption("3");
+    await t.until(async () => (await r2()) === "–" || undefined, "R² –");
+    assert.equal(await apply().isEnabled(), true);
+  });
+
+  it("modellvalget: fast rekkefølge, grå modeller med grunn, og forslaget følger lista", async () => {
+    await open();
+    await typePoints([
+      ["0", "1"],
+      ["1", "3"],
+      ["2", "4"],
+      ["3", "4.6"],
+    ]);
+    await rowWith("data := {(0, 1), (1, 3), (2, 4), (3, 4.6)}");
+    await t.until(async () => (await r2()) !== "" || undefined, "R²");
+    const asked = [];
+    const listen = (r) => {
+      const body = r.postDataJSON?.();
+      if (body?.command === "regression_overlay") asked.push(body.args?.model);
+    };
+    t.page.on("request", listen);
+    await picker().click();
+    const kinds = await t.page
+      .locator(".regression-model-list [role=option]")
+      .evaluateAll((all) => all.map((o) => o.dataset.model));
+    assert.deepEqual(kinds, [
+      "linear",
+      "polynomial",
+      "exponential",
+      "power",
+      "proportional",
+      "inverseProportional",
+      "logarithmic",
+      "logistic",
+      "sine",
+      "custom",
+    ]);
+    // Pil ned: forslaget i grafikkfeltet byttes med en gang, uten Enter.
+    await t.page.keyboard.press("ArrowDown");
+    await t.until(async () => asked.includes("polynomial") || undefined, "forslag for polynom");
+    // En grå modell (x = 0 og ln x) kan nås med tastene, men ikke velges.
+    for (let i = 0; i < 4; i++) await t.page.keyboard.press("ArrowDown");
+    const active = t.page.locator(".regression-model-list .er-aktiv");
+    assert.equal(await active.getAttribute("data-model"), "inverseProportional");
+    assert.equal(await active.getAttribute("aria-disabled"), "true");
+    await t.page.keyboard.press("Enter");
+    assert.equal(await option("linear").count(), 1, "lista står");
+    // Esc lukker, og den valgte modellen står.
+    await t.page.keyboard.press("Escape");
+    await option("linear").waitFor({ state: "detached" });
+    t.page.off("request", listen);
+    assert.equal(await result().getAttribute("data-model"), "linear");
+    // Enter velger.
+    await picker().click();
+    await t.page.keyboard.press("ArrowDown");
+    await t.page.keyboard.press("ArrowDown");
+    await t.page.keyboard.press("Enter");
+    await t.until(
+      async () => (await result().getAttribute("data-model")) === "exponential" || undefined,
+      "eksponentiell",
+    );
+    await result().getByRole("button", { name: "a·eᵏˣ", exact: true }).click();
+    await apply().click();
+    await rowWith("f(x) := RegEkspE(data)");
+  });
+
+  it("første rad står under overskriftene, også med mange rader (T37)", async () => {
+    await open();
+    const many = Array.from({ length: 12 }, (_, i) => [String(i), String(2 * i + 1)]);
+    await typePoints(many);
+    await rowWith(`data := {${many.map(([x, y]) => `(${x}, ${y})`).join(", ")}}`);
+    const [head, first] = await panel().evaluate((el) => {
+      const box = (q) => el.querySelector(q).getBoundingClientRect();
+      return [box(".regression-points thead th").bottom, box(".regression-points tbody td").top];
+    });
+    assert.ok(first >= head - 0.5, `rad 1 (${first}) under overskriften (${head})`);
   });
 
   it("et avvist punkt stopper oppgavebyttet, og utkastet står", async () => {
@@ -339,8 +438,10 @@ describe("regresjon i CAS", () => {
       ["2", "2"],
     ]);
     await rowWith("data := {(1, 1), (2, 2)}");
-    await model("proportional").getByRole("radio").check();
-    await panel().getByRole("button", { name: "Bruk modellen", exact: true }).click();
+    await choose("proportional");
+    // To punkter gjennom origo: R² er et tall, for y = kx har én konstant.
+    await t.until(async () => /^1\.000$/.test(await r2()) || undefined, "R²");
+    await apply().click();
     await rowWith("f(x) := RegProp(data)");
     // Et tall skrevet uten Enter sendes før oppgaven byttes.
     await cell("x", 3).click();

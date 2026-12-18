@@ -1,9 +1,9 @@
 //! Regresjonsvisningen i CAS-panelet (docs/regresjon.md): måledata skrevet i en x/y-tabell blir
 //! raden `data := {…}`, modellene regnes ut med forklaringsgrad, modellen eleven peker på tegnes
-//! stiplet uten å bli et objekt, og «Bruk modellen» skriver raden `g(x) := RegLin(data)`.
+//! stiplet uten å bli et objekt, og «Velg denne modellen» skriver raden `g(x) := RegLin(data)`.
 //!
 //! Alt regnes med de samme kommandoene som raden eleven får, i en kopi av konstruksjonen, så
-//! forklaringsgraden og streken i forhåndsvisningen er de samme som etter «Bruk modellen».
+//! forklaringsgraden og streken i forhåndsvisningen er de samme som etter «Velg denne modellen».
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -16,36 +16,38 @@ use crate::errors::geo_error;
 use crate::panels::table::{ManualTable, field, literal};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
-use crate::{CasMode, CasResult, DrawItem, DrawList, ErrorDto, Host, Session, Viewport};
+use crate::{CasMode, CasResult, DrawItem, DrawList, ErrorDto, Host, Session, ValueDto, Viewport};
 
 /// Flest punkter i et datasett.
 const MAX_POINTS: usize = 1000;
 /// Gradene velgeren for polynom tilbyr.
 const DEGREES: std::ops::RangeInclusive<u32> = 2..=7;
 
-/// Modellene, i rekkefølgen visningen viser dem (docs/regresjon.md, Q10).
+/// Modellene, i rekkefølgen i [`MODEL_KINDS`] (den genererte `REGRESSION_MODELS` følger variantene).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ModelKind {
-    Proportional,
     Linear,
-    InverseProportional,
     Polynomial,
-    Power,
     Exponential,
+    Power,
+    Proportional,
+    InverseProportional,
     Logarithmic,
     Logistic,
     Sine,
     Custom,
 }
 
+/// Den faste rekkefølgen i modellvalget (D338): de vanligste først, så de spesielle. Ikke sortert
+/// etter R² (agentens forslag fra utkastet a2-regresjon.html, se docs/regresjon.md).
 pub const MODEL_KINDS: [ModelKind; 10] = [
-    ModelKind::Proportional,
     ModelKind::Linear,
-    ModelKind::InverseProportional,
     ModelKind::Polynomial,
-    ModelKind::Power,
     ModelKind::Exponential,
+    ModelKind::Power,
+    ModelKind::Proportional,
+    ModelKind::InverseProportional,
     ModelKind::Logarithmic,
     ModelKind::Logistic,
     ModelKind::Sine,
@@ -74,9 +76,13 @@ pub struct ModelFit {
     pub command: String,
     /// Modellen er tilpasset dataene, så den kan forhåndsvises og brukes.
     pub fitted: bool,
-    /// Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke er
-    /// definert (alle y-verdiene er like og modellen treffer dem ikke).
+    /// Forklaringsgraden; `None` når modellen ikke er tilpasset, og når den er det, men R² ikke
+    /// sier noe: alle y-verdiene er like, eller det er ikke flere ulike punkter enn konstanter i
+    /// modellen, så den treffer alle punktene uansett (D338, vises som «–»).
     pub r_squared: Option<f64>,
+    /// Funksjonsuttrykket modellen gir, avrundet som svaret i CAS-raden etter «Velg denne
+    /// modellen» (`12.069*1.117^x`); `None` når modellen ikke er tilpasset.
+    pub expression: Option<ValueDto>,
     /// Hvorfor modellen ikke passer dataene. `None` sammen med `fitted: false` betyr at den egne
     /// modellen ikke er skrevet ennå.
     pub error: Option<ErrorDto>,
@@ -141,6 +147,46 @@ fn command(
         }
         _ => Some(format!("{name}({data})")),
     }
+}
+
+/// Hvor mange konstanter modellen tilpasser. Er det ikke flere ulike punkter enn dette, går
+/// modellen gjennom alle punktene uansett, og R² sier ingenting.
+fn constants(kind: ModelKind, options: &ModelOptions, c: &Construction) -> usize {
+    match kind {
+        ModelKind::Proportional | ModelKind::InverseProportional => 1,
+        ModelKind::Linear | ModelKind::Power | ModelKind::Exponential | ModelKind::Logarithmic => 2,
+        ModelKind::Logistic => 3,
+        ModelKind::Sine => 4,
+        ModelKind::Polynomial => {
+            options.degree.clamp(*DEGREES.start(), *DEGREES.end()) as usize + 1
+        }
+        // Alle navn utenom x er konstanter (docs/regresjon.md, «Egen modell»).
+        ModelKind::Custom => c
+            .parse(options.custom.trim())
+            .map_or(0, |e| e.free_symbols().into_iter().filter(|n| n != "x").count()),
+    }
+}
+
+/// Antall ulike punkter i datasettet `o`.
+fn distinct_points(o: &setika_geo::GeoObject) -> usize {
+    let Definition::Expression(Expr::List(items)) = &o.definition else { return 0 };
+    let read = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
+    let mut points: Vec<(f64, f64)> = items
+        .iter()
+        .filter_map(|item| match item {
+            Expr::Tuple(xy) if xy.len() == 2 => Some((read(&xy[0])?, read(&xy[1])?)),
+            _ => None,
+        })
+        .collect();
+    points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    points.dedup();
+    points.len()
+}
+
+/// Funksjonsuttrykket til modellen `f` i forsøket, avrundet slik CAS-raden viser svaret.
+fn expression(c: &Construction, f: ObjectId) -> Option<ValueDto> {
+    let (_, shown) = crate::cas::engine::answer(c.get(f)?, false)?.ok()?;
+    Some(shown)
 }
 
 /// Et ledig navn i `c` og i CAS-radene: `stem`, ellers `stem_2`, `stem_3` …
@@ -299,30 +345,39 @@ impl Session {
         options: &ModelOptions,
     ) -> Result<Vec<ModelFit>, ErrorDto> {
         let data = self.data_name(id)?;
+        let points = dataset(self.construction(), id).map_or(0, distinct_points);
+        let _format = self.format_scope();
         let mut c = self.construction().clone();
         let fits = MODEL_KINDS
             .iter()
             .map(|&kind| {
                 let Some(command) = command(kind, &data, options, self.language) else {
                     let command = String::new();
-                    return ModelFit { kind, command, fitted: false, r_squared: None, error: None };
+                    let (r_squared, expression, error) = (None, None, None);
+                    return ModelFit { kind, command, fitted: false, r_squared, expression, error };
                 };
                 let name = free_name(&c, "regresjon");
                 let fitted = Self::trial(&mut c, &name, &command).and_then(|f| {
                     let defined = c.get(f).is_some_and(|o| o.value.is_defined());
                     if defined {
-                        Ok(c.regression_r_squared(f))
+                        let says = points > constants(kind, options, &c);
+                        Ok((c.regression_r_squared(f).filter(|_| says), expression(&c, f)))
                     } else {
                         Err(msg!("fit.failed").into())
                     }
                 });
                 match fitted {
-                    Ok(r_squared) => {
-                        ModelFit { kind, command, fitted: true, r_squared, error: None }
+                    Ok((r_squared, expression)) => {
+                        ModelFit { kind, command, fitted: true, r_squared, expression, error: None }
                     }
-                    Err(e) => {
-                        ModelFit { kind, command, fitted: false, r_squared: None, error: Some(e) }
-                    }
+                    Err(e) => ModelFit {
+                        kind,
+                        command,
+                        fitted: false,
+                        r_squared: None,
+                        expression: None,
+                        error: Some(e),
+                    },
                 }
             })
             .collect();
@@ -380,7 +435,7 @@ impl Session {
         DrawList { items }
     }
 
-    /// «Bruk modellen»: raden `g(x) := RegLin(data)` nederst, med neste ledige funksjonsnavn.
+    /// «Velg denne modellen»: raden `g(x) := RegLin(data)` nederst, med neste ledige funksjonsnavn.
     pub fn regression_apply(
         &mut self,
         id: u64,
@@ -465,7 +520,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 };
                 a.rows.push([p.x.to_string(), p.y.to_string()]);
             }
-            // Datasettet og regresjonsmodellene på det (fra «Bruk modellen») teller ikke. Det
+            // Datasettet og regresjonsmodellene på det (fra «Velg denne modellen») teller ikke. Det
             // som bygger videre på dem, som en sirkel med radius `f(1)`, er elevens figur.
             let own = |o: &setika_geo::GeoObject| {
                 a.id == Some(o.id.0)

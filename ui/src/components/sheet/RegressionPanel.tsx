@@ -1,7 +1,10 @@
-// Regresjon i CAS-panelet (docs/regresjon.md): en x/y-tabell som skriver raden `data := {…}`,
-// modellene med forklaringsgrad, og «Bruk modellen», som skriver `g(x) := RegLin(data)`. Visningen
-// eier ingen data; alt står i CAS-radene og hentes fra motoren.
+// Regresjon i CAS-panelet (docs/regresjon.md, D338) i tre steg: 1) en x/y-tabell som skriver raden
+// `data := {…}`, 2) modellvalget i fast rekkefølge med R² og grunnen når en modell ikke kan brukes,
+// 3) modellen med uttrykk, formvalg og R², og «Velg denne modellen», som skriver
+// `g(x) := RegLin(data)`. Visningen eier ingen data; alt står i CAS-radene og hentes fra motoren.
 import { createEffect, createSignal, flush, For, onCleanup, onSettled, Show } from "solid-js";
+import Formula from "../common/Formula";
+import ModelPicker, { type ModelRow } from "./ModelPicker";
 import { documentEpoch, leavingDocument, onPendingEdits } from "../../state/documentScope";
 import { fitPoints } from "../../sheet/dataView";
 import { errorText, t, type Key } from "../../i18n";
@@ -67,11 +70,13 @@ const NO_CONSTANT: Partial<Record<RegressionModel, Key>> = {
   inverseProportional: "regression.noConstant",
 };
 
-/** R² med fire desimaler og punktum, som tall ellers i appen (brukerens valg 2026-12-03). */
-const r2Text = (value: number) => value.toFixed(4);
-/** R² ved modellen, eller at den ikke er definert (f.eks. når alle y er like). */
-const r2Label = (value: number | null) =>
-  value !== null ? `R² = ${r2Text(value)}` : t("regression.r2Undefined");
+/**
+ * R² med tre desimaler og punktum, som tall ellers i appen (D331). «–» når den ikke sier noe:
+ * motoren gir `null` når alle y er like, eller når modellen treffer alle punktene uansett (D338).
+ */
+const r2Text = (value: number | null) => (value === null ? "–" : value.toFixed(3));
+/** Modellen som er valgt når visningen åpnes: den første i den faste rekkefølgen, ikke etter R². */
+const FIRST: RegressionModel = REGRESSION_MODELS[0];
 
 /**
  * Tallet slik motoren leser et felt: punktum er desimaltegn, og minustegnet kan være det
@@ -133,7 +138,7 @@ export default function RegressionPanel() {
   const [rows, setRows] = createSignal<Point[]>([["", ""]]);
   const [problem, setProblem] = createWording();
   const [answered, setAnswered] = createSignal<Answered>();
-  const [chosen, setChosen] = createSignal<RegressionModel>();
+  const [chosen, setChosen] = createSignal<RegressionModel>(FIRST);
   const [pointed, setPointed] = createSignal<RegressionModel>();
   /** Radene slik de sist stod i dokumentet, så egne halvferdige rader ikke overskrives. */
   let synced: Point[] = [];
@@ -176,16 +181,13 @@ export default function RegressionPanel() {
     answered()?.key === keyOf(dataset(), modelOptions(), revision()) ? latest(kind) : undefined;
   const usable = (kind: RegressionModel) => latest(kind)?.fitted === true;
   /** Den valgte modellen er tilpasset dataene og valgene slik de er nå. */
-  const chosenFits = () => {
-    const model = chosen();
-    return model !== undefined && current(model)?.fitted === true;
-  };
+  const chosenFits = () => current(chosen())?.fitted === true;
 
   // Modellen eleven peker på, ellers den som er valgt, tegnes stiplet.
   createEffect(
     () => {
       const model = chosen();
-      return pointed() ?? (model && usable(model) ? model : undefined);
+      return pointed() ?? (usable(model) ? model : undefined);
     },
     (model) => void setShownModel(model),
   );
@@ -422,7 +424,7 @@ export default function RegressionPanel() {
         synced = [];
         setRows([["", ""]]);
         setProblem();
-        setChosen(undefined);
+        setChosen(FIRST);
         setSelectedPoint(undefined);
         setDataset(id);
         if (id === null) return true;
@@ -439,7 +441,7 @@ export default function RegressionPanel() {
   function apply() {
     const kind = chosen();
     const options = modelOptions();
-    if (!kind || !current(kind)?.fitted || locked()) return;
+    if (!current(kind)?.fitted || locked()) return;
     void holding(async () => {
       try {
         await commit();
@@ -460,72 +462,128 @@ export default function RegressionPanel() {
   }
 
   const options = () => modelOptions();
-  // Andre valg gjør svaret ugyldig i samme øyeblikk; `flush()` slår av «Bruk modellen» før
+  // Andre valg gjør svaret ugyldig i samme øyeblikk; `flush()` slår av «Velg denne modellen» før
   // hendelsen er ferdig (Solid 2 oppdaterer ellers siden først ved neste flush).
   const setOption = (patch: Partial<ReturnType<typeof modelOptions>>) => {
     setModelOptions({ ...options(), ...patch });
     flush();
   };
 
+  /** Grunnen til at modellen ikke kan brukes. Egen modell kan alltid velges, så eleven kan rette. */
+  const reason = (kind: RegressionModel) => {
+    const error = latest(kind)?.error;
+    return error && kind !== "custom" ? errorText(error) : undefined;
+  };
+  /** R² slik den vises; tomt mens svaret for dataene og valgene slik de er nå, ventes. */
+  const r2 = (kind: RegressionModel) => {
+    const fit = current(kind);
+    return fit?.fitted ? r2Text(fit.rSquared) : "";
+  };
+  const pickerRows = (): ModelRow[] =>
+    REGRESSION_MODELS.map((kind) => {
+      const mark = NO_CONSTANT[kind];
+      return {
+        kind,
+        formula: formula(kind, options().natural, options().degree),
+        mark: mark && t(mark),
+        r2: r2(kind),
+        reason: reason(kind),
+      };
+    });
+  /** Uttrykket den valgte modellen gir, som i CAS-raden etter «Velg denne modellen». */
+  const expression = () => {
+    const fit = latest(chosen());
+    return fit?.fitted ? fit.expression : null;
+  };
+  const step = (n: number, title: Key) => (
+    <h3 class="regression-step-title">
+      <span class="step-nr" aria-hidden="true">
+        {n}
+      </span>
+      {t(title)}
+    </h3>
+  );
+  const segment = <T,>(label: Key, items: [T, string][], value: T, set: (v: T) => void) => (
+    <div class="regression-option">
+      <span class="regression-option-label">{t(label)}</span>
+      <div class="segment" role="group" aria-label={t(label)}>
+        <For each={items}>
+          {([v, text]) => (
+            <button type="button" aria-pressed={ariaBool(value === v)} onClick={() => set(v)}>
+              {text}
+            </button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+
   return (
     <div class="panel-body table-panel regression-panel">
-      <div class="regression-head">
-        <Show when={lists().length > 0}>
-          <label class="table-list">
-            {t("regression.data")}
-            <select
-              value={dataset() ?? ""}
-              disabled={locked()}
-              onChange={(e) => {
-                const select = e.currentTarget;
-                void choose(select.value ? Number(select.value) : null)
-                  .then((done) => {
-                    if (!done) select.value = String(dataset() ?? "");
-                  })
-                  .catch(fail);
-              }}
-            >
-              <Show when={dataset() === null}>
-                <option value="" selected>
-                  {t("table.newList")}
-                </option>
-              </Show>
-              <For each={lists()}>
-                {(l) => (
-                  <option value={l.id} selected={dataset() === l.id}>
-                    {l.name}
-                  </option>
-                )}
-              </For>
-            </select>
-          </label>
-        </Show>
-        <Show when={dataset() !== null}>
+      <section class="regression-step">
+        <div class="regression-step-head">
+          {step(1, "regression.stepData")}
+          <div class="regression-head">
+            <Show when={lists().length > 0}>
+              <span class="velg">
+                <select
+                  class="felt tekst"
+                  aria-label={t("regression.data")}
+                  value={dataset() ?? ""}
+                  disabled={locked()}
+                  onChange={(e) => {
+                    const select = e.currentTarget;
+                    void choose(select.value ? Number(select.value) : null)
+                      .then((done) => {
+                        if (!done) select.value = String(dataset() ?? "");
+                      })
+                      .catch(fail);
+                  }}
+                >
+                  <Show when={dataset() === null}>
+                    <option value="" selected>
+                      {t("table.newList")}
+                    </option>
+                  </Show>
+                  <For each={lists()}>
+                    {(l) => (
+                      <option value={l.id} selected={dataset() === l.id}>
+                        {l.name}
+                      </option>
+                    )}
+                  </For>
+                </select>
+                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </Show>
+            <Show when={dataset() !== null}>
+              <button
+                type="button"
+                class="tekstknapp kant"
+                disabled={locked()}
+                onClick={() => void choose(null).catch(fail)}
+              >
+                {t("regression.new")}
+              </button>
+            </Show>
+          </div>
+        </div>
+        <Show when={problem()}>
+          <p class="error" role="alert">
+            {problem()}
+          </p>
           <button
             type="button"
             class="tekstknapp kant"
             disabled={locked()}
-            onClick={() => void choose(null).catch(fail)}
+            onClick={() => void discardDraft().catch(fail)}
           >
-            {t("regression.new")}
+            {t("regression.discard")}
           </button>
         </Show>
-      </div>
-      <Show when={problem()}>
-        <p class="error" role="alert">
-          {problem()}
-        </p>
-        <button
-          type="button"
-          class="tekstknapp kant"
-          disabled={locked()}
-          onClick={() => void discardDraft().catch(fail)}
-        >
-          {t("regression.discard")}
-        </button>
-      </Show>
-      <div class="table-scroll regression-table">
-        <table class="value-table points" aria-label={t("regression.points")}>
+        <table class="regression-points" aria-label={t("regression.points")}>
           <thead>
             <tr>
               <th scope="col">x</th>
@@ -583,125 +641,109 @@ export default function RegressionPanel() {
             </For>
           </tbody>
         </table>
-      </div>
+        <p class="hint">{t("regression.pasteHint")}</p>
+      </section>
       <Show when={dataset() !== null}>
-        <fieldset class="regression-models">
-          <legend>{t("regression.models")}</legend>
-          <For each={REGRESSION_MODELS}>
-            {(kind) => {
-              const fit = () => latest(kind);
-              const now = () => current(kind);
-              const mark = NO_CONSTANT[kind];
-              return (
-                <div
-                  class={[
-                    "regression-model",
-                    { unavailable: !!fit()?.error, chosen: chosen() === kind },
-                  ]}
-                  data-model={kind}
-                  onPointerEnter={() => usable(kind) && setPointed(kind)}
-                  onPointerLeave={() => setPointed(undefined)}
+        <section class="regression-step">
+          {step(2, "regression.stepModel")}
+          <ModelPicker
+            rows={pickerRows()}
+            chosen={chosen()}
+            disabled={locked()}
+            onChoose={setChosen}
+            onPreview={(kind) => setPointed(kind)}
+          />
+        </section>
+        <section class="regression-step regression-result" data-model={chosen()}>
+          {step(3, "regression.stepResult")}
+          <div class="regression-expression" data-text={expression()?.text}>
+            <Show
+              when={expression()}
+              fallback={
+                <span class="mat">{formula(chosen(), options().natural, options().degree)}</span>
+              }
+            >
+              {(e) => <Formula latex={`y = ${e().latex}`} text={`y = ${e().text}`} />}
+            </Show>
+          </div>
+          <Show when={chosen() === "exponential"}>
+            {segment(
+              "regression.form",
+              [
+                [false, EXPONENTIAL.base],
+                [true, EXPONENTIAL.natural],
+              ],
+              options().natural,
+              (natural) => setOption({ natural }),
+            )}
+          </Show>
+          <Show when={chosen() === "exponential" || chosen() === "power"}>
+            {segment(
+              "regression.fit",
+              [
+                [false, t("regression.logFit")],
+                [true, t("regression.direct")],
+              ],
+              options().direct,
+              (direct) => setOption({ direct }),
+            )}
+          </Show>
+          <Show when={chosen() === "polynomial"}>
+            <div class="regression-option">
+              <span class="regression-option-label">{t("regression.degree")}</span>
+              <span class="velg">
+                <select
+                  class="felt tekst"
+                  aria-label={t("regression.degree")}
+                  value={options().degree}
+                  onChange={(e) => setOption({ degree: Number(e.currentTarget.value) })}
                 >
-                  <label class="model-choice">
-                    <input
-                      type="radio"
-                      name="regression-model"
-                      value={kind}
-                      checked={chosen() === kind}
-                      disabled={!usable(kind)}
-                      onChange={() => setChosen(kind)}
-                    />
-                    <span class="model-name">{t(`regression.model.${kind}`)}</span>
-                    <span class="mat">{formula(kind, options().natural, options().degree)}</span>
-                    <Show when={mark}>{(key) => <span class="model-mark">{t(key())}</span>}</Show>
-                    {/* Bare for svaret på dataene og valgene slik de er nå; mens et nytt ventes, står plassen tom. */}
-                    <Show when={fit()?.fitted && fit()}>
-                      {(fitted) => (
-                        <span class={["model-r2", { stale: !now() }]}>
-                          {r2Label(fitted().rSquared)}
-                        </span>
-                      )}
-                    </Show>
-                  </label>
-                  <Show when={kind === "polynomial"}>
-                    <label class="model-option">
-                      {t("regression.degree")}
-                      <select
-                        value={options().degree}
-                        onChange={(e) => setOption({ degree: Number(e.currentTarget.value) })}
-                      >
-                        <For each={DEGREES}>{(d) => <option value={d}>{d}</option>}</For>
-                      </select>
-                    </label>
-                  </Show>
-                  <Show when={kind === "exponential" || kind === "power"}>
-                    <div class="model-option">
-                      <For each={[false, true]}>
-                        {(direct) => (
-                          <button
-                            type="button"
-                            class="tekstknapp kant mat"
-                            aria-pressed={ariaBool(options().direct === direct)}
-                            onClick={() => setOption({ direct })}
-                          >
-                            {t(direct ? "regression.direct" : "regression.logFit")}
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </Show>
-                  <Show when={kind === "exponential"}>
-                    <div class="model-option" role="group" aria-label={t("regression.form")}>
-                      <button
-                        type="button"
-                        class="tekstknapp kant mat"
-                        aria-pressed={ariaBool(!options().natural)}
-                        onClick={() => setOption({ natural: false })}
-                      >
-                        {EXPONENTIAL.base}
-                      </button>
-                      <button
-                        type="button"
-                        class="tekstknapp kant mat"
-                        aria-pressed={ariaBool(options().natural)}
-                        onClick={() => setOption({ natural: true })}
-                      >
-                        {EXPONENTIAL.natural}
-                      </button>
-                    </div>
-                  </Show>
-                  <Show when={kind === "custom"}>
-                    <input
-                      type="text"
-                      class="field model-custom"
-                      aria-label={t("regression.model.custom")}
-                      placeholder={t("regression.customExample")}
-                      value={options().custom}
-                      readonly={locked()}
-                      onChange={(e) => setOption({ custom: e.currentTarget.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") setOption({ custom: e.currentTarget.value });
-                      }}
-                    />
-                  </Show>
-                  <Show when={fit()?.error}>
-                    {(error) => <p class="hint model-why">{errorText(error())}</p>}
-                  </Show>
-                </div>
-              );
-            }}
-          </For>
-        </fieldset>
-        <div class="regression-actions">
-          <button
-            type="button"
-            class="tekstknapp primar"
-            disabled={!chosenFits() || locked()}
-            onClick={apply}
-          >
-            {t("regression.apply")}
-          </button>
-        </div>
+                  <For each={DEGREES}>
+                    {(d) => (
+                      <option value={d} selected={options().degree === d}>
+                        {d}
+                      </option>
+                    )}
+                  </For>
+                </select>
+                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </span>
+            </div>
+          </Show>
+          <Show when={chosen() === "custom"}>
+            <input
+              type="text"
+              class="felt model-custom"
+              aria-label={t("regression.model.custom")}
+              placeholder={t("regression.customExample")}
+              value={options().custom}
+              readonly={locked()}
+              onChange={(e) => setOption({ custom: e.currentTarget.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") setOption({ custom: e.currentTarget.value });
+              }}
+            />
+          </Show>
+          <div class="regression-option">
+            <span class="regression-option-label">R²</span>
+            <span class="model-r2">{r2(chosen())}</span>
+          </div>
+          <Show when={latest(chosen())?.error}>
+            {(error) => <p class="hint model-why">{errorText(error())}</p>}
+          </Show>
+          <div class="regression-actions">
+            <button
+              type="button"
+              class="tekstknapp primar"
+              disabled={!chosenFits() || locked()}
+              onClick={apply}
+            >
+              {t("regression.apply")}
+            </button>
+          </div>
+        </section>
       </Show>
     </div>
   );

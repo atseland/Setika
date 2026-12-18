@@ -10,6 +10,8 @@
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
+//   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
+//                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
 //   UI_REVIEW_SET=python         Python-baren (D343): «Gjør til deloppgave», faner og «+», bokstavlista
 //                                fra fanen, ⋯-menyen med «Slett programmet», «Angre» og ▶/■
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
@@ -342,6 +344,65 @@ plt.show()
 }
 
 /** Python-programmene som deloppgaver (D343): bildene sporet sammenligner med utkastene a8-python-*. */
+async function regressionSet() {
+  await step("70-tre-steg", async () => {
+    await b.execute(() =>
+      [...document.querySelectorAll(".verktoyhode button")]
+        .find((el) => (el.getAttribute("aria-label") ?? el.textContent.trim()) === "Regresjon")
+        ?.click(),
+    );
+    await clickX('//input[@aria-label="x i rad 1"]');
+    for (const [x, y] of [
+      ["0", "12.1"],
+      ["1", "13.4"],
+      ["2", "15.2"],
+      ["3", "16.6"],
+      ["4", "18.9"],
+      ["5", "21"],
+      ["6", "23.4"],
+    ]) {
+      await b.keys(x);
+      await b.keys("Tab");
+      await b.keys(y);
+      await b.keys("Enter");
+      await b.pause(150);
+    }
+    await until("R²", () =>
+      b.execute(() =>
+        /\d/.test(document.querySelector(".regression-result .model-r2")?.textContent ?? ""),
+      ),
+    );
+    await settle();
+    await shot("70-tre-steg");
+  });
+  await step("71-modellvalg-apent", async () => {
+    await clickX('//button[contains(@class,"model-picker")]');
+    await until("lista", () => b.execute(() => !!document.querySelector(".regression-model-list")));
+    await press("ArrowDown");
+    await press("ArrowDown");
+    await b.pause(600);
+    await shot("71-modellvalg-apent");
+  });
+  await step("72-steg3-eksponentiell", async () => {
+    await press("Enter");
+    await until("eksponentiell", () =>
+      b.execute(
+        () => document.querySelector(".regression-result")?.dataset.model === "exponential",
+      ),
+    );
+    await settle();
+    await shot("72-steg3-eksponentiell");
+  });
+  await step("73-etter-velg", async () => {
+    await clickX('//button[normalize-space()="Velg denne modellen"]');
+    await b.pause(500);
+    await shot("73-etter-velg");
+    await clickX('//button[@aria-label="Tilbake til CAS"]');
+    await settle();
+    await shot("74-cas-rad");
+  });
+}
+
 async function pythonSet(names) {
   const python = names.find((n) => /Python/.test(n));
   await (await tab(python)).click();
@@ -742,6 +803,8 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "besvarelse") {
     await answerSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "regresjon") {
+    await regressionSet();
   } else if (process.env.UI_REVIEW_SET === "python") {
     await pythonSet(names);
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
