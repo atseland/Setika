@@ -217,6 +217,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D332 | 2026-12-17 | M3: Lettlest-figurer i Python har bare forklaringsboksen, ingen navn ved enden av kurvene. | docs/design/system/grafikk.md:44; docs/design/AVVIK.md:132 | Koden er ikke sjekket, se T32 i `gjenstar.md` |
+| D336 | 2026-12-18 | A7c (O2): webappen laster ned Pyodide og pakkene i bakgrunnen når den er åpnet, ikke først når eleven bruker Python. Filene lagres i ett år i nettleseren (A7d), så nedlastingen skjer én gang per Pyodide-versjon. Agentens forslag: bare filene hentes (Python startes ikke), med en kort forsinkelse etter oppstart; skrivebordsappen har filene innebygd og endres ikke. | samtalen 2026-12-18 | Bygger på D157 |
 | D157 | 2026-12-17 | T27: Python-bibliotek kan ikke lastes først når eleven trykker «Kjør», unntatt SciPy; hvordan de lastes skal diskuteres før bygging. | docs/gjenstar.md:55 | IKKE BYGGET (åpen) |
 | D158 | 2026-12-17 | T28: kode skrevet uten deloppgave flyttes til deloppgaven eleven velger, med advarsel først hvis eleven alt har Python-innhold i deloppgaver. | docs/gjenstar.md:56 | IKKE BYGGET. Om koden uten deloppgave skal holdes adskilt, skal diskuteres. |
 | D159 | 2026-12-15 | B22 A5: Python kan være en deloppgave; hver deloppgave lagrer egen kode og utskrift fra siste kjøring. | docs/besvarelse.md:393,396 |  |
