@@ -1361,7 +1361,7 @@ export interface ChartView {
 }
 
 /** Hvorfor en diagramtype ikke passer til de markerte dataene; teksten står i `sheet.unfit.*`. */
-export type ChartUnfit = "area" | "oneSeries" | "twoSeries" | "intervals" | "notNegative" | "numbers";
+export type ChartUnfit = "area" | "oneSeries" | "twoSeries" | "intervals" | "notNegative" | "zero" | "numbers";
 
 /**
  * Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at

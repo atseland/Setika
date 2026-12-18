@@ -1443,6 +1443,7 @@
   "sheet.unfit.twoSeries": "needs two number columns",
   "sheet.unfit.intervals": "needs intervals like [0, 5>",
   "sheet.unfit.notNegative": "needs numbers that are not negative",
+  "sheet.unfit.zero": "needs a number that is not 0",
   "sheet.unfit.numbers": "needs numbers",
   "sheet.galleryInsert": "Chart of the selected data. Click to insert.",
   "sheet.galleryChange": "Click to change the type of the selected chart.",

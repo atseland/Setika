@@ -1443,6 +1443,7 @@
   "sheet.unfit.twoSeries": "trenger to tallkolonner",
   "sheet.unfit.intervals": "trenger intervaller som [0, 5>",
   "sheet.unfit.notNegative": "trenger tall som ikke er negative",
+  "sheet.unfit.zero": "trenger minst ett tall som ikke er 0",
   "sheet.unfit.numbers": "trenger tall",
   "sheet.galleryInsert": "Diagram med de markerte dataene. Klikk for å sette inn.",
   "sheet.galleryChange": "Klikk for å bytte type på det markerte diagrammet.",

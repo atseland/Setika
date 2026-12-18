@@ -33,7 +33,8 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   (f.eks. `a·x² + b·ln(x) + c`), og konstantene løses direkte med minste kvadrater. Ingen glidere og
   ingen iterativ tilpasning av egne modeller.
 - **Q13** R² regnes likt for alle modeller (sentrert: 1 − SSE/Σ(y − ȳ)²), så modellene kan
-  sammenlignes. Den kan bli lav eller negativ og vises som tall. Modeller uten konstantledd merkes
+  sammenlignes. Den kan bli lav; negativ R² vises som «–» (stedfortrederens retting av D338
+  2026-12-18, erstatter «vises som tall»). Modeller uten konstantledd merkes
   (y = kx «gjennom origo»).
 - **Q14** Brukerens valg 2026-12-12. Logaritmisk tilpasning er standard. Direkte minste kvadrater er et valg for potens og begge eksponentialformene. Metoden følger CAS-raden, for eksempel `RegPot(data; "L2")`.
 
@@ -101,10 +102,11 @@ Beslutningen D338 erstatter listen med alle modellene under hverandre. Visningen
   a2-regresjon.html, agentens forslag). Modellen som er aktiv i lista, vises med en gang i
   grafikkfeltet; Esc viser den valgte igjen. Grå modeller kan nås med tastene, men ikke velges.
   Lineær er valgt når visningen åpnes (først i rekkefølgen, agentens forslag).
-- **R² som «–»** (agentens forslag i D338): motoren gir ingen R² når alle y er like, eller når
+- **R² som «–»** (agentens forslag i D338; negativ R² stedfortrederens valg 2026-12-18): motoren
+  gir ingen R² når R² er negativ, når alle y er like (0/0), eller når
   modellen har minst like mange konstanter som det er ulike punkter (`constants` og
   `distinct_points` i `panels/regression.rs`), for da går modellen gjennom alle punktene uansett.
-  Negativ R² vises som tall (Q13). R² vises med tre desimaler (D331).
+  Modellen kan fortsatt velges. R² vises med tre desimaler (D331).
 - **Uttrykket i steg 3** er svaret fra samme forsøk som R², avrundet som CAS-raden
   (`ModelFit.expression`), så det er det samme eleven får etter «Velg denne modellen».
 - **Formvalgene** bruker designsystemets Segment (Form, Tilpasning) og nedtrekksliste (Grad).

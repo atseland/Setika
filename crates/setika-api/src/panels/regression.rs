@@ -167,9 +167,10 @@ fn constants(kind: ModelKind, options: &ModelOptions, c: &Construction) -> usize
     }
 }
 
-/// Antall ulike punkter i datasettet `o`.
-fn distinct_points(o: &setika_geo::GeoObject) -> usize {
-    let Definition::Expression(Expr::List(items)) = &o.definition else { return 0 };
+/// Antall ulike punkter i datasettet `o`, og om y-verdiene varierer. Uten variasjon i y er R² ikke
+/// definert (0/0), selv om en vannrett linje treffer alle punktene.
+fn distinct_points(o: &setika_geo::GeoObject) -> (usize, bool) {
+    let Definition::Expression(Expr::List(items)) = &o.definition else { return (0, false) };
     let read = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
     let mut points: Vec<(f64, f64)> = items
         .iter()
@@ -178,9 +179,10 @@ fn distinct_points(o: &setika_geo::GeoObject) -> usize {
             _ => None,
         })
         .collect();
+    let varies = points.windows(2).any(|w| w[0].1.total_cmp(&w[1].1).is_ne());
     points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     points.dedup();
-    points.len()
+    (points.len(), varies)
 }
 
 /// Funksjonsuttrykket til modellen `f` i forsøket, avrundet slik CAS-raden viser svaret.
@@ -345,7 +347,7 @@ impl Session {
         options: &ModelOptions,
     ) -> Result<Vec<ModelFit>, ErrorDto> {
         let data = self.data_name(id)?;
-        let points = dataset(self.construction(), id).map_or(0, distinct_points);
+        let (points, varies) = dataset(self.construction(), id).map_or((0, false), distinct_points);
         let _format = self.format_scope();
         let mut c = self.construction().clone();
         let fits = MODEL_KINDS
@@ -360,8 +362,11 @@ impl Session {
                 let fitted = Self::trial(&mut c, &name, &command).and_then(|f| {
                     let defined = c.get(f).is_some_and(|o| o.value.is_defined());
                     if defined {
-                        let says = points > constants(kind, options, &c);
-                        Ok((c.regression_r_squared(f).filter(|_| says), expression(&c, f)))
+                        let says = varies && points > constants(kind, options, &c);
+                        // Negativ R² (modellen passer dårligere enn gjennomsnittet, f.eks. y = kx)
+                        // sier heller ingenting og vises som «–».
+                        let r2 = c.regression_r_squared(f).filter(|r| says && *r >= 0.);
+                        Ok((r2, expression(&c, f)))
                     } else {
                         Err(msg!("fit.failed").into())
                     }

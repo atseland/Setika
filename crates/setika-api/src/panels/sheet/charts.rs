@@ -8,6 +8,13 @@ pub(crate) fn views(c: &Construction) -> Vec<ChartView> {
 }
 
 pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
+    let (out, sources, _) = build(s, c);
+    (out, sources)
+}
+
+/// Diagrammet, cellene det bygger på, og grunnen når typen ikke kan vise dataene (da er
+/// `values` tom). Grunnen er den første raden som feiler, så eleven får vite hva som må rettes.
+fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnfit>) {
     let mut sources = Vec::new();
     let mut out = ChartView {
         row: c.anchor.row(),
@@ -28,7 +35,7 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
     };
     let range = CellRange::new(c.first, c.last);
     if range.width() < 2 || range.width() > 13 || range.height() > 501 {
-        return (out, sources);
+        return (out, sources, Some(ChartUnfit::Area));
     }
     let hist = c.kind == "histogram";
     let mut rows = range.cells().collect::<Vec<_>>();
@@ -41,19 +48,29 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
             rows[1..w].iter().map(|r| setika_geo::spreadsheet::column_name(r.col())).collect();
     }
     let mut last = None;
+    let mut unfit = None;
     for row in rows.chunks(w) {
         if row[1..].iter().any(|r| matches!(s.value(*r), CellValue::Empty))
             || hist && matches!(s.value(row[0]), CellValue::Empty)
         {
             continue;
         }
+        // Tallene først, så intervallene: grunnen sier det første eleven må rette.
+        let Some(numbers) = row[1..]
+            .iter()
+            .map(|r| s.value(*r).number().filter(|v| v.is_finite()))
+            .collect::<Option<Vec<_>>>()
+        else {
+            unfit = Some(ChartUnfit::Numbers);
+            break;
+        };
         let width = if hist {
             let CellValue::Interval(_, a, b) = s.value(row[0]) else {
-                out.values.clear();
+                unfit = Some(ChartUnfit::Intervals);
                 break;
             };
             if last.is_some_and(|end: f64| end.total_cmp(a).is_ne()) {
-                out.values.clear();
+                unfit = Some(ChartUnfit::Intervals);
                 break;
             }
             last = Some(*b);
@@ -61,19 +78,11 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
         } else {
             1.
         };
-        let Some(values) = row[1..]
-            .iter()
-            .map(|r| {
-                s.value(*r)
-                    .number()
-                    .map(|v| v / width)
-                    .filter(|v| v.is_finite() && (!hist && c.kind != "pie" || *v >= 0.))
-            })
-            .collect::<Option<Vec<_>>>()
-        else {
-            out.values.clear();
+        let values: Vec<f64> = numbers.iter().map(|v| v / width).collect();
+        if (hist || c.kind == "pie") && values.iter().any(|v| *v < 0.) {
+            unfit = Some(ChartUnfit::NotNegative);
             break;
-        };
+        }
         sources.push(row[0]);
         if c.show_values && c.kind != "pie" {
             // Frekvensen og verdiene skrives som cellen viser dem; tettheten er regnet ut her.
@@ -87,8 +96,17 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
         out.widths.push(width);
         out.values.push(values);
     }
-    if c.kind == "pie" && out.values.iter().all(|v| v[0] == 0.) {
+    if unfit.is_none() && out.values.is_empty() {
+        unfit = Some(ChartUnfit::Numbers);
+    }
+    if unfit.is_none() && c.kind == "pie" && out.values.iter().all(|v| v[0] == 0.) {
+        unfit = Some(ChartUnfit::Zero);
+    }
+    if unfit.is_some() {
         out.values.clear();
+        out.labels.clear();
+        out.widths.clear();
+        sources.clear();
     }
     if out.values.is_empty() {
         out.value_labels.clear();
@@ -101,7 +119,7 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
             out.value_note = c.value_note.clone();
         }
     }
-    (out, sources)
+    (out, sources, unfit)
 }
 
 /// Overskrifter: den andre cellen i første rad er tekst.
@@ -109,9 +127,23 @@ fn has_header(s: &Sheet, cells: &[CellRef]) -> bool {
     matches!(s.value(cells[1]), CellValue::Text(_))
 }
 
-/// Grensene for tekstene i et diagram, ved innsetting og ved lesing av fil.
+/// Histogrammets y-akse på hvert språk (D330, som `sheet.density` i UI-et). Søylene viser alltid
+/// frekvenstetthet, så aksen har fast navn.
+const DENSITY: [&str; 3] = ["Frekvenstetthet", "Frekvenstettleik", "Frequency density"];
+
+fn density_axis(language: setika_doc::Language) -> &'static str {
+    match language {
+        setika_doc::Language::Nb => DENSITY[0],
+        setika_doc::Language::Nn => DENSITY[1],
+        setika_doc::Language::En => DENSITY[2],
+    }
+}
+
+/// Grensene for tekstene i et diagram, ved innsetting og ved lesing av fil. Et histogram med et
+/// annet navn på y-aksen godtas ikke (D330).
 pub(super) fn texts_fit(c: &SheetChart) -> bool {
     [&c.title, &c.x, &c.y, &c.value_note].iter().all(|v| v.len() <= 256)
+        && (c.kind != "histogram" || DENSITY.contains(&c.y.as_str()))
 }
 
 /// Største område et diagram kan lages av.
@@ -147,17 +179,10 @@ pub(super) fn fit(s: &Sheet, kind: &str, range: CellRange) -> Result<ChartView, 
         "grouped" | "stacked" if series < 2 => return Err(ChartUnfit::TwoSeries),
         _ => {}
     }
-    let shown = view(s, &bare(kind, range)).0;
-    if !shown.values.is_empty() {
-        return Ok(shown);
+    match build(s, &bare(kind, range)) {
+        (shown, _, None) => Ok(shown),
+        (_, _, Some(unfit)) => Err(unfit),
     }
-    // Søylene viser alle tall; feiler de også, mangler tallene.
-    let numbers = !view(s, &bare("line", range)).0.values.is_empty();
-    Err(match kind {
-        "histogram" if numbers => ChartUnfit::Intervals,
-        "pie" if numbers => ChartUnfit::NotNegative,
-        _ => ChartUnfit::Numbers,
-    })
 }
 
 impl Session {
@@ -224,6 +249,9 @@ impl Session {
         set(&mut chart.value_note, a.value_note);
         chart.show_values = a.show_values.unwrap_or(chart.show_values);
         chart.frequency = a.frequency.unwrap_or(chart.frequency);
+        if chart.kind == "histogram" {
+            chart.y = density_axis(self.language).into();
+        }
         let range = CellRange::new(chart.first, chart.last);
         if !SHEET_CHART_TYPES.contains(&chart.kind.as_str())
             || !texts_fit(&chart)

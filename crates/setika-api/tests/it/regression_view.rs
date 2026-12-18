@@ -173,12 +173,12 @@ fn r_squared_is_none_when_it_says_nothing() {
     assert_eq!(r2(&s, three, K::Custom, &custom), None);
     let custom = ModelOptions { custom: "a x + b".into(), ..options() };
     assert!(r2(&s, three, K::Custom, &custom).is_some());
-    // Negativ R² er et tall (Q13), ikke «–».
+    // Negativ R² sier ingenting og vises som «–» (stedfortrederen 2026-12-18, erstatter Q13).
     let falling = s
         .regression_data_set(None, &rows(&[("1", "10"), ("2", "9"), ("3", "8"), ("4", "7")]))
         .unwrap()
         .unwrap();
-    assert!(r2(&s, falling, K::Proportional, &options()).is_some_and(|r| r < 0.0));
+    assert_eq!(r2(&s, falling, K::Proportional, &options()), None);
 }
 
 /// «Velg denne modellen» gir funksjonen modellvalget viste, med samme uttrykk, også med formvalg.
@@ -291,8 +291,12 @@ fn constant_values_fit_with_undefined_r_squared() {
     let proportional = get(ModelKind::Proportional);
     assert!(proportional.fitted && proportional.error.is_none(), "{proportional:?}");
     assert_eq!(proportional.r_squared, None);
-    // En vannrett linje treffer dem.
-    assert_eq!(get(ModelKind::Linear).r_squared, Some(1.0));
+    // En vannrett linje treffer dem, men uten variasjon i y sier R² ingenting (0/0): «–», og
+    // modellen kan fortsatt velges.
+    let linear = get(ModelKind::Linear);
+    assert!(linear.fitted && linear.error.is_none(), "{linear:?}");
+    assert_eq!(linear.r_squared, None);
+    assert!(models.iter().all(|m| m.r_squared.is_none()), "{models:?}");
     let overlay = s.regression_overlay(id, Some((ModelKind::Proportional, &options())), None, &VP);
     assert!(overlay.items.iter().any(|i| matches!(i, DrawItem::Polyline { .. })));
     let row = ok(s.regression_apply(id, ModelKind::Proportional, &options()));
@@ -411,4 +415,20 @@ fn the_data_reply_says_whether_the_task_has_other_figures() {
     crate::common::put(&mut h.session, "Sirkel((0, 0), 1)");
     let shared = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "5"]]));
     assert_eq!(shared["shared"], true, "{shared}");
+}
+
+/// Negativ R² (y = kx gjennom data langt fra origo) sier ingenting og vises som «–», men modellen
+/// kan fortsatt velges.
+#[test]
+fn negative_r_squared_is_none() {
+    let mut s = Session::new();
+    let points = rows(&[("1", "10"), ("2", "11"), ("3", "12")]);
+    let id = s.regression_data_set(None, &points).unwrap().unwrap();
+    let models = s.regression_models(id, &options()).unwrap();
+    let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
+    let proportional = get(ModelKind::Proportional);
+    assert!(proportional.fitted && proportional.error.is_none(), "{proportional:?}");
+    assert_eq!(proportional.r_squared, None);
+    assert!(get(ModelKind::Linear).r_squared.is_some_and(|r| (r - 1.).abs() < 1e-9));
+    assert!(models.iter().all(|m| m.r_squared.is_none_or(|r| r >= 0.)), "{models:?}");
 }

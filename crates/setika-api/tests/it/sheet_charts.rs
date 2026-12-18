@@ -135,6 +135,8 @@ fn the_gallery_says_which_kinds_fit_and_why() {
     h.session.sheet_paste("H1", "a\t-1\nb\t3").unwrap();
     h.session.sheet_paste("K1", "a\tx\nb\ty").unwrap();
     h.session.sheet_paste("N1", "[0, 5>\t2\n[7, 10>\t6").unwrap();
+    h.session.sheet_paste("Q1", "[0, 5>\t3\n[5, 10>\t-1").unwrap();
+    h.session.sheet_paste("T1", "a\t0\nb\t0").unwrap();
     let kinds = ["column", "line", "pie", "grouped", "stacked", "histogram"];
     let ok = Value::Null;
     for (range, expected) in [
@@ -148,6 +150,10 @@ fn the_gallery_says_which_kinds_fit_and_why() {
         ("N1:O2", ["ok", "ok", "ok", "twoSeries", "twoSeries", "intervals"]),
         // Et negativt tall.
         ("H1:I2", ["ok", "ok", "notNegative", "twoSeries", "twoSeries", "intervals"]),
+        // Gode intervaller, men en negativ frekvens: grunnen er tallet, ikke intervallene.
+        ("Q1:R2", ["ok", "ok", "notNegative", "twoSeries", "twoSeries", "notNegative"]),
+        // Bare nuller: sektordiagrammet har ingenting å dele.
+        ("T1:U2", ["ok", "ok", "zero", "twoSeries", "twoSeries", "intervals"]),
         // Tekst der tallene skulle stå.
         ("K1:L2", ["numbers", "numbers", "numbers", "twoSeries", "twoSeries", "numbers"]),
         // Én kolonne, og noe som ikke er et område.
@@ -199,7 +205,7 @@ fn the_choices_are_saved_and_undone_with_the_chart() {
     let mut h = Host::new(None);
     h.session.sheet_paste("A1", "[0, 5>\t10").unwrap();
     let extra = json!({
-        "x": "Alder (år)", "y": "Frekvenstetthet (elever per år)",
+        "x": "Alder (år)", "y": "Frekvenstetthet",
         "showValues": true, "frequency": true, "valueNote": "Tall på søylene: frekvens",
     });
     assert!(chart(&mut h, "A1:B1", "histogram", extra)["error"].is_null());
@@ -210,12 +216,41 @@ fn the_choices_are_saved_and_undone_with_the_chart() {
     std::fs::remove_file(path).unwrap();
     assert_eq!(charts(&mut other), before);
     assert_eq!(before[0]["x"], "Alder (år)");
-    assert_eq!(before[0]["y"], "Frekvenstetthet (elever per år)");
+    assert_eq!(before[0]["y"], "Frekvenstetthet");
     assert_eq!(before[0]["valueLabels"], json!([["10"]]));
     assert!(h.session.undo());
     assert_eq!(charts(&mut h), json!([]));
     assert!(h.session.redo());
     assert_eq!(charts(&mut h), before);
+}
+
+/// Histogrammet viser alltid frekvenstetthet, så y-aksen har fast navn (D330): motoren setter det
+/// selv, også når et annet navn sendes, og en fil med et annet navn leses ikke.
+#[test]
+fn the_histogram_axis_is_always_frequency_density() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "[0, 5>\t10\n[5, 15>\t10").unwrap();
+    assert!(chart(&mut h, "A1:B2", "histogram", json!({ "y": "Frekvens" }))["error"].is_null());
+    assert_eq!(charts(&mut h)[0]["y"], "Frekvenstetthet");
+    let reply = rpc(&mut h, "sheet_chart", json!({ "index": 0, "y": "Frekvens" }));
+    assert!(reply["error"].is_null(), "{reply}");
+    assert_eq!(charts(&mut h)[0]["y"], "Frekvenstetthet");
+    // Bytte til stolpe gir aksen fri; tilbake til histogram gir det faste navnet igjen.
+    rpc(&mut h, "sheet_chart", json!({ "index": 0, "kind": "column", "y": "Antall" }));
+    assert_eq!(charts(&mut h)[0]["y"], "Antall");
+    rpc(&mut h, "sheet_chart", json!({ "index": 0, "kind": "histogram" }));
+    assert_eq!(charts(&mut h)[0]["y"], "Frekvenstetthet");
+    // En lagret fil der histogrammet har fått et annet navn, godtas ikke.
+    let path = std::env::temp_dir().join(format!("setika-hist-{}.setika", std::process::id()));
+    h.save_to(path.clone()).unwrap();
+    let text = crate::common::read(&path).to_string();
+    assert_eq!(text.matches("\"Frekvenstetthet\"").count(), 1, "{text}");
+    let tampered = text.replace("\"Frekvenstetthet\"", "\"Frekvens\"");
+    crate::common::write(&path, &serde_json::from_str(&tampered).unwrap());
+    let mut other = Host::new(None);
+    let opened = other.open(path.clone());
+    std::fs::remove_file(path).unwrap();
+    assert!(opened.is_err(), "{:?}", charts(&mut other));
 }
 
 /// Send diagram `index` slik grensesnittet gjør det: med aksenavnet og målestokken i samme kall.

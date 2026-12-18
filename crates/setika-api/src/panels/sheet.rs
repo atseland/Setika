@@ -113,8 +113,10 @@ pub enum ChartUnfit {
     TwoSeries,
     /// Første kolonne må være intervaller som henger sammen, som `[0, 5>`.
     Intervals,
-    /// Tallene kan ikke være negative, og ikke alle null.
+    /// Tallene kan ikke være negative (histogram og sektor).
     NotNegative,
+    /// Et sektordiagram trenger minst ett tall som ikke er 0.
+    Zero,
     /// Kolonnene etter den første må ha tall.
     Numbers,
 }
