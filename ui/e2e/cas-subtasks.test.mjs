@@ -199,6 +199,8 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.keyboard.press("Control+z");
     await rowsAre([], "angret");
     await chipSays("a");
+    // Esc ga feltet fokus igjen, og der er Ctrl+Y feltets egen.
+    await t.page.evaluate(() => document.activeElement?.blur?.());
     await t.page.keyboard.press("Control+y");
     await rowsAre(["a)"], "gjort om");
     await chipSays("b");
