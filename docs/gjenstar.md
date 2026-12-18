@@ -18,6 +18,27 @@ og kopierer ikke lange notater. Historikk om hva som er rettet når, står i git
 - Kun brukerens valg er «bestemt». Alt agentene har valgt eller foreslått, står som forslag eller under
   «Må tas stilling til».
 
+## Neste byggerunde
+
+Det som er avklart og skal bygges i neste runde (brukerens valg 2026-12-18), trolig som en langkjøring. Innholdet står i
+`beslutninger.md` og i T-punktene under; her står bare hva runden omfatter og hvilke utkast som gjelder. Utkastene viser
+det som ble godkjent, og der utkast og beslutning er uenige, gjelder beslutningen. Mandatet for kjøringen skrives når den
+starter og peker hit.
+
+| Punkt | Hva | Utkast |
+|---|---|---|
+| D338 (T20) | Regresjon i tre steg | [a2-regresjon.html](design/utkast/a2-regresjon.html) |
+| D339 (T24, T25) | Regnearkets verktøylinje og diagramgalleri | [a3-regneark.html](design/utkast/a3-regneark.html) |
+| D340 (T29) | Sannsynlighet: kontroller i panelet, utledet i grafikkfeltet | [a4-sannsynlighet.html](design/utkast/a4-sannsynlighet.html) |
+| D341 (T18) | Besvarelsen som én redigerbar forhåndsvisning, tekstsvar med matte | [a5-besvarelse-1.png](design/utkast/a5-besvarelse-1.png), [a5-besvarelse-2.png](design/utkast/a5-besvarelse-2.png), [a5-tekstsvar-matte.png](design/utkast/a5-tekstsvar-matte.png) |
+| D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
+| D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
+| D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger | Ingen |
+| T34, T35, T36, T37 | Feil fra testingen | Ingen |
+
+Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
+«Vis standardform» (agentens forslag: «Vis med sentrum og radius», D344).
+
 ## Fra brukerens testing (T)
 
 Det brukeren reagerer på når hen tester appen selv (fra 2026-12-17). Agenten fører inn punktet med brukerens
@@ -40,6 +61,7 @@ rettingen er sjekket der brukeren så feilen.
 | T34 | Feil melding: når rad 1 er deloppgavemerket `a)`, gir `Løs($1)` «Det finnes ingen tidligere rad». Raden finnes, men er et merke uten verdi; meldingen bør si det. Sett av agenten i webappen 2026-12-18 (F2). | Appen, CAS (radhenvisning til deloppgavemerke) | Åpen. |
 | T35 | Feil: `t(x):=Tangent(4,f)` gir svaret «t(x) = y = 4x − 13» og «Fant ingen verdier for funksjonen, så det er ingen graf å vise.» Sett av agenten i webappen 2026-12-18 (F1). | Appen, CAS og grafikk (definisjon med `Tangent`) | Åpen. |
 | T36 | Feil: likningsraden `c: (x-2)^2+(y+1)^2=9` svarer «c: x² + y² − 4x + 2y + 5 = 9», en halvt utvidet form som verken er standardform eller generell form. Svaret bør stå på standardform (sentrum og radius) til eleven velger generell form i Innstillinger. Sett av agenten med gap_runner 2026-12-18 (F3), brukeren vil ha det med i neste byggerunde. | Motoren, CAS (likningsrad for kjeglesnitt) | Åpen. |
+| T37 | Feil: i regresjonsvisningen havner første rad i datatabellen under kolonneoverskriftene. Sett av agenten på skjermbildet 2026-12-18 (A2). | Appen, CAS (regresjonsvisningen) | Åpen. Med i neste byggerunde. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
