@@ -4,6 +4,7 @@
 //
 //   pnpm -C ui serve:web                 http://127.0.0.1:4173
 //   node scripts/serve-web.mjs --port 0 --stdin   (testene: ledig port, avslutter når stdin lukkes)
+//   --log                                skriver «GET /sti» for hver forespørsel (e2e/web-pyodide.test.mjs)
 import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -56,7 +57,13 @@ async function file(path) {
   return body && { body, type: TYPES[extname(target)] ?? "application/octet-stream" };
 }
 
+// Som tjeneren (Caddyfile i Math-RAG): Pyodide-filene som finnes, hurtigbufres for alltid, siden
+// nøkkelen i stien følger innholdet. En 404 får `no-cache`.
+const IMMUTABLE = "public, max-age=31536000, immutable";
+const log = args.includes("--log");
+
 async function serve(request, response) {
+  if (log) console.log(`${request.method} ${request.url}`);
   if (request.method !== "GET" && request.method !== "HEAD") {
     response.writeHead(405, HEADERS).end();
     return;
@@ -67,7 +74,8 @@ async function serve(request, response) {
     response.writeHead(404, { ...HEADERS, "Content-Type": "text/plain" }).end("finnes ikke");
     return;
   }
-  response.writeHead(200, { ...HEADERS, "Content-Type": found.type });
+  const cache = path.startsWith("/pyodide/") ? { "Cache-Control": IMMUTABLE } : {};
+  response.writeHead(200, { ...HEADERS, ...cache, "Content-Type": found.type });
   response.end(request.method === "HEAD" ? undefined : found.body);
 }
 

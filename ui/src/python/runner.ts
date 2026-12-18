@@ -13,6 +13,7 @@ import {
   type UserFile,
   type WrittenFile,
 } from "./protocol";
+import { markPythonStarted } from "./pyodideFiles";
 import { sharedMemory } from "./shared";
 
 export type {
@@ -108,6 +109,7 @@ export class PythonRunner {
   start(): Promise<void> {
     if (this.ready) return this.ready;
     this.setState("starting");
+    markPythonStarted();
     const control = sharedMemory(8);
     const data = sharedMemory(DATA_BYTES);
     const interrupt = sharedMemory(4);

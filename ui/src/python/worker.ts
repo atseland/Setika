@@ -4,6 +4,7 @@
 // ikke kan vente på meldinger. Uten delt minne (siden er ikke cross-origin-isolert) virker ikke
 // input(), og Stopp må starte workeren på nytt.
 import type { PyodideAPI } from "pyodide";
+import { PRELOAD } from "./pyodideFiles";
 import {
   DATA_BYTES,
   type FigureData,
@@ -55,8 +56,6 @@ const packageOf = new Map<string, string>();
 const inflight = new Map<string, Promise<void>>();
 /** Kjøringer eleven har stoppet mens de ventet på pakker. */
 const cancelled = new Set<number>();
-/** Pakkene som lastes i bakgrunnen når kjernen er klar, én om gangen. */
-const PRELOAD = ["numpy", "matplotlib", "scipy"];
 
 const post = (message: FromWorker, transfer: Transferable[] = []) =>
   self.postMessage(message, transfer);

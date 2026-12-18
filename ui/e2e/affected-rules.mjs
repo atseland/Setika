@@ -159,6 +159,7 @@ export const NOT_ROUTED = {
   // Webappen kjøres av WEB_ONLY-grenen i affected.mjs (`pnpm -C ui e2e:web e2e/web.test.mjs`).
   web: "dekket av WEB_ONLY/WEB_TOO i affected.mjs",
   "web-lagring": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (lagring per fane i webappen)",
+  "web-pyodide": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (forhåndshenting av Pyodide)",
 };
 
 /** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */

@@ -25,3 +25,8 @@ if ("__TAURI_INTERNALS__" in window)
       () => import("./selftest/run"),
       () => undefined,
     );
+
+// Webappen henter Pyodide i bakgrunnen (web/pyodidePrefetch.ts). Modusen står først, så Vite fjerner
+// importen fra appen og testbygget.
+if (import.meta.env.MODE === "web" && !("__TAURI_INTERNALS__" in window))
+  void import("./web/pyodidePrefetch").then(({ prefetchPyodide }) => prefetchPyodide());
