@@ -1,6 +1,6 @@
-/* Besvarelsen som PDF (components/answers/DeliveryPages.tsx, components/answers/DeliveryPreview.tsx). Sidene er faste A4-bokser
-   med egne marger og topptekst; samme regler gir forhåndsvisningen og PDF-en. Arket er papir: svart
-   på hvitt, uansett tema. */
+/* Bladene i besvarelsen og sidene i PDF-en (components/answers/AnswerParts.tsx, DeliveryPages.tsx,
+   D341). Sidene er faste A4-bokser med egne marger og topptekst; de samme bladreglene gir
+   besvarelsesflaten (answers.css) og PDF-en. Arket er papir: svart på hvitt, uansett tema. */
 /* Sentrert med `margin-inline: auto` på sidene, som faller tilbake til venstre når vinduet er
    smalere enn arket (sentrering med `align-items` ville skjøvet venstre kant ut av rulleområdet). */
 .d-pages {
@@ -78,8 +78,18 @@
 .d-letter,
 .d-orphan,
 .d-log-task {
+  margin: 0;
   padding: 4mm 0 1.5mm;
   font-size: 12pt;
+  font-weight: 700;
+}
+
+/* «Tekstsvar:», «Python-kode», «Utskrift», «Regneark · Verdier». */
+.d-sub {
+  margin: 0;
+  padding: 2.5mm 0 1mm;
+  color: #4a5160;
+  font-size: 9pt;
   font-weight: 700;
 }
 
@@ -99,10 +109,20 @@
   min-width: 0;
 }
 
+.d-aside {
+  flex: none;
+}
+
+/* `FIGURE_W` × `FIGURE_H` i answers.ts og delivery.rs. */
 .d-figure {
   flex: none;
-  width: 264px;
-  height: 208px;
+  width: 340px;
+  height: 255px;
+  border: 0.2mm solid #d4dddf;
+}
+
+.d-figure-space {
+  border-color: transparent;
 }
 
 /* En rad som er for bred ved siden av figuren: figuren står under radene. */
@@ -125,7 +145,7 @@
   align-items: baseline;
   gap: 8px;
   min-width: 0;
-  padding: 1mm 0;
+  padding: 1.2mm 0;
 }
 
 .d-nr {
@@ -144,7 +164,34 @@
   flex-direction: column;
   min-width: 0;
   font-size: 12pt;
-  white-space: nowrap;
+}
+
+/* Inntastingen skilles fra svaret: grå og mindre (Q22), svaret i 12 pt (Q25). */
+.d-in {
+  color: #5b6270;
+  font-size: 10.5pt;
+}
+
+.d-out {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4em;
+  padding-left: 0.8em;
+}
+
+.d-arrow {
+  flex: none;
+  color: #111;
+}
+
+.d-result {
+  min-width: 0;
+}
+
+/* En rad som er ute (○), står gjennomstreket på besvarelsesflaten; i PDF-en er den ikke med. */
+.d-off .d-math {
+  text-decoration: line-through;
+  opacity: 0.4;
 }
 
 .d-math .math {
@@ -173,10 +220,19 @@
   font-size: 10pt;
 }
 
+.d-values {
+  font-size: 10.5pt;
+}
+
 .d-answer {
+  margin: 0;
   padding: 0.6mm 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.d-answer .math {
+  font-family: var(--font-matte);
 }
 
 .d-missing {
@@ -190,23 +246,6 @@
 
 .d-log .d-math {
   font-size: 10.5pt;
-}
-
-/* Forhåndsvisningen ligger over arbeidsflaten, som står urørt under (ingen ny størrelse, ingen tapt
-   tilstand). */
-.body.previewing > .content,
-.body.previewing > .answer-panel {
-  visibility: hidden;
-}
-
-.delivery-preview {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  gap: 12px;
-  padding: 12px;
-  background: var(--papir);
 }
 
 .delivery-side {
@@ -257,30 +296,10 @@
   font: 12px/1.4 var(--font-tekst);
 }
 
-.delivery-side .delivery-choose-rows {
-  align-self: flex-start;
-}
-
 .delivery-side .delivery-error {
   margin: 0;
   color: var(--penn);
   font: 12px/1.4 var(--font-tekst);
-}
-
-.delivery-scroll .d-pages {
-  zoom: var(--page-scale, 1);
-}
-
-.delivery-scroll {
-  flex: 1;
-  min-width: 0;
-  overflow: auto;
-  /* Rullefeltet (Windows, Linux) tar plass først når sidene er delt opp. Da krymper bredden som
-     --page-scale regnes av, `zoom` på sidene endres, og radene legges ut noen piksler bredere enn
-     de ble målt (E69). Plassen er reservert fra start. */
-  scrollbar-gutter: stable;
-  border-radius: var(--radius-m);
-  background: var(--linje);
 }
 
 /* Faneraden: visningsvalget og eksporten til høyre (skissen). */
@@ -350,8 +369,60 @@
 }
 
 .d-space img { display:block;width:110mm;max-width:100%;margin:0 auto 3mm; }
-.d-pyimage img { display:block;width:auto;height:auto;max-width:150mm;max-height:95mm;margin:2mm 0 3mm;background:#fff; }
-.d-code {font:10pt/1.4 var(--font-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
+.d-code {margin:0;font:10pt/1.4 var(--font-mono),monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;}
+
+/* Python: koden i full bredde med linjenumre, utskriften til venstre og plottene til høyre. */
+.d-codelines {
+  margin: 0;
+  padding: 0 0 0 3.2em;
+  font: 10pt/1.4 var(--font-mono), monospace;
+  tab-size: 4;
+}
+
+.d-codelines li {
+  padding-left: 0.6em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.d-codelines li::marker {
+  color: #8a909c;
+  font-size: 8.5pt;
+}
+
+.d-plots {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  width: 75mm;
+}
+
+.d-plots img,
+.d-post {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+}
+
+.d-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3mm;
+  padding: 2mm 0;
+}
+
+.d-post {
+  max-height: 110mm;
+}
+
+/* Regnearket: tabellene til venstre, diagrammene ved siden av. */
+.d-charts {
+  display: flex;
+  flex-direction: column;
+  gap: 2mm;
+  width: 80mm;
+}
 .d-cells {display:flex;font-size:10pt;line-height:1.3;font-variant-numeric:tabular-nums;}
 /* Appen på Linux (WebKitGTK): like brede sifre får ingen Unicode-verdi i PDF-en, så tallene kunne
    ikke søkes i eller kopieres. */

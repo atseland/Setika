@@ -1,115 +1,101 @@
-/* Besvarelsespanelet (components/AnswerPanel.tsx). Beskrevet i docs/design/system/components/Besvarelse. */
-.answer-panel {
+/* Besvarelsen (components/answers/AnswerSheet.tsx, D341): sidekolonnen med valgene for PDF-en og
+   én hvit flate med alle oppgavene. Bladene (rader, figur, tekst) har klassene fra delivery.css, så
+   flaten ser ut som PDF-en; her står bare det som er for redigering. Beskrevet i
+   docs/design/system/components/Besvarelse. */
+
+/* Besvarelsen ligger over arbeidsflaten, som står urørt under (ingen ny størrelse, ingen tapt
+   tilstand). */
+.body.previewing > .content {
+  visibility: hidden;
+}
+
+.answer-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   display: flex;
-  flex: none;
-  flex-direction: column;
-  width: min(400px, 42%);
-  min-height: 0;
-  border-left: 1px solid var(--linje);
-  background: var(--flate);
-  color: var(--blekk);
+  gap: 12px;
+  padding: 12px;
+  background: var(--papir);
 }
 
-.answer-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 12px 14px 8px;
-  border-bottom: 1px solid var(--linje);
-}
-
-.answer-head h2 {
-  margin: 0;
-  font: 700 15px/1.2 var(--font-tekst);
-}
-
-.answer-status {
-  color: var(--fysikk);
-  font: 600 12px/1.2 var(--font-tekst);
-}
-
-.answer-status.ok {
-  color: var(--matte);
-}
-
-.answer-doc {
+.answer-scroll {
   flex: 1;
+  min-width: 0;
   overflow: auto;
-  padding: 4px 14px 14px;
-  font-size: 14.5px;
-  line-height: 1.4;
+  border-radius: var(--radius-m);
+  background: var(--linje);
+}
+
+/* Arket er like bredt som en A4-side med samme marger, så linjene brytes som i PDF-en. Papir: svart
+   på hvitt, uansett tema. */
+.answer-paper {
+  box-sizing: border-box;
+  width: 210mm;
+  max-width: calc(100% - 32px);
+  min-height: calc(100% - 32px);
+  margin: 16px auto;
+  padding: 14mm 17mm 20mm;
+  background: #fff;
+  color: #111;
+  box-shadow: 0 2px 10px #1529361a;
+  font: 11pt/1.45 var(--font-tekst);
+  /* Fargene fra lyst tema, også i mørkt: arket er papir. */
+  --linje: #d4dddf;
+  --matte: #006b63;
+  --matte-flate: #d6f2ea;
+  --fokus: #006b63;
+}
+
+.answer-paper .hint {
+  color: #4a5160;
+  font-size: 10pt;
+}
+
+.answer-task + .answer-task {
+  margin-top: 10mm;
+  padding-top: 6mm;
+  border-top: 1px solid #c8cdd6;
 }
 
 .answer-section {
-  margin-top: 9px;
-  padding-top: 9px;
-  border-top: 1px solid var(--linje);
+  padding-bottom: 2mm;
 }
 
-.answer-section:first-child {
-  margin-top: 0;
-  border-top: 0;
+.answer-section + .answer-section {
+  border-top: 1px solid #e3e7ec;
 }
 
 .answer-section h3 {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 5px;
-  font: 700 13.5px/1.2 var(--font-tekst);
+  align-items: baseline;
+  gap: 8px;
+}
+
+.answer-section h3 .tekstknapp {
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .answer-missing {
-  color: var(--fysikk);
-  font-size: 11px;
-  font-weight: 600;
+  color: #b45309;
+  font: 400 10pt/1.3 var(--font-tekst);
 }
 
-.answer-work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: start;
-}
-
-.answer-row {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 24px;
-  align-items: baseline;
-  margin: 2px 0;
-}
-
-.answer-nr {
-  color: var(--blekk-dempet);
-  font: 10.5px/1.2 var(--font-tekst);
-}
-
-.answer-math {
-  min-width: 0;
+/* På flaten får lange rader rulle i stedet for å krympes som i PDF-en. */
+.answer-paper .d-rows {
   overflow-x: auto;
 }
 
-.answer-out {
-  display: block;
-  color: var(--blekk-dempet);
-  font-size: 13.5px;
-}
-
-.answer-out.answer-failed {
-  color: var(--fysikk);
-  font-family: var(--font-tekst);
-}
-
-.answer-row.off .answer-math {
-  text-decoration: line-through;
-  opacity: 0.4;
+.answer-paper .d-row {
+  align-items: flex-start;
 }
 
 .answer-toggle {
+  flex: none;
   width: 24px;
   height: 24px;
+  margin-left: auto;
   padding: 0;
   border: 0;
   border-radius: var(--radius-s);
@@ -120,13 +106,13 @@
   cursor: pointer;
 }
 
-.answer-row.off .answer-toggle {
-  color: var(--blekk-dempet);
+.d-off .answer-toggle {
+  color: #6b7280;
 }
 
 .answer-toggle:focus-visible,
-.answer-field:focus-visible,
-.answer-figure button:focus-visible {
+.answer-figure button:focus-visible,
+.answer-image button:focus-visible {
   outline: 2px solid var(--fokus);
   outline-offset: 1px;
 }
@@ -144,98 +130,44 @@
   position: relative;
 }
 
-.answer-figure img {
-  display: block;
-  width: 132px;
-  height: 104px;
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-s);
+.answer-figure > .answer-adjust,
+.answer-image > .chip,
+.answer-orphan .chip {
+  padding: 1px 8px;
+  border: 1px solid #c8cdd6;
+  border-radius: var(--radius-pille);
   background: #fff;
-}
-
-.answer-figure > button {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px 6px;
-  border: 1px solid var(--linje);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--flate) 90%, transparent);
-  color: var(--blekk);
+  color: #111;
   font: 11px/1.4 var(--font-tekst);
   cursor: pointer;
 }
 
-.answer-field {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 38px;
-  margin-top: 7px;
-  padding: 6px 8px;
-  border: 1px dashed var(--kontur);
-  border-radius: var(--radius-s);
-  background: var(--flate);
-  color: var(--blekk);
-  font: 13px/1.4 var(--font-tekst);
-  resize: vertical;
+.answer-figure > .answer-adjust {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
 }
 
-.answer-field:focus {
-  border: 1.5px solid var(--matte);
-  outline: none;
-}
-
-.answer-field[aria-invalid="true"] {
-  border: 1.5px solid var(--fysikk);
+.answer-image {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
 }
 
 .answer-error {
   margin: 4px 0 0;
-  color: var(--fysikk);
+  color: #b42318;
   font: 12px/1.3 var(--font-tekst);
 }
 
 .answer-orphan {
-  margin-top: 10px;
-  padding: 7px 9px;
-  border: 1px solid var(--fysikk);
+  margin-top: 4mm;
+  padding: 2mm 3mm;
+  border: 1px solid #e9b98f;
   border-radius: var(--radius-s);
-  background: var(--fysikk-flate);
-  font: 12px/1.4 var(--font-tekst);
-}
-
-.answer-orphan b {
-  color: var(--fysikk);
-}
-
-.answer-orphan .chip {
-  margin-left: 4px;
-  padding: 1px 8px;
-  border: 1px solid var(--kontur);
-  border-radius: var(--radius-pille);
-  background: var(--flate);
-  color: var(--blekk);
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Besvarelse hører til oppgavens visninger. */
-.answer-toggle-panel {
-  padding: 5px 11px;
-  min-height: 40px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--blekk-dempet);
-  font: 600 15px/1.2 var(--font-tekst);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.answer-toggle-panel[aria-pressed="true"] {
-  border-color: var(--matte);
-  background: var(--matte-flate);
-  color: var(--blekk);
+  background: #fff7ed;
 }
 
 /* Prikken på en oppgavefane som mangler svar. */
@@ -249,7 +181,7 @@
   vertical-align: middle;
 }
 
-/* «Juster» (components/AdjustFigure.tsx). */
+/* «Juster» (components/view/AdjustFigure.tsx). */
 .answer-adjust-view {
   overflow: hidden;
   border: 1px solid var(--linje);
@@ -282,23 +214,26 @@
 }
 
 .answer-attachments {
-  display:flex;flex-wrap:wrap;gap:6px 16px;
-  border:0;border-bottom:1px solid var(--linje);
-  padding: 6px 0 12px;margin:0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 3mm;
+  padding: 0;
+  border: 0;
+  color: #4a5160;
+  font-size: 10pt;
 }
-.answer-attachments legend {font-weight:600;padding:0;}
-.answer-attachments label {display:flex;align-items:center;gap:6px;cursor:pointer;}
-.answer-space {width:100%; display:block; margin:8px 0;}
 
-.answer-python {margin:8px 0;}
-.answer-python h4 {margin:6px 0 2px;font-size:1em;}
-.answer-code {
-  margin:0;padding:6px 8px;
-  font:14px/1.4 var(--font-mono),monospace;
-  white-space:pre-wrap;overflow-wrap:anywhere;
-  max-height:16em;overflow:auto;
-  background:var(--papir);
+.answer-attachments legend {
+  float: left;
+  margin-right: 8px;
+  padding: 0;
+  font-weight: 600;
 }
-.answer-omitted {color:var(--blekk-dempet);}
-.answer-python-outdated {margin:2px 0;font-style:italic;}
-.answer-python-image {display:block;max-width:100%;height:auto;margin:6px 0;background:#fff;}
+
+.answer-attachments label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}

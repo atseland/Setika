@@ -29,23 +29,24 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
 - Utenfor eierlista (rapporteres): versjon 3.15 i «nyere fil»-testene `it/file_compat.rs`, `it/files.rs`,
   3.14 i `it/probability_posts.rs`; feiltekster `error.answer.tooManyImages`/`imageNotPng`.
 
-## Pågår
-- UI (ikke committet): `answers.ts` med (task, letter)-API, `selectTaskNow` i `document/tasks.ts`,
-  `answerText.ts` (+ `unit/answer-text.test.ts`), `paginate.ts` (+ `unit/paginate.test.ts`),
-  `answerImageUrl` i `pythonImages.ts`, `AdjustFigure` med `source`-prop. Så AnswerSheet, TextAnswer,
-  DeliveryPages, App/TaskTabs.
-- Feller (fra advisor): splitText ødelegger formler; moveDrafts antar aktiv oppgave; RenameSubtask virker
-  på aktiv oppgave; editoren ukontrollert mens åpen; lim inn/Enter som ren tekst; ⌘M mot minimize i
-  ekte app med ekte tast.
+- a10e617a: delen uten bokstav har eget tekstsvar (nøkkel ""), PLs valg Q1.
+- UI-commit (se git log): besvarelsesflaten `AnswerSheet.tsx` (ett langt redigerbart ark, segmentet
+  Arbeid | Besvarelse), `TextAnswer.tsx` (contenteditable med MathLive-formler, ⌘/Ctrl+M, to mellomrom,
+  Esc), `AnswerParts.tsx` (rader, regneark, Python felles for arket og PDF-en), `DeliveryPages.tsx`
+  (sideinndeling med `keepTogether`), `answerText.ts`, `paginate.ts`. `AnswerPanel.tsx` og
+  `DeliveryPreview.tsx` slettet. Designsystemet: Besvarelse, Levering, Oppgavefaner, Knapp,
+  arbeidsomrader.md. `pnpm build` grønn, `pnpm unit` 158/158, clippy og check rene.
+- Utenfor eierlista (rapporteres): `AdjustFigure.tsx` (`source`-prop), `shared/shortcuts.ts` (`KEYS.math`),
+  `state/choices.ts` (`answersOpen` fjernet), designsystem-README for Oppgavefaner/Knapp.
 
-## Til PL
-- Utkastet a5-besvarelse-1 viser «Tekstsvar:» under en oppgave uten bokstav (Oppgave 2). Modellen
-  nøkler svar på a–z; bygger ikke tekstsvar uten bokstav uten beskjed.
+## Pågår
+- Feller som gjenstår: ⌘M mot minimize i ekte app med ekte tast (osascript); `pageImages.ts` (SEB).
 
 ## Forkastet
 - Eksponere motorverdien fra `cas/rows/memo.rs` (motor eier) for Løs-punktene: unødvendig, svarteksten
   kan leses av parseren.
 
 ## Neste
-- DTO: `DeliveryRow.included`, vedlegg per oppgave, figur 340×255, `source` på redigeringskommandoene,
-  fjern rpc `answer_view`.
+- docs/besvarelse.md; e2e-filene (besvarelse, besvarelse-pdf, cas-row-sliders, python-deloppgave, sheet,
+  web, layout-ux, e2e-app/pdf, e2e-app/oppgaver, ui-review.mjs, affected-rules.mjs) + nye e2e for
+  redigering, ⌘M og PDF; e2e:app; skjermbilder D341; merge main; rapport.

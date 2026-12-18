@@ -1,6 +1,7 @@
-// Besvarelsen (docs/besvarelse.md, B9 fase 3): elevens svar per deloppgave, ●/○ per rad og
+// Besvarelsen (docs/besvarelse.md, D341): elevens svar per oppgave og deloppgave, ●/○ per rad og
 // utsnittet til figurene. Motoren eier alt (crates/setika-api/src/assignments/answers.rs); her ligger bare
-// utkastene som ikke er sendt ennå.
+// utkastene som ikke er sendt ennå. Besvarelsen viser alle oppgavene, så alt adresseres med
+// oppgavens id (`source`) og bokstav, uten å bytte oppgave.
 //
 // Å miste elevens svartekst er den verste feilen i denne funksjonen. Et utkast sendes litt etter at
 // eleven skrev, og alltid før oppgavebytte, sletting, lagring, åpning og lukking
@@ -17,10 +18,11 @@ import type { Bounds, SurfaceKind, TaskList } from "../generated/dto";
 import { checkBeforeClosing } from "../python/store";
 import { change, followingEngine, onEngineRestart, refresh, setTaskList, taskList } from "../state";
 import { call, EngineFailure } from "../backend/transport";
+import { selectTaskNow } from "../document/tasks";
 
-/** Figuren i panelet, i CSS-piksler (som i skissen). */
-export const FIGURE_W = 132;
-export const FIGURE_H = 104;
+/** Figuren i besvarelsen og PDF-en, i CSS-piksler (`FIGURE_W` i delivery.rs, D341). */
+export const FIGURE_W = 340;
+export const FIGURE_H = 255;
 
 /**
  * Lesingen ble sendt fra oppgaven som var valgt før et bytte, og motoren avviste den
@@ -30,34 +32,32 @@ export const FIGURE_H = 104;
 export const outdated = (reason: unknown) =>
   reason instanceof EngineFailure && reason.error.code === "task.notActive";
 
-/** Med `task` gjelder kallet den oppgaven; motoren avviser det når en annen er valgt. */
+/** `source` er oppgaven kallet gjelder, også når en annen er valgt. */
 export const answerApi = {
-  view: () => call("answer_view"),
-  attach: (kind: "sheet" | "python", enabled: boolean) =>
-    change(call("answer_attachments", { task: taskList().active, [kind]: enabled })),
+  attach: (source: number, kind: "sheet" | "python", enabled: boolean) =>
+    change(call("answer_attachments", { source, [kind]: enabled })),
   /** `bounds` mens eleven justerer; `fitted` viser det tilpassede selv om et valgt er lagret. */
   figure: (
+    source: number,
     letter: string | null,
     widthPx: number,
     heightPx: number,
     bounds: Bounds | null = null,
     fitted = false,
-    task?: number,
-  ) =>
-    call("answer_figure", {
-      letter,
-      widthPx,
-      heightPx,
-      bounds,
-      fitted,
-      ...(task ? { task } : {}),
-    }),
-  setFigure: (letter: string | null, bounds: Bounds | null, task?: number) =>
-    call("answer_set_figure", { letter, bounds, ...(task ? { task } : {}) }),
+  ) => call("answer_figure", { source, letter, widthPx, heightPx, bounds, fitted }),
+  setFigure: (source: number, letter: string | null, bounds: Bounds | null) =>
+    call("answer_set_figure", { source, letter, bounds }),
+  deleteImage: (source: number, letter: string | null, id: string) =>
+    change(call("answer_delete_image", { source, letter, id })),
+  addImage: (source: number, letter: string | null, base64: string, alt: string) =>
+    change(call("answer_add_image", { source, letter, base64, alt })),
 };
 
 /** Utkastet til ett svarfelt; tidtaker, sending og avvisning ligger i `draft.ts`. */
 interface Field {
+  task: number;
+  /** Oppgavens plass i fanerekken da feltet ble laget, for `moveDrafts`. */
+  place: number;
   letter: string;
   draft: Draft<string>;
 }
@@ -76,12 +76,13 @@ function fieldFor(task: number, letter: string): Field {
   const existing = fields.get(id);
   if (existing) return existing;
   const field: Field = {
+    task,
+    place: taskList().tasks.findIndex((t) => t.id === task),
     letter,
     draft: createDraft<string>({
-      // Oppgaven festes i kallet: er en annen valgt når det kommer fram, avviser motoren det heller
-      // enn å skrive svaret i feil oppgave.
+      // Oppgaven står i kallet; finnes den ikke lenger, avviser motoren det, og utkastet står.
       send: async (text) => {
-        const list = await call("answer_set", { letter, text, task });
+        const list = await call("answer_set", { source: task, letter: letter || null, text });
         setTaskList(list);
       },
       confirmed: (text) => {
@@ -100,16 +101,16 @@ function fieldFor(task: number, letter: string): Field {
   return field;
 }
 
-/** Utkastet til `letter` i oppgaven som vises, hvis det finnes et som ikke er bekreftet. */
-export function draftOf(letter: string): string | undefined {
+/** Utkastet til `letter` i oppgaven `task`, hvis det finnes et som ikke er bekreftet. */
+export function draftOf(task: number, letter: string): string | undefined {
   version();
-  return fields.get(key(taskList().active, letter))?.draft.value;
+  return fields.get(key(task, letter))?.draft.value;
 }
 
-/** Feilen motoren ga på utkastet til `letter`, hvis det ble avvist. */
-export function failureOf(letter: string): unknown {
+/** Feilen motoren ga på utkastet til `letter` i `task`, hvis det ble avvist. */
+export function failureOf(task: number, letter: string): unknown {
   version();
-  return fields.get(key(taskList().active, letter))?.draft.failure;
+  return fields.get(key(task, letter))?.draft.failure;
 }
 
 const hasDrafts = () => [...fields.values()].some((f) => f.draft.value !== undefined);
@@ -122,9 +123,9 @@ let confirmations = 0;
 export const confirmationCount = () => confirmations;
 
 /** Svaret slik motoren har det nå: det bekreftede, ellers `fallback` fra siste henting. */
-export function confirmedOr(letter: string, fallback: string): string {
+export function confirmedOr(task: number, letter: string, fallback: string): string {
   version();
-  return confirmed.get(key(taskList().active, letter)) ?? fallback;
+  return confirmed.get(key(task, letter)) ?? fallback;
 }
 
 /** En ny henting av besvarelsen er vist; de bekreftede svarene står der nå. */
@@ -135,13 +136,13 @@ const writes = new Map<string, number>();
 const writesTo = (id: string) => writes.get(id) ?? 0;
 
 /**
- * Eleven har skrevet `text` i svarfeltet til `letter`. Sendes litt senere. Under et bytte stenges
- * feltet (`leavingDocument`); kommer noe likevel, tas det ikke imot, for det ville gått tapt.
+ * Eleven har skrevet `text` i svarfeltet til `letter` i oppgaven `task`. Sendes litt senere. Under
+ * et bytte stenges feltet (`leavingDocument`); kommer noe likevel, tas det ikke imot, for det ville
+ * gått tapt.
  */
-export function writeAnswer(letter: string, text: string): boolean {
+export function writeAnswer(task: number, letter: string, text: string): boolean {
   if (leavingDocument()) return false;
   checkBeforeClosing();
-  const task = taskList().active;
   const id = key(task, letter);
   writes.set(id, writesTo(id) + 1);
   fieldFor(task, letter).draft.write(text);
@@ -164,28 +165,42 @@ export async function flushAnswers(): Promise<void> {
  * det nye.
  */
 export async function deleteAnswer(
+  task: number,
   letter: string,
   text: string,
 ): Promise<(() => boolean) | undefined> {
-  if (!writeAnswer(letter, "")) return undefined;
-  const id = key(taskList().active, letter);
+  if (!writeAnswer(task, letter, "")) return undefined;
+  const id = key(task, letter);
   try {
     await send(id);
   } catch {
     // Utkastet (tom tekst) står; skriv tilbake det eleven hadde, så ingenting går tapt.
-    writeAnswer(letter, text);
+    writeAnswer(task, letter, text);
     return undefined;
   }
   const after = writesTo(id);
   return () => {
     version();
-    return writesTo(id) === after && id === key(taskList().active, letter);
+    return writesTo(id) === after;
   };
 }
 
-/** Ta rad `row` med i besvarelsen (●) eller ut av den (○). Ett angresteg på radens flate. */
-export const include = (surface: SurfaceKind, row: number, input: string, included: boolean) =>
-  change(call("cas_include", { row, input, included, surface }));
+/**
+ * Ta rad `row` i oppgaven `task` med i besvarelsen (●) eller ut av den (○). Ett angresteg på radens
+ * flate, så oppgaven velges først: angre skal treffe den oppgaven eleven ser at endret seg. Gir
+ * `false` når oppgaven ikke kunne velges.
+ */
+export async function include(
+  task: number,
+  surface: SurfaceKind,
+  row: number,
+  input: string,
+  included: boolean,
+) {
+  if (task !== taskList().active && !(await selectTaskNow(task))) return false;
+  await change(call("cas_include", { row, input, included, surface }));
+  return true;
+}
 
 // Lagring, åpning, oppgavebytte og lukking venter på svarene; et nytt dokument starter uten utkast.
 // Utkastene sendes før dokumentet byttes (`flushEdits`), og et bytte stopper hvis de avvises.
@@ -208,11 +223,9 @@ onNewDocument(() => {
 /**
  * Webappen: motoren stoppet, og den nye har gitt oppgavene nye id-er (`followNewEngine` i
  * `state/recovery.ts`). Utkastene ville ellers blitt slettet i stillhet, eller sendt med en id motoren ikke
- * kjenner, så Lagre, Ny og Åpne feilet. Utkastene går til oppgaven den nye motoren har valgt og
- * sendes på nytt: motoren tar bare imot svar til den, og bare der vises utkastet. Det er samme
- * oppgave som før stoppet (utkast finnes bare for oppgaven som vises, et bytte sender dem først, og
- * kopien tar med valgt oppgave), med ett unntak: var kopien eldre enn siste fanebytte, havner teksten
- * i oppgaven kopien hadde valgt, synlig i feltet der.
+ * kjenner, så Lagre, Ny og Åpne feilet. Kopien har oppgavene i samme rekkefølge, så hvert utkast går
+ * til oppgaven på samme plass og sendes på nytt. Finnes ikke plassen (kopien var eldre enn en ny
+ * oppgave), går det til oppgaven den nye motoren har valgt, synlig i feltet der.
  */
 function moveDrafts(after: TaskList) {
   if (!hasDrafts()) return;
@@ -222,12 +235,12 @@ function moveDrafts(after: TaskList) {
     const text = old.draft.value;
     old.draft.discard();
     if (text === undefined) continue;
-    const task = after.active;
+    const task = after.tasks[old.place]?.id ?? after.active;
     const there = fields.get(key(task, old.letter));
     const earlier = there?.draft.value;
     there?.draft.discard();
     fields.delete(key(task, old.letter));
-    // To utkast til samme felt (fra to oppgaver): ingen tekst forsvinner.
+    // To utkast til samme felt: ingen tekst forsvinner.
     fieldFor(task, old.letter).draft.write(earlier === undefined ? text : `${earlier}\n${text}`);
   }
   confirmed.clear();

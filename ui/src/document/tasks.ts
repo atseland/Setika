@@ -112,6 +112,16 @@ export function selectTask(id: number) {
   });
 }
 
+/**
+ * Velg oppgaven `id` og vent til den vises. `false` når byttet ble stoppet (et utkast ble avvist) eller
+ * et nyere valg kom først. Besvarelsen bruker det før en endring som angres i oppgaven (●/○).
+ */
+export async function selectTaskNow(id: number): Promise<boolean> {
+  selectTask(id);
+  await inTurn(async () => undefined);
+  return taskList().active === id;
+}
+
 export const addTask = () => void switching(taskApi.add);
 
 export async function moveTask(id: number, to: number) {

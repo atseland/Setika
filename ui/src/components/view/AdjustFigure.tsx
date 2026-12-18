@@ -7,7 +7,7 @@ import { svgUrl } from "../../canvas/canvas";
 import type { Bounds } from "../../generated/dto";
 import { t } from "../../i18n";
 import { coalescing } from "../../backend/queue";
-import { fail, taskList } from "../../state";
+import { fail } from "../../state";
 import Dialog from "../common/Dialog";
 
 /** Forhåndsvisningen er figuren forstørret, med samme sideforhold som i panelet. */
@@ -48,6 +48,8 @@ const isEqualScale = (b: Bounds) =>
   Math.abs((b.xmax - b.xmin) / W / ((b.ymax - b.ymin) / H) - 1) < 1e-6;
 
 export default function AdjustFigure(props: {
+  /** Oppgaven figuren hører til; den trenger ikke være valgt. */
+  source: number;
   letter: string | null;
   /** `saved` er utsnittet som ble lagret (`null`: tilpasset), eller `undefined` når eleven avbrøt. */
   onClose: (saved?: Bounds | null) => void;
@@ -58,14 +60,13 @@ export default function AdjustFigure(props: {
   const [fitted, setFitted] = createSignal(false);
   let open = true;
   onCleanup(() => void (open = false));
-  // Utsnittet hører til oppgaven og bokstaven dialogen ble åpnet for. Er en annen oppgave valgt når
-  // kallet kommer fram, avviser motoren det heller enn å lagre i feil oppgave.
-  const { task, letter } = untrack(() => ({ task: taskList().active, letter: props.letter }));
+  // Utsnittet hører til oppgaven og bokstaven dialogen ble åpnet for.
+  const { task, letter } = untrack(() => ({ task: props.source, letter: props.letter }));
 
   // Bare det nyeste utsnittet tegnes når eleven drar fort.
   const draw = coalescing(async (wanted: Bounds | null, fit: boolean) => {
     try {
-      const figure = await answerApi.figure(letter, W, H, wanted, fit, task);
+      const figure = await answerApi.figure(task, letter, W, H, wanted, fit);
       if (!open) return;
       setSvg(figure.svg ?? undefined);
       setBounds(figure.bounds);
@@ -155,7 +156,7 @@ export default function AdjustFigure(props: {
       await draw.idle();
       if (!open) return;
       const chosen = fitted() ? null : (bounds() ?? null);
-      await answerApi.setFigure(letter, chosen, task);
+      await answerApi.setFigure(task, letter, chosen);
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- dialogen kan være lukket under `await`
       if (open) props.onClose(chosen);
     } catch (reason) {
