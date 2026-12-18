@@ -45,6 +45,11 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
   Python-fanen åpnes; når den er klar, laster workeren numpy, matplotlib og scipy, én om gangen.
   Kjør virker straks kjernen er klar; importerer koden en pakke som ikke er lastet ennå, venter
   kjøringen på den (statuslinjen og skjermleseren sier «Laster scipy …»). Se python-kjoring.md.
+- **Webappen henter filene på forhånd** (D336, brukerens valg): noen sekunder etter oppstart henter
+  `ui/src/web/pyodidePrefetch.ts` kjernen, låsefila og hjulene til numpy, matplotlib og scipy (med
+  avhengigheter, `python/pyodideFiles.ts`) til nettleserens hurtiglager, én om gangen med lav
+  prioritet, uten å starte workeren. Den hopper over i sparemodus (`saveData`) og stopper når Python
+  startes; feil er stille. Skrivebordsappen har filene innebygd og gjør ikke dette.
 - **Pyodide i `dist`:** `vite build` kopierer innholdet i symlenka (ikke lenka selv) inn i
   `dist/pyodide`, så Tauri-bygget (`frontendDist: ../ui/dist`) får filene med. Settet er
   forhåndskompilert til `.pyc` (python-kjoring.md); størrelsene står der.
