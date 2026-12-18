@@ -38,8 +38,9 @@ fn invariants(line: &ResultLine) {
         assert!(!text.contains('−'), "{text}");
         same_value(&text);
     }
+    // Hele svaret er det som vises; et avrundet svar settes inn med `=` (motoren leser ikke `≈`).
     if let Some(whole) = &line.insert {
-        assert_eq!(whole, &line.value.text);
+        assert_eq!(whole, &line.value.text.replace(" ≈ ", " = "));
         assert!(!whole.contains('−'));
     }
 }
@@ -100,6 +101,9 @@ fn approximate_solutions_insert_what_is_shown() {
                 pick("2.645751311", &format!("x {sign} 2.645751311"), PickKind::Solution)
             ]
         );
+        // Hele svaret settes også inn, med tallene slik de vises.
+        assert_eq!(line.insert.as_deref(), Some("x = -2.645751311 ∨ x = 2.645751311"));
+        same_value("x = -2.645751311 ∨ x = 2.645751311");
     }
 }
 
@@ -123,6 +127,15 @@ fn function_gives_its_right_side() {
 fn line_gives_its_right_side() {
     let lines = lines(&["Linje((1, 2), (3, 5))"]);
     assert_eq!(picks(&lines[0]), [pick("3*x/2 + 1/2", "3*x/2 + 1/2", PickKind::Value)]);
+}
+
+#[test]
+fn equation_of_a_named_object_gives_its_right_side() {
+    // Objektet er en linje eller et kjeglesnitt: høyresiden er flaten, uansett venstreside.
+    for (row, right) in [("x + y = 3", "3"), ("g: 2x - y = 4", "4"), ("c: x^2 + y^2 = 4", "4")] {
+        let lines = lines(&[row]);
+        assert_eq!(picks(&lines[0]), [pick(right, right, PickKind::Value)], "{row}");
+    }
 }
 
 #[test]
@@ -207,10 +220,14 @@ fn periodic_solutions_leave_k_out() {
 
 #[test]
 fn cases_keep_conditions_out() {
+    // Løsningen i hvert tilfelle er en flate; betingelsene og den tomme mengden er tekst.
     let lines = lines(&["Løs(a*x = 1; x)"]);
-    for (text, _, _) in picks(&lines[0]) {
-        assert!(!text.contains("når"), "{text}");
-    }
+    assert_eq!(picks(&lines[0]), [pick("1/a", "x = 1/a", PickKind::Solution)]);
+    let text: String =
+        lines[0].parts.iter().filter(|p| p.pick.is_none()).map(|p| p.latex.as_str()).collect();
+    assert!(text.contains("når") && text.contains(r"\neq 0"), "{text}");
+    // Hele svaret har betingelser i seg og settes ikke inn.
+    assert_eq!(lines[0].insert, None);
 }
 
 #[test]

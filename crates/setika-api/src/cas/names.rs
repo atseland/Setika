@@ -23,6 +23,7 @@ use setika_expr::{Expr, to_latex, to_text};
 use setika_geo::{Construction, GeoObject, ObjectId, ObjectKind};
 
 use crate::cas::engine::SymbolicCas;
+use crate::cas::parts;
 use crate::cas::points::{self, Found};
 
 use crate::cas::rows::{self, Above, Groups, Locals, Row, Start, follows_text};
@@ -234,8 +235,28 @@ fn name_one(
     decimal_first: bool,
 ) {
     name_lines(dto, saved, c, cas, main, shown, decimal_first);
+    equation_parts(dto, shown);
     let approximate = rows::form::from_inputs(dto.form.as_ref());
     dto.form = rows::form::of_row(dto, approximate);
+}
+
+/// Likningen til et navngitt objekt (`f: x + y = 3`, `c: x^2 + y^2 = 4`): høyresiden er en
+/// klikkflate (D342), uansett hva som står på venstresiden. Objektet avgjør: en funksjon er
+/// `f(x) = …`, og den deles som andre navn.
+fn equation_parts(dto: &mut CasRowDto, shown: &[&GeoObject]) {
+    for line in &mut dto.result {
+        for o in shown.iter().filter(|o| o.kind != ObjectKind::Function) {
+            let name = to_latex(&Expr::symbol(o.name.clone()));
+            let text = format!("{}: ", o.name);
+            let found =
+                [format!("{name}: "), format!("{name}\\colon\\ ")].into_iter().find_map(|latex| {
+                    parts::equation_parts(&line.value, &ValueDto { text: text.clone(), latex })
+                });
+            if let Some(found) = found {
+                line.parts = found;
+            }
+        }
+    }
 }
 
 fn name_lines(

@@ -8,7 +8,10 @@
 //! - høyresiden av funksjoner, linjer og navn med en verdi (`f(x) = …`, `f: y = …`, `a = …`);
 //! - hvert element i en liste;
 //! - punkt og matrise som helhet: de deles ikke;
-//! - betingelsen («gjelder når …», `(k ∈ ℤ)`) er aldri en flate.
+//! - betingelsen («gjelder når …», `(k ∈ ℤ)`) er aldri en flate; i et svar med flere tilfeller
+//!   er løsningen i hvert tilfelle en flate, og betingelsen ved siden av står som tekst;
+//! - høyresiden av likningen til et navngitt objekt (`f: x + y = 3`), uansett venstreside
+//!   ([`equation_parts`], objekttypen avgjør).
 //!
 //! En del blir bare en flate når motoren leser teksten igjen. Uten minst én flate som er noe annet
 //! enn hele svaret, får linjen ingen deler.
@@ -25,23 +28,78 @@ const BINDINGS: [(&str, &str); 2] = [(" = ", " = "), (" ≈ ", r" \approx ")];
 const LIST_LATEX: [(&str, &str); 2] = [(r"\left\{", r"\right\}"), (r"\{", r"\}")];
 
 /// Teksten et klikk utenfor flatene setter inn: hele svaret, når motoren kan lese det igjen.
+/// Et avrundet svar (`x ≈ 2.645751311`) settes inn med `=` og de viste tallene, fordi `≈` ikke
+/// er et tegn motoren leser.
 pub(crate) fn whole(value: &ValueDto) -> Option<String> {
-    readable(&value.text).then(|| value.text.clone())
+    let text = value.text.replace(BINDINGS[1].0, BINDINGS[0].0);
+    readable(&text).then_some(text)
+}
+
+/// Delene av likningen til et navngitt objekt: `head` er navnet foran (`f: ` eller
+/// `f\colon\ ` i LaTeX), og høyresiden er flaten, også når venstresiden er mer enn ett navn
+/// (`f: x + y = 3`). `None` når verdien ikke er en likning med én høyreside etter `head`.
+pub(crate) fn equation_parts(value: &ValueDto, head: &ValueDto) -> Option<Vec<AnswerPart>> {
+    let text = value.text.strip_prefix(&head.text)?;
+    let latex = value.latex.strip_prefix(&head.latex)?;
+    let sides = split_both(text, latex, BINDINGS[0])?;
+    let [(_, left_latex), (right, right_latex)] = sides[..] else { return None };
+    let mut out = Parts::default();
+    out.glue(&head.latex);
+    out.glue(left_latex);
+    out.glue(BINDINGS[0].1);
+    out.pick(right_latex, right, right, PickKind::Value);
+    checked(&out, value).then_some(out.0)
 }
 
 /// Delene av svaret `value`. Tom når svaret ikke har noen flate utenom hele svaret.
 pub(crate) fn parts(value: &ValueDto) -> Vec<AnswerPart> {
     let mut out = Parts::default();
-    if !line(&value.text, &value.latex, &mut out) {
-        return Vec::new();
-    }
+    let found = match cases(&value.text, &value.latex, &mut out) {
+        Some(found) => found,
+        None => line(&value.text, &value.latex, &mut out),
+    };
+    if found && checked(&out, value) { out.0 } else { Vec::new() }
+}
+
+/// Har delene minst én flate som ikke er hele svaret, og blir de satt sammen hele LaTeX-en?
+fn checked(out: &Parts, value: &ValueDto) -> bool {
     let picks = out.0.iter().filter(|p| p.pick.is_some()).count();
     let joined: String = out.0.iter().map(|p| p.latex.as_str()).collect();
-    // En flate som er hele svaret er ingen egen del; delene skal alltid bli hele LaTeX-en.
-    if picks == 0 || out.0.len() == 1 || joined != value.latex {
-        return Vec::new();
+    picks > 0 && out.0.len() > 1 && joined == value.latex
+}
+
+/// Et svar med flere tilfeller (`{x = 1/a når a ≠ 0, {} når a = 0}`, vist som klamme): løsningen
+/// i hvert tilfelle er en flate, og betingelsen står som tekst. `None` når svaret ikke er en
+/// klamme.
+fn cases(text: &str, latex: &str, out: &mut Parts) -> Option<bool> {
+    const OPEN: &str = r"\begin{cases} ";
+    const CLOSE: &str = r" \end{cases}";
+    let body = latex.strip_prefix(OPEN)?.strip_suffix(CLOSE)?;
+    let Some(inner) = text.strip_prefix('{').and_then(|t| t.strip_suffix('}')) else {
+        return Some(false);
+    };
+    let (rows, items) = (split_top(body, r" \\ "), split_top(inner, COMMA.0));
+    if rows.len() != items.len() {
+        return Some(false);
     }
-    out.0
+    out.glue(OPEN);
+    for (i, (row, item)) in rows.into_iter().zip(items).enumerate() {
+        let (Some((value_latex, condition)), Some((value, _))) =
+            (row.split_once(" & "), item.split_once(" når "))
+        else {
+            return Some(false);
+        };
+        if i > 0 {
+            out.glue(r" \\ ");
+        }
+        if !binding(value, value_latex, PickKind::Solution, value, out) {
+            out.glue(value_latex);
+        }
+        out.glue(" & ");
+        out.glue(condition);
+    }
+    out.glue(CLOSE);
+    Some(true)
 }
 
 /// Kan teksten settes inn og leses av motoren? Minus skal være `-`, ikke `−`.

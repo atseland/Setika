@@ -156,6 +156,9 @@ fn rows_without_a_graph_have_nothing_to_show() {
     assert!(!row(&mut s, 9, "h = Deriver(a*x^3 + x; x)").no_graph);
     assert!(matches!(s.cas_show(9, true), setika_api::CasResult::Ok { .. }));
     assert!(s.cas_rows()[8].shown, "raden vises");
+    // Løsningene av en `Løs`-rad uten navn har ingen graf (D344 K1).
+    assert!(row(&mut s, 10, "Løs(x^2 + x = 0)").no_graph);
+    assert!(row(&mut s, 11, "Løs(x + y = 3, x - y = 1; x, y)").no_graph);
 }
 
 #[test]

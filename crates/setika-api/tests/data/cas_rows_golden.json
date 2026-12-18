@@ -22753,6 +22753,19 @@
         "result": [
           {
             "insert": "f: x + y = 3",
+            "parts": [
+              {
+                "latex": "f: x + y = "
+              },
+              {
+                "latex": "3",
+                "pick": {
+                  "kind": "value",
+                  "said": "3",
+                  "text": "3"
+                }
+              }
+            ],
             "sign": "gives",
             "value": {
               "latex": "f: x + y = 3",
@@ -23276,6 +23289,19 @@
           "result": [
             {
               "insert": "f: x + y = 3",
+              "parts": [
+                {
+                  "latex": "f: x + y = "
+                },
+                {
+                  "latex": "3",
+                  "pick": {
+                    "kind": "value",
+                    "said": "3",
+                    "text": "3"
+                  }
+                }
+              ],
               "sign": "gives",
               "value": {
                 "latex": "f: x + y = 3",
@@ -23580,6 +23606,19 @@
         "result": [
           {
             "insert": "plan1: x + y + z = 3",
+            "parts": [
+              {
+                "latex": "\\mathrm{plan1}: x + y + z = "
+              },
+              {
+                "latex": "3",
+                "pick": {
+                  "kind": "value",
+                  "said": "3",
+                  "text": "3"
+                }
+              }
+            ],
             "sign": "gives",
             "value": {
               "latex": "\\mathrm{plan1}: x + y + z = 3",
@@ -23614,6 +23653,19 @@
         "result": [
           {
             "insert": "kule1: x^2 + y^2 + z^2 = 4",
+            "parts": [
+              {
+                "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = "
+              },
+              {
+                "latex": "4",
+                "pick": {
+                  "kind": "value",
+                  "said": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "sign": "gives",
             "value": {
               "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
@@ -23648,6 +23700,19 @@
         "result": [
           {
             "insert": "plan2: x + y + z = 1",
+            "parts": [
+              {
+                "latex": "\\mathrm{plan2}: x + y + z = "
+              },
+              {
+                "latex": "1",
+                "pick": {
+                  "kind": "value",
+                  "said": "1",
+                  "text": "1"
+                }
+              }
+            ],
             "sign": "gives",
             "value": {
               "latex": "\\mathrm{plan2}: x + y + z = 1",
@@ -23832,6 +23897,19 @@
           "result": [
             {
               "insert": "plan1: x + y + z = 3",
+              "parts": [
+                {
+                  "latex": "\\mathrm{plan1}: x + y + z = "
+                },
+                {
+                  "latex": "3",
+                  "pick": {
+                    "kind": "value",
+                    "said": "3",
+                    "text": "3"
+                  }
+                }
+              ],
               "sign": "gives",
               "value": {
                 "latex": "\\mathrm{plan1}: x + y + z = 3",
@@ -23869,6 +23947,19 @@
           "result": [
             {
               "insert": "kule1: x^2 + y^2 + z^2 = 4",
+              "parts": [
+                {
+                  "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = "
+                },
+                {
+                  "latex": "4",
+                  "pick": {
+                    "kind": "value",
+                    "said": "4",
+                    "text": "4"
+                  }
+                }
+              ],
               "sign": "gives",
               "value": {
                 "latex": "\\mathrm{kule1}: x^{2} + y^{2} + z^{2} = 4",
@@ -23906,6 +23997,19 @@
           "result": [
             {
               "insert": "plan2: x + y + z = 1",
+              "parts": [
+                {
+                  "latex": "\\mathrm{plan2}: x + y + z = "
+                },
+                {
+                  "latex": "1",
+                  "pick": {
+                    "kind": "value",
+                    "said": "1",
+                    "text": "1"
+                  }
+                }
+              ],
               "sign": "gives",
               "value": {
                 "latex": "\\mathrm{plan2}: x + y + z = 1",
@@ -27003,6 +27107,19 @@
         "result": [
           {
             "insert": "c: x^2 + y^2 = 4",
+            "parts": [
+              {
+                "latex": "c\\colon\\ x^{2} + y^{2} = "
+              },
+              {
+                "latex": "4",
+                "pick": {
+                  "kind": "value",
+                  "said": "4",
+                  "text": "4"
+                }
+              }
+            ],
             "sign": "gives",
             "value": {
               "latex": "c\\colon\\ x^{2} + y^{2} = 4",
@@ -27411,6 +27528,19 @@
           "result": [
             {
               "insert": "c: x^2 + y^2 = 4",
+              "parts": [
+                {
+                  "latex": "c\\colon\\ x^{2} + y^{2} = "
+                },
+                {
+                  "latex": "4",
+                  "pick": {
+                    "kind": "value",
+                    "said": "4",
+                    "text": "4"
+                  }
+                }
+              ],
               "sign": "gives",
               "value": {
                 "latex": "c\\colon\\ x^{2} + y^{2} = 4",
