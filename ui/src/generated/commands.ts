@@ -529,7 +529,7 @@ export interface Commands {
     reply: SheetReply;
   };
   sheet_chart: {
-    args: { index?: number | null; range: string; kind: string; title: string; x: string; y: string; showValues: boolean; frequency: boolean; valueNote: string };
+    args: { index?: number | null; range?: string | null; kind?: string | null; title?: string | null; x?: string | null; y?: string | null; showValues?: boolean | null; frequency?: boolean | null; valueNote?: string | null };
     reply: SheetReply;
   };
   sheet_chart_gallery: {

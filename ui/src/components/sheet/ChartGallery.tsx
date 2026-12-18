@@ -20,20 +20,23 @@ const UNFIT = {
   numbers: "sheet.unfit.numbers",
 } as const;
 
-/** Tekstene diagrammet får når typen settes eller byttes; histogrammets y-akse er fast (D330). */
-export function chartArgs(kind: string, base: Partial<ChartView> & { range: string }) {
-  const hist = kind === "histogram";
-  const frequency = base.frequency ?? true;
-  return {
-    range: base.range,
-    kind,
-    title: base.title ?? "",
-    x: kind === "pie" ? "" : (base.x ?? ""),
-    y: hist ? t("sheet.density") : kind === "pie" ? "" : (base.y ?? ""),
-    showValues: base.showValues ?? false,
-    frequency,
-    valueNote: hist ? t(frequency ? "sheet.valuesFrequency" : "sheet.valuesDensity") : "",
-  };
+const valueNote = (frequency: boolean) =>
+  t(frequency ? "sheet.valuesFrequency" : "sheet.valuesDensity");
+
+/** Endringen som gjør diagrammet om til `kind`; histogrammets y-akse er fast (D330), og fra
+ * histogrammet tilbake får y-aksen forslaget fra overskriftene. */
+function kindChange(chart: ChartView, kind: string, suggestedY: string) {
+  if (kind === "histogram")
+    return { kind, y: t("sheet.density"), valueNote: valueNote(chart.frequency) };
+  if (chart.kind === "histogram") return { kind, y: suggestedY };
+  return { kind };
+}
+
+/** Endringen av «Vis verdier» og tallet histogrammet viser, med teksten som sier hvilket. */
+export function valuesChange(chart: ChartView, showValues: boolean, frequency = chart.frequency) {
+  return chart.kind === "histogram"
+    ? { showValues, frequency, valueNote: valueNote(frequency) }
+    : { showValues };
 }
 
 export default function ChartGallery(props: { charts: readonly ChartView[] }) {
@@ -67,15 +70,20 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
     const chart = selected();
     const index = chartIndex();
     if (chart && index !== undefined) {
-      // Fra histogrammet tilbake til en annen type: y-aksen får forslaget fra overskriftene.
-      const y = chart.kind === "histogram" ? found.y : chart.y;
-      void edit(() =>
-        sheetApi.chart({ index, ...chartArgs(card.kind, { ...chart, y, range: chart.range }) }),
-      );
+      const change = { index, ...kindChange(chart, card.kind, found.y) };
+      void edit(() => sheetApi.chart(change));
       return;
     }
     const count = props.charts.length;
-    const args = chartArgs(card.kind, { range: range(), x: found.x, y: found.y });
+    const hist = card.kind === "histogram";
+    const args = {
+      range: range(),
+      kind: card.kind,
+      x: found.x,
+      y: hist ? t("sheet.density") : found.y,
+      frequency: true,
+      valueNote: hist ? valueNote(true) : "",
+    };
     void edit(async () => {
       const reply = await sheetApi.chart(args);
       // Det nye diagrammet er markert, så tittel og akser kan skrives med en gang.

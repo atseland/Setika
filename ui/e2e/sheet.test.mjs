@@ -414,9 +414,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await goTo("A1:B4");
     await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
     await gallery().getByText("Diagram med de markerte dataene. Klikk for å sette inn.").waitFor();
-    const kinds = await gallery()
-      .locator(".sheet-gallery-card")
-      .evaluateAll((all) => all.map((n) => [n.dataset.kind, n.getAttribute("aria-disabled")]));
+    const cards = gallery().locator(".sheet-gallery-card");
+    await t.until(async () => (await cards.count()) === 6, "seks kort");
+    const kinds = await cards.evaluateAll((all) =>
+      all.map((n) => [n.dataset.kind, n.getAttribute("aria-disabled")]),
+    );
     assert.deepEqual(kinds, [
       ["column", "false"],
       ["line", "false"],

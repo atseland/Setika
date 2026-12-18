@@ -70,6 +70,14 @@ fn a_chart_is_edited_in_place() {
         (&view["col"], &view["row"], &view["showValues"]),
         (&json!(7), &json!(8), &json!(true))
     );
+    // Bare feltene som sendes, endres: to raske endringer overskriver ikke hverandre.
+    assert!(rpc(&mut h, "sheet_chart", json!({ "index": 0, "x": "Kjøretøy" }))["error"].is_null());
+    assert!(rpc(&mut h, "sheet_chart", json!({ "index": 0, "y": "Antall" }))["error"].is_null());
+    let view = &charts(&mut h)[0];
+    assert_eq!((&view["title"], &view["x"]), (&json!("Transport"), &json!("Kjøretøy")));
+    // Et nytt diagram trenger område og type.
+    let reply = rpc(&mut h, "sheet_chart", json!({ "range": "A1:B2" }));
+    assert_eq!(reply["error"]["code"], "sheet.chartData");
     // En type som ikke passer, og et diagram som ikke finnes, endrer ingenting.
     let reply = chart(&mut h, "A1:B2", "grouped", json!({ "index": 0 }));
     assert_eq!(reply["error"]["code"], "sheet.chartData");
@@ -79,7 +87,9 @@ fn a_chart_is_edited_in_place() {
     );
     assert_eq!(charts(&mut h).as_array().unwrap().len(), 1);
     assert_eq!(charts(&mut h)[0]["kind"], "pie");
-    assert!(h.session.undo());
+    for _ in 0..3 {
+        assert!(h.session.undo());
+    }
     assert_eq!(charts(&mut h)[0]["kind"], "column");
 }
 

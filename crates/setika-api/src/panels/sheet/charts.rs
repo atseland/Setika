@@ -191,35 +191,44 @@ impl Session {
         gallery
     }
 
-    /// Setter inn et diagram, eller erstatter diagram `index` (ny type, tittel, akser eller «Vis
-    /// verdier») på samme plass.
+    /// Setter inn et diagram, eller endrer feltene som er med i diagram `index` (ny type, tittel,
+    /// akser eller «Vis verdier») på samme plass.
     pub(super) fn add_chart(&mut self, a: ChartArgs) -> Result<(), ErrorDto> {
-        let range = block(parse_range(&a.range)?)?;
         let invalid = || ErrorDto::from(msg!("sheet.chartData"));
-        if !SHEET_CHART_TYPES.contains(&a.kind.as_str()) {
-            return Err(invalid());
-        }
         let c = self.construction();
         let mut extras = c.sheet_extras().clone();
-        let anchor = match a.index {
-            Some(i) => extras.charts.get(i).ok_or_else(|| msg!("sheetRange"))?.anchor,
+        let mut chart = match a.index {
+            Some(i) => extras.charts.get(i).ok_or_else(|| msg!("sheetRange"))?.clone(),
             None if extras.charts.len() >= 50 => return Err(msg!("sheetTooLarge").into()),
-            None => CellRef::new(range.end().col().saturating_add(1), range.start().row())
-                .unwrap_or(range.start()),
+            None => {
+                let range = block(parse_range(a.range.as_deref().ok_or_else(invalid)?)?)?;
+                let mut new = bare(a.kind.as_deref().ok_or_else(invalid)?, range);
+                new.anchor = CellRef::new(range.end().col().saturating_add(1), range.start().row())
+                    .unwrap_or(range.start());
+                new
+            }
         };
-        let chart = SheetChart {
-            kind: a.kind,
-            first: range.start(),
-            last: range.end(),
-            anchor,
-            title: a.title,
-            x: a.x,
-            y: a.y,
-            show_values: a.show_values,
-            frequency: a.frequency,
-            value_note: a.value_note,
+        if let Some(range) = &a.range {
+            let range = block(parse_range(range)?)?;
+            (chart.first, chart.last) = (range.start(), range.end());
+        }
+        let set = |to: &mut String, from: Option<String>| {
+            if let Some(v) = from {
+                *to = v;
+            }
         };
-        if !texts_fit(&chart) || fit(c.sheet(), &chart.kind, range).is_err() {
+        set(&mut chart.kind, a.kind);
+        set(&mut chart.title, a.title);
+        set(&mut chart.x, a.x);
+        set(&mut chart.y, a.y);
+        set(&mut chart.value_note, a.value_note);
+        chart.show_values = a.show_values.unwrap_or(chart.show_values);
+        chart.frequency = a.frequency.unwrap_or(chart.frequency);
+        let range = CellRange::new(chart.first, chart.last);
+        if !SHEET_CHART_TYPES.contains(&chart.kind.as_str())
+            || !texts_fit(&chart)
+            || fit(c.sheet(), &chart.kind, range).is_err()
+        {
             return Err(invalid());
         }
         match a.index {

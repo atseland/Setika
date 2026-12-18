@@ -2,12 +2,13 @@
 // på diagrammet. «Vis verdier», «Send til grafikk» og «Fjern diagram» ligger i menyen ⋯. Tegningen
 // (`SheetChart`) er den samme som i besvarelsen; feltene ligger over den bare her.
 import { createEffect, createSignal, Show } from "solid-js";
+import type { Commands } from "../../generated/commands";
 import type { ChartView } from "../../generated/dto";
 import { t, type Key } from "../../i18n";
 import { sendChart } from "../../sheet/dataView";
 import { chartIndex, edit, setChartIndex, sheetApi } from "../../sheet/sheet";
 import ContextMenu, { type MenuSection } from "../common/ContextMenu";
-import { chartArgs } from "./ChartGallery";
+import { valuesChange } from "./ChartGallery";
 import SheetChart from "./SheetChart";
 
 type Text = "title" | "x" | "y";
@@ -85,11 +86,13 @@ export default function ChartFrame(props: {
     return () => document.removeEventListener("pointerdown", outside, true);
   });
 
-  const save = (change: Partial<ChartView>) => {
-    const index = props.index;
-    const next = { ...props.chart, ...change };
-    void edit(() => sheetApi.chart({ index, ...chartArgs(next.kind, next) }));
+  /** Bare feltene som endres, sendes; motoren beholder resten (to raske endringer). */
+  const save = (change: Omit<Commands["sheet_chart"]["args"], "index">) => {
+    const args = { index: props.index, ...change };
+    void edit(() => sheetApi.chart(args));
   };
+  const values = (on: boolean, frequency?: boolean) =>
+    save(valuesChange(props.chart, on, frequency));
   const remove = () => {
     setChartIndex(undefined);
     const index = props.index;
@@ -97,32 +100,32 @@ export default function ChartFrame(props: {
   };
 
   function sections(): MenuSection[] {
-    const values = props.chart.showValues;
+    const shown = props.chart.showValues;
     const show = hist()
       ? [
           {
             label: t("sheet.valuesNone"),
-            checked: !values,
-            run: () => save({ showValues: false }),
+            checked: !shown,
+            run: () => values(false),
           },
           {
             label: t("sheet.valuesFrequency"),
-            checked: values && props.chart.frequency,
-            run: () => save({ showValues: true, frequency: true }),
+            checked: shown && props.chart.frequency,
+            run: () => values(true, true),
           },
           {
             label: t("sheet.valuesDensity"),
-            checked: values && !props.chart.frequency,
-            run: () => save({ showValues: true, frequency: false }),
+            checked: shown && !props.chart.frequency,
+            run: () => values(true, false),
           },
         ]
       : [
           {
             label: t("sheet.valuesNone"),
-            checked: !values,
-            run: () => save({ showValues: false }),
+            checked: !shown,
+            run: () => values(false),
           },
-          { label: t("sheet.showValues"), checked: values, run: () => save({ showValues: true }) },
+          { label: t("sheet.showValues"), checked: shown, run: () => save({ showValues: true }) },
         ];
     const send =
       props.chart.kind === "line"

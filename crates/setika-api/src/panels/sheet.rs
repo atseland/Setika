@@ -303,20 +303,29 @@ struct Style {
     property: String,
     value: String,
 }
+/// Et nytt diagram (`range` og `kind` må være med), eller endringen av diagram `index`: bare
+/// feltene som er med, endres, så to raske endringer ikke overskriver hverandre (D339).
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ChartArgs {
-    /// Diagrammet som erstattes (ny type, tittel, akser eller «Vis verdier»); uten lages et nytt.
     #[serde(default)]
     index: Option<usize>,
-    range: String,
-    kind: String,
-    title: String,
-    x: String,
-    y: String,
-    show_values: bool,
-    frequency: bool,
-    value_note: String,
+    #[serde(default)]
+    range: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    x: Option<String>,
+    #[serde(default)]
+    y: Option<String>,
+    #[serde(default)]
+    show_values: Option<bool>,
+    #[serde(default)]
+    frequency: Option<bool>,
+    #[serde(default)]
+    value_note: Option<String>,
 }
 #[derive(Deserialize)]
 struct Figure {
