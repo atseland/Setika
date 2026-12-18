@@ -153,3 +153,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 ## 2026-12-18, deloppgave B startet
 - Sporet `deloppgave` B (D343) er startet i worktreen `t3-fc7ab5fc-c48cca2a09740bdb` (grenen `t3/python-subtask-tabs-run-stop`) fra 86b31e51. Kvoten var 82 %. Sporet fører del B i `kjoring/spor/deloppgave.md`.
 - PL valgte D343 framfor `sannsynlighet` fordi D343 er mindre og har størst sjanse for å bli ferdig før 90 %. Den rører ikke filene `flate` eier.
+
+## 2026-12-18, D341 godkjent
+- Stedfortrederen godkjente G1 og G2 for D341 (`d341-a-etter`, `d341-b-etter`, `d341-regneark-etter`). D341-raden og T18 er fjernet fra `docs/gjenstar.md`.
+- Det mindre funnet om luft og plassering av navn i figuren er ført som E124, ikke som en ny retting.
