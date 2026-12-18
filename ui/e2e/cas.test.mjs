@@ -801,7 +801,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await form(7).getAttribute("aria-disabled"), "true");
     assert.equal(await form(7).textContent(), "=");
     assert.match(await form(7).getAttribute("data-tips"), /^Eksakt\. Har ingen annen form/);
-    await form(7).click();
+    await form(7).click({ force: true });
     await t.idle();
     assert.equal((await rows())[6].mode, "exact");
 

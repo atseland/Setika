@@ -6,20 +6,29 @@
 
 const DELAY = 500;
 
+// Ett tips for hele siden, delt av alle flatene som viser tips (verktøylinja, CAS-radene).
+let shared: HTMLDivElement | undefined;
+let users = 0;
+
 /** Vis tips for `[data-tips]` inne i `root`. Returverdien fjerner tipset og lytterne. */
 export function watchTips(root: HTMLElement): () => void {
-  const tip = document.createElement("div");
-  tip.className = "tips";
-  tip.setAttribute("aria-hidden", "true");
-  tip.hidden = true;
-  document.body.append(tip);
+  if (!shared?.isConnected) {
+    shared = document.createElement("div");
+    shared.className = "tips";
+    shared.setAttribute("aria-hidden", "true");
+    shared.hidden = true;
+    document.body.append(shared);
+  }
+  const tip = shared;
+  users++;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown: HTMLElement | undefined;
 
   const hide = () => {
     clearTimeout(timer);
+    // Tipset en annen flate viser, står.
+    if (shown) tip.hidden = true;
     shown = undefined;
-    tip.hidden = true;
   };
   const place = (el: HTMLElement) => {
     // Med større skrift er siden forstørret, og da regnes målene om til sidens egne piksler.
@@ -76,6 +85,10 @@ export function watchTips(root: HTMLElement): () => void {
     gone.disconnect();
     hide();
     for (const [type, fn] of listeners) root.removeEventListener(type, fn);
-    tip.remove();
+    users--;
+    if (users === 0) {
+      tip.remove();
+      shared = undefined;
+    }
   };
 }
