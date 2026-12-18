@@ -87,7 +87,7 @@ fn the_delivery_has_every_task_with_every_row_marked_and_the_answers() {
     assert!(!first.sections[1].rows[0].included);
     assert!(first.sections[0].rows[0].included && first.sections[2].rows[0].included);
     assert_eq!(inputs(2), ["x^2 = 4"]);
-    assert_eq!(first.sections[1].answer.as_deref(), Some("Svaret er 5."));
+    assert_eq!(first.sections[1].answer, "Svaret er 5.");
     assert!(!first.sections[1].missing);
     assert!(first.sections[2].missing, "b) er ikke besvart (K9)");
     assert!(first.log.is_empty(), "loggen er ikke lagt ved");
@@ -661,24 +661,24 @@ fn rename_groups_both_logs_sheet_and_answer_in_one_step() {
     put(&mut h.session, "c)");
     h.session.set_surface(SurfaceKind::Plane);
     rpc(&mut h, "sheet_style", json!({"range":"A3","property":"marker","value":"c"}));
-    h.session.answer_set("c", "tekst".into()).unwrap();
+    h.session.answer_set(Some("c"), "tekst".into()).unwrap();
     let rename = |h: &mut Host, to: &str| {
         rpc(h, "sheet_style", json!({"range":"c","property":"rename","value":to}))
     };
     assert!(rename(&mut h, "b")["error"].is_null());
     let groups = h.session.subtasks().groups;
     assert_eq!(groups.iter().filter_map(|g| g.letter.as_deref()).collect::<Vec<_>>(), ["a", "b"]);
-    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("tekst"));
+    assert_eq!(h.session.answer_view().sections[1].answer, "tekst");
     assert_eq!(h.session.sheet_view(0, 4, 0, 2).markers, [(2, "b".to_string())]);
-    h.session.answer_set("b", "etter endring".into()).unwrap();
+    h.session.answer_set(Some("b"), "etter endring".into()).unwrap();
     assert!(h.session.undo());
-    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("etter endring"));
+    assert_eq!(h.session.answer_view().sections[1].answer, "etter endring");
     for kind in SurfaceKind::ALL {
         assert_eq!(h.session.construction_of(kind).rows()[0].input, "c)");
     }
     assert!(h.session.redo());
     assert!(h.session.undo());
-    h.session.answer_set("a", "behold".into()).unwrap();
+    h.session.answer_set(Some("a"), "behold".into()).unwrap();
     assert_eq!(rename(&mut h, "a")["error"]["code"], "answer.mergeConflict");
 }
 
@@ -754,9 +754,9 @@ fn d341_the_answer_edits_any_task_by_its_source() {
     rpc(&mut host, "answer_attachments", json!({ "source": first, "sheet": true }));
     assert_eq!(host.task_list().active, second, "redigeringen bytter ikke oppgave");
     let v = view(&mut host);
-    assert_eq!(v.tasks[0].sections[2].answer.as_deref(), Some("To."));
+    assert_eq!(v.tasks[0].sections[2].answer, "To.");
     assert!(v.tasks[0].attach_sheet && !v.tasks[1].attach_sheet);
-    assert!(v.tasks[1].sections[0].answer.as_deref().unwrap_or_default().is_empty());
+    assert!(v.tasks[1].sections[0].answer.is_empty());
     let figure = json!({ "source": first, "letter": "a", "widthPx": 340.0, "heightPx": 255.0 });
     assert_eq!(rpc(&mut host, "answer_figure", figure)["adjusted"], true);
     let unknown =
@@ -848,4 +848,40 @@ fn d341_an_image_post_is_kept_shown_renamed_and_deleted() {
     rpc(&mut opened, "answer_delete_image", json!({ "letter": "e", "id": id }));
     let v = view(&mut opened);
     assert!(v.tasks[0].sections.iter().all(|s| s.letter.as_deref() != Some("e")));
+}
+
+#[test]
+fn d341_the_part_without_a_letter_has_its_own_text_answer() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    // En oppgave uten merker er hele delen uten bokstav; den har tekstsvar også uten rader.
+    let v = view(&mut host);
+    let first = &v.tasks[0].sections;
+    assert_eq!(first.len(), 1);
+    assert_eq!((first[0].letter.as_deref(), first[0].answer.as_str()), (None, ""));
+    assert!(!first[0].missing, "delen uten bokstav mangler aldri svar");
+    rpc(&mut host, "answer_set", json!({ "letter": null, "text": "Svaret er \\(x=2\\)." }));
+    assert!(host.task_list().tasks[0].missing.is_empty());
+
+    // Med merker og uten rader før a) står svaret likevel øverst, og ikke som «svar uten merke».
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    assert_eq!(letters, [None, Some("a")]);
+    assert_eq!(v.tasks[0].sections[0].answer, "Svaret er \\(x=2\\).");
+    assert!(v.tasks[0].orphans.is_empty());
+
+    // Lagret og åpnet igjen.
+    let path = dir.0.join("uten-bokstav.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    assert_eq!(view(&mut opened).tasks[0].sections[0].answer, "Svaret er \\(x=2\\).");
+
+    // Tømt svar: delen forsvinner når oppgaven har merker og ingen rader før det første.
+    rpc(&mut opened, "answer_set", json!({ "letter": null, "text": "" }));
+    let v = view(&mut opened);
+    assert_eq!(v.tasks[0].sections[0].letter.as_deref(), Some("a"));
 }

@@ -40,7 +40,7 @@ fn letters(view: &AnswerView) -> Vec<Option<&str>> {
 
 fn answer<'a>(view: &'a AnswerView, letter: &str) -> &'a str {
     let section = view.sections.iter().find(|s| s.letter.as_deref() == Some(letter));
-    section.and_then(|s| s.answer.as_deref()).expect(letter)
+    section.map(|s| s.answer.as_str()).expect(letter)
 }
 
 fn orphans(view: &AnswerView) -> Vec<(&str, &str)> {
@@ -82,7 +82,7 @@ fn assert_two_tasks(host: &mut Host) {
     assert_eq!(answer(&v, "a"), "Svaret er 5.");
     assert_eq!(answer(&v, "b"), "");
     assert_eq!(v.missing, ["b"]);
-    assert!(v.sections[0].answer.is_none(), "radene uten bokstav har ikke svarfelt");
+    assert!(v.sections[0].answer.is_empty(), "delen uten bokstav har sitt eget, tomme svar");
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn writing_an_answer_makes_the_document_unsaved_and_clears_the_dot() {
     assert_eq!(list["tasks"][0]["missing"], json!([]), "svaret gir den nye fanelisten");
     // Tom tekst fjerner svaret.
     rpc(&mut host, "answer_set", json!({ "letter": "a", "text": "" }));
-    assert!(view(&mut host).sections[0].answer.as_deref() == Some(""));
+    assert!(view(&mut host).sections[0].answer.is_empty());
     assert_eq!(missing(&mut host), [vec!["a".to_owned()]]);
 }
 

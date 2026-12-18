@@ -73,7 +73,7 @@ export interface Commands {
     reply: Scene;
   };
   answer_set: {
-    args: { source?: number | null; letter: string; text: string };
+    args: { source?: number | null; letter?: string | null; text: string };
     reply: TaskList;
   };
   answer_set_figure: {

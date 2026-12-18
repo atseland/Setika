@@ -123,8 +123,9 @@ fn check_task(task: &Task) -> Result<(), DocError> {
     at_most(task.spreadsheet.len(), MAX_CELLS, msg!("file.tooManyCells"))?;
     // Et svar under en annen nøkkel kunne verken vises eller slettes. Fila avvises heller enn at
     // teksten forsvinner stille.
+    // `""` er svaret til delen uten bokstav (D341).
     for (key, text) in &task.answers {
-        if !is_subtask_letter(key) {
+        if !key.is_empty() && !is_subtask_letter(key) {
             return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
         }
         at_most(text.chars().count(), MAX_ANSWER_CHARS, msg!("file.answerTooLong"))?;

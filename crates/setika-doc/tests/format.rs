@@ -608,9 +608,11 @@ fn a_header_that_is_too_long_is_refused_on_open_and_on_save() {
 
 #[test]
 fn answers_that_could_not_be_saved_again_are_refused_on_open() {
-    // Et svar under noe annet enn en bokstav kunne verken vises eller slettes; fila avvises med
-    // nøkkelen i meldingen i stedet for at teksten forsvinner.
-    for key in ["", "A", "ab", "1", "æ"] {
+    // Et svar under noe annet enn en bokstav eller `""` (delen uten bokstav, D341) kunne verken
+    // vises eller slettes; fila avvises med nøkkelen i meldingen i stedet for at teksten forsvinner.
+    let file = json!({"format": FormatVersion::CURRENT, "tasks": [{"answers": {"": "tekst"}}]});
+    assert_eq!(from_bytes(&file_with(&file)).unwrap().tasks[0].answers[""], "tekst");
+    for key in ["A", "ab", "1", "æ"] {
         let error = refusal(json!({"answers": {key: "tekst"}}));
         assert!(
             matches!(&error, DocError::Invalid(m) if m.is("file.answerKeyInvalid")),

@@ -48,12 +48,13 @@ pub struct AnswerRow {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnswerSection {
-    /// `None` for radene før første merke; de står først, uten overskrift og uten svarfelt.
+    /// `None` for delen uten bokstav: radene før første merke, eller hele oppgaven når den ikke
+    /// har merker. Den står først, uten overskrift, og har eget tekstsvar (D341, PLs valg).
     pub letter: Option<String>,
     /// 2D-radene først, så 3D-radene.
     pub rows: Vec<AnswerRow>,
-    /// Elevens tekstsvar; tomt når det ikke er skrevet. `None` for radene uten bokstav.
-    pub answer: Option<String>,
+    /// Elevens tekstsvar; tomt når det ikke er skrevet. Delen uten bokstav har sitt under `""`.
+    pub answer: String,
     /// Deloppgaven har bokstav og mangler tekstsvar (K9).
     pub missing: bool,
     /// Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur.
@@ -97,10 +98,11 @@ pub struct FigureDto {
     pub adjusted: bool,
 }
 
-/// Nøkkelen til utsnittet for `letter`: bokstaven, eller `""` for radene før første merke.
+/// Nøkkelen til utsnittet og svaret for `letter`: bokstaven, eller `""` for delen uten bokstav.
 fn figure_key(letter: Option<&str>) -> &str {
     letter.unwrap_or("")
 }
+use figure_key as answer_key;
 
 /// Er `letter` en bokstav et merke kan ha (`a`–`z`, liten)?
 fn check_letter(letter: &str) -> Result<(), Message> {
@@ -144,11 +146,14 @@ impl Session {
                         Some(AnswerRow { surface: r.surface, included, row })
                     })
                     .collect();
-                let answer = group
-                    .letter
-                    .as_ref()
-                    .map(|l| self.frame.answers.get(l).cloned().unwrap_or_default());
-                let lacking = group.letter.is_some() && !written(answer.as_ref());
+                let answer = self
+                    .frame
+                    .answers
+                    .get(answer_key(group.letter.as_deref()))
+                    .cloned()
+                    .unwrap_or_default();
+                // Delen uten bokstav mangler aldri svar: der står ofte bare oppsettet (D347).
+                let lacking = group.letter.is_some() && !written(Some(&answer));
                 if lacking {
                     missing.extend(group.letter.clone());
                 }
@@ -163,13 +168,34 @@ impl Session {
                     space_figure,
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let mut sections = sections;
         let letters: BTreeSet<&str> = groups.iter().filter_map(|g| g.letter.as_deref()).collect();
+        // Delen uten bokstav finnes når den har rader. Uten rader står den likevel først når oppgaven
+        // ikke har merker (eleven kan svare med ord alene), eller når den har et svar.
+        let unlettered = self.frame.answers.get("").filter(|t| !t.is_empty());
+        if sections.first().is_none_or(|s| s.letter.is_some())
+            && (letters.is_empty() || unlettered.is_some())
+        {
+            sections.insert(
+                0,
+                AnswerSection {
+                    letter: None,
+                    rows: Vec::new(),
+                    answer: unlettered.cloned().unwrap_or_default(),
+                    missing: false,
+                    figure: false,
+                    space_figure: false,
+                },
+            );
+        }
         let orphans = self
             .frame
             .answers
             .iter()
-            .filter(|(letter, text)| !letters.contains(letter.as_str()) && !text.is_empty())
+            .filter(|(letter, text)| {
+                !letter.is_empty() && !letters.contains(letter.as_str()) && !text.is_empty()
+            })
             .map(|(letter, text)| OrphanAnswer { letter: letter.clone(), text: text.clone() })
             .collect();
         AnswerView {
@@ -308,10 +334,13 @@ impl Session {
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
     }
 
-    /// Skriv svaret til deloppgaven `letter`. Tom tekst fjerner svaret; det er elevens eget
-    /// valg, aldri noe appen gjør av seg selv (P4).
-    pub fn answer_set(&mut self, letter: &str, text: String) -> Result<(), Message> {
-        check_letter(letter)?;
+    /// Skriv svaret til deloppgaven `letter` (`None`: delen uten bokstav). Tom tekst fjerner svaret;
+    /// det er elevens eget valg, aldri noe appen gjør av seg selv (P4).
+    pub fn answer_set(&mut self, letter: Option<&str>, text: String) -> Result<(), Message> {
+        if let Some(letter) = letter {
+            check_letter(letter)?;
+        }
+        let letter = answer_key(letter);
         if text.chars().count() > MAX_ANSWER_CHARS {
             return Err(msg!("answer.tooLong", max = MAX_ANSWER_CHARS));
         }
@@ -381,7 +410,9 @@ struct SetAnswer {
     /// Oppgaven svaret hører til; `None` er den valgte (som i alle `answer_*`-kommandoene).
     #[serde(default)]
     source: Option<u64>,
-    letter: String,
+    /// `None`: delen uten bokstav.
+    #[serde(default)]
+    letter: Option<String>,
     text: String,
 }
 
@@ -458,7 +489,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "answer_set" => {
             let a: SetAnswer = arguments(args)?;
-            host.session_by_id_mut(a.source)?.answer_set(&a.letter, a.text)?;
+            host.session_by_id_mut(a.source)?.answer_set(a.letter.as_deref(), a.text)?;
             reply(host.task_list())
         }
         "answer_figure" => {

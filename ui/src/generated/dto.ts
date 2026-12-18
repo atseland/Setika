@@ -836,15 +836,15 @@ export interface DeliveryRow {
 
 /** En deloppgave i besvarelsen. */
 export interface DeliverySection {
-  /** `None` for radene før første merke. */
+  /** `None` for delen uten bokstav (radene før første merke, eller hele oppgaven uten merker). */
   letter: string | null;
   /** Alle radene, 2D før 3D, med ●/○; PDF-en viser bare dem som er med. */
   rows: AnswerRow[];
   /**
-   * Elevens svar; `None` for radene uten bokstav. Tomt eller bare mellomrom gir «(ikke
-   * besvart)» (K9), se `missing`.
+   * Elevens tekstsvar; tomt når det ikke er skrevet. Under en bokstav gir tomt eller bare
+   * mellomrom «(ikke besvart)» (K9), se `missing`; delen uten bokstav mangler aldri svar.
    */
-  answer: string | null;
+  answer: string;
   missing: boolean;
   /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
   figure: string | null;
