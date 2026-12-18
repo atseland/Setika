@@ -26,7 +26,7 @@ Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikon
 - Feilmeldinger forteller hva som skjedde, med elevens ord, og hva eleven kan gjøre. Eksempel: «Python kjenner ikke navnet «raduis»» – «Mente du **radius**? Sjekk stavemåten, og at variabelen er laget før linjen som bruker den.» Den tekniske meldingen ligger bak «Vis feilmeldingen fra Python».
 - Hjelpetekst beskriver hva noe gjør, ikke hvor det er: «Stor tekst og tykke streker for tavle og prosjektor.»
 - Bruk anførselstegn «slik» rundt knappenavn og navn i tekst.
-- Faste navn, skrevet akkurat slik: arbeidsområdene **2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator** (fanen «2D» viser CAS-panelet og grafikken; panelet heter **CAS**); **Besvarelse**, **Forhåndsvis PDF**, **Eksporter PDF …**, **Resultat** (Python), **Steg for steg**, **Verditabell**, **Regresjon**, **Egenskaper**, **Kommandohjelp**, **Visning** (menyen øverst til høyre), **Arkiv** (filmenyen), **Innstillinger**, **Lesemodus for dysleksi**, **Storskjerm**, **Som i Python** og **Lettlest** (figurvisning), **startfil**.
+- Faste navn, skrevet akkurat slik: arbeidsområdene **2D, 3D, Regneark, Python, Sannsynlighet, Kalkulator** (fanen «2D» viser CAS-panelet og grafikken; panelet heter **CAS**); **Besvarelse**, **Eksporter PDF …**, **Resultat** (Python), **Steg for steg**, **Verditabell**, **Regresjon**, **Egenskaper**, **Kommandohjelp**, **Visning** (menyen øverst til høyre), **Arkiv** (filmenyen), **Innstillinger**, **Lesemodus for dysleksi**, **Storskjerm**, **Som i Python** og **Lettlest** (figurvisning), **startfil**.
 
 ## Farger
 

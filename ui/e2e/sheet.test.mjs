@@ -26,6 +26,44 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.keyboard.press(name);
   };
   const copy = (range, inputs = false) => t.rpc("sheet_copy", { range, inputs });
+
+  /**
+   * PDF-sidene finnes bare under eksporten: «Eksporter PDF …» legger dem i `.delivery-print` og
+   * kaller så `export_pdf`. Kallet holdes til `read` har lest sidene, og svarer at ingenting ble
+   * lagret. Mens kallet holdes, blir grensesnittet ikke ledig: `read` bruker bare lokatorer (CSS,
+   * ikke roller: kopien er `aria-hidden`) og `t.rpc`, ikke `t.idle`/`t.until`.
+   */
+  async function pdfPages(read) {
+    let release;
+    let asked;
+    const gate = new Promise((done) => (release = done));
+    const printing = new Promise((done) => (asked = done));
+    await t.idle();
+    await t.page.route("**/rpc", async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command !== "export_pdf")
+        return route.fallback();
+      asked();
+      await gate;
+      await route.fulfill({ json: { ok: { done: false } } });
+    });
+    let result;
+    try {
+      await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
+      await Promise.race([
+        printing,
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("eksporten kom aldri til export_pdf")), 30_000).unref(),
+        ),
+      ]);
+      result = await read(t.page.locator(".delivery-print .d-page"));
+    } finally {
+      release();
+      await t.page.unrouteAll({ behavior: "wait" });
+    }
+    await t.page.locator(".delivery-print").waitFor({ state: "detached" });
+    await t.idle();
+    return result;
+  }
   const expect = (range, wanted) =>
     t.until(async () => (await copy(range)) === wanted, `${range} = ${JSON.stringify(wanted)}`);
   const shows = (name, text) =>
@@ -245,23 +283,22 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.deepEqual(await named(), ["histogram1", "f"]);
     assert.equal((await graphicsView()).yLabel, "Relativ frekvenstetthet");
 
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    const figure = t.page.locator(".delivery-preview .d-figure");
-    await figure.first().waitFor();
-    await t.until(
-      async () => (await figure.first().textContent()).includes("Relativ frekvenstetthet"),
-      "aksenavnet i figuren i PDF-en",
-    );
-    // Søylene står i figuren: tre stykker med bredde 3, 5 og 2 og høyde som 1, 2 og 1.
+    // Søylene står i figuren i PDF-en: tre stykker med bredde 3, 5 og 2 og høyde som 1, 2 og 1.
     const id = (await t.objects()).find((o) => o.name === "histogram1").id;
-    const { bars, height } = await figure.first().evaluate((node, object) => {
-      const svg = node.querySelector("svg");
-      const bars = [...svg.querySelectorAll(`path[data-object="${object}"]`)].map((path) => {
-        const box = path.getBBox();
-        return { x: box.x, width: box.width, height: box.height };
-      });
-      return { bars, height: svg.viewBox.baseVal.height };
-    }, id);
+    const { label, bars, height } = await pdfPages((pages) =>
+      pages
+        .locator(".d-figure")
+        .first()
+        .evaluate((node, object) => {
+          const svg = node.querySelector("svg");
+          const bars = [...svg.querySelectorAll(`path[data-object="${object}"]`)].map((path) => {
+            const box = path.getBBox();
+            return { x: box.x, width: box.width, height: box.height };
+          });
+          return { label: node.textContent, bars, height: svg.viewBox.baseVal.height };
+        }, id),
+    );
+    assert.ok(label.includes("Relativ frekvenstetthet"), "aksenavnet i figuren i PDF-en");
     assert.equal(bars.length, 3, JSON.stringify(bars));
     bars.sort((a, b) => a.x - b.x);
     const [first, middle, last] = bars;
@@ -273,7 +310,6 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     about(middle.height / first.height, 2);
     about(last.height / first.height, 1);
     assert.ok(middle.height > height / 4, `søylene er flate: ${middle.height} av ${height}`);
-    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
   });
 
   const axes = async () => {
@@ -319,12 +355,10 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       .waitFor();
     assert.deepEqual(await axes(), sent);
     // Histogrammet har bildetekst, så den sier hva søylene viser i PDF-en.
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    const caption = t.page
-      .locator(".delivery-preview .d-figure svg text")
-      .filter({ hasText: "Relativ frekvenstetthet" });
-    await caption.first().waitFor();
-    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    const captions = await pdfPages((pages) =>
+      pages.locator(".d-figure svg text").filter({ hasText: "Relativ frekvenstetthet" }).count(),
+    );
+    assert.ok(captions > 0, "bildeteksten i figuren i PDF-en");
   });
 
   it("aksene går tilbake til x og y når histogrammet skjules, og kommer igjen ved angre (E80)", async () => {

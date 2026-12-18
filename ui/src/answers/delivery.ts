@@ -1,8 +1,8 @@
-// Besvarelsen som PDF (docs/besvarelse.md, fase 4): «Arbeid / Forhåndsvis PDF» (K10, U3),
-// CAS-loggen som vedlegg (Q8) og eksporten. Motoren eier innholdet
-// (`delivery_view`, crates/setika-api/src/assignments/delivery.rs); her ligger bare visningsvalget.
-// Toppteksten som ikke er sendt ennå, ligger i `header.ts`. Sidene lages av components/DeliveryPages.tsx, og den samme
-// komponenten med samme CSS gir forhåndsvisningen og PDF-en.
+// Besvarelsen og PDF-en (docs/besvarelse.md, D341): «Arbeid / Besvarelse», CAS-loggen som vedlegg
+// (Q8) og eksporten. Motoren eier innholdet (`delivery_view`,
+// crates/setika-api/src/assignments/delivery.rs); her ligger bare visningsvalget. Toppteksten som
+// ikke er sendt ennå, ligger i `header.ts`. Besvarelsen vises av components/answers/AnswerSheet.tsx,
+// og sidene som skrives ut, av components/answers/DeliveryPages.tsx, med de samme bladene.
 import { createSignal } from "solid-js";
 import { flushEdits } from "../state/documentScope";
 import type { DeliveryView } from "../generated/dto";
@@ -13,8 +13,8 @@ import { inform, warnUser } from "../state/toast";
 import { call, inWeb, logError, reasonText } from "../backend/transport";
 import { inSeb } from "../shared/seb";
 
-export type DeliveryMode = "work" | "pdf";
-/** «Arbeid» eller «Forhåndsvis PDF». */
+export type DeliveryMode = "work" | "answers";
+/** «Arbeid» eller «Besvarelse». */
 export const [deliveryMode, setDeliveryMode] = createSignal<DeliveryMode>("work");
 
 export const deliveryApi = {
@@ -77,7 +77,7 @@ const WEBKITGTK_PRINT = `
 .delivery-print .d-page { height: calc(297mm - 2px); padding-bottom: calc(14mm - 2px) }
 `;
 
-/** «Eksporter PDF …»: det siste eleven skrev, delt i sider som i forhåndsvisningen, til en fil. */
+/** «Eksporter PDF …»: det siste eleven skrev, delt i sider, til en fil. */
 export async function exportPdf(): Promise<void> {
   if (exporting() || pdfHint()) return;
   // Utskriftsdialogen sier ikke at PDF er valget, og bildene i SEB har ikke tekst; forklar først. Før

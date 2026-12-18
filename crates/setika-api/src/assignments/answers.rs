@@ -15,12 +15,13 @@ use setika_expr::{Message, msg};
 use setika_geo::ObjectId;
 
 use super::delivery::{DeliveryImage, DeliveryPython};
+use super::figure_points::found_points;
 use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{drawable, fitted, fitted_stretching, has_form};
+use crate::render::view_fit::{drawable, fitted_points, fitted_points_stretching, has_form};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -47,12 +48,13 @@ pub struct AnswerRow {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AnswerSection {
-    /// `None` for radene før første merke; de står først, uten overskrift og uten svarfelt.
+    /// `None` for delen uten bokstav: radene før første merke, eller hele oppgaven når den ikke
+    /// har merker. Den står først, uten overskrift, og har eget tekstsvar (D341, PLs valg).
     pub letter: Option<String>,
     /// 2D-radene først, så 3D-radene.
     pub rows: Vec<AnswerRow>,
-    /// Elevens tekstsvar; tomt når det ikke er skrevet. `None` for radene uten bokstav.
-    pub answer: Option<String>,
+    /// Elevens tekstsvar; tomt når det ikke er skrevet. Delen uten bokstav har sitt under `""`.
+    pub answer: String,
     /// Deloppgaven har bokstav og mangler tekstsvar (K9).
     pub missing: bool,
     /// Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur.
@@ -96,10 +98,11 @@ pub struct FigureDto {
     pub adjusted: bool,
 }
 
-/// Nøkkelen til utsnittet for `letter`: bokstaven, eller `""` for radene før første merke.
+/// Nøkkelen til utsnittet og svaret for `letter`: bokstaven, eller `""` for delen uten bokstav.
 fn figure_key(letter: Option<&str>) -> &str {
     letter.unwrap_or("")
 }
+use figure_key as answer_key;
 
 /// Er `letter` en bokstav et merke kan ha (`a`–`z`, liten)?
 fn check_letter(letter: &str) -> Result<(), Message> {
@@ -143,11 +146,14 @@ impl Session {
                         Some(AnswerRow { surface: r.surface, included, row })
                     })
                     .collect();
-                let answer = group
-                    .letter
-                    .as_ref()
-                    .map(|l| self.frame.answers.get(l).cloned().unwrap_or_default());
-                let lacking = group.letter.is_some() && !written(answer.as_ref());
+                let answer = self
+                    .frame
+                    .answers
+                    .get(answer_key(group.letter.as_deref()))
+                    .cloned()
+                    .unwrap_or_default();
+                // Delen uten bokstav mangler aldri svar: der står ofte bare oppsettet (D347).
+                let lacking = group.letter.is_some() && !written(Some(&answer));
                 if lacking {
                     missing.extend(group.letter.clone());
                 }
@@ -162,13 +168,34 @@ impl Session {
                     space_figure,
                 }
             })
-            .collect();
+            .collect::<Vec<_>>();
+        let mut sections = sections;
         let letters: BTreeSet<&str> = groups.iter().filter_map(|g| g.letter.as_deref()).collect();
+        // Delen uten bokstav finnes når den har rader. Uten rader står den likevel først når oppgaven
+        // ikke har merker (eleven kan svare med ord alene), eller når den har et svar.
+        let unlettered = self.frame.answers.get("").filter(|t| !t.is_empty());
+        if sections.first().is_none_or(|s| s.letter.is_some())
+            && (letters.is_empty() || unlettered.is_some())
+        {
+            sections.insert(
+                0,
+                AnswerSection {
+                    letter: None,
+                    rows: Vec::new(),
+                    answer: unlettered.cloned().unwrap_or_default(),
+                    missing: false,
+                    figure: false,
+                    space_figure: false,
+                },
+            );
+        }
         let orphans = self
             .frame
             .answers
             .iter()
-            .filter(|(letter, text)| !letters.contains(letter.as_str()) && !text.is_empty())
+            .filter(|(letter, text)| {
+                !letter.is_empty() && !letters.contains(letter.as_str()) && !text.is_empty()
+            })
             .map(|(letter, text)| OrphanAnswer { letter: letter.clone(), text: text.clone() })
             .collect();
         AnswerView {
@@ -253,7 +280,8 @@ impl Session {
         if !(size(width_px) && size(height_px)) {
             return Err(msg!("export.badSize"));
         }
-        let ids = self.figure_objects(&self.section_rows(letter), SurfaceKind::Plane);
+        let rows = self.section_rows(letter);
+        let ids = self.figure_objects(&rows, SurfaceKind::Plane);
         let c = self.construction_of(SurfaceKind::Plane);
         // Aksenavn og målestokk fra en sending gjelder bare figurer der den er med (E80).
         let view = self.figure_view(&ids);
@@ -277,13 +305,15 @@ impl Session {
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let window = width_px / height_px;
+            // Punktene radene finner og y-skjæringen (D341); uten dem elevens utsnitt.
+            let points = found_points(c, &rows, &ids);
             // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
             let fit = if view.lock_ratio {
-                fitted_stretching(c, &ids, window, true).map(|f| f.bounds)
+                fitted_points_stretching(c, &ids, &points, window).map(|f| f.bounds)
             } else {
-                fitted(c, &ids, window * ratio)
+                fitted_points(&points, window * ratio)
             };
             fit.map_or_else(
                 || with_aspect(view.viewport, width_px, height_px, ratio),
@@ -304,10 +334,13 @@ impl Session {
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
     }
 
-    /// Skriv svaret til deloppgaven `letter`. Tom tekst fjerner svaret; det er elevens eget
-    /// valg, aldri noe appen gjør av seg selv (P4).
-    pub fn answer_set(&mut self, letter: &str, text: String) -> Result<(), Message> {
-        check_letter(letter)?;
+    /// Skriv svaret til deloppgaven `letter` (`None`: delen uten bokstav). Tom tekst fjerner svaret;
+    /// det er elevens eget valg, aldri noe appen gjør av seg selv (P4).
+    pub fn answer_set(&mut self, letter: Option<&str>, text: String) -> Result<(), Message> {
+        if let Some(letter) = letter {
+            check_letter(letter)?;
+        }
+        let letter = answer_key(letter);
         if text.chars().count() > MAX_ANSWER_CHARS {
             return Err(msg!("answer.tooLong", max = MAX_ANSWER_CHARS));
         }
@@ -374,13 +407,20 @@ fn with_aspect(bounds: ViewportBounds, width_px: f64, height_px: f64, ratio: f64
 
 #[derive(Deserialize)]
 struct SetAnswer {
-    letter: String,
+    /// Oppgaven svaret hører til; `None` er den valgte (som i alle `answer_*`-kommandoene).
+    #[serde(default)]
+    source: Option<u64>,
+    /// `None`: delen uten bokstav.
+    #[serde(default)]
+    letter: Option<String>,
     text: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Figure {
+    #[serde(default)]
+    source: Option<u64>,
     #[serde(default)]
     letter: Option<String>,
     #[serde(default)]
@@ -394,21 +434,26 @@ struct Figure {
 #[derive(Deserialize)]
 struct SetFigure {
     #[serde(default)]
+    source: Option<u64>,
+    #[serde(default)]
     letter: Option<String>,
     #[serde(default)]
     bounds: Option<ViewportBounds>,
 }
 
+#[derive(Deserialize)]
+struct Choices {
+    #[serde(default)]
+    source: Option<u64>,
+    sheet: Option<bool>,
+    python: Option<bool>,
+}
+
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
         "answer_attachments" => {
-            #[derive(Deserialize)]
-            struct Choices {
-                sheet: Option<bool>,
-                python: Option<bool>,
-            }
             let a: Choices = arguments(args)?;
-            let s = &mut host.session;
+            let s = host.session_by_id_mut(a.source)?;
             let sheet = a.sheet.unwrap_or(s.frame.attach_sheet);
             let python = a.python.unwrap_or(s.frame.attach_python);
             if (sheet, python) != (s.frame.attach_sheet, s.frame.attach_python) {
@@ -426,10 +471,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 view: setika_space::ViewBox,
             }
             let a: Request = arguments(args)?;
-            let (_, _, s) = host
-                .delivery_sessions()
-                .find(|(id, _, _)| *id == a.source)
-                .ok_or(msg!("task.notFound"))?;
+            let s = host.session_by_id(Some(a.source))?;
             let _format = s.format_scope();
             let ids = s.figure_objects(&s.section_rows(a.letter.as_deref()), SurfaceKind::Space);
             reply(s.answer_scene(a.view, &ids))
@@ -442,21 +484,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 id: String,
             }
             let a: PythonImage = arguments(args)?;
-            let (_, _, s) = host
-                .delivery_sessions()
-                .find(|(id, _, _)| *id == a.source)
-                .ok_or(msg!("task.notFound"))?;
+            let s = host.session_by_id(Some(a.source))?;
             reply(s.python_image(a.letter.as_deref(), &a.id)?)
         }
-        "answer_view" => reply(host.session.answer_view()),
         "answer_set" => {
             let a: SetAnswer = arguments(args)?;
-            host.session.answer_set(&a.letter, a.text)?;
+            host.session_by_id_mut(a.source)?.answer_set(a.letter.as_deref(), a.text)?;
             reply(host.task_list())
         }
         "answer_figure" => {
             let a: Figure = arguments(args)?;
-            reply(host.session.answer_figure(
+            let s = host.session_by_id(a.source)?;
+            reply(s.answer_figure(
                 a.letter.as_deref(),
                 a.bounds,
                 a.fitted,
@@ -466,9 +505,9 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         }
         "answer_set_figure" => {
             let a: SetFigure = arguments(args)?;
-            host.session.answer_set_figure(a.letter.as_deref(), a.bounds)?;
+            host.session_by_id_mut(a.source)?.answer_set_figure(a.letter.as_deref(), a.bounds)?;
             reply(serde_json::Map::new())
         }
-        other => Err(msg!("rpc.unknownCommand", name = other)),
+        other => super::answer_images::rpc(host, other, args),
     }
 }

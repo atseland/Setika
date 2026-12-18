@@ -2,7 +2,7 @@ Kode: ui/src/components/app/TaskTabs.tsx, ui/src/styles/tasks.css, ui/src/docume
 
 # Oppgavefaner
 
-Knappen «Besvarelse» står foran Arbeid og Forhåndsvis PDF. Den åpner sidepanelet uavhengig av arbeidsområde. En skillelinje skiller «Besvarelse» fra visningsvalgene. Aktiv oppgave og aktiv visning har understreking. «Eksporter PDF …» har synlig kant i arbeidsvisningen.
+Segmentet Arbeid / Besvarelse velger visning. Aktiv oppgave og aktiv visning har understreking. «Eksporter PDF …» har synlig kant i arbeidsvisningen.
 
 En egen rad (`nav.task-row`) rett under toppfeltet, felles for alle arbeidsområder. Hver oppgave har sin egen CAS-logg, grafikk, regneark og sitt eget Python-program. Raden velger oppgave. Den er ikke en visning inne i et panel, så regelen om at paneler aldri har faner gjelder fortsatt.
 
@@ -11,5 +11,5 @@ En egen rad (`nav.task-row`) rett under toppfeltet, felles for alle arbeidsområ
 - Dobbeltklikk eller F2 gir nytt navn: fanen blir et tekstfelt (`.task-name`). Enter lagrer, Esc avbryter.
 - × (`.task-close`) og Delete sletter, og vises bare på den valgte fanen (alle fanene holder plassen, så de ikke flytter seg). Den vises ikke når det bare finnes én oppgave. En oppgave med innhold slettes først etter spørsmålet «Slette *navn*?». Slettingen kan angres fra beskjeden etterpå.
 - En liten prikk (`.task-missing`) på fanen betyr at en deloppgave mangler svar. Prikken er skjult for skjermleser; fanen får «Mangler svar: a), c)» som beskrivelse.
-- Til høyre (`.delivery-actions`, bak `.fyll`): segmentet Arbeid / Forhåndsvis PDF og «Eksporter PDF …» (`.tekstknapp.kant` i Arbeid, `.primar` i Forhåndsvis PDF). Se Levering.
+- Til høyre (`.delivery-actions`, bak `.fyll`): segmentet Arbeid / Besvarelse og «Eksporter PDF …» (`.tekstknapp.kant` i Arbeid, `.primar` i Besvarelse). Se Besvarelse og Levering.
 - Hele raden er 44px høy og ligger på `papir` med `linje` under.

@@ -67,7 +67,7 @@ fn header(candidate: &str, subject: &str, date: &str) -> Value {
 }
 
 #[test]
-fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
+fn the_delivery_has_every_task_with_every_row_marked_and_the_answers() {
     let mut host = Host::new(None);
     two_tasks(&mut host);
     let v = view(&mut host);
@@ -82,9 +82,12 @@ fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
     let inputs =
         |i: usize| first.sections[i].rows.iter().map(|r| r.row.input.as_str()).collect::<Vec<_>>();
     assert_eq!(inputs(0), ["x + 1"]);
-    assert!(inputs(1).is_empty(), "raden som er ute (○), står ikke i PDF-en");
+    // Raden som er ute (○), sendes med til besvarelsen; PDF-en lar den ligge (D341).
+    assert_eq!(inputs(1), ["2 + 3"]);
+    assert!(!first.sections[1].rows[0].included);
+    assert!(first.sections[0].rows[0].included && first.sections[2].rows[0].included);
     assert_eq!(inputs(2), ["x^2 = 4"]);
-    assert_eq!(first.sections[1].answer.as_deref(), Some("Svaret er 5."));
+    assert_eq!(first.sections[1].answer, "Svaret er 5.");
     assert!(!first.sections[1].missing);
     assert!(first.sections[2].missing, "b) er ikke besvart (K9)");
     assert!(first.log.is_empty(), "loggen er ikke lagt ved");
@@ -95,7 +98,7 @@ fn the_delivery_has_every_task_with_the_included_rows_and_the_answers() {
 }
 
 #[test]
-fn the_rows_before_the_first_marker_are_left_out_when_none_is_included() {
+fn the_rows_before_the_first_marker_stay_when_none_is_included() {
     let mut host = Host::new(None);
     for text in ["2 + 3", "a)", "x + 1"] {
         put(&mut host.session, text);
@@ -103,7 +106,9 @@ fn the_rows_before_the_first_marker_are_left_out_when_none_is_included() {
     rpc(&mut host, "cas_include", json!({ "row": 1, "input": "2 + 3", "included": false }));
     let v = view(&mut host);
     let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
-    assert_eq!(letters, [Some("a")]);
+    // Eleven kan ta dem med igjen i besvarelsen; PDF-en viser delen bare når noe er med.
+    assert_eq!(letters, [None, Some("a")]);
+    assert!(!v.tasks[0].sections[0].rows[0].included);
 }
 
 #[test]
@@ -656,24 +661,24 @@ fn rename_groups_both_logs_sheet_and_answer_in_one_step() {
     put(&mut h.session, "c)");
     h.session.set_surface(SurfaceKind::Plane);
     rpc(&mut h, "sheet_style", json!({"range":"A3","property":"marker","value":"c"}));
-    h.session.answer_set("c", "tekst".into()).unwrap();
+    h.session.answer_set(Some("c"), "tekst".into()).unwrap();
     let rename = |h: &mut Host, to: &str| {
         rpc(h, "sheet_style", json!({"range":"c","property":"rename","value":to}))
     };
     assert!(rename(&mut h, "b")["error"].is_null());
     let groups = h.session.subtasks().groups;
     assert_eq!(groups.iter().filter_map(|g| g.letter.as_deref()).collect::<Vec<_>>(), ["a", "b"]);
-    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("tekst"));
+    assert_eq!(h.session.answer_view().sections[1].answer, "tekst");
     assert_eq!(h.session.sheet_view(0, 4, 0, 2).markers, [(2, "b".to_string())]);
-    h.session.answer_set("b", "etter endring".into()).unwrap();
+    h.session.answer_set(Some("b"), "etter endring".into()).unwrap();
     assert!(h.session.undo());
-    assert_eq!(h.session.answer_view().sections[1].answer.as_deref(), Some("etter endring"));
+    assert_eq!(h.session.answer_view().sections[1].answer, "etter endring");
     for kind in SurfaceKind::ALL {
         assert_eq!(h.session.construction_of(kind).rows()[0].input, "c)");
     }
     assert!(h.session.redo());
     assert!(h.session.undo());
-    h.session.answer_set("a", "behold".into()).unwrap();
+    h.session.answer_set(Some("a"), "behold".into()).unwrap();
     assert_eq!(rename(&mut h, "a")["error"]["code"], "answer.mergeConflict");
 }
 
@@ -729,4 +734,239 @@ fn formatted_sheet_and_charts_survive_reopening() {
     let percent = cells.iter().find(|c| c.row == 3 && c.col == 1).unwrap();
     assert_eq!(percent.formula.as_deref(), Some("=25/100"));
     assert_eq!(percent.text, "25.00%");
+}
+
+#[test]
+fn d341_the_answer_edits_any_task_by_its_source() {
+    let mut host = Host::new(None);
+    two_tasks(&mut host);
+    let first = host.task_list().tasks[0].id;
+    let second = host.task_list().active;
+    assert_ne!(first, second);
+    // Besvarelsen viser alle oppgavene; et svar i en annen oppgave enn den valgte havner der.
+    rpc(&mut host, "answer_set", json!({ "source": first, "letter": "b", "text": "To." }));
+    let chosen = json!({ "xmin": -1.0, "xmax": 3.0, "ymin": -1.0, "ymax": 2.0 });
+    rpc(
+        &mut host,
+        "answer_set_figure",
+        json!({ "source": first, "letter": "a", "bounds": chosen }),
+    );
+    rpc(&mut host, "answer_attachments", json!({ "source": first, "sheet": true }));
+    assert_eq!(host.task_list().active, second, "redigeringen bytter ikke oppgave");
+    let v = view(&mut host);
+    assert_eq!(v.tasks[0].sections[2].answer, "To.");
+    assert!(v.tasks[0].attach_sheet && !v.tasks[1].attach_sheet);
+    assert!(v.tasks[1].sections[0].answer.is_empty());
+    let figure = json!({ "source": first, "letter": "a", "widthPx": 340.0, "heightPx": 255.0 });
+    assert_eq!(rpc(&mut host, "answer_figure", figure)["adjusted"], true);
+    let unknown =
+        call(&mut host, "answer_set", json!({ "source": 999, "letter": "a", "text": "x" }));
+    assert_eq!(unknown.unwrap_err().code, "task.notFound");
+}
+
+#[test]
+fn d343_a_program_without_a_letter_comes_first_under_the_task() {
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "python_set_code", json!({ "letter": "a", "text": "print(1)" }));
+    rpc(&mut host, "python_set_code", json!({ "text": "print(0)" }));
+    rpc(&mut host, "answer_attachments", json!({ "python": true }));
+    let v = view(&mut host);
+    let python = v.tasks[0].python.as_ref().unwrap();
+    let letters: Vec<_> = python.iter().map(|p| p.letter.as_deref()).collect();
+    assert_eq!(letters, [None, Some("a")]);
+    assert!(v.tasks[0].has_python && !v.tasks[0].has_sheet);
+}
+
+#[test]
+fn d347_only_the_letters_with_a_marker_are_sections() {
+    let mut host = Host::new(None);
+    for text in ["d)", "x + 1", "b)", "2 + 2"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    // Etter bokstav, og a) og c), som eleven har gjort på papir, nevnes ikke.
+    assert_eq!(letters, [Some("b"), Some("d")]);
+}
+
+#[test]
+fn q28_a_regression_row_has_no_coefficient_of_determination() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := RegLin({(1, 2), (2, 4), (3, 7)})"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let row = &v.tasks[0].sections[0].rows[0].row;
+    let shown = row.output.as_ref().map(|o| format!("{} {}", o.text, o.latex)).unwrap();
+    assert!(!shown.contains("R²") && !shown.contains("R^2") && !shown.contains("R2"), "{shown}");
+    let figure = v.tasks[0].sections[0].figure.as_deref().unwrap();
+    assert!(!figure.contains("R²"), "R² står ikke i figuren heller");
+}
+
+/// En PNG på 1 × 1 piksel, bare hodet; det er alt som leses av den.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA=";
+
+#[test]
+fn d341_an_image_post_is_kept_shown_renamed_and_deleted() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    let add = json!({ "letter": "d", "base64": PNG, "alt": "Grafikkfeltet" });
+    let id = rpc(&mut host, "answer_add_image", add)["id"].as_str().unwrap().to_owned();
+    let plain = json!({ "letter": null, "base64": PNG, "alt": "Uten deloppgave" });
+    rpc(&mut host, "answer_add_image", plain);
+    // Et bilde gjør bokstaven til en deloppgave, som et Python-program (D347: bare merkede).
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    assert_eq!(letters, [Some("a"), Some("d")]);
+    assert_eq!(v.tasks[0].sections[1].images[0].alt, "Grafikkfeltet");
+    assert_eq!(v.tasks[0].images[0].alt, "Uten deloppgave", "under oppgaveoverskriften");
+    let got = rpc(&mut host, "answer_image", json!({ "letter": "d", "id": id }));
+    assert_eq!(got["base64"], PNG);
+    let refused = call(&mut host, "answer_add_image", json!({ "letter": "d", "base64": "aGVp" }));
+    assert_eq!(refused.unwrap_err().code, "answer.imageNotPng");
+
+    // Lagret og åpnet igjen.
+    let path = dir.0.join("bilder.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    assert_eq!(view(&mut opened).tasks[0].sections[1].images.len(), 1);
+
+    // Ny bokstav på deloppgaven: bildet følger med.
+    let rename = json!({ "range": "d", "property": "rename", "value": "e" });
+    rpc(&mut opened, "sheet_style", rename);
+    let v = view(&mut opened);
+    assert_eq!(v.tasks[0].sections.last().unwrap().letter.as_deref(), Some("e"));
+    assert_eq!(v.tasks[0].sections.last().unwrap().images.len(), 1);
+
+    rpc(&mut opened, "answer_delete_image", json!({ "letter": "e", "id": id }));
+    let v = view(&mut opened);
+    assert!(v.tasks[0].sections.iter().all(|s| s.letter.as_deref() != Some("e")));
+}
+
+/// En annen PNG på 1 × 1 piksel: samme hode med en ekstra byte, så avtrykket er et annet.
+const PNG2: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAA";
+
+#[test]
+fn d341_an_image_without_a_letter_stands_once() {
+    let mut host = Host::new(None);
+    // Delen uten bokstav har en rad, så den står med i besvarelsen.
+    for text in ["x + 1", "a)", "x + 2"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "answer_add_image", json!({ "letter": null, "base64": PNG }));
+    let v = view(&mut host);
+    assert_eq!(v.tasks[0].images.len(), 1, "under oppgaveoverskriften");
+    let in_sections: usize = v.tasks[0].sections.iter().map(|s| s.images.len()).sum();
+    assert_eq!(in_sections, 0, "ikke i en deloppgave i tillegg");
+}
+
+#[test]
+fn d341_equal_images_are_separate_posts_also_after_opening() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    put(&mut host.session, "a)");
+    let add = || json!({ "letter": "a", "base64": PNG, "alt": "" });
+    let first = rpc(&mut host, "answer_add_image", add())["id"].as_str().unwrap().to_owned();
+    let second = rpc(&mut host, "answer_add_image", add())["id"].as_str().unwrap().to_owned();
+    assert_ne!(first, second);
+    rpc(&mut host, "answer_delete_image", json!({ "letter": "a", "id": second }));
+    let ids: Vec<_> =
+        view(&mut host).tasks[0].sections[0].images.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids, std::slice::from_ref(&first), "sletting tar posten som ble valgt");
+    rpc(&mut host, "answer_add_image", add());
+    let path = dir.0.join("like.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    let ids: Vec<_> =
+        view(&mut opened).tasks[0].sections[0].images.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    rpc(&mut opened, "answer_delete_image", json!({ "letter": "a", "id": ids[1] }));
+    assert_eq!(view(&mut opened).tasks[0].sections[0].images.len(), 1);
+}
+
+#[test]
+fn d341_renaming_onto_a_letter_with_images_is_refused_and_undo_keeps_them() {
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1", "c)", "x + 2"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "answer_add_image", json!({ "letter": "a", "base64": PNG }));
+    rpc(&mut host, "answer_add_image", json!({ "letter": "b", "base64": PNG2 }));
+    // Navnebytte til en bokstav som har bilder, avvises før noe flyttes.
+    let rename = |from: &str, to: &str| json!({ "range": from, "property": "rename", "value": to });
+    let refused = rpc(&mut host, "sheet_style", rename("a", "b"));
+    assert_eq!(refused["error"]["code"], "answer.imagesMergeConflict");
+    let v = view(&mut host);
+    let a = v.tasks[0].sections.iter().find(|s| s.letter.as_deref() == Some("a")).unwrap();
+    assert_eq!(a.images.len(), 1);
+    assert_eq!(a.rows.len(), 1, "radene står under a)");
+
+    // a) til d), så får a) et nytt bilde. Angre ville flyttet radene tilbake til a) og latt bildet
+    // fra før stå igjen under d); angre avvises, og radene og bildet står sammen.
+    rpc(&mut host, "sheet_style", rename("a", "d"));
+    rpc(&mut host, "answer_add_image", json!({ "letter": "a", "base64": PNG2 }));
+    rpc(&mut host, "undo", json!({}));
+    let v = view(&mut host);
+    let d = v.tasks[0].sections.iter().find(|s| s.letter.as_deref() == Some("d")).unwrap();
+    assert_eq!((d.rows.len(), d.images.len()), (1, 1), "{v:?}");
+}
+
+#[test]
+fn d341_an_image_is_refused_when_the_file_would_be_too_large() {
+    let mut host = Host::new(None);
+    // Fem deloppgaver med bilder like under grensen per deloppgave fyller nesten hele fila.
+    let png = |bytes: usize| format!("{PNG2}{}", "AAAA".repeat((bytes - 30) / 3));
+    let near_full = png(setika_doc::MAX_PYTHON_IMAGE_BYTES - 1024);
+    for letter in ["a", "b", "c", "d", "e"] {
+        rpc(&mut host, "answer_add_image", json!({ "letter": letter, "base64": near_full }));
+    }
+    // Det sjette går under grensen per deloppgave, men fila ville blitt for stor til å lagres.
+    let more = json!({ "letter": "f", "base64": png(1 << 20) });
+    let err = call(&mut host, "answer_add_image", more).unwrap_err();
+    assert_eq!(err.code, "answer.fileFull");
+}
+
+#[test]
+fn d341_the_part_without_a_letter_has_its_own_text_answer() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    // En oppgave uten merker er hele delen uten bokstav; den har tekstsvar også uten rader.
+    let v = view(&mut host);
+    let first = &v.tasks[0].sections;
+    assert_eq!(first.len(), 1);
+    assert_eq!((first[0].letter.as_deref(), first[0].answer.as_str()), (None, ""));
+    assert!(!first[0].missing, "delen uten bokstav mangler aldri svar");
+    rpc(&mut host, "answer_set", json!({ "letter": null, "text": "Svaret er \\(x=2\\)." }));
+    assert!(host.task_list().tasks[0].missing.is_empty());
+
+    // Med merker og uten rader før a) står svaret likevel øverst, og ikke som «svar uten merke».
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    assert_eq!(letters, [None, Some("a")]);
+    assert_eq!(v.tasks[0].sections[0].answer, "Svaret er \\(x=2\\).");
+    assert!(v.tasks[0].orphans.is_empty());
+
+    // Lagret og åpnet igjen.
+    let path = dir.0.join("uten-bokstav.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    assert_eq!(view(&mut opened).tasks[0].sections[0].answer, "Svaret er \\(x=2\\).");
+
+    // Tømt svar: delen forsvinner når oppgaven har merker og ingen rader før det første.
+    rpc(&mut opened, "answer_set", json!({ "letter": null, "text": "" }));
+    let v = view(&mut opened);
+    assert_eq!(v.tasks[0].sections[0].letter.as_deref(), Some("a"));
 }

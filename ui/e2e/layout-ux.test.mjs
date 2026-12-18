@@ -618,13 +618,7 @@ describe("Layout og navigasjon", () => {
       );
       await t.app("2D");
       await t.type("f(x) = x^2 - 2");
-      await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
       await t.idle();
-      assert.equal(
-        await barInside(),
-        true,
-        "knapperaden i grafikken klippes ved siden av Besvarelse",
-      );
       await t.press(t.page.getByRole("button", { name: "Egenskaper for rad 1", exact: true }));
       await t.properties().waitFor();
       const scrollHeight = await t.page

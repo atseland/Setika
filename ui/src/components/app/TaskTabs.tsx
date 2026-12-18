@@ -1,7 +1,6 @@
 // Oppgavefanene: en egen rad under toppfeltet. Velg en oppgave, legg til med «+», gi nytt navn med
 // dobbeltklikk (eller F2), og slett med × (eller Delete). En oppgave med innhold slettes først
 // etter et spørsmål, og slettingen kan angres fra beskjeden etterpå.
-import { answersOpen, setAnswersOpen } from "../../state/choices";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { onNewDocument } from "../../state/documentScope";
 import type { Task } from "../../generated/dto";
@@ -209,34 +208,24 @@ export default function TaskTabs() {
         </svg>
       </button>
       <span class="fyll" />
-      {/* Arbeid eller sidene slik de leveres (K10, U3), og eksporten som hovedhandling. */}
+      {/* Arbeidet eller besvarelsen slik den leveres (D341), og eksporten som hovedhandling. */}
       <div class="delivery-actions">
-        <button
-          type="button"
-          class="answer-toggle-panel"
-          aria-pressed={ariaBool(answersOpen())}
-          title={t("answers.toggleHint")}
-          onClick={() => setAnswersOpen(!answersOpen())}
-        >
-          {t("answers.title")}
-        </button>
-
         <div class="segment" role="group" aria-label={t("delivery.view")}>
-          <For each={["work", "pdf"] as DeliveryMode[]}>
+          <For each={["work", "answers"] as DeliveryMode[]}>
             {(mode) => (
               <button
                 type="button"
                 aria-pressed={ariaBool(deliveryMode() === mode)}
                 onClick={() => setDeliveryMode(mode)}
               >
-                {t(mode === "work" ? "delivery.work" : "delivery.preview")}
+                {t(mode === "work" ? "delivery.work" : "answers.title")}
               </button>
             )}
           </For>
         </div>
         <button
           type="button"
-          class={["tekstknapp", deliveryMode() === "pdf" ? "primar" : "kant"]}
+          class={["tekstknapp", deliveryMode() === "answers" ? "primar" : "kant"]}
           aria-busy={ariaBool(exporting())}
           aria-disabled={ariaBool(exporting())}
           onClick={() => void exportPdf()}

@@ -12,16 +12,16 @@ use serde_json::Value;
 use setika_doc::{Header, MAX_HEADER_CHARS, UnknownFields};
 use setika_expr::{Message, msg};
 
-use crate::assignments::answers::OrphanAnswer;
+use crate::assignments::answers::{AnswerRow, OrphanAnswer};
 use crate::panels::python::OutputClip;
 use crate::panels::sheet::ChartView;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
-/// Figuren per deloppgave i PDF-en, i CSS-piksler: dobbelt så stor som i panelet, med samme
-/// sideforhold, så et utsnitt eleven har justert viser det samme.
-pub const FIGURE_W: f64 = 264.0;
-pub const FIGURE_H: f64 = 208.0;
+/// Figuren per deloppgave i besvarelsen og PDF-en, i CSS-piksler (D341, agentens forslag 340 px).
+/// Samme størrelse begge steder, så et utsnitt eleven har justert viser det samme.
+pub const FIGURE_W: f64 = 340.0;
+pub const FIGURE_H: f64 = 255.0;
 
 /// Toppteksten på hver side (K11).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -32,7 +32,7 @@ pub struct HeaderDto {
     pub date: String,
 }
 
-/// En CAS-rad i PDF-en.
+/// En CAS-rad i CAS-loggen bak i PDF-en.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryRow {
@@ -41,20 +41,23 @@ pub struct DeliveryRow {
     pub row: CasRowDto,
 }
 
-/// En deloppgave i PDF-en.
+/// En deloppgave i besvarelsen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliverySection {
-    /// `None` for radene før første merke.
+    /// `None` for delen uten bokstav (radene før første merke, eller hele oppgaven uten merker).
     pub letter: Option<String>,
-    /// Radene som er med (●), 2D før 3D.
-    pub rows: Vec<DeliveryRow>,
-    /// Elevens svar; `None` for radene uten bokstav. Tomt eller bare mellomrom gir «(ikke
-    /// besvart)» (K9), se `missing`.
-    pub answer: Option<String>,
+    /// Alle radene, 2D før 3D, med ●/○; PDF-en viser bare dem som er med.
+    pub rows: Vec<AnswerRow>,
+    /// Elevens tekstsvar; tomt når det ikke er skrevet. Under en bokstav gir tomt eller bare
+    /// mellomrom «(ikke besvart)» (K9), se `missing`; delen uten bokstav mangler aldri svar.
+    pub answer: String,
     pub missing: bool,
     /// Figuren som SVG, [`FIGURE_W`] × [`FIGURE_H`]; `None` når deloppgaven ikke har noe å tegne.
     pub figure: Option<String>,
+    /// Bildene som er satt inn i besvarelsen (`answer_add_image`), i den rekkefølgen de kom. PNG-en
+    /// hentes med `answer_image`.
+    pub images: Vec<DeliveryImage>,
     pub space_figure: bool,
 }
 
@@ -101,12 +104,21 @@ pub struct DeliveryPython {
     pub outdated: bool,
 }
 
-/// En oppgave i PDF-en.
+/// En oppgave i besvarelsen.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeliveryTask {
     pub source: u64,
     pub camera: Option<OrbitState>,
+    /// Regnearket har innhold, så det kan legges ved.
+    pub has_sheet: bool,
+    /// Oppgaven har Python-kode, så den kan legges ved.
+    pub has_python: bool,
+    pub attach_sheet: bool,
+    pub attach_python: bool,
+    /// Bildene satt inn uten deloppgave; de står under oppgaveoverskriften.
+    pub images: Vec<DeliveryImage>,
+    /// Cellene (`None`: regnearket er ikke lagt ved).
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
     pub charts: Vec<ChartView>,
@@ -162,15 +174,13 @@ impl Session {
     ) -> Result<DeliveryTask, Message> {
         let view = self.answer_view();
         let mut sections = Vec::with_capacity(view.sections.len());
+        let lettered = view.sections.iter().any(|s| s.letter.is_some());
         for section in view.sections {
-            let rows: Vec<DeliveryRow> = section
-                .rows
-                .into_iter()
-                .filter(|r| r.included)
-                .map(|r| DeliveryRow { surface: r.surface, row: r.row })
-                .collect();
-            // Radene før første merke står bare med når noe av dem er med.
-            if section.letter.is_none() && rows.is_empty() {
+            let rows = section.rows;
+            // Delen uten bokstav står med når den har rader eller et svar, og alltid i en oppgave
+            // uten merker: der er den hele oppgaven, og eleven kan svare med ord alene (D341).
+            let empty = rows.is_empty() && section.answer.is_empty();
+            if section.letter.is_none() && empty && lettered {
                 continue;
             }
             let figure = if section.figure {
@@ -182,7 +192,13 @@ impl Session {
             if let Some(svg) = &figure {
                 reserve_figure(left, svg)?;
             }
+            // Bildene uten deloppgave eier oppgaven (`DeliveryTask::images`), så de står én gang.
+            let images = match section.letter.as_deref() {
+                Some(letter) => self.answer_images(Some(letter)),
+                None => Vec::new(),
+            };
             sections.push(DeliverySection {
+                images,
                 letter: section.letter,
                 rows,
                 answer: section.answer,
@@ -238,9 +254,15 @@ impl Session {
                 .collect()
         });
         let python = view.attach_python.then_some(view.python);
+        let data = self.construction_of(SurfaceKind::Plane).sheet();
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),
+            has_sheet: data.cells().any(|cell| !data.input(cell).is_empty()),
+            has_python: !self.python_programs().is_empty(),
+            attach_sheet: view.attach_sheet,
+            attach_python: view.attach_python,
+            images: self.answer_images(None),
             markers: self
                 .construction_of(SurfaceKind::Plane)
                 .sheet_extras()

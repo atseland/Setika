@@ -217,9 +217,12 @@ fn reading_commands_change_nothing() {
     call(&mut host, "python_set_run", json!({ "code": code, "output": "", "images": images }))
         .expect("kjøring");
     call(&mut host, "answer_attachments", json!({ "python": true })).expect("vedlegg");
-    let image = call(&mut host, "answer_view", json!({})).expect("besvarelsen")["python"][0]
-        ["images"][0]["id"]
-        .clone();
+    let post = json!({ "letter": null, "base64": png, "alt": "Bilde" });
+    let post = call(&mut host, "answer_add_image", post).expect("bildepost")["id"].clone();
+    let image =
+        call(&mut host, "delivery_view", json!({})).expect("besvarelsen")["tasks"][0]["python"][0]
+            ["images"][0]["id"]
+            .clone();
     // Det som kan angres og gjøres om, skal begge stå urørt.
     call(&mut host, "cas_eval", json!({ "row": 4, "text": "b = 1", "mode": "exact" }))
         .expect("inndata");
@@ -240,6 +243,9 @@ fn reading_commands_change_nothing() {
         if *command == "answer_scene" {
             args = arguments("scene3", &ids);
             args["source"] = json!(host.task_list().active);
+        }
+        if *command == "answer_image" {
+            args = json!({ "letter": null, "id": post });
         }
         if *command == "answer_python_image" {
             args = json!({ "source": host.task_list().active, "letter": null, "id": image });

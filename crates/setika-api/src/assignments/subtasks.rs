@@ -131,9 +131,15 @@ impl Session {
         let all = logs.iter().flat_map(|(_, inputs)| inputs.iter().map(String::as_str));
         let mut groups = group(borrowed);
         let markers = &self.construction_of(SurfaceKind::Plane).sheet_extras().markers;
-        // Regnearkets skiller og Python-programmene gjør også en bokstav til en deloppgave.
-        let lettered: Vec<&str> =
-            markers.values().map(String::as_str).chain(self.python_letters()).collect();
+        // Regnearkets skiller, Python-programmene og bildene i besvarelsen gjør også en bokstav
+        // til en deloppgave.
+        let images = self.frame.images.keys().filter(|k| !k.is_empty()).map(String::as_str);
+        let lettered: Vec<&str> = markers
+            .values()
+            .map(String::as_str)
+            .chain(self.python_letters())
+            .chain(images)
+            .collect();
         for l in &lettered {
             if !groups.iter().any(|g| g.letter.as_deref() == Some(*l)) {
                 groups.push(Subtask { letter: Some((*l).to_owned()), rows: vec![] });
@@ -157,6 +163,8 @@ pub(crate) struct Rename {
     figures: [Option<setika_doc::ViewportBounds>; 2],
     /// Python-programmet til `from` følger med til `to` (og tilbake ved angre).
     move_python: bool,
+    /// Bildene i besvarelsen til `from` følger med til `to`, som ikke har noen (D341).
+    move_images: bool,
     paired: bool,
     id: u64,
 }
@@ -185,6 +193,9 @@ impl Session {
         if self.frame.python.contains_key(from) && self.frame.python.contains_key(to) {
             return Err(msg!("python.mergeConflict"));
         }
+        if self.frame.images.contains_key(from) && self.frame.images.contains_key(to) {
+            return Err(msg!("answer.imagesMergeConflict"));
+        }
         let figures = [from, to].map(|l| self.frame.figures.get(l).cloned());
         let old = from.chars().next();
         let paired =
@@ -195,6 +206,7 @@ impl Session {
             move_answer: answers[1].as_ref().is_none_or(|s| s.trim().is_empty()),
             figures,
             move_python: self.frame.python.contains_key(from),
+            move_images: self.frame.images.contains_key(from),
             paired,
             id: self.document_revision(),
         };
@@ -248,6 +260,13 @@ impl Session {
             self.frame.python.insert(to.clone(), program);
             self.frame_revision += 1;
         }
+        if step.move_images
+            && !self.frame.images.contains_key(to)
+            && let Some(images) = self.frame.images.remove(from)
+        {
+            self.frame.images.insert(to.clone(), images);
+            self.frame_revision += 1;
+        }
         if step.figures[0].is_some() || step.figures[1].is_none() {
             if let Some(bounds) = self.frame.figures.remove(from) {
                 self.frame.figures.insert(to.clone(), bounds);
@@ -264,6 +283,10 @@ impl Session {
             return false;
         }
         if step.move_python && self.frame.python.contains_key(target) {
+            return false;
+        }
+        // Har målet fått bilder siden, ville de blitt liggende igjen; angre avvises som for Python.
+        if step.move_images && self.frame.images.contains_key(target) {
             return false;
         }
         if step.paired

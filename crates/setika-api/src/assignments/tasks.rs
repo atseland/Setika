@@ -198,6 +198,7 @@ impl Session {
             && self.frame.python.values().all(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()
+            && self.frame.images.is_empty()
             && !self.frame.attach_sheet && !self.frame.attach_python
             && self.frame.figures.is_empty()
     }
@@ -262,6 +263,30 @@ impl Host {
         self.tasks.list.iter().map(|slot| {
             (slot.id, slot.name.as_str(), slot.session.as_ref().unwrap_or(&self.session))
         })
+    }
+
+    /// Økten til oppgaven `id` i dokumentet; `None` er den valgte. Besvarelsen redigerer alle
+    /// oppgavene uten å bytte (D341).
+    pub(crate) fn session_by_id(&self, id: Option<u64>) -> Result<&Session, Message> {
+        let Some(id) = id else { return Ok(&self.session) };
+        self.delivery_sessions()
+            .find(|(found, _, _)| *found == id)
+            .map(|(_, _, s)| s)
+            .ok_or(NOT_FOUND)
+    }
+
+    /// Som [`Self::session_by_id`], til å endre.
+    pub(crate) fn session_by_id_mut(&mut self, id: Option<u64>) -> Result<&mut Session, Message> {
+        match id {
+            Some(id) if id != self.active_task_id() => self
+                .tasks
+                .list
+                .iter_mut()
+                .find(|slot| slot.id == id)
+                .and_then(|slot| slot.session.as_mut())
+                .ok_or(NOT_FOUND),
+            _ => Ok(&mut self.session),
+        }
     }
 
     /// Øktene i fanerekkefølge, med navnene.

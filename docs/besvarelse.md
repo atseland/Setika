@@ -33,7 +33,7 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
   prikk. I PDF-en står «(ikke besvart)»; læreren kan slå det av i leveringen (`Document::unanswered_hidden`, E38 (10); forslag fra implementereren, av som standard så elevens besvarelse er uendret).
 - **To visninger (K10).** «Arbeid» viser CAS og besvarelsen side om side; «Forhåndsvis PDF» viser
-  sidene slik de leveres.
+  sidene slik de leveres. *Erstattet av D341: «Arbeid | Besvarelse», se «Én redigerbar besvarelse».*
 - **Topptekst (K11).** Kandidatnummer, fag og dato på hver side.
 - **Rader fra 3D (K12)** står under samme deloppgave, merket «3D».
 - **Eleven justerer, automatikken foreslår (A3).** Eleven velger hvilke rader som er med (K8),
@@ -96,8 +96,8 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
 - **U1** Oppgavefanene ligger i en egen rad under toppfeltet. Arbeidsområdene (CAS, Python …) bytter
   innenfor oppgaven som er valgt. Dra en fane over en annen for å flytte den.
   Agentens valg av hurtigtast er Alt+Shift+venstre/høyre når fanen har fokus.
-- **U2** «Besvarelse» i toppfeltet åpner besvarelsen som panel til høyre, i alle arbeidsområder.
-- **U3** «Arbeid / Forhåndsvis PDF» og «Eksporter PDF …» (hovedhandlingen) ligger på faneraden.
+- **U2, U3** *Erstattet av D341 (se «Én redigerbar besvarelse»):* segmentet «Arbeid | Besvarelse» og
+  «Eksporter PDF …» (hovedhandlingen i Besvarelse) ligger på faneraden.
 - **U4** Kandidatnummer, fag og dato (K11) fylles inn i forhåndsvisningen.
 - **U5** «Start deloppgave ▾» med hurtigtasten står over inntastingsfeltet i CAS og åpner bokstavlista a–h (D347, endrer U5).
 - **U6** «Juster» på hver figur åpner flytting og zoom av utsnittet (A3).
@@ -160,6 +160,8 @@ sjekket i den ekte appen.
     `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
     grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
     «Juster» overstyrer tilpasningen. Samme regel gir «Vis alt» i grafikkvinduet (`view_fit`).
+    *For figuren i besvarelsen er regelen erstattet av D341, se «Én redigerbar besvarelse»; «Vis alt»
+    følger fortsatt regelen her.*
   - **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
     for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
     setter dem tilbake. Målestokken loddrett per vannrett lagres i dokumentet som `lockRatio` og `ratio`,
@@ -177,7 +179,6 @@ sjekket i den ekte appen.
     PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
   - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
     «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
-  - Om panelet er åpent, huskes i nettleseren (`state/choices.ts`), ikke i dokumentet.
   - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
   - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
     grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
@@ -460,3 +461,45 @@ og `$n` regner videre med sannsynligheten. Det lagrede svaret er ikke fasit; sva
 hver gang loggen vises, så posten kan ikke bli utdatert. Posten vises som `Binomisk(20, 0.3): P(X ≥ 8)`
 med svaret skrevet som i CAS-radene (punktum og tre desimaler som standard, se ARCHITECTURE «Avrunding av svar»). Kanttilfeller: E38 (25). Test: `tests/it/probability_posts.rs`,
 `e2e/besvarelse.test.mjs`.
+
+## Én redigerbar besvarelse (D341, D343, D347, Q28; 2026-12-18)
+
+Bygget av sporet `besvarelse` i langkjøringen 2026-12-18. D341 er specen; det som står under som
+agentens valg eller PLs valg, er ikke brukerens.
+
+- **Visningen.** Segmentet «Arbeid | Besvarelse» i oppgaveraden. «Besvarelse» legger én lang hvit
+  flate over arbeidsområdet, uten sider: alle oppgavene etter hverandre, redigerbare der de står.
+  Det gamle panelet og «Forhåndsvis PDF» er fjernet. Redigeringskommandoene tar `source` (oppgaven),
+  så en oppgave som ikke er aktiv kan redigeres uten fanebytte. Kode: `ui/src/components/answers/AnswerSheet.tsx`.
+- **Hva som vises (D347).** Bare deloppgaver med merke. En tom oppgave viser «Ingen deloppgaver ennå.».
+  Et Python-program uten bokstav står under oppgaveoverskriften (D343). R² er ikke med (Q28).
+- **Delen uten bokstav (PLs valg Q1).** Rader før første merke, eller hele oppgaven uten merker, har
+  eget tekstsvar, lagret under nøkkelen `""` i `answers` (samme nøkkel som utsnittet). Delen står alltid
+  i en oppgave uten bokstaver, ellers bare når den har rader eller tekst. Den regnes aldri som manglende
+  svar, og i PDF-en får den «Tekstsvar:» bare når det står tekst der (agentens valg).
+- **Deloppgaven.** Radene til venstre som inntasting → svar med nummer (inntastingen grå, 10.5 pt;
+  svaret 12 pt; agentens forslag), figuren ved siden av, så bildeposter og «Tekstsvar:» (11 pt). Lange
+  rader brytes. ●/○ står på hver rad i flaten; PDF-en viser bare radene som er med.
+- **Utsnittet.** Figuren er 340 × 255 px. Uten valg fra eleven rammer den inn punktene radene finner
+  (nullpunkter, ekstremalpunkter, skjæringer, punktene radene definerer) og y-skjæringen
+  (`assignments/figure_points.rs`, `render/view_fit.rs`). Finner radene ingen punkter, brukes elevens
+  utsnitt i grafikken. «Juster» overstyrer.
+- **Regneark og Python.** Regnearket med verdier og formler, diagrammet ved siden av. Python i full
+  bredde med linjenumre, utskriften til venstre og plottene til høyre.
+- **Bildeposter.** `answer_add_image {source?, letter, base64, alt}` legger et PNG-bilde inn i
+  besvarelsen under en deloppgave (eller oppgaven, `letter: null`); høyst 20 per oppgave
+  (`MAX_ANSWER_IMAGES`). Bildene lagres i `Task::images` (filformat 3.14) og følger bokstaven ved
+  navnebytte. «Slett» kan angres; bildet kommer da tilbake sist (agentens valg).
+- **Tekstsvar med matte.** Feltet er redigerbart der det står (`TextAnswer.tsx`). Ctrl+M (⌘M på Mac)
+  eller «Sett inn matte» lager en formel der markøren står; to mellomrom eller → på slutten går ut
+  av den, og et hint sier det. Tre tilstander: ferdig, i tekst, i formel. Esc går ett nivå ut. Lim
+  inn og slipp gir ren tekst; Enter gir linjeskift.
+- **Formatet.** Formlene lagres som LaTeX inne i teksten, `\(…\)`; en skråstrek eleven skriver i
+  teksten lagres som `\\`, så den aldri kan starte en formel (agentens valg). Linjeskift er `\n`.
+  Motoren lagrer teksten som den er; bare grensesnittet leser formlene (`ui/src/answers/answerText.ts`)
+  og setter dem med MathML og Lete Sans Math. En formel er et eget element (`span.ta-math[data-latex]`),
+  og `insertAnswerFormula` setter inn en formel for klikk på svar (D342).
+- **Sideinndelingen i PDF-en.** Hver oppgave starter på ny side (som før). En oppgave holdes på én side
+  når den får plass; ellers deles den mellom deloppgaver, aldri inne i en
+  (`ui/src/answers/paginate.ts`). Er én deloppgave høyere enn en hel side, deles den mellom rader,
+  tabellrader eller kodelinjer, med tabellhodet gjentatt (agentens valg). Formler deles aldri.

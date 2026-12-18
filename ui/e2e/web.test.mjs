@@ -215,11 +215,19 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
           : handle?.call(self, event);
     });
 
-  const answerField = () =>
-    t.page.locator(".answer-panel").getByRole("textbox", { name: "Svar på a)", exact: true });
+  /** Svarfeltet til a) i oppgave nr. `task` (fra 0): besvarelsen viser alle oppgavene. */
+  const answerField = (task = 0) =>
+    t.page
+      .locator(".answer-sheet .answer-task")
+      .nth(task)
+      .getByRole("textbox", { name: "Svar på a)", exact: true });
+  /** Svaret til a) i oppgave nr. `task` slik motoren har det. */
+  const storedA = async (task = 0) =>
+    (await t.rpc("delivery_view")).tasks[task]?.sections.find((s) => s.letter === "a")?.answer;
 
   const openAnswers = async () => {
     await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await t.page.locator(".answer-sheet").waitFor();
     await answerField().waitFor();
     await t.idle();
   };
@@ -231,17 +239,14 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await t.page.waitForTimeout(600);
     await crashOnAnswer();
     await answerField().fill("Summen er 5.");
-    await t.until(
-      async () => (await t.rpc("answer_view")).sections[0]?.answer === "Summen er 5.",
-      "svaret i den nye motoren",
-    );
+    await t.until(async () => (await storedA()) === "Summen er 5.", "svaret i den nye motoren");
     await t.idle();
-    assert.equal(await answerField().inputValue(), "Summen er 5.");
+    assert.equal(await answerField().innerText(), "Summen er 5.");
     expectStops(1);
   });
 
-  // Kopien er eldre enn siste fanebytte: teksten havner i oppgaven den nye motoren har valgt, er
-  // synlig der, og Ny stopper ikke på et utkast motoren ikke tar imot.
+  // Kopien er eldre enn siste fanebytte: teksten havner i oppgaven den ble skrevet i (utkastet har
+  // oppgavens id, D341), er synlig der, og Ny stopper ikke på et utkast motoren ikke tar imot.
   it("beholder svarutkastet synlig når kopien er eldre enn fanebyttet", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
@@ -261,14 +266,13 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     await selected("Oppgave 2");
     await openAnswers();
     await crashOnAnswer();
-    await answerField().fill("To.");
+    await answerField(1).fill("To.");
     await selected("Oppgave 1");
-    await t.until(
-      async () => (await t.rpc("answer_view")).sections[0]?.answer === "To.",
-      "svaret i oppgaven den nye motoren valgte",
-    );
+    await t.until(async () => (await storedA(1)) === "To.", "svaret i oppgave 2");
     await t.idle();
-    assert.equal(await answerField().inputValue(), "To.");
+    assert.equal(await answerField(1).innerText(), "To.");
+    // Kopien har begge oppgavene, så utkastet går til oppgaven på samme plass (`moveDrafts`).
+    assert.equal(await storedA(0), "", "oppgave 1 har ikke fått svaret");
     await t.menu("Ny");
     await t.page
       .getByRole("dialog", { name: "Lagre endringene?", exact: true })
@@ -1222,12 +1226,14 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     });
     await t.rpc("python_set_run", { code, output: "0\n", images: [{ base64: png, alt: "Figur" }] });
     await t.rpc("answer_attachments", { python: true });
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    const preview = t.page.locator(".delivery-preview .d-page");
-    await preview.first().waitFor();
-    await t.idle();
-    const expected = await preview.count();
-    assert.ok(expected >= 3, `${expected} sider`);
+    // Sidene finnes bare under eksporten; tell dem mens de står.
+    await t.page.evaluate(() => {
+      window.__pages = 0;
+      new MutationObserver(() => {
+        const n = document.querySelectorAll(".delivery-print .d-page").length;
+        window.__pages = Math.max(window.__pages, n);
+      }).observe(document.body, { childList: true, subtree: true });
+    });
 
     await t.rpc("test_set_dialog_path", { name: "besvarelse.pdf" });
     await t.page.getByRole("button", { name: "Eksporter PDF …", exact: true }).click();
@@ -1242,6 +1248,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       .waitFor();
     await t.idle();
     assert.equal(await t.page.evaluate(() => window.__printed), 0);
+    const expected = await t.page.evaluate(() => window.__pages);
+    assert.ok(expected >= 3, `${expected} sider`);
 
     const file = join(t.work, "besvarelse.pdf");
     await t.until(() => existsSync(file), "den nedlastede fila");
@@ -1371,8 +1379,8 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
 
   // R2-WEB L1-G-2: toppteksten sendes først 400 ms etter siste tastetrykk.
   it("spør før siden lukkes når toppteksten ikke er sendt ennå", async () => {
-    await t.page.getByRole("button", { name: "Forhåndsvis PDF", exact: true }).click();
-    await t.page.locator(".delivery-preview .d-page").first().waitFor();
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await t.page.locator(".answer-sheet .delivery-side input:not([disabled])").first().waitFor();
     await t.idle();
     assert.equal(await asks(), false, "før toppteksten");
     await t.page.getByRole("textbox", { name: "Fag", exact: true }).fill("Matematikk R1");

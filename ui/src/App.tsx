@@ -14,15 +14,14 @@ import "./styles/dynamics.css";
 import AnimationExport from "./components/view/AnimationExportDialog";
 import CustomToolDialogs from "./components/toolbar/CustomToolDialogs";
 import "./styles/custom-tools.css";
-import AnswerPanel from "./components/answers/AnswerPanel";
-import { answersOpen } from "./state/choices";
 import Header from "./components/app/Header";
 import RecoveryDialog from "./components/app/RecoveryDialog";
 import RescueDialog from "./components/app/RescueDialog";
 import CloseOfferDialog from "./components/app/CloseOfferDialog";
 import TabRecoveryDialog from "./components/app/TabRecoveryDialog";
 import TaskTabs from "./components/app/TaskTabs";
-import DeliveryPreview, { DeliveryPrint } from "./components/answers/DeliveryPreview";
+import AnswerSheet from "./components/answers/AnswerSheet";
+import { DeliveryPrint } from "./components/answers/DeliveryPages";
 import { deliveryMode } from "./answers/delivery";
 import { switchingTask } from "./document/tasks";
 import Toasts from "./components/common/Toasts";
@@ -112,9 +111,9 @@ export default function App() {
       closeKeyboard();
       return;
     }
-    // I «Forhåndsvis PDF» står arbeidet skjult under: snarveiene for det (verktøy, angring) virker
-    // ikke, filsnarveiene og hjelpen gjør.
-    const previewing = deliveryMode() === "pdf";
+    // I besvarelsen står arbeidet skjult under: snarveiene for det (verktøy, angring) virker ikke,
+    // filsnarveiene og hjelpen gjør.
+    const previewing = deliveryMode() === "answers";
     // Escape avbryter det verktøyet holder på med, deretter går den tilbake til «Flytt».
     if (event.key === "Escape" && !event.defaultPrevented && !previewing && tool() !== "move") {
       event.preventDefault();
@@ -230,26 +229,22 @@ export default function App() {
       <TaskTabs />
       {/* Mens en annen oppgave hentes, viser arbeidsflaten ennå den forrige: den tar ikke imot noe. */}
       <div
-        class={["body", { previewing: deliveryMode() === "pdf" }]}
+        class={["body", { previewing: deliveryMode() === "answers" }]}
         inert={switchingTask()}
         aria-busy={ariaBool(switchingTask())}
       >
         {/* Ligger over arbeidsflaten, så ingenting flytter seg. */}
         <Toasts />
-        <div class="content" inert={deliveryMode() === "pdf"}>
+        <div class="content" inert={deliveryMode() === "answers"}>
           {/* Et nytt dokument og en annen flate (2D/3D) får en ny arbeidsflate. Mellom fanebyttet og
               svaret fra motoren står den tom: innholdet er ennå den forrige flatens. */}
           <Show when={surfaceReady() && `${documentEpoch()}.${surfaceEpoch()}`} keyed>
             {(_) => <Workspace />}
           </Show>
         </div>
-        {/* Besvarelsen står ved siden av alle arbeidsområdene; den bygges på nytt med dokumentet. */}
-        <Show when={answersOpen() && documentEpoch()} keyed>
-          {(_) => <AnswerPanel />}
-        </Show>
-        {/* «Forhåndsvis PDF» ligger over arbeidet, som står urørt under. */}
-        <Show when={deliveryMode() === "pdf" && documentEpoch()} keyed>
-          {(_) => <DeliveryPreview />}
+        {/* Besvarelsen ligger over arbeidet, som står urørt under; den bygges på nytt med dokumentet. */}
+        <Show when={deliveryMode() === "answers" && documentEpoch()} keyed>
+          {(_) => <AnswerSheet />}
         </Show>
       </div>
       <DeliveryPrint />

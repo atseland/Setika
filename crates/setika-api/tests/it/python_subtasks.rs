@@ -231,13 +231,15 @@ fn clearing_the_code_removes_the_program_and_its_output_and_the_answer_stays() {
     assert_eq!(subtasks.next.as_deref(), Some("c"));
     // Bokstavlista i CAS teller bare merkene i CAS-loggene (C1), ikke Python-programmet.
     assert!(subtasks.cas.is_empty(), "{:?}", subtasks.cas);
-    assert_eq!(host.session.answer_view().sections[0].answer.as_deref(), Some("Svaret er 1."));
+    assert_eq!(host.session.answer_view().sections[0].answer, "Svaret er 1.");
     // Sletter eleven koden, er programmet og utskriften borte, men svaret blir stående (P4).
     let state = set_code(&mut host, Some("b"), "");
     assert_eq!(state, json!({ "ran": false, "outdated": false }));
     assert!(host.to_document().unwrap().tasks[0].python.is_empty());
     let view = host.session.answer_view();
-    assert!(view.sections.is_empty());
+    // Uten merker står bare delen uten bokstav, med sitt eget, tomme svar (D341).
+    let letters: Vec<_> = view.sections.iter().map(|s| s.letter.as_deref()).collect();
+    assert_eq!(letters, [None]);
     assert_eq!(view.orphans.len(), 1);
     assert_eq!(view.orphans[0].text, "Svaret er 1.");
     // En utskrift som kommer sent etter at koden ble tømt, har ingenting å høre til.
@@ -259,7 +261,7 @@ fn deleting_the_marker_row_keeps_the_subtask_while_it_has_python() {
     rpc(&mut host, "cas_delete", json!({ "row": 3 }));
     let view = host.session.answer_view();
     let b = view.sections.iter().find(|s| s.letter.as_deref() == Some("b")).expect("b står");
-    assert_eq!((b.answer.as_deref(), b.rows.len()), (Some("Fire."), 0));
+    assert_eq!((b.answer.as_str(), b.rows.len()), ("Fire.", 0));
     assert!(view.orphans.is_empty());
     let v = delivered(&mut host);
     assert_eq!(program(&v, Some("b")).output.as_ref().unwrap().head, ["4"]);

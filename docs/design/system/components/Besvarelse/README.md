@@ -1,17 +1,29 @@
-Kode: ui/src/components/answers/AnswerPanel.tsx, ui/src/components/view/AdjustFigure.tsx, ui/src/styles/answers.css, ui/src/answers/answers.ts
+Kode: ui/src/components/answers/AnswerSheet.tsx, ui/src/components/answers/AnswerParts.tsx, ui/src/components/answers/TextAnswer.tsx, ui/src/components/view/AdjustFigure.tsx, ui/src/styles/answers.css, ui/src/styles/text-answer.css, ui/src/answers/answers.ts, ui/src/answers/answerText.ts
 
 # Besvarelse
 
-Panelet til høyre for arbeidsområdet (`section.answer-panel`) som setter sammen svaret på den valgte oppgaven. Eleven slår det på og av med «Besvarelse» i oppgaveraden. Motoren regner ut alt (`answer_view`); panelet viser det og sender elevens valg. Panelet står ved siden av alle arbeidsområdene, er `min(400px, 42%)` bredt og har `linje`-kant til venstre.
+Én redigerbar forhåndsvisning av hele besvarelsen (D341). Den erstatter det gamle besvarelsespanelet og «Forhåndsvis PDF». Eleven åpner den med segmentet «Arbeid | Besvarelse» i oppgaveraden (se Oppgavefaner). Motoren regner ut innholdet (`delivery_view`); flaten viser det og sender elevens valg med oppgavens `source`, så alle oppgavene kan redigeres uten å bytte fane.
 
-- **Hode** (`.answer-head`): «Besvarelse» og en status (`.answer-status`): «Alle deloppgaver har svar» eller «Mangler svar: a), c)». Statusen står bare når oppgaven har deloppgaver.
-- **Seksjon per deloppgave** (`.answer-section`, overskrift `b)`): radene fra CAS-loggen, figuren og svarfeltet. Brukeren har valgt alfabetisk rekkefølge for bokstavene fra CAS og regneark. «Endre navn» flytter også svaret og utsnittet. Rader uten merke samles i en første seksjon uten bokstav. En seksjon uten svar får merknaden «Mangler svar» (`.answer-missing`).
-- **Rader** (`.answer-row`): radnummer i parentes (`.answer-nr`, med merket «3D» i `.tag3d` for rader fra 3D), inndata og svar (`.answer-math`), og en knapp til høyre (`.answer-toggle`, `aria-pressed`) som tar raden med (●) eller ut (○) av besvarelsen. En rad som er tatt ut, dempes (`.off`). En rad med feil viser «feil i raden» (`.answer-failed`) og blir ikke med i PDF-en. En post fra sannsynlighetspanelet er en vanlig rad her: «Binomisk(20, 0.3): P(X ≥ 8)» og svaret.
-- **Figur** (`.answer-figure`): bildet av grafikken for deloppgaven, med knappen «Juster» som åpner en dialog der figuren flyttes (dra) og zoomes (rull eller knapper), med «Tilpass», «1:1» (like lange enheter vannrett og loddrett) og «Ferdig». Uten valgt utsnitt rammer figuren inn alle punkter, linjestykker og figurer; for funksjoner nullpunkter, topp og bunn, skjæringer mellom grafene, y-aksen (når den ikke drar rammen langt ut) og endene av definisjonsmengden, med litt luft. Funksjoner uten definisjonsmengde letes det i fra −10 til 10, uavhengig av grafikkvinduet. Samme regel som «Vis alt» i grafikkvinduet. Er aksene i grafikken ikke strukket, og innholdet ellers ville blitt en smal stripe (uten sirkler, kjeglesnitt, buer, mangekanter og vinkler), velger figuren ulik målestokk; ellers følger den grafikkens.
-- **3D-figur** (`.answer-space`): bildet av de inkluderte 3D-radene for deloppgaven, med oppgavens kamera.
-- **Ta med i besvarelsen** (`.answer-attachments`): to avkrysninger, «Regneark» og «Python-kode». Uten avkrysning kommer ingen av dem med i PDF-en. Er Python krysset av, viser seksjonen til deloppgaven (eller toppen, for programmet uten deloppgave) koden og utskriften fra siste kjøring (`.answer-python`: overskriftene «Python-kode» og «Utskrift», `.answer-code`), slik PDF-en viser dem. Over 20 linjer vises de 5 første, «⋮ (N linjer utelatt)» (`.answer-omitted`) og de 5 siste. Er koden endret etter siste kjøring, står «Koden er endret etter siste kjøring» (`.answer-python-outdated`, `role="note"`) over utskriften. Figurene og turtle-tegningen fra samme kjøring står under utskriften, i den rekkefølgen de ble laget (`img.answer-python-image`, høyst panelbredde, med alternativtekst); merket «utdatert» gjelder dem også. Er et bilde ikke lenger lagret for kjøringen (`python.imageGone`), utelates det. Lar bildet seg ikke dekode, står beskrivelsen og «Bildet kan ikke vises» (`.answer-python-outdated`) i stedet.
-- **Svarfelt** (`.answer-field`): en tekstboks per bokstav, «Skriv svaret ditt her …». Det som skrives, lagres av motoren. Avviser motoren det, står feilen under feltet (`.answer-error`, `role="alert"`).
-- **Svar uten deloppgave** (`.answer-orphan`, `role="note"`): finnes svaret til en bokstav som ikke lenger har noe merke i loggen, vises det med «Slett». Slettingen kan angres fra beskjeden etterpå.
-- **Tom tilstand:** «Ingen deloppgaver ennå. Skriv a) i CAS.»
-- Mens «Forhåndsvis PDF» er på, er panelet `inert`.
-- Se Deloppgavemerke for hvordan bokstavene lages og Levering for hva som kommer med i PDF-en.
+- **Flaten** (`.answer-sheet`) ligger over arbeidsområdet, som skjules mens besvarelsen er åpen. Til venstre står sidekolonnen fra Levering (`.delivery-side`: topptekst, valgene og listen over deloppgaver som mangler svar). Til høyre ruller `.answer-scroll` ett langt hvitt ark (`.answer-paper`, 210 mm bredt, papirfarger i begge tema) uten sideskift. Sidene lages først i PDF-en (se Levering).
+- **Oppgave** (`.answer-task`): oppgavenavnet og, når oppgaven har regneark eller Python, valgene «Regneark» og «Python-kode» (`.answer-attachments`). Bare deloppgaver med merke vises (D347). En oppgave uten merker og uten innhold viser «Ingen deloppgaver ennå.».
+- **Delen uten bokstav** (PLs valg Q1): rader uten merke og et Python-program uten bokstav (D343) står under oppgaveoverskriften, med eget tekstsvar. I en oppgave uten bokstaver står den alltid; den regnes aldri som manglende svar.
+- **Deloppgave** (`.answer-section`, overskrift `b)` med «Endre navn» i den aktive oppgaven): radene til venstre og figuren ved siden av (`.d-work`), så 3D-figuren, bildepostene og «Tekstsvar:». Mangler svaret, står «Mangler svar» (`.answer-missing`).
+- **Rader** (`.d-row`): nummer (`.d-nr`), inntastingen grå og mindre (`.d-in`) og svaret med pil (`.d-result`). Lange rader brytes. Knappen til høyre (`.answer-toggle`, `aria-pressed`) tar raden med (●) eller ut (○); en rad som er ute, dempes (`.d-off`). Rader fra 3D har merket «3D» (`.tag3d`).
+- **Figur** (`.answer-figure`, 340 × 255 px): utsnittet rammer inn punktene radene finner (nullpunkter, skjæringer, topp og bunn) og y-skjæringen. Finner radene ingen punkter, brukes grafikkens utsnitt. «Juster» åpner dialogen (`.answer-adjust`) der figuren dras og zoomes, med «Tilpass», «1:1» og «Ferdig».
+- **Regneark og Python:** regnearket vises med verdier og formler, diagrammet ved siden av i figurbredden (340 px), med tekstene større enn i arket (`SheetChart textScale`), så de leses som aksetallene i CAS-figuren. Python står i full bredde med linjenumre (`.d-codelines`), utskriften til venstre og plottene til høyre (`.d-plots`).
+- **Bildeposter** (`.answer-image`): bilder lagt inn med `answer_add_image`, med «Slett» som kan angres.
+- **Svar uten deloppgave** (`.answer-orphan`, `role="note"`): svaret til en bokstav som ikke lenger har merke, med «Slett» som kan angres.
+- **Tekstsvar:** se Tekstsvar under.
+- Feil fra motoren står under feltet (`.answer-error`, `role="alert"`).
+
+## Tekstsvar
+
+Et tekstfelt med matte (`TextAnswer.tsx`, `role="textbox"`, navnet «Svar på b)»). Feltet (`.ta-edit`) ligger i en boks (`.ta-box`) med tre tilstander i `data-mode`:
+
+- **done:** svaret vises som tekst med formler satt med Lete Sans Math. Tomt felt viser «Skriv svaret ditt her …» (`.ta-empty`).
+- **text:** eleven skriver. Verktøylinja (`.ta-bar`) har «Sett inn matte» med snarveien ⌘M / Ctrl+M og «Ferdig».
+- **math:** markøren står i en formel (`.ta-math` med et MathLive-felt). Verktøylinja viser «Tilbake til tekst», knapper for brøk, rot, potens og indeks (`.ta-tools`), og hintet (`.ta-hint`): «To mellomrom eller → på slutten går ut av formelen». Esc går ett nivå ut: fra formel til tekst, fra tekst til ferdig.
+
+Formlene lagres som LaTeX i teksten, `\(…\)`, og linjeskift som `\n`. En ferdig formel er et eget element (`span.ta-math[data-latex]`, ikke redigerbart som tekst), så klikk på svar (D342) kan sette inn formler med `insertAnswerFormula`. Lim inn og Enter gir ren tekst og linjeskift.
+
+Se Deloppgavemerke for hvordan bokstavene lages og Levering for PDF-en.
