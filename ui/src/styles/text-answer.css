@@ -62,7 +62,18 @@
   padding: 2px 6px;
   border: 0;
   background: #fff;
-  font-size: 12pt;
+  font-size: 11pt;
+}
+
+/* Formelen har egne knapper i verktøylinja; MathLives meny og tastaturknapp tar bare plass. */
+.ta-math math-field::part(menu-toggle),
+.ta-math math-field::part(virtual-keyboard-toggle) {
+  display: none;
+}
+
+/* En satt formel har samme størrelse som teksten rundt (11 pt), ikke CAS-størrelsen (1.21 em). */
+.ta-math .math math {
+  font-size: 1em;
 }
 
 .ta-bar {

@@ -192,7 +192,10 @@ function TaskView(props: { task: DeliveryTask }) {
   const blank = () =>
     !lettered() &&
     task().sections.every((s) => !s.rows.length && !s.images.length) &&
-    !task().images.length;
+    !task().images.length &&
+    // Et vedlagt program eller regneark er innhold, selv uten deloppgaver.
+    !task().python?.length &&
+    !task().sheet?.length;
   return (
     <section class="answer-task" data-task={task().source} aria-label={task().name}>
       <h2 class="d-task">{task().name}</h2>

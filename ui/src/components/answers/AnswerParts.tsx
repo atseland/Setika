@@ -63,9 +63,6 @@ export function RowView(props: {
         </Show>
         <Show when={!failed() && row().result.length > 0}>
           <span class="d-out">
-            <span class="d-arrow" aria-hidden="true">
-              →
-            </span>
             <span class="d-result">
               <ResultLines lines={rowLines(row())} wrap />
             </span>

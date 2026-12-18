@@ -179,11 +179,6 @@
   padding-left: 0.8em;
 }
 
-.d-arrow {
-  flex: none;
-  color: #111;
-}
-
 .d-result {
   min-width: 0;
 }
