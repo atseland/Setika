@@ -3,6 +3,8 @@
   "error.sheet.xlsxFormulaExport": "Desse formlane vart lagra som tekst i Excel-fila: {cells}.",
   "error.cell.interval": "Bruk to grenser i stigande rekkjefølgje, t.d. [0.5, 1>.",
   "error.answer.mergeConflict": "Begge deloppgåvene har svar. Flytt eitt av svara først.",
+  "error.answer.imagesMergeConflict": "Begge deloppgåvene har bilete i svaret. Slett bileta i den eine først.",
+  "error.answer.fileFull": "Biletet får ikkje plass: fila kan vere høgst {max} MiB. Slett nokre bilete først.",
   "error.sheet.chartData": "Kontroller merkinga. Bruk éin kolonne med etikettar og deretter tal. Histogram krev samanhengande intervall og frekvensar.",
   "error.sheet.chartNoObservations": "Histogrammet har ingen observasjonar, så den relative frekvenstettleiken er ikkje definert.",
   "error.sheet.chartNumericX": "Linjediagrammet kan berre sendast til grafikken med tal på x-aksen. {cell} er ikkje eit tal.",

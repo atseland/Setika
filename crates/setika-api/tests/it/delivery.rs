@@ -850,6 +850,90 @@ fn d341_an_image_post_is_kept_shown_renamed_and_deleted() {
     assert!(v.tasks[0].sections.iter().all(|s| s.letter.as_deref() != Some("e")));
 }
 
+/// En annen PNG på 1 × 1 piksel: samme hode med en ekstra byte, så avtrykket er et annet.
+const PNG2: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAA";
+
+#[test]
+fn d341_an_image_without_a_letter_stands_once() {
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "answer_add_image", json!({ "letter": null, "base64": PNG }));
+    let v = view(&mut host);
+    assert_eq!(v.tasks[0].images.len(), 1, "under oppgaveoverskriften");
+    let in_sections: usize = v.tasks[0].sections.iter().map(|s| s.images.len()).sum();
+    assert_eq!(in_sections, 0, "ikke i en deloppgave i tillegg");
+}
+
+#[test]
+fn d341_equal_images_are_separate_posts_also_after_opening() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    put(&mut host.session, "a)");
+    let add = || json!({ "letter": "a", "base64": PNG, "alt": "" });
+    let first = rpc(&mut host, "answer_add_image", add())["id"].as_str().unwrap().to_owned();
+    let second = rpc(&mut host, "answer_add_image", add())["id"].as_str().unwrap().to_owned();
+    assert_ne!(first, second);
+    rpc(&mut host, "answer_delete_image", json!({ "letter": "a", "id": second }));
+    let ids: Vec<_> =
+        view(&mut host).tasks[0].sections[0].images.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids, [first.clone()], "sletting tar posten som ble valgt");
+    rpc(&mut host, "answer_add_image", add());
+    let path = dir.0.join("like.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    let ids: Vec<_> =
+        view(&mut opened).tasks[0].sections[0].images.iter().map(|i| i.id.clone()).collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    rpc(&mut opened, "answer_delete_image", json!({ "letter": "a", "id": ids[1] }));
+    assert_eq!(view(&mut opened).tasks[0].sections[0].images.len(), 1);
+}
+
+#[test]
+fn d341_renaming_onto_a_letter_with_images_is_refused_and_undo_keeps_them() {
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1", "c)", "x + 2"] {
+        put(&mut host.session, text);
+    }
+    rpc(&mut host, "answer_add_image", json!({ "letter": "a", "base64": PNG }));
+    rpc(&mut host, "answer_add_image", json!({ "letter": "b", "base64": PNG2 }));
+    // Navnebytte til en bokstav som har bilder, avvises før noe flyttes.
+    let rename = |from: &str, to: &str| json!({ "range": from, "property": "rename", "value": to });
+    let refused = rpc(&mut host, "sheet_style", rename("a", "b"));
+    assert_eq!(refused["error"]["code"], "answer.imagesMergeConflict");
+    let v = view(&mut host);
+    let a = v.tasks[0].sections.iter().find(|s| s.letter.as_deref() == Some("a")).unwrap();
+    assert_eq!(a.images.len(), 1);
+    assert_eq!(a.rows.len(), 1, "radene står under a)");
+
+    // a) til d), så får a) et nytt bilde. Angre ville flyttet radene tilbake til a) og latt bildet
+    // fra før stå igjen under d); angre avvises, og radene og bildet står sammen.
+    rpc(&mut host, "sheet_style", rename("a", "d"));
+    rpc(&mut host, "answer_add_image", json!({ "letter": "a", "base64": PNG2 }));
+    rpc(&mut host, "undo", json!({}));
+    let v = view(&mut host);
+    let d = v.tasks[0].sections.iter().find(|s| s.letter.as_deref() == Some("d")).unwrap();
+    assert_eq!((d.rows.len(), d.images.len()), (1, 1), "{v:?}");
+}
+
+#[test]
+fn d341_an_image_is_refused_when_the_file_would_be_too_large() {
+    let mut host = Host::new(None);
+    // Fem deloppgaver med bilder like under grensen per deloppgave fyller nesten hele fila.
+    let png = |bytes: usize| format!("{PNG2}{}", "AAAA".repeat((bytes - 30) / 3));
+    let near_full = png(setika_doc::MAX_PYTHON_IMAGE_BYTES - 1024);
+    for letter in ["a", "b", "c", "d", "e"] {
+        rpc(&mut host, "answer_add_image", json!({ "letter": letter, "base64": near_full }));
+    }
+    // Det sjette går under grensen per deloppgave, men fila ville blitt for stor til å lagres.
+    let more = json!({ "letter": "f", "base64": png(1 << 20) });
+    let err = call(&mut host, "answer_add_image", more).unwrap_err();
+    assert_eq!(err.code, "answer.fileFull");
+}
+
 #[test]
 fn d341_the_part_without_a_letter_has_its_own_text_answer() {
     let dir = TempDir::new();

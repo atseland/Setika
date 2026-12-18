@@ -611,10 +611,10 @@ fn d341_the_figure_frames_the_points_the_rows_find() {
         assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
     }
     assert!(width(&a["bounds"]) < 12.0, "{a}");
-    // Toppunktet er ikke funnet av radene og drar ikke rammen ned.
+    // Nullpunktene langt ute: y-skjæringen er med også når den ligger langt unna (D341).
     let z = framed(&["f(x) := (x - 50)^2 - 25", "Løs(f(x) = 0)"]);
     assert!(inside(&z["bounds"], 45.0, 0.0) && inside(&z["bounds"], 55.0, 0.0), "{z}");
-    assert!(!inside(&z["bounds"], 50.0, -25.0), "{z}");
+    assert!(inside(&z["bounds"], 0.0, 2475.0), "{z}");
     // Ekstremalpunktet og tangeringspunktet (4, f(4)) = (4, 3).
     let b = framed(&["f(x) := x^2 - 4x + 3", "t(x) := Tangent(4, f)", "Ekstremalpunkt(f)"]);
     for (x, y) in [(2.0, -1.0), (4.0, 3.0), (0.0, 3.0)] {
@@ -622,7 +622,7 @@ fn d341_the_figure_frames_the_points_the_rows_find() {
     }
     // Løs(f(x) = 2) legger løsningene på grafen: y = 2.
     let c = framed(&["f(x) := (x - 20)^2", "Løs(f(x) = 4)"]);
-    for (x, y) in [(18.0, 4.0), (22.0, 4.0)] {
+    for (x, y) in [(18.0, 4.0), (22.0, 4.0), (0.0, 400.0)] {
         assert!(inside(&c["bounds"], x, y), "({x}, {y}) {c}");
     }
     // Skjæringen mellom to grafer, funnet med Skjæring.

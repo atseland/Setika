@@ -164,7 +164,6 @@ pub(crate) struct Rename {
     /// Python-programmet til `from` følger med til `to` (og tilbake ved angre).
     move_python: bool,
     /// Bildene i besvarelsen til `from` følger med til `to`, som ikke har noen (D341).
-    #[serde(default)]
     move_images: bool,
     paired: bool,
     id: u64,
@@ -194,6 +193,9 @@ impl Session {
         if self.frame.python.contains_key(from) && self.frame.python.contains_key(to) {
             return Err(msg!("python.mergeConflict"));
         }
+        if self.frame.images.contains_key(from) && self.frame.images.contains_key(to) {
+            return Err(msg!("answer.imagesMergeConflict"));
+        }
         let figures = [from, to].map(|l| self.frame.figures.get(l).cloned());
         let old = from.chars().next();
         let paired =
@@ -204,8 +206,7 @@ impl Session {
             move_answer: answers[1].as_ref().is_none_or(|s| s.trim().is_empty()),
             figures,
             move_python: self.frame.python.contains_key(from),
-            move_images: self.frame.images.contains_key(from)
-                && !self.frame.images.contains_key(to),
+            move_images: self.frame.images.contains_key(from),
             paired,
             id: self.document_revision(),
         };
@@ -282,6 +283,10 @@ impl Session {
             return false;
         }
         if step.move_python && self.frame.python.contains_key(target) {
+            return false;
+        }
+        // Har målet fått bilder siden, ville de blitt liggende igjen; angre avvises som for Python.
+        if step.move_images && self.frame.images.contains_key(target) {
             return false;
         }
         if step.paired

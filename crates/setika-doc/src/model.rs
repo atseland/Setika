@@ -186,6 +186,21 @@ pub struct Task {
 }
 
 impl Task {
+    /// Id-en et bilde med avtrykket `fingerprint` får i besvarelsen der `images` står fra før:
+    /// avtrykket, eller `avtrykk-2`, `avtrykk-3` … når et likt bilde alt har det. Hver bildepost får
+    /// en egen id, så sletting treffer riktig post. Lesing av fila gir postene id i samme rekkefølge,
+    /// så de er ulike også etter åpning (D341).
+    pub fn answer_image_id(images: &[PythonImage], fingerprint: &str) -> String {
+        let taken = |id: &str| images.iter().any(|i| i.id == id);
+        if !taken(fingerprint) {
+            return fingerprint.to_owned();
+        }
+        (2..)
+            .map(|n| format!("{fingerprint}-{n}"))
+            .find(|id| !taken(id))
+            .expect("uendelig mange id-er")
+    }
+
     /// Navnet arkivoppføringen til bilde nummer `image` (fra 0) i besvarelsen til deloppgaven `key`
     /// i oppgave nummer `index` (fra 0) har: `besvarelse/1/a/bilde-1.png`, og
     /// `besvarelse/1/bilde-1.png` uten deloppgave.

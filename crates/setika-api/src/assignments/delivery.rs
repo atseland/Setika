@@ -192,7 +192,11 @@ impl Session {
             if let Some(svg) = &figure {
                 reserve_figure(left, svg)?;
             }
-            let images = self.answer_images(section.letter.as_deref());
+            // Bildene uten deloppgave eier oppgaven (`DeliveryTask::images`), så de står én gang.
+            let images = match section.letter.as_deref() {
+                Some(letter) => self.answer_images(Some(letter)),
+                None => Vec::new(),
+            };
             sections.push(DeliverySection {
                 images,
                 letter: section.letter,

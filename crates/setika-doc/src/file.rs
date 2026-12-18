@@ -186,6 +186,10 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
                 let name = Task::image_entry_name(index, key, n);
                 read_image(&mut archive, &name, &mut image_budget, image)?;
             }
+            // Like bilder får hver sin id, som da de ble satt inn.
+            for n in 0..images.len() {
+                images[n].id = Task::answer_image_id(&images[..n], &images[n].id);
+            }
         }
         for (key, program) in &mut task.python {
             // Nøkkelen blir en del av navnet; en som ikke er en bokstav, avvises av `check_counts`

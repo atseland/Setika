@@ -10,7 +10,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use setika_doc::{
-    MAX_ANSWER_IMAGES, MAX_PYTHON_ALT_CHARS, MAX_PYTHON_IMAGE_BYTES, PythonImage, is_subtask_letter,
+    MAX_ANSWER_IMAGES, MAX_FILE_BYTES, MAX_PYTHON_ALT_CHARS, MAX_PYTHON_IMAGE_BYTES, PythonImage,
+    Task, is_subtask_letter,
 };
 use setika_expr::{Message, msg};
 
@@ -61,7 +62,9 @@ impl Session {
             return Err(too_large());
         }
         let alt = alt.chars().take(MAX_PYTHON_ALT_CHARS).collect();
-        let image = PythonImage::from_png(png, alt).ok_or_else(|| msg!("answer.imageNotPng"))?;
+        let mut image =
+            PythonImage::from_png(png, alt).ok_or_else(|| msg!("answer.imageNotPng"))?;
+        image.id = Task::answer_image_id(images, &image.id);
         let id = image.id.clone();
         self.frame.images.entry(key).or_default().push(image);
         self.frame_revision += 1;
@@ -91,6 +94,16 @@ impl Session {
             .and_then(|images| images.iter().find(|i| i.id == id))
             .ok_or(msg!("python.imageGone"))?;
         Ok(PythonImageData { base64: base64::encode(&image.png) })
+    }
+
+    /// Byte oppgaven legger i fila utenom `document.json`: bildene i besvarelsen og Python-koden med
+    /// figurene fra siste kjøring.
+    fn archive_bytes(&self) -> usize {
+        let answers = self.frame.images.values().flatten().map(|i| i.png.len());
+        let python = self.frame.python.values().map(|p| {
+            p.text.len() + p.run.iter().flat_map(|r| &r.images).map(|i| i.png.len()).sum::<usize>()
+        });
+        answers.chain(python).sum()
     }
 
     /// Bildene i besvarelsen til `letter` (`None`: uten deloppgave), i den rekkefølgen de kom.
@@ -133,6 +146,12 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     match command {
         "answer_add_image" => {
             let a: AddImage = arguments(args)?;
+            // Fila har en grense for hele dokumentet; et bilde som sprenger den, kunne ikke lagres.
+            // Fire tegn base64 er tre byte.
+            let stored: usize = host.sessions().map(|(_, s)| s.archive_bytes()).sum();
+            if (stored + a.base64.len() / 4 * 3) as u64 > MAX_FILE_BYTES {
+                return Err(msg!("answer.fileFull", max = MAX_FILE_BYTES >> 20));
+            }
             let session = host.session_by_id_mut(a.source)?;
             let id = session.answer_add_image(a.letter.as_deref(), &a.base64, &a.alt)?;
             reply(AddedImage { id })

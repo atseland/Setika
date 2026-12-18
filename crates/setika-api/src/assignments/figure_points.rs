@@ -21,10 +21,11 @@ use setika_geo::{Construction, ObjectId, Shape};
 
 use super::answers::AnswerRow;
 use crate::SurfaceKind;
-use crate::render::view_fit::{AXES_FACTOR, SEARCH, anchors, near_enough};
+use crate::render::view_fit::{SEARCH, anchors};
 
 /// Punktene `rows` finner i planet, og skjæringen med y-aksen for grafene blant `ids` (objektene
-/// figuren viser) når den ikke drar rammen langt ut. Tom når radene ikke finner noe.
+/// figuren viser), også når den ligger langt unna (brukerens valg i D341). Tom når radene ikke
+/// finner noe.
 pub(crate) fn found_points(
     c: &Construction,
     rows: &[AnswerRow],
@@ -50,7 +51,9 @@ pub(crate) fn found_points(
     }
     let graphs: Vec<ObjectId> = ids.iter().copied().collect();
     let frame = c.graph_frame(&graphs, SEARCH);
-    near_enough(&mut points, &frame.y_axis, AXES_FACTOR);
+    points.extend(
+        frame.y_axis.iter().map(|p| (p.x, p.y)).filter(|(x, y)| x.is_finite() && y.is_finite()),
+    );
     points
 }
 
