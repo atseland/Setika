@@ -9,6 +9,12 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
   punktobjektene raden viser; ingen ny løsning i `assignments/`. Tangent(a, f) gir (a, f(a)).
 - Formler i tekstsvar lagres som `\(...\)` i teksten; `\` i vanlig tekst lagres som `\\`.
 - Figuren 340×255 px i både forhåndsvisning og PDF.
+- UI: TaskTabs får segmentet «Arbeid | Besvarelse» (`deliveryMode` "work"|"answers"); panelknappen,
+  `answersOpen` og «Forhåndsvis PDF» fjernes. Ny `AnswerSheet` (sidekolonne + én hvit flate, alle
+  oppgavene, keyed på `source`/bokstav). `DeliveryPages` brukes bare til utskriften og deler
+  bladkomponentene med flaten.
+- Sideinndeling: oppgave samlet, ellers deloppgave samlet, først da deling inne i deloppgaven.
+- Bildeposter: `Task::images` (format 3.14), rpc `answer_add_image`/`answer_image`/`answer_delete_image`.
 
 ## Ferdig
 - Utsnittet i besvarelsen (D341): `assignments/figure_points.rs` (punktene radene finner) og
@@ -17,8 +23,20 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
   `it::answers::d341_*`, b25-testene skrevet om; gamle A3-tester fjernet (regelen er erstattet).
   `cargo nextest run -p setika-api`: 1487/1487.
 
+- 41e3112b utsnitt; f3947b88 `source` på redigeringen, alle rader med ●/○ i `delivery_view`, vedlegg per
+  oppgave, `answer_view` fjernet; f6a140b1 bildeposter. Tester i `it/delivery.rs` (d341_*, d343_*, d347_*,
+  q28_*), `tests/format.rs` (d341_images_*). 1548 tester grønne, contract 10/10.
+- Utenfor eierlista (rapporteres): versjon 3.15 i «nyere fil»-testene `it/file_compat.rs`, `it/files.rs`,
+  3.14 i `it/probability_posts.rs`; feiltekster `error.answer.tooManyImages`/`imageNotPng`.
+
 ## Pågår
-- DTO-er og kommandoer med `source`, så UI.
+- UI (ikke committet): `answers.ts` med (task, letter)-API, `selectTaskNow` i `document/tasks.ts`,
+  `answerText.ts` (+ `unit/answer-text.test.ts`), `paginate.ts` (+ `unit/paginate.test.ts`),
+  `answerImageUrl` i `pythonImages.ts`, `AdjustFigure` med `source`-prop. Så AnswerSheet, TextAnswer,
+  DeliveryPages, App/TaskTabs.
+- Feller (fra advisor): splitText ødelegger formler; moveDrafts antar aktiv oppgave; RenameSubtask virker
+  på aktiv oppgave; editoren ukontrollert mens åpen; lim inn/Enter som ren tekst; ⌘M mot minimize i
+  ekte app med ekte tast.
 
 ## Til PL
 - Utkastet a5-besvarelse-1 viser «Tekstsvar:» under en oppgave uten bokstav (Oppgave 2). Modellen
