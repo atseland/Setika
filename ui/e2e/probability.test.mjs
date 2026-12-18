@@ -438,7 +438,12 @@ describe("Sannsynlighet", () => {
     const done = await holdComputing();
     await tab("a").click();
     // Svaret for a) er ikke kommet: det gamle for b) kan ikke settes inn.
-    await t.until(() => insert.isDisabled(), "innsettingen er sperret");
+    // Grensesnittet blir ikke ledig mens svaret holdes igjen, så siden spørres direkte.
+    await t.page.waitForFunction(
+      () => document.querySelector(".probability-insert")?.disabled === true,
+      null,
+      { timeout: 5000 },
+    );
     await done();
     await insert.click();
     await t.idle();
