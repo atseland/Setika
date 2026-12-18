@@ -282,10 +282,10 @@ export interface CasRow {
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;
   /**
-   * Svaret er bare et tall, raden definerer ikke et navn og vises ikke i grafikken: det er
-   * ingenting å vise, så grensesnittet skjuler øyet.
+   * Raden har ingen graf å vise: svaret er bare et tall, eller raden kan ikke tegnes slik den
+   * er skrevet (D344 K1: `(x+2)^2` uten navn, `Løs(…)`). Grensesnittet skjuler øyet.
    */
-  numberOnly?: boolean;
+  noGraph?: boolean;
   /**
    * Raden er den generelle løsningen av en differensiallikning, med konstantene `C_1`, `C_2`:
    * den har ingen graf, så grensesnittet skjuler øyet og merknaden om manglende verdier, og
@@ -408,25 +408,6 @@ export interface InputLatex {
    * det samme tilbake. Grensesnittet setter da teksten inn som den er.
    */
   latex: string | null;
-}
-
-/** Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`. */
-export interface Suggestion {
-  key: string;
-  /** `false` så lenge ingen motor kan utføre forslaget. */
-  available: boolean;
-}
-
-/** Utfallet av et forslag på en graf. */
-export interface SuggestionResult {
-  /** Antall nye punkter. */
-  created: number;
-  /** Antall løsninger, også dem som fantes som punkter fra før. */
-  found: number;
-  /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
-  searched: [number, number] | null;
-  /** Det numeriske søket kunne ikke se alle løsningene i intervallet. */
-  incomplete?: boolean;
 }
 
 /** Et klikk i en visning med et verktøy valgt. */
@@ -569,10 +550,18 @@ export type CalcRun =
   | { status: "ok"; answer: CalcAnswer; kept: number }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
+/** Hva standardformen til et kjeglesnitt viser. */
+export type ConicStandard = "radius" | "semiAxes" | "vertex" | "lines" | "point" | "empty";
+
 /** Det CAS-raden trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
+  /**
+   * Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). `None` når
+   * standardformen og den generelle formen er like; da vises ikke bryteren.
+   */
+  standard: ConicStandard | null;
 }
 
 /** Hva som er galt med en fil. */

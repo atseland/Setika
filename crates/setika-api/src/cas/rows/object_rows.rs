@@ -299,9 +299,23 @@ fn made_by_text(c: &mut Construction, input: &str) -> Vec<(ObjectKind, String)> 
 /// Er `created[i]` et punkt et senere objekt fra samme handling bygger på?
 fn part_of_later(c: &Construction, created: &[ObjectId], i: usize) -> bool {
     let id = created[i];
-    c.get(id).is_some_and(|o| o.kind == ObjectKind::Point)
+    c.get(id).is_some_and(|o| o.kind == ObjectKind::Point && !o.definition.is_point_on_object())
         && !is_free_point(c, id)
-        && created[i + 1..].iter().filter_map(|l| c.get(*l)).any(|l| l.parents().contains(&id))
+        && built_on_later(c, created, i)
+}
+
+/// Bygger et senere objekt verktøyet laget, på objekt nr. `i`?
+fn built_on_later(c: &Construction, created: &[ObjectId], i: usize) -> bool {
+    let id = created[i];
+    created[i + 1..].iter().filter_map(|l| c.get(*l)).any(|l| l.parents().contains(&id))
+}
+
+/// Et punkt på et objekt som et senere objekt bygger på (punktet på grafen under tangenten,
+/// D344): det kan ikke skrives inn i raden (`PunktPå` er ikke et argument), så det får sin egen
+/// rad over raden til objektet.
+fn own_row_part(c: &Construction, created: &[ObjectId], i: usize) -> bool {
+    c.get(created[i]).is_some_and(|o| o.definition.is_point_on_object())
+        && built_on_later(c, created, i)
 }
 
 /// Punktene `main` er bygget på, og som bare er en del av det (endepunktet til et linjestykke med
@@ -365,7 +379,11 @@ pub(crate) fn adopt(
     let main = created
         .iter()
         .enumerate()
-        .find(|(i, id)| !is_free_point(c, **id) && !part_of_later(c, created, *i))
+        .find(|(i, id)| {
+            !is_free_point(c, **id)
+                && !part_of_later(c, created, *i)
+                && !own_row_part(c, created, *i)
+        })
         .map(|(_, id)| *id)
         .or(created.last().copied());
     let Some(main) = main else { return Ok(Vec::new()) };
@@ -378,6 +396,24 @@ pub(crate) fn adopt(
         }
     }
     round_parameter(c, main, 0.5 / scale);
+    let parts: Vec<ObjectId> = (0..created.len())
+        .filter(|&i| created[i] != main && own_row_part(c, created, i))
+        .map(|i| created[i])
+        .collect();
+    let mut part_rows = Vec::new();
+    for &id in &parts {
+        round_parameter(c, id, 0.5 / scale);
+        part_rows.push(Row {
+            input: object_row_input(c, id)?,
+            mode: CasMode::Exact,
+            graphics: Some(id),
+            interpretation: None,
+            flipped: false,
+            kept_from: None,
+            included: None,
+            sliders: Vec::new(),
+        });
+    }
     inline_parts(c, main, created)?;
     let input =
         all_solutions_row(c, main, created).map_or_else(|| object_row_input(c, main), Ok)?;
@@ -391,7 +427,7 @@ pub(crate) fn adopt(
         let free = is_free_point(c, id);
         let key = (object.kind, format!("{:?}", object.value));
         // Sidene verktøyet tegnet, er de teksten lager; teksten ser dem som tegnet fra før.
-        if free || id == main || side_of(c, id) == Some(main) {
+        if free || id == main || parts.contains(&id) || side_of(c, id) == Some(main) {
             kept.push(id);
         } else if let Some(i) = also.iter().position(|k| *k == key) {
             also.swap_remove(i);
@@ -402,6 +438,7 @@ pub(crate) fn adopt(
             c.delete(id)?;
         }
     }
+    rows.extend(part_rows);
     rows.push(Row {
         input,
         mode: CasMode::Exact,

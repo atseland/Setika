@@ -139,11 +139,15 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
         Tool::SegmentFixedLength => "segmentFixed",
         Tool::Ray => "ray",
         Tool::Vector => "vector",
+        Tool::UnitVector => "unitVector",
+        Tool::Projection => "projection",
+        Tool::PointVector => "pointVector",
         Tool::Parallel => "parallel",
         Tool::Perpendicular => "perpendicular",
         Tool::PerpBisector => "perpBisector",
         Tool::AngleBisector => "angleBisector",
         Tool::Tangents => "tangents",
+        Tool::GraphTangent => "graphTangent",
         Tool::Polygon => "polygon",
         Tool::RegularPolygon => "regularPolygon",
         Tool::CircleCenterPoint => "circle",
@@ -179,7 +183,7 @@ fn tool_id(tool: Tool) -> Option<&'static str> {
 }
 
 /// Alle verktøyene; listen følger [`tool_id`].
-const TOOLS: [Tool; 46] = [
+const TOOLS: [Tool; 50] = [
     Tool::Move,
     Tool::Point,
     Tool::PointOnObject,
@@ -190,11 +194,15 @@ const TOOLS: [Tool; 46] = [
     Tool::SegmentFixedLength,
     Tool::Ray,
     Tool::Vector,
+    Tool::UnitVector,
+    Tool::Projection,
+    Tool::PointVector,
     Tool::Parallel,
     Tool::Perpendicular,
     Tool::PerpBisector,
     Tool::AngleBisector,
     Tool::Tangents,
+    Tool::GraphTangent,
     Tool::Polygon,
     Tool::RegularPolygon,
     Tool::CircleCenterPoint,
@@ -302,9 +310,8 @@ fn everything() -> Session {
     input(s_, "fn4(s, t) = s*t + fn3(s)");
     input(s_, "θ = 30°");
     input(s_, "total := fn3(2) + Area(trekant1)");
-    let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
-    for key in ["roots", "extrema", "yIntercept", "intersections"] {
-        assert!(s_.apply_suggestion(f, key).unwrap().created > 0, "{key}");
+    for command in ["Nullpunkt(fn1)", "Ekstremalpunkt(fn1)", "SkjæringYAkse(fn1)"] {
+        input(s_, command);
     }
     // Skjæring mellom en graf og en sirkel med verktøyet.
     input(s_, "O_9 = (0, -3)");
@@ -331,6 +338,13 @@ fn everything() -> Session {
     written(&mut s);
     lists(&mut s);
     dynamics(&mut s);
+    // Vektorverktøyene (D344) på vektoren fra (10, 50) til (11, 52) og linja gjennom (2, 20.65),
+    // til slutt: resultatene står ved origo, der de ellers ville fanget andre klikk.
+    tool(&mut s, "unitVector", &[(10.5, 51.0)], None);
+    tool(&mut s, "projection", &[(10.5, 51.0), (2.0, 20.65)], None);
+    tool(&mut s, "pointVector", &[(10.5, 51.0)], None);
+    // Tangent fra Graf (D344): ett klikk på grafen til fn2 langt fra de andre figurene.
+    tool(&mut s, "graphTangent", &[(700.0, 100.1)], None);
     s
 }
 

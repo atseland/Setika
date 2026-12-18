@@ -182,7 +182,6 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         "sheet_view" => json!({ "row": 0, "rows": 20, "col": 0, "cols": 5 }),
         "stats_columns" | "stats_one" => json!({ "range": "A1:A3" }),
         "stats_regression" => json!({ "range": "A1:B3", "model": "linear" }),
-        "suggestions" => json!({ "id": first }),
         "table_values" => json!({ "ids": [ids[2]], "start": "0", "end": "2", "step": "1" }),
         "tool_preview" => {
             json!({ "tool": "line", "viewport": viewport, "x": 0.0, "y": 0.0 })

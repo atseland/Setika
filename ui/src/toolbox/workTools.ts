@@ -20,6 +20,7 @@ export const operations = [
   "substitute",
   "roots",
   "extrema",
+  "inflection",
   "intersections",
   "table",
   "regression",
@@ -29,6 +30,7 @@ export type Operation = (typeof operations)[number];
 const titles: Partial<Record<Operation, Key>> = {
   roots: "work.roots",
   extrema: "work.extrema",
+  inflection: "work.inflection",
   intersections: "work.intersections",
   derivative: "analyze.derivative",
   limit: "work.limit",
@@ -51,34 +53,48 @@ export const operationIcon = (id: Operation) =>
       substitute: "substitute",
       roots: "roots",
       extrema: "extrema",
+      inflection: "inflection",
       intersections: "intersect",
       table: "table",
-      regression: "line",
+      regression: "regression",
       protocol: "cas",
       derivative: "analysis",
       integral: "integral",
       limit: "limit",
     }) as Partial<Record<Operation, string>>
   )[id] ?? "algebra";
+/** Graf-verktøyet «Tangent» er geometriverktøyet Tangenter med ett klikk på grafen (D344). */
+export const GRAPH_TANGENT = "graphTangent";
+
+/**
+ * Gruppene Algebra, Løs, Kalkulus og (i planet) Graf. Eksakt og Numerisk er svarformer på raden,
+ * ikke verktøy (D344), og Regresjon har egen plass i halen av verktøylinja.
+ */
 export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
-  const groups: { title: Key; tools: Operation[] }[] = [
-    {
-      title: "work.algebra",
-      tools: ["exact", "numeric", "simplify", "factor", "expand", "substitute"],
-    },
-    { title: "cas.mode.solve", tools: ["solve"] },
-    { title: "work.calculus", tools: ["limit", "derivative", "integral"] },
+  const groups: { title: Key; tools: string[] }[] = [
+    { title: "work.algebra", tools: ["simplify", "factor", "expand", "substitute"].map(op) },
+    { title: "cas.mode.solve", tools: [operationId("solve")] },
+    { title: "work.calculus", tools: ["limit", "derivative", "integral"].map(op) },
   ];
   if (!space)
     groups.push({
       title: "work.graph",
-      tools: ["roots", "extrema", "intersections", "table", "regression"],
+      tools: [
+        ...["roots", "extrema", "inflection", "intersections"].map(op),
+        GRAPH_TANGENT,
+        operationId("table"),
+      ],
     });
-  return groups.map((g) => ({ title: g.title, tools: g.tools.map(operationId) }));
+  return groups;
 }
+const op = (id: string) => operationId(id as Operation);
 
+/**
+ * Operasjonen som venter på et valg. `first` er objektet som alt er valgt; `yAxis` at «Skjæring»
+ * alt har fått y-aksen og venter på grafen (D344).
+ */
 export const [pendingOperation, setPendingOperation] = createSignal<
-  { op: Operation; first?: number } | undefined
+  { op: Operation; first?: number; yAxis?: boolean } | undefined
 >(undefined, { ownedWrite: true });
 export const [graphTarget, setGraphTarget] = createSignal<number | undefined>(undefined, {
   ownedWrite: true,

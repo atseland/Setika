@@ -66,7 +66,13 @@ export default function AllTools() {
       ...groupsOf().map((g) => ({
         title: t(g.title),
         tools:
-          g.title === "group.basic" ? [...g.tools, operationId("protocol")] : (g.tools as string[]),
+          g.title === "group.basic"
+            ? [
+                ...g.tools,
+                operationId("protocol"),
+                ...(app() === "cas" ? [operationId("regression")] : []),
+              ]
+            : (g.tools as string[]),
       })),
       { title: t("tools.custom"), tools: allowCustom() ? own : [] },
     ];

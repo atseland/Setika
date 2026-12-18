@@ -381,7 +381,7 @@ impl DistributionCommand {
         let at = &args[position - 1];
         let value = written_number(at).filter(|v| v.is_finite())?;
         (point && whole(value).is_none())
-            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::to_text(at)))
+            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::display_text(at)))
     }
 }
 

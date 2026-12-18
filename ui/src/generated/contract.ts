@@ -24,7 +24,6 @@ export type Command =
   | "answer_set_figure"
   | "app_notices"
   | "app_settings"
-  | "apply_suggestion"
   | "calc_clear"
   | "calc_history"
   | "calc_restore"
@@ -61,7 +60,6 @@ export type Command =
   | "drag_object"
   | "drag_slider"
   | "draw_list"
-  | "duplicate_object"
   | "end_gesture"
   | "exam_end"
   | "exam_event"
@@ -162,7 +160,6 @@ export type Command =
   | "stats_one"
   | "stats_regression"
   | "stats_to_graphics"
-  | "suggestions"
   | "sweep_slider"
   | "table_functions"
   | "table_manual"
@@ -291,11 +288,15 @@ export const TOOL_IDS = [
   "segmentFixed",
   "ray",
   "vector",
+  "unitVector",
+  "projection",
+  "pointVector",
   "parallel",
   "perpendicular",
   "perpBisector",
   "angleBisector",
   "tangents",
+  "graphTangent",
   "polygon",
   "regularPolygon",
   "circle",
@@ -332,6 +333,7 @@ export const TOOL_IDS = [
   "prism",
   "pyramid",
   "volume",
+  "crossProduct",
 ] as const;
 export type ToolId = (typeof TOOL_IDS)[number];
 

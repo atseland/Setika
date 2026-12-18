@@ -87,16 +87,16 @@ try {
     await t.page.screenshot({ path: resolve(dir, `${name}.png`) });
     console.log(resolve(dir, `${name}.png`));
   };
-  // CAS med en aktiv rad og neste steg.
+  // CAS med en aktiv rad.
   if (names.includes("CAS")) {
     await t.app("2D");
     await t.page.getByRole("combobox", { name: /CAS-inntasting for rad 2$/ }).focus();
     await shot("cas-aktiv-lys");
   }
-  // Menyen «Flere» (med analysene) og Verditabell på funksjonen f på rad 1.
+  // Radmenyen (høyreklikk) på funksjonen f på rad 1 og Verditabell.
   await t.show("CAS");
   await t.casMenu(1);
-  await shot("analyser-lys");
+  await shot("radmeny-lys");
   await t.page.keyboard.press("Escape");
   await t.show("Verditabell");
   await shot("verditabell-lys");

@@ -2,9 +2,9 @@
 // n, `#n` kopierer det. Alt regnes ut i Rust.
 //
 // Delene: CasController (tilstand og handlinger), CasLog og CasRow (loggen og én rad), CasComposer
-// (inntastingen nederst), CasNextSteps («Neste steg»), CasTools (verktøyenes virkning på loggen) og
-// CasRowExtras (innfestingspunkter for radfunksjoner). Her settes de sammen, med menyene og
-// dialogen til slutt.
+// (inntastingen nederst), CasComposerHelpers (hjelpeknappene og «Flere» ved inntastingen), CasTools
+// (verktøyenes virkning på loggen) og CasRowExtras (radfunksjonene og radmenyen). Her settes de
+// sammen, med menyene og dialogen til slutt.
 import { Show } from "solid-js";
 import { t } from "../../i18n";
 import "../../styles/cas.css";
@@ -14,12 +14,10 @@ import CasLog from "./CasLog";
 import CasComposer from "./CasComposer";
 import { createCasController } from "./CasController";
 import { useCasTools } from "./CasTools";
-import { useCasRowExtras } from "./CasRowExtras";
 
 export default function CasPanel() {
   const ctx = createCasController();
   useCasTools(ctx);
-  useCasRowExtras(ctx);
 
   return (
     <div class="panel-body cas-panel">
@@ -34,6 +32,25 @@ export default function CasPanel() {
             items={ctx.moreItems(at().row)}
             returnFocus={at().opener}
             onClose={() => ctx.setMore(undefined)}
+          />
+        )}
+      </Show>
+      <Show when={ctx.rowMenu()}>
+        {(at) => (
+          <ContextMenu
+            x={at().x}
+            y={at().y}
+            label={t("cas.rowMenu", { row: at().row })}
+            items={ctx.rowMenuItems(at().row)}
+            onClose={() => {
+              const row = at().row;
+              ctx.setRowMenu(undefined);
+              // Feltet som var åpent, kan være borte; da går fokus tilbake til raden.
+              queueMicrotask(() => {
+                const now = document.activeElement;
+                if (!now || now === document.body) ctx.focusRow(row, true);
+              });
+            }}
           />
         )}
       </Show>

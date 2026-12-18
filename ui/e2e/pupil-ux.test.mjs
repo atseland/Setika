@@ -199,40 +199,38 @@ describe("Elev- og lærerflyt", () => {
     assert.deepEqual(await violations(), []);
   });
 
-  // Forslagene kommer etter at menyen er åpnet; menyen holder fokus og plassen i vinduet da også.
-  it("samler forslagene i menyen «Flere» under CAS-raden, som kan brukes med tastaturet", async () => {
+  // «Flere» ved inntastingen (D344 C2) holder fokus og plassen i vinduet.
+  it("samler Forenkle, Utvid, Deriver og Bytt i menyen «Flere» ved inntastingen, som kan brukes med tastaturet", async () => {
     await t.typeAll("g(x) = x", "f(x) = x^2 - 4");
-    // Knappen står under raden som er valgt (i Utforsk var det Analyser-knappen på raden).
-    const flere = () =>
-      t.page
-        .getByRole("group", { name: "Neste steg for rad 2", exact: true })
-        .getByRole("button", { name: "Flere", exact: true });
+    await t.casField(3).fill("(x + 1)^2 - x^2");
+    const group = t.page.getByRole("group", {
+      name: "Hjelpeknapper for inntastingen",
+      exact: true,
+    });
+    const flere = () => group.getByRole("button", { name: "Flere", exact: true });
     for (const [width, height] of [
       [800, 600],
       [1280, 800],
     ]) {
       await size(width, height);
-      await t.casField(2).focus();
       const analyze = flere();
       await analyze.waitFor();
       const box = await analyze.boundingBox();
-      const edge = await t.casLine(2).boundingBox();
+      const edge = await group.boundingBox();
       assert.ok(box.x + box.width <= edge.x + edge.width + 0.5, `knappen er hel ved ${width}`);
     }
     await size(900, 600);
-    await t.casField(2).focus();
     const more = flere();
     await more.click();
     const menu = t.page.getByRole("menu", { name: "Flere", exact: true });
-    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
+    await menu.getByRole("menuitem", { name: "Forenkle", exact: true }).waitFor();
     assert.deepEqual(await violations(), []);
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
     assert.equal(await focused(more), true);
     await more.click();
-    await t.press(menu.getByRole("menuitem", { name: "Skjæring mellom to grafer" }));
-    // g(x) = x og f(x) = x² − 4 krysser hverandre to steder.
-    await t.until(async () => (await t.objects()).length === 4, "skjæringspunktene");
+    await t.press(menu.getByRole("menuitem", { name: "Forenkle", exact: true }));
+    await t.until(async () => (await t.casRows()).length === 3, "den forenklede raden");
   });
 
   it("kaller verditabellen det samme i tittel og knapp", async () => {

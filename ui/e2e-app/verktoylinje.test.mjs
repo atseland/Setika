@@ -72,19 +72,19 @@ describe("verktøylinja i den ekte appen (WKWebView)", () => {
     // sendes fra siden. Det som prøves her, er plasseringen og at tipset ikke kuttes i WebKit.
     await b.execute(() =>
       document
-        .querySelector('.verktoyhode-hale button[aria-label="Steg for steg"]')
+        .querySelector('.verktoyhode-hale button[aria-label="Regresjon"]')
         .dispatchEvent(new PointerEvent("pointerover", { bubbles: true })),
     );
     await until("tipset", () =>
       b.execute(() => {
         const tip = document.querySelector(".tips");
-        return !!tip && !tip.hidden && tip.textContent === "Steg for steg";
+        return !!tip && !tip.hidden && tip.textContent === "Regresjon";
       }),
     );
     const place = await b.execute(() => {
       const tip = document.querySelector(".tips").getBoundingClientRect();
       const button = document
-        .querySelector('.verktoyhode-hale button[aria-label="Steg for steg"]')
+        .querySelector('.verktoyhode-hale button[aria-label="Regresjon"]')
         .getBoundingClientRect();
       return {
         below: tip.top >= button.bottom,

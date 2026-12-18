@@ -182,6 +182,25 @@ fn tangent_tool_gives_the_tangent_of_a_graph_at_a_point_on_it() {
 }
 
 #[test]
+fn tangent_tool_takes_one_click_on_the_graph() {
+    // D344: fra Graf lager klikket på grafen punktet der og tangenten i det.
+    let mut c = Construction::new();
+    let f = one(&mut c, "f(x) = x^2");
+    let made = run(&mut c, Tool::GraphTangent, &[(1.0, 1.0)]);
+    assert_eq!(made.len(), 2, "{made:?}");
+    assert!(
+        matches!(c.get(made[0]).unwrap().definition, D::PointOnObject { object, .. } if object == f)
+    );
+    assert_point(&c, made[0], 1.0, 1.0);
+    let t = *made.last().unwrap();
+    assert_eq!(c.get(t).unwrap().kind, K::Line);
+    assert_near(line_y(&c, t, 3.0), 5.0);
+    // Ett angresteg tar bort både punktet og tangenten.
+    assert!(c.undo());
+    assert_eq!(c.len(), 1);
+}
+
+#[test]
 fn tangent_tool_takes_the_graph_first_and_then_a_click_on_it() {
     let mut c = Construction::new();
     one(&mut c, "f(x) = x^2");
@@ -236,6 +255,15 @@ fn a_carrier_below_an_implicit_curve_still_gets_the_point() {
     assert!(
         matches!(c.get(r).unwrap().definition, D::PointOnImplicit { object, .. } if object == curve)
     );
+}
+
+#[test]
+fn tangent_tool_waits_for_a_point_after_an_implicit_curve() {
+    // Ett klikk fra Graf gjelder funksjonsgrafer (D344); en implisitt kurve venter på punktet.
+    let mut c = Construction::new();
+    one(&mut c, "k: x^3 + y^3 = 3x y");
+    let mut s = ToolSession::new(Tool::GraphTangent);
+    assert_eq!(click(&mut s, &mut c, 1.5, 1.5), ToolOutcome::Pending);
 }
 
 #[test]

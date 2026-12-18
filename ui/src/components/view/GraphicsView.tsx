@@ -87,9 +87,9 @@ export default function GraphicsView(props: { view: ViewId }) {
   const [axisHover, setAxisHover] = createSignal<"x" | "y">();
   onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
   const [selected, rememberSelected] = createSignal<number | null>(null);
-  const setSelected = (id: number | null) => {
+  const setSelected = (id: number | null, yAxis = false) => {
     rememberSelected(id);
-    if ((app() === "cas" || app() === "threeD") && tool() === "move") chooseGraph(id);
+    if ((app() === "cas" || app() === "threeD") && tool() === "move") chooseGraph(id, yAxis);
   };
   // Oppsummeringen av visningen, laget i Rust.
   const [summary, setSummary] = createSignal("");

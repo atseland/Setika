@@ -9,7 +9,7 @@ import LetterList from "../common/LetterList";
 import { ariaBool } from "../../shared/aria";
 import { nextLetter } from "../common/letters";
 import InputError from "../math/InputError";
-import NextSteps from "./CasNextSteps";
+import CasComposerHelpers from "./CasComposerHelpers";
 import { cancelCalculation } from "../../backend/transport";
 import { slowRequests, NEW_SUBTASK_SHORTCUT, type CasCtx } from "./CasController";
 
@@ -124,7 +124,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
             text(composer()).trim() !== ""
           }
         >
-          <NextSteps ctx={props.ctx} row={composer()} saved={false} />
+          <CasComposerHelpers ctx={props.ctx} row={composer()} />
         </Show>
         <Show when={composerFailure()}>
           {(e) => (

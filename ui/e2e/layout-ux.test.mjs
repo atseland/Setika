@@ -366,18 +366,6 @@ describe("Layout og navigasjon", () => {
     assert.equal(row.error ?? null, null);
   });
 
-  it("viser beskjeder over innholdet uten å flytte det, og lar dem forsvinne", async () => {
-    await t.type("f(x) = x^2 + 1");
-    const workspace = () => t.page.locator(".workspace").boundingBox();
-    const before = await workspace();
-    await t.analyse("f", "Nullpunkter");
-    const message = t.page.getByRole("status").getByText("Grafen har ingen slike punkter.");
-    await message.waitFor();
-    assert.deepEqual(await workspace(), before);
-    assert.equal(await t.page.getByRole("alert").count(), 0);
-    await message.waitFor({ state: "detached" });
-  });
-
   it("kvitterer for lagring", async () => {
     await t.type("a = 1");
     await t.rpc("test_set_dialog_path", { name: "kvittering.setika" });
@@ -431,10 +419,9 @@ describe("Layout og navigasjon", () => {
   it("gir nytt navn fra radmenyen og viser egenskapene med pen tittel", async () => {
     await t.type("f(x) = 0.5*x^2");
     await t.type("g(x) = x");
-    // Menyen «Flere» under CAS-raden til f (rad 1).
+    // Radmenyen til f (rad 1).
     const open = (item) => t.casMenuItem(1, item);
-    // Egenskaper åpnes med knappen på raden: i menyen med alle forslagene for f havner valget
-    // utenfor vinduet (meldt til orkestratoren). Utenfor 3D er Egenskaper en dialog med navnet i
+    // Egenskaper åpnes her med knappen på raden. Utenfor 3D er Egenskaper en dialog med navnet i
     // tittelen; formelen under tittelen fantes bare i Utforsk.
     const properties = await t.casProperties(1);
     await t.page.getByRole("dialog", { name: "Egenskaper for f" }).waitFor();

@@ -495,7 +495,7 @@ fn editing_keeps_identity() {
 }
 
 #[test]
-fn visibility_range_and_duplicate() {
+fn visibility_and_range() {
     let mut s = Session::new();
     let f = ok(&mut s, "f(x) = x");
     s.update_objects(&[f.id], &ObjectPatch { visible: Some(false), ..Default::default() });
@@ -505,11 +505,6 @@ fn visibility_range_and_duplicate() {
     assert_eq!(named(&s, "a").slider.unwrap().value, 2.0);
     let bad = ObjectPatch { slider_step: Some(0.0), ..Default::default() };
     assert!(matches!(s.update_objects(&[a.id], &bad), InputResult::Error { .. }));
-    match s.duplicate_object(f.id) {
-        InputResult::Ok { object } => assert_eq!(object.text, "g(x) = x"),
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(s.objects().len(), 3);
 }
 
 #[test]
@@ -541,60 +536,12 @@ fn lists_vertical_lines_and_text() {
 }
 
 #[test]
-fn suggestions_create_points_that_follow_sliders() {
-    let mut s = Session::new();
-    let f = ok_sliders(&mut s, "f(x) = x^2 - c_1");
-    let a = named(&s, "c_1");
-    let keys: Vec<_> = s.suggestions(f.id).into_iter().map(|s| s.key).collect();
-    assert_eq!(keys, ["roots", "extrema", "yIntercept"]);
-    assert!(s.suggestions(a.id).is_empty());
-    assert_eq!(s.apply_suggestion(f.id, "roots").unwrap().created, 2);
-    assert_eq!(value(&s, "A"), "(-1, 0)");
-    assert_eq!(value(&s, "B"), "(1, 0)");
-    s.set_slider(a.id, 4.0, None);
-    assert_eq!(value(&s, "B"), "(2, 0)");
-    ok(&mut s, "y = x");
-    assert!(s.suggestions(f.id).iter().any(|k| k.key == "intersections"));
-    assert_eq!(s.apply_suggestion(f.id, "intersections").unwrap().created, 2);
-    assert!(s.undo());
-    assert_eq!(s.objects().len(), 5);
-    assert!(s.apply_suggestion(f.id, "noe").is_err());
-}
-
-#[test]
-fn a_suggestion_finds_what_the_command_finds_and_tells_when_the_search_is_limited() {
-    let mut s = Session::new();
-    let f = ok(&mut s, "f(x) = (x - 20)(x - 30)");
-    let result = s.apply_suggestion(f.id, "roots").unwrap();
-    assert_eq!((result.created, result.found, result.searched), (2, 2, None));
-    assert_eq!(value(&s, "B"), "(30, 0)");
-    // Igjen: punktene finnes fra før.
-    let again = s.apply_suggestion(f.id, "roots").unwrap();
-    assert_eq!((again.created, again.found), (0, 2));
-    // En generell løsning gir eksakte punkter; utsnittet velger bare hvilke som vises.
-    let g = ok(&mut s, "g(x) = sin(x)");
-    let general = s.apply_suggestion(g.id, "roots").unwrap();
-    assert_eq!((general.created, general.searched), (7, None));
-    assert!(s.objects().into_iter().all(|o| o.searched.is_none() && !o.approximate));
-    let g = ok(&mut s, "k(x) = sin(x) + x/1000");
-    let limited = s.apply_suggestion(g.id, "roots").unwrap();
-    // Uten domene og uten eksakt svar er det det synlige utsnittet som avgrenser søket.
-    assert_eq!((limited.created, limited.searched), (7, Some((-10.0, 10.0))));
-    let points: Vec<_> = s.objects().into_iter().filter(|o| o.searched.is_some()).collect();
-    assert_eq!(points.len(), 7);
-    let h = ok(&mut s, "h(x) = floor(x) + 0.5");
-    let none = s.apply_suggestion(h.id, "roots").unwrap();
-    assert_eq!((none.found, none.searched), (0, Some((-10.0, 10.0))));
-}
-
-#[test]
 fn a_search_that_cannot_see_everything_says_so() {
     let mut s = Session::new();
     ok(&mut s, "f(x) = sin(1/x)");
     assert!(ok(&mut s, "r_2 = Nullpunkt(f)").incomplete);
-    let g = ok(&mut s, "g(x) = x^2 - 1");
+    ok(&mut s, "g(x) = x^2 - 1");
     assert!(!ok(&mut s, "r_1 = Nullpunkt(g)").incomplete);
-    assert!(!s.apply_suggestion(g.id, "roots").unwrap().incomplete);
 }
 
 #[test]

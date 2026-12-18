@@ -327,7 +327,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
   // E40 (8): med deloppgavemerker i loggen er «nederste rad» fortsatt feltet nederst.
   it("eksempler med oppsett settes inn fra feltet nederst også med deloppgaver", async () => {
     await t.app("2D");
-    await t.casTypeAll("f(x) = x + 1");
+    await t.casTypeAll("f(x) := x + 1");
     await t.casField(2).press("Alt+KeyD");
     await t.page.getByRole("menu", { name: "Deloppgave", exact: true }).waitFor();
     await t.page.keyboard.press("Enter");
@@ -346,7 +346,7 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await help().waitFor({ state: "detached" });
     await insert(input());
     await help().waitFor({ state: "detached" });
-    // `f` er alt definert, så eksempelet får `f_1`.
+    // `f` er tatt, så eksempelet får `f_1` (et uttrykk uten navn får ikke lenger `f`, D344 K1).
     await value(input(), "Nullpunkt(f_1)");
   });
 

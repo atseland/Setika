@@ -1,5 +1,5 @@
-// Gruppene i verktøylinja på hvert nivå (B3, T14, T22): ingen verktøy forsvinner når linja bytter
-// form, og gruppeknappen velger det som sist ble valgt i gruppen.
+// Gruppene i verktøylinja i begge former (B3, T14, T22, D344): ingen verktøy forsvinner når linja
+// bytter form, og gruppeknappen velger det som sist ble valgt i gruppen.
 import { describe, expect, it, vi } from "vitest";
 
 // Uten nettleser: motoren og dokumenttilstanden trengs ikke for å bygge gruppene.
@@ -11,7 +11,7 @@ const { groupChoice, groups, WIDEST } = await import("../src/toolbox/toolbarGrou
 const { mathGroups, operationId } = await import("../src/toolbox/workTools");
 const { setChosenVariants } = await import("../src/state/choices");
 
-const levels = [0, 1, WIDEST];
+const levels = [0, WIDEST];
 const tools = (space: boolean, level: number) =>
   groups(space, level).flatMap((g) => g.sections.flatMap((s) => s.tools));
 const group = (space: boolean, level: number, label: string) => {
@@ -25,12 +25,13 @@ describe("verktøylinjas grupper", () => {
   for (const space of [false, true]) {
     const where = space ? "3D" : "2D";
 
-    it(`${where}: Algebra, Løs og Kalkulus på hvert nivå; Kalkulus har Grense, Derivert og Integral`, () => {
+    it(`${where}: Flytt først og Løs, Algebra, Kalkulus sist; Kalkulus har Grense, Derivert og Integral`, () => {
       for (const level of levels) {
         const labels = groups(space, level).map((g) => g.label);
-        expect(labels.slice(1, 4), `nivå ${level}`).toEqual([
-          "work.algebra",
+        expect(labels[0]).toBe("tool.move");
+        expect(labels.slice(-3), `nivå ${level}`).toEqual([
           "cas.mode.solve",
+          "work.algebra",
           "work.calculus",
         ]);
         expect(group(space, level, "work.calculus").sections).toEqual([
@@ -61,14 +62,15 @@ describe("verktøylinjas grupper", () => {
       for (const level of levels) expect(tools(space, level)).toEqual(expect.arrayContaining(all));
     });
 
-    it(`${where}: nivå 2 har geometrigruppene, 0 og 1 Konstruer`, () => {
-      for (const level of levels) {
-        const labels = groups(space, level).map((g) => g.label);
-        expect(labels.includes("work.construct"), `nivå ${level}`).toBe(level <= 1);
-        expect(groups(space, level).filter((g) => g.core).length > 2, `nivå ${level}`).toBe(
-          level >= 2,
-        );
-      }
+    it(`${where}: full form har geometrigruppene, kompakt form Konstruer; Mål står for seg i begge`, () => {
+      const full = groups(space, WIDEST).map((g) => g.label);
+      const compact = groups(space, 0).map((g) => g.label);
+      expect(full).not.toContain("work.construct");
+      expect(compact.slice(0, 3)).toEqual(["tool.move", "work.construct", "toolcolumn.measure"]);
+      // Konstruer har gruppene mellom Flytt og Mål som seksjoner med gruppenavnet som overskrift.
+      const construct = group(space, 0, "work.construct").sections.map((s) => s.title);
+      expect(construct).toEqual(full.slice(1, construct.length + 1));
+      expect(full[construct.length + 1]).toBe("toolcolumn.measure");
     });
   }
 
@@ -88,6 +90,31 @@ describe("verktøylinjas grupper", () => {
     setChosenVariants(["regularPolygon", "circle"]);
     expect(groupChoice(shape)).toBe("circle");
     setChosenVariants([]);
+  });
+
+  it("2D har D344-rekkefølgen, og Graf har Tangent og Vendepunkt, men ikke Regresjon", () => {
+    expect(groups(false, WIDEST).map((g) => g.label)).toEqual([
+      "tool.move",
+      "tool.point",
+      "tool.line",
+      "tool.vector",
+      "work.shape",
+      "toolcolumn.measure",
+      "work.graph",
+      "cas.mode.solve",
+      "work.algebra",
+      "work.calculus",
+    ]);
+    expect(group(false, WIDEST, "work.graph").sections).toEqual([
+      {
+        tools: [
+          ...ops("roots", "extrema", "inflection", "intersections"),
+          "graphTangent",
+          operationId("table"),
+        ],
+      },
+    ]);
+    expect(groups(true, WIDEST).map((g) => g.label)).not.toContain("work.graph");
   });
 
   // F2: Linjestykke i 2D, så Linje i 3D (der Linje-gruppen bare har Linje, så valget fjerner ikke

@@ -299,6 +299,32 @@ fn every_regression_model() {
 }
 
 #[test]
+fn projection_onto_a_straight_line_follows_the_line() {
+    // D344: projeksjonen på en linje, en stråle eller et linjestykke er projeksjonen på retningen.
+    let mut c = Construction::new();
+    all(&mut c, &["A = (0, 0)", "B = (1, 2)", "u = Vektor((3, 4))", "l: y = 2x"]);
+    let p = assert_pair(&mut c, "p = Projeksjon(u, l)", K::Vector, 2.2, 4.4);
+    one(&mut c, "t = Linjestykke(A, B)");
+    assert_pair(&mut c, "q = Projeksjon(u, t)", K::Vector, 2.2, 4.4);
+    one(&mut c, "s = Stråle(B, A)");
+    assert_pair(&mut c, "r = Projeksjon(u, s)", K::Vector, 2.2, 4.4);
+    c.edit_input(one_id(&c, "l"), c.parse("l: y = 0").unwrap()).unwrap();
+    let (x, y) = pair(&c, p);
+    near(x, 3.0);
+    near(y, 0.0);
+    let b = one_id(&c, "B");
+    c.drag_point(b, 0.0, 5.0).unwrap();
+    let r = one_id(&c, "r");
+    let (x, y) = pair(&c, r);
+    near(x, 0.0);
+    near(y, 4.0);
+}
+
+fn one_id(c: &Construction, name: &str) -> ObjectId {
+    c.objects().find(|o| o.name == name).unwrap().id
+}
+
+#[test]
 fn vector_arithmetic() {
     let mut c = Construction::new();
     all(&mut c, &["A = (1, 1)", "B = (4, 5)", "u = Vektor(A, B)", "v = Vektor((1, 0))"]);

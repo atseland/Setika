@@ -19,7 +19,7 @@ const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
 /** Det samme på alle språk: appens navn, ord i inntastingsspråket, filendelser og variansen
  * Var(X) i sannsynlighetspanelet. */
-const NAMES = new Set(["Setika", "ans", "Skjæring", ".setikaverktøy", "Var"]);
+const NAMES = new Set(["Setika", "ans", "Skjæring", "SkjæringYAkse", ".setikaverktøy", "Var"]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */
 const KEYS = new Set([

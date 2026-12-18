@@ -825,7 +825,6 @@
   "error.rpc.arguments": "ugyldige argument: {reason}",
   "error.rpc.unknownCommand": "ukjend kommando «{name}»",
   "error.rpc.unknownFileCommand": "ukjend filkommando «{name}»",
-  "error.rpc.unknownSuggestion": "ukjent forslag «{name}»",
   "error.rpc.thread": "kunne ikkje starte ein arbeidstråd: {reason}",
   "error.rpc.notSpace": "3D-flata er ikkje vald",
   "error.file.appDataLocked": "«{file}» i datamappa kunne ikkje lesast eller flyttast, så ho blir ikkje skriven over",

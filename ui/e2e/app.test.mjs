@@ -261,27 +261,6 @@ describe("Setika i nettleseren", () => {
     assert.equal((await t.named("A")).text, "A = (1, -1)");
   });
 
-  it("lager punkter fra forslagene, og de følger glideren", async () => {
-    await t.typeWithSliders("f(x) = x^2 - k");
-    await t.page.getByRole("slider", { name: "Glider k" }).fill("4");
-    await t.until(async () => (await t.rowSlider("k"))?.slider.value === 4, "glideren");
-    /** Forslaget velges i Analyser-menyen på funksjonsraden. */
-    const suggest = (name) => t.analyse("f", name);
-    await suggest("Nullpunkter");
-    await t.until(async () => (await t.objects()).length === 3, "nullpunktene");
-    assert.equal((await t.named("A")).decimalValue.text, "(-2, 0)");
-    assert.equal((await t.named("B")).decimalValue.text, "(2, 0)");
-    await suggest("Topp- og bunnpunkt");
-    // Forslagene tegnes på nytt når innholdet er endret.
-    await t.idle();
-    await suggest("Skjæring med y-aksen");
-    await t.type("g(x) = x + 2");
-    await suggest("Skjæring mellom to grafer");
-    await t.until(async () => (await t.objects()).length === 8, "skjæringspunktene");
-    await t.page.getByRole("slider", { name: "Glider k" }).fill("1");
-    await t.until(async () => (await t.named("A")).decimalValue.text === "(-1, 0)", "at A følger");
-  });
-
   it("lagrer, lukker og åpner et dokument uten å miste noe", async () => {
     await t.show("Verktøy");
     await t.tool("Mangekant");

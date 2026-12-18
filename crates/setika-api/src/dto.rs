@@ -417,10 +417,10 @@ pub struct CasRowDto {
     pub boolean: Option<bool>,
     /// Raden vises som et objekt i grafikken.
     pub shown: bool,
-    /// Svaret er bare et tall, raden definerer ikke et navn og vises ikke i grafikken: det er
-    /// ingenting å vise, så grensesnittet skjuler øyet.
+    /// Raden har ingen graf å vise: svaret er bare et tall, eller raden kan ikke tegnes slik den
+    /// er skrevet (D344 K1: `(x+2)^2` uten navn, `Løs(…)`). Grensesnittet skjuler øyet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub number_only: bool,
+    pub no_graph: bool,
     /// Raden er den generelle løsningen av en differensiallikning, med konstantene `C_1`, `C_2`:
     /// den har ingen graf, så grensesnittet skjuler øyet og merknaden om manglende verdier, og
     /// `note` ber om en startverdi.
@@ -584,30 +584,6 @@ pub enum CasResult {
         start: usize,
         end: usize,
     },
-}
-
-/// Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SuggestionDto {
-    pub key: String,
-    /// `false` så lenge ingen motor kan utføre forslaget.
-    pub available: bool,
-}
-
-/// Utfallet av et forslag på en graf.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SuggestionResult {
-    /// Antall nye punkter.
-    pub created: usize,
-    /// Antall løsninger, også dem som fantes som punkter fra før.
-    pub found: usize,
-    /// Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor.
-    pub searched: Option<(f64, f64)>,
-    /// Det numeriske søket kunne ikke se alle løsningene i intervallet.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub incomplete: bool,
 }
 
 /// Et klikk i en visning med et verktøy valgt.

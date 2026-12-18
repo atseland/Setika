@@ -9,6 +9,9 @@ import { appSettings, fontSize, saveAppSettings, setFontSize } from "../../state
 import { fail } from "../../state";
 import { chooseTheme, theme, THEMES, type Theme } from "../../state/theme";
 import { ariaBool } from "../../shared/aria";
+import { drill, setDrill } from "../../state/layout";
+import { hasToolHeader, selectTool } from "../../toolbox/geometryTools";
+import { operationId } from "../../toolbox/workTools";
 
 /** Tekststørrelsen i piksler for Normal, Stor og Størst: 100, 129 og 157 % av grunnstørrelsen (14).
  * Kontrakten tar hele piksler, og alle tre står i listen i Innstillinger. */
@@ -203,6 +206,19 @@ export default function ViewMenu() {
             checked={linearCas()}
             onChange={setLinearCas}
           />
+          {/* Steg for steg flyttet hit fra halen av verktøylinja (D344). */}
+          <Show when={hasToolHeader()}>
+            <Switch
+              label="panel.protocol"
+              help="view.protocolHelp"
+              checked={drill() === "protocol"}
+              onChange={(on) =>
+                on
+                  ? selectTool(operationId("protocol"), undefined, { remember: false })
+                  : setDrill(undefined)
+              }
+            />
+          </Show>
           <Switch
             label="view.largeScreen"
             help="view.largeScreenHelp"

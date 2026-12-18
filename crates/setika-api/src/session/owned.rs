@@ -10,17 +10,11 @@ use setika_geo::ObjectId;
 use super::Session;
 use crate::storage::document;
 
-/// Kommandoene utenfor CAS som lager objekter: Python, regnearket, tabellen, dupliser og
-/// forslagene (nullpunkter, topp/bunn, skjæringer). Klikkverktøyene i CAS og CAS-radene selv går
+/// Kommandoene utenfor CAS som lager objekter: Python, regnearket og tabellen. Klikkverktøyene i CAS og CAS-radene selv går
 /// gjennom samme steg fra `session/`. Diagrammene og regresjonen fra regnearket kaller
 /// [`Session::with_rows`] selv, fordi målestokken skal inn i angresteget etter radene.
-pub(crate) const MAKES_OBJECTS: [&str; 5] = [
-    "duplicate_object",
-    "apply_suggestion",
-    "python_to_graphics",
-    "sheet_make_list",
-    "table_manual_set",
-];
+pub(crate) const MAKES_OBJECTS: [&str; 3] =
+    ["python_to_graphics", "sheet_make_list", "table_manual_set"];
 
 /// Det som fantes før handlingen.
 pub(crate) struct Before {

@@ -48,11 +48,12 @@ export const PRESETS: Record<AppId, Preset> = {
     tools: [
       MOVE,
       { title: "group.points", tools: ["point", "pointOnObject", "midpoint", "intersect"] },
-      { title: "group.lines", tools: ["line", "segment", "segmentFixed", "ray", "vector"] },
+      { title: "group.lines", tools: ["line", "segment", "segmentFixed", "ray"] },
       {
         title: "group.constructions",
         tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
       },
+      { title: "group.vectors", tools: ["vector", "unitVector", "projection", "pointVector"] },
       { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
       { title: "group.circles", tools: ["circle", "circleRadius", "circle3", "compass"] },
       { title: "group.arcs", tools: ["semicircle", "arc", "arc3", "sector", "sector3"] },
@@ -75,6 +76,7 @@ export const PRESETS: Record<AppId, Preset> = {
       MOVE,
       { title: "group.points", tools: ["point", "intersect"] },
       { title: "layout.group.linesPlanes", tools: ["line", "plane"] },
+      { title: "group.vectors", tools: ["crossProduct", "pointVector"] },
       { title: "group.solids", tools: ["sphere", "prism", "pyramid"] },
       { title: "group.measure", tools: ["distance", "volume"] },
     ],

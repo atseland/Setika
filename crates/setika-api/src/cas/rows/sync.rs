@@ -473,6 +473,20 @@ pub(super) fn may_draw(
 
 /// Er `value` et regneuttrykk (ikke et punkt, en vektor, en liste, en likning eller en
 /// konstruksjonskommando) med en variabel som ikke er definert?
+/// D344 K1: raden er et uttrykk i en variabel uten navn (`(x+2)^2`, `x + 1`), som eleven regner
+/// med og som ingen graf hører til. Grensesnittet viser da ikke øyet (S2).
+/// `locals` er navnene raden ser.
+pub(super) fn is_plain_expression(
+    saved: &Row,
+    row: usize,
+    c: &Construction,
+    locals: &Locals,
+) -> bool {
+    parse_row(saved, row, c, locals).is_ok_and(|(expr, _)| {
+        !matches!(expr, Expr::Assign { .. }) && is_expression_in_a_variable(&expr, locals, c)
+    })
+}
+
 fn is_expression_in_a_variable(value: &Expr, locals: &Locals, c: &Construction) -> bool {
     let known = |n: &str| locals.defined_at(n).is_some() || c.find(n).is_some();
     // Et kall er regning når det er en innebygd funksjon eller et navn som er definert

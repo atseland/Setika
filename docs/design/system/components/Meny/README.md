@@ -2,7 +2,7 @@ Kode: ui/src/components/common/ContextMenu.tsx, ui/src/components/probability/Pr
 
 # Meny
 
-Menyer for Arkiv, høyreklikk og ⋯ på rader, «Flere» under neste steg, tolkningsmerket i CAS og varianter av verktøy.
+Menyer for Arkiv, høyreklikk og ⋯ på rader, radmenyen i CAS (høyreklikk, Shift+F10, langt trykk; se CASrad), «Flere» ved CAS-inntastingen, tolkningsmerket i CAS og varianter av verktøy.
 
 - `.meny` har `role="menu"` og `.menyvalg` har `role="menuitem"` (`menuitemradio` med `aria-checked` for valg). Valget har ikon først, tekst, haken (`.hake`) for et valgt `menuitemradio` og eventuell hurtigtast i `.snarvei` til høyre. Haken står etter teksten, så valgene står kant i kant med gruppetitlene uten innrykk (T23).
 - Variantmenyene bruker samme verktøyikon og familiefarge som hovedknappen. Navnet vises ved siden av ikonet.

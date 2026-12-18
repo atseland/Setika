@@ -1,10 +1,5 @@
-import { hasToolHeader, allToolsOpen, selectTool } from "../../toolbox/geometryTools";
-import {
-  operationId,
-  pendingOperation,
-  setPendingOperation,
-  operationTitle,
-} from "../../toolbox/workTools";
+import { hasToolHeader, allToolsOpen } from "../../toolbox/geometryTools";
+import { pendingOperation, setPendingOperation, operationTitle } from "../../toolbox/workTools";
 import ToolColumn from "../toolbar/ToolColumn";
 import AllTools from "../toolbar/AllTools";
 // Kortene for det aktive arbeidsområdet: fast bredde for panelene, og grafikken tar resten.
@@ -20,7 +15,6 @@ import {
   Switch,
 } from "solid-js";
 import { t } from "../../i18n";
-import { ANALYSIS_ICONS } from "../../toolbox/objectActions";
 import { keyboardOpen } from "../../cas/keyboard";
 import { setPropertiesFor } from "../../state/selection";
 import { closeRegression } from "../../sheet/regression";
@@ -51,6 +45,7 @@ import SheetPanel from "../sheet/SheetPanel";
 import RegressionPanel from "../sheet/RegressionPanel";
 import TablePanel from "../sheet/TablePanel";
 import { ariaBool } from "../../shared/aria";
+import { ToolIcon } from "../common/Icon";
 
 // three.js lastes først når 3D-panelet vises.
 const SpaceView = lazy(() => import("../view/SpaceView"));
@@ -105,18 +100,6 @@ function Content(props: { panel: PanelId }) {
   );
 }
 
-const ICON = {
-  table: ANALYSIS_ICONS.table,
-  protocol: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v4M4 12h2l-2 3h2",
-  graphics: "M3 4h18v16H3zM6 16c3-8 5-8 6-4s3 4 6-4",
-  regression: "M4 20 20 6M6 15h.01M9 14h.01M11 10h.01M15 10h.01M17 6h.01",
-};
-const Glyph = (props: { d: string }) => (
-  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-    <path d={props.d} />
-  </svg>
-);
-
 /** Panelhodet for panelene som har ett; grafikken og Python har ingen (tittelen er bare for skjermlesere). */
 function Header(props: { panel: PanelId }) {
   const cas = () => props.panel === "cas";
@@ -149,7 +132,7 @@ function Header(props: { panel: PanelId }) {
           title={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
           onClick={toggleGraphics}
         >
-          <Glyph d={ICON.graphics} />
+          <ToolIcon name="graphics" />
         </button>
       </Show>
     </Panelhode>
@@ -159,57 +142,6 @@ function Header(props: { panel: PanelId }) {
 const HEADED: PanelId[] = ["cas", "sheet"];
 /** SpaceView legger visningsmenyen i den felles verktøylinjen. */
 const OWN_HEADER: PanelId[] = ["graphics3d"];
-
-/** Verditabell, Regresjon og Steg for steg i verktøylinja: knappen viser og skjuler panelet (T19). */
-function DrillButton(props: { id: "table" | "regression" | "protocol"; class?: string }) {
-  const open = () => drill() === props.id;
-  return (
-    <button
-      type="button"
-      class={["ikonknapp", props.class]}
-      aria-pressed={ariaBool(open())}
-      aria-label={t(`panel.${props.id}`)}
-      data-tips={t(`panel.${props.id}`)}
-      onClick={() => {
-        if (!open()) selectTool(operationId(props.id), undefined, { remember: false });
-        // Regresjon lukkes først når tabellen er skrevet (`closeRegression`).
-        else if (props.id === "regression") void closeRegression();
-        else setDrill(undefined);
-      }}
-    >
-      <Glyph d={ICON[props.id]} />
-    </button>
-  );
-}
-
-function SharedActions() {
-  return (
-    <>
-      <AngleBadge />
-      <Show when={app() === "cas"}>
-        <For each={["table", "regression"] as const}>
-          {(id) => <DrillButton id={id} class="ekstra-handling" />}
-        </For>
-      </Show>
-      <DrillButton id="protocol" />
-      <Show when={graphicsHideable()}>
-        <button
-          type="button"
-          class="ikonknapp"
-          aria-pressed={ariaBool(graphicsShown())}
-          aria-label={t("panel.showGraphics")}
-          data-tips={graphicsShown() ? t("panel.hideGraphics") : t("panel.showGraphics")}
-          onClick={toggleGraphics}
-        >
-          <Glyph d={ICON.graphics} />
-        </button>
-      </Show>
-      <Show when={app() === "threeD"}>
-        <div id="space-actions" />
-      </Show>
-    </>
-  );
-}
 
 export default function Workspace() {
   // Egenskapsdialogen hører til delappen; en gammel forespørsel følger ikke med videre.
@@ -235,7 +167,7 @@ export default function Workspace() {
       <Show when={hasToolHeader() ? app() : undefined} keyed>
         {(_app) => (
           <section aria-label={t("work.label")}>
-            <ToolColumn trailing={<SharedActions />} />
+            <ToolColumn />
             <Show when={allToolsOpen()}>
               <AllTools />
             </Show>
@@ -246,7 +178,7 @@ export default function Workspace() {
                   {t(
                     job().first !== undefined
                       ? "work.second"
-                      : ["roots", "extrema", "intersections"].includes(job().op)
+                      : ["roots", "extrema", "inflection", "intersections"].includes(job().op)
                         ? "work.function"
                         : "work.pick",
                   )}

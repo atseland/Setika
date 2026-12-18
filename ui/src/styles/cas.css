@@ -274,10 +274,6 @@
   margin: 0;
 }
 
-.nestesteg {
-  padding-bottom: 4px;
-}
-
 /* Et deloppgavemerke (`b)`, P3) er en overskrift: fet tekstskrift i matteblått og en strek under,
    uten svar og uten skillelinje til raden under. */
 .cas-row.cas-merke {
@@ -320,7 +316,7 @@
   font: 400 11px/1.4 var(--font-mono);
 }
 
-.komponist > .nestesteg {
+.komponist > .hjelpeknapper {
   margin: 0 0 8px;
   padding: 0;
 }
@@ -491,10 +487,6 @@
   max-width: 100%;
   white-space: normal;
   text-align: left;
-}
-.cas-row .nestesteg .tekstknapp {
-  padding-inline: 7px;
-  font-size: 13px;
 }
 
 /* Lav flate (se «Lav flate» i design/tokens.css): radene tar ca. 20 px mindre, så loggen viser flere. */

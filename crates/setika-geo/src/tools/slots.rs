@@ -102,12 +102,18 @@ impl Tool {
             (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
             (T::Circle3Points, 0..=2) => Some(Point),
             // Tre punkter med hjørnet i midten, eller to linjer (E34 (2)), som `Vinkel(l, m)`.
-            (T::Angle, 0) => Some(ObjectOrPoint(K::is_straight)),
+            (T::Angle, 0) => Some(ObjectOrPoint(K::has_direction)),
             (T::Angle, 1 | 2) if first == Some(K::Point) => Some(Point),
             (T::Angle, 1) => Some(Object(K::has_direction)),
-            (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),
-            (T::Tangents, 1) if first == Some(K::Point) => Some(Object(is_tangent_target)),
-            (T::Tangents, 1) => Some(Point),
+            (T::Tangents | T::GraphTangent, 0) => Some(ObjectOrPoint(is_tangent_target)),
+            (T::Tangents | T::GraphTangent, 1) if first == Some(K::Point) => {
+                Some(Object(is_tangent_target))
+            }
+            // D344: fra Graf er ett klikk på en funksjonsgraf nok; punktet lages der. En likning
+            // venter på punktet som før, og under Linje gir graf og så punkt tangentene gjennom
+            // punktet.
+            (T::GraphTangent, 1) if first == Some(K::Function) => None,
+            (T::Tangents | T::GraphTangent, 1) => Some(Point),
             (T::Polygon, _) => Some(Point),
             (T::Distance, 0) => Some(ObjectOrPoint(K::is_straight)),
             (T::Distance, 1) if first == Some(K::Point) => Some(ObjectOrPoint(K::is_straight)),
@@ -120,6 +126,9 @@ impl Tool {
             (T::Reflect, 1) => Some(ObjectOrPoint(K::is_straight)),
             (T::Rotate | T::Dilate, 1) => Some(Point),
             (T::Translate, 1) => Some(Object(is_vector)),
+            (T::UnitVector | T::Projection, 0) => Some(Object(is_vector)),
+            (T::Projection, 1) => Some(Object(|k| is_vector(k) || k.is_straight())),
+            (T::PointVector, 0) => Some(Object(|k| k == K::Point || is_vector(k))),
             (T::Ellipse | T::Hyperbola, 0..=2) => Some(Point),
             (T::ConicFivePoints, 0..=4) => Some(Point),
             (T::Locus, 0 | 1) => Some(Object(|k| k == K::Point)),
