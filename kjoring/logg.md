@@ -252,3 +252,26 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - `flate` har tatt inn `main` (1d9c04cf), og posten fra sannsynlighet er fortsatt borte. V2b er bygget i 616e4385. Bryteren vises bare når den endrer likningen, og sporet foreslår navnene «Vis faktorisert», «Vis med punktet» og «Vis som tom mengde».
 - V3-sjekk i den ekte appen ved 800×700: grafikken ligger rett under CAS-panelet (fra y=728) og fyller flaten etter rulling. Det stemmer med koden.
 - Grenen er flettet i `main` uten konflikter, og kontrakten er uendret. D344- og D345-radene er fjernet fra gjenstar, fordi S1 og S2 for D345 nå er levert.
+
+## 2026-12-18, push e66ab6b5 og sporet klikk
+- Stedfortrederen pushet e66ab6b5 (d4cbf412..e66ab6b5), og webappen er rullet ut. Stedfortrederen godkjente også V2b-navnene og V3-sjekken.
+- Sporet `klikk` (D342) startet fra e66ab6b5. Det er det siste sporet. Claude-kvoten er 84 %, og disken har 50 GB ledig. Nå kjører `data` og `klikk`.
+
+## 2026-12-18, data levert (D338 med T37, D339)
+- Grenen `t3/regression-spreadsheet-ui` er levert med 386b027c. Astra går gjennom den i to deler, Rust og UI.
+- PL godtar at `sheet_chart_headers` er byttet med `sheet_chart_gallery` i `crates/setika-api/src/commands.rs`. Ingen andre spor endrer den lista nå, og `flate` er flettet.
+- Sporet har lest «én rad» i D339 som én linje i stedet for to (formatlinja og verktøylinja). Linja brytes derfor over to rader i 680 px. Spørsmålet er sendt til stedfortrederen.
+- Den ustabile tidstesten `speech_for_many_texts_does_not_grow…` i a11y feilet én gang mens maskinen var travel. PL følger med på den i sluttserien.
+- TIL STEDFORTREDEREN: D338, skjermbilder i kjoring/skjermbilder/D338/. TIL STEDFORTREDEREN: D339, skjermbilder i kjoring/skjermbilder/D339/. Begge ligger på grenen, i worktreen `~/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca`.
+- Triage av Astra-reviewen av data (`kjoring/review-data.md`). PL har bestemt at alle seks funnene rettes:
+  - R1: R² = 1 for konstante y. Det er et galt svar.
+  - R2: galleriet oppgir feil grunn for grå typer.
+  - R3 (F1): polynomgraden låser modellen.
+  - R4 (F2): y-aksen på histogrammet kan overskrives. Dette er en regresjon fra D330.
+  - R5 (F3): det finnes ingen vei tilbake til automatiske desimaler.
+  - R6 (F4): fokuset havner ikke i galleriet.
+- Stedfortrederen godkjente D338, T37 og D339 i hovedsak: de tre stegene, modellvalget, T37, galleriet, redigering på diagrammet (82 uten markør holder), menyen og knappene for desimaler og tusenskille. Det kommer fire rettinger, som PL har lagt til i rettingsrunden sammen med R1–R6:
+  - R-V: verktøylinja skal stå på én rad ved 680 px og aldri brytes. Er panelet smalere, legges grupper i en ⋯-meny. «Én rad» er brukerens valg, og PLs spørsmål er dermed besvart.
+  - R-R²: negativ eller udefinert R² vises som «–».
+  - R-diagramtekst: lesbar tekst i regnearkdiagrammet, med samme `textScale`-tilnærming som G2.
+  - R-main: flette inn main, ta 70, 71, 74, 80 og 82 på nytt, og sjekke at Regresjon står ved Vis grafikken.
