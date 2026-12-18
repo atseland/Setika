@@ -1,7 +1,7 @@
 // Et diagram i arket (D339): flyttes ved å dra, markeres med klikk, og tittel og akser skrives rett
 // på diagrammet. «Vis verdier», «Send til grafikk» og «Fjern diagram» ligger i menyen ⋯. Tegningen
 // (`SheetChart`) er den samme som i besvarelsen; feltene ligger over den bare her.
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, flush, Show } from "solid-js";
 import type { Commands } from "../../generated/commands";
 import type { ChartView } from "../../generated/dto";
 import { t, type Key } from "../../i18n";
@@ -48,7 +48,9 @@ function ChartText(props: { which: Text; chart: ChartView; onSave: (text: string
         e.stopPropagation();
         if (e.key === "Enter") e.currentTarget.blur();
         else if (e.key === "Escape") {
+          // Skrivingen må gjelde før `blur` under leser utkastet.
           setDraft(undefined);
+          flush();
           e.currentTarget.value = props.chart[props.which];
           e.currentTarget.blur();
         }

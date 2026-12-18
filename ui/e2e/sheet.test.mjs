@@ -431,7 +431,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await card("grouped").getByText("trenger to tallkolonner").waitFor();
     await card("histogram").getByText("trenger intervaller som [0, 5>").waitFor();
     assert.equal((await card("column").locator("rect").count()) >= 3, true, "forhåndsvisningen");
-    await card("grouped").click();
+    // `aria-disabled`: knappen tar klikket, men gjør ingenting.
+    await card("grouped").dispatchEvent("click");
+    await t.idle();
     assert.equal(await gallery().isVisible(), true);
     assert.equal(await t.page.locator(".sheet-chart").count(), 0);
     // Esc lukker galleriet.
