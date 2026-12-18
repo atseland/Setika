@@ -31,6 +31,6 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |
 | Legg til / Regn ut / Send svaret | Enter | Return | Enter |
-| Verktøy i grafikken 1–6 | 1–6 | 1–6 | 1–6 |
+| Verktøygruppene i linja (2D 1–6, 3D 1–7) | 1–7 | 1–7 | 1–7 |
 | Avbryt verktøy, lukk meny | Esc | Esc | Esc |
 | Gå ut av Python-editoren | Esc, så Tab | Esc, så Tab | Esc, så Tab |

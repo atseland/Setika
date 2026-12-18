@@ -8,6 +8,7 @@
 //   UI_REVIEW_SET=verktoy        verktøylinja i fire bredder og menyene Algebra, Kalkulus, Graf,
 //                                Figur og Vektor
 //   UI_REVIEW_SET=svarform       CAS-rader med svarformknappen i alle former (D337)
+//   UI_REVIEW_SET=radmeny        radmenyen i CAS, «Flere», Innstillinger for et kjeglesnitt (D344)
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
@@ -479,6 +480,80 @@ try {
       await until("menyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));
       await b.pause(300);
       await shot("45-meny-linje-valgt");
+      await press("Escape");
+    });
+  } else if (process.env.UI_REVIEW_SET === "radmeny") {
+    // D344 K2/C2/Q60 og PLs S1/S2: radmenyen på en funksjonsrad, ingen meny på en rad uten objekt,
+    // «Flere» ved inntastingen, Innstillinger for et kjeglesnitt, ekte minus i «Ikke definert for»
+    // og ingen øye på et uttrykk uten navn.
+    for (const text of [
+      "f(x) := x^2 - 2",
+      "c: x^2/9 + y^2/4 = 1",
+      "(x + 2)^2",
+      "g(x) := 1/(x + 2)",
+      "g(-2)",
+    ])
+      await type(text);
+    const menuOn = async (row) => {
+      await b.execute((selector) => {
+        const body = document.querySelector(selector);
+        const r = body.getBoundingClientRect();
+        body.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: r.left + r.width / 2,
+            clientY: r.top + r.height / 2,
+          }),
+        );
+      }, `li:has([data-cas-row="${row}"]) .row-body`);
+      await b.pause(400);
+    };
+    await step("50-radmeny-funksjon", async () => {
+      await settle();
+      await menuOn(1);
+      await until("radmenyen", () => b.execute(() => !!document.querySelector('[role="menu"]')));
+      await shot("50-radmeny-funksjon");
+      await press("Escape");
+    });
+    await step("51-radmeny-uten-objekt", async () => {
+      await settle();
+      await menuOn(3);
+      await shot("51-radmeny-uten-objekt");
+      await press("Escape");
+    });
+    await step("53-flere", async () => {
+      await casSet(b, (await savedRows()) + 1, "x^2 - 4");
+      await clickX(
+        '//*[@role="group"][@aria-label="Hjelpeknapper for inntastingen"]//button[normalize-space()="Flere" or @aria-label="Flere"]',
+      );
+      await until("Flere", () => b.execute(() => !!document.querySelector('[role="menu"]')));
+      await b.pause(300);
+      await shot("53-flere");
+      await press("Escape");
+      await press("Escape");
+      await b.keys([MOD, "a"]);
+      await b.keys("Delete");
+    });
+    await step("52-innstillinger-kjeglesnitt", async () => {
+      await settle();
+      await menuOn(2);
+      await clickX('//*[@role="menuitem"][normalize-space()="Innstillinger …"]');
+      await b.pause(800);
+      // Bryteren «Vis med sentrum og radius» (Q60) står lenger ned i dialogen.
+      const found = await b.execute(() => {
+        const label = [...document.querySelectorAll("dialog label")].find((e) =>
+          e.textContent.includes("Vis med sentrum og radius"),
+        );
+        for (const e of document.querySelectorAll("dialog *")) {
+          if (e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY !== "visible")
+            e.scrollTop = label ? label.offsetTop - e.clientHeight / 2 : 0;
+        }
+        return label ? true : document.querySelector("dialog")?.innerText.replace(/\s+/g, " ");
+      });
+      console.log(`Q60-bryteren funnet: ${found}`);
+      await b.pause(300);
+      await shot("52-innstillinger-kjeglesnitt");
       await press("Escape");
     });
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
