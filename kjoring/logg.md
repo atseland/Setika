@@ -171,3 +171,15 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Worktreen til `besvarelse` var allerede borte fra disk og fra `git worktree list`. Grenen `t3/answer-preview-editor` står igjen og er flettet.
 - Fra nå committer ikke PL på `main` mens stedfortrederen pusher. PL venter på kvittering for pushen før neste commit.
 - Deloppgavebaren `SubtaskBar` er levert av `deloppgave` B i aa29c77f, som én frittstående commit på 86b31e51. `sannsynlighet` henter den inn med cherry-pick. Når D343 flettes, er endringen den samme på begge sider.
+
+## 2026-12-18, deloppgave B levert (D343)
+- Grenen `t3/python-subtask-tabs-run-stop` er levert med 16eae5af. Astra går gjennom den i to deler, Rust og UI.
+- PL lar ⌘. bli stående som snarvei for Stopp. Den fantes fra før, og forslaget om at Stopp ikke skal ha snarvei, var agentens og ikke eierens. Å fjerne en snarvei som virker, gir ingenting. PL godtar også at tomme programmer ikke lagres (sporets forslag, ført i `docs/python.md`).
+- Sporet endret filer utenfor eierskapet: tre RPC-navn i `crates/setika-api/src/commands.rs`, `python_deleted` i `session.rs`, `ui/src/state/content.ts`, `tests/contract/*` og `ui/e2e-app/ui-review.mjs`. PL tar konfliktene med `flate` ved fletting.
+- Avvik mot utkastet: «Slett programmet» ligger i ⋯-menyen, slik D343 sier, mens bilde 3 i a8-python-deloppgaver viser det i bokstavlista. Meldingen med «Angre» er lys fordi den bruker den felles toast-komponenten.
+- TIL STEDFORTREDEREN: D343, skjermbilder i kjoring/skjermbilder/D343/ (på grenen `t3/python-subtask-tabs-run-stop`, worktree `~/.t3/worktrees/SkoleCAS/t3-fc7ab5fc-c48cca2a09740bdb`).
+- Disken har 35 GB ledig, under grensen på 40 GB. Ingen nye worktrees før noe er ryddet.
+- Triage av Astra-reviewen av D343 (`kjoring/review-deloppgave-b.md`). Alle funnene rettes:
+  - R1 = F1 i Rust og det andre funnet i UI: Angre nektes i den blandede T28-tilstanden. Det er et kanttilfelle, men eleven mister kode.
+  - R2: Angre mens et annet program kjører. Meldingen lukkes og ingenting gjenopprettes. Dette er vanlig bruk, og eleven mister kode.
+- Stedfortrederen godkjente D343 mot beslutningen og a8-utkastene (bilde 01–06). Godkjenningen gjelder baren, fanene, ▾ og bokstavlista; ▶/■ og hjelpeteksten; begge avvikene (Slett i ⋯ og den lyse meldingen); og PL-valgene om ⌘. og om at tomme programmer ikke lagres. Raden fjernes fra gjenstar når grenen er flettet.
