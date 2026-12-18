@@ -1,11 +1,13 @@
 // ⋯-menyen i editorhodet, «Program: åpne, eksporter og del»: åpne et program fra maskinen (det
-// erstatter programmet i oppgaven), lagre det som .py og kopiere resultatet som bilde. Filvelgerne
+// erstatter programmet i oppgaven), lagre det som .py, kopiere resultatet som bilde og, nederst
+// etter en strek, «Slett programmet» (D343; angres fra meldingen etterpå). Filvelgerne
 // åpnes av Rust (python_open_file, python_export_file); Arkiv-menyen kjenner ikke Python-programmet.
 import { Show } from "solid-js";
 import { arrowNav } from "../../shared/focus";
 import { t } from "../../i18n";
 import { createPopup } from "../../shared/popup";
 import { ariaBool } from "../../shared/aria";
+import { ToolIcon } from "../common/Icon";
 
 const Icon = (props: { d: string }) => (
   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
@@ -22,6 +24,9 @@ export default function PythonFileMenu(props: {
   copy: "copy" | "runAndCopy";
   canCopy: boolean;
   onCopy: () => void;
+  /** «Slett programmet»; ikke mens programmet kjører. */
+  canDelete: boolean;
+  onDelete: () => void;
 }) {
   const popup = createPopup({ focus: "button", escapeFromPanelOnly: true });
 
@@ -86,6 +91,17 @@ export default function PythonFileMenu(props: {
           >
             <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
             {props.copy === "copy" ? t("python.copySheet") : t("python.runAndCopy")}
+          </button>
+          <hr />
+          <button
+            type="button"
+            role="menuitem"
+            class="menyvalg slett"
+            aria-disabled={ariaBool(!props.canDelete)}
+            onClick={() => props.canDelete && pick(props.onDelete)()}
+          >
+            <ToolIcon name="trash" />
+            {t("python.program.delete")}
           </button>
         </div>
       </Show>

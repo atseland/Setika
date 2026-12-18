@@ -1,17 +1,17 @@
-// Python-delappen: to kort med en delelinje mellom. Editoren (programmet, kode og bunnlinje) til
-// venstre, resultatet (Kjør, status, Tøm og utskrift) til høyre. Panelet vises av Workspace; hver
-// oppgave har ett program uten deloppgave og ett per deloppgave (velgeren i hodet), med utskriften
-// fra siste kjøring; programmene, utskriften og filvelgerne går gjennom ../python/store.ts.
+// Python-delappen: deloppgavebaren over hele flaten (D343), og under den to kort med en delelinje
+// mellom. Editoren (▶ og ■, kode og bunnlinje) til venstre, resultatet (status, Tøm og utskrift) til
+// høyre. Panelet vises av Workspace. Det første programmet har ingen bokstav («Gjør til
+// deloppgave»); ellers har hver deloppgave sitt program, én fane hver. Programmene, utskriften og
+// filvelgerne går gjennom ../python/store.ts.
 //
 // Tastatur: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6 og Shift+F6 bytter mellom
-// editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
+// editor, ▶ og resultat, Alt+F8 går til feillinjen, F8 til neste merknad fra sanntidssjekken.
 import "../../styles/python.css";
 import {
   createEffect,
   createMemo,
   createSignal,
   createUniqueId,
-  For,
   onSettled,
   Show,
   untrack,
@@ -23,9 +23,12 @@ import {
   checkBeforeClosing,
   copyImage,
   exportFile,
+  deletePython,
+  hasUnlettered,
   loadPython,
-  MAIN_FILE,
+  movePython,
   openFile,
+  restorePython,
   pythonRejected,
   pythonSaved,
   rejectedLetter,
@@ -37,7 +40,10 @@ import {
   saveBytes,
 } from "../../python/store";
 import { subtasks, taskList } from "../../state";
-import { dismissNotice, warnUser } from "../../state/toast";
+import { dismissNotice, inform, warnUser } from "../../state/toast";
+import SubtaskBar from "../common/SubtaskBar";
+import Dialog from "../common/Dialog";
+import { programStem, programFile } from "../../python/fileName";
 import { EngineFailure, logError, reasonText } from "../../backend/transport";
 import { createAnnouncer } from "../../python/announcer";
 import { createConsole } from "../../python/consoleModel";
@@ -49,7 +55,7 @@ import PythonViewMenu from "./PythonViewMenu";
 import PythonFileMenu from "./PythonFileMenu";
 import PythonEditor, { type EditorDocument, type EditorHandle } from "./PythonEditor";
 import { errorAnnouncement } from "./PythonErrorCard";
-import PythonRunStrip, { type Phase } from "./PythonRunStrip";
+import PythonRunStrip, { PythonRunButtons, type Phase } from "./PythonRunStrip";
 import PythonSplitter from "./PythonSplitter";
 import { settings } from "./pythonSettings";
 import { sheetImage } from "../../python/sheetImage";
@@ -63,8 +69,6 @@ const LONG_RUN_S = 30;
 
 /** Et bilde fra kjøringen: en figur (ferdig PNG) eller turtle-tegningen (sluttbildet tas etterpå). */
 type Made = { png: Blob; alt: string } | { scene: TurtleScene; n: number };
-
-const baseName = (file: string) => file.replace(/\.py$/i, "");
 
 /** Det Arkiv-menyen kan be panelet om (koples til menyen i en senere bølge). «Ny» er dokumentets. */
 export interface PanelCommands {
@@ -92,8 +96,21 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const [letter, setLetter] = createSignal("");
   /** Hva Rust har lagret fra siste kjøring av programmet som vises (og om koden er endret siden). */
   const [runState, setRunState] = createSignal<RunState>({ ran: false, outdated: false });
-  /** Navnet programmet har i dokumentet; en åpnet fil beholder ikke sitt eget navn. */
-  const fileName = () => MAIN_FILE;
+  /** Det finnes et program uten deloppgave i dokumentet (fra før, ved siden av andre: T28). */
+  const [unlettered, setUnlettered] = createSignal(false);
+  /** T28: eleven svarer på advarselen før koden uten deloppgave flyttes til `letter`. */
+  const [confirming, setConfirming] = createSignal<{
+    letter: string;
+    others: string[];
+    answer: (yes: boolean) => void;
+  } | null>(null);
+  /** Navnet oppgaven har nå; eksporten og bildene får navn etter den (D343). */
+  const taskName = () => {
+    const list = taskList();
+    return list.tasks.find((task) => task.id === list.active)?.name ?? "";
+  };
+  /** Stammen i filnavnene fra programmet som vises: `oppgave1-d`. */
+  const stem = () => programStem(taskName(), letter());
   /** Programmet er hentet fra dokumentet; editoren vises først da. */
   const [loaded, setLoaded] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
@@ -114,7 +131,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   let editor: EditorHandle | undefined;
   let consoleBox: HTMLDivElement | undefined;
-  let strip: HTMLDivElement | undefined;
+  let runButtons: HTMLSpanElement | undefined;
   let root!: HTMLDivElement;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let pendingCode: string | null = null;
@@ -219,17 +236,32 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     checkBeforeClosing();
     runner.start().catch(() => setPhase("failed"));
     // Et utkast Rust avviste før panelet ble bygd opp igjen, hører til en bestemt deloppgave.
-    const start = rejectedLetter() ?? "";
-    setLetter(start);
-    void loadPython(start).then(({ text, run }) => {
+    // Ellers vises programmet uten deloppgave når det finnes, så det første med bokstav.
+    const first = untrack(() => subtasks().python.at(0));
+    void hasUnlettered()
+      .catch(() => false)
+      .then((found) => {
+        setUnlettered(found);
+        return rejectedLetter() ?? (found ? "" : (first ?? ""));
+      })
+      .then(start);
+  });
+
+  function start(at: string) {
+    if (disposed) return;
+    setLetter(at);
+    void loadPython(at).then(({ text, run }) => {
       if (text !== null) mainCode = text;
-      else if (start !== "") mainCode = "";
+      else if (at !== "") mainCode = "";
       known = text ?? "";
       setRunState(run);
       setLoaded(true);
       // Et utkast Rust avviste før panelet ble bygd opp igjen, sendes på nytt så feilen vises.
       if (pythonRejected()) void persist();
     });
+  }
+
+  onSettled(() => {
     window.addEventListener("pagehide", flushSaves);
     // Lagre, åpne og lukke venter på det eleven har skrevet.
     const stopWaiting = onPendingEdits(async () => {
@@ -545,7 +577,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         python: true,
         label: letterLabel(letter())
           ? `${t("python.editor")}, ${letterLabel(letter())}`
-          : `${t("python.editor")}, ${fileName()}`,
+          : t("python.editor"),
       };
     },
     {
@@ -557,19 +589,115 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
 
   const letterLabel = (l: string) => (l === "" ? "" : `${l})`);
 
-  /** Deloppgavene velgeren tilbyr: ingen, de som finnes, den som vises og neste ledige. */
-  const choices = createMemo(() => {
-    const found = subtasks().groups.flatMap((g) => (g.letter ? [g.letter] : []));
-    const all = new Set([...found, letter()].filter((l) => l !== ""));
-    const next = subtasks().next;
-    if (next) all.add(next);
-    return [...all].sort();
+  /** Fanene i baren (D343): programmene med bokstav og det som vises (en ny fane er tom og står
+   * bare mens den vises). Programmet uten deloppgave står først: alene er det «Gjør til
+   * deloppgave»; sammen med andre (fra før) får det egen fane (T28). */
+  const tabs = createMemo(() => {
+    const lettered = new Set(subtasks().python);
+    if (letter() !== "") lettered.add(letter());
+    const sorted = [...lettered].sort();
+    return letter() === "" || unlettered() ? ["", ...sorted] : sorted;
   });
 
+  /** Det eleven har skrevet (og eksempelet som vises), lagret før programmet flyttes eller
+   * slettes, så en lagring som kommer etterpå, aldri skriver det tilbake under den gamle nøkkelen. */
+  async function settle() {
+    const code = editor?.getText(letter()) ?? "";
+    if (pendingCode === null && code !== "" && code !== known) pendingCode = code;
+    do {
+      flushSaves();
+      await pythonSaved();
+    } while (pendingCode !== null);
+  }
+
+  /** Kan baren og ⋯-menyen endre programmene nå? Ikke mens et program kjører eller byttes. */
+  const canChange = () => loaded() && !busy() && !switching;
+
+  /** «Gjør til deloppgave», ny bokstav på fanen og «Ingen deloppgave»: programmet som vises, flyttes
+   * med koden og utskriften. Har andre deloppgaver alt Python-kode, svarer eleven på advarselen
+   * først (T28). */
+  async function moveShown(to: string) {
+    const from = letter();
+    if (to === from || !canChange()) return;
+    switching = true;
+    try {
+      await settle();
+      let result = await movePython(from, to, false);
+      if (!result.moved) {
+        const yes = await new Promise<boolean>((answer) =>
+          setConfirming({ letter: to, others: result.others, answer }),
+        );
+        setConfirming(null);
+        if (!yes) return;
+        result = await movePython(from, to, true);
+      }
+      if (from === "") setUnlettered(false);
+      followRename(from, to, runState());
+    } catch (reason) {
+      logError(reason);
+      warnUser(() => reasonText(reason));
+    } finally {
+      switching = false;
+    }
+  }
+
+  /** «Slett programmet» i ⋯-menyen: programmet går, en annen fane vises, og meldingen har «Angre». */
+  async function deleteShown() {
+    if (!canChange()) return;
+    const gone = letter();
+    const task = taskList().active;
+    switching = true;
+    let deleted: boolean;
+    try {
+      await settle();
+      deleted = await deletePython(gone);
+    } catch (reason) {
+      logError(reason);
+      warnUser(() => reasonText(reason));
+      return;
+    } finally {
+      switching = false;
+    }
+    if (gone === "") setUnlettered(false);
+    const next = tabs().find((l) => l !== gone) ?? "";
+    await chooseLetter(next, { blank: true, force: true });
+    if (!deleted || disposed) return;
+    const text =
+      gone === ""
+        ? () => t("python.deletedUnlettered")
+        : () => t("python.deleted", { letter: gone });
+    announcer.say(text());
+    inform(text, "info", {
+      action: { label: () => t("tasks.undoDelete"), run: () => void restoreDeleted() },
+      valid: () => !disposed && taskList().active === task,
+    });
+  }
+
+  /** «Angre» etter slettingen: programmet står under bokstaven igjen og vises. */
+  async function restoreDeleted() {
+    if (!canChange()) return;
+    switching = true;
+    let back: string;
+    try {
+      await settle();
+      back = await restorePython();
+    } catch (reason) {
+      logError(reason);
+      warnUser(() => reasonText(reason));
+      return;
+    } finally {
+      switching = false;
+    }
+    if (back === "") setUnlettered(true);
+    await chooseLetter(back, { force: true });
+  }
+
   /** Bytt til programmet til en annen deloppgave. Det som er skrevet, lagres først, så ingenting
-   * går tapt; er det avvist (for stort), blir eleven stående. */
-  async function chooseLetter(next: string) {
-    if (next === letter() || busy() || switching || !loaded()) return;
+   * går tapt; er det avvist (for stort), blir eleven stående. `force` leser programmet inn på nytt
+   * også når bokstaven er den samme (etter sletting og angre); `blank` viser et tomt program i
+   * stedet for eksempelet når det ikke finnes noe. */
+  async function chooseLetter(next: string, how: { force?: boolean; blank?: boolean } = {}) {
+    if ((next === letter() && !how.force) || busy() || switching || !loaded()) return;
     switching = true;
     try {
       let program: Awaited<ReturnType<typeof loadPython>>;
@@ -587,8 +715,9 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       }
       // Editoren husker teksten og angreloggen til programmet den viste sist; her leses det på nytt.
       editor?.forget(next);
-      mainCode = program.text ?? (next === "" ? t("python.example") : "");
+      mainCode = program.text ?? (next === "" && !how.blank ? t("python.example") : "");
       known = program.text ?? "";
+      if (next === letter()) editor?.setText(next, mainCode);
       setRunState(program.run);
       output.clear();
       captured = "";
@@ -670,7 +799,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       announcer.alert(reasonText(reason));
       return;
     }
-    await saveFile(`${baseName(fileName())}-${t("python.figureFile")}-${n}.png`, image);
+    await saveFile(`${stem()}-${t("python.figureFile")}-${n}.png`, image);
   }
 
   /** «Kopier som bilde», med kjøring først når koden er endret siden sist. */
@@ -682,7 +811,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
     // Bildet går rett inn i utklippstavla mens klikket fortsatt gjelder; tegningen skjer etterpå.
     void copyImage(image).then(async (ok) => {
       const blob = ok ? null : await image.catch(() => null);
-      if (blob) void saveFile(`${baseName(fileName())}-${t("python.sheetFile")}.png`, blob);
+      if (blob) void saveFile(`${stem()}-${t("python.sheetFile")}.png`, blob);
       announcer.say(
         ok
           ? t("python.say.copiedSheet")
@@ -713,13 +842,13 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   function cycle(backwards: boolean) {
     const regions = [
       () => editor?.focus(),
-      () => strip?.querySelector<HTMLElement>("button")?.focus(),
+      () => runButtons?.querySelector<HTMLElement>("button")?.focus(),
       () => consoleBox?.focus(),
     ];
     const active = document.activeElement;
     const current = root.querySelector(".python-code")?.contains(active)
       ? 0
-      : strip?.contains(active)
+      : runButtons?.contains(active)
         ? 1
         : consoleBox?.parentElement?.contains(active)
           ? 2
@@ -766,7 +895,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** Lagre programmet som .py gjennom filvelgeren. */
   function exportShown() {
     if (!editor) return;
-    exportFile(fileName(), editor.getText(letter()) ?? "").then(
+    exportFile(programFile(taskName(), letter()), editor.getText(letter()) ?? "").then(
       (done) => done && setSaved(true),
       (reason) => announcer.alert(reasonText(reason)),
     );
@@ -783,160 +912,186 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   const showSplit = () => settings.layout() !== "stacked";
 
   return (
-    <div
-      class="python-panel"
-      ref={root}
-      data-phase={phase()}
-      data-runs={runs()}
-      data-rejected={rejected() ? "" : undefined}
-      data-subtask={letter()}
-      data-outdated={runState().outdated ? "" : undefined}
-      data-packages={packages().join(",")}
-      data-warmed={warmed() ? "true" : "false"}
-      data-pyodide={new URL(PYODIDE_URL).pathname}
-      data-layout={settings.layout()}
-      data-full={full() ? "" : undefined}
-      style={{
-        "--split-code": `${settings.split()}`,
-        "--split-output": `${100 - settings.split()}`,
-      }}
-      onKeyDown={onKeyDown}
-    >
-      <div class="kort python-code-card" id={codeSide}>
-        <div class="korthode python-head">
-          <span class="python-program-name">{fileName()}</span>
-          <label class="python-subtask">
-            <span class="visually-hidden">{t("python.subtask")}</span>
-            <span class="velg">
-              <select
-                class="felt tekst"
-                value={letter()}
-                disabled={busy() || !loaded()}
-                onChange={(e) => void chooseLetter(e.currentTarget.value)}
-              >
-                <option value="">{t("python.subtask.none")}</option>
-                <For each={choices()}>
-                  {(l) => (
-                    <option value={l} selected={l === letter()}>
-                      {l})
-                    </option>
-                  )}
-                </For>
-              </select>
-              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+    <div class="python-flate">
+      <SubtaskBar
+        tabs={tabs()}
+        selected={letter()}
+        onMake={(l) => void moveShown(l)}
+        onAdd={(l) => void chooseLetter(l)}
+        onSelect={(l) => void chooseLetter(l)}
+        onRelabel={(l) => void moveShown(l)}
+        disabled={busy() || !loaded()}
+      />
+      <div
+        class="python-panel"
+        ref={root}
+        data-phase={phase()}
+        data-runs={runs()}
+        data-rejected={rejected() ? "" : undefined}
+        data-subtask={letter()}
+        data-outdated={runState().outdated ? "" : undefined}
+        data-packages={packages().join(",")}
+        data-warmed={warmed() ? "true" : "false"}
+        data-pyodide={new URL(PYODIDE_URL).pathname}
+        data-layout={settings.layout()}
+        data-full={full() ? "" : undefined}
+        style={{
+          "--split-code": `${settings.split()}`,
+          "--split-output": `${100 - settings.split()}`,
+        }}
+        onKeyDown={onKeyDown}
+      >
+        <div class="kort python-code-card" id={codeSide}>
+          <div class="korthode python-head">
+            <span ref={runButtons}>
+              <PythonRunButtons
+                canRun={!busy() && phase() !== "failed"}
+                canStop={busy()}
+                onRun={() => void run()}
+                onStop={stop}
+              />
             </span>
-          </label>
-          <span class="python-strip-gap" />
-          <Show when={runState().outdated}>
-            <span class="statuschip python-outdated">{t("python.run.outdated")}</span>
-          </Show>
-          <Show when={rejected()}>
-            <span class="statuschip feil">{t("python.file.rejected")}</span>
-          </Show>
-          <span class="python-file-state visually-hidden">
-            {rejected()
-              ? t("python.file.rejected")
-              : saved()
-                ? t("python.file.saved")
-                : t("python.file.backup")}
-          </span>
-          <PythonViewMenu />
-          <PythonFileMenu
-            canOpen={!busy()}
-            onOpen={() => void openProgram()}
-            onExport={exportShown}
-            copy={stale() ? "runAndCopy" : "copy"}
-            canCopy={ranOnce() && !busy() && phase() !== "failed"}
-            onCopy={copySheet}
-          />
-        </div>
-        <div class="python-editor">
-          <Show when={loaded()}>
-            <PythonEditor
-              document={shownDocument()}
-              onChange={onEdit}
-              onRun={() => void run()}
-              errorLine={errorAt()?.line ?? null}
-              errorWord={errorAt()?.word ?? null}
-              completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
-              liveCheck={settings.liveCheck()}
-              wrap={settings.wrap()}
-              onAnnounce={(text) => announcer.say(text)}
-              onPosition={(line, column) => setPosition({ line, column })}
-              onFocusChange={setEditorFocused}
-              ref={(handle) => (editor = handle)}
+            <span class="python-strip-gap" />
+            <Show when={runState().outdated}>
+              <span class="statuschip python-outdated">{t("python.run.outdated")}</span>
+            </Show>
+            <Show when={rejected()}>
+              <span class="statuschip feil">{t("python.file.rejected")}</span>
+            </Show>
+            <span class="python-file-state visually-hidden">
+              {rejected()
+                ? t("python.file.rejected")
+                : saved()
+                  ? t("python.file.saved")
+                  : t("python.file.backup")}
+            </span>
+            <PythonViewMenu />
+            <PythonFileMenu
+              canOpen={!busy()}
+              onOpen={() => void openProgram()}
+              onExport={exportShown}
+              copy={stale() ? "runAndCopy" : "copy"}
+              canCopy={ranOnce() && !busy() && phase() !== "failed"}
+              onCopy={copySheet}
+              canDelete={!busy() && loaded()}
+              onDelete={() => void deleteShown()}
             />
-          </Show>
+          </div>
+          <div class="python-editor">
+            <Show when={loaded()}>
+              <PythonEditor
+                document={shownDocument()}
+                onChange={onEdit}
+                onRun={() => void run()}
+                errorLine={errorAt()?.line ?? null}
+                errorWord={errorAt()?.word ?? null}
+                completion={{ enabled: settings.completion(), keywords: settings.keywords() }}
+                liveCheck={settings.liveCheck()}
+                wrap={settings.wrap()}
+                onAnnounce={(text) => announcer.say(text)}
+                onPosition={(line, column) => setPosition({ line, column })}
+                onFocusChange={setEditorFocused}
+                ref={(handle) => (editor = handle)}
+              />
+            </Show>
+          </div>
+          <div class="kodefot">
+            <Show when={editorFocused()}>
+              <span class="python-leave-hint" aria-hidden="true">
+                <span class="tast">{t("python.key.esc")}</span>
+                {leaveHint()[1]}
+                <span class="tast">{"Tab"}</span>
+                {leaveHint()[2]}
+              </span>
+            </Show>
+            <p id="python-editor-hint" class="visually-hidden">
+              {t("python.editorHint")}
+            </p>
+            <span class="python-position">{t("python.position", position())}</span>
+          </div>
         </div>
-        <div class="kodefot">
-          <Show when={editorFocused()}>
-            <span class="python-leave-hint" aria-hidden="true">
-              <span class="tast">{t("python.key.esc")}</span>
-              {leaveHint()[1]}
-              <span class="tast">{"Tab"}</span>
-              {leaveHint()[2]}
-            </span>
-          </Show>
-          <p id="python-editor-hint" class="visually-hidden">
-            {t("python.editorHint")}
-          </p>
-          <span class="python-position">{t("python.position", position())}</span>
-        </div>
-      </div>
-      <Show when={showSplit()}>
-        <PythonSplitter
-          value={settings.split()}
-          controls={codeSide}
-          full={full()}
-          onChange={settings.setSplit}
-          onToggleFull={() => setFull(!full())}
-        />
-      </Show>
-      <div class="kort python-result-card">
-        <div class="python-strip-wrap" ref={strip}>
-          <PythonRunStrip
-            phase={shownPhase()}
-            file={fileName()}
-            status={status()}
-            hint={
-              phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null
-            }
-            canRun={!busy() && phase() !== "failed"}
-            canStop={busy()}
-            canClear={!busy() && output.chunks().length > 0}
-            onRun={() => void run()}
-            onStop={stop}
-            onClear={clearOutput}
+        <Show when={showSplit()}>
+          <PythonSplitter
+            value={settings.split()}
+            controls={codeSide}
+            full={full()}
+            onChange={settings.setSplit}
+            onToggleFull={() => setFull(!full())}
+          />
+        </Show>
+        <div class="kort python-result-card">
+          <div class="python-strip-wrap">
+            <PythonRunStrip
+              phase={shownPhase()}
+              status={status()}
+              hint={
+                phase() === "running" && elapsed() >= LONG_RUN_S ? t("python.phase.longRun") : null
+              }
+              canClear={!busy() && output.chunks().length > 0}
+              onClear={clearOutput}
+            />
+          </div>
+          <PythonConsole
+            chunks={output.chunks()}
+            waitingFor={waitingFor()}
+            stale={stale()}
+            empty={!ranOnce()}
+            onAnswer={answer}
+            onGoTo={goToLine}
+            onFix={fixName}
+            onDownload={(name, bytes) => void saveFile(name, bytes)}
+            onCopyFigure={copyFigure}
+            onSaveFigure={(n, png) => void saveFigure(n, png)}
+            onSendFigure={(n, data) => setSending({ n, data })}
+            ref={(el) => (consoleBox = el)}
           />
         </div>
-        <PythonConsole
-          chunks={output.chunks()}
-          waitingFor={waitingFor()}
-          stale={stale()}
-          empty={!ranOnce()}
-          onAnswer={answer}
-          onGoTo={goToLine}
-          onFix={fixName}
-          onDownload={(name, bytes) => void saveFile(name, bytes)}
-          onCopyFigure={copyFigure}
-          onSaveFigure={(n, png) => void saveFigure(n, png)}
-          onSendFigure={(n, data) => setSending({ n, data })}
-          ref={(el) => (consoleBox = el)}
-        />
+        <Show when={sending()}>
+          {(figure) => (
+            <PythonSendDialog
+              n={figure().n}
+              data={figure().data}
+              onClose={() => setSending(null)}
+            />
+          )}
+        </Show>
+        <div class="visually-hidden" aria-live="polite">
+          {announcer.politeText()}
+        </div>
+        <div class="visually-hidden" role="alert">
+          {announcer.alertText()}
+        </div>
       </div>
-      <Show when={sending()}>
-        {(figure) => (
-          <PythonSendDialog n={figure().n} data={figure().data} onClose={() => setSending(null)} />
+      <Show when={confirming()}>
+        {(ask) => (
+          <Dialog
+            title={t("python.moveTitle", { letter: ask().letter })}
+            onCancel={() => ask().answer(false)}
+          >
+            <p>
+              {t("python.moveText", {
+                letter: ask().letter,
+                others: ask()
+                  .others.map((l) => `${l})`)
+                  .join(", "),
+              })}
+            </p>
+            <div class="actions">
+              <button type="button" onClick={() => ask().answer(false)}>
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                class="tekstknapp primar python-move-confirm"
+                autofocus
+                onClick={() => ask().answer(true)}
+              >
+                {t("python.move")}
+              </button>
+            </div>
+          </Dialog>
         )}
       </Show>
-      <div class="visually-hidden" aria-live="polite">
-        {announcer.politeText()}
-      </div>
-      <div class="visually-hidden" role="alert">
-        {announcer.alertText()}
-      </div>
     </div>
   );
 }

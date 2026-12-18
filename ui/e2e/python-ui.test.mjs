@@ -8,7 +8,7 @@ before(async () => (app = await start({ editorClock: true })));
 after(() => app?.stop());
 
 const panel = () => app.page.locator(".python-panel");
-const runButton = () => app.page.getByRole("button", { name: /^Kjør main\.py$/ });
+const runButton = () => app.runButton();
 const stopButton = () => app.page.getByRole("button", { name: "Stopp", exact: true });
 const phase = () => panel().getAttribute("data-phase");
 
@@ -23,10 +23,21 @@ async function type(text) {
   await app.page.keyboard.type(text, { delay: 20 });
 }
 
-test("Kjør blir til Stopp mens programmet går; Tøm er aria-disabled uten utskrift", async () => {
+// D343: ▶ og ■ er kvadratiske ikonknapper først i kodehodet; ■ er grå når ingenting kjører, og
+// resultathodet har bare status og Tøm.
+test("▶ og ■ først i kodehodet: ■ virker bare mens programmet går; Tøm er aria-disabled uten utskrift", async () => {
   assert.equal(await phase(), "ready");
+  const head = app.page.locator(".python-head");
+  const first = head.locator("button").first();
+  assert.equal(await first.getAttribute("aria-label"), "Kjør");
+  assert.match(await first.getAttribute("title"), /^Kjør \(.+\)$/);
+  assert.equal(await head.locator("button").nth(1).getAttribute("aria-label"), "Stopp");
   assert.equal(await runButton().getAttribute("aria-disabled"), "false");
-  assert.equal(await stopButton().count(), 0);
+  assert.equal(await stopButton().getAttribute("aria-disabled"), "true");
+  // «Kjør main.py» er borte fra resultathodet.
+  assert.equal(await app.page.locator(".python-strip").getByRole("button").count(), 1);
+  assert.equal(await app.page.getByText("main.py").count(), 0);
+  assert.match(await app.output().innerText(), /Trykk ▶ eller .+ for å kjøre programmet\./s);
   assert.equal(
     await app.page.getByRole("button", { name: "Tøm", exact: true }).getAttribute("aria-disabled"),
     "true",
@@ -35,12 +46,12 @@ test("Kjør blir til Stopp mens programmet går; Tøm er aria-disabled uten utsk
   await app.run();
   await app.output().getByText("start").waitFor();
   assert.equal(await phase(), "running");
-  assert.equal(await runButton().count(), 0);
+  assert.equal(await runButton().getAttribute("aria-disabled"), "true");
   assert.equal(await stopButton().getAttribute("aria-disabled"), "false");
   await stopButton().click();
   await app.finished();
   assert.equal(await phase(), "stopped");
-  assert.equal(await stopButton().count(), 0);
+  assert.equal(await stopButton().getAttribute("aria-disabled"), "true");
   assert.equal(await app.page.locator(".python-phase-text").innerText(), "Stoppet på linje 3");
 });
 
@@ -117,7 +128,7 @@ test("tastatur: Ctrl/⌘+Enter kjører, Ctrl/⌘+. stopper", async () => {
   assert.equal(await phase(), "stopped");
 });
 
-test("tastatur: F6 går mellom editor, kjørestripe og resultat; Alt+F8 til feillinjen", async () => {
+test("tastatur: F6 går mellom editor, ▶ og resultat; Alt+F8 til feillinjen", async () => {
   await runCode("x = 1\ny = x +\nprint(y)");
   await app.page.locator(".cm-content").click();
   await app.page.keyboard.press("F6");
