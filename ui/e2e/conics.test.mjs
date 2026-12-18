@@ -24,7 +24,7 @@ describe("Kjeglesnitt og 3D", () => {
   it("tegner en ellipse fra likningen som en lukket kurve", async () => {
     await t.type("x^2/9 + y^2/4 = 1");
     const ellipse = await only("conic");
-    assert.deepEqual(ellipse.conic, { general: false });
+    assert.deepEqual(ellipse.conic, { general: false, standard: "semiAxes" });
 
     const [said] = await t.rpc("a11y_describe", { ids: [ellipse.id], language: "nb" });
     assert.match(said, /^Ellipsen .* med sentrum \(0, 0\) og halvakser 3 og 2; likning/);

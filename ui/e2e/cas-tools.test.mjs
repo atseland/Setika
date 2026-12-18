@@ -190,9 +190,10 @@ describe("verktøyene i CAS-flaten", () => {
       );
     }
     assert.deepEqual(forms, ["radians 1", "degrees 1"]);
-    // Under 1024 px står kompakt form, også i 3D der full form ville fått plass (D344).
+    // Under 1024 px står kompakt form, også i 3D der full form ville fått plass (D344). Full form
+    // står ved 1024 px (under), så den ville fått plass ved 1023.
     await t.app("3D");
-    await t.page.setViewportSize({ width: 1000, height: 768 });
+    await t.page.setViewportSize({ width: 1023, height: 768 });
     await button("Konstruer").waitFor();
     assert.equal(await t.page.locator(".verktoyhode.felles").getAttribute("data-form"), "0");
     await t.page.setViewportSize({ width: 1024, height: 768 });
