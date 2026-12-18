@@ -109,29 +109,39 @@ fn a_row_with_an_object_turned_into_a_marker_lets_the_object_go_and_undo_brings_
     assert_eq!(s.cas_rows()[0].subtask.as_deref(), Some("a"));
 }
 
-/// Review F1: motoren velger bokstaven og legger merket nederst, også rett etter gjør om, når
-/// grensesnittet ennå ikke har fått de gjenopprettede radene.
+/// Review F1 og D347: eleven velger bokstaven, motoren legger merket nederst, også rett etter gjør
+/// om, når grensesnittet ennå ikke har fått de gjenopprettede radene.
 #[test]
-fn adding_a_subtask_appends_the_next_letter_after_redo() {
+fn adding_a_subtask_appends_the_chosen_letter_after_redo() {
     let mut s = Session::new();
     put(&mut s, "x + 1");
-    let added = |s: &mut Session| match s.cas_add_subtask() {
+    let added = |s: &mut Session, letter| match s.cas_add_subtask(letter) {
         CasResult::Ok { row } => (row.row, row.input),
         CasResult::Error { error, .. } => panic!("{error:?}"),
     };
-    assert_eq!(added(&mut s), (2, "a)".to_owned()));
+    assert_eq!(added(&mut s, 'd'), (2, "d)".to_owned()));
     assert!(s.undo());
     assert!(s.redo());
-    assert_eq!(added(&mut s), (3, "b)".to_owned()));
-    assert_eq!(inputs(&s), ["x + 1", "a)", "b)"]);
-    // Gjennom rpc, uten radnummer.
+    assert_eq!(added(&mut s, 'b'), (3, "b)".to_owned()));
+    assert_eq!(inputs(&s), ["x + 1", "d)", "b)"]);
+    // To raske valg av samme bokstav gir ett merke: den andre avvises, også når merket står i 3D.
+    let CasResult::Error { error, .. } = s.cas_add_subtask('d') else { panic!("d) to ganger") };
+    assert_eq!(error.code, "cas.subtaskInUse", "{error:?}");
+    s.set_surface(Space);
+    put(&mut s, "e)");
+    s.set_surface(Plane);
+    assert!(matches!(s.cas_add_subtask('e'), CasResult::Error { .. }), "e) står i 3D");
+    assert_eq!(inputs(&s), ["x + 1", "d)", "b)"]);
+    assert_eq!(s.subtasks().cas, ["b", "d", "e"]);
+    // Gjennom rpc, uten radnummer; bare en liten bokstav godtas.
     let mut host = Host::new(None);
-    let reply = call(&mut host, "cas_add_subtask", json!({})).unwrap();
-    assert_eq!(reply["row"]["input"], "a)", "{reply}");
-    for _ in 1..26 {
-        call(&mut host, "cas_add_subtask", json!({})).unwrap();
+    let reply = call(&mut host, "cas_add_subtask", json!({ "letter": "c" })).unwrap();
+    assert_eq!(reply["row"]["input"], "c)", "{reply}");
+    for bad in
+        [json!({}), json!({ "letter": "C" }), json!({ "letter": "1" }), json!({ "letter": "ab" })]
+    {
+        assert!(call(&mut host, "cas_add_subtask", bad.clone()).is_err(), "{bad}");
     }
-    assert!(matches!(host.session.cas_add_subtask(), CasResult::Error { .. }), "z) er siste");
 }
 
 fn object(s: &Session, name: &str) -> Vec<setika_api::ObjectDto> {

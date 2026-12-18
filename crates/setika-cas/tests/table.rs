@@ -506,7 +506,7 @@ fn errors() {
         assert!(result.is_err(), "{input} ga {:?}", result.map(|e| to_text(&e)));
     }
     assert!(matches!(eval_command("Tull", &[], Mode::Exact), Err(CasError::UnknownCommand(_))));
-    assert!(CasError::Undefined.to_string().contains("ikke definert"));
+    assert!(CasError::Undefined.to_string().contains("Ikke definert"));
 }
 
 /// Tilfeller der en for enkel metode gir feil svar uten å si fra.

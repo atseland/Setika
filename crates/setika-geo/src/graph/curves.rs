@@ -118,7 +118,8 @@ pub struct GraphEnd {
     pub closed: bool,
 }
 
-/// Endene av bitene som ligger i utsnittet, med verdien biten gir der. Der to biter møtes med
+/// Endene av bitene som ligger i utsnittet, med verdien biten gir der, og hullene (åpen ring der
+/// uttrykket ikke er definert, men grensen finnes og er endelig, D345). Der to biter møtes med
 /// samme verdi (en sammenhengende overgang), tegnes verken ring eller prikk (brukerens valg
 /// 2026-12-07). Funksjoner uten definisjonsmengde har ingen ender.
 pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd> {
@@ -165,8 +166,52 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
                 out.push(end);
             }
         }
+        // Hull inni biten: uttrykket er ikke definert, men grensen finnes (D345).
+        for (x, y) in holes(&piece.value, var, &env) {
+            let inside =
+                span.contains(x) && span.finite_ends().iter().all(|(e, _)| (e - x).abs() > 1e-12);
+            let end = GraphEnd { x, y, closed: false };
+            if inside && x >= view.xmin && x <= view.xmax && !out.iter().any(|e| same_end(e, &end))
+            {
+                out.push(end);
+            }
+        }
     }
     out
+}
+
+type Holes = Vec<(f64, f64)>;
+
+/// Hullene i grafen til `body` i `var`, med verdiene til gliderne og de andre navnene satt inn.
+/// Regnes symbolsk én gang per uttrykk og huskes, så panorering ikke regner dem på nytt.
+fn holes(body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    thread_local! {
+        static HOLES: RefCell<HashMap<(String, String), Holes>> =
+            RefCell::new(HashMap::new());
+    }
+    let mut values = Vec::new();
+    for name in body.free_symbols().into_iter().filter(|n| n != var) {
+        let Ok(value) = eval_f64(&Expr::Symbol(name.clone()), env) else { return Vec::new() };
+        let Some(number) = setika_expr::Number::decimal(value) else { return Vec::new() };
+        values.push((name, Expr::Number(number)));
+    }
+    let known = crate::symbolic::substitute(body, &values);
+    let key = (setika_expr::to_text(&known), var.to_owned());
+    if let Some(found) = HOLES.with(|h| h.borrow().get(&key).cloned()) {
+        return found;
+    }
+    let found = setika_cas::holes(&known, var);
+    HOLES.with(|h| {
+        let mut h = h.borrow_mut();
+        // Et lite minne: gliderne gir nye uttrykk hele tiden.
+        if h.len() > 256 {
+            h.clear();
+        }
+        h.insert(key, found.clone());
+    });
+    found
 }
 
 fn same_end(a: &GraphEnd, b: &GraphEnd) -> bool {

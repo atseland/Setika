@@ -146,7 +146,7 @@ pub(crate) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     f(expr).unwrap_or_else(|| expr.map_children(|e| rewrite(e, f)))
 }
 
-fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
+pub(crate) fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
     rewrite(expr, &|e| match e {
         Expr::Symbol(s) => values.iter().find(|(n, _)| n == s).map(|(_, v)| v.clone()),
         _ => None,
@@ -251,11 +251,30 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                         _ => return Err(msg!("geo.noLongerOneFunction")),
                     };
                 }
+                result = line_function(params.as_deref(), result);
                 out.extend(spread(result, piece, params.as_deref())?);
             }
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
         other => finish(&mut evaluator, other, &Names::new()),
+    }
+}
+
+/// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,
+/// også gjennom `$n`) er funksjonen `4x - 13`: `t(x) := Tangent(4, f)` gir `t(x) = 4x - 13` og en graf
+/// (T35). Det samme gjelder en linjelikning skrevet ut, `g(x) := y = 2x + 1` (R2, se
+/// `Construction::shape_input`). Bare med én parameter som ikke er `y`, og når `y` ikke står på
+/// høyre side.
+pub(crate) fn line_function(params: Option<&[String]>, value: Expr) -> Expr {
+    match (params, value) {
+        (Some([p]), Expr::Equation { lhs, rhs })
+            if p != "y"
+                && matches!(&*lhs, Expr::Symbol(y) if y == "y")
+                && !rhs.free_symbols().contains("y") =>
+        {
+            *rhs
+        }
+        (_, value) => value,
     }
 }
 

@@ -296,7 +296,7 @@
   margin: 4px 0 0 10px;
 }
 
-/* «Rad 5» til venstre og «Ny deloppgave d)» til høyre over feltet (U5). */
+/* «Rad 5» til venstre og «Start deloppgave ▾» til høyre over feltet (U5, D347). */
 .komponist .etikettrad {
   display: flex;
   align-items: center;

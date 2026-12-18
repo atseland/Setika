@@ -43,11 +43,16 @@ fn a_reference_to_a_command_row_shows_its_answer_not_the_command() {
 #[test]
 fn a_reference_to_a_graph_does_not_draw_it_again() {
     let mut s = ten_digits();
-    put(&mut s, "x^2");
+    put(&mut s, "f(x) := x^2");
     let r = put(&mut s, "$1");
     assert_eq!(answer(&r), "x^2");
     assert!(!r.shown);
     assert_eq!(names(&s), ["f"]);
+    // Et uttrykk uten navn tegnes ikke, og `$n` til det heller ikke (D344 K1).
+    let mut s = ten_digits();
+    put(&mut s, "x^2");
+    assert!(!put(&mut s, "$1").shown);
+    assert!(names(&s).is_empty());
     // I en ny definisjon er `$1` uttrykket.
     let r = put(&mut s, "g(x) := $1 + 1");
     assert_eq!(answer(&r), "g(x) = x^2 + 1");

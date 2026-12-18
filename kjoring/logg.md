@@ -25,3 +25,78 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   ruller da også ut webappen …»), så sitatet står ikke ordrett og den stående loven gjelder ikke for vakta. Forslag:
   endre sitatet til «Push av `main` til `origin` er tillatt uten å spørre når G3 består» (uten punktum). PL endrer
   ikke vakta selv. Kjøringen avhenger ikke av svaret før første push etter bølge 1.
+- **16:00 PL:** `cargo clean` på `main` (14,3 GB) før start: 75 GB ledig. Grunn: tre spor samtidig og vaktas grense på
+  40 GB. Følge: første G3 på `main` bygger kaldt.
+- **16:00 PL:** Bølge 1 startet fra 41c926f0, Opus 5.5 medium:
+  - `motor`: worktree `~/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288`, gren `t3/setika-motor-answer-logic`.
+  - `deloppgave` del A: worktree `~/.t3/worktrees/SkoleCAS/t3-ce8cb922-ff8640e290d56561`, gren `t3/cas-subtask-letter-list`.
+  - `besvarelse`: worktree `~/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5`, gren `t3/answer-preview-editor`.
+  Del A av `deloppgave` er en egen leveranse; del B (D343) startes som nytt spor fra `main` etter flettingen.
+- **PL:** `motor` meldte T35 = a4055360 og T38 = 5808add1 (gren `t3/setika-motor-answer-logic`). `flate` venter
+  fortsatt på at hele `motor` er flettet (eier `commands.rs`, DTO-ene og feilkodene i bølgen). Funksjonsdefinisjon
+  med geometrikommandoer (`l(x):=Linje(A,B)`) gir `cas.notPoint`, fantes før; sporet vurderer det som nærliggende.
+- **PL:** `besvarelse` mellomstatus: 41e3112b (utsnitt), f3947b88 (redigering), f6a140b1 (bildeposter, `Task::images`,
+  format 3.14). Svar til sporet:
+  - Q1: tekstsvar i den delen av en oppgave som ikke har bokstav (oppgave uten deloppgaver, og radene øverst før
+    a)). Grunn: utkastet a5-besvarelse-1 viser det og er godkjent; D341 motsier det ikke; uten det kan ikke eleven
+    svare med ord på en oppgave uten deloppgaver. Modellen endres uten migrering. PLs valg.
+  - Q2: e2e-filene som bruker `.d-page`/`.answer-panel`, oppdateres i `besvarelse`s diff.
+  - Q3: formatversjonen tar neste nummer ved fletting hvis `main` har bumpet.
+- **PL:** disk 48 GB ledig 16:1x (fra 75). Følges før bølge 2.
+- **PL:** `motor` meldte ferdig (7b7f9f6e): T38, T35, T36, T34, D345 og D344 K1. `cargo nextest run --workspace`
+  2810/2810, e2e:app 50/50, berørte e2e grønne etter retting av to K1-forventninger (PLs ja). Astra-review i
+  `kjoring/review-motor.md` (F1–F5). Triage:
+  - Rettes: F4 (avrundet kjeglesnitt med likhetstegn, galt svar som ser riktig ut); fra briefen (utelatt):
+    `l(x):=Linje(A,B)`, `Parallell`/`Vinkelrett` og `g(x) := y = 2x+1` som funksjonsdefinisjon (nærliggende til
+    T35); den ustabile `g5_decimals::logistic_models_with_decimals_give_decimal_answers` (mandatet: ustabil test
+    stopper flettingen).
+  - Rettes hvis lite: F1 (H1 gjelder bare når et krav forsvinner; C3 sier «uten forkorting»), F5 (irrasjonale
+    kjeglesnitt faller tilbake til generell form).
+  - Ikke nå, til gjenstar: F2 (hull ved felles endepunkt i delt funksjon med `x/x`), F3 (hull fra `Positive`-krav,
+    `e^(ln(x^2))`). Kanttilfeller, ikke små.
+  - Godtatt agentens valg: K1 gjelder bare rader uten navn (`a := x + 1` tegnes som før); innsetting av kjente verdier
+    og samling av ledd i definisjoner skjer fortsatt (`a x^2` → `3x^2`).
+- **PL → stedfortreder (SPØRSMÅL om eierens valg C3):** C3 sier at `f(x) := (-3)/4·x` vises som −¾·x. `motor` viser
+  −3x/4: minuset står foran brøken (T38-regelen), men ifølge sporet skriver appen ikke brøken som koeffisient, heller ikke i andre
+  svar (ikke sjekket av PL). PL leser C3 som at T38-regelen gjelder definisjoner, og eksempelet som skrevet løst.
+  Skal −¾·x (brøkkoeffisient) inn likevel? Det endrer visningen av alle svar med brøkkoeffisient, ikke bare
+  definisjoner. Flettingen venter ikke på svaret; blir svaret ja, legges det i et senere spor.
+- **PL:** rettingsrunde for `motor` startet i samme tråd og worktree.
+- **PL:** `deloppgave` del A meldte ferdig (7168119d): `LetterList.tsx`/`letters.ts` med README i
+  `docs/design/system/components/Bokstavliste/`, D347 i CAS, rettet tapte taster rett etter valget (MathLive-fokus).
+  unit 155, e2e 277/280 (0 feil), smoke 11/11, e2e:app 50/50. Utenfor eierskap: `rpc.rs`, `session/rows.rs`,
+  `ui/src/backend/api.ts`, `error.cas.subtasksUsedUp` fjernet (nødvendig når `d)` virker etter h). Godtatt.
+  Agentens avvik godtatt av PL: 44 px rader, lista høyrejustert mot knappen, «i bruk», bokstavtast velger straks,
+  fokus til feltet etter museklikk. Astra-review i `kjoring/review-deloppgave-a.md`. Alle tre funn rettes: F1 (CAS
+  teller Python- og regnearkbokstaver som i bruk, bryter C1), F2 (dobbelt merke ved raske valg), F3 (fokus tapt når
+  åpneren lukker lista). Rettingsrunde startet.
+- **PL:** `deloppgave` del A rettet R1–R3 (dd6d9601): `Subtasks.cas` (bare CAS 2D/3D teller), `cas.subtaskInUse`,
+  fokus i `watchDismiss` (`ui/src/shared/popup.ts`). Kontroll fra Astra: CLEAN, ingen regresjon
+  (`kjoring/kontroll-deloppgave-a.md`). Flettet i `main` som add17382. D347 venter på UI-godkjenning.
+- **TIL STEDFORTREDEREN: D347, skjermbilder i kjoring/skjermbilder/D347/** (lista åpen i CAS, a) og c) i bruk,
+  d) markert; den ekte appen, lyst tema). Avvik fra utkast/agentens forslag: radene 44 px, lista høyrejustert mot
+  knappen, fokus til feltet etter museklikk.
+- **PL → stedfortreder (ESKALERING, blokkerer nå):** `rydd-worktrees.sh --nå` fjerner bare worktrees som er merget
+  i `origin/main`, og vakta tillater 3 worktrees. Uten push blir den flettede worktreen til `deloppgave` A stående,
+  og bølge 2 (`data`, `sannsynlighet`, `deloppgave` B) kan ikke startes. Push er blokkert av push-vakta (sitatet i
+  `push-lov.json`, se over). Trenger: at sitatet rettes, eller et ja til push av `main` fra eieren. PL kjører G3 på
+  `main` når `motor` er flettet, så pushen er klar.
+- **PL:** `motor` rettingsrunde ferdig (cb1921c3): R1/R5 (≈ ved avrundede eller irrasjonale kjeglesnitt), R3 (testen
+  målte veggtid; måler nå CPU-tid på tråden, ny dev-avhengighet `libc`), R2 del 1 (`g(x) := y = 2x+1`), R4 (brøk som
+  ble forkortet, vises som skrevet; ca. 30 linjer, godtatt). R2 del 2 (`l(x) := Linje(A,B)`, `Parallell`,
+  `Vinkelrett` i definisjon gir `cas.notPoint`) krever ny arkitektur (geo-kommandoer regnes bare i figurveien) og
+  føres i gjenstar. Kontroll fra Astra (`kjoring/kontroll-motor.md`): to regresjoner fra R4 (kjent verdi i nevneren
+  gir verdi i hullet; gradmodus viser radianformen). Rettes etter mandatet uten ny kontroll.
+- **stedfortreder:** D347 godkjent mot beslutningen, med avvikene (44 px, høyrejustering, fokus). C3: −3x/4 er
+  riktig; «−¾·x» var et løst eksempel, ingen endring. Tekstene per nøkkelprefiks godkjent. Push/worktree: ligger hos
+  eieren; fortsett med det som ikke trenger en fjerde worktree, og kjør G3 når `motor` er flettet. Kvote: Claudes
+  ukevindu 80 %, nullstilles 2026-12-20 01:00; hold bølge 2 til det nødvendige og følg mandatet ved 90 %.
+- **PL:** `motor` rettet K1/K2 (bcf88567; kjente verdier settes inn før kravene sjekkes; `angles::written_degree_form`
+  uten forenkling). Flettet i `main` som 8536b7b4 uten konflikter; contract uendret. G3 lokalt (uten utrulling) bestått
+  på 8536b7b4 på 242 s.
+- **PL:** gjenstar: T34 og T35 fjernet (bygget med tester, ingen UI-godkjenning trengs). Nye mindre funn: E119 (F2/F3
+  hull), E120 (geo-kommando som funksjonsdefinisjon), E121 (desimaler i `Parallell`/`Vinkelrett`). T36, T38 og D345
+  fjernes etter UI-godkjenning; D344-raden står til `flate` er ferdig.
+- **TIL STEDFORTREDEREN: D345, T38, T36 og D344 K1, skjermbilder i kjoring/skjermbilder/D345/, T38/, T36/ og
+  D344-K1/** (webappen, lyst tema). Etter rettingsrunden: kjeglesnitt med desimaler eller uten eksakt form vises med ≈;
+  en forkortet brøk i en definisjon vises som skrevet (`(2x+4)/2`), ikke bare når et krav forsvinner.

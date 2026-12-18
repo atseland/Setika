@@ -9,6 +9,7 @@
 //   UI_REVIEW_SET=svarform       CAS-rader med svarformknappen i alle former (D337)
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
+//   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
 // Standardmappe: ui/e2e-app/skjermbilder/ui-review/. Samme eksempelinnhold hver gang, så rundene
@@ -646,6 +647,17 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "besvarelse") {
     await answerSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "deloppgave") {
+    // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.
+    for (const text of ["a)", "f(x) = x^2 - 2", "c)", "f(3)"]) await type(text);
+    await step("60-bokstavliste", async () => {
+      await settle();
+      await clickX('//button[contains(@class, "cas-new-subtask")]');
+      await until("bokstavlista", () => b.execute(() => !!document.querySelector(".bokstavliste")));
+      await b.pause(400);
+      await shot("60-bokstavliste");
+      await press("Escape");
+    });
   } else if (process.env.UI_REVIEW_SET === "svarform") {
     // Klikk svarformknappen på raden til den viser formen (= exact, ≈ decimal, ✓ keep).
     const cycleTo = async (row, form) => {

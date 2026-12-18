@@ -96,9 +96,9 @@ fn commands_split_per_piece_and_merge() {
         ("Grense(f'(x); x, -1, -)", "-2"),
         ("Grense(f'(x); x, -1, +)", "2"),
         ("Deriver(f)", "f'(x) := 2*x, x < -1; -2*x, -1 < x < 1; 2*x, x > 1"),
-        // Funksjonene får navn i grafikken, og raden sier navnet (`cas_names`).
-        ("f(x) + 1", "g(x) := x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
-        ("2 f(x)", "g(x) := 2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
+        // Et uttrykk uten navn er ingen funksjon og får ikke navn (D344 K1).
+        ("f(x) + 1", "x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
+        ("2 f(x)", "2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
     ] {
         assert_eq!(text(&mut host, input), expected, "{input}");
     }
@@ -108,7 +108,7 @@ fn commands_split_per_piece_and_merge() {
     assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
     assert_eq!(
         text(&mut host, "Integral(f)"),
-        "g(x) := x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
+        "x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
     );
     // Knekk i x = 1: ingen tangent der (E42).
     assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"cas.tangentBreak\"");
@@ -130,7 +130,7 @@ fn the_tangent_of_a_piecewise_function_uses_its_piece() {
     );
     let mut jump = host_with("r(x) := x^2, 0 <= x <= 2; 4, x > 2");
     assert_eq!(text(&mut jump, "Tangent(2, r)"), "FEIL \"cas.tangentBreak\"");
-    assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut jump, "Tangent(-1, r)"), "FEIL \"cas.undefinedAt\"");
     let mut smooth = host_with("s(x) := x^2, x < 1; 2x - 1, x >= 1");
     assert_eq!(line(&mut smooth, "Tangent(1, s)"), "y = 2*x - 1");
 }
@@ -178,9 +178,9 @@ fn a_break_is_an_extremum_only_when_both_sides_agree() {
 fn gaps_are_errors_not_guesses() {
     let mut host = host_with("j(x) := x, x < 0; x + 1, x > 1");
     assert_eq!(text(&mut host, "Integral(j; x, -1, 0)"), "-1/2");
-    assert_eq!(text(&mut host, "Integral(j; x, -1, 2)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut host, "Integral(j; x, -1, 2)"), "FEIL \"cas.undefinedAt\"");
     assert_eq!(text(&mut host, "Grense(j(x); x, 0.5)"), "FEIL \"cas.limitNoDomain\"");
-    assert_eq!(text(&mut host, "j(0.5)"), "FEIL \"fn.outsideDomain\"");
+    assert_eq!(text(&mut host, "j(0.5)"), "FEIL \"cas.undefinedAt\"");
 }
 
 #[test]
@@ -189,7 +189,7 @@ fn sums_of_piecewise_functions_split_on_common_breaks() {
     assert_eq!(row(&mut host, 2, "t(x) := 1, x < -1; 2, x >= -1")["status"], "ok");
     assert_eq!(
         text(&mut host, "s(x) + t(x)"),
-        "f(x) := x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
+        "x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
     );
     assert_eq!(text(&mut host, "Integral(s(x) + t(x); x, -2, 2)"), "23/3");
     assert_eq!(text(&mut host, "Løs(s(x) + t(x) = 3)"), "x = 1");

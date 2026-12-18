@@ -93,6 +93,10 @@ pub fn to_latex(e: &Expr) -> String {
                         None => to_latex(&p.value),
                     })
                     .collect();
+                // Uten navn er den et uttrykk (`f(x) + 1`, D344 K1): bare klammen.
+                if name.is_empty() {
+                    return cases_block(&rows);
+                }
                 return format!("{head} = {}", cases_block(&rows));
             };
             let tail =
@@ -241,7 +245,10 @@ fn unary(op: UnaryOp, expr: &Expr) -> String {
     match op {
         UnaryOp::Neg => {
             let l = level(expr);
-            format!("-{}", paren_if(expr, l <= LEVEL_ADD || l == LEVEL_NEG))
+            format!(
+                "-{}",
+                paren_if(expr, l <= LEVEL_ADD || l == LEVEL_NEG || starts_negative(expr))
+            )
         }
         UnaryOp::Not => format!(r"\neg {}", paren_if(expr, level(expr) <= LEVEL_REL)),
         UnaryOp::Factorial => format!("{}!", paren_if(expr, !is_tight(expr))),
@@ -273,7 +280,7 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> String {
             let right = paren_if(rhs, level(rhs) <= LEVEL_MUL);
             format!(r"{left} \times {right}")
         }
-        BinaryOp::Div => format!(r"\frac{{{}}}{{{}}}", to_latex(lhs), to_latex(rhs)),
+        BinaryOp::Div => fraction(lhs, rhs),
         BinaryOp::Pow => power(lhs, rhs),
         BinaryOp::And | BinaryOp::Or => {
             let (sym, own) = if op == BinaryOp::And { (r"\land", 2) } else { (r"\lor", 1) };
@@ -282,6 +289,50 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> String {
             format!("{left} {sym} {right}")
         }
     }
+}
+
+/// En brøk. Negativ teller eller nevner gir minustegn foran brøken: `-\frac{3}{4}`, ikke
+/// `\frac{-3}{4}` (T38, brukerens regel 2026-12-18). To negative opphever hverandre.
+fn fraction(num: &Expr, den: &Expr) -> String {
+    let (num_pos, den_pos) = (without_minus(num), without_minus(den));
+    let negative = num_pos.is_some() != den_pos.is_some();
+    let num = num_pos.as_ref().unwrap_or(num);
+    let den = den_pos.as_ref().unwrap_or(den);
+    let sign = if negative { "-" } else { "" };
+    format!(r"{sign}\frac{{{}}}{{{}}}", to_latex(num), to_latex(den))
+}
+
+/// Uttrykket uten minustegnet foran, når det er et fortegn på hele uttrykket: et negativt tall,
+/// `-x` eller et produkt med negativ første faktor (`-3x`). `None` ellers (også for `-x + 1`).
+fn without_minus(e: &Expr) -> Option<Expr> {
+    match e {
+        Expr::Number(n) if n.is_negative() => Some(Expr::Number(match n {
+            Number::Integer(s) => Number::Integer(s.trim_start_matches('-').to_owned()),
+            Number::Rational { num, den } => Number::Rational {
+                num: num.trim_start_matches('-').to_owned(),
+                den: den.trim_start_matches('-').to_owned(),
+            },
+            Number::Decimal { value, text } => {
+                Number::Decimal { value: -value, text: text.trim_start_matches('-').to_owned() }
+            }
+        })),
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some((**expr).clone()),
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+            let lhs = without_minus(lhs)?;
+            Some(if lhs == Expr::Number(Number::Integer("1".into())) {
+                (**rhs).clone()
+            } else {
+                Expr::Binary { op: BinaryOp::Mul, lhs: Box::new(lhs), rhs: rhs.clone() }
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Brøken skrives med minustegn foran (se [`fraction`]).
+fn negative_fraction(e: &Expr) -> bool {
+    matches!(e, Expr::Binary { op: BinaryOp::Div, lhs, rhs }
+        if without_minus(lhs).is_some() != without_minus(rhs).is_some())
 }
 
 /// Definisjonsmengden som en kjede `0 \le x < 5` når den har to grenser.
@@ -305,6 +356,7 @@ fn domain_latex(domain: &Expr) -> String {
 
 fn starts_negative(e: &Expr) -> bool {
     match e {
+        Expr::Binary { op: BinaryOp::Div, .. } => negative_fraction(e),
         Expr::Unary { op: UnaryOp::Neg, .. } => true,
         Expr::Number(n) => n.is_negative(),
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul, lhs, .. } => {
@@ -533,4 +585,29 @@ pub fn parametric_latex(
         .collect();
     let tail = domain.map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
     Some(format!(r"{head}\colon {}{tail}", cases_block(&rows)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn latex(src: &str) -> String {
+        to_latex(&crate::parse(src).unwrap())
+    }
+
+    /// T38: negativ teller eller nevner gir minustegn foran brøken.
+    #[test]
+    fn minus_before_fraction() {
+        assert_eq!(latex("(-3)/4"), r"-\frac{3}{4}");
+        assert_eq!(latex("3/(-4)"), r"-\frac{3}{4}");
+        assert_eq!(latex("(-3)/(-4)"), r"\frac{3}{4}");
+        assert_eq!(latex("(-3*x)/4"), r"-\frac{3 x}{4}");
+        assert_eq!(latex("(-1*x)/4"), r"-\frac{x}{4}");
+        assert_eq!(latex("(-x+1)/4"), r"\frac{-x + 1}{4}");
+        assert_eq!(latex("2 + (-1)/(k-x)"), r"2 + \left({-\frac{1}{k - x}}\right)");
+        assert_eq!(latex("2 - (-1)/(k-x)"), r"2 - \left({-\frac{1}{k - x}}\right)");
+        assert_eq!(latex("x = (-1)/2"), r"x = {-\frac{1}{2}}");
+        assert_eq!(latex("2*((-1)/2)"), r"2 \cdot \left({-\frac{1}{2}}\right)");
+        assert_eq!(latex("((-1)/2)^2"), r"\left({-\frac{1}{2}}\right)^{2}");
+    }
 }

@@ -1,0 +1,18 @@
+VERDICT: BLOCKERS (F1, F2, F3, F4, F5). D345 og T36 er ikke fullt oppfylt, og avrundede kjeglesnitt kan fremstå som eksakte svar. Funnene bygger på statisk kodegjennomgang; jeg har ikke kjørt testene eller verifisert oppførselen i appen.
+
+Full review comments:
+
+- [P1] F1: Behold skrevne brøker også når forkortingen ikke mister et krav — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-api/src/cas/rows/run.rs:337-341
+  Vanlig bruk, påvist i koden. `f(x) := (x^2+1)/(x^2+1)` kan forkortes til 1 uten at definisjonsmengden endres. Da er `lost` tom, og raden viser den forkortede formen. Det samme gjelder `f(x) := x/x, x > 0`, der den oppgitte betingelsen allerede utelukker null. D345 H1 krever visning uten forkorting, ikke bare når `lost_domain` finner et tapt krav. Skill visningsregelen fra kontrollen av definisjonsmengden. Se [CLAUDE.md:11](CLAUDE.md#L11).
+
+- [P1] F2: Tegn hull ved felles endepunkter i delte funksjoner — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-geo/src/graph/curves.rs:169-173
+  Vanlig bruk, påvist i koden. For `f(x) := x/x, x < 0; x/x, x > 0` finnes grensen 1 fra begge sider, men funksjonen er ikke definert i null. Endepunktberegningen hopper over begge bitene fordi direkte evaluering gir en ikke-endelig verdi. Den nye hullberegningen finner deretter null, men forkaster det uttrykkelig fordi det er et endepunkt. Grafen mangler derfor ringen i (0, 1). Bruk de ensidige grensene ved slike endepunkter og kontroller om en annen bit fyller hullet. Se [CLAUDE.md:11](CLAUDE.md#L11).
+
+- [P1] F3: Finn hull som skyldes strenge positivitätskrav — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-cas/src/constraint.rs:288-289
+  Kanttilfelle, påvist i koden. `f(x) := e^(ln(x^2))` er udefinert i null, men har grense 0 der. `function_conditions` registrerer logaritmens krav som `Positive(x²)`, mens `holes` bare undersøker `NonZero`. Dermed mangler ringen i (0, 0). Undersøk også nullpunkter for strenge positivitätskrav, og kontroller at uttrykket faktisk har en endelig grense i sitt reelle domene. Se [CLAUDE.md:11](CLAUDE.md#L11).
+
+- [P1] F4: Ikke merk avrundede kjeglesnitt som eksakte svar — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-api/src/cas/rows/figure_answer.rs:256-257
+  Vanlig bruk, påvist i koden. `3.0x^2 + 3y^2 = 1` har standardformen `x² + y² = 1/3`. Den eksakte formen finnes, men desimaltallet i inndata gjør at denne grenen velger desimalgjengivelsen med ti gjeldende sifre, altså `0.3333333333`, og samtidig bruker `ResultSign::Gives`. Eleven får dermed et avrundet svar uten tilnærmingstegn. Behold brøken eller bruk `Approx` når desimalgjengivelsen endrer verdien. Dette er nettopp typen tilsynelatende riktig svar som [CLAUDE.md:7](CLAUDE.md#L7) advarer mot.
+
+- [P2] F5: Vis standardform også når koeffisientene er irrasjonale — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-api/src/cas/rows/figure_answer.rs:260-266
+  Vanlig bruk, påvist i koden. `x^2 + y^2 - 2sqrt(2)x = 7` er en sirkel med sentrum (√2, 0) og radius 3. Den eksakte gjengiveren støtter bare rasjonale koeffisienter, og denne reservegrenen returnerer derfor den opprinnelige generelle likningen selv om eleven har valgt standardform. T36 blir dermed ikke oppfylt. Bruk symbolsk standardform eller den eksisterende desimalgjengiveren med tilnærmingstegn når eksakt gjengivelse ikke er mulig. Se [CLAUDE.md:11](CLAUDE.md#L11).

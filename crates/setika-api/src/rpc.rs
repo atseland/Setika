@@ -158,6 +158,12 @@ struct Preview {
     y: f64,
 }
 
+/// Bokstaven i merket «Start deloppgave» legger til (D347).
+#[derive(Deserialize)]
+struct SubtaskLetter {
+    letter: char,
+}
+
 #[derive(Deserialize)]
 struct CasInput {
     #[serde(default)]
@@ -441,7 +447,13 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: CasInput = arguments(args)?;
             reply(host.session.cas_request(a.request, a.row, &a.text, a.mode))
         }
-        "cas_add_subtask" => reply(host.session.cas_add_subtask()),
+        "cas_add_subtask" => {
+            let a: SubtaskLetter = arguments(args)?;
+            if !a.letter.is_ascii_lowercase() {
+                return Err(msg!("rpc.arguments", reason = format!("deloppgave {:?}", a.letter)));
+            }
+            reply(host.session.cas_add_subtask(a.letter))
+        }
         "cas_delete" => reply(host.session.cas_delete_reporting(arguments::<Row>(args)?.row)),
         "cas_show" => {
             let a: Show = arguments(args)?;

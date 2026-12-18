@@ -1,0 +1,195 @@
+//! D345: en definisjon vises og regner videre med uttrykket slik det er skrevet (H1), og ingen
+//! rad får en merknad om krav forenklingen tok bort (B1). En verdi der uttrykket ikke er definert,
+//! gir «Ikke definert for x = …».
+
+use serde_json::{Value, to_value};
+use setika_api::{CasMode, CasResult};
+
+/// Radene i én økt; merknaden (koden og teksten) og svaret eller feilkoden på hver rad.
+fn rows(texts: &[&str]) -> Vec<(Option<String>, String)> {
+    rows_in(setika_doc::AngleUnit::Radians, texts)
+}
+
+fn rows_in(unit: setika_doc::AngleUnit, texts: &[&str]) -> Vec<(Option<String>, String)> {
+    let mut session = crate::common::ten_digits();
+    let mut settings = session.settings();
+    settings.angle_unit = unit;
+    session.set_settings(settings);
+    for (i, text) in texts.iter().enumerate() {
+        let CasResult::Ok { .. } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+            panic!("{text}: kunne ikke leses")
+        };
+    }
+    to_value(session.cas_rows())
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r: &Value| {
+            let note = r["note"]["code"]
+                .as_str()
+                .map(|code| format!("{code}: {}", r["note"]["message"].as_str().unwrap_or("")));
+            let answer = match r["error"]["code"].as_str() {
+                Some(code) => format!("ERR {code}"),
+                None => r["output"]["text"].as_str().unwrap_or("").to_owned(),
+            };
+            (note, answer)
+        })
+        .collect()
+}
+
+#[test]
+fn a_simplification_that_removes_a_requirement_has_no_note() {
+    let got = rows(&[
+        "Forenkle(sqrt(x)^2)",
+        "e^(ln(x))",
+        "Faktoriser((x^2 - 1)/(x - 1))",
+        "Utvid((x^2 - 1)/(x - 1))",
+        "x/x",
+        "f(x) := (x+1)/(x^2-1)",
+        "Forenkle(f(x))",
+    ]);
+    for (note, answer) in &got {
+        assert_eq!(note, &None, "{answer}");
+    }
+}
+
+#[test]
+fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
+    let got = rows(&["h(x) := x/x", "h(0)", "h(2)", "5/0"]);
+    assert_eq!(got[0].1, "h(x) = x/x", "{got:?}");
+    assert_eq!(got[1].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[2].1, "1", "{got:?}");
+    assert_eq!(got[3].1, "ERR cas.undefined", "{got:?}");
+    let got = rows(&["f(x) := (x+1)/(x^2-1)", "m(x) := f(x) + 1", "m(-1)", "g(x) := (-3)/4*x"]);
+    assert_eq!(got[0].1, "f(x) = (x + 1)/(x^2 - 1)", "{got:?}");
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[3].1, "g(x) = -3*x/4", "{got:?}");
+}
+
+/// R4: en brøk i en definisjon forkortes ikke, heller ikke når ingen krav forsvinner. Kjente
+/// verdier settes inn og ledd samles som før; en brøk forenklingen lar stå, står som før.
+#[test]
+fn a_fraction_in_a_definition_is_not_cancelled() {
+    let got = rows(&[
+        "f(x) := (x^2+1)/(x^2+1)",
+        "g(x) := (2x+4)/2",
+        "a := 3",
+        "p(x) := (a x + 3)/3",
+        "k(x) := 6/(2x)",
+        "S(t) := 2500000/(1 + 2500 e^(-0.08 t))",
+        "g(5)",
+    ]);
+    assert_eq!(got[0].1, "f(x) = (x^2 + 1)/(x^2 + 1)", "{got:?}");
+    assert_eq!(got[1].1, "g(x) = (2*x + 4)/2", "{got:?}");
+    assert_eq!(got[3].1, "p(x) = (3*x + 3)/3", "{got:?}");
+    assert_eq!(got[4].1, "k(x) = 6/(2*x)", "{got:?}");
+    assert_eq!(got[5].1, "S(t) = 2500000/(2500*e^(-0.08*t) + 1)", "{got:?}");
+    assert_eq!(got[6].1, "7", "{got:?}");
+}
+
+/// «Ikke definert for x = -1», uten forklaring, også utenfor en oppgitt definisjonsmengde.
+#[test]
+fn an_undefined_value_says_where() {
+    let mut s = crate::common::ten_digits();
+    for (i, text) in
+        ["f(x) := (x+1)/(x^2-1)", "f(-1)", "g(t) := t^2, t >= 0", "g(-4)", "5/0"].iter().enumerate()
+    {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let message = |row: usize| s.cas_rows()[row - 1].error.as_ref().map(|e| e.message.clone());
+    assert_eq!(message(2).as_deref(), Some("Ikke definert for x = -1."));
+    assert_eq!(message(4).as_deref(), Some("Ikke definert for t = -4."));
+    assert_eq!(message(5).as_deref(), Some("Ikke definert."));
+}
+
+/// Definisjonen som regnes videre med, er motorens form (radianer), ikke gradformen som vises:
+/// `sin(x)` blir ikke `sin(180 x/π)` i noen av vinkelmodusene.
+#[test]
+fn a_definition_kept_as_written_keeps_its_angles() {
+    use setika_doc::AngleUnit;
+    for (unit, at) in [(AngleUnit::Radians, "π/2"), (AngleUnit::Degrees, "90")] {
+        let got = rows_in(
+            unit,
+            &[
+                "f(x) := sin(x) + x/x",
+                &format!("f({at})"),
+                "g(x) := f(x) + x/x",
+                &format!("g({at})"),
+                "f(0)",
+            ],
+        );
+        // Visningen er gradformen i gradmodus (K2).
+        assert_eq!(got[0].1, "f(x) = sin(x) + x/x", "{unit:?}: {got:?}");
+        assert_eq!(got[1].1, "2", "{unit:?}: {got:?}");
+        assert_eq!(got[3].1, "3", "{unit:?}: {got:?}");
+        assert_eq!(got[4].1, "ERR cas.undefinedAt", "{unit:?}: {got:?}");
+    }
+}
+
+/// K2: `atan` i gradmodus vises som skrevet, uten motorens faktor `180/π`, og regner i grader.
+#[test]
+fn an_inverse_function_in_degrees_is_shown_as_written() {
+    let got = rows_in(setika_doc::AngleUnit::Degrees, &["f(x) := atan(x) + x/x", "f(1)"]);
+    assert_eq!(got[0].1, "f(x) = atan(x) + x/x", "{got:?}");
+    assert_eq!(got[1].1, "46", "{got:?}");
+}
+
+/// K1: en kjent verdi i et krav settes inn før kravet sjekkes, så visningen og regningen er
+/// enige: `f(x) := (x - a)/(x - a)` med `a := 2` er ikke definert i 2. Også med en glider.
+#[test]
+fn a_known_value_in_a_requirement_is_inserted_first() {
+    let got =
+        rows(&["a := 2", "f(x) := (x-a)/(x-a)", "f(2)", "g(x) := (x^2-a^2)/(x-a)", "g(a)", "g(3)"]);
+    assert_eq!(got[1].1, "f(x) = (x - 2)/(x - 2)", "{got:?}");
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[4].1, "ERR cas.undefinedAt", "{got:?}");
+    assert_eq!(got[5].1, "5", "{got:?}");
+    let got = rows(&["a = 2", "g(x) := (x^2-a^2)/(x-a)", "g(a)"]);
+    assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
+}
+
+/// B2: betingelser som er en del av svaret, blir; forkortingen gir ingen falsk løsning.
+#[test]
+fn conditions_in_the_answer_stay() {
+    let got = rows(&["Løs((x^2-1)/(x+1)=0; x)", "Løs(a*x=b; x)", "q(x) := 2x+3x"]);
+    assert_eq!(got[0].1, "x = 1", "{got:?}");
+    assert!(got[1].1.contains("når a ≠ 0"), "{got:?}");
+    // Bare en forkorting som tar bort et krav, gir skrevet form (agentens forslag).
+    assert_eq!(got[2].1, "q(x) = 5*x", "{got:?}");
+}
+
+/// D345: hullet i grafen er en åpen ring i funksjonens farge i tegnelista (som både grafikkfeltet
+/// og PDF-figuren tegner); polen har ingen ring og ingen asymptote.
+#[test]
+fn the_graph_has_an_open_ring_in_the_hole() {
+    use setika_api::DrawItem;
+    let mut s = crate::common::ten_digits();
+    s.cas_eval(1, "f(x) := (x+1)/(x^2-1)", CasMode::Exact);
+    let vp = setika_api::Viewport {
+        xmin: -4.0,
+        xmax: 4.0,
+        ymin: -4.0,
+        ymax: 4.0,
+        width_px: 800.0,
+        height_px: 800.0,
+    };
+    let items = s.draw_list("graphics", &vp).items;
+    let color = items.iter().find_map(|i| match i {
+        DrawItem::Polyline { style, object: Some(_), .. } => Some(style.color.clone()),
+        _ => None,
+    });
+    let rings: Vec<_> = items
+        .iter()
+        .filter_map(|i| match i {
+            DrawItem::Marker { pos, shape: setika_geo::PointStyle::Ring, style, .. } => {
+                Some((*pos, style.color.clone()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rings.len(), 1, "{rings:?}");
+    let ([x, y], ring_color) = &rings[0];
+    assert!((x + 1.0).abs() < 1e-9 && (y + 0.5).abs() < 1e-9, "{rings:?}");
+    assert_eq!(Some(ring_color.clone()), color);
+}

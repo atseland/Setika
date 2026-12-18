@@ -109,7 +109,7 @@ export interface Commands {
     reply: CalcRun;
   };
   cas_add_subtask: {
-    args: object;
+    args: { letter: string };
     reply: CasResult;
   };
   cas_check: {

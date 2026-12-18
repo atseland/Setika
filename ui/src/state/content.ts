@@ -47,7 +47,7 @@ function setTaskList(next: TaskList) {
 // Et kall gjelder oppgaven som er valgt da det sendes; motoren avviser det etter et bytte.
 onTaskSource(() => activeTask);
 /** Deloppgavene i den valgte oppgaven og neste ledige merke (P3). Kommer med øyeblikksbildet. */
-const [subtasks, setSubtasks] = createSignal<Subtasks>({ groups: [], next: "a" });
+const [subtasks, setSubtasks] = createSignal<Subtasks>({ groups: [], next: "a", cas: [] });
 // Verktøyene brukeren har laget kommer med øyeblikksbildet.
 const [shelves, setShelves] = createSignal<Shelves>({
   document: [],

@@ -25,7 +25,7 @@ import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/docum
 import { afterSpaceMove, tabChoice } from "../../state/layout";
 import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transport";
 import { conversionsDone, converts } from "../math/MathField";
-import { isMathField, withPlaceholders } from "../../cas/field";
+import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert } from "../../cas/keyboard";
 import { casRows, change, documentState, fail, taskList } from "../../state";
@@ -110,7 +110,7 @@ function sameRow(a: CasRow, b: CasRow): boolean {
  */
 let nextRequest = inWeb ? 0 : Date.now();
 export const [slowRequests, setSlowRequests] = createSignal<number[]>([]);
-/** Hurtigtasten for ny deloppgave, som `aria-keyshortcuts`. */
+/** Hurtigtasten for bokstavlista «Start deloppgave», som `aria-keyshortcuts`. */
 export const NEW_SUBTASK_SHORTCUT = "Alt+D";
 
 /** Alt+D, matchet på tasten (`KeyD`): ⌥D gir `∂` som `event.key` på Mac (P6). */
@@ -202,7 +202,8 @@ export interface CasCtx {
   enterMode: (row: number) => CasMode;
   modeLabel: (mode: CasMode) => string;
 
-  focusRow: (row: number) => void;
+  /** `now`: tastemottakeren i mattefeltet får fokus med en gang, uten MathLives pause (bokstavlista). */
+  focusRow: (row: number, now?: boolean) => void;
   /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til. */
   step: (from: number, to: number) => void;
   setDraft: (row: number, value: string | undefined) => void;
@@ -212,8 +213,12 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
-  /** Legg neste ledige deloppgavemerke (`d)`) til nederst (Alt+D). */
-  newSubtask: () => void;
+  /** Legg merket `letter)` til nederst (bokstavlista, D347); `refocus` gir raden fokus igjen. */
+  newSubtask: (letter: string, refocus?: boolean) => void;
+  /** Bokstavlista «Start deloppgave» er åpen; `fromChip`: knappen hadde fokus da den ble åpnet. */
+  subtaskList: () => { fromChip: boolean } | undefined;
+  /** Åpne bokstavlista (knappen og Alt+D), eller lukk den. */
+  setSubtaskList: (open: { fromChip: boolean } | undefined) => void;
   /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
@@ -239,6 +244,9 @@ export function createCasController(): CasCtx {
   // `ownedWrite`: fokus som settes tilbake når en dialog lukkes (i dens opprydding), velger raden.
   const [active, setActive] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   const [error, setError] = createSignal<RowFailure>();
+  const [subtaskList, setSubtaskList] = createSignal<{ fromChip: boolean } | undefined>(undefined, {
+    ownedWrite: true,
+  });
   /** Rader der feltets LaTeX ikke kunne leses som tekst; vises først når raden sendes. */
   const unreadable = new Map<number, unknown>();
   const [substituting, setSubstituting] = createSignal<number>();
@@ -302,13 +310,16 @@ export function createCasController(): CasCtx {
     return draft !== undefined && draft !== (savedInput(row) ?? "");
   };
 
-  function focusRow(row: number) {
+  function focusRow(row: number, now = false) {
     const at = Math.max(1, Math.min(row, count() + 1));
     setActive(at);
     // Raden som hadde fokus, slutter å være et mattefelt nå, ikke etter at det nye feltet har fått
     // fokus: MathLive gir fokuset etter en kort pause, og gir opp om det aktive elementet er byttet.
     flush();
-    list?.parentElement?.querySelector<HTMLElement>(`[data-cas-row="${at}"]`)?.focus();
+    const field = list?.parentElement?.querySelector<HTMLElement>(`[data-cas-row="${at}"]`);
+    field?.focus();
+    // Tastene som kommer i pausen, går ellers tapt (Enter rett etter valget i bokstavlista).
+    if (now && field) ariaField(field)?.focus();
   }
 
   function setDraft(row: number, value: string | undefined) {
@@ -377,21 +388,27 @@ export function createCasController(): CasCtx {
    * flyttes ett hakk ned, så det ikke havner på den nye raden.
    */
   /**
-   * Alt+D og «Ny deloppgave»: motoren legger neste ledige merke (`d)`) til nederst (P3) og sier
-   * hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet venter på sin
-   * tur i køen, så to raske trykk gir to bokstaver. Det som hørte til feltet nederst (utkastet,
-   * feilen på det og det som venter i køen, som Enter rett etter Alt+D), flyttes ned under merket.
+   * Bokstavlista (Alt+D og «Start deloppgave», D347): motoren legger merket `letter)` til nederst
+   * (P3) og sier hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet
+   * venter på sin tur i køen. Det som hørte til feltet nederst (utkastet, feilen på det og det som
+   * venter i køen, som Enter rett etter valget), flyttes ned under merket. `refocus`: raden som var
+   * aktiv, får fokus når merket står der (lista tok det); før det kan MathLive gi opp fokuset fordi
+   * loggen tegnes på nytt.
    */
-  function newSubtask() {
+  function newSubtask(letter: string, refocus = false) {
     const born = documentEpoch();
     void evaluations(async () => {
       if (born !== documentEpoch()) return;
-      const inComposer = onScreen() && current() === count() + 1;
+      const row = current();
+      const inComposer = onScreen() && row === count() + 1;
       evaluating++;
-      const result = await change(onHome(() => api.casAddSubtask())).finally(() => evaluating--);
+      const result = await change(onHome(() => api.casAddSubtask(letter))).finally(
+        () => evaluating--,
+      );
       if (!result || born !== documentEpoch()) return;
       if (result.status === "error") {
         if (onScreen()) inform(() => errorText(result), "error");
+        if (refocus && onScreen()) focusRow(row);
         return;
       }
       // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
@@ -406,7 +423,7 @@ export function createCasController(): CasCtx {
         return next;
       });
       listener(shift);
-      if (inComposer && onScreen()) focusRow(count() + 1);
+      if (onScreen() && (inComposer || refocus)) focusRow(inComposer ? count() + 1 : row);
     }).catch(fail);
   }
 
@@ -577,10 +594,10 @@ export function createCasController(): CasCtx {
 
   function keys(event: KeyboardEvent, row: number) {
     if (event.isComposing) return;
-    // Alt+D: ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
+    // Alt+D: bokstavlista for ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
     if (isNewSubtaskKey(event)) {
       event.preventDefault();
-      newSubtask();
+      setSubtaskList({ fromChip: false });
       return;
     }
     if (
@@ -864,6 +881,8 @@ export function createCasController(): CasCtx {
     next,
     append,
     newSubtask,
+    subtaskList,
+    setSubtaskList,
     fillComposer,
     keys,
     reference,

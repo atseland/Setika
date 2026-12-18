@@ -1,0 +1,1 @@
+VERDICT: CLEAN. Ingen regresjon fra grenen funnet i vanlig bruk ved kodegjennomgang av F1–F3. De øvrige brukerne av watchDismiss ignorerer den nye parameteren og beholder samme oppførsel som på main. Ikke verifisert i nettleser eller app.

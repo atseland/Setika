@@ -448,6 +448,13 @@ pub(super) fn may_draw(
         Expr::Assign { .. } => return false,
         other => other,
     };
+    // D344 K1: et uttrykk i en variabel som ikke er definert som funksjon (`(x+2)^2`, `2x+3`,
+    // `sin(x)`), er et uttrykk eleven regner med: ingen funksjon, ikke noe navn og ingen graf.
+    // Punkter, linjer, figurer og glidere tegnes som før. En rad med navn (`a := x + 1`) tegnes
+    // som før (agentens forslag: eksemplene i K1 har ikke navn).
+    if !matches!(expr, Expr::Assign { .. }) && is_expression_in_a_variable(value, &locals, c) {
+        return false;
+    }
     match value {
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
@@ -462,6 +469,33 @@ pub(super) fn may_draw(
         }
         _ => true,
     }
+}
+
+/// Er `value` et regneuttrykk (ikke et punkt, en vektor, en liste, en likning eller en
+/// konstruksjonskommando) med en variabel som ikke er definert?
+fn is_expression_in_a_variable(value: &Expr, locals: &Locals, c: &Construction) -> bool {
+    let known = |n: &str| locals.defined_at(n).is_some() || c.find(n).is_some();
+    // Et kall er regning når det er en innebygd funksjon eller et navn som er definert
+    // (`f(x) + 1`, `a(x + 1)` med `a := 3`), ikke en kommando.
+    let arithmetic = |e: &Expr| -> bool {
+        fn walk(e: &Expr, known: &dyn Fn(&str) -> bool) -> bool {
+            let own = match e {
+                Expr::Number(_) | Expr::Symbol(_) | Expr::Binary { .. } | Expr::Unary { .. } => {
+                    true
+                }
+                Expr::Call { name, .. } => setika_expr::is_builtin_function(name) || known(name),
+                _ => false,
+            };
+            own && e.children().into_iter().all(|c| walk(c, known))
+        }
+        walk(e, &known)
+    };
+    arithmetic(value)
+        && !matches!(value, Expr::Symbol(_))
+        && value
+            .free_symbols()
+            .iter()
+            .any(|n| locals.defined_at(n).is_none() && c.find(n).is_none())
 }
 
 /// CAS-kommandoene som svarer med løsningene og også tegnes: punktene på en graf

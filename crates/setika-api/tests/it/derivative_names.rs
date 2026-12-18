@@ -97,7 +97,7 @@ fn a_new_name_for_the_function_renames_its_derivatives() {
     assert_eq!(shown(&s, 2), "q'(x) = 2*x");
     assert_eq!(shown(&s, 3), "4");
     // Et annet objekt kan ikke ta navnet til den deriverte.
-    put(&mut s, "x^3");
+    put(&mut s, "g(x) := x^3");
     let other = names(&s).last().cloned().unwrap();
     let refused = rename(&mut s, &other, "q'");
     assert!(matches!(refused, setika_api::InputResult::Error { .. }), "{refused:?}");

@@ -172,7 +172,7 @@ fn the_domain_belongs_to_solve_with_a_parameter_and_to_derived_functions() {
     assert_eq!(answer(&[g, "Løs(g'(x) > 0; x)"]), "{0 < x and x <= 4}");
     assert_eq!(answer(&[g, "Løs(g'(x) = 0; x)"]), "x = 0");
     // Utenfor mengden er den deriverte ikke definert, som funksjonen selv.
-    assert_eq!(answer(&[g, "g'(5)"]), "ERR fn.outsideDomain");
+    assert_eq!(answer(&[g, "g'(5)"]), "ERR cas.undefinedAt");
     assert_eq!(answer(&[g, "g'(2)"]), "24");
     // Uten mengde er alt som før.
     assert_eq!(answer(&["h(x) := x^3 + 3x^2", "Løs(h'(x) > 0; x)"]), "{x < -2, x > 0}");

@@ -138,26 +138,34 @@ describe("oppgavefaner i den ekte appen", () => {
     assert.deepEqual(names, ["Derivasjon", "Oppgave 2"]);
   });
 
-  // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Oppgave 1 (nå «Derivasjon») har
-  // f på rad 1, så merket kommer på rad 2, og feltet nederst blir tomt igjen.
-  it("Alt+D setter inn neste deloppgavemerke, og ∂ skrives ikke", async () => {
+  // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Alt+D åpner bokstavlista med a)
+  // markert (D347), og Enter legger merket nederst. Oppgave 1 (nå «Derivasjon») har f på rad 1, så
+  // merket kommer på rad 2, og tasten rett etter havner i feltet nederst.
+  it("Alt+D åpner bokstavlista, Enter setter inn merket, og ∂ skrives ikke", async () => {
     await (await field(2)).waitForDisplayed();
     await casFocus(b, 2);
     await b.keys(["Alt", "d"]);
+    await until("lista med a) markert", () =>
+      b.execute(
+        () =>
+          document.activeElement?.closest(".bokstavliste") &&
+          document.activeElement.dataset.letter === "a",
+      ),
+    );
+    // Tasten rett etter valget havner i feltet nederst (fokus straks, også i WKWebView).
+    await b.keys(["Enter", "7"]);
     await until(
       "merket a) på rad 2",
       async () => (await rows()) === 2 && (await casValue(b, 2)) === "a)",
     );
-    await until("knappen viser b)", () =>
-      b.execute(() =>
-        document.querySelector(".cas-new-subtask")?.textContent.startsWith("Ny deloppgave b)"),
-      ),
-    );
-    assert.equal(await casValue(b, 3), "", "ingen ∂ i feltet nederst");
+    await until("7 i feltet nederst", async () => (await casValue(b, 3)) === "7");
+    assert.equal(await casValue(b, 3), "7", "ingen ∂ i feltet nederst");
     assert.ok(
       await b.execute(() => !!document.querySelector(".cas-row.cas-merke")),
       "merket er en overskrift",
     );
+    await b.keys(["Backspace"]);
+    await until("feltet nederst tomt igjen", async () => (await casValue(b, 3)) === "");
   });
 
   // Besvarelsen (B9 fase 3, D341): flaten åpnes fra oppgaveraden, svaret skrives uten at feltet

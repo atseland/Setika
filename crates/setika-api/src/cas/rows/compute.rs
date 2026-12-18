@@ -237,6 +237,8 @@ pub(super) fn pass(
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
+        // Raden slik den er skrevet, til kjeglesnittets svar (T36).
+        let mut row_expr: Option<Expr> = None;
         let mut movable = false;
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
@@ -249,6 +251,7 @@ pub(super) fn pass(
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
                 }
                 reads.extend(names_in(&expr));
+                row_expr = Some(expr.clone());
                 interpretation = choice;
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
@@ -408,7 +411,7 @@ pub(super) fn pass(
                             in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
                         }
                     }
-                    (_, _, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                    (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
                 let refused = match (is_figure, &sequence) {
@@ -596,7 +599,7 @@ pub(super) fn pass(
             _ => None,
         };
         let conic = match outcome.error {
-            None => conic_answer(saved, c, is_figure),
+            None => row_expr.as_ref().and_then(|e| conic_answer(saved, e, c, is_figure)),
             Some(_) => None,
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
@@ -620,7 +623,18 @@ pub(super) fn pass(
             output = decimal.first().map(|l| l.value.clone()).or(output);
             lines = decimal;
         }
-        if let Some((equation, sign)) = conic {
+        if let Some((mut equation, sign)) = conic {
+            // En likningsrad med navn (`c: (x - 2)^2 + (y + 1)^2 = 9`) beholder navnet foran.
+            if let Some(shown) = &output
+                && let Some(object) = saved.object(c)
+                && shown.text.starts_with(&format!("{}: ", object.name))
+                && let Some(at) = shown.latex.find(r"\colon\ ")
+            {
+                equation = crate::ValueDto {
+                    text: format!("{}: {}", object.name, equation.text),
+                    latex: format!("{}{}", &shown.latex[..at + r"\colon\ ".len()], equation.latex),
+                };
+            }
             // Bare det som vises; `$n` bruker fortsatt det motoren regnet (`result`).
             lines = vec![result::line(sign, equation.clone())];
             output = Some(equation);
@@ -869,6 +883,22 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
     };
     dto.form = super::form::of_row(&dto, false);
     dto
+}
+
+/// Feilen når en `$n` på raden ikke har noe svar å gi: et deloppgavemerke (`a)`) har ingen verdi
+/// (T34); ellers finnes ikke raden.
+fn missing_row(input: &str, rows: &[Row]) -> setika_expr::Message {
+    let (_, refs) = placeholders(input);
+    let marker = refs.into_iter().find_map(|n| {
+        let letter = crate::assignments::subtasks::marker(&rows.get(n.checked_sub(1)?)?.input)?;
+        Some((n, letter))
+    });
+    match marker {
+        Some((row, letter)) => {
+            msg!("cas.rowIsSubtaskMarker", row = row, marker = format!("{letter})"))
+        }
+        None => msg!("cas.unknownRowUnnamed"),
+    }
 }
 
 /// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene

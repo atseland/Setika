@@ -272,6 +272,39 @@ pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> 
 
 /// De reelle nullpunktene til `argument` i `var`, med et kvart tall på hver side (der et krav
 /// `≥ 0` kan brytes). Tom når likningen ikke kan løses eksakt.
+/// Hullene i grafen til `expr` i `var` (D345): stedene der en nevner slik uttrykket er skrevet er
+/// null, men grensen finnes og er endelig. `(x + 1)/(x^2 - 1)` har hullet `(-1, -1/2)`; polen i
+/// `x = 1` er ikke et hull. Bare eksakte nullpunkter og uttrykk uten andre navn enn `var`; gir
+/// `(x, y)` som tall.
+pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
+    if expr.free_symbols().iter().any(|s| s != var) {
+        return Vec::new();
+    }
+    let mut required = Vec::new();
+    as_written(expr, var, &mut required);
+    let finite =
+        |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
+    let mut out: Vec<(f64, f64)> = Vec::new();
+    for c in required.iter().filter(|c| matches!(c, Constraint::NonZero(_))) {
+        let Ok(argument) = convert::to_expr(c.argument()) else { continue };
+        let roots = crate::budget::unmarked(|| {
+            crate::solve::equation(&argument, var, crate::solve::Domain::Real)
+        });
+        let Ok(roots) = roots else { continue };
+        for root in roots.list.iter().filter(|r| r.exact) {
+            let Ok(at) = convert::to_expr(&root.sample()) else { continue };
+            let Some(x) = finite(&at) else { continue };
+            let Some(y) = crate::limit(expr, var, &at).ok().as_ref().and_then(finite) else {
+                continue;
+            };
+            if !out.iter().any(|&(a, _)| (a - x).abs() <= 1e-12 * x.abs().max(1.0)) {
+                out.push((x, y));
+            }
+        }
+    }
+    out
+}
+
 fn zeros_around(argument: &Node, var: &str) -> Vec<Node> {
     let Ok(expr) = convert::to_expr(argument) else { return Vec::new() };
     // Bare eksakte røtter brukes; et søk her er ikke en del av svaret.
@@ -483,5 +516,24 @@ mod tests {
         // Bare den forenklede formen forutsetter positivt grunntall for en parameter.
         assert!(written("x^a").is_empty());
         assert_eq!(canonical("x^a"), [Constraint::Positive(x())]);
+    }
+}
+
+#[cfg(test)]
+mod hole_tests {
+    use super::holes;
+
+    fn at(text: &str) -> Vec<(f64, f64)> {
+        holes(&setika_expr::parse(text).unwrap(), "x")
+    }
+
+    #[test]
+    fn a_removable_point_is_a_hole_and_a_pole_is_not() {
+        assert_eq!(at("(x+1)/(x^2-1)"), vec![(-1.0, -0.5)]);
+        assert_eq!(at("x/x"), vec![(0.0, 1.0)]);
+        assert_eq!(at("sin(x)/x"), vec![(0.0, 1.0)]);
+        assert!(at("1/(x-1)").is_empty());
+        assert!(at("x^2").is_empty());
+        assert!(at("a*x/x").is_empty());
     }
 }

@@ -229,6 +229,8 @@ fn clearing_the_code_removes_the_program_and_its_output_and_the_answer_stays() {
         ["b"]
     );
     assert_eq!(subtasks.next.as_deref(), Some("c"));
+    // Bokstavlista i CAS teller bare merkene i CAS-loggene (C1), ikke Python-programmet.
+    assert!(subtasks.cas.is_empty(), "{:?}", subtasks.cas);
     assert_eq!(host.session.answer_view().sections[0].answer, "Svaret er 1.");
     // Sletter eleven koden, er programmet og utskriften borte, men svaret blir stående (P4).
     let state = set_code(&mut host, Some("b"), "");
