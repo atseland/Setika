@@ -650,7 +650,8 @@ pub(super) fn pass(
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
-                line.value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+                let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+                result::set_value(line, value);
             }
         }
         let trace = Trace {

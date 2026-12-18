@@ -405,7 +405,8 @@ fn name_row(
                 first.clone()
             }
             Some(first) => {
-                first.value = prefixed(c, main, &first.value);
+                let value = prefixed(c, main, &first.value);
+                result::set_value(first, value);
                 if first.sign == ResultSign::Equals {
                     first.sign = ResultSign::Gives;
                 }
@@ -645,7 +646,8 @@ fn object_lines(
     }
     match lines.first_mut() {
         Some(first) => {
-            first.value = prefixed(c, o, &first.value);
+            let value = prefixed(c, o, &first.value);
+            result::set_value(first, value);
             if first.sign == ResultSign::Equals {
                 first.sign = ResultSign::Gives;
             }

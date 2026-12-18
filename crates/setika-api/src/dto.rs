@@ -207,6 +207,48 @@ pub struct ResultLine {
     /// under det («gjelder når a ≥ 0»). `text` begynner med «når»; `latex` er bare betingelsene.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub condition: Option<ValueDto>,
+    /// Teksten et klikk på svaret setter inn (D342): `value.text` når motoren kan lese den igjen,
+    /// ellers `None`, og da er linjen ikke klikkbar utenom bitene.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub insert: Option<String>,
+    /// Bitene i svaret (D342): satt etter hverandre er de `value.latex`. Tom når svaret ikke har
+    /// noen del som er noe annet enn hele svaret.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parts: Vec<AnswerPart>,
+}
+
+/// En bit av LaTeX-en til et svar (D342): en klikkflate, eller teksten mellom dem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerPart {
+    pub latex: String,
+    /// Verdien flaten setter inn; `None` for teksten mellom flatene (`x = `, `\lor`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pick: Option<AnswerPick>,
+}
+
+/// En klikkflate i et svar (D342).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AnswerPick {
+    /// Teksten som settes inn: slik verdien vises, med `-` som minus og punktum som desimaltegn.
+    pub text: String,
+    /// Det skjermleseren leser for flaten, som tekst motoren leser opp («x = -1»).
+    pub said: String,
+    pub kind: PickKind,
+}
+
+/// Hva en klikkflate er, for skjermleseren («løsning 1 av 2»).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PickKind {
+    /// Én av løsningene skrevet med ∨.
+    Solution,
+    /// En verdi: høyresiden av en funksjon, linje eller et navn, eller én av de ukjente i et
+    /// likningssett.
+    Value,
+    /// Et element i en liste.
+    Element,
 }
 
 /// Hva slags ekstremalpunkt et punkt er.

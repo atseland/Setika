@@ -11,6 +11,7 @@ use setika_expr::{BinaryOp, EmptyEnv, Expr, Number, UnaryOp, eval_f64};
 use setika_geo::angles;
 
 use crate::cas::engine::{self, shown};
+use crate::cas::parts;
 use crate::format::{Value, rounded_expr};
 use crate::{CasMode, ResultLine, ResultSign, ValueDto};
 
@@ -24,7 +25,20 @@ const LENGTH: usize = 30;
 const READABLE: [&str; 4] = ["sqrt", "cbrt", "nroot", "abs"];
 
 pub(crate) fn line(sign: ResultSign, value: ValueDto) -> ResultLine {
-    ResultLine { sign, value, condition: None }
+    with_condition(sign, value, None)
+}
+
+/// Bytt verdien på en linje. Bruk denne, ikke `line.value = …`: det et klikk setter inn (D342)
+/// følger verdien.
+pub(crate) fn set_value(line: &mut ResultLine, value: ValueDto) {
+    line.insert = parts::whole(&value);
+    line.parts = parts::parts(&value);
+    line.value = value;
+}
+
+/// Linjen med det et klikk setter inn (D342): hele svaret og delene. Betingelsen er ikke med.
+fn with_condition(sign: ResultSign, value: ValueDto, condition: Option<ValueDto>) -> ResultLine {
+    ResultLine { sign, insert: parts::whole(&value), parts: parts::parts(&value), value, condition }
 }
 
 /// Linjen for et eksakt svar. Har alle løsningene samme betingelse, står den på egen linje under
@@ -36,11 +50,11 @@ fn split_line(sign: ResultSign, value: ValueDto, expr: &Expr) -> ResultLine {
         .find(|e| shown(e) == value)
         .and_then(setika_cas::split_condition);
     match split {
-        Some(s) => ResultLine {
+        Some(s) => with_condition(
             sign,
-            value: ValueDto { text: s.text, latex: s.latex },
-            condition: Some(ValueDto { text: s.condition_text, latex: s.condition_latex }),
-        },
+            ValueDto { text: s.text, latex: s.latex },
+            Some(ValueDto { text: s.condition_text, latex: s.condition_latex }),
+        ),
         None => line(sign, value),
     }
 }

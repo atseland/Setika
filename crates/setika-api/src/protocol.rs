@@ -160,7 +160,7 @@ fn in_brief(
         if line.condition.take().is_some()
             && let Some(exact) = exact.clone()
         {
-            line.value = exact;
+            crate::result::set_value(&mut line, exact);
         }
         line
     };

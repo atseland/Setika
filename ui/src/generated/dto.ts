@@ -77,7 +77,36 @@ export interface ResultLine {
    * under det («gjelder når a ≥ 0»). `text` begynner med «når»; `latex` er bare betingelsene.
    */
   condition?: Value;
+  /**
+   * Teksten et klikk på svaret setter inn (D342): `value.text` når motoren kan lese den igjen,
+   * ellers `None`, og da er linjen ikke klikkbar utenom bitene.
+   */
+  insert?: string;
+  /**
+   * Bitene i svaret (D342): satt etter hverandre er de `value.latex`. Tom når svaret ikke har
+   * noen del som er noe annet enn hele svaret.
+   */
+  parts?: AnswerPart[];
 }
+
+/** En bit av LaTeX-en til et svar (D342): en klikkflate, eller teksten mellom dem. */
+export interface AnswerPart {
+  latex: string;
+  /** Verdien flaten setter inn; `None` for teksten mellom flatene (`x = `, `\lor`). */
+  pick?: AnswerPick;
+}
+
+/** En klikkflate i et svar (D342). */
+export interface AnswerPick {
+  /** Teksten som settes inn: slik verdien vises, med `-` som minus og punktum som desimaltegn. */
+  text: string;
+  /** Det skjermleseren leser for flaten, som tekst motoren leser opp («x = -1»). */
+  said: string;
+  kind: PickKind;
+}
+
+/** Hva en klikkflate er, for skjermleseren («løsning 1 av 2»). */
+export type PickKind = "solution" | "value" | "element";
 
 /** Hva slags ekstremalpunkt et punkt er. */
 export type Extremum = "max" | "min";
