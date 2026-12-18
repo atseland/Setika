@@ -131,7 +131,8 @@ describe("Vindusbytte midt i inntastingen", () => {
     const field = (name) => panel().getByRole("textbox", { name, exact: true });
     /** Lagret verdi av n i den valgte fordelingen. */
     const stored = async () => {
-      const s = await t.rpc("probability_settings");
+      const p = await t.rpc("probability_settings");
+      const s = p.tabs.find((tab) => tab.letter === p.selected).settings;
       return { n: s.params[s.distribution]?.n };
     };
     const open = async () => {
@@ -169,7 +170,7 @@ describe("Vindusbytte midt i inntastingen", () => {
       await field("n").fill("18");
       await count();
       await awayAndBack();
-      await panel().locator(".probability-hode h2").click();
+      await panel().locator(".probability-top h2").click();
       await t.until(async () => (await stored()).n === "18", "klikk i appen sender inn");
       assert.equal(await changes(), 1);
     });
@@ -195,7 +196,7 @@ describe("Vindusbytte midt i inntastingen", () => {
       await t.until(async () => (await stored()).n === "21", "Enter");
       assert.equal(await changes(), 1);
       await field("n").fill("22");
-      await panel().locator(".probability-hode h2").click();
+      await panel().locator(".probability-top h2").click();
       await t.until(async () => (await stored()).n === "22", "blur i appen");
     });
   });

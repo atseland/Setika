@@ -239,7 +239,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   it("lar tekstområder angre selv", async () => {
     await t.type("a = 1");
     await t.app("Sannsynlighet");
-    await t.page.getByRole("button", { name: "Hypotesetest", exact: true }).click();
+    await t.page.getByRole("tab", { name: "Hypotesetest", exact: true }).click();
     const area = t.page.getByRole("textbox", { name: /^Eller data/ });
     await area.click();
     await t.page.keyboard.type("1 2 3");
@@ -557,7 +557,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await field("n").press("Enter");
     held.release();
     await t.idle();
-    const stored = await t.rpc("probability_settings");
+    const panelState = await t.rpc("probability_settings");
+    const stored = panelState.tabs[0].settings;
     assert.equal(stored.params.binomial?.n, "40");
     const solved = await t.rpc("probability_compute", { settings: stored, target: "0.5" });
     assert.equal(stored.b, solved.result.b.text, "grensen er løst for den nye n");

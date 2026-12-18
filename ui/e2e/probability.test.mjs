@@ -29,7 +29,23 @@ describe("Sannsynlighet", () => {
     await field(name).press("Enter");
     await t.idle();
   };
-  const stored = () => t.rpc("probability_settings");
+  /** Valgene i fanen som vises, slik dokumentet har dem. */
+  const stored = async () => {
+    const p = await t.rpc("probability_settings");
+    return p.tabs.find((tab) => tab.letter === p.selected).settings;
+  };
+  const bar = () => panel().locator(".deloppgavebar");
+  /** Velg en bokstav i lista bak en knapp i deloppgavebaren. */
+  const letter = async (button, value) => {
+    await bar().getByRole("button", { name: button, exact: true }).click();
+    await t.page.locator(`.bokstavliste [data-letter="${value}"]`).click();
+    await t.idle();
+  };
+  const box = (name) =>
+    panel()
+      .locator(".probability-box > div")
+      .filter({ has: t.page.locator("dt", { hasText: new RegExp(`^${name}$`) }) })
+      .locator("dd");
   /** Fordelingsvelgeren: en knapp som åpner appens meny (T30). */
   const picker = () => panel().locator("#probability-distribution");
   const menu = () => t.page.getByRole("menu", { name: "Fordeling" });
@@ -150,9 +166,18 @@ describe("Sannsynlighet", () => {
     assert.ok(Math.abs((await computed()) - 0.171875) < 1e-12);
     assert.equal(await panel().locator("[data-moment=mean]").textContent(), "5");
     assert.equal(await panel().locator("[data-moment=variance]").textContent(), "2.5");
-    // Resultatet leses opp.
+    // Resultatet leses opp, bare som desimaltall (D340).
     const live = panel().locator("[aria-live=polite]").filter({ hasText: "P(X ≤ 3)" });
-    assert.match(await live.textContent(), /Binomisk fordeling\. P\(X ≤ 3\) er omtrent 17\.19 %/);
+    assert.equal(await live.textContent(), "P(X ≤ 3) ≈ 0.172");
+    // Grafikkfeltet: tittelen og kommandoen i CAS.
+    assert.equal(
+      await panel().locator(".probability-top h2").innerText(),
+      "Binomisk fordeling, n = 10, p = 0.5",
+    );
+    assert.equal(
+      await panel().locator(".probability-cas code").textContent(),
+      "Binomisk(10, 0.5, 3, sann)",
+    );
 
     await mode("P(X ≥ a)");
     await enter("Nedre grense a", "7");
@@ -224,9 +249,9 @@ describe("Sannsynlighet", () => {
     await chart.hover();
     await panel().locator(".probability-readout").getByText("P(X = x) =").waitFor();
 
-    await panel().getByRole("button", { name: "Normaltilnærming", exact: true }).click();
-    await panel().getByText("med heltallskorreksjon").waitFor();
-    await panel().getByRole("button", { name: "Kumulativ", exact: true }).click();
+    await panel().getByRole("checkbox", { name: "Normaltilnærming", exact: true }).check();
+    await panel().locator("[data-moment=approximation]").waitFor();
+    await panel().getByRole("checkbox", { name: "Kumulativ", exact: true }).check();
     await t.until(async () => (await stored()).cumulative === true, "valget");
   });
 
@@ -236,7 +261,7 @@ describe("Sannsynlighet", () => {
     await panel().getByRole("slider", { name: "Glider for n" }).fill("20");
     await shows("P(X ≤ 3) ≈ 0.001");
     assert.equal(await field("n").inputValue(), "20");
-    await panel().locator(".probability-hode h2").click();
+    await panel().locator(".probability-top h2").click();
     await t.page.keyboard.press("Control+z");
     await shows("P(X ≤ 3) ≈ 0.172");
     assert.equal(await field("n").inputValue(), "10");
@@ -264,34 +289,122 @@ describe("Sannsynlighet", () => {
     assert.equal((await t.rpc("document_state")).dirty, false);
   });
 
-  it("t-test: p-verdi, intervall og konklusjon", async () => {
+  it("hypotesetest: regner mens eleven skriver, uten «Utfør testen» (D346)", async () => {
     await open();
-    await panel().getByRole("button", { name: "Hypotesetest", exact: true }).click();
+    await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
+    assert.equal(await panel().getByRole("button", { name: "Utfør testen" }).count(), 0);
+    const p = panel().locator("output[data-result=p]");
     await field("μ₀ under H₀").fill("50");
     await field("Gjennomsnitt x̄").fill("52");
     await field("Standardavvik s").fill("sqrt(10)");
     await field("Antall n").fill("10");
-    await panel().getByRole("button", { name: "Utfør testen" }).click();
-    const p = panel().locator("[data-result=p]");
-    await p.waitFor();
-    assert.equal(await panel().locator("[data-result=statistic]").textContent(), "2");
-    assert.equal(await panel().locator("[data-result=df]").textContent(), "9");
+    await t.until(async () => (await box("t").textContent()) === "2", "teststatistikken");
+    assert.equal(await box("Frihetsgrader").textContent(), "9");
     // Referanse: numerisk integrasjon av t-tettheten med 9 frihetsgrader.
     assert.ok(Math.abs(Number(await p.textContent()) - 0.0765528) < 1e-3);
-    assert.equal(await panel().locator("[data-result=interval]").textContent(), "[49.738, 54.262]");
-    await panel().getByText("H₀ forkastes ikke på dette signifikansnivået.").waitFor();
+    await panel().getByText("p-verdi ≥ α: H₀ forkastes ikke").waitFor();
+    assert.equal(await panel().getByText("konfidensintervall").count(), 0);
 
-    await panel().getByLabel("Alternativ hypotese").selectOption("greater");
-    await panel().getByRole("button", { name: "Utfør testen" }).click();
-    await panel().getByText("H₀ forkastes på dette signifikansnivået.").waitFor();
+    await panel().getByRole("button", { name: "Høyresidig (>)", exact: true }).click();
+    await panel().getByText("p-verdi < α: H₀ forkastes").waitFor();
+    await t.until(async () => (await stored()).test.alternative === "greater", "lagringen");
 
     await panel().getByLabel("Test", { exact: true }).selectOption("chiIndependence");
     await field("Krysstabell, én rad per linje").fill("10 20\n20 10");
-    await panel().getByRole("button", { name: "Utfør testen" }).click();
     await panel().getByText("Det er en sammenheng mellom variablene").waitFor();
-    assert.equal(await panel().locator("[data-result=statistic]").textContent(), "6.667");
+    await t.until(async () => (await box("χ²").textContent()) === "6.667", "χ²");
     assert.equal(await panel().locator(".probability-expected td").count(), 4);
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
+  });
+
+  it("binomisk test: grafen under H₀, boksen og kommandoen (D346)", async () => {
+    await open();
+    await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
+    await panel().getByLabel("Test", { exact: true }).selectOption("binomial");
+    await field("p₀ under H₀").fill("0.3");
+    await field("Antall suksesser").fill("12");
+    await field("Antall n").fill("25");
+    await panel().getByRole("button", { name: "Høyresidig (>)", exact: true }).click();
+    await t.until(
+      async () => (await panel().locator("output[data-result=p]").textContent()) === "0.044",
+      "p-verdien",
+    );
+    assert.equal(
+      await panel().locator(".probability-top h2").innerText(),
+      "Binomisk fordeling under H₀, n = 25, p = 0.3",
+    );
+    assert.equal(await box("H₀").textContent(), "p = 0.3");
+    assert.equal(await box("H₁").textContent(), "p > 0.3");
+    assert.equal(await box("α").textContent(), "0.05");
+    await panel().getByText("p-verdi < α: H₀ forkastes").waitFor();
+    assert.equal(
+      await panel().locator(".probability-cas code").textContent(),
+      "1 - Binomisk(25, 0.3, 11, sann)",
+    );
+    const chart = panel().getByRole("img", { name: "Graf over fordelingen" });
+    await t.until(
+      () =>
+        chart.evaluate((c) =>
+          c
+            .getContext("2d")
+            .getImageData(0, 0, c.width, c.height)
+            .data.some((v) => v !== 0),
+        ),
+      "grafen",
+    );
+  });
+
+  it("hver deloppgave har sin egen fane, og sletting kan angres (D346)", async () => {
+    await open();
+    // Én fane uten bokstav: baren tilbyr bare «Gjør til deloppgave».
+    await bar().getByRole("button", { name: "Gjør til deloppgave", exact: true }).waitFor();
+    await letter("Gjør til deloppgave", "a");
+    await enter("n", "20");
+    await letter("Ny deloppgave", "b");
+    // Den nye fanen begynner med det a) viste.
+    assert.equal(await field("n").inputValue(), "20");
+    await enter("n", "30");
+    await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
+    await panel().getByLabel("Test", { exact: true }).selectOption("binomial");
+    await t.until(async () => (await stored()).test.kind === "binomial", "testen i b)");
+    await panel().getByRole("tab", { name: "Fordelinger", exact: true }).click();
+
+    const tab = (value) => bar().locator(`[role="tab"][data-letter="${value}"]`);
+    await tab("a").click();
+    await t.until(async () => (await field("n").inputValue()) === "20", "a) har sine valg");
+    assert.notEqual((await stored()).test.kind, "binomial");
+    await tab("b").click();
+    await t.until(async () => (await field("n").inputValue()) === "30", "b) har sine valg");
+
+    // Bokstavene i bruk er grå i lista bak ▾, og «Slett deloppgaven» står nederst.
+    await tab("b").click();
+    const list = t.page.locator(".bokstavliste");
+    assert.equal(await list.locator('[data-letter="a"]').getAttribute("aria-disabled"), "true");
+    await list.getByRole("menuitem", { name: "Slett deloppgaven" }).click();
+    await t.idle();
+    assert.deepEqual(
+      (await t.rpc("probability_settings")).tabs.map((x) => x.letter),
+      ["a"],
+    );
+    assert.equal(await field("n").inputValue(), "20");
+    await t.page.locator(".toast-action", { hasText: "Angre" }).click();
+    await t.until(
+      async () => (await t.rpc("probability_settings")).tabs.length === 2,
+      "fanen er tilbake",
+    );
+    await t.until(async () => (await field("n").inputValue()) === "30", "med valgene");
+
+    // Lagres og åpnes med fanene.
+    await t.rpc("test_set_dialog_path", { name: "faner.setika" });
+    await t.rpc("save", { saveAs: true });
+    await t.rpc("new_document", {});
+    await t.rpc("open", {});
+    await t.until(
+      async () =>
+        JSON.stringify((await t.rpc("probability_settings")).tabs.map((x) => x.letter)) ===
+        '["a","b"]',
+      "fanene i fila",
+    );
   });
 
   it("fordelingene virker som kommandoer i CAS-raden", async () => {
