@@ -54,6 +54,11 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
 - Etter flettingen: clippy, nextest api/geo/space/expr (2164), doc, build, unit (165), e2e 21 filer
   i to kjøringer (370 tester), `e2e:app` 51/51. Logger under `.git/testkjor/546afe78b3da528c/`.
 
+- `1ffe73bd`: full form fra 1024 px på bokmål også med «Grader» (gap 2 px, skillestrek 12 px,
+  venstremarg 6 px). Målt i Chromium før: 1032 px med Grader; engelsk trenger ca. 40 px mer.
+  Angring av Tangent fra Graf i CAS testet. Resten av `affected` (19 filer), `smoke` og
+  `e2e:app` 51/51 kjørt grønt på denne koden (logger `.git/testkjor/1dfa5af13237892f/`).
+
 ## Avtaler med PL
 - Q1: en rad uten objekt åpner ingen meny (PLs valg, i CASrad-README).
 - Q2: halen flyttes til `ui/src/components/toolbar/`; i `Workspace.tsx` bare `trailing` ut og
