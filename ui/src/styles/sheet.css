@@ -352,7 +352,7 @@ dialog:has(.stats) .dialog-subtitle {
   flex: none;
   align-items: center;
   gap: 0;
-  padding-inline: 4px;
+  padding-inline: 2px;
   border-right: 1px solid var(--linje);
 }
 
@@ -364,11 +364,23 @@ dialog:has(.stats) .dialog-subtitle {
   border-right: 0;
 }
 
+/* Tettere enn ellers i appen, som verktøylinja i et regneark: 36 px bred, høyden følger `mal-min`,
+   så linja får plass på én rad i panelets standardbredde (680 px). */
 .sheet-tools .ikonknapp.sheet-tool {
   width: auto;
-  min-width: var(--mal-min, 36px);
+  min-width: 36px;
   height: var(--mal-min, 36px);
   padding-inline: 4px;
+}
+
+.sheet-tools .ikonknapp.sheet-chart-button {
+  grid-auto-flow: column;
+  gap: 0;
+}
+
+.sheet-tools .tekstknapp.sheet-file {
+  gap: 4px;
+  padding-inline: 8px;
 }
 
 .sheet-group.sheet-more {

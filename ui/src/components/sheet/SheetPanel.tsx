@@ -47,7 +47,8 @@ import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 
 const ICON = {
-  stats: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+  // Et boksplott, så «Statistikk» ikke ligner søylene på «Diagram».
+  stats: "M3 12h3M18 12h3M6 7h12v10H6zM12 7v10",
 };
 
 /** Gruppene i verktøylinja, fra venstre. Linja brytes aldri: får ikke alle plass, legges gruppene

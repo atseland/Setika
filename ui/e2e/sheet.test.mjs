@@ -162,6 +162,51 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await fewer.click();
     await shows("A1", "1");
     assert.equal(await fewer.isDisabled(), true, "ingen færre enn 0 desimaler");
+    // «Automatisk antall desimaler» gir desimalene motoren velger, også for et nytt tall (R5).
+    const auto = t.page.getByRole("button", { name: "Automatisk antall desimaler", exact: true });
+    await auto.click();
+    await shows("A1", "0.5");
+    assert.equal(await auto.isDisabled(), true, "automatisk fra før");
+    await more.click();
+    await shows("A1", "0.50");
+    assert.equal(await auto.isDisabled(), false);
+  });
+
+  it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
+    await open();
+    const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
+    const more = bar.getByRole("button", { name: "Flere verktøy", exact: true });
+    const splitter = t.page.getByRole("separator", { name: "Bredden på panelet" });
+    /** Gruppene står på samme linje, og ingenting stikker ut av linja. */
+    const oneRow = () =>
+      bar.evaluate((el) => {
+        const tops = [...el.querySelectorAll(":scope > .sheet-group")].map((g) => g.offsetTop);
+        return new Set(tops).size === 1 && el.scrollWidth <= el.clientWidth;
+      });
+    await splitter.focus();
+    await t.page.keyboard.press("Enter");
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 680);
+    await t.until(oneRow, "én rad ved 680 px");
+    assert.equal(await more.count(), 0, "alt får plass ved 680 px");
+    await bar.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
+    // Smalere panel: gruppene fra høyre flyttes til «⋯», og linja brytes ikke.
+    await splitter.focus();
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    await t.page.keyboard.press("Shift+ArrowLeft");
+    assert.equal(Number(await splitter.getAttribute("aria-valuenow")), 520);
+    await more.waitFor();
+    await t.until(oneRow, "én rad ved 520 px");
+    assert.equal(await bar.getByRole("button", { name: "Fil", exact: true }).isVisible(), true);
+    await more.click();
+    const menu = t.page.locator(".sheet-more-menu");
+    await menu.getByRole("button", { name: "Statistikk", exact: true }).waitFor();
+    await menu.getByRole("button", { name: "Diagram", exact: true }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    await splitter.focus();
+    await t.page.keyboard.press("Enter");
+    await more.waitFor({ state: "detached" });
+    await t.until(oneRow, "én rad igjen ved 680 px");
   });
 
   it("E44 åpning uten celleinnhold lager ikke et angresteg for skillet", async () => {
@@ -439,6 +484,16 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     // Esc lukker galleriet.
     await t.page.keyboard.press("Escape");
     await gallery().waitFor({ state: "detached" });
+    // Åpnet med tastaturet får første kort som kan brukes, fokus når kortene har kommet (R6).
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).focus();
+    await t.page.keyboard.press("Enter");
+    await t.until(
+      () => card("column").evaluate((n) => n === document.activeElement),
+      "fokus på Stolpe",
+    );
+    await t.page.keyboard.press("Enter");
+    await gallery().waitFor({ state: "detached" });
+    await t.page.locator(".sheet-chart").first().waitFor();
   });
 
   it("tittel og akser skrives rett på diagrammet, og typen byttes fra galleriet (D339)", async () => {
