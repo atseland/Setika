@@ -56,6 +56,19 @@ Gren: `t3/answer-preview-editor`. Ført av sporet.
 - Ikke verifisert: `pageImages.ts` (SEB) tegner de nye elementene. Den legger hele siden i en SVG
   (`foreignObject`) med fonter og bilder; e2e:web for SEB teller sidene, men ser ikke på innholdet.
 
+- Rettingsrunden (PL): R1–R6 (commits «rettingsrunde R1–R6», R1-test), U1–U4, U5 og G1 (e5d85cdc), G2 og
+  skjermbildene `d341-a-etter`, `d341-b-etter`, `d341-regneark-etter` (b72215e5), clippy. `main` flettet inn
+  på nytt (format fortsatt 3.14). Tester: it::delivery d341_an_image_without_a_letter_stands_once,
+  d341_equal_images_are_separate_posts_also_after_opening, d341_renaming_onto_a_letter_with_images_*,
+  d341_an_image_is_refused_when_the_file_would_be_too_large; it::answers d341_the_figure_has_room_*,
+  d341_the_figure_frames_* (R2); e2e tekstsvar (Esc på tom formel, klikk i teksten, tegn rett etter
+  Ctrl+M) og besvarelse-pdf (bred formel). U3-testen består også uten rettingen (MathLive er lastet av
+  CAS); den står som vakt.
+- Utenfor eierlista i runden: `components/sheet/SheetChart.tsx` (`textScale`), `e2e/web-lagring.test.mjs`
+  (tidspunktet tas i siden).
+- Etter fletting: nextest 1563/1563, doc-tester, contract 10/10, clippy, check, build, unit 164/164,
+  e2e:files (8 filer) 146/146, e2e:web (3 filer) 78/78, e2e:app 51/51, smoke 11/11.
+
 ## Pågår
 - Ingenting. Rapport til PL.
 
