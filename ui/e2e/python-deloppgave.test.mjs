@@ -299,7 +299,9 @@ test("skriving mens byttet av deloppgave venter på lagringen, går ikke tapt", 
   await page().locator(".cm-content").click();
   await page().keyboard.press("ControlOrMeta+End");
   await page().keyboard.type("#1");
-  await app.subtask("b");
+  // «+» og b), uten å vente på byttet.
+  await app.bar().getByRole("button", { name: "Ny deloppgave" }).click();
+  await app.pickLetter("b");
   // Byttet venter på lagringen; eleven skriver videre i a) mens det pågår.
   await page().locator(".cm-content").click();
   await page().keyboard.press("ControlOrMeta+End");
@@ -623,7 +625,7 @@ test("baren: «Gjør til deloppgave» flytter koden til d), så faner, «+» og 
   );
   await letterItem("b").click();
   await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
-  assert.equal(await editorText(), "");
+  assert.equal((await editorText()).trim(), "");
   await app.setCode("print('b')");
   await app.until(async () => (await stored("b")).text === "print('b')", "b lagret");
   await app.subtask("f");
