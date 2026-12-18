@@ -32,3 +32,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - `deloppgave` del A: worktree `~/.t3/worktrees/SkoleCAS/t3-ce8cb922-ff8640e290d56561`, gren `t3/cas-subtask-letter-list`.
   - `besvarelse`: worktree `~/.t3/worktrees/SkoleCAS/t3-22fa4f89-ae4fbbee944954b5`, gren `t3/answer-preview-editor`.
   Del A av `deloppgave` er en egen leveranse; del B (D343) startes som nytt spor fra `main` etter flettingen.
+- **PL:** `motor` meldte T35 = a4055360 og T38 = 5808add1 (gren `t3/setika-motor-answer-logic`). `flate` venter
+  fortsatt på at hele `motor` er flettet (eier `commands.rs`, DTO-ene og feilkodene i bølgen). Funksjonsdefinisjon
+  med geometrikommandoer (`l(x):=Linje(A,B)`) gir `cas.notPoint`, fantes før; sporet vurderer det som nærliggende.
