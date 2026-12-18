@@ -203,8 +203,10 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
   Kravene finnes med `lost_conditions` (prøvd i nullpunktene til kravene og ellers med
   stikkprøver). En definisjon der forenklingen tok bort et krav (`h(x) := x/x`,
   `f(x) := (x+1)/(x^2-1)`), vises og regner videre slik den er skrevet, så `h(0)` er ikke
-  definert (D345 H1). Andre definisjoner vises forenklet (`q(x) := 2x+3x` gir `5*x`; agentens
-  forslag). Likningsløser, ulikheter, grenser mot `±∞` og bestemte integraler bruker
+  definert (D345 H1). Det samme gjelder visningen av en brøk forenklingen forkortet uten at et
+  krav forsvant (`(2x+4)/2`, `(x^2+1)/(x^2+1)`); da regnes det videre med det forenklede. Kjente
+  verdier settes inn i den skrevne formen (`(a x + 3)/3` med `a := 3` gir `(3*x + 3)/3`). Andre
+  definisjoner vises forenklet (`q(x) := 2x+3x` gir `5*x`; agentens forslag). Likningsløser, ulikheter, grenser mot `±∞` og bestemte integraler bruker
   betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner, også `cot`, `sec`,
   `csc` og `nroot(x, n)`), og betingelser som er en del av svaret, står (D345 B2).
 * En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ

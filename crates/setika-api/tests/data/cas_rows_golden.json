@@ -3968,8 +3968,8 @@
         "mode": "exact",
         "object": 8,
         "output": {
-          "latex": "h(x) = {-\\frac{1}{k - x}}",
-          "text": "h(x) = -1/(k - x)"
+          "latex": "h(x) = \\frac{1}{x - k}",
+          "text": "h(x) = 1/(x - k)"
         },
         "owns": [
           8
@@ -3978,8 +3978,8 @@
           {
             "sign": "gives",
             "value": {
-              "latex": "h(x) = {-\\frac{1}{k - x}}",
-              "text": "h(x) = -1/(k - x)"
+              "latex": "h(x) = \\frac{1}{x - k}",
+              "text": "h(x) = 1/(x - k)"
             }
           }
         ],
@@ -4372,8 +4372,8 @@
           "mode": "exact",
           "object": 8,
           "output": {
-            "latex": "h(x) = {-\\frac{1}{k - x}}",
-            "text": "h(x) = -1/(k - x)"
+            "latex": "h(x) = \\frac{1}{x - k}",
+            "text": "h(x) = 1/(x - k)"
           },
           "owns": [
             8
@@ -4382,8 +4382,8 @@
             {
               "sign": "gives",
               "value": {
-                "latex": "h(x) = {-\\frac{1}{k - x}}",
-                "text": "h(x) = -1/(k - x)"
+                "latex": "h(x) = \\frac{1}{x - k}",
+                "text": "h(x) = 1/(x - k)"
               }
             }
           ],
@@ -4599,8 +4599,8 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "h(x) = {-\\frac{1}{k - x}}",
-              "text": "h(x) = -1/(k - x)"
+              "latex": "h(x) = \\frac{1}{x - k}",
+              "text": "h(x) = 1/(x - k)"
             },
             "owns": [
               8
@@ -4609,8 +4609,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = {-\\frac{1}{k - x}}",
-                  "text": "h(x) = -1/(k - x)"
+                  "latex": "h(x) = \\frac{1}{x - k}",
+                  "text": "h(x) = 1/(x - k)"
                 }
               }
             ],
@@ -4819,8 +4819,8 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "h(x) = {-\\frac{1}{k - x}}",
-              "text": "h(x) = -1/(k - x)"
+              "latex": "h(x) = \\frac{1}{x - k}",
+              "text": "h(x) = 1/(x - k)"
             },
             "owns": [
               8
@@ -4829,8 +4829,8 @@
               {
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = {-\\frac{1}{k - x}}",
-                  "text": "h(x) = -1/(k - x)"
+                  "latex": "h(x) = \\frac{1}{x - k}",
+                  "text": "h(x) = 1/(x - k)"
                 }
               }
             ],

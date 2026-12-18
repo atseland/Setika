@@ -67,6 +67,27 @@ fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
     assert_eq!(got[3].1, "g(x) = -3*x/4", "{got:?}");
 }
 
+/// R4: en brøk i en definisjon forkortes ikke, heller ikke når ingen krav forsvinner. Kjente
+/// verdier settes inn og ledd samles som før; en brøk forenklingen lar stå, står som før.
+#[test]
+fn a_fraction_in_a_definition_is_not_cancelled() {
+    let got = rows(&[
+        "f(x) := (x^2+1)/(x^2+1)",
+        "g(x) := (2x+4)/2",
+        "a := 3",
+        "p(x) := (a x + 3)/3",
+        "k(x) := 6/(2x)",
+        "S(t) := 2500000/(1 + 2500 e^(-0.08 t))",
+        "g(5)",
+    ]);
+    assert_eq!(got[0].1, "f(x) = (x^2 + 1)/(x^2 + 1)", "{got:?}");
+    assert_eq!(got[1].1, "g(x) = (2*x + 4)/2", "{got:?}");
+    assert_eq!(got[3].1, "p(x) = (3*x + 3)/3", "{got:?}");
+    assert_eq!(got[4].1, "k(x) = 6/(2*x)", "{got:?}");
+    assert_eq!(got[5].1, "S(t) = 2500000/(2500*e^(-0.08*t) + 1)", "{got:?}");
+    assert_eq!(got[6].1, "7", "{got:?}");
+}
+
 /// «Ikke definert for x = -1», uten forklaring, også utenfor en oppgitt definisjonsmengde.
 #[test]
 fn an_undefined_value_says_where() {

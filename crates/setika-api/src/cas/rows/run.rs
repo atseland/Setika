@@ -15,10 +15,10 @@ use crate::format;
 use crate::result;
 use crate::{CasMode, CasStatus, ErrorDto};
 use crate::{ResultLine, ResultSign, ValueDto};
-use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::msg;
+use setika_expr::{BinaryOp, Expr, Piece};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
@@ -337,18 +337,50 @@ fn run_rounded(
                 .collect();
             // D345 H1: tok forenklingen bort et krav (en forkorting), vises definisjonen slik den
             // er skrevet: `f(x) := (x + 1)/(x^2 - 1)` svarer `f(x) = (x + 1)/(x^2 - 1)`, ikke
-            // `1/(x - 1)`. Ellers vises den forenklet som før (agentens forslag).
-            if !lost.is_empty()
-                && let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
-                    (&inserted, &read)
+            // `1/(x - 1)`. Det samme når en brøk ble forkortet uten at et krav forsvant:
+            // `(2x + 4)/2` og `(x^2 + 1)/(x^2 + 1)` står (R4). Kjente verdier er satt inn i begge.
+            // Ellers vises den forenklet som før (agentens forslag).
+            let cancelled = |w: &Piece, r: &Piece| {
+                let Expr::Binary { op: BinaryOp::Div, rhs: below, .. } = &w.value else {
+                    return false;
+                };
+                let r = match &r.value {
+                    Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => expr,
+                    other => other,
+                };
+                let Expr::Binary { op: BinaryOp::Div, rhs: kept, .. } = r else { return true };
+                let gap = Expr::binary(BinaryOp::Sub, (**below).clone(), (**kept).clone());
+                cas.evaluate(CasMode::Exact, &gap, definitions)
+                    .ok()
+                    .is_none_or(|d| setika_expr::to_text(&d) != "0")
+            };
+            if let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
+                (&inserted, &read)
                 && params.is_some()
                 && written.len() == pieces.len()
+                && (!lost.is_empty() || written.iter().zip(pieces).any(|(w, r)| cancelled(w, r)))
             {
-                read = Expr::Assign {
-                    name: name.clone(),
-                    params: params.clone(),
-                    pieces: written.clone(),
+                // Kjente verdier står som tall: `(a x + 3)/3` med `a := 3` viser `(3x + 3)/3`.
+                let bound = params.iter().flatten().collect::<Vec<_>>();
+                let known = |e: &Expr| match e {
+                    Expr::Symbol(n) if !bound.contains(&n) => match definitions.get(n)? {
+                        Definition { params: None, sequence: None, pieces }
+                            if pieces.len() == 1 =>
+                        {
+                            Some(pieces[0].value.clone())
+                        }
+                        _ => None,
+                    },
+                    _ => None,
                 };
+                let pieces = written
+                    .iter()
+                    .map(|w| Piece {
+                        value: rewrite(&w.value, &known),
+                        condition: w.condition.clone(),
+                    })
+                    .collect();
+                read = Expr::Assign { name: name.clone(), params: params.clone(), pieces };
             }
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
@@ -534,7 +566,7 @@ fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
         Expr::Relation { .. }
             | Expr::Equation { .. }
             | Expr::Unary { op: setika_expr::UnaryOp::Not, .. }
-            | Expr::Binary { op: setika_expr::BinaryOp::And | setika_expr::BinaryOp::Or, .. }
+            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
     );
     if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;
