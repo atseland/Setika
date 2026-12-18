@@ -37,3 +37,9 @@
 - Retting 3803522e: statuslinja viste markøren fra forrige program etter bytte av fane (sett i 06-angre); `PythonEditor` melder posisjonen etter `setState`. e2e-assert i slettetesten.
 - Avvik mot utkastet: «Slett programmet» står i ⋯-menyen (D343 sier det; utkastet a8-python-deloppgaver bilde 3 viser det i bokstavlista). Meldingen er lys (felles toast), utkastet mørk.
 - Tester: nextest setika-api+setika-doc 1568, clippy workspace, fmt, unit 166, build (etter merge av main, som bare tok inn docs). Python-e2e 17 filer grønne før merge; python-deloppgave+python-ui (37) grønne etter siste retting. Øvrige berørte e2e 12 filer: 182/185, én 404-feil i files.test.mjs fordi `pnpm build` skrev `dist` samtidig, grønn på ny kjøring; de hoppede er eksamenstester (avskrudd). smoke 11, e2e:app 51 (på siste kode).
+
+### Rettingsrunde del B (review R1–R2), ferdig (dcd5a98d)
+
+- R1: `Deleted.beside` (id-ene til programmene ved siden av ved slettingen); `python_restore` gir tilbake en T28-blanding som fantes da, men aldri ved siden av et program laget etterpå. Test: `python_subtasks.rs::undo_brings_back_a_mixed_state_that_existed_when_the_program_was_deleted` (feilet uten rettingen).
+- R2: `restoreDeleted()` krever ikke lenger `canChange()`: venter på et bytte som pågår, gjenoppretter også under kjøring; da bytter ikke panelet, fanen kommer tilbake og skjermleseren får `python.restored`/`python.restoredUnlettered` (nye tekster). e2e: `python-deloppgave.test.mjs` «Angre» mens et annet program kjører … (feilet uten rettingen, logg testkjor/ecb5842d2779bde5/646468464738).
+- Grønt: nextest setika-api+setika-doc 1569, clippy, fmt, build; python-deloppgave/ui/save/files 54/54 (testkjor/03aa2c62b80d8cdf/2857a6fec0a5). `git merge main` (bare docs) etterpå.
