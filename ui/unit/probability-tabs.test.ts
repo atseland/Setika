@@ -2,9 +2,18 @@
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import type { Panel, Settings } from "../src/generated/dto";
-import { add, currentTab, relabel, remove, restore, select, withSettings } from "../src/probability/tabs";
+import {
+  add,
+  currentTab,
+  relabel,
+  remove,
+  restore,
+  select,
+  withSettings,
+} from "../src/probability/tabs";
 
-const settings = (n: string) => ({ distribution: "binomial", params: { n } }) as unknown as Settings;
+const settings = (n: string) =>
+  ({ distribution: "binomial", params: { n } }) as unknown as Settings;
 const lone: Panel = { selected: "", tabs: [{ letter: "", settings: settings("10") }] };
 const two: Panel = {
   selected: "b",
@@ -35,7 +44,10 @@ describe("fanene i sannsynlighetspanelet", () => {
     assert.equal(p.selected, "c");
     assert.deepEqual(currentTab(p).settings, settings("20"));
     const changed = withSettings(p, settings("30"));
-    assert.deepEqual(changed.tabs.map((t) => t.settings), [settings("10"), settings("20"), settings("30")]);
+    assert.deepEqual(
+      changed.tabs.map((t) => t.settings),
+      [settings("10"), settings("20"), settings("30")],
+    );
   });
 
   it("hver fane viser sine egne valg", () => {

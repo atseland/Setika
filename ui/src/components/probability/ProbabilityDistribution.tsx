@@ -1,14 +1,17 @@
-// Fordeling, parametre og intervall til venstre; graf eller tabell til høyre.
+// Fordelinger (D340): det eleven kan endre, står i venstre panel (visning, fordeling, valg, parametre,
+// utregning og «Sett inn i besvarelsen»); det som utledes, i grafikkfeltet (tittel, forventning og
+// spredning, graf eller tabell, og kommandoen i CAS).
 import { glideFyll } from "../../shared/glidestil";
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { documentEpoch } from "../../state/documentScope";
 import { newest, serial } from "../../backend/queue";
 import { arrowNav } from "../../shared/focus";
-import { errorText, t, type Key } from "../../i18n";
+import { t, type Key } from "../../i18n";
 import {
   commit,
   MODES,
+  panel,
   preview,
   probabilityApi,
   setParameter,
@@ -24,8 +27,11 @@ import {
   type Settings,
   fieldErrorText,
 } from "../../probability/probability";
-import { change as apply, fail, revision } from "../../state";
+import { fail, revision } from "../../state";
 import { inform } from "../../state/toast";
+import { currentTab } from "../../probability/tabs";
+import { insertFigure } from "../../probability/image";
+import CopyButton from "./CopyButton";
 import ContextMenu from "../common/ContextMenu";
 import ProbabilityChart from "./ProbabilityChart";
 import ProbabilitySwitch from "./ProbabilitySwitch";
@@ -74,6 +80,7 @@ export default function ProbabilityDistribution() {
   const [solveError, setSolveError] = createSignal<string>();
   const [inexact, setInexact] = createSignal(false);
   const ids = { error: createUniqueId(), solve: createUniqueId(), result: createUniqueId() };
+  const titleId = createUniqueId();
   let target: HTMLInputElement | undefined;
   const ask = newest();
 
@@ -176,16 +183,29 @@ export default function ProbabilityDistribution() {
     }).catch(fail);
   }
 
-  /** Utregningen som er vist, som en post nederst i besvarelsen (B20). */
-  async function post() {
-    const born = documentEpoch();
-    const reply = await apply(probabilityApi.post(s()));
-    if (!reply || born !== documentEpoch()) return;
-    if (reply.status === "error") inform(() => errorText(reply), "error");
-    else {
-      const text = reply.row.input;
-      inform(() => t("probability.posted", { post: text }));
-    }
+  /** Grafikkfeltet som et bilde i deloppgaven til fanen (D340, D341). Står tabellen, er bildet
+   * likevel grafen. */
+  async function insert() {
+    const shown = computed();
+    const r = result();
+    const p = panel();
+    if (!shown?.moments || !r || !p) return;
+    const letter = currentTab(p).letter;
+    const title = titleText();
+    const m = shown.moments;
+    const id = await insertFigure(letter, {
+      title,
+      chart: r.chart,
+      look: { discrete: discrete(), cumulative: s().cumulative, axis: axis() },
+      box: [
+        ["E(X)", m.mean],
+        ["Var(X)", m.variance],
+        ["σ", m.deviation],
+      ],
+      command: r.command ? `${t("probability.command")} ${r.command}` : undefined,
+      alt: `${title}. ${resultLabel() ?? ""}. E(X) = ${m.mean}, Var(X) = ${m.variance}, σ = ${m.deviation}.`,
+    });
+    if (id !== undefined) inform(() => t("probability.inserted"));
   }
 
   const parameterText = (p: Parameter) => s().params[s().distribution]?.[p.key] ?? p.text;
@@ -201,17 +221,29 @@ export default function ProbabilityDistribution() {
   // overskrive det brukeren holder på å skrive.
   const probabilityText = createMemo(() => result()?.probabilityText ?? "");
 
-  /** Parametrene som overskrift over diagrammet: «n = 10, p = 0.5». */
+  /** Overskriften over grafen: «Binomisk fordeling, n = 10, p = 0.5». */
   const title = () => (
-    <For each={params()}>
-      {(p, i) => (
-        <>
-          {i() > 0 && ", "}
-          <i>{p.symbol}</i> = {parameterText(p)}
-        </>
-      )}
-    </For>
+    <>
+      {t(`probability.distribution.${s().distribution}`)}
+      <For each={params()}>
+        {(p) => (
+          <>
+            {", "}
+            <span class="mat">
+              <i>{p.symbol}</i> = {parameterText(p)}
+            </span>
+          </>
+        )}
+      </For>
+    </>
   );
+
+  /** Tittelen som ren tekst, til bildet: «Binomisk fordeling, n = 10, p = 0.5». */
+  const titleText = () =>
+    [
+      t(`probability.distribution.${s().distribution}`),
+      ...params().map((p) => `${p.symbol} = ${parameterText(p)}`),
+    ].join(", ");
 
   /** Kommandoen som gir samme verdi i en CAS-rad, når intervallet har en. */
   const command = () =>
@@ -308,10 +340,11 @@ export default function ProbabilityDistribution() {
     return kind === "poisson" ? t("probability.axis.events") : "X";
   };
 
-  const toggle = (label: Key, pressed: boolean, choose: () => void) => (
-    <button type="button" class="tekstknapp kant" aria-pressed={ariaBool(pressed)} onClick={choose}>
+  const toggle = (label: Key, checked: boolean, flip: () => void) => (
+    <label class="avkryss">
+      <input type="checkbox" checked={checked} onChange={flip} />
       {t(label)}
-    </button>
+    </label>
   );
 
   return (
@@ -319,78 +352,104 @@ export default function ProbabilityDistribution() {
       <div class="probability-controls">
         <ProbabilitySwitch />
         <div class="probability-body rullesignal">
-          <div class="ss-seksjon">
-            <span class="visually-hidden" id="probability-distribution-label">
-              {t("probability.distribution")}
-            </span>
-            <span class="velg">
-              <button
-                type="button"
-                id="probability-distribution"
-                class="felt tekst probability-select"
-                aria-haspopup="menu"
-                aria-expanded={ariaBool(menuAt() !== undefined)}
-                aria-labelledby="probability-distribution-label probability-distribution-value"
-                onClick={(e) => {
-                  e.currentTarget.focus();
-                  const box = e.currentTarget.getBoundingClientRect();
-                  setMenuAt({ x: box.left, y: box.bottom + 4 });
-                }}
-              >
-                <span id="probability-distribution-value">
-                  {t(`probability.distribution.${s().distribution}`)}
-                </span>
-              </button>
-              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </span>
-            <Show when={menuAt()}>
-              {(at) => (
-                <ContextMenu
-                  x={at().x}
-                  y={at().y}
-                  label={t("probability.distribution")}
-                  onClose={() => setMenuAt(undefined)}
-                  sections={DISTRIBUTION_GROUPS.map((group) => ({
-                    heading: t(`probability.group.${group.name}`),
-                    items: group.items.map((id) => ({
-                      label: t(`probability.distribution.${id}`),
-                      checked: id === s().distribution,
-                      run: () => {
-                        if (id !== s().distribution) choose(id);
-                      },
-                    })),
-                  }))}
-                />
+          <div class="segment probability-view" role="group" aria-label={t("probability.view")}>
+            <For each={["chart", "table"] as const}>
+              {(id) => (
+                <button
+                  type="button"
+                  aria-pressed={ariaBool(shownView() === id)}
+                  disabled={id === "table" && !discrete()}
+                  title={id === "table" && !discrete() ? t("probability.noTable") : undefined}
+                  onClick={() => setView(id)}
+                >
+                  {t(`probability.view.${id}` as Key)}
+                </button>
+              )}
+            </For>
+          </div>
+          <span class="visually-hidden" id="probability-distribution-label">
+            {t("probability.distribution")}
+          </span>
+          <span class="velg">
+            <button
+              type="button"
+              id="probability-distribution"
+              class="felt tekst probability-select"
+              aria-haspopup="menu"
+              aria-expanded={ariaBool(menuAt() !== undefined)}
+              aria-labelledby="probability-distribution-label probability-distribution-value"
+              onClick={(e) => {
+                e.currentTarget.focus();
+                const box = e.currentTarget.getBoundingClientRect();
+                setMenuAt({ x: box.left, y: box.bottom + 4 });
+              }}
+            >
+              <span id="probability-distribution-value">
+                {t(`probability.distribution.${s().distribution}`)}
+              </span>
+            </button>
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </span>
+          <Show when={menuAt()}>
+            {(at) => (
+              <ContextMenu
+                x={at().x}
+                y={at().y}
+                label={t("probability.distribution")}
+                onClose={() => setMenuAt(undefined)}
+                sections={DISTRIBUTION_GROUPS.map((group) => ({
+                  heading: t(`probability.group.${group.name}`),
+                  items: group.items.map((id) => ({
+                    label: t(`probability.distribution.${id}`),
+                    checked: id === s().distribution,
+                    run: () => {
+                      if (id !== s().distribution) choose(id);
+                    },
+                  })),
+                }))}
+              />
+            )}
+          </Show>
+          <div class="probability-toggles">
+            {toggle("probability.cumulative", s().cumulative, () =>
+              change({ ...s(), cumulative: !s().cumulative }),
+            )}
+            <Show when={discrete()}>
+              {toggle("probability.normalApproximation", s().normalApproximation, () =>
+                change({ ...s(), normalApproximation: !s().normalApproximation }),
               )}
             </Show>
+          </div>
+          {/* Alltid høyden av tre parametre, så utregningen under står fast (D340). */}
+          <div class="probability-params">
             <For keyed={false} each={params()}>
               {(p) => {
                 const text = createMemo(() => parameterText(p()));
                 const described = () =>
                   [`probability-about-${p().key}`, describedBy(p().key)].filter(Boolean).join(" ");
                 return (
-                  <div class="probability-parameter ss-param">
-                    <div class="ss-etikett">
+                  <div class="probability-parameter">
+                    <div class="probability-parameter-top">
                       <label for={`probability-${p().key}`} class="mat">
                         <i>{p().symbol}</i>
                       </label>
                       <span id={`probability-about-${p().key}`} class="liten dempet">
                         {t(`probability.param.${p().key}` as Key)}
                       </span>
+                      <input
+                        id={`probability-${p().key}`}
+                        class="felt liten-felt"
+                        type="text"
+                        inputmode="decimal"
+                        autocomplete="off"
+                        value={text()}
+                        aria-invalid={ariaBool(invalid(p().key))}
+                        aria-describedby={described()}
+                        onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
+                      />
                     </div>
-                    <input
-                      id={`probability-${p().key}`}
-                      class="felt liten-felt"
-                      type="text"
-                      inputmode="decimal"
-                      autocomplete="off"
-                      value={text()}
-                      aria-invalid={ariaBool(invalid(p().key))}
-                      aria-describedby={described()}
-                      onChange={(e) => change(setParameter(s(), p().key, e.currentTarget.value))}
-                    />
                     <input
                       type="range"
                       class="glider"
@@ -407,7 +466,7 @@ export default function ProbabilityDistribution() {
                     />
                     <Show when={invalid(p().key) && error()}>
                       {(e) => (
-                        <p id={ids.error} class="error ss-feil" role="alert">
+                        <p id={ids.error} class="error" role="alert">
                           {fieldErrorText(e())}
                         </p>
                       )}
@@ -418,9 +477,9 @@ export default function ProbabilityDistribution() {
             </For>
           </div>
 
-          <div class="ss-seksjon ss-intervall">
+          <div class="probability-calc">
             <div
-              class="segment ss-modus"
+              class="segment probability-mode"
               role="group"
               aria-label={t("probability.interval")}
               onKeyDown={arrowNav}
@@ -429,7 +488,6 @@ export default function ProbabilityDistribution() {
                 {(mode) => (
                   <button
                     type="button"
-                    style={{ flex: mode === "between" ? "1.3 1 0" : "1 1 0" }}
                     aria-pressed={ariaBool(s().mode === mode)}
                     onClick={() => change({ ...s(), mode })}
                   >
@@ -441,187 +499,122 @@ export default function ProbabilityDistribution() {
                 )}
               </For>
             </div>
-            <div class="ss-formelkort">
-              <div class="mat ss-formel">
-                {formula()}
-                <label class="visually-hidden" for="probability-value">
-                  {t("probability.probability")}
-                </label>
-                <input
-                  id="probability-value"
-                  ref={target}
-                  class="formelfelt bred"
-                  type="text"
-                  inputmode="decimal"
-                  autocomplete="off"
-                  value={probabilityText()}
-                  aria-invalid={ariaBool(solveError() !== undefined)}
-                  aria-describedby={solveError() === undefined ? undefined : ids.solve}
-                  onChange={(e) => void solve(e.currentTarget.value)}
-                  // Med tre desimaler viser feltet ofte alt det eleven skriver (0.975), og da kommer
-                  // ingen change-hendelse; Enter løser likevel.
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") void solve(e.currentTarget.value);
-                  }}
-                />
-              </div>
-              <Show when={solveError()}>
-                {(message) => (
-                  <p id={ids.solve} class="error" role="alert">
-                    {message()}
+            <div class="mat probability-formula">
+              {formula()}
+              <label class="visually-hidden" for="probability-value">
+                {t("probability.probability")}
+              </label>
+              <input
+                id="probability-value"
+                ref={target}
+                class="formelfelt bred"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                value={probabilityText()}
+                aria-invalid={ariaBool(solveError() !== undefined)}
+                aria-describedby={solveError() === undefined ? undefined : ids.solve}
+                onChange={(e) => void solve(e.currentTarget.value)}
+                // Med tre desimaler viser feltet ofte alt det eleven skriver (0.975), og da kommer
+                // ingen change-hendelse; Enter løser likevel.
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void solve(e.currentTarget.value);
+                }}
+              />
+            </div>
+            <Show when={solveError()}>
+              {(message) => (
+                <p id={ids.solve} class="error" role="alert">
+                  {message()}
+                </p>
+              )}
+            </Show>
+            <Show when={invalid("a") || invalid("b")}>
+              <Show when={error()}>
+                {(e) => (
+                  <p id={ids.error} class="error" role="alert">
+                    {fieldErrorText(e())}
                   </p>
                 )}
               </Show>
-              <Show when={invalid("a") || invalid("b")}>
-                <Show when={error()}>
-                  {(e) => (
-                    <p id={ids.error} class="error" role="alert">
-                      {fieldErrorText(e())}
-                    </p>
-                  )}
-                </Show>
-              </Show>
-              <div id={ids.result} aria-live="polite" aria-atomic="true">
-                <Show when={result()} fallback={<p class="liten">{t("probability.noResult")}</p>}>
-                  {(outcome) => (
-                    <>
-                      {/* Svaret som en setning og som tekst; feltene over er for å endre det. */}
-                      <p class="probability-value visually-hidden">
-                        <output
-                          aria-label={
-                            outcome().probabilityExact
-                              ? undefined
-                              : `${outcome().expression} ${t("a11y.approx")} ${outcome().probabilityText}`
-                          }
-                        >
-                          {outcome().expression} {outcome().probabilityExact ? "=" : "≈"}{" "}
-                          {outcome().probabilityText}
-                        </output>
-                      </p>
-                      <p class="liten">
-                        {t(
-                          outcome().percentExact
-                            ? "probability.describe"
-                            : "probability.describeApprox",
-                          {
-                            distribution: t(`probability.distribution.${s().distribution}`),
-                            expression: outcome().expression,
-                            percent: outcome().percentText,
-                          },
-                        )}{" "}
-                        {t(`probability.solveHint.${s().mode}`)}
-                      </p>
-                      <Show when={inexact()}>
-                        <p class="liten">{t("probability.inexact")}</p>
-                      </Show>
-                      <Show when={outcome().approximation}>
-                        {(approx) => (
-                          <p class="liten">
-                            {t("probability.approximation", {
-                              value: approx().text,
-                              mean: approx().mean,
-                              deviation: approx().deviation,
-                            })}
-                            <Show when={!approx().reasonable}>
-                              {" "}
-                              {t("probability.approximationPoor")}
-                            </Show>
-                          </p>
-                        )}
-                      </Show>
-                    </>
-                  )}
-                </Show>
-              </div>
+            </Show>
+            {/* Feil som ikke hører til et felt her. */}
+            <Show when={looseError()}>
+              {(e) => (
+                <p id={ids.error} class="error" role="alert">
+                  {fieldErrorText(e())}
+                </p>
+              )}
+            </Show>
+            <Show when={inexact()}>
+              <p class="liten dempet">{t("probability.inexact")}</p>
+            </Show>
+            {/* Svaret for skjermleser; feltene over er for å endre det. */}
+            <div id={ids.result} class="visually-hidden" aria-live="polite" aria-atomic="true">
               <Show when={result()}>
-                <button
-                  type="button"
-                  class="tekstknapp kant probability-post"
-                  onClick={() => void post()}
-                >
-                  {t("probability.post")}
-                </button>
+                {(outcome) => (
+                  <p class="probability-value">
+                    <output
+                      aria-label={
+                        outcome().probabilityExact
+                          ? undefined
+                          : `${outcome().expression} ${t("a11y.approx")} ${outcome().probabilityText}`
+                      }
+                    >
+                      {resultLabel()}
+                    </output>
+                  </p>
+                )}
               </Show>
             </div>
+            <button
+              type="button"
+              class="tekstknapp primar probability-insert"
+              disabled={!result()}
+              onClick={() => void insert().catch(fail)}
+            >
+              {t("probability.insert")}
+            </button>
           </div>
-
-          {/* Feil som ikke hører til et felt her. */}
-          <Show when={looseError()}>
-            {(e) => (
-              <p id={ids.error} class="error" role="alert">
-                {fieldErrorText(e())}
-              </p>
-            )}
-          </Show>
-
-          <Show when={computed()?.moments}>
-            {(m) => (
-              <details class="sammenlegg ss-momenter">
-                <summary>
-                  <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
-                  {t("probability.moments")}
-                </summary>
-                <dl class="probability-moments">
-                  <div>
-                    <dt class="liten dempet">{t("probability.mean")}</dt>
-                    <dd class="mono" data-moment="mean">
-                      {m().mean}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="liten dempet">{t("probability.variance")}</dt>
-                    <dd class="mono" data-moment="variance">
-                      {m().variance}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="liten dempet">{t("probability.deviation")}</dt>
-                    <dd class="mono" data-moment="deviation">
-                      {m().deviation}
-                    </dd>
-                  </div>
-                </dl>
-              </details>
-            )}
-          </Show>
-          <Show when={command()}>
-            {(text) => (
-              <p class="liten dempet">
-                {t("probability.command")} <code>{text()}</code>
-              </p>
-            )}
-          </Show>
         </div>
       </div>
 
-      <div class={["probability-display", { stale: stale() }]}>
-        <div class="panelhode probability-hode">
-          <h2>
-            <span class="mat">{title()}</span>
-          </h2>
-          <div class="segment" role="group" aria-label={t("probability.view")} onKeyDown={arrowNav}>
-            <For each={["chart", "table"] as const}>
-              {(id) => (
-                <button
-                  type="button"
-                  aria-pressed={ariaBool(shownView() === id)}
-                  disabled={id === "table" && !discrete()}
-                  title={id === "table" && !discrete() ? t("probability.noTable") : undefined}
-                  onClick={() => setView(id)}
-                >
-                  {t(`probability.view.${id}` as Key)}
-                </button>
-              )}
-            </For>
-          </div>
-          {toggle("probability.cumulative", s().cumulative, () =>
-            change({ ...s(), cumulative: !s().cumulative }),
-          )}
-          <Show when={discrete()}>
-            {toggle("probability.normalApproximation", s().normalApproximation, () =>
-              change({ ...s(), normalApproximation: !s().normalApproximation }),
+      <section class={["probability-display", { stale: stale() }]} aria-labelledby={titleId}>
+        <div class="probability-top">
+          <h2 id={titleId}>{title()}</h2>
+          <Show when={computed()?.moments}>
+            {(m) => (
+              <dl class="probability-box">
+                <div>
+                  <dt>
+                    <i>E</i>(<i>X</i>)
+                  </dt>
+                  <dd data-moment="mean">{m().mean}</dd>
+                </div>
+                <div>
+                  <dt>
+                    {"Var"}(<i>X</i>)
+                  </dt>
+                  <dd data-moment="variance">{m().variance}</dd>
+                </div>
+                <div>
+                  <dt>
+                    <i>σ</i>
+                  </dt>
+                  <dd data-moment="deviation">{m().deviation}</dd>
+                </div>
+                <Show when={result()?.approximation}>
+                  {(approx) => (
+                    <div class="probability-approximation">
+                      <dt>{t("probability.normalApproximation")}</dt>
+                      <dd data-moment="approximation">{approx().text}</dd>
+                      <Show when={!approx().reasonable}>
+                        <p class="liten dempet">{t("probability.approximationPoor")}</p>
+                      </Show>
+                    </div>
+                  )}
+                </Show>
+              </dl>
             )}
           </Show>
         </div>
@@ -635,9 +628,7 @@ export default function ProbabilityDistribution() {
             chart={drawn()?.chart}
             discrete={discrete()}
             cumulative={s().cumulative}
-            twoBounds={s().mode === "between"}
             describedBy={ids.result}
-            label={resultLabel()}
             axis={axis()}
             onMove={(shift, direction) => {
               const keys = used(s().mode);
@@ -645,7 +636,15 @@ export default function ProbabilityDistribution() {
             }}
           />
         </Show>
-      </div>
+        <Show when={command()}>
+          {(text) => (
+            <p class="probability-cas">
+              {t("probability.command")} <code>{text()}</code>
+              <CopyButton text={text()} />
+            </p>
+          )}
+        </Show>
+      </section>
     </div>
   );
 }

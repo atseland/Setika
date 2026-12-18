@@ -1,9 +1,8 @@
-/* Sannsynlighetspanelet: to kort ved siden av hverandre, valg til venstre (480 px) og diagram eller
-   resultat til høyre. Komponentene (segment, felt, glider, tekstknapp, sammenlegg, tabell) kommer
-   fra designsystemet. */
+/* Sannsynlighetspanelet (D340, D346): deloppgavebaren øverst over hele flaten, så venstre panel
+   (320 px) med det eleven endrer og grafikkfeltet med det som utledes. Komponentene (fane, segment,
+   avkryss, felt, glider, tekstknapp, tabell, deloppgavebar) kommer fra designsystemet. */
 .workspace > .panel.panel-probability {
-  flex-direction: row;
-  gap: 1px;
+  flex-direction: column;
   min-width: 0;
   border: 0;
   border-radius: 0;
@@ -11,7 +10,7 @@
   overflow: visible;
 }
 
-/* Panelet har ikke noe eget hode; kortene har hvert sitt. Navnet står på seksjonen. */
+/* Panelet har ikke noe eget hode; navnet står på seksjonen. */
 .panel-probability > .panelhode {
   position: absolute;
   width: 1px;
@@ -23,10 +22,24 @@
   border: 0;
 }
 
-/* Innpakningene tegner ingenting selv; kortene er barn av panelet. */
-.probability,
+.probability {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--flate);
+}
+
+.probability > .deloppgavebar {
+  border-bottom: 1px solid var(--linje);
+}
+
 .probability-layout {
-  display: contents;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
 .probability-controls,
@@ -35,216 +48,255 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 0;
-  border-radius: 0;
   background: var(--flate);
   overflow: hidden;
 }
 
 .probability-controls {
-  flex: 0 0 480px;
-  margin: 0;
+  flex: 0 0 320px;
+  border-right: 1px solid var(--linje);
 }
 
 .probability-display {
   flex: 1 1 0;
+  padding: 16px 20px 12px;
 }
 
+/* Fordelinger og Hypotesetest som faner øverst i venstre panel. */
 .probability-switch {
-  padding: 0 12px;
-}
-
-.probability-switch .segment {
   display: flex;
-  flex: 1 1 auto;
-  padding: 3px;
-}
-
-.probability-switch .segment button {
-  flex: 1 1 0;
-  min-height: 40px;
+  gap: 8px;
+  min-height: var(--mal-min);
+  padding: 0 4px;
+  border-bottom: 1px solid var(--linje);
 }
 
 .probability-body {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 28px;
+  gap: 14px;
   min-height: 0;
-  padding: 24px;
+  padding: 16px;
   overflow: auto;
+}
+
+.probability-view {
+  display: flex;
+}
+
+.probability-view button {
+  flex: 1 1 0;
 }
 
 /* Fordelingsvelgeren: en knapp som åpner appens meny (T30), med pilen fra `.velg`. */
 .probability-select {
-  height: 56px;
   padding-right: 44px;
   overflow: hidden;
-  font: 700 20px/1.2 var(--font-display);
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
 
-/* Fordeling og en rad per parameter. */
-.ss-seksjon {
+.probability-toggles {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 16px;
 }
 
-.ss-param {
-  display: grid;
-  grid-template-columns: 108px 88px minmax(0, 1fr);
-  gap: 12px;
-  align-items: center;
+.probability-toggles .avkryss {
+  min-height: 36px;
+  font-size: 15px;
 }
 
-.ss-etikett {
-  display: flex;
-  flex-direction: column;
-}
-
-.ss-etikett label {
-  font-size: 22px;
-}
-
-.ss-feil {
-  grid-column: 1 / -1;
-}
-
-/* Intervall og formelkortet. */
-.ss-intervall {
-  padding-top: 24px;
-  border-top: 1px solid var(--linje);
-}
-
-.ss-modus {
-  display: flex;
-}
-
-.ss-modus .mat {
-  color: inherit;
-  font-size: 18px;
-}
-
-.ss-formelkort {
+/* Parametrene har alltid plass til tre (hypergeometrisk), så utregningen under står fast. */
+.probability-params {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px;
-  border-radius: var(--radius-l);
-  background: var(--matte-flate);
+  min-height: 228px;
 }
 
-.ss-formelkort p {
+.probability-parameter-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.probability-parameter-top label {
+  width: 18px;
+  font-size: 20px;
+}
+
+.probability-parameter-top .liten {
+  margin-right: auto;
+}
+
+.probability-parameter-top .felt {
+  width: 80px;
+  text-align: right;
+}
+
+.probability-parameter .error {
+  margin: 4px 0 0;
+}
+
+/* Utregningen: intervallet, formelen med feltene og «Sett inn i besvarelsen». */
+.probability-calc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linje);
+}
+
+.probability-calc p {
   margin: 0;
 }
 
-.ss-formel {
+.probability-mode {
+  display: flex;
+}
+
+.probability-mode button {
+  flex: 1 1 0;
+  padding: 0 6px;
+}
+
+.probability-mode .mat {
+  color: inherit;
+  font-size: 16px;
+}
+
+.probability-formula {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-size: 26px;
+  gap: 6px;
+  font-size: 24px;
 }
 
-.ss-momenter {
-  margin-top: -8px;
+.probability-formula .formelfelt {
+  width: 3.2em;
 }
 
-/* «Sett inn i besvarelsen» (B20): så bred som teksten, under svaret. */
-.probability-post {
-  align-self: start;
-  justify-self: start;
+.probability-formula .formelfelt.bred {
+  width: 4.4em;
 }
 
-.ss-momenter summary .ik {
-  transition: transform 0.15s;
+.probability-insert {
+  justify-content: center;
 }
 
-.ss-momenter:not([open]) summary .ik {
-  transform: rotate(-90deg);
-}
-
-.probability-moments {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.probability-moments dd {
-  margin: 2px 0 0;
-  font-size: 18px;
-}
-
-.probability-moments dt {
-  margin: 0;
-}
-
-/* Hypotesetest: skjemafeltene. */
+/* Hypotesetest: skjemafeltene, ett per linje med feltet til høyre. */
 .probability-field {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-width: 0;
 }
 
-.probability-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 16px;
+.probability-field .felt {
+  width: 80px;
+  text-align: right;
 }
 
-.probability-fields .wide {
-  grid-column: 1 / -1;
+.probability-field.wide {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.probability-field.wide .felt {
+  width: auto;
+  text-align: left;
 }
 
 .probability-area {
   height: auto;
-  padding: 10px 16px;
+  padding: 8px 12px;
   resize: vertical;
 }
 
-/* Diagramkortet. */
-.probability-hode {
-  flex-wrap: wrap;
-  height: auto;
-  min-height: 60px;
-  padding: 8px 12px 8px 24px;
+/* Grafikkfeltet: tittelen, boksen øverst til høyre, grafen og kommandoen i CAS. */
+.probability-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.probability-hode h2 {
+.probability-top h2 {
+  margin: 0;
+  font: 700 17px/1.4 var(--font-tekst);
+}
+
+.probability-top h2 .mat {
   font-weight: 400;
 }
 
-.probability-hode .mat {
-  font-size: 22px;
+.probability-box {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  max-width: 360px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-s);
+  font-size: 15px;
 }
 
-.probability-hode .segment {
-  padding: 3px;
+.probability-box > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.probability-hode .segment button {
-  min-height: 40px;
+.probability-box dt {
+  color: var(--blekk-dempet);
+  font-family: var(--font-matte);
 }
 
-.probability-display > .panelhode {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--flate);
+.probability-box dd {
+  margin: 0;
+  font-family: var(--font-matte);
+  text-align: right;
 }
 
-.probability-display.scroll {
-  overflow: auto;
+.probability-approximation {
+  flex-wrap: wrap;
 }
 
+.probability-approximation p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.probability-cas {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--blekk-dempet);
+  font-size: 14px;
+}
+
+.probability-cas code {
+  font: 400 14px/1.3 var(--font-mono);
+}
+
+.probability-copy {
+  width: 36px;
+  height: 36px;
+}
+
+/* Diagramkortet. */
 .probability-stale {
-  padding: 8px 24px 0;
+  margin: 8px 0 0;
 }
 
 .probability-figure {
@@ -254,11 +306,10 @@
   gap: 4px;
   min-height: 0;
   margin: 0;
-  padding: 0 12px 12px;
+  padding: 8px 0;
 }
 
 .probability-figure figcaption {
-  padding: 0 12px;
   font-size: 14px;
 }
 
@@ -322,7 +373,7 @@
 .probability-table {
   flex: 1;
   min-height: 0;
-  padding: 0 24px 24px;
+  padding: 8px 0;
   overflow: auto;
 }
 
@@ -347,43 +398,11 @@
   font-weight: 700;
 }
 
-/* Testresultat. */
-.probability-test-result {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: min(560px, 100%);
-  padding: 24px;
-}
-
-.probability-test-result dl {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-}
-
-.probability-test-result dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.probability-test-result dt {
-  color: var(--blekk-dempet);
-}
-
-.probability-test-result dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  text-align: right;
-}
-
+/* Konklusjonen nederst i boksen, under en strek. */
 .probability-conclusion {
-  margin: 0;
-  padding: 12px 16px;
-  border-radius: var(--radius-l);
-  background: var(--matte-flate);
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--linje);
 }
 
 .probability-help {
@@ -392,13 +411,10 @@
   font-size: 15px;
 }
 
-.probability-display > p.hint {
-  padding: 16px 24px;
-}
-
 .probability-expected {
   border-collapse: collapse;
   font-family: var(--font-mono);
+  font-size: 14px;
 }
 
 .probability-expected caption {
@@ -414,10 +430,11 @@
   text-align: right;
 }
 
-/* Smale vinduer: kortene kommer under hverandre (se skallet). */
+/* Smale vinduer: panelet og grafikkfeltet kommer under hverandre (se skallet). */
 @media (max-width: 899px) {
-  .workspace > .panel.panel-probability {
+  .probability-layout {
     flex-direction: column;
+    overflow: auto;
   }
 
   .probability-controls,
@@ -425,41 +442,13 @@
     flex: 0 0 auto;
     min-height: 420px;
   }
+
+  .probability-controls {
+    border-right: 0;
+    border-bottom: 1px solid var(--linje);
+  }
 }
 
 .probability-table .tabell tbody tr.er-valgt th {
   background: var(--matte-flate);
-}
-
-/* Hypotesetest: «Utfør testen» står fast nederst i venstre kort; skjemaet ruller over den. */
-.probability-fot {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 24px;
-  border-top: 1px solid var(--linje);
-  background: var(--flate);
-}
-
-.probability-fot .primar {
-  justify-content: center;
-  min-height: 52px;
-  font-size: 18px;
-}
-
-.probability-fot .error {
-  margin: 0;
-}
-
-/* Lave vinduer (1024×640): mindre luft, så mer av skjemaet står synlig før det ruller. */
-@media (max-height: 800px) {
-  .probability-body {
-    gap: 18px;
-    padding-block: 16px;
-  }
-
-  .ss-intervall {
-    padding-top: 16px;
-  }
 }
