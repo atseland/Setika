@@ -54,16 +54,6 @@ registerTextAnswerTarget(() => {
   return api && ((value) => api.insert(value.latex));
 });
 
-/**
- * Sett inn en ferdig formel der markøren står i tekstsvaret som er i bruk (klikk på svar, D342).
- * Gir `false` når ingen tekstsvar er i bruk.
- */
-export function insertAnswerFormula(latex: string): boolean {
-  if (!current) return false;
-  current.insert(latex);
-  return true;
-}
-
 export default function TextAnswer(props: {
   task: number;
   /** Bokstaven, eller `""` for delen uten bokstav. */
