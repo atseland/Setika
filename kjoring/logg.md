@@ -100,3 +100,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - **TIL STEDFORTREDEREN: D345, T38, T36 og D344 K1, skjermbilder i kjoring/skjermbilder/D345/, T38/, T36/ og
   D344-K1/** (webappen, lyst tema). Etter rettingsrunden: kjeglesnitt med desimaler eller uten eksakt form vises med ≈;
   en forkortet brøk i en definisjon vises som skrevet (`(2x+4)/2`), ikke bare når et krav forsvinner.
+- **eier:** ja til push (i PL-tråden). **PL:** pushet f2bbcf59 til `origin` (G3 bestått på 180 s, webappen rullet ut).
+  Worktreene til `deloppgave` A og `motor` ryddet med `rydd-worktrees.sh --nå`.
+- **PL:** Claudes ukevindu 81 % (`kvote.py`), nullstilles 2026-12-20 01:00. Etter stedfortrederens råd startes bare
+  `flate` (D344 uten K1; kritisk sti til D342) nå, fra f2bbcf59. `deloppgave` B, `data` og `sannsynlighet` venter.
+  Ved 90 % committer sporene og PL vekker seg etter nullstillingen (mandatet).
+- **PL → stedfortreder (FORSLAG, krever eierens ja fordi det endrer mandatets roller):** Codex-kvoten er 9 % (5 t) og
+  48 % (uke). Spor i bølge 2 kunne gått på Codex (gpt-6.3-astra) i stedet for Opus 5.5, så kjøringen ikke stopper til
+  20.12. Ulempe: reviewen må da gjøres av den andre familien (Opus) i stedet for Astra.
