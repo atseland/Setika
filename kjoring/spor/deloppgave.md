@@ -12,6 +12,13 @@
 - **Skjermbilde**: `kjoring/skjermbilder/D347/60-bokstavliste.png` (`UI_REVIEW_SET=deloppgave pnpm -C ui skjermbilder:app <mappe>`).
 - Kjørt grønt etter `git merge main`: berørte e2e (21 filer, 280 tester), `e2e:app` (50), `smoke` (11), `unit` (155), nextest setika-api (1492), clippy workspace, check workspace.
 
+## Rettingsrunde (review F1–F3), ferdig
+
+- R1: `Subtasks.cas` (bokstavene med merke i CAS 2D og 3D, `Session::cas_letters`) er «i bruk» i CAS-lista; Python og regnearket teller ikke. Test: `python_subtasks.rs::clearing_the_code_removes_the_program_and_its_output_and_the_answer_stays`.
+- R2: `cas_add_subtask` avviser en bokstav som alt har merke i CAS med `cas.subtaskInUse` (ny feilkode, tekster i `errors/{nb,nn,en}.json`). Test: `subtasks.rs::adding_a_subtask_appends_the_chosen_letter_after_redo`.
+- R3: `watchDismiss.onOutside(byOpener)` i `ui/src/shared/popup.ts`; lista lukket med knappen gir fokus tilbake som ved Esc. Test: `cas-subtasks.test.mjs` «Enter rett etter valget …».
+- Grønt etter `git merge main`: unit 155, berørte e2e (29 filer, 345/348 ok, 0 feil), smoke 11, e2e:app, nextest setika-api 1492, clippy.
+
 ## Forkastede veier
 
 - `api.casEval(count()+1, "d)")` fra UI-et: `count()` er flaten som vises, ikke panelets, og review F1 sier motoren velger raden. Derfor bokstavargument på `cas_add_subtask`.
