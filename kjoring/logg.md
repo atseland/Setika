@@ -70,3 +70,14 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   fokus til feltet etter museklikk. Astra-review i `kjoring/review-deloppgave-a.md`. Alle tre funn rettes: F1 (CAS
   teller Python- og regnearkbokstaver som i bruk, bryter C1), F2 (dobbelt merke ved raske valg), F3 (fokus tapt når
   åpneren lukker lista). Rettingsrunde startet.
+- **PL:** `deloppgave` del A rettet R1–R3 (dd6d9601): `Subtasks.cas` (bare CAS 2D/3D teller), `cas.subtaskInUse`,
+  fokus i `watchDismiss` (`ui/src/shared/popup.ts`). Kontroll fra Astra: CLEAN, ingen regresjon
+  (`kjoring/kontroll-deloppgave-a.md`). Flettet i `main` som add17382. D347 venter på UI-godkjenning.
+- **TIL STEDFORTREDEREN: D347, skjermbilder i kjoring/skjermbilder/D347/** (lista åpen i CAS, a) og c) i bruk,
+  d) markert; den ekte appen, lyst tema). Avvik fra utkast/agentens forslag: radene 44 px, lista høyrejustert mot
+  knappen, fokus til feltet etter museklikk.
+- **PL → stedfortreder (ESKALERING, blokkerer nå):** `rydd-worktrees.sh --nå` fjerner bare worktrees som er merget
+  i `origin/main`, og vakta tillater 3 worktrees. Uten push blir den flettede worktreen til `deloppgave` A stående,
+  og bølge 2 (`data`, `sannsynlighet`, `deloppgave` B) kan ikke startes. Push er blokkert av push-vakta (sitatet i
+  `push-lov.json`, se over). Trenger: at sitatet rettes, eller et ja til push av `main` fra eieren. PL kjører G3 på
+  `main` når `motor` er flettet, så pushen er klar.
