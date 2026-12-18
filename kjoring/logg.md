@@ -87,3 +87,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   `Vinkelrett` i definisjon gir `cas.notPoint`) krever ny arkitektur (geo-kommandoer regnes bare i figurveien) og
   føres i gjenstar. Kontroll fra Astra (`kjoring/kontroll-motor.md`): to regresjoner fra R4 (kjent verdi i nevneren
   gir verdi i hullet; gradmodus viser radianformen). Rettes etter mandatet uten ny kontroll.
+- **stedfortreder:** D347 godkjent mot beslutningen, med avvikene (44 px, høyrejustering, fokus). C3: −3x/4 er
+  riktig; «−¾·x» var et løst eksempel, ingen endring. Tekstene per nøkkelprefiks godkjent. Push/worktree: ligger hos
+  eieren; fortsett med det som ikke trenger en fjerde worktree, og kjør G3 når `motor` er flettet. Kvote: Claudes
+  ukevindu 80 %, nullstilles 2026-12-20 01:00; hold bølge 2 til det nødvendige og følg mandatet ved 90 %.
