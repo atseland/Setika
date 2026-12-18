@@ -220,6 +220,11 @@ async function answerSet(names, casTab) {
     await toSheet();
     await settle();
     await shot("d341-cas-figur");
+    // a) og b) hver for seg, for utsnittet og aksetallene (G1).
+    await scrollTo('.answer-section[data-letter="a"]');
+    await shot("d341-a-etter");
+    await scrollTo('.answer-section[data-letter="b"]');
+    await shot("d341-b-etter");
   });
 
   await step("d341-tekstsvar", async () => {
@@ -278,6 +283,8 @@ async function answerSet(names, casTab) {
     await scrollTo(".answer-task:nth-of-type(2)");
     await settle();
     await shot("d341-regneark");
+    await scrollTo(".answer-task:nth-of-type(2) .d-charts");
+    await shot("d341-regneark-etter");
     await toWork();
   });
 

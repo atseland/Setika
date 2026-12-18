@@ -420,7 +420,8 @@
   display: flex;
   flex-direction: column;
   gap: 2mm;
-  width: 80mm;
+  /* Samme bredde som figuren ved CAS-radene. */
+  width: 340px;
 }
 .d-cells {display:flex;font-size:10pt;line-height:1.3;font-variant-numeric:tabular-nums;}
 /* Appen på Linux (WebKitGTK): like brede sifre får ingen Unicode-verdi i PDF-en, så tallene kunne

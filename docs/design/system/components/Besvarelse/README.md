@@ -10,7 +10,7 @@ Kode: ui/src/components/answers/AnswerSheet.tsx, ui/src/components/answers/Answe
 - **Deloppgave** (`.answer-section`, overskrift `b)` med «Endre navn» i den aktive oppgaven): radene til venstre og figuren ved siden av (`.d-work`), så 3D-figuren, bildepostene og «Tekstsvar:». Mangler svaret, står «Mangler svar» (`.answer-missing`).
 - **Rader** (`.d-row`): nummer (`.d-nr`), inntastingen grå og mindre (`.d-in`) og svaret med pil (`.d-result`). Lange rader brytes. Knappen til høyre (`.answer-toggle`, `aria-pressed`) tar raden med (●) eller ut (○); en rad som er ute, dempes (`.d-off`). Rader fra 3D har merket «3D» (`.tag3d`).
 - **Figur** (`.answer-figure`, 340 × 255 px): utsnittet rammer inn punktene radene finner (nullpunkter, skjæringer, topp og bunn) og y-skjæringen. Finner radene ingen punkter, brukes grafikkens utsnitt. «Juster» åpner dialogen (`.answer-adjust`) der figuren dras og zoomes, med «Tilpass», «1:1» og «Ferdig».
-- **Regneark og Python:** regnearket vises med verdier og formler, diagrammet ved siden av. Python står i full bredde med linjenumre (`.d-codelines`), utskriften til venstre og plottene til høyre (`.d-plots`).
+- **Regneark og Python:** regnearket vises med verdier og formler, diagrammet ved siden av i figurbredden (340 px), med tekstene større enn i arket (`SheetChart textScale`), så de leses som aksetallene i CAS-figuren. Python står i full bredde med linjenumre (`.d-codelines`), utskriften til venstre og plottene til høyre (`.d-plots`).
 - **Bildeposter** (`.answer-image`): bilder lagt inn med `answer_add_image`, med «Slett» som kan angres.
 - **Svar uten deloppgave** (`.answer-orphan`, `role="note"`): svaret til en bokstav som ikke lenger har merke, med «Slett» som kan angres.
 - **Tekstsvar:** se Tekstsvar under.

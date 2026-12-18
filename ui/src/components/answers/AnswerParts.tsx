@@ -155,6 +155,12 @@ function bands(cells: DeliveryCell[]) {
  * Regnearket til en deloppgave: verdiene og hele formeltabellen (Q29), med diagrammene ved siden
  * av. Hver tabellrad er et barn av `data-split`, så en lang tabell kan deles mellom sider.
  */
+/**
+ * Diagrammet tegnes i figurbredden (340 px av 640 enheter); tekstene gjøres større, så de leses
+ * omtrent som aksetallene i CAS-figuren (ca. 12 px), ikke skalert ned med tegningen (G2).
+ */
+const CHART_TEXT = 1.6;
+
 export function SheetPart(props: { cells: DeliveryCell[]; charts: ChartView[] }) {
   const parts = () => bands(props.cells);
   return (
@@ -201,7 +207,7 @@ export function SheetPart(props: { cells: DeliveryCell[]; charts: ChartView[] })
           <For each={props.charts}>
             {(chart) => (
               <div class="d-chart">
-                <SheetChart data={chart} />
+                <SheetChart data={chart} textScale={CHART_TEXT} />
               </div>
             )}
           </For>
