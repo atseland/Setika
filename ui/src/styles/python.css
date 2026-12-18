@@ -104,12 +104,60 @@
   padding-left: 16px;
 }
 
-.python-program-name {
+/* ▶ og ■ først i kodehodet (D343): kvadratiske ikonknapper, ■ grå når ingenting kjører. */
+.python-run-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.python-run-buttons .ikonknapp {
+  width: 36px;
+  height: 36px;
+}
+
+.python-run-buttons .python-run {
+  background: var(--primar);
+  border-color: var(--primar);
+  color: var(--pa-primar);
+}
+
+.python-run-buttons .python-run svg {
+  fill: currentColor;
+}
+
+.python-run-buttons .python-run:hover {
+  background: var(--matte);
+  border-color: var(--matte);
+}
+
+.python-run-buttons .python-run[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.python-run-buttons .python-stop svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+.python-run-buttons .python-stop[aria-disabled="true"] {
+  color: var(--kontur);
+  border-color: transparent;
+  cursor: default;
+}
+
+/* Baren over hele flaten (Deloppgavebar) og flaten under. */
+.python-flate {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--blekk-dempet);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.python-menu-panel .menyvalg.slett {
+  color: var(--geometri);
 }
 
 .python-strip-gap {
@@ -456,18 +504,7 @@
 }
 
 
-/* Deloppgavevelger og «utdatert»-merke i editorhodet */
-.python-subtask {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--blekk-dempet);
-}
-
-.python-subtask select {
-  font: inherit;
-}
-
+/* «Utdatert»-merke i editorhodet */
 .python-outdated {
   font-style: italic;
 }

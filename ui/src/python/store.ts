@@ -9,9 +9,6 @@ import { refresh } from "../state";
 import { call, logError } from "../backend/transport";
 import type { PythonImageInput } from "../generated/dto";
 
-/** Navnet programmet har når det eksporteres. */
-export const MAIN_FILE = "main.py";
-
 /** Programmet uten deloppgave. Ellers deloppgavens bokstav (`"b"`). */
 export type Letter = string;
 const arg = (letter: Letter) => (letter === "" ? null : letter);
@@ -26,6 +23,10 @@ const api = {
     output: string,
     images: PythonImageInput[],
   ) => call("python_set_run", { letter: arg(letter), program, code, output, images }),
+  move: (from: Letter, to: Letter, confirmed: boolean) =>
+    call("python_move", { from: arg(from), to: arg(to), confirmed }),
+  remove: (letter: Letter) => call("python_delete", { letter: arg(letter) }),
+  restore: () => call("python_restore", {}),
   open: () => call("python_open_file"),
   exportFile: (name: string, text: string) => call("python_export_file", { name, text }),
   saveBytes: (name: string, base64: string) => call("python_save_bytes", { name, base64 }),
@@ -193,6 +194,48 @@ onNewDocument(() => {
   rejected = null;
   latest = null;
 });
+
+// -- Deloppgavene (D343) ------------------------------------------------------------------------
+
+/** Er det et program uten deloppgave i dokumentet? Fanene viser det bare sammen med andre når det
+ * finnes (et program fra før, T28). */
+export async function hasUnlettered(): Promise<boolean> {
+  return (await api.code("")).text !== "";
+}
+
+/**
+ * Flytt programmet fra `from` til `to` («Gjør til deloppgave», ny bokstav, «Ingen deloppgave»),
+ * med utskriften. Det som er bedt lagret, er lagret først. `others` er deloppgavene som alt har
+ * kode når Rust vil ha svar på advarselen før koden uten deloppgave flyttes (T28); da er ingenting
+ * flyttet, og eleven kan prøve igjen med `confirmed`.
+ */
+export async function movePython(
+  from: Letter,
+  to: Letter,
+  confirmed: boolean,
+): Promise<{ moved: boolean; others: string[] }> {
+  await pythonSaved();
+  const moved = await api.move(from, to, confirmed);
+  await refresh();
+  return moved;
+}
+
+/** «Slett programmet». `false` når det ikke fantes noe program å slette (en tom, ny fane). */
+export async function deletePython(letter: Letter): Promise<boolean> {
+  await pythonSaved();
+  const { deleted } = await api.remove(letter);
+  await refresh();
+  return deleted;
+}
+
+/** «Angre» etter slettingen: bokstaven programmet står under igjen. Feiler med Rusts melding når
+ * bokstaven har fått et nytt program siden. */
+export async function restorePython(): Promise<Letter> {
+  await pythonSaved();
+  const { letter } = await api.restore();
+  await refresh();
+  return letter ?? "";
+}
 
 // -- Filvelger og eksport ----------------------------------------------------------------------
 

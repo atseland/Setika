@@ -375,3 +375,157 @@ fn unknown_fields_in_a_stored_run_survive_a_new_run_and_save() {
     assert_eq!(run["output"], "2\n");
     assert_eq!(run["senere"], json!({ "x": 1 }));
 }
+
+fn moved(host: &mut Host, from: Option<&str>, to: Option<&str>, confirmed: bool) -> Value {
+    rpc(host, "python_move", json!({ "from": from, "to": to, "confirmed": confirmed }))
+}
+
+fn code(host: &mut Host, letter: Option<&str>) -> Value {
+    rpc(host, "python_code", json!({ "letter": letter }))["text"].clone()
+}
+
+/// D343, T28: «Gjør til deloppgave» flytter koden uten deloppgave, med utskriften og id-en, og bare
+/// Python: CAS-merker og svar står.
+#[test]
+fn making_the_program_a_subtask_moves_its_code_and_run() {
+    let mut host = Host::new(None);
+    put(&mut host.session, "1 + 1");
+    set_code(&mut host, None, "print(1)");
+    set_run(&mut host, None, "print(1)", "1\n");
+    let id = rpc(&mut host, "python_code", json!({}))["id"].clone();
+    assert_eq!(moved(&mut host, None, Some("d"), false), json!({ "moved": true, "others": [] }));
+    assert_eq!(code(&mut host, None), "");
+    assert_eq!(code(&mut host, Some("d")), "print(1)");
+    assert_eq!(rpc(&mut host, "python_code", json!({ "letter": "d" }))["id"], id);
+    let v = delivered(&mut host);
+    assert_eq!(program(&v, Some("d")).output.as_ref().unwrap().head, ["1"]);
+    // d) finnes ikke i CAS, og CAS-loggen er urørt; Python teller som i bruk bare i Python (C1).
+    let subtasks = host.session.subtasks();
+    assert_eq!(subtasks.python, ["d"]);
+    assert!(subtasks.cas.is_empty());
+    // Ny bokstav på den eneste fanen, og «Ingen deloppgave» igjen.
+    moved(&mut host, Some("d"), Some("b"), false);
+    assert_eq!(host.session.subtasks().python, ["b"]);
+    moved(&mut host, Some("b"), None, false);
+    assert_eq!(code(&mut host, None), "print(1)");
+    assert!(host.session.subtasks().python.is_empty());
+}
+
+/// T28: har eleven alt Python-kode under andre bokstaver, flyttes ingenting før advarselen er
+/// besvart.
+#[test]
+fn moving_the_unlettered_code_beside_other_programs_asks_first() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_code(&mut host, Some("c"), "print('c')");
+    set_code(&mut host, None, "print('løs')");
+    assert_eq!(
+        moved(&mut host, None, Some("a"), false),
+        json!({ "moved": false, "others": ["b", "c"] })
+    );
+    assert_eq!(code(&mut host, None), "print('løs')");
+    assert_eq!(code(&mut host, Some("a")), "");
+    assert_eq!(moved(&mut host, None, Some("a"), true)["moved"], true);
+    assert_eq!(code(&mut host, Some("a")), "print('løs')");
+    assert_eq!(host.session.subtasks().python, ["a", "b", "c"]);
+}
+
+#[test]
+fn a_move_to_a_letter_in_use_or_to_no_subtask_beside_others_is_refused() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_code(&mut host, Some("c"), "print('c')");
+    let refusal = |h: &mut Host, from: Option<&str>, to: Option<&str>| {
+        refused(h, "python_move", json!({ "from": from, "to": to }))
+    };
+    assert_eq!(refusal(&mut host, Some("b"), Some("c")), "python.letterInUse");
+    assert_eq!(refusal(&mut host, Some("b"), None), "python.notOnlyProgram");
+    assert_eq!(code(&mut host, Some("b")), "print('b')");
+    // En ny fane som ikke er skrevet i, har ingenting å flytte.
+    assert_eq!(moved(&mut host, Some("e"), Some("f"), false)["moved"], true);
+    assert_eq!(host.session.subtasks().python, ["b", "c"]);
+}
+
+/// D347/D343: å lage a) i CAS flytter ikke Python-koden uten deloppgave.
+#[test]
+fn a_marker_in_cas_does_not_move_the_python_code() {
+    let mut host = Host::new(None);
+    set_code(&mut host, None, "print(1)");
+    rpc(&mut host, "cas_add_subtask", json!({ "letter": "a" }));
+    assert_eq!(host.session.subtasks().cas, ["a"]);
+    assert_eq!(code(&mut host, None), "print(1)");
+    assert_eq!(code(&mut host, Some("a")), "");
+    assert!(host.session.subtasks().python.is_empty());
+}
+
+/// «Slett programmet» med «Angre»: programmet kommer tilbake med utskriften, men aldri over et
+/// program som er skrevet siden.
+#[test]
+fn a_deleted_program_comes_back_with_undo_but_never_over_a_newer_one() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_run(&mut host, Some("b"), "print('b')", "b\n");
+    set_code(&mut host, Some("d"), "print('d')");
+    assert_eq!(
+        rpc(&mut host, "python_delete", json!({ "letter": "b" })),
+        json!({ "deleted": true })
+    );
+    assert_eq!(code(&mut host, Some("b")), "");
+    assert_eq!(host.session.subtasks().python, ["d"]);
+    assert_eq!(rpc(&mut host, "python_restore", json!({})), json!({ "letter": "b" }));
+    assert_eq!(code(&mut host, Some("b")), "print('b')");
+    assert_eq!(program(&delivered(&mut host), Some("b")).output.as_ref().unwrap().head, ["b"]);
+    // Bare én gang.
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.nothingToRestore");
+    // Har bokstaven fått nytt program, står det nye.
+    rpc(&mut host, "python_delete", json!({ "letter": "b" }));
+    set_code(&mut host, Some("b"), "print('ny')");
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.letterInUse");
+    assert_eq!(code(&mut host, Some("b")), "print('ny')");
+    // Slettet eleven det eneste programmet og skrev nytt uten deloppgave, gis det ikke tilbake ved
+    // siden av (programmet uten deloppgave står bare alene).
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    rpc(&mut host, "python_delete", json!({ "letter": "b" }));
+    set_code(&mut host, None, "print('løs')");
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
+    assert_eq!(host.session.subtasks().python, Vec::<String>::new());
+    // Et program som ikke finnes, er ingenting å angre.
+    assert_eq!(
+        rpc(&mut host, "python_delete", json!({ "letter": "h" })),
+        json!({ "deleted": false })
+    );
+    // Et nytt dokument får ikke programmet tilbake.
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    rpc(&mut host, "python_delete", json!({ "letter": "b" }));
+    rpc(&mut host, "new_document", json!({}));
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.nothingToRestore");
+}
+
+/// T28-blandingen (kode uten deloppgave ved siden av b) fra før): Angre gir tilbake det som ble
+/// slettet, i begge retninger, men aldri ved siden av et program som er laget etter slettingen.
+#[test]
+fn undo_brings_back_a_mixed_state_that_existed_when_the_program_was_deleted() {
+    for gone in [None, Some("b")] {
+        let mut host = Host::new(None);
+        set_code(&mut host, Some("b"), "print('b')");
+        set_code(&mut host, None, "print('løs')");
+        let text = code(&mut host, gone);
+        rpc(&mut host, "python_delete", json!({ "letter": gone }));
+        assert_eq!(code(&mut host, gone), "");
+        assert_eq!(rpc(&mut host, "python_restore", json!({})), json!({ "letter": gone }));
+        assert_eq!(code(&mut host, gone), text);
+        assert_eq!(code(&mut host, Some("b")), "print('b')");
+        assert_eq!(code(&mut host, None), "print('løs')");
+    }
+    // Det som sto ved siden av, er slettet og skrevet på nytt etterpå: ingen ny blanding.
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_code(&mut host, None, "print('løs')");
+    rpc(&mut host, "python_delete", json!({ "letter": null }));
+    set_code(&mut host, Some("b"), "");
+    set_code(&mut host, Some("b"), "print('ny b')");
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
+    assert_eq!(code(&mut host, Some("b")), "print('ny b')");
+}

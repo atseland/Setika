@@ -8,7 +8,7 @@ Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikon
 
 ## Prinsipper
 
-1. **Én hovedknapp per visning.** Bare den viktigste handlingen får `primar`-fyll: «Kjør main.py», ↑-knappen i inntastingsfeltet, «Regn ut =» i kalkulatoren. Alt annet er `.tekstknapp`, `.tekstknapp.kant` eller `.ikonknapp`. Når et program venter på svar, er Stopp en vanlig knapp (`.kant`), fordi svaret er hovedhandlingen.
+1. **Én hovedknapp per visning.** Bare den viktigste handlingen får `primar`-fyll: ▶ Kjør i Python, ↑-knappen i inntastingsfeltet, «Regn ut =» i kalkulatoren. Alt annet er `.tekstknapp`, `.tekstknapp.kant` eller `.ikonknapp`. Stopp er en egen ikonknapp ved siden av ▶.
 2. **Eleven velger matematikkskrift.** Vist matematikk settes i `matte` (Lete Sans Math som standard, STIX Two Math som alternativ) med variabler i kursiv. Brøker er alltid stablet med vannrett brøkstrek (`.brok`), aldri skråstrek. Se «Matematisk notasjon».
 3. **Det eleven ser, stemmer med det eleven skriver.** Python-figurer vises som matplotlib tegner dem. Når Setika tilpasser noe, står det «Tilpasset av Setika» rett ved.
 4. **Aldri farge alene.** Kurver skilles med strektype (heltrukket `matte`, stiplet `fysikk` 10 7) og navn ved kurven. Status har både ikon og ord. Valgt tilstand har både fyll og kant.
@@ -20,7 +20,7 @@ Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikon
 ## Språk og tekst
 
 - Skriv bokmål, i du-form, med korte setninger. Ingen utropstegn og ingen emoji.
-- Knapper starter med et verb og skrives som en vanlig setning: «Kjør main.py», «Gi nytt navn», «Send svaret», «Slå av under Visning».
+- Knapper starter med et verb og skrives som en vanlig setning: «Gjør til deloppgave», «Gi nytt navn», «Send svaret», «Slå av under Visning».
 - Menyvalg som åpner en dialog, slutter med « …»: «Lagre som …», «Egenskaper …».
 - Dialogtitler er et spørsmål eller en handling: «Lagre endringene?», «Gi *f* nytt navn», «Send figur 1 til grafikk».
 - Feilmeldinger forteller hva som skjedde, med elevens ord, og hva eleven kan gjøre. Eksempel: «Python kjenner ikke navnet «raduis»» – «Mente du **radius**? Sjekk stavemåten, og at variabelen er laget før linjen som bruker den.» Den tekniske meldingen ligger bak «Vis feilmeldingen fra Python».
@@ -75,7 +75,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 - Tegn ikoner som innebygd SVG med `viewBox="0 0 24 24"`, `stroke="currentColor"`, strekbredde 2, runde ender og hjørner, med selektivt fyll for verktøyenes silhuetter. Bruk `.ik` (22px) eller `.ik-s` (18px).
 - Ikonet er alltid `aria-hidden="true"`. Knappen får navnet sitt fra `aria-label` (ikonknapper) eller synlig tekst.
-- Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør main.py (Ctrl + Enter)"`.
+- Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør (Ctrl + Enter)"`.
 - Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. Forhåndsvisningene av toppfelt, oppgaverad, verktøylinje og CAS-rad viser statiske eksempler hentet fra Mac-appen.
 - Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «Setika» i toppfeltet.
 
