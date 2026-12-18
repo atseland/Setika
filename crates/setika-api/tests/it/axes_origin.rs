@@ -20,8 +20,8 @@ fn eval(h: &mut Host, text: &str) -> Value {
 fn sent_histogram(h: &mut Host) -> usize {
     h.session.sheet_paste("A1", "[0, 3>\t6\n[3, 8>\t10\n[8, 10>\t4").unwrap();
     let args = json!({
-        "range": "A1:B3", "kind": "histogram", "title": "", "x": "", "y": "", "xUnit": "",
-        "yUnit": "", "showValues": false, "frequency": false, "valueNote": "",
+        "range": "A1:B3", "kind": "histogram", "title": "", "x": "", "y": "",
+        "showValues": false, "frequency": false, "valueNote": "",
     });
     assert!(rpc(h, "sheet_chart", args)["error"].is_null());
     let mut settings = serde_json::to_value(h.session.settings()).unwrap();
@@ -156,8 +156,8 @@ fn renaming_the_histogram_keeps_the_axes_and_undo_takes_back_both() {
 fn sent_lines(h: &mut Host) {
     h.session.sheet_paste("A1", "1\t2\t5\n2\t4\t3\n3\t3\t6").unwrap();
     let args = json!({
-        "range": "A1:C3", "kind": "line", "title": "", "x": "", "y": "", "xUnit": "",
-        "yUnit": "", "showValues": false, "frequency": false, "valueNote": "",
+        "range": "A1:C3", "kind": "line", "title": "", "x": "", "y": "",
+        "showValues": false, "frequency": false, "valueNote": "",
     });
     assert!(rpc(h, "sheet_chart", args)["error"].is_null());
     let mut settings = serde_json::to_value(h.session.settings()).unwrap();

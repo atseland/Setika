@@ -1358,10 +1358,15 @@ export interface ChartView {
   col: number;
   row: number;
   kind: string;
+  /** Området diagrammet er laget av, som `A1:B5`. */
+  range: string;
   title: string;
-  /** Aksenavnene slik de vises, med enheten i parentes. */
+  /** Aksenavnene; enheten skriver eleven i navnet (D339). */
   x: string;
   y: string;
+  /** Valgene slik de er lagret, så diagrammet kan redigeres. */
+  showValues: boolean;
+  frequency: boolean;
   labels: string[];
   series: string[];
   values: number[][];
@@ -1372,10 +1377,27 @@ export interface ChartView {
   valueNote: string;
 }
 
-/** Forslaget til aksenavn fra overskriftsraden i området; tomt uten overskrifter. */
-export interface ChartHeaders {
+/** Hvorfor en diagramtype ikke passer til de markerte dataene; teksten står i `sheet.unfit.*`. */
+export type ChartUnfit = "area" | "oneSeries" | "twoSeries" | "intervals" | "notNegative" | "numbers";
+
+/**
+ * Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at
+ * typen er grå.
+ */
+export interface ChartCard {
+  kind: string;
+  preview: ChartView | null;
+  unfit: ChartUnfit | null;
+}
+
+/**
+ * Diagramgalleriet for et område: kortene og forslaget til aksenavn fra overskriftsraden (tomt
+ * uten overskrifter).
+ */
+export interface ChartGallery {
   x: string;
   y: string;
+  cards: ChartCard[];
 }
 
 /**

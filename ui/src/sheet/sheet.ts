@@ -57,7 +57,8 @@ export const sheetApi = {
   style: (range: string, property: string, value: string) =>
     call("sheet_style", { range, property, value }),
   chart: (args: Commands["sheet_chart"]["args"]) => call("sheet_chart", args),
-  chartHeaders: (range: string) => call("sheet_chart_headers", { range }),
+  /** Diagramgalleriet for området: kortene og forslaget til aksenavn (D339). */
+  gallery: (range: string) => call("sheet_chart_gallery", { range }),
   chartFigure: (index: number, relative: boolean) =>
     call("sheet_chart_figure", { index, relative }),
   chartToGraphics: (args: Commands["sheet_chart_to_graphics"]["args"]) =>
@@ -106,6 +107,8 @@ export function rangeName(s: Selection): string {
 
 const A1: Pos = { col: 0, row: 0 };
 export const [selection, setSelection] = createSignal<Selection>({ active: A1, end: A1 });
+/** Diagrammet eleven har markert i arket; «Diagram ▾» bytter da typen på det (D339). */
+export const [chartIndex, setChartIndex] = createSignal<number>();
 /** `row` er rulleposisjonen i radhøyder, så den holder når radhøyden endres mens arket er borte. */
 export const scrollMemory = { left: 0, row: 0 };
 
@@ -148,6 +151,7 @@ export const inOrder = <T>(send: () => Promise<T>): Promise<T> => changes(send);
 onPendingEdits(settled);
 onNewDocument(() => {
   setSelection({ active: A1, end: A1 });
+  setChartIndex(undefined);
   scrollMemory.left = 0;
   scrollMemory.row = 0;
   setStatsRequest(undefined);

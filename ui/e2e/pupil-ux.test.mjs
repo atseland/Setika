@@ -43,7 +43,7 @@ describe("Elev- og lærerflyt", () => {
     await address.press("Enter");
     await t.idle();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
-    await t.press(tools.getByRole("button", { name: "Statistikk og regresjon" }));
+    await t.press(tools.getByRole("button", { name: "Statistikk", exact: true }));
     const dialog = t.page.getByRole("dialog");
     await dialog.locator("[data-formula]").waitFor();
     await t.press(dialog.getByRole("button", { name: "Kopier til grafikk" }));

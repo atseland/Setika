@@ -276,8 +276,6 @@ async function answerSet(names, casTab) {
       title: "Kvadrattall",
       x: "x",
       y: "y",
-      xUnit: "",
-      yUnit: "",
       showValues: false,
       frequency: false,
       valueNote: "",

@@ -157,8 +157,6 @@ describe("PDF-sidene", () => {
       title: "Klasser",
       x: "Alder",
       y: "Frekvenstetthet",
-      xUnit: "",
-      yUnit: "",
       showValues: false,
       frequency: false,
       valueNote: "",
@@ -174,16 +172,14 @@ describe("PDF-sidene", () => {
     assert.equal(read.formulas, 1);
   });
 
-  it("skriver tallene, enheten og hvilket tall histogrammet viser i PDF-en (B30)", async () => {
+  it("skriver tallene, aksenavnet med enhet og hvilket tall histogrammet viser i PDF-en (B30)", async () => {
     await t.rpc("sheet_paste", { cell: "A1", text: "[0, 5>\t12\n[5, 15>\t30" });
     await t.rpc("sheet_chart", {
       range: "A1:B2",
       kind: "histogram",
       title: "Klasser",
-      x: "Alder",
-      y: "Frekvenstetthet",
-      xUnit: "år",
-      yUnit: "elever per år",
+      x: "Alder (år)",
+      y: "Frekvenstetthet (elever per år)",
       showValues: true,
       frequency: true,
       valueNote: "Tall på søylene: frekvens",

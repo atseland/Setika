@@ -288,12 +288,13 @@ Agentens forslag som er brukt i implementasjonen, fortsatt åpne for endring
 ### Diagrammer og Excel (B24 og B25)
 
 Brukeren har valgt stolpe, gruppert stolpe, stablet stolpe, linje, sektor og histogram.
-Eleven velger datakolonner, diagramtype og klasser. Sortering er utelatt etter brukerens valg.
+Eleven markerer datakolonnene og velger type i galleriet under «Diagram ▾» (D339). Sortering er utelatt etter brukerens valg.
 
 Brukerens valg 2026-12-16 (V20, B30 Q46 og Q47):
 - Tittel og aksenavn er valgfrie. Histogrammets y-akse heter «Frekvenstetthet»; for det relative kan det også stå «Rel. frekvenstetthet» (brukerens valg 2026-12-17, M1 i `beslutninger.md`).
-- Eleven kan skrive en enhet til hver akse, og aksenavnene foreslås fra kolonneoverskriftene.
-  Forslaget kan endres og skriver aldri over det eleven har skrevet.
+- Enheten skrives i aksenavnet, f.eks. «Høyde (cm)» (D339 erstatter de egne enhetsfeltene).
+  Aksenavnene foreslås fra kolonneoverskriftene når diagrammet settes inn, og eleven endrer
+  tittel og aksenavn rett på diagrammet.
 - «Vis verdier» er av som standard. På: tallet på hver søyle, i hvert segment av stablede
   stolper og ved punktene, og prosent i sektor. I histogrammet velger eleven frekvens eller
   frekvenstetthet, og diagrammet sier hvilket.

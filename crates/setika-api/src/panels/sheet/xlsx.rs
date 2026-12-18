@@ -522,9 +522,9 @@ mod tests {
             zip::ZipArchive::new(Cursor::new(png)).unwrap().by_name("xl/media/image1.png").is_ok()
         );
     }
-    /// «Vis verdier», enheten og teksten som sier hva tallet er, i Excel-diagrammene.
+    /// «Vis verdier», aksenavnet og teksten som sier hva tallet er, i Excel-diagrammene.
     #[test]
-    fn values_and_units_follow_into_excel() {
+    fn values_and_axis_names_follow_into_excel() {
         let mut s = Session::new();
         s.sheet_paste("A1", "a\t1\nb\t\nc\t2").unwrap();
         s.sheet_paste("D1", "[0, 5>\t10\n[5, 15>\t10").unwrap();
@@ -532,8 +532,7 @@ mod tests {
         let chart = |range: &str, kind: &str, show_values| ChartArgs {
             range: range.into(),
             kind: kind.into(),
-            y: "Antall".into(),
-            y_unit: "stk".into(),
+            y: "Antall (stk)".into(),
             show_values,
             value_note: "Tall på søylene: frekvens".into(),
             frequency: true,

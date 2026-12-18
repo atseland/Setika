@@ -13,9 +13,12 @@ pub(super) fn view(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>) {
         row: c.anchor.row(),
         col: c.anchor.col(),
         kind: c.kind.clone(),
+        range: CellRange::new(c.first, c.last).to_string(),
         title: c.title.clone(),
-        x: axis_name(&c.x, &c.x_unit),
-        y: axis_name(&c.y, &c.y_unit),
+        x: c.x.clone(),
+        y: c.y.clone(),
+        show_values: c.show_values,
+        frequency: c.frequency,
         labels: vec![],
         series: vec![],
         values: vec![],
@@ -106,53 +109,104 @@ fn has_header(s: &Sheet, cells: &[CellRef]) -> bool {
     matches!(s.value(cells[1]), CellValue::Text(_))
 }
 
-/// «Navn (enhet)»; uten navn bare «(enhet)».
-fn axis_name(name: &str, unit: &str) -> String {
-    match (name.trim(), unit.trim()) {
-        (name, "") => name.to_owned(),
-        ("", unit) => format!("({unit})"),
-        (name, unit) => format!("{name} ({unit})"),
-    }
-}
-
 /// Grensene for tekstene i et diagram, ved innsetting og ved lesing av fil.
 pub(super) fn texts_fit(c: &SheetChart) -> bool {
     [&c.title, &c.x, &c.y, &c.value_note].iter().all(|v| v.len() <= 256)
-        && [&c.x_unit, &c.y_unit].iter().all(|v| v.len() <= 64)
+}
+
+/// Største område et diagram kan lages av.
+fn area_fits(range: CellRange) -> bool {
+    (2..=13).contains(&range.width()) && range.height() <= 501
+}
+
+/// Et diagram av `kind` over `range` uten tekster og verdier, til galleriet og regelen under.
+fn bare(kind: &str, range: CellRange) -> SheetChart {
+    SheetChart {
+        kind: kind.into(),
+        first: range.start(),
+        last: range.end(),
+        anchor: range.start(),
+        title: String::new(),
+        x: String::new(),
+        y: String::new(),
+        show_values: false,
+        frequency: false,
+        value_note: String::new(),
+    }
+}
+
+/// Om diagramtypen passer til dataene i området, og grunnen når den ikke gjør det. Samme regel
+/// for galleriet og innsettingen (D339).
+pub(super) fn fit(s: &Sheet, kind: &str, range: CellRange) -> Result<ChartView, ChartUnfit> {
+    if !area_fits(range) {
+        return Err(ChartUnfit::Area);
+    }
+    let series = range.width() - 1;
+    match kind {
+        "column" | "pie" | "histogram" if series != 1 => return Err(ChartUnfit::OneSeries),
+        "grouped" | "stacked" if series < 2 => return Err(ChartUnfit::TwoSeries),
+        _ => {}
+    }
+    let shown = view(s, &bare(kind, range)).0;
+    if !shown.values.is_empty() {
+        return Ok(shown);
+    }
+    // Søylene viser alle tall; feiler de også, mangler tallene.
+    let numbers = !view(s, &bare("line", range)).0.values.is_empty();
+    Err(match kind {
+        "histogram" if numbers => ChartUnfit::Intervals,
+        "pie" if numbers => ChartUnfit::NotNegative,
+        _ => ChartUnfit::Numbers,
+    })
 }
 
 impl Session {
-    pub(super) fn sheet_chart_headers(&self, range: &str) -> ChartHeaders {
+    /// Diagramgalleriet for området: ett kort per type, med forhåndsvisning eller grunnen til at
+    /// typen ikke passer, og forslaget til aksenavn fra overskriftsraden.
+    pub(super) fn sheet_chart_gallery(&self, range: &str) -> ChartGallery {
         let _format = self.format_scope();
-        let Ok(range) = parse_range(range).map_err(drop).and_then(|r| block(r).map_err(drop))
-        else {
-            return ChartHeaders::default();
-        };
         let s = self.construction().sheet();
+        let range = parse_range(range).map_err(drop).and_then(|r| block(r).map_err(drop));
+        let cards = SHEET_CHART_TYPES
+            .iter()
+            .map(|kind| {
+                let shown = range.map_err(|()| ChartUnfit::Area).and_then(|r| fit(s, kind, r));
+                ChartCard {
+                    kind: (*kind).into(),
+                    unfit: shown.as_ref().err().copied(),
+                    preview: shown.ok(),
+                }
+            })
+            .collect();
+        let mut gallery = ChartGallery { cards, ..ChartGallery::default() };
+        let Ok(range) = range else { return gallery };
         let first = range.cells().take(usize::from(range.width())).collect::<Vec<_>>();
-        if first.len() < 2 || !has_header(s, &first) {
-            return ChartHeaders::default();
+        if first.len() >= 2 && has_header(s, &first) {
+            gallery.x = shown_text(s, first[0]);
+            // Med flere serier har y-aksen ikke ett navn.
+            if first.len() == 2 {
+                gallery.y = shown_text(s, first[1]);
+            }
         }
-        // Med flere serier har y-aksen ikke ett navn.
-        let y = if first.len() == 2 { shown_text(s, first[1]) } else { String::new() };
-        ChartHeaders { x: shown_text(s, first[0]), y }
+        gallery
     }
 
+    /// Setter inn et diagram, eller erstatter diagram `index` (ny type, tittel, akser eller «Vis
+    /// verdier») på samme plass.
     pub(super) fn add_chart(&mut self, a: ChartArgs) -> Result<(), ErrorDto> {
         let range = block(parse_range(&a.range)?)?;
         let invalid = || ErrorDto::from(msg!("sheet.chartData"));
-        if !SHEET_CHART_TYPES.contains(&a.kind.as_str())
-            || (matches!(a.kind.as_str(), "column" | "pie" | "histogram") && range.width() != 2)
-        {
+        if !SHEET_CHART_TYPES.contains(&a.kind.as_str()) {
             return Err(invalid());
         }
         let c = self.construction();
         let mut extras = c.sheet_extras().clone();
-        if extras.charts.len() >= 50 {
-            return Err(msg!("sheetTooLarge").into());
-        }
-        let anchor = CellRef::new(range.end().col().saturating_add(1), range.start().row())
-            .unwrap_or(range.start());
+        let anchor = match a.index {
+            Some(i) => extras.charts.get(i).ok_or_else(|| msg!("sheetRange"))?.anchor,
+            None if extras.charts.len() >= 50 => return Err(msg!("sheetTooLarge").into()),
+            None => CellRef::new(range.end().col().saturating_add(1), range.start().row())
+                .unwrap_or(range.start()),
+        };
         let chart = SheetChart {
             kind: a.kind,
             first: range.start(),
@@ -161,16 +215,17 @@ impl Session {
             title: a.title,
             x: a.x,
             y: a.y,
-            x_unit: a.x_unit,
-            y_unit: a.y_unit,
             show_values: a.show_values,
             frequency: a.frequency,
             value_note: a.value_note,
         };
-        if !texts_fit(&chart) || view(c.sheet(), &chart).0.values.is_empty() {
+        if !texts_fit(&chart) || fit(c.sheet(), &chart.kind, range).is_err() {
             return Err(invalid());
         }
-        extras.charts.push(chart);
+        match a.index {
+            Some(i) => extras.charts[i] = chart,
+            None => extras.charts.push(chart),
+        }
         self.construction_mut().set_sheet_extras(extras).map_err(|e| failed(&e))
     }
 

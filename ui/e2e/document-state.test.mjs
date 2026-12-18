@@ -330,7 +330,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await openSheet();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     const statistics = () =>
-      t.press(tools.getByRole("button", { name: "Statistikk og regresjon" }));
+      t.press(tools.getByRole("button", { name: "Statistikk", exact: true }));
     // Én knapp; uten to kolonner sier dialogen hva regresjon trenger.
     assert.equal(await tools.getByRole("button", { name: /Regresjon|Statistikk/ }).count(), 1);
     await goTo("A1:A3");

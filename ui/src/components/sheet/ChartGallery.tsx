@@ -1,0 +1,152 @@
+// «Diagram ▾» og galleriet (D339): ett kort per diagramtype med forhåndsvisning av de markerte
+// dataene. Typer som ikke passer, er grå med grunnen; regelen og forhåndsvisningen kommer fra
+// motoren (`panels/sheet/charts.rs`). Er et diagram markert i arket, bytter kortet typen på det.
+import { createEffect, createSignal, For, Show } from "solid-js";
+import type { ChartCard, ChartGallery as Gallery, ChartView } from "../../generated/dto";
+import { t } from "../../i18n";
+import { ariaBool } from "../../shared/aria";
+import { createPopup } from "../../shared/popup";
+import { fail } from "../../state";
+import { chartIndex, edit, rangeName, selection, setChartIndex, sheetApi } from "../../sheet/sheet";
+import SheetChart from "./SheetChart";
+
+/** Teksten under navnet på et grått kort. */
+const UNFIT = {
+  area: "sheet.unfit.area",
+  oneSeries: "sheet.unfit.oneSeries",
+  twoSeries: "sheet.unfit.twoSeries",
+  intervals: "sheet.unfit.intervals",
+  notNegative: "sheet.unfit.notNegative",
+  numbers: "sheet.unfit.numbers",
+} as const;
+
+/** Tekstene diagrammet får når typen settes eller byttes; histogrammets y-akse er fast (D330). */
+export function chartArgs(kind: string, base: Partial<ChartView> & { range: string }) {
+  const hist = kind === "histogram";
+  const frequency = base.frequency ?? true;
+  return {
+    range: base.range,
+    kind,
+    title: base.title ?? "",
+    x: kind === "pie" ? "" : (base.x ?? ""),
+    y: hist ? t("sheet.density") : kind === "pie" ? "" : (base.y ?? ""),
+    showValues: base.showValues ?? false,
+    frequency,
+    valueNote: hist ? t(frequency ? "sheet.valuesFrequency" : "sheet.valuesDensity") : "",
+  };
+}
+
+export default function ChartGallery(props: { charts: readonly ChartView[] }) {
+  const popup = createPopup({ focus: ".sheet-gallery-card:not([aria-disabled='true'])" });
+  const [gallery, setGallery] = createSignal<Gallery>();
+  const selected = () => {
+    const i = chartIndex();
+    return i === undefined ? undefined : props.charts.at(i);
+  };
+  const range = () => selected()?.range ?? rangeName(selection());
+  createEffect(
+    () => (popup.open() ? range() : ""),
+    (area) => {
+      setGallery(undefined);
+      if (!area) return;
+      let current = true;
+      sheetApi
+        .gallery(area)
+        .then((reply) => current && setGallery(reply))
+        .catch(fail);
+      return () => {
+        current = false;
+      };
+    },
+  );
+
+  function pick(card: ChartCard) {
+    const found = gallery();
+    if (card.unfit || !found) return;
+    popup.close();
+    const chart = selected();
+    const index = chartIndex();
+    if (chart && index !== undefined) {
+      // Fra histogrammet tilbake til en annen type: y-aksen får forslaget fra overskriftene.
+      const y = chart.kind === "histogram" ? found.y : chart.y;
+      void edit(() =>
+        sheetApi.chart({ index, ...chartArgs(card.kind, { ...chart, y, range: chart.range }) }),
+      );
+      return;
+    }
+    const count = props.charts.length;
+    const args = chartArgs(card.kind, { range: range(), x: found.x, y: found.y });
+    void edit(async () => {
+      const reply = await sheetApi.chart(args);
+      // Det nye diagrammet er markert, så tittel og akser kan skrives med en gang.
+      if (!reply.error) setChartIndex(count);
+      return reply;
+    });
+  }
+
+  return (
+    <span class="sheet-popup-anker">
+      <button
+        ref={popup.setButton}
+        type="button"
+        class="tekstknapp kant sheet-chart-button"
+        aria-haspopup="true"
+        aria-expanded={ariaBool(popup.open())}
+        aria-controls={popup.open() ? popup.panelId : undefined}
+        onClick={popup.toggle}
+      >
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 19v-7M10 19V6M15 19v-5M19 19v-9M3 19.5h18" />
+        </svg>
+        {t("sheet.chart")}
+        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <Show when={popup.open()}>
+        <div
+          ref={popup.setPanel}
+          id={popup.panelId}
+          class="meny sheet-gallery"
+          role="group"
+          aria-label={t("sheet.chart")}
+        >
+          <p class="hint">{t(selected() ? "sheet.galleryChange" : "sheet.galleryInsert")}</p>
+          <div class="sheet-gallery-cards">
+            <For each={gallery()?.cards ?? []}>
+              {(card) => (
+                <button
+                  type="button"
+                  class={["sheet-gallery-card", { "er-aktiv": selected()?.kind === card.kind }]}
+                  data-kind={card.kind}
+                  aria-disabled={ariaBool(!!card.unfit)}
+                  aria-describedby={card.unfit ? `${popup.panelId}-${card.kind}` : undefined}
+                  onClick={() => pick(card)}
+                >
+                  <span class="sheet-gallery-preview" aria-hidden="true">
+                    <Show when={card.preview} fallback={<EmptyPreview />}>
+                      {(preview) => <SheetChart data={preview()} />}
+                    </Show>
+                  </span>
+                  <span class="sheet-gallery-name">
+                    {t(`sheet.${card.kind}` as "sheet.column")}
+                  </span>
+                  <Show when={card.unfit}>
+                    {(why) => (
+                      <span class="sheet-gallery-why" id={`${popup.panelId}-${card.kind}`}>
+                        {t(UNFIT[why()])}
+                      </span>
+                    )}
+                  </Show>
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+      </Show>
+    </span>
+  );
+}
+
+/** Plassen til forhåndsvisningen på et grått kort, så kortene er like høye. */
+const EmptyPreview = () => <svg class="sheet-chart-svg" viewBox="0 0 640 356" />;

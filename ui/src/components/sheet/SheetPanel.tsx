@@ -10,7 +10,7 @@ import type { EngineError } from "../../backend/api";
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../../state/documentScope";
 import { flowApi } from "../../state/flow";
-import { errorText, t, type Key } from "../../i18n";
+import { errorText, t } from "../../i18n";
 import {
   cellName,
   edit,
@@ -34,6 +34,7 @@ import "../../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "../common/ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
 import SheetTools from "./SheetTools";
+import ChartGallery from "./ChartGallery";
 import SheetGrid from "./SheetGrid";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { sheetClipboard } from "./sheetClipboard";
@@ -45,8 +46,6 @@ import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 
 const ICON = {
-  import: "M12 4v11M7 10l5 5 5-5M5 20h14",
-  export: "M12 15V4M7 9l5-5 5 5M5 20h14",
   stats: "M4 20V10M10 20V4M16 20v-7M21 20H3",
 };
 const Glyph = (props: { d: string }) => (
@@ -72,7 +71,6 @@ export default function SheetPanel() {
   const [fileMenu, setFileMenu] = createSignal<{
     x: number;
     y: number;
-    label: Key;
     items: MenuItem[];
     opener: HTMLElement;
   }>();
@@ -160,9 +158,9 @@ export default function SheetPanel() {
     { label: t("sheet.export"), run: () => void fileCommand("export") },
     { label: t("sheet.exportExcel"), run: () => void fileCommand("xlsx") },
   ];
-  function openFileMenu(opener: HTMLElement, label: Key, items: MenuItem[]) {
+  function openFileMenu(opener: HTMLElement, items: MenuItem[]) {
     const box = opener.getBoundingClientRect();
-    setFileMenu({ x: box.left, y: box.bottom + 4, label, items, opener });
+    setFileMenu({ x: box.left, y: box.bottom + 4, items, opener });
   }
 
   function toggleBold() {
@@ -256,55 +254,43 @@ export default function SheetPanel() {
   return (
     <div class="panel-body sheet">
       <div class="verktoyrad sheet-tools" role="toolbar" aria-label={t("sheet.toolbar")}>
-        <span class="sheet-file">
-          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("import")}>
-            <Glyph d={ICON.import} />
-            {t("sheet.import")}
+        <div class="sheet-group">
+          <button
+            type="button"
+            class="tekstknapp sheet-file"
+            aria-haspopup="menu"
+            aria-expanded={ariaBool(fileMenu() !== undefined)}
+            onClick={(e) => openFileMenu(e.currentTarget, [importItem(), ...exportItems()])}
+          >
+            {t("sheet.file")}
+            <Chevron />
           </button>
+        </div>
+        <SheetTools active={view.cellAt(selection().active)} bold={toggleBold} />
+        <div class="sheet-group">
+          <button
+            type="button"
+            class="ikonknapp sheet-tool"
+            aria-label={t("sheet.showFormulas")}
+            title={t("sheet.showFormulas")}
+            aria-pressed={ariaBool(formulas())}
+            onClick={() => setFormulas(!formulas())}
+          >
+            <i class="sheet-glyph sheet-fx">{t("sheet.fxGlyph")}</i>
+          </button>
+        </div>
+        <div class="sheet-group">
+          <ChartGallery charts={view.view().charts} />
           <button
             type="button"
             class="tekstknapp kant"
-            aria-haspopup="menu"
-            aria-expanded={ariaBool(fileMenu()?.label === "sheet.exportData")}
-            onClick={(e) => openFileMenu(e.currentTarget, "sheet.exportData", exportItems())}
+            aria-pressed={ariaBool(statsRequest() !== undefined)}
+            onClick={() => void statistics()}
           >
-            <Glyph d={ICON.export} />
-            {t("sheet.exportData")}
-            <Chevron />
+            <Glyph d={ICON.stats} />
+            {t("sheet.statistics")}
           </button>
-        </span>
-        {/* På lav flate (sheet.css) står import og eksport bak én menyknapp, så verktøylinja blir
-            én rad. */}
-        <button
-          type="button"
-          class="tekstknapp kant sheet-file-menu"
-          aria-haspopup="menu"
-          aria-expanded={ariaBool(fileMenu()?.label === "sheet.file")}
-          onClick={(e) =>
-            openFileMenu(e.currentTarget, "sheet.file", [importItem(), ...exportItems()])
-          }
-        >
-          {t("sheet.file")}
-          <Chevron />
-        </button>
-        <button
-          type="button"
-          class="tekstknapp kant"
-          aria-pressed={ariaBool(formulas())}
-          onClick={() => setFormulas(!formulas())}
-        >
-          {t("sheet.showFormulas")}
-        </button>
-        <SheetTools active={view.cellAt(selection().active)} bold={toggleBold} />
-        <button
-          type="button"
-          class="tekstknapp kant"
-          aria-pressed={ariaBool(statsRequest() !== undefined)}
-          onClick={() => void statistics()}
-        >
-          <Glyph d={ICON.stats} />
-          {t("sheet.analysisOpen")}
-        </button>
+        </div>
       </div>
       <div class="sheet-bar">
         <input
@@ -380,7 +366,7 @@ export default function SheetPanel() {
           <ContextMenu
             x={at().x}
             y={at().y}
-            label={t(at().label)}
+            label={t("sheet.file")}
             items={at().items}
             returnFocus={at().opener}
             onClose={() => setFileMenu(undefined)}
