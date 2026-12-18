@@ -47,11 +47,11 @@ export default function CasComposer(props: { ctx: CasCtx }) {
               label={t("cas.subtaskList")}
               used={used()}
               preferred={nextLetter(used())}
-              // Knappen får fokus tilbake når den hadde det; ellers raden, og etter et valg først
-              // når merket står i loggen (`newSubtask`).
-              restoreFocus={(picked) => {
+              // Knappen får fokus tilbake når den hadde det; ellers raden med en gang, så tastene
+              // etter valget havner i feltet, og igjen når merket står i loggen (`newSubtask`).
+              restoreFocus={() => {
                 if (fromChip) chip?.focus();
-                else if (!picked) ctx.focusRow(ctx.current());
+                else ctx.focusRow(ctx.current(), true);
               }}
               onPick={(letter) => ctx.newSubtask(letter, !fromChip)}
               onClose={() => ctx.setSubtaskList(undefined)}
@@ -97,7 +97,10 @@ export default function CasComposer(props: { ctx: CasCtx }) {
                   )
                 }
               >
-                {t("cas.startSubtask")} <span aria-hidden="true">▾</span>{" "}
+                {t("cas.startSubtask")}
+                <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
                 <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
               </button>
             }

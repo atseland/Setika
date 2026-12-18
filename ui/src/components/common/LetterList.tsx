@@ -44,8 +44,8 @@ export interface LetterListProps {
   /** Hvor fokus går når lista lukkes; ellers dit fokus var da den ble åpnet. */
   returnFocus?: HTMLElement;
   /**
-   * Flaten gir fokus tilbake selv (i stedet for `returnFocus`): kalles etter at lista er fjernet,
-   * med `true` når en bokstav ble valgt. CAS venter til merket står i loggen.
+   * Flaten gir fokus tilbake selv (i stedet for `returnFocus`): kalles med en gang lista lukkes,
+   * med `true` når en bokstav ble valgt. Fokus må settes straks, ellers går taster etter valget tapt.
    */
   restoreFocus?: (picked: boolean) => void;
 }
@@ -70,10 +70,10 @@ export default function LetterList(props: LetterListProps) {
     // tar fokuset etter en kort pause (60 ms) og gir opp hvis det aktive elementet byttes imens.
     if (menu.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     props.onClose();
-    const restore = props.restoreFocus;
+    // Flaten gir fokus med en gang, så taster rett etter valget ikke går tapt.
+    if (props.restoreFocus) return props.restoreFocus(picked);
     setTimeout(() => {
-      if (restore) restore(picked);
-      else if (before instanceof HTMLElement && before.isConnected) before.focus();
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
     });
   };
 

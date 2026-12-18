@@ -25,7 +25,7 @@ import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/docum
 import { afterSpaceMove, tabChoice } from "../../state/layout";
 import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transport";
 import { conversionsDone, converts } from "../math/MathField";
-import { isMathField, withPlaceholders } from "../../cas/field";
+import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert } from "../../cas/keyboard";
 import { casRows, change, documentState, fail, taskList } from "../../state";
@@ -202,7 +202,8 @@ export interface CasCtx {
   enterMode: (row: number) => CasMode;
   modeLabel: (mode: CasMode) => string;
 
-  focusRow: (row: number) => void;
+  /** `now`: tastemottakeren i mattefeltet får fokus med en gang, uten MathLives pause (bokstavlista). */
+  focusRow: (row: number, now?: boolean) => void;
   /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til. */
   step: (from: number, to: number) => void;
   setDraft: (row: number, value: string | undefined) => void;
@@ -309,13 +310,16 @@ export function createCasController(): CasCtx {
     return draft !== undefined && draft !== (savedInput(row) ?? "");
   };
 
-  function focusRow(row: number) {
+  function focusRow(row: number, now = false) {
     const at = Math.max(1, Math.min(row, count() + 1));
     setActive(at);
     // Raden som hadde fokus, slutter å være et mattefelt nå, ikke etter at det nye feltet har fått
     // fokus: MathLive gir fokuset etter en kort pause, og gir opp om det aktive elementet er byttet.
     flush();
-    list?.parentElement?.querySelector<HTMLElement>(`[data-cas-row="${at}"]`)?.focus();
+    const field = list?.parentElement?.querySelector<HTMLElement>(`[data-cas-row="${at}"]`);
+    field?.focus();
+    // Tastene som kommer i pausen, går ellers tapt (Enter rett etter valget i bokstavlista).
+    if (now && field) ariaField(field)?.focus();
   }
 
   function setDraft(row: number, value: string | undefined) {

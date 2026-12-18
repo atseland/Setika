@@ -45,22 +45,11 @@ describe("Deloppgavemerker i CAS", () => {
     await list().waitFor({ state: "detached" });
   };
   const composer = () => t.field();
-  /** Mattefeltet tar fokuset tilbake etter en kort pause (MathLive). */
   const inComposer = () =>
-    t.until(async () => {
-      const [id, info] = await t.page.evaluate(() => {
-        let el = document.activeElement;
-        const chain = [];
-        while (el) {
-          chain.push(el.tagName + "#" + el.id + "." + el.className);
-          el = el.shadowRoot?.activeElement;
-        }
-        return [document.activeElement?.id, chain.join(" > ")];
-      });
-      globalThis.__info = info;
-      return id === "cas-ny";
-    }, "markøren i feltet nederst");
-
+    t.until(
+      () => t.page.evaluate(() => document.activeElement?.id === "cas-ny"),
+      "markøren i feltet nederst",
+    );
   it("et merke er en overskrift uten svar, og samme bokstav to ganger gir en melding", async () => {
     await t.casTypeAll("a)", "1 + 1", "A)");
     const rows = await t.casRows();
@@ -97,11 +86,8 @@ describe("Deloppgavemerker i CAS", () => {
     await composer().fill("x + 2");
     await composer().press("Alt+KeyD");
     await marked("a");
-    // Enter i feltet sendes før motoren har svart på valget.
+    // Enter i feltet sendes rett etter valget, før motoren har svart; ingen taster går tapt.
     await t.page.keyboard.press("Enter");
-    await inComposer().catch(() => {
-      throw new Error("fokus: " + globalThis.__info);
-    });
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
   });

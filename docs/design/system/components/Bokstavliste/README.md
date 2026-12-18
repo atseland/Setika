@@ -38,7 +38,7 @@ import { nextLetter } from "../common/letters";
 | `onPick` | ja | Kalles med bokstaven (`"d"`) etter at lista er lukket. |
 | `onClose` | ja | Lista er lukket (valg, Esc, Tab, klikk utenfor eller nytt klikk på knappen). Flaten fjerner den. |
 | `returnFocus` | nei | Hvor fokus går ved lukking. Uten den: dit fokus var da lista ble åpnet. |
-| `restoreFocus` | nei | Flaten gir fokus tilbake selv, i stedet for `returnFocus`: kalles etter at lista er fjernet, med `true` når en bokstav ble valgt. CAS bruker den fordi mattefeltet (MathLive) tar fokuset etter 60 ms og gir opp hvis loggen tegnes på nytt imens; ved valg får raden fokus når merket står i loggen. |
+| `restoreFocus` | nei | Flaten gir fokus tilbake selv, i stedet for `returnFocus`: kalles med en gang lista lukkes, med `true` når en bokstav ble valgt. CAS bruker den fordi mattefeltet (MathLive) ellers tar fokuset først etter 60 ms, og taster i pausen går tapt: CAS gir tastemottakeren i feltet fokus straks, og raden fokus igjen når merket står i loggen. |
 
 `nextLetter(used)` i `letters.ts` gir standardbokstaven etter D347: bokstaven etter den høyeste som er i bruk, `a` når ingen er brukt, og ingenting etter h. `LETTERS` er a–h.
 
