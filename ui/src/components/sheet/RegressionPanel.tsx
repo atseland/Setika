@@ -469,10 +469,11 @@ export default function RegressionPanel() {
     flush();
   };
 
-  /** Grunnen til at modellen ikke kan brukes. Egen modell kan alltid velges, så eleven kan rette. */
+  /** Grunnen til at modellen ikke kan brukes. En feil eleven kan rette i steg 3 (graden, den egne
+   * formelen) gjør ikke modellen grå, så valget kan nås (`adjustable`). */
   const reason = (kind: RegressionModel) => {
-    const error = latest(kind)?.error;
-    return error && kind !== "custom" ? errorText(error) : undefined;
+    const fit = latest(kind);
+    return fit?.error && !fit.adjustable ? errorText(fit.error) : undefined;
   };
   /** R² slik den vises; tomt mens svaret for dataene og valgene slik de er nå, ventes. */
   const r2 = (kind: RegressionModel) => {

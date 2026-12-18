@@ -56,7 +56,14 @@ function Tool(props: {
   );
 }
 
-export default function SheetTools(props: { active?: CellDto; bold: () => void }) {
+/** Gruppene i rekkefølgen de står i linja; panelet legger dem som ikke får plass, i «⋯» (D339). */
+export type ToolGroup = "text" | "number" | "cell";
+
+export default function SheetTools(props: {
+  active?: CellDto;
+  bold: () => void;
+  group: ToolGroup;
+}) {
   const range = () => rangeName(selection());
   const style = (key: string, v: string) => void edit(() => sheetApi.style(range(), key, v));
   const flag = (key: "percent" | "thousands" | "border") =>
@@ -77,113 +84,127 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
   };
   return (
     <>
-      <div class="sheet-group" role="group" aria-label={t("sheet.groupText")}>
-        <Tool label={t("sheet.bold")} pressed={!!props.active?.bold} onClick={props.bold}>
-          <b aria-hidden="true" class="sheet-glyph" data-glyph={t("sheet.boldLetter")} />
-        </Tool>
-        <For each={["left", "center", "right"] as const}>
-          {(a) => (
-            <Tool label={t(`sheet.${a}`)} pressed={align() === a} onClick={() => setAlign(a)}>
-              <Glyph>
-                <path d={ALIGN[a]} />
-              </Glyph>
-            </Tool>
-          )}
-        </For>
-      </div>
-      <div class="sheet-group" role="group" aria-label={t("sheet.groupNumber")}>
-        <Tool
-          label={t("sheet.percent")}
-          pressed={!!props.active?.percent}
-          onClick={() => flag("percent")}
-        >
-          <span aria-hidden="true" class="sheet-glyph" data-glyph="%" />
-        </Tool>
-        <Tool label={t("sheet.fewerDecimals")} disabled={shown() === 0} onClick={() => step(-1)}>
-          <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".0←" />
-        </Tool>
-        <Tool
-          label={t("sheet.moreDecimals")}
-          disabled={shown() >= MAX_DECIMALS}
-          onClick={() => step(1)}
-        >
-          <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".00→" />
-        </Tool>
-        <Tool
-          label={t("sheet.thousands")}
-          pressed={!!props.active?.thousands}
-          onClick={() => flag("thousands")}
-        >
-          <span aria-hidden="true" class="sheet-glyph mono" data-glyph="1 000" />
-        </Tool>
-      </div>
-      <div class="sheet-group" role="group" aria-label={t("sheet.groupCell")}>
-        <Tool
-          label={t("sheet.border")}
-          pressed={!!props.active?.border}
-          onClick={() => flag("border")}
-        >
-          <Glyph>
-            <rect x="4" y="4" width="16" height="16" />
-            <path d="M12 4v16M4 12h16" stroke-dasharray="2 2" />
-          </Glyph>
-        </Tool>
-        <span class="sheet-popup-anker">
-          <button
-            ref={fill.setButton}
-            type="button"
-            class="ikonknapp sheet-tool sheet-fill-button"
-            aria-label={t("sheet.background")}
-            title={t("sheet.background")}
-            aria-haspopup="true"
-            aria-expanded={ariaBool(fill.open())}
-            aria-controls={fill.open() ? fill.panelId : undefined}
-            onClick={fill.toggle}
+      <Show when={props.group === "text"}>
+        <div class="sheet-group" role="group" aria-label={t("sheet.groupText")}>
+          <Tool label={t("sheet.bold")} pressed={!!props.active?.bold} onClick={props.bold}>
+            <b aria-hidden="true" class="sheet-glyph" data-glyph={t("sheet.boldLetter")} />
+          </Tool>
+          <For each={["left", "center", "right"] as const}>
+            {(a) => (
+              <Tool label={t(`sheet.${a}`)} pressed={align() === a} onClick={() => setAlign(a)}>
+                <Glyph>
+                  <path d={ALIGN[a]} />
+                </Glyph>
+              </Tool>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={props.group === "number"}>
+        <div class="sheet-group" role="group" aria-label={t("sheet.groupNumber")}>
+          <Tool
+            label={t("sheet.percent")}
+            pressed={!!props.active?.percent}
+            onClick={() => flag("percent")}
+          >
+            <span aria-hidden="true" class="sheet-glyph" data-glyph="%" />
+          </Tool>
+          <Tool label={t("sheet.fewerDecimals")} disabled={shown() === 0} onClick={() => step(-1)}>
+            <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".0←" />
+          </Tool>
+          <Tool
+            label={t("sheet.moreDecimals")}
+            disabled={shown() >= MAX_DECIMALS}
+            onClick={() => step(1)}
+          >
+            <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".00→" />
+          </Tool>
+          <Tool
+            label={t("sheet.thousands")}
+            pressed={!!props.active?.thousands}
+            onClick={() => flag("thousands")}
+          >
+            <span aria-hidden="true" class="sheet-glyph mono" data-glyph="1 000" />
+          </Tool>
+          {/* Som «Generelt» i Excel: tilbake til desimalene motoren velger selv. */}
+          <Tool
+            label={t("sheet.autoDecimals")}
+            disabled={props.active?.decimals == null}
+            onClick={() => style("decimals", "")}
+          >
+            <span aria-hidden="true" class="sheet-glyph mono" data-glyph={t("sheet.autoGlyph")} />
+          </Tool>
+        </div>
+      </Show>
+      <Show when={props.group === "cell"}>
+        <div class="sheet-group" role="group" aria-label={t("sheet.groupCell")}>
+          <Tool
+            label={t("sheet.border")}
+            pressed={!!props.active?.border}
+            onClick={() => flag("border")}
           >
             <Glyph>
-              <path d="M5 13l7-8 7 8-7 6z" />
+              <rect x="4" y="4" width="16" height="16" />
+              <path d="M12 4v16M4 12h16" stroke-dasharray="2 2" />
             </Glyph>
-            <i
-              class="sheet-fill-swatch"
-              style={{
-                background:
-                  props.active?.background == null ? "transparent" : hex(props.active.background),
-              }}
-            />
-            <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-          <Show when={fill.open()}>
-            <div
-              ref={fill.setPanel}
-              id={fill.panelId}
-              class="meny sheet-fill-menu"
-              role="group"
+          </Tool>
+          <span class="sheet-popup-anker">
+            <button
+              ref={fill.setButton}
+              type="button"
+              class="ikonknapp sheet-tool sheet-fill-button"
               aria-label={t("sheet.background")}
-              onKeyDown={arrowNav}
+              title={t("sheet.background")}
+              aria-haspopup="true"
+              aria-expanded={ariaBool(fill.open())}
+              aria-controls={fill.open() ? fill.panelId : undefined}
+              onClick={fill.toggle}
             >
-              <div class="sheet-fill-colors">
-                <For each={FILLS}>
-                  {(f) => (
-                    <button
-                      type="button"
-                      class="sheet-fill-color"
-                      style={{ background: hex(f.rgb) }}
-                      aria-label={t(f.key)}
-                      title={t(f.key)}
-                      onClick={() => pickFill(f.rgb)}
-                    />
-                  )}
-                </For>
+              <Glyph>
+                <path d="M5 13l7-8 7 8-7 6z" />
+              </Glyph>
+              <i
+                class="sheet-fill-swatch"
+                style={{
+                  background:
+                    props.active?.background == null ? "transparent" : hex(props.active.background),
+                }}
+              />
+              <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+            <Show when={fill.open()}>
+              <div
+                ref={fill.setPanel}
+                id={fill.panelId}
+                class="meny sheet-fill-menu"
+                role="group"
+                aria-label={t("sheet.background")}
+                onKeyDown={arrowNav}
+              >
+                <div class="sheet-fill-colors">
+                  <For each={FILLS}>
+                    {(f) => (
+                      <button
+                        type="button"
+                        class="sheet-fill-color"
+                        style={{ background: hex(f.rgb) }}
+                        aria-label={t(f.key)}
+                        title={t(f.key)}
+                        onClick={() => pickFill(f.rgb)}
+                      />
+                    )}
+                  </For>
+                </div>
+                <button type="button" class="menyvalg" onClick={() => pickFill()}>
+                  {t("sheet.resetFill")}
+                </button>
               </div>
-              <button type="button" class="menyvalg" onClick={() => pickFill()}>
-                {t("sheet.resetFill")}
-              </button>
-            </div>
-          </Show>
-        </span>
-      </div>
+            </Show>
+          </span>
+        </div>
+      </Show>
     </>
   );
 }

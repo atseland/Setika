@@ -14,6 +14,10 @@ import SheetChart from "./SheetChart";
 type Text = "title" | "x" | "y";
 
 /** Hvor feltet står på tegningen, i prosent av `viewBox` 640 × 356 (som tekstene i `SheetChart`). */
+/** Diagrammet står 480 px bredt i arket (640 enheter): tekstene gjøres større, så aksetallene og
+ * kategoriene leses som ca. 13 px, ikke skalert ned med tegningen (som `CHART_TEXT` i besvarelsen). */
+const SHEET_TEXT = 1.25;
+
 const PLACE: Record<Text, { left: string; top: string; key: Key; empty: Key }> = {
   title: { left: "50%", top: "1%", key: "sheet.chartTitle", empty: "sheet.chartTitleEmpty" },
   y: { left: "11%", top: "9.5%", key: "sheet.axisY", empty: "sheet.axisY" },
@@ -21,7 +25,13 @@ const PLACE: Record<Text, { left: string; top: string; key: Key; empty: Key }> =
 };
 
 /** Ett tekstfelt på diagrammet. Teksten lagres når feltet forlates eller ved Enter (ett angresteg). */
-function ChartText(props: { which: Text; chart: ChartView; onSave: (text: string) => void }) {
+function ChartText(props: {
+  which: Text;
+  chart: ChartView;
+  onSave: (text: string) => void;
+  /** Teksten står fast: histogrammets y-akse er alltid frekvenstetthet (D330). */
+  fixed?: boolean;
+}) {
   // Det eleven skriver, til det er lagret; nye svar fra motoren overskriver det ikke.
   const [draft, setDraft] = createSignal<string>();
   const place = () => PLACE[props.which];
@@ -38,6 +48,7 @@ function ChartText(props: { which: Text; chart: ChartView; onSave: (text: string
       style={{ left: place().left, top: place().top }}
       aria-label={t(place().key)}
       placeholder={t(place().empty)}
+      readonly={props.fixed}
       value={draft() ?? props.chart[props.which]}
       size={Math.max(4, (draft() ?? props.chart[props.which]).length + 1)}
       spellcheck="false"
@@ -208,10 +219,15 @@ export default function ChartFrame(props: {
         void edit(() => sheetApi.style(cell, "moveChart", String(index)));
       }}
     >
-      <SheetChart data={{ ...props.chart, title: "", x: "", y: "" }} />
+      <SheetChart data={{ ...props.chart, title: "", x: "", y: "" }} textScale={SHEET_TEXT} />
       <ChartText which="title" chart={props.chart} onSave={(title) => save({ title })} />
       <Show when={axes()}>
-        <ChartText which="y" chart={props.chart} onSave={(y) => save({ y })} />
+        <ChartText
+          which="y"
+          chart={props.chart}
+          fixed={props.chart.kind === "histogram"}
+          onSave={(y) => save({ y })}
+        />
         <ChartText which="x" chart={props.chart} onSave={(x) => save({ x })} />
       </Show>
       <button

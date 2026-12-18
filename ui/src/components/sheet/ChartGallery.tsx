@@ -1,7 +1,7 @@
 // «Diagram ▾» og galleriet (D339): ett kort per diagramtype med forhåndsvisning av de markerte
 // dataene. Typer som ikke passer, er grå med grunnen; regelen og forhåndsvisningen kommer fra
 // motoren (`panels/sheet/charts.rs`). Er et diagram markert i arket, bytter kortet typen på det.
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createEffect, createSignal, flush, For, Show } from "solid-js";
 import type { ChartCard, ChartGallery as Gallery, ChartView } from "../../generated/dto";
 import { t } from "../../i18n";
 import { ariaBool } from "../../shared/aria";
@@ -17,6 +17,7 @@ const UNFIT = {
   twoSeries: "sheet.unfit.twoSeries",
   intervals: "sheet.unfit.intervals",
   notNegative: "sheet.unfit.notNegative",
+  zero: "sheet.unfit.zero",
   numbers: "sheet.unfit.numbers",
 } as const;
 
@@ -40,8 +41,19 @@ export function valuesChange(chart: ChartView, showValues: boolean, frequency = 
 }
 
 export default function ChartGallery(props: { charts: readonly ChartView[] }) {
-  const popup = createPopup({ focus: ".sheet-gallery-card:not([aria-disabled='true'])" });
+  const USABLE = ".sheet-gallery-card:not([aria-disabled='true'])";
+  const popup = createPopup({ focus: USABLE });
   const [gallery, setGallery] = createSignal<Gallery>();
+  let opener: HTMLButtonElement | undefined;
+  let panel: HTMLDivElement | undefined;
+  // Kortene kommer etter svaret fra motoren, etter at `createPopup` har prøvd å flytte fokus. Står
+  // fokus fortsatt på knappen (åpnet med tastaturet), går det til første kort som kan brukes.
+  const arrived = (reply: Gallery) => {
+    setGallery(reply);
+    flush();
+    if (popup.open() && opener && document.activeElement === opener)
+      panel?.querySelector<HTMLElement>(USABLE)?.focus();
+  };
   const selected = () => {
     const i = chartIndex();
     return i === undefined ? undefined : props.charts.at(i);
@@ -55,7 +67,7 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
       let current = true;
       sheetApi
         .gallery(area)
-        .then((reply) => current && setGallery(reply))
+        .then((reply) => current && arrived(reply))
         .catch(fail);
       return () => {
         current = false;
@@ -95,9 +107,14 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
   return (
     <span class="sheet-popup-anker sheet-gallery-anker">
       <button
-        ref={popup.setButton}
+        ref={(el) => {
+          opener = el;
+          popup.setButton(el);
+        }}
         type="button"
-        class="tekstknapp kant sheet-chart-button"
+        class="ikonknapp sheet-tool sheet-chart-button"
+        aria-label={t("sheet.chart")}
+        title={t("sheet.chart")}
         aria-haspopup="true"
         aria-expanded={ariaBool(popup.open())}
         aria-controls={popup.open() ? popup.panelId : undefined}
@@ -106,14 +123,16 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
         <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 19v-7M10 19V6M15 19v-5M19 19v-9M3 19.5h18" />
         </svg>
-        {t("sheet.chart")}
         <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
       <Show when={popup.open()}>
         <div
-          ref={popup.setPanel}
+          ref={(el) => {
+            panel = el;
+            popup.setPanel(el);
+          }}
           id={popup.panelId}
           class="meny sheet-gallery"
           role="group"

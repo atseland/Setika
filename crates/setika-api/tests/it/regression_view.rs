@@ -432,3 +432,24 @@ fn negative_r_squared_is_none() {
     assert!(get(ModelKind::Linear).r_squared.is_some_and(|r| (r - 1.).abs() < 1e-9));
     assert!(models.iter().all(|m| m.r_squared.is_none_or(|r| r >= 0.)), "{models:?}");
 }
+
+/// En for høy grad er et valg eleven kan rette: polynomet kan velges, så gradvelgeren nås (D338).
+/// Med for få punkter til laveste grad er det dataene som ikke passer.
+#[test]
+fn a_degree_that_is_too_high_can_be_adjusted() {
+    let mut s = Session::new();
+    let four = rows(&[("1", "2"), ("2", "5"), ("3", "4"), ("4", "8")]);
+    let id = s.regression_data_set(None, &four).unwrap().unwrap();
+    let high = ModelOptions { degree: 7, ..options() };
+    let models = s.regression_models(id, &high).unwrap();
+    let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
+    let polynomial = get(ModelKind::Polynomial);
+    assert!(!polynomial.fitted && polynomial.error.is_some(), "{polynomial:?}");
+    assert!(polynomial.adjustable, "{polynomial:?}");
+    assert!(!get(ModelKind::Linear).adjustable);
+    let two = rows(&[("1", "2"), ("2", "5")]);
+    let id = s.regression_data_set(None, &two).unwrap().unwrap();
+    let models = s.regression_models(id, &high).unwrap();
+    let polynomial = models.iter().find(|m| m.kind == ModelKind::Polynomial).unwrap();
+    assert!(polynomial.error.is_some() && !polynomial.adjustable, "{polynomial:?}");
+}

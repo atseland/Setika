@@ -1583,6 +1583,11 @@ export interface ModelFit {
    * modellen ikke er skrevet ennå.
    */
   error: EngineError | null;
+  /**
+   * Feilen kommer av et valg eleven kan rette i steg 3 (graden til polynomet, den egne
+   * formelen), så modellen kan velges likevel (D338).
+   */
+  adjustable: boolean;
 }
 
 export interface RegressionDataReply {

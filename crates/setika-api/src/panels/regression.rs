@@ -86,6 +86,9 @@ pub struct ModelFit {
     /// Hvorfor modellen ikke passer dataene. `None` sammen med `fitted: false` betyr at den egne
     /// modellen ikke er skrevet ennå.
     pub error: Option<ErrorDto>,
+    /// Feilen kommer av et valg eleven kan rette i steg 3 (graden til polynomet, den egne
+    /// formelen), så modellen kan velges likevel (D338).
+    pub adjustable: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -356,7 +359,16 @@ impl Session {
                 let Some(command) = command(kind, &data, options, self.language) else {
                     let command = String::new();
                     let (r_squared, expression, error) = (None, None, None);
-                    return ModelFit { kind, command, fitted: false, r_squared, expression, error };
+                    let adjustable = kind == ModelKind::Custom;
+                    return ModelFit {
+                        kind,
+                        command,
+                        fitted: false,
+                        r_squared,
+                        expression,
+                        error,
+                        adjustable,
+                    };
                 };
                 let name = free_name(&c, "regresjon");
                 let fitted = Self::trial(&mut c, &name, &command).and_then(|f| {
@@ -372,17 +384,43 @@ impl Session {
                     }
                 });
                 match fitted {
-                    Ok((r_squared, expression)) => {
-                        ModelFit { kind, command, fitted: true, r_squared, expression, error: None }
-                    }
-                    Err(e) => ModelFit {
+                    Ok((r_squared, expression)) => ModelFit {
                         kind,
                         command,
-                        fitted: false,
-                        r_squared: None,
-                        expression: None,
-                        error: Some(e),
+                        fitted: true,
+                        r_squared,
+                        expression,
+                        error: None,
+                        adjustable: false,
                     },
+                    Err(e) => {
+                        let adjustable = match kind {
+                            ModelKind::Custom => true,
+                            // Passer laveste grad, er det graden eleven må rette.
+                            ModelKind::Polynomial => {
+                                let lowest =
+                                    ModelOptions { degree: *DEGREES.start(), ..options.clone() };
+                                self::command(kind, &data, &lowest, self.language).is_some_and(
+                                    |cmd| {
+                                        let name = free_name(&c, "regresjon");
+                                        Self::trial(&mut c, &name, &cmd).is_ok_and(|f| {
+                                            c.get(f).is_some_and(|o| o.value.is_defined())
+                                        })
+                                    },
+                                )
+                            }
+                            _ => false,
+                        };
+                        ModelFit {
+                            kind,
+                            command,
+                            fitted: false,
+                            r_squared: None,
+                            expression: None,
+                            error: Some(e),
+                            adjustable,
+                        }
+                    }
                 }
             })
             .collect();

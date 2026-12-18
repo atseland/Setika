@@ -338,20 +338,21 @@ dialog:has(.stats) .dialog-subtitle {
 }
 
 /* Verktøylinja i Excel-stil (D339): én rad med grupper skilt av en strek. */
+/* Én rad som aldri brytes (D339): gruppene som ikke får plass, legges i «⋯» (`fitTools`). */
 .sheet-tools {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 4px 0;
+  gap: 0;
 }
 
 .sheet-group {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 2px;
-  padding-inline: 6px;
+  gap: 0;
+  padding-inline: 4px;
   border-right: 1px solid var(--linje);
 }
 
@@ -367,7 +368,30 @@ dialog:has(.stats) .dialog-subtitle {
   width: auto;
   min-width: var(--mal-min, 36px);
   height: var(--mal-min, 36px);
-  padding-inline: 6px;
+  padding-inline: 4px;
+}
+
+.sheet-group.sheet-more {
+  border-right: 0;
+}
+
+.sheet-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: max-content;
+  max-width: 320px;
+  padding: 4px;
+}
+
+.sheet-more-menu .sheet-gallery {
+  left: auto;
+  right: 0;
+  width: min(460px, 90vw);
 }
 
 /* Tegnet står i data-glyph og tegnes med CSS, så knappens navn bare er aria-label
@@ -585,6 +609,11 @@ dialog:has(.stats) .dialog-subtitle {
   border-color: var(--kontur);
 }
 
+.sheet-chart .sheet-chart-text[readonly] {
+  border-color: transparent;
+  cursor: default;
+}
+
 .sheet-chart-text:focus {
   border-style: solid;
   border-color: var(--matte);
@@ -611,7 +640,6 @@ dialog:has(.stats) .dialog-subtitle {
    rader av rutenettet står synlige (verktøylinja, navneboksen og formellinjen). */
 @media (max-height: 680px) {
   .sheet-tools {
-    gap: 6px;
     padding: 6px 12px;
   }
 
