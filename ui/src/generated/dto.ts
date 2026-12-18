@@ -778,41 +778,10 @@ export interface AnswerRow {
   row: CasRow;
 }
 
-/** En deloppgave i besvarelsen. */
-export interface AnswerSection {
-  /** `None` for radene før første merke; de står først, uten overskrift og uten svarfelt. */
-  letter: string | null;
-  /** 2D-radene først, så 3D-radene. */
-  rows: AnswerRow[];
-  /** Elevens tekstsvar; tomt når det ikke er skrevet. `None` for radene uten bokstav. */
-  answer: string | null;
-  /** Deloppgaven har bokstav og mangler tekstsvar (K9). */
-  missing: boolean;
-  /** Radene som er med, lager noe som kan tegnes i 2D, så deloppgaven har en figur. */
-  figure: boolean;
-  spaceFigure: boolean;
-}
-
 /** Et svar til en bokstav som ikke har noe merke lenger: «Svar uten deloppgave (b)» (P4). */
 export interface OrphanAnswer {
   letter: string;
   text: string;
-}
-
-/** Besvarelsen til den valgte oppgaven. */
-export interface AnswerView {
-  attachSheet: boolean;
-  attachPython: boolean;
-  /**
-   * Programmene som følger med i besvarelsen, slik PDF-en viser dem: kode, utskrift kuttet for
-   * visning og om koden er endret etter siste kjøring. Tom når Python ikke er lagt ved.
-   */
-  python: DeliveryPython[];
-  sections: AnswerSection[];
-  /** Svar uten merke, etter bokstav. */
-  orphans: OrphanAnswer[];
-  /** Bokstavene som mangler tekstsvar, i rekkefølgen deloppgavene står. */
-  missing: string[];
 }
 
 /** Figuren til en deloppgave. */
@@ -823,6 +792,11 @@ export interface Figure {
   bounds: Bounds;
   /** Eleven har valgt utsnittet; ellers er det tilpasset objektene. */
   adjusted: boolean;
+}
+
+/** Et bilde som er lagt inn, slik svaret på `answer_add_image` gir det. */
+export interface AddedImage {
+  id: string;
 }
 
 /** Et utsnitt og målestokken loddrett per vannrett det gjelder for. */
@@ -839,27 +813,32 @@ export interface DeliveryHeader {
   date: string;
 }
 
-/** En CAS-rad i PDF-en. */
+/** En CAS-rad i CAS-loggen bak i PDF-en. */
 export interface DeliveryRow {
   surface: SurfaceKind;
   /** Raden slik CAS-loggen viser den. */
   row: CasRow;
 }
 
-/** En deloppgave i PDF-en. */
+/** En deloppgave i besvarelsen. */
 export interface DeliverySection {
-  /** `None` for radene før første merke. */
+  /** `None` for delen uten bokstav (radene før første merke, eller hele oppgaven uten merker). */
   letter: string | null;
-  /** Radene som er med (●), 2D før 3D. */
-  rows: DeliveryRow[];
+  /** Alle radene, 2D før 3D, med ●/○; PDF-en viser bare dem som er med. */
+  rows: AnswerRow[];
   /**
-   * Elevens svar; `None` for radene uten bokstav. Tomt eller bare mellomrom gir «(ikke
-   * besvart)» (K9), se `missing`.
+   * Elevens tekstsvar; tomt når det ikke er skrevet. Under en bokstav gir tomt eller bare
+   * mellomrom «(ikke besvart)» (K9), se `missing`; delen uten bokstav mangler aldri svar.
    */
-  answer: string | null;
+  answer: string;
   missing: boolean;
   /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
   figure: string | null;
+  /**
+   * Bildene som er satt inn i besvarelsen (`answer_add_image`), i den rekkefølgen de kom. PNG-en
+   * hentes med `answer_image`.
+   */
+  images: DeliveryImage[];
   spaceFigure: boolean;
 }
 
@@ -910,10 +889,19 @@ export interface DeliveryPython {
   outdated: boolean;
 }
 
-/** En oppgave i PDF-en. */
+/** En oppgave i besvarelsen. */
 export interface DeliveryTask {
   source: number;
   camera: Orbit | null;
+  /** Regnearket har innhold, så det kan legges ved. */
+  hasSheet: boolean;
+  /** Oppgaven har Python-kode, så den kan legges ved. */
+  hasPython: boolean;
+  attachSheet: boolean;
+  attachPython: boolean;
+  /** Bildene satt inn uten deloppgave; de står under oppgaveoverskriften. */
+  images: DeliveryImage[];
+  /** Cellene (`None`: regnearket er ikke lagt ved). */
   sheet: DeliveryCell[] | null;
   markers: [number, string][];
   charts: ChartView[];

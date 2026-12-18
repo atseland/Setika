@@ -31,7 +31,8 @@ function value(label: Label) {
   );
 }
 
-function drawing(d: ChartView) {
+/** `scale`: tekstene ganges med den, så de kan leses når tegningen vises smalere (besvarelsen). */
+function drawing(d: ChartView, scale: number) {
   if (!d.values.length)
     return (
       <text x="320" y="170">
@@ -158,7 +159,7 @@ function drawing(d: ChartView) {
               x={mid}
               y="294"
               font-size={String(
-                Math.max(7, Math.min(14, (width * 1.7) / Math.max(d.labels[i].length, 1))),
+                Math.max(7, Math.min(14 * scale, (width * 1.7) / Math.max(d.labels[i].length, 1))),
               )}
             >
               {d.labels[i]}
@@ -189,12 +190,12 @@ function drawing(d: ChartView) {
       {/* Tallene ligger over alle søylene, så ingen søyle dekker et tall. */}
       {labels.filter((label) => label !== null).map(value)}
       <Show when={labels.includes(null)}>
-        <text x="320" y="354" font-size="11">
+        <text x="320" y="354" font-size={String(11 * scale)}>
           {t("sheet.valuesOmitted")}
         </text>
       </Show>
       {/* Histogrammet har én serie, så linjen under er ledig for hvilket tall søylene viser. */}
-      <text x="345" y="338" font-size="12">
+      <text x="345" y="338" font-size={String(12 * scale)}>
         {d.valueNote}
       </text>
       <text x="345" y="317">
@@ -210,7 +211,12 @@ function drawing(d: ChartView) {
   );
 }
 
-export default function SheetChart(props: { data: ChartView }) {
+/**
+ * Diagrammet som SVG. `textScale` (1 i arket) gjør tekstene større i forhold til tegningen: i
+ * besvarelsen vises den i figurbredden, og tekstene skal da leses som aksetallene i CAS-figuren.
+ */
+export default function SheetChart(props: { data: ChartView; textScale?: number }) {
+  const scale = () => props.textScale ?? 1;
   return (
     <svg
       class="sheet-chart-svg"
@@ -218,13 +224,13 @@ export default function SheetChart(props: { data: ChartView }) {
       role="img"
       aria-label={props.data.title || props.data.kind}
       text-anchor="middle"
-      font-size="14"
+      font-size={String(14 * scale())}
       fill="currentColor"
     >
-      <text x="320" y="24" font-size="18" font-weight="bold">
+      <text x="320" y="24" font-size={String(18 * scale())} font-weight="bold">
         {props.data.title}
       </text>
-      {drawing(props.data)}
+      {drawing(props.data, scale())}
     </svg>
   );
 }

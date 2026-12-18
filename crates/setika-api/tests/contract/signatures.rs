@@ -13,6 +13,7 @@ use crate::typescript::{Args, Signature};
 const RPC: &str = "setika-api/src/rpc.rs";
 const A11Y: &str = "setika-api/src/a11y.rs";
 const ANSWERS: &str = "setika-api/src/assignments/answers.rs";
+const ANSWER_IMAGES: &str = "setika-api/src/assignments/answer_images.rs";
 const CLIPBOARD: &str = "setika-api/src/panels/sheet/clipboard.rs";
 const CONIC: &str = "setika-api/src/render/conic.rs";
 const DELIVERY: &str = "setika-api/src/assignments/delivery.rs";
@@ -45,13 +46,15 @@ pub const SIGNATURES: &[Signature] = &[
     sig("anim_save", Args::None, "Done"),
     sig("anim_start", of("setika-api/src/render/animate.rs", "Start"), "Progress"),
     sig("anim_step", Args::None, "Progress"),
+    sig("answer_add_image", of(ANSWER_IMAGES, "AddImage"), "AddedImage"),
     sig("answer_attachments", of(ANSWERS, "Choices"), "()"),
+    sig("answer_delete_image", of(ANSWER_IMAGES, "ImageRef"), "TaskList"),
     sig("answer_figure", of(ANSWERS, "Figure"), "FigureDto"),
+    sig("answer_image", of(ANSWER_IMAGES, "ImageRef"), "PythonImageData"),
     sig("answer_python_image", of(ANSWERS, "PythonImage"), "PythonImageData"),
     sig("answer_scene", of(ANSWERS, "Request"), "SceneDto"),
     sig("answer_set", of(ANSWERS, "SetAnswer"), "TaskList"),
     sig("answer_set_figure", of(ANSWERS, "SetFigure"), "ts:Record<string, never>"),
-    sig("answer_view", Args::None, "AnswerView"),
     sig("app_notices", Args::None, "Vec<AppNotice>"),
     sig("app_settings", Args::None, "AppSettings"),
     sig("calc_clear", Args::None, "bool"),

@@ -23,7 +23,7 @@ use crate::limits::{
     self, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES, MAX_PYTHON_FILE_BYTES, MAX_PYTHON_IMAGE_BYTES,
     is_subtask_letter,
 };
-use crate::{DocError, Document, FormatVersion, PythonProgram, Task};
+use crate::{DocError, Document, FormatVersion, PythonImage, PythonProgram, Task};
 
 /// Filendelsen, uten punktum.
 pub const FILE_EXTENSION: &str = "setika";
@@ -67,6 +67,12 @@ pub fn to_bytes(document: &Document) -> Result<Vec<u8>, DocError> {
     add(README_ENTRY, options, readme.as_bytes())?;
     add(DOCUMENT_ENTRY, options, &json)?;
     for (index, task) in document.tasks.iter().enumerate() {
+        let stored = options.compression_method(CompressionMethod::Stored);
+        for (key, images) in &task.images {
+            for (n, image) in images.iter().enumerate() {
+                add(&Task::image_entry_name(index, key, n), stored, &image.png)?;
+            }
+        }
         for (key, program) in &task.python {
             add(&PythonProgram::entry_name(index, key), options, program.text.as_bytes())?;
             // PNG er allerede pakket; å pakke den en gang til koster tid og gir ingenting.
@@ -160,18 +166,31 @@ pub fn from_bytes(bytes: &[u8]) -> Result<Document, DocError> {
     Ok(document)
 }
 
-/// Fyll inn teksten i Python-programmene og bildene i siste kjøring fra arkivet. Et program uten
+/// Fyll inn teksten i Python-programmene, bildene i siste kjøring og bildene i besvarelsen fra arkivet. Et program uten
 /// oppføring er tomt og merkes `missing`, så appen kan si fra; en oppføring på null byte er et
 /// tomt program. Et bilde som står i `document.json` uten oppføring, eller som ikke er en PNG,
 /// avviser fila: et bilde skal aldri forsvinne uten at eleven får vite det.
 fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
-    if document.tasks.iter().all(|task| task.python.is_empty()) {
+    if document.tasks.iter().all(|task| task.python.is_empty() && task.images.is_empty()) {
         return Ok(());
     }
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(archive_error)?;
     // Alle bildene i fila får ikke pakkes ut til mer enn fila selv kan være.
     let mut image_budget = MAX_FILE_BYTES;
     for (index, task) in document.tasks.iter_mut().enumerate() {
+        for (key, images) in &mut task.images {
+            if !key.is_empty() && !is_subtask_letter(key) {
+                return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
+            }
+            for (n, image) in images.iter_mut().enumerate() {
+                let name = Task::image_entry_name(index, key, n);
+                read_image(&mut archive, &name, &mut image_budget, image)?;
+            }
+            // Like bilder får hver sin id, som da de ble satt inn.
+            for n in 0..images.len() {
+                images[n].id = Task::answer_image_id(&images[..n], &images[n].id);
+            }
+        }
         for (key, program) in &mut task.python {
             // Nøkkelen blir en del av navnet; en som ikke er en bokstav, avvises av `check_counts`
             // etterpå, men skal aldri slå opp noe i arkivet.
@@ -198,33 +217,38 @@ fn read_python(bytes: &[u8], document: &mut Document) -> Result<(), DocError> {
             let Some(run) = &mut program.run else { continue };
             for (n, image) in run.images.iter_mut().enumerate() {
                 let name = PythonProgram::image_entry_name(index, key, n);
-                let entry = match archive.by_name(&name) {
-                    Ok(entry) => entry,
-                    Err(ZipError::FileNotFound) => {
-                        return Err(DocError::Invalid(msg!(
-                            "file.pythonImageMissing",
-                            name = &name
-                        )));
-                    }
-                    Err(error) => return Err(archive_error(error)),
-                };
-                let room = image_budget.min(MAX_PYTHON_IMAGE_BYTES as u64);
-                let mut data = Vec::new();
-                entry.take(room + 1).read_to_end(&mut data).map_err(archive_error)?;
-                if data.len() as u64 > room {
-                    let max = MAX_PYTHON_IMAGE_BYTES >> 20;
-                    return Err(DocError::TooLarge(msg!(
-                        "file.entryTooLarge",
-                        name = &name,
-                        max = max
-                    )));
-                }
-                image_budget -= data.len() as u64;
-                if !image.load_png(data) {
-                    return Err(DocError::Invalid(msg!("file.pythonImageNotPng", name = &name)));
-                }
+                read_image(&mut archive, &name, &mut image_budget, image)?;
             }
         }
+    }
+    Ok(())
+}
+
+/// Les PNG-en `name` fra arkivet inn i `image`, innenfor det som er igjen av `budget`. Et bilde
+/// som står i `document.json` uten oppføring, eller som ikke er en PNG, avviser fila.
+fn read_image(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    name: &str,
+    budget: &mut u64,
+    image: &mut PythonImage,
+) -> Result<(), DocError> {
+    let entry = match archive.by_name(name) {
+        Ok(entry) => entry,
+        Err(ZipError::FileNotFound) => {
+            return Err(DocError::Invalid(msg!("file.pythonImageMissing", name = name)));
+        }
+        Err(error) => return Err(archive_error(error)),
+    };
+    let room = (*budget).min(MAX_PYTHON_IMAGE_BYTES as u64);
+    let mut data = Vec::new();
+    entry.take(room + 1).read_to_end(&mut data).map_err(archive_error)?;
+    if data.len() as u64 > room {
+        let max = MAX_PYTHON_IMAGE_BYTES >> 20;
+        return Err(DocError::TooLarge(msg!("file.entryTooLarge", name = name, max = max)));
+    }
+    *budget -= data.len() as u64;
+    if !image.load_png(data) {
+        return Err(DocError::Invalid(msg!("file.pythonImageNotPng", name = name)));
     }
     Ok(())
 }

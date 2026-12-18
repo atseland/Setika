@@ -1,7 +1,7 @@
 // GENERERT fra Rust av crates/setika-api/tests/contract. Ikke rediger.
 // Oppdater med: UPDATE_TS=1 cargo test -p setika-api --test contract
 import type { Language, ViewId } from "./contract";
-import type { A11yView, Animatable, AnimationRequest, AnswerView, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonImageData, PythonImageInput, PythonOpened, PythonProgramDto, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
+import type { A11yView, AddedImage, Animatable, AnimationRequest, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonImageData, PythonImageInput, PythonOpened, PythonProgramDto, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
 
 export interface Commands {
   a11y_describe: {
@@ -44,13 +44,25 @@ export interface Commands {
     args: object;
     reply: Progress;
   };
+  answer_add_image: {
+    args: { source?: number | null; letter?: string | null; base64: string; alt?: string };
+    reply: AddedImage;
+  };
   answer_attachments: {
-    args: { sheet?: boolean | null; python?: boolean | null };
+    args: { source?: number | null; sheet?: boolean | null; python?: boolean | null };
     reply: null;
   };
+  answer_delete_image: {
+    args: { source?: number | null; letter?: string | null; id: string };
+    reply: TaskList;
+  };
   answer_figure: {
-    args: { letter?: string | null; bounds?: Bounds | null; fitted?: boolean; widthPx: number; heightPx: number };
+    args: { source?: number | null; letter?: string | null; bounds?: Bounds | null; fitted?: boolean; widthPx: number; heightPx: number };
     reply: Figure;
+  };
+  answer_image: {
+    args: { source?: number | null; letter?: string | null; id: string };
+    reply: PythonImageData;
   };
   answer_python_image: {
     args: { source: number; letter?: string | null; id: string };
@@ -61,16 +73,12 @@ export interface Commands {
     reply: Scene;
   };
   answer_set: {
-    args: { letter: string; text: string };
+    args: { source?: number | null; letter?: string | null; text: string };
     reply: TaskList;
   };
   answer_set_figure: {
-    args: { letter?: string | null; bounds?: Bounds | null };
+    args: { source?: number | null; letter?: string | null; bounds?: Bounds | null };
     reply: Record<string, never>;
-  };
-  answer_view: {
-    args: object;
-    reply: AnswerView;
   };
   app_notices: {
     args: object;

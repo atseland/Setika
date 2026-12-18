@@ -70,9 +70,15 @@ describe("Webappen husker dokumentet per fane", {
   const edited = new WeakMap();
   const call = async (page, command, args = {}) => {
     await page.waitForFunction(() => window.__setikaRpc);
-    const reply = await page.evaluate(([c, a]) => window.__setikaRpc(c, a), [command, args]);
+    // Tidspunktet tas i siden når svaret kommer: kopien motoren tar etter endringen, skrives etter
+    // det. Tatt her etter rundturen kunne kopien under last alt være skrevet, og `kept` ventet
+    // forgjeves.
+    const [reply, at] = await page.evaluate(
+      async ([c, a]) => [await window.__setikaRpc(c, a), Date.now()],
+      [command, args],
+    );
     if (reply.error) throw new Error(reply.error.message);
-    if (!READS.has(command)) edited.set(page, Date.now());
+    if (!READS.has(command)) edited.set(page, at);
     return reply.ok;
   };
   /** Skriv en CAS-rad i `page` som siste rad. */

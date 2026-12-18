@@ -9,6 +9,8 @@
 //                                Figur og Vektor
 //   UI_REVIEW_SET=svarform       CAS-rader med svarformknappen i alle former (D337)
 //   UI_REVIEW_SET=radmeny        radmenyen i CAS, «Flere», Innstillinger for et kjeglesnitt (D344)
+//   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
+//                                regneark med diagram og Python
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 // Brukes til UI-review fra bilder (orkestratorens UI-runder). Ikke en test: kjøres gjennom køen med
 //   pnpm -C ui skjermbilder:app [mappe]
@@ -161,6 +163,184 @@ const CAS_ROWS = [
 ];
 
 /** Det ekstra settet: dialoger, sannsynlighet, Python, tastaturfokus, feil og glidere. */
+/** En motorkommando gjennom skallet, som grensesnittet sender den (se e2e-app/oppgaver.test.mjs). */
+const engine = (command, args = {}) =>
+  b.execute(
+    (command, args) =>
+      new Promise((resolve, reject) => {
+        const tauri = window.__TAURI_INTERNALS__;
+        const id = tauri.transformCallback((raw) => {
+          if ("end" in raw) return;
+          const m = raw.message;
+          if (m.error != null) reject(new Error(JSON.stringify(m.error)));
+          else resolve(m.ok ?? null);
+        });
+        tauri.invoke("engine", { command, args, reply: `__CHANNEL__:${id}` }).catch(reject);
+      }),
+    command,
+    args,
+  );
+
+/** Besvarelsen (D341): bildene sporet sammenligner med utkastene a5-besvarelse-*. */
+async function answerSet(names, casTab) {
+  const find = (re) => names.find((n) => re.test(n));
+  const tabByName = async (name) => {
+    await (await tab(name)).click();
+    await b.pause(500);
+  };
+  const toSheet = async () => {
+    await clickX('//button[normalize-space()="Besvarelse"]');
+    await b.pause(1500);
+  };
+  const toWork = async () => {
+    await clickX('//button[normalize-space()="Arbeid"]');
+    await b.pause(500);
+  };
+  const newTask = async () => {
+    await clickX('//button[@aria-label="Ny oppgave"]');
+    await b.pause(800);
+  };
+  const scrollTo = async (selector) => {
+    await b.execute((q) => document.querySelector(q)?.scrollIntoView({ block: "start" }), selector);
+    await b.pause(400);
+  };
+  const mode = () =>
+    b.execute(
+      () => document.querySelector(".ta-box[data-mode]:not([data-mode=done])")?.dataset.mode,
+    );
+
+  await step("d341-tom", async () => {
+    await toSheet();
+    await shot("d341-tom");
+    await toWork();
+  });
+
+  await step("d341-cas-figur", async () => {
+    await tabByName(casTab);
+    for (const text of ["a)", "f(x) := x^2 - 2x - 3", "Løs(f(x) = 0)", "b)", "Ekstremalpunkt(f)"])
+      await type(text);
+    await toSheet();
+    await settle();
+    await shot("d341-cas-figur");
+    // a) og b) hver for seg, for utsnittet og aksetallene (G1).
+    await scrollTo('.answer-section[data-letter="a"]');
+    await shot("d341-a-etter");
+    await scrollTo('.answer-section[data-letter="b"]');
+    await shot("d341-b-etter");
+  });
+
+  await step("d341-tekstsvar", async () => {
+    const field = await b.$('[role="textbox"][aria-label="Svar på a)"]');
+    await field.click();
+    await until("tekst", async () => (await mode()) === "text");
+    await b.keys("Nullpunktene er ");
+    await b.pause(300);
+    await shot("d341-tekstsvar-tekst");
+    await b.keys([MOD, "m"]);
+    await until("formel", async () => (await mode()) === "math");
+    await until("formelen har fokus", () =>
+      b.execute(() => document.activeElement?.tagName === "MATH-FIELD"),
+    );
+    await b.keys("x=-1");
+    await b.pause(400);
+    await shot("d341-tekstsvar-formel");
+    await b.keys(["Space", "Space"]);
+    await b.keys("og ");
+    await b.keys([MOD, "m"]);
+    await until("formelen har fokus", () =>
+      b.execute(() => document.activeElement?.tagName === "MATH-FIELD"),
+    );
+    await b.keys("x=3");
+    // → på slutten går ut uten mellomrom, så punktumet står inntil formelen.
+    await b.keys("ArrowRight");
+    await b.keys(".");
+    await b.keys("Escape");
+    await b.pause(600);
+    await settle();
+    await shot("d341-tekstsvar-ferdig");
+    await toWork();
+  });
+
+  await step("d341-regneark", async () => {
+    await newTask();
+    await engine("sheet_paste", {
+      cell: "A1",
+      text: "x\ty\n1\t=A2^2\n2\t=A3^2\n3\t=A4^2\n4\t=A5^2",
+    });
+    await engine("sheet_style", { range: "A1", property: "marker", value: "a" });
+    await engine("sheet_chart", {
+      range: "A1:B5",
+      kind: "line",
+      title: "Kvadrattall",
+      x: "x",
+      y: "y",
+      xUnit: "",
+      yUnit: "",
+      showValues: false,
+      frequency: false,
+      valueNote: "",
+    });
+    await engine("answer_attachments", { sheet: true });
+    await toSheet();
+    await scrollTo(".answer-task:nth-of-type(2)");
+    await settle();
+    await shot("d341-regneark");
+    await scrollTo(".answer-task:nth-of-type(2) .d-charts");
+    await shot("d341-regneark-etter");
+    await toWork();
+  });
+
+  await step("d341-python", async () => {
+    await newTask();
+    await tabByName(find(/Python/));
+    await until(
+      "Python klar",
+      () => b.execute(() => !!document.querySelector('.python-panel[data-phase="ready"]')),
+      120_000,
+    );
+    const code = `import matplotlib.pyplot as plt
+
+xs = list(range(1, 6))
+ys = [x**2 for x in xs]
+for x, y in zip(xs, ys):
+    print(x, y)
+plt.plot(xs, ys)
+plt.title("x^2")
+plt.show()
+`;
+    await (await b.$(".cm-content")).click();
+    await b.keys([MOD, "a"]);
+    await b.keys("Delete");
+    await b.execute((text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      document
+        .querySelector(".cm-content")
+        .dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+    }, code);
+    await b.pause(500);
+    await clickX('//button[normalize-space()="Kjør main.py"]');
+    await until(
+      "programmet er ferdig",
+      () =>
+        b.execute(
+          () =>
+            !!document.querySelector(
+              ".python-end, .python-figure, .python-console canvas, .python-console img",
+            ),
+        ),
+      120_000,
+    );
+    await b.pause(2500);
+    await engine("answer_attachments", { python: true });
+    await toSheet();
+    await scrollTo(".answer-task:nth-of-type(3)");
+    await settle();
+    await shot("d341-python");
+    await toWork();
+  });
+}
+
 async function extraSet(names, casTab) {
   const find = (re) => names.find((n) => re.test(n));
   const tabByName = async (name) => {
@@ -232,7 +412,8 @@ async function extraSet(names, casTab) {
   await step("23-eksport", async () => {
     await tabByName(casTab);
     const file = path.join(dir, "eksport-test.pdf");
-    await clickX('//button[normalize-space()="Forhåndsvis PDF"]');
+    // Besvarelsen (D341) er visningen av det som eksporteres.
+    await clickX('//button[normalize-space()="Besvarelse"]');
     await b.pause(1500);
     await shot("23-eksport");
     await b.execute((f) => window.__TAURI_INTERNALS__.invoke("e2e_next_path", { path: f }), file);
@@ -556,6 +737,8 @@ try {
       await shot("52-innstillinger-kjeglesnitt");
       await press("Escape");
     });
+  } else if (process.env.UI_REVIEW_SET === "besvarelse") {
+    await answerSet(names, casTab);
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
     // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.
     for (const text of ["a)", "f(x) = x^2 - 2", "c)", "f(3)"]) await type(text);

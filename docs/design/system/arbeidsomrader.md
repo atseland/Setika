@@ -2,7 +2,7 @@
 
 Beskrivelsen følger appen slik den er bygget (2026-12-14). Koden er fasit: `ui/src/state/layout.ts` (hvilke paneler hver fane viser og standardbredder), `ui/src/components/app/Workspace.tsx` (panelene) og `ui/src/styles/shell.css` (toppfelt og skall). Mål er bare tatt med der de står i koden. Standardbredder kan dras: et panel kan være fra 280 px, og grafikken beholder minst 320 px.
 
-Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»), og under dem arbeidsflaten (`.kropp`) med en 1 px skillelinje mellom panelene. Besvarelsen (`.answer-panel`) kan stå til høyre for arbeidsflaten i alle arbeidsområder.
+Under toppfeltet (`toppfelt`, 64 px) ligger oppgaveradene (se «Oppgavefaner»), og under dem arbeidsflaten (`.kropp`) med en 1 px skillelinje mellom panelene. Besvarelsen (`.answer-sheet`) legger seg over arbeidsflaten når «Besvarelse» er valgt i oppgaveraden.
 
 ## Toppfeltet
 
@@ -26,7 +26,7 @@ Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler 
 Komponent: `Oppgavefaner`. En egen rad rett under toppfeltet, felles for alle arbeidsområder. Hver oppgave har sin egen CAS, grafikk, regneark og sitt eget Python-program.
 
 - **Venstre:** oppgavene som faner (`.fane` i `.task-tabs`), «+» for ny oppgave. Dobbeltklikk eller F2 gir nytt navn, kryss eller Delete sletter. En oppgave med innhold slettes først etter et spørsmål, og slettingen kan angres.
-- **Høyre:** «Besvarelse», segmentet Arbeid / Forhåndsvis PDF og «Eksporter PDF …». Se «Besvarelse og levering» under.
+- **Høyre:** segmentet Arbeid / Besvarelse og «Eksporter PDF …». Se «Besvarelse og levering» under.
 - Fanen får en liten prikk (`.task-missing`) når en deloppgave mangler svar.
 
 Oppgavefanene er ikke panelfaner: panelet har fortsatt aldri egne faner.
@@ -92,8 +92,7 @@ Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Me
 
 ## Besvarelse og levering
 
-- **Besvarelsen** (`Besvarelse`) står til høyre for arbeidsområdet når «Besvarelse» i oppgaveraden er på. Den viser den valgte oppgaven med én seksjon per deloppgave: radene med ●/○ for å ta dem med eller ut, figuren med «Juster» og svarfeltet.
-- **Forhåndsvis PDF** (`Levering og PDF`) legger sidene slik de leveres over arbeidet: toppteksten (kandidatnummer, fag, dato), valget «Legg ved CAS-loggen» og hva som mangler svar til venstre, A4-sidene til høyre. Arbeidet står urørt under og tar ikke imot noe mens forhåndsvisningen er på.
+- **Besvarelsen** (`Besvarelse`) legger seg over arbeidet når «Besvarelse» er valgt i oppgaveraden (D341): toppteksten, valgene og hva som mangler svar til venstre, og hele besvarelsen som ett langt redigerbart ark til høyre, med radene (●/○), figuren med «Juster», regneark, Python og tekstsvarene. Sidene lages først i PDF-en (`Levering og PDF`).
 - **Eksporter PDF …** er hovedknappen i oppgaveraden.
 
 ## Dialoger

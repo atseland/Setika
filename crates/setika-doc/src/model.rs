@@ -15,7 +15,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::limits;
-use crate::python::PythonProgram;
+use crate::python::{PythonImage, PythonProgram};
 
 /// Felt fra nyere underversjoner. De skrives tilbake, så en lagring her ikke fjerner dem.
 pub type UnknownFields = BTreeMap<String, Value>;
@@ -47,6 +47,7 @@ pub struct FormatVersion {
 
 impl FormatVersion {
     /// 3.13: punkt på en implisitt kurve (`PointOnImplicit` med ankeret, E21 (2)).
+    /// 3.14: bilder satt inn i besvarelsen per deloppgave (`Task::images`, PNG i arkivet, D341).
     /// 3.12: objektet som satte aksenavn og målestokk ved sending til grafikken
     /// (`GraphicsView::axes_from`, E80).
     /// 3.11: visningsvalgene (`Task::views`: aksenavn, målestokk, rutenett, akser, bakgrunn og
@@ -65,7 +66,7 @@ impl FormatVersion {
     /// ●/○ på CAS-radene (`CasRow::included`), docs/besvarelse.md P4 og P5. 3.0: dokumentet har
     /// en liste med oppgaver, og hver har det et 2.0-dokument hadde (P2). 2.0: to flater, `plane`
     /// og `space` (docs/to-flater.md).
-    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 13 };
+    pub const CURRENT: FormatVersion = FormatVersion { major: 3, minor: 14 };
 
     /// Er dette en nyere underversjon av gjeldende format? Den kan ha innhold appen ikke kjenner.
     pub fn minor_is_newer(self) -> bool {
@@ -167,6 +168,14 @@ pub struct Task {
     /// ikke kan leses, droppes.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "limits::figures")]
     pub figures: BTreeMap<String, ViewportBounds>,
+    /// Bilder satt inn i besvarelsen per deloppgave (bokstaven, `""` uten deloppgave), i den
+    /// rekkefølgen de kom, f.eks. grafikkfeltet fra sannsynlighetskalkulatoren (D341). PNG-ene ligger
+    /// i arkivet ([`Task::image_entry_name`]), beskrivelsen og størrelsen her.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "limits::answer_images"
+    )]
+    pub images: BTreeMap<String, Vec<PythonImage>>,
     /// Vedlegg viser alltid oppgavens egne data, uten en lagret kopi.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub attach_sheet: bool,
@@ -174,6 +183,36 @@ pub struct Task {
     pub attach_python: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
+}
+
+impl Task {
+    /// Id-en et bilde med avtrykket `fingerprint` får i besvarelsen der `images` står fra før:
+    /// avtrykket, eller `avtrykk-2`, `avtrykk-3` … når et likt bilde alt har det. Hver bildepost får
+    /// en egen id, så sletting treffer riktig post. Lesing av fila gir postene id i samme rekkefølge,
+    /// så de er ulike også etter åpning (D341).
+    pub fn answer_image_id(images: &[PythonImage], fingerprint: &str) -> String {
+        let taken = |id: &str| images.iter().any(|i| i.id == id);
+        if !taken(fingerprint) {
+            return fingerprint.to_owned();
+        }
+        let mut n = 2;
+        loop {
+            let id = format!("{fingerprint}-{n}");
+            if !taken(&id) {
+                return id;
+            }
+            n += 1;
+        }
+    }
+
+    /// Navnet arkivoppføringen til bilde nummer `image` (fra 0) i besvarelsen til deloppgaven `key`
+    /// i oppgave nummer `index` (fra 0) har: `besvarelse/1/a/bilde-1.png`, og
+    /// `besvarelse/1/bilde-1.png` uten deloppgave.
+    pub(crate) fn image_entry_name(index: usize, key: &str, image: usize) -> String {
+        let nr = index + 1;
+        let folder = if key.is_empty() { format!("{nr}") } else { format!("{nr}/{key}") };
+        format!("besvarelse/{folder}/bilde-{}.png", image + 1)
+    }
 }
 
 /// Innholdet på én flate: objektene og CAS-loggen.

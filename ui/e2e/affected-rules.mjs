@@ -49,11 +49,11 @@ export const rules = [
 
   // Svar, deloppgaver og levering (docs/besvarelse.md).
   [
-    /answers?\.(ts|rs|css)$|AdjustFigure|AnswerPanel|ProtocolPanel|\/protocol\.rs$/,
-    "besvarelse cas-subtasks",
+    /answers?\.(ts|rs|css)$|AdjustFigure|AnswerSheet|TextAnswer|AnswerParts|answerText|text-answer\.css|ProtocolPanel|\/protocol\.rs$/,
+    "besvarelse tekstsvar cas-subtasks",
   ],
   [
-    /delivery|Delivery|SettingsPrint|answers\/header/,
+    /delivery|Delivery|SettingsPrint|AnswerParts|answers\/(header|paginate)/,
     "besvarelse besvarelse-pdf python-deloppgave",
   ],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.

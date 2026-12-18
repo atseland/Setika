@@ -89,9 +89,6 @@ export const [numberKeys, setNumberKeys] = remembered("calc.numberKeys", false, 
 /** Forslagene brukeren sist har valgt. */
 export const [recentHelp, setRecentHelp] = remembered<string[]>("help.recent", [], texts);
 
-/** Besvarelsen vises som panel til høyre (docs/besvarelse.md U2). */
-export const [answersOpen, setAnswersOpen] = remembered("answers.open", false, onOff);
-
 /** Verktøyene som er brukt sist, det nyeste først («Sist brukt» i «Alle verktøy»). */
 export const [recentTools, setRecentTools] = remembered<string[]>("tools.recent", [], texts);
 

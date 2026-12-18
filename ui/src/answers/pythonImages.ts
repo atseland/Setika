@@ -1,5 +1,6 @@
-// Bildene fra siste Python-kjøring (figurer og turtle-tegningen), slik besvarelsen og PDF-en viser
-// dem. Rust eier bildene (docs/besvarelse.md, B26); `answer_view` og `delivery_view` gir bare
+// Bildene fra siste Python-kjøring (figurer og turtle-tegningen) og bildepostene satt inn i
+// besvarelsen (`answer_add_image`), slik besvarelsen og PDF-en viser dem. Rust eier bildene
+// (docs/besvarelse.md, B26, D341); `delivery_view` gir bare
 // listen med avtrykk, og PNG-en hentes her. Avtrykket er innholdet, så en hentet PNG kan
 // gjenbrukes så lenge avtrykket er det samme, og et bilde fra en nyere kjøring har et annet.
 import { call } from "../backend/transport";
@@ -23,4 +24,22 @@ export function pythonImageUrl(source: number, letter: string | null, id: string
   return url;
 }
 
-onNewDocument(() => urls.clear());
+const posts = new Map<string, Promise<string>>();
+
+/** En bildepost i besvarelsen som en `data:`-adresse. Avtrykket er innholdet, som for Python-bildene. */
+export function answerImageUrl(source: number, letter: string | null, id: string): Promise<string> {
+  let url = posts.get(id);
+  if (!url) {
+    url = call("answer_image", { source, letter, id }).then(
+      ({ base64 }) => `data:image/png;base64,${base64}`,
+    );
+    posts.set(id, url);
+    url.catch(() => posts.delete(id));
+  }
+  return url;
+}
+
+onNewDocument(() => {
+  urls.clear();
+  posts.clear();
+});

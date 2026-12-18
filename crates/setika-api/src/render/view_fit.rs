@@ -22,7 +22,7 @@ const MARGIN: f64 = 0.15;
 /// figuren er den samme uansett hvor eleven har panorert; `sin(x)` får da nullpunktene og toppene
 /// mellom −10 og 10, og en graf som fortsetter uendelig blir aldri uendelig stor.
 /// Hvor mye større enn resten rammen får bli for å ta med y-skjæringen.
-const AXES_FACTOR: f64 = 4.0;
+pub(crate) const AXES_FACTOR: f64 = 4.0;
 /// Men aldri under dette (enheter).
 const AXES_MIN: f64 = 30.0;
 /// Hvor mye bredere enn resten (særpunktene og y-skjæringene) rammen får bli for å ta med en
@@ -30,7 +30,7 @@ const AXES_MIN: f64 = 30.0;
 /// nesten parallelle linjer som møtes en million enheter ute, blir bare én strek i en slik ramme.
 /// Agentens valg.
 const CROSSING_FACTOR: f64 = 50.0;
-const SEARCH: (f64, f64) = (-10.0, 10.0);
+pub(crate) const SEARCH: (f64, f64) = (-10.0, 10.0);
 /// Hvor smalt innholdet må være i vinduet før aksene får ulik målestokk (B25): med 1:1 fyller
 /// innholdet under en fjerdedel av bredden (eller høyden) av vinduet, og blir en stripe, som
 /// `x^2 - 4` på 0 ≤ x ≤ 30 med y opp til 896. Fire er grensen mellom «litt smalt» (en sinuskurve,
@@ -45,7 +45,7 @@ pub(crate) fn drawable(c: &Construction, id: ObjectId) -> bool {
 /// Punktene som avgrenser en form. Linjer og stråler har ingen ende, og kurver regnes ut av
 /// utsnittet; de gir bare punktet de går gjennom. Ellipser og buer gir ytterpunktene sine,
 /// hyperbler og parabler toppunktene.
-fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
+pub(crate) fn anchors(shape: &Shape, out: &mut Vec<(f64, f64)>) {
     let mut add = |p: setika_geo::Point2| out.push((p.x, p.y));
     match shape {
         Shape::Point { position } => add(*position),
@@ -173,7 +173,12 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Fr
     // Utvalget på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`) viser formen. Det
     // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.
     points.extend(frame.shape.iter().map(|p| (p.x, p.y)));
-    let (xmin, xmax, ymin, ymax) = extent(&points)?;
+    frame_around(&points, free)
+}
+
+/// Rammen rundt `points`, med luft. Med ulåste akser (`free`) har hver akse sin enhet.
+fn frame_around(points: &[(f64, f64)], free: bool) -> Option<Frame> {
+    let (xmin, xmax, ymin, ymax) = extent(points)?;
     // Med ulåste akser (`free`) har hver akse sin enhet, så `MIN_SPAN` gjelder bare en
     // utstrekning som er null: et histogram med høyder rundt 0,1 skal fylle figuren.
     let span = |low: f64, high: f64| {
@@ -192,7 +197,7 @@ fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Fr
 
 /// Legger til de av `extra` som ikke gjør rammen rundt `points` mer enn `factor` ganger så stor
 /// (og aldri mindre enn `AXES_MIN`). Uten `points` er `extra` alt rammen har, og alt tas med.
-fn near_enough(points: &mut Vec<(f64, f64)>, extra: &[setika_geo::Point2], factor: f64) {
+pub(crate) fn near_enough(points: &mut Vec<(f64, f64)>, extra: &[setika_geo::Point2], factor: f64) {
     let extra = extra.iter().map(|p| (p.x, p.y)).filter(|(x, y)| x.is_finite() && y.is_finite());
     if points.is_empty() {
         points.extend(extra);
@@ -238,7 +243,16 @@ pub(crate) fn fitted_stretching(
     window: f64,
     stretch: bool,
 ) -> Option<Fitted> {
-    let frame = frame_of(c, ids, false)?;
+    stretched(c, ids, frame_of(c, ids, false)?, window, stretch)
+}
+
+fn stretched(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    frame: Frame,
+    window: f64,
+    stretch: bool,
+) -> Option<Fitted> {
     let content = frame.w / frame.h;
     let strip = content / window > STRIP || window / content > STRIP;
     if stretch && strip && !has_form(c, ids) {
@@ -247,6 +261,24 @@ pub(crate) fn fitted_stretching(
     }
     let bounds = frame.expanded(window);
     bounds.is_area().then_some(Fitted { bounds, ratio: 1.0 })
+}
+
+/// Som [`fitted`], men rundt gitte punkter i stedet for objektene: figuren i besvarelsen (D341)
+/// rammer inn punktene radene i deloppgaven finner, ikke alle særpunktene til grafene.
+pub(crate) fn fitted_points(points: &[(f64, f64)], aspect: f64) -> Option<ViewportBounds> {
+    let fit = frame_around(points, true)?.expanded(aspect);
+    fit.is_area().then_some(fit)
+}
+
+/// Som [`fitted_stretching`], men rundt gitte punkter. `ids` avgjør bare om figuren har former
+/// som må holde 1:1.
+pub(crate) fn fitted_points_stretching(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    points: &[(f64, f64)],
+    window: f64,
+) -> Option<Fitted> {
+    stretched(c, ids, frame_around(points, false)?, window, true)
 }
 
 /// Er det former blant objektene som strekk ville forvrengt: sirkler, kjeglesnitt, buer,

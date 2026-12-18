@@ -1,55 +1,49 @@
-// Sidene i PDF-en (docs/besvarelse.md, fase 4): én komponent og ett utskriftsark gir både
-// forhåndsvisningen og PDF-en. Sidene er faste A4-bokser med topptekst på hver (K11), og innholdet
-// deles i sider her, ikke av webviewen: WebKit har ikke sidemarg-bokser (@page-topptekst), og en
-// fast topptekst eller en gjentatt tabellhode er ikke til å stole på i både WebKit og WebView2.
-// Da blir forhåndsvisningen også nøyaktig de sidene som leveres.
+// Sidene i PDF-en (docs/besvarelse.md, D341). Besvarelsesflaten (AnswerSheet.tsx) viser det samme
+// uten sider; her deles det i faste A4-bokser med topptekst på hver (K11), og det er denne kopien som
+// skrives ut. Sidene deles her, ikke av webviewen: WebKit har ikke sidemarg-bokser
+// (@page-topptekst), og en fast topptekst er ikke til å stole på i både WebKit og WebView2.
 //
-// Innholdet bygges som blokker (oppgavetittel, deloppgave, rader med figur, svaravsnitt, vedlegg)
-// og legges på sidene etter at skriftene er lastet. En blokk som ikke får plass, deles (rader og
-// avsnitt) eller flyttes til neste side, og en overskrift følger blokken etter. En rad som er
-// bredere enn plassen, krympes (aldri klippes), og det samme gjør en blokk som alene er høyere
-// enn en side.
+// Innholdet bygges som blokker med de samme bladene som flaten (AnswerParts.tsx). En oppgave og en
+// deloppgave er en samlet blokk som holdes på én side når den får plass (`keepTogether` i
+// answers/paginate.ts); en oppgave som er høyere enn en side, deles mellom deloppgavene, og først
+// en deloppgave som alene er høyere enn en side, deles inne i seg: mellom radene, tabellradene og
+// kodelinjene. En overskrift står aldri alene nederst på en side. En rad som er bredere enn plassen,
+// krympes (aldri klippes), og det samme gjør en blokk som alene er høyere enn en side.
 import {
   createEffect,
   createRoot,
-  For,
   flush,
+  For,
   getOwner,
   onCleanup,
   runWithOwner,
   Show,
 } from "solid-js";
-import type { JSX } from "@solidjs/web";
+import { Portal, type JSX } from "@solidjs/web";
 import type {
   DeliveryHeader,
   DeliveryImage,
-  DeliveryRow,
   DeliveryTask,
   DeliveryView,
 } from "../../generated/dto";
 import { EngineFailure, inWeb } from "../../backend/transport";
-import { errorText, t } from "../../i18n";
+import { t } from "../../i18n";
 import { answerPicture } from "../../space/snapshot";
-import { pythonImageUrl } from "../../answers/pythonImages";
-import { columnName } from "../../sheet/sheet";
-import { rowLines } from "../../cas/lists";
-import { rowSliderValues } from "../../cas/sliderText";
-import { cellInk } from "../sheet/cellInk";
-import SheetChart from "../sheet/SheetChart";
-import Formula from "../common/Formula";
-import Note from "../cas/Note";
-import ResultLines from "../cas/ResultLines";
+import { answerImageUrl, pythonImageUrl } from "../../answers/pythonImages";
+import { printing } from "../../answers/delivery";
+import { keepTogether } from "../../answers/paginate";
+import { answerLines } from "../../answers/answerText";
+import { AnswerPieces, Picture, PythonCode, PythonRun, RowView, SheetPart } from "./AnswerParts";
 import "../../styles/delivery.css";
 
 interface Block {
   node: HTMLElement;
-  columnHeader?: HTMLElement;
+  /** En samlet blokk (oppgave, deloppgave): delene den deles i når den ikke får plass på en side. */
+  parts?: Block[];
   /** Starter på en ny side (en ny oppgave, vedlegget). */
   newPage?: boolean;
   /** En overskrift: står ikke alene nederst på en side. */
   keep?: boolean;
-  /** Hvordan blokken deles når den ikke får plass. */
-  split?: "rows" | "words" | "code";
 }
 
 const el = (node: JSX.Element) => node as HTMLElement;
@@ -62,290 +56,168 @@ export function headerLeft(header: DeliveryHeader): string {
     .join(" · ");
 }
 
-function Row(props: { row: DeliveryRow }) {
-  const row = () => props.row.row;
-  const latex = () => row().inputDisplay ?? row().inputViewLatex;
-  const failed = () => row().status === "error";
-  return (
-    <div class="d-row">
-      <span class="d-nr">
-        ({row().row})
-        <Show when={props.row.surface === "space"}>
-          <span class="tag3d">{t("answers.space")}</span>
-        </Show>
-      </span>
-      <span class="d-math">
-        <Show when={latex()} fallback={<span>{row().input}</span>}>
-          <Formula latex={latex()} text={row().input} />
-        </Show>
-        <Show when={failed()}>
-          <span class="d-out d-failed">
-            <Show when={row().error} fallback={t("answers.rowError")}>
-              {(error) => <>{errorText(error())}</>}
-            </Show>
-          </span>
-        </Show>
-        <Show when={!failed() && row().result.length > 0}>
-          <span class="d-out">
-            <ResultLines lines={rowLines(row())} />
-          </span>
-        </Show>
-        {/* Verdiene glidene raden eier har nå; svaret over står symbolsk. */}
-        <Show when={rowSliderValues(row())}>
-          {(values) => <span class="d-out">{values()}</span>}
-        </Show>
-        {/* Beskjedene CAS viser under raden, uten knappene. */}
-        <Show when={row().fromFigure}>{(note) => <Note class="d-note" note={note()} />}</Show>
-        <Show when={row().newPoints}>{(note) => <Note class="d-note" note={note()} />}</Show>
-        <Show when={row().note}>{(note) => <Note class="d-note" note={note()} />}</Show>
-      </span>
-    </div>
-  );
+/** En samlet blokk av `parts`, i den rekkefølgen de står. */
+function group(parts: Block[], newPage = false): Block {
+  const node = document.createElement("div");
+  node.className = "d-group";
+  node.append(...parts.map((part) => part.node));
+  return { node, parts, newPage };
 }
 
-/**
- * Radene til venstre og figuren til høyre (skissen). `figure` er SVG-en, eller `"space"` for en tom
- * plass i en fortsettelse; `name` er figurens navn for skjermlesere.
- */
-function work(rows: HTMLElement[], figure: string | null, name = ""): HTMLElement {
-  return el(
-    <div class="d-work">
-      <div class="d-rows">{rows}</div>
-      <Show when={figure}>
-        {(svg) => (
-          <>
-            {svg() === "space" ? (
-              <div class="d-figure d-figure-space" aria-hidden="true" />
-            ) : (
-              <div
-                class="d-figure"
-                role="img"
-                aria-label={name}
-                // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (setika-api/src/render/svg.rs), som escaper all tekst.
-                innerHTML={svg()}
-              />
-            )}
-          </>
-        )}
-      </Show>
-    </div>,
-  );
-}
+const heading = (node: JSX.Element): Block => ({ node: el(node), keep: true });
 
-/** Avsnittene i et svar; en tom linje gir et tomt avsnitt. */
+/** Linjene i et tekstsvar, hver som egen blokk; en formel deles aldri. */
 const paragraphs = (text: string): Block[] =>
-  text
-    .replace(/\s+$/, "")
-    .split("\n")
-    .map((line) => ({
-      node: el(<p class="d-answer">{line || " "}</p>),
-      split: "words" as const,
-    }));
+  answerLines(text.replace(/\s+$/, "")).map((pieces) => ({
+    node: el(<p class="d-answer">{pieces.length ? <AnswerPieces pieces={pieces} /> : " "}</p>),
+  }));
 
-type Section = DeliveryTask["sections"][number];
-/** `null`: PNG-en lot seg ikke dekode; det ene bildet får en plassholder, ikke hele visningen. */
-type PythonImages = Map<DeliveryImage, HTMLImageElement | null>;
-function taskBlocks(
-  task: DeliveryTask,
-  pictures: Map<Section, HTMLImageElement>,
-  pythonImages: PythonImages,
-  hideUnanswered: boolean,
-): Block[] {
-  const blocks: Block[] = [
-    { node: el(<h2 class="d-task">{task.name}</h2>), newPage: true, keep: true },
+/** Bildene hentet før sidene deles: `data:`-adressen, eller `null` når bildet ikke kan vises. */
+interface Loaded {
+  space: Map<DeliveryTask["sections"][number], string>;
+  images: Map<string, string | null>;
+}
+
+function images(list: DeliveryImage[], loaded: Loaded): Block[] {
+  if (!list.length) return [];
+  return [
+    {
+      node: el(
+        <div class="d-images">
+          <For each={list}>
+            {(image) => (
+              <Picture image={image} src={loaded.images.get(image.id) ?? null} class="d-post" />
+            )}
+          </For>
+        </div>,
+      ),
+    },
   ];
-  const markers = [...task.markers].reverse();
-  const letterAt = (row: number) => markers.find(([r]) => r <= row)?.[1] ?? null;
-  function sheetPart(letter: string | null) {
-    if (!task.sheet) return;
+}
+
+function attachments(
+  task: DeliveryTask,
+  letter: string | null,
+  letterAt: (row: number) => string | null,
+  loaded: Loaded,
+): Block[] {
+  const blocks: Block[] = [];
+  if (task.sheet) {
     const cells = task.sheet.filter((cell) => letterAt(cell.row) === letter);
-    if (cells.length) sheetRows(cells, blocks);
+    const charts = task.charts.filter((chart) => letterAt(chart.row) === letter);
+    if (cells.length || charts.length)
+      blocks.push({ node: el(<SheetPart cells={cells} charts={charts} />) });
     else if (letter === null && !task.sheet.length)
       blocks.push({
         node: el(
-          <p>
+          <p class="d-answer">
             {t("answers.sheet")} · {t("answers.emptyAttachment")}
           </p>,
         ),
       });
-    for (const chart of task.charts)
-      if (letterAt(chart.row) === letter)
-        blocks.push({
-          node: el(
-            <div class="d-chart">
-              <SheetChart data={chart} />
-            </div>,
-          ),
-        });
   }
-  /** Koden og utskriften fra siste kjøring av programmet til deloppgaven (`null`: uten deloppgave). */
-  function pythonPart(letter: string | null) {
-    const programs = task.python;
-    if (!programs) return;
-    if (letter === null && !programs.length) {
+  const programs = task.python;
+  if (programs && letter === null && !programs.length)
+    blocks.push({
+      node: el(
+        <p class="d-answer">
+          {t("answers.python")} · {t("answers.emptyAttachment")}
+        </p>,
+      ),
+    });
+  const program = programs?.find((p) => p.letter === letter);
+  if (program) {
+    blocks.push({ node: el(<PythonCode code={program.code} />) });
+    const output = program.output;
+    if (output)
       blocks.push({
         node: el(
-          <p>
-            {t("answers.python")} · {t("answers.emptyAttachment")}
-          </p>,
+          <PythonRun
+            program={program}
+            output={output}
+            picture={(image) => loaded.images.get(image.id) ?? null}
+          />,
         ),
       });
-      return;
-    }
-    const program = programs.find((p) => p.letter === letter);
-    if (!program) return;
-    blocks.push({ node: el(<h3 class="d-letter">{t("answers.python")}</h3>), keep: true });
-    codeLines(program.code.split(/\r?\n/), blocks);
-    if (!program.output) return;
-    blocks.push({ node: el(<h3 class="d-letter">{t("delivery.output")}</h3>), keep: true });
-    if (program.outdated)
-      blocks.push({
-        node: el(<p class="d-answer d-outdated">{t("delivery.outputOutdated")}</p>),
-        keep: true,
-      });
-    const { head, omitted, tail } = program.output;
-    codeLines(head, blocks);
-    if (omitted > 0)
-      blocks.push({
-        node: el(<pre class="d-code d-omitted">{t("delivery.outputOmitted", { n: omitted })}</pre>),
-      });
-    codeLines(tail, blocks);
-    // Figurene og turtle-tegningen fra samme kjøring, under utskriften, i den rekkefølgen de ble laget.
-    for (const image of program.images) {
-      const picture = pythonImages.get(image);
-      if (picture === undefined) continue;
-      if (picture === null) {
-        blocks.push({
-          node: el(
-            <p class="d-answer d-outdated">
-              {image.alt} ({t("delivery.imageBroken")})
-            </p>,
-          ),
-        });
-        continue;
-      }
-      const box = document.createElement("div");
-      box.className = "d-pyimage";
-      box.append(picture);
-      blocks.push({ node: box });
-    }
-  }
-  sheetPart(null);
-  pythonPart(null);
-  for (const section of task.sections) {
-    if (section.letter)
-      blocks.push({ node: el(<h3 class="d-letter">{section.letter})</h3>), keep: true });
-    if (section.letter) sheetPart(section.letter);
-    if (section.letter) pythonPart(section.letter);
-    if (section.rows.length || section.figure) {
-      const rows = section.rows.map((row) => el(<Row row={row} />));
-      const name = section.letter
-        ? t("answers.figure", { letter: section.letter })
-        : t("answers.figureFirst");
-      blocks.push({ node: work(rows, section.figure, name), split: "rows" });
-    }
-    const image = pictures.get(section);
-    if (image) {
-      const box = document.createElement("div");
-      box.className = "d-space";
-      box.append(image);
-      blocks.push({ node: box });
-    }
-    if (!section.letter) continue;
-    // I løsningsforslaget kan læreren slå «(ikke besvart)» av (E38 (10)).
-    if (section.missing) {
-      if (!hideUnanswered)
-        blocks.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
-    } else blocks.push(...paragraphs(section.answer ?? ""));
-  }
-  for (const orphan of task.orphans) {
-    blocks.push({
-      node: el(<h3 class="d-orphan">{t("answers.orphan", { letter: orphan.letter })}</h3>),
-      keep: true,
-    });
-    blocks.push(...paragraphs(orphan.text));
   }
   return blocks;
 }
 
-type Cell = NonNullable<DeliveryTask["sheet"]>[number];
-function cellStyle(cell: Cell | undefined): JSX.CSSProperties {
-  return {
-    color: cellInk(cell?.background),
-    "font-weight": cell?.bold ? 700 : 400,
-    "text-align": cell?.align === "right" ? "right" : cell?.align === "center" ? "center" : "left",
-    background:
-      cell?.background != null ? "#" + cell.background.toString(16).padStart(6, "0") : undefined,
-    border: cell?.border ? "1px solid currentColor" : undefined,
-  };
-}
-function sheetRows(cells: Cell[], blocks: Block[]) {
-  for (const formulas of [false, true]) {
-    blocks.push({
-      node: el(
-        <h3 class="d-letter">
-          {t("answers.sheet")} · {formulas ? t("sheet.formulas") : t("sheet.values")}
-        </h3>,
-      ),
-      keep: true,
-    });
-    const bands = new Map<number, Map<number, Map<number, Cell>>>();
-    for (const cell of cells) {
-      const band = Math.floor(cell.col / 6);
-      let rows = bands.get(band);
-      if (!rows) {
-        rows = new Map();
-        bands.set(band, rows);
-      }
-      let row = rows.get(cell.row);
-      if (!row) {
-        row = new Map();
-        rows.set(cell.row, row);
-      }
-      row.set(cell.col, cell);
+function taskBlock(task: DeliveryTask, loaded: Loaded, hideUnanswered: boolean): Block {
+  const markers = [...task.markers].reverse();
+  const letterAt = (row: number) => markers.find(([r]) => r <= row)?.[1] ?? null;
+  const parts: Block[] = [
+    heading(<h2 class="d-task">{task.name}</h2>),
+    ...images(task.images, loaded),
+    ...attachments(task, null, letterAt, loaded),
+  ];
+  for (const section of task.sections) {
+    const letter = section.letter;
+    const rows = section.rows.filter((row) => row.included);
+    const answered = section.answer.trim() !== "";
+    const own: Block[] = [];
+    if (letter) {
+      own.push(heading(<h3 class="d-letter">{letter})</h3>));
+      own.push(...attachments(task, letter, letterAt, loaded));
     }
-    for (const [, rows] of [...bands].sort(([a], [b]) => a - b)) {
-      const cols = [...new Set([...rows.values()].flatMap((r) => [...r.keys()]))].sort(
-        (a, b) => a - b,
-      );
-      const head = () =>
-        el(
-          <div class="d-cells d-columns">
-            <b>#</b>
-            <For each={cols}>{(c) => <b>{columnName(c)}</b>}</For>
+    if (rows.length || section.figure) {
+      const name = letter ? t("answers.figure", { letter }) : t("answers.figureFirst");
+      own.push({
+        node: el(
+          <div class="d-work">
+            <div class="d-rows" data-split>
+              <For each={rows}>{(row) => <RowView row={row.row} surface={row.surface} />}</For>
+            </div>
+            <Show when={section.figure}>
+              {(svg) => (
+                <div class="d-aside" data-aside>
+                  <div
+                    class="d-figure"
+                    role="img"
+                    aria-label={name}
+                    // oxlint-disable-next-line solid/no-innerhtml -- SVG-en lages av motoren (setika-api/src/render/svg.rs), som escaper all tekst.
+                    innerHTML={svg()}
+                  />
+                </div>
+              )}
+            </Show>
           </div>,
-        );
-      const columnHeader = head();
-      blocks.push({ node: columnHeader, keep: true });
-      for (const [r, data] of [...rows].sort(([a], [b]) => a - b)) {
-        blocks.push({
-          columnHeader,
-          node: el(
-            <div class="d-cells">
-              <b>{r + 1}</b>
-              <For each={cols}>
-                {(c) => (
-                  <span style={cellStyle(data.get(c))}>
-                    {(formulas ? data.get(c)?.formula : null) ?? data.get(c)?.text ?? ""}
-                  </span>
-                )}
-              </For>
-            </div>,
-          ),
-        });
-      }
+        ),
+      });
     }
-  }
-}
-
-/** Linjer med kode eller utskrift, hver for seg så sidene kan deles mellom dem. */
-function codeLines(lines: string[], blocks: Block[]) {
-  for (const line of lines) {
-    // Begrens mengden tekst nettleseren må måle ved hvert sideskift.
-    for (const chunk of line.match(/.{1,8192}/gsu) ?? [" "]) {
-      blocks.push({ node: el(<pre class="d-code">{chunk}</pre>), split: "code" });
+    const space = loaded.space.get(section);
+    if (space)
+      own.push({
+        node: el(
+          <div class="d-space">
+            <img
+              src={space}
+              alt={t("answers.spaceImage", { letter: letter ? `${letter})` : "" })}
+            />
+          </div>,
+        ),
+      });
+    own.push(...images(section.images, loaded));
+    // Delen uten bokstav mangler aldri svar; i løsningsforslaget kan læreren slå «(ikke besvart)»
+    // av (E38 (10)).
+    const unanswered = !answered && letter !== null && !hideUnanswered;
+    if (answered || unanswered) {
+      own.push(heading(<h4 class="d-sub">{t("answers.textAnswer")}</h4>));
+      if (answered) own.push(...paragraphs(section.answer));
+      else own.push({ node: el(<p class="d-answer d-missing">{t("delivery.notAnswered")}</p>) });
     }
+    // Delen uten bokstav uten rader og svar har ingenting å vise.
+    if (own.length) parts.push(group(own));
   }
+  for (const orphan of task.orphans) {
+    parts.push(
+      group([
+        heading(<h3 class="d-orphan">{t("answers.orphan", { letter: orphan.letter })}</h3>),
+        ...paragraphs(orphan.text),
+      ]),
+    );
+  }
+  return group(parts, true);
 }
 
 /** CAS-loggen som vedlegg (Q8): hele loggen per oppgave, også radene som er ute (○). */
@@ -354,12 +226,12 @@ function logBlocks(view: DeliveryView): Block[] {
     { node: el(<h2 class="d-task">{t("delivery.appendix")}</h2>), newPage: true, keep: true },
   ];
   for (const task of view.tasks) {
-    blocks.push({ node: el(<h3 class="d-log-task">{task.name}</h3>), keep: true });
+    blocks.push(heading(<h3 class="d-log-task">{task.name}</h3>));
     for (const row of task.log)
       blocks.push({
         node: el(
           <div class="d-log">
-            <Row row={row} />
+            <RowView row={row.row} surface={row.surface} />
           </div>,
         ),
       });
@@ -371,6 +243,7 @@ function logBlocks(view: DeliveryView): Block[] {
 async function fontsLoaded() {
   const fonts = [
     '1em "STIX Two Math"',
+    '1em "Lete Sans Math"',
     '1em "Atkinson Hyperlegible Next"',
     'bold 1em "Atkinson Hyperlegible Next"',
   ];
@@ -381,32 +254,35 @@ async function fontsLoaded() {
 const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
 
 /**
- * Få radene i `node` innenfor plassen; de klippes aldri. Er en rad for bred ved siden av figuren,
- * flyttes figuren under radene, og det som ennå er for bredt, krympes til det får plass.
+ * Få radene og formlene i tekstsvarene i `node` innenfor plassen; de klippes aldri. Er en rad for
+ * bred ved siden av figuren, flyttes figuren under radene, og det som ennå er for bredt, krympes
+ * til det får plass.
  */
 function fitWidth(node: HTMLElement) {
   // WebKit bytter ellers x med matematisk kursiv-𝑥 før PDF-skriften velges.
-  for (const mi of node.querySelectorAll(".d-math mi:not([mathvariant])")) {
+  for (const mi of node.querySelectorAll(
+    ".d-math mi:not([mathvariant]), .ta-math mi:not([mathvariant])",
+  )) {
     if (/^[a-zA-Z]$/.test(mi.textContent)) {
       mi.setAttribute("mathvariant", "normal");
       mi.classList.add("d-variable");
     }
   }
   const rows = () => [...node.querySelectorAll<HTMLElement>(".d-row")];
-  if (
-    node.classList.contains("d-work") &&
-    node.querySelector(".d-figure") &&
-    rows().some(tooWide)
-  ) {
-    node.classList.add("d-stacked");
+  for (const work of node.matches(".d-work")
+    ? [node]
+    : node.querySelectorAll<HTMLElement>(".d-work")) {
+    if (
+      work.querySelector(".d-figure") &&
+      [...work.querySelectorAll<HTMLElement>(".d-row")].some(tooWide)
+    )
+      work.classList.add("d-stacked");
   }
   for (const row of rows()) {
     if (!tooWide(row) || row.clientWidth === 0) continue;
-    // WebKit har en minste skriftstørrelse for MathML ved CSS-zoom.
-    // Mål ved full størrelse og skaler hele raden, også indeksene. Bredden måles med `max-content`, så
-    // barna (flex og MathML) ikke krymper mot en smal rad. Endres `zoom` på sidene etter målingen,
-    // legges raden ut litt annerledes (E69): `.delivery-scroll` reserverer plass til rullefeltet
-    // for at skalaen ikke skal endre seg når sidene er delt opp.
+    // WebKit har en minste skriftstørrelse for MathML ved CSS-zoom. Mål ved full størrelse og
+    // skaler hele raden, også indeksene. Bredden måles med `max-content`, så barna (flex og
+    // MathML) ikke krymper mot en smal rad.
     const available = row.clientWidth;
     row.style.width = "max-content";
     const width = row.scrollWidth + 2;
@@ -416,6 +292,27 @@ function fitWidth(node: HTMLElement) {
     row.style.transform = `scale(${scale})`;
     // Høyden måles etter at bredden er satt: den er raden slik den står.
     row.style.marginBottom = -(1 - scale) * row.offsetHeight + "px";
+  }
+  // En formel i et tekstsvar brytes ikke; er den bredere enn linja, krympes den som en rad.
+  const answers = node.matches(".d-answer") ? [node] : node.querySelectorAll(".d-answer");
+  for (const answer of answers) {
+    const available = answer.clientWidth;
+    if (available === 0) continue;
+    for (const math of answer.querySelectorAll<HTMLElement>(".ta-math")) {
+      math.style.display = "inline-block";
+      const width = math.scrollWidth + 2;
+      if (width <= available) {
+        math.style.display = "";
+        continue;
+      }
+      const scale = available / width;
+      math.style.width = width + "px";
+      math.style.verticalAlign = "top";
+      math.style.transformOrigin = "top left";
+      math.style.transform = `scale(${scale})`;
+      math.style.marginRight = -(1 - scale) * width + "px";
+      math.style.marginBottom = -(1 - scale) * math.offsetHeight + "px";
+    }
   }
 }
 
@@ -439,12 +336,12 @@ function paginate(
   const nextPage = () => {
     const carried: Element[] = [];
     for (
-      let heading = body.lastElementChild;
-      heading instanceof HTMLElement && heading.dataset.keep;
-      heading = body.lastElementChild
+      let last = body.lastElementChild;
+      last instanceof HTMLElement && last.dataset.keep;
+      last = body.lastElementChild
     ) {
-      heading.remove();
-      carried.unshift(heading);
+      last.remove();
+      carried.unshift(last);
     }
     fresh();
     body.append(...carried);
@@ -458,13 +355,22 @@ function paginate(
     body.append(block.node);
     fitWidth(block.node);
     if (!overflows()) continue;
+    if (block.parts) {
+      const height = block.node.getBoundingClientRect().height;
+      const place = keepTogether(false, height, body.clientHeight, onlyHeadings());
+      block.node.remove();
+      if (place === "next") {
+        nextPage();
+        body.append(block.node);
+        if (!overflows()) continue;
+        block.node.remove();
+      }
+      // Høyere enn en side: delene legges ut hver for seg.
+      for (const part of [...block.parts].reverse()) queue.push(part);
+      continue;
+    }
     // Del blokken: det som får plass, står her, og resten kommer først i køen.
-    const rest =
-      block.split === "rows"
-        ? splitRows(block, overflows)
-        : block.split === "words" || block.split === "code"
-          ? splitText(block, overflows)
-          : undefined;
+    const rest = splitChildren(block, overflows);
     if (rest) {
       queue.push(rest);
       continue;
@@ -472,8 +378,6 @@ function paginate(
     block.node.remove();
     if (!onlyHeadings()) {
       nextPage();
-      if (block.columnHeader && !body.childElementCount)
-        body.append(block.columnHeader.cloneNode(true));
       queue.push(block);
       continue;
     }
@@ -484,51 +388,75 @@ function paginate(
 }
 
 /**
- * La så mange rader som får plass stå i blokken (minst én) og gi resten som en ny blokk. Gir
- * `undefined` når ikke en eneste rad får plass; da står blokken som den var.
+ * La så mange barn av `data-split` som får plass stå i blokken (minst ett), og gi resten som en ny
+ * blokk med samme oppbygning. Det som står ved siden av (`data-aside`), står bare i første del; en
+ * figur ved siden av holder plassen sin i fortsettelsen, så radene brytes likt. Gir `undefined` når
+ * ikke ett eneste barn får plass.
  */
-function splitRows(block: Block, overflows: () => boolean): Block | undefined {
-  const rows = block.node.querySelector(".d-rows");
-  if (!rows) return undefined;
-  const moved: HTMLElement[] = [];
-  while (overflows() && rows.childElementCount > 1) {
-    const last = rows.lastElementChild as HTMLElement;
+function splitChildren(block: Block, overflows: () => boolean): Block | undefined {
+  const list = block.node.querySelector("[data-split]");
+  if (!list) return undefined;
+  const moved: Element[] = [];
+  const take = () => {
+    const last = list.lastElementChild as Element;
     last.remove();
     moved.unshift(last);
+  };
+  while (overflows() && list.childElementCount > 1) take();
+  // En kodelinje eller utskriftslinje som alene er høyere enn plassen, deles mellom tegn. Bare ren
+  // tekst deles slik, aldri en formel.
+  const last = list.lastElementChild;
+  let cut = false;
+  if (overflows() && last?.matches("li, pre") && !last.childElementCount) {
+    const full = last.textContent;
+    let fits = 0;
+    let low = 1;
+    let high = full.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      last.textContent = full.slice(0, mid);
+      if (overflows()) high = mid - 1;
+      else {
+        fits = mid;
+        low = mid + 1;
+      }
+    }
+    last.textContent = full.slice(0, fits || full.length);
+    if (fits) {
+      const tail = last.cloneNode(false) as Element;
+      tail.textContent = full.slice(fits);
+      // Fortsettelsen av en nummerert linje får ikke nytt nummer.
+      tail.classList.add("d-cont");
+      moved.unshift(tail);
+      cut = true;
+    }
   }
-  if (moved.length && !overflows()) {
-    // Står figuren ved siden av, holdes plassen dens også i fortsettelsen; står den under, ikke.
-    const beside =
-      block.node.querySelector(".d-figure") && !block.node.classList.contains("d-stacked");
-    return { node: work(moved, beside ? "space" : null), split: "rows" };
-  }
-  rows.append(...moved);
-  return undefined;
-}
-
-/** Del avsnitt på ord og kode på Unicode-tegn. Behold innrykk og mellomrom i kode. */
-function splitText(block: Block, overflows: () => boolean): Block | undefined {
-  const text = block.node.textContent;
-  const code = block.split === "code";
-  const separator = code ? "" : " ";
-  const words = code ? Array.from(text) : text.split(" ");
-  // Det største antallet ord som får plass.
-  let low = 0;
-  let high = words.length - 1;
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2);
-    block.node.textContent = words.slice(0, mid).join(separator);
-    if (overflows()) high = mid - 1;
-    else low = mid;
-  }
-  if (low === 0) {
-    block.node.textContent = text;
+  // En overskrift eller et tabellhode står ikke alene nederst.
+  while (list.childElementCount > 1 && list.lastElementChild?.matches("h4, .d-columns")) take();
+  if (!moved.length || overflows()) {
+    list.append(...moved);
     return undefined;
   }
-  block.node.textContent = words.slice(0, low).join(separator);
-  const node = block.node.cloneNode(false) as HTMLElement;
-  node.textContent = words.slice(low).join(separator);
-  return { node, split: block.split };
+  const rest = block.node.cloneNode(true) as HTMLElement;
+  const restList = rest.querySelector("[data-split]") as Element;
+  // Tabellen fortsetter med hodet sitt.
+  const columns = [...list.querySelectorAll(":scope > .d-columns")].pop();
+  if (columns && moved[0].matches(".d-cells:not(.d-columns)"))
+    moved.unshift(columns.cloneNode(true) as Element);
+  restList.replaceChildren(...moved);
+  if (restList instanceof HTMLOListElement)
+    restList.start = (list as HTMLOListElement).start + list.childElementCount - (cut ? 1 : 0);
+  const stacked = rest.classList.contains("d-stacked");
+  for (const aside of rest.querySelectorAll("[data-aside]")) {
+    const figure = aside.querySelector(".d-figure");
+    if (figure && !stacked) {
+      figure.replaceChildren();
+      figure.className = "d-figure d-figure-space";
+      figure.setAttribute("aria-hidden", "true");
+      figure.removeAttribute("role");
+    } else aside.remove();
+  }
+  return { node: rest };
 }
 
 /** Krymp `node` til siden ikke lenger flyter over. */
@@ -540,9 +468,18 @@ function shrinkToFit(node: HTMLElement, overflows: () => boolean) {
   }
 }
 
+/** Hent og dekod et bilde; `null` når PNG-en ikke lar seg vise. */
+async function decoded(url: string): Promise<string | null> {
+  const picture = new Image();
+  picture.src = url;
+  return picture.decode().then(
+    () => url,
+    () => null,
+  );
+}
+
 export default function DeliveryPages(props: {
   view: DeliveryView;
-  /** Toppteksten som vises; i forhåndsvisningen også det som ennå ikke er sendt. */
   header: () => DeliveryHeader;
   /** Kalles med antall sider når sidene er delt opp. */
   onReady?: (pages: number) => void;
@@ -569,42 +506,35 @@ export default function DeliveryPages(props: {
   );
 
   async function layout(view: DeliveryView) {
-    // Samme innhold (også samme topptekst og vedleggsvalg) gir de samme sidene.
     if (view.revision === laid) return props.onReady?.(host.childElementCount);
     const mine = ++run;
     await fontsLoaded();
-    const pictures = new Map<Section, HTMLImageElement>();
+    const loaded: Loaded = { space: new Map(), images: new Map() };
     for (const task of view.tasks) {
       for (const section of task.sections) {
         if (!section.spaceFigure) continue;
         if (mine !== run) return;
-        const picture = new Image();
-        picture.alt = t("answers.spaceImage", {
-          letter: section.letter ? section.letter + ")" : "",
-        });
-        picture.src = await answerPicture(task.source, section.letter, task.camera);
-        await picture.decode();
-        pictures.set(section, picture);
+        const url = await answerPicture(task.source, section.letter, task.camera);
+        loaded.space.set(section, url);
       }
-    }
-    // Figurene fra Python-kjøringene, også de som hører til oppgaver som ikke er valgt.
-    const pythonImages: PythonImages = new Map();
-    for (const task of view.tasks) {
+      // Bildepostene og figurene fra Python-kjøringene, også i oppgaver som ikke er valgt.
+      const posts = [
+        ...task.images.map((image) => ({ image, letter: null as string | null })),
+        ...task.sections.flatMap((s) => s.images.map((image) => ({ image, letter: s.letter }))),
+      ];
+      for (const { image, letter } of posts) {
+        if (mine !== run) return;
+        loaded.images.set(
+          image.id,
+          await decoded(await answerImageUrl(task.source, letter, image.id)),
+        );
+      }
       for (const program of task.python ?? []) {
         for (const image of program.images) {
           if (mine !== run) return;
           try {
-            const picture = new Image();
-            picture.alt = image.alt;
-            picture.src = await pythonImageUrl(task.source, program.letter, image.id);
-            // En PNG som har gyldig hode, men ikke lar seg dekode, stopper ikke de andre sidene.
-            pythonImages.set(
-              image,
-              await picture.decode().then(
-                () => picture,
-                () => null,
-              ),
-            );
+            const url = await pythonImageUrl(task.source, program.letter, image.id);
+            loaded.images.set(image.id, await decoded(url));
           } catch (reason) {
             // Er bildet byttet ut av en nyere kjøring, kommer en ny visning og en ny oppdeling.
             if (!(reason instanceof EngineFailure && reason.error.code === "python.imageGone"))
@@ -621,17 +551,14 @@ export default function DeliveryPages(props: {
       createRoot((done) => {
         dispose = done;
         const blocks = [
-          ...view.tasks.flatMap((task) =>
-            taskBlocks(task, pictures, pythonImages, view.unansweredHidden),
-          ),
+          ...view.tasks.map((task) => taskBlock(task, loaded, view.unansweredHidden)),
           ...(view.casLogAttached ? logBlocks(view) : []),
         ];
         return { owner: getOwner(), blocks };
       }),
     );
     // I Solid 2 er dynamisk tekst og formler ikke satt inn før køen er kjørt; sidedelingen måler
-    // høyden, så innholdet må stå der først (D6 i fase1-funn.md). `flush()` kalles utenfor roten:
-    // inne i den regnes effektene som kjøres, som skriving i en eid kropp, og det er ikke lov.
+    // høyden, så innholdet må stå der først (D6 i fase1-funn.md). `flush()` kalles utenfor roten.
     flush();
     let number = 0;
     paginate(host, blocks, () => {
@@ -658,11 +585,37 @@ export default function DeliveryPages(props: {
       flush();
       return made;
     });
+    // Bildene er dekodet før; vent til de står i sidene, så utskriften har dem.
+    await Promise.all(
+      [...host.querySelectorAll("img")].map((img) => img.decode().catch(() => undefined)),
+    );
+    if (mine !== run) return;
     laid = view.revision;
     props.onReady?.(host.childElementCount);
   }
 
-  // Satt fra sidene deles, så forhåndsvisningen, målingen og utskriften bryter radene likt.
+  // Satt fra sidene deles, så målingen og utskriften bryter radene likt.
   const webkitgtk = !inWeb && navigator.userAgent.includes("Linux");
   return <div class={webkitgtk ? "d-pages d-webkitgtk" : "d-pages"} ref={host} />;
+}
+
+/** Kopien av sidene som skrives ut ved «Eksporter PDF …», utenfor appen (`delivery.css`). */
+export function DeliveryPrint() {
+  return (
+    <Show when={printing()} keyed>
+      {(job) => (
+        <Portal>
+          {/* Bare for utskriften: skjermlesere har innholdet i besvarelsen. */}
+          <div class="delivery-print" aria-hidden="true">
+            <DeliveryPages
+              view={job.view}
+              header={() => job.view.header}
+              onReady={job.ready}
+              onFailed={job.failed}
+            />
+          </div>
+        </Portal>
+      )}
+    </Show>
+  );
 }

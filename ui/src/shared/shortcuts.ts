@@ -107,6 +107,14 @@ const KEYS = {
     aria: "Control+Enter",
     ariaMac: "Meta+Enter",
   },
+  /** Formel i et tekstsvar, og tilbake til teksten (D341). */
+  math: {
+    windows: "Ctrl+M",
+    mac: "⌘M",
+    chromebook: "Ctrl+M",
+    aria: "Control+M",
+    ariaMac: "Meta+M",
+  },
   cancelTool: { windows: "Esc", mac: "Esc", chromebook: "Esc", aria: "Escape", ariaMac: "Escape" },
   stop: {
     windows: "Ctrl+.",
