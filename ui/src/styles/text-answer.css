@@ -159,3 +159,12 @@
 .ta-box[data-mode="math"] .ta-bar {
   border-radius: 0;
 }
+
+/* Klikk på svar (D342): i besvarelsen kan svarene settes inn bare mens et tekstsvar er i bruk. */
+.answer-section:not(:has(.ta-box:focus-within)) .result-answer[data-pickable] {
+  cursor: auto;
+}
+
+.answer-section:not(:has(.ta-box:focus-within)) .result-answer[data-pickable] .svar-flate {
+  outline-color: transparent;
+}

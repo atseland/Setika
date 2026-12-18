@@ -113,7 +113,7 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     }
     let value = shown(&read);
     if let Some(line) = outcome.lines.first_mut() {
-        line.value = value.clone();
+        result::set_value(line, value.clone());
     }
     outcome.output = Some(value);
     outcome

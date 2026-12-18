@@ -502,7 +502,8 @@ agentens valg eller PLs valg, er ikke brukerens.
   teksten lagres som `\\`, så den aldri kan starte en formel (agentens valg). Linjeskift er `\n`.
   Motoren lagrer teksten som den er; bare grensesnittet leser formlene (`ui/src/answers/answerText.ts`)
   og setter dem med MathML og Lete Sans Math. En formel er et eget element (`span.ta-math[data-latex]`),
-  og `insertAnswerFormula` setter inn en formel for klikk på svar (D342).
+  og klikk på svar (D342) setter inn en ferdig formel der markøren står (`ui/src/cas/answerPick.ts`,
+  `registerTextAnswerTarget` i `TextAnswer.tsx`).
 - **Sideinndelingen i PDF-en.** Hver oppgave starter på ny side (som før). En oppgave holdes på én side
   når den får plass; ellers deles den mellom deloppgaver, aldri inne i en
   (`ui/src/answers/paginate.ts`). Er én deloppgave høyere enn en hel side, deles den mellom rader,

@@ -76,13 +76,14 @@ pub use assignments::exam::{
 };
 pub use assignments::subtasks::{Subtask, SubtaskRow, Subtasks};
 pub use assignments::tasks::{TaskDto, TaskList, continue_task_ids, task_id_mark};
-pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use dto::{
-    CasMode, CasReading, CasResult, CasRowDto, CasStatus, DocumentState, DrawItem, DrawList,
-    ErrorDto, Extremum, FormCycleDto, GraphicsFrame, InputResult, InterpretationDto, NextPickDto,
-    ObjectDto, ObjectKind, PickDto, RecentDto, ResultLine, ResultSign, RowForm, RowOfferDto,
-    RowSliderDto, SliderDto, Style, ToolClick, ToolResult, ToolStatus, ValueDto, Viewport,
+    AnswerPart, AnswerPick, CasMode, CasReading, CasResult, CasRowDto, CasStatus, DocumentState,
+    DrawItem, DrawList, ErrorDto, Extremum, FormCycleDto, GraphicsFrame, InputResult,
+    InterpretationDto, NextPickDto, ObjectDto, ObjectKind, PickDto, PickKind, RecentDto,
+    ResultLine, ResultSign, RowForm, RowOfferDto, RowSliderDto, SliderDto, Style, ToolClick,
+    ToolResult, ToolStatus, ValueDto, Viewport,
 };
+pub use dto::{CalcDto, CalcResult, CalcTranslation};
 pub use exam_policy::ExamRules;
 pub use panels::python_graphics::{
     MAX_POINTS as PYTHON_MAX_POINTS, PythonSent, PythonSeries, PythonSeriesDto, PythonThinned,

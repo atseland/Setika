@@ -27,7 +27,8 @@ import { EngineFailure, onSurface, canCancel, inWeb } from "../../backend/transp
 import { conversionsDone, converts } from "../math/MathField";
 import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
-import { insert } from "../../cas/keyboard";
+import { insert, insertValue, typingField } from "../../cas/keyboard";
+import type { Picked } from "../../cas/answerPick";
 import { casRows, change, documentState, fail, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { informStep } from "../../state/flow";
@@ -228,6 +229,8 @@ export interface CasCtx {
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
   reference: (row: number, copy: boolean) => void;
+  /** Klikk på svar (D342): verdien som ren tekst ved markøren. */
+  insertAnswer: (value: Picked) => void;
   remove: (row: number) => Promise<void>;
   show: (row: number, shown: boolean, createSliders?: boolean) => Promise<void>;
   /** Knappen til høyre i raden: neste svarform (= → ≈ → ✓, D337). */
@@ -658,6 +661,22 @@ export function createCasController(): CasCtx {
     insert(text);
   }
 
+  /**
+   * Klikk på svar (D342): verdien settes inn som ren tekst ved markøren i feltet eleven skrev i,
+   * uten kobling til raden. Har ingen rad i denne loggen vært i bruk, går den i feltet nederst.
+   */
+  function insertAnswer(value: Picked) {
+    const field = typingField();
+    const own = field?.dataset.casRow !== undefined && list?.parentElement?.contains(field);
+    if (own) return insertValue(value.text, field);
+    // Fokus kommer fram først ved `focusin`; feltet nederst gis direkte som mål (ikke det som
+    // sist hadde tastene, f.eks. en formel i tekstsvaret).
+    const row = count() + 1;
+    focusRow(row);
+    const bottom = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
+    if (isMathField(bottom) || bottom instanceof HTMLInputElement) insertValue(value.text, bottom);
+  }
+
   let deleting = false;
   async function remove(row: number) {
     if (deleting) return;
@@ -897,6 +916,7 @@ export function createCasController(): CasCtx {
     fillComposer,
     keys,
     reference,
+    insertAnswer,
     remove,
     show,
     cycle,

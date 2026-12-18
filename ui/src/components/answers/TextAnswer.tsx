@@ -21,6 +21,7 @@ import { ariaBool } from "../../shared/aria";
 import { pressed, shortcut } from "../../shared/shortcuts";
 import { t } from "../../i18n";
 import Formula from "../common/Formula";
+import { registerTextAnswerTarget } from "../../cas/answerPick";
 import "../../styles/text-answer.css";
 
 /** Knappene i formelmodus: LaTeX-en som settes inn, og navnet skjermleseren leser. */
@@ -46,17 +47,12 @@ const ZWSP = "\u200B";
 type Mode = "done" | "text" | "math";
 
 /** Feltet som er i bruk, for klikk på svar (D342). */
-let current: { insert: (latex: string) => void } | undefined;
-
-/**
- * Sett inn en ferdig formel der markøren står i tekstsvaret som er i bruk (klikk på svar, D342).
- * Gir `false` når ingen tekstsvar er i bruk.
- */
-export function insertAnswerFormula(latex: string): boolean {
-  if (!current) return false;
-  current.insert(latex);
-  return true;
-}
+let current: { insert: (latex: string) => void; hold: () => void } | undefined;
+// Målet fanges ved trykket på svaret, før tekstsvaret mister fokus.
+registerTextAnswerTarget(() => {
+  const api = current;
+  return api && { insert: (value) => api.insert(value.latex), hold: api.hold };
+});
 
 export default function TextAnswer(props: {
   task: number;
@@ -426,12 +422,50 @@ export default function TextAnswer(props: {
     }
   }
 
+  // Fokus forlater boksen.
+  function leave() {
+    if (editing || pending) closeFormula("stay");
+    setMode("done");
+    if (current === api) current = undefined;
+  }
+  // Trykket på et svar holder formelen åpen til klikket er brukt (D342): klikket setter inn der
+  // markøren sto, slik tastaturet gjør. Et drag eller et klikk uten verdi forlater boksen etterpå.
+  let held = false;
+  /** Klikket satte inn en verdi mens trykket holdt formelen åpen. */
+  let used = false;
+  function hold() {
+    held = true;
+    used = false;
+    const release = () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      // Klikket kommer etter `pointerup` i samme tur; det er brukt når dette kjører.
+      setTimeout(() => {
+        held = false;
+        if (box.contains(document.activeElement)) return;
+        // WKWebView flytter fokuset til siden etter klikket; eleven skriver videre i formelen.
+        if (used && editing) editing.field.focus();
+        else leave();
+      }, 0);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
+
   const api = {
+    hold,
     insert: (latex: string) => {
       if (editing) {
+        used = held;
         editing.field.insert(latex, { format: "latex", selectionMode: "after" });
         editing.field.focus();
         return;
+      }
+      // Etter et klikk på et svar har feltet mistet fokus: markøren settes tilbake der den sto.
+      if (!box.contains(document.activeElement)) {
+        const at = lastRange?.cloneRange();
+        edit.focus();
+        if (at && edit.contains(at.startContainer)) placeCaret(at);
       }
       const span = newFormula(latex);
       const range = document.createRange();
@@ -475,9 +509,8 @@ export default function TextAnswer(props: {
           // Fokus går til feltet inne i formelen (skyggetreet) når den åpnes.
           if (editing && (to === editing.field || editing.field.contains(to as Node | null)))
             return;
-          if (editing || pending) closeFormula("stay");
-          setMode("done");
-          if (current === api) current = undefined;
+          if (held) return;
+          leave();
         }}
       >
         <div

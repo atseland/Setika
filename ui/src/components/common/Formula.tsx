@@ -3,6 +3,8 @@ import { createEffect, createMemo } from "solid-js";
 import { useSpeech } from "../../shared/a11y";
 import { t, type Key } from "../../i18n";
 import { breakLatex } from "../../cas/mathBreak";
+import { markParts } from "../../cas/answerMarks";
+import { joinAccents } from "../../cas/textAccents";
 import { appSettings } from "../../state/prefs";
 
 /** `\vec` bruker et kombinerende tegn som nettleserne setter feil over en bokstav. */
@@ -49,6 +51,8 @@ export default function Formula(props: {
   approximate?: boolean;
   /** Lange formler får linjebrudd ved relasjoner og regnetegn (CAS-radene). */
   wrap?: boolean;
+  /** `latex` har flater laget med `hole` (klikk på svar, D342). */
+  parts?: boolean;
 }) {
   const said = useSpeech(
     () => props.text,
@@ -66,14 +70,21 @@ export default function Formula(props: {
     const latex = appSettings()?.dyslexia
       ? props.latex.replaceAll("\\lor", `\\text{ ${t("cas.or")} }`)
       : props.latex;
-    const render = (source: string) =>
-      prefixSigns(
+    // Flaten som er åpen ved slutten av forrige del av et linjebrudd.
+    let open: string | undefined;
+    const render = (source: string) => {
+      const mathml = joinAccents(
         katex.renderToString(source, {
           throwOnError: false,
           output: "mathml",
           macros: { ...MACROS },
         }),
       );
+      if (!props.parts) return prefixSigns(mathml);
+      const [marked, after] = markParts(mathml, open);
+      open = after;
+      return prefixSigns(marked);
+    };
     const parts = props.wrap ? breakLatex(latex) : [latex];
     if (parts.length === 1) return render(latex);
     // En del som begynner med et regnetegn er fortsatt et mellomrom-regnetegn, ikke et fortegn.

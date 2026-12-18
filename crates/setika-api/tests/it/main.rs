@@ -3,6 +3,7 @@
 //! `cargo test -p setika-api --test it vectors::`. `tests/contract` er egen binær.
 
 mod answer_form;
+mod answer_parts;
 mod answers;
 mod axes_origin;
 mod beta_r1_cas;

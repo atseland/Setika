@@ -2,6 +2,7 @@
 
 pub(crate) mod engine;
 pub(crate) mod names;
+pub(crate) mod parts;
 pub(crate) mod points;
 pub(crate) mod rows;
 pub(crate) mod sequences;

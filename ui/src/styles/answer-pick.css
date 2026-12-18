@@ -1,0 +1,28 @@
+/* Klikk på svar (D342): svaret på en linje (uten betingelsen under), og flatene i det. Rammen rundt en flate
+   vises bare under pekeren; tastaturet markerer linjen eller flaten med `svar-markert`. */
+.result-answer {
+  display: block;
+}
+
+.result-linear .result-answer {
+  display: inline;
+}
+
+.result-answer[data-pickable] {
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .result-answer[data-pickable] .svar-flate:hover {
+    border-radius: 3px;
+    outline: 1px solid var(--fokus);
+    outline-offset: 1px;
+  }
+}
+
+.result-answer.svar-markert,
+.result-answer .svar-flate.svar-markert {
+  border-radius: 3px;
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
+}

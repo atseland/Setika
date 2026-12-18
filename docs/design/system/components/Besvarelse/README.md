@@ -24,6 +24,8 @@ Et tekstfelt med matte (`TextAnswer.tsx`, `role="textbox"`, navnet «Svar på b)
 - **text:** eleven skriver. Verktøylinja (`.ta-bar`) har «Sett inn matte» med snarveien ⌘M / Ctrl+M og «Ferdig».
 - **math:** markøren står i en formel (`.ta-math` med et MathLive-felt). Verktøylinja viser «Tilbake til tekst», knapper for brøk, rot, potens og indeks (`.ta-tools`), og hintet (`.ta-hint`): «To mellomrom eller → på slutten går ut av formelen». Esc går ett nivå ut: fra formel til tekst, fra tekst til ferdig.
 
-Formlene lagres som LaTeX i teksten, `\(…\)`, og linjeskift som `\n`. En ferdig formel er et eget element (`span.ta-math[data-latex]`, ikke redigerbart som tekst), så klikk på svar (D342) kan sette inn formler med `insertAnswerFormula`. Lim inn og Enter gir ren tekst og linjeskift.
+Formlene lagres som LaTeX i teksten, `\(…\)`, og linjeskift som `\n`. En ferdig formel er et eget element (`span.ta-math[data-latex]`, ikke redigerbart som tekst), Lim inn og Enter gir ren tekst og linjeskift.
+
+**Klikk på svar (D342):** mens et tekstsvar er i bruk, kan eleven klikke på et CAS-svar i samme besvarelse (eller i CAS-loggen): verdien settes inn som en ferdig formel der markøren sto. Flatene og tastaturet er de samme som i CASrad (Alt+↑ i tekstsvaret markerer svaret på siste rad over i samme deloppgave). Rammen og pekeren vises bare mens et tekstsvar har fokus (`.answer-section:has(.ta-box:focus-within)`); ellers gjør et klikk på svaret i besvarelsen ingenting. Målet fanges ved trykket, før tekstsvaret mister fokus, og markøren settes tilbake der den sto (`registerTextAnswerTarget`). Er en formel åpen, holdes den åpen gjennom trykket (`hold`), og verdien settes inn i den, som med tastaturet; et drag eller et klikk uten verdi lukker den som før.
 
 Se Deloppgavemerke for hvordan bokstavene lages og Levering for PDF-en.

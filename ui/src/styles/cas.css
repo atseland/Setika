@@ -436,9 +436,9 @@
   }
 }
 
-/* Lange svar og inndata brytes ved relasjoner og regnetegn (se cas/mathBreak.ts); hver del står samlet. */
+/* Lange svar og inndata brytes ved relasjoner og regnetegn (se cas/mathBreak.ts); hver del står samlet.
+   Inline, ikke inline-block: WKWebView regner en rot for bred i en inline-block og gir luft etter delen. */
 .cas-row .math-part {
-  display: inline-block;
   white-space: nowrap;
 }
 

@@ -391,7 +391,8 @@ pub(crate) fn dto_with(
     let exact_value = exact_value.map(|v| display.value(v));
     let decimal = decimal.map(|v| display.value(v));
     for line in &mut result {
-        line.value = display.value(std::mem::replace(&mut line.value, plain(String::new())));
+        let value = display.value(std::mem::replace(&mut line.value, plain(String::new())));
+        result::set_value(line, value);
         line.condition = line.condition.take().map(|v| display.value(v));
     }
     let problem = problem.map(|mut e| {

@@ -232,12 +232,18 @@ pub(super) fn pass(
         let mut derivative = saved.mode == CasMode::Derivative;
         // Et uttrykk uten navn (D344 K1: `(x+2)^2`) har ingen graf å slå på; grensesnittet viser
         // ikke øyet (S2).
-        let cannot_draw = saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
+        let mut cannot_draw =
+            saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok(Read { expr, refs, choice, written }) => {
                 if let Expr::Call { name, .. } = &expr {
                     derivative |=
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
+                    // Løsningene av en `Løs`-rad uten navn tegnes ikke: øyet ville lage en liste
+                    // uten noe i grafikkfeltet, så raden får ikke øye (D344 K1).
+                    cannot_draw |= saved.object(c).is_none()
+                        && commands::named(name)
+                            .any(|r| matches!(r.op, Op::Cas(CasOp::Solve | CasOp::ComplexSolve)));
                 }
                 reads.extend(names_in(&expr));
                 row_expr = Some(expr.clone());
@@ -650,7 +656,8 @@ pub(super) fn pass(
         if approximate {
             for line in &mut lines {
                 line.sign = ResultSign::Approx;
-                line.value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+                let value = format::rounded_whole_in_powers(&line.value, engine::DIGITS);
+                result::set_value(line, value);
             }
         }
         let trace = Trace {
