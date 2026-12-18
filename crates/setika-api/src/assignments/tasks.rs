@@ -198,6 +198,7 @@ impl Session {
             && self.frame.python.values().all(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()
+            && self.frame.images.is_empty()
             && !self.frame.attach_sheet && !self.frame.attach_python
             && self.frame.figures.is_empty()
     }

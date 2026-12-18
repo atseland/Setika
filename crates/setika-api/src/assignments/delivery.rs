@@ -55,6 +55,9 @@ pub struct DeliverySection {
     pub missing: bool,
     /// Figuren som SVG, [`FIGURE_W`] × [`FIGURE_H`]; `None` når deloppgaven ikke har noe å tegne.
     pub figure: Option<String>,
+    /// Bildene som er satt inn i besvarelsen (`answer_add_image`), i den rekkefølgen de kom. PNG-en
+    /// hentes med `answer_image`.
+    pub images: Vec<DeliveryImage>,
     pub space_figure: bool,
 }
 
@@ -113,6 +116,8 @@ pub struct DeliveryTask {
     pub has_python: bool,
     pub attach_sheet: bool,
     pub attach_python: bool,
+    /// Bildene satt inn uten deloppgave; de står under oppgaveoverskriften.
+    pub images: Vec<DeliveryImage>,
     /// Cellene (`None`: regnearket er ikke lagt ved).
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
@@ -184,7 +189,9 @@ impl Session {
             if let Some(svg) = &figure {
                 reserve_figure(left, svg)?;
             }
+            let images = self.answer_images(section.letter.as_deref());
             sections.push(DeliverySection {
+                images,
                 letter: section.letter,
                 rows,
                 answer: section.answer,
@@ -248,6 +255,7 @@ impl Session {
             has_python: !self.python_programs().is_empty(),
             attach_sheet: view.attach_sheet,
             attach_python: view.attach_python,
+            images: self.answer_images(None),
             markers: self
                 .construction_of(SurfaceKind::Plane)
                 .sheet_extras()

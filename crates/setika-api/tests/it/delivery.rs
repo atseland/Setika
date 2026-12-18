@@ -805,3 +805,47 @@ fn q28_a_regression_row_has_no_coefficient_of_determination() {
     let figure = v.tasks[0].sections[0].figure.as_deref().unwrap();
     assert!(!figure.contains("R²"), "R² står ikke i figuren heller");
 }
+
+/// En PNG på 1 × 1 piksel, bare hodet; det er alt som leses av den.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA=";
+
+#[test]
+fn d341_an_image_post_is_kept_shown_renamed_and_deleted() {
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    for text in ["a)", "x + 1"] {
+        put(&mut host.session, text);
+    }
+    let add = json!({ "letter": "d", "base64": PNG, "alt": "Grafikkfeltet" });
+    let id = rpc(&mut host, "answer_add_image", add)["id"].as_str().unwrap().to_owned();
+    let plain = json!({ "letter": null, "base64": PNG, "alt": "Uten deloppgave" });
+    rpc(&mut host, "answer_add_image", plain);
+    // Et bilde gjør bokstaven til en deloppgave, som et Python-program (D347: bare merkede).
+    let v = view(&mut host);
+    let letters: Vec<_> = v.tasks[0].sections.iter().map(|s| s.letter.as_deref()).collect();
+    assert_eq!(letters, [Some("a"), Some("d")]);
+    assert_eq!(v.tasks[0].sections[1].images[0].alt, "Grafikkfeltet");
+    assert_eq!(v.tasks[0].images[0].alt, "Uten deloppgave", "under oppgaveoverskriften");
+    let got = rpc(&mut host, "answer_image", json!({ "letter": "d", "id": id }));
+    assert_eq!(got["base64"], PNG);
+    let refused = call(&mut host, "answer_add_image", json!({ "letter": "d", "base64": "aGVp" }));
+    assert_eq!(refused.unwrap_err().code, "answer.imageNotPng");
+
+    // Lagret og åpnet igjen.
+    let path = dir.0.join("bilder.setika");
+    host.save_to(path.clone()).unwrap();
+    let mut opened = Host::new(None);
+    opened.open(path).unwrap();
+    assert_eq!(view(&mut opened).tasks[0].sections[1].images.len(), 1);
+
+    // Ny bokstav på deloppgaven: bildet følger med.
+    let rename = json!({ "range": "d", "property": "rename", "value": "e" });
+    rpc(&mut opened, "sheet_style", rename);
+    let v = view(&mut opened);
+    assert_eq!(v.tasks[0].sections.last().unwrap().letter.as_deref(), Some("e"));
+    assert_eq!(v.tasks[0].sections.last().unwrap().images.len(), 1);
+
+    rpc(&mut opened, "answer_delete_image", json!({ "letter": "e", "id": id }));
+    let v = view(&mut opened);
+    assert!(v.tasks[0].sections.iter().all(|s| s.letter.as_deref() != Some("e")));
+}

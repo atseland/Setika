@@ -808,6 +808,11 @@ export interface Figure {
   adjusted: boolean;
 }
 
+/** Et bilde som er lagt inn, slik svaret på `answer_add_image` gir det. */
+export interface AddedImage {
+  id: string;
+}
+
 /** Et utsnitt og målestokken loddrett per vannrett det gjelder for. */
 export interface Fitted {
   bounds: Bounds;
@@ -843,6 +848,11 @@ export interface DeliverySection {
   missing: boolean;
   /** Figuren som SVG, `FIGURE_W` × `FIGURE_H`; `None` når deloppgaven ikke har noe å tegne. */
   figure: string | null;
+  /**
+   * Bildene som er satt inn i besvarelsen (`answer_add_image`), i den rekkefølgen de kom. PNG-en
+   * hentes med `answer_image`.
+   */
+  images: DeliveryImage[];
   spaceFigure: boolean;
 }
 
@@ -903,6 +913,8 @@ export interface DeliveryTask {
   hasPython: boolean;
   attachSheet: boolean;
   attachPython: boolean;
+  /** Bildene satt inn uten deloppgave; de står under oppgaveoverskriften. */
+  images: DeliveryImage[];
   /** Cellene (`None`: regnearket er ikke lagt ved). */
   sheet: DeliveryCell[] | null;
   markers: [number, string][];

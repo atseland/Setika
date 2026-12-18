@@ -123,6 +123,7 @@ const TYPES: &[Entry] = &[
     out("setika-api/src/assignments/answers.rs", "AnswerRow", "AnswerRow"),
     out("setika-api/src/assignments/answers.rs", "OrphanAnswer", "OrphanAnswer"),
     out("setika-api/src/assignments/answers.rs", "FigureDto", "Figure"),
+    out("setika-api/src/assignments/answer_images.rs", "AddedImage", "AddedImage"),
     out("setika-api/src/render/view_fit.rs", "Fitted", "Fitted"),
     input("setika-api/src/assignments/delivery.rs", "HeaderDto", "DeliveryHeader"),
     out("setika-api/src/assignments/delivery.rs", "DeliveryRow", "DeliveryRow"),

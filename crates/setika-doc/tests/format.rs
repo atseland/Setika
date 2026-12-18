@@ -160,6 +160,7 @@ fn full_task() -> Task {
     Task {
         attach_python: true,
         attach_sheet: true,
+        images: BTreeMap::new(),
         name: "Oppgave 1 – æøå".into(),
         space: SurfaceContent {
             objects: vec![ObjectRecord {
@@ -324,7 +325,7 @@ fn default_and_new_documents_round_trip() {
 #[test]
 fn json_uses_the_agreed_names() {
     let value = serde_json::to_value(full_document()).unwrap();
-    assert_eq!(value["format"], json!({"major": 3, "minor": 13}));
+    assert_eq!(value["format"], json!({"major": 3, "minor": 14}));
     assert_eq!(value["casLogAttached"], true);
     assert_eq!(value["header"]["date"], "2027-05-20");
     let task = &value["tasks"][0];
@@ -1038,6 +1039,39 @@ fn python_images_live_in_the_archive_in_the_order_they_were_made() {
     assert_eq!(opened, document);
     let run = opened.tasks[0].python[""].run.as_ref().unwrap();
     assert_eq!(run.images.iter().map(|i| i.width).collect::<Vec<_>>(), [10, 11, 12]);
+}
+
+#[test]
+fn d341_images_in_the_answer_live_in_the_archive_per_subtask() {
+    let image = |w: u32| PythonImage::from_png(png(w, 7), format!("Bilde {w}")).unwrap();
+    let task = Task {
+        images: BTreeMap::from([
+            (String::new(), vec![image(5)]),
+            ("c".into(), vec![image(10), image(11)]),
+        ]),
+        ..Task::default()
+    };
+    let document = single(task);
+    let bytes = to_bytes(&document).unwrap();
+    let mut zip = ZipArchive::new(Cursor::new(&bytes)).unwrap();
+    for (name, w) in [("besvarelse/1/bilde-1.png", 5), ("besvarelse/1/c/bilde-2.png", 11)] {
+        let mut data = Vec::new();
+        zip.by_name(name).unwrap().read_to_end(&mut data).unwrap();
+        assert_eq!(data, png(w, 7));
+    }
+    let mut json = String::new();
+    zip.by_name("document.json").unwrap().read_to_string(&mut json).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        value["tasks"][0]["images"]["c"][0],
+        json!({"width": 10, "height": 7, "alt": "Bilde 10"})
+    );
+    assert_eq!(from_bytes(&bytes).unwrap(), document);
+    // En oppføring som mangler, avviser fila: bildet skal ikke forsvinne stille.
+    let missing =
+        zip_with(&[("document.json", json.as_bytes()), ("besvarelse/1/bilde-1.png", &png(5, 7))]);
+    let error = format!("{:?}", from_bytes(&missing).unwrap_err());
+    assert!(error.contains("besvarelse/1/c/bilde-1.png"), "{error}");
 }
 
 #[test]

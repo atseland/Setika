@@ -477,6 +477,6 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             host.session_by_id_mut(a.source)?.answer_set_figure(a.letter.as_deref(), a.bounds)?;
             reply(serde_json::Map::new())
         }
-        other => Err(msg!("rpc.unknownCommand", name = other)),
+        other => super::answer_images::rpc(host, other, args),
     }
 }

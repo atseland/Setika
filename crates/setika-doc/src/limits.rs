@@ -40,6 +40,8 @@ pub const MAX_PYTHON_IMAGES: usize = 10;
 pub const MAX_PYTHON_IMAGE_BYTES: usize = 8 << 20;
 /// Lengste alt-tekst til ett bilde, i tegn.
 pub const MAX_PYTHON_ALT_CHARS: usize = 1000;
+/// Flest bilder satt inn i besvarelsen til én deloppgave (`Task::images`); agentens forslag.
+pub const MAX_ANSWER_IMAGES: usize = 20;
 /// Lengste felt i toppteksten (kandidatnummer, fag, dato), i tegn.
 pub const MAX_HEADER_CHARS: usize = 100;
 /// Lengste tekstsvar til én deloppgave, i tegn.
@@ -103,6 +105,9 @@ pub(crate) fn check_counts(document: &Document) -> Result<(), DocError> {
     }
     for (index, task) in document.tasks.iter().enumerate() {
         check_task(task)?;
+        for (key, images) in &task.images {
+            check_answer_images(index, key, images)?;
+        }
         for (key, program) in &task.python {
             check_python(index, key, program)?;
         }
@@ -126,6 +131,37 @@ fn check_task(task: &Task) -> Result<(), DocError> {
     }
     if let Some(key) = task.figures.keys().find(|k| !k.is_empty() && !is_subtask_letter(k)) {
         return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
+    }
+    Ok(())
+}
+
+/// Bildene i besvarelsen til deloppgaven `key` i oppgave nummer `index`: nøkkelen (den blir en del
+/// av navnet i arkivet), antallet, størrelsen til sammen og at hvert er en PNG. De samme grensene
+/// gjelder når et bilde settes inn, så alt som lagres, kan åpnes.
+pub fn check_answer_images(
+    index: usize,
+    key: &str,
+    images: &[PythonImage],
+) -> Result<(), DocError> {
+    if !key.is_empty() && !is_subtask_letter(key) {
+        return Err(DocError::Invalid(msg!("file.answerKeyInvalid", key = key)));
+    }
+    let name = Task::image_entry_name(index, key, 0);
+    at_most(images.len(), MAX_ANSWER_IMAGES, msg!("file.pythonTooManyImages", name = &name))?;
+    if let Some(n) = images.iter().position(|image| image.png.is_empty()) {
+        let name = Task::image_entry_name(index, key, n);
+        return Err(DocError::Invalid(msg!("file.pythonImageNotPng", name = name)));
+    }
+    let total: usize = images.iter().map(|image| image.png.len()).sum();
+    if total > MAX_PYTHON_IMAGE_BYTES {
+        return Err(too_large(msg!(
+            "file.entryTooLarge",
+            name = name,
+            max = MAX_PYTHON_IMAGE_BYTES >> 20
+        )));
+    }
+    if images.iter().any(|image| image.alt.chars().count() > MAX_PYTHON_ALT_CHARS) {
+        return Err(too_large(msg!("file.answerTooLong")));
     }
     Ok(())
 }
@@ -244,6 +280,12 @@ pub(crate) fn objects<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<ObjectRecor
 
 pub(crate) fn images<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<PythonImage>, D::Error> {
     d.deserialize_seq(Bounded::<Vec<PythonImage>, MAX_PYTHON_IMAGES>(PhantomData))
+}
+
+pub(crate) fn answer_images<'de, D: Deserializer<'de>>(
+    d: D,
+) -> Result<BTreeMap<String, Vec<PythonImage>>, D::Error> {
+    d.deserialize_map(Bounded::<BTreeMap<String, Vec<PythonImage>>, MAX_ANSWERS>(PhantomData))
 }
 
 pub(crate) fn cas_rows<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<CasRow>, D::Error> {

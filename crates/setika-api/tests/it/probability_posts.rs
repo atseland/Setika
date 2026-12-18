@@ -223,7 +223,7 @@ fn posts_are_saved_as_3_5_and_read_back() {
     let before = host.session.probability_settings();
     host.save_to(path.clone()).unwrap();
     let saved = read(&path);
-    assert_eq!(saved["format"], json!({"major": 3, "minor": 13}));
+    assert_eq!(saved["format"], json!({"major": 3, "minor": 14}));
     let row = &saved["tasks"][0]["plane"]["casRows"][1];
     assert_eq!(row["input"], "Binomisk(20, 0.3): P(X ≥ 8)");
     assert_eq!(
