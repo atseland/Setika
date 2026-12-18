@@ -276,7 +276,7 @@ export default function SheetPanel() {
             aria-pressed={ariaBool(formulas())}
             onClick={() => setFormulas(!formulas())}
           >
-            <i class="sheet-glyph sheet-fx">{t("sheet.fxGlyph")}</i>
+            <i aria-hidden="true" class="sheet-glyph sheet-fx" data-glyph={t("sheet.fxGlyph")} />
           </button>
         </div>
         <div class="sheet-group">

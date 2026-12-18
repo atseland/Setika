@@ -370,8 +370,14 @@ dialog:has(.stats) .dialog-subtitle {
   padding-inline: 6px;
 }
 
+/* Tegnet står i data-glyph og tegnes med CSS, så knappens navn bare er aria-label
+   (axe: label-content-name-mismatch). */
 .sheet-glyph {
   font: 600 15px/1 var(--font-tekst);
+}
+
+.sheet-glyph::before {
+  content: attr(data-glyph);
 }
 
 .sheet-glyph.mono {

@@ -79,7 +79,7 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
     <>
       <div class="sheet-group" role="group" aria-label={t("sheet.groupText")}>
         <Tool label={t("sheet.bold")} pressed={!!props.active?.bold} onClick={props.bold}>
-          <b class="sheet-glyph">{t("sheet.boldLetter")}</b>
+          <b aria-hidden="true" class="sheet-glyph" data-glyph={t("sheet.boldLetter")} />
         </Tool>
         <For each={["left", "center", "right"] as const}>
           {(a) => (
@@ -97,24 +97,24 @@ export default function SheetTools(props: { active?: CellDto; bold: () => void }
           pressed={!!props.active?.percent}
           onClick={() => flag("percent")}
         >
-          <span class="sheet-glyph">%</span>
+          <span aria-hidden="true" class="sheet-glyph" data-glyph="%" />
         </Tool>
         <Tool label={t("sheet.fewerDecimals")} disabled={shown() === 0} onClick={() => step(-1)}>
-          <span class="sheet-glyph mono">.0←</span>
+          <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".0←" />
         </Tool>
         <Tool
           label={t("sheet.moreDecimals")}
           disabled={shown() >= MAX_DECIMALS}
           onClick={() => step(1)}
         >
-          <span class="sheet-glyph mono">.00→</span>
+          <span aria-hidden="true" class="sheet-glyph mono" data-glyph=".00→" />
         </Tool>
         <Tool
           label={t("sheet.thousands")}
           pressed={!!props.active?.thousands}
           onClick={() => flag("thousands")}
         >
-          <span class="sheet-glyph mono">1 000</span>
+          <span aria-hidden="true" class="sheet-glyph mono" data-glyph="1 000" />
         </Tool>
       </div>
       <div class="sheet-group" role="group" aria-label={t("sheet.groupCell")}>
