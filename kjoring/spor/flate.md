@@ -37,12 +37,22 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
   `projection_onto_a_straight_line_follows_the_line`, `tangent_tool_takes_one_click_on_the_graph`,
   `tangent_tool_waits_for_a_point_after_an_implicit_curve`, roundtrip med de nye id-ene.
 
-## Pågår
-- E2e for punkt 3–4 er IKKE oppdatert eller kjørt. Filer som rører knappene som flyttet:
-  cas-rows, autocomplete, besvarelse-pdf, a11y-axe, cas-tools, layout-ux, geometry-dynamics,
-  skjermbilder, sheet, harness (`casView("Steg for steg")`), cas, regresjon, to-flater,
-  document-state, web, pupil-ux, app, a11y-scenarios, screenshot, e2e-app/verktoylinje.
-- Linja er ikke sett ennå: skjermbilder ved 1280/1024/900/800 px, nb og en.
+## Ferdig etter punkt 3–4 (e2e, skjermbilder, fletting)
+- `9dff8e31`, `81ed334f`: kompakt linje får plass ved 800 px (tettere skillestreker, «°» i stedet
+  for «Grader» i kompakt form, `AngleBadge.tsx`); pila 24×24 (WCAG 2.5.8, a11y-axe). Tangent fra
+  Graf i CAS: punktet på grafen får egen rad over tangenten (`own_row_part` i
+  `cas/rows/object_rows.rs`; før: `Tangent(PunktPå(f, 1), f)` ga `unknownFunction`). Test
+  `cas_tool_rows::the_graph_tangent_takes_one_click_on_a_function_row`.
+- E2e etter D344 i `cas-tools` (én rad og halen innenfor vinduet ved 900/800 px med og uten Grader,
+  kompakt form, Steg for steg i Visning, Regresjon i halen, nye: «Tangent fra Graf med ett klikk»,
+  «Gjør om til punkt/vektor»), `regresjon`, `to-flater`, `harness.mjs` (Verditabell og Steg for
+  steg via `tool`), `e2e-app/verktoylinje` (tips på Regresjon).
+- `9e5102ef`: skjermbilder fra den ekte appen i `kjoring/skjermbilder/D344/verktoylinje/` og
+  `D344/radmeny/`, S1 og S2 i `D345/ekte-minus-app.png` og `D344-K1/uttrykk-uten-navn-app.png`.
+  `UI_REVIEW_SET=radmeny` i `ui-review.mjs`. README Verktoykolonne, hurtigtaster.md.
+- `cd71c340`: main flettet inn (i18n, ui-review, autocomplete, generert commands.ts).
+- Etter flettingen: clippy, nextest api/geo/space/expr (2164), doc, build, unit (165), e2e 21 filer
+  i to kjøringer (370 tester), `e2e:app` 51/51. Logger under `.git/testkjor/546afe78b3da528c/`.
 
 ## Avtaler med PL
 - Q1: en rad uten objekt åpner ingen meny (PLs valg, i CASrad-README).
@@ -63,6 +73,7 @@ F2, F3), (2) Skjæring med y-aksen og Vinkel med to vektorer, (3) verktøylinja,
 ## Utelatt (til rapporten)
 - Geo-motorens `suggest.rs`, `Construction::duplicate` står igjen, bare brukt av geo-tester.
 - x-aksen i Skjæring (Nullpunkter dekker det).
+- Kommentaren i `App.tsx` sier fortsatt «1–5 (3D)»; 3D har 7 grupper. `App.tsx` er ikke min.
 
 ## Neste handling
-Se linja (skjermbilder), oppdater e2e for punkt 3–4, kjør dem, skjermbilder til kjoring/skjermbilder.
+Rapport til PL, så `cargo clean`.
