@@ -234,14 +234,18 @@
   color: var(--navy);
 }
 
-/* Formen kan ikke byttes: grå, men fokuserbar, så hintet kan leses. */
-.cas-row .cas-form[aria-disabled="true"] {
+/* Formen kan ikke byttes: grå, men fokuserbar, så hintet kan leses. Full opasitet (ikke
+   .ikonknapp sin), så tegnet holder AA mot flaten og fortsatt viser formen. */
+.cas-row .cas-form[aria-disabled="true"],
+.cas-row .cas-form[aria-disabled="true"]:hover {
   border-color: transparent;
   color: var(--blekk-dempet);
+  opacity: 1;
   cursor: default;
 }
 
-.cas-row .cas-form.tilnaermet[aria-disabled="true"] {
+.cas-row .cas-form.tilnaermet[aria-disabled="true"],
+.cas-row .cas-form.tilnaermet[aria-disabled="true"]:hover {
   border-color: var(--rav);
   color: var(--navy);
 }
