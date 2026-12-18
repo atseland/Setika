@@ -627,3 +627,37 @@ fn points_and_vectors_add_up_in_space() {
         c.parse("A - E").map_err(|e| e.message).and_then(|x| c.input(x).map_err(|e| e.message()));
     assert_eq!(e.unwrap_err().code, "cas.pointDifference");
 }
+
+#[test]
+fn the_vector_tools_in_space() {
+    // D344: Kryssprodukt av to vektorer, og Gjør om til punkt/vektor.
+    let mut c = Construction::new_space();
+    let u = input(&mut c, "u = Vektor((1, 0, 0))")[0];
+    let v = input(&mut c, "v = Vektor((0, 1, 0))")[0];
+    let a = input(&mut c, "A = (1, 2, 3)")[0];
+    let on = |id| SpaceClick { target: Some(id), ground: None, tolerance: 0.1 };
+    let mut cross = SpaceToolSession::new(SpaceTool::CrossProduct);
+    // Et punkt er ikke en vektor.
+    assert_eq!(cross.click(&mut c, on(a)).unwrap(), ToolOutcome::Ignored);
+    assert_eq!(cross.click(&mut c, on(u)).unwrap(), ToolOutcome::Pending);
+    let ToolOutcome::Created(made) = cross.click(&mut c, on(v)).unwrap() else { panic!() };
+    let GeoValue::Space(SpaceValue::Vector { start, end }) = c.value(made[0]).unwrap() else {
+        panic!("{:?}", c.value(made[0]))
+    };
+    assert_eq!(*end - *start, Vec3::new(0.0, 0.0, 1.0));
+
+    let ToolOutcome::Created(made) =
+        SpaceToolSession::new(SpaceTool::PointVector).click(&mut c, on(a)).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(c.get(made[0]).unwrap().kind, K::Vector3);
+    let ToolOutcome::Created(made) =
+        SpaceToolSession::new(SpaceTool::PointVector).click(&mut c, on(u)).unwrap()
+    else {
+        panic!()
+    };
+    assert_eq!(c.get(made[0]).unwrap().kind, K::Point3);
+    let name = c.get(made[0]).unwrap().name.clone();
+    assert_eq!(point(&c, &name), Vec3::new(1.0, 0.0, 0.0));
+}

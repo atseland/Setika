@@ -353,8 +353,8 @@ fn exported_system_solution_can_be_pasted_back() {
 #[test]
 fn constant_derivative_can_be_shown_but_plain_numbers_have_no_eye() {
     let mut s = session(false);
-    assert!(cas_row(&mut s, 1, "2").number_only);
-    assert!(!cas_row(&mut s, 2, "Deriver(2x + 3)").number_only);
+    assert!(cas_row(&mut s, 1, "2").no_graph);
+    assert!(!cas_row(&mut s, 2, "Deriver(2x + 3)").no_graph);
     let CasResult::Ok { row } = s.cas_show(2, true) else { panic!() };
     assert!(row.shown);
     assert_eq!(row.output.unwrap().text, "f(x) = 2");

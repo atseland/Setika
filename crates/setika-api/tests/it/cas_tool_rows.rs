@@ -1,4 +1,6 @@
-//! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet.
+//! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet. Et
+//! punkt på et objekt som verktøyet bygger videre på (punktet under tangenten), får sin egen rad
+//! over (D344, agentens forslag).
 
 use crate::common::{id, inputs, names};
 use setika_api::{CasMode, CasResult, CasRowDto, Session, ToolClick, ToolStatus};
@@ -558,4 +560,29 @@ fn a_subtask_marker_does_not_keep_unused_circle_points_alive() {
     assert!(s.cas_delete(1));
     assert!(names(&s).is_empty(), "{:?}", names(&s));
     assert_eq!(inputs(&s), ["b)"]);
+}
+
+#[test]
+fn the_graph_tangent_takes_one_click_on_a_function_row() {
+    // D344: «Tangent» i Graf lager punktet på grafen og tangenten i det, med ett klikk.
+    let mut s = crate::common::ten_digits();
+    assert!(matches!(s.cas_eval(1, "f(x):=x^2", CasMode::Exact), CasResult::Ok { .. }));
+    let r = s.tool_click(&ToolClick {
+        tool: "graphTangent".into(),
+        view: "graphics".into(),
+        x: 1.0,
+        y: 1.0,
+        units_per_px: 0.02,
+        object: None,
+        x_range: None,
+    });
+    assert_eq!(r.status, ToolStatus::Created, "{r:?} {:?}", inputs(&s));
+    // Punktet får sin egen rad over tangenten, og begge regnes uten feil.
+    assert_eq!(inputs(&s), ["f(x):=x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"]);
+    assert!(s.cas_rows().iter().all(|r| r.error.is_none()), "{:?}", s.cas_rows());
+    assert_eq!(names(&s), ["f", "A", "g"]);
+    // Ett angresteg tar bort begge radene og objektene.
+    assert!(s.undo());
+    assert_eq!(inputs(&s), ["f(x):=x^2"]);
+    assert_eq!(names(&s), ["f"]);
 }

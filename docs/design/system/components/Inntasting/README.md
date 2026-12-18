@@ -1,4 +1,4 @@
-Kode: ui/src/components/math/DecimalSuggestion.tsx, ui/src/components/math/CompletionLayer.tsx, ui/src/styles/help.css, ui/src/components/math/Komponist.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/components/math/MathField.tsx, ui/src/design/components.css
+Kode: ui/src/components/math/DecimalSuggestion.tsx, ui/src/components/math/CompletionLayer.tsx, ui/src/styles/help.css, ui/src/components/math/Komponist.tsx, ui/src/components/cas/CasComposer.tsx, ui/src/components/cas/CasComposerHelpers.tsx, ui/src/components/math/MathField.tsx, ui/src/design/components.css
 
 # Inntasting
 
@@ -7,6 +7,7 @@ Kode: ui/src/components/math/DecimalSuggestion.tsx, ui/src/components/math/Compl
 Inntastingsfeltet nederst i paneler, med sendeknappen inne i feltet. Det samme mønsteret brukes i CAS-panelet (2D og 3D), kalkulatoren og når et Python-program venter på svar.
 
 - Bruk `.komponist` (nederst i panelet, med `linje` over) med en `.etikett` over feltet: «Rad 5», «Regnestykke». I Python står etiketten bare for skjermleser. I CAS står «Ny deloppgave *d*)» (Alt+D) til høyre på samme linje (`.etikettrad`). Mens en beregning tar tid, står «Avbryt» (`.tekstknapp.kant.chip`) på samme plass.
+- **Hjelpeknappene** (`.hjelpeknapper`, D344 K3) står over CAS-feltet når det er skrevet noe: Løs, Faktoriser og Integral som `.tekstknapp.kant`, og «Flere ▾». De virker på det som er skrevet. «Flere» er en egen meny (C2) med Forenkle, Utvid, Deriver og Substituer …; Eksakt, Numerisk og Behold står ikke der, fordi svarformknappen på raden dekker dem (K4).
 - `.inntasting` har inndata og eventuelle ikonknapper (Matematisk tastatur, Kommandohjelp) foran `.sendknapp`. Kalkulatoren og Python skriver i `mono`.
 - Matematisk tastatur har fanene 123, f(x), ABC og αβγ. Krøllparenteser finnes bare som tasten «Liste» `{▢}` i f(x)-fanen, som setter inn paret med markøren mellom (E48, stedfortrederens valg 2026-12-16): eleven skal ikke lese løse `{` og `}` som at krøllparenteser er påkrevd.
 - I CAS er inndataen et mattefelt (`.mattefelt`, MathLive `<math-field>`): brøk, eksponent og rot vises som matte mens eleven skriver, med valgt matematikkskrift, 20px. MathLive skriver variablene som vanlige bokstaver. Med Lete Sans Math skråstiller nettleseren bokstavene i feltet. I svaret bruker MathML skriftens matematiske kursivtegn. Feltet har ingen egen fokusring, meny eller tastaturknapp; fokusringen er den på `.inntasting`. Feltet fyller hele bredden (minst 44px høyt), så et klikk til høyre for teksten gir også fokus. Markøren er `blekk`, og merkingen og boksen markøren står i, er tonet med `fokus` og `matte`.

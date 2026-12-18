@@ -59,7 +59,7 @@ fn contains_complex_part(expr: &Expr) -> bool {
 /// «Ikke definert for x = −1»: verdien ligger utenfor definisjonsmengden, eller uttrykket er ikke
 /// definert der (D345).
 pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
-    msg!("cas.undefinedAt", variable = variable, value = setika_expr::to_text(value))
+    msg!("cas.undefinedAt", variable = variable, value = setika_expr::display_text(value))
 }
 
 /// Er argumentet et tall (ingen ukjente)?

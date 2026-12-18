@@ -43,7 +43,11 @@ export function graphicsPointers(options: {
   axesVisible: () => boolean;
   /** Pekeren står over en akse som kan dras (eller `undefined`). */
   hoverAxis: (axis: "x" | "y" | undefined) => void;
-  select: (object: number | null) => void;
+  /**
+   * Klikket valgte `object` (eller tomt lerret). `yAxis`: klikket sto også på y-aksen, så
+   * «Skjæring» kan ta den (D344).
+   */
+  select: (object: number | null, yAxis?: boolean) => void;
   hover: (point: PointItem | undefined) => void;
   /** Pekeren er flyttet til `world` på lerretet. */
   point: (world: Vec2) => void;
@@ -83,6 +87,16 @@ export function graphicsPointers(options: {
     const dy = Math.abs(at[1] - oy);
     if (!far || Math.min(dx, dy) > AXIS_GRAB_PX) return undefined;
     return dy <= dx ? "x" : "y";
+  }
+  /**
+   * Står klikket på y-aksen? På et objekt holder det å være nær aksen (skjæringspunktet med
+   * grafen); på tomt lerret må y-aksen være nærmere enn x-aksen.
+   */
+  function onYAxis(at: Vec2, onObject: boolean): boolean {
+    if (!options.axesVisible()) return false;
+    const [ox, oy] = toScreen(options.camera(), options.size(), [0, 0]);
+    const dx = Math.abs(at[0] - ox);
+    return dx <= AXIS_GRAB_PX && (onObject || dx < Math.abs(at[1] - oy));
   }
   const units = () => 1 / options.camera().scale;
 
@@ -173,7 +187,7 @@ export function graphicsPointers(options: {
     api
       .pick(from[0], from[1], units())
       .then((found) => {
-        options.select(found?.id ?? null);
+        options.select(found?.id ?? null, onYAxis(at, !!found));
         // Et klikk på tomt lerret tar bort merkingen.
         if (!found) clearMarks();
         if (drag !== pending) return;

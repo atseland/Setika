@@ -209,30 +209,6 @@ impl Session {
         self.cas_eval(row, &text, CasMode::Exact)
     }
 
-    /// Legg posten til nederst på den valgte flaten, i ett angresteg (B20). Den havner i den
-    /// siste deloppgaven, der en ny CAS-rad også havner.
-    pub(crate) fn cas_add_post(&mut self, post: crate::probability::Post) -> CasResult {
-        self.end_gesture();
-        let mut rows = document::rows(&self.surface.construction);
-        let input = post.text();
-        rows.push(Row {
-            input: input.clone(),
-            mode: CasMode::Exact,
-            graphics: None,
-            interpretation: None,
-            flipped: false,
-            kept_from: None,
-            included: None,
-            post: Some(post),
-            sliders: Vec::new(),
-        });
-        let row = rows.len();
-        match self.change_rows(rows, |_, _| Ok(())) {
-            Ok(()) => self.row_result(row),
-            Err(e) => input_failure(geo_error(&e, None), &input),
-        }
-    }
-
     /// `form`: svarformen knappen har valgt (`cas_cycle`); uten den står `flipped` når teksten og
     /// modusen er de samme, og raden husker ingen kommando.
     fn write_row(
@@ -283,7 +259,6 @@ impl Session {
             flipped,
             kept_from,
             included,
-            post: None,
             sliders,
         };
         if let Err(result) = self.check_row(&saved, row, &rows) {

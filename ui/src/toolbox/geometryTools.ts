@@ -38,7 +38,11 @@ export interface CoreTool {
 export const coreTools = (core: CoreTool): ToolId[] =>
   core.sections ? core.sections.flatMap((s) => s.tools) : core.tools;
 
-/** 2D-gruppene i verktøyhodet, med hurtigtast 1–6 i denne rekkefølgen. */
+/**
+ * 2D-gruppene i verktøyhodet, med hurtigtast 1–6 i denne rekkefølgen (D344): Flytt, så
+ * geometrigruppene, og Mål sist. `toolbarGroups` samler gruppene mellom Flytt og Mål i «Konstruer»
+ * når linja er smal.
+ */
 export const CORE_2D: readonly CoreTool[] = [
   { label: "tool.move", tools: ["move"] },
   { label: "tool.point", tools: ["point", "intersect", "midpoint", "pointOnObject"] },
@@ -46,25 +50,35 @@ export const CORE_2D: readonly CoreTool[] = [
     label: "tool.line",
     tools: [],
     sections: [
-      { title: "group.lines", tools: ["segment", "line", "ray", "vector", "segmentFixed"] },
+      { title: "group.lines", tools: ["segment", "line", "ray", "segmentFixed"] },
       {
         title: "group.constructions",
         tools: ["perpendicular", "parallel", "perpBisector", "angleBisector", "tangents"],
       },
     ],
   },
-  { label: "tool.polygon", tools: ["polygon", "regularPolygon"] },
-  { label: "toolcolumn.circle", tools: ["circle", "circleRadius", "circle3", "compass"] },
+  { label: "tool.vector", tools: ["vector", "unitVector", "projection", "pointVector"] },
+  {
+    label: "work.shape",
+    tools: [],
+    sections: [
+      { title: "group.shapes", tools: ["polygon", "regularPolygon"] },
+      { title: "group.circles", tools: ["circle", "circleRadius", "circle3", "compass"] },
+      { title: "group.conics", tools: ["ellipse", "hyperbola", "parabola", "conic5"] },
+    ],
+  },
   { label: "toolcolumn.measure", tools: ["angle", "distance", "area", "slope"] },
 ];
 
-/** 3D-gruppene i verktøyhodet, med hurtigtast 1–5 i denne rekkefølgen. */
+/** 3D-gruppene i verktøyhodet, med hurtigtast 1–7 i denne rekkefølgen; Mål sist, som i 2D. */
 export const CORE_3D: readonly CoreTool[] = [
   { label: "tool.move", tools: ["move"] },
   { label: "tool.point", tools: ["point", "intersect"] },
   { label: "tool.line", tools: ["line"] },
+  { label: "tool.vector", tools: ["crossProduct", "pointVector"] },
   { label: "toolcolumn.plane", tools: ["plane"] },
   { label: "toolcolumn.solid", tools: ["sphere", "prism", "pyramid"] },
+  { label: "toolcolumn.measure", tools: ["distance", "volume"] },
 ];
 
 /** Delappene med verktøyhode øverst i grafikkortet (2D og 3D). */
@@ -124,6 +138,8 @@ export function toolsOf(on: AppId = app()): string[] {
   const own = groupsOf(on).flatMap((group) => group.tools) as string[];
   if (hasToolHeader(on))
     own.push(...mathGroups(on === "threeD").flatMap((g) => g.tools), operationId("protocol"));
+  // Regresjon står i halen av linja i 2D, ikke i en gruppe, men er et verktøy i delappen (D344).
+  if (on === "cas") own.push(operationId("regression"));
   return on === "cas" ? [...own, ...usableTools().map((tool) => PREFIX + tool.name)] : own;
 }
 

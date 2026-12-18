@@ -867,7 +867,7 @@ så lagring, angring og navnebytte følger med.
 - **Gjeldende filformat er 3.13** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
-  (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
+  (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20; fjernet igjen med D340/D341) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
   samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80) og punkt på en implisitt kurve (`PointOnImplicit`, 3.13, E21 (2)). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
@@ -891,12 +891,15 @@ så lagring, angring og navnebytte følger med.
   og `rename_subtask` flytter programmet (angre flytter det tilbake; `python.mergeConflict` når
   begge har kode). `delivered()` leverer `DeliveryTask::python` (kode, kortet utskrift, utdatert)
   per bokstav for de oppgavene som har krysset av for Python.
-- **En post fra sannsynlighetspanelet er en CAS-rad med feltet `probability`** (fordeling,
-  parametre, intervall og grenser; `probability::Post`). I økta ligger den i radens tag etter `@`
-  (`document.rs`). Posten er kilden: inndatateksten skrives ut fra den, og svaret regnes ut på
-  nytt hver gang loggen regnes (`post_row` i `cas/rows/compute.rs`, samme visning som en fordelingskommando i
-  CAS). Det lagrede svaret i fila er ikke fasit. Kommandoen `probability_post` legger posten
-  nederst i 2D-loggen.
+- **Sannsynlighetspanelet har én fane per deloppgave (D346).** `Task::probability` er panelets
+  tilstand som JSON: `Panel { selected, tabs: [Tab { letter, settings }] }` i
+  `setika-api/src/probability/dto.rs`, sjekket av `Panel::check` (`probability.badTabs`) før den
+  lagres. `probability_settings` gir panelet og `probability_save { panel }` lagrer det som ett
+  angresteg. «Sett inn i besvarelsen» lager ingen CAS-rad: grensesnittet tegner grafikkfeltet som
+  PNG (`ui/src/probability/image.ts`) og legger det inn med `answer_add_image` i deloppgaven fanen
+  hører til (D341 Q26–27). Grafen fra Rust har områdene (`Chart::shades`) og klammene med
+  sannsynligheten (`Chart::marks`); en hypotesetest gir fordelingen under H₀, grafen med området
+  som gir p-verdien, og kommandoen som gir p-verdien i CAS.
 - **Regnearkets formler leses med `setika_expr::parse_formula_with`**, uten e-notasjon i parseren:
   skanneren i regnearket (`Piece::Exponent`) avgjør om `2e-3` i en formel er tvetydig.
 

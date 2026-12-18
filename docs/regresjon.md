@@ -22,7 +22,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   «Velg denne modellen» skriver `g(x) := …` som bygger på `data`, så modellen følger med når et tall rettes.
 - **Q7** Måledata er låst i grafikken; de rettes i tabellen (ikke ved å dra punkter).
 - **Q8** Innganger i første versjon: A (knapp i CAS-hodet) og B («Regresjon …» i «Neste steg» under
-  en listerad). C er lagt til 2026-12-12.
+  en listerad). C er lagt til 2026-12-12. B er fjernet med D344 K2.
 - **Q9** Navn: `data`, `data_2` … for data; modellen får neste ledige funksjonsnavn (`f`, `g`, `h`)
   slik CAS navngir i dag. Eleven kan gi nytt navn som vanlig.
 - **Q10 og Q12** Alle modellene i én versjon, også harmonisk:

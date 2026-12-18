@@ -74,7 +74,7 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
         alternate: dto.alternate,
         showing_decimal: dto.showing_decimal || (only_approx && !dto.alternate),
         approximate: approximate || no_exact,
-        keep: !defines_by_input(dto) && !dto.figure && dto.boolean.is_none() && !dto.post,
+        keep: !defines_by_input(dto) && !dto.figure && dto.boolean.is_none(),
         kept_by_engine: dto.mode != CasMode::Keep
             && dto.result.iter().any(|l| l.sign == ResultSign::Check),
     };

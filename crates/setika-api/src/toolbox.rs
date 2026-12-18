@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use setika_geo::{SpaceTool, Tool};
 
 /// Verktøyene i planet.
-const PLANE: [(&str, Tool); 46] = [
+const PLANE: [(&str, Tool); 50] = [
     ("move", Tool::Move),
     ("point", Tool::Point),
     ("pointOnObject", Tool::PointOnObject),
@@ -16,11 +16,16 @@ const PLANE: [(&str, Tool); 46] = [
     ("segmentFixed", Tool::SegmentFixedLength),
     ("ray", Tool::Ray),
     ("vector", Tool::Vector),
+    ("unitVector", Tool::UnitVector),
+    ("projection", Tool::Projection),
+    ("pointVector", Tool::PointVector),
     ("parallel", Tool::Parallel),
     ("perpendicular", Tool::Perpendicular),
     ("perpBisector", Tool::PerpBisector),
     ("angleBisector", Tool::AngleBisector),
     ("tangents", Tool::Tangents),
+    // «Tangent» i Graf er samme verktøy som Tangenter under Linje (D344).
+    ("graphTangent", Tool::GraphTangent),
     ("polygon", Tool::Polygon),
     ("regularPolygon", Tool::RegularPolygon),
     ("circle", Tool::CircleCenterPoint),
@@ -55,7 +60,7 @@ const PLANE: [(&str, Tool); 46] = [
 ];
 
 /// Verktøyene i rommet. Noen har samme navn som et verktøy i planet.
-const SPACE: [(&str, SpaceTool); 9] = [
+const SPACE: [(&str, SpaceTool); 11] = [
     ("point", SpaceTool::Point),
     ("line", SpaceTool::Line),
     ("plane", SpaceTool::Plane),
@@ -65,6 +70,8 @@ const SPACE: [(&str, SpaceTool); 9] = [
     ("intersect", SpaceTool::Intersect),
     ("distance", SpaceTool::Distance),
     ("volume", SpaceTool::Volume),
+    ("crossProduct", SpaceTool::CrossProduct),
+    ("pointVector", SpaceTool::PointVector),
 ];
 
 /// Hva et verktøy spør om når klikkene er gjort.

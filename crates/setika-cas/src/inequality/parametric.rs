@@ -2,7 +2,7 @@
 //! til koeffisienten avgjør retningen; er det ukjent og det bare er én parameter, drøftes
 //! tilfellene som for likninger (brukerens valg om drøfting).
 
-use setika_expr::{Expr, RelOp, msg, to_text};
+use setika_expr::{Expr, RelOp, msg};
 
 use super::window::conjuncts;
 use crate::calculus;
@@ -76,7 +76,7 @@ pub(super) fn linear(expr: &Expr, var: &str, given: &Assumptions) -> Result<Opti
         // skjuler svaret: eleven kan oppgi fortegnet.
         return unsupported(msg!(
             "cas.inequalityParameterSign",
-            coefficient = to_text(&coefficient),
+            coefficient = setika_expr::display_text(&coefficient),
             var = var
         ));
     };

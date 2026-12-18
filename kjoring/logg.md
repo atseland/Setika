@@ -237,3 +237,18 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - V2: bryterteksten skal følge kjeglesnittet. Sirkel får «sentrum og radius», ellipse og hyperbel «sentrum og halvakser», og parabel «toppunkt» eller ingen bryter.
   - V3: «Vis grafikken» ser aktiv ut ved 800 px uten grafikkfelt. Årsaken skal finnes.
 - PL har lagt V1–V3 til i rettingsrunden sammen med R1–R4. Bildene 40-800, 45, 50, 52 og 53 tas på nytt etter at `main` er flettet inn.
+- Rettingsrunden for sannsynlighet er levert (662b3dd7). R1–R5 og R7 er rettet, og S1–S4 likeså.
+- Kontrollen fra Astra (`kjoring/kontroll-sannsynlighet.md`) svarer JA, altså at grenen er verre enn `main`. Det er to regresjoner fra grenen:
+  - K1: steg med piltasten kan lagres i feil fane. Det er vanlig bruk.
+  - K2: p₀ avrundes i CAS-kommandoen i hypotesetesten og kan gi motsatt konklusjon. Det er et kanttilfelle, men et galt svar.
+- Etter mandatet rettes bare disse to, med tester. Deretter flettes grenen uten ny kontroll.
+- Stedfortrederen har godkjent S1–S4 i bildene 71 og 76. Dermed er D340 og D346 godkjent i sin helhet. Radene fjernes når grenen er flettet.
+- K1 og K2 er rettet i 23a4d67b, med tester som feilet før rettingen. Grenen er flettet i `main` uten ny kontroll, slik mandatet sier. Kontrakten er uendret. D340, D346 og T29 er fjernet fra gjenstar. Bivirkningen av K2, at t- og z-kommandoene får testobservatoren med alle sifre, er ført som E126.
+
+## 2026-12-18, push d4cbf412 og flate etter rettingsrunden
+- Stedfortrederen pushet d4cbf412 (fdd9da6b..d4cbf412), og webappen er rullet ut.
+- Rettingsrunden for flate er levert (ae747e38). R1–R4 og V1–V3 er rettet. V3 skyldes en regel fra 2026-12-08 som stabler panelene under 900 px, så ingen endring var nødvendig. Kontrollen fra Astra er CLEAN (`kjoring/kontroll-flate.md`). En prøvefletting mot d4cbf412 gir konflikt i fem filer, fordi sannsynlighet fjernet posten fra CAS-radene. Sporet tar inn main selv før PL fletter. De nye skjermbildene er sendt til stedfortrederen.
+- Stedfortrederen har godkjent D344 etter rettingsrunden: V1 «Linjer», V2 «halvakser» på ellipsen, og 50, 51 og 53 med de nye fanene. Én presisering, V2b: bryteren vises bare når den endrer visningen, og ordet «standardform» skal ikke brukes. Kommandoen `Standardform` betyr tallets standardform. V3 er godkjent på betingelse av én sjekk i appen ved 800 px. Sporet gjør V2b og V3-sjekken sammen med flettingen av main. D344-raden fjernes når grenen er flettet.
+- `flate` har tatt inn `main` (1d9c04cf), og posten fra sannsynlighet er fortsatt borte. V2b er bygget i 616e4385. Bryteren vises bare når den endrer likningen, og sporet foreslår navnene «Vis faktorisert», «Vis med punktet» og «Vis som tom mengde».
+- V3-sjekk i den ekte appen ved 800×700: grafikken ligger rett under CAS-panelet (fra y=728) og fyller flaten etter rulling. Det stemmer med koden.
+- Grenen er flettet i `main` uten konflikter, og kontrakten er uendret. D344- og D345-radene er fjernet fra gjenstar, fordi S1 og S2 for D345 nå er levert.

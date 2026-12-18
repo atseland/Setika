@@ -28,11 +28,43 @@ const EXACT: f64 = 1e-11;
 pub struct ConicDto {
     /// Likningen vises på generell form i stedet for standardform.
     pub general: bool,
+    /// Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). `None` når
+    /// standardformen og den generelle formen er like; da vises ikke bryteren.
+    pub standard: Option<ConicStandard>,
+}
+
+/// Hva standardformen til et kjeglesnitt viser.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ConicStandard {
+    /// Sirkel: sentrum og radius.
+    Radius,
+    /// Ellipse og hyperbel: sentrum og halvakser.
+    SemiAxes,
+    /// Parabel: toppunktet.
+    Vertex,
+    /// Linjepar: produktet av linjene.
+    Lines,
+    /// Ett punkt: punktet.
+    Point,
+    /// Ingen punkter: den tomme mengden.
+    Empty,
 }
 
 pub(crate) fn info(object: &GeoObject) -> Option<ConicDto> {
-    let GeoValue::Conic(_) = &object.value else { return None };
-    Some(ConicDto { general: object.style.look.general_form })
+    let GeoValue::Conic(conic) = &object.value else { return None };
+    let standard = match &conic.shape {
+        ConicShape::Ellipse { .. } if conic.kind() == ConicType::Circle => ConicStandard::Radius,
+        ConicShape::Ellipse { .. } | ConicShape::Hyperbola { .. } => ConicStandard::SemiAxes,
+        ConicShape::Parabola { .. } => ConicStandard::Vertex,
+        ConicShape::Lines(_) => ConicStandard::Lines,
+        ConicShape::Point(_) => ConicStandard::Point,
+        ConicShape::Empty => ConicStandard::Empty,
+    };
+    // Bryteren vises bare når den endrer likningen som vises (eksakt når den finnes).
+    let shown = |general| written(conic, general, true).or_else(|| written(conic, general, false));
+    let standard = (shown(false) != shown(true)).then_some(standard);
+    Some(ConicDto { general: object.style.look.general_form, standard })
 }
 
 /// `v` som brøk med liten nevner.
@@ -452,6 +484,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Bryteren i Innstillinger sier hva standardformen viser (D344).
+    #[test]
+    fn the_standard_form_is_named_by_the_kind_of_conic() {
+        let mut s = Session::new();
+        for (text, standard) in [
+            ("(x - 1)^2 + y^2 = 4", Some(ConicStandard::Radius)),
+            ("x^2/9 + y^2/4 = 1", Some(ConicStandard::SemiAxes)),
+            ("x^2/9 - y^2/4 = 1", Some(ConicStandard::SemiAxes)),
+            ("y^2 = 4x", Some(ConicStandard::Vertex)),
+            ("(y - 1)^2 = 4(x - 2)", Some(ConicStandard::Vertex)),
+            ("x^2 - y^2 = 0", Some(ConicStandard::Lines)),
+            ("(x - 1)^2 + (y - 2)^2 = 0", Some(ConicStandard::Point)),
+        ] {
+            assert_eq!(ok(&mut s, text).conic.unwrap().standard, standard, "{text}");
+        }
+        // Den tomme mengden står som ∅ på standardform og som likning på generell form.
+        assert_eq!(
+            ok(&mut s, "x^2 + y^2 = -1").conic.unwrap().standard,
+            Some(ConicStandard::Empty)
+        );
+        // Gir begge formene samme likning (punktet i origo), endrer bryteren ingenting og vises ikke.
+        assert_eq!(ok(&mut s, "x^2 + y^2 = 0").conic.unwrap().standard, None);
     }
 
     #[test]

@@ -185,6 +185,11 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
     assert.ok(palette.length > 10);
     for (const [, name, value] of palette) assert.equal(value, resolved(name), name);
     assert.equal(svg.match(/const INK: &str = "(#[0-9a-f]{6})"/)[1], resolved("--ink"));
+    // Bildet fra sannsynlighetspanelet tegnes lyst i grensesnittet, uansett tema.
+    const image = read("src/probability/image.ts");
+    const light2 = [...image.matchAll(/"(--[\w-]+)": "(#[0-9a-f]{6})"/g)];
+    assert.ok(light2.length > 10);
+    for (const [, name, value] of light2) assert.equal(value, resolved(name), name);
   });
 
   it("skriver ikke temafargene inn i koden", () => {
@@ -195,6 +200,8 @@ describe("Konstanter og CSS med én kilde (FE-15)", () => {
       "src/components/common/Icon.tsx",
       "src/components/settings/SettingsPreferences.tsx",
       "src/python/sheetImage.ts",
+      // Bildet fra sannsynlighetspanelet, med de lyse fargene sjekket mot tokenene over.
+      "src/probability/image.ts",
       // Python-figurene har en fast, fargeblindtrygg palett og en lys ramme uansett tema.
       "src/python/readableFigure.ts",
       "src/components/python/PythonFigure.tsx",

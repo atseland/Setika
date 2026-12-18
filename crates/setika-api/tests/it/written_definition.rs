@@ -98,8 +98,8 @@ fn an_undefined_value_says_where() {
         let _ = s.cas_eval(i + 1, text, CasMode::Exact);
     }
     let message = |row: usize| s.cas_rows()[row - 1].error.as_ref().map(|e| e.message.clone());
-    assert_eq!(message(2).as_deref(), Some("Ikke definert for x = -1."));
-    assert_eq!(message(4).as_deref(), Some("Ikke definert for t = -4."));
+    assert_eq!(message(2).as_deref(), Some("Ikke definert for x = \u{2212}1."));
+    assert_eq!(message(4).as_deref(), Some("Ikke definert for t = \u{2212}4."));
     assert_eq!(message(5).as_deref(), Some("Ikke definert."));
 }
 

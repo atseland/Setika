@@ -282,10 +282,10 @@ export interface CasRow {
   /** Raden vises som et objekt i grafikken. */
   shown: boolean;
   /**
-   * Svaret er bare et tall, raden definerer ikke et navn og vises ikke i grafikken: det er
-   * ingenting å vise, så grensesnittet skjuler øyet.
+   * Raden har ingen graf å vise: svaret er bare et tall, eller raden kan ikke tegnes slik den
+   * er skrevet (D344 K1: `(x+2)^2` uten navn, `Løs(…)`). Grensesnittet skjuler øyet.
    */
-  numberOnly?: boolean;
+  noGraph?: boolean;
   /**
    * Raden er den generelle løsningen av en differensiallikning, med konstantene `C_1`, `C_2`:
    * den har ingen graf, så grensesnittet skjuler øyet og merknaden om manglende verdier, og
@@ -388,12 +388,6 @@ export interface CasRow {
    * loggen. Utledes av inndataen, så det lagres ikke.
    */
   subtask?: string;
-  /**
-   * Raden er en post fra sannsynlighetspanelet (B20): `input` er posten skrevet ut
-   * (`Binomisk(20, 0.3): P(X ≥ 8)`), og svaret er regnet ut av panelet. Raden kan ikke
-   * redigeres, bare slettes og tas med eller ut av besvarelsen. Utledes av raden.
-   */
-  post?: boolean;
 }
 
 /** Svaret fra `cas_eval`. */
@@ -414,25 +408,6 @@ export interface InputLatex {
    * det samme tilbake. Grensesnittet setter da teksten inn som den er.
    */
   latex: string | null;
-}
-
-/** Et forslag til noe man kan gjøre med et objekt. Grensesnittet oversetter `key`. */
-export interface Suggestion {
-  key: string;
-  /** `false` så lenge ingen motor kan utføre forslaget. */
-  available: boolean;
-}
-
-/** Utfallet av et forslag på en graf. */
-export interface SuggestionResult {
-  /** Antall nye punkter. */
-  created: number;
-  /** Antall løsninger, også dem som fantes som punkter fra før. */
-  found: number;
-  /** Intervallet det er søkt numerisk i, når det kan finnes flere løsninger utenfor. */
-  searched: [number, number] | null;
-  /** Det numeriske søket kunne ikke se alle løsningene i intervallet. */
-  incomplete?: boolean;
 }
 
 /** Et klikk i en visning med et verktøy valgt. */
@@ -575,10 +550,18 @@ export type CalcRun =
   | { status: "ok"; answer: CalcAnswer; kept: number }
   | ({ status: "error"; start: number; end: number } & EngineError);
 
+/** Hva standardformen til et kjeglesnitt viser. */
+export type ConicStandard = "radius" | "semiAxes" | "vertex" | "lines" | "point" | "empty";
+
 /** Det CAS-raden trenger å vite om et kjeglesnitt. */
 export interface ConicInfo {
   /** Likningen vises på generell form i stedet for standardform. */
   general: boolean;
+  /**
+   * Hva standardformen viser, så bryteren i Innstillinger kan si det (D344). `None` når
+   * standardformen og den generelle formen er like; da vises ikke bryteren.
+   */
+  standard: ConicStandard | null;
 }
 
 /** Hva som er galt med en fil. */
@@ -1936,6 +1919,24 @@ export interface Settings {
   test: TestSettings;
 }
 
+/**
+ * Én fane i panelet: én deloppgave (D346). `letter` er bokstaven (`"b"`), eller `""` for fanen uten
+ * deloppgave, som bare finnes når den er den eneste.
+ */
+export interface Tab {
+  letter: string;
+  settings: Settings;
+}
+
+/**
+ * Panelets tilstand i dokumentet: fanene i den rekkefølgen de står, og bokstaven til fanen som
+ * vises. Hver fane husker sine egne valg i begge delene (Fordelinger og Hypotesetest).
+ */
+export interface Panel {
+  selected: string;
+  tabs: Tab[];
+}
+
 /** En feil i ett felt. */
 export interface FieldError extends EngineError {
   field: string;
@@ -1986,15 +1987,12 @@ export interface Outcome {
   probabilityText: string;
   /** `probability_text` er verdien uten avrunding (grensesnittet skriver `=`, ellers `≈`). */
   probabilityExact: boolean;
-  percentText: string;
-  /** Samme for `percent_text`; prosenten er rundet av til fire siffer og er oftere avrundet. */
-  percentExact: boolean;
   /** Grensene ble regnet ut fra en oppgitt sannsynlighet. */
   solved: boolean;
   /** Sannsynligheten kunne ikke treffes eksakt (diskrete fordelinger). */
   inexact: boolean;
   approximation: Approximation | null;
-  /** Kommandoen som gir samme verdi i en CAS-rad; bare `P(X ≤ b)` har en. */
+  /** Kommandoen som gir samme verdi i en CAS-rad; `None` når en grense er uendelig. */
   command: string | null;
   chart: Chart;
 }
@@ -2032,8 +2030,10 @@ export interface Chart {
   /** Avstanden mellom stolpene; større enn 1 når bare noen verdier vises. */
   stride: number;
   curve: Sample[];
-  /** Delen av kurven innenfor intervallet. */
-  shade: Sample[];
+  /** Delene av kurven innenfor områdene: ett for et intervall, to for en tosidig p-verdi. */
+  shades: Sample[][];
+  /** Klammene over områdene, med sannsynligheten: `P(X ≤ 7) ≈ 0.945`. */
+  marks: Mark[];
   /** Normaltilnærmingen til en diskret fordeling. */
   approximation: Sample[];
   /** Delestrekene på x-aksen, tetthetsaksen og den kumulative aksen. */
@@ -2046,6 +2046,13 @@ export interface Chart {
 
 export interface Tick {
   value: number;
+  label: string;
+}
+
+/** En klamme over et område i grafen, fra `low` til `high` (innenfor utsnittet). */
+export interface Mark {
+  low: number;
+  high: number;
   label: string;
 }
 
@@ -2081,13 +2088,12 @@ export interface Quantity {
   text: string;
 }
 
-export interface ConfidenceInterval {
-  parameter: string;
-  /** F.eks. `95 %`. */
-  level: string;
-  low: number;
-  high: number;
-  text: string;
+/** Fordelingen testobservatoren har under H₀, slik tittelen over grafen viser den. */
+export interface NullDistribution {
+  /** En fordeling i panelet: `binomial`, `normal`, `studentT` eller `chiSquared`. */
+  distribution: string;
+  /** Parametrene: `n = 25`, `p = 0.3`. */
+  params: Quantity[];
 }
 
 export interface TestOutcome {
@@ -2106,7 +2112,11 @@ export interface TestOutcome {
   hypotheses: Hypotheses | null;
   /** Størrelser regnet ut fra utvalget. */
   sample: Quantity[];
-  interval: ConfidenceInterval | null;
+  /** Fordelingen under H₀ og grafen over den med p-verdiområdet fremhevet. */
+  null: NullDistribution;
+  chart: Chart;
+  /** Kommandoen som gir p-verdien i en CAS-rad. */
+  command: string;
   /** Forventede frekvenser i kjikvadrattestene. */
   expected: string[][] | null;
   warnings: TestWarning[];

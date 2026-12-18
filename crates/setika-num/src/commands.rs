@@ -51,9 +51,22 @@ fn floor(x: f64) -> i64 {
     (x + 1e-9).floor() as i64
 }
 
+/// Hva en fordelingskommando skal gi for verdien sin.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    /// P(X = k) eller tettheten.
+    Point,
+    /// P(X ≤ x).
+    Cumulative,
+    /// P(X > x), regnet fra halen.
+    Upper,
+    /// Den inverse kumulative.
+    Inverse,
+}
+
 #[expect(clippy::float_cmp, reason = "sannsynligheten nøyaktig 1 er et kanttilfelle")]
-fn discrete(d: &impl Discrete, value: f64, cumulative: bool, inverse: bool) -> f64 {
-    if inverse {
+fn discrete(d: &impl Discrete, value: f64, ask: Ask) -> f64 {
+    if ask == Ask::Inverse {
         return match d.inverse_cdf(value) {
             Some(k) => k as f64,
             None if value == 1.0 => f64::INFINITY,
@@ -63,31 +76,35 @@ fn discrete(d: &impl Discrete, value: f64, cumulative: bool, inverse: bool) -> f
     if value.is_nan() {
         return f64::NAN;
     }
-    if cumulative {
-        let (min, max) = d.support();
-        // Langt ute i halen er svaret kjent, og store `k` skal ikke regnes ut.
-        let far = max.map_or_else(|| d.mean() + 50.0 * d.variance().sqrt() + 100.0, |m| m as f64);
-        if value >= far {
-            1.0
-        } else if value < min as f64 - 1e-9 {
-            0.0
-        } else {
-            d.cdf(floor(value))
-        }
+    if ask == Ask::Point {
+        return whole(value).map_or(0.0, |k| d.pmf(k));
+    }
+    let upper = ask == Ask::Upper;
+    let (min, max) = d.support();
+    // Langt ute i halen er svaret kjent, og store `k` skal ikke regnes ut.
+    let far = max.map_or_else(|| d.mean() + 50.0 * d.variance().sqrt() + 100.0, |m| m as f64);
+    if value >= far {
+        if upper { 0.0 } else { 1.0 }
+    } else if value < min as f64 - 1e-9 {
+        if upper { 1.0 } else { 0.0 }
+    } else if upper {
+        d.sf(floor(value))
     } else {
-        whole(value).map_or(0.0, |k| d.pmf(k))
+        d.cdf(floor(value))
     }
 }
 
-fn continuous(d: &impl Continuous, value: f64, cumulative: bool, inverse: bool) -> f64 {
-    if inverse {
+fn continuous(d: &impl Continuous, value: f64, ask: Ask) -> f64 {
+    if ask == Ask::Inverse {
         d.inverse_cdf(value).unwrap_or(f64::NAN)
     } else if value.is_nan() {
         f64::NAN
-    } else if cumulative {
-        d.cdf(value)
     } else {
-        d.pdf(value)
+        match ask {
+            Ask::Cumulative => d.cdf(value),
+            Ask::Upper => d.sf(value),
+            _ => d.pdf(value),
+        }
     }
 }
 
@@ -123,6 +140,11 @@ impl DistributionCommand {
     /// ([`EXACT_WORK`]), også for en enkelt sannsynlighet. Ellers `None`, og flyttallsutregningen
     /// gjelder.
     fn exact_f64(self, args: &[f64]) -> Option<f64> {
+        self.exact_rational(args)?.to_f64()
+    }
+
+    /// Den eksakte verdien bak [`Self::exact_f64`].
+    fn exact_rational(self, args: &[f64]) -> Option<BigRational> {
         if self.inverse
             || !self.accepts(args.len())
             || !matches!(self.family, Family::Binomial | Family::Hypergeometric)
@@ -140,7 +162,31 @@ impl DistributionCommand {
         if work > EXACT_WORK {
             return None;
         }
-        self.evaluate_exact(&exact)?.to_f64()
+        self.evaluate_exact(&exact)
+    }
+
+    /// P(X > x) for et kumulativt kall med argumentene `args`, regnet fra halen og ikke som
+    /// `1 − P(X ≤ x)`, så en liten sannsynlighet ikke blir 0: `1 - Binomisk(60, 0.5, 59, sann)`
+    /// er 2⁻⁶⁰. Binomisk og hypergeometrisk regnes eksakt når [`Self::evaluate`] gjør det.
+    /// `None` når kallet ikke er kumulativt eller argumentene er ugyldige.
+    #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
+    pub fn upper(self, args: &[f64]) -> Option<f64> {
+        if self.inverse || !self.accepts(args.len()) {
+            return None;
+        }
+        let parameters = usize::from(self.family.parameters());
+        let cumulative = match args.get(parameters + 1) {
+            Some(flag) => *flag == 1.0,
+            None => !self.family.discrete(),
+        };
+        if !cumulative {
+            return None;
+        }
+        if let Some(exact) = self.exact_rational(args) {
+            return (BigRational::one() - exact).to_f64();
+        }
+        let p = self.compute(args, Ask::Upper)?;
+        (!p.is_nan()).then_some(p)
     }
 
     #[expect(clippy::float_cmp, reason = "kumulativ er nøyaktig 0 eller 1")]
@@ -148,8 +194,7 @@ impl DistributionCommand {
         if !self.accepts(args.len()) {
             return None;
         }
-        let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
-        let value = rest[0];
+        let rest = &args[usize::from(self.family.parameters())..];
         // `kumulativ` er sann (1) eller usann (0). Et annet tall er ikke et valg, og skal ikke leses
         // som sann (E24: `Binomisk(10, 0.3, 3, 4)` er ikke P(X ≤ 3)).
         let cumulative = match rest.get(1) {
@@ -158,36 +203,35 @@ impl DistributionCommand {
             Some(_) => return None,
             None => !self.family.discrete(),
         };
-        let inverse = self.inverse;
+        let ask = if self.inverse {
+            Ask::Inverse
+        } else if cumulative {
+            Ask::Cumulative
+        } else {
+            Ask::Point
+        };
+        self.compute(args, ask)
+    }
+
+    /// Fordelingen med parametrene i `args`, spurt om verdien på plassen etter dem.
+    fn compute(self, args: &[f64], ask: Ask) -> Option<f64> {
+        let (parameters, rest) = args.split_at(usize::from(self.family.parameters()));
+        let value = rest[0];
         // `Hypergeometric::cdf` summerer ledd for ledd; store populasjoner tar for lang tid.
         const MAX_POPULATION: u64 = 1_000_000;
         Some(match (self.family, parameters) {
-            (Family::Binomial, &[n, p]) => {
-                discrete(&Binomial::new(count(n)?, p)?, value, cumulative, inverse)
-            }
+            (Family::Binomial, &[n, p]) => discrete(&Binomial::new(count(n)?, p)?, value, ask),
             (Family::Hypergeometric, &[population, successes, draws]) => {
                 let population = count(population).filter(|n| *n <= MAX_POPULATION)?;
                 let d = Hypergeometric::new(population, count(successes)?, count(draws)?)?;
-                discrete(&d, value, cumulative, inverse)
+                discrete(&d, value, ask)
             }
-            (Family::Poisson, &[lambda]) => {
-                discrete(&Poisson::new(lambda)?, value, cumulative, inverse)
-            }
-            (Family::Normal, &[mu, sigma]) => {
-                continuous(&Normal::new(mu, sigma)?, value, cumulative, inverse)
-            }
-            (Family::Uniform, &[a, b]) => {
-                continuous(&Uniform::new(a, b)?, value, cumulative, inverse)
-            }
-            (Family::Exponential, &[lambda]) => {
-                continuous(&Exponential::new(lambda)?, value, cumulative, inverse)
-            }
-            (Family::StudentT, &[df]) => {
-                continuous(&StudentT::new(df)?, value, cumulative, inverse)
-            }
-            (Family::ChiSquared, &[df]) => {
-                continuous(&ChiSquared::new(df)?, value, cumulative, inverse)
-            }
+            (Family::Poisson, &[lambda]) => discrete(&Poisson::new(lambda)?, value, ask),
+            (Family::Normal, &[mu, sigma]) => continuous(&Normal::new(mu, sigma)?, value, ask),
+            (Family::Uniform, &[a, b]) => continuous(&Uniform::new(a, b)?, value, ask),
+            (Family::Exponential, &[lambda]) => continuous(&Exponential::new(lambda)?, value, ask),
+            (Family::StudentT, &[df]) => continuous(&StudentT::new(df)?, value, ask),
+            (Family::ChiSquared, &[df]) => continuous(&ChiSquared::new(df)?, value, ask),
             _ => return None,
         })
     }
@@ -337,7 +381,7 @@ impl DistributionCommand {
         let at = &args[position - 1];
         let value = written_number(at).filter(|v| v.is_finite())?;
         (point && whole(value).is_none())
-            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::to_text(at)))
+            .then(|| msg!("dist.notWhole", name = name, value = setika_expr::display_text(at)))
     }
 }
 
@@ -485,6 +529,21 @@ mod tests {
 
     fn run(name: &str, args: &[f64]) -> f64 {
         distribution_command(name).expect(name).evaluate(args)
+    }
+
+    /// R1: P(X > x) regnes fra halen, ikke som 1 − P(X ≤ x).
+    #[test]
+    fn the_upper_tail_does_not_vanish() {
+        let upper = |name: &str, args: &[f64]| distribution_command(name).expect(name).upper(args);
+        assert_eq!(upper("Binomisk", &[60.0, 0.5, 59.0, 1.0]), Some(0.5f64.powi(60)));
+        let poisson = upper("Poisson", &[2.0, 29.0, 1.0]).unwrap();
+        assert!(poisson > 0.0 && poisson < 1e-15, "{poisson}");
+        let normal = upper("Normal", &[0.0, 1.0, 10.0]).unwrap();
+        assert!((normal / 7.619_853_024_160_527e-24 - 1.0).abs() < 1e-9, "{normal}");
+        // Bare kumulative kall har en hale.
+        assert_eq!(upper("Binomisk", &[10.0, 0.5, 3.0, 0.0]), None);
+        assert_eq!(upper("Binomisk", &[10.0, 0.5, 3.0]), None);
+        assert_eq!(upper("InversNormal", &[0.0, 1.0, 0.5]), None);
     }
 
     #[test]

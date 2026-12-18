@@ -18,16 +18,14 @@ describe("CAS og kalkulator i nettleseren", () => {
   const outputs = async () => (await rows()).map((r) => r.output?.text);
   const field = (row) => t.casField(row);
   const line = (row) => t.casLine(row);
-  /** «Neste steg»-knappene under raden som er valgt, eller under inntastingen når den har tekst. */
+  /** Hjelpeknappene over inntastingen (Løs, Faktoriser, Integral, «Flere»); de virker på teksten i feltet. */
   const mode = (name) =>
-    t.page.getByRole("group", { name: /^Neste steg/ }).getByRole("button", { name, exact: true });
-  /** Et valg under «Flere». */
+    t.page
+      .getByRole("group", { name: "Hjelpeknapper for inntastingen", exact: true })
+      .getByRole("button", { name, exact: true });
+  /** Et valg under «Flere» ved inntastingen. */
   const more = async (name) => {
-    await mode("Flere").click();
-    await t.page
-      .getByRole("menu", { name: "Flere" })
-      .getByRole("menuitem", { name, exact: true })
-      .click();
+    await (await t.composerMore()).getByRole("menuitem", { name, exact: true }).click();
   };
   const expect = (wanted, what) =>
     t.until(async () => JSON.stringify(await outputs()) === JSON.stringify(wanted), what);
@@ -285,26 +283,25 @@ describe("CAS og kalkulator i nettleseren", () => {
     await enter(3, "x^2 + 1");
     // Et uttrykk uten navn er ingen funksjon og får ikke navn (D344 K1).
     await expect(["a = 7", "x = 1 ∨ x = 6", "x^2 + 1"], "uttrykket");
-    // Markøren går videre når grensesnittet har fått svaret; først da flyttes den tilbake.
-    await t.until(async () => (await focused()) === "CAS-inntasting for rad 4", "rad 4");
-    await field(3).focus();
+    // Bytt virker på teksten i inntastingen (rad 4) og gir en ny rad.
+    await field(4).fill("x^2 + 1");
     await more("Bytt");
     const dialog = t.page.getByRole("dialog", { name: "Bytt" });
     await dialog.getByRole("textbox", { name: "Verdi" }).fill("3");
     await dialog.getByRole("textbox", { name: "Verdi" }).press("Enter");
-    await expect(["a = 7", "x = 1 ∨ x = 6", "10"], "innsettingen");
+    await expect(["a = 7", "x = 1 ∨ x = 6", "x^2 + 1", "10"], "innsettingen");
 
-    await enter(4, "x^x");
-    // Svaret flytter markøren til rad 5; først da flyttes den tilbake.
-    await t.until(async () => (await focused()) === "CAS-inntasting for rad 5", "rad 5");
-    await field(4).focus();
-    // Neste steg fører svaret på rad 4 videre i en ny rad.
+    await enter(5, "x^x");
+    // Svaret flytter markøren til rad 6; først da flyttes den tilbake.
+    await t.until(async () => (await focused()) === "CAS-inntasting for rad 6", "rad 6");
+    await field(5).focus();
+    // Integral i verktøylinja fører svaret på rad 5 videre i en ny rad.
     await t.page
       .locator(".verktoyhode")
       .getByRole("button", { name: "Flere varianter for Kalkulus", exact: true })
       .click();
     await t.page.getByRole("menuitem", { name: "Integral", exact: true }).click();
-    await line(5)
+    await line(6)
       .getByText(/antiderivert/)
       .waitFor();
   });
@@ -485,7 +482,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.casEnter(1, "f(x) = a x^3");
     await t.until(() => follows((x) => 9 * x * x), "at g følger f");
 
-    // Eksakt er standard; Numerisk er dekket av testen for Neste steg.
+    // Eksakt er standard; ≈ er dekket av svarformtesten (D337).
     await t.type("Løs(x^2 = 4)");
     await t.type("√8");
     const answers = (await t.casRows()).slice(-2).map((r) => r.output?.text);
@@ -650,22 +647,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.ok((await condition(6).first().textContent()).includes("m \\neq 0"));
   });
 
-  it("Numerisk under Neste steg legger desimalformen i en ny rad og lar raden og svaret stå", async () => {
-    await t.app("2D");
-    await enter(1, "1/3 + 1/4");
-    await expect(["7/12"], "rad 1");
-    await t.casMenuItem(1, "Numerisk ≈");
-    await t.until(
-      async () => (await rows()).length === 2 && (await rows())[1].status === "ok",
-      "desimalrad",
-    );
-    const [first, second] = await rows();
-    assert.equal(first.output.text, "7/12");
-    assert.equal(first.mode, "exact");
-    assert.equal(second.input, "$1");
-    assert.equal(second.mode, "numeric");
-  });
-
   it("sirkelverktøyet i grafikken gir én rad som eier sirkelen, og slettes raden, går sirkelen", async () => {
     await t.app("2D");
     const toolbar = t.page.getByRole("toolbar", { name: "Matematikk og konstruksjon" });
@@ -701,21 +682,6 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
     await t.until(async () => (await rows()).length === 1, "én rad igjen");
     assert.deepEqual(await outputs(), ["4"]);
-  });
-
-  it("neste steg på en tidligere rad flytter ikke utkastet i inntastingen til den nye raden", async () => {
-    await t.app("2D");
-    await enter(1, "x^2 - 4");
-    await t.until(async () => (await rows()).length === 1, "rad 1");
-    await field(2).fill("1 +");
-    await field(1).focus();
-    await more("Eksakt =");
-    await t.until(async () => (await rows()).length === 2, "rad 2");
-    await t.until(
-      async () => (await field(3).inputValue()) === "1 +",
-      "utkastet står i inntastingen",
-    );
-    assert.equal((await rows())[1].input, "$1");
   });
 
   it("svarformknappen går rundt = ≈ ✓, hopper over former raden ikke har, og angre virker (D337)", async () => {

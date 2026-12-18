@@ -1,8 +1,8 @@
 // Regresjon i CAS-panelet (docs/regresjon.md, D338): måledata skrives i en x/y-tabell og blir raden
 // `data := {…}`, modellvalget viser modellene med R², «Velg denne modellen» skriver
-// `f(x) := RegLin(data)`, og
-// modellen følger med når et tall rettes. Inngang A er knappen i CAS-hodet, inngang B «Regresjon …»
-// under datalisten. Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
+// `f(x) := RegLin(data)`, og modellen følger med når et tall rettes. Inngangen er knappen Regresjon
+// (knappen «Regresjon …» under en listerad er fjernet, D344). Det som står i tabellen, blir med ved
+// oppgavebytte, i besvarelsen og i PDF-en.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -123,15 +123,11 @@ describe("regresjon i CAS", () => {
     const first = await answer();
     assert.match(first, /^20\.\d/);
 
-    // Inngang B: «Regresjon …» under dataraden åpner visningen med dataene.
-    await t.casField(1).focus();
-    await t.casLine(1).getByRole("button", { name: "Regresjon …", exact: true }).click();
-    await t.until(
-      async () => (await cell("y", 2).inputValue()) === "4.1" || undefined,
-      "dataene i tabellen",
-    );
-    await cell("y", 2).fill("5");
-    await cell("y", 2).press("Enter");
+    // Et tall rettes i dataraden (inngang B under raden er fjernet, D344).
+    const row = (await inputs()).indexOf("data := {(1, 2), (2, 4.1), (3, 5.9), (4, 8.2)}") + 1;
+    assert.ok(row > 0, "dataraden");
+    await t.casField(row).fill("data := {(1, 2), (2, 5), (3, 5.9), (4, 8.2)}");
+    await t.casField(row).press("Enter");
     await rowWith("data := {(1, 2), (2, 5), (3, 5.9), (4, 8.2)}");
     await t.until(
       async () => ((await answer()) !== first ? true : undefined),
@@ -399,12 +395,12 @@ describe("regresjon i CAS", () => {
     await t.idle();
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
     assert.equal(await tabs.count(), 1, "ingen ny oppgave");
-    await t.page
-      .locator(".verktoyhode")
-      .getByRole("button", { name: "Steg for steg", exact: true })
-      .click();
+    // Steg for steg slås på i «Visning» (D344).
+    await t.page.getByRole("button", { name: "Visning", exact: true }).click();
+    await t.page.getByRole("switch", { name: "Steg for steg" }).click();
+    await t.page.keyboard.press("Escape");
     await t.idle();
-    assert.ok(await panel().isVisible(), "verktøylinjen skal ikke lukke et avvist utkast");
+    assert.ok(await panel().isVisible(), "Steg for steg skal ikke lukke et avvist utkast");
     assert.equal(await cell("y", 2).inputValue(), "abc");
     await panel().getByRole("button", { name: "Forkast utkast" }).click();
     await t.until(async () => (await cell("y", 2).inputValue()) === "", "utkast fjernet");

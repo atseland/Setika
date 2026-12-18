@@ -239,7 +239,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
   it("lar tekstområder angre selv", async () => {
     await t.type("a = 1");
     await t.app("Sannsynlighet");
-    await t.page.getByRole("button", { name: "Hypotesetest", exact: true }).click();
+    await t.page.getByRole("tab", { name: "Hypotesetest", exact: true }).click();
     const area = t.page.getByRole("textbox", { name: /^Eller data/ });
     await area.click();
     await t.page.keyboard.type("1 2 3");
@@ -557,7 +557,8 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await field("n").press("Enter");
     held.release();
     await t.idle();
-    const stored = await t.rpc("probability_settings");
+    const panelState = await t.rpc("probability_settings");
+    const stored = panelState.tabs[0].settings;
     assert.equal(stored.params.binomial?.n, "40");
     const solved = await t.rpc("probability_compute", { settings: stored, target: "0.5" });
     assert.equal(stored.b, solved.result.b.text, "grensen er løst for den nye n");
@@ -566,12 +567,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Feil fra motoren vises.
 
   it("viser feil fra motoren i stedet for å svelge dem eller skylde på utklippstavlen", async () => {
-    await t.type("f(x) = x");
-    await failing("suggestions", "forslagene sviktet");
-    // CAS spør om forslag når «Flere» åpnes for en funksjonsrad.
-    await t.casMenu(1);
-    await t.page.getByRole("alert").getByText("forslagene sviktet").waitFor();
-    await t.page.keyboard.press("Escape");
+    await failing("cas_eval", "svaret sviktet");
+    const composer = t.field();
+    await composer.fill("a = 1");
+    await composer.press("Enter");
+    await t.page.getByRole("alert").getByText("svaret sviktet").waitFor();
     await t.page.unrouteAll({ behavior: "wait" });
     await openSheet();
     await cell("A1").click();
@@ -579,7 +579,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await clipboard("paste", "1");
     await t.page.getByRole("alert").getByText("innlimingen sviktet").waitFor();
     // Den første feilen står fortsatt.
-    await t.page.getByRole("alert").getByText("forslagene sviktet").waitFor();
+    await t.page.getByRole("alert").getByText("svaret sviktet").waitFor();
     await closeAlerts();
   });
 

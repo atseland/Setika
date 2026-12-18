@@ -17,7 +17,11 @@ export default function AngleBadge() {
         title={t("angle.badge.inDegrees")}
         onClick={() => void setDegrees(false).catch(fail)}
       >
-        {t("angle.badge.degrees")}
+        {/* Kompakt verktøylinje viser bare «°» (D344: linja får plass ned til 800 px). */}
+        <span class="angle-badge-lang">{t("angle.badge.degrees")}</span>
+        <span class="angle-badge-kort" aria-hidden="true">
+          °
+        </span>
       </button>
     </Show>
   );

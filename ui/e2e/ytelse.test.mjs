@@ -139,14 +139,6 @@ describe("ytelse: bevegelser i nettleseren", () => {
     for (const command of ["a11y_view", "a11y_speech"]) {
       assert.ok(sent.includes(command), `${command} etter slippet: ${sent.join(",")}`);
     }
-    await t.casField(4).focus();
-    await t.page
-      .getByRole("group", { name: "Neste steg for rad 4", exact: true })
-      .getByRole("button", { name: "Flere", exact: true })
-      .click();
-    await t.until(() => sent.includes("suggestions"), "forslag etter slippet");
-    await t.idle();
-    assert.equal(sent.filter((c) => c === "suggestions").length, 1);
   });
 
   it("sender ett kall for hvert steg når knotten i grafikkfeltet dras", async () => {
@@ -189,12 +181,10 @@ describe("ytelse: bevegelser i nettleseren", () => {
     const next = (command) => t.page.waitForRequest((r) => r.postDataJSON?.()?.command === command);
     await t.page.getByRole("button", { name: "Start animasjon av a" }).click();
     for (let frame = 0; frame < 3; frame++) await next("sweep_slider");
-    // Knappen velger raden sin, og det spørres om forslag til den én gang.
     sent.length = 0;
     for (let frame = 0; frame < 5; frame++) await next("sweep_slider");
     assert.ok(!sent.includes("suggestions"), `bevegelsen henter ikke forslag: ${sent.join(",")}`);
     // En endring ved siden av animasjonen skal vises mens den går.
-    // CAS henter forslag bare med «Flere» åpen, så det ventes på den nye raden i stedet.
     const field = t.field();
     await field.fill("B = (2, 2)");
     await field.press("Enter");

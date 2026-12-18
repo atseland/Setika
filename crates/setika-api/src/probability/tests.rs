@@ -1,7 +1,7 @@
 use crate::test_support::eval;
 use serde_json::json;
 
-use super::{BoundKey, Computed, Mode, Settings};
+use super::{BoundKey, Computed, Mode, Panel, Settings, Tab};
 use crate::hypothesis::{TestOutcome, TestSettings};
 use crate::{CasMode, CasResult, InputResult, Session};
 
@@ -182,30 +182,96 @@ fn parameters_can_use_objects() {
     near(probability(&session.probability(&s, None)), 0.171875, 1e-14);
 }
 
+/// To faner (D346): hver deloppgave har sin egen tilstand i begge delene, og den lagres og åpnes
+/// med dokumentet sammen med fanen som vises.
 #[test]
-fn state_is_saved_with_the_document() {
+fn each_subtask_keeps_its_own_state_in_the_document() {
     let mut session = Session::new();
-    assert_eq!(session.set_probability_settings(&Settings::default()), Ok(false));
+    assert_eq!(session.set_probability_panel(&Panel::default()), Ok(false));
     assert!(!session.dirty());
-    let mut s = settings("normal", &[("mu", "100"), ("sigma", "15")], Mode::Right, "130", "");
-    s.test.fields.insert("mu0".to_owned(), "50".to_owned());
-    assert_eq!(session.set_probability_settings(&s), Ok(true));
+    let mut b = settings("normal", &[("mu", "100"), ("sigma", "15")], Mode::Right, "130", "");
+    b.test.fields.insert("mu0".to_owned(), "50".to_owned());
+    let mut d = settings("poisson", &[("lambda", "3")], Mode::Left, "", "2");
+    d.test.kind = "binomial".to_owned();
+    let panel = Panel {
+        selected: "d".to_owned(),
+        tabs: vec![
+            Tab { letter: "b".to_owned(), settings: b.clone() },
+            Tab { letter: "d".to_owned(), settings: d.clone() },
+        ],
+    };
+    assert_eq!(session.set_probability_panel(&panel), Ok(true));
     assert!(session.dirty());
 
     let document = session.to_document().unwrap();
     let bytes = setika_doc::to_bytes(&document).unwrap();
     let mut other = Session::new();
     other.load_document(&setika_doc::from_bytes(&bytes).unwrap()).unwrap();
-    assert_eq!(other.probability_settings(), s);
+    let opened = other.probability_panel();
+    assert_eq!(opened, panel);
+    assert_eq!(opened.current(), Some(&d));
+    assert_eq!(opened.tabs[0].settings, b);
     assert!(!other.dirty() && !other.document_state().can_undo);
-    assert_eq!(other.set_probability_settings(&s), Ok(false));
+    assert_eq!(other.set_probability_panel(&panel), Ok(false));
     assert!(!other.dirty());
 
     assert!(session.undo());
-    assert_eq!(session.probability_settings(), Settings::default());
+    assert_eq!(session.probability_panel(), Panel::default());
     session.new_document();
-    assert_eq!(session.probability_settings(), Settings::default());
+    assert_eq!(session.probability_panel(), Panel::default());
 }
+
+/// Fanene må være slik baren kan lage dem; ellers lagres ingenting.
+#[test]
+fn tabs_that_the_bar_cannot_make_are_refused() {
+    let tab = |letter: &str| Tab { letter: letter.to_owned(), settings: Settings::default() };
+    let panel = |selected: &str, tabs: Vec<Tab>| Panel { selected: selected.to_owned(), tabs };
+    let mut session = Session::new();
+    for bad in [
+        panel("", vec![]),
+        panel("b", vec![tab("b"), tab("b")]),
+        panel("", vec![tab(""), tab("b")]),
+        panel("c", vec![tab("b")]),
+        panel("B", vec![tab("B")]),
+        panel("ab", vec![tab("ab")]),
+    ] {
+        assert!(session.set_probability_panel(&bad).is_err(), "{bad:?}");
+    }
+    assert!(!session.dirty());
+    assert_eq!(session.set_probability_panel(&panel("b", vec![tab("b")])), Ok(true));
+}
+
+/// Sletting med «Angre» (D346): fanen tas ut som ett angresteg, og «Angre» legger den tilbake på
+/// samme plass med det den hadde. Bilder alt satt inn i besvarelsen blir stående.
+#[test]
+fn a_deleted_subtask_comes_back_with_undo() {
+    let mut session = Session::new();
+    let b = settings("poisson", &[("lambda", "3")], Mode::Left, "", "2");
+    let two = Panel {
+        selected: "b".to_owned(),
+        tabs: vec![
+            Tab { letter: "a".to_owned(), settings: Settings::default() },
+            Tab { letter: "b".to_owned(), settings: b },
+        ],
+    };
+    session.set_probability_panel(&two).unwrap();
+    session.answer_add_image(Some("b"), PNG, "bilde").unwrap();
+    let mut removed = two.clone();
+    removed.tabs.remove(1);
+    removed.selected = "a".to_owned();
+    assert_eq!(session.set_probability_panel(&removed), Ok(true));
+    assert_eq!(session.answer_images(Some("b")).len(), 1, "bildet blir stående");
+    // «Angre» i meldingen lagrer panelet slik det var.
+    assert_eq!(session.set_probability_panel(&two), Ok(true));
+    assert_eq!(session.probability_panel(), two);
+    // Også angring i dokumentet gir fanen tilbake.
+    session.set_probability_panel(&removed).unwrap();
+    assert!(session.undo());
+    assert_eq!(session.probability_panel(), two);
+}
+
+/// En PNG på 1 × 1 piksel.
+const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 #[test]
 fn commands_in_algebra_and_cas() {
@@ -288,6 +354,53 @@ fn hypothesis_tests() {
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
 }
 
+/// D346: grafen under H₀ farger nøyaktig de utfallene p-verdien teller, og «I CAS:» gir samme
+/// p-verdi, for alle testene og alle sidene.
+#[test]
+fn the_marked_area_and_the_command_give_the_p_value() {
+    let mut session = six_decimals();
+    let cases: &[(&str, serde_json::Value)] = &[
+        ("binomial", json!({ "successes": "12", "n": "25", "p0": "0.3" })),
+        ("binomial", json!({ "successes": "3", "n": "25", "p0": "0.3" })),
+        ("binomial", json!({ "successes": "8", "n": "25", "p0": "0.3" })),
+        ("proportion", json!({ "successes": "60", "n": "100", "p0": "0.5" })),
+        ("zMean", json!({ "mean": "52", "sigma": "10", "n": "25", "mu0": "50" })),
+        ("tMean", json!({ "data": "1 2 4 7", "mu0": "2" })),
+        ("welch", json!({ "data1": "1 2 3 5", "data2": "2 4 6 9" })),
+        ("chiFit", json!({ "observed": "10 20 30" })),
+        ("chiIndependence", json!({ "table": "10 20\n20 10" })),
+    ];
+    for (kind, fields) in cases {
+        for side in ["two", "less", "greater"] {
+            let settings: TestSettings = serde_json::from_value(
+                json!({ "kind": kind, "fields": fields, "alternative": side }),
+            )
+            .unwrap();
+            let r = session.hypothesis_test(&settings).result.unwrap();
+            let case = format!("{kind} {side}");
+            if r.null.distribution == "binomial" {
+                let marked: f64 = r.chart.bars.iter().filter(|b| b.selected).map(|b| b.p).sum();
+                near(marked, r.p_value, 1e-9);
+            }
+            assert!(!r.chart.marks.is_empty(), "{case}");
+            let InputResult::Ok { object, .. } = eval(&mut session, &r.command) else {
+                panic!("{case}: {} ble avvist", r.command);
+            };
+            let value: f64 = object.decimal_value.expect("en verdi").text.parse().unwrap();
+            near(value, r.p_value, 1e-5);
+        }
+    }
+    // Utkastet: binomisk test for en andel, ensidig, med klammen over X ≥ 12.
+    let settings: TestSettings = serde_json::from_value(json!({ "kind": "binomial",
+        "fields": { "successes": "12", "n": "25", "p0": "0.3" }, "alternative": "greater" }))
+    .unwrap();
+    let r = Session::new().hypothesis_test(&settings).result.unwrap();
+    assert_eq!(r.chart.marks[0].label, "P(X ≥ 12) ≈ 0.044");
+    assert_eq!(r.command, "1 - Binomisk(25, 0.3, 11, sann)");
+    assert_eq!(r.null.distribution, "binomial");
+    assert!(r.reject);
+}
+
 /// Astra F1 (api): p-verdien vises med nok sifre til at den ikke motsier konklusjonen, også med
 /// dokumentets avrunding (tre desimaler), slik appen kaller panelet.
 #[test]
@@ -325,27 +438,36 @@ fn the_test_numbers_follow_the_documents_rounding() {
     }))
     .unwrap();
     let r = session.hypothesis_test(&settings).result.unwrap();
-    assert_eq!(r.interval.unwrap().text, "[49.738, 54.262]");
     assert_eq!(r.statistic_text, "2");
 }
 
+/// D340: «I CAS:» står for alle tre intervallene.
 #[test]
-fn the_left_interval_comes_with_its_command() {
+fn every_interval_comes_with_its_command() {
     let session = Session::new();
-    let s = settings("binomial", &[("n", "10"), ("p", "1/2")], Mode::Left, "", "3");
-    let outcome = session.probability(&s, None).result.unwrap();
-    assert_eq!(outcome.command.as_deref(), Some("Binomisk(10, 1/2, 3, sann)"));
-    for mode in [Mode::Between, Mode::Right] {
-        let s = settings("normal", &[], mode, "", "");
-        assert_eq!(session.probability(&s, None).result.unwrap().command, None);
-    }
+    let command = |mode, a: &str, b: &str| {
+        let s = settings("binomial", &[("n", "10"), ("p", "1/2")], mode, a, b);
+        session.probability(&s, None).result.unwrap().command
+    };
+    assert_eq!(command(Mode::Left, "", "3").as_deref(), Some("Binomisk(10, 1/2, 3, sann)"));
+    assert_eq!(command(Mode::Right, "3", "").as_deref(), Some("1 - Binomisk(10, 1/2, 2, sann)"));
+    assert_eq!(
+        command(Mode::Between, "3", "5").as_deref(),
+        Some("Binomisk(10, 1/2, 5, sann) - Binomisk(10, 1/2, 2, sann)")
+    );
+    let s = settings("normal", &[], Mode::Right, "1", "");
+    let normal = session.probability(&s, None).result.unwrap().command;
+    assert_eq!(normal.as_deref(), Some("1 - Normal(0, 1, 1, sann)"));
 }
 
 #[test]
 fn every_family_command_gives_the_panel_value() {
-    for family in setika_num::DistributionFamily::ALL {
+    for (family, mode) in setika_num::DistributionFamily::ALL
+        .into_iter()
+        .flat_map(|f| [Mode::Left, Mode::Between, Mode::Right].map(|m| (f, m)))
+    {
         let mut session = six_decimals();
-        let s = settings(family.id(), &[], Mode::Left, "", "");
+        let s = settings(family.id(), &[], mode, "", "");
         let computed = session.probability(&s, None);
         assert_eq!(computed.distribution, family.id());
         let outcome = computed.result.unwrap();
@@ -355,6 +477,10 @@ fn every_family_command_gives_the_panel_value() {
         };
         let value: f64 = object.decimal_value.expect("en verdi").text.parse().unwrap();
         near(value, outcome.probability, 1e-6);
+        // Klammen over grafen viser det samme som svaret.
+        let mark = &outcome.chart.marks[0].label;
+        assert!(mark.starts_with(&outcome.expression), "{mark}");
+        assert!(mark.ends_with(&outcome.probability_text), "{mark}");
     }
 }
 
@@ -392,18 +518,18 @@ fn equals_only_when_rounding_kept_the_value() {
     let session = six_decimals();
     let _scope = crate::format::scope(Some(session.settings().rounding), false);
     let outcome = |s: &Settings| session.probability(s, None).result.unwrap();
-    // 0.9453125 vises som 0.945313 og 94.53 %: begge er avrundet.
+    // 0.9453125 vises som 0.945313: avrundet.
     let o = outcome(&settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "7"));
-    assert!(!o.probability_exact && !o.percent_exact);
-    // 0.171875 står uavkortet med seks desimaler, men 17.1875 % er avrundet til 17.19 %.
+    assert!(!o.probability_exact);
+    // 0.171875 står uavkortet med seks desimaler.
     let o = outcome(&settings("binomial", &[], Mode::Left, "", "3"));
-    assert!(o.probability_exact && !o.percent_exact);
-    // 0.5 og 1 er eksakte begge steder.
+    assert!(o.probability_exact);
+    // 0.5 og 1 er eksakte.
     let o = outcome(&settings("normal", &[("mu", "0"), ("sigma", "1")], Mode::Left, "", "0"));
-    assert!(o.probability_exact && o.percent_exact, "{o:?}");
+    assert!(o.probability_exact, "{o:?}");
     let o = outcome(&settings("binomial", &[], Mode::Between, "0", "10"));
     assert_eq!(o.probability_text, "1");
-    assert!(o.probability_exact && o.percent_exact);
+    assert!(o.probability_exact);
     // Kontinuerlig: P(X ≤ 1.959964) er 0.975000, men ikke nøyaktig.
     let o =
         outcome(&settings("normal", &[("mu", "0"), ("sigma", "1")], Mode::Left, "", "1.959964"));
@@ -411,7 +537,6 @@ fn equals_only_when_rounding_kept_the_value() {
     // Tierpotens: 1/1024 = 9.765625e-4 er avrundet til fire siffer.
     assert!(!super::probability_exact(1.0 / 1024.0 / 16.0));
     assert!(super::probability_exact(0.0));
-    assert!(super::shows_exactly(0.125, 4) && !super::shows_exactly(1.0 / 3.0, 4));
     // Et lite tall som rundes av, får `≈`, ikke `=`; 0 og et tall som står helt, får `=`.
     assert_eq!(super::value_text(1.23456789e-13), "1.23457·10^-13");
     assert!(!super::value_exact(1.23456789e-13));
@@ -504,4 +629,128 @@ fn the_calculator_computes_distributions_inside_a_sum() {
         panic!("{:?}", session.calculate("Sum(Binomisk(3, 0.5, k, false); k, 0, 3)", &[]))
     };
     assert_eq!(answer.decimal.text, "1", "{answer:?}");
+}
+
+/// R1: kommandoen panelet viser, gir samme tall i CAS også langt ute i halen, der `1 − F(x)` og
+/// `F(b) − F(a)` ellers blir 0 fordi to nesten like tall trekkes fra hverandre.
+#[test]
+fn the_command_gives_the_panels_value_far_out_in_the_tail() {
+    let mut session = Session::new();
+    let mut row = 0;
+    let mut check = |session: &mut Session, command: &str, expected: f64| {
+        row += 1;
+        let CasResult::Ok { row } = session.cas_eval(row, command, CasMode::Numeric) else {
+            panic!("{command} ble avvist");
+        };
+        // Raden viser tre gjeldende sifre (`8.67*10^-19`).
+        let text = row.output.unwrap().text.replace("*10^", "e");
+        let value: f64 = text.parse().unwrap_or_else(|_| panic!("{command}: {text}"));
+        assert!(expected > 0.0, "{command}: panelet ga 0");
+        assert!((value - expected).abs() <= 1e-2 * expected, "{command}: {value} mot {expected}");
+    };
+    type Case<'a> = (&'a str, &'a [(&'a str, &'a str)], Mode, &'a str, &'a str);
+    let cases: &[Case] = &[
+        ("binomial", &[("n", "60"), ("p", "0.5")], Mode::Right, "60", ""),
+        ("binomial", &[("n", "60"), ("p", "0.5")], Mode::Between, "59", "60"),
+        ("binomial", &[("n", "200"), ("p", "0.137")], Mode::Right, "120", ""),
+        (
+            "hypergeometric",
+            &[("population", "200"), ("successes", "50"), ("draws", "50")],
+            Mode::Right,
+            "45",
+            "",
+        ),
+        ("poisson", &[("lambda", "2")], Mode::Right, "30", ""),
+        ("normal", &[("mu", "0"), ("sigma", "1")], Mode::Right, "10", ""),
+        ("normal", &[("mu", "0"), ("sigma", "1")], Mode::Between, "9", "10"),
+        ("exponential", &[("lambda", "1")], Mode::Right, "50", ""),
+        ("studentT", &[("df", "3")], Mode::Right, "1000", ""),
+        ("chiSquared", &[("df", "2")], Mode::Right, "100", ""),
+    ];
+    for (distribution, params, mode, a, b) in cases {
+        let s = settings(distribution, params, *mode, a, b);
+        let r = session.probability(&s, None).result.unwrap();
+        check(&mut session, &r.command.unwrap(), r.probability);
+    }
+    let tests = [
+        json!({ "kind": "binomial", "fields": { "successes": "60", "n": "60", "p0": "0.5" }, "alternative": "greater" }),
+        json!({ "kind": "binomial", "fields": { "successes": "60", "n": "60", "p0": "0.5" }, "alternative": "two" }),
+        json!({ "kind": "zMean", "fields": { "mean": "60", "sigma": "10", "n": "100", "mu0": "50" }, "alternative": "two" }),
+    ];
+    for t in tests {
+        let settings: TestSettings = serde_json::from_value(t).unwrap();
+        let r = session.hypothesis_test(&settings).result.unwrap();
+        check(&mut session, &r.command, r.p_value);
+    }
+}
+
+/// K2: kommandoen bruker tallene testen regnet med, ikke avrundede, så den gir samme konklusjon.
+#[test]
+fn the_command_keeps_the_numbers_the_test_used() {
+    let session = Session::new();
+    let settings: TestSettings = serde_json::from_value(json!({
+        "kind": "binomial",
+        "fields": { "successes": "1", "n": "1", "p0": "0.049999999999" },
+        "alternative": "greater",
+    }))
+    .unwrap();
+    let r = session.hypothesis_test(&settings).result.unwrap();
+    assert!(r.reject, "p = p₀ < α");
+    assert_eq!(r.command, "1 - Binomisk(1, 0.049999999999, 0, sann)");
+}
+
+/// R2: halene og klammene synes også når observasjonen ligger langt utenfor standardutsnittet.
+#[test]
+fn the_tails_show_however_far_out_the_observation_is() {
+    let session = Session::new();
+    let tests = [
+        json!({ "kind": "tMean", "fields": { "data": "39 41", "mu0": "0" }, "alternative": "two" }),
+        json!({ "kind": "zMean", "fields": { "mean": "60", "sigma": "10", "n": "100", "mu0": "50" }, "alternative": "greater" }),
+    ];
+    for t in tests {
+        let settings: TestSettings = serde_json::from_value(t.clone()).unwrap();
+        let r = session.hypothesis_test(&settings).result.unwrap_or_else(|| panic!("{t}"));
+        let expected = if t["alternative"] == "two" { 2 } else { 1 };
+        assert_eq!(r.chart.marks.len(), expected, "{t}");
+        assert_eq!(r.chart.shades.len(), expected, "{t}");
+    }
+    // Fordelinger: P(X ≥ 30) for Poisson med λ = 2 får stolper og klamme.
+    let s = settings("poisson", &[("lambda", "2")], Mode::Right, "30", "");
+    let r = session.probability(&s, None).result.unwrap();
+    assert_eq!(r.chart.marks.len(), 1);
+    assert!(r.chart.bars.iter().any(|b| b.selected));
+}
+
+/// S1: et avrundet tall i boksen har `≈` foran; eksakte tall står uten.
+#[test]
+fn rounded_numbers_in_the_box_have_approx() {
+    let session = Session::new();
+    let moments = |distribution: &str, params: &[(&str, &str)]| {
+        let s = settings(distribution, params, Mode::Left, "", "3");
+        let m = session.probability(&s, None).moments.unwrap();
+        [m.mean, m.variance, m.deviation]
+    };
+    assert_eq!(moments("binomial", &[("n", "10"), ("p", "0.5")]), ["5", "2.5", "≈ 1.581"]);
+    assert_eq!(
+        moments("hypergeometric", &[("population", "50"), ("successes", "20"), ("draws", "10")]),
+        ["4", "≈ 1.959", "≈ 1.4"]
+    );
+    let mut s = settings("binomial", &[("n", "10"), ("p", "0.5")], Mode::Left, "", "3");
+    s.normal_approximation = true;
+    let approx = session.probability(&s, None).result.unwrap().approximation.unwrap();
+    assert!(approx.text.starts_with("≈ "), "{}", approx.text);
+    let test = |t: serde_json::Value| {
+        let settings: TestSettings = serde_json::from_value(t).unwrap();
+        session.hypothesis_test(&settings).result.unwrap()
+    };
+    let r = test(
+        json!({ "kind": "tMean", "fields": { "data": "1 2 4", "mu0": "0" }, "alternative": "two" }),
+    );
+    let sample: Vec<_> = r.sample.iter().map(|q| (q.symbol.as_str(), q.text.as_str())).collect();
+    assert_eq!(sample, [("x̄", "≈ 2.333"), ("s", "≈ 1.528"), ("n", "3")]);
+    assert_eq!(r.statistic_text, "≈ 2.646");
+    let r = test(
+        json!({ "kind": "binomial", "fields": { "successes": "12", "n": "25", "p0": "0.3" }, "alternative": "greater" }),
+    );
+    assert_eq!(r.sample[0].text, "0.48");
 }

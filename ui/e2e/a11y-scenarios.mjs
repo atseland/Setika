@@ -180,7 +180,7 @@ export const SCENARIOS = {
     await region.getByRole("button", { name: "Tabell", exact: true }).click();
     await region.locator("tbody tr").first().waitFor();
     await check(`${name}, tabell`);
-    await region.getByRole("button", { name: "Hypotesetest", exact: true }).click();
+    await region.getByRole("tab", { name: "Hypotesetest", exact: true }).click();
     await check(`${name}, tester`);
   },
   Kalkulator: async (name) => {
@@ -236,7 +236,7 @@ export const SCENARIOS = {
     await t.page.getByRole("menu").waitFor();
     await check(`${name}: arkivmeny`);
     await t.page.keyboard.press("Escape");
-    // Radmenyen er «Flere» under CAS-raden.
+    // Radmenyen åpnes med høyreklikk på raden (D344 K2).
     await t.casMenu(1);
     await check(`${name}: radmeny`);
     await t.page.keyboard.press("Escape");
@@ -318,14 +318,7 @@ export const SCENARIOS = {
   "Dialog substituer": async (name) => {
     await t.app("2D");
     await t.field().fill("x^2 + 1");
-    await t.page
-      .getByRole("group", { name: /^Neste steg/ })
-      .getByRole("button", { name: "Flere", exact: true })
-      .click();
-    await t.page
-      .getByRole("menu", { name: "Flere" })
-      .getByRole("menuitem", { name: "Bytt", exact: true })
-      .click();
+    await (await t.composerMore()).getByRole("menuitem", { name: "Bytt", exact: true }).click();
     await t.dialog("Bytt").waitFor();
     await check(name);
   },

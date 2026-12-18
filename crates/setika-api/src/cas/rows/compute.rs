@@ -12,7 +12,7 @@ use super::figure_notes::{
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
-use super::measure::{bare_r_squared, distribution_lines};
+use super::measure::bare_r_squared;
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
@@ -21,13 +21,14 @@ use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
+use super::sync::is_plain_expression;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::cas::sequences;
 use crate::format;
 use crate::result;
-use crate::{CasMode, CasRowDto, CasStatus, ErrorDto};
+use crate::{CasMode, CasRowDto, CasStatus};
 use setika_doc::AnswerForm;
 use setika_expr::Expr;
 use setika_expr::commands::CasOp;
@@ -159,21 +160,6 @@ pub(super) fn pass(
             redone.push(false);
             continue;
         }
-        // En post fra sannsynlighetspanelet (B20) regnes ut av panelet, alltid på nytt: parametrene
-        // kan være glidere. Sannsynligheten går videre til `$n` som fra en fordelingskommando, og
-        // radene som viser til posten, regnes derfor også alltid ut på nytt.
-        if let Some(post) = &saved.post {
-            let value = post.value(c);
-            let mut trace = Trace::marker(saved);
-            trace.result = value.as_ref().ok().cloned();
-            results.push(trace.result.clone());
-            marks.push(BTreeSet::new());
-            locals.pass(row, None);
-            out.push(Arc::new(post_row(row, saved, value)));
-            traces.push(Arc::new(trace));
-            redone.push(true);
-            continue;
-        }
         let owns: Vec<u64> = start.owns[index].clone();
         if let Some(r) = reuse
             && index < r.last.traces.len()
@@ -244,6 +230,9 @@ pub(super) fn pass(
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
         let edit_latex = edit_latex(&saved.input, &locals.context);
         let mut derivative = saved.mode == CasMode::Derivative;
+        // Et uttrykk uten navn (D344 K1: `(x+2)^2`) har ingen graf å slå på; grensesnittet viser
+        // ikke øyet (S2).
+        let cannot_draw = saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok(Read { expr, refs, choice, written }) => {
                 if let Expr::Call { name, .. } = &expr {
@@ -581,6 +570,7 @@ pub(super) fn pass(
                     && r.free_symbols().is_empty()
                     && setika_expr::eval_f64(r, &setika_expr::EmptyEnv).is_ok()
             });
+        let no_graph = number_only || (outcome.error.is_none() && cannot_draw);
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.
         let result = circle.or(outcome.result);
         // `$1` etter `Sum(2k; k, 1, n)` gir summen slik den står, så `Løs($1 = 110)` kan lese
@@ -752,7 +742,7 @@ pub(super) fn pass(
             boolean: outcome.boolean,
             status: outcome.status,
             shown,
-            number_only,
+            no_graph,
             general_solution,
             defines: defined,
             equation,
@@ -774,7 +764,6 @@ pub(super) fn pass(
             can_check,
             offer,
             subtask: None,
-            post: false,
         };
         dto.form = super::form::of_row(&dto, approximate);
         out.push(Arc::new(dto));
@@ -834,7 +823,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         error: None,
         boolean: None,
         shown: false,
-        number_only: false,
+        no_graph: false,
         general_solution: false,
         defines: None,
         equation: false,
@@ -855,34 +844,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         can_check: false,
         offer: None,
         subtask: Some(letter),
-        post: false,
     }
-}
-
-/// En post fra sannsynlighetspanelet (B20): svaret regnet ut mot objektene nå, skrevet med samme
-/// regel som en fordeling i en CAS-rad ([`distribution_lines`]).
-fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto {
-    let (output, result, error) = match value {
-        Ok(read) => {
-            let (output, lines) = distribution_lines(CasMode::Exact, &read, false);
-            (Some(output), lines, None)
-        }
-        Err(error) => (None, Vec::new(), Some(error)),
-    };
-    let mut dto = CasRowDto {
-        status: if error.is_some() { CasStatus::Error } else { CasStatus::Ok },
-        output,
-        result,
-        error,
-        number_only: true,
-        general_solution: false,
-        subtask: None,
-        post: true,
-        // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
-        ..marker_row(row, saved, 'a', row)
-    };
-    dto.form = super::form::of_row(&dto, false);
-    dto
 }
 
 /// Feilen når en `$n` på raden ikke har noe svar å gi: et deloppgavemerke (`a)`) har ingen verdi

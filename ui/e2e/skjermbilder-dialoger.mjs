@@ -113,7 +113,7 @@ try {
 
   // Gi nytt navn.
   if (want("GiNyttNavn")) {
-    // Radmenyen er «Flere» under CAS-raden til f.
+    // Radmenyen åpnes med høyreklikk på raden til f.
     await t.casMenu(1);
     await shot("Hoyreklikk");
     await t.page.getByRole("menuitem", { name: "Gi nytt navn …" }).click();

@@ -187,6 +187,71 @@ fn the_angle_tool_takes_two_lines() {
     assert_eq!(text, "α = Vinkel(f, g)");
 }
 
+/// D344: «Vinkel» under Mål tar to vektorer, i begge rekkefølger, og gir vinkelen mellom dem.
+#[test]
+fn the_angle_tool_takes_two_vectors() {
+    let mut c = Construction::new();
+    let u = run(&mut c, Tool::Vector, &[(0.0, 0.0), (4.0, 0.0)])[2];
+    let v = run(&mut c, Tool::Vector, &[(0.0, 0.0), (3.0, 3.0)])[1];
+    assert_eq!(kinds(&c, &[u, v]), [ObjectKind::Vector, ObjectKind::Vector]);
+    for (first, second) in [(u, v), (v, u)] {
+        let mut s = ToolSession::new(Tool::Angle);
+        assert_eq!(s.click(&mut c, Click::on(first, 1.0, 1.0)).unwrap(), ToolOutcome::Pending);
+        let angle = created(s.click(&mut c, Click::on(second, 2.0, 0.0)))[0];
+        assert_eq!(c.get(angle).unwrap().kind, ObjectKind::Angle);
+        assert_near(number(&c, angle), std::f64::consts::FRAC_PI_4);
+    }
+}
+
+/// Vektoren fra origo som `id` har, som tallpar.
+fn arrow(c: &Construction, id: ObjectId) -> (f64, f64) {
+    match c.value(id).unwrap() {
+        setika_geo::GeoValue::Vector { start, end } => (end.x - start.x, end.y - start.y),
+        setika_geo::GeoValue::Point(p) => (p.x, p.y),
+        other => panic!("ikke et tallpar: {other:?}"),
+    }
+}
+
+#[test]
+fn the_vector_tools_in_the_plane() {
+    // D344: Enhetsvektor, Projeksjon (på en vektor og på en linje) og Gjør om til punkt/vektor.
+    let mut c = Construction::new();
+    let u = run(&mut c, Tool::Vector, &[(0.0, 0.0), (3.0, 4.0)])[2];
+    let v = *run(&mut c, Tool::Vector, &[(0.0, 0.0), (1.0, 0.0)]).last().unwrap();
+    let unit = created(ToolSession::new(Tool::UnitVector).click(&mut c, Click::on(u, 1.0, 1.0)));
+    assert_eq!(kinds(&c, &unit), [ObjectKind::Vector]);
+    let (x, y) = arrow(&c, unit[0]);
+    assert_near(x, 0.6);
+    assert_near(y, 0.8);
+
+    let mut s = ToolSession::new(Tool::Projection);
+    assert_eq!(s.click(&mut c, Click::on(u, 1.0, 1.0)).unwrap(), ToolOutcome::Pending);
+    let onto = created(s.click(&mut c, Click::on(v, 0.5, 0.0)))[0];
+    assert_eq!(arrow(&c, onto), (3.0, 0.0));
+    // På en linje: retningen, uansett lengde og fortegn.
+    let line = *run(&mut c, Tool::Line, &[(0.0, 0.0), (-1.0, -2.0)]).last().unwrap();
+    let mut s = ToolSession::new(Tool::Projection);
+    s.click(&mut c, Click::on(u, 1.0, 1.0)).unwrap();
+    let onto = created(s.click(&mut c, Click::on(line, -0.5, -1.0)))[0];
+    let (x, y) = arrow(&c, onto);
+    assert_near(x, 2.2);
+    assert_near(y, 4.4);
+    // Et punkt tas ikke som det første.
+    let p = run(&mut c, Tool::Point, &[(5.0, 5.0)])[0];
+    let mut s = ToolSession::new(Tool::Projection);
+    assert_eq!(s.click(&mut c, Click::on(p, 5.0, 5.0)).unwrap(), ToolOutcome::Ignored);
+
+    let vector = created(ToolSession::new(Tool::PointVector).click(&mut c, Click::on(p, 5.0, 5.0)));
+    assert_eq!(kinds(&c, &vector), [ObjectKind::Vector]);
+    assert_eq!(arrow(&c, vector[0]), (5.0, 5.0));
+    let point = created(ToolSession::new(Tool::PointVector).click(&mut c, Click::on(u, 1.0, 1.0)));
+    assert_eq!(kinds(&c, &point), [ObjectKind::Point]);
+    assert_eq!(arrow(&c, point[0]), (3.0, 4.0));
+    // Verktøyet skriver kommandoen, så resultatet følger vektoren.
+    assert!(c.undo());
+    assert!(c.get(point[0]).is_none());
+}
+
 #[test]
 fn tangent_and_slope_tools() {
     let mut c = Construction::new();

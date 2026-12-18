@@ -24,6 +24,10 @@ pub enum SpaceTool {
     Intersect,
     Distance,
     Volume,
+    /// To vektorer; gir kryssproduktet (D344).
+    CrossProduct,
+    /// Et punkt blir stedsvektoren, en vektor punktet den peker på fra origo (D344).
+    PointVector,
 }
 
 /// Et klikk i rommet.
@@ -95,8 +99,8 @@ impl Rules for SpaceTool {
     fn wants_more(&self, picks: &[Pick]) -> bool {
         use SpaceTool as T;
         let needed = match self {
-            T::Point | T::Volume => 1,
-            T::Line | T::Sphere | T::Intersect | T::Distance => 2,
+            T::Point | T::Volume | T::PointVector => 1,
+            T::Line | T::Sphere | T::Intersect | T::Distance | T::CrossProduct => 2,
             T::Plane => 3,
             // Hjørnene avsluttes på det første, med mindre en mangekant er hele grunnflaten.
             T::Prism | T::Pyramid => {
@@ -142,6 +146,12 @@ impl Rules for SpaceTool {
             T::Intersect => Op::Space(SpaceOp::Intersect),
             T::Distance => Op::Measure(MeasureOp::Distance),
             T::Volume => Op::Measure(MeasureOp::Volume),
+            T::CrossProduct => Op::Measure(MeasureOp::Cross),
+            T::PointVector => {
+                let first = clicks.picks.iter().next().and_then(Picked::existing);
+                let point = first.and_then(|id| c.get(id)).is_some_and(|o| is_point(o.kind));
+                Op::Space(if point { SpaceOp::Vector } else { SpaceOp::Point })
+            }
         };
         let ids = c.input(Expr::call(commands::norwegian(command), args))?;
         // Skjæringer som ikke finnes, etterlater ingenting.
@@ -204,6 +214,8 @@ impl Session<SpaceTool> {
             T::Intersect => existing(|k| is_flat_or_line(k) || k == ObjectKind::Sphere),
             T::Distance => existing(|k| is_point(k) || is_flat_or_line(k)),
             T::Volume => existing(|k| matches!(k, ObjectKind::Solid | ObjectKind::Sphere)),
+            T::CrossProduct => existing(|k| k == ObjectKind::Vector3),
+            T::PointVector => existing(|k| matches!(k, ObjectKind::Point3 | ObjectKind::Vector3)),
         };
         let Some(pick) = pick else { return Ok(ToolOutcome::Ignored) };
         // Klikk på første hjørne lukker grunnflaten.

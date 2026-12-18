@@ -26,6 +26,7 @@ import { cssColors } from "../../canvas/canvas";
 import { colors } from "../../state/theme";
 import SettingsTabs from "./SettingsTabs";
 import { serial } from "../../backend/queue";
+import { conicApi } from "../../backend/conicApi";
 import { onPendingEdits } from "../../state/documentScope";
 
 /** Hvor en glider som slås på, legges: øverst til venstre i det synlige utsnittet. */
@@ -35,6 +36,9 @@ function sliderPlace(taken: number): [number, number] {
   const unit = (vp.xmax - vp.xmin) / vp.widthPx;
   return [vp.xmin + 24 * unit, vp.ymax - (90 + 44 * taken) * unit];
 }
+
+/** Formen på kjeglesnittet `id`, eller `undefined` når objektet ikke er et kjeglesnitt. */
+const conicOf = (id: number) => objects().find((o) => o.id === id)?.conic ?? undefined;
 
 function Form(props: { found: ObjectProps[]; onClose: () => void }) {
   // Utkastet starter fra verdiene som ble hentet da skjemaet åpnet.
@@ -192,6 +196,21 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         onChange={(v) => set("visible", v)}
       />
       <Check label={t("props.trace")} checked={values.trace} onChange={(v) => set("trace", v)} />
+      {/* Q60: formen på kjeglesnittet i CAS-raden og i grafikken (`conic_answer`). */}
+      <Show when={single() && conicOf(props.found[0].id)}>
+        {(conic) => (
+          // Bare når bryteren endrer likningen som vises (`standard` mangler ellers).
+          <Show when={conic().standard}>
+            {(standard) => (
+              <Check
+                label={t(`props.conicStandard.${standard()}`)}
+                checked={!conic().general}
+                onChange={(v) => void change(conicApi.form(props.found[0].id, !v))}
+              />
+            )}
+          </Show>
+        )}
+      </Show>
       <Check
         label={t("props.showLabel")}
         checked={values.labelVisible}

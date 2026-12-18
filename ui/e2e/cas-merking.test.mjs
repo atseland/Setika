@@ -1,13 +1,13 @@
 // Spor M: det som fantes i Utforsk og nå gjøres på CAS-raden. Kjeglesnitt i generell form og
 // standardform (M1), merking av flere objekter med Ctrl/Cmd-klikk i loggen og i grafikken (M2),
-// Derivert og Integral i radmenyen (N2), og F2 og Ctrl/Cmd+D på raden (N3).
+// og F2 på raden (N3). Kjeglesnittformen velges i Egenskaper-dialogen (D344).
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
 
 let t;
 
-describe("CAS-raden: form, merking, analyse og taster", () => {
+describe("CAS-raden: form, merking og taster", () => {
   before(async () => (t = await start()), { timeout: 600_000 });
   after(() => t?.stop());
   beforeEach(() => t.reset());
@@ -20,6 +20,20 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
   const functions = async () =>
     (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
+  /**
+   * Velg formen på kjeglesnittet i raden `row` i Egenskaper-dialogen (radmenyen «Innstillinger …»):
+   * avkrysset «Vis med …» (sentrum og radius, halvakser eller toppunkt) er standardform, ikke avkrysset er generell form.
+   */
+  async function conicForm(row, general) {
+    await t.casMenuItem(row, "Innstillinger …");
+    const box = t.properties();
+    const centre = box.getByRole("checkbox", { name: /^Vis (med|på) / });
+    await centre.waitFor();
+    if ((await centre.isChecked()) === general) await centre.setChecked(!general);
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await t.idle();
+  }
+
   /** Ctrl-klikk (Cmd på macOS) i punktet `(x, y)` i grafikken. Bør flyttes til harness.mjs. */
   async function markAt(x, y) {
     const [sx, sy] = await t.screen(x, y);
@@ -30,9 +44,9 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.idle();
   }
 
-  it("viser kjeglesnittet i generell form og tilbake fra menyen på raden", async () => {
+  it("viser kjeglesnittet i generell form og tilbake fra Egenskaper-dialogen", async () => {
     const row = await t.casType("x^2/9 + y^2/4 = 1");
-    await t.casMenuItem(row, "Vis generell form");
+    await conicForm(row, true);
     await t.until(
       async () => (await t.objects()).find((o) => o.kind === "conic")?.conic.general,
       "generell form",
@@ -43,7 +57,7 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     );
     // Navnet står alltid i raden og likninger bruker kolonformen (V1, 59e9cbc9); raden er skrevet uten navn, så motoren gir det.
     assert.equal(await t.casAnswer(row), "c: 4x^2 + 9y^2 - 36 = 0");
-    await t.casMenuItem(row, "Vis standardform");
+    await conicForm(row, false);
     await t.until(
       async () => (await t.casAnswer(row)) === "c: x^2/9 + y^2/4 = 1",
       "standardform igjen",
@@ -54,7 +68,7 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     await t.casTypeAll("F := (-2, 0)", "G := (2, 0)", "P := (0, 2)");
     const row = await t.casType("k := Ellipse(F, G, P)");
     await t.until(async () => (await t.casAnswer(row)) === "x^2/8 + y^2/4 = 1", "standardformen");
-    await t.casMenuItem(row, "Vis generell form");
+    await conicForm(row, true);
     await t.until(async () => (await t.casAnswer(row)) === "x^2 + 2y^2 - 8 = 0", "generell form");
   });
 
@@ -124,42 +138,8 @@ describe("CAS-raden: form, merking, analyse og taster", () => {
     assert.equal(await marked().count(), 0);
   });
 
-  it("lager den deriverte som en ny rad og fyller inn Integral fra menyen", async () => {
-    const row = await t.casType("s(t) := t^3");
-    await t.casMenuItem(row, "Derivert");
-    await t.until(async () => (await functions()).includes("s'"), "den deriverte");
-    const rows = await t.casRows();
-    assert.equal(rows.at(-1).input, "s'(t) := Derivert(s)");
-    assert.equal(rows.at(-1).output.text, "s'(t) = 3*t^2");
-    assert.equal(rows.at(-1).shown, true);
-    // En gang til lager ingen ny rad; markøren går til den som finnes.
-    await t.casMenuItem(row, "Derivert");
-    await t.idle();
-    assert.equal((await t.casRows()).length, rows.length);
-
-    await t.casMenuItem(row, "Integral …");
-    const composer = t.casField(rows.length + 1);
-    await t.until(
-      async () => (await composer.inputValue()) === "Integral(s; ",
-      "teksten i inntastingen",
-    );
-    await t.until(
-      () => composer.evaluate((e) => e === document.activeElement),
-      "fokus i inntastingen",
-    );
-    // Mattefeltet tar imot taster først når MathLives tastemottaker har fokus (ca. 60 ms).
-    await composer.focus();
-    await t.page.keyboard.type("0, 2)");
-    await composer.press("Enter");
-    await t.until(async () => (await t.casAnswer(rows.length + 1)) === "4", "integralet");
-  });
-
-  it("dupliserer med Ctrl/Cmd+D og gir nytt navn med F2 på raden", async () => {
+  it("gir nytt navn med F2 på raden", async () => {
     const row = await t.casType("f(x) := x^2");
-    await t.casField(row).focus();
-    await t.page.keyboard.press("ControlOrMeta+d");
-    await t.until(async () => (await functions()).length === 2, "kopien");
-    assert.equal(await t.casField(row).inputValue(), "f(x) := x^2", "teksten i raden er urørt");
     await t.casField(row).focus();
     await t.page.keyboard.press("F2");
     const dialog = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
