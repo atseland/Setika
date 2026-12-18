@@ -138,3 +138,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Python-oppsettet, regnearket), med to rettinger lagt i rettingsrunden: G1 automatisk utsnitt med luft på alle kanter
   rundt alle punktene og aksetall som ikke overlapper (test med fast margin); G2 diagrammet ved regnearket tegnes i
   figurbredden med lesbar tekst. Nye skjermbilder av a), b) og regnearket skal til stedfortrederen etter rettingen.
+- **PL:** `besvarelse` rettingsrunde ferdig (013f22f8): R1–R6, U1–U5, G1, G2. Nye feilkoder `answer.imagesMergeConflict`,
+  `answer.fileFull`. U5: testens tidsstempel ble tatt i node; nå i siden; 78/78 i samlet e2e:web, ikke lagt i karantene.
+  G2 endret `SheetChart.tsx` (ny `textScale`-prop, standard 1), utenfor eierlista, godtatt. Kontroll fra Astra
+  (`kjoring/kontroll-besvarelse.md`): én regresjon fra U3 (eksisterende formel kan forsvinne ved avbrudd mens MathLive
+  lastes). Rettes etter mandatet uten ny kontroll.
+- **TIL STEDFORTREDEREN: D341 (G1, G2), skjermbilder i kjoring/skjermbilder/D341/** `d341-a-etter.png`,
+  `d341-b-etter.png`, `d341-regneark-etter.png` (på grenen `t3/answer-preview-editor`, i `main` etter flettingen).
