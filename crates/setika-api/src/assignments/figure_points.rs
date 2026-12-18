@@ -23,6 +23,10 @@ use super::answers::AnswerRow;
 use crate::SurfaceKind;
 use crate::render::view_fit::{SEARCH, anchors};
 
+/// Hvor langt (i enheter, eller høyden punktene spenner når den er større) x-aksen kan ligge fra
+/// punktene og likevel tas med i utsnittet.
+const AXIS_REACH: f64 = 4.0;
+
 /// Punktene `rows` finner i planet, og skjæringen med y-aksen for grafene blant `ids` (objektene
 /// figuren viser), også når den ligger langt unna (brukerens valg i D341). Tom når radene ikke
 /// finner noe.
@@ -51,9 +55,24 @@ pub(crate) fn found_points(
     }
     let graphs: Vec<ObjectId> = ids.iter().copied().collect();
     let frame = c.graph_frame(&graphs, SEARCH);
-    points.extend(
-        frame.y_axis.iter().map(|p| (p.x, p.y)).filter(|(x, y)| x.is_finite() && y.is_finite()),
-    );
+    let finite =
+        |p: &setika_geo::Point2| (p.x.is_finite() && p.y.is_finite()).then_some((p.x, p.y));
+    points.extend(frame.y_axis.iter().filter_map(finite));
+    // Topp- og bunnpunktene grafene har mellom punktene, så kurven mellom dem har luft og ikke
+    // går ut av kanten (`Løs(f(x) = 0)` viser bunnpunktet mellom nullpunktene).
+    let (x0, x1) = points
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.0), hi.max(p.0)));
+    points.extend(frame.key.iter().filter_map(finite).filter(|p| (x0..=x1).contains(&p.0)));
+    // Ligger x-aksen like utenfor eller like innenfor kanten, tas den med, så aksetallene får plass
+    // og ikke kolliderer med kanten.
+    let (y0, y1) = points
+        .iter()
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| (lo.min(p.1), hi.max(p.1)));
+    let reach = (y1 - y0).max(AXIS_REACH);
+    if (y0 - reach..=y1 + reach).contains(&0.0) {
+        points.push((x0, 0.0));
+    }
     points
 }
 

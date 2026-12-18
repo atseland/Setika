@@ -639,6 +639,33 @@ fn d341_the_figure_frames_the_points_the_rows_find() {
 
 /// D341 (Q24): finner radene ingen punkt, brukes elevens utsnitt i grafikken.
 #[test]
+fn d341_the_figure_has_room_around_every_point() {
+    // Hvert punkt utsnittet rammer inn, har luft til kanten: minst en fast andel av bredden og
+    // høyden. Bunnpunktet mellom nullpunktene og x-aksen nær punktene er med (D341).
+    let cases: [(&[&str], &[(f64, f64)]); 3] = [
+        (
+            &["f(x) := x^2 - 2x - 3", "Løs(f(x) = 0)"],
+            &[(-1.0, 0.0), (3.0, 0.0), (0.0, -3.0), (1.0, -4.0)],
+        ),
+        (&["f(x) := x^2 - 2x - 3", "Ekstremalpunkt(f)"], &[(1.0, -4.0), (0.0, -3.0), (0.0, 0.0)]),
+        (&["f(x) := (x - 20)^2", "Løs(f(x) = 4)"], &[(18.0, 4.0), (22.0, 4.0), (0.0, 400.0)]),
+    ];
+    for (rows, points) in cases {
+        let f = framed(rows);
+        let b = |k: &str| f["bounds"][k].as_f64().unwrap();
+        let (w, h) = (b("xmax") - b("xmin"), b("ymax") - b("ymin"));
+        for &(x, y) in points {
+            let room = [x - b("xmin"), b("xmax") - x].map(|d| d / w);
+            let room_y = [y - b("ymin"), b("ymax") - y].map(|d| d / h);
+            assert!(
+                room.iter().chain(&room_y).all(|&r| r >= 0.08),
+                "({x}, {y}) har for lite luft i {rows:?}: {f}"
+            );
+        }
+    }
+}
+
+#[test]
 fn d341_without_found_points_the_figure_uses_the_students_view() {
     let mut host = Host::new(None);
     for text in ["a)", "f(x) := (x - 50)^2 + 7"] {
