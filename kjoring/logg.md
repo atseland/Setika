@@ -244,3 +244,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Etter mandatet rettes bare disse to, med tester. Deretter flettes grenen uten ny kontroll.
 - Stedfortrederen har godkjent S1–S4 i bildene 71 og 76. Dermed er D340 og D346 godkjent i sin helhet. Radene fjernes når grenen er flettet.
 - K1 og K2 er rettet i 23a4d67b, med tester som feilet før rettingen. Grenen er flettet i `main` uten ny kontroll, slik mandatet sier. Kontrakten er uendret. D340, D346 og T29 er fjernet fra gjenstar. Bivirkningen av K2, at t- og z-kommandoene får testobservatoren med alle sifre, er ført som E126.
+
+## 2026-12-18, push d4cbf412 og flate etter rettingsrunden
+- Stedfortrederen pushet d4cbf412 (fdd9da6b..d4cbf412), og webappen er rullet ut.
+- Rettingsrunden for flate er levert (ae747e38). R1–R4 og V1–V3 er rettet. V3 skyldes en regel fra 2026-12-08 som stabler panelene under 900 px, så ingen endring var nødvendig. Kontrollen fra Astra er CLEAN (`kjoring/kontroll-flate.md`). En prøvefletting mot d4cbf412 gir konflikt i fem filer, fordi sannsynlighet fjernet posten fra CAS-radene. Sporet tar inn main selv før PL fletter. De nye skjermbildene er sendt til stedfortrederen.
+- Stedfortrederen har godkjent D344 etter rettingsrunden: V1 «Linjer», V2 «halvakser» på ellipsen, og 50, 51 og 53 med de nye fanene. Én presisering, V2b: bryteren vises bare når den endrer visningen, og ordet «standardform» skal ikke brukes. Kommandoen `Standardform` betyr tallets standardform. V3 er godkjent på betingelse av én sjekk i appen ved 800 px. Sporet gjør V2b og V3-sjekken sammen med flettingen av main. D344-raden fjernes når grenen er flettet.
