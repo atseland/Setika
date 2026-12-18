@@ -74,6 +74,7 @@ Loggene ligger i `.git/testkjor/`, `.git/linux-e2e/` og i `jobb/` i Windows-mapp
 - **klikk F1:** feilen kontrollen fant (verdien havner i feil felt når en formel i tekstsvaret hadde fokus sist), ble ikke gjenskapt i Chromium eller WKWebView. Rettingen og testen står som vakt.
 - **«Definisjonsmengde …» fra radmenyen på svaret** (rettet i klikk): det er ikke sjekket om feilen fantes på main fra før.
 - **besvarelse:** hvordan Safe Exam Browser tegner de nye elementene i `pageImages.ts`, er ikke sett. Bare sidetallet er sjekket i `e2e:web`.
+- **Esc med ekte tastatur på Windows:** påvist i VM-en med `keybd_event` (sporet `windows-esc`). Ingen test dekker det. App-testen bruker WebDriver og setter fokus på × før Esc.
 - **Esc-handleren for knapper i `Dialog.tsx`** (4b2bc296): det er ikke avklart om ekte brukere trenger den, eller bare WebDriver.
 - **Ustabile tester** som ikke er i karantene:
   - a11y-tidstesten `speech_for_many_texts_does_not_grow…` feilet én gang i sporet `data`.
