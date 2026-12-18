@@ -310,3 +310,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 
   Sporet tar med disse to endringene i docs i F1-rettingen. Det nye mindre funnet («1 234…» i en smal kolonne) er ført som E128.
 - Data er flettet inn på main (f66f898b), med F1-rettingen e6e8c860. Det var én konflikt, i `docs/regresjon.md` Q13, og PL beholdt sin egen tekst. Kontrakten er uendret. Fjernet fra gjenstar: D338, D339, T20, T24, T25 og T37. Docs for 36 px og for frekvenstetthet ligger i `docs/design/system/arbeidsomrader.md`, fordi det ikke finnes noen egen README for regnearket.
+- Stedfortrederen pushet de2619fc (e66ab6b5..de2619fc). Webappen er publisert. Worktreen til data er ryddet.
