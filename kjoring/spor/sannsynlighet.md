@@ -21,8 +21,19 @@ Worktree: `t3-2e181d21-ff1091874b6d527a`, gren `t3/probability-hypothesis-images
   - Skjermbilder: `kjoring/skjermbilder/D340/` (70–72) og `D346/` (73–77), med avvik i README-ene. `UI_REVIEW_SET=sannsynlighet pnpm -C ui skjermbilder:app <mappe>`.
 - main flettet inn (ef1ff406). Etter flettingen: clippy rent, nextest setika-api og setika-doc 1565/1565, `pnpm -C ui build` og `unit` (174) grønne, e2e probability/besvarelse/a11y-axe/document-state/vindusbytte/a11y 126/128 ok og 0 feil, `e2e:app` 51/51, `smoke` 11/11.
 
+## Rettingsrunden (review-sannsynlighet.md)
+Commits: 93af9ac4 (R1, R2, S1), 815f5d92 (R3, R4, R5, R7, S2, S3, S4), acdd6400 (R3-testen), merge av main c0c3933e, pluss skjermbilder og denne fila.
+- R1: `cas.rs` regner halen direkte (`tail_value`: `1 - F(x)` og `F(b) - F(a)` blir `upper`) og `DistributionCommand::upper` i `crates/setika-num/src/commands.rs` (utenfor eierskapet, ingen eier i lista). Tester: `the_command_gives_the_panels_value_far_out_in_the_tail` (setika-api), `the_upper_tail_does_not_vanish` (setika-num). Sjekket at de feiler uten rettingen.
+- R2: `chart.rs` utvider vinduet til områdene. Test `the_tails_show_however_far_out_the_observation_is`, feiler uten.
+- R3/R4: svaret er knyttet til fane, innstillinger og versjon (`keyOf`), innsetting sperret til svaret hører til det som vises; `solve()` husker fanen. e2e i `probability.test.mjs` feiler med gammel `ProbabilityDistribution.tsx`. Hypotesetest har samme nøkkel uten egen e2e.
+- R5: `restore` i `tabs.ts` gjør ingenting når det ville kastet nytt arbeid. Unit-test feiler uten.
+- R6: utgår (stedfortrederen).
+- R7: `ui/src/probability/figures.ts` tar med normaltilnærmingen, varselet og forklaringen i bildet; unit-test.
+- S1 `box_text` i Rust, S2 `ui/src/probability/labels.ts`, S3 symbol pluss kort tekst i Hypotesetest, S4 kortere testnavn og verktøytips.
+- Sjekker etter merge: clippy rent, nextest setika-api + setika-num 1634/1634, build, unit 181/181, e2e probability/besvarelse/a11y-axe/a11y/document-state/vindusbytte 128 ok 0 feil (`testkjor/4e7f5364d2cadb29/0864d6e52ca2/logg.txt`), `e2e:app` 51/51 (`.../6d630963bb88/logg.txt`). Skjermbilder 70–77 tatt på nytt.
+
 ## Pågår
-- Ingenting. Levert til PL.
+- Ingenting. Rettingsrunden levert til PL.
 
 ## Avtaler med PL
 - Filer utenfor eierskapet som ble rørt for å fjerne posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts`. I tillegg `ui/unit/i18n-text.test.mjs`, `ui/unit/shared-ui.test.mjs`, `docs/ARCHITECTURE.md`, `CASrad/README.md` og e2e-filene a11y-scenarios, document-state, vindusbytte og probability-screenshot. Meldt til PL i sluttrapporten.

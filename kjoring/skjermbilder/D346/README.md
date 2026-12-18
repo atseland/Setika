@@ -9,6 +9,6 @@ Tatt i den ekte appen (lyst tema, 1200x750) med `UI_REVIEW_SET=sannsynlighet pnp
 - `77-besvarelse.png`: bildet fra 76 satt inn i deloppgave b) i besvarelsen.
 
 Avvik fra `docs/design/utkast/d346-sannsynlighet.png` (agentens valg):
-- Skjemafeltene i Hypotesetest har tekstetikettene fra før («Antall suksesser», «Antall n» osv.) uten symbol foran, i den rekkefølgen testen hadde. Utkastet viser symbol pluss kort tekst.
-- Søylene i testgrafen har ikke verditekst over seg når det er mange søyler (n = 25), og tallet 12 på aksen er ikke uthevet. Klammen sier hvor området starter.
+- Skjemafeltene har symbol pluss kort tekst som i utkastet og Fordelinger, i rekkefølgen p₀, n, x, α (S3). Testnavnene er kortet så hele navnet står i velgeren, og fullt navn står også i verktøytipset (S4).
+- Søylene i testgrafen har ikke verditekst når teksten ikke får plass (n = 25), etter samme regel som Fordelinger (S2). Tallet 12 på aksen er ikke uthevet; klammen sier hvor området starter.
 - Samme høyde- og knappeavvik som i D340.
