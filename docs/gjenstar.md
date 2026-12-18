@@ -34,6 +34,7 @@ starter og peker hit.
 | D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
 | D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
 | D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger | Ingen |
+| D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | T34, T35, T36, T37 | Feil fra testingen | Ingen |
 
 Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
