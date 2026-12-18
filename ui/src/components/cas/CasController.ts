@@ -668,8 +668,13 @@ export function createCasController(): CasCtx {
   function insertAnswer(value: Picked) {
     const field = typingField();
     const own = field?.dataset.casRow !== undefined && list?.parentElement?.contains(field);
-    if (!own) focusRow(count() + 1);
-    insertValue(value.text);
+    if (own) return insertValue(value.text, field);
+    // Fokus kommer fram først ved `focusin`; feltet nederst gis direkte som mål (ikke det som
+    // sist hadde tastene, f.eks. en formel i tekstsvaret).
+    const row = count() + 1;
+    focusRow(row);
+    const bottom = list?.parentElement?.querySelector(`[data-cas-row="${row}"]`);
+    if (isMathField(bottom) || bottom instanceof HTMLInputElement) insertValue(value.text, bottom);
   }
 
   let deleting = false;

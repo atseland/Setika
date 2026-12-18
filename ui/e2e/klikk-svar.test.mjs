@@ -208,6 +208,29 @@ describe("Klikk på svar", () => {
       .catch(() => assert.match(seen ?? "", one));
   });
 
+  it("etter en formel i tekstsvaret går verdien i CAS-feltet", async () => {
+    await t.casTypeAll("a)", "Løs(x^2 + x = 0)");
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const sheet = t.page.locator(".answer-sheet");
+    await sheet.waitFor();
+    await t.idle();
+    await sheet.getByRole("textbox", { name: "Svar på a)", exact: true }).click();
+    await t.page.keyboard.type("Svar: ");
+    await sheet.getByRole("button", { name: /^Sett inn matte/ }).click();
+    await sheet.locator("math-field").waitFor();
+    await t.page.keyboard.type("x");
+    await t.page.keyboard.press("Escape");
+    await t.page.getByRole("button", { name: "Arbeid", exact: true }).click();
+    await t.idle();
+    // Formelen var feltet tastene sist gikk til; verdien skal likevel i CAS-feltet nederst.
+    await flate(2, 0).click();
+    const field = await bottom();
+    let seen;
+    await t
+      .until(async () => (seen = await field.inputValue()) === "-1", "verdien i CAS-feltet")
+      .catch(() => assert.equal(seen, "-1"));
+  });
+
   it("radmenyen fra svaret: «Definisjonsmengde …» gir malen", async () => {
     await t.casTypeAll("f(x):=x^2", "1 + 1");
     await answer(1).click({ button: "right" });

@@ -72,8 +72,8 @@ export function toggleKeyboard() {
 function withField(
   onInput: (input: HTMLInputElement, start: number, end: number) => void,
   onMath: (field: CasMathField) => void,
+  field = target,
 ) {
-  const field = target;
   if (!field?.isConnected) return;
   const focusWasOnKeys = document.activeElement;
   field.focus();
@@ -149,7 +149,7 @@ export const typingField = () => (target?.isConnected ? target : undefined);
  * Sett inn en verdi fra et svar som ren tekst ved markøren (klikk på svar, D342). I mattefeltet
  * leses teksten av motoren, som ved innliming, så `sqrt(2)` blir en rot.
  */
-export function insertValue(text: string) {
+export function insertValue(text: string, into?: HTMLInputElement | CasMathField) {
   withField(
     (input, start, end) => {
       input.setRangeText(text, start, end, "end");
@@ -165,6 +165,7 @@ export function insertValue(text: string) {
         })
         .finally(done);
     },
+    into ?? target,
   );
 }
 
