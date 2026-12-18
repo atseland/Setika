@@ -38,7 +38,11 @@ Gren: `t3/setika-motor-answer-logic`. Punkter i rekkefølge: T38, T35, T36, T34,
 T35-hash: a4055360
 
 ## Pågår
-- `git merge main` gjort; berørte e2e (`pnpm -C ui affected`), skjermbilder (T38, T36, D345, D344-K1).
+- Ingenting. Sluttrapport sendt til PL.
+
+- e2e: `cas-tools.test.mjs:483` og `cas.test.mjs:287` rettet for K1 (PL sa ja). Berørte e2e (13 filer)
+  grønne etter rettingen; `e2e:app` 50/50 grønn. Skjermbilder i `kjoring/skjermbilder/{D345,D344-K1,T38,T36}/`
+  (webappen, lyst tema).
 
 ## Avtaler med PL
 - T35-hashen skrives her straks den finnes (sporet `flate` trenger den).
@@ -49,4 +53,4 @@ T35-hash: a4055360
   er en geometrilinje gir `cas.notPoint`; geometrikommandoer regnes ikke ut symbolsk i definisjoner.
 
 ## Neste handling
-- e2e, skjermbilder, sluttrapport til PL, `cargo clean`.
+- Vent på PL (review/rettingsrunde).
