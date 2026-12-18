@@ -134,3 +134,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - Til gjenstar: Ctrl+Z angrer ikke ●/○ i Besvarelse.
 - **TIL STEDFORTREDEREN: D341, skjermbilder i kjoring/skjermbilder/D341/** (7 bilder, den ekte appen, lyst tema;
   avvik mot utkastene med grunn i `avvik.md` der). Rettingsrunden endrer ikke utseendet vesentlig.
+- **stedfortreder:** D341 godkjent mot beslutningen og utkastene (avvik 1–3 og 6–7, de tre tilstandene, «Tekstsvar:»,
+  Python-oppsettet, regnearket), med to rettinger lagt i rettingsrunden: G1 automatisk utsnitt med luft på alle kanter
+  rundt alle punktene og aksetall som ikke overlapper (test med fast margin); G2 diagrammet ved regnearket tegnes i
+  figurbredden med lesbar tekst. Nye skjermbilder av a), b) og regnearket skal til stedfortrederen etter rettingen.
