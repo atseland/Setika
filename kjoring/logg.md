@@ -205,3 +205,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R5 (F3): Angre forkaster nytt arbeid.
   - R6 (F4): Tabell gir bilde av grafen. PL bestemmer at bildet skal vise visningen eleven har valgt, fordi D341 sier «bilde av grafikkfeltet».
   - R7 (F5): normaltilnærmingen og advarselen mangler i bildet.
+- Stedfortrederen har godkjent D340 og D346 mot beslutningene og utkastene, med fire rettinger:
+  - S1: avrundede tall i boksen skal ha ≈ (σ og Var). Avviket «σ uten ≈» er avvist.
+  - S2: samme regel for verditekst over søylene i alle fordelinger.
+  - S3: etiketter med symbol og kort tekst i Hypotesetest, i rekkefølgen p₀, n, x, α.
+  - S4: hele testnavnet skal synes i velgeren.
+- Stedfortrederen godkjente også valget om at bildet alltid viser grafen. PL har derfor trukket R6 fra rettingsrunden. S1–S4 er lagt til i samme runde. Nye skjermbilder av 71 og 76 sendes til stedfortrederen etter rettingen.
