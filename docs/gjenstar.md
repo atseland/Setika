@@ -25,11 +25,7 @@ Det som er avklart og skal bygges i neste runde (brukerens valg 2026-12-18), tro
 det som ble godkjent, og der utkast og beslutning er uenige, gjelder beslutningen. Mandatet for kjøringen skrives når den
 starter og peker hit.
 
-| Punkt | Hva | Utkast |
-|---|---|---|
-| D342 (T7) | Klikk på svar setter inn verdien eller hele svaret | Ingen (brukerens skisse i chatten) |
-
-Alt i køen er avklart.
+Køen er tom: alt fra runden 2026-12-18 (D338–D347, T34–T38) er bygget i kjøringen 2026-12-18. Se `kjoring/sluttrapport.md`.
 
 ## Fra brukerens testing (T)
 
@@ -39,7 +35,6 @@ rettingen er sjekket der brukeren så feilen.
 
 | Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
 |---|---|---|---|
-| T7 | Større funksjon: klikk på en løsning eller verdi i et svar for å sette den inn ved markøren i inntastingsfeltet. I `≈ x = 0.101 ∨ x = 0.728` skal en kunne ta hele `x = 0.101`, bare `0.101`, eller hele svaret med begge løsningene. Brukerens idé: flere overlappende (nøstede) klikkbokser. | Appen, CAS-rad (svarlinjen) og inntastingsfeltet | Avklart i D342, ikke bygget. |
 | T26 | Feil: etter en vellykket kjøring i Python (matplotlib-figur og `input()`, «Ferdig på 14,5 s») kom varselet «Utskriften ble ikke lagret: programmet er borte.» Rotårsaken må finnes, ikke bare meldingen. Sett i dev-appen 2026-12-17. | Appen, Python | Rettet 2026-12-17 [kode]: et uendret eksempel ble ikke lagret før kjøringen; nå lagres det først. Sjekket i nettleser-e2e, ikke i den ekte appen. Fjernes når brukeren har sett det. |
 | T27 | Bibliotekene kan ikke lastes først når eleven trykker «Kjør» (kjøringen over tok 14,5 s). Eneste unntak er SciPy, som kan lastes akkurat da (brukerens valg 2026-12-17). Hvordan biblioteker lastes (når, hvilke, forhåndslasting), skal diskuteres med brukeren før det bygges. | Appen og webappen, Python (Pyodide) | Delvis rettet 2026-12-17/18 (A7a, A7b, A7d, brukerens ja): «Ferdig på» regner ikke med svartiden; matplotlib varmes opp i bakgrunnen (første kjøring 822 → 110 ms i Chromium); Pyodide ligger under `/app/pyodide/<innholdsnøkkel>/` med `immutable` i Caddy, så filene lastes ikke ned på nytt etter hver utrulling. Webappen målt 2026-12-18: kaldt hurtiglager oppstart 8,4 s og Kjør til `input()` 6,2 s (nettet), varmt 63 ms. Åpent: A7c (starte Python når webappen åpnes, ikke godkjent); gamle nøkkelmapper på tjeneren og i hurtiglageret ryddes ikke (ca. 48 MB hver); ikke målt i den ekte appen. |
 | T31 | Kritisk feil i webappen: brukeren kom ikke ut av siden ved oppdatering. Hver omlasting ga appens dialog «Dokumentet er ikke lagret» (Fortsett å arbeide / Last ned dokumentet), og etter nedlasting kom den samme dialogen igjen. Årsak [kode]: «Last ned dokumentet» lot dokumentet være ulagret, så `beforeunload` spurte ved hver omlasting, selv om omlasting henter kopien fram igjen. Rettet (R1): etter nedlastingen spør siden ikke før neste endring. Brukeren brukte nettleseren i T3 Code. Antakelig (ikke sjekket): den innebygde nettleseren viser ikke nettleserens eget spørsmål, men avbryter omlastingen stille, så eleven bare får appens dialog og ikke kommer ut før nedlasting. Gjenstår: et valg i appens dialog som lar siden lastes på nytt likevel. | Webappen, oppdatering og lukking av fanen | R1 og «Last inn siden på nytt» rettet og testet i e2e:web (2026-12-17). Ikke sjekket i nettleseren i T3 Code. Fjernes når brukeren har sett det. |
@@ -76,7 +71,6 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E124 | Figuren i besvarelsen har ikke alltid nok luft: i b) står navnet «f» oppå x-aksen, i a) står aksenavnet «x» helt i øvre kant, og luften over nullpunktene er mindre enn under bunnpunktet. Eleven kan rette det med «Juster». | Stedfortrederen ved godkjenning av D341 (kjøringen 2026-12-18) | [kode] skjermbildene `kjoring/skjermbilder/D341/d341-a-etter.png` og `d341-b-etter.png`. |
 | E125 | Python: Angre etter sletting kan gi en blanding av program uten bokstav og program med bokstav som ikke fantes ved slettingen. Eksempel: b) og d), slett b), velg «Ingen deloppgave» på d), trykk «Angre». Ingen kode overskrives. Rettingen er at unntaket for blandingen i `python_restore` også sjekker at programmet hadde bokstav ved slettingen. | Kontrollen av sporet `deloppgave` B (kjøringen 2026-12-18), regresjon fra grenen, kanttilfelle | [kode] `kjoring/kontroll-deloppgave-b.md`, `crates/setika-api/src/panels/python.rs` (python_restore). |
 | E126 | CAS-kommandoen for t- og z-testene i Hypotesetest viser testobservatoren med alle sifre (for eksempel `2.6457513110645907`), fordi kommandoen bevarer tallet testen regnet med (K2). Riktig, men tungt å lese; en eksakt form (`sqrt(7)`) eller kortere tekst som gir samme konklusjon, er bedre. | Sporet `sannsynlighet` (kjøringen 2026-12-18), bivirkning av K2 | [kode] `crates/setika-api/src/hypothesis.rs` (`exact()`). |
-| E127 | CAS-svar i WKWebView: ringen i «når» står løsrevet (ser ut som «gjelder nar»), og et svar som brytes over flere linjer får ekstra luft foran `=`. | Sporet `klikk` (kjøringen 2026-12-18), sett i bilde 74 | [kode] sporets rapport; trolig fra før, ikke sammenlignet med et bygg av `main`. |
 | E128 | Regnearket: et tall med tusenskille og faste desimaler som ikke får plass i kolonnen, avkortes med ellipse (for eksempel «1 234…» for 1234.5 med 2 desimaler). Et avkortet tall kan leses feil. Forslag: vis «###» som i Excel, eller utvid kolonnen. | Stedfortrederen (kjøringen 2026-12-18), sett i bilde 84 for D339 | [kode] `kjoring/skjermbilder/D339/84-desimaler.png` på grenen `t3/regression-spreadsheet-ui`. |
 
 ## Senere (S)
