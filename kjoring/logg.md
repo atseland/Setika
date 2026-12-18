@@ -118,3 +118,6 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   føres i README. Halen i verktøylinja flyttes fra `SharedActions` i `Workspace.tsx` (eies av `besvarelse`) til
   `ui/src/components/toolbar/`; `flate` endrer bare de linjene i `Workspace.tsx`, PL tar konflikten ved fletting.
   `ui/src/state/layout.ts` (`PRESETS`) gis til `flate`.
+- **eier via stedfortreder:** nei til Codex for sporene i bølge 2. Sporene går på Opus, reviewen på Astra, som mandatet
+  sier. Astra har kreditter som `kvote.py` ikke viser, så Codex-kvoten er ingen grense for review. Mandatet følges ved
+  90 % av Claude-kvoten.
