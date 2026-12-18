@@ -252,3 +252,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - `flate` har tatt inn `main` (1d9c04cf), og posten fra sannsynlighet er fortsatt borte. V2b er bygget i 616e4385. Bryteren vises bare når den endrer likningen, og sporet foreslår navnene «Vis faktorisert», «Vis med punktet» og «Vis som tom mengde».
 - V3-sjekk i den ekte appen ved 800×700: grafikken ligger rett under CAS-panelet (fra y=728) og fyller flaten etter rulling. Det stemmer med koden.
 - Grenen er flettet i `main` uten konflikter, og kontrakten er uendret. D344- og D345-radene er fjernet fra gjenstar, fordi S1 og S2 for D345 nå er levert.
+
+## 2026-12-18, push e66ab6b5 og sporet klikk
+- Stedfortrederen pushet e66ab6b5 (d4cbf412..e66ab6b5), og webappen er rullet ut. Stedfortrederen godkjente også V2b-navnene og V3-sjekken.
+- Sporet `klikk` (D342) startet fra e66ab6b5. Det er det siste sporet. Claude-kvoten er 84 %, og disken har 50 GB ledig. Nå kjører `data` og `klikk`.
