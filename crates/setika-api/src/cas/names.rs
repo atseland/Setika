@@ -1,7 +1,8 @@
 //! Navnene grafikken viser, står også i raden som lager objektet.
 //!
-//! Et objekt får et automatisk navn når en rad uten navn viser det (`(1, 2)` blir `A`, `x^2` blir
-//! `f`, `Skjæring(c, l)` blir `C` og `D`). Eleven må se navnet i raden for å kunne bruke det i andre
+//! Et objekt får et automatisk navn når en rad uten navn viser det (`(1, 2)` blir `A`,
+//! `Skjæring(c, l)` blir `C` og `D`). Et uttrykk i en variabel (`x^2`) er ingen funksjon og
+//! tegnes ikke (D344 K1, `rows::sync::may_draw`), så det får heller ikke noe navn. Eleven må se navnet i raden for å kunne bruke det i andre
 //! rader, så raden svarer som en definisjon, `→ A = (1, 2)` (`c: x^2 + y^2 = 4` for en likning), og
 //! `defines` sier navnet. Inndataen skrives ikke om. Navnet står uansett om navnelappen vises i
 //! grafikken (brukerens valg 2026-12-10); mangekanter og sidene i dem er holdt utenfor.

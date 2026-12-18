@@ -12,14 +12,10 @@
         "inputLatex": "g(x):=a\\,x^{2}",
         "inputViewLatex": "g(x) \\coloneqq a x^{2}",
         "mode": "exact",
-        "object": 1,
         "output": {
           "latex": "g(x) = a x^{2}",
           "text": "g(x) = a*x^2"
         },
-        "owns": [
-          1
-        ],
         "result": [
           {
             "sign": "gives",
@@ -37,24 +33,36 @@
         ]
       },
       {
-        "definedIn": 1,
-        "error": {
-          "code": "cas.alreadyDefined",
-          "message": "f er alt definert i rad 1.",
-          "params": {
-            "name": "f",
-            "row": "1"
-          }
+        "defines": "f",
+        "error": null,
+        "form": {
+          "next": null,
+          "now": "exact"
         },
         "input": "f(x) := x",
         "inputLatex": "f(x):=x",
         "inputViewLatex": "f(x) \\coloneqq x",
         "mode": "exact",
-        "output": null,
-        "result": [],
+        "object": 3,
+        "output": {
+          "latex": "f(x) = x",
+          "text": "f(x) = x"
+        },
+        "owns": [
+          3
+        ],
+        "result": [
+          {
+            "sign": "gives",
+            "value": {
+              "latex": "f(x) = x",
+              "text": "f(x) = x"
+            }
+          }
+        ],
         "row": 2,
-        "shown": false,
-        "status": "error"
+        "shown": true,
+        "status": "ok"
       },
       {
         "defines": "A",
@@ -96,7 +104,6 @@
         "status": "ok"
       },
       {
-        "defines": "B",
         "error": null,
         "form": {
           "next": "keep",
@@ -106,32 +113,21 @@
         "inputLatex": "Ekstremalpunkt(f)",
         "inputViewLatex": "\\operatorname{Ekstremalpunkt}(f)",
         "mode": "exact",
-        "object": 5,
         "output": {
-          "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
-          "text": "{Bunnpunkt = (0, 0)}"
+          "latex": "\\{\\}",
+          "text": "{}"
         },
-        "owns": [
-          5
-        ],
         "result": [
           {
-            "sign": "gives",
+            "sign": "equals",
             "value": {
-              "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
-              "text": "{Bunnpunkt = (0, 0)}"
-            }
-          },
-          {
-            "sign": "gives",
-            "value": {
-              "latex": "B = (0, 0)",
-              "text": "B = (0, 0)"
+              "latex": "\\{\\}",
+              "text": "{}"
             }
           }
         ],
         "row": 4,
-        "shown": true,
+        "shown": false,
         "status": "ok"
       }
     ],
@@ -139,7 +135,6 @@
     "svar": [
       {
         "row": {
-          "defines": "f",
           "error": null,
           "form": {
             "next": "keep",
@@ -149,25 +144,21 @@
           "inputLatex": "x^{2}",
           "inputViewLatex": "x^{2}",
           "mode": "exact",
-          "object": 1,
           "output": {
-            "latex": "f(x) = x^{2}",
-            "text": "f(x) = x^2"
+            "latex": "x^{2}",
+            "text": "x^2"
           },
-          "owns": [
-            1
-          ],
           "result": [
             {
-              "sign": "gives",
+              "sign": "equals",
               "value": {
-                "latex": "f(x) = x^{2}",
-                "text": "f(x) = x^2"
+                "latex": "x^{2}",
+                "text": "x^2"
               }
             }
           ],
           "row": 1,
-          "shown": true,
+          "shown": false,
           "status": "ok"
         },
         "status": "ok"
@@ -184,14 +175,10 @@
           "inputLatex": "g(x):=a\\,x^{2}",
           "inputViewLatex": "g(x) \\coloneqq a x^{2}",
           "mode": "exact",
-          "object": 1,
           "output": {
             "latex": "g(x) = a x^{2}",
             "text": "g(x) = a*x^2"
           },
-          "owns": [
-            1
-          ],
           "result": [
             {
               "sign": "gives",
@@ -212,24 +199,36 @@
       },
       {
         "row": {
-          "definedIn": 1,
-          "error": {
-            "code": "cas.alreadyDefined",
-            "message": "f er alt definert i rad 1.",
-            "params": {
-              "name": "f",
-              "row": "1"
-            }
+          "defines": "f",
+          "error": null,
+          "form": {
+            "next": null,
+            "now": "exact"
           },
           "input": "f(x) := x",
           "inputLatex": "f(x):=x",
           "inputViewLatex": "f(x) \\coloneqq x",
           "mode": "exact",
-          "output": null,
-          "result": [],
+          "object": 3,
+          "output": {
+            "latex": "f(x) = x",
+            "text": "f(x) = x"
+          },
+          "owns": [
+            3
+          ],
+          "result": [
+            {
+              "sign": "gives",
+              "value": {
+                "latex": "f(x) = x",
+                "text": "f(x) = x"
+              }
+            }
+          ],
           "row": 2,
-          "shown": false,
-          "status": "error"
+          "shown": true,
+          "status": "ok"
         },
         "status": "ok"
       },
@@ -277,7 +276,6 @@
       },
       {
         "row": {
-          "defines": "B",
           "error": null,
           "form": {
             "next": "keep",
@@ -287,32 +285,21 @@
           "inputLatex": "Ekstremalpunkt(f)",
           "inputViewLatex": "\\operatorname{Ekstremalpunkt}(f)",
           "mode": "exact",
-          "object": 5,
           "output": {
-            "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
-            "text": "{Bunnpunkt = (0, 0)}"
+            "latex": "\\{\\}",
+            "text": "{}"
           },
-          "owns": [
-            5
-          ],
           "result": [
             {
-              "sign": "gives",
+              "sign": "equals",
               "value": {
-                "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
-                "text": "{Bunnpunkt = (0, 0)}"
-              }
-            },
-            {
-              "sign": "gives",
-              "value": {
-                "latex": "B = (0, 0)",
-                "text": "B = (0, 0)"
+                "latex": "\\{\\}",
+                "text": "{}"
               }
             }
           ],
           "row": 4,
-          "shown": true,
+          "shown": false,
           "status": "ok"
         },
         "status": "ok"
@@ -2777,13 +2764,13 @@
         "inputLatex": "A:=(h(1)+1,\\,5)",
         "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
         "mode": "exact",
-        "object": 7,
+        "object": 6,
         "output": {
           "latex": "A = (7, 5)",
           "text": "A = (7, 5)"
         },
         "owns": [
-          7
+          6
         ],
         "result": [
           {
@@ -3003,13 +2990,13 @@
           "inputLatex": "(k,b)",
           "inputViewLatex": "(k, b)",
           "mode": "exact",
-          "object": 7,
+          "object": 6,
           "output": {
             "latex": "A = (3, 2)",
             "text": "A = (3, 2)"
           },
           "owns": [
-            7
+            6
           ],
           "result": [
             {
@@ -3371,13 +3358,13 @@
             "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
-            "object": 7,
+            "object": 6,
             "output": {
               "latex": "A = (7, 5)",
               "text": "A = (7, 5)"
             },
             "owns": [
-              7
+              6
             ],
             "result": [
               {
@@ -3580,13 +3567,13 @@
             "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
-            "object": 7,
+            "object": 6,
             "output": {
               "latex": "A = (7, 5)",
               "text": "A = (7, 5)"
             },
             "owns": [
-              7
+              6
             ],
             "result": [
               {
@@ -3789,13 +3776,13 @@
             "inputLatex": "A:=(h(1)+1,\\,5)",
             "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
             "mode": "exact",
-            "object": 7,
+            "object": 6,
             "output": {
               "latex": "A = (7, 5)",
               "text": "A = (7, 5)"
             },
             "owns": [
-              7
+              6
             ],
             "result": [
               {
@@ -3901,13 +3888,13 @@
           "variable": "k"
         },
         "mode": "exact",
-        "object": 8,
+        "object": 7,
         "output": {
           "latex": "k = 2",
           "text": "k = 2"
         },
         "owns": [
-          8
+          7
         ],
         "result": [
           {
@@ -3949,7 +3936,7 @@
         "row": 5,
         "shown": false,
         "sliders": [
-          8
+          7
         ],
         "status": "ok"
       },
@@ -3979,13 +3966,13 @@
         "inputLatex": "h(x):=\\frac{1}{x-k}",
         "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
         "mode": "exact",
-        "object": 10,
+        "object": 8,
         "output": {
           "latex": "h(x) = {-\\frac{1}{k - x}}",
           "text": "h(x) = -1/(k - x)"
         },
         "owns": [
-          10
+          8
         ],
         "result": [
           {
@@ -3999,7 +3986,7 @@
         "row": 7,
         "shown": true,
         "sliders": [
-          8
+          7
         ],
         "status": "ok"
       },
@@ -4302,7 +4289,7 @@
           "error": null,
           "exact": true,
           "exactValue": null,
-          "id": 8,
+          "id": 7,
           "kind": "number",
           "latex": "k = 2",
           "lineWidth": 2.0,
@@ -4347,7 +4334,7 @@
           "row": 5,
           "shown": false,
           "sliders": [
-            8
+            7
           ],
           "status": "ok"
         },
@@ -4383,13 +4370,13 @@
           "inputLatex": "h(x):=\\frac{1}{x-k}",
           "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
           "mode": "exact",
-          "object": 10,
+          "object": 8,
           "output": {
             "latex": "h(x) = {-\\frac{1}{k - x}}",
             "text": "h(x) = -1/(k - x)"
           },
           "owns": [
-            10
+            8
           ],
           "result": [
             {
@@ -4403,7 +4390,7 @@
           "row": 7,
           "shown": true,
           "sliders": [
-            8
+            7
           ],
           "status": "ok"
         },
@@ -4519,13 +4506,13 @@
               "variable": "k"
             },
             "mode": "exact",
-            "object": 8,
+            "object": 7,
             "output": {
               "latex": "k = 3",
               "text": "k = 3"
             },
             "owns": [
-              8
+              7
             ],
             "result": [
               {
@@ -4567,7 +4554,7 @@
             "row": 5,
             "shown": false,
             "sliders": [
-              8
+              7
             ],
             "status": "ok"
           },
@@ -4610,13 +4597,13 @@
             "inputLatex": "h(x):=\\frac{1}{x-k}",
             "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
             "mode": "exact",
-            "object": 10,
+            "object": 8,
             "output": {
               "latex": "h(x) = {-\\frac{1}{k - x}}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
-              10
+              8
             ],
             "result": [
               {
@@ -4630,7 +4617,7 @@
             "row": 7,
             "shown": true,
             "sliders": [
-              8
+              7
             ],
             "status": "ok"
           },
@@ -4752,13 +4739,13 @@
               "variable": "k"
             },
             "mode": "exact",
-            "object": 8,
+            "object": 7,
             "output": {
               "latex": "k = 2",
               "text": "k = 2"
             },
             "owns": [
-              8
+              7
             ],
             "result": [
               {
@@ -4800,7 +4787,7 @@
             "row": 5,
             "shown": false,
             "sliders": [
-              8
+              7
             ],
             "status": "ok"
           },
@@ -4830,13 +4817,13 @@
             "inputLatex": "h(x):=\\frac{1}{x-k}",
             "inputViewLatex": "h(x) \\coloneqq \\frac{1}{x - k}",
             "mode": "exact",
-            "object": 10,
+            "object": 8,
             "output": {
               "latex": "h(x) = {-\\frac{1}{k - x}}",
               "text": "h(x) = -1/(k - x)"
             },
             "owns": [
-              10
+              8
             ],
             "result": [
               {
@@ -4850,7 +4837,7 @@
             "row": 7,
             "shown": true,
             "sliders": [
-              8
+              7
             ],
             "status": "ok"
           },
@@ -8171,13 +8158,13 @@
         "inputLatex": "g(x):=f(x)+Avstand(A,B)",
         "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
         "mode": "exact",
-        "object": 11,
+        "object": 10,
         "output": {
           "latex": "g(x) = x^{2} a + \\sqrt{2}",
           "text": "g(x) = x^2*a + sqrt(2)"
         },
         "owns": [
-          11,
+          10,
           1,
           2
         ],
@@ -8320,14 +8307,14 @@
         "inputLatex": "Skjæring(c,Linje(A,M))",
         "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
         "mode": "exact",
-        "object": 16,
+        "object": 15,
         "output": {
           "latex": "C = (1, 3)",
           "text": "C = (1, 3)"
         },
         "owns": [
+          15,
           16,
-          17,
           1
         ],
         "result": [
@@ -8617,13 +8604,13 @@
           "inputLatex": "g(x):=f(x)+Avstand(A,B)",
           "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
           "mode": "exact",
-          "object": 11,
+          "object": 10,
           "output": {
             "latex": "g(x) = x^{2} a + \\sqrt{5}",
             "text": "g(x) = x^2*a + sqrt(5)"
           },
           "owns": [
-            11,
+            10,
             1,
             2
           ],
@@ -8780,14 +8767,14 @@
           "inputLatex": "Skjæring(c,Linje(A,M))",
           "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
           "mode": "exact",
-          "object": 16,
+          "object": 15,
           "output": {
             "latex": "C = ({-1, 3})",
             "text": "C = (-1, 3)"
           },
           "owns": [
+            15,
             16,
-            17,
             1
           ],
           "result": [
@@ -9130,13 +9117,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + \\sqrt{2}",
               "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -9278,14 +9265,14 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
             },
             "owns": [
+              15,
               16,
-              17,
               1
             ],
             "result": [
@@ -9628,13 +9615,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + \\sqrt{2}",
               "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -9777,1537 +9764,14 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
             },
             "owns": [
+              15,
               16,
-              17,
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "C = (1, 3)",
-                  "text": "C = (1, 3)"
-                }
-              },
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
-                }
-              }
-            ],
-            "row": 15,
-            "shown": true,
-            "status": "ok"
-          }
-        ]
-      },
-      {
-        "endret": true,
-        "rader": [
-          {
-            "defines": "A",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "A = (2, 2)",
-            "inputLatex": "A=(2,2)",
-            "inputViewLatex": "A = (2, 2)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "A"
-            },
-            "mode": "exact",
-            "object": 1,
-            "output": {
-              "latex": "A = (2, 2)",
-              "text": "A = (2, 2)"
-            },
-            "owns": [
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "A = (2, 2)",
-                  "text": "A = (2, 2)"
-                }
-              }
-            ],
-            "row": 1,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "B",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "B = (-1, 0.5)",
-            "inputLatex": "B=(-1,0.5)",
-            "inputViewLatex": "B = ({-1}, 0.5)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "B"
-            },
-            "mode": "exact",
-            "object": 2,
-            "output": {
-              "latex": "B = ({-1}, 0.5)",
-              "text": "B = (-1, 0.5)"
-            },
-            "owns": [
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "B = ({-1}, 0.5)",
-                  "text": "B = (-1, 0.5)"
-                }
-              }
-            ],
-            "row": 2,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "s",
-            "error": null,
-            "figure": true,
-            "input": "s = Linjestykke(A, B)",
-            "inputLatex": "s=Linjestykke(A,B)",
-            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "s"
-            },
-            "mode": "exact",
-            "object": 3,
-            "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
-            },
-            "owns": [
-              3,
-              1,
-              2
-            ],
-            "result": [],
-            "row": 3,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "M",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "M = Midtpunkt(A, B)",
-            "inputLatex": "M=Midtpunkt(A,B)",
-            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "M"
-            },
-            "mode": "exact",
-            "object": 4,
-            "output": {
-              "latex": "(0.5, 1.25)",
-              "text": "(0.5, 1.25)"
-            },
-            "owns": [
-              4,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "(0.5, 1.25)",
-                  "text": "(0.5, 1.25)"
-                }
-              }
-            ],
-            "row": 4,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "c",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "c = Sirkel(A, B)",
-            "inputLatex": "c=Sirkel(A,B)",
-            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "c"
-            },
-            "mode": "exact",
-            "object": 5,
-            "output": {
-              "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
-              "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
-            },
-            "owns": [
-              5,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
-                  "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
-                }
-              }
-            ],
-            "row": 5,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "a",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "a = 3",
-            "inputLatex": "a=3",
-            "inputViewLatex": "a = 3",
-            "interpretation": {
-              "reading": "ask",
-              "variable": "a"
-            },
-            "mode": "exact",
-            "object": 7,
-            "output": {
-              "latex": "a = 3",
-              "text": "a = 3"
-            },
-            "owns": [
-              7
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "a = 3",
-                  "text": "a = 3"
-                }
-              }
-            ],
-            "row": 6,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "f",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=a\\,x^{2}",
-            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
-            "mode": "exact",
-            "object": 8,
-            "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
-            },
-            "owns": [
-              8
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
-                }
-              }
-            ],
-            "row": 7,
-            "shown": true,
-            "sliders": [
-              7
-            ],
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "f(1)",
-            "inputLatex": "f(1)",
-            "inputViewLatex": "f(1)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3",
-              "text": "3"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "3",
-                  "text": "3"
-                }
-              }
-            ],
-            "row": 8,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "$8 + 1",
-            "inputLatex": "\\$8+1",
-            "inputViewLatex": "\\$ 8 + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "4",
-              "text": "4"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "4",
-                  "text": "4"
-                }
-              }
-            ],
-            "row": 9,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "g",
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "g(x) := f(x) + Avstand(A, B)",
-            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
-            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
-            "mode": "exact",
-            "object": 11,
-            "output": {
-              "latex": "g(x) = x^{2} a + 3.354101966",
-              "text": "g(x) = x^2*a + 3.354101966"
-            },
-            "owns": [
-              11,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "g(x) = x^{2} a + 3.354101966",
-                  "text": "g(x) = x^2*a + 3.354101966"
-                }
-              }
-            ],
-            "row": 10,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": "keep",
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "g(0)",
-            "inputLatex": "g(0)",
-            "inputViewLatex": "g(0)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3.354101966",
-              "text": "3.354101966"
-            },
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "3.354101966",
-                  "text": "3.354101966"
-                }
-              }
-            ],
-            "row": 11,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": "keep",
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "Avstand(A, M)",
-            "inputLatex": "Avstand(A,M)",
-            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "1.677050983",
-              "text": "1.677050983"
-            },
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "1.677050983",
-                  "text": "1.677050983"
-                }
-              }
-            ],
-            "row": 12,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "x(M) + 1",
-            "inputLatex": "x(M)+1",
-            "inputViewLatex": "x(M) + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "1.5",
-              "text": "1.5"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "1.5",
-                  "text": "1.5"
-                }
-              }
-            ],
-            "row": 13,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "alternate": true,
-            "error": null,
-            "form": {
-              "next": "decimal",
-              "now": "exact"
-            },
-            "input": "Nullpunkt(f - 2)",
-            "inputLatex": "Nullpunkt(f-2)",
-            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
-            "mode": "exact",
-            "output": {
-              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-            },
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-                }
-              }
-            ],
-            "row": 14,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "C",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "Skjæring(c, Linje(A, M))",
-            "inputLatex": "Skjæring(c,Linje(A,M))",
-            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
-            "mode": "exact",
-            "object": 16,
-            "output": {
-              "latex": "C = (5, 3.5)",
-              "text": "C = (5, 3.5)"
-            },
-            "owns": [
-              16,
-              17,
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "C = (5, 3.5)",
-                  "text": "C = (5, 3.5)"
-                }
-              },
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "D = ({-1, 0.5})",
-                  "text": "D = (-1, 0.5)"
-                }
-              }
-            ],
-            "row": 15,
-            "shown": true,
-            "status": "ok"
-          }
-        ]
-      },
-      {
-        "endret": true,
-        "rader": [
-          {
-            "defines": "A",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "A = (2, 2)",
-            "inputLatex": "A=(2,2)",
-            "inputViewLatex": "A = (2, 2)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "A"
-            },
-            "mode": "exact",
-            "object": 1,
-            "output": {
-              "latex": "A = (2, 2)",
-              "text": "A = (2, 2)"
-            },
-            "owns": [
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "A = (2, 2)",
-                  "text": "A = (2, 2)"
-                }
-              }
-            ],
-            "row": 1,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "B",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "B = (-1, 0.5)",
-            "inputLatex": "B=(-1,0.5)",
-            "inputViewLatex": "B = ({-1}, 0.5)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "B"
-            },
-            "mode": "exact",
-            "object": 2,
-            "output": {
-              "latex": "B = ({-1}, 0.5)",
-              "text": "B = (-1, 0.5)"
-            },
-            "owns": [
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "B = ({-1}, 0.5)",
-                  "text": "B = (-1, 0.5)"
-                }
-              }
-            ],
-            "row": 2,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "s",
-            "error": null,
-            "figure": true,
-            "input": "s = Linjestykke(A, B)",
-            "inputLatex": "s=Linjestykke(A,B)",
-            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "s"
-            },
-            "mode": "exact",
-            "object": 3,
-            "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
-            },
-            "owns": [
-              3,
-              1,
-              2
-            ],
-            "result": [],
-            "row": 3,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "M",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "M = Midtpunkt(A, B)",
-            "inputLatex": "M=Midtpunkt(A,B)",
-            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "M"
-            },
-            "mode": "exact",
-            "object": 4,
-            "output": {
-              "latex": "(0.5, 1.25)",
-              "text": "(0.5, 1.25)"
-            },
-            "owns": [
-              4,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "(0.5, 1.25)",
-                  "text": "(0.5, 1.25)"
-                }
-              }
-            ],
-            "row": 4,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "c",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "c = Sirkel(A, B)",
-            "inputLatex": "c=Sirkel(A,B)",
-            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "c"
-            },
-            "mode": "exact",
-            "object": 5,
-            "output": {
-              "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
-              "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
-            },
-            "owns": [
-              5,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
-                  "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
-                }
-              }
-            ],
-            "row": 5,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "a",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "a = 3",
-            "inputLatex": "a=3",
-            "inputViewLatex": "a = 3",
-            "interpretation": {
-              "reading": "ask",
-              "variable": "a"
-            },
-            "mode": "exact",
-            "object": 7,
-            "output": {
-              "latex": "a = 3",
-              "text": "a = 3"
-            },
-            "owns": [
-              7
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "a = 3",
-                  "text": "a = 3"
-                }
-              }
-            ],
-            "row": 6,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "f",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=a\\,x^{2}",
-            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
-            "mode": "exact",
-            "object": 8,
-            "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
-            },
-            "owns": [
-              8
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
-                }
-              }
-            ],
-            "row": 7,
-            "shown": true,
-            "sliders": [
-              7
-            ],
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "f(1)",
-            "inputLatex": "f(1)",
-            "inputViewLatex": "f(1)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3",
-              "text": "3"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "3",
-                  "text": "3"
-                }
-              }
-            ],
-            "row": 8,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "$8 + 1",
-            "inputLatex": "\\$8+1",
-            "inputViewLatex": "\\$ 8 + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "4",
-              "text": "4"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "4",
-                  "text": "4"
-                }
-              }
-            ],
-            "row": 9,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "g",
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "g(x) := f(x) + Avstand(A, B)",
-            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
-            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
-            "mode": "exact",
-            "object": 11,
-            "output": {
-              "latex": "g(x) = x^{2} a + 3.354101966",
-              "text": "g(x) = x^2*a + 3.354101966"
-            },
-            "owns": [
-              11,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "g(x) = x^{2} a + 3.354101966",
-                  "text": "g(x) = x^2*a + 3.354101966"
-                }
-              }
-            ],
-            "row": 10,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": "keep",
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "g(0)",
-            "inputLatex": "g(0)",
-            "inputViewLatex": "g(0)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3.354101966",
-              "text": "3.354101966"
-            },
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "3.354101966",
-                  "text": "3.354101966"
-                }
-              }
-            ],
-            "row": 11,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "approximate": true,
-              "next": "keep",
-              "now": "decimal",
-              "reason": {
-                "code": "cas.onlyApproximate",
-                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-              }
-            },
-            "input": "Avstand(A, M)",
-            "inputLatex": "Avstand(A,M)",
-            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "1.677050983",
-              "text": "1.677050983"
-            },
-            "result": [
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "1.677050983",
-                  "text": "1.677050983"
-                }
-              }
-            ],
-            "row": 12,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "x(M) + 1",
-            "inputLatex": "x(M)+1",
-            "inputViewLatex": "x(M) + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "1.5",
-              "text": "1.5"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "1.5",
-                  "text": "1.5"
-                }
-              }
-            ],
-            "row": 13,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "alternate": true,
-            "error": null,
-            "form": {
-              "next": "decimal",
-              "now": "exact"
-            },
-            "input": "Nullpunkt(f - 2)",
-            "inputLatex": "Nullpunkt(f-2)",
-            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
-            "mode": "exact",
-            "output": {
-              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-            },
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-                }
-              }
-            ],
-            "row": 14,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "C",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "Skjæring(c, Linje(A, M))",
-            "inputLatex": "Skjæring(c,Linje(A,M))",
-            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
-            "mode": "exact",
-            "object": 16,
-            "output": {
-              "latex": "C = (5, 3.5)",
-              "text": "C = (5, 3.5)"
-            },
-            "owns": [
-              16,
-              17,
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "C = (5, 3.5)",
-                  "text": "C = (5, 3.5)"
-                }
-              },
-              {
-                "sign": "approx",
-                "value": {
-                  "latex": "D = ({-1, 0.5})",
-                  "text": "D = (-1, 0.5)"
-                }
-              }
-            ],
-            "row": 15,
-            "shown": true,
-            "status": "ok"
-          }
-        ]
-      },
-      {
-        "endret": true,
-        "rader": [
-          {
-            "defines": "A",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "A = (2, 2)",
-            "inputLatex": "A=(2,2)",
-            "inputViewLatex": "A = (2, 2)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "A"
-            },
-            "mode": "exact",
-            "object": 1,
-            "output": {
-              "latex": "A = (2, 2)",
-              "text": "A = (2, 2)"
-            },
-            "owns": [
-              1
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "A = (2, 2)",
-                  "text": "A = (2, 2)"
-                }
-              }
-            ],
-            "row": 1,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "B",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "B = (3, 1)",
-            "inputLatex": "B=(3,1)",
-            "inputViewLatex": "B = (3, 1)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "B"
-            },
-            "mode": "exact",
-            "object": 2,
-            "output": {
-              "latex": "B = (3, 1)",
-              "text": "B = (3, 1)"
-            },
-            "owns": [
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "B = (3, 1)",
-                  "text": "B = (3, 1)"
-                }
-              }
-            ],
-            "row": 2,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "s",
-            "error": null,
-            "figure": true,
-            "input": "s = Linjestykke(A, B)",
-            "inputLatex": "s=Linjestykke(A,B)",
-            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "s"
-            },
-            "mode": "exact",
-            "object": 3,
-            "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
-            },
-            "owns": [
-              3,
-              1,
-              2
-            ],
-            "result": [],
-            "row": 3,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "M",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "M = Midtpunkt(A, B)",
-            "inputLatex": "M=Midtpunkt(A,B)",
-            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "M"
-            },
-            "mode": "exact",
-            "object": 4,
-            "output": {
-              "latex": "\\left(\\frac{5}{2}, \\frac{3}{2}\\right)",
-              "text": "(5/2, 3/2)"
-            },
-            "owns": [
-              4,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "\\left(\\frac{5}{2}, \\frac{3}{2}\\right)",
-                  "text": "(5/2, 3/2)"
-                }
-              }
-            ],
-            "row": 4,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "c",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "c = Sirkel(A, B)",
-            "inputLatex": "c=Sirkel(A,B)",
-            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
-            "interpretation": {
-              "reading": "definition",
-              "variable": "c"
-            },
-            "mode": "exact",
-            "object": 5,
-            "output": {
-              "latex": "(x - 2)^{2} + (y - 2)^{2} = 2",
-              "text": "(x - 2)^2 + (y - 2)^2 = 2"
-            },
-            "owns": [
-              5,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 2",
-                  "text": "(x - 2)^2 + (y - 2)^2 = 2"
-                }
-              }
-            ],
-            "row": 5,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "a",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "a = 3",
-            "inputLatex": "a=3",
-            "inputViewLatex": "a = 3",
-            "interpretation": {
-              "reading": "ask",
-              "variable": "a"
-            },
-            "mode": "exact",
-            "object": 7,
-            "output": {
-              "latex": "a = 3",
-              "text": "a = 3"
-            },
-            "owns": [
-              7
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "a = 3",
-                  "text": "a = 3"
-                }
-              }
-            ],
-            "row": 6,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "defines": "f",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "f(x) := a x^2",
-            "inputLatex": "f(x):=a\\,x^{2}",
-            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
-            "mode": "exact",
-            "object": 8,
-            "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
-            },
-            "owns": [
-              8
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
-                }
-              }
-            ],
-            "row": 7,
-            "shown": true,
-            "sliders": [
-              7
-            ],
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "f(1)",
-            "inputLatex": "f(1)",
-            "inputViewLatex": "f(1)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3",
-              "text": "3"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "3",
-                  "text": "3"
-                }
-              }
-            ],
-            "row": 8,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "$8 + 1",
-            "inputLatex": "\\$8+1",
-            "inputViewLatex": "\\$ 8 + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "4",
-              "text": "4"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "4",
-                  "text": "4"
-                }
-              }
-            ],
-            "row": 9,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "g",
-            "error": null,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "g(x) := f(x) + Avstand(A, B)",
-            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
-            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
-            "mode": "exact",
-            "object": 11,
-            "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
-            },
-            "owns": [
-              11,
-              1,
-              2
-            ],
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
-                }
-              }
-            ],
-            "row": 10,
-            "shown": true,
-            "status": "ok"
-          },
-          {
-            "alternate": true,
-            "error": null,
-            "form": {
-              "next": "decimal",
-              "now": "exact"
-            },
-            "input": "g(0)",
-            "inputLatex": "g(0)",
-            "inputViewLatex": "g(0)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "\\sqrt{2}",
-              "text": "sqrt(2)"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "\\sqrt{2}",
-                  "text": "sqrt(2)"
-                }
-              }
-            ],
-            "row": 11,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "alternate": true,
-            "error": null,
-            "form": {
-              "next": "decimal",
-              "now": "exact"
-            },
-            "input": "Avstand(A, M)",
-            "inputLatex": "Avstand(A,M)",
-            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "\\frac{\\sqrt{2}}{2}",
-              "text": "sqrt(2)/2"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "\\frac{\\sqrt{2}}{2}",
-                  "text": "sqrt(2)/2"
-                }
-              }
-            ],
-            "row": 12,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "error": null,
-            "form": {
-              "next": "keep",
-              "now": "exact"
-            },
-            "input": "x(M) + 1",
-            "inputLatex": "x(M)+1",
-            "inputViewLatex": "x(M) + 1",
-            "mode": "exact",
-            "numberOnly": true,
-            "output": {
-              "latex": "3.5",
-              "text": "3.5"
-            },
-            "result": [
-              {
-                "sign": "equals",
-                "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
-                }
-              }
-            ],
-            "row": 13,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "alternate": true,
-            "error": null,
-            "form": {
-              "next": "decimal",
-              "now": "exact"
-            },
-            "input": "Nullpunkt(f - 2)",
-            "inputLatex": "Nullpunkt(f-2)",
-            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
-            "mode": "exact",
-            "output": {
-              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-            },
-            "result": [
-              {
-                "sign": "gives",
-                "value": {
-                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
-                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
-                }
-              }
-            ],
-            "row": 14,
-            "shown": false,
-            "status": "ok"
-          },
-          {
-            "defines": "C",
-            "error": null,
-            "figure": true,
-            "form": {
-              "next": null,
-              "now": "exact"
-            },
-            "input": "Skjæring(c, Linje(A, M))",
-            "inputLatex": "Skjæring(c,Linje(A,M))",
-            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
-            "mode": "exact",
-            "object": 16,
-            "output": {
-              "latex": "C = (1, 3)",
-              "text": "C = (1, 3)"
-            },
-            "owns": [
-              16,
-              17,
               1
             ],
             "result": [
@@ -11655,13 +10119,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + 3.354101966",
               "text": "g(x) = x^2*a + 3.354101966"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -11812,14 +10276,526 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (5, 3.5)",
               "text": "C = (5, 3.5)"
             },
             "owns": [
+              15,
               16,
-              17,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "C = (5, 3.5)",
+                  "text": "C = (5, 3.5)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "D = ({-1, 0.5})",
+                  "text": "D = (-1, 0.5)"
+                }
+              }
+            ],
+            "row": 15,
+            "shown": true,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = (2, 2)",
+              "text": "A = (2, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = (2, 2)",
+                  "text": "A = (2, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "B = (-1, 0.5)",
+            "inputLatex": "B=(-1,0.5)",
+            "inputViewLatex": "B = ({-1}, 0.5)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = ({-1}, 0.5)",
+              "text": "B = (-1, 0.5)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = ({-1}, 0.5)",
+                  "text": "B = (-1, 0.5)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "s",
+            "error": null,
+            "figure": true,
+            "input": "s = Linjestykke(A, B)",
+            "inputLatex": "s=Linjestykke(A,B)",
+            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "s"
+            },
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "s = \\operatorname{Linjestykke}(A, B)",
+              "text": "s = Linjestykke(A, B)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "M = Midtpunkt(A, B)",
+            "inputLatex": "M=Midtpunkt(A,B)",
+            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "M"
+            },
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "(0.5, 1.25)",
+              "text": "(0.5, 1.25)"
+            },
+            "owns": [
+              4,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(0.5, 1.25)",
+                  "text": "(0.5, 1.25)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "c",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "c = Sirkel(A, B)",
+            "inputLatex": "c=Sirkel(A,B)",
+            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "c"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
+              "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
+            },
+            "owns": [
+              5,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
+                  "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
+            "mode": "exact",
+            "object": 7,
+            "output": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            },
+            "owns": [
+              7
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 3",
+                  "text": "a = 3"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "f(x) := a x^2",
+            "inputLatex": "f(x):=a\\,x^{2}",
+            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
+            "mode": "exact",
+            "object": 8,
+            "output": {
+              "latex": "f(x) = a x^{2}",
+              "text": "f(x) = a*x^2"
+            },
+            "owns": [
+              8
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x^{2}",
+                  "text": "f(x) = a*x^2"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": true,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "inputViewLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "g",
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": null,
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "g(x) := f(x) + Avstand(A, B)",
+            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
+            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "g(x) = x^{2} a + 3.354101966",
+              "text": "g(x) = x^2*a + 3.354101966"
+            },
+            "owns": [
+              10,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "g(x) = x^{2} a + 3.354101966",
+                  "text": "g(x) = x^2*a + 3.354101966"
+                }
+              }
+            ],
+            "row": 10,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": "keep",
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "g(0)",
+            "inputLatex": "g(0)",
+            "inputViewLatex": "g(0)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3.354101966",
+              "text": "3.354101966"
+            },
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "3.354101966",
+                  "text": "3.354101966"
+                }
+              }
+            ],
+            "row": 11,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": "keep",
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "Avstand(A, M)",
+            "inputLatex": "Avstand(A,M)",
+            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1.677050983",
+              "text": "1.677050983"
+            },
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "1.677050983",
+                  "text": "1.677050983"
+                }
+              }
+            ],
+            "row": 12,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "x(M) + 1",
+            "inputLatex": "x(M)+1",
+            "inputViewLatex": "x(M) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1.5",
+              "text": "1.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1.5",
+                  "text": "1.5"
+                }
+              }
+            ],
+            "row": 13,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "form": {
+              "next": "decimal",
+              "now": "exact"
+            },
+            "input": "Nullpunkt(f - 2)",
+            "inputLatex": "Nullpunkt(f-2)",
+            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
+            "mode": "exact",
+            "output": {
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+                }
+              }
+            ],
+            "row": 14,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "C",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "Skjæring(c, Linje(A, M))",
+            "inputLatex": "Skjæring(c,Linje(A,M))",
+            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
+            "mode": "exact",
+            "object": 15,
+            "output": {
+              "latex": "C = (5, 3.5)",
+              "text": "C = (5, 3.5)"
+            },
+            "owns": [
+              15,
+              16,
               1
             ],
             "result": [
@@ -12162,13 +11138,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + \\sqrt{2}",
               "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -12311,14 +11287,1025 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
             },
             "owns": [
+              15,
               16,
-              17,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "D = (3, 1)",
+                  "text": "D = (3, 1)"
+                }
+              }
+            ],
+            "row": 15,
+            "shown": true,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = (2, 2)",
+              "text": "A = (2, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = (2, 2)",
+                  "text": "A = (2, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "B = (-1, 0.5)",
+            "inputLatex": "B=(-1,0.5)",
+            "inputViewLatex": "B = ({-1}, 0.5)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = ({-1}, 0.5)",
+              "text": "B = (-1, 0.5)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = ({-1}, 0.5)",
+                  "text": "B = (-1, 0.5)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "s",
+            "error": null,
+            "figure": true,
+            "input": "s = Linjestykke(A, B)",
+            "inputLatex": "s=Linjestykke(A,B)",
+            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "s"
+            },
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "s = \\operatorname{Linjestykke}(A, B)",
+              "text": "s = Linjestykke(A, B)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "M = Midtpunkt(A, B)",
+            "inputLatex": "M=Midtpunkt(A,B)",
+            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "M"
+            },
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "(0.5, 1.25)",
+              "text": "(0.5, 1.25)"
+            },
+            "owns": [
+              4,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(0.5, 1.25)",
+                  "text": "(0.5, 1.25)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "c",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "c = Sirkel(A, B)",
+            "inputLatex": "c=Sirkel(A,B)",
+            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "c"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
+              "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
+            },
+            "owns": [
+              5,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 11.25",
+                  "text": "(x - 2)^2 + (y - 2)^2 = 11.25"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
+            "mode": "exact",
+            "object": 7,
+            "output": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            },
+            "owns": [
+              7
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 3",
+                  "text": "a = 3"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "f(x) := a x^2",
+            "inputLatex": "f(x):=a\\,x^{2}",
+            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
+            "mode": "exact",
+            "object": 8,
+            "output": {
+              "latex": "f(x) = a x^{2}",
+              "text": "f(x) = a*x^2"
+            },
+            "owns": [
+              8
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x^{2}",
+                  "text": "f(x) = a*x^2"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": true,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "inputViewLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "g",
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": null,
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "g(x) := f(x) + Avstand(A, B)",
+            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
+            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "g(x) = x^{2} a + 3.354101966",
+              "text": "g(x) = x^2*a + 3.354101966"
+            },
+            "owns": [
+              10,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "g(x) = x^{2} a + 3.354101966",
+                  "text": "g(x) = x^2*a + 3.354101966"
+                }
+              }
+            ],
+            "row": 10,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": "keep",
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "g(0)",
+            "inputLatex": "g(0)",
+            "inputViewLatex": "g(0)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3.354101966",
+              "text": "3.354101966"
+            },
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "3.354101966",
+                  "text": "3.354101966"
+                }
+              }
+            ],
+            "row": 11,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "approximate": true,
+              "next": "keep",
+              "now": "decimal",
+              "reason": {
+                "code": "cas.onlyApproximate",
+                "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
+              }
+            },
+            "input": "Avstand(A, M)",
+            "inputLatex": "Avstand(A,M)",
+            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1.677050983",
+              "text": "1.677050983"
+            },
+            "result": [
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "1.677050983",
+                  "text": "1.677050983"
+                }
+              }
+            ],
+            "row": 12,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "x(M) + 1",
+            "inputLatex": "x(M)+1",
+            "inputViewLatex": "x(M) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "1.5",
+              "text": "1.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "1.5",
+                  "text": "1.5"
+                }
+              }
+            ],
+            "row": 13,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "form": {
+              "next": "decimal",
+              "now": "exact"
+            },
+            "input": "Nullpunkt(f - 2)",
+            "inputLatex": "Nullpunkt(f-2)",
+            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
+            "mode": "exact",
+            "output": {
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+                }
+              }
+            ],
+            "row": 14,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "C",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "Skjæring(c, Linje(A, M))",
+            "inputLatex": "Skjæring(c,Linje(A,M))",
+            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
+            "mode": "exact",
+            "object": 15,
+            "output": {
+              "latex": "C = (5, 3.5)",
+              "text": "C = (5, 3.5)"
+            },
+            "owns": [
+              15,
+              16,
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "C = (5, 3.5)",
+                  "text": "C = (5, 3.5)"
+                }
+              },
+              {
+                "sign": "approx",
+                "value": {
+                  "latex": "D = ({-1, 0.5})",
+                  "text": "D = (-1, 0.5)"
+                }
+              }
+            ],
+            "row": 15,
+            "shown": true,
+            "status": "ok"
+          }
+        ]
+      },
+      {
+        "endret": true,
+        "rader": [
+          {
+            "defines": "A",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "A = (2, 2)",
+            "inputLatex": "A=(2,2)",
+            "inputViewLatex": "A = (2, 2)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "A"
+            },
+            "mode": "exact",
+            "object": 1,
+            "output": {
+              "latex": "A = (2, 2)",
+              "text": "A = (2, 2)"
+            },
+            "owns": [
+              1
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "A = (2, 2)",
+                  "text": "A = (2, 2)"
+                }
+              }
+            ],
+            "row": 1,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "B",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "B = (3, 1)",
+            "inputLatex": "B=(3,1)",
+            "inputViewLatex": "B = (3, 1)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "B"
+            },
+            "mode": "exact",
+            "object": 2,
+            "output": {
+              "latex": "B = (3, 1)",
+              "text": "B = (3, 1)"
+            },
+            "owns": [
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "B = (3, 1)",
+                  "text": "B = (3, 1)"
+                }
+              }
+            ],
+            "row": 2,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "s",
+            "error": null,
+            "figure": true,
+            "input": "s = Linjestykke(A, B)",
+            "inputLatex": "s=Linjestykke(A,B)",
+            "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "s"
+            },
+            "mode": "exact",
+            "object": 3,
+            "output": {
+              "latex": "s = \\operatorname{Linjestykke}(A, B)",
+              "text": "s = Linjestykke(A, B)"
+            },
+            "owns": [
+              3,
+              1,
+              2
+            ],
+            "result": [],
+            "row": 3,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "M",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "M = Midtpunkt(A, B)",
+            "inputLatex": "M=Midtpunkt(A,B)",
+            "inputViewLatex": "M = \\operatorname{Midtpunkt}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "M"
+            },
+            "mode": "exact",
+            "object": 4,
+            "output": {
+              "latex": "\\left(\\frac{5}{2}, \\frac{3}{2}\\right)",
+              "text": "(5/2, 3/2)"
+            },
+            "owns": [
+              4,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "\\left(\\frac{5}{2}, \\frac{3}{2}\\right)",
+                  "text": "(5/2, 3/2)"
+                }
+              }
+            ],
+            "row": 4,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "c",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "c = Sirkel(A, B)",
+            "inputLatex": "c=Sirkel(A,B)",
+            "inputViewLatex": "c = \\operatorname{Sirkel}(A, B)",
+            "interpretation": {
+              "reading": "definition",
+              "variable": "c"
+            },
+            "mode": "exact",
+            "object": 5,
+            "output": {
+              "latex": "(x - 2)^{2} + (y - 2)^{2} = 2",
+              "text": "(x - 2)^2 + (y - 2)^2 = 2"
+            },
+            "owns": [
+              5,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "(x - 2)^{2} + (y - 2)^{2} = 2",
+                  "text": "(x - 2)^2 + (y - 2)^2 = 2"
+                }
+              }
+            ],
+            "row": 5,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "a",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "a = 3",
+            "inputLatex": "a=3",
+            "inputViewLatex": "a = 3",
+            "interpretation": {
+              "reading": "ask",
+              "variable": "a"
+            },
+            "mode": "exact",
+            "object": 7,
+            "output": {
+              "latex": "a = 3",
+              "text": "a = 3"
+            },
+            "owns": [
+              7
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "a = 3",
+                  "text": "a = 3"
+                }
+              }
+            ],
+            "row": 6,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "defines": "f",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "f(x) := a x^2",
+            "inputLatex": "f(x):=a\\,x^{2}",
+            "inputViewLatex": "f(x) \\coloneqq a x^{2}",
+            "mode": "exact",
+            "object": 8,
+            "output": {
+              "latex": "f(x) = a x^{2}",
+              "text": "f(x) = a*x^2"
+            },
+            "owns": [
+              8
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "f(x) = a x^{2}",
+                  "text": "f(x) = a*x^2"
+                }
+              }
+            ],
+            "row": 7,
+            "shown": true,
+            "sliders": [
+              7
+            ],
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "f(1)",
+            "inputLatex": "f(1)",
+            "inputViewLatex": "f(1)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3",
+              "text": "3"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3",
+                  "text": "3"
+                }
+              }
+            ],
+            "row": 8,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "$8 + 1",
+            "inputLatex": "\\$8+1",
+            "inputViewLatex": "\\$ 8 + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "4",
+              "text": "4"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "4",
+                  "text": "4"
+                }
+              }
+            ],
+            "row": 9,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "g",
+            "error": null,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "g(x) := f(x) + Avstand(A, B)",
+            "inputLatex": "g(x):=f(x)+Avstand(A,B)",
+            "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
+            "mode": "exact",
+            "object": 10,
+            "output": {
+              "latex": "g(x) = x^{2} a + \\sqrt{2}",
+              "text": "g(x) = x^2*a + sqrt(2)"
+            },
+            "owns": [
+              10,
+              1,
+              2
+            ],
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
+                  "text": "g(x) = x^2*a + sqrt(2)"
+                }
+              }
+            ],
+            "row": 10,
+            "shown": true,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "form": {
+              "next": "decimal",
+              "now": "exact"
+            },
+            "input": "g(0)",
+            "inputLatex": "g(0)",
+            "inputViewLatex": "g(0)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\sqrt{2}",
+              "text": "sqrt(2)"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\sqrt{2}",
+                  "text": "sqrt(2)"
+                }
+              }
+            ],
+            "row": 11,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "form": {
+              "next": "decimal",
+              "now": "exact"
+            },
+            "input": "Avstand(A, M)",
+            "inputLatex": "Avstand(A,M)",
+            "inputViewLatex": "\\operatorname{Avstand}(A, M)",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "\\frac{\\sqrt{2}}{2}",
+              "text": "sqrt(2)/2"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "\\frac{\\sqrt{2}}{2}",
+                  "text": "sqrt(2)/2"
+                }
+              }
+            ],
+            "row": 12,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "error": null,
+            "form": {
+              "next": "keep",
+              "now": "exact"
+            },
+            "input": "x(M) + 1",
+            "inputLatex": "x(M)+1",
+            "inputViewLatex": "x(M) + 1",
+            "mode": "exact",
+            "numberOnly": true,
+            "output": {
+              "latex": "3.5",
+              "text": "3.5"
+            },
+            "result": [
+              {
+                "sign": "equals",
+                "value": {
+                  "latex": "3.5",
+                  "text": "3.5"
+                }
+              }
+            ],
+            "row": 13,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "alternate": true,
+            "error": null,
+            "form": {
+              "next": "decimal",
+              "now": "exact"
+            },
+            "input": "Nullpunkt(f - 2)",
+            "inputLatex": "Nullpunkt(f-2)",
+            "inputViewLatex": "\\operatorname{Nullpunkt}(f - 2)",
+            "mode": "exact",
+            "output": {
+              "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+              "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+            },
+            "result": [
+              {
+                "sign": "gives",
+                "value": {
+                  "latex": "x = {-\\frac{\\sqrt{6}}{3}} \\lor x = \\frac{\\sqrt{6}}{3}",
+                  "text": "x = -sqrt(6)/3 ∨ x = sqrt(6)/3"
+                }
+              }
+            ],
+            "row": 14,
+            "shown": false,
+            "status": "ok"
+          },
+          {
+            "defines": "C",
+            "error": null,
+            "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
+            "input": "Skjæring(c, Linje(A, M))",
+            "inputLatex": "Skjæring(c,Linje(A,M))",
+            "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
+            "mode": "exact",
+            "object": 15,
+            "output": {
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
+            },
+            "owns": [
+              15,
+              16,
               1
             ],
             "result": [
@@ -12661,13 +12648,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + \\sqrt{2}",
               "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -12809,14 +12796,14 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
             },
             "owns": [
+              15,
               16,
-              17,
               1
             ],
             "result": [
@@ -13159,13 +13146,13 @@
             "inputLatex": "g(x):=f(x)+Avstand(A,B)",
             "inputViewLatex": "g(x) \\coloneqq f(x) + \\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "object": 11,
+            "object": 10,
             "output": {
               "latex": "g(x) = x^{2} a + \\sqrt{2}",
               "text": "g(x) = x^2*a + sqrt(2)"
             },
             "owns": [
-              11,
+              10,
               1,
               2
             ],
@@ -13308,14 +13295,14 @@
             "inputLatex": "Skjæring(c,Linje(A,M))",
             "inputViewLatex": "\\text{Skjæring}(c, \\operatorname{Linje}(A, M))",
             "mode": "exact",
-            "object": 16,
+            "object": 15,
             "output": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
             },
             "owns": [
+              15,
               16,
-              17,
               1
             ],
             "result": [
@@ -16727,13 +16714,13 @@
         "inputLatex": "P:=(2,2)",
         "inputViewLatex": "P \\coloneqq (2, 2)",
         "mode": "exact",
-        "object": 12,
+        "object": 11,
         "output": {
           "latex": "P = (2, 2)",
           "text": "P = (2, 2)"
         },
         "owns": [
-          12
+          11
         ],
         "result": [
           {
@@ -17409,13 +17396,13 @@
           "inputLatex": "P:=(2,2)",
           "inputViewLatex": "P \\coloneqq (2, 2)",
           "mode": "exact",
-          "object": 12,
+          "object": 11,
           "output": {
             "latex": "P = (2, 2)",
             "text": "P = (2, 2)"
           },
           "owns": [
-            12
+            11
           ],
           "result": [
             {
@@ -17717,13 +17704,13 @@
           "inputLatex": "P:=(2,2)",
           "inputViewLatex": "P \\coloneqq (2, 2)",
           "mode": "exact",
-          "object": 12,
+          "object": 11,
           "output": {
             "latex": "P = (2, 2)",
             "text": "P = (2, 2)"
           },
           "owns": [
-            12
+            11
           ],
           "result": [
             {
@@ -17987,13 +17974,13 @@
             "inputLatex": "P:=(2,2)",
             "inputViewLatex": "P \\coloneqq (2, 2)",
             "mode": "exact",
-            "object": 12,
+            "object": 11,
             "output": {
               "latex": "P = (2, 2)",
               "text": "P = (2, 2)"
             },
             "owns": [
-              12
+              11
             ],
             "result": [
               {
@@ -18159,13 +18146,13 @@
         "inputLatex": "h(x):=a\\,x+b",
         "inputViewLatex": "h(x) \\coloneqq a x + b",
         "mode": "exact",
-        "object": 4,
+        "object": 3,
         "output": {
           "latex": "h(x) = 2 x + 3",
           "text": "h(x) = 2*x + 3"
         },
         "owns": [
-          4
+          3
         ],
         "result": [
           {
@@ -18220,13 +18207,13 @@
         "inputLatex": "Nullpunkt(h)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(h)",
         "mode": "exact",
-        "object": 6,
+        "object": 5,
         "output": {
           "latex": "x = {-\\frac{3}{2}}",
           "text": "x = -3/2"
         },
         "owns": [
-          6
+          5
         ],
         "result": [
           {
@@ -18295,13 +18282,13 @@
         "inputLatex": "x+y=3",
         "inputViewLatex": "x + y = 3",
         "mode": "exact",
-        "object": 8,
+        "object": 7,
         "output": {
           "latex": "f: x + y = 3",
           "text": "f: x + y = 3"
         },
         "owns": [
-          8
+          7
         ],
         "result": [
           {
@@ -18346,13 +18333,13 @@
         "inputLatex": "(1,2)+[3,4]",
         "inputViewLatex": "(1, 2) + [3, 4]",
         "mode": "exact",
-        "object": 9,
+        "object": 8,
         "output": {
           "latex": "B = (4, 6)",
           "text": "B = (4, 6)"
         },
         "owns": [
-          9
+          8
         ],
         "result": [
           {
@@ -18379,13 +18366,13 @@
         "inputLatex": "[1,2]",
         "inputViewLatex": "[1, 2]",
         "mode": "exact",
-        "object": 10,
+        "object": 9,
         "output": {
           "latex": "u = [1, 2]",
           "text": "u = [1, 2]"
         },
         "owns": [
-          10
+          9
         ],
         "result": [
           {
@@ -18411,13 +18398,13 @@
         "inputLatex": "Kurve(t,t^{2},t,0,1)",
         "inputViewLatex": "\\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
         "mode": "exact",
-        "object": 11,
+        "object": 10,
         "output": {
           "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
           "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
         },
         "owns": [
-          11
+          10
         ],
         "result": [
           {
@@ -18540,13 +18527,13 @@
           "inputLatex": "h(x):=a\\,x+b",
           "inputViewLatex": "h(x) \\coloneqq a x + b",
           "mode": "exact",
-          "object": 4,
+          "object": 3,
           "output": {
             "latex": "h(x) = 2 x + 3",
             "text": "h(x) = 2*x + 3"
           },
           "owns": [
-            4
+            3
           ],
           "result": [
             {
@@ -18607,13 +18594,13 @@
           "inputLatex": "Nullpunkt(h)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(h)",
           "mode": "exact",
-          "object": 6,
+          "object": 5,
           "output": {
             "latex": "x = {-\\frac{3}{2}}",
             "text": "x = -3/2"
           },
           "owns": [
-            6
+            5
           ],
           "result": [
             {
@@ -18688,13 +18675,13 @@
           "inputLatex": "x+y=3",
           "inputViewLatex": "x + y = 3",
           "mode": "exact",
-          "object": 8,
+          "object": 7,
           "output": {
             "latex": "f: x + y = 3",
             "text": "f: x + y = 3"
           },
           "owns": [
-            8
+            7
           ],
           "result": [
             {
@@ -18745,13 +18732,13 @@
           "inputLatex": "(1,2)+[3,4]",
           "inputViewLatex": "(1, 2) + [3, 4]",
           "mode": "exact",
-          "object": 9,
+          "object": 8,
           "output": {
             "latex": "B = (4, 6)",
             "text": "B = (4, 6)"
           },
           "owns": [
-            9
+            8
           ],
           "result": [
             {
@@ -18781,13 +18768,13 @@
           "inputLatex": "[1,2]",
           "inputViewLatex": "[1, 2]",
           "mode": "exact",
-          "object": 10,
+          "object": 9,
           "output": {
             "latex": "u = [1, 2]",
             "text": "u = [1, 2]"
           },
           "owns": [
-            10
+            9
           ],
           "result": [
             {
@@ -18816,13 +18803,13 @@
           "inputLatex": "Kurve(t,t^{2},t,0,1)",
           "inputViewLatex": "\\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
           "mode": "exact",
-          "object": 11,
+          "object": 10,
           "output": {
             "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(t, t^{2}, t, 0, 1)",
             "text": "kurve1 = Kurve(t, t^2, t, 0, 1)"
           },
           "owns": [
-            11
+            10
           ],
           "result": [
             {

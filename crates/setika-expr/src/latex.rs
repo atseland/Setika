@@ -93,6 +93,10 @@ pub fn to_latex(e: &Expr) -> String {
                         None => to_latex(&p.value),
                     })
                     .collect();
+                // Uten navn er den et uttrykk (`f(x) + 1`, D344 K1): bare klammen.
+                if name.is_empty() {
+                    return cases_block(&rows);
+                }
                 return format!("{head} = {}", cases_block(&rows));
             };
             let tail =

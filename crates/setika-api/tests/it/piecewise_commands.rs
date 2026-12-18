@@ -96,9 +96,9 @@ fn commands_split_per_piece_and_merge() {
         ("Grense(f'(x); x, -1, -)", "-2"),
         ("Grense(f'(x); x, -1, +)", "2"),
         ("Deriver(f)", "f'(x) := 2*x, x < -1; -2*x, -1 < x < 1; 2*x, x > 1"),
-        // Funksjonene får navn i grafikken, og raden sier navnet (`cas_names`).
-        ("f(x) + 1", "g(x) := x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
-        ("2 f(x)", "g(x) := 2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
+        // Et uttrykk uten navn er ingen funksjon og får ikke navn (D344 K1).
+        ("f(x) + 1", "x^2, x < -1; 2 - x^2, -1 <= x < 1; x^2, x >= 1"),
+        ("2 f(x)", "2*x^2 - 2, x < -1; 2 - 2*x^2, -1 <= x < 1; 2*x^2 - 2, x >= 1"),
     ] {
         assert_eq!(text(&mut host, input), expected, "{input}");
     }
@@ -108,7 +108,7 @@ fn commands_split_per_piece_and_merge() {
     assert_eq!(row(&mut host, 4, "g(0)")["output"]["text"], "2");
     assert_eq!(
         text(&mut host, "Integral(f)"),
-        "g(x) := x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
+        "x^3/3 - x + C, x < -1; -x^3/3 + x + 4/3 + C, -1 <= x < 1; x^3/3 - x + 8/3 + C, x >= 1"
     );
     // Knekk i x = 1: ingen tangent der (E42).
     assert_eq!(text(&mut host, "Tangent(1, f)"), "FEIL \"cas.tangentBreak\"");
@@ -189,7 +189,7 @@ fn sums_of_piecewise_functions_split_on_common_breaks() {
     assert_eq!(row(&mut host, 2, "t(x) := 1, x < -1; 2, x >= -1")["status"], "ok");
     assert_eq!(
         text(&mut host, "s(x) + t(x)"),
-        "f(x) := x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
+        "x + 1, x < -1; x + 2, -1 <= x < 0; x^2 + 2, x >= 0"
     );
     assert_eq!(text(&mut host, "Integral(s(x) + t(x); x, -2, 2)"), "23/3");
     assert_eq!(text(&mut host, "Løs(s(x) + t(x) = 3)"), "x = 1");

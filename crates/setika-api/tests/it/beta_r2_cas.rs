@@ -214,7 +214,7 @@ fn numeric_keeps_what_was_asked() {
         (&["Numerisk(9999999999.7)"][..], "approx 1*10^10"),
         (&["Numerisk(1/3; 15)", "3*$1"][..], "approx 1"),
         (&["Numerisk(sqrt(2)*x)"][..], "approx 1.414213562*x"),
-        (&["Numerisk(sqrt(2)*x)", "2*$1"][..], "approx f(x) = 2.828427124*x"),
+        (&["Numerisk(sqrt(2)*x)", "2*$1"][..], "approx 2.828427124*x"),
     ];
     let not_approximate =
         [&["Numerisk(x + 1)"][..], &["Numerisk(x + 1)", "2*$1"], &["Numerisk(2x^2 - 1)"]];

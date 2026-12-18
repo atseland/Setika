@@ -217,9 +217,12 @@ fn builtins_are_factors_with_or_without_spaces() {
         ("2 sin x cos x", "2*cos(x)*sin(x)"),
         ("xsin(x)", "x*sin(x)"),
         ("xcos(x)", "x*cos(x)"),
-        ("f(x) := x ln x", "x*ln(x)"),
+        ("f(x) := x ln x", "f(x) = x*ln(x)"),
     ] {
-        assert_eq!(run(&[input]), format!("f(x) = {expected}"), "{input}");
+        // Uttrykk uten navn er uttrykk, ikke funksjoner (D344 K1).
+        let expected =
+            expected.strip_prefix("f(x) = ").map_or(expected.to_owned(), |e| format!("f(x) = {e}"));
+        assert_eq!(run(&[input]), expected, "{input}");
     }
 }
 
