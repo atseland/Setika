@@ -43,6 +43,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
               anchor={
                 chip?.isConnected ? chip : (document.getElementById("cas-ny") ?? document.body)
               }
+              align="end"
               label={t("cas.subtaskList")}
               used={used()}
               preferred={nextLetter(used())}

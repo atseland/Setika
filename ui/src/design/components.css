@@ -418,8 +418,7 @@ sup .brok { font-size: .9em; vertical-align: .1em; line-height: 1.05; }
 .ds-merk { font: 400 13px/1.4 var(--font-mono); letter-spacing: .04em; color: var(--blekk-dempet); }
 
 /* Bokstavlista for deloppgaver (D343, D346, D347): `LetterList.tsx`. */
-.bokstavliste { min-width: 200px; overflow-y: auto; }
-.bokstavliste .menyvalg { min-height: 36px; }
+.bokstavliste { min-width: 180px; overflow-y: auto; }
 .bokstavliste .menyvalg:focus { background: transparent; }
 .bokstavliste .menyvalg.er-aktiv { background: var(--matte-flate); }
 .bokstavliste .menyvalg.er-valgt .menu-label { font-weight: 700; }

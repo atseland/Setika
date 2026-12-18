@@ -28,6 +28,7 @@ import { nextLetter } from "../common/letters";
 | Prop | Påkrevd | Betyr |
 |---|---|---|
 | `anchor` | ja | Knappen lista legges inntil. Lista har `position: fixed` (i en `Portal`), venstre kant mot knappen, og åpner nedover når den får plass under, ellers oppover (`opensUp`). |
+| `align` | nei | `start` (standard): venstre kant mot knappen; `end`: høyre kant mot knappen (CAS, der knappen står til høyre over feltet). |
 | `label` | ja | `aria-label` på `role="menu"`. |
 | `used` | ja | Bokstaver i bruk på denne flaten (C1: i CAS 2D og 3D sammen, i Python et program, i Sannsynlighet en fane). De vises grå med «i bruk» (`.i-bruk`), har `aria-disabled="true"` og kan ikke velges, men kan få fokus så skjermleseren leser dem. Bokstaver etter h kan stå i lista og teller med for `nextLetter`. |
 | `selected` | nei | Bokstaven som gjelder nå: fet med ✓ (`aria-checked="true"`). Den regnes ikke som i bruk selv om den står i `used`. |
@@ -50,4 +51,4 @@ import { nextLetter } from "../common/letters";
 
 ## Utseende
 
-Bygger på Meny (`.meny`, `.menyvalg`, `.hake`): `.bokstavliste` gir lavere valg (36 px), markert valg i `matte-flate`, grå tekst for bokstaver i bruk, fet tekst for den valgte og `geometri`-farge for «Slett …». Utkast: `docs/design/utkast/a8-python-deloppgaver.png`, `a8-python-slett.png` og `d346-sannsynlighet.html`.
+Bygger på Meny (`.meny`, `.menyvalg`, `.hake`): `.bokstavliste` har valgene i Menys høyde (44 px), markert valg i `matte-flate`, grå tekst for bokstaver i bruk, fet tekst for den valgte og `geometri`-farge for «Slett …». Utkast: `docs/design/utkast/a8-python-deloppgaver.png`, `a8-python-slett.png` og `d346-sannsynlighet.html`.

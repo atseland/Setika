@@ -24,6 +24,8 @@ const letterOf = (entry: Entry) => (entry.kind === "letter" ? entry.letter : und
 export interface LetterListProps {
   /** Knappen som åpnet lista; lista legges inntil den, over eller under etter plassen. */
   anchor: HTMLElement;
+  /** Kanten lista står kant i kant med knappen på: venstre (`start`, standard) eller høyre (`end`). */
+  align?: "start" | "end";
   /** Navnet skjermleseren leser for lista. */
   label: string;
   /** Bokstavene som er i bruk på flaten: grå, merket «i bruk», og kan ikke velges. */
@@ -95,7 +97,8 @@ export default function LetterList(props: LetterListProps) {
     const up = opensUp(height - bottom - 8, top - 8, menu.offsetHeight);
     menu.dataset.side = up ? "over" : "under";
     menu.style.maxHeight = `${Math.max(top, height - bottom) - 12}px`;
-    menu.style.left = `${Math.max(4, Math.min(left, width - menu.offsetWidth - 4))}px`;
+    const start = props.align === "end" ? box.right / zoom - menu.offsetWidth : left;
+    menu.style.left = `${Math.max(4, Math.min(start, width - menu.offsetWidth - 4))}px`;
     menu.style.top = up
       ? `${Math.max(4, top - 4 - menu.offsetHeight)}px`
       : `${Math.min(bottom + 4, height - menu.offsetHeight - 4)}px`;
