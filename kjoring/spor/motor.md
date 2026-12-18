@@ -15,10 +15,14 @@ Gren: `t3/setika-motor-answer-logic`. Punkter i rekkefølge: T38, T35, T36, T34,
   objektet har (standard til generell velges), motorens svar bare når eksakt form mangler; navnet
   foran beholdes (`compute.rs`). Test `cas_function_rows::a_conic_row_answers_in_standard_form_until_general_is_chosen`.
 
+- **T34** ny feilkode `cas.rowIsSubtaskMarker` («Rad 1 er deloppgavemerket a) og har ingen verdi.», nb/nn/en)
+  for `$n` (`missing_row` i `compute.rs`) og `#n` (`copy_outputs` i `references.rs`). Test
+  `cas_function_rows::a_reference_to_a_subtask_marker_says_so`.
+
 T35-hash: a4055360
 
 ## Pågår
-- T34
+- D345
 
 ## Avtaler med PL
 - T35-hashen skrives her straks den finnes (sporet `flate` trenger den).

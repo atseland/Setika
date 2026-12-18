@@ -408,7 +408,7 @@ pub(super) fn pass(
                             in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
                         }
                     }
-                    (_, _, None, None) => Outcome::failed(msg!("cas.unknownRowUnnamed")),
+                    (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
                 let refused = match (is_figure, &sequence) {
@@ -880,6 +880,22 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
     };
     dto.form = super::form::of_row(&dto, false);
     dto
+}
+
+/// Feilen når en `$n` på raden ikke har noe svar å gi: et deloppgavemerke (`a)`) har ingen verdi
+/// (T34); ellers finnes ikke raden.
+fn missing_row(input: &str, rows: &[Row]) -> setika_expr::Message {
+    let (_, refs) = placeholders(input);
+    let marker = refs.into_iter().find_map(|n| {
+        let letter = crate::assignments::subtasks::marker(&rows.get(n.checked_sub(1)?)?.input)?;
+        Some((n, letter))
+    });
+    match marker {
+        Some((row, letter)) => {
+            msg!("cas.rowIsSubtaskMarker", row = row, marker = format!("{letter})"))
+        }
+        None => msg!("cas.unknownRowUnnamed"),
+    }
 }
 
 /// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene

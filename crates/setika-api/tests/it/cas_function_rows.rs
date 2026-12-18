@@ -159,3 +159,22 @@ fn a_conic_row_answers_in_standard_form_until_general_is_chosen() {
     assert!(s.conic_form(id, true));
     assert_eq!(text(&s.cas_rows()[0]).as_deref(), Some("c: x^2 + y^2 - 4x + 2y - 4 = 0"));
 }
+
+/// T34: `$1` til et deloppgavemerke sier at raden er et merke uten verdi.
+#[test]
+fn a_reference_to_a_subtask_marker_says_so() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "a)", CasMode::Exact), CasResult::Ok { .. }));
+    let row = match s.cas_eval(2, "Løs($1)", CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        other => panic!("{other:?}"),
+    };
+    let error = row.error.expect("feil");
+    assert_eq!(error.code, "cas.rowIsSubtaskMarker");
+    assert_eq!(error.message, "Rad 1 er deloppgavemerket a) og har ingen verdi.");
+    let code = match s.cas_eval(3, "#1 + 1", CasMode::Exact) {
+        CasResult::Error { error, .. } => Some(error.code),
+        CasResult::Ok { row } => row.error.map(|e| e.code),
+    };
+    assert_eq!(code.as_deref(), Some("cas.rowIsSubtaskMarker"));
+}

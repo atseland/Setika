@@ -852,6 +852,7 @@
   "error.prob.finite": "{symbol} must be a finite number.",
   "error.prob.part": "{symbol} must be an integer from 0 to N.",
   "error.cas.unknownRowUnnamed": "There is no earlier row.",
+  "error.cas.rowIsSubtaskMarker": "Row {row} is the subtask marker {marker} and has no value.",
   "error.cas.cannotMove": "This row cannot be moved to 3D.",
   "error.cas.sliderNeedsValue": "«{name}» is a slider on a row above and cannot be used for numeric values here. Give «{name}» a value, for example with Substitute(…; {name} = 2).",
   "error.cas.noRowSliders": "This row has no sliders to take values from.",
