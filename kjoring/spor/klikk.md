@@ -22,7 +22,9 @@ Gren `t3/cas-answer-click-insertion`. Brief fra PL i T3-tråden.
 - `86af7ba0`: «Definisjonsmengde …» venter på mattefeltet når radmenyen er åpnet fra svaret (raden var ikke i bruk). Feiler uten rettingen også i vanlig visning (testen «radmenyen fra svaret» i `klikk-svar.test.mjs`); ikke kjørt på `main`, så «fantes fra før» er ikke verifisert. Rører `CasTools.ts`, som ikke sto i briefen.
 - `34ae1a49`: lineær visning like høy som før (`span.kode` som omslag; en `div.kode` fikk 24 px padding), «når» én gang i betingelsen i lineær visning (motorteksten er «når a ≥ 0»; den gamle `linearAnswer` viste «gjelder når når»), og merkene tåler at KaTeX slår `\text{@@e1@@}` sammen med lettlest-«eller» (unit i `answer-marks.test.ts`).
 - `767b7a95`: R7 i WKWebView: verdien kom i den åpne formelen, men fokuset gikk til siden og formelen ble lukket etterpå; nå går fokuset tilbake til formelen. Bilde 78 sjekker det i den ekte appen.
-- Skjermbilder 70–78 på endelig kode; 74 viser «gjelder når» riktig, 77 lineær visning, 78 åpen formel. Luften foran `=` (E127) står igjen.
+- Skjermbilder 70–78 på endelig kode; 74 viser «gjelder når» riktig, 77 lineær visning, 78 åpen formel. Luften foran `=` (E127) er rettet i `1c40ef04`.
+- `17e2e28c` F1: `insertAnswer` gir CAS-feltet nederst (eller raden som har tastene) direkte til `insertValue(text, into)`, ikke det globale feltet i `keyboard.ts`. E2e «etter en formel i tekstsvaret går verdien i CAS-feltet» i `klikk-svar.test.mjs` består, men feiler ikke uten rettingen: fokuset kommer fram straks både i Chromium og i WKWebView (prøvd med en egen e2e-app-test, tatt ut igjen). Rettingen fjerner avhengigheten.
+- `1c40ef04` K-mellomrom (E127, luften foran `=`): `.cas-row .math-part` er inline med `nowrap`, ikke inline-block. Årsak målt i WKWebView: inline-block-delen ble 9 px bredere enn `<math>` når den har en rot (`msqrt`). Test i `e2e-app/smoke.test.mjs` med to og tre løsninger; feilet uten rettingen (`0, 9, 9, 0, 9, 0, 0, 0, 9` px). Bilde 70–76 tatt på nytt.
 - Golden: 573 flater (`"kind"`) før og etter `4b1b36e9`.
 
 ## Avgjort av sporet (agentens forslag)
@@ -39,7 +41,8 @@ Gren `t3/cas-answer-click-insertion`. Brief fra PL i T3-tråden.
 
 ## Funn
 - [kode] MathLive 0.111.4 har ingen binding på `alt+[ArrowUp]` (bare `shift+[ArrowUp]` og `alt+ctrl+[ArrowUp]` = les opp). Sjekket med ekte tast i den ekte appen (settet `klikk`): Alt+↑ virker.
-- [kode] Fantes fra før (ikke fra grenen): i WKWebView står ringen i «når» (`\text{gjelder når}`) løsrevet, og en linjebrutt formel (`math-part`) får ekstra luft foran `=`. Bilde 74 er byte-likt med og uten flatene; ikke sammenlignet med et bygg av `main`.
+- [kode] Fantes fra før (ikke fra grenen): i WKWebView fikk en linjebrutt formel (`math-part`) ekstra luft foran `=` (rettet i `1c40ef04`). Ringen i «når» er rettet i K-når.
+- Forkastet for K-mellomrom: `form="prefix"` på minus først i en gruppe etter `=` (endret ikke bredden; målt).
 
 ## Neste
-Rettingsrunden ferdig. Meldt til PL; `cargo clean` kjørt.
+F1 og K-mellomrom ferdig og meldt til PL; `cargo clean` kjørt. Main er ikke flettet inn på nytt (PL).
