@@ -79,15 +79,10 @@ describe("verktøyene i CAS-flaten", () => {
     (await menu.locator(".menu-label").allInnerTexts()).map((s) => s.trim());
 
   it("Algebra, Løs og Kalkulus er delte knapper; Kalkulus har Grense, Derivert og Integral (T14, T22)", async () => {
-    // Algebra uten Eksakt, Numerisk og analyse (T11, T14).
+    // Algebra uten Eksakt, Numerisk og analyse (T11, T14), og uten Behold: den er knappen på
+    // CAS-raden (T13, D337).
     let menu = await openMenu("Algebra");
-    assert.deepEqual(await menuItems(menu), [
-      "Behold ✓",
-      "Forenkle",
-      "Faktoriser",
-      "Utvid",
-      "Bytt",
-    ]);
+    assert.deepEqual(await menuItems(menu), ["Forenkle", "Faktoriser", "Utvid", "Bytt"]);
     // Et nytt klikk på pila lukker menyen (T16).
     await button("Flere varianter for Algebra").click();
     await menu.waitFor({ state: "detached" });

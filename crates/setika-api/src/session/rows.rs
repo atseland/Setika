@@ -1,7 +1,7 @@
 //! CAS-radene i økten: utregning, visning i grafikken og sletting.
 
 use super::*;
-use crate::DeleteReport;
+use crate::{DeleteReport, RowForm};
 
 impl Session {
     pub(crate) fn cas_request(
@@ -179,7 +179,7 @@ impl Session {
                 Some(InputResult::Error { error, start, end }) => {
                     Some(CasResult::Error { error, start, end })
                 }
-                None => Some(s.write_row(row, text, mode, included)),
+                None => Some(s.write_row(row, text, mode, included, None)),
             }
         });
         if let (None, Some(id)) = (&result, made) {
@@ -217,6 +217,7 @@ impl Session {
             graphics: None,
             interpretation: None,
             flipped: false,
+            kept_from: None,
             included: None,
             post: Some(post),
             sliders: Vec::new(),
@@ -228,12 +229,15 @@ impl Session {
         }
     }
 
+    /// `form`: svarformen knappen har valgt (`cas_cycle`); uten den står `flipped` når teksten og
+    /// modusen er de samme, og raden husker ingen kommando.
     fn write_row(
         &mut self,
         row: usize,
         text: &str,
         mode: CasMode,
         new_included: Option<bool>,
+        form: Option<Form>,
     ) -> CasResult {
         let mut rows = document::rows(&self.surface.construction);
         let row = row.clamp(1, rows.len() + 1);
@@ -259,8 +263,11 @@ impl Session {
             .get(row - 1)
             .filter(|r| r.input == text && r.mode == mode)
             .and_then(|r| r.interpretation);
-        let flipped =
-            rows.get(row - 1).is_some_and(|r| r.input == text && r.mode == mode && r.flipped);
+        let same = rows.get(row - 1).filter(|r| r.input == text && r.mode == mode);
+        let (flipped, kept_from) = match form {
+            Some(form) => (form.flipped, form.kept_from),
+            None => (same.is_some_and(|r| r.flipped), same.and_then(|r| r.kept_from)),
+        };
         // ●/○ hører til raden, ikke til teksten: valget står når raden skrives om.
         let included = rows.get(row - 1).map_or(new_included, |r| r.included);
         let saved = Row {
@@ -269,6 +276,7 @@ impl Session {
             graphics,
             interpretation,
             flipped,
+            kept_from,
             included,
             post: None,
             sliders,
@@ -434,6 +442,53 @@ impl Session {
         }
     }
 
+    /// Knappen til høyre i rad `row` (fra 1): gå til neste form svaret kan stå i, rundt
+    /// = → ≈ → ✓ → = (D337, `cas::rows::form`). = ↔ ≈ bytter bare visningen (`cas_flip`). Til ✓
+    /// beholdes raden uregnet og husker kommandoen den hadde; fra ✓ regnes den ut igjen med
+    /// kommandoen (eller eksakt) og vises eksakt. Kan formen ikke byttes, endres ingenting. Ett
+    /// angresteg.
+    pub fn cas_cycle(&mut self, row: usize) -> CasResult {
+        self.end_gesture();
+        let rows = document::rows(&self.surface.construction);
+        let Some(saved) = row.checked_sub(1).and_then(|i| rows.get(i)).cloned() else {
+            return input_failure(msg!("cas.unknownRowUnnamed"), "");
+        };
+        let dtos = self.cas_rows();
+        let Some(form) = dtos[row - 1].form.clone() else { return self.row_result(row) };
+        let Some(next) = form.next else { return self.row_result(row) };
+        let numeric = saved.mode == CasMode::Numeric;
+        let (mode, form) = match (form.now, next) {
+            (_, RowForm::Keep) => {
+                let kept_from =
+                    crate::cas::rows::form::is_command(saved.mode).then_some(saved.mode);
+                (CasMode::Keep, Form { flipped: false, kept_from })
+            }
+            (RowForm::Keep, _) | (RowForm::Decimal, RowForm::Exact)
+                if numeric || saved.mode == CasMode::Keep =>
+            {
+                // Raden regnes ut på nytt og skal vise det eksakte svaret: byttet (`flipped`)
+                // settes mot formen raden ellers ville fått (dokumentets svarform, `$n`).
+                let (marked, refs) = crate::cas::rows::placeholders(&saved.input);
+                let shown_in = |n: usize| {
+                    n.checked_sub(1)
+                        .and_then(|i| dtos.get(i))
+                        .map(|d| d.mode == CasMode::Numeric || d.showing_decimal)
+                };
+                let decimal = crate::cas::rows::compute::decimal_form(
+                    &marked,
+                    &refs,
+                    self.frame.settings.answer_form,
+                    shown_in,
+                );
+                let mode = saved.kept_from.filter(|_| !numeric).unwrap_or(CasMode::Exact);
+                (mode, Form { flipped: decimal, kept_from: None })
+            }
+            _ => return self.cas_flip(row),
+        };
+        let text = saved.input;
+        self.with_rows(|s| s.write_row(row, &text, mode, None, Some(form)))
+    }
+
     /// Ta rad `row` (fra 1) på den valgte flaten med i besvarelsen (●) eller ut av den (○). Er
     /// valget det regelen ville gitt (`answers::included_by_rule`), glemmes det, så regelen gjelder
     /// igjen. `input` er teksten eleven så: står raden ikke lenger slik, endres ingenting, og
@@ -580,4 +635,11 @@ impl Session {
         let crate::cas::rows::Removal { name, dependents, .. } = removal;
         Some(DeleteReport { name, dependents, revision: self.step() })
     }
+}
+
+/// Svarformen `cas_cycle` skriver raden med.
+#[derive(Debug, Clone, Copy)]
+struct Form {
+    flipped: bool,
+    kept_from: Option<CasMode>,
 }

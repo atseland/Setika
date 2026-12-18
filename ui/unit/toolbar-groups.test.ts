@@ -40,10 +40,10 @@ describe("verktøylinjas grupper", () => {
       }
     });
 
-    it(`${where}: Algebra-menyen har ikke Eksakt og Numerisk, og ingen analyse (T11, T14)`, () => {
+    it(`${where}: Algebra-menyen har ikke Eksakt, Numerisk, Behold eller analyse (T11, T13, T14)`, () => {
       for (const level of levels)
         expect(group(space, level, "work.algebra").sections).toEqual([
-          { tools: ops("keep", "simplify", "factor", "expand", "substitute") },
+          { tools: ops("simplify", "factor", "expand", "substitute") },
         ]);
     });
 

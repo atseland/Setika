@@ -718,9 +718,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal((await rows())[1].input, "$1");
   });
 
-  it("≈ og = bytter svaret mellom eksakt og desimal, og angre virker", async () => {
+  it("svarformknappen går rundt = ≈ ✓, hopper over former raden ikke har, og angre virker (D337)", async () => {
     await t.app("2D");
-    // Tre desimaler, så ≈ 11,211 er svaret i desimalform.
+    // Tre desimaler, så 11.211 er svaret i desimalform.
     const before = (await t.rpc("view_state")).settings;
     await t.rpc("set_settings", {
       settings: { ...before, rounding: { mode: "decimals", digits: 3 } },
@@ -730,46 +730,100 @@ describe("CAS og kalkulator i nettleseren", () => {
     }
     await enter(5, "Omkrets(T)");
     await t.until(async () => (await rows()).length === 5, "rad 5");
-    const flip = line(5).locator(".cas-flip");
+    const form = (row) => line(row).locator(".cas-form");
+    const flip = form(5);
     await flip.waitFor();
-    assert.equal(await flip.textContent(), "≈");
+    assert.equal(await flip.textContent(), "=");
+    assert.equal(
+      await flip.getAttribute("aria-label"),
+      "Svarform, rad 5: Eksakt. Klikk for desimaltall.",
+    );
+    assert.equal(await flip.getAttribute("aria-disabled"), "false");
     const answer = async () => (await rows())[4].result[0];
     assert.equal((await answer()).sign, "equals");
     assert.match((await answer()).value.text, /sqrt\(13\)/);
     // Raden blir ikke høyere av knappen.
     const height = () => line(5).evaluate((el) => el.getBoundingClientRect().height);
     const withButton = await height();
-    const button = flip;
-    await button.evaluate((el) => (el.style.display = "none"));
+    await flip.evaluate((el) => (el.style.display = "none"));
     assert.equal(withButton, await height(), "knappen gjør ikke raden høyere");
-    await button.evaluate((el) => (el.style.display = ""));
+    await flip.evaluate((el) => (el.style.display = ""));
 
+    // = → ≈: desimalformen, uten ≈ foran svaret (knappen viser formen).
     await flip.click();
     await t.until(async () => (await answer()).value.text === "11.211", "desimalformen");
-    assert.equal((await answer()).sign, "approx");
-    assert.equal(await flip.textContent(), "=");
+    assert.equal(await flip.textContent(), "≈");
+    assert.match(await flip.getAttribute("data-tips"), /^Desimaltall\. Klikk for å beholde/);
     await line(5).locator("output math").first().waitFor();
-    assert.match(await line(5).locator("output").innerText(), /11[.,]211/);
+    const output = await line(5).locator("output").innerText();
+    assert.match(output, /11[.,]211/);
+    assert.doesNotMatch(output, /≈/);
+    // Skjermleseren får fortsatt «omtrent».
+    assert.match(
+      (await line(5).locator("output [role=math]").first().getAttribute("aria-label")) ?? "",
+      /omtrent/,
+    );
 
+    // ≈ → ✓: raden beholdes uregnet.
+    await flip.click();
+    await t.until(async () => (await rows())[4].mode === "keep", "beholdt");
+    assert.equal(await flip.textContent(), "✓");
+    assert.match(await flip.getAttribute("data-tips"), /Klikk for å regne ut/);
+    assert.doesNotMatch(await line(5).locator("output").innerText(), /✓/);
+
+    // ✓ → =: eksakt igjen.
+    await flip.click();
+    await t.until(async () => (await rows())[4].mode === "exact", "regnet ut");
+    await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "eksakt");
+    assert.equal(await flip.textContent(), "=");
+
+    // Hvert klikk er ett angresteg.
     await t.rpc("undo");
-    await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "angret til eksakt");
+    await t.until(async () => (await rows())[4].mode === "keep", "angret til beholdt");
 
-    // Dokumentets svarform er desimal: raden står som desimaltall, og knappen bytter til eksakt.
+    // Dokumentets svarform er desimal: fra ✓ blir svaret likevel eksakt.
     const { settings } = await t.rpc("view_state");
     await t.rpc("set_settings", { settings: { ...settings, answerForm: "decimal" } });
-    await t.until(async () => (await answer()).sign === "approx", "dokumentet i desimalform");
     await flip.click();
     await t.until(async () => /sqrt\(13\)/.test((await answer()).value.text), "eksakt via knappen");
+    await t.rpc("set_settings", { settings: { ...settings, answerForm: "exact" } });
 
-    // Et svar som er likt i begge former har ingen knapp, og et tall uten navn har ikke øye.
+    // Et tall uten annen desimalform går = → ✓ → =, og har ikke øye.
     await enter(6, "6");
     await t.until(async () => (await rows()).length === 6, "rad 6");
-    assert.equal(
-      await line(6)
-        .getByRole("button", { name: /^Bytt mellom/ })
-        .count(),
-      0,
-    );
+    assert.equal(await form(6).textContent(), "=");
+    assert.match(await form(6).getAttribute("data-tips"), /Klikk for å beholde/);
     assert.equal(await line(6).locator(".cas-eye").count(), 0, "tallsvar har ikke øye");
+
+    // En definisjon har bare én form: grå knapp, og et klikk endrer ingenting.
+    await enter(7, "f(x) := x^3 - 2x");
+    await t.until(async () => (await rows()).length === 7, "rad 7");
+    assert.equal(await form(7).getAttribute("aria-disabled"), "true");
+    assert.equal(await form(7).textContent(), "=");
+    assert.match(await form(7).getAttribute("data-tips"), /^Eksakt\. Har ingen annen form/);
+    await form(7).click();
+    await t.idle();
+    assert.equal((await rows())[6].mode, "exact");
+
+    // En numerisk løsning: rav ≈, forklaringen i hintet og ingen merknad under svaret.
+    await enter(8, "Løs(cos(x) = x)");
+    await t.until(async () => (await rows()).length === 8, "rad 8");
+    const numeric = form(8);
+    assert.equal(await numeric.textContent(), "≈");
+    assert.match((await numeric.getAttribute("class")) ?? "", /tilnaermet/);
+    assert.match(
+      await numeric.getAttribute("data-tips"),
+      /^Numerisk løsning\. Det kan finnes flere/,
+    );
+    assert.equal(await line(8).locator(".cas-note").count(), 0, "merknaden er borte");
+    const amber = await numeric.evaluate((el) => getComputedStyle(el).backgroundColor);
+    assert.notEqual(amber, "rgba(0, 0, 0, 0)", "rav bakgrunn");
+    // ≈ → ✓ → ≈: eksakt hoppes over.
+    await numeric.click();
+    await t.until(async () => (await rows())[7].mode === "keep", "numerisk beholdt");
+    assert.equal(await numeric.textContent(), "✓");
+    await numeric.click();
+    await t.until(async () => (await rows())[7].mode === "exact", "numerisk igjen");
+    await t.until(async () => (await numeric.textContent()) === "≈", "≈ igjen");
   });
 });

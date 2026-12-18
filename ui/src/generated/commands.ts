@@ -108,16 +108,16 @@ export interface Commands {
     args: { row: number; input: string };
     reply: CasResult;
   };
+  cas_cycle: {
+    args: { row: number };
+    reply: CasResult;
+  };
   cas_delete: {
     args: { row: number };
     reply: DeleteReport | null;
   };
   cas_eval: {
     args: { request?: number; row: number; text: string; mode: CasMode };
-    reply: CasResult;
-  };
-  cas_flip: {
-    args: { row: number };
     reply: CasResult;
   };
   cas_include: {

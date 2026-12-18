@@ -5,8 +5,8 @@ import { pickFromRow, graphTarget, setGraphTarget } from "../../toolbox/workTool
 // «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
 // fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
 import { type Accessor, createMemo, Show } from "solid-js";
-import { type CasRow as CasRowDto } from "../../backend/api";
-import { errorText, t } from "../../i18n";
+import { type CasRow as CasRowDto, type FormCycle, type RowForm } from "../../backend/api";
+import { errorText, type Key, t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
 import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../../toolbox/sliders";
 import { linearCas, linearAnswer } from "../../cas/linearCas";
@@ -27,6 +27,18 @@ import { type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
 import { cssColor } from "../../shared/color";
 
+const FORM_SIGN: Record<RowForm, string> = { exact: "=", decimal: "≈", keep: "✓" };
+const FORM_NOW: Record<RowForm, Key> = {
+  exact: "cas.form.exact",
+  decimal: "cas.form.decimal",
+  keep: "cas.form.keep",
+};
+const FORM_NEXT: Record<RowForm, Key> = {
+  exact: "cas.form.toExact",
+  decimal: "cas.form.toDecimal",
+  keep: "cas.form.toKeep",
+};
+
 export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; index: number }) {
   // Faste for raden: CasLog bruker `For keyed={false}`, så indeksen og `slot` (en accessor) står,
   // og `ctx` er samme objekt så lenge panelet lever.
@@ -34,9 +46,20 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   const { ctx, slot, index } = props;
   const { current, reference, changed, show, run, enterMode, text, setDraft, setActive, keys } =
     ctx;
-  const { reading, setReading, flip, interpret, check, remove, focusRow, setUnreadable } = ctx;
+  const { reading, setReading, cycle, interpret, check, remove, focusRow, setUnreadable } = ctx;
   const row = index + 1;
-  const flipLabel = () => t(slot().showingDecimal ? "cas.toExact" : "cas.toDecimal", { row });
+  // Hintet på svarformknappen: formen nå (eller forklaringen på et tilnærmet svar) og hva neste
+  // klikk gir. Motoren avgjør formene (`form`, D337).
+  const formHint = (form: FormCycle) => {
+    const now = form.reason ? errorText(form.reason) : t(FORM_NOW[form.now]);
+    const next = form.now === "keep" ? "cas.form.compute" : form.next && FORM_NEXT[form.next];
+    return `${now} ${t(next ?? "cas.form.only")}`;
+  };
+  // Merknaden om et numerisk svar står i hintet på knappen, ikke under svaret.
+  const noteInHint = () => {
+    const reason = slot().form?.reason;
+    return !!reason && reason.code === slot().note?.code;
+  };
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
   const object = rowObjectMemo(slot);
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
@@ -277,10 +300,10 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   <output class="mat">
                     <Show
                       when={linearCas()}
-                      fallback={<ResultLines lines={rowLines(slot())} wrap />}
+                      fallback={<ResultLines lines={rowLines(slot())} wrap bare />}
                     >
                       <span class="kode" style={{ "white-space": "pre-wrap" }}>
-                        {linearAnswer(slot())}
+                        {linearAnswer(slot(), true)}
                       </span>
                     </Show>
                   </output>
@@ -345,19 +368,26 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               <Show when={slot().post}>
                 <span class="cas-tag">{t("cas.tag.post")}</span>
               </Show>
-              {/* Bytter svaret i denne raden mellom eksakt form og desimalform. */}
-              <Show when={slot().alternate}>
-                <button
-                  type="button"
-                  class="ikonknapp cas-flip"
-                  aria-label={flipLabel()}
-                  title={flipLabel()}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => void flip(row)}
-                >
-                  <span aria-hidden="true">{slot().showingDecimal ? "=" : "≈"}</span>
-                </button>
+              {/* Formen svaret står i (= ≈ ✓); et klikk gir neste form (D337). Grå når formen ikke
+                kan byttes, rav når svaret bare finnes tilnærmet. */}
+              <Show when={slot().form}>
+                {(form) => (
+                  <button
+                    type="button"
+                    class={["ikonknapp cas-form", { tilnaermet: form().approximate }]}
+                    data-form={form().now}
+                    aria-disabled={ariaBool(!form().next)}
+                    aria-label={t("cas.form.label", { row, hint: formHint(form()) })}
+                    data-tips={formHint(form())}
+                    onPointerDown={(e) => e.preventDefault()}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      if (form().next) void cycle(row);
+                    }}
+                  >
+                    <span aria-hidden="true">{FORM_SIGN[form().now]}</span>
+                  </button>
+                )}
               </Show>
             </div>
           </Show>
@@ -414,7 +444,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           {/* Ett navn har én definisjon (R-a): feilen og påstanden peker til raden som definerer. */}
-          <Show when={!slot().error && slot().note}>
+          <Show when={!slot().error && !noteInHint() && slot().note}>
             {(note) => (
               <Note
                 class={

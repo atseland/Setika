@@ -886,7 +886,7 @@
   "error.solve.noRealComplex": "Ingen reelle løysingar. Komplekse løysingar (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løysingar. Likninga har komplekse løysingar; sjå dei med KLøs.",
   "error.solve.none": "Ingen løysingar.",
-  "error.solve.approximate": "Fann inga eksakt løysing. Viser numerisk tilnærming.",
+  "error.solve.approximate": "Numerisk løysing. Fann inga eksakt.",
   "error.fn.notAttained": "«{name}» finst ikkje: funksjonen kjem nærmare og nærmare ein grenseverdi utan å nå han. Avgrens definisjonsmengda med lukka endar, til dømes f(x) := …, 0 <= x <= 5.",
   "error.fn.maxUnbounded": "«{name}» finst ikkje: funksjonen har ingen største verdi, han veks utan grense. Avgrens definisjonsmengda, til dømes f(x) := …, 0 <= x <= 5.",
   "error.fn.minUnbounded": "«{name}» finst ikkje: funksjonen har ingen minste verdi, han minkar utan grense. Avgrens definisjonsmengda, til dømes f(x) := …, 0 <= x <= 5.",
@@ -936,7 +936,8 @@
   "error.parse.solveSystem": "Eit likningssett skrivast utan klammer, med dei ukjende etter semikolon. Skriv {example}.",
   "error.cas.slopeVertical": "Ei loddrett linje har inga stiging: ho er ikkje definert. Linja kan skrivast x = tal.",
   "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan.",
-  "error.cas.searchedSolutions": "Funne ved numerisk søk, som kan oversjå løysingar. Det kan finnast fleire; sjekk med grafen.",
-  "error.cas.searchedPoints": "Funne ved numerisk søk, som kan oversjå punkt. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.searchedSolutions": "Numerisk løysing. Det kan finnast fleire; sjekk med grafen.",
+  "error.cas.searchedPoints": "Funne numerisk. Det kan finnast fleire punkt; sjekk med grafen.",
+  "error.cas.onlyApproximate": "Byggjer på tilnærma verdiar, så svaret er tilnærma.",
   "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar."
 }

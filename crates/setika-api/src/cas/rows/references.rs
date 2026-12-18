@@ -84,7 +84,7 @@ pub(super) fn map_marks_outside_text<E>(
 }
 
 /// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt.
-pub(super) fn placeholders(text: &str) -> (String, Vec<usize>) {
+pub(crate) fn placeholders(text: &str) -> (String, Vec<usize>) {
     let mut refs = Vec::new();
     let out = map_marks::<std::convert::Infallible>(text, '$', |n| {
         refs.push(n);

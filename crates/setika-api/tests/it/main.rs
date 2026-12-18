@@ -49,6 +49,7 @@ mod explicit_sliders;
 mod extreme_points;
 mod file_compat;
 mod files;
+mod form_cycle;
 mod function_variable;
 mod g5_decimals;
 mod g7_series;

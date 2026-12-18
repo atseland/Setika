@@ -886,7 +886,7 @@
   "error.solve.noRealComplex": "No real solutions. Complex solutions (CSolve): {solutions}",
   "error.solve.noRealUseComplex": "No real solutions. The equation has complex solutions; use CSolve to see them.",
   "error.solve.none": "No solutions.",
-  "error.solve.approximate": "No exact solution found. Showing a numerical approximation.",
+  "error.solve.approximate": "Numerical solution. No exact solution found.",
   "error.fn.notAttained": "“{name}” does not exist: the function gets closer and closer to a limiting value without reaching it. Restrict the domain with closed ends, for example f(x) := …, 0 <= x <= 5.",
   "error.fn.maxUnbounded": "“{name}” does not exist: the function has no largest value, it grows without bound. Restrict the domain, for example f(x) := …, 0 <= x <= 5.",
   "error.fn.minUnbounded": "“{name}” does not exist: the function has no smallest value, it decreases without bound. Restrict the domain, for example f(x) := …, 0 <= x <= 5.",
@@ -936,7 +936,8 @@
   "error.parse.solveSystem": "A set of equations is written without braces, with the unknowns after a semicolon. Write {example}.",
   "error.cas.slopeVertical": "A vertical line has no slope: it is undefined. The line can be written x = number.",
   "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane.",
-  "error.cas.searchedSolutions": "Found by a numerical search, which can miss solutions. There may be more; check with the graph.",
-  "error.cas.searchedPoints": "Found by a numerical search, which can miss points. There may be more; check with the graph.",
+  "error.cas.searchedSolutions": "Numerical solution. There may be more; check with the graph.",
+  "error.cas.searchedPoints": "Found numerically. There may be more points; check with the graph.",
+  "error.cas.onlyApproximate": "Builds on approximate values, so the answer is approximate.",
   "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors."
 }

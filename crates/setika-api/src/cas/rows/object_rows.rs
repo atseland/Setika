@@ -408,6 +408,7 @@ pub(crate) fn adopt(
         graphics: Some(main),
         interpretation: None,
         flipped: false,
+        kept_from: None,
         included: None,
         post: None,
         sliders: Vec::new(),

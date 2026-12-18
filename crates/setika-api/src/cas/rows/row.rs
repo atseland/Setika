@@ -19,6 +19,9 @@ pub(crate) struct Row {
     pub interpretation: Option<Interpretation>,
     /// Svaret står i den andre formen enn dokumentets svarform.
     pub flipped: bool,
+    /// Kommandoen (Løs, Faktoriser …) raden hadde før den ble beholdt med knappen (✓, D337), så
+    /// neste klikk regner den ut igjen. Bare satt når `mode` er `Keep`.
+    pub kept_from: Option<CasMode>,
     /// Elevens valg om raden er med i besvarelsen (●/○); `None` gir regelen i
     /// [`crate::assignments::answers::included_by_rule`].
     pub included: Option<bool>,

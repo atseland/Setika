@@ -405,6 +405,10 @@ pub struct CasRowDto {
     /// Raden viser desimalformen, også når desimaltallet er eksakt.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub showing_decimal: bool,
+    /// Knappen til høyre i raden (D337): formen svaret står i nå og hva neste klikk gir
+    /// (`cas_cycle`). `None` for rader uten svar (feil, deloppgavemerker, tomme).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub form: Option<FormCycleDto>,
     pub status: CasStatus,
     pub error: Option<ErrorDto>,
     /// Raden er en sammenligning av tall som er avgjort: sann eller usann. Grensesnittet skriver
@@ -512,6 +516,33 @@ pub struct CasRowDto {
     /// redigeres, bare slettes og tas med eller ut av besvarelsen. Utledes av raden.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub post: bool,
+}
+
+/// Formen et svar i en CAS-rad står i: eksakt (=), desimaltall (≈) eller beholdt uregnet (✓).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RowForm {
+    Exact,
+    Decimal,
+    Keep,
+}
+
+/// Knappen som går rundt formene = → ≈ → ✓ → = (D337). Former raden ikke har, hoppes over.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FormCycleDto {
+    /// Formen svaret står i nå.
+    pub now: RowForm,
+    /// Formen neste klikk gir; `None` når formen ikke kan byttes (knappen er grå). Fra `Keep` er
+    /// neste steg å regne raden ut, og svaret blir da eksakt eller tilnærmet.
+    pub next: Option<RowForm>,
+    /// Svaret finnes bare tilnærmet (numerisk løsning, eller bygd på en): knappen er rav.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub approximate: bool,
+    /// Forklaringen knappen viser i hintet, i stedet for under svaret: hvor sikkert et numerisk
+    /// svar er. Er det radens `note`, står den ikke under svaret i raden (utskriften har den).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<ErrorDto>,
 }
 
 /// Tilbudet en rad får når den står på feil flate (to flater, `docs/to-flater.md`).

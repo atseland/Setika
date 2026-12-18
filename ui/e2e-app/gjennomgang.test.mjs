@@ -151,7 +151,7 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
 
   it("Avrundet visning beholder eksakt verdi i neste rad", async () => {
     await type("sqrt(2)");
-    await (await b.$(".cas-flip")).click();
+    await (await b.$(".cas-form")).click();
     await until("avrundet rot", async () => /1[.,]41/.test(await answer(1)));
     await type("$1^2");
     const square = await b.execute(() => {
@@ -173,8 +173,13 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await until("numerisk løsning", async () => /0[.,]73/.test(await answer(3)));
     assert.doesNotMatch(await answer(1), /i/);
     assert.match(await answer(2), /i/);
-    await until("forklaring under løsningen", async () =>
-      b.execute(() => document.body.innerText.includes("Funnet ved numerisk søk")),
+    // Forklaringen står i hintet på den rave svarformknappen, ikke under svaret (D337).
+    await until("forklaring i hintet", async () =>
+      b.execute(() =>
+        (
+          document.querySelector(".cas-form.tilnaermet")?.getAttribute("data-tips") ?? ""
+        ).startsWith("Numerisk løsning"),
+      ),
     );
   });
 

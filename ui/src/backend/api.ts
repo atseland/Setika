@@ -16,6 +16,8 @@ import type {
   InputResult,
   CasMode,
   CasInterpretation,
+  FormCycle,
+  RowForm,
   Interpretation,
   CasRow,
   CasResult,
@@ -56,6 +58,8 @@ export type {
   InputResult,
   CasMode,
   CasInterpretation,
+  FormCycle,
+  RowForm,
   Interpretation,
   CasRow,
   CasResult,
@@ -137,8 +141,8 @@ export const api = {
   casCheck: (row: number, input: string) => call("cas_check", { row, input }),
   casShow: (row: number, shown: boolean, createSliders = false) =>
     call("cas_show", { row, shown, createSliders }),
-  /** Bytt svaret i raden til den andre formen enn dokumentets svarform, eller tilbake. */
-  casFlip: (row: number) => call("cas_flip", { row }),
+  /** Knappen til høyre i raden: neste form svaret kan stå i, rundt = → ≈ → ✓ (D337). */
+  casCycle: (row: number) => call("cas_cycle", { row }),
   /**
    * Flytt en 2D-rad med tilbudet `moveToSpace` til sist i 3D og velg 3D. Svaret er det samme som
    * `setSurface`. To angresteg, ett per flate. Feiler med `cas.cannotMove` uten tilbudet.

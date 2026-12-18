@@ -73,6 +73,8 @@ const TYPES: &[Entry] = &[
     out(DTO, "InterpretationDto", "CasInterpretation"),
     out(MODEL, "Interpretation", "Interpretation"),
     out(DTO, "RowOfferDto", "RowOffer"),
+    out(DTO, "RowForm", "RowForm"),
+    out(DTO, "FormCycleDto", "FormCycle"),
     out(DTO, "RowSliderDto", "RowSlider"),
     out(DTO, "CasRowDto", "CasRow"),
     out(DTO, "CasResult", "CasResult"),

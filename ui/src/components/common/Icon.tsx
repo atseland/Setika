@@ -84,7 +84,6 @@ const PATHS = {
   substitute: ["M4 8h10l-3-3M20 16H10l3 3"],
   // Regneoperasjonene i Algebra-, Kalkulus- og Graf-menyen (T12).
   // Behold: står som skrevet, som et sitat.
-  keep: ["M5 5v5M9 5v5", "M15 14v5M19 14v5"],
   simplify: ["M3 5l11 7M3 12h11M3 19l11-7", "M14 12h7"],
   expand: ["M3 12h7", "M10 12l11-7M10 12h11M10 12l11 7"],
   factor: ["M6 4Q2 12 6 20M9 4Q13 12 9 20M15 4Q11 12 15 20M18 4Q22 12 18 20"],

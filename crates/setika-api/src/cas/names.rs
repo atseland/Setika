@@ -221,8 +221,23 @@ pub(crate) fn name_rows(
 #[cfg(test)]
 thread_local!(pub(crate) static NAME_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
-/// Legg navnene på rad `saved` (`dto`), som viser `main` og `shown`.
+/// Legg navnene på rad `saved` (`dto`), som viser `main` og `shown`. Svaret kan da ha fått andre
+/// linjer, et navn eller en merknad, så knappen for svarformen regnes på nytt.
 fn name_one(
+    dto: &mut CasRowDto,
+    saved: &Row,
+    c: &Construction,
+    cas: &SymbolicCas,
+    main: &GeoObject,
+    shown: &[&GeoObject],
+    decimal_first: bool,
+) {
+    name_lines(dto, saved, c, cas, main, shown, decimal_first);
+    let approximate = dto.form.as_ref().is_some_and(|f| f.approximate);
+    dto.form = rows::form::of_row(dto, approximate);
+}
+
+fn name_lines(
     dto: &mut CasRowDto,
     saved: &Row,
     c: &Construction,

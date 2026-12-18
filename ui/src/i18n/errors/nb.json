@@ -886,7 +886,7 @@
   "error.solve.noRealComplex": "Ingen reelle løsninger. Komplekse løsninger (KLøs): {solutions}",
   "error.solve.noRealUseComplex": "Ingen reelle løsninger. Likningen har komplekse løsninger; se dem med KLøs.",
   "error.solve.none": "Ingen løsninger.",
-  "error.solve.approximate": "Fant ingen eksakt løsning. Viser numerisk tilnærming.",
+  "error.solve.approximate": "Numerisk løsning. Fant ingen eksakt.",
   "error.fn.notAttained": "«{name}» finnes ikke: funksjonen kommer nærmere og nærmere en grenseverdi uten å nå den. Avgrens definisjonsmengden med lukkede ender, for eksempel f(x) := …, 0 <= x <= 5.",
   "error.fn.maxUnbounded": "«{name}» finnes ikke: funksjonen har ingen største verdi, den vokser uten grense. Avgrens definisjonsmengden, for eksempel f(x) := …, 0 <= x <= 5.",
   "error.fn.minUnbounded": "«{name}» finnes ikke: funksjonen har ingen minste verdi, den avtar uten grense. Avgrens definisjonsmengden, for eksempel f(x) := …, 0 <= x <= 5.",
@@ -936,7 +936,8 @@
   "error.parse.solveSystem": "Et likningssett skrives uten klammer, med de ukjente etter semikolon. Skriv {example}.",
   "error.cas.slopeVertical": "En loddrett linje har ingen stigning: den er ikke definert. Linjen kan skrives x = tall.",
   "error.cas.slopeSpace": "En linje i rommet har ingen stigning. Bruk retningsvektoren, eller Vinkel mellom linjen og et plan.",
-  "error.cas.searchedSolutions": "Funnet ved numerisk søk, som kan overse løsninger. Det kan finnes flere; sjekk med grafen.",
-  "error.cas.searchedPoints": "Funnet ved numerisk søk, som kan overse punkter. Det kan finnes flere; sjekk med grafen.",
+  "error.cas.searchedSolutions": "Numerisk løsning. Det kan finnes flere; sjekk med grafen.",
+  "error.cas.searchedPoints": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen.",
+  "error.cas.onlyApproximate": "Bygger på tilnærmede verdier, så svaret er tilnærmet.",
   "error.cas.factorUnproven": "Fant ingen videre faktorisering innenfor søkegrensen. Uttrykket kan likevel ha flere faktorer."
 }

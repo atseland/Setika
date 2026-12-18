@@ -220,7 +220,8 @@ export interface CasCtx {
   reference: (row: number, copy: boolean) => void;
   remove: (row: number) => Promise<void>;
   show: (row: number, shown: boolean, createSliders?: boolean) => Promise<void>;
-  flip: (row: number) => Promise<void>;
+  /** Knappen til høyre i raden: neste svarform (= → ≈ → ✓, D337). */
+  cycle: (row: number) => Promise<void>;
   interpret: (row: number, choice: Interpretation | undefined) => Promise<void>;
   /** Sjekk i stedet om det raden sier stemmer: `a = 3` blir `a == 3`. */
   check: (row: number, input: string) => Promise<void>;
@@ -668,8 +669,8 @@ export function createCasController(): CasCtx {
     }).catch(fail);
   }
 
-  async function flip(row: number) {
-    const result = await change(onHome(() => api.casFlip(row)));
+  async function cycle(row: number) {
+    const result = await change(onHome(() => api.casCycle(row)));
     if (result?.status === "error") setError({ ...result, source: text(row), row });
     else setError(undefined);
   }
@@ -868,7 +869,7 @@ export function createCasController(): CasCtx {
     reference,
     remove,
     show,
-    flip,
+    cycle,
     interpret,
     check,
     moveToSpace,

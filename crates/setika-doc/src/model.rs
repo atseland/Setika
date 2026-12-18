@@ -380,6 +380,10 @@ pub struct CasRow {
     /// Svaret står i den andre formen enn dokumentets svarform (`Settings::answer_form`).
     #[serde(skip_serializing_if = "std::ops::Not::not", deserialize_with = "lenient")]
     pub flipped: bool,
+    /// Kommandoen raden hadde før den ble beholdt med svarformknappen (✓, D337); neste klikk
+    /// regner den ut igjen. Bare satt når `mode` er `keep`.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]
+    pub kept_from: Option<CasMode>,
     /// Elevens valg om raden er med i besvarelsen (●/○, K8). Mangler feltet, gjelder regelen:
     /// rader med feil er ute, resten inne (P5).
     #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient")]

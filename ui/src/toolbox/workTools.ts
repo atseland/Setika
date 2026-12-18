@@ -7,7 +7,6 @@ import { type Key, t } from "../i18n";
 export const modes: CasMode[] = [
   "exact",
   "numeric",
-  "keep",
   "simplify",
   "factor",
   "expand",
@@ -46,7 +45,6 @@ export const operationIcon = (id: Operation) =>
   (
     ({
       solve: "solve",
-      keep: "keep",
       simplify: "simplify",
       factor: "factor",
       expand: "expand",
@@ -66,7 +64,7 @@ export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
   const groups: { title: Key; tools: Operation[] }[] = [
     {
       title: "work.algebra",
-      tools: ["exact", "numeric", "keep", "simplify", "factor", "expand", "substitute"],
+      tools: ["exact", "numeric", "simplify", "factor", "expand", "substitute"],
     },
     { title: "cas.mode.solve", tools: ["solve"] },
     { title: "work.calculus", tools: ["limit", "derivative", "integral"] },

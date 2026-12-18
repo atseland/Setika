@@ -608,10 +608,7 @@ pub(super) fn pass(
         // `$n` alene viser svaret i samme form som rad n viser det, begge veier (T5). `$n` i et
         // uttrykk til en rad som viser desimaltall, viser også desimaltall. Bare visningen;
         // `result` er fortsatt det eksakte svaret.
-        let decimal_form = match super::references::placeholder(marked.trim()).and_then(shown_in) {
-            Some(source) => source,
-            None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
-        };
+        let decimal_form = decimal_form(&marked, &refs, form, shown_in);
         let showing_decimal = alternate && decimal_form != saved.flipped;
         let mut lines = outcome.lines;
         let mut output = outcome.output;
@@ -726,7 +723,7 @@ pub(super) fn pass(
             .then(|| setika_expr::decimal_suggestion(&saved.input))
             .flatten()
             .unzip();
-        out.push(Arc::new(CasRowDto {
+        let mut dto = CasRowDto {
             row,
             input: saved.input.clone(),
             mode: saved.mode,
@@ -737,6 +734,7 @@ pub(super) fn pass(
             result: lines,
             alternate,
             showing_decimal,
+            form: None,
             boolean: outcome.boolean,
             status: outcome.status,
             shown,
@@ -763,7 +761,9 @@ pub(super) fn pass(
             offer,
             subtask: None,
             post: false,
-        }));
+        };
+        dto.form = super::form::of_row(&dto, approximate);
+        out.push(Arc::new(dto));
     }
     let owned = locals.owned.clone();
     let seen = before_last.map(|before| (before, locals, corrected_from));
@@ -780,6 +780,22 @@ pub(super) fn pass(
         traces,
         seen_by,
     })
+}
+
+/// Står svaret i en rad med teksten `marked` (`$n` byttet ut, `placeholders`) og henvisningene
+/// `refs` som desimaltall når raden ikke er byttet (`flipped`)? `$n` alene viser svaret i samme
+/// form som rad n (T5); `$n` i et uttrykk til en rad som viser desimaltall, viser også
+/// desimaltall. `shown_in(n)`: viser rad n desimaltall?
+pub(crate) fn decimal_form(
+    marked: &str,
+    refs: &[usize],
+    form: AnswerForm,
+    shown_in: impl Fn(usize) -> Option<bool>,
+) -> bool {
+    match super::references::placeholder(marked.trim()).and_then(&shown_in) {
+        Some(source) => source,
+        None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
+    }
 }
 
 /// Raden for deloppgavemerket `letter` på rad `row`; `first` er raden bokstaven først står i
@@ -799,6 +815,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         result: Vec::new(),
         alternate: false,
         showing_decimal: false,
+        form: None,
         status: CasStatus::Ok,
         error: None,
         boolean: None,
@@ -838,7 +855,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         }
         Err(error) => (None, Vec::new(), Some(error)),
     };
-    CasRowDto {
+    let mut dto = CasRowDto {
         status: if error.is_some() { CasStatus::Error } else { CasStatus::Ok },
         output,
         result,
@@ -849,7 +866,9 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         post: true,
         // Resten som for et merke: ingen LaTeX (inndataen vises som tekst), objekt eller merknad.
         ..marker_row(row, saved, 'a', row)
-    }
+    };
+    dto.form = super::form::of_row(&dto, false);
+    dto
 }
 
 /// `Bytt($n; a = 0)` der rad `n` løste en likning: den samme løsningen av likningen med verdiene

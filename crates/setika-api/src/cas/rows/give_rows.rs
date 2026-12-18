@@ -57,6 +57,7 @@ pub(crate) fn give_rows(c: &Construction, rows: &mut Vec<Row>, made: &[ObjectId]
             graphics: Some(id),
             interpretation: None,
             flipped: false,
+            kept_from: None,
             included: None,
             post: None,
             sliders: Vec::new(),

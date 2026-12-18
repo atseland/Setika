@@ -1,12 +1,16 @@
 // Loggen i CAS-flaten: den nummererte lista med lagrede rader (én `CasRow` per rad) og
 // tastehjelpen som inntastingen nederst viser til.
-import { For, Show } from "solid-js";
+import { For, onSettled, Show } from "solid-js";
+import { watchTips } from "../../shared/tips";
 import { t } from "../../i18n";
 import { casRows } from "../../state";
 import CasRow from "./CasRow";
 import { type CasCtx } from "./CasController";
 
 export default function CasLog(props: { ctx: CasCtx }) {
+  let list!: HTMLOListElement;
+  // Hintet på svarformknappen i radene (D337).
+  onSettled(() => watchTips(list));
   return (
     <>
       <Show when={casRows().length === 0}>
@@ -21,7 +25,10 @@ export default function CasLog(props: { ctx: CasCtx }) {
         </div>
       </Show>
       <ol
-        ref={props.ctx.setList}
+        ref={(el) => {
+          list = el;
+          props.ctx.setList(el);
+        }}
         class={["cas-rows liste", { "cas-rows-tom": casRows().length === 0 }]}
         aria-label={t("cas.rows")}
       >

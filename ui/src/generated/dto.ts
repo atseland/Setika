@@ -204,6 +204,27 @@ export type RowOffer =
   | { type: "moveToSpace" }
   | { type: "rewrite"; text: string };
 
+/** Formen et svar i en CAS-rad står i: eksakt (=), desimaltall (≈) eller beholdt uregnet (✓). */
+export type RowForm = "exact" | "decimal" | "keep";
+
+/** Knappen som går rundt formene = → ≈ → ✓ → = (D337). Former raden ikke har, hoppes over. */
+export interface FormCycle {
+  /** Formen svaret står i nå. */
+  now: RowForm;
+  /**
+   * Formen neste klikk gir; `None` når formen ikke kan byttes (knappen er grå). Fra `Keep` er
+   * neste steg å regne raden ut, og svaret blir da eksakt eller tilnærmet.
+   */
+  next: RowForm | null;
+  /** Svaret finnes bare tilnærmet (numerisk løsning, eller bygd på en): knappen er rav. */
+  approximate?: boolean;
+  /**
+   * Forklaringen knappen viser i hintet, i stedet for under svaret: hvor sikkert et numerisk
+   * svar er. Er det radens `note`, står den ikke under svaret i raden (utskriften har den).
+   */
+  reason?: EngineError;
+}
+
 /**
  * En glider en CAS-rad eier: id-en til tall-objektet, navnet raden skriver (`a`; objektet har et
  * skjult navn) og innstillingene.
@@ -246,6 +267,11 @@ export interface CasRow {
   alternate?: boolean;
   /** Raden viser desimalformen, også når desimaltallet er eksakt. */
   showingDecimal?: boolean;
+  /**
+   * Knappen til høyre i raden (D337): formen svaret står i nå og hva neste klikk gir
+   * (`cas_cycle`). `None` for rader uten svar (feil, deloppgavemerker, tomme).
+   */
+  form?: FormCycle;
   status: CasStatus;
   error: EngineError | null;
   /**

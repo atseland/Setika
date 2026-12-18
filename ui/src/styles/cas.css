@@ -38,9 +38,17 @@
   font-family: var(--font-mono);
 }
 
-/* Lagret inndata vises som matte (B15 g) og blir mattefelt ved fokus. */
+/* Lagret inndata vises som matte (B15 g) og blir mattefelt ved fokus. Inntastingen er dempet og
+   litt mindre enn svaret, så svaret er hovedsaken (T21). Mattefeltet har samme størrelse, men full
+   blekk: det eleven redigerer, skal ikke se avslått ut. */
 .cas-row .cas-input-vist {
+  color: var(--blekk-dempet);
   font-family: var(--font-matte);
+  font-size: 18px;
+}
+
+.cas-row .inn.mattefelt math-field {
+  font-size: 18px;
 }
 
 .cas-row .inn:focus {
@@ -198,26 +206,48 @@
   height: 32px;
 }
 
-/* Svarform står på svarlinjen, helt til høyre rett under slett, like stor som de andre ikonknappene.
-   Negativ marg gjør at knappen ikke gjør raden høyere. */
-.cas-row .cas-flip {
+/* Svarformen (= ≈ ✓, D337) står på svarlinjen, helt til høyre rett under slett, som en firkant
+   like stor som de andre ikonknappene. Den viser formen svaret står i nå. Negativ marg gjør at
+   knappen ikke gjør raden høyere. */
+.cas-row .cas-form {
   width: 32px;
   height: 32px;
   margin: -4px 0 -4px auto;
-  color: var(--blekk-dempet);
-}
-
-/* Lappen (Definisjon, Likning) står rett til venstre for knappen. */
-.cas-row .cas-tag + .cas-flip {
-  margin-left: 0;
-}
-
-.cas-row .cas-flip:hover {
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-s);
   color: var(--blekk);
 }
 
-.cas-row .cas-flip span {
-  font-size: 22px;
+/* Lappen (Definisjon, Likning) står rett til venstre for knappen. */
+.cas-row .cas-tag + .cas-form {
+  margin-left: 0;
+}
+
+.cas-row .cas-form:hover {
+  border-color: var(--kontur);
+}
+
+/* Svaret finnes bare tilnærmet: rav bakgrunn med mørkt tegn i begge temaer. */
+.cas-row .cas-form.tilnaermet {
+  border-color: var(--rav);
+  background: var(--rav);
+  color: var(--navy);
+}
+
+/* Formen kan ikke byttes: grå, men fokuserbar, så hintet kan leses. */
+.cas-row .cas-form[aria-disabled="true"] {
+  border-color: transparent;
+  color: var(--blekk-dempet);
+  cursor: default;
+}
+
+.cas-row .cas-form.tilnaermet[aria-disabled="true"] {
+  border-color: var(--rav);
+  color: var(--navy);
+}
+
+.cas-row .cas-form span {
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -482,6 +512,11 @@
 
   .cas-row .cas-input-vist {
     padding-block: 2px;
+    font-size: 17px;
+  }
+
+  .cas-row .inn.mattefelt math-field {
+    font-size: 17px;
   }
 
   .cas-row .svar {

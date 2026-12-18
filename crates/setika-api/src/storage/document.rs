@@ -55,6 +55,8 @@ const SHOWN: char = '|';
 const CHOICE: char = '~';
 /// Etter valget: svaret står i den andre formen enn dokumentets svarform.
 const FLIP: char = '^';
+/// Etter modusen `keep`: kommandoen raden hadde før den ble beholdt (`Row::kept_from`).
+const KEPT: char = '<';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
@@ -87,10 +89,17 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
         }
         return TextRow { input: row.input.clone(), tag };
     }
-    let mut tag = serde_json::to_value(row.mode)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_owned))
-        .unwrap_or_default();
+    let mode_name = |mode: CasMode| {
+        serde_json::to_value(mode)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    let mut tag = mode_name(row.mode);
+    if let Some(from) = row.kept_from {
+        tag.push(KEPT);
+        tag.push_str(&mode_name(from));
+    }
     if let Some(shown) = shown {
         tag.push(SHOWN);
         tag.push_str(&shown);
@@ -155,6 +164,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                     graphics: None,
                     interpretation: None,
                     flipped: false,
+                    kept_from: None,
                     included,
                     post: Some(post),
                     sliders: Vec::new(),
@@ -179,13 +189,20 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 }
                 None => (tag, None),
             };
+            let mode_of = |name: &str| {
+                serde_json::from_value(Value::String(name.to_owned())).unwrap_or(CasMode::Exact)
+            };
+            let (mode, kept_from) = match mode.split_once(KEPT) {
+                Some((mode, from)) => (mode, Some(mode_of(from))),
+                None => (mode, None),
+            };
             Row {
                 input: r.input.clone(),
-                mode: serde_json::from_value(Value::String(mode.to_owned()))
-                    .unwrap_or(CasMode::Exact),
+                mode: mode_of(mode),
                 graphics,
                 interpretation,
                 flipped,
+                kept_from,
                 included,
                 post: None,
                 sliders,
@@ -377,6 +394,7 @@ pub(crate) fn write(
             mode: row.mode,
             interpretation: row.interpretation,
             flipped: row.flipped,
+            kept_from: row.kept_from,
             included: row.included,
             probability: row.post.as_ref().and_then(|p| serde_json::to_value(p).ok()),
             sliders: row
@@ -500,6 +518,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 graphics: None,
                 interpretation: r.interpretation,
                 flipped: r.flipped,
+                kept_from: r.kept_from.filter(|_| r.mode == CasMode::Keep),
                 included: r.included,
                 post,
                 sliders: Vec::new(),
@@ -558,6 +577,7 @@ mod tests {
                             graphics,
                             interpretation,
                             flipped,
+                            kept_from: None,
                             included,
                             post: None,
                             sliders: Vec::new(),
@@ -582,6 +602,7 @@ mod tests {
                 graphics: None,
                 interpretation: None,
                 flipped: false,
+                kept_from: None,
                 included,
                 post: Some(post.clone()),
                 sliders: Vec::new(),
@@ -600,6 +621,7 @@ mod tests {
                         graphics,
                         interpretation,
                         flipped: true,
+                        kept_from: None,
                         included,
                         post: None,
                         sliders: vec![
@@ -608,6 +630,22 @@ mod tests {
                         ],
                     });
                 }
+            }
+        }
+        // En rad beholdt med svarformknappen husker kommandoen den hadde (D337).
+        for graphics in [None, shown] {
+            for kept_from in [None, Some(CasMode::Solve), Some(CasMode::Integral)] {
+                written.push(Row {
+                    input: "x = 1".to_owned(),
+                    mode: CasMode::Keep,
+                    graphics,
+                    interpretation: Some(Interpretation::Equation),
+                    flipped: false,
+                    kept_from,
+                    included: Some(true),
+                    post: None,
+                    sliders: vec![RowSlider { name: "a".to_owned(), id: a }],
+                });
             }
         }
         c.set_rows(written.iter().map(text_row).collect());
