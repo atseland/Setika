@@ -37,7 +37,7 @@ starter og peker hit.
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | T34, T35, T36, T37, T38 | Feil fra testingen | Ingen |
 
-Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; verktøylinja under ca. 800 px (Q75, D344); navnet på
+Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
 «Vis standardform» (agentens forslag: «Vis med sentrum og radius», D344).
 
 ## Fra brukerens testing (T)
