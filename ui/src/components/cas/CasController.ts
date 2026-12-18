@@ -215,7 +215,7 @@ export interface CasCtx {
   append: (source: string, mode: CasMode) => void;
   /** Legg merket `letter)` til nederst (bokstavlista, D347); `refocus` gir raden fokus igjen. */
   newSubtask: (letter: string, refocus?: boolean) => void;
-  /** Bokstavlista «Start deloppgave» er åpen; `fromChip`: markøren sto ikke i en CAS-rad da den ble åpnet, så knappen får fokus etterpå. */
+  /** Bokstavlista «Start deloppgave» er åpen; `fromChip`: knappen hadde fokus da den ble åpnet. */
   subtaskList: () => { fromChip: boolean } | undefined;
   /** Åpne bokstavlista (knappen og Alt+D), eller lukk den. */
   setSubtaskList: (open: { fromChip: boolean } | undefined) => void;

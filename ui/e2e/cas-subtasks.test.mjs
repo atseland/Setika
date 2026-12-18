@@ -90,6 +90,13 @@ describe("Deloppgavemerker i CAS", () => {
     await t.page.keyboard.press("Enter");
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
+    // Med musen, uten markør i en rad: feltet nederst tar tastene rett etter valget.
+    await t.page.evaluate(() => document.activeElement?.blur?.());
+    await chip().click();
+    await list().locator('[data-letter="b"]').click();
+    await t.page.keyboard.type("1+1");
+    await t.page.keyboard.press("Enter");
+    await rowsAre(["x + 1", "a)", "x + 2", "b)", "1+1"], "merket b) og så raden");
   });
 
   it("knappen og Alt+D åpner bokstavlista: standardbokstaven, i bruk, bokstavtaster og Esc", async () => {

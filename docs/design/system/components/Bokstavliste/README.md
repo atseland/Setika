@@ -46,7 +46,7 @@ import { nextLetter } from "../common/letters";
 
 - Lista får fokus på den markerte bokstaven. ↑ og ↓ flytter (og går rundt), Home og End går til første og siste. Musen markerer valget den beveges over (ikke et valg som bare havner under en musepeker som står stille). Fokus flyttes med «roving tabindex»: bare det markerte valget har `tabindex="0"`.
 - Enter og mellomrom velger det markerte, når det kan velges. En bokstavtast (a–h) velger den bokstaven når den er ledig; er den i bruk, markeres den bare.
-- Esc og Tab lukker uten valg. Fokus går tilbake dit det var da lista ble åpnet: til feltet når markøren sto i en CAS-rad, ellers til knappen (agentens forslag: i CAS blir markøren i feltet når lista åpnes med Alt+D eller et klikk på knappen, som ikke tar fokus fra feltet).
+- Esc og Tab lukker uten valg. Fokus går tilbake dit det var da lista ble åpnet: til knappen når den hadde fokus, ellers til feltet (agentens forslag: i CAS blir markøren i feltet når lista åpnes med Alt+D eller et klikk på knappen, som ikke tar fokus fra feltet).
 - Bokstavene er `menuitemradio` med `aria-checked`; «Slett …» er `menuitem`. Knappen som åpner lista har `aria-haspopup="menu"` og `aria-expanded`.
 
 ## Utseende

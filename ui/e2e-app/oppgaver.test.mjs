@@ -140,7 +140,7 @@ describe("oppgavefaner i den ekte appen", () => {
 
   // ⌥D gir ∂ som tegn på Mac; tasten (`KeyD`) avgjør (P6). Alt+D åpner bokstavlista med a)
   // markert (D347), og Enter legger merket nederst. Oppgave 1 (nå «Derivasjon») har f på rad 1, så
-  // merket kommer på rad 2, og feltet nederst blir tomt igjen.
+  // merket kommer på rad 2, og tasten rett etter havner i feltet nederst.
   it("Alt+D åpner bokstavlista, Enter setter inn merket, og ∂ skrives ikke", async () => {
     await (await field(2)).waitForDisplayed();
     await casFocus(b, 2);
@@ -152,16 +152,20 @@ describe("oppgavefaner i den ekte appen", () => {
           document.activeElement.dataset.letter === "a",
       ),
     );
-    await b.keys(["Enter"]);
+    // Tasten rett etter valget havner i feltet nederst (fokus straks, også i WKWebView).
+    await b.keys(["Enter", "7"]);
     await until(
       "merket a) på rad 2",
       async () => (await rows()) === 2 && (await casValue(b, 2)) === "a)",
     );
-    assert.equal(await casValue(b, 3), "", "ingen ∂ i feltet nederst");
+    await until("7 i feltet nederst", async () => (await casValue(b, 3)) === "7");
+    assert.equal(await casValue(b, 3), "7", "ingen ∂ i feltet nederst");
     assert.ok(
       await b.execute(() => !!document.querySelector(".cas-row.cas-merke")),
       "merket er en overskrift",
     );
+    await b.keys(["Backspace"]);
+    await until("feltet nederst tomt igjen", async () => (await casValue(b, 3)) === "");
   });
 
   // Besvarelsen (B9 fase 3): panelet åpnes fra toppfeltet, svaret skrives uten at feltet forlates,

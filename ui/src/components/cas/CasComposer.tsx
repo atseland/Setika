@@ -93,10 +93,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() =>
                   ctx.setSubtaskList(
-                    // Sto ikke markøren i en CAS-rad, går fokus til knappen når lista lukkes.
-                    ctx.subtaskList()
-                      ? undefined
-                      : { fromChip: !document.activeElement?.closest("[data-cas-row]") },
+                    ctx.subtaskList() ? undefined : { fromChip: document.activeElement === chip },
                   )
                 }
               >
