@@ -426,3 +426,12 @@ sup .brok { font-size: .9em; vertical-align: .1em; line-height: 1.05; }
 .bokstavliste .menu-label { flex: 1; }
 .bokstavliste .i-bruk { color: var(--blekk-dempet); font-size: 14px; }
 .bokstavliste .menyvalg.slett { color: var(--geometri); }
+
+/* Deloppgavebaren over en flate (D343 Python, D346 Sannsynlighet): `SubtaskBar.tsx`. */
+.deloppgavebar { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; background: var(--papir); border-bottom: 1px solid var(--linje); }
+.deloppgavebar-etikett { color: var(--blekk-dempet); font-size: 14px; padding: 0 4px 0 6px; }
+.deloppgavebar-faner { display: flex; align-self: stretch; }
+.deloppgavebar .deloppgavefane { gap: 2px; padding: 0 10px; font-size: 15px; }
+.deloppgavebar .deloppgavefane[aria-disabled="true"], .deloppgavebar [aria-disabled="true"] { cursor: default; }
+.deloppgavebar-gjor { min-height: 36px; font-size: 15px; }
+.deloppgavebar-ny { width: 36px; height: 36px; }
