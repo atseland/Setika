@@ -143,6 +143,9 @@ describe("CAS-radene eier objektene sine", () => {
   });
 
   const menuItems = (menu) => menu.getByRole("menuitem").allTextContents();
+  /** Raden fokus står i (mattefeltet eller visningen av raden). */
+  const focusRow = () =>
+    t.page.evaluate(() => document.activeElement?.closest("[data-cas-row]")?.dataset.casRow);
 
   it("radmenyen har bare Definisjonsmengde, Gi nytt navn og Innstillinger, og lukkes med Escape", async () => {
     const f = await t.casType("f(x) := x^2");
@@ -156,10 +159,7 @@ describe("CAS-radene eier objektene sine", () => {
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
     // Fokus er tilbake i raden.
-    assert.equal(
-      await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
-      `CAS-inntasting for rad ${f}`,
-    );
+    await t.until(async () => (await focusRow()) === String(f), "fokus i raden");
     // Et punkt har ingen definisjonsmengde.
     const p = await t.casType("P := (1, 2)");
     await t.until(async () => (await t.casRows())[p - 1]?.shown, "punktet vises");
@@ -188,6 +188,7 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal(await focused(), "Gi nytt navn …");
     await t.page.keyboard.press("Escape");
     await menu.waitFor({ state: "detached" });
+    await t.until(async () => (await focusRow()) === String(row), "fokus i raden");
   });
 
   it("en rad uten objekt åpner ingen meny, og det står ingen «Neste steg» under en valgt rad", async () => {

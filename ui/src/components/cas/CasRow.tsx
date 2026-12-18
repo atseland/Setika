@@ -170,7 +170,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       ref={(el) => {
         el.addEventListener("click", markClick, true);
         el.addEventListener("mousedown", markPress, true);
-        el.addEventListener("contextmenu", openMenu);
+        // I capture-fasen: mattefeltet tar ellers høyreklikket selv.
+        el.addEventListener("contextmenu", openMenu, true);
         el.addEventListener("pointerdown", touchDown);
         el.addEventListener("pointermove", touchMove);
         for (const end of ["pointerup", "pointercancel"]) el.addEventListener(end, endPress);

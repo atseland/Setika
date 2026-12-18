@@ -42,7 +42,15 @@ export default function CasPanel() {
             y={at().y}
             label={t("cas.rowMenu", { row: at().row })}
             items={ctx.rowMenuItems(at().row)}
-            onClose={() => ctx.setRowMenu(undefined)}
+            onClose={() => {
+              const row = at().row;
+              ctx.setRowMenu(undefined);
+              // Feltet som var åpent, kan være borte; da går fokus tilbake til raden.
+              queueMicrotask(() => {
+                const now = document.activeElement;
+                if (!now || now === document.body) ctx.focusRow(row, true);
+              });
+            }}
           />
         )}
       </Show>
