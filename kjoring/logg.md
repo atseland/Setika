@@ -91,3 +91,12 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   riktig; «−¾·x» var et løst eksempel, ingen endring. Tekstene per nøkkelprefiks godkjent. Push/worktree: ligger hos
   eieren; fortsett med det som ikke trenger en fjerde worktree, og kjør G3 når `motor` er flettet. Kvote: Claudes
   ukevindu 80 %, nullstilles 2026-12-20 01:00; hold bølge 2 til det nødvendige og følg mandatet ved 90 %.
+- **PL:** `motor` rettet K1/K2 (bcf88567; kjente verdier settes inn før kravene sjekkes; `angles::written_degree_form`
+  uten forenkling). Flettet i `main` som 8536b7b4 uten konflikter; contract uendret. G3 lokalt (uten utrulling) bestått
+  på 8536b7b4 på 242 s.
+- **PL:** gjenstar: T34 og T35 fjernet (bygget med tester, ingen UI-godkjenning trengs). Nye mindre funn: E119 (F2/F3
+  hull), E120 (geo-kommando som funksjonsdefinisjon), E121 (desimaler i `Parallell`/`Vinkelrett`). T36, T38 og D345
+  fjernes etter UI-godkjenning; D344-raden står til `flate` er ferdig.
+- **TIL STEDFORTREDEREN: D345, T38, T36 og D344 K1, skjermbilder i kjoring/skjermbilder/D345/, T38/, T36/ og
+  D344-K1/** (webappen, lyst tema). Etter rettingsrunden: kjeglesnitt med desimaler eller uten eksakt form vises med ≈;
+  en forkortet brøk i en definisjon vises som skrevet (`(2x+4)/2`), ikke bare når et krav forsvinner.
