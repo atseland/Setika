@@ -161,12 +161,20 @@ fn a_conic_row_answers_in_standard_form_until_general_is_chosen() {
     let id = s.cas_rows()[0].object.expect("raden eier kjeglesnittet");
     assert!(s.conic_form(id, true));
     assert_eq!(text(&s.cas_rows()[0]).as_deref(), Some("c: x^2 + y^2 - 4x + 2y - 4 = 0"));
-    // Desimaltall i raden gir desimaltall; uten eksakt form står likningen som skrevet, og på
-    // generell form med desimaltall (≈).
+    // Desimaltall i raden gir desimaltall, med ≈ når avrundingen endrer et tall; uten eksakt form
+    // står desimalformen med ≈ på den valgte formen (R1, R5).
     let row = eval(&mut s, 4, "a2: (x-1.5)^2 + (y+0.25)^2 = 2");
     assert_eq!(text(&row).as_deref(), Some("a2: (x - 1.5)^2 + (y + 0.25)^2 = 2"));
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Gives);
+    let row = eval(&mut s, 6, "b1: 3.0x^2 + 3y^2 = 1");
+    assert_eq!(text(&row).as_deref(), Some("b1: x^2 + y^2 = 0.3333333333"));
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    let row = eval(&mut s, 7, "x^2 + y^2 - 2sqrt(2)x = 7");
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    assert!(text(&row).is_some_and(|t| t.contains("(x - 1.414213562)^2 + y^2 = 9")), "{row:?}");
     let row = eval(&mut s, 5, "a1: (x - sqrt(2))^2 + (y+1)^2 = 9");
-    assert_eq!(text(&row).as_deref(), Some("a1: (x - sqrt(2))^2 + (y + 1)^2 = 9"));
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    assert_eq!(text(&row).as_deref(), Some("a1: (x - 1.414213562)^2 + (y + 1)^2 = 9"));
     assert!(s.conic_form(row.object.expect("objekt"), true));
     let line = &s.cas_rows()[4].result[0];
     assert_eq!(line.sign, setika_api::ResultSign::Approx, "{line:?}");

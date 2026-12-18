@@ -252,13 +252,22 @@ pub(super) fn conic_answer(
 ) -> Option<(ValueDto, ResultSign)> {
     let object = saved.object(c)?;
     let setika_geo::GeoValue::Conic(conic) = &object.value else { return None };
-    let general = object.style.look.general_form;
     let decimal = || crate::render::conic::decimal(object, conic);
     match crate::render::conic::exact(object) {
-        Some(_) if setika_cas::has_decimal(written) => decimal().map(|e| (e, ResultSign::Gives)),
+        // Desimaler i inndata gir desimalsvar; ≈ når avrundingen endrer et tall (`1/3` blir
+        // `0.3333333333`).
+        Some(exact) if setika_cas::has_decimal(written) => decimal().map(|d| {
+            let sign =
+                if same_numbers(&exact, &d) { ResultSign::Gives } else { ResultSign::Approx };
+            (d, sign)
+        }),
         Some(equation) => Some((equation, ResultSign::Gives)),
-        None if is_figure || general => decimal().map(|e| (e, ResultSign::Approx)),
-        None => {
+        // Uten eksakt form (`sqrt(2)` i et kjeglesnitt) er svaret desimalformen med ≈, på den
+        // valgte formen; likningen slik den er skrevet bare når desimalformen mangler.
+        None => decimal().map(|e| (e, ResultSign::Approx)).or_else(|| {
+            if is_figure {
+                return None;
+            }
             let equation = written.assigned_value().unwrap_or(written);
             matches!(equation, Expr::Equation { .. }).then(|| {
                 let value = ValueDto {
@@ -267,7 +276,30 @@ pub(super) fn conic_answer(
                 };
                 (value, ResultSign::Gives)
             })
+        }),
+    }
+}
+
+/// Viser `a` og `b` de samme tallene, med samme form ellers? Ledd uten navn sammenlignes som
+/// tall (`1/3` mot `0.3333333333` er ulike, `2` mot `2.0` like).
+fn same_numbers(a: &ValueDto, b: &ValueDto) -> bool {
+    fn same(a: &Expr, b: &Expr) -> bool {
+        let env = setika_expr::EmptyEnv;
+        if a.free_symbols().is_empty() && b.free_symbols().is_empty() {
+            return match (setika_expr::eval_f64(a, &env), setika_expr::eval_f64(b, &env)) {
+                (Ok(x), Ok(y)) => (x - y).abs() <= 1e-12 * x.abs().max(1.0),
+                _ => false,
+            };
         }
+        let (ca, cb) = (a.children(), b.children());
+        std::mem::discriminant(a) == std::mem::discriminant(b)
+            && ca.len() == cb.len()
+            && (!ca.is_empty() || a == b)
+            && ca.iter().zip(&cb).all(|(x, y)| same(x, y))
+    }
+    match (setika_expr::parse(&a.text), setika_expr::parse(&b.text)) {
+        (Ok(a), Ok(b)) => same(&a, &b),
+        _ => false,
     }
 }
 
