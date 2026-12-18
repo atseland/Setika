@@ -422,9 +422,9 @@ describe("To flater: 2D og 3D", () => {
     assert.equal(await surface(), "space");
   });
 
-  it("Verditabell finnes bare i 2D", async () => {
+  it("Graf-gruppa (med Verditabell) finnes bare i 2D", async () => {
     const table = () =>
-      t.page.locator(".verktoyhode").getByRole("button", { name: "Verditabell", exact: true });
+      t.page.locator(".verktoyhode").getByRole("button", { name: "Graf", exact: true });
     assert.equal(await table().count(), 1, "2D");
     await go("3D");
     assert.equal(await table().count(), 0, "3D");

@@ -1,4 +1,4 @@
-// Verktøyhodet i 2D og 3D: faste grupper (hurtigtast 1–6 / 1–5), forutsigbart klikk med separat
+// Verktøyhodet i 2D og 3D (D344): faste grupper (hurtigtast 1–N), forutsigbart klikk med separat
 // variantpil, «Alle verktøy» med søk og «Sist brukt», målt innfolding ved smalt vindu, og Steg for
 // steg. Det verktøyene lager, blir rader i CAS-loggen.
 import assert from "node:assert/strict";
@@ -171,19 +171,28 @@ describe("verktøyene i CAS-flaten", () => {
       }
     }
     assert.deepEqual(problems, []);
-    // Skolelaptop med 125 % (ca. 1093 px). Med «Grader» trenger full form ca. 1140 px, så linja
-    // samler geometrien i Konstruer; uten «Grader» står geometrigruppene. Formen er den samme etter
-    // ny last, så den avhenger bare av innholdet (E96).
+    // Skolelaptop med 125 % (ca. 1093 px): full form står, også med «Grader» (D344: fra ca.
+    // 1024 px). Smalere samler linja geometrien i Konstruer, og halen står helt innenfor vinduet
+    // ned til 800 px. Formen er den samme etter ny last, så den avhenger bare av innholdet (E96).
     await t.language("nb");
     await t.app("2D");
-    await t.page.setViewportSize({ width: 1093, height: 614 });
-    await button("Konstruer").waitFor();
-    await button("Kalkulus").waitFor();
-    await t.rpc("set_settings", { settings: { ...settings, angleUnit: "radians" } });
-    await t.reload();
-    await button("Punkt").waitFor();
-    await button("Kalkulus").waitFor();
-    assert.equal(await button("Konstruer").count(), 0);
+    for (const angleUnit of ["degrees", "radians"]) {
+      await t.rpc("set_settings", { settings: { ...settings, angleUnit } });
+      await t.reload();
+      await t.page.setViewportSize({ width: 1093, height: 614 });
+      await button("Punkt").waitFor();
+      await button("Kalkulus").waitFor();
+      assert.equal(await button("Konstruer").count(), 0, angleUnit);
+      for (const width of [900, 800]) {
+        await t.page.setViewportSize({ width, height: 614 });
+        await button("Konstruer").waitFor();
+        assert.equal(await button("Punkt").count(), 0, `${angleUnit} ${width}`);
+        const right = await bar()
+          .locator(".verktoyhode-hale")
+          .evaluate((h) => h.getBoundingClientRect().right);
+        assert.ok(right <= width, `${angleUnit} ${width}: halen slutter ved ${right} px`);
+      }
+    }
   });
 
   it("verktøylinja velger samme form for samme bredde, uansett vei dit, og går tilbake når innholdet blir smalere (E96)", async () => {
@@ -201,7 +210,7 @@ describe("verktøyene i CAS-flaten", () => {
     };
     await t.language("nb");
     await t.app("2D");
-    // Rundt grensene mellom formene (nivå 2 står på grensen ved 960 px, B3).
+    // Rundt grensen mellom full form (1) og kompakt form (0).
     const widths = [];
     for (let w = 700; w <= 1300; w += 25) widths.push(w);
     const seen = new Map();
@@ -211,7 +220,7 @@ describe("verktøyene i CAS-flaten", () => {
       if (seen.has(width)) assert.equal(now, seen.get(width), `${width} px`);
       else seen.set(width, now);
     }
-    // Over den smaleste bredden der stablet form (0) står, gir bredere linje aldri en fattigere form.
+    // Over den smaleste bredden der kompakt form (0) står, gir bredere linje aldri en fattigere form.
     const from = widths.findIndex((w) => seen.get(w) === 0);
     const levels = widths.slice(Math.max(from, 0)).map((w) => seen.get(w));
     assert.deepEqual(
@@ -469,15 +478,16 @@ describe("verktøyene i CAS-flaten", () => {
   });
 
   it("samler grupper i smale vinduer og beholder søket", async () => {
-    // Kompakt gruppering med Konstruer ▾. Rundt 960 px står bred linje med Analyse ▾ (nivå 2, B3)
-    // på grensen, så bredden her er tydelig smal; nivå 2 prøves ved 1093 px over.
-    await t.page.setViewportSize({ width: 760, height: 640 });
+    // Kompakt form med Konstruer ▾ og «Alle verktøy» som ikon (D344).
+    await t.page.setViewportSize({ width: 820, height: 640 });
     await button("Algebra").waitFor();
     await button("Løs").waitFor();
     assert.equal(await button("Løs").getAttribute("aria-haspopup"), null, "Løs uten meny");
     await button("Konstruer").waitFor();
     await button("Alle verktøy").waitFor();
-    assert.equal((await button("Alle verktøy").innerText()).trim(), "Alle verktøy");
+    assert.equal((await button("Alle verktøy").innerText()).trim(), "");
+    await button("Mål").waitFor();
+    await button("Regresjon").waitFor();
 
     // 3D ved smalt vindu: både «Alle verktøy» og «Kamera» forblir synlige med tekst.
     await t.app("3D");
@@ -493,7 +503,10 @@ describe("verktøyene i CAS-flaten", () => {
     await t.casConstruct("Punkt", [1, 1]);
     await t.casField(2).fill("1 +");
     const header = t.page.locator("#panel-cas .panelhode");
-    await bar().getByRole("button", { name: "Steg for steg", exact: true }).click();
+    // Steg for steg er en bryter i «Visning» (D344).
+    await t.page.getByRole("button", { name: "Visning", exact: true }).click();
+    await t.page.getByRole("switch", { name: "Steg for steg" }).click();
+    await t.page.keyboard.press("Escape");
     await header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
     const first = t.page.locator('.protocol-table [data-step="1"] button');
     await first.press("Home");
@@ -527,48 +540,39 @@ describe("verktøyene i CAS-flaten", () => {
     await twice(button("Kamera"), "Kameravinkler");
   });
 
-  it("Verditabell, Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
+  it("Regresjon og Steg for steg viser og skjuler panelet sitt (T19)", async () => {
     await t.casTypeAll("f(x):=x^2");
     const title = (text) =>
       t.page.locator("#panel-cas .panelhode h2", { hasText: new RegExp(`^${text}$`) });
     const graph = await button("Graf").getAttribute("title");
-    for (const name of ["Verditabell", "Regresjon", "Steg for steg"]) {
-      const toggle = bar().getByRole("button", { name, exact: true });
-      for (let round = 0; round < 2; round++) {
-        await toggle.click();
-        await title(name).waitFor();
-        assert.equal(await toggle.getAttribute("aria-pressed"), "true", `${name} vises`);
-        await toggle.click();
-        await title(name).waitFor({ state: "detached" });
-        await t.page.locator(".cas-panel").waitFor();
-        assert.equal(await toggle.getAttribute("aria-pressed"), "false", `${name} er skjult`);
-      }
+    // Regresjon har fast plass i halen.
+    const regression = button("Regresjon");
+    for (let round = 0; round < 2; round++) {
+      await regression.click();
+      await title("Regresjon").waitFor();
+      assert.equal(await regression.getAttribute("aria-pressed"), "true", "Regresjon vises");
+      await regression.click();
+      await title("Regresjon").waitFor({ state: "detached" });
+      await t.page.locator(".cas-panel").waitFor();
+      assert.equal(await regression.getAttribute("aria-pressed"), "false", "Regresjon er skjult");
     }
-    // Panelknappene i halen gjør ikke Graf-knappen til en panelknapp.
+    // Steg for steg er en bryter i «Visning».
+    const view = t.page.getByRole("button", { name: "Visning", exact: true });
+    const protocol = t.page.getByRole("switch", { name: "Steg for steg" });
+    for (let round = 0; round < 2; round++) {
+      await view.click();
+      await protocol.click();
+      await t.page.keyboard.press("Escape");
+      await title("Steg for steg").waitFor();
+      await view.click();
+      assert.equal(await protocol.getAttribute("aria-checked"), "true", "Steg for steg vises");
+      await protocol.click();
+      await t.page.keyboard.press("Escape");
+      await title("Steg for steg").waitFor({ state: "detached" });
+      await t.page.locator(".cas-panel").waitFor();
+    }
+    // Panelknappen i halen gjør ikke Graf-knappen til en panelknapp.
     assert.equal(await button("Graf").getAttribute("title"), graph);
-  });
-
-  // F1: et panel valgt i Graf-menyen huskes som Grafs valg; panelknappene i halen gjør det ikke.
-  it("Regresjon valgt i Graf-menyen blir Graf-knappens valg, men ikke fra halen", async () => {
-    await (await openMenu("Graf"))
-      .getByRole("menuitem", { name: "Regresjon", exact: true })
-      .click();
-    await t.until(
-      async () => /^Regresjon/.test(await button("Graf").getAttribute("title")),
-      "Graf husker Regresjon",
-    );
-    const tail = (name) => bar().getByRole("button", { name, exact: true }).last();
-    await tail("Regresjon").click();
-    await t.until(
-      async () => (await tail("Regresjon").getAttribute("aria-pressed")) === "false",
-      "lukket",
-    );
-    await tail("Verditabell").click();
-    await t.until(
-      async () => (await tail("Verditabell").getAttribute("aria-pressed")) === "true",
-      "åpen",
-    );
-    assert.match(await button("Graf").getAttribute("title"), /^Regresjon/);
   });
 
   // F3: menyen åpnet med pil ned på hovedknappen lukkes av et klikk på pila.
@@ -589,11 +593,10 @@ describe("verktøyene i CAS-flaten", () => {
     // Chromium sender pointerleave selv når knappen skjules under pekeren; det er ikke sikkert at
     // alle nettvisninger gjør det før pekeren flytter seg. Et pointerover uten ekte peker gir den
     // situasjonen her.
-    await bar()
-      .locator(".ekstra-handling")
-      .first()
-      .evaluate((b) => b.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
-    await tip.filter({ hasText: "Verditabell" }).waitFor();
+    await button("Flere varianter for Punkt").evaluate((b) =>
+      b.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })),
+    );
+    await tip.filter({ hasText: "Flere varianter for Punkt" }).waitFor();
     await t.page.setViewportSize({ width: 900, height: 900 });
     await button("Konstruer").waitFor();
     await tip.waitFor({ state: "hidden" });
@@ -680,6 +683,37 @@ describe("verktøyene i CAS-flaten", () => {
     await status.getByText("Velg den andre grafen eller funksjonsraden").waitFor();
     await t.idle();
     assert.equal((await t.casRows()).length, 2, "ingen Skjæring av det gamle navnet");
+  });
+
+  // D344: Tangent i Graf tar ett klikk på grafen og lager punktet og tangenten der.
+  it("Tangent fra Graf med ett klikk på grafen", async () => {
+    await t.casTypeAll("f(x):=x^2");
+    await (await openMenu("Graf"))
+      .getByRole("menuitemradio", { name: "Tangent", exact: true })
+      .click();
+    await t.click(1, 1);
+    // Punktet på grafen får sin egen rad over tangenten.
+    await t.until(async () => (await t.casRows()).length === 3, "punktet og tangenten");
+    const rows = await t.casRows();
+    assert.deepEqual(
+      rows.map((r) => r.input),
+      ["f(x):=x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"],
+    );
+    assert.ok(
+      rows.every((r) => !r.error),
+      "uten feil",
+    );
+  });
+
+  // D344 Q57: «Gjør om til punkt/vektor» i Vektor-gruppa lager posisjonsvektoren til et punkt.
+  it("Gjør om til punkt/vektor gir posisjonsvektoren til et punkt", async () => {
+    await t.casTypeAll("A := (2, 3)");
+    await (await openMenu("Vektor"))
+      .getByRole("menuitemradio", { name: "Gjør om til punkt/vektor", exact: true })
+      .click();
+    await t.click(2, 3);
+    await t.until(async () => (await t.casRows())[1]?.input === "u := Vektor(A)", "Vektor(A)");
+    assert.ok(!(await t.casRows())[1].error, "uten feil");
   });
 
   it("velger analyse før grafen og lager en navngitt derivert", async () => {

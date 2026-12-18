@@ -296,12 +296,12 @@ describe("regresjon i CAS", () => {
     await t.idle();
     const tabs = t.page.getByRole("tablist", { name: "Oppgave", exact: true }).getByRole("tab");
     assert.equal(await tabs.count(), 1, "ingen ny oppgave");
-    await t.page
-      .locator(".verktoyhode")
-      .getByRole("button", { name: "Steg for steg", exact: true })
-      .click();
+    // Steg for steg slås på i «Visning» (D344).
+    await t.page.getByRole("button", { name: "Visning", exact: true }).click();
+    await t.page.getByRole("switch", { name: "Steg for steg" }).click();
+    await t.page.keyboard.press("Escape");
     await t.idle();
-    assert.ok(await panel().isVisible(), "verktøylinjen skal ikke lukke et avvist utkast");
+    assert.ok(await panel().isVisible(), "Steg for steg skal ikke lukke et avvist utkast");
     assert.equal(await cell("y", 2).inputValue(), "abc");
     await panel().getByRole("button", { name: "Forkast utkast" }).click();
     await t.until(async () => (await cell("y", 2).inputValue()) === "", "utkast fjernet");

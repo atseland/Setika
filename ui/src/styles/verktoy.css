@@ -321,16 +321,17 @@
 }
 /* Full form: ▾ står nede til høyre, ved navnet. */
 .felles:not(.kompakt) .verktoy-gruppe.har-varianter .verktoyknapp {
-  padding-right: 18px;
+  padding-right: 22px;
   border-radius: calc(var(--radius-m) - 2px);
 }
 .felles:not(.kompakt) .verktoy-pil {
   position: absolute;
   right: 1px;
   bottom: 1px;
-  min-width: 18px;
+  /* Trefflaten er 24×24 (WCAG 2.5.8). */
+  min-width: 24px;
   min-height: 0;
-  height: 22px;
+  height: 24px;
   padding: 0;
   border-left: 0;
   border-radius: 0 0 calc(var(--radius-m) - 2px) 0;
@@ -358,14 +359,22 @@
   border-radius: calc(var(--radius-m) - 2px);
 }
 .felles.kompakt .verktoy-pil {
+  /* 24 px høy trefflate som legger seg over knappens nederste 10 px; ▾ står nederst. */
+  position: relative;
+  margin-top: -10px;
+  align-items: flex-end;
+  padding: 0 0 1px;
   min-height: 0;
-  height: 14px;
+  height: 24px;
   border-left: 0;
   border-radius: 0 0 calc(var(--radius-m) - 2px) calc(var(--radius-m) - 2px);
 }
 .felles.kompakt .verktoy-gruppe:not(.har-varianter) { justify-content: center; }
 .felles.kompakt .verktoy-pil .ik { width: 12px; height: 12px; }
 .felles.kompakt .alle-verktoy-knapp { padding: 0 10px; }
+.angle-badge-kort { display: none; }
+.felles.kompakt .angle-badge-lang { display: none; }
+.felles.kompakt .angle-badge-kort { display: inline; }
 .work-pick {
   display: flex;
   align-items: center;

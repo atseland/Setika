@@ -593,7 +593,7 @@ export async function start({ args = [], editorClock = false } = {}) {
           "funksjonen",
         );
       }
-      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
+      await tool(name);
       return header.locator("h2", { hasText: /^Verditabell$/ }).waitFor();
     }
     throw new Error(`show(«${name}») finnes ikke`);
@@ -923,7 +923,7 @@ export async function start({ args = [], editorClock = false } = {}) {
       await casOpen();
       const header = page.locator("#panel-cas .panelhode");
       if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
-      await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
+      await tool(name);
       return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
     }
     throw new Error(`casView(«${name}») finnes ikke`);
