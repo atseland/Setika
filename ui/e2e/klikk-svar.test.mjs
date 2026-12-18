@@ -172,6 +172,12 @@ describe("Klikk på svar", () => {
       await announced(/løsning 1 av 2/);
       await t.page.keyboard.press("Enter");
       await t.until(async () => (await field.inputValue()) === "2+0-1", "løsning 1 satt inn");
+      // Betingelsen står etter svaret, utenfor klikkflaten, og «når» bare én gang.
+      await t.casType("Løs(x^2 = a; x)");
+      const shown = await t.casLine(3).locator(".svar output").innerText();
+      assert.match(shown, /gjelder når a/);
+      assert.doesNotMatch(shown, /når når/);
+      assert.doesNotMatch(await answer(3).innerText(), /gjelder/);
     } finally {
       await linear();
     }
@@ -200,6 +206,22 @@ describe("Klikk på svar", () => {
     await t
       .until(async () => one.test((seen = await stored()) ?? ""), "én formel")
       .catch(() => assert.match(seen ?? "", one));
+  });
+
+  it("radmenyen fra svaret: «Definisjonsmengde …» gir malen", async () => {
+    await t.casTypeAll("f(x):=x^2", "1 + 1");
+    await answer(1).click({ button: "right" });
+    await t.press(
+      t.page
+        .getByRole("menu", { name: "Meny for rad 1", exact: true })
+        .getByRole("menuitem", { name: "Definisjonsmengde …", exact: true }),
+    );
+    await t.page.keyboard.type("0");
+    await t.page.keyboard.press("Tab");
+    await t.page.keyboard.type("5");
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => /,/.test((await t.casRows())[0]?.input ?? ""), "definisjonsmengden");
+    assert.equal((await t.casRows())[0].input, "f(x):=x^2,0≤x≤5");
   });
 
   // Sist: bytter til grafikkfeltet.

@@ -14,7 +14,16 @@ const flate = (i: string) => `<mrow class="svar-flate" data-part="${i}">`;
     først i denne delen. Gir MathML-en og flaten som fortsatt er åpen ved slutten. */
 export function markParts(mathml: string, before?: string): [string, string | undefined] {
   let open = before;
-  let out = mathml.replace(MARK, (_, kind: string, i: string) => {
+  // KaTeX slår sammen tekst som står inntil hverandre (`\text{@@e1@@}\text{ eller }` i
+  // lettlest-modus): merket skilles ut som eget `<mtext>` først.
+  const split = mathml.replace(/<mtext>([^<]*@@[se]\d+@@[^<]*)<\/mtext>/g, (_, text: string) =>
+    text
+      .split(/(@@[se]\d+@@)/)
+      .filter((piece) => piece !== "")
+      .map((piece) => `<mtext>${piece}</mtext>`)
+      .join(""),
+  );
+  let out = split.replace(MARK, (_, kind: string, i: string) => {
     open = kind === "s" ? i : undefined;
     return kind === "s" ? flate(i) : "</mrow>";
   });

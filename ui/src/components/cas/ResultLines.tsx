@@ -156,7 +156,8 @@ export default function ResultLines(props: {
                   </div>
                 }
               >
-                {` ${t("cas.condition")} ${condition().text}`}
+                {/* Teksten fra motoren er inntastingsformen, «når a ≥ 0»; «når» står alt i teksten. */}
+                {` ${t("cas.condition")} ${condition().text.replace(/^når /, "")}`}
               </Show>
             )}
           </Show>

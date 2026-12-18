@@ -49,4 +49,11 @@ describe("flatene i et svar (klikk på svar, D342)", () => {
       expect(strip(breakLatex(marked))).toEqual(breakLatex(plain));
     }
   });
+  it("et merke inntil annen tekst (lettlest: «eller») blir skilt ut", () => {
+    const [html] = mathml(`x = ${hole(1, "{-1}")} \\text{ eller } x = ${hole(3, "0")}`);
+    expect(html).not.toContain("@@");
+    expect(flates(html)).toEqual(["1", "3"]);
+    // Flate 1 slutter før «eller».
+    expect(html).toMatch(/data-part="1"><mrow><mo>−<\/mo><mn>1<\/mn><\/mrow><\/mrow><mtext>/);
+  });
 });

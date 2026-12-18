@@ -12,7 +12,7 @@
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
 //   UI_REVIEW_SET=klikk          klikk på svar (D342): ramme under pekeren, Alt+↑ og →, verdien satt
-//                                inn, formel i et tekstsvar, et svar med «gjelder når»
+//                                inn, formel i et tekstsvar, et svar med «gjelder når», Lineær matematikk
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
 //                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
@@ -578,6 +578,36 @@ async function clickSet(names, casTab) {
     console.log(`76: ${lines.lines} linjer, ${lines.flates} biter av flaten`);
     if (lines.lines < 2) throw new Error("den lange høyresiden ble ikke brutt");
     await shot("76-lang-flate-brytes");
+  });
+  await step("77-lineaer-flate", async () => {
+    // «Lineær matematikk» på: svaret er tekst med de samme flatene (R6).
+    const linear = () =>
+      b.execute(() => {
+        const label = [...document.querySelectorAll("[id$='-l']")].find(
+          (el) => el.textContent.trim() === "Lineær matematikk",
+        );
+        document.querySelector(`[aria-labelledby="${label?.id}"]`)?.click();
+      });
+    await clickX('//button[contains(normalize-space(), "Visning")]');
+    await b.pause(300);
+    await linear();
+    await press("Escape");
+    await settle();
+    await b.execute(() => {
+      document.querySelector('li:has([data-cas-row="1"])')?.scrollIntoView({ block: "start" });
+      const el = document.querySelector('li:has([data-cas-row="1"]) .svar-flate[data-part="1"]');
+      if (el) Object.assign(el.style, { outline: "1px solid var(--fokus)", borderRadius: "3px" });
+    });
+    await b.pause(300);
+    await shot("77-lineaer-flate");
+    await b.execute(() => {
+      for (const el of document.querySelectorAll(".svar-flate")) el.removeAttribute("style");
+    });
+    await clickX('//button[contains(normalize-space(), "Visning")]');
+    await b.pause(300);
+    await linear();
+    await press("Escape");
+    await settle();
   });
   await step("75-tekstsvar", async () => {
     await clickX('//button[normalize-space()="Besvarelse"]');

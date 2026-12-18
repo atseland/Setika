@@ -350,9 +350,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                       when={linearCas()}
                       fallback={<ResultLines lines={rowLines(slot())} wrap bare pick />}
                     >
-                      <div class="kode" style={{ "white-space": "pre-wrap" }}>
+                      <span class="kode" style={{ "white-space": "pre-wrap" }}>
                         <ResultLines lines={rowLines(slot())} bare pick linear />
-                      </div>
+                      </span>
                     </Show>
                   </output>
                 </Clip>
