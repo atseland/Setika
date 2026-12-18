@@ -113,3 +113,38 @@ fn conditions_in_the_answer_stay() {
     // Bare en forkorting som tar bort et krav, gir skrevet form (agentens forslag).
     assert_eq!(got[2].1, "q(x) = 5*x", "{got:?}");
 }
+
+/// D345: hullet i grafen er en åpen ring i funksjonens farge i tegnelista (som både grafikkfeltet
+/// og PDF-figuren tegner); polen har ingen ring og ingen asymptote.
+#[test]
+fn the_graph_has_an_open_ring_in_the_hole() {
+    use setika_api::DrawItem;
+    let mut s = crate::common::ten_digits();
+    s.cas_eval(1, "f(x) := (x+1)/(x^2-1)", CasMode::Exact);
+    let vp = setika_api::Viewport {
+        xmin: -4.0,
+        xmax: 4.0,
+        ymin: -4.0,
+        ymax: 4.0,
+        width_px: 800.0,
+        height_px: 800.0,
+    };
+    let items = s.draw_list("graphics", &vp).items;
+    let color = items.iter().find_map(|i| match i {
+        DrawItem::Polyline { style, object: Some(_), .. } => Some(style.color.clone()),
+        _ => None,
+    });
+    let rings: Vec<_> = items
+        .iter()
+        .filter_map(|i| match i {
+            DrawItem::Marker { pos, shape: setika_geo::PointStyle::Ring, style, .. } => {
+                Some((*pos, style.color.clone()))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rings.len(), 1, "{rings:?}");
+    let ([x, y], ring_color) = &rings[0];
+    assert!((x + 1.0).abs() < 1e-9 && (y + 0.5).abs() < 1e-9, "{rings:?}");
+    assert_eq!(Some(ring_color.clone()), color);
+}

@@ -146,7 +146,7 @@ pub(crate) fn rewrite(expr: &Expr, f: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     f(expr).unwrap_or_else(|| expr.map_children(|e| rewrite(e, f)))
 }
 
-fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
+pub(crate) fn substitute(expr: &Expr, values: &[(String, Expr)]) -> Expr {
     rewrite(expr, &|e| match e {
         Expr::Symbol(s) => values.iter().find(|(n, _)| n == s).map(|(_, v)| v.clone()),
         _ => None,

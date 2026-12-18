@@ -78,6 +78,7 @@ Den delte forskriften hører til funksjonsdefinisjonen, som definisjonsmengden f
   - `Deriver(f)` gir en ny delt forskrift, derivert per bit. Knekkpunktene er ikke med, fordi det er elevens jobb å undersøke dem.
   - Bestemt `Integral` deles ved knekkpunktene. Ubestemt integral skjøtes med én felles konstant der intervallene henger sammen og funksjonen er kontinuerlig. Hull gir uavhengige konstanter. Ved sprang forklarer en melding hvorfor det ikke finnes en antiderivert gjennom spranget.
   - Grafen tegner hver bit med fylt eller åpen ring i endene.
+  - Hull (D345): der uttrykket slik det er skrevet ikke er definert, men grensen finnes og er endelig, tegnes en åpen ring i funksjonens farge (`(x+1)/(x^2-1)` i (−1, −½)), også i PDF-figuren. En pol får ingen ring og ingen asymptote. Hullene finnes symbolsk (`setika_cas::holes`: eksakte nullpunkter i nevnerne, så grensen) med gliderne satt inn, og huskes per uttrykk (agentens forslag).
   - Et uttrykk der f står inni noe annet (`f(x) + 1`, `2 f(x)`) løftes til en delt forskrift med operasjonen i hver bit. To delte forskrifter i samme uttrykk (`f(x) + g(x)`) deles på felles knekkpunkter.
   - En kommando som ikke støtter delt forskrift ennå, gir en tydelig melding, aldri et stille feil svar.
   - `Tangent(a, f)` bruker biten a ligger i. I et knekkpunkt finnes tangenten bare når bitene på hver side gir samme linje; ellers gis `cas.tangentBreak` (E42, forslag fra sporet `cas`).
