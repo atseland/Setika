@@ -149,3 +149,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   uendret; G3 lokalt bestått på 200 s. D347 er ferdig (CAS-delen godkjent, besvarelsesdelen flettet) og fjernet fra
   «Neste byggerunde». Nye mindre funn: E122 (Ctrl+Z for ●/○ i Besvarelse), E123 (rå LaTeX-tegn ved avbrudd under
   lasting). D341/T18 fjernes når stedfortrederen har godkjent skjermbildene etter G1/G2.
+
+## 2026-12-18, deloppgave B startet
+- Sporet `deloppgave` B (D343) er startet i worktreen `t3-fc7ab5fc-c48cca2a09740bdb` (grenen `t3/python-subtask-tabs-run-stop`) fra 86b31e51. Kvoten var 82 %. Sporet fører del B i `kjoring/spor/deloppgave.md`.
+- PL valgte D343 framfor `sannsynlighet` fordi D343 er mindre og har størst sjanse for å bli ferdig før 90 %. Den rører ikke filene `flate` eier.
