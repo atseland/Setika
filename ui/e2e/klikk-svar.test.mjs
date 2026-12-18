@@ -18,7 +18,7 @@ describe("Klikk på svar", () => {
 
   const answer = (row) => t.casLine(row).locator(".svar .result-line").first();
   const flate = (row, n) => answer(row).locator("[data-part]").nth(n);
-  const bottom = async () => t.casInput(`[data-cas-row="${(await t.casRows()).length + 1}"]`);
+  const bottom = async () => t.field();
   const announced = (pattern) =>
     t.until(
       async () => pattern.test(await t.page.locator("[data-announcer]").textContent()),
@@ -28,9 +28,12 @@ describe("Klikk på svar", () => {
   it("flaten setter inn verdien ved markøren, og et klikk ellers hele svaret", async () => {
     await t.casType("Løs(x^2 + x = 0)");
     const field = await bottom();
-    await field.fill("2*");
+    await field.fill("2+");
     await flate(1, 0).click();
-    await t.until(async () => (await field.inputValue()) === "2*-1", "verdien satt inn");
+    let seen;
+    await t
+      .until(async () => (seen = await field.inputValue()) === "2+-1", "verdien satt inn")
+      .catch(() => assert.equal(seen, "2+-1"));
     // Rammen vises bare under pekeren.
     const outline = () =>
       flate(1, 1).evaluate((el) => getComputedStyle(el).outlineColor !== "rgba(0, 0, 0, 0)");

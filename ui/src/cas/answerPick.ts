@@ -54,7 +54,17 @@ export function valueOf(line: ResultLine, index?: number): Picked | undefined {
 }
 
 /** `{-1}` står i klammer i svaret for fortegnets skyld; alene trengs de ikke. */
-const unbraced = (latex: string) => (/^\{[^{}]*\}$/.test(latex) ? latex.slice(1, -1) : latex);
+function unbraced(latex: string) {
+  if (!latex.startsWith("{") || !latex.endsWith("}")) return latex;
+  let depth = 0;
+  for (let i = 0; i < latex.length; i++) {
+    if (latex[i] === "{") depth++;
+    else if (latex[i] === "}") depth--;
+    // Klammen som åpner, lukkes før slutten: `{a}{b}` er to grupper.
+    if (depth === 0 && i < latex.length - 1) return latex;
+  }
+  return latex.slice(1, -1);
+}
 
 // --- Klikk ---------------------------------------------------------------------------------
 
