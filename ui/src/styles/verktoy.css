@@ -291,7 +291,7 @@
   min-height: var(--verktoyrad);
   flex-wrap: nowrap;
   padding: 4px 8px;
-  gap: 4px;
+  gap: 2px;
 }
 .felles .verktoyknapp .ik { width: 26px; height: 26px; }
 .felles .verktoyknapp { font-size: 15px; }
@@ -305,12 +305,12 @@
 .felles .verktoy-gruppe.er-valgt { border-color: transparent; box-shadow: inset 0 -3px var(--matte); }
 /* Skillestreker etter Flytt, etter den siste geometrigruppa og etter Graf. */
 .felles .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"]))) {
-  margin-right: 14px;
+  margin-right: 12px;
 }
 .felles .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"])))::after {
   content: "";
   position: absolute;
-  inset: 5px -11px 5px auto;
+  inset: 5px -7px 5px auto;
   width: 1px;
   background: var(--linje);
 }
@@ -321,6 +321,7 @@
 }
 /* Full form: ▾ står nede til høyre, ved navnet. */
 .felles:not(.kompakt) .verktoy-gruppe.har-varianter .verktoyknapp {
+  padding-left: 6px;
   padding-right: 22px;
   border-radius: calc(var(--radius-m) - 2px);
 }
@@ -352,7 +353,7 @@
   margin-right: 9px;
 }
 .felles.kompakt .verktoy-gruppe:is([data-family="move"], [data-family="graph"], [data-family="geometry"]:has(+ :not([data-family="geometry"])))::after {
-  right: -7px;
+  right: -6px;
 }
 .felles.kompakt .verktoy-gruppe:not(.har-varianter) .verktoyknapp {
   padding-bottom: 3px;

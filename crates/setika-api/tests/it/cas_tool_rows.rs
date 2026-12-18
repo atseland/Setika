@@ -1,4 +1,6 @@
-//! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet.
+//! Verktøy i grafikken i CAS-delappen: én handling gir én CAS-rad, og raden eier objektet. Et
+//! punkt på et objekt som verktøyet bygger videre på (punktet under tangenten), får sin egen rad
+//! over (D344, agentens forslag).
 
 use crate::common::{id, inputs, names};
 use setika_api::{CasMode, CasResult, CasRowDto, Session, ToolClick, ToolStatus};
@@ -579,4 +581,8 @@ fn the_graph_tangent_takes_one_click_on_a_function_row() {
     assert_eq!(inputs(&s), ["f(x):=x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"]);
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()), "{:?}", s.cas_rows());
     assert_eq!(names(&s), ["f", "A", "g"]);
+    // Ett angresteg tar bort begge radene og objektene.
+    assert!(s.undo());
+    assert_eq!(inputs(&s), ["f(x):=x^2"]);
+    assert_eq!(names(&s), ["f"]);
 }

@@ -171,6 +171,25 @@ describe("verktøyene i CAS-flaten", () => {
       }
     }
     assert.deepEqual(problems, []);
+    // Full form står fra 1024 px på bokmål (D344), også med «Grader».
+    const forms = [];
+    for (const [angleUnit, width] of [
+      ["radians", 1024],
+      ["degrees", 1024],
+    ]) {
+      await t.rpc("set_settings", { settings: { ...settings, angleUnit } });
+      await t.reload();
+      await t.language("nb");
+      await t.app("2D");
+      await t.page.setViewportSize({ width, height: 768 });
+      await t.page.waitForFunction(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      forms.push(
+        `${angleUnit} ${await t.page.locator(".verktoyhode.felles").getAttribute("data-form")}`,
+      );
+    }
+    assert.deepEqual(forms, ["radians 1", "degrees 1"]);
     // Skolelaptop med 125 % (ca. 1093 px): full form står, også med «Grader» (D344: fra ca.
     // 1024 px). Smalere samler linja geometrien i Konstruer, og halen står helt innenfor vinduet
     // ned til 800 px. Formen er den samme etter ny last, så den avhenger bare av innholdet (E96).
