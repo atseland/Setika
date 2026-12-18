@@ -62,3 +62,11 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   Skal −¾·x (brøkkoeffisient) inn likevel? Det endrer visningen av alle svar med brøkkoeffisient, ikke bare
   definisjoner. Flettingen venter ikke på svaret; blir svaret ja, legges det i et senere spor.
 - **PL:** rettingsrunde for `motor` startet i samme tråd og worktree.
+- **PL:** `deloppgave` del A meldte ferdig (7168119d): `LetterList.tsx`/`letters.ts` med README i
+  `docs/design/system/components/Bokstavliste/`, D347 i CAS, rettet tapte taster rett etter valget (MathLive-fokus).
+  unit 155, e2e 277/280 (0 feil), smoke 11/11, e2e:app 50/50. Utenfor eierskap: `rpc.rs`, `session/rows.rs`,
+  `ui/src/backend/api.ts`, `error.cas.subtasksUsedUp` fjernet (nødvendig når `d)` virker etter h). Godtatt.
+  Agentens avvik godtatt av PL: 44 px rader, lista høyrejustert mot knappen, «i bruk», bokstavtast velger straks,
+  fokus til feltet etter museklikk. Astra-review i `kjoring/review-deloppgave-a.md`. Alle tre funn rettes: F1 (CAS
+  teller Python- og regnearkbokstaver som i bruk, bryter C1), F2 (dobbelt merke ved raske valg), F3 (fokus tapt når
+  åpneren lukker lista). Rettingsrunde startet.
