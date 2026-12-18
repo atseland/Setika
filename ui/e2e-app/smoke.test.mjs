@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { assertWebviewVisible, casFocus, casValue, startApp, SHOTS } from "./app.mjs";
+import { assertWebviewVisible, casFocus, casSet, casValue, startApp, SHOTS } from "./app.mjs";
 import { contentIn, decodePng } from "./png.mjs";
 
 let app;
@@ -87,6 +87,45 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     const latex = await b.execute(() => document.activeElement.value);
     assert.match(latex, /^f\^\{\\prime\}\(x\)\+x\^\{?2\}?$/);
     await b.execute(() => document.activeElement.setText(""));
+  });
+
+  // K-mellomrom (D342): WKWebView regner bredden av en rot for bred når et svar står i
+  // `inline-block`-deler, så delen før neste `=` fikk luft etter seg («x␣␣= √a»).
+  it("delene i et brutt svar er like brede som formelen (ingen luft foran neste =)", async () => {
+    const gaps = [];
+    for (const [row, text] of [
+      [2, "Løs(x^2 = a; x)"],
+      [3, "Løs((x^2 - 2)(x - 1) = 0; x)"],
+    ]) {
+      await casSet(b, row, text);
+      await b.keys("Enter");
+      await until(`svaret i rad ${row}`, () =>
+        b.execute(
+          (n) =>
+            document.querySelectorAll(".cas-row")[n - 1].querySelectorAll(".math-part msqrt")
+              .length >= 2,
+          row,
+        ),
+      );
+      gaps.push(
+        ...(await b.execute(
+          (n) =>
+            [...document.querySelectorAll(".cas-row")[n - 1].querySelectorAll(".math-part")].map(
+              (part) =>
+                Math.round(
+                  part.getBoundingClientRect().right -
+                    part.querySelector("math").getBoundingClientRect().right,
+                ),
+            ),
+          row,
+        )),
+      );
+    }
+    assert.ok(gaps.length >= 6, `for få deler: ${gaps.join(", ")}`);
+    assert.ok(
+      gaps.every((g) => Math.abs(g) <= 1),
+      `luft etter delene (px): ${gaps.join(", ")}`,
+    );
   });
 
   // Pyodide ligger under pyodide/<nøkkel>/ (scripts/fetch-pyodide.mjs); appen må laste kjernen og
