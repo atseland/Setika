@@ -295,3 +295,19 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R5 (UI F2): «gjelder når» er klikkbar.
   - R6 (UI F3): lineær matematikk mangler flater og tastatur.
   - R7 (UI F4): verdien settes ikke inn i en åpen formel i tekstsvaret.
+- Stedfortrederen godkjente D342, bilde 70–76 og sporets forslag, med én retting og én sjekk:
+  - K-når: «gjelder nar» kommer av en kombinerende ring. Den skal gjøres om til U+00E5, og det skal finnes en test mot kombinerende tegn.
+  - K-øye: øyet på Løs-rader uten navn. Sporet sjekker om det er riktig etter D344 K1.
+  Begge er lagt til i rettingsrunden.
+- PL beholder R1 (hele svaret med ≈) og R2 (flater for løsningene i `cases`), selv om stedfortrederen godkjente sporets forslag om det motsatte. Begge følger teksten i D342: «det som vises settes inn, også avrundet ved ≈» og «hver løsning er en klikkflate». Stedfortrederen er informert og kan si nei.
+- Stedfortrederen er enig i at R1 og R2 følger D342 og skal rettes. Der beslutningen og sporets forslag kolliderer, gjelder beslutningen. Stedfortrederens godkjenning gjaldt forslagene, ikke unntak fra beslutningen.
+- Kontroll av data (`kjoring/kontroll-data.md`): JA (verre), F1. Desimalknappene tar utgangspunkt i den tomme visningsteksten, ikke i det lagrede formatet, så tomme områder og områder som starter med tekst får alltid én desimal. Dette er en regresjon fra grenen i vanlig bruk. R1–R6 og R-R² er rettet. R4 gjør ikke nye filer uleselige. Etter mandatet rettes bare F1, med en test, og så flettes grenen uten ny kontroll.
+- TIL STEDFORTREDEREN: D338/D339 etter rettingsrunden, skjermbilder i kjoring/skjermbilder/D338/ og D339/ (på grenen, worktree `~/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca`).
+- Stedfortrederen godkjente D338/D339 etter rettingsrunden (bilde 70–74 og 80–84 ved c6ecc30e) og alle tre valgene sporet tok:
+  - Knappene er 36 px. Avviket fra 44 px skal stå i README-en for Ikonknapp og for regnearket.
+  - «Auto» for desimaler.
+  - Y-aksen på histogrammet er alltid «Frekvenstetthet» (D330/M1). Det skal stå i `docs/besvarelse.md`.
+
+  Sporet tar med disse to endringene i docs i F1-rettingen. Det nye mindre funnet («1 234…» i en smal kolonne) er ført som E128.
+- Data er flettet inn på main (f66f898b), med F1-rettingen e6e8c860. Det var én konflikt, i `docs/regresjon.md` Q13, og PL beholdt sin egen tekst. Kontrakten er uendret. Fjernet fra gjenstar: D338, D339, T20, T24, T25 og T37. Docs for 36 px og for frekvenstetthet ligger i `docs/design/system/arbeidsomrader.md`, fordi det ikke finnes noen egen README for regnearket.
+- Stedfortrederen pushet de2619fc (e66ab6b5..de2619fc). Webappen er publisert. Worktreen til data er ryddet.

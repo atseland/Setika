@@ -131,7 +131,7 @@ registry! {
         "scene3" => Space,
         "sheet_address" => Sheet,
         "sheet_chart_figure" => Sheet,
-        "sheet_chart_headers" => Sheet,
+        "sheet_chart_gallery" => Sheet,
         "sheet_copy" => Sheet,
         "sheet_view" => Sheet,
         "stats_columns" => Flow,

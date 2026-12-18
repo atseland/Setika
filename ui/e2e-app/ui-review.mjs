@@ -14,6 +14,10 @@
 //   UI_REVIEW_SET=klikk          klikk på svar (D342): ramme under pekeren, Alt+↑ og →, verdien satt
 //                                inn, formel i et tekstsvar, et svar med «gjelder når»
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
+//   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
+//                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
+//   UI_REVIEW_SET=regneark       regnearket (D339): verktøylinja, galleriet åpent med grå typer, et
+//                                diagram med tittel og akse under redigering, desimalknappene brukt
 //   UI_REVIEW_SET=sannsynlighet  sannsynlighetspanelet (D340, D346): binomisk, hypergeometrisk,
 //                                tabell, deloppgavebaren, bokstavlista, «Angre», hypotesetest og
 //                                bildet i besvarelsen
@@ -374,8 +378,6 @@ async function answerSet(names, casTab) {
       title: "Kvadrattall",
       x: "x",
       y: "y",
-      xUnit: "",
-      yUnit: "",
       showValues: false,
       frequency: false,
       valueNote: "",
@@ -438,6 +440,63 @@ plt.show()
     await settle();
     await shot("d341-python");
     await toWork();
+  });
+}
+
+/** Regnearket (D339): bildene sporet sammenligner med utkastet a3-regneark.html. */
+async function sheetSet() {
+  const goTo = async (range) => {
+    await clickX('//input[@aria-label="Celle eller område"]');
+    await b.keys([MOD, "a"]);
+    await b.keys(range);
+    await b.keys("Enter");
+    await b.pause(300);
+  };
+  const button = (name) =>
+    `//*[@role="toolbar"]//button[@aria-label="${name}" or normalize-space()="${name}"]`;
+  await step("80-verktoylinje", async () => {
+    await engine("sheet_paste", {
+      cell: "A1",
+      text: "Transport\tAntall elever\nBuss\t12\nBil\t7\nSykkel\t5\nGange\t9",
+    });
+    await engine("sheet_paste", { cell: "A6", text: "Lengde\n1.6\n1234.5\n0.25" });
+    await (await tab("Regneark")).click();
+    await until("arket", () => b.execute(() => !!document.querySelector('[data-cell="A1"]')));
+    await goTo("A1:B5");
+    await settle();
+    await shot("80-verktoylinje");
+  });
+  await step("81-galleri", async () => {
+    await clickX(button("Diagram"));
+    await until("kortene", () =>
+      b.execute(() => document.querySelectorAll(".sheet-gallery-card").length === 6),
+    );
+    await b.pause(400);
+    await shot("81-galleri");
+  });
+  await step("82-diagram-redigering", async () => {
+    await clickX('//*[contains(@class,"sheet-gallery-card")][@data-kind="column"]');
+    await until("diagrammet", () => b.execute(() => !!document.querySelector(".sheet-chart")));
+    await clickX('//*[contains(@class,"sheet-chart")]//input[@aria-label="Tittel"]');
+    await b.keys("Transport til skolen");
+    await b.pause(400);
+    await shot("82-diagram-redigering");
+    await b.keys("Enter");
+    await b.pause(300);
+    await clickX('//*[contains(@class,"sheet-chart")]//button[@aria-label="Diagramvalg"]');
+    await b.pause(400);
+    await shot("83-diagrammeny");
+    await press("Escape");
+  });
+  await step("84-desimaler", async () => {
+    await goTo("A7:A9");
+    await clickX(button("Flere desimaler"));
+    await b.pause(300);
+    await clickX(button("Tusenskille"));
+    await b.pause(300);
+    await goTo("F8");
+    await settle();
+    await shot("84-desimaler");
   });
 }
 
@@ -536,6 +595,65 @@ async function clickSet(names, casTab) {
     );
     await b.pause(600);
     await shot("75-tekstsvar-formel-satt-inn");
+  });
+}
+
+async function regressionSet() {
+  await step("70-tre-steg", async () => {
+    await b.execute(() =>
+      [...document.querySelectorAll(".verktoyhode button")]
+        .find((el) => (el.getAttribute("aria-label") ?? el.textContent.trim()) === "Regresjon")
+        ?.click(),
+    );
+    await clickX('//input[@aria-label="x i rad 1"]');
+    for (const [x, y] of [
+      ["0", "12.1"],
+      ["1", "13.4"],
+      ["2", "15.2"],
+      ["3", "16.6"],
+      ["4", "18.9"],
+      ["5", "21"],
+      ["6", "23.4"],
+    ]) {
+      await b.keys(x);
+      await b.keys("Tab");
+      await b.keys(y);
+      await b.keys("Enter");
+      await b.pause(150);
+    }
+    await until("R²", () =>
+      b.execute(() =>
+        /\d/.test(document.querySelector(".regression-result .model-r2")?.textContent ?? ""),
+      ),
+    );
+    await settle();
+    await shot("70-tre-steg");
+  });
+  await step("71-modellvalg-apent", async () => {
+    await clickX('//button[contains(@class,"model-picker")]');
+    await until("lista", () => b.execute(() => !!document.querySelector(".regression-model-list")));
+    await press("ArrowDown");
+    await press("ArrowDown");
+    await b.pause(600);
+    await shot("71-modellvalg-apent");
+  });
+  await step("72-steg3-eksponentiell", async () => {
+    await press("Enter");
+    await until("eksponentiell", () =>
+      b.execute(
+        () => document.querySelector(".regression-result")?.dataset.model === "exponential",
+      ),
+    );
+    await settle();
+    await shot("72-steg3-eksponentiell");
+  });
+  await step("73-etter-velg", async () => {
+    await clickX('//button[normalize-space()="Velg denne modellen"]');
+    await b.pause(500);
+    await shot("73-etter-velg");
+    await clickX('//button[@aria-label="Tilbake til CAS"]');
+    await settle();
+    await shot("74-cas-rad");
   });
 }
 
@@ -1022,6 +1140,10 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "besvarelse") {
     await answerSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "regresjon") {
+    await regressionSet();
+  } else if (process.env.UI_REVIEW_SET === "regneark") {
+    await sheetSet();
   } else if (process.env.UI_REVIEW_SET === "sannsynlighet") {
     await probabilitySet(names);
   } else if (process.env.UI_REVIEW_SET === "python") {

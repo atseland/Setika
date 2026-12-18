@@ -337,25 +337,218 @@ dialog:has(.stats) .dialog-subtitle {
   font-size: 17px;
 }
 
-.sheet-tools,
-.sheet-options {
+/* Verktøylinja i Excel-stil (D339): én rad med grupper skilt av en strek. */
+/* Én rad som aldri brytes (D339): gruppene som ikke får plass, legges i «⋯» (`fitTools`). */
+.sheet-tools {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+}
+
+.sheet-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0;
+  padding-inline: 2px;
+  border-right: 1px solid var(--linje);
+}
+
+.sheet-group:first-child {
+  padding-left: 0;
+}
+
+.sheet-group:last-child {
+  border-right: 0;
+}
+
+/* Tettere enn ellers i appen, som verktøylinja i et regneark: 36 px bred, høyden følger `mal-min`,
+   så linja får plass på én rad i panelets standardbredde (680 px). */
+.sheet-tools .ikonknapp.sheet-tool {
+  width: auto;
+  min-width: 36px;
+  height: var(--mal-min, 36px);
+  padding-inline: 4px;
+}
+
+.sheet-tools .ikonknapp.sheet-chart-button {
+  grid-auto-flow: column;
+  gap: 0;
+}
+
+.sheet-tools .tekstknapp.sheet-file {
+  gap: 4px;
+  padding-inline: 8px;
+}
+
+.sheet-group.sheet-more {
+  border-right: 0;
+}
+
+.sheet-more-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  width: max-content;
+  max-width: 320px;
+  padding: 4px;
+}
+
+.sheet-more-menu .sheet-gallery {
+  left: auto;
+  right: 0;
+  width: min(460px, 90vw);
+}
+
+/* Tegnet står i data-glyph og tegnes med CSS, så knappens navn bare er aria-label
+   (axe: label-content-name-mismatch). */
+.sheet-glyph {
+  font: 600 15px/1 var(--font-tekst);
+}
+
+.sheet-glyph::before {
+  content: attr(data-glyph);
+}
+
+.sheet-glyph.mono {
+  font: 500 12px/1 var(--font-mono);
+  white-space: nowrap;
+}
+
+.sheet-fx {
+  font: italic 400 17px/1 var(--font-matte);
+}
+
+.sheet-popup-anker {
+  position: relative;
+  display: inline-flex;
+}
+
+.sheet-fill-button {
+  display: inline-flex;
+  gap: 0;
+}
+
+.sheet-fill-button .ik:first-child {
+  margin-bottom: 4px;
+}
+
+/* Fargen som er valgt, som en strek under malingsspannet. */
+.sheet-fill-swatch {
+  position: absolute;
+  left: 8px;
+  bottom: 5px;
+  width: 16px;
+  height: 4px;
+  border: 1px solid var(--linje);
+}
+
+.sheet-fill-menu,
+.sheet-gallery {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20;
+}
+
+.sheet-fill-colors {
+  display: grid;
+  grid-template-columns: repeat(6, 28px);
+  gap: 6px;
+  padding: 6px;
+}
+
+.sheet-fill-color {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--kontur);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+/* Galleriet: opptil fire kort per rad med forhåndsvisning av de markerte dataene. */
+/* Galleriet står under hele verktøylinja, ikke under knappen, så det aldri går ut av et smalt panel. */
+.sheet-popup-anker.sheet-gallery-anker {
+  position: static;
+}
+
+.sheet-gallery {
+  left: 12px;
+  width: min(460px, calc(100% - 24px));
+  padding: 8px;
+}
+
+.sheet-gallery .hint {
+  margin: 0 2px 8px;
+}
+
+.sheet-gallery-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 6px;
 }
 
-.sheet-options {
-  flex-basis: 100%;
+.sheet-gallery-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-m);
+  background: var(--flate);
+  color: var(--blekk);
+  font: 500 13px/1.2 var(--font-tekst);
+  text-align: center;
+  cursor: pointer;
 }
 
-.sheet-options .felt {
-  width: auto;
-  max-width: 180px;
+.sheet-gallery-card:hover {
+  border-color: var(--kontur);
 }
 
-.sheet-options .sheet-unit {
-  max-width: 96px;
+.sheet-gallery-card.er-aktiv {
+  border-color: var(--matte);
+  background: var(--matte-flate);
+  box-shadow: inset 0 0 0 1px var(--matte);
+}
+
+.sheet-gallery-card[aria-disabled="true"] {
+  cursor: default;
+}
+
+.sheet-gallery-card[aria-disabled="true"]:hover {
+  border-color: var(--linje);
+}
+
+.sheet-gallery-card[aria-disabled="true"] .sheet-gallery-preview,
+.sheet-gallery-card[aria-disabled="true"] .sheet-gallery-name {
+  opacity: 0.45;
+}
+
+.sheet-gallery-preview {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-s);
+  background: white;
+  color: var(--navy);
+}
+
+/* Forhåndsvisningen viser formen, ikke tekstene. */
+.sheet-gallery-preview text,
+.sheet-gallery-preview .sheet-value-bg {
+  display: none;
+}
+
+.sheet-gallery-why {
+  color: var(--blekk-dempet);
+  font: 400 11.5px/1.25 var(--font-tekst);
 }
 
 .sheet-divider {
@@ -383,29 +576,69 @@ dialog:has(.stats) .dialog-subtitle {
   touch-action: none;
 }
 
-.sheet-chart-send {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 4px 8px;
+.sheet-chart.er-valgt,
+.sheet-chart:focus-visible {
+  outline: 2px solid var(--matte);
+  outline-offset: 1px;
+}
+
+/* Tittel og aksenavn skrives rett på diagrammet: stiplet når diagrammet er markert eller tomt. */
+.sheet-chart-text {
+  position: absolute;
+  max-width: 80%;
+  padding: 1px 4px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: inherit;
   font: 400 14px/1.3 var(--font-tekst);
+  cursor: text;
+}
+
+.sheet-chart-title {
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.sheet-chart-x {
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+/* Diagrammet er hvitt i begge temaene, så den tomme teksten er dempet navy. */
+.sheet-chart-text:placeholder-shown {
+  opacity: 0.6;
+}
+
+.sheet-chart:not(.er-valgt) .sheet-chart-text:placeholder-shown {
+  visibility: hidden;
+}
+
+.sheet-chart.er-valgt .sheet-chart-text,
+.sheet-chart-text:hover {
+  border-color: var(--kontur);
+}
+
+.sheet-chart .sheet-chart-text[readonly] {
+  border-color: transparent;
   cursor: default;
 }
 
-/* Kortet er hvitt i begge temaene, som diagrammet. */
-.sheet-chart-send .tekstknapp,
-.sheet-chart-send .felt {
-  width: auto;
-  border: 1px solid currentColor;
+.sheet-chart-text:focus {
+  border-style: solid;
+  border-color: var(--matte);
+  outline: none;
   background: white;
-  color: inherit;
 }
 
-.sheet-chart > button {
+.sheet-chart-menu.ikonknapp {
   position: absolute;
-  right: 0;
-  top: 0;
+  right: 2px;
+  top: 2px;
+  width: 32px;
+  height: 32px;
   color: inherit;
 }
 
@@ -419,7 +652,6 @@ dialog:has(.stats) .dialog-subtitle {
    rader av rutenettet står synlige (verktøylinja, navneboksen og formellinjen). */
 @media (max-height: 680px) {
   .sheet-tools {
-    gap: 6px;
     padding: 6px 12px;
   }
 
@@ -429,26 +661,9 @@ dialog:has(.stats) .dialog-subtitle {
   }
 }
 
-/* Filknappene i verktøylinja. På en flate under 580 px (1280 × 800 og 1360 × 768 med 125 %) står de bak
-   menyknappen «Fil», og luften rundt verktøylinja og formellinja krymper, så rutenettet viser minst seks
-   hele rader også med et vannrett rullefelt. Knappene og feltene følger fortsatt `mal-min`. */
-.sheet-file {
-  display: contents;
-}
-
-.sheet-tools .sheet-file-menu {
-  display: none;
-}
-
+/* Lav flate (under 580 px): luften rundt verktøylinja og formellinja krymper, så rutenettet viser
+   minst seks hele rader også med et vannrett rullefelt. Knappene og feltene følger `mal-min`. */
 @media (max-height: 580px) {
-  .sheet-file {
-    display: none;
-  }
-
-  .sheet-tools .sheet-file-menu {
-    display: inline-flex;
-  }
-
   .sheet-tools,
   .sheet-bar {
     padding-block: 4px;

@@ -81,8 +81,8 @@ fn a_caption_is_not_repeated_by_the_axis_and_stays_right_of_it() {
     let mut h = setika_api::Host::new(None);
     h.session.sheet_paste("A1", "[0, 3>\t6\n[3, 8>\t10\n[8, 10>\t4").unwrap();
     let chart = json!({
-        "range": "A1:B3", "kind": "histogram", "title": "", "x": "", "y": "", "xUnit": "",
-        "yUnit": "", "showValues": false, "frequency": false, "valueNote": "",
+        "range": "A1:B3", "kind": "histogram", "title": "", "x": "", "y": "",
+        "showValues": false, "frequency": false, "valueNote": "",
     });
     assert!(rpc(&mut h, "sheet_chart", chart)["error"].is_null());
     let mut settings = serde_json::to_value(h.session.settings()).unwrap();

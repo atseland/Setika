@@ -80,9 +80,11 @@ fn models_are_listed_with_r_squared_or_a_reason() {
     assert_eq!(get(ModelKind::Linear).command, "RegLin(data)");
     assert_eq!(get(ModelKind::Polynomial).command, "RegPoly(data; 2)");
     assert!(get(ModelKind::Proportional).r_squared.unwrap() > 0.99);
-    // Harmonisk trenger variasjon som passer en sinus; uten den står grunnen.
+    // Harmonisk trenger variasjon som passer en sinus; uten den står grunnen. Med fire punkter og
+    // fire konstanter sier R² ingenting.
     let sine = get(ModelKind::Sine);
-    assert!(sine.r_squared.is_some() || sine.error.is_some());
+    assert!(sine.fitted || sine.error.is_some());
+    assert_eq!(sine.r_squared, None);
     // Den egne modellen er ikke skrevet ennå.
     let custom = get(ModelKind::Custom);
     assert_eq!((custom.r_squared, &custom.error), (None, &None));
@@ -107,13 +109,110 @@ fn models_are_listed_with_r_squared_or_a_reason() {
     assert!(inverse.error.as_ref().is_some_and(|e| e.code.contains("zeroX")), "{inverse:?}");
 }
 
+/// Modellvalget (D338): fast rekkefølge, ikke sortert etter R², og modeller som ikke kan brukes,
+/// har grunnen.
+#[test]
+fn the_choice_has_a_fixed_order_and_reasons() {
+    use ModelKind as K;
+    let mut s = Session::new();
+    // Et datasett der Potens og Logaritmisk passer bedre enn Lineær; rekkefølgen står likevel.
+    let id = s
+        .regression_data_set(None, &rows(&[("0", "1"), ("1", "3"), ("2", "4"), ("3", "4.6")]))
+        .unwrap()
+        .unwrap();
+    let models = s.regression_models(id, &options()).unwrap();
+    let kinds: Vec<_> = models.iter().map(|m| m.kind).collect();
+    let order = [
+        K::Linear,
+        K::Polynomial,
+        K::Exponential,
+        K::Power,
+        K::Proportional,
+        K::InverseProportional,
+        K::Logarithmic,
+        K::Logistic,
+        K::Sine,
+        K::Custom,
+    ];
+    assert_eq!(kinds, order);
+    // x = 0 i dataene: modellene med ln x eller x i nevneren er grå med grunnen.
+    for kind in [K::Power, K::InverseProportional, K::Logarithmic] {
+        let m = models.iter().find(|m| m.kind == kind).unwrap();
+        assert!(!m.fitted && m.error.is_some() && m.expression.is_none(), "{m:?}");
+    }
+}
+
+/// R² sier ingenting når modellen treffer alle punktene uansett, og vises da som «–» (`None`).
+#[test]
+fn r_squared_is_none_when_it_says_nothing() {
+    use ModelKind as K;
+    let mut s = Session::new();
+    let r2 = |s: &Session, id, kind, o: &ModelOptions| {
+        let models = s.regression_models(id, o).unwrap();
+        let m = models.into_iter().find(|m| m.kind == kind).unwrap();
+        assert!(m.fitted, "{m:?}");
+        m.r_squared
+    };
+    // Ett punkt: proporsjonal og omvendt proporsjonal gikk før gjennom det med R² = 1.
+    let one = s.regression_data_set(None, &rows(&[("2", "3")])).unwrap().unwrap();
+    assert_eq!(r2(&s, one, K::Proportional, &options()), None);
+    assert_eq!(r2(&s, one, K::InverseProportional, &options()), None);
+    // To punkter: en rett linje går alltid gjennom begge.
+    let two = s.regression_data_set(None, &rows(&[("1", "2"), ("2", "5")])).unwrap().unwrap();
+    assert_eq!(r2(&s, two, K::Linear, &options()), None);
+    assert!(r2(&s, two, K::Proportional, &options()).is_some());
+    // Tre punkter og grad 2; to like punkter teller som ett.
+    let three = s
+        .regression_data_set(None, &rows(&[("1", "2"), ("2", "5"), ("3", "4"), ("3", "4")]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(r2(&s, three, K::Polynomial, &options()), None);
+    assert!(r2(&s, three, K::Linear, &options()).is_some());
+    // Egen modell: konstantene telles.
+    let custom = ModelOptions { custom: "a x^2 + b x + c".into(), ..options() };
+    assert_eq!(r2(&s, three, K::Custom, &custom), None);
+    let custom = ModelOptions { custom: "a x + b".into(), ..options() };
+    assert!(r2(&s, three, K::Custom, &custom).is_some());
+    // Negativ R² sier ingenting og vises som «–» (stedfortrederen 2026-12-18, erstatter Q13).
+    let falling = s
+        .regression_data_set(None, &rows(&[("1", "10"), ("2", "9"), ("3", "8"), ("4", "7")]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(r2(&s, falling, K::Proportional, &options()), None);
+}
+
+/// «Velg denne modellen» gir funksjonen modellvalget viste, med samme uttrykk, også med formvalg.
+#[test]
+fn choosing_gives_the_function_that_was_shown() {
+    use ModelKind as K;
+    let mut s = Session::new();
+    let points = rows(&[("1", "13.4"), ("2", "15.2"), ("3", "16.6"), ("4", "18.9"), ("5", "21")]);
+    let id = s.regression_data_set(None, &points).unwrap().unwrap();
+    let cases = [
+        (K::Exponential, options(), "RegEksp(data)"),
+        (K::Exponential, ModelOptions { natural: true, ..options() }, "RegEkspE(data)"),
+        (K::Power, ModelOptions { direct: true, ..options() }, "RegPot(data; \"L2\")"),
+        (K::Polynomial, ModelOptions { degree: 3, ..options() }, "RegPoly(data; 3)"),
+        (K::Linear, options(), "RegLin(data)"),
+    ];
+    for (kind, o, command) in cases {
+        let shown = s.regression_models(id, &o).unwrap().into_iter().find(|m| m.kind == kind);
+        let shown = shown.unwrap().expression.expect("uttrykk");
+        let row = ok(s.regression_apply(id, kind, &o));
+        let name = row.input.split('(').next().unwrap().to_owned();
+        assert_eq!(row.input, format!("{name}(x) := {command}"));
+        assert_eq!(row.result[0].value.text, format!("{name}(x) = {}", shown.text));
+        assert_eq!(row.result[0].value.latex, format!("{name}(x) = {}", shown.latex));
+    }
+}
+
 #[test]
 fn english_command_names() {
     let mut s = Session::new();
     s.set_language(Language::En);
     let id = s.regression_data_set(None, &rows(&[("1", "2"), ("2", "4")])).unwrap().unwrap();
     let models = s.regression_models(id, &options()).unwrap();
-    assert_eq!(models[1].command, "FitLine(data)");
+    assert_eq!(models[0].command, "FitLine(data)");
 }
 
 #[test]
@@ -192,8 +291,12 @@ fn constant_values_fit_with_undefined_r_squared() {
     let proportional = get(ModelKind::Proportional);
     assert!(proportional.fitted && proportional.error.is_none(), "{proportional:?}");
     assert_eq!(proportional.r_squared, None);
-    // En vannrett linje treffer dem.
-    assert_eq!(get(ModelKind::Linear).r_squared, Some(1.0));
+    // En vannrett linje treffer dem, men uten variasjon i y sier R² ingenting (0/0): «–», og
+    // modellen kan fortsatt velges.
+    let linear = get(ModelKind::Linear);
+    assert!(linear.fitted && linear.error.is_none(), "{linear:?}");
+    assert_eq!(linear.r_squared, None);
+    assert!(models.iter().all(|m| m.r_squared.is_none()), "{models:?}");
     let overlay = s.regression_overlay(id, Some((ModelKind::Proportional, &options())), None, &VP);
     assert!(overlay.items.iter().any(|i| matches!(i, DrawItem::Polyline { .. })));
     let row = ok(s.regression_apply(id, ModelKind::Proportional, &options()));
@@ -300,7 +403,7 @@ fn the_data_reply_says_whether_the_task_has_other_figures() {
     // Datasettet selv teller ikke.
     let again = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "4"]]));
     assert_eq!(again["shared"], false, "{again}");
-    // Heller ikke modellen fra «Bruk modellen», som følger datasettet.
+    // Heller ikke modellen fra «Velg denne modellen», som følger datasettet.
     let id = first["id"].as_u64().unwrap();
     ok(h.session.regression_apply(id, ModelKind::Linear, &options()));
     let model = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "4.5"]]));
@@ -312,4 +415,41 @@ fn the_data_reply_says_whether_the_task_has_other_figures() {
     crate::common::put(&mut h.session, "Sirkel((0, 0), 1)");
     let shared = set(&mut h, first["id"].clone(), json!([["1", "2"], ["2", "5"]]));
     assert_eq!(shared["shared"], true, "{shared}");
+}
+
+/// Negativ R² (y = kx gjennom data langt fra origo) sier ingenting og vises som «–», men modellen
+/// kan fortsatt velges.
+#[test]
+fn negative_r_squared_is_none() {
+    let mut s = Session::new();
+    let points = rows(&[("1", "10"), ("2", "11"), ("3", "12")]);
+    let id = s.regression_data_set(None, &points).unwrap().unwrap();
+    let models = s.regression_models(id, &options()).unwrap();
+    let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
+    let proportional = get(ModelKind::Proportional);
+    assert!(proportional.fitted && proportional.error.is_none(), "{proportional:?}");
+    assert_eq!(proportional.r_squared, None);
+    assert!(get(ModelKind::Linear).r_squared.is_some_and(|r| (r - 1.).abs() < 1e-9));
+    assert!(models.iter().all(|m| m.r_squared.is_none_or(|r| r >= 0.)), "{models:?}");
+}
+
+/// En for høy grad er et valg eleven kan rette: polynomet kan velges, så gradvelgeren nås (D338).
+/// Med for få punkter til laveste grad er det dataene som ikke passer.
+#[test]
+fn a_degree_that_is_too_high_can_be_adjusted() {
+    let mut s = Session::new();
+    let four = rows(&[("1", "2"), ("2", "5"), ("3", "4"), ("4", "8")]);
+    let id = s.regression_data_set(None, &four).unwrap().unwrap();
+    let high = ModelOptions { degree: 7, ..options() };
+    let models = s.regression_models(id, &high).unwrap();
+    let get = |kind| models.iter().find(|m| m.kind == kind).unwrap();
+    let polynomial = get(ModelKind::Polynomial);
+    assert!(!polynomial.fitted && polynomial.error.is_some(), "{polynomial:?}");
+    assert!(polynomial.adjustable, "{polynomial:?}");
+    assert!(!get(ModelKind::Linear).adjustable);
+    let two = rows(&[("1", "2"), ("2", "5")]);
+    let id = s.regression_data_set(None, &two).unwrap().unwrap();
+    let models = s.regression_models(id, &high).unwrap();
+    let polynomial = models.iter().find(|m| m.kind == ModelKind::Polynomial).unwrap();
+    assert!(polynomial.error.is_some() && !polynomial.adjustable, "{polynomial:?}");
 }

@@ -7,10 +7,10 @@
 // (`sheetEditing`), tastene (`sheetKeyboard`), pekeren (`sheetPointer`) og rutenettet (`SheetGrid`)
 // har hver sin modul.
 import type { EngineError } from "../../backend/api";
-import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, flush, For, onSettled, Show } from "solid-js";
 import { documentEpoch } from "../../state/documentScope";
 import { flowApi } from "../../state/flow";
-import { errorText, t, type Key } from "../../i18n";
+import { errorText, language, t } from "../../i18n";
 import {
   cellName,
   edit,
@@ -33,7 +33,9 @@ import { change, fail, revision } from "../../state";
 import "../../styles/sheet.css";
 import ContextMenu, { type MenuItem } from "../common/ContextMenu";
 import SheetStatsDialog from "./SheetStatsDialog";
-import SheetTools from "./SheetTools";
+import SheetTools, { type ToolGroup } from "./SheetTools";
+import { createPopup } from "../../shared/popup";
+import ChartGallery from "./ChartGallery";
 import SheetGrid from "./SheetGrid";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { sheetClipboard } from "./sheetClipboard";
@@ -45,10 +47,16 @@ import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 
 const ICON = {
-  import: "M12 4v11M7 10l5 5 5-5M5 20h14",
-  export: "M12 15V4M7 9l5-5 5 5M5 20h14",
-  stats: "M4 20V10M10 20V4M16 20v-7M21 20H3",
+  // Et boksplott, så «Statistikk» ikke ligner søylene på «Diagram».
+  stats: "M3 12h3M18 12h3M6 7h12v10H6zM12 7v10",
 };
+
+/** Gruppene i verktøylinja, fra venstre. Linja brytes aldri: får ikke alle plass, legges gruppene
+ * fra høyre i «⋯» (D339, som verktøylinja i D344). */
+type Group = "file" | ToolGroup | "formulas" | "data";
+const GROUPS: readonly Group[] = ["file", "text", "number", "cell", "formulas", "data"];
+/** Plassen «⋯» tar: knappen og gruppens luft og skillelinje. */
+const MORE_WIDTH = 46;
 const Glyph = (props: { d: string }) => (
   <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
     <path d={props.d} />
@@ -72,7 +80,6 @@ export default function SheetPanel() {
   const [fileMenu, setFileMenu] = createSignal<{
     x: number;
     y: number;
-    label: Key;
     items: MenuItem[];
     opener: HTMLElement;
   }>();
@@ -160,9 +167,9 @@ export default function SheetPanel() {
     { label: t("sheet.export"), run: () => void fileCommand("export") },
     { label: t("sheet.exportExcel"), run: () => void fileCommand("xlsx") },
   ];
-  function openFileMenu(opener: HTMLElement, label: Key, items: MenuItem[]) {
+  function openFileMenu(opener: HTMLElement, items: MenuItem[]) {
     const box = opener.getBoundingClientRect();
-    setFileMenu({ x: box.left, y: box.bottom + 4, label, items, opener });
+    setFileMenu({ x: box.left, y: box.bottom + 4, items, opener });
   }
 
   function toggleBold() {
@@ -253,58 +260,140 @@ export default function SheetPanel() {
     { defer: true },
   );
 
+  let toolbar: HTMLDivElement | undefined;
+  const [fits, setFits] = createSignal(GROUPS.length);
+  const more = createPopup({ focus: "button" });
+  /** Hvor mange grupper som får plass: alle legges ut og måles, og de som ikke får plass, flyttes
+   * til «⋯». Skjer før skjermen tegnes (ResizeObserver), så linja blinker ikke. */
+  function fitTools() {
+    const bar = toolbar;
+    if (!bar) return;
+    const css = getComputedStyle(bar);
+    const room =
+      bar.clientWidth - Number.parseFloat(css.paddingLeft) - Number.parseFloat(css.paddingRight);
+    setFits(GROUPS.length);
+    flush();
+    const widths = [...bar.querySelectorAll<HTMLElement>(":scope > .sheet-group")].map(
+      (g) => g.offsetWidth,
+    );
+    const total = widths.reduce((sum, w) => sum + w, 0);
+    if (total <= room) return;
+    let used = MORE_WIDTH;
+    let count = 0;
+    while (count < widths.length && used + widths[count] <= room) used += widths[count++];
+    setFits(count);
+    flush();
+  }
+  onSettled(() => {
+    let width = -1;
+    const watch = new ResizeObserver(() => {
+      if (!toolbar || toolbar.clientWidth === width) return;
+      width = toolbar.clientWidth;
+      fitTools();
+    });
+    if (toolbar) watch.observe(toolbar);
+    return () => watch.disconnect();
+  });
+  createEffect(language, () => fitTools(), { defer: true });
+
+  const group = (g: Group) => {
+    switch (g) {
+      case "file":
+        return (
+          <div class="sheet-group">
+            <button
+              type="button"
+              class="tekstknapp sheet-file"
+              aria-haspopup="menu"
+              aria-expanded={ariaBool(fileMenu() !== undefined)}
+              onClick={(e) => openFileMenu(e.currentTarget, [importItem(), ...exportItems()])}
+            >
+              {t("sheet.file")}
+              <Chevron />
+            </button>
+          </div>
+        );
+      case "formulas":
+        return (
+          <div class="sheet-group">
+            <button
+              type="button"
+              class="ikonknapp sheet-tool"
+              aria-label={t("sheet.showFormulas")}
+              title={t("sheet.showFormulas")}
+              aria-pressed={ariaBool(formulas())}
+              onClick={() => setFormulas(!formulas())}
+            >
+              <i aria-hidden="true" class="sheet-glyph sheet-fx" data-glyph={t("sheet.fxGlyph")} />
+            </button>
+          </div>
+        );
+      case "data":
+        return (
+          <div class="sheet-group">
+            <ChartGallery charts={view.view().charts} />
+            <button
+              type="button"
+              class="ikonknapp sheet-tool"
+              aria-label={t("sheet.statistics")}
+              title={t("sheet.statistics")}
+              aria-pressed={ariaBool(statsRequest() !== undefined)}
+              onClick={() => void statistics()}
+            >
+              <Glyph d={ICON.stats} />
+            </button>
+          </div>
+        );
+      case "text":
+      case "number":
+      case "cell":
+        return <SheetTools active={view.cellAt(selection().active)} bold={toggleBold} group={g} />;
+    }
+  };
+
   return (
     <div class="panel-body sheet">
-      <div class="verktoyrad sheet-tools" role="toolbar" aria-label={t("sheet.toolbar")}>
-        <span class="sheet-file">
-          <button type="button" class="tekstknapp kant" onClick={() => void fileCommand("import")}>
-            <Glyph d={ICON.import} />
-            {t("sheet.import")}
-          </button>
-          <button
-            type="button"
-            class="tekstknapp kant"
-            aria-haspopup="menu"
-            aria-expanded={ariaBool(fileMenu()?.label === "sheet.exportData")}
-            onClick={(e) => openFileMenu(e.currentTarget, "sheet.exportData", exportItems())}
-          >
-            <Glyph d={ICON.export} />
-            {t("sheet.exportData")}
-            <Chevron />
-          </button>
-        </span>
-        {/* På lav flate (sheet.css) står import og eksport bak én menyknapp, så verktøylinja blir
-            én rad. */}
-        <button
-          type="button"
-          class="tekstknapp kant sheet-file-menu"
-          aria-haspopup="menu"
-          aria-expanded={ariaBool(fileMenu()?.label === "sheet.file")}
-          onClick={(e) =>
-            openFileMenu(e.currentTarget, "sheet.file", [importItem(), ...exportItems()])
-          }
-        >
-          {t("sheet.file")}
-          <Chevron />
-        </button>
-        <button
-          type="button"
-          class="tekstknapp kant"
-          aria-pressed={ariaBool(formulas())}
-          onClick={() => setFormulas(!formulas())}
-        >
-          {t("sheet.showFormulas")}
-        </button>
-        <SheetTools active={view.cellAt(selection().active)} bold={toggleBold} />
-        <button
-          type="button"
-          class="tekstknapp kant"
-          aria-pressed={ariaBool(statsRequest() !== undefined)}
-          onClick={() => void statistics()}
-        >
-          <Glyph d={ICON.stats} />
-          {t("sheet.analysisOpen")}
-        </button>
+      <div
+        ref={(el) => {
+          toolbar = el;
+        }}
+        class="verktoyrad sheet-tools"
+        role="toolbar"
+        aria-label={t("sheet.toolbar")}
+      >
+        <For each={GROUPS.slice(0, fits())}>{(g) => group(g)}</For>
+        <Show when={fits() < GROUPS.length}>
+          <div class="sheet-group sheet-more">
+            <span class="sheet-popup-anker">
+              <button
+                ref={more.setButton}
+                type="button"
+                class="ikonknapp sheet-tool"
+                aria-label={t("sheet.more")}
+                title={t("sheet.more")}
+                aria-haspopup="true"
+                aria-expanded={ariaBool(more.open())}
+                aria-controls={more.open() ? more.panelId : undefined}
+                onClick={more.toggle}
+              >
+                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" />
+                </svg>
+              </button>
+              <Show when={more.open()}>
+                <div
+                  ref={more.setPanel}
+                  id={more.panelId}
+                  class="meny sheet-more-menu"
+                  role="group"
+                  aria-label={t("sheet.more")}
+                >
+                  <For each={GROUPS.slice(fits())}>{(g) => group(g)}</For>
+                </div>
+              </Show>
+            </span>
+          </div>
+        </Show>
       </div>
       <div class="sheet-bar">
         <input
@@ -380,7 +469,7 @@ export default function SheetPanel() {
           <ContextMenu
             x={at().x}
             y={at().y}
-            label={t(at().label)}
+            label={t("sheet.file")}
             items={at().items}
             returnFocus={at().opener}
             onClose={() => setFileMenu(undefined)}

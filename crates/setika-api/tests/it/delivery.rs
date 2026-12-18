@@ -713,7 +713,7 @@ fn formatted_sheet_and_charts_survive_reopening() {
             rpc(
                 &mut h,
                 "sheet_chart",
-                json!({"kind":kind,"range":range,"x":"X","y":"Y","title":"T","xUnit":"","yUnit":"",
+                json!({"kind":kind,"range":range,"x":"X","y":"Y","title":"T",
                     "showValues":false,"frequency":false,"valueNote":""})
             )["error"]
                 .is_null()

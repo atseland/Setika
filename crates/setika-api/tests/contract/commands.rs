@@ -177,7 +177,7 @@ fn arguments(command: &str, ids: &[u64]) -> Value {
         }),
         "sheet_address" => json!({ "text": "A1:B2" }),
         "sheet_chart_figure" => json!({ "index": 0, "relative": false }),
-        "sheet_chart_headers" => json!({ "range": "A1:B2" }),
+        "sheet_chart_gallery" => json!({ "range": "A1:B2" }),
         "sheet_copy" => json!({ "range": "A1:B2", "inputs": true }),
         "sheet_view" => json!({ "row": 0, "rows": 20, "col": 0, "cols": 5 }),
         "stats_columns" | "stats_one" => json!({ "range": "A1:A3" }),

@@ -1,0 +1,6 @@
+VERDICT: BLOCKERS (F1). VERDICT: JA (verre), F1. Kodegjennomgangen viser at R1–R6 og R-R² er rettet i de meldte scenarioene. R4 gjør ikke histogramfiler laget av denne versjonen uleselige: motoren setter selv en godkjent aksetekst før lagring. Jeg har ikke verifisert brukerflytene, verktøylinjens bredde eller PDF i appen.
+
+Review comment:
+
+- [P2] F1: La desimalknappene formatere tomme celler og områder — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-18f93df6-49b15ba1c5b302ca/ui/src/components/sheet/SheetTools.tsx:73-75
+  [kode] Regresjon fra grenen, vanlig bruk, påvist i koden. Marker et tomt område og trykk «Flere desimaler» to ganger før du skriver inn tall. Begge trykkene setter én desimal fordi `stepDecimals` leser den fortsatt tomme visningsteksten i stedet for det lagrede formatet. Det samme skjer når markeringen starter med en tekstoverskrift. På main kunne eleven velge to desimaler direkte. Bruk det eksplisitte desimalformatet som utgangspunkt når det finnes, også for knappenes deaktivering.
