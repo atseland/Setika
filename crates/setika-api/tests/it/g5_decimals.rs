@@ -9,7 +9,7 @@ fn run(rows: &[&str]) -> String {
     let mut session = crate::common::ten_digits();
     let mut last = String::new();
     for (i, text) in rows.iter().enumerate() {
-        let started = std::time::Instant::now();
+        let started = cpu_time();
         let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
             panic!("{text}: kunne ikke leses")
         };
@@ -18,9 +18,20 @@ fn run(rows: &[&str]) -> String {
             Some(code) => format!("ERR {code}"),
             None => row["output"]["text"].as_str().unwrap_or("").to_owned(),
         };
-        assert!(started.elapsed().as_secs() < 3, "{text} tok for lang tid");
+        assert!((cpu_time() - started).as_secs() < 3, "{text} tok for lang tid");
     }
     last
+}
+
+/// CPU-tiden testtråden har brukt, samme klokke som motorens tidsbudsjett under nextest. Med
+/// veggklokka var testen ustabil: under last (hele suiten, pre-push mens agenter bygger) tok
+/// `Sum(f(t); t, 1, 40)` over 3 s uten å regne mer. Prosessens CPU-tid duger ikke, for
+/// `cargo test` kjører testene som tråder i samme prosess.
+fn cpu_time() -> std::time::Duration {
+    let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `t` er en gyldig, skrivbar timespec, og klokka finnes på macOS og Linux.
+    assert_eq!(unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &mut t) }, 0);
+    std::time::Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
 }
 
 #[test]
