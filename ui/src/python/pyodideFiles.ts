@@ -18,7 +18,7 @@ export const CORE_FILES = [
 
 /** Det fra `pyodide-lock.json` som trengs for å finne hjulene. */
 export interface PyodideLock {
-  packages: Record<string, { file_name: string; depends: string[] }>;
+  packages: Partial<Record<string, { file_name: string; depends: string[] }>>;
 }
 
 /**
