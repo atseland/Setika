@@ -121,6 +121,27 @@ describe("Tekstsvar", () => {
     );
   });
 
+  it("en oppgave som ikke er valgt, kan redigeres uten å bytte fane", async () => {
+    await t.casTypeAll("a)", "1 + 1");
+    await t.page.getByRole("button", { name: "Ny oppgave", exact: true }).click();
+    await t.idle();
+    await t.casTypeAll("a)", "2 + 2");
+    await open();
+    const first = sheet().locator(".answer-task").first();
+    await first.getByRole("textbox", { name: "Svar på a)", exact: true }).click();
+    await t.page.keyboard.type("Første oppgave.");
+    await t.page.keyboard.press("Escape");
+    await t.until(
+      async () => (await t.rpc("delivery_view")).tasks[0].sections[0]?.answer === "Første oppgave.",
+      "lagret i oppgave 1",
+    );
+    assert.equal((await t.rpc("delivery_view")).tasks[1].sections[0]?.answer, "");
+    const selected = t.page
+      .getByRole("tablist", { name: "Oppgave", exact: true })
+      .getByRole("tab", { name: "Oppgave 2", exact: true });
+    assert.equal(await selected.getAttribute("aria-selected"), "true", "fanen er ikke byttet");
+  });
+
   it("en tom besvarelse sier at det ikke er deloppgaver ennå", async () => {
     await open();
     await sheet().getByText("Ingen deloppgaver ennå.", { exact: true }).waitFor();

@@ -429,6 +429,29 @@ describe("PDF-sidene", () => {
     assert.equal((await t.rpc("delivery_view")).casLogAttached, true);
   });
 
+  // D341: en deloppgave som ikke får plass nederst på siden, flyttes hel til neste side.
+  it("deler oppgaven mellom deloppgaver, aldri inne i en deloppgave som får plass på en side", async () => {
+    // Hver for seg får a) og b) plass på en side, men ikke sammen.
+    const rows = ["a)"];
+    for (let i = 1; i <= 10; i++) rows.push(`${i} + ${i}`);
+    rows.push("b)");
+    for (let i = 1; i <= 12; i++) rows.push(`${100 + i} + 1`);
+    for (const [i, text] of rows.entries())
+      await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
+    const layout = await pdfPages((pages) =>
+      pages.evaluateAll((all) =>
+        all.map((page) => ({
+          letters: [...page.querySelectorAll(".d-letter")].map((h) => h.textContent),
+          rows: page.querySelectorAll(".d-row").length,
+        })),
+      ),
+    );
+    assert.deepEqual(layout, [
+      { letters: ["a)"], rows: 10 },
+      { letters: ["b)"], rows: 12 },
+    ]);
+  });
+
   it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
     const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
     // Svært bred: brytes ved siden av figuren (punktet A).
