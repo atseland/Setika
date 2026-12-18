@@ -36,7 +36,6 @@ starter og peker hit.
 | D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger; verktøylinja (rekkefølge, Graf-gruppa, Regresjon ved grafknappen, kompakt form) | [d344-verktoylinje-full.png](design/utkast/d344-verktoylinje-full.png), [d344-verktoylinje-kompakt.png](design/utkast/d344-verktoylinje-kompakt.png) |
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
 | D346 | Deloppgaver i Sannsynlighet, Hypotesetest uten «Utfør testen», med graf og innsetting | [d346-sannsynlighet.html](design/utkast/d346-sannsynlighet.html), [d346-sannsynlighet.png](design/utkast/d346-sannsynlighet.png) |
-| D347 | «Start deloppgave ▾» med bokstavliste i CAS; besvarelsen viser bare deloppgaver med merke | Ingen (mocken viser flater som andre utkast endrer) |
 | T37 | Feil fra testingen (inngår i D338) | Ingen |
 
 Rekkefølge (C4): T35 før Tangent i Graf (D344; T35 er bygget, 8536b7b4); T37 inngår i D338. Alt i køen er avklart.
@@ -88,6 +87,8 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E119 | Hull i grafen (D345) mangler i to kanttilfeller: (1) ved et felles åpent endepunkt i en delt funksjon der begge bitene gir en ikke-endelig verdi i punktet (`x/x, x < 0; x/x, x > 0`); (2) når kravet er et `Positive`-krav, ikke `NonZero` (`e^(ln(x^2))` har grensen 0 i 0). | Astra-review av sporet `motor` (kjøringen 2026-12-18), F2 og F3, kanttilfeller | [kode] reviewen ved kodelesing (`graph/curves.rs`, `setika-cas/src/constraint.rs`). |
 | E120 | En geometrikommando som funksjonsdefinisjon virker ikke: `l(x) := Linje(A, B)`, `Parallell` og `Vinkelrett` gir `cas.notPoint`. `t(x) := Tangent(…)` og `g(x) := y = 2x+1` virker (T35). Geo-kommandoer regnes bare i figurveien på en kladd av `State`; CAS-raden og funksjonsobjektet trenger en ny oppslagsvei og avhengighetssporing så funksjonen følger A og B. | Sporet `motor` (kjøringen 2026-12-18), utelatt fra T35 | [kode] sporets rapport og `kjoring/spor/motor.md` (forkastede veier). Fantes på `main`. |
 | E121 | `Parallell(m, (0,0))` og `Vinkelrett` viser svaret med desimaler (`y = -0.5x`) der eksakt form finnes. | Sporet `motor` (kjøringen 2026-12-18), sett, ikke rettet | [kode] sporets rapport. Fantes på `main`. |
+| E122 | I Besvarelse angrer ikke Ctrl+Z og Ctrl+Y ●/○ (om et element tas med), fordi snarveiene for arbeidet er av mens flaten er åpen. | Sporet `besvarelse` (kjøringen 2026-12-18), sett, ikke rettet | [kode] sporets rapport. |
+| E123 | Går eleven ut av en formel i et tekstsvar før MathLive er lastet, legges tegn som `\`, `{` og `}` uendret inn i LaTeX-en og kan gi en formel som ikke kan vises. | Sporet `besvarelse` (kjøringen 2026-12-18), ikke sjekket | [kode] sporets rapport. Kanttilfelle ved første lasting. |
 
 ## Senere (S)
 

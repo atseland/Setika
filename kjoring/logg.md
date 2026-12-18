@@ -145,3 +145,7 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   lastes). Rettes etter mandatet uten ny kontroll.
 - **TIL STEDFORTREDEREN: D341 (G1, G2), skjermbilder i kjoring/skjermbilder/D341/** `d341-a-etter.png`,
   `d341-b-etter.png`, `d341-regneark-etter.png` (på grenen `t3/answer-preview-editor`, i `main` etter flettingen).
+- **PL:** `besvarelse` rettet regresjonen fra U3 (ba10ac1a). Flettet i `main` som eb014cb3 uten konflikter; contract
+  uendret; G3 lokalt bestått på 200 s. D347 er ferdig (CAS-delen godkjent, besvarelsesdelen flettet) og fjernet fra
+  «Neste byggerunde». Nye mindre funn: E122 (Ctrl+Z for ●/○ i Besvarelse), E123 (rå LaTeX-tegn ved avbrudd under
+  lasting). D341/T18 fjernes når stedfortrederen har godkjent skjermbildene etter G1/G2.
