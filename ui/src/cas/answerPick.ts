@@ -7,8 +7,8 @@
 //   hele svaret først og →/← mellom flatene; Enter setter inn, Esc avbryter. Fokus blir i feltet,
 //   og det markerte leses opp.
 //
-// Svarene finnes i DOM-en: `[data-answer]` rundt svaret på en rad, `.result-line[data-pickable]`
-// for hver linje, `[data-part]` for flatene (Formula), og `[data-answer-scope]` rundt radene et
+// Svarene finnes i DOM-en: `[data-answer]` rundt svaret på en rad, `.result-answer[data-pickable]`
+// for svaret på hver linje (betingelsen under står utenfor), `[data-part]` for flatene (Formula), og `[data-answer-scope]` rundt radene et
 // felt kan hente fra (CAS-loggen, en deloppgave i besvarelsen).
 import type { AnswerPart, ResultLine } from "../backend/api";
 import { announce, speak } from "../shared/a11y";
@@ -21,7 +21,14 @@ export interface Picked {
 }
 type Target = (value: Picked) => void;
 
-let textAnswerTarget: () => Target | undefined = () => undefined;
+/** Tekstsvaret som er i bruk: hvor verdien settes inn, og `hold`, som lar en åpen formel stå
+    åpen mens fokus er borte for klikket. */
+export interface TextAnswerTarget {
+  insert: Target;
+  hold: () => void;
+}
+
+let textAnswerTarget: () => TextAnswerTarget | undefined = () => undefined;
 /** CAS-loggene (`[data-answers-cas]`) og hvordan hver setter inn. */
 const casLists = new Map<Element, Target>();
 const casTarget = (at: Element) => {
@@ -30,7 +37,7 @@ const casTarget = (at: Element) => {
 };
 
 /** Tekstsvaret som er i bruk, om noe (registreres av `TextAnswer`). */
-export function registerTextAnswerTarget(get: () => Target | undefined) {
+export function registerTextAnswerTarget(get: () => TextAnswerTarget | undefined) {
   textAnswerTarget = get;
 }
 
@@ -72,7 +79,14 @@ let pressedTarget: Target | undefined;
 
 /** Ved trykket på et svar: hvor et klikk skal sette inn, før fokus forlater feltet. */
 export function pressAnswer(at: Element) {
-  pressedTarget = textAnswerTarget() ?? casTarget(at);
+  const text = textAnswerTarget();
+  text?.hold();
+  pressedTarget = text?.insert ?? casTarget(at);
+}
+
+/** Trykket gikk til et verktøy (radvalg): klikket som følger, setter ikke inn noe. */
+export function forgetAnswerPress() {
+  pressedTarget = undefined;
 }
 
 /**
@@ -122,7 +136,7 @@ const MARK = "svar-markert";
 
 function stopsIn(group: Element): Stop[] {
   const stops: Stop[] = [];
-  for (const element of group.querySelectorAll(".result-line[data-pickable]")) {
+  for (const element of group.querySelectorAll(".result-answer[data-pickable]")) {
     const line = linesOf.get(element)?.();
     if (!line) continue;
     if (line.insert !== undefined) stops.push({ elements: [element], line });
@@ -192,7 +206,7 @@ export const isPicking = () => picking !== undefined;
 
 /** Målet for feltet `field` som har fokus: tekstsvaret, eller CAS-feltet selv. */
 function targetFor(field: Element): Target | undefined {
-  if (field.closest(".ta-box")) return textAnswerTarget();
+  if (field.closest(".ta-box")) return textAnswerTarget()?.insert;
   return casTarget(field);
 }
 

@@ -16,7 +16,7 @@ describe("Klikk på svar", () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  const answer = (row) => t.casLine(row).locator(".svar .result-line").first();
+  const answer = (row) => t.casLine(row).locator(".svar .result-answer").first();
   const flate = (row, n) => answer(row).locator("[data-part]").nth(n);
   const bottom = async () => t.field();
   const announced = (pattern) =>
@@ -135,5 +135,91 @@ describe("Klikk på svar", () => {
       async () => /og \\\(-\\sqrt\{2\}\\\)/.test((await stored()) ?? ""),
       "løsning 1 satt inn som formel",
     );
+  });
+
+  it("betingelsen under svaret setter ikke inn noe", async () => {
+    await t.casType("Løs(x^2 = a; x)");
+    const field = await bottom();
+    await field.fill("");
+    await t.casLine(1).locator(".result-condition").click();
+    await t.idle();
+    assert.equal(await field.inputValue(), "", "betingelsen satte inn");
+    // Løsningen ved siden av er en flate.
+    await flate(1, 0).click();
+    await t.until(async () => (await field.inputValue()) !== "", "løsningen satt inn");
+    assert.doesNotMatch(await field.inputValue(), /gjelder|≥|>=/);
+  });
+
+  it("med Lineær matematikk finner klikket og tastaturet svarene", async () => {
+    const view = t.page.getByRole("button", { name: "Visning", exact: true });
+    const linear = async () => {
+      await t.press(view);
+      await t.press(t.page.getByRole("switch", { name: "Lineær matematikk" }));
+      await t.page.keyboard.press("Escape");
+    };
+    await linear();
+    try {
+      await t.casType("Løs(x^2 + x = 0)");
+      await t.casType("1 + 1");
+      assert.equal(await answer(1).locator(".math").count(), 0, "svaret er tekst");
+      const field = await bottom();
+      await field.fill("2+");
+      await flate(1, 1).click();
+      await t.until(async () => (await field.inputValue()) === "2+0", "verdien satt inn");
+      await field.press("Alt+ArrowUp");
+      await t.page.keyboard.press("ArrowUp");
+      await t.page.keyboard.press("ArrowRight");
+      await announced(/løsning 1 av 2/);
+      await t.page.keyboard.press("Enter");
+      await t.until(async () => (await field.inputValue()) === "2+0-1", "løsning 1 satt inn");
+    } finally {
+      await linear();
+    }
+  });
+
+  it("en åpen formel i tekstsvaret får verdien ved klikk, som med tastaturet", async () => {
+    await t.casTypeAll("a)", "Løs(x^2 = 2)");
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const sheet = t.page.locator(".answer-sheet");
+    await sheet.waitFor();
+    await t.idle();
+    const text = sheet.getByRole("textbox", { name: "Svar på a)", exact: true });
+    await text.click();
+    await t.page.keyboard.type("Svar: ");
+    await sheet.getByRole("button", { name: /^Sett inn matte/ }).click();
+    await sheet.locator("math-field").waitFor();
+    await t.page.keyboard.type("x=");
+    await sheet.locator(".d-result [data-part]").nth(1).click();
+    // Formelen er fortsatt åpen og har fått verdien.
+    await t.page.keyboard.press("Escape");
+    const stored = async () =>
+      (await t.rpc("delivery_view")).tasks[0].sections.find((s) => s.letter === "a")?.answer;
+    // MathLive skriver `\sqrt2`; poenget er at det er én formel.
+    const one = /^Svar: \\\(x=\\sqrt\{?2\}?\\\)$/;
+    let seen;
+    await t
+      .until(async () => one.test((seen = await stored()) ?? ""), "én formel")
+      .catch(() => assert.match(seen ?? "", one));
+  });
+
+  // Sist: bytter til grafikkfeltet.
+  it("et verktøy som velger rader, bruker hele klikket", async () => {
+    await t.app("2D");
+    await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
+    const field = await bottom();
+    await field.fill("4+");
+    await t.click(1, -3);
+    await t.page
+      .getByRole("toolbar", { name: "Matematikk og konstruksjon" })
+      .getByRole("button", { name: "Flere varianter for Graf", exact: true })
+      .click();
+    await t.page
+      .getByRole("menu", { name: "Graf", exact: true })
+      .getByRole("menuitem", { name: "Skjæring", exact: true })
+      .click();
+    // Klikket på en flate i svaret velger raden og setter ikke inn verdien.
+    await flate(2, 0).click();
+    await t.until(async () => (await t.casRows())[2]?.input === "Skjæring(f, g)", "skjæring");
+    assert.equal(await (await bottom()).inputValue(), "4+");
   });
 });

@@ -1,4 +1,5 @@
 import { chooseRow } from "./CasTools";
+import { forgetAnswerPress } from "../../cas/answerPick";
 import { tool } from "../../state/layout";
 import { pickFromRow, graphTarget, setGraphTarget } from "../../toolbox/workTools";
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
@@ -10,7 +11,7 @@ import { type CasRow as CasRowDto, type FormCycle, type RowForm } from "../../ba
 import { errorText, type Key, t } from "../../i18n";
 import { rowLines } from "../../cas/lists";
 import { createSlidersKey, makeSlidersLabel, SLIDERS_SHORTCUT } from "../../toolbox/sliders";
-import { linearCas, linearAnswer } from "../../cas/linearCas";
+import { linearCas } from "../../cas/linearCas";
 import Clip from "../common/Clip";
 import Formula from "../common/Formula";
 import DecimalSuggestion from "../math/DecimalSuggestion";
@@ -115,17 +116,21 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       if (id !== undefined && tool() !== "move" && (event.target as Element).closest(".svar")) {
         event.preventDefault();
         event.stopPropagation();
+        // Verktøyet bruker hele klikket: svaret settes ikke inn i tillegg (D342).
+        forgetAnswerPress();
         pickFromRow(id);
         return;
       }
       if (chooseRow(row)) {
         event.preventDefault();
         event.stopPropagation();
+        forgetAnswerPress();
         return;
       }
       // Klikk på et svar setter inn verdien (D342) og lar feltet eleven skrev i, være valgt.
       const target = event.target as Element;
-      if (target.closest(".svar") && !target.closest("[data-pickable]")) setActive(row);
+      if (target.closest(".svar") && !target.closest(".result-line:has([data-pickable])"))
+        setActive(row);
     }
     if (event.ctrlKey || event.metaKey) {
       if (object()) event.preventDefault();
@@ -345,9 +350,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                       when={linearCas()}
                       fallback={<ResultLines lines={rowLines(slot())} wrap bare pick />}
                     >
-                      <span class="kode" style={{ "white-space": "pre-wrap" }}>
-                        {linearAnswer(slot(), true)}
-                      </span>
+                      <div class="kode" style={{ "white-space": "pre-wrap" }}>
+                        <ResultLines lines={rowLines(slot())} bare pick linear />
+                      </div>
                     </Show>
                   </output>
                 </Clip>

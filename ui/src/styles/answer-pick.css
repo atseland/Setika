@@ -1,19 +1,27 @@
-/* Klikk på svar (D342): en linje som kan settes inn, og flatene i den. Rammen rundt en flate
+/* Klikk på svar (D342): svaret på en linje (uten betingelsen under), og flatene i det. Rammen rundt en flate
    vises bare under pekeren; tastaturet markerer linjen eller flaten med `svar-markert`. */
-.result-line[data-pickable] {
+.result-answer {
+  display: block;
+}
+
+.result-linear .result-answer {
+  display: inline;
+}
+
+.result-answer[data-pickable] {
   cursor: pointer;
 }
 
 @media (hover: hover) {
-  .result-line[data-pickable] .svar-flate:hover {
+  .result-answer[data-pickable] .svar-flate:hover {
     border-radius: 3px;
     outline: 1px solid var(--fokus);
     outline-offset: 1px;
   }
 }
 
-.result-line.svar-markert,
-.result-line .svar-flate.svar-markert {
+.result-answer.svar-markert,
+.result-answer .svar-flate.svar-markert {
   border-radius: 3px;
   outline: 2px solid var(--fokus);
   outline-offset: 1px;

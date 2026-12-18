@@ -47,11 +47,11 @@ const ZWSP = "\u200B";
 type Mode = "done" | "text" | "math";
 
 /** Feltet som er i bruk, for klikk på svar (D342). */
-let current: { insert: (latex: string) => void } | undefined;
+let current: { insert: (latex: string) => void; hold: () => void } | undefined;
 // Målet fanges ved trykket på svaret, før tekstsvaret mister fokus.
 registerTextAnswerTarget(() => {
   const api = current;
-  return api && ((value) => api.insert(value.latex));
+  return api && { insert: (value) => api.insert(value.latex), hold: api.hold };
 });
 
 export default function TextAnswer(props: {
@@ -422,7 +422,32 @@ export default function TextAnswer(props: {
     }
   }
 
+  // Fokus forlater boksen.
+  function leave() {
+    if (editing || pending) closeFormula("stay");
+    setMode("done");
+    if (current === api) current = undefined;
+  }
+  // Trykket på et svar holder formelen åpen til klikket er brukt (D342): klikket setter inn der
+  // markøren sto, slik tastaturet gjør. Et drag eller et klikk uten verdi forlater boksen etterpå.
+  let held = false;
+  function hold() {
+    held = true;
+    const release = () => {
+      window.removeEventListener("pointerup", release, true);
+      window.removeEventListener("pointercancel", release, true);
+      // Klikket kommer etter `pointerup` i samme tur; det er brukt når dette kjører.
+      setTimeout(() => {
+        held = false;
+        if (!box.contains(document.activeElement)) leave();
+      }, 0);
+    };
+    window.addEventListener("pointerup", release, true);
+    window.addEventListener("pointercancel", release, true);
+  }
+
   const api = {
+    hold,
     insert: (latex: string) => {
       if (editing) {
         editing.field.insert(latex, { format: "latex", selectionMode: "after" });
@@ -477,9 +502,8 @@ export default function TextAnswer(props: {
           // Fokus går til feltet inne i formelen (skyggetreet) når den åpnes.
           if (editing && (to === editing.field || editing.field.contains(to as Node | null)))
             return;
-          if (editing || pending) closeFormula("stay");
-          setMode("done");
-          if (current === api) current = undefined;
+          if (held) return;
+          leave();
         }}
       >
         <div

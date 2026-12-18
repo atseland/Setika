@@ -161,10 +161,10 @@
 }
 
 /* Klikk på svar (D342): i besvarelsen kan svarene settes inn bare mens et tekstsvar er i bruk. */
-.answer-section:not(:has(.ta-box:focus-within)) .result-line[data-pickable] {
+.answer-section:not(:has(.ta-box:focus-within)) .result-answer[data-pickable] {
   cursor: auto;
 }
 
-.answer-section:not(:has(.ta-box:focus-within)) .result-line[data-pickable] .svar-flate {
+.answer-section:not(:has(.ta-box:focus-within)) .result-answer[data-pickable] .svar-flate {
   outline-color: transparent;
 }
