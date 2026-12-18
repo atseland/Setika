@@ -185,3 +185,9 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Stedfortrederen godkjente D343 mot beslutningen og a8-utkastene (bilde 01–06). Godkjenningen gjelder baren, fanene, ▾ og bokstavlista; ▶/■ og hjelpeteksten; begge avvikene (Slett i ⋯ og den lyse meldingen); og PL-valgene om ⌘. og om at tomme programmer ikke lagres. Raden fjernes fra gjenstar når grenen er flettet.
 - Rettingsrunden for D343 er ferdig (dcd5a98d, 2936f812). R1 og R2 er rettet, med tester som feilet før rettingen. Kontrollen fra Astra (`kjoring/kontroll-deloppgave-b.md`) sier CLEAN: grenen er ikke verre enn `main` i vanlig bruk. Den fant ett kanttilfelle som er regresjon fra grenen: Angre kan gi en T28-blanding som ikke fantes, men overskriver ikke kode. Det er ført som E125 og ikke rettet, fordi kontrollen sa nei til regresjon i vanlig bruk.
 - D343 er flettet i `main`. Kontrakten er uendret. D343-raden og T28 er fjernet fra gjenstar.
+
+## 2026-12-18, push fdd9da6b og sporet data
+- Stedfortrederen pushet fdd9da6b (83dd67dc..fdd9da6b) og ga hashen eksplisitt. Webappen er rullet ut. Worktreen til `deloppgave` B er ryddet med `rydd-worktrees.sh --nå`, og det frigjorde 896 MB.
+- Disken hadde 39 GB ledig. PL slettet `target/debug/incremental` på `main` (3,1 GB), som bare er cache. Etterpå var det 42 GB ledig.
+- Sporet `data` er startet fra fdd9da6b. Det gjør D338 med T37 først og melder D338 for seg, deretter D339.
+- Disse sporene kjører nå: `flate`, `sannsynlighet` og `data`. `klikk` venter på at `flate` blir flettet.
