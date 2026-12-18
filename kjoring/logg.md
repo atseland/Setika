@@ -295,3 +295,8 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R5 (UI F2): «gjelder når» er klikkbar.
   - R6 (UI F3): lineær matematikk mangler flater og tastatur.
   - R7 (UI F4): verdien settes ikke inn i en åpen formel i tekstsvaret.
+- Stedfortrederen godkjente D342, bilde 70–76 og sporets forslag, med én retting og én sjekk:
+  - K-når: «gjelder nar» kommer av en kombinerende ring. Den skal gjøres om til U+00E5, og det skal finnes en test mot kombinerende tegn.
+  - K-øye: øyet på Løs-rader uten navn. Sporet sjekker om det er riktig etter D344 K1.
+  Begge er lagt til i rettingsrunden.
+- PL beholder R1 (hele svaret med ≈) og R2 (flater for løsningene i `cases`), selv om stedfortrederen godkjente sporets forslag om det motsatte. Begge følger teksten i D342: «det som vises settes inn, også avrundet ved ≈» og «hver løsning er en klikkflate». Stedfortrederen er informert og kan si nei.
