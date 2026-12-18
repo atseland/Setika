@@ -457,7 +457,7 @@ async function sheetSet() {
       cell: "A1",
       text: "Transport\tAntall elever\nBuss\t12\nBil\t7\nSykkel\t5\nGange\t9",
     });
-    await engine("sheet_paste", { cell: "D1", text: "Lengde\n1.6\n1234.5\n0.25" });
+    await engine("sheet_paste", { cell: "A6", text: "Lengde\n1.6\n1234.5\n0.25" });
     await (await tab("Regneark")).click();
     await until("arket", () => b.execute(() => !!document.querySelector('[data-cell="A1"]')));
     await goTo("A1:B5");
@@ -487,7 +487,7 @@ async function sheetSet() {
     await press("Escape");
   });
   await step("84-desimaler", async () => {
-    await goTo("D2:D4");
+    await goTo("A7:A9");
     await clickX(button("Flere desimaler"));
     await b.pause(300);
     await clickX(button("Tusenskille"));
