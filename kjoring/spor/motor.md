@@ -37,8 +37,27 @@ Gren: `t3/setika-motor-answer-logic`. Punkter i rekkefølge: T38, T35, T36, T34,
 
 T35-hash: a4055360
 
+## Rettingsrunden (R1–R5)
+- R1, R5 `31d51b04`: kjeglesnitt med desimaler får ≈ når avrundingen endrer et tall; uten eksakt
+  form står desimalformen med ≈ (`figure_answer.rs::conic_answer`, `same_numbers`). Test i
+  `cas_function_rows::a_conic_row_answers_in_standard_form_until_general_is_chosen`.
+- R3 `2bba5c8e`: årsaken var testens egen veggklokkegrense (3 s per rad). `Sum(f(t); t, 1, 40)`
+  bruker ~1 s CPU og gikk over 3 s på veggklokka under last (gjenskapt 4 av 5 med 45 `yes`-prosesser;
+  0 av 20 under suitelast). Testen måler nå CPU-tiden på tråden (`libc` som dev-avhengighet), samme
+  klokke som motorbudsjettet under nextest. Grønn 5 av 5 under samme last.
+- R2 `8bd2be49`: `g(x) := y = 2x + 1` er funksjonen `2x + 1` med graf og verdier (`g(1)` = 3):
+  `Construction::shape_input` bruker `symbolic::line_function` på skrevne biter. Test
+  `cas_function_rows::a_written_line_equation_defines_the_function_on_its_right_side`.
+  Ikke gjort: `l(x) := Linje(A, B)`, `Parallell`, `Vinkelrett` (se forkastede veier).
+- R4 `b89e9861`: en brøk forenklingen forkortet, vises som skrevet med kjente verdier satt inn
+  (`run.rs`, `cancelled`); regner videre med det forenklede. Test
+  `written_definition::a_fraction_in_a_definition_is_not_cancelled`. Gullfila: `h(x) := 1/(x - k)`
+  vises nå `1/(x - k)`, ikke `-1/(k - x)`.
+- Sluttserie etter `git merge main`: nextest 2812/2812, clippy, doc-tester, 13 berørte e2e 151/151,
+  `e2e:app` 50/50.
+
 ## Pågår
-- Ingenting. Sluttrapport sendt til PL.
+- Ingenting.
 
 - e2e: `cas-tools.test.mjs:483` og `cas.test.mjs:287` rettet for K1 (PL sa ja). Berørte e2e (13 filer)
   grønne etter rettingen; `e2e:app` 50/50 grønn. Skjermbilder i `kjoring/skjermbilder/{D345,D344-K1,T38,T36}/`
@@ -49,8 +68,12 @@ T35-hash: a4055360
 
 ## Forkastede veier
 - T35 i `setika-cas/src/map_parts.rs`: definisjoner går ikke den veien (geo `symbolic::evaluate`).
-- Ikke gjort (fantes før, annen årsak): `l(x):=Linje(A,B)`, `Parallell(...)` og `l(x):=$n` der rad n
-  er en geometrilinje gir `cas.notPoint`; geometrikommandoer regnes ikke ut symbolsk i definisjoner.
+- Ikke gjort (R2, krever ny plumbing): `l(x):=Linje(A,B)`, `Parallell(...)`, `Vinkelrett(...)` gir
+  `cas.notPoint`. Geometrikommandoer regnes bare i figurveien (`inline::materialize`,
+  `command::nested` på en kladd av `State`). Både CAS-raden (`engine::Scope`, som ikke har noen
+  `State`) og funksjonsobjektet (`symbolic::evaluate` via `StateLookup`, `expression::check`) må
+  kunne regne en nøstet geometrikommando og følge foreldrene (A, B) for at `l` skal følge med når
+  A flyttes. Det er en ny `Lookup`-metode og avhengighetssporing, ikke en smal retting.
 
 ## Neste handling
-- Vent på PL (review/rettingsrunde).
+- Vent på PL.
