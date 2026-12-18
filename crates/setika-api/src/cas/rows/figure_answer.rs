@@ -241,21 +241,33 @@ fn measures_a_number(e: &Expr) -> bool {
 
 /// Likningen til kjeglesnittet raden eier, på formen eleven har valgt (`conic_form`):
 /// standardform (sentrum og radius, `(x - 2)^2 + (y + 1)^2 = 9`) til eleven velger generell form
-/// (T36). En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen, som en sirkel gjør,
-/// med desimaltall når den eksakte formen ikke finnes; en likningsrad står da med motorens svar.
+/// (T36). Står det desimaltall i raden, skrives likningen med desimaler. Finnes ingen eksakt form
+/// (irrasjonale tall), står likningen med desimaltall (≈), men en likningsrad på standardform står
+/// som eleven skrev den. En figurrad (`k := Ellipse(F, G, P)`) svarer alltid med likningen.
 pub(super) fn conic_answer(
     saved: &Row,
+    written: &Expr,
     c: &Construction,
     is_figure: bool,
 ) -> Option<(ValueDto, ResultSign)> {
     let object = saved.object(c)?;
     let setika_geo::GeoValue::Conic(conic) = &object.value else { return None };
+    let general = object.style.look.general_form;
+    let decimal = || crate::render::conic::decimal(object, conic);
     match crate::render::conic::exact(object) {
+        Some(_) if setika_cas::has_decimal(written) => decimal().map(|e| (e, ResultSign::Gives)),
         Some(equation) => Some((equation, ResultSign::Gives)),
-        None if is_figure => {
-            crate::render::conic::decimal(object, conic).map(|e| (e, ResultSign::Approx))
+        None if is_figure || general => decimal().map(|e| (e, ResultSign::Approx)),
+        None => {
+            let equation = written.assigned_value().unwrap_or(written);
+            matches!(equation, Expr::Equation { .. }).then(|| {
+                let value = ValueDto {
+                    text: setika_expr::to_text(equation),
+                    latex: setika_expr::to_latex(equation),
+                };
+                (value, ResultSign::Gives)
+            })
         }
-        None => None,
     }
 }
 

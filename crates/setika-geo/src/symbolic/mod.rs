@@ -260,8 +260,8 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
     }
 }
 
-/// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` (fra `Tangent` o.l. eller
-/// skrevet slik) er funksjonen `4x - 13`: `t(x) := Tangent(4, f)` gir `t(x) = 4x - 13` og en graf
+/// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,
+/// også gjennom `$n`) er funksjonen `4x - 13`: `t(x) := Tangent(4, f)` gir `t(x) = 4x - 13` og en graf
 /// (T35). Bare med én parameter som ikke er `y`, og når `y` ikke står på høyre side.
 fn line_function(params: Option<&[String]>, value: Expr) -> Expr {
     match (params, value) {

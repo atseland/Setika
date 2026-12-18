@@ -237,6 +237,8 @@ pub(super) fn pass(
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
+        // Raden slik den er skrevet, til kjeglesnittets svar (T36).
+        let mut row_expr: Option<Expr> = None;
         let mut movable = false;
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
@@ -249,6 +251,7 @@ pub(super) fn pass(
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
                 }
                 reads.extend(names_in(&expr));
+                row_expr = Some(expr.clone());
                 interpretation = choice;
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
@@ -596,7 +599,7 @@ pub(super) fn pass(
             _ => None,
         };
         let conic = match outcome.error {
-            None => conic_answer(saved, c, is_figure),
+            None => row_expr.as_ref().and_then(|e| conic_answer(saved, e, c, is_figure)),
             Some(_) => None,
         };
         // Motoren har regnet eksakt; svarformen avgjør bare hvilke linjer som vises.
