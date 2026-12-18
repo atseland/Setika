@@ -44,6 +44,8 @@ workspace = true
 syn = { version = "3", features = ["full", "visit"] }
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 setika-api = { path = ".", features = ["exam-testing"] }
+# CPU-tiden en test har brukt (tests/it/g5_decimals.rs).
+libc = "0.2.191"
 
 # Tidsstempel i Excel-filer må hentes fra nettleseren.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

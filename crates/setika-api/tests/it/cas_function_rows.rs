@@ -126,3 +126,89 @@ fn a_hidden_point_stays_hidden_when_edited() {
     assert!(!eval(&mut s, 1, "A := (2, 2)").shown);
     assert!(names(&s).is_empty());
 }
+
+/// T35: en funksjon definert med en kommando som gir en linjelikning (`Tangent`, også gjennom
+/// `$n`), er funksjonen på høyre side, med graf og verdier.
+#[test]
+fn a_line_equation_defines_the_function_on_its_right_side() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "f(x) := x^2 - 4x + 3");
+    let row = eval(&mut s, 2, "t(x) := Tangent(4, f)");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("t(x) = 4*x - 13"));
+    assert!(row.shown, "{row:?}");
+    let t = s.construction().find("t").expect("t finnes");
+    assert_eq!(s.construction().eval_function(t, &[1.0]), Some(-9.0));
+    assert_eq!(eval(&mut s, 3, "t(1)").output.map(|o| o.text), Some("-9".into()));
+    eval(&mut s, 4, "Tangent(1, f)");
+    let row = eval(&mut s, 5, "u(x) := $4");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("u(x) = 2 - 2*x"));
+    let u = s.construction().find("u").expect("u finnes");
+    assert_eq!(s.construction().eval_function(u, &[0.0]), Some(2.0));
+}
+
+/// R2: en definisjon med en linjelikning skrevet ut (`g(x) := y = 2x + 1`) er funksjonen på høyre
+/// side, med graf og verdier, som T35.
+#[test]
+fn a_written_line_equation_defines_the_function_on_its_right_side() {
+    let mut s = Session::new();
+    let row = eval(&mut s, 1, "g(x) := y = 2x + 1");
+    assert_eq!(row.output.as_ref().map(|o| o.text.as_str()), Some("g(x) = 2*x + 1"));
+    assert!(row.shown, "{row:?}");
+    let g = s.construction().find("g").expect("g finnes");
+    assert_eq!(s.construction().eval_function(g, &[1.0]), Some(3.0));
+    assert_eq!(eval(&mut s, 2, "g(1)").output.map(|o| o.text), Some("3".into()));
+}
+
+/// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven
+/// velger generell form, med navnet foran når raden har et.
+#[test]
+fn a_conic_row_answers_in_standard_form_until_general_is_chosen() {
+    let mut s = Session::new();
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    let row = eval(&mut s, 1, "c: (x-2)^2+(y+1)^2=9");
+    assert_eq!(text(&row).as_deref(), Some("c: (x - 2)^2 + (y + 1)^2 = 9"));
+    let row = eval(&mut s, 2, "x^2 + y^2 - 4x + 2y = 4");
+    assert_eq!(text(&row).as_deref(), Some("d: (x - 2)^2 + (y + 1)^2 = 9"));
+    let row = eval(&mut s, 3, "e1: 4x^2 + 9y^2 - 16x + 18y - 11 = 0");
+    assert_eq!(text(&row).as_deref(), Some("e1: (x - 2)^2/9 + (y + 1)^2/4 = 1"));
+    let id = s.cas_rows()[0].object.expect("raden eier kjeglesnittet");
+    assert!(s.conic_form(id, true));
+    assert_eq!(text(&s.cas_rows()[0]).as_deref(), Some("c: x^2 + y^2 - 4x + 2y - 4 = 0"));
+    // Desimaltall i raden gir desimaltall, med ≈ når avrundingen endrer et tall; uten eksakt form
+    // står desimalformen med ≈ på den valgte formen (R1, R5).
+    let row = eval(&mut s, 4, "a2: (x-1.5)^2 + (y+0.25)^2 = 2");
+    assert_eq!(text(&row).as_deref(), Some("a2: (x - 1.5)^2 + (y + 0.25)^2 = 2"));
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Gives);
+    let row = eval(&mut s, 6, "b1: 3.0x^2 + 3y^2 = 1");
+    assert_eq!(text(&row).as_deref(), Some("b1: x^2 + y^2 = 0.3333333333"));
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    let row = eval(&mut s, 7, "x^2 + y^2 - 2sqrt(2)x = 7");
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    assert!(text(&row).is_some_and(|t| t.contains("(x - 1.414213562)^2 + y^2 = 9")), "{row:?}");
+    let row = eval(&mut s, 5, "a1: (x - sqrt(2))^2 + (y+1)^2 = 9");
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    assert_eq!(text(&row).as_deref(), Some("a1: (x - 1.414213562)^2 + (y + 1)^2 = 9"));
+    assert!(s.conic_form(row.object.expect("objekt"), true));
+    let line = &s.cas_rows()[4].result[0];
+    assert_eq!(line.sign, setika_api::ResultSign::Approx, "{line:?}");
+    assert!(line.value.text.starts_with("a1: x^2 + y^2 - 2.828"), "{line:?}");
+}
+
+/// T34: `$1` til et deloppgavemerke sier at raden er et merke uten verdi.
+#[test]
+fn a_reference_to_a_subtask_marker_says_so() {
+    let mut s = Session::new();
+    assert!(matches!(s.cas_eval(1, "a)", CasMode::Exact), CasResult::Ok { .. }));
+    let row = match s.cas_eval(2, "Løs($1)", CasMode::Exact) {
+        CasResult::Ok { row } => *row,
+        other => panic!("{other:?}"),
+    };
+    let error = row.error.expect("feil");
+    assert_eq!(error.code, "cas.rowIsSubtaskMarker");
+    assert_eq!(error.message, "Rad 1 er deloppgavemerket a) og har ingen verdi.");
+    let code = match s.cas_eval(3, "#1 + 1", CasMode::Exact) {
+        CasResult::Error { error, .. } => Some(error.code),
+        CasResult::Ok { row } => row.error.map(|e| e.code),
+    };
+    assert_eq!(code.as_deref(), Some("cas.rowIsSubtaskMarker"));
+}

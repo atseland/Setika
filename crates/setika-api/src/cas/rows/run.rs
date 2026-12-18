@@ -15,10 +15,10 @@ use crate::format;
 use crate::result;
 use crate::{CasMode, CasStatus, ErrorDto};
 use crate::{ResultLine, ResultSign, ValueDto};
-use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::msg;
+use setika_expr::{BinaryOp, Expr, Piece};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
@@ -326,6 +326,84 @@ fn run_rounded(
                     setika_expr::Number::decimal(rounded).map(Expr::Number)
                 });
             }
+            // Definisjonen slik den er skrevet, med kjente verdier satt inn: `(a x + 3)/3` med
+            // `a := 3` er `(3x + 3)/3`. Kravene sjekkes på den, så `(x - a)/(x - a)` med `a := 2`
+            // ikke er definert i 2, slik den vises (K1). `written` er motorens form (radianer) og
+            // regnes videre med; `displayed` er gradformen i gradmodus (K2).
+            let bound: &[String] = match &inserted {
+                Expr::Assign { params: Some(p), .. } => p,
+                _ => &[],
+            };
+            let known = |e: &Expr| match e {
+                Expr::Symbol(n) if !bound.contains(n) => match definitions.get(n)? {
+                    Definition { params: None, sequence: None, pieces } if pieces.len() == 1 => {
+                        Some(pieces[0].value.clone())
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            let with_values = |e: &Expr| match e {
+                Expr::Assign { name, params, pieces } => Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: pieces
+                        .iter()
+                        .map(|w| Piece {
+                            value: rewrite(&w.value, &known),
+                            condition: w.condition.as_ref().map(|c| rewrite(c, &known)),
+                        })
+                        .collect(),
+                },
+                other => other.clone(),
+            };
+            let written = with_values(&inserted);
+            let displayed = match c.degrees() {
+                true => with_values(&angles::written_degree_form(&inserted)),
+                false => written.clone(),
+            };
+            // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
+            let lost: Vec<Expr> = lost_domain(&written, &result)
+                .into_iter()
+                .filter(|l| {
+                    l.free_symbols()
+                        .iter()
+                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
+                })
+                .collect();
+            // D345 H1: tok forenklingen bort et krav (en forkorting), vises definisjonen slik den
+            // er skrevet: `f(x) := (x + 1)/(x^2 - 1)` svarer `f(x) = (x + 1)/(x^2 - 1)`, ikke
+            // `1/(x - 1)`. Det samme når en brøk ble forkortet uten at et krav forsvant:
+            // `(2x + 4)/2` og `(x^2 + 1)/(x^2 + 1)` står (R4). Kjente verdier er satt inn i begge.
+            // Ellers vises den forenklet som før (agentens forslag).
+            let cancelled = |w: &Piece, r: &Piece| {
+                let Expr::Binary { op: BinaryOp::Div, rhs: below, .. } = &w.value else {
+                    return false;
+                };
+                let r = match &r.value {
+                    Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => expr,
+                    other => other,
+                };
+                let Expr::Binary { op: BinaryOp::Div, rhs: kept, .. } = r else { return true };
+                let gap = Expr::binary(BinaryOp::Sub, (**below).clone(), (**kept).clone());
+                cas.evaluate(CasMode::Exact, &gap, definitions)
+                    .ok()
+                    .is_none_or(|d| setika_expr::to_text(&d) != "0")
+            };
+            if let (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces }) =
+                (&written, &read)
+                && let Expr::Assign { pieces: displayed, .. } = &displayed
+                && params.is_some()
+                && written.len() == pieces.len()
+                && displayed.len() == pieces.len()
+                && (!lost.is_empty() || written.iter().zip(pieces).any(|(w, r)| cancelled(w, r)))
+            {
+                read = Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: displayed.clone(),
+                };
+            }
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
@@ -355,15 +433,6 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
-            // Et navn med en verdi (`a := 3`, en glider) er ingen ukjent.
-            let lost: Vec<Expr> = lost_domain(&inserted, &result)
-                .into_iter()
-                .filter(|l| {
-                    l.free_symbols()
-                        .iter()
-                        .all(|n| !definitions.contains_key(n) && c.find(n).is_none())
-                })
-                .collect();
             // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
             // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
             let passed = carried
@@ -374,19 +443,16 @@ fn run_rounded(
                         .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
                 })
                 .unwrap_or(result);
-            // E85 (1): et krav forenklingen tok bort, står som merknad, og en definisjon regner
-            // videre med uttrykket slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1).
-            let passed = match (&inserted, passed) {
+            // E85 (1): når forenklingen tok bort et krav, regner en definisjon videre med uttrykket
+            // slik det er skrevet (`g(x) := sqrt(x)^2`, så `g(-1)` er ikke -1). Merknaden om kravet
+            // er fjernet (D345 B1).
+            let passed = match (&written, passed) {
                 (Expr::Assign { pieces: written, .. }, Expr::Assign { name, params, pieces })
                     if !lost.is_empty() && params.is_some() && written.len() == pieces.len() =>
                 {
                     Expr::Assign { name, params, pieces: written.clone() }
                 }
                 (_, passed) => passed,
-            };
-            let note = match note {
-                None if !lost.is_empty() => Some(domain_lost(&lost)),
-                note => note,
             };
             let mut outcome = Outcome { note, used, ..ok(&read, value, passed) };
             outcome.approximate = approximate || rounded || rounded_by_command;
@@ -499,18 +565,6 @@ fn lost_domain(question: &Expr, result: &Expr) -> Vec<Expr> {
     }
 }
 
-/// Merknaden om kravene svaret ikke viser: «Svaret gjelder bare når x ≥ 0.»
-fn domain_lost(lost: &[Expr]) -> Message {
-    let entries: Vec<Message> = lost
-        .iter()
-        .map(|c| {
-            msg!("math.value", text = setika_cas::condition_text(c, false))
-                .with("latex", setika_cas::condition_text(c, true))
-        })
-        .collect();
-    msg!("cas.domainLost", conditions = entries)
-}
-
 pub(super) fn define_sequence(
     row: &sequences::Row,
     outcome: Outcome,
@@ -534,7 +588,7 @@ fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
         Expr::Relation { .. }
             | Expr::Equation { .. }
             | Expr::Unary { op: setika_expr::UnaryOp::Not, .. }
-            | Expr::Binary { op: setika_expr::BinaryOp::And | setika_expr::BinaryOp::Or, .. }
+            | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
     );
     if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
         return None;

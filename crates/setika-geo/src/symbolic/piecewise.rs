@@ -963,14 +963,7 @@ impl Split<'_> {
     }
 
     fn outside(&self, at: f64) -> Message {
-        let domain: Vec<String> =
-            self.pieces.iter().filter_map(|p| p.condition.as_ref().map(domain::text)).collect();
-        msg!(
-            "fn.outsideDomain",
-            name = self.label,
-            value = setika_expr::to_text(&number_expr(at)),
-            domain = domain.join("; ")
-        )
+        evaluator::undefined_at(self.var, &number_expr(at))
     }
 
     /// `Tangent(a, f)` eller `Tangent(A, f)` for en delt funksjon: tangenten til biten punktet

@@ -28,8 +28,7 @@ const PLANE_LABELLED: &[&str] = &[
     "(1, 2)",
     "(1, 2) + [3, 4]",
     "(sqrt(2), 1/3)",
-    "x^2",
-    "sin(x)",
+    "f(x) := x^2",
     "Midtpunkt((0, 0), (2, 2))",
     "Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)",
     "Skjæring(x^2 - 1, y = 0)",
@@ -130,8 +129,16 @@ fn the_exact_and_decimal_lines_keep_their_form_under_the_name() {
 #[test]
 fn functions_planes_and_spheres_get_their_name_in_the_form_a_definition_has() {
     let mut s = session_on(Plane);
-    let f = put(&mut s, "x^2");
-    assert_eq!((f.defines.as_deref(), lines(&f)), (Some("f"), vec!["f(x) = x^2".to_owned()]));
+    // Et uttrykk i én variabel er ingen funksjon: ikke noe navn og ingen graf (D344 K1).
+    for text in ["x^2", "(x+2)^2", "2x+3", "sin(x)", "a*x"] {
+        let row = put(&mut s, text);
+        assert_eq!(row.defines, None, "{text}");
+        assert!(!row.shown && row.object.is_none(), "{text}: {row:?}");
+        assert!(!lines(&row)[0].contains(":"), "{text}: {:?}", lines(&row));
+    }
+    // Punkter, linjer og figurer får fortsatt navn.
+    let point = put(&mut s, "(1, 2)");
+    assert_eq!(point.defines.as_deref(), Some("A"));
     let mut s = session_on(Space);
     let plane = put(&mut s, "x + y + z = 3");
     assert_eq!(lines(&plane), ["plan1: x + y + z = 3"]);

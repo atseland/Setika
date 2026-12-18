@@ -197,14 +197,18 @@ søket fant), får raden merknaden `cas.searchedSolutions` eller `cas.searchedPo
 ## Definisjonsmengder
 
 * Forenklingen utvider av og til definisjonsmengden, som i andre CAS: `x/x → 1`,
-  `sqrt(x)^2 → x`, `e^(ln x) → x`, `(x^2 - 1)/(x - 1) → x + 1`. En CAS-rad uten kommando, og
-  `Forenkle`, `Utvid`, `Faktoriser` og `Delbrøk`, får da merknaden «Svaret gjelder bare når
-  x ≥ 0» med kravene svaret ikke viser (`lost_conditions`, prøvd i nullpunktene til kravene og ellers med stikkprøver; forslag fra
-  sporet `cas`, E85 (1)). En definisjon (`h(x) := x/x`) viser det forenklede svaret, men regner
-  videre med uttrykket slik det er skrevet, så `h(0)` er ikke definert. Andre kommandoer
-  (`Deriver(sqrt(x)^2)` gir `1`) har ingen merknad. Likningsløser, ulikheter, grenser mot `±∞` og
-  bestemte integraler bruker betingelsene fra det opprinnelige uttrykket (én tabell for alle
-  funksjoner, også `cot`, `sec`, `csc` og `nroot(x, n)`).
+  `sqrt(x)^2 → x`, `e^(ln x) → x`, `(x^2 - 1)/(x - 1) → x + 1`. Svaret får ingen merknad om
+  kravene svaret ikke viser (D345 B1); eleven skal selv kjenne begrensningene, og appen sier fra
+  når en ugyldig verdi regnes ut: «Ikke definert for x = −1», og «Ikke definert» uten variabel.
+  Kravene finnes med `lost_conditions` (prøvd i nullpunktene til kravene og ellers med
+  stikkprøver). En definisjon der forenklingen tok bort et krav (`h(x) := x/x`,
+  `f(x) := (x+1)/(x^2-1)`), vises og regner videre slik den er skrevet, så `h(0)` er ikke
+  definert (D345 H1). Det samme gjelder visningen av en brøk forenklingen forkortet uten at et
+  krav forsvant (`(2x+4)/2`, `(x^2+1)/(x^2+1)`); da regnes det videre med det forenklede. Kjente
+  verdier settes inn i den skrevne formen (`(a x + 3)/3` med `a := 3` gir `(3*x + 3)/3`). Andre
+  definisjoner vises forenklet (`q(x) := 2x+3x` gir `5*x`; agentens forslag). Likningsløser, ulikheter, grenser mot `±∞` og bestemte integraler bruker
+  betingelsene fra det opprinnelige uttrykket (én tabell for alle funksjoner, også `cot`, `sec`,
+  `csc` og `nroot(x, n)`), og betingelser som er en del av svaret, står (D345 B2).
 * En irrasjonal eksponent krever `grunntall ≥ 0` (`x^π`), og `> 0` når den er negativ
   (`x^(-π)`), likt i skrevne og forenklede uttrykk.
 * `nCr(n, k)` og `nPr(n, k)` er definert for hele tall med `n ≥ 0` (og er `0` når `k < 0` eller

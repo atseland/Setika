@@ -74,7 +74,7 @@ fn a_name_holding_an_expression_is_called() {
         (&["k := a*b", "k(2)"], "ERR fn.notFunction"),
         // Et tall foran en parentes er et produkt, som før.
         (&["a := 3", "a(2)"], "equals 6"),
-        (&["a := 3", "a(x + 1)"], "gives f(x) = 3*x + 3"),
+        (&["a := 3", "a(x + 1)"], "equals 3*x + 3"),
         (&["K := 5000", "K(1 + 0.05)^2"], "equals 5512.5"),
         (&["r := 2", "A := π r^2", "A(3)"], "equals 12*π"),
         // Et navn som holder en kommando, kalles; er verdien et tall, ganges den, også i en
@@ -107,11 +107,12 @@ fn a_called_name_is_not_drawn_as_a_product() {
     assert_eq!(product.edit_latex("a(2)").as_deref(), Some(r"a\cdot 2"));
 }
 
-/// T2-C-1: et navn som holder et tall regnet fra en funksjon (`k := f'(1)`), ganges og tegnes
-/// som før: ettpunktsformelen `k(x - 1) + 1` er en linje.
+/// T2-C-1: et navn som holder et tall regnet fra en funksjon (`k := f'(1)`), ganges som før:
+/// ettpunktsformelen `k(x - 1) + 1` er `2*x - 1`. Uten navn er den et uttrykk og tegnes ikke
+/// (D344 K1).
 #[test]
 fn a_number_from_a_function_is_still_a_product() {
-    for definition in ["k := f'(1)", "k := f(1)"] {
+    for (definition, want) in [("k := f'(1)", "2*x - 1"), ("k := f(1)", "x")] {
         let mut session = crate::common::ten_digits();
         let rows = ["f(x) := x^2", definition, "k(x - 1) + 1"];
         let mut last = None;
@@ -122,7 +123,8 @@ fn a_number_from_a_function_is_still_a_product() {
             last = Some(to_value(row).unwrap());
         }
         let row = last.unwrap();
-        assert!(row.get("object").is_some_and(|o| !o.is_null()), "{definition}: {row}");
+        assert_eq!(row["output"]["text"], want, "{definition}: {row}");
+        assert!(row.get("object").is_none_or(Value::is_null), "{definition}: {row}");
     }
     check(&[(&["s := Sum(k; k, 1, 10)", "s(3)!"], "equals 330")]);
 }
@@ -239,8 +241,9 @@ fn a_number_from_a_row_reference_or_command_is_a_product() {
     for (tail, want) in [("(s(2))^2", "equals 12100"), ("s(2)^2", "equals 220")] {
         assert_eq!(drawn(&[s, tail]).0, want, "{tail}");
     }
+    // Et uttrykk i x uten navn tegnes ikke (D344 K1).
     let (answer, object) = drawn(&[s, "s(x+1)"]);
-    assert!(answer.starts_with("gives") && object, "s(x+1): {answer}, {object}");
+    assert!(answer == "equals 55*x + 55" && !object, "s(x+1): {answer}, {object}");
 }
 
 /// GPT-kontrollen F1: når raden `$n` viser til endres, leses navnet på nytt.

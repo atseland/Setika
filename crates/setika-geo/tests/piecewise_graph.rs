@@ -149,3 +149,30 @@ fn intersections_are_found_per_piece_within_the_condition() {
     // 1 - x^2 = 0.5 gir to punkter i midtbiten; x^2 - 1 = 0.5 gir to i ytterbitene.
     assert_eq!(found, 4);
 }
+
+/// D345: et hull (åpen ring) der uttrykket ikke er definert, men grensen finnes; ingen ring i en
+/// pol, og hullet følger en glider.
+#[test]
+fn a_hole_is_an_open_ring_and_a_pole_is_not() {
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) := (x+1)/(x^2-1)");
+    same(&c.graph_ends(f, &view()), &[end(-1.0, -0.5, false)]);
+    let g = add(&mut c, "g(x) := 1/(x-1)");
+    assert!(c.graph_ends(g, &view()).is_empty());
+    let h = add(&mut c, "h(x) := (x - 1)/(x - 1), x >= 0");
+    same(&c.graph_ends(h, &view()), &[end(0.0, 1.0, true), end(1.0, 1.0, false)]);
+    let k = add(&mut c, "k(x) := sin(x)/x");
+    same(&c.graph_ends(k, &view()), &[end(0.0, 1.0, false)]);
+    let p = add(&mut c, "p(x) := (x - pi)/(x - pi)");
+    same(&c.graph_ends(p, &view()), &[end(std::f64::consts::PI, 1.0, false)]);
+}
+
+#[test]
+fn a_hole_follows_a_slider() {
+    let mut c = Construction::new();
+    add(&mut c, "a = 2");
+    let f = add(&mut c, "f(x) := (x - a)*x/(x - a)");
+    same(&c.graph_ends(f, &view()), &[end(2.0, 2.0, false)]);
+    add(&mut c, "a = 1.5");
+    same(&c.graph_ends(f, &view()), &[end(1.5, 1.5, false)]);
+}

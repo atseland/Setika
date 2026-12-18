@@ -148,6 +148,8 @@ pub fn to_text(e: &Expr) -> String {
 /// En delt forskrift: `f(x) := a, x < 0; b, x >= 0`. Hodet alltid med `:=`, bitene skilt med `;`.
 fn write_pieces(name: &str, params: Option<&[String]>, pieces: &[Piece]) -> String {
     let mut out = String::new();
+    // En delt forskrift uten navn er et uttrykk (`f(x) + 1`, D344 K1): bare bitene.
+    let params = params.filter(|_| !name.is_empty());
     symbol(&mut out, name);
     if let Some(params) = params {
         out.push('(');
@@ -159,7 +161,9 @@ fn write_pieces(name: &str, params: Option<&[String]>, pieces: &[Piece]) -> Stri
         }
         out.push(')');
     }
-    out.push_str(" := ");
+    if !name.is_empty() {
+        out.push_str(" := ");
+    }
     for (i, piece) in pieces.iter().enumerate() {
         if i > 0 {
             out.push_str("; ");

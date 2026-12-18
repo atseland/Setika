@@ -59,7 +59,12 @@ impl Construction {
     /// Gi uttrykk uten funksjonshode den formen de lagres i: `x^2` blir `f(x) = x^2`.
     fn shape_input(&self, expr: Expr, keep: Option<&str>) -> Parsed {
         let (name, value) = match expr {
-            Expr::Assign { name, params: Some(params), pieces } => {
+            Expr::Assign { name, params: Some(params), mut pieces } => {
+                // `g(x) := y = 2x + 1` er funksjonen `2x + 1`, som når en kommando gir likningen.
+                for piece in &mut pieces {
+                    let value = std::mem::replace(&mut piece.value, Expr::int(0));
+                    piece.value = symbolic::line_function(Some(&params), value);
+                }
                 let expr = Expr::Assign { name: name.clone(), params: Some(params), pieces };
                 return Parsed { name: Some(name), expr };
             }

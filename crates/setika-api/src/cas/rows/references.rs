@@ -194,6 +194,18 @@ pub(crate) fn copy_outputs(
     map_marks(text, '#', |n| {
         let found = n.checked_sub(1).and_then(|i| results.get(i)?.as_ref());
         let Some(result) = found else {
+            // Et deloppgavemerke (`a)`) har ingen verdi (T34).
+            if n < row
+                && let Some(letter) = n
+                    .checked_sub(1)
+                    .and_then(|i| crate::assignments::subtasks::marker(&rows.get(i)?.input))
+            {
+                let marker = format!("{letter})");
+                return Err(RowError::whole(
+                    text,
+                    msg!("cas.rowIsSubtaskMarker", row = n, marker = marker),
+                ));
+            }
             let name = format!("#{n}");
             return Err(RowError::whole(text, msg!("unknownRow", name = name)));
         };

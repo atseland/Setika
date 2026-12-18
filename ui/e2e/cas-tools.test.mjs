@@ -479,8 +479,8 @@ describe("verktøyene i CAS-flaten", () => {
     await button("Flere varianter for Algebra").click();
     await t.page.getByRole("menuitem", { name: "Forenkle", exact: true }).click();
     await t.until(async () => (await t.casRows())[0]?.mode === "simplify", "forenklet");
-    // Raden eier `f`, så svaret står med navnet.
-    assert.equal((await t.casRows())[0].result[0].value.text, "f(x) = x + 3");
+    // Et uttrykk uten navn er ingen funksjon og får ikke navn (D344 K1).
+    assert.equal((await t.casRows())[0].result[0].value.text, "x + 3");
   });
 
   it("samler grupper i smale vinduer og beholder søket", async () => {

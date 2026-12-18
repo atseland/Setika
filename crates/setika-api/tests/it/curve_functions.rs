@@ -149,7 +149,7 @@ fn the_domain_limits_the_drawn_curve() {
         assert!(low.abs() < 0.05 && (high - 6.0).abs() < 0.05, "{definition}: {low} {high}");
         assert_eq!(value(&mut s, &format!("{name}'(t)")), "[2*t, 2]", "{definition}");
         let outside = put(&mut s, &format!("{name}(5)"));
-        assert_eq!(code(&outside), Some("fn.outsideDomain"), "{definition}: {outside:?}");
+        assert_eq!(code(&outside), Some("cas.undefinedAt"), "{definition}: {outside:?}");
     }
     let (low, high) = y_range(&drawn(&with(Plane, "r(t) := [t^2, 2t], t >= 0"), "r"));
     assert!(low.abs() < 0.05 && high > 6.0, "{low} {high}");

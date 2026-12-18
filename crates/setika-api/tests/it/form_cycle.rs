@@ -60,7 +60,7 @@ fn an_answer_without_a_decimal_form_skips_it() {
     s.cas_eval(1, "(x + 1)^2", CasMode::Exact);
     assert_eq!(form(&s, 1), (Exact, Some(Keep)));
     assert_eq!(click(&mut s, 1), (Keep, Some(Exact)));
-    assert_eq!(text(&s, 1), "f(x) = (x + 1)^2");
+    assert_eq!(text(&s, 1), "(x + 1)^2");
     assert_eq!(click(&mut s, 1), (Exact, Some(Keep)));
 }
 
