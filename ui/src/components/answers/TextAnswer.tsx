@@ -243,6 +243,16 @@ export default function TextAnswer(props: {
       event.preventDefault();
       closeFormula(direction === "forward" ? "after" : "before");
     });
+    // MathLive monterer feltet etter at det er satt inn; fokus settes på nytt når det er klart.
+    field.addEventListener(
+      "mount",
+      () => {
+        if (editing?.field !== field) return;
+        field.focus();
+        field.executeCommand("moveToMathfieldEnd");
+      },
+      { once: true },
+    );
     field.focus();
     field.executeCommand("moveToMathfieldEnd");
   }
@@ -318,6 +328,15 @@ export default function TextAnswer(props: {
   /** Lim inn og slipp gir ren tekst; Enter gir et linjeskift, ikke en ny blokk. */
   function beforeInput(event: InputEvent) {
     const type = event.inputType;
+    // Tegn skrevet rett etter Ctrl+M, før formelfeltet har fått fokus, hører til formelen.
+    if (editing && event.target === edit) {
+      event.preventDefault();
+      if (type === "insertText" && event.data) {
+        editing.field.focus();
+        editing.field.executeCommand(["typedText", event.data]);
+      }
+      return;
+    }
     if (type.startsWith("format")) {
       event.preventDefault();
       return;

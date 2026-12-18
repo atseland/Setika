@@ -1,0 +1,128 @@
+// Tekstsvar med matte i besvarelsen (D341): Ctrl+M og «Sett inn matte» lager en formel der markøren
+// står, to mellomrom går ut av den, Esc går ett nivå ut, og formlene lagres som LaTeX i teksten.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { start } from "./harness.mjs";
+
+let t;
+
+describe("Tekstsvar", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const sheet = () => t.page.locator(".answer-sheet");
+  const open = async () => {
+    await t.page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    await sheet().waitFor();
+    await t.idle();
+  };
+  const field = (letter) =>
+    sheet().getByRole("textbox", { name: `Svar på ${letter})`, exact: true });
+  const box = (letter) =>
+    sheet()
+      .locator(".ta-box")
+      .filter({
+        has: t.page.getByRole("textbox", { name: `Svar på ${letter})`, exact: true }),
+      });
+  const modeIs = (letter, mode) =>
+    t.until(async () => (await box(letter).getAttribute("data-mode")) === mode, `tilstand ${mode}`);
+  const stored = async (letter) =>
+    (await t.rpc("delivery_view")).tasks[0].sections.find((s) => s.letter === letter)?.answer;
+  const storedIs = async (letter, text) => {
+    try {
+      await t.until(async () => (await stored(letter)) === text, `lagret «${text}»`);
+    } catch {
+      assert.equal(await stored(letter), text);
+    }
+  };
+
+  it("Ctrl+M lager en formel, to mellomrom går ut, og svaret lagres som LaTeX", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await open();
+    await modeIs("a", "done");
+    await field("a").click();
+    await modeIs("a", "text");
+    await t.page.keyboard.type("Svaret er ");
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await modeIs("a", "math");
+    const hint = sheet().locator(".ta-hint");
+    await hint.waitFor();
+    assert.match(await hint.innerText(), /mellomrom/);
+    await t.page.keyboard.type("x^2");
+    await t.page.keyboard.type("  ");
+    await modeIs("a", "text");
+    await t.page.keyboard.type("og mer.");
+    await storedIs("a", "Svaret er \\(x^2\\) og mer.");
+    // Esc går ut av teksten; svaret vises ferdig med formelen satt.
+    await t.page.keyboard.press("Escape");
+    await modeIs("a", "done");
+    const math = box("a").locator(".ta-math");
+    assert.equal(await math.count(), 1);
+    assert.equal(await math.getAttribute("data-latex"), "x^2");
+    assert.equal(await math.locator("math").count(), 1, "formelen er satt med MathML");
+  });
+
+  it("knappen «Sett inn matte» og Esc går ett nivå ut om gangen", async () => {
+    await t.casTypeAll("a)", "1 + 1");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.type("Brøken ");
+    await box("a")
+      .getByRole("button", { name: /^Sett inn matte/ })
+      .click();
+    await modeIs("a", "math");
+    await box("a").getByRole("button", { name: "Brøk", exact: true }).click();
+    await t.page.keyboard.type("1");
+    await t.page.keyboard.press("ArrowDown");
+    await t.page.keyboard.type("2");
+    await t.page.keyboard.press("Escape");
+    await modeIs("a", "text");
+    // → på slutten av en formel går også ut.
+    await t.page.keyboard.press("ControlOrMeta+m");
+    await modeIs("a", "math");
+    await t.until(
+      () => t.page.evaluate(() => document.activeElement?.tagName === "MATH-FIELD"),
+      "formelen har fokus",
+    );
+    await t.page.keyboard.type("y");
+    await t.page.keyboard.press("ArrowRight");
+    await modeIs("a", "text");
+    await t.page.keyboard.press("Escape");
+    await modeIs("a", "done");
+    await storedIs("a", "Brøken \\(\\frac12\\)\\(y\\)");
+  });
+
+  it("en skråstrek i teksten lagres slik at den ikke starter en formel", async () => {
+    await t.casTypeAll("a)", "1 + 1");
+    await open();
+    await field("a").click();
+    await t.page.keyboard.type("a\\(b");
+    await storedIs("a", "a\\\\(b");
+    await t.page.keyboard.press("Escape");
+    await modeIs("a", "done");
+    assert.equal(await box("a").locator(".ta-math").count(), 0);
+    assert.equal(await field("a").innerText(), "a\\(b");
+  });
+
+  it("en oppgave uten bokstaver har et eget tekstsvar (PLs valg Q1)", async () => {
+    await t.casTypeAll("2 + 3");
+    await open();
+    const own = sheet().getByRole("textbox", { name: "Tekstsvar til Oppgave 1", exact: true });
+    await own.click();
+    await t.page.keyboard.type("Fem.");
+    await t.until(
+      async () => (await t.rpc("delivery_view")).tasks[0].sections[0]?.answer === "Fem.",
+      "lagret",
+    );
+  });
+
+  it("en tom besvarelse sier at det ikke er deloppgaver ennå", async () => {
+    await open();
+    await sheet().getByText("Ingen deloppgaver ennå.", { exact: true }).waitFor();
+  });
+});
