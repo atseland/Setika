@@ -473,16 +473,11 @@ try {
   } else if (process.env.UI_REVIEW_SET === "svarform") {
     // Klikk svarformknappen på raden til den viser formen (= exact, ≈ decimal, ✓ keep).
     const cycleTo = async (row, form) => {
+      const sel = `[data-cas-row="${row}"] .cas-form`;
       for (let i = 0; i < 3; i++) {
-        const now = await b.execute(
-          (r) => document.querySelector(`[data-cas-row="${r}"] .cas-form`)?.dataset.form,
-          row,
-        );
+        const now = await b.execute((q) => document.querySelector(q)?.dataset.form, sel);
         if (now === form) return;
-        await b.execute(
-          (r) => document.querySelector(`[data-cas-row="${r}"] .cas-form`)?.click(),
-          row,
-        );
+        await b.execute((q) => document.querySelector(q)?.click(), sel);
         await b.pause(600);
       }
       throw new Error(`rad ${row} kom ikke til ${form}`);
