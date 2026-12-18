@@ -681,10 +681,12 @@ test("«Slett programmet» nederst i ⋯-menyen, med «Angre» i meldingen", asy
   await app.setCode("print('b')");
   await runAndStore("b");
   await app.subtask("d");
-  await app.setCode("print('d')");
+  await app.setCode("x = 1\nprint('d')");
   await app.until(async () => (await stored("d")).text !== "", "d lagret");
   await app.tab("b").click();
   await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  // Statuslinja viser markøren i b), ikke den i d) (linje 2).
+  assert.match(await page().locator(".python-position").innerText(), /Linje 1,/);
   await page().locator(".python-menu .ikonknapp").click();
   const items = page().locator(".python-menu-panel .menyvalg");
   assert.equal(await items.last().innerText(), "Slett programmet");

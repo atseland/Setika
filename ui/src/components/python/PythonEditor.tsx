@@ -561,6 +561,10 @@ export default function PythonEditor(props: {
       shown = doc.key;
       view.setState(states.get(doc.key) ?? createState(doc.text, doc.python, doc.label));
       states.delete(doc.key);
+      // Statuslinja viser markøren i programmet som vises nå (setState gir ingen oppdatering).
+      const head = view.state.selection.main.head;
+      const at = view.state.doc.lineAt(head);
+      props.onPosition(at.number, head - at.from + 1);
       // Feillinjen hører til fila som vises nå; effekten for den kan ha kjørt før dokumentet byttet.
       view.dispatch({ effects: settings(doc.python, doc.label) });
       view.dispatch({
