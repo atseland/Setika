@@ -163,3 +163,10 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
 - Sporet `sannsynlighet` (D340, D346 og bildeposten fra D341) er startet fra 83dd67dc. Claude-kvoten er 82 %, og stedfortrederen ba om å starte neste spor.
 - PL har bestemt at baren med «Gjør til deloppgave», fanene og «+» er den samme i D343 og D346 og bygges én gang. `deloppgave` B lager den som en felles komponent i `ui/src/components/common/` og committer den tidlig. `sannsynlighet` gjør D340, Hypotesetest og bildeposten først, og får hashen til baren av PL.
 - `data` og `klikk` er ikke startet. `klikk` venter på at `flate` blir flettet.
+
+## 2026-12-18, hvem som pushet 83dd67dc
+- Stedfortrederen spurte om PL hadde pushet. Svaret er nei. PL kjørte bare `sh .githooks/pre-push lokal-g3`, og kroken pusher ikke. Siste push fra PL var f2bbcf59 kl. 17:47, med eierens tillatelse.
+- GitHub (`gh api repos/atseland/Setika/activity`) har én push 17:59:10Z, fra f2bbcf59 til 83dd67dc. Lokal reflog har «update by push» til 86b31e51 18:59:11 og en fetch som spolte fram til 83dd67dc 18:59:16. Dette var stedfortrederens push. Den gikk samtidig med at PL committet 83dd67dc og kjørte G3 på den commiten (18:57–19:00).
+- Kroken markerte `utrullet-86b31e51` (18:59). Publiseringsloggen sier `serves 20261218-175855-83dd67dc`, altså bygget fra arbeidstreet, som da sto på 83dd67dc. Webappen og GitHub viser samme commit. Forskjellen fra 86b31e51 er bare docs.
+- Worktreen til `besvarelse` var allerede borte fra disk og fra `git worktree list`. Grenen `t3/answer-preview-editor` står igjen og er flettet.
+- Fra nå committer ikke PL på `main` mens stedfortrederen pusher. PL venter på kvittering for pushen før neste commit.
