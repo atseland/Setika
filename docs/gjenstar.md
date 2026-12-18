@@ -35,7 +35,7 @@ starter og peker hit.
 | D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
 | D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger | Ingen |
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
-| T34, T35, T36, T37 | Feil fra testingen | Ingen |
+| T34, T35, T36, T37, T38 | Feil fra testingen | Ingen |
 
 Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
 «Vis standardform» (agentens forslag: «Vis med sentrum og radius», D344).
@@ -63,6 +63,7 @@ rettingen er sjekket der brukeren så feilen.
 | T35 | Feil: `t(x):=Tangent(4,f)` gir svaret «t(x) = y = 4x − 13» og «Fant ingen verdier for funksjonen, så det er ingen graf å vise.» Sett av agenten i webappen 2026-12-18 (F1). | Appen, CAS og grafikk (definisjon med `Tangent`) | Åpen. |
 | T36 | Feil: likningsraden `c: (x-2)^2+(y+1)^2=9` svarer «c: x² + y² − 4x + 2y + 5 = 9», en halvt utvidet form som verken er standardform eller generell form. Svaret bør stå på standardform (sentrum og radius) til eleven velger generell form i Innstillinger. Sett av agenten med gap_runner 2026-12-18 (F3), brukeren vil ha det med i neste byggerunde. | Motoren, CAS (likningsrad for kjeglesnitt) | Åpen. |
 | T37 | Feil: i regresjonsvisningen havner første rad i datatabellen under kolonneoverskriftene. Sett av agenten på skjermbildet 2026-12-18 (A2). | Appen, CAS (regresjonsvisningen) | Åpen. Med i neste byggerunde. |
+| T38 | Feil: negativ teller eller nevner vises inne i brøken: `-3/4` gir (−3)/4, `Løs(2x=-1; x)` gir x = (−1)/2, `Grenseverdi` gir (−1)/2. Brukerens regel 2026-12-18: negativ teller eller nevner gir minustegn foran brøken. Kjørt med gap_runner 2026-12-18. | Motoren, alle svar med brøk | Åpen. Med i neste byggerunde. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
