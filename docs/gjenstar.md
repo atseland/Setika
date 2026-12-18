@@ -35,10 +35,11 @@ starter og peker hit.
 | D343 (T28) | Python-program og deloppgaver, kjøreknapper | [a8-python-deloppgaver.png](design/utkast/a8-python-deloppgaver.png), [a8-python-slett.png](design/utkast/a8-python-slett.png) |
 | D344 | CAS-flaten: uttrykk uten navn, radmeny, vektorgruppe, kjeglesnittform i Innstillinger; verktøylinja (rekkefølge, Graf-gruppa, Regresjon ved grafknappen, kompakt form) | [d344-verktoylinje-full.png](design/utkast/d344-verktoylinje-full.png), [d344-verktoylinje-kompakt.png](design/utkast/d344-verktoylinje-kompakt.png) |
 | D345 | Definisjon vist som skrevet, hull i grafen, «Ikke definert for x = …», merknaden om tapte krav fjernes | [d345-hull.png](design/utkast/d345-hull.png) (bare grafen og rad 1 gjelder) |
+| D346 | Deloppgaver i Sannsynlighet, Hypotesetest uten «Utfør testen», med graf og innsetting | [d346-sannsynlighet.html](design/utkast/d346-sannsynlighet.html), [d346-sannsynlighet.png](design/utkast/d346-sannsynlighet.png) |
 | T34, T35, T36, T37, T38 | Feil fra testingen | Ingen |
 
-Ikke avklart ennå, og må avklares før runden starter: deloppgaver i Sannsynlighet-panelet og Hypotesetest; navnet på
-«Vis standardform» (agentens forslag: «Vis med sentrum og radius», D344).
+Ikke avklart ennå, og må avklares før runden starter: navnet på «Vis standardform» (agentens forslag: «Vis med
+sentrum og radius», D344).
 
 ## Fra brukerens testing (T)
 
