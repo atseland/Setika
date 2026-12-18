@@ -76,7 +76,7 @@ Penger er ingen stoppgrense så lenge modellene går via abonnement.
 - Tilsynet er stedfortrederens tråd. Den ser på kjøringen hvert 30. minutt og melder til eieren.
 - Har et spor gått én time siden siste commit uten bedring, gir PL problemet til Fable og Astra med effort `high`, hver for seg, med beskjed om å tenke utenfor boksen og foreslå løsninger. Hovedagenten velger veien videre.
 - Tilsynet melder til eieren når ingen commit har ført nærmere ferdig når på fire timer.
-- Er et kvotevindu over 90 % brukt, committer sporene det de har, og PL vekker sin egen tråd med `schedule_task` når vinduet er nullstilt.
+- Er et kvotevindu over 99 % brukt (eierens valg 2026-12-18, før 90 %), committer sporene det de har, og PL vekker sin egen tråd med `schedule_task` når vinduet er nullstilt.
 
 # Prosjektet
 

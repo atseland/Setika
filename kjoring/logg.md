@@ -275,3 +275,4 @@ Vesentlige valg med opphav (`eier`, `stedfortreder` eller `PL`) og begrunnelse. 
   - R-R²: negativ eller udefinert R² vises som «–».
   - R-diagramtekst: lesbar tekst i regnearkdiagrammet, med samme `textScale`-tilnærming som G2.
   - R-main: flette inn main, ta 70, 71, 74, 80 og 82 på nytt, og sjekke at Regresjon står ved Vis grafikken.
+- Eieren har bestemt, via stedfortrederen, at kvotegrensen for pause er 99 % i stedet for 90 %. Mandatet er endret i 9b4ec238. Kjøringen fortsetter til Claudes vindu er over 99 %. Da committer sporene det de har, og PL vekker seg etter nullstillingen 20.12 kl. 01.
