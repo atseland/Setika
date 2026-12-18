@@ -12,11 +12,20 @@ Worktree: `t3-2e181d21-ff1091874b6d527a`, gren `t3/probability-hypothesis-images
   - Tester: `cargo nextest run -p setika-api probability hypothesis` (bl.a. `each_subtask_keeps_its_own_state_in_the_document`, `a_deleted_subtask_comes_back_with_undo`, `the_marked_area_and_the_command_give_the_p_value`), clippy rent, kontrakten regenerert.
 - `ui/src/probability/tabs.ts` med `ui/unit/probability-tabs.test.ts` (8 tester grønne).
 
+- UI (f980f103, e235428d, 7f6259f9, 134f6e51):
+  - `probability.ts` rundt panelet (`commitPanel`, seriell lagring), `image.ts` (bilde av grafikkfeltet med lyse farger, `answer_add_image`), `CopyButton.tsx`.
+  - D340-panelet i `ProbabilityDistribution.tsx`, faner i `ProbabilitySwitch.tsx`, deloppgavebaren i `ProbabilityPanel.tsx` (slett med «Angre»), Hypotesetest som regner mens eleven skriver i `ProbabilityTests.tsx`, klammer og skyggelagte områder i `ProbabilityChart.tsx`.
+  - Fjernet tekster og stiler (forklaring, piltaster, resultatboks, «Forventning og spredning», topplinje, «Utfør testen», konfidensintervall).
+  - Docs: `docs/design/system/arbeidsomrader.md` (Sannsynlighet), `CASrad/README.md`, `docs/ARCHITECTURE.md`.
+  - e2e: `e2e/probability.test.mjs` (panel, hypotesetest, binomisk test, faner og angre), `e2e/besvarelse.test.mjs` (bilder i deloppgavene, PDF, lagre/åpne, sletting beholder bildene).
+  - Skjermbilder: `kjoring/skjermbilder/D340/` (70–72) og `D346/` (73–77), med avvik i README-ene. `UI_REVIEW_SET=sannsynlighet pnpm -C ui skjermbilder:app <mappe>`.
+- main flettet inn (ef1ff406). Etter flettingen: clippy rent, nextest setika-api og setika-doc 1565/1565, `pnpm -C ui build` og `unit` (174) grønne, e2e probability/besvarelse/a11y-axe/document-state/vindusbytte/a11y 126/128 ok og 0 feil, `e2e:app` 51/51, `smoke` 11/11.
+
 ## Pågår
-- UI-et kompilerer ikke ennå etter Rust-endringen (bruker `post`, `shade`, `interval`). Neste: `probability.ts` rundt panelet, D340-panelet, grafen med merker, Hypotesetest, bilde til besvarelsen.
+- Ingenting. Levert til PL.
 
 ## Avtaler med PL
-- Filer utenfor eierskapet som ble rørt for å fjerne posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts`. Meldt til PL, ikke besvart.
+- Filer utenfor eierskapet som ble rørt for å fjerne posten: `cas/rows/*`, `session/rows.rs`, `storage/document.rs`, `dto.rs`, én linje i `commands.rs`, `CasRow.tsx`, `CasController.ts`. I tillegg `ui/unit/i18n-text.test.mjs`, `ui/unit/shared-ui.test.mjs`, `docs/ARCHITECTURE.md`, `CASrad/README.md` og e2e-filene a11y-scenarios, document-state, vindusbytte og probability-screenshot. Meldt til PL i sluttrapporten.
 
 ## Prøvd og forkastet
 - Formatversjon 3.15: brøt fire filversjonstester i setika-doc og ville kollidert med andre spor. Beholdt 3.14 (ingen bakoverkompatibilitet kreves).
