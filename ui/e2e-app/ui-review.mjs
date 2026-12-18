@@ -11,6 +11,8 @@
 //   UI_REVIEW_SET=radmeny        radmenyen i CAS, «Flere», Innstillinger for et kjeglesnitt (D344)
 //   UI_REVIEW_SET=besvarelse     besvarelsen (D341): tom, CAS med figur, tekstsvar i tre tilstander,
 //                                regneark med diagram og Python
+//   UI_REVIEW_SET=klikk          klikk på svar (D342): ramme under pekeren, Alt+↑ og →, verdien satt
+//                                inn, formel i et tekstsvar, et svar med «gjelder når»
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=sannsynlighet  sannsynlighetspanelet (D340, D346): binomisk, hypergeometrisk,
 //                                tabell, deloppgavebaren, bokstavlista, «Angre», hypotesetest og
@@ -440,6 +442,87 @@ plt.show()
 }
 
 /** Python-programmene som deloppgaver (D343): bildene sporet sammenligner med utkastene a8-python-*. */
+/** Klikk på svar (D342). Sjekker også at Alt+↑, → og Enter virker i WKWebView. */
+async function clickSet(names, casTab) {
+  const marked = () =>
+    b.execute(() => {
+      const el = document.querySelector(".svar-markert");
+      return el ? (el.classList.contains("svar-flate") ? el.textContent : "hele") : null;
+    });
+  const fieldValue = (row) =>
+    b.execute(
+      (q) => document.querySelector(q)?.getValue?.("ascii-math"),
+      `[data-cas-row="${row}"]`,
+    );
+  await (await tab(casTab)).click();
+  for (const text of ["Løs(x^2 + x = 0)", "Løs(x^2 = a; x)"]) await type(text);
+  await step("70-flate-under-pekeren", async () => {
+    await settle();
+    const flate = await b.$('li:has([data-cas-row="1"]) .svar-flate[data-part="1"]');
+    await flate.moveTo();
+    await b.pause(300);
+    const hovered = await b.execute(() => !!document.querySelector(".svar-flate:hover"));
+    // `moveTo` gir ikke alltid :hover i WKWebView (se verktoylinje.test.mjs); da tegnes rammen slik
+    // CSS-en gjør det under pekeren, og loggen sier fra.
+    if (!hovered) {
+      console.log("70: :hover kom ikke fra moveTo, rammen er satt fra siden");
+      await b.execute(() => {
+        const el = document.querySelector('li:has([data-cas-row="1"]) .svar-flate[data-part="1"]');
+        el.style.outline = "1px solid var(--fokus)";
+        el.style.outlineOffset = "1px";
+        el.style.borderRadius = "3px";
+      });
+    }
+    await shot("70-flate-under-pekeren");
+    await b.execute(() => {
+      for (const el of document.querySelectorAll(".svar-flate")) el.removeAttribute("style");
+    });
+  });
+  await step("71-alt-pil-opp", async () => {
+    await casFocus(b, 3);
+    await b.keys(["Alt", "ArrowUp"]);
+    await b.keys(["ArrowUp"]);
+    await until("hele svaret på rad 1 markert", async () => (await marked()) === "hele");
+    await b.pause(300);
+    await shot("71-alt-pil-opp-hele-svaret");
+    await b.keys(["ArrowRight"]);
+    await b.keys(["ArrowRight"]);
+    await until("løsning 2 markert", async () => (await marked()) !== "hele");
+    await b.pause(300);
+    await shot("72-pil-hoyre-losning-2");
+    await b.keys(["Enter"]);
+    await until("verdien satt inn", async () => (await fieldValue(3)) === "0");
+    await b.pause(300);
+    await shot("73-verdien-satt-inn");
+    await b.keys([MOD, "a"]);
+    await b.keys("Backspace");
+  });
+  await step("74-gjelder-naar", async () => {
+    await settle();
+    await b.execute(() =>
+      document.querySelector('li:has([data-cas-row="2"])')?.scrollIntoView({ block: "center" }),
+    );
+    await shot("74-gjelder-naar");
+  });
+  await step("75-tekstsvar", async () => {
+    await clickX('//button[normalize-space()="Besvarelse"]');
+    await b.pause(1500);
+    const field = await b.$('.ta-box [role="textbox"]');
+    await field.click();
+    await b.keys("Løsningene er ");
+    await b.pause(300);
+    const flate = await b.$(
+      '(//*[contains(@class, "answer-section")]//*[contains(@class, "svar-flate")][@data-part="1"])[1]',
+    );
+    await flate.click();
+    await until("formelen i tekstsvaret", () =>
+      b.execute(() => !!document.querySelector(".ta-box .ta-math")),
+    );
+    await b.pause(600);
+    await shot("75-tekstsvar-formel-satt-inn");
+  });
+}
+
 async function pythonSet(names) {
   const python = names.find((n) => /Python/.test(n));
   await (await tab(python)).click();
@@ -927,6 +1010,8 @@ try {
     await probabilitySet(names);
   } else if (process.env.UI_REVIEW_SET === "python") {
     await pythonSet(names);
+  } else if (process.env.UI_REVIEW_SET === "klikk") {
+    await clickSet(names, casTab);
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
     // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.
     for (const text of ["a)", "f(x) = x^2 - 2", "c)", "f(3)"]) await type(text);

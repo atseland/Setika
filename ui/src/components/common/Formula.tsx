@@ -59,7 +59,10 @@ function innerMathml(latex: string) {
   });
   const start = html.indexOf("<semantics>");
   const end = html.indexOf("<annotation");
-  return start < 0 || end < 0 ? html : html.slice(start + "<semantics>".length, end);
+  const inner = start < 0 || end < 0 ? html : html.slice(start + "<semantics>".length, end);
+  // Uten en ekstra `<mrow>` rundt, og et fortegn først er et prefiks: ellers løfter WebKit minus.
+  const bare = /^<mrow>([\s\S]*)<\/mrow>$/.exec(inner)?.[1] ?? inner;
+  return bare.replace(/^<mo>([−+])<\/mo>/, '<mo form="prefix">$1</mo>');
 }
 
 /**

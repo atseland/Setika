@@ -36,7 +36,7 @@ describe("Klikk på svar", () => {
       .catch(() => assert.equal(seen, "2+-1"));
     // Rammen vises bare under pekeren.
     const outline = () =>
-      flate(1, 1).evaluate((el) => getComputedStyle(el).outlineColor !== "rgba(0, 0, 0, 0)");
+      flate(1, 1).evaluate((el) => getComputedStyle(el).outlineStyle !== "none");
     await t.page.mouse.move(0, 0);
     assert.equal(await outline(), false, "ingen ramme uten peker");
     await flate(1, 1).hover();
