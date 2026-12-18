@@ -18,6 +18,9 @@ pub(crate) struct Facts {
     /// «Behold» gir mening: raden definerer ikke et navn, er ingen figur, sjekk eller post. En
     /// beholdt definisjon ville tatt verdien fra radene under.
     pub keep: bool,
+    /// Raden er lagret med en annen modus, men motoren lot den stå uregnet (`u(n) := u(n - 1) + 3`,
+    /// en definisjon med `Hvis`): svaret står beholdt, og formen kan ikke byttes.
+    pub kept_by_engine: bool,
 }
 
 const ORDER: [RowForm; 3] = [RowForm::Exact, RowForm::Decimal, RowForm::Keep];
@@ -28,6 +31,9 @@ pub(crate) fn cycle(f: Facts, reason: Option<ErrorDto>) -> FormCycleDto {
     if f.mode == CasMode::Keep {
         let next = Some(RowForm::Exact);
         return FormCycleDto { now: RowForm::Keep, next, approximate: false, reason: None };
+    }
+    if f.kept_by_engine {
+        return FormCycleDto { now: RowForm::Keep, next: None, approximate: false, reason: None };
     }
     let numeric = f.mode == CasMode::Numeric;
     let now = if f.approximate || numeric || f.showing_decimal {
@@ -45,9 +51,12 @@ pub(crate) fn cycle(f: Facts, reason: Option<ErrorDto>) -> FormCycleDto {
     FormCycleDto { now, next, approximate: f.approximate, reason }
 }
 
-/// Knappen for raden `dto`, regnet av det raden viser. `approximate`: svaret finnes bare
-/// tilnærmet (`compute`). `None` for rader uten svar: feil, deloppgavemerker og tomme rader.
-/// Kalles på nytt når navngivingen (`cas/names.rs`) har skrevet om svaret.
+/// Knappen for raden `dto`, regnet av det raden viser. `approximate`: svaret bygger på tilnærmede
+/// verdier (`compute`). Et svar som står bare med ≈ uten en eksakt form (`Normal(0, 1, 3, false)`,
+/// numeriske skjæringspunkter) er også tilnærmet; desimalvisningen eleven har valgt (Ctrl+Enter,
+/// byttet, dokumentets svarform) er det ikke, for der finnes den eksakte formen (`alternate`).
+/// `None` for rader uten svar: feil, deloppgavemerker og tomme rader. Kalles på nytt når
+/// navngivingen (`cas/names.rs`) har skrevet om svaret, med `from_inputs` av forrige knapp.
 pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto> {
     let answered = dto.status == CasStatus::Ok
         && dto.error.is_none()
@@ -58,22 +67,34 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
     }
     let only_approx =
         !dto.result.is_empty() && dto.result.iter().all(|l| l.sign == ResultSign::Approx);
+    let no_exact =
+        only_approx && !dto.alternate && !matches!(dto.mode, CasMode::Numeric | CasMode::Keep);
     let facts = Facts {
         mode: dto.mode,
         alternate: dto.alternate,
         showing_decimal: dto.showing_decimal || (only_approx && !dto.alternate),
-        approximate,
+        approximate: approximate || no_exact,
         keep: !defines_by_input(dto) && !dto.figure && dto.boolean.is_none() && !dto.post,
+        kept_by_engine: dto.mode != CasMode::Keep
+            && dto.result.iter().any(|l| l.sign == ResultSign::Check),
     };
     let note = dto.note.as_ref().filter(|n| in_hint(&n.code)).cloned();
     let reason = match note {
         Some(note) => Some(note),
-        None if approximate && dto.mode != CasMode::Keep => {
-            Some(msg!("cas.onlyApproximate").into())
-        }
+        None if dto.mode == CasMode::Keep || facts.kept_by_engine => None,
+        None if approximate => Some(msg!("cas.onlyApproximate").into()),
+        None if no_exact => Some(msg!("cas.noExactForm").into()),
         None => None,
     };
     Some(cycle(facts, reason))
+}
+
+/// Bygde svaret på tilnærmede verdier, slik `compute` fant det? Lest av knappen raden fikk der,
+/// for navngivingen (`cas/names.rs`), som regner knappen på nytt uten å vite det selv.
+pub(crate) fn from_inputs(form: Option<&FormCycleDto>) -> bool {
+    form.is_some_and(|f| {
+        f.approximate && f.reason.as_ref().is_none_or(|r| r.code != "cas.noExactForm")
+    })
 }
 
 /// Er raden skrevet som en definisjon av navnet den definerer (`f(x) := …`, `a = 3` lest som
@@ -167,6 +188,13 @@ mod tests {
             (Decimal, Some(Exact))
         );
         assert_eq!(run(Facts { approximate: true, ..f }), (Decimal, None));
+    }
+
+    #[test]
+    fn a_row_the_engine_kept_shows_keep_and_is_grey() {
+        let f = Facts { kept_by_engine: true, keep: false, ..exact() };
+        let c = cycle(f, None);
+        assert_eq!((c.now, c.next, c.approximate), (Keep, None, false));
     }
 
     #[test]

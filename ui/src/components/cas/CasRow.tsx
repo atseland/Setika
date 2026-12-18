@@ -52,7 +52,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   // klikk gir. Motoren avgjør formene (`form`, D337).
   const formHint = (form: FormCycle) => {
     const now = form.reason ? errorText(form.reason) : t(FORM_NOW[form.now]);
-    const next = form.now === "keep" ? "cas.form.compute" : form.next && FORM_NEXT[form.next];
+    const next = form.next && (form.now === "keep" ? "cas.form.compute" : FORM_NEXT[form.next]);
     return `${now} ${t(next ?? "cas.form.only")}`;
   };
   // Merknaden om et numerisk svar står i hintet på knappen, ikke under svaret.

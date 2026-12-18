@@ -258,10 +258,11 @@ impl Session {
         let graphics = rows.get(row - 1).and_then(|r| r.graphics);
         // Gliderne hører til raden, ikke til teksten.
         let sliders = rows.get(row - 1).map(|r| r.sliders.clone()).unwrap_or_default();
-        // Valget gjelder inntastingen det ble gjort for.
+        // Valget gjelder inntastingen det ble gjort for. Bytter bare svarformen (`form`, knappen
+        // til høyre), er inntastingen den samme, og valget står.
         let interpretation = rows
             .get(row - 1)
-            .filter(|r| r.input == text && r.mode == mode)
+            .filter(|r| r.input == text && (r.mode == mode || form.is_some()))
             .and_then(|r| r.interpretation);
         let same = rows.get(row - 1).filter(|r| r.input == text && r.mode == mode);
         let (flipped, kept_from) = match form {

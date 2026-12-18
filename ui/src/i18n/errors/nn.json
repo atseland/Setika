@@ -939,5 +939,6 @@
   "error.cas.searchedSolutions": "Numerisk løysing. Det kan finnast fleire; sjekk med grafen.",
   "error.cas.searchedPoints": "Funne numerisk. Det kan finnast fleire punkt; sjekk med grafen.",
   "error.cas.onlyApproximate": "Byggjer på tilnærma verdiar, så svaret er tilnærma.",
+  "error.cas.noExactForm": "Svaret finst berre som desimaltal.",
   "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar."
 }

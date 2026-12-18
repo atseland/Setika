@@ -233,7 +233,7 @@ fn name_one(
     decimal_first: bool,
 ) {
     name_lines(dto, saved, c, cas, main, shown, decimal_first);
-    let approximate = dto.form.as_ref().is_some_and(|f| f.approximate);
+    let approximate = rows::form::from_inputs(dto.form.as_ref());
     dto.form = rows::form::of_row(dto, approximate);
 }
 

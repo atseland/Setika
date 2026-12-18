@@ -360,8 +360,13 @@
       {
         "error": null,
         "form": {
+          "approximate": true,
           "next": "keep",
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "Normal(0, 1, f(1), false)",
         "inputLatex": "Normal(0,1,f(1),false)",
@@ -487,8 +492,13 @@
       {
         "error": null,
         "form": {
+          "approximate": true,
           "next": "keep",
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "Normal(0, 1, g(1), false)",
         "inputLatex": "Normal(0,1,g(1),false)",
@@ -542,8 +552,13 @@
         "row": {
           "error": null,
           "form": {
+            "approximate": true,
             "next": "keep",
-            "now": "decimal"
+            "now": "decimal",
+            "reason": {
+              "code": "cas.noExactForm",
+              "message": "Svaret finnes bare som desimaltall."
+            }
           },
           "input": "Normal(0, 1, f(1), false)",
           "inputLatex": "Normal(0,1,f(1),false)",
@@ -660,8 +675,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, f(1), false)",
             "inputLatex": "Normal(0,1,f(1),false)",
@@ -773,8 +793,13 @@
         "row": {
           "error": null,
           "form": {
+            "approximate": true,
             "next": "keep",
-            "now": "decimal"
+            "now": "decimal",
+            "reason": {
+              "code": "cas.noExactForm",
+              "message": "Svaret finnes bare som desimaltall."
+            }
           },
           "input": "Normal(0, 1, g(1), false)",
           "inputLatex": "Normal(0,1,g(1),false)",
@@ -842,8 +867,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, f(1), false)",
             "inputLatex": "Normal(0,1,f(1),false)",
@@ -969,8 +999,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, g(1), false)",
             "inputLatex": "Normal(0,1,g(1),false)",
@@ -1038,8 +1073,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, f(1), false)",
             "inputLatex": "Normal(0,1,f(1),false)",
@@ -1165,8 +1205,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, g(1), false)",
             "inputLatex": "Normal(0,1,g(1),false)",
@@ -1234,8 +1279,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, f(1), false)",
             "inputLatex": "Normal(0,1,f(1),false)",
@@ -1361,8 +1411,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, g(1), false)",
             "inputLatex": "Normal(0,1,g(1),false)",
@@ -1430,8 +1485,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, f(1), false)",
             "inputLatex": "Normal(0,1,f(1),false)",
@@ -1557,8 +1617,13 @@
           {
             "error": null,
             "form": {
+              "approximate": true,
               "next": "keep",
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Normal(0, 1, g(1), false)",
             "inputLatex": "Normal(0,1,g(1),false)",
@@ -1684,7 +1749,7 @@
         "error": null,
         "form": {
           "next": null,
-          "now": "exact"
+          "now": "keep"
         },
         "input": "u(1) := 4",
         "inputLatex": "u(1):=4",
@@ -1712,7 +1777,7 @@
         "error": null,
         "form": {
           "next": null,
-          "now": "exact"
+          "now": "keep"
         },
         "input": "u(n) := u(n - 1) + 3",
         "inputLatex": "u(n):=u(n-1)+3",
@@ -1867,7 +1932,7 @@
           "error": null,
           "form": {
             "next": null,
-            "now": "exact"
+            "now": "keep"
           },
           "input": "u(1) := 2",
           "inputLatex": "u(1):=2",
@@ -1898,7 +1963,7 @@
           "error": null,
           "form": {
             "next": null,
-            "now": "exact"
+            "now": "keep"
           },
           "input": "u(n) := u(n - 1) + 3",
           "inputLatex": "u(n):=u(n-1)+3",
@@ -2053,7 +2118,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(1) := 2",
             "inputLatex": "u(1):=2",
@@ -2081,7 +2146,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(n) := u(n - 1) + 3",
             "inputLatex": "u(n):=u(n-1)+3",
@@ -2140,7 +2205,7 @@
           "error": null,
           "form": {
             "next": null,
-            "now": "exact"
+            "now": "keep"
           },
           "input": "u(1) := 4",
           "inputLatex": "u(1):=4",
@@ -2264,7 +2329,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(1) := 4",
             "inputLatex": "u(1):=4",
@@ -2292,7 +2357,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(n) := u(n - 1) + 3",
             "inputLatex": "u(n):=u(n-1)+3",
@@ -2444,7 +2509,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(1) := 4",
             "inputLatex": "u(1):=4",
@@ -2472,7 +2537,7 @@
             "error": null,
             "form": {
               "next": null,
-              "now": "exact"
+              "now": "keep"
             },
             "input": "u(n) := u(n - 1) + 3",
             "inputLatex": "u(n):=u(n-1)+3",
@@ -13393,8 +13458,13 @@
         "error": null,
         "figure": true,
         "form": {
+          "approximate": true,
           "next": null,
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
@@ -13608,8 +13678,13 @@
           "error": null,
           "figure": true,
           "form": {
+            "approximate": true,
             "next": null,
-            "now": "decimal"
+            "now": "decimal",
+            "reason": {
+              "code": "cas.noExactForm",
+              "message": "Svaret finnes bare som desimaltall."
+            }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
@@ -15090,8 +15165,13 @@
         "error": null,
         "figure": true,
         "form": {
+          "approximate": true,
           "next": null,
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "RegulærMangekant(A, M, 4)",
         "inputLatex": "RegulærMangekant(A,M,4)",
@@ -15808,8 +15888,13 @@
         "error": null,
         "figure": true,
         "form": {
+          "approximate": true,
           "next": null,
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "RegulærMangekant(A, B, 5)",
         "inputLatex": "RegulærMangekant(A,B,5)",
@@ -16012,8 +16097,13 @@
           "error": null,
           "figure": true,
           "form": {
+            "approximate": true,
             "next": null,
-            "now": "decimal"
+            "now": "decimal",
+            "reason": {
+              "code": "cas.noExactForm",
+              "message": "Svaret finnes bare som desimaltall."
+            }
           },
           "input": "RegulærMangekant(A, B, 5)",
           "inputLatex": "RegulærMangekant(A,B,5)",
@@ -23892,8 +23982,13 @@
         "error": null,
         "figure": true,
         "form": {
+          "approximate": true,
           "next": null,
-          "now": "decimal"
+          "now": "decimal",
+          "reason": {
+            "code": "cas.noExactForm",
+            "message": "Svaret finnes bare som desimaltall."
+          }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
@@ -24213,8 +24308,13 @@
           "error": null,
           "figure": true,
           "form": {
+            "approximate": true,
             "next": null,
-            "now": "decimal"
+            "now": "decimal",
+            "reason": {
+              "code": "cas.noExactForm",
+              "message": "Svaret finnes bare som desimaltall."
+            }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
@@ -24587,8 +24687,13 @@
             "error": null,
             "figure": true,
             "form": {
+              "approximate": true,
               "next": null,
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
@@ -24890,8 +24995,13 @@
             "error": null,
             "figure": true,
             "form": {
+              "approximate": true,
               "next": null,
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
@@ -25209,8 +25319,13 @@
             "error": null,
             "figure": true,
             "form": {
+              "approximate": true,
               "next": null,
-              "now": "decimal"
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",

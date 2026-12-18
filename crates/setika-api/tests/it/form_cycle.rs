@@ -2,8 +2,8 @@
 //! Klikkene går rundt = → ≈ → ✓ → =; former raden ikke har, hoppes over.
 
 use RowForm::{Decimal, Exact, Keep};
-use setika_api::{CasMode, CasRowDto, RowForm, Session};
-use setika_doc::{AnswerForm, Rounding, RoundingMode};
+use setika_api::{CasMode, CasReading, CasRowDto, RowForm, Session};
+use setika_doc::{AnswerForm, Interpretation, Rounding, RoundingMode};
 
 fn session(form: AnswerForm) -> Session {
     let mut s = Session::new();
@@ -174,4 +174,62 @@ fn a_kept_command_survives_save_and_open() {
     assert_eq!(at(&t, 1).mode, CasMode::Keep);
     t.cas_cycle(1);
     assert_eq!(at(&t, 1).mode, CasMode::Solve);
+}
+
+/// Rettingsrunden for D337, F1: eleven har valgt «likning» for `a = 5`. Knappen bytter bare
+/// svarformen, så valget står etter ✓ → =, og `a + 1` under bruker ikke a = 5.
+#[test]
+fn the_form_button_keeps_the_choice_of_equation() {
+    let mut s = session(AnswerForm::Exact);
+    s.cas_eval(1, "a = 5", CasMode::Exact);
+    s.cas_eval(2, "a + 1", CasMode::Exact);
+    s.cas_interpret(1, Some(Interpretation::Equation));
+    assert_eq!(text(&s, 2), "a + 1");
+    assert_eq!(click(&mut s, 1).0, Keep);
+    assert_eq!(click(&mut s, 1).0, Exact);
+    assert_eq!(at(&s, 1).interpretation.map(|i| i.reading), Some(CasReading::Equation));
+    assert_eq!(text(&s, 2), "a + 1");
+}
+
+/// F2: et svar som bare står med ≈ uten en eksakt form er tilnærmet (rav), med forklaringen,
+/// også når tilnærmingen kommer fra svaret selv og ikke fra radene over.
+#[test]
+fn an_answer_with_only_a_decimal_form_is_approximate() {
+    let mut s = session(AnswerForm::Exact);
+    s.cas_eval(1, "f(x) := x + 2", CasMode::Exact);
+    s.cas_eval(2, "Normal(0, 1, f(1), false)", CasMode::Exact);
+    let f = at(&s, 2).form.expect("knapp");
+    assert!(f.approximate);
+    assert_eq!((f.now, f.next), (Decimal, Some(Keep)));
+    assert_eq!(f.reason.map(|r| r.code).as_deref(), Some("cas.noExactForm"));
+    // Numeriske skjæringspunkter: forklaringen er merknaden om søket.
+    s.cas_eval(3, "g(x) := x^3 - 2x", CasMode::Exact);
+    s.cas_eval(4, "h(x) := cos(x)", CasMode::Exact);
+    s.cas_eval(5, "Skjæring(g, h)", CasMode::Exact);
+    let f = at(&s, 5).form.expect("knapp");
+    assert!(f.approximate);
+    assert_eq!(f.reason.map(|r| r.code).as_deref(), Some("cas.searchedPoints"));
+    // Et desimalsvar eleven har valgt, har en eksakt form og er ikke tilnærmet.
+    s.cas_eval(6, "1/3", CasMode::Numeric);
+    assert!(!at(&s, 6).form.expect("knapp").approximate);
+    let mut d = session(AnswerForm::Decimal);
+    d.cas_eval(1, "1/3", CasMode::Exact);
+    assert!(!at(&d, 1).form.expect("knapp").approximate);
+}
+
+/// F3: en følgedefinisjon står uregnet selv om raden er lagret eksakt. Knappen viser ✓, grå.
+#[test]
+fn a_definition_the_engine_keeps_shows_keep_and_is_grey() {
+    let mut s = session(AnswerForm::Exact);
+    s.cas_eval(1, "u(1) := 4", CasMode::Exact);
+    s.cas_eval(2, "u(n) := u(n - 1) + 3", CasMode::Exact);
+    s.cas_eval(3, "h(x) := Hvis(x < 0, -x, x^2)", CasMode::Exact);
+    s.cas_eval(4, "u(5)", CasMode::Exact);
+    for n in 1..=3 {
+        assert_eq!(form(&s, n), (Keep, None), "rad {n}");
+        assert!(at(&s, n).form.expect("knapp").reason.is_none());
+    }
+    assert_eq!(click(&mut s, 2), (Keep, None));
+    assert_eq!(form(&s, 4), (Exact, Some(Keep)));
+    assert_eq!(text(&s, 4), "16");
 }
