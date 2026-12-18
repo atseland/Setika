@@ -187,6 +187,22 @@ fn the_angle_tool_takes_two_lines() {
     assert_eq!(text, "α = Vinkel(f, g)");
 }
 
+/// D344: «Vinkel» under Mål tar to vektorer, i begge rekkefølger, og gir vinkelen mellom dem.
+#[test]
+fn the_angle_tool_takes_two_vectors() {
+    let mut c = Construction::new();
+    let u = run(&mut c, Tool::Vector, &[(0.0, 0.0), (4.0, 0.0)])[2];
+    let v = run(&mut c, Tool::Vector, &[(0.0, 0.0), (3.0, 3.0)])[1];
+    assert_eq!(kinds(&c, &[u, v]), [ObjectKind::Vector, ObjectKind::Vector]);
+    for (first, second) in [(u, v), (v, u)] {
+        let mut s = ToolSession::new(Tool::Angle);
+        assert_eq!(s.click(&mut c, Click::on(first, 1.0, 1.0)).unwrap(), ToolOutcome::Pending);
+        let angle = created(s.click(&mut c, Click::on(second, 2.0, 0.0)))[0];
+        assert_eq!(c.get(angle).unwrap().kind, ObjectKind::Angle);
+        assert_near(number(&c, angle), std::f64::consts::FRAC_PI_4);
+    }
+}
+
 #[test]
 fn tangent_and_slope_tools() {
     let mut c = Construction::new();

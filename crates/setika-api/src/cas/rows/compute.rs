@@ -21,6 +21,7 @@ use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
+use super::sync::may_draw_with;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definitions, SymbolicCas};
@@ -244,6 +245,10 @@ pub(super) fn pass(
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
         let edit_latex = edit_latex(&saved.input, &locals.context);
         let mut derivative = saved.mode == CasMode::Derivative;
+        // En rad uten objekt som ikke kan tegnes slik den er skrevet (D344 K1: `(x+2)^2`), har
+        // ingen graf å slå på; grensesnittet viser ikke øyet (S2).
+        let cannot_draw =
+            saved.object(c).is_none() && !may_draw_with(saved, row, rows, c, &locals, None);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok(Read { expr, refs, choice, written }) => {
                 if let Expr::Call { name, .. } = &expr {
@@ -581,6 +586,9 @@ pub(super) fn pass(
                     && r.free_symbols().is_empty()
                     && setika_expr::eval_f64(r, &setika_expr::EmptyEnv).is_ok()
             });
+        // En konstant derivert kan vises som en vannrett graf i planet, også uten objekt.
+        let showable = shown || (derivative && c.dimension() == Dimension::Plane);
+        let no_graph = number_only || (!showable && outcome.error.is_none() && cannot_draw);
         // Navnet beholder konstruksjonen, mens $n og #n får likningen.
         let result = circle.or(outcome.result);
         // `$1` etter `Sum(2k; k, 1, n)` gir summen slik den står, så `Løs($1 = 110)` kan lese
@@ -752,7 +760,7 @@ pub(super) fn pass(
             boolean: outcome.boolean,
             status: outcome.status,
             shown,
-            number_only,
+            no_graph,
             general_solution,
             defines: defined,
             equation,
@@ -834,7 +842,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         error: None,
         boolean: None,
         shown: false,
-        number_only: false,
+        no_graph: false,
         general_solution: false,
         defines: None,
         equation: false,
@@ -874,7 +882,7 @@ fn post_row(row: usize, saved: &Row, value: Result<Expr, ErrorDto>) -> CasRowDto
         output,
         result,
         error,
-        number_only: true,
+        no_graph: true,
         general_solution: false,
         subtask: None,
         post: true,

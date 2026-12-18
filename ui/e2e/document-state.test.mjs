@@ -566,12 +566,11 @@ describe("Dokumenttilstand, angring og flyt", () => {
   // Feil fra motoren vises.
 
   it("viser feil fra motoren i stedet for å svelge dem eller skylde på utklippstavlen", async () => {
-    await t.type("f(x) = x");
-    await failing("suggestions", "forslagene sviktet");
-    // CAS spør om forslag når «Flere» åpnes for en funksjonsrad.
-    await t.casMenu(1);
-    await t.page.getByRole("alert").getByText("forslagene sviktet").waitFor();
-    await t.page.keyboard.press("Escape");
+    await failing("cas_eval", "svaret sviktet");
+    const composer = t.field();
+    await composer.fill("a = 1");
+    await composer.press("Enter");
+    await t.page.getByRole("alert").getByText("svaret sviktet").waitFor();
     await t.page.unrouteAll({ behavior: "wait" });
     await openSheet();
     await cell("A1").click();
@@ -579,7 +578,7 @@ describe("Dokumenttilstand, angring og flyt", () => {
     await clipboard("paste", "1");
     await t.page.getByRole("alert").getByText("innlimingen sviktet").waitFor();
     // Den første feilen står fortsatt.
-    await t.page.getByRole("alert").getByText("forslagene sviktet").waitFor();
+    await t.page.getByRole("alert").getByText("svaret sviktet").waitFor();
     await closeAlerts();
   });
 

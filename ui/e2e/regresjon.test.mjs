@@ -1,7 +1,7 @@
 // Regresjon i CAS-panelet (docs/regresjon.md): måledata skrives i en x/y-tabell og blir raden
 // `data := {…}`, modellene vises med R², «Bruk modellen» skriver `f(x) := RegLin(data)`, og
-// modellen følger med når et tall rettes. Inngang A er knappen i CAS-hodet, inngang B «Regresjon …»
-// under datalisten. Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
+// modellen følger med når et tall rettes. Inngangen er knappen i CAS-hodet (knappen «Regresjon …» under en
+// listerad er fjernet, D344). Det som står i tabellen, blir med ved oppgavebytte, i besvarelsen og i PDF-en.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -103,9 +103,8 @@ describe("regresjon i CAS", () => {
     const first = await answer();
     assert.match(first, /^20\.\d/);
 
-    // Inngang B: «Regresjon …» under dataraden åpner visningen med dataene.
-    await t.casField(1).focus();
-    await t.casLine(1).getByRole("button", { name: "Regresjon …", exact: true }).click();
+    // Knappen i CAS-hodet åpner visningen med dataene fra dataraden igjen.
+    await open();
     await t.until(
       async () => (await cell("y", 2).inputValue()) === "4.1" || undefined,
       "dataene i tabellen",

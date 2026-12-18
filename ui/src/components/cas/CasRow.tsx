@@ -2,8 +2,9 @@ import { chooseRow } from "./CasTools";
 import { tool } from "../../state/layout";
 import { pickFromRow, graphTarget, setGraphTarget } from "../../toolbox/workTools";
 // Én lagret rad i CAS-loggen: radnummer, øye, inntasting, svar med merker («Definisjon»/«Likning»,
-// «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning, «Neste steg» og Slett. Radfunksjoner
-// fra bølge 1R festes i CasRowExtras (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
+// «Fra figuren», «Punkter»), svarform, spørsmålet om tolkning og Slett. Radmenyen åpnes med
+// høyreklikk, langt trykk og Shift+F10 (D344 K2). Radfunksjoner fra bølge 1R festes i CasRowExtras
+// (`CasRowBelow`, `CasRowSide`, `casRowMenuItems`).
 import { type Accessor, createMemo, Show } from "solid-js";
 import { type CasRow as CasRowDto, type FormCycle, type RowForm } from "../../backend/api";
 import { errorText, type Key, t } from "../../i18n";
@@ -16,9 +17,8 @@ import DecimalSuggestion from "../math/DecimalSuggestion";
 import InputError from "../math/InputError";
 import ResultLines from "./ResultLines";
 import Note from "./Note";
-import NextSteps from "./CasNextSteps";
 import MathField from "../math/MathField";
-import { CasRowBelow, CasRowSide } from "./CasRowExtras";
+import { CasRowBelow, CasRowSide, casRowMenuItems } from "./CasRowExtras";
 import { rowObjectMemo } from "./CasRowObject";
 import { patternOf } from "../../shared/a11y";
 import PatternBadge from "./PatternBadge";
@@ -95,8 +95,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
   };
   // Ctrl- eller Cmd-klikk hvor som helst på raden merker objektet den eier, for felles egenskaper.
   // Klikket fanges før knappene (radnummer, øye), så de ikke gjør noe i tillegg.
-  // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne og «Neste steg», der Egenskaper og
-  // radmenyen virker på alle de merkede.
+  // Et vanlig klikk tømmer merkingen, men ikke i høyre kolonne, der Egenskaper virker på alle de
+  // merkede.
   function markClick(event: MouseEvent) {
     const found = object();
     if (!(event.ctrlKey || event.metaKey) || !found) return;
@@ -111,7 +111,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
       !event.ctrlKey &&
       !event.metaKey &&
       event.button === 0 &&
-      !(event.target as Element).closest("button, .nestesteg, .cas-side")
+      !(event.target as Element).closest("button, .cas-side")
     ) {
       const id = slot().object;
       if (id !== undefined && tool() !== "move" && (event.target as Element).closest(".svar")) {
@@ -129,13 +129,51 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     }
     if (event.ctrlKey || event.metaKey) {
       if (object()) event.preventDefault();
-    } else if (!(event.target as Element).closest(".cas-side, .nestesteg")) clearMarks();
+    } else if (!(event.target as Element).closest(".cas-side")) clearMarks();
+  }
+  // Radmenyen: høyreklikk, og langt trykk på berøringsskjerm (F2). WebKit på iPad sender ikke
+  // `contextmenu` ved langt trykk, så trykket måles selv.
+  function openMenu(event: MouseEvent) {
+    if (!casRowMenuItems(ctx, row).length) return;
+    event.preventDefault();
+    ctx.openRowMenu(row, event.clientX, event.clientY);
+  }
+  let press: { id: number; x: number; y: number; timer: number } | undefined;
+  const LONG_PRESS_MS = 500;
+  const endPress = () => {
+    if (press) clearTimeout(press.timer);
+    press = undefined;
+  };
+  function touchDown(event: PointerEvent) {
+    if (event.pointerType !== "touch") return;
+    endPress();
+    const { pointerId: id, clientX: x, clientY: y } = event;
+    press = {
+      id,
+      x,
+      y,
+      timer: window.setTimeout(() => {
+        press = undefined;
+        ctx.openRowMenu(row, x, y);
+      }, LONG_PRESS_MS),
+    };
+  }
+  function touchMove(event: PointerEvent) {
+    if (
+      press?.id === event.pointerId &&
+      Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10
+    )
+      endPress();
   }
   return (
     <li
       ref={(el) => {
         el.addEventListener("click", markClick, true);
         el.addEventListener("mousedown", markPress, true);
+        el.addEventListener("contextmenu", openMenu);
+        el.addEventListener("pointerdown", touchDown);
+        el.addEventListener("pointermove", touchMove);
+        for (const end of ["pointerup", "pointercancel"]) el.addEventListener(end, endPress);
       }}
       class={[
         "cas-row casrad",
@@ -164,7 +202,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             !changed(row) &&
             !subtask() &&
             (slot().status === "ok" || slot().shown) &&
-            !slot().numberOnly &&
+            !slot().noGraph &&
             !slot().generalSolution
           }
         >
@@ -504,9 +542,6 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             )}
           </Show>
           <CasRowBelow ctx={ctx} row={row} slot={slot} />
-          <Show when={chosen() && slot().status === "ok" && !slot().post}>
-            <NextSteps ctx={ctx} row={row} saved figure={slot().figure} object={slot().object} />
-          </Show>
         </Show>
       </div>
       <div class="cas-side">

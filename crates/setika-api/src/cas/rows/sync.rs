@@ -392,9 +392,21 @@ pub(super) fn may_draw(
     c: &Construction,
     above: Option<&Above>,
 ) -> bool {
-    let space = c.dimension() == Dimension::Space;
     let locals = locals_for(above, rows, row, c, &saved.input);
-    let Ok((expr, _)) = parse_row(saved, row, c, &locals) else { return false };
+    may_draw_with(saved, row, rows, c, &locals, above)
+}
+
+/// [`may_draw`] med navnene raden ser (`locals`), når kalleren alt har dem.
+pub(super) fn may_draw_with(
+    saved: &Row,
+    row: usize,
+    rows: &[Row],
+    c: &Construction,
+    locals: &Locals,
+    above: Option<&Above>,
+) -> bool {
+    let space = c.dimension() == Dimension::Space;
+    let Ok((expr, _)) = parse_row(saved, row, c, locals) else { return false };
     // Et rent oppslag skal ikke opprette en kopi av det som allerede er tegnet. `$n` alene er
     // også et oppslag: raden viser svaret på rad n, ikke en kopi tegnet av kommandoen der (T5).
     match &expr {
@@ -452,7 +464,7 @@ pub(super) fn may_draw(
     // `sin(x)`), er et uttrykk eleven regner med: ingen funksjon, ikke noe navn og ingen graf.
     // Punkter, linjer, figurer og glidere tegnes som før. En rad med navn (`a := x + 1`) tegnes
     // som før (agentens forslag: eksemplene i K1 har ikke navn).
-    if !matches!(expr, Expr::Assign { .. }) && is_expression_in_a_variable(value, &locals, c) {
+    if !matches!(expr, Expr::Assign { .. }) && is_expression_in_a_variable(value, locals, c) {
         return false;
     }
     match value {

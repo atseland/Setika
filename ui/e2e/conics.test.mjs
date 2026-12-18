@@ -30,11 +30,13 @@ describe("Kjeglesnitt og 3D", () => {
     assert.match(said, /^Ellipsen .* med sentrum \(0, 0\) og halvakser 3 og 2; likning/);
   });
 
-  it("viser den generelle formen fra menyen på CAS-raden", async () => {
+  it("viser den generelle formen når «Vis med sentrum og radius» slås av i Egenskaper", async () => {
     await t.type("x^2/9 + y^2/4 = 1");
-    await t.casMenuItem(1, "Vis generell form");
+    const box = await t.casProperties(1);
+    await box.getByRole("checkbox", { name: "Vis med sentrum og radius" }).uncheck();
     await t.until(async () => (await only("conic")).conic.general, "generell form");
     await t.until(async () => (await t.casLine(1).innerText()).includes("36"), "likningen i raden");
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
   it("lager kjeglesnittet gjennom fem punkter, også med verktøyet", async () => {
@@ -119,18 +121,6 @@ describe("Kjeglesnitt og 3D", () => {
     );
     await t.type("S = Skjæring(Plan(A, B, C), Linje(D, E))");
     await t.type("u = Vektor(1, 2, 3)");
-
-    // Et skrevet punkt kan gjøres om til vektor og tilbake fra menyen på CAS-raden, og raden
-    // skrives om til den nye formen.
-    await t.type("Q = (1, 1, 1)");
-    const row = (await t.casRows()).findIndex((r) => r.defines === "Q") + 1;
-    assert.ok(row > 0, "raden til Q");
-    await t.casMenuItem(row, "Gjør om til vektor");
-    await t.until(async () => (await t.named("Q")).kind === "vector3", "vektoren");
-    assert.equal((await t.named("Q")).text, "Q = Vektor(1, 1, 1)");
-    assert.match((await t.casRows())[row - 1].input, /Vektor\(1, 1, 1\)/);
-    await t.casMenuItem(row, "Gjør om til punkt");
-    await t.until(async () => (await t.named("Q")).kind === "point3", "punktet");
 
     // Objektlisten i 3D virker fortsatt, og har de nye objektene.
     const view = await t.rpc("a11y_view", {

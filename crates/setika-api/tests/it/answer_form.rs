@@ -141,13 +141,17 @@ fn a_reference_alone_shows_the_form_its_row_shows() {
 }
 
 #[test]
-fn a_number_only_row_has_nothing_to_show() {
+fn rows_without_a_graph_have_nothing_to_show() {
     let mut s = session(AnswerForm::Exact);
-    assert!(row(&mut s, 1, "sqrt(2) + 1").number_only);
-    assert!(!row(&mut s, 2, "a := 3").number_only);
-    assert!(!row(&mut s, 3, "x + 1").number_only);
-    assert!(!row(&mut s, 4, "f(x) = x^2").number_only);
-    assert!(!row(&mut s, 5, "(1, 2)").number_only);
+    assert!(row(&mut s, 1, "sqrt(2) + 1").no_graph);
+    assert!(!row(&mut s, 2, "a := 3").no_graph);
+    // D344 K1: et uttrykk i én variabel uten navn er ingen graf, så øyet vises ikke (S2).
+    assert!(row(&mut s, 3, "x + 1").no_graph);
+    assert!(row(&mut s, 4, "(x+2)^2").no_graph);
+    assert!(!row(&mut s, 5, "f(x) = x^2").no_graph);
+    assert!(!row(&mut s, 6, "(1, 2)").no_graph);
+    assert!(!row(&mut s, 7, "y = 2x + 1").no_graph);
+    assert!(!row(&mut s, 8, "g := x^2").no_graph);
 }
 
 #[test]

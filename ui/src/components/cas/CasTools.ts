@@ -26,7 +26,20 @@ function graphRow() {
   const id = graphTarget();
   return id === undefined ? 0 : casRows().findIndex((r) => r.object === id) + 1;
 }
-export function chooseGraph(id: number | null) {
+/**
+ * Et klikk i grafikken valgte `id` (eller tomt lerret). `yAxis`: klikket sto på y-aksen, og
+ * «Skjæring» tar den som det ene objektet, før eller etter grafen (D344).
+ */
+export function chooseGraph(id: number | null, yAxis = false) {
+  const job = pendingOperation();
+  // Er en graf alt valgt, og klikket treffer en annen graf ved aksen, gjelder de to grafene.
+  const other = id !== null && job?.first !== undefined && id !== job.first;
+  if (yAxis && job?.op === "intersections" && !job.yAxis && !other) {
+    const chosen = id ?? job.first;
+    const graph = chosen === undefined ? undefined : casRows().find((r) => r.object === chosen);
+    if (graph) return choosePending?.(graph.row, true);
+    if (id === null) return setPendingOperation({ op: job.op, yAxis: true });
+  }
   const index = id === null ? -1 : casRows().findIndex((r) => r.object === id);
   setGraphTarget(index < 0 ? undefined : (id ?? undefined));
   if (index < 0) return;
@@ -37,7 +50,7 @@ export function chooseGraph(id: number | null) {
     ?.scrollIntoView({ block: "nearest" });
   if (pendingOperation()) choosePending?.(row);
 }
-let choosePending: ((row: number) => void) | undefined;
+let choosePending: ((row: number, yAxis?: boolean) => void) | undefined;
 export function chooseRow(row: number) {
   setGraphTarget(undefined);
   if (!pendingOperation()) return false;
@@ -96,7 +109,7 @@ export function fillDomain(ctx: CasCtx, row: number, variable: string) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export function operate(ctx: CasCtx, op: Operation, row: number, first?: number) {
+export function operate(ctx: CasCtx, op: Operation, row: number, first?: number, yAxis = false) {
   if (op === "table" || op === "protocol") {
     setDrill(op);
     return;
@@ -125,10 +138,13 @@ export function operate(ctx: CasCtx, op: Operation, row: number, first?: number)
     (saved && (slot.error || slot.figure)) ||
     (graph && (!saved || !obj || !["function", "line", "equation"].includes(obj.kind)))
   ) {
-    setPendingOperation({ op, first });
+    setPendingOperation({ op, first, yAxis: yAxis || undefined });
     return;
   }
-  if (op === "intersections") {
+  if (op === "intersections" && yAxis) {
+    const command = "SkjæringYAkse";
+    ctx.append(`${command}(${slot?.defines ?? "$" + row})`, "exact");
+  } else if (op === "intersections") {
     if (!slot) return;
     const previous = casRows().find((r) => first !== undefined && r.object === first);
     // En første rad som er redigert uten Enter, er ikke lenger det eleven valgte (E85 (2)): navnet
@@ -177,9 +193,9 @@ export function useCasTools(ctx: CasCtx) {
     },
   );
   onSettled(() => {
-    choosePending = (row) => {
+    choosePending = (row, yAxis) => {
       const job = pendingOperation();
-      if (job) operate(ctx, job.op, row, job.first);
+      if (job) operate(ctx, job.op, row, job.first, yAxis || job.yAxis);
     };
     const disposers = operations.map((op) =>
       onToolAction(operationId(op), () => {

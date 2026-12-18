@@ -77,8 +77,12 @@ export function mathGroups(space: boolean): { title: Key; tools: string[] }[] {
   return groups.map((g) => ({ title: g.title, tools: g.tools.map(operationId) }));
 }
 
+/**
+ * Operasjonen som venter på et valg. `first` er objektet som alt er valgt; `yAxis` at «Skjæring»
+ * alt har fått y-aksen og venter på grafen (D344).
+ */
 export const [pendingOperation, setPendingOperation] = createSignal<
-  { op: Operation; first?: number } | undefined
+  { op: Operation; first?: number; yAxis?: boolean } | undefined
 >(undefined, { ownedWrite: true });
 export const [graphTarget, setGraphTarget] = createSignal<number | undefined>(undefined, {
   ownedWrite: true,

@@ -102,7 +102,7 @@ impl Tool {
             (T::AngleBisector, 2) if first == Some(K::Point) => Some(Point),
             (T::Circle3Points, 0..=2) => Some(Point),
             // Tre punkter med hjørnet i midten, eller to linjer (E34 (2)), som `Vinkel(l, m)`.
-            (T::Angle, 0) => Some(ObjectOrPoint(K::is_straight)),
+            (T::Angle, 0) => Some(ObjectOrPoint(K::has_direction)),
             (T::Angle, 1 | 2) if first == Some(K::Point) => Some(Point),
             (T::Angle, 1) => Some(Object(K::has_direction)),
             (T::Tangents, 0) => Some(ObjectOrPoint(is_tangent_target)),

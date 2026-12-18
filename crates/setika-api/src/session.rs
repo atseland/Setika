@@ -1,6 +1,5 @@
 //! Tilstanden til ett åpent dokument: en tynn fasade rundt [`Construction`].
 
-use crate::errors::Reason;
 use setika_expr::Message;
 use setika_expr::msg;
 use std::path::{Path, PathBuf};
@@ -8,8 +7,7 @@ use std::path::{Path, PathBuf};
 use setika_doc::{Interpretation, Task};
 use setika_expr::{Expr, Span};
 use setika_geo::{
-    Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Suggestion, Tool, ToolOutcome,
-    ToolSession, WHOLE_LINE,
+    Construction, DeferPolicy, GeoError, ObjectId, Point2, Sliders, Tool, ToolOutcome, ToolSession,
 };
 
 use crate::cas::engine::SymbolicCas;
@@ -24,7 +22,7 @@ use crate::storage::document;
 use crate::storage::preserved::Preserved;
 use crate::{
     CasMode, CasResult, CasRowDto, DocumentState, DrawList, InputResult, NextPickDto, ObjectDto,
-    PickDto, SuggestionDto, SuggestionResult, ToolClick, ToolResult, ToolStatus, Viewport, object,
+    PickDto, ToolClick, ToolResult, ToolStatus, Viewport, object,
 };
 pub use slider::SweepPhase;
 use storage::FileStatus;
@@ -93,13 +91,6 @@ fn row_failure(text: &str, e: crate::cas::rows::RowError) -> Box<CasResult> {
     let error = crate::errors::explained(e.error, text).into();
     Box::new(CasResult::Error { error, start, end })
 }
-
-const SUGGESTIONS: [(Suggestion, &str); 4] = [
-    (Suggestion::Roots, "roots"),
-    (Suggestion::Extrema, "extrema"),
-    (Suggestion::YIntercept, "yIntercept"),
-    (Suggestion::Intersections, "intersections"),
-];
 
 impl Default for Session {
     fn default() -> Self {
@@ -403,15 +394,6 @@ impl Session {
         })
     }
 
-    /// Kopi av et objekt, med nytt navn.
-    pub fn duplicate_object(&mut self, id: u64) -> InputResult {
-        self.end_gesture();
-        match self.surface.construction.duplicate(ObjectId(id)) {
-            Ok(copy) => self.ok(copy),
-            Err(e) => input_error(geo_error(&e, None), ""),
-        }
-    }
-
     /// Flytt en glider. Kall med samme `gesture` angres samlet.
     pub fn set_slider(&mut self, id: u64, value: f64, gesture: Option<u64>) -> bool {
         if self.surface.construction.get(ObjectId(id)).is_none_or(|o| o.slider.is_none()) {
@@ -539,43 +521,6 @@ impl Session {
         list.items.extend(draw::objects(&self.surface.construction, vp, &mut cache, visible));
         draw::drop_captions_repeating_the_axis(&mut list);
         list
-    }
-
-    // Forslag.
-
-    pub fn suggestions(&self, id: u64) -> Vec<SuggestionDto> {
-        self.surface
-            .construction
-            .suggestions(ObjectId(id))
-            .into_iter()
-            .filter_map(|s| SUGGESTIONS.iter().find(|(k, _)| *k == s))
-            .map(|(_, key)| SuggestionDto { key: (*key).to_owned(), available: true })
-            .collect()
-    }
-
-    /// Lag punktene et forslag gir; søket er det samme som den tilsvarende kommandoen gjør.
-    pub fn apply_suggestion(&mut self, id: u64, key: &str) -> Result<SuggestionResult, Message> {
-        self.end_gesture();
-        let (suggestion, _) = SUGGESTIONS
-            .iter()
-            .find(|(_, k)| *k == key)
-            .ok_or_else(|| msg!("rpc.unknownSuggestion", name = key))?;
-        let id = ObjectId(id);
-        let (from, to) = WHOLE_LINE;
-        let created = self
-            .surface
-            .construction
-            .apply_suggestion(id, *suggestion, from, to)
-            .map_err(Reason::reason)?
-            .len();
-        let (found, incomplete) =
-            self.surface.construction.suggestion_count_checked(id, *suggestion);
-        Ok(SuggestionResult {
-            created,
-            found,
-            searched: self.surface.construction.suggestion_limit(id, *suggestion),
-            incomplete,
-        })
     }
 
     /// Den symbolske motoren økten bruker.

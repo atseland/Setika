@@ -56,12 +56,6 @@ pub use crate::storage::files::{FILE_COMMANDS, reads_file};
 // Vern mot panic, se `guard.rs`.
 pub use crate::guard::{ENGINE_PANIC, call_guarded, engine_panic, guarded, lock, try_lock};
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Id {
-    id: u64,
-}
-
 /// Flaten kommandoene skal virke på.
 #[derive(Deserialize)]
 struct Surface {
@@ -137,12 +131,6 @@ struct At {
 struct View {
     view: String,
     viewport: Viewport,
-}
-
-#[derive(Deserialize)]
-struct Suggest {
-    id: u64,
-    key: String,
 }
 
 #[derive(Deserialize)]
@@ -391,7 +379,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let a: Update = arguments(args)?;
             reply(host.session.update_objects(&a.ids, &a.patch))
         }
-        "duplicate_object" => reply(host.session.duplicate_object(arguments::<Id>(args)?.id)),
         "set_slider" => {
             let a: Slide = arguments(args)?;
             reply(host.session.set_slider(a.id, a.value, a.gesture))
@@ -423,11 +410,6 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
             let mut list = host.session.draw_list(&a.view, &a.viewport);
             crate::render::draw::slim(&mut list, &a.viewport);
             reply(GraphicsFrame::new(list, &a.viewport))
-        }
-        "suggestions" => reply(host.session.suggestions(arguments::<Id>(args)?.id)),
-        "apply_suggestion" => {
-            let a: Suggest = arguments(args)?;
-            reply(host.session.apply_suggestion(a.id, &a.key)?)
         }
         "set_surface" => {
             host.session.set_surface(arguments::<Surface>(args)?.surface);

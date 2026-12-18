@@ -23,8 +23,6 @@ import type {
   CasResult,
   Substitution,
   CalcAnswer,
-  Suggestion,
-  SuggestionResult,
   ToolClick,
   ToolResult,
   Pick,
@@ -65,8 +63,6 @@ export type {
   CasResult,
   Substitution,
   CalcAnswer,
-  Suggestion,
-  SuggestionResult,
   ToolClick,
   ToolResult,
   Pick,
@@ -96,7 +92,6 @@ export const api = {
   /** Endre definisjon, utseende eller innstillinger, som ett angresteg. */
   updateObjects: (ids: number[], patch: ObjectPatch) => call("update_object", { ids, patch }),
   updateObject: (id: number, patch: ObjectPatch) => call("update_object", { ids: [id], patch }),
-  duplicateObject: (id: number) => call("duplicate_object", { id }),
   setSlider: (id: number, value: number, gesture: number | null) =>
     call("set_slider", { id, value, gesture }),
   /** Dra knotten til `offsetPx` fra venstre ende av sporet. */
@@ -116,8 +111,6 @@ export const api = {
   /** Utsnittet som viser alt i en visning på `widthPx` × `heightPx`; `null` når ingenting vises. */
   viewFit: (widthPx: number, heightPx: number, ratio: number) =>
     call("view_fit", { widthPx, heightPx, ratio }),
-  suggestions: (id: number) => call("suggestions", { id }),
-  applySuggestion: (id: number, key: string) => call("apply_suggestion", { id, key }),
   undo: () => call("undo"),
   redo: () => call("redo"),
   toolClick: (click: ToolClick) => call("tool_click", { click }),

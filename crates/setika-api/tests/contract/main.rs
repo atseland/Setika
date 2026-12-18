@@ -80,8 +80,6 @@ const TYPES: &[Entry] = &[
     out(DTO, "CasResult", "CasResult"),
     out("setika-api/src/latex_input.rs", "LatexInputDto", "LatexInput"),
     out("setika-api/src/latex_input.rs", "InputLatexDto", "InputLatex"),
-    out(DTO, "SuggestionDto", "Suggestion"),
-    out(DTO, "SuggestionResult", "SuggestionResult"),
     input(DTO, "ToolClick", "ToolClick"),
     out("setika-api/src/toolbox.rs", "ValueKind", "ValueKind"),
     out("setika-api/src/toolbox.rs", "ValueQuestion", "ValueQuestion"),

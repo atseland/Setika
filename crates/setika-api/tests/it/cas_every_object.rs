@@ -129,25 +129,6 @@ fn the_largest_python_list_keeps_its_object_when_the_row_is_too_long() {
 }
 
 #[test]
-fn duplicate_and_suggestions_get_rows_and_roots_are_one_row() {
-    let mut host = Host::new(None);
-    let f = eval(&mut host, "f(x) := x^3 - 4x").object.expect("f vises");
-    call(&mut host, "apply_suggestion", json!({ "id": f, "key": "roots" })).unwrap();
-    // Tre nullpunkter fra ett forslag er én rad; de to andre går med den.
-    assert_eq!(rows(&host).len(), 2, "{:#?}", rows(&host));
-    let a = eval(&mut host, "P := (1, 2)").object.unwrap();
-    call(&mut host, "duplicate_object", json!({ "id": a })).unwrap();
-    let all = rows(&host);
-    assert_eq!(all.len(), 4, "{all:#?}");
-    assert!(without_row(&host).is_empty(), "{:?}", without_row(&host));
-    reads_back(&host);
-    // Slett raden med nullpunktene: alle tre går.
-    let before = ids(&host).len();
-    assert!(host.session.cas_delete(2));
-    assert_eq!(ids(&host).len(), before - 3);
-}
-
-#[test]
 fn sheet_list_and_regression_get_rows() {
     let mut host = Host::new(None);
     host.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
@@ -220,18 +201,6 @@ fn roots_extrema_and_tangent_answer_and_are_drawn_on_enter() {
     // Slett raden med nullpunktene: begge punktene går.
     assert!(host.session.cas_delete(2));
     assert_eq!(point_names(&host).len(), 1);
-}
-
-#[test]
-fn intersections_from_the_analysis_menu_are_one_row_like_typed() {
-    let mut host = Host::new(None);
-    let f = eval(&mut host, "f(x) := x^2 - 1").object.unwrap();
-    eval(&mut host, "g(x) := x + 1");
-    call(&mut host, "apply_suggestion", json!({ "id": f, "key": "intersections" })).unwrap();
-    let inputs: Vec<String> = rows(&host).into_iter().map(|r| r.input).collect();
-    assert_eq!(inputs.last().map(String::as_str), Some("Skjæring(f, g)"), "{inputs:?}");
-    assert_eq!(point_names(&host).len(), 2);
-    reads_back(&host);
 }
 
 /// R2 (A9/B3): et verktøy brukt med tastaturet i CAS gir samme rad som et klikk.

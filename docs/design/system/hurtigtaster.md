@@ -27,7 +27,6 @@ Hver kommando har én hurtigtast. Appen finner plattformen selv og viser tasten 
 | Angre | Ctrl+Z | ⌘Z | Ctrl+Z |
 | Gjør om | Ctrl+Y | ⇧⌘Z | Ctrl+Shift+Z |
 | Gi nytt navn … | F2 | F2 | Søk+2 |
-| Dupliser | Ctrl+D | ⌘D | Ctrl+D |
 | Slett | Delete | ⌫ | Alt+Backspace |
 | Kjør main.py | Ctrl + Enter | ⌘ + Enter | Ctrl + Enter |
 | Stopp programmet | Ctrl + . | ⌘ + . | Ctrl + . |

@@ -103,52 +103,21 @@ describe("CAS-flaten: funn fra reviewen", () => {
   const functions = async () =>
     (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
-  // U5: hurtigtastene virker på objektet bare når feltet viser den lagrede teksten.
-  it("U5: Ctrl/Cmd+D og F2 gjør ingenting mens raden har et endret utkast", async () => {
+  // U5: hurtigtasten virker på objektet bare når feltet viser den lagrede teksten.
+  it("U5: F2 gjør ingenting mens raden har et endret utkast", async () => {
     const row = await t.casType("f(x) := x^2");
     await t.until(async () => (await functions()).length === 1, "funksjonen vises");
     await t.casField(row).fill("f(x) := x^3");
-    await t.page.keyboard.press("ControlOrMeta+d");
     await t.page.keyboard.press("F2");
     await t.idle();
-    assert.equal((await functions()).length, 1, "kopi ble laget av det lagrede objektet");
     assert.equal(await t.page.getByRole("dialog").count(), 0, "navnedialogen åpnet");
     assert.equal(await t.casField(row).inputValue(), "f(x) := x^3", "utkastet er urørt");
-    // Forkastes utkastet, virker tastene igjen.
+    // Forkastes utkastet, virker tasten igjen.
     await t.casField(row).press("Escape");
-    await t.page.keyboard.press("ControlOrMeta+d");
-    await t.until(async () => (await functions()).length === 2, "kopien når raden er uendret");
+    await t.page.keyboard.press("F2");
+    await t.page.getByRole("dialog", { name: "Gi f nytt navn" }).waitFor();
+    await t.page.keyboard.press("Escape");
   });
-
-  // U6: «Integral …» mister ikke et halvferdig utkast nederst.
-  it("U6: Integral fra menyen setter malen inn i utkastet i stedet for å erstatte det", async () => {
-    const row = await t.casType("f(x) := x^2");
-    const composer = t.casField(row + 1);
-    await composer.fill("5 + ");
-    await t.casMenuItem(row, "Integral …");
-    // Malen settes inn ved markøren i mattefeltet; teksten motoren får, leses uten mellomrom.
-    let seen = "";
-    await t
-      .until(async () => {
-        seen = (await composer.inputValue()).replaceAll(" ", "");
-        return seen.startsWith("5+Integral(f;");
-      }, "utkastet med malen")
-      .catch((error) => {
-        throw new Error(`${error.message}; feltet har «${seen}»`);
-      });
-  });
-
-  /** Hold svarene på `suggestions` tilbake til `release()` kalles; `only` velger hvilke id-er. */
-  async function holdSuggestions(only = () => true) {
-    let release;
-    const gate = new Promise((done) => (release = done));
-    await t.page.route("**/rpc", async (route) => {
-      const call = JSON.parse(route.request().postData());
-      if (call.command === "suggestions" && only(call.args ?? call)) await gate;
-      await route.continue();
-    });
-    return release;
-  }
 
   // U11: tastaturvei til merking. Ctrl/Cmd+mellomrom er forslagslista i feltet; merking er
   // Ctrl/Cmd+Skift+mellomrom.
@@ -226,59 +195,6 @@ describe("CAS-flaten: funn fra reviewen", () => {
     assert.equal(marks[1].key.split("|")[0], "2 4", "den eksplisitte stiplingen står i merket");
     assert.equal(marks[2].kind, "line", "en heltrukken kurve er en strek, ikke en prikk");
     assert.equal(marks[2].key.split("|")[0], "solid");
-  });
-
-  /** Åpne «Flere» på rad `row` uten å vente på at grensesnittet er ledig (t.casMenu gjør det). */
-  async function openMenu(row) {
-    await t.casField(row).focus();
-    await t.page
-      .getByRole("group", { name: `Neste steg for rad ${row}`, exact: true })
-      .getByRole("button", { name: "Flere", exact: true })
-      .click();
-    const menu = t.page.getByRole("menu", { name: "Flere", exact: true });
-    await menu.waitFor();
-    return menu;
-  }
-
-  // U9: forslagene til en annen funksjon vises ikke under denne.
-  it("U9: menyen til g viser ikke forslagene til f mens svaret for g ventes", async () => {
-    await t.casType("f(x) := x^2 - 1");
-    const second = await t.casType("g(x) := x + 5");
-    await t.until(async () => (await functions()).length === 2, "begge vises");
-    await t.idle();
-    const gId = (await t.named("g")).id;
-    const first = await openMenu(1);
-    await first.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
-    await t.page.keyboard.press("Escape");
-    await first.waitFor({ state: "detached" });
-    const release = await holdSuggestions((args) => args.id === gId);
-    const menu = await openMenu(second);
-    await menu.getByRole("menuitem", { name: "Integral …" }).waitFor();
-    assert.equal(
-      await menu.getByRole("menuitem", { name: "Nullpunkter" }).count(),
-      0,
-      "forslagene til f vises under g",
-    );
-    release();
-    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
-    await t.page.keyboard.press("Escape");
-  });
-
-  // U8: fokus i menyen følger valget, ikke plassen, når forslagene settes inn foran.
-  it("U8: fokus blir på valget når forslagene kommer etter at menyen er åpnet", async () => {
-    const row = await t.casType("f(x) := x^2 - 1");
-    await t.until(async () => (await functions()).length === 1, "funksjonen vises");
-    await t.idle();
-    const release = await holdSuggestions();
-    const menu = await openMenu(row);
-    const focused = () => t.page.evaluate(() => document.activeElement?.textContent.trim());
-    // Forslagene settes inn foran disse valgene når de kommer.
-    await menu.getByRole("menuitem", { name: "Integral …" }).focus();
-    release();
-    await menu.getByRole("menuitem", { name: "Nullpunkter" }).waitFor();
-    await t.idle();
-    assert.equal(await focused(), "Integral …", "fokus flyttet seg til et annet valg");
-    await t.page.keyboard.press("Escape");
   });
 
   it("U1: utkastet i raden under står igjen også når gliderne angres", async () => {

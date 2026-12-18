@@ -144,6 +144,7 @@
           "inputLatex": "x^{2}",
           "inputViewLatex": "x^{2}",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "x^{2}",
             "text": "x^2"
@@ -359,7 +360,7 @@
         "inputLatex": "Normal(0,1,f(1),false)",
         "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "0.004431848412",
           "text": "0.004431848412"
@@ -491,7 +492,7 @@
         "inputLatex": "Normal(0,1,g(1),false)",
         "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "0.2419707245",
           "text": "0.2419707245"
@@ -551,7 +552,7 @@
           "inputLatex": "Normal(0,1,f(1),false)",
           "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "0.2419707245",
             "text": "0.2419707245"
@@ -674,7 +675,7 @@
             "inputLatex": "Normal(0,1,f(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.2419707245",
               "text": "0.2419707245"
@@ -792,7 +793,7 @@
           "inputLatex": "Normal(0,1,g(1),false)",
           "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "0.2419707245",
             "text": "0.2419707245"
@@ -866,7 +867,7 @@
             "inputLatex": "Normal(0,1,f(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.05399096651",
               "text": "0.05399096651"
@@ -998,7 +999,7 @@
             "inputLatex": "Normal(0,1,g(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.2419707245",
               "text": "0.2419707245"
@@ -1072,7 +1073,7 @@
             "inputLatex": "Normal(0,1,f(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.05399096651",
               "text": "0.05399096651"
@@ -1204,7 +1205,7 @@
             "inputLatex": "Normal(0,1,g(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.05399096651",
               "text": "0.05399096651"
@@ -1278,7 +1279,7 @@
             "inputLatex": "Normal(0,1,f(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.05399096651",
               "text": "0.05399096651"
@@ -1410,7 +1411,7 @@
             "inputLatex": "Normal(0,1,g(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.2419707245",
               "text": "0.2419707245"
@@ -1484,7 +1485,7 @@
             "inputLatex": "Normal(0,1,f(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, f(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.004431848412",
               "text": "0.004431848412"
@@ -1616,7 +1617,7 @@
             "inputLatex": "Normal(0,1,g(1),false)",
             "inputViewLatex": "\\operatorname{Normal}(0, 1, g(1), \\mathrm{false})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "0.2419707245",
               "text": "0.2419707245"
@@ -1686,7 +1687,7 @@
         "inputLatex": "x(P)+1",
         "inputViewLatex": "x(P) + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "8",
           "text": "8"
@@ -1714,6 +1715,7 @@
         "inputLatex": "A1+1",
         "inputViewLatex": "A_{1} + 1",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "A_{1} + 1",
           "text": "A1 + 1"
@@ -1742,6 +1744,7 @@
         "inputLatex": "u(1):=4",
         "inputViewLatex": "u(1) \\coloneqq 4",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "u(1) = 4",
           "text": "u(1) = 4"
@@ -1770,6 +1773,7 @@
         "inputLatex": "u(n):=u(n-1)+3",
         "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "u(n) = u(n - 1) + 3",
           "text": "u(n) = u(n - 1) + 3"
@@ -1797,7 +1801,7 @@
         "inputLatex": "u(5)",
         "inputViewLatex": "u(5)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "16",
           "text": "16"
@@ -1863,7 +1867,7 @@
           "inputLatex": "x(P)+1",
           "inputViewLatex": "x(P) + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "4",
             "text": "4"
@@ -1894,6 +1898,7 @@
           "inputLatex": "A1+1",
           "inputViewLatex": "A_{1} + 1",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "A_{1} + 1",
             "text": "A1 + 1"
@@ -1925,6 +1930,7 @@
           "inputLatex": "u(1):=2",
           "inputViewLatex": "u(1) \\coloneqq 2",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "u(1) = 2",
             "text": "u(1) = 2"
@@ -1956,6 +1962,7 @@
           "inputLatex": "u(n):=u(n-1)+3",
           "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "u(n) = u(n - 1) + 3",
             "text": "u(n) = u(n - 1) + 3"
@@ -1986,7 +1993,7 @@
           "inputLatex": "u(5)",
           "inputViewLatex": "u(5)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "14",
             "text": "14"
@@ -2055,7 +2062,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "6",
               "text": "6"
@@ -2083,6 +2090,7 @@
             "inputLatex": "A1+1",
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"
@@ -2111,6 +2119,7 @@
             "inputLatex": "u(1):=2",
             "inputViewLatex": "u(1) \\coloneqq 2",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(1) = 2",
               "text": "u(1) = 2"
@@ -2139,6 +2148,7 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2166,7 +2176,7 @@
             "inputLatex": "u(5)",
             "inputViewLatex": "u(5)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "14",
               "text": "14"
@@ -2198,6 +2208,7 @@
           "inputLatex": "u(1):=4",
           "inputViewLatex": "u(1) \\coloneqq 4",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "u(1) = 4",
             "text": "u(1) = 4"
@@ -2266,7 +2277,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "8",
               "text": "8"
@@ -2294,6 +2305,7 @@
             "inputLatex": "A1+1",
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"
@@ -2322,6 +2334,7 @@
             "inputLatex": "u(1):=4",
             "inputViewLatex": "u(1) \\coloneqq 4",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
@@ -2350,6 +2363,7 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2377,7 +2391,7 @@
             "inputLatex": "u(5)",
             "inputViewLatex": "u(5)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "16",
               "text": "16"
@@ -2446,7 +2460,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "8",
               "text": "8"
@@ -2474,6 +2488,7 @@
             "inputLatex": "A1+1",
             "inputViewLatex": "A_{1} + 1",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "A_{1} + 1",
               "text": "A1 + 1"
@@ -2502,6 +2517,7 @@
             "inputLatex": "u(1):=4",
             "inputViewLatex": "u(1) \\coloneqq 4",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
@@ -2530,6 +2546,7 @@
             "inputLatex": "u(n):=u(n-1)+3",
             "inputViewLatex": "u(n) \\coloneqq u(n - 1) + 3",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2557,7 +2574,7 @@
             "inputLatex": "u(5)",
             "inputViewLatex": "u(5)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "16",
               "text": "16"
@@ -2651,7 +2668,7 @@
         "inputLatex": "h(4)",
         "inputViewLatex": "h(4)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "21",
           "text": "21"
@@ -2679,7 +2696,7 @@
         "inputLatex": "\\$3\\cdot 2",
         "inputViewLatex": "\\$ 3 \\cdot 2",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "42",
           "text": "42"
@@ -2735,7 +2752,7 @@
         "inputLatex": "k+b",
         "inputViewLatex": "k + b",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "12",
           "text": "12"
@@ -2865,7 +2882,7 @@
           "inputLatex": "h(3)",
           "inputViewLatex": "h(3)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "6",
             "text": "6"
@@ -2896,7 +2913,7 @@
           "inputLatex": "\\$3\\cdot 2",
           "inputViewLatex": "\\$ 3 \\cdot 2",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "12",
             "text": "12"
@@ -2958,7 +2975,7 @@
           "inputLatex": "k+b",
           "inputViewLatex": "k + b",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "5",
             "text": "5"
@@ -3090,7 +3107,7 @@
           "inputLatex": "h(4)",
           "inputViewLatex": "h(4)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "21",
             "text": "21"
@@ -3245,7 +3262,7 @@
             "inputLatex": "h(4)",
             "inputViewLatex": "h(4)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "21",
               "text": "21"
@@ -3273,7 +3290,7 @@
             "inputLatex": "\\$3\\cdot 2",
             "inputViewLatex": "\\$ 3 \\cdot 2",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "42",
               "text": "42"
@@ -3329,7 +3346,7 @@
             "inputLatex": "k+b",
             "inputViewLatex": "k + b",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "12",
               "text": "12"
@@ -3454,7 +3471,7 @@
             "inputLatex": "h(3)",
             "inputViewLatex": "h(3)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "16",
               "text": "16"
@@ -3482,7 +3499,7 @@
             "inputLatex": "\\$3\\cdot 2",
             "inputViewLatex": "\\$ 3 \\cdot 2",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "32",
               "text": "32"
@@ -3538,7 +3555,7 @@
             "inputLatex": "k+b",
             "inputViewLatex": "k + b",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "12",
               "text": "12"
@@ -3663,7 +3680,7 @@
             "inputLatex": "h(4)",
             "inputViewLatex": "h(4)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "21",
               "text": "21"
@@ -3691,7 +3708,7 @@
             "inputLatex": "\\$3\\cdot 2",
             "inputViewLatex": "\\$ 3 \\cdot 2",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "42",
               "text": "42"
@@ -3747,7 +3764,7 @@
             "inputLatex": "k+b",
             "inputViewLatex": "k + b",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "12",
               "text": "12"
@@ -3919,7 +3936,7 @@
         "inputLatex": "k",
         "inputViewLatex": "k",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "2",
           "text": "2"
@@ -4188,7 +4205,7 @@
           "inputLatex": "\\frac{1}{\\$1-2}",
           "inputViewLatex": "\\frac{1}{\\$ 1 - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "1",
             "text": "1"
@@ -4317,7 +4334,7 @@
           "inputLatex": "k",
           "inputViewLatex": "k",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "2",
             "text": "2"
@@ -4537,7 +4554,7 @@
             "inputLatex": "k",
             "inputViewLatex": "k",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -4568,7 +4585,7 @@
             "inputLatex": "\\frac{1}{\\$5-2}",
             "inputViewLatex": "\\frac{1}{\\$ 5 - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1",
               "text": "1"
@@ -4631,7 +4648,7 @@
             "inputLatex": "h(2)",
             "inputViewLatex": "h(2)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-1",
               "text": "-1"
@@ -4770,7 +4787,7 @@
             "inputLatex": "k",
             "inputViewLatex": "k",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -5064,7 +5081,7 @@
         "inputLatex": "Avstand(A,B)",
         "inputViewLatex": "\\operatorname{Avstand}(A, B)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\sqrt{26}",
           "text": "sqrt(26)"
@@ -5092,7 +5109,7 @@
         "inputLatex": "f(1)",
         "inputViewLatex": "f(1)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "2",
           "text": "2"
@@ -5120,7 +5137,7 @@
         "inputLatex": "\\$7+x(M)",
         "inputViewLatex": "\\$ 7 + x(M)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "3.5",
           "text": "3.5"
@@ -5149,7 +5166,7 @@
         "inputLatex": "\\frac{1}{x(A)-2}",
         "inputViewLatex": "\\frac{1}{x(A) - 2}",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "-\\frac{1}{3}",
           "text": "-1/3"
@@ -5293,7 +5310,7 @@
           "inputLatex": "Avstand(A,B)",
           "inputViewLatex": "\\operatorname{Avstand}(A, B)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\sqrt{5}",
             "text": "sqrt(5)"
@@ -5324,7 +5341,7 @@
           "inputLatex": "f(1)",
           "inputViewLatex": "f(1)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "3",
             "text": "3"
@@ -5355,7 +5372,7 @@
           "inputLatex": "\\$7+x(M)",
           "inputViewLatex": "\\$ 7 + x(M)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "5",
             "text": "5"
@@ -5386,7 +5403,7 @@
           "inputLatex": "\\frac{1}{x(A)-2}",
           "inputViewLatex": "\\frac{1}{x(A) - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "-1",
             "text": "-1"
@@ -5605,7 +5622,7 @@
           "inputLatex": "Avstand(A,B)",
           "inputViewLatex": "\\operatorname{Avstand}(A, B)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\sqrt{5}",
             "text": "sqrt(5)"
@@ -5633,7 +5650,7 @@
           "inputLatex": "f(1)",
           "inputViewLatex": "f(1)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "3",
             "text": "3"
@@ -5661,7 +5678,7 @@
           "inputLatex": "\\$7+x(M)",
           "inputViewLatex": "\\$ 7 + x(M)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "5",
             "text": "5"
@@ -5689,7 +5706,7 @@
           "inputLatex": "\\frac{1}{x(A)-2}",
           "inputViewLatex": "\\frac{1}{x(A) - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "-1",
             "text": "-1"
@@ -5913,7 +5930,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.118033989",
               "text": "1.118033989"
@@ -5941,7 +5958,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4.5",
               "text": "4.5"
@@ -5969,7 +5986,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "7.25",
               "text": "7.25"
@@ -5997,7 +6014,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -6218,7 +6235,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -6246,7 +6263,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -6274,7 +6291,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "6.5",
               "text": "6.5"
@@ -6510,7 +6527,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{17}",
               "text": "sqrt(17)"
@@ -6538,7 +6555,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1",
               "text": "1"
@@ -6566,7 +6583,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -6595,7 +6612,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-\\frac{1}{3}",
               "text": "-1/3"
@@ -6816,7 +6833,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{26}",
               "text": "sqrt(26)"
@@ -6844,7 +6861,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1",
               "text": "1"
@@ -6872,7 +6889,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2.5",
               "text": "2.5"
@@ -6901,7 +6918,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-\\frac{1}{3}",
               "text": "-1/3"
@@ -7122,7 +7139,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{26}",
               "text": "sqrt(26)"
@@ -7150,7 +7167,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -7178,7 +7195,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -7207,7 +7224,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-\\frac{1}{3}",
               "text": "-1/3"
@@ -7428,7 +7445,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{26}",
               "text": "sqrt(26)"
@@ -7456,7 +7473,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1",
               "text": "1"
@@ -7484,7 +7501,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2.5",
               "text": "2.5"
@@ -7513,7 +7530,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-\\frac{1}{3}",
               "text": "-1/3"
@@ -7734,7 +7751,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{26}",
               "text": "sqrt(26)"
@@ -7762,7 +7779,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -7790,7 +7807,7 @@
             "inputLatex": "\\$7+x(M)",
             "inputViewLatex": "\\$ 7 + x(M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -7819,7 +7836,7 @@
             "inputLatex": "\\frac{1}{x(A)-2}",
             "inputViewLatex": "\\frac{1}{x(A) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-\\frac{1}{3}",
               "text": "-1/3"
@@ -8101,7 +8118,7 @@
         "inputLatex": "f(1)",
         "inputViewLatex": "f(1)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "3",
           "text": "3"
@@ -8129,7 +8146,7 @@
         "inputLatex": "\\$8+1",
         "inputViewLatex": "\\$ 8 + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "4",
           "text": "4"
@@ -8192,7 +8209,7 @@
         "inputLatex": "g(0)",
         "inputViewLatex": "g(0)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\sqrt{2}",
           "text": "sqrt(2)"
@@ -8221,7 +8238,7 @@
         "inputLatex": "Avstand(A,M)",
         "inputViewLatex": "\\operatorname{Avstand}(A, M)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\frac{\\sqrt{2}}{2}",
           "text": "sqrt(2)/2"
@@ -8249,7 +8266,7 @@
         "inputLatex": "x(M)+1",
         "inputViewLatex": "x(M) + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "3.5",
           "text": "3.5"
@@ -8541,7 +8558,7 @@
           "inputLatex": "f(1)",
           "inputViewLatex": "f(1)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "2",
             "text": "2"
@@ -8572,7 +8589,7 @@
           "inputLatex": "\\$8+1",
           "inputViewLatex": "\\$ 8 + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "3",
             "text": "3"
@@ -8641,7 +8658,7 @@
           "inputLatex": "g(0)",
           "inputViewLatex": "g(0)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\sqrt{5}",
             "text": "sqrt(5)"
@@ -8673,7 +8690,7 @@
           "inputLatex": "Avstand(A,M)",
           "inputViewLatex": "\\operatorname{Avstand}(A, M)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\frac{\\sqrt{5}}{2}",
             "text": "sqrt(5)/2"
@@ -8704,7 +8721,7 @@
           "inputLatex": "x(M)+1",
           "inputViewLatex": "x(M) + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "3",
             "text": "3"
@@ -9060,7 +9077,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -9088,7 +9105,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -9151,7 +9168,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -9180,7 +9197,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -9208,7 +9225,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -9558,7 +9575,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -9586,7 +9603,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -9649,7 +9666,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -9678,7 +9695,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -9706,7 +9723,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -10057,7 +10074,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -10085,7 +10102,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -10157,7 +10174,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.354101966",
               "text": "3.354101966"
@@ -10190,7 +10207,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.677050983",
               "text": "1.677050983"
@@ -10218,7 +10235,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.5",
               "text": "1.5"
@@ -10569,7 +10586,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -10597,7 +10614,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -10669,7 +10686,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.354101966",
               "text": "3.354101966"
@@ -10702,7 +10719,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.677050983",
               "text": "1.677050983"
@@ -10730,7 +10747,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.5",
               "text": "1.5"
@@ -11081,7 +11098,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -11109,7 +11126,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -11172,7 +11189,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -11201,7 +11218,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -11229,7 +11246,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -11580,7 +11597,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -11608,7 +11625,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -11680,7 +11697,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.354101966",
               "text": "3.354101966"
@@ -11713,7 +11730,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.677050983",
               "text": "1.677050983"
@@ -11741,7 +11758,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1.5",
               "text": "1.5"
@@ -12092,7 +12109,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -12120,7 +12137,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -12183,7 +12200,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -12212,7 +12229,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -12240,7 +12257,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -12591,7 +12608,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -12619,7 +12636,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -12682,7 +12699,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -12711,7 +12728,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -12739,7 +12756,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -13089,7 +13106,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -13117,7 +13134,7 @@
             "inputLatex": "\\$8+1",
             "inputViewLatex": "\\$ 8 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -13180,7 +13197,7 @@
             "inputLatex": "g(0)",
             "inputViewLatex": "g(0)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -13209,7 +13226,7 @@
             "inputLatex": "Avstand(A,M)",
             "inputViewLatex": "\\operatorname{Avstand}(A, M)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{\\sqrt{2}}{2}",
               "text": "sqrt(2)/2"
@@ -13237,7 +13254,7 @@
             "inputLatex": "x(M)+1",
             "inputViewLatex": "x(M) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3.5",
               "text": "3.5"
@@ -13790,6 +13807,7 @@
         "inputLatex": "a\\cdot u",
         "inputViewLatex": "a u",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "a u",
           "text": "a*u"
@@ -13872,6 +13890,7 @@
           "inputLatex": "a\\cdot u",
           "inputViewLatex": "a u",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "a u",
             "text": "a*u"
@@ -13917,6 +13936,7 @@
           "inputLatex": "a\\cdot u",
           "inputViewLatex": "a u",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "a u",
             "text": "a*u"
@@ -14040,6 +14060,7 @@
             "inputLatex": "a\\cdot u",
             "inputViewLatex": "a u",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "a u",
               "text": "a*u"
@@ -14471,7 +14492,7 @@
         "inputLatex": "Avstand(A,B)",
         "inputViewLatex": "\\operatorname{Avstand}(A, B)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\sqrt{5}",
           "text": "sqrt(5)"
@@ -14897,7 +14918,7 @@
           "inputLatex": "Avstand(A,B)",
           "inputViewLatex": "\\operatorname{Avstand}(A, B)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\sqrt{5}",
             "text": "sqrt(5)"
@@ -15374,7 +15395,7 @@
         "inputLatex": "Avstand(A,M)",
         "inputViewLatex": "\\operatorname{Avstand}(A, M)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\frac{\\sqrt{5}}{2}",
           "text": "sqrt(5)/2"
@@ -15742,7 +15763,7 @@
           "inputLatex": "Avstand(A,M)",
           "inputViewLatex": "\\operatorname{Avstand}(A, M)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\frac{\\sqrt{5}}{2}",
             "text": "sqrt(5)/2"
@@ -16284,7 +16305,7 @@
         "inputLatex": "a+1",
         "inputViewLatex": "a + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "4",
           "text": "4"
@@ -16455,7 +16476,7 @@
           "inputLatex": "a+1",
           "inputViewLatex": "a + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "4",
             "text": "4"
@@ -16610,6 +16631,7 @@
         "inputLatex": "\\$2+1",
         "inputViewLatex": "\\$ 2 + 1",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "a + 1",
           "text": "a + 1"
@@ -16874,6 +16896,7 @@
           "inputLatex": "\\$2+1",
           "inputViewLatex": "\\$ 2 + 1",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "a + 1",
             "text": "a + 1"
@@ -17085,7 +17108,7 @@
             "inputLatex": "\\$2+1",
             "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"
@@ -17175,7 +17198,7 @@
             "inputLatex": "f(1)",
             "inputViewLatex": "f(1)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "1",
               "text": "1"
@@ -17289,6 +17312,7 @@
             "inputLatex": "\\$2+1",
             "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "a + 1",
               "text": "a + 1"
@@ -17600,6 +17624,7 @@
           "inputLatex": "\\$2+1",
           "inputViewLatex": "\\$ 2 + 1",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "a + 1",
             "text": "a + 1"
@@ -17870,6 +17895,7 @@
             "inputLatex": "\\$2+1",
             "inputViewLatex": "\\$ 2 + 1",
             "mode": "exact",
+            "noGraph": true,
             "output": {
               "latex": "a + 1",
               "text": "a + 1"
@@ -18117,7 +18143,7 @@
         "inputLatex": "\\$2\\cdot 2",
         "inputViewLatex": "\\$ 2 \\cdot 2",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "6",
           "text": "6"
@@ -18177,7 +18203,7 @@
         "inputLatex": "h(2)",
         "inputViewLatex": "h(2)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "7",
           "text": "7"
@@ -18252,7 +18278,7 @@
         "inputLatex": "6+1",
         "inputViewLatex": "6 + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "7",
           "text": "7"
@@ -18495,7 +18521,7 @@
           "inputLatex": "\\$2\\cdot 2",
           "inputViewLatex": "\\$ 2 \\cdot 2",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "6",
             "text": "6"
@@ -18561,7 +18587,7 @@
           "inputLatex": "h(2)",
           "inputViewLatex": "h(2)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "7",
             "text": "7"
@@ -18642,7 +18668,7 @@
           "inputLatex": "6+1",
           "inputViewLatex": "6 + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "7",
             "text": "7"
@@ -19333,7 +19359,7 @@
         "inputLatex": "Avstand(A,B)",
         "inputViewLatex": "\\operatorname{Avstand}(A, B)",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "\\sqrt{13}",
           "text": "sqrt(13)"
@@ -19527,7 +19553,7 @@
           "inputLatex": "Avstand(A,B)",
           "inputViewLatex": "\\operatorname{Avstand}(A, B)",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\sqrt{5}",
             "text": "sqrt(5)"
@@ -19767,7 +19793,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{5}",
               "text": "sqrt(5)"
@@ -20014,7 +20040,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{5}",
               "text": "sqrt(5)"
@@ -20262,7 +20288,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{10}",
               "text": "sqrt(10)"
@@ -20490,7 +20516,7 @@
             "inputLatex": "Avstand(A,Q)",
             "inputViewLatex": "\\operatorname{Avstand}(A, Q)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{10}",
               "text": "sqrt(10)"
@@ -20738,7 +20764,7 @@
             "inputLatex": "Avstand(A,Q)",
             "inputViewLatex": "\\operatorname{Avstand}(A, Q)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{2}",
               "text": "sqrt(2)"
@@ -20967,7 +20993,7 @@
             "inputLatex": "Avstand(A,Q)",
             "inputViewLatex": "\\operatorname{Avstand}(A, Q)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{10}",
               "text": "sqrt(10)"
@@ -21196,7 +21222,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{10}",
               "text": "sqrt(10)"
@@ -21425,7 +21451,7 @@
             "inputLatex": "Avstand(A,B)",
             "inputViewLatex": "\\operatorname{Avstand}(A, B)",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\sqrt{13}",
               "text": "sqrt(13)"
@@ -22169,7 +22195,7 @@
         "inputLatex": "x(A_{1})+x(A_{2})",
         "inputViewLatex": "x(A_{1}) + x(A_{2})",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "5",
           "text": "5"
@@ -22318,7 +22344,7 @@
           "inputLatex": "x(A_{1})+x(A_{2})",
           "inputViewLatex": "x(A_{1}) + x(A_{2})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "3",
             "text": "3"
@@ -22384,7 +22410,7 @@
           "inputLatex": "\\frac{1}{x(P)-2}",
           "inputViewLatex": "\\frac{1}{x(P) - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "-1",
             "text": "-1"
@@ -22481,7 +22507,7 @@
             "inputLatex": "x(A_{1})+x(A_{2})",
             "inputViewLatex": "x(A_{1}) + x(A_{2})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "5",
               "text": "5"
@@ -22541,7 +22567,7 @@
             "inputLatex": "\\frac{1}{x(P)-2}",
             "inputViewLatex": "\\frac{1}{x(P) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "-1",
               "text": "-1"
@@ -22671,7 +22697,7 @@
           "inputLatex": "x(A_{1})+x(A_{2})",
           "inputViewLatex": "x(A_{1}) + x(A_{2})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "5",
             "text": "5"
@@ -22847,7 +22873,7 @@
           "inputLatex": "x(A_{1})+x(A_{2})",
           "inputViewLatex": "x(A_{1}) + x(A_{2})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "5",
             "text": "5"
@@ -22908,7 +22934,7 @@
           "inputLatex": "\\frac{1}{x(P)-2}",
           "inputViewLatex": "\\frac{1}{x(P) - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\frac{1}{2}",
             "text": "1/2"
@@ -23037,7 +23063,7 @@
           "inputLatex": "x(A_{1})+x(A_{2})",
           "inputViewLatex": "x(A_{1}) + x(A_{2})",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "4",
             "text": "4"
@@ -23098,7 +23124,7 @@
           "inputLatex": "\\frac{1}{x(P)-2}",
           "inputViewLatex": "\\frac{1}{x(P) - 2}",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "\\frac{1}{2}",
             "text": "1/2"
@@ -23194,7 +23220,7 @@
             "inputLatex": "x(A_{1})+x(A_{2})",
             "inputViewLatex": "x(A_{1}) + x(A_{2})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "5",
               "text": "5"
@@ -23255,7 +23281,7 @@
             "inputLatex": "\\frac{1}{x(P)-2}",
             "inputViewLatex": "\\frac{1}{x(P) - 2}",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "\\frac{1}{2}",
               "text": "1/2"
@@ -23352,7 +23378,7 @@
             "inputLatex": "x(A_{1})+x(A_{2})",
             "inputViewLatex": "x(A_{1}) + x(A_{2})",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "5",
               "text": "5"
@@ -24096,7 +24122,7 @@
         "inputLatex": "x(P)+1",
         "inputViewLatex": "x(P) + 1",
         "mode": "exact",
-        "numberOnly": true,
+        "noGraph": true,
         "output": {
           "latex": "2",
           "text": "2"
@@ -24484,7 +24510,7 @@
           "inputLatex": "x(P)+1",
           "inputViewLatex": "x(P) + 1",
           "mode": "exact",
-          "numberOnly": true,
+          "noGraph": true,
           "output": {
             "latex": "2",
             "text": "2"
@@ -24801,7 +24827,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "3",
               "text": "3"
@@ -25109,7 +25135,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "4",
               "text": "4"
@@ -25433,7 +25459,7 @@
             "inputLatex": "x(P)+1",
             "inputViewLatex": "x(P) + 1",
             "mode": "exact",
-            "numberOnly": true,
+            "noGraph": true,
             "output": {
               "latex": "2",
               "text": "2"

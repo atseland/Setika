@@ -349,3 +349,19 @@ fn words_of_known_names_suggest_what_they_are() {
     assert_eq!(suggestion(&polygon), "Mangekant(A, B, C)");
     assert_eq!(suggestion(&["pris = 4"]), "pris := 4");
 }
+
+/// D345: tallet i «Ikke definert for x = −1.» står med ekte minus, ikke bindestrek, slik svar
+/// vises.
+#[test]
+fn undefined_at_shows_a_true_minus() {
+    let mut session = Session::new();
+    session.cas_eval(1, "f(x) := x^2, 0 <= x < 5", CasMode::Exact);
+    let row = match session.cas_eval(2, "f(-1)", CasMode::Exact) {
+        CasResult::Ok { row } => to_value(row).unwrap(),
+        CasResult::Error { error, .. } => panic!("{:?}", to_value(error)),
+    };
+    let error = &row["error"];
+    assert_eq!(error["code"], "cas.undefinedAt", "{row}");
+    assert_eq!(error["params"]["value"], "\u{2212}1", "{row}");
+    assert_eq!(error["params"]["variable"], "x", "{row}");
+}

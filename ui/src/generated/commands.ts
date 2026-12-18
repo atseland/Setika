@@ -1,7 +1,7 @@
 // GENERERT fra Rust av crates/setika-api/tests/contract. Ikke rediger.
 // Oppdater med: UPDATE_TS=1 cargo test -p setika-api --test contract
 import type { Language, ViewId } from "./contract";
-import type { A11yView, Animatable, AnimationRequest, AnswerView, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonImageData, PythonImageInput, PythonOpened, PythonProgramDto, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, Suggestion, SuggestionResult, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
+import type { A11yView, Animatable, AnimationRequest, AnswerView, AppNotice, AppSettings, BoundKey, Bounds, CalcEntry, CalcRun, Candidate, CasMode, CasResult, CasRow, Category, ChartFigure, ChartHeaders, CommandAt, Completion, CompletionContext, Computed, CsvImport, DeleteReport, DeliveryView, DocSettings, DocumentState, Done, DrawList, ExamEventKind, ExamStatus, ExamSummary, Field, Figure, Fitted, FunctionColumn, GraphicsFrame, Help, HelpItem, ImageRequest, InputLatex, InputResult, Interpretation, Known, LatexInput, LayoutState, ManualReply, ManualTable, Model, NumberFields, ObjectPatch, ObjectProps, OneVariable, PerspectiveScope, Perspectives, Pick, PreparedExample, Progress, Protocol, ProtocolFormat, PythonImageData, PythonImageInput, PythonOpened, PythonProgramDto, PythonRunSaved, PythonRunState, PythonSent, PythonSeriesItem, Quality, RecentFile, Regression, RegressionDataReply, RegressionModel, RegressionModelsReply, RegressionOptions, ResultSign, Scene, Selection, Settings, SheetReply, SheetView, Shelves, Snapshot, SpaceClick, SpaceFit, StatsCopy, StatsReply, Substitution, SurfaceKind, SweepPhase, TableReply, TaskList, TestReply, TestSettings, ToolClick, ToolImport, ToolResult, ToolScope, TraceInfo, ViewAck, ViewBox, ViewState, ViewUpdate, Viewport } from "./dto";
 
 export interface Commands {
   a11y_describe: {
@@ -79,10 +79,6 @@ export interface Commands {
   app_settings: {
     args: object;
     reply: AppSettings;
-  };
-  apply_suggestion: {
-    args: { id: number; key: string };
-    reply: SuggestionResult;
   };
   calc_clear: {
     args: object;
@@ -227,10 +223,6 @@ export interface Commands {
   draw_list: {
     args: { view: string; viewport: Viewport };
     reply: GraphicsFrame;
-  };
-  duplicate_object: {
-    args: { id: number };
-    reply: InputResult;
   };
   end_gesture: {
     args: { gesture?: number | null };
@@ -623,10 +615,6 @@ export interface Commands {
   stats_to_graphics: {
     args: { range: string; model: Model; settings: DocSettings };
     reply: StatsReply<StatsCopy>;
-  };
-  suggestions: {
-    args: { id: number };
-    reply: Suggestion[];
   };
   sweep_slider: {
     args: { id: number; from?: SweepPhase | null; frames: number[]; gesture: number };

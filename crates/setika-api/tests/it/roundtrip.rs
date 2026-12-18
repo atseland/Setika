@@ -302,9 +302,8 @@ fn everything() -> Session {
     input(s_, "fn4(s, t) = s*t + fn3(s)");
     input(s_, "θ = 30°");
     input(s_, "total := fn3(2) + Area(trekant1)");
-    let f = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("fn1")).unwrap().id;
-    for key in ["roots", "extrema", "yIntercept", "intersections"] {
-        assert!(s_.apply_suggestion(f, key).unwrap().created > 0, "{key}");
+    for command in ["Nullpunkt(fn1)", "Ekstremalpunkt(fn1)", "SkjæringYAkse(fn1)"] {
+        input(s_, command);
     }
     // Skjæring mellom en graf og en sirkel med verktøyet.
     input(s_, "O_9 = (0, -3)");

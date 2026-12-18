@@ -299,8 +299,8 @@
 .stripeknapp[aria-pressed="true"] { background: var(--matte-flate); border-color: var(--matte); box-shadow: inset 0 0 0 1px var(--matte); font-weight: 700; }
 .stripe hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--linje); }
 
-/* Neste steg under en CAS-rad */
-.nestesteg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-left: 10px; }
+/* Hjelpeknappene over CAS-inntastingen (D344 K3) */
+.hjelpeknapper { display: flex; flex-wrap: wrap; gap: 8px; }
 .tomtilstand { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 16px; padding: 24px; }
 
 /* Send-knapp inne i inntastingsfeltet: feltet får plassen */

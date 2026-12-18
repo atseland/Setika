@@ -89,6 +89,12 @@ fn number_start(chars: &[char]) -> Option<usize> {
     (start < chars.len() && chars[start].is_ascii_digit()).then_some(start)
 }
 
+/// Uttrykket slik det står i en beskjed til eleven: kanonisk tekstform med ekte minus (−), ikke
+/// bindestrek. Ikke for tekst eleven skal skrive inn igjen (D345).
+pub fn display_text(e: &Expr) -> String {
+    to_text(e).replace('-', "\u{2212}")
+}
+
 /// Uttrykket i kanonisk tekstform.
 pub fn to_text(e: &Expr) -> String {
     let mut out = String::new();
@@ -395,5 +401,19 @@ fn write(out: &mut String, e: &Expr) {
             }
             out.push('"');
         }
+    }
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::display_text;
+    use crate::{BinaryOp, Expr};
+
+    /// D345: en beskjed viser ekte minus, både foran et tall og mellom ledd.
+    #[test]
+    fn display_text_uses_a_true_minus() {
+        assert_eq!(display_text(&Expr::negate(Expr::int(1))), "\u{2212}1");
+        let difference = Expr::binary(BinaryOp::Sub, Expr::symbol("a"), Expr::int(1));
+        assert_eq!(display_text(&difference), "a \u{2212} 1");
     }
 }

@@ -1,5 +1,5 @@
 // Tilstanden og handlingene i CAS-flaten: utkast, aktiv rad, feil, menyer og utregning. Komponentene
-// (CasLog, CasRow, CasComposer, CasNextSteps) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
+// (CasLog, CasRow, CasComposer, CasComposerHelpers) leser og kaller bare gjennom `CasCtx`. Alt regnes ut i
 // Rust; her styres bare hva som vises og sendes.
 import {
   createEffect,
@@ -38,14 +38,14 @@ import { type MenuItem } from "../common/ContextMenu";
 import { type SourcedFailure } from "../math/InputError";
 import { serial } from "../../backend/queue";
 import { createSlidersKey } from "../../toolbox/sliders";
-import { linearAnswer } from "../../cas/linearCas";
-import { copiedInside } from "../../state/exam";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
 
-/** Knappene som står framme under en rad; resten ligger under «Flere». */
+/** Hjelpeknappene over inntastingen (D344 K3); resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
-const MORE: CasMode[] = ["exact", "numeric", "keep", "simplify", "expand", "derivative"];
+/** «Flere» ved inntastingen (D344 C2); Substituer kommer i tillegg. Eksakt, Numerisk og Behold
+ * har veksleknappen på raden (D337, K4). */
+const MORE: CasMode[] = ["simplify", "expand", "derivative"];
 /** Knappene som utfører en kommando; Enter på en slik rad beholder den. */
 const COMMANDS: CasMode[] = ["solve", "simplify", "factor", "expand", "derivative", "integral"];
 
@@ -186,9 +186,14 @@ export interface CasCtx {
   setError: Setter<RowFailure | undefined>;
   substituting: Accessor<number | undefined>;
   setSubstituting: Setter<number | undefined>;
-  /** «Flere»-menyen som er åpen. */
+  /** «Flere» ved inntastingen, når den er åpen (`row` er inntastingen). */
   more: Accessor<MenuAt | undefined>;
   setMore: Setter<MenuAt | undefined>;
+  /** Radmenyen (høyreklikk, Shift+F10, langt trykk; D344 K2), når den er åpen. */
+  rowMenu: Accessor<MenuAt | undefined>;
+  setRowMenu: Setter<MenuAt | undefined>;
+  /** Åpne radmenyen for rad `row` i punktet (`x`, `y`), om raden har noe i den. */
+  openRowMenu: (row: number, x: number, y: number) => void;
   /** Menyen for hvordan raden leses (Definisjon/Likning). */
   reading: Accessor<MenuAt | undefined>;
   setReading: Setter<MenuAt | undefined>;
@@ -236,6 +241,7 @@ export interface CasCtx {
   rewrite: (row: number, text: string, mode?: CasMode) => void;
   substitute: (variable: string, value: string) => void;
   moreItems: (row: number) => MenuItem[];
+  rowMenuItems: (row: number) => MenuItem[];
   readingItems: (row: number) => MenuItem[];
 }
 
@@ -251,6 +257,7 @@ export function createCasController(): CasCtx {
   const unreadable = new Map<number, unknown>();
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();
+  const [rowMenu, setRowMenu] = createSignal<MenuAt>();
   const [reading, setReading] = createSignal<MenuAt>();
   /** Utregningene kjøres i rekkefølge, så en Enter som kommer tett ikke går tapt. */
   const evaluations = serial();
@@ -270,6 +277,7 @@ export function createCasController(): CasCtx {
       return at && row !== undefined ? { ...at, row } : undefined;
     };
     setMore(follow);
+    setRowMenu(follow);
     setReading(follow);
     setSubstituting((row) => (row === undefined ? row : moved(row)));
   };
@@ -863,6 +871,11 @@ export function createCasController(): CasCtx {
     setSubstituting,
     more,
     setMore,
+    rowMenu,
+    setRowMenu,
+    openRowMenu: (row, x, y) => {
+      if (casRowMenuItems(ctx, row).length) setRowMenu({ x, y, row });
+    },
     reading,
     setReading,
     count,
@@ -894,37 +907,11 @@ export function createCasController(): CasCtx {
     moveToSpace,
     rewrite,
     substitute,
-    moreItems: (row) => {
-      const saved = row <= count();
-      const go = (mode: CasMode) => (saved ? next(row, mode) : run(row, mode, false));
-      // En figurrad (sirkel, mangekant …) regnes ikke videre på; menyen har bare objektvalgene.
-      const figure = !!casRows()[row - 1]?.figure;
-      return [
-        ...(figure
-          ? []
-          : [
-              ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => go(mode) })),
-              { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
-            ]),
-        ...(saved && !changed(row) && casRows()[row - 1].result.length
-          ? [
-              {
-                label: t("cas.copyText"),
-                run: () => {
-                  const slot = casRows()[row - 1];
-                  const value = slot.input + "\n" + linearAnswer(slot);
-                  void navigator.clipboard
-                    .writeText(value)
-                    .then(() => copiedInside(value))
-                    .catch(fail);
-                },
-              },
-            ]
-          : []),
-        ...casRowMenuItems(ctx, row),
-        ...(saved ? [{ label: t("cas.delete", { row }), run: () => void remove(row) }] : []),
-      ];
-    },
+    moreItems: (row) => [
+      ...MORE.map((mode) => ({ label: modeLabel(mode), run: () => run(row, mode, false) })),
+      { label: t("cas.mode.substitute"), run: () => setSubstituting(row) },
+    ],
+    rowMenuItems: (row) => casRowMenuItems(ctx, row),
     readingItems,
   };
   return ctx;

@@ -1,5 +1,5 @@
 // Radfunksjonene i CAS-flaten (spor 1R): det eleven gjør med et objekt, gjøres fra
-// raden som eier objektet: glider, egenskaper, nytt navn, dupliser, analyse og verditabell.
+// raden som eier objektet: glider, egenskaper, nytt navn og radmenyen (D344 K2).
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { start } from "./harness.mjs";
@@ -21,7 +21,7 @@ describe("CAS-radene eier objektene sine", () => {
   const functions = async () =>
     (await t.objects()).filter((o) => o.kind === "function").map((o) => o.name);
 
-  it("lineær tekst og kopiering fra en lagret rad", async () => {
+  it("lineær tekst i en lagret rad", async () => {
     const row = await t.casType("1/2");
     const view = t.page.getByRole("button", { name: "Visning", exact: true });
     await t.press(view);
@@ -30,12 +30,6 @@ describe("CAS-radene eier objektene sine", () => {
     await t.page.keyboard.press("Escape");
     const out = t.casLine(row).locator("output");
     assert.match(await out.innerText(), /1\s*\/\s*2/);
-    await t.page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-    await t.casMenuItem(row, "Kopier som tekst");
-    await t.until(
-      async () => (await t.page.evaluate(() => navigator.clipboard.readText())).includes("1/2"),
-      "kopiert svar",
-    );
     await t.press(view);
     await t.press(toggle);
     await t.page.keyboard.press("Escape");
@@ -132,14 +126,9 @@ describe("CAS-radene eier objektene sine", () => {
     await t.until(async () => (await t.named("f")).lineWidth === 6, "strektykkelsen");
   });
 
-  it("gir objektet nytt navn og dupliserer det fra radens meny", async () => {
+  it("gir objektet nytt navn fra radens meny", async () => {
     const row = await t.casType("f(x) = x^2");
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
-    await t.casMenuItem(row, "Dupliser");
-    await t.until(async () => (await functions()).length === 2, "kopien");
-    // Kopien står som en egen rad (0R R1), synlig i listen.
-    await t.page.locator(".cas-row").nth(row).waitFor();
-    assert.equal((await t.casRows())[row]?.shown, true);
     await t.casMenuItem(row, "Gi nytt navn …");
     const dialog = t.page.getByRole("dialog", { name: "Gi f nytt navn" });
     await dialog.getByRole("textbox", { name: "Nytt navn" }).fill("p");
@@ -153,37 +142,76 @@ describe("CAS-radene eier objektene sine", () => {
     );
   });
 
-  it("finner topp- og bunnpunkt fra radens meny", async () => {
-    const row = await t.casType("f(x) = x^2 - 2x");
-    await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
-    await t.casAnalyse(row, "Topp- og bunnpunkt");
-    await t.until(
-      async () => (await t.objects()).some((o) => o.kind === "point" && o.extremum === "min"),
-      "bunnpunktet",
-    );
-    // Regnevalgene står fortsatt i menyen på en funksjonsrad.
-    const menu = await t.casMenu(row);
-    await menu.getByRole("menuitem", { name: "Deriver", exact: true }).waitFor();
+  const menuItems = (menu) => menu.getByRole("menuitem").allTextContents();
+
+  it("radmenyen har bare Definisjonsmengde, Gi nytt navn og Innstillinger, og lukkes med Escape", async () => {
+    const f = await t.casType("f(x) := x^2");
+    await t.until(async () => (await t.casRows())[f - 1]?.shown, "funksjonen vises");
+    const menu = await t.casMenu(f);
+    assert.deepEqual(await menuItems(menu), [
+      "Definisjonsmengde …",
+      "Gi nytt navn …",
+      "Innstillinger …",
+    ]);
     await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    // Fokus er tilbake i raden.
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      `CAS-inntasting for rad ${f}`,
+    );
+    // Et punkt har ingen definisjonsmengde.
+    const p = await t.casType("P := (1, 2)");
+    await t.until(async () => (await t.casRows())[p - 1]?.shown, "punktet vises");
+    const pointMenu = await t.casMenu(p);
+    assert.deepEqual(await menuItems(pointMenu), ["Gi nytt navn …", "Innstillinger …"]);
+    await t.page.keyboard.press("Escape");
+    await pointMenu.waitFor({ state: "detached" });
+    // Innstillinger åpner Egenskaper-dialogen for objektet.
+    await t.casMenuItem(f, "Innstillinger …");
+    const box = t.properties(/^Egenskaper for f/);
+    await box.waitFor();
+    await box.getByRole("button", { name: "Ferdig", exact: true }).click();
   });
 
-  it("sier fra når søket bare var numerisk i et intervall", async () => {
-    const row = await t.casType("g(x) = sin(x) + x/1000");
+  it("radmenyen åpnes med Shift+F10, og piltastene flytter mellom valgene", async () => {
+    const row = await t.casType("f(x) := x^2");
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
-    await t.casAnalyse(row, "Nullpunkter");
-    await t.page.getByText(/Søkte numerisk fra x = -?[\d.]+ til x = [\d.]+/).waitFor();
+    const menu = await t.casMenu(row, { keys: true });
+    const focused = () => t.page.evaluate(() => document.activeElement?.textContent.trim());
+    await t.until(async () => (await focused()) === "Definisjonsmengde …", "fokus på første valg");
+    await t.page.keyboard.press("ArrowDown");
+    assert.equal(await focused(), "Gi nytt navn …");
+    await t.page.keyboard.press("ArrowDown");
+    assert.equal(await focused(), "Innstillinger …");
+    await t.page.keyboard.press("ArrowUp");
+    assert.equal(await focused(), "Gi nytt navn …");
+    await t.page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
   });
 
-  it("viser verditabellen under funksjonsraden og lukker den igjen", async () => {
-    await t.casType("f(x) = 2x + 1");
-    const line = await t.casView("Verditabell");
-    const table = line.getByRole("table", { name: "Verditabell" });
-    await table.waitFor();
-    assert.equal(await table.getByRole("columnheader").nth(1).textContent(), "f(x)");
-    // Bare funksjonen i raden, uten valg av funksjoner.
-    assert.equal(await line.getByRole("checkbox").count(), 0);
-    await line.getByRole("button", { name: "Lukk verditabellen for f" }).click();
-    await table.waitFor({ state: "detached" });
+  it("en rad uten objekt åpner ingen meny, og det står ingen «Neste steg» under en valgt rad", async () => {
+    const row = await t.casType("2 + 3");
+    await t.idle();
+    await t.casLine(row).locator(".row-body").click({ button: "right" });
+    await t.idle();
+    assert.equal(await t.page.getByRole("menu").count(), 0, "en meny åpnet");
+    await t.casField(row).focus();
+    await t.page.keyboard.press("Shift+F10");
+    await t.idle();
+    assert.equal(await t.page.getByRole("menu").count(), 0, "en meny åpnet med tastaturet");
+    // Raden er valgt, men ingen gruppe «Neste steg for rad N» finnes.
+    await t.casLine(row).locator(".svar").click();
+    assert.equal(await t.page.getByRole("group", { name: /^Neste steg/ }).count(), 0);
+  });
+
+  it("«Flere» ved inntastingen har Forenkle, Utvid, Deriver og Bytt, og Forenkle gir en ny rad", async () => {
+    await t.casField(1).fill("(x+1)^2 - x^2");
+    const menu = await t.composerMore();
+    assert.deepEqual(await menuItems(menu), ["Forenkle", "Utvid", "Deriver", "Bytt"]);
+    await t.press(menu.getByRole("menuitem", { name: "Forenkle", exact: true }));
+    await t.until(async () => (await t.casRows()).length === 1, "den nye raden");
+    assert.equal(await t.casAnswer(1), "2*x + 1");
   });
 
   it("en figurrad har egenskaper og en meny med bare objektvalgene", async () => {
@@ -195,11 +223,7 @@ describe("CAS-radene eier objektene sine", () => {
       .waitFor();
     const menu = await t.casMenu(row);
     const items = await menu.getByRole("menuitem").allTextContents();
-    assert.ok(items.includes("Egenskaper …"), items.join(", "));
-    assert.ok(!items.includes("Eksakt =") && !items.includes("Deriver"), items.join(", "));
-    // Under raden står bare «Flere»; Løs og Faktoriser gir ikke mening for en sirkel.
-    const steps = t.page.getByRole("group", { name: `Neste steg for rad ${row}`, exact: true });
-    assert.deepEqual(await steps.getByRole("button").allTextContents(), ["Flere"]);
+    assert.deepEqual(items, ["Gi nytt navn …", "Innstillinger …"]);
     await t.page.keyboard.press("Escape");
   });
 

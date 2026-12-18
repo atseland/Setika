@@ -251,11 +251,9 @@ describe("verktøyene i CAS-flaten", () => {
     assert.equal(await form(), wide);
   });
 
-  it("«Definisjonsmengde …» under en funksjonsrad gir en mal for definisjonsmengden", async () => {
+  it("«Definisjonsmengde …» i radmenyen til en funksjonsrad gir en mal for definisjonsmengden", async () => {
     await t.casTypeAll("f(x):=x^2");
-    await t.casLine(1).locator(".svar").click();
-    const steps = t.page.getByRole("group", { name: "Neste steg for rad 1" });
-    await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).click();
+    await t.casMenuItem(1, "Definisjonsmengde …");
     // De tomme plassene vises som bokser, ikke som LaTeX-tekst.
     const shown = await t.page
       .locator('[data-cas-row="1"]')
@@ -267,19 +265,10 @@ describe("verktøyene i CAS-flaten", () => {
     await t.page.keyboard.press("Enter");
     await t.until(async () => /,/.test((await t.casRows())[0]?.input ?? ""), "definisjonsmengden");
     assert.equal((await t.casRows())[0].input, "f(x):=x^2,0≤x≤5");
-    // Med definisjonsmengde tilbys ikke knappen lenger.
-    assert.equal(
-      await steps.getByRole("button", { name: "Definisjonsmengde …", exact: true }).count(),
-      0,
-    );
 
     // Én grense er nok: den tomme siden faller bort (U11 gjaldt x ≥ 0).
     await t.casTypeAll("g(x):=x^3");
-    await t.casLine(2).locator(".svar").click();
-    await t.page
-      .getByRole("group", { name: "Neste steg for rad 2" })
-      .getByRole("button", { name: "Definisjonsmengde …", exact: true })
-      .click();
+    await t.casMenuItem(2, "Definisjonsmengde …");
     await t.page.keyboard.type("0");
     await t.page.keyboard.press("Enter");
     await t.until(
@@ -296,11 +285,7 @@ describe("verktøyene i CAS-flaten", () => {
     await t.press(linear);
     await t.page.keyboard.press("Escape");
     await t.casTypeAll("h(x):=x^4");
-    await t.casLine(3).locator(".svar").click();
-    await t.page
-      .getByRole("group", { name: "Neste steg for rad 3" })
-      .getByRole("button", { name: "Definisjonsmengde …", exact: true })
-      .click();
+    await t.casMenuItem(3, "Definisjonsmengde …");
     await t.page.keyboard.press("Tab");
     await t.page.keyboard.type("5");
     await t.page.keyboard.press("Enter");
@@ -635,11 +620,48 @@ describe("verktøyene i CAS-flaten", () => {
     await tip.waitFor({ state: "hidden" });
   });
 
+  /** Verktøyet `name` i gruppa Graf. */
+  const graphTool = async (name) =>
+    (await openMenu("Graf")).getByRole("menuitem", { name, exact: true }).click();
+  const yIntercept = () =>
+    t.until(async () => (await t.casRows())[1]?.input === "SkjæringYAkse(f)", "SkjæringYAkse");
+
+  // D344: «Skjæring» tar y-aksen som det ene objektet, før eller etter grafen.
+  it("Skjæring med y-aksen etter grafen", async () => {
+    await t.casTypeAll("f(x):=x^2-4");
+    await t.click(1, -3);
+    await graphTool("Skjæring");
+    await t.page
+      .locator(".work-pick")
+      .getByText("Velg den andre grafen eller funksjonsraden")
+      .waitFor();
+    await t.click(0, 2);
+    await yIntercept();
+    await t.page.locator(".work-pick").waitFor({ state: "hidden" });
+  });
+
+  it("Skjæring med y-aksen før grafen", async () => {
+    await t.casTypeAll("f(x):=x^2-4");
+    await graphTool("Skjæring");
+    await t.page.locator(".work-pick").getByText("Velg en funksjon").waitFor();
+    await t.click(0, 2);
+    await t.page.locator(".work-pick").getByText("Velg en funksjon").waitFor();
+    await t.click(1, -3);
+    await yIntercept();
+  });
+
+  it("Skjæring med y-aksen ved klikk på skjæringspunktet", async () => {
+    await t.casTypeAll("f(x):=x^2-4");
+    await graphTool("Skjæring");
+    await t.click(0, -4);
+    await yIntercept();
+  });
+
   it("velger første funksjon i grafen og andre i CAS", async () => {
     await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
     await t.casField(3).fill("4 +");
     await t.click(1, -3);
-    await t.casLine(1).getByRole("button", { name: "Skjæring", exact: true }).click();
+    await graphTool("Skjæring");
     await t.casLine(2).locator(".svar").click();
     await t.until(async () => (await t.casRows())[2]?.input === "Skjæring(f, g)", "skjæring");
     assert.equal(await t.casField(4).inputValue(), "4 +");
@@ -649,7 +671,7 @@ describe("verktøyene i CAS-flaten", () => {
   it("en første rad som redigeres under valget, er ikke lenger valgt", async () => {
     await t.casTypeAll("f(x):=x^2-4", "g(x):=x+2");
     await t.click(1, -3);
-    await t.casLine(1).getByRole("button", { name: "Skjæring", exact: true }).click();
+    await graphTool("Skjæring");
     const status = t.page.locator(".work-pick");
     await status.getByText("Velg den andre grafen eller funksjonsraden").waitFor();
     await t.casField(1).fill("h(x):=x^2-1");

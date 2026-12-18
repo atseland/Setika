@@ -563,18 +563,6 @@ export async function start({ args = [], editorClock = false } = {}) {
     return press(all.getByRole("button", { name, exact: true }).first());
   };
   /**
-   * Velg `item` i Analyser-menyen til CAS-raden som definerer objektet `name` (`casAnalyse`). Har
-   * en senere rad tatt over objektet, er det den raden.
-   */
-  const analyse = async (name, item) => {
-    await idle();
-    const at = await until(
-      async () => (await rowDefining(name)) || undefined,
-      `CAS-raden som definerer ${name}`,
-    );
-    return casAnalyse(at, item);
-  };
-  /**
    * Nummeret på CAS-raden som definerer `name`: raden som viser objektet når en rad gjør det
    * (en eldre rad med samme navn kan være erstattet), ellers den første. 0 når ingen gjør det.
    */
@@ -587,7 +575,7 @@ export async function start({ args = [], editorClock = false } = {}) {
    * «Regneark» regnearket. «Steg for steg» og «Verditabell» åpnes i
    * stedet for loggen (tilbakepilen går tilbake); Verditabell er hele tabellen med valg av
    * funksjoner og «Punkter», og uten funksjon lages `f(x) = x` først. Står det alt framme, skjer
-   * ingenting. Tabellen under én CAS-rad er `casView("Verditabell")`.
+   * ingenting.
    */
   const show = async (name) => {
     await idle();
@@ -836,14 +824,27 @@ export async function start({ args = [], editorClock = false } = {}) {
   }
 
   /**
-   * Åpne menyen til rad `row` («Flere» under raden) og gi den. Raden må være lagret og regnet ut;
-   * knappen står bare under raden som er valgt, så feltet får fokus først.
+   * Åpne radmenyen til rad `row` med høyreklikk på raden (D344 K2) og gi den. Raden må være lagret
+   * og regnet ut. `keys: true` åpner den med Shift+F10 i raden i stedet.
    */
-  async function casMenu(row) {
+  async function casMenu(row, { keys = false } = {}) {
     await idle();
-    await casField(row).focus();
-    const steps = page.getByRole("group", { name: `Neste steg for rad ${row}`, exact: true });
-    await press(steps.getByRole("button", { name: "Flere", exact: true }));
+    if (keys) {
+      await casField(row).focus();
+      await page.keyboard.press("Shift+F10");
+    } else await casLine(row).locator(".row-body").click({ button: "right" });
+    const menu = page.getByRole("menu", { name: `Meny for rad ${row}`, exact: true });
+    await menu.waitFor();
+    return menu;
+  }
+
+  /** Åpne «Flere» ved inntastingen nederst (D344 C2); det må stå noe i feltet. */
+  async function composerMore() {
+    await press(
+      page
+        .getByRole("group", { name: "Hjelpeknapper for inntastingen", exact: true })
+        .getByRole("button", { name: "Flere", exact: true }),
+    );
     const menu = page.getByRole("menu", { name: "Flere", exact: true });
     await menu.waitFor();
     return menu;
@@ -884,10 +885,6 @@ export async function start({ args = [], editorClock = false } = {}) {
   }
 
   /**
-   * Velg `item` (f.eks. «Topp- og bunnpunkt», «Verditabell») i menyen til raden som eier
-   * funksjonen (CAS-versjonen av `analyse`). `row` er radnummeret eller inntastingen på raden.
-   */
-  /**
    * ARIA der skjermleseren står: i mattefeltet MathLives tastemottaker i skyggetreet, ellers feltet
    * (E74). ID-referanser er satt som elementer der (ID-er når ikke inn i skyggetreet) og leses som ID-er.
    */
@@ -907,18 +904,10 @@ export async function start({ args = [], editorClock = false } = {}) {
     }, name);
   }
 
-  async function casAnalyse(row, item) {
-    const at = typeof row === "number" ? row : await casRowNumber(row);
-    await casMenuItem(at, item);
-    await idle();
-  }
-
   /**
    * CAS-versjonen av `show`: «CAS» og «Verktøy» går til CAS-flaten (med
-   * verktøykolonnen), «Regneark» til regnearket, «Steg for steg» åpner den i CAS-panelet, og
-   * «Verditabell» åpner tabellen under første funksjonsrad (lager `f(x) = x` om det ikke finnes
-   * en). Gir listepunktet for raden med tabellen ved «Verditabell». Tabellen viser bare den ene
-   * funksjonen, uten valg av funksjoner og uten «Punkter».
+   * verktøykolonnen), «Regneark» til regnearket og «Steg for steg» åpner den i
+   * CAS-panelet.
    */
   async function casView(name) {
     await idle();
@@ -936,27 +925,6 @@ export async function start({ args = [], editorClock = false } = {}) {
       if (await header.locator("h2", { hasText: /^Steg for steg$/ }).count()) return;
       await press(page.locator(".verktoyhode").getByRole("button", { name, exact: true }));
       return header.locator("h2", { hasText: /^Steg for steg$/ }).waitFor();
-    }
-    if (name === "Verditabell") {
-      await casOpen();
-      const fn = async () => {
-        const all = await objects();
-        const rows = await casRows();
-        const index = rows.findIndex(
-          (r) =>
-            r.shown && r.defines && all.some((o) => o.kind === "function" && o.name === r.defines),
-        );
-        return index >= 0 ? index + 1 : undefined;
-      };
-      let row = await fn();
-      if (!row) {
-        await casType("f(x) = x");
-        row = await until(fn, "funksjonsraden");
-      }
-      if (!(await casLine(row).locator(".cas-row-table").count()))
-        await casAnalyse(row, "Verditabell");
-      await casLine(row).locator(".cas-row-table").waitFor();
-      return casLine(row);
     }
     throw new Error(`casView(«${name}») finnes ikke`);
   }
@@ -1104,7 +1072,6 @@ export async function start({ args = [], editorClock = false } = {}) {
     press,
     show,
     properties,
-    analyse,
     language,
     tabs,
     canvas,
@@ -1136,10 +1103,10 @@ export async function start({ args = [], editorClock = false } = {}) {
     casTypeWithSliders,
     casConstruct,
     casMenu,
+    composerMore,
     casMenuItem,
     casRowFor,
     casProperties,
-    casAnalyse,
     aria,
     casView,
     drawList,
