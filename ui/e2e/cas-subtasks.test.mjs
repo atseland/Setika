@@ -45,6 +45,21 @@ describe("Deloppgavemerker i CAS", () => {
     await list().waitFor({ state: "detached" });
   };
   const composer = () => t.field();
+  /** Mattefeltet tar fokuset tilbake etter en kort pause (MathLive). */
+  const inComposer = () =>
+    t.until(async () => {
+      const [id, info] = await t.page.evaluate(() => {
+        let el = document.activeElement;
+        const chain = [];
+        while (el) {
+          chain.push(el.tagName + "#" + el.id + "." + el.className);
+          el = el.shadowRoot?.activeElement;
+        }
+        return [document.activeElement?.id, chain.join(" > ")];
+      });
+      globalThis.__info = info;
+      return id === "cas-ny";
+    }, "markøren i feltet nederst");
 
   it("et merke er en overskrift uten svar, og samme bokstav to ganger gir en melding", async () => {
     await t.casTypeAll("a)", "1 + 1", "A)");
@@ -82,8 +97,11 @@ describe("Deloppgavemerker i CAS", () => {
     await composer().fill("x + 2");
     await composer().press("Alt+KeyD");
     await marked("a");
-    // Valget og Enter i feltet sendes før motoren svarer på det første.
+    // Enter i feltet sendes før motoren har svart på valget.
     await t.page.keyboard.press("Enter");
+    await inComposer().catch(() => {
+      throw new Error("fokus: " + globalThis.__info);
+    });
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "x + 2"], "merket og så raden");
   });
@@ -98,11 +116,7 @@ describe("Deloppgavemerker i CAS", () => {
     await altD();
     await rowsAre(["x + 1", "a)"], "merket a)");
     assert.equal(await composer().inputValue(), "2 + 2", "utkastet");
-    assert.equal(
-      await t.page.evaluate(() => document.activeElement?.id),
-      "cas-ny",
-      "markøren i feltet nederst",
-    );
+    await inComposer();
     // a–c på papir, d i CAS: bokstavtasten velger d; etterpå er e markert og a grå «i bruk».
     await composer().press("Alt+KeyD");
     await marked("b");
@@ -117,10 +131,12 @@ describe("Deloppgavemerker i CAS", () => {
     assert.equal(await list().getByRole("menuitem").count(), 0, "ingen «Slett» i CAS");
     assert.equal(await list().getByText("Ingen deloppgave").count(), 0);
     // Klikk på en bokstav i bruk gjør ingenting; piltaster og Enter velger en annen.
-    await a.click();
-    await t.page.keyboard.press("ArrowUp");
-    await marked("d");
-    await t.page.keyboard.press("ArrowUp");
+    await a.click({ force: true });
+    await marked("a");
+    assert.equal(await list().count(), 1, "lista er fortsatt åpen");
+    await t.page.keyboard.press("ArrowDown");
+    await marked("b");
+    await t.page.keyboard.press("ArrowDown");
     await marked("c");
     await t.page.keyboard.press("Enter");
     await rowsAre(["x + 1", "a)", "d)", "c)"], "c) med piltastene");
@@ -129,7 +145,7 @@ describe("Deloppgavemerker i CAS", () => {
     await list().waitFor();
     await t.page.keyboard.press("Escape");
     await list().waitFor({ state: "detached" });
-    assert.equal(await t.page.evaluate(() => document.activeElement?.id), "cas-ny");
+    await inComposer();
     assert.equal(await composer().inputValue(), "2 + 2");
     // Fra en lagret rad virker tasten også, og merket kommer nederst.
     await altD(t.casField(1));

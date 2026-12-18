@@ -212,12 +212,12 @@ export interface CasCtx {
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
   append: (source: string, mode: CasMode) => void;
-  /** Legg merket `letter)` til nederst (bokstavlista, D347). */
-  newSubtask: (letter: string) => void;
-  /** Bokstavlista «Start deloppgave» er åpen; `returnFocus` er der fokus var da den ble åpnet. */
-  subtaskList: () => { returnFocus?: HTMLElement } | undefined;
+  /** Legg merket `letter)` til nederst (bokstavlista, D347); `refocus` gir raden fokus igjen. */
+  newSubtask: (letter: string, refocus?: boolean) => void;
+  /** Bokstavlista «Start deloppgave» er åpen; `fromChip`: knappen hadde fokus da den ble åpnet. */
+  subtaskList: () => { fromChip: boolean } | undefined;
   /** Åpne bokstavlista (knappen og Alt+D), eller lukk den. */
-  setSubtaskList: (open: { returnFocus?: HTMLElement } | undefined) => void;
+  setSubtaskList: (open: { fromChip: boolean } | undefined) => void;
   /** Sett `text` i inntastingen nederst og markøren etter den; står det alt et utkast der, settes den inn ved markøren. */
   fillComposer: (text: string) => void;
   keys: (event: KeyboardEvent, row: number) => void;
@@ -243,10 +243,9 @@ export function createCasController(): CasCtx {
   // `ownedWrite`: fokus som settes tilbake når en dialog lukkes (i dens opprydding), velger raden.
   const [active, setActive] = createSignal<number | undefined>(undefined, { ownedWrite: true });
   const [error, setError] = createSignal<RowFailure>();
-  const [subtaskList, setSubtaskList] = createSignal<{ returnFocus?: HTMLElement } | undefined>(
-    undefined,
-    { ownedWrite: true },
-  );
+  const [subtaskList, setSubtaskList] = createSignal<{ fromChip: boolean } | undefined>(undefined, {
+    ownedWrite: true,
+  });
   /** Rader der feltets LaTeX ikke kunne leses som tekst; vises først når raden sendes. */
   const unreadable = new Map<number, unknown>();
   const [substituting, setSubstituting] = createSignal<number>();
@@ -388,13 +387,16 @@ export function createCasController(): CasCtx {
    * Bokstavlista (Alt+D og «Start deloppgave», D347): motoren legger merket `letter)` til nederst
    * (P3) og sier hvilken rad det ble; grensesnittet sender ikke noe radnummer (review F1). Kallet
    * venter på sin tur i køen. Det som hørte til feltet nederst (utkastet, feilen på det og det som
-   * venter i køen, som Enter rett etter valget), flyttes ned under merket.
+   * venter i køen, som Enter rett etter valget), flyttes ned under merket. `refocus`: raden som var
+   * aktiv, får fokus når merket står der (lista tok det); før det kan MathLive gi opp fokuset fordi
+   * loggen tegnes på nytt.
    */
-  function newSubtask(letter: string) {
+  function newSubtask(letter: string, refocus = false) {
     const born = documentEpoch();
     void evaluations(async () => {
       if (born !== documentEpoch()) return;
-      const inComposer = onScreen() && current() === count() + 1;
+      const row = current();
+      const inComposer = onScreen() && row === count() + 1;
       evaluating++;
       const result = await change(onHome(() => api.casAddSubtask(letter))).finally(
         () => evaluating--,
@@ -402,6 +404,7 @@ export function createCasController(): CasCtx {
       if (!result || born !== documentEpoch()) return;
       if (result.status === "error") {
         if (onScreen()) inform(() => errorText(result), "error");
+        if (refocus && onScreen()) focusRow(row);
         return;
       }
       // Lytteren på radene venter mens en utregning pågår, så flyttingen gjøres her (review F4).
@@ -416,7 +419,7 @@ export function createCasController(): CasCtx {
         return next;
       });
       listener(shift);
-      if (inComposer && onScreen()) focusRow(count() + 1);
+      if (onScreen() && (inComposer || refocus)) focusRow(inComposer ? count() + 1 : row);
     }).catch(fail);
   }
 
@@ -590,7 +593,7 @@ export function createCasController(): CasCtx {
     // Alt+D: bokstavlista for ny deloppgave. Tasten, ikke tegnet: ⌥D gir ∂ på Mac (P6).
     if (isNewSubtaskKey(event)) {
       event.preventDefault();
-      setSubtaskList({});
+      setSubtaskList({ fromChip: false });
       return;
     }
     if (

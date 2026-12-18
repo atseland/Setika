@@ -41,6 +41,11 @@ export interface LetterListProps {
   onClose: () => void;
   /** Hvor fokus går når lista lukkes; ellers dit fokus var da den ble åpnet. */
   returnFocus?: HTMLElement;
+  /**
+   * Flaten gir fokus tilbake selv (i stedet for `returnFocus`): kalles etter at lista er fjernet,
+   * med `true` når en bokstav ble valgt. CAS venter til merket står i loggen.
+   */
+  restoreFocus?: (picked: boolean) => void;
 }
 
 export default function LetterList(props: LetterListProps) {
@@ -58,12 +63,20 @@ export default function LetterList(props: LetterListProps) {
   const [active, setActive] = createSignal(untrack(() => startIndex(list(), props.preferred)));
   const items = () => [...menu.querySelectorAll<HTMLButtonElement>(".menyvalg")];
 
-  const close = () => {
+  const close = (picked = false) => {
+    // Fokus ut av lista før den fjernes, og tilbake etter at den er fjernet: et mattefelt (MathLive)
+    // tar fokuset etter en kort pause (60 ms) og gir opp hvis det aktive elementet byttes imens.
+    if (menu.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     props.onClose();
-    if (before instanceof HTMLElement && before.isConnected) before.focus();
+    const restore = props.restoreFocus;
+    setTimeout(() => {
+      if (restore) restore(picked);
+      else if (before instanceof HTMLElement && before.isConnected) before.focus();
+    });
   };
+
   const pick = (entry: Entry) => {
-    close();
+    close(true);
     if (entry.kind === "letter") props.onPick(entry.letter);
     else if (entry.kind === "none") props.none?.onPick();
     else props.remove?.onPick();
@@ -155,7 +168,7 @@ export default function LetterList(props: LetterListProps) {
                   },
                 ]}
                 onFocus={() => setActive(index())}
-                onPointerEnter={() => setActive(index())}
+                onPointerMove={() => index() !== active() && move(index())}
                 onClick={() => {
                   if (pickable(entry)) pick(entry);
                 }}

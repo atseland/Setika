@@ -1,7 +1,7 @@
 import { setGraphTarget, graphTarget } from "../../toolbox/workTools";
 // Inntastingen nederst i CAS-flaten: den neste raden, som ennå ikke er lagret, med «Neste steg»,
 // feilen for det som er skrevet og knappen «Start deloppgave ▾» med bokstavlista (Alt+D, D347).
-import { Show } from "solid-js";
+import { Show, untrack } from "solid-js";
 import { t } from "../../i18n";
 import { subtasks } from "../../state";
 import Komponist from "../math/Komponist";
@@ -34,18 +34,29 @@ export default function CasComposer(props: { ctx: CasCtx }) {
   return (
     <>
       <Show when={ctx.subtaskList()}>
-        {(open) => (
-          <LetterList
-            // Knappen er byttet med «Avbryt» mens en utregning er treg; da står lista ved feltet.
-            anchor={chip?.isConnected ? chip : (document.getElementById("cas-ny") ?? document.body)}
-            label={t("cas.subtaskList")}
-            used={used()}
-            preferred={nextLetter(used())}
-            returnFocus={open().returnFocus}
-            onPick={(letter) => ctx.newSubtask(letter)}
-            onClose={() => ctx.setSubtaskList(undefined)}
-          />
-        )}
+        {(open) => {
+          // Fast så lenge lista er åpen; brukt også etter at den er lukket.
+          const fromChip = untrack(open).fromChip;
+          return (
+            <LetterList
+              // Knappen er byttet med «Avbryt» mens en utregning er treg; da står lista ved feltet.
+              anchor={
+                chip?.isConnected ? chip : (document.getElementById("cas-ny") ?? document.body)
+              }
+              label={t("cas.subtaskList")}
+              used={used()}
+              preferred={nextLetter(used())}
+              // Knappen får fokus tilbake når den hadde det; ellers raden, og etter et valg først
+              // når merket står i loggen (`newSubtask`).
+              restoreFocus={(picked) => {
+                if (fromChip) chip?.focus();
+                else if (!picked) ctx.focusRow(ctx.current());
+              }}
+              onPick={(letter) => ctx.newSubtask(letter, !fromChip)}
+              onClose={() => ctx.setSubtaskList(undefined)}
+            />
+          );
+        }}
       </Show>
       <Komponist
         label={t("cas.label", { row: composer() })}
@@ -79,7 +90,11 @@ export default function CasComposer(props: { ctx: CasCtx }) {
                 // Fokus blir i feltet ved klikk, så lista gir det tilbake dit.
                 onPointerDown={(e) => e.preventDefault()}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => ctx.setSubtaskList(ctx.subtaskList() ? undefined : {})}
+                onClick={() =>
+                  ctx.setSubtaskList(
+                    ctx.subtaskList() ? undefined : { fromChip: document.activeElement === chip },
+                  )
+                }
               >
                 {t("cas.startSubtask")} <span aria-hidden="true">▾</span>{" "}
                 <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>

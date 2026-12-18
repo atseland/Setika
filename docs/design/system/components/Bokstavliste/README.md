@@ -37,14 +37,15 @@ import { nextLetter } from "../common/letters";
 | `onPick` | ja | Kalles med bokstaven (`"d"`) etter at lista er lukket. |
 | `onClose` | ja | Lista er lukket (valg, Esc, Tab, klikk utenfor eller nytt klikk på knappen). Flaten fjerner den. |
 | `returnFocus` | nei | Hvor fokus går ved lukking. Uten den: dit fokus var da lista ble åpnet. |
+| `restoreFocus` | nei | Flaten gir fokus tilbake selv, i stedet for `returnFocus`: kalles etter at lista er fjernet, med `true` når en bokstav ble valgt. CAS bruker den fordi mattefeltet (MathLive) tar fokuset etter 60 ms og gir opp hvis loggen tegnes på nytt imens; ved valg får raden fokus når merket står i loggen. |
 
 `nextLetter(used)` i `letters.ts` gir standardbokstaven etter D347: bokstaven etter den høyeste som er i bruk, `a` når ingen er brukt, og ingenting etter h. `LETTERS` er a–h.
 
 ## Tastatur og skjermleser
 
-- Lista får fokus på den markerte bokstaven. ↑ og ↓ flytter (og går rundt), Home og End går til første og siste. Fokus flyttes med «roving tabindex»: bare det markerte valget har `tabindex="0"`.
+- Lista får fokus på den markerte bokstaven. ↑ og ↓ flytter (og går rundt), Home og End går til første og siste. Musen markerer valget den beveges over (ikke et valg som bare havner under en musepeker som står stille). Fokus flyttes med «roving tabindex»: bare det markerte valget har `tabindex="0"`.
 - Enter og mellomrom velger det markerte, når det kan velges. En bokstavtast (a–h) velger den bokstaven når den er ledig; er den i bruk, markeres den bare.
-- Esc og Tab lukker uten valg. Fokus går tilbake dit det var da lista ble åpnet (`returnFocus`): til knappen når den hadde fokus, til mattefeltet når lista ble åpnet med Alt+D eller et klikk som ikke tok fokus fra feltet (agentens forslag: i CAS skal markøren bli i feltet).
+- Esc og Tab lukker uten valg. Fokus går tilbake dit det var da lista ble åpnet: til knappen når den hadde fokus, ellers til feltet (agentens forslag: i CAS blir markøren i feltet når lista åpnes med Alt+D eller et klikk på knappen, som ikke tar fokus fra feltet).
 - Bokstavene er `menuitemradio` med `aria-checked`; «Slett …» er `menuitem`. Knappen som åpner lista har `aria-haspopup="menu"` og `aria-expanded`.
 
 ## Utseende
