@@ -115,6 +115,23 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
   Med `?profil=matematikk-uten-steg`: `exam_status` gir profilen, `readFiles` false, `stepByStep` false,
   dialogen «Kandidatnummer» og toppfeltet vises.
 
+- Rettingsrunden fra PL (R1–R5), `2e82fa5f` og R5-e2e:
+  - R1: `start_exam_as` avviser tomt kandidatnummer med `exam.noCandidate` før loggen og dokumentbyttet
+    (`start_exam` for tester bruker 1001).
+  - R2: `self.tasks.changed()` etter at nummeret er skrevet.
+  - R3: `openTab(profile)` tar ikke opp kopier fra en annen lagringsøkt (uten profil eller annen
+    profil); den gamle fanen merkes «lever» og blir en forlatt fane, og fanen får ny id. `?profil=`
+    skrives med små bokstaver som i motoren.
+  - R4: utløpte eksamenskopier slettes hver for seg i `sweep`; `examCopyFresh` (0 ≤ alder < 12 t)
+    brukes også i `offerExamCopies`.
+  - R5: `delivery_set_header` avviser tomt nummer i eksamen og profil; `header.ts` henter
+    eksamensstatus etter en bekreftet topptekst, så toppfeltet følger dokumentet.
+  - Tester som feiler uten rettingene: 3 i `exam/tests.rs`, 4 i `ui/unit/web-persist.test.mjs`, R5-steget i
+    `web-profil`.
+  - Kjørt på sluttkoden etter fletting av `main`: setika-api 1542/1542, doc-tester, clippy, `unit` 196,
+    `build`, `web-profil` og `web-lagring` 32/32, `e2e:files` shell, python-help-f1 og settings 32/33
+    (1 hoppet over), `smoke` og `smoke:web` grønne, `e2e:app` 52/52.
+
 ### Gjenstår
 Kjørt etter fletting av `main`: `e2e:app` 52/52, `smoke` og `smoke:web` grønne (smoke-sjekken for skallet
 peker nå på menyvalget, `EXAM_SKIP` hopper over appens eksamenstester i webmodus). Rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever
