@@ -6,8 +6,11 @@ avbryt og `input()` i Python. Prøvd 2026-12-19 av sporet `tao` i langkjøringen
 
 ## Svar på T7
 
-**Ja, under fire vilkår.** I TAO Community Edition virket isolering, CAS-rad, avbryt, Python med `input()`
-og Stopp inne i en PCI i elevens gjennomføring **[kjørt]**. Vilkårene:
+**Nei i TAO slik den kommer. Ja når TAO sender to headere og Setika sender én.** I TAO Community Edition
+virket isolering, CAS-rad, avbryt, Python med `input()` og Stopp i en PCI i elevens gjennomføring når de
+fire vilkårene under var oppfylt **[kjørt]**. Uten headerne i TAO virker Setika også, men uten avbryt og
+`input()` (se «I TAO»). Den versjonen er grunnlinjen for KR15, og isolering kommer i tillegg der EPS
+sender headerne. Vilkårene:
 
 1. **TAO sender `Cross-Origin-Opener-Policy: same-origin` og `Cross-Origin-Embedder-Policy: require-corp`**
    på sidene sine. TAO CE gjør det ikke som standard. Det kan settes i TAOs egen Caddyfile
@@ -41,14 +44,14 @@ Målt med `matrise.mjs` (Playwright, Chromium og WebKit fra `ui/node_modules`) *
 | COOP + COEP `require-corp` | CORP | ja | isolert | isolert |
 | COOP + COEP `require-corp` | uten CORP | ja | rammen blokkert | rammen blokkert |
 | COOP + COEP `require-corp` | CORP | nei | ikke isolert | ikke isolert |
-| bare COEP | CORP | ja | ikke isolert | ikke målt |
+| bare COEP | CORP | ja | ikke isolert | ikke isolert |
 | bare COOP | CORP | ja | ikke isolert | ikke isolert |
 | COOP + COEP `credentialless` | CORP | ja | isolert | ikke isolert |
-| COOP + COEP `credentialless` | uten CORP | ja | rammen blokkert | ikke målt |
-| to rammer, mellomrammen uten headere | CORP | ja | mellomrammen blokkert | ikke målt |
+| COOP + COEP `credentialless` | uten CORP | ja | rammen blokkert | ikke isolert (rammen lastes) |
+| to rammer, mellomrammen uten headere | CORP | ja | mellomrammen blokkert | mellomrammen blokkert |
 | to rammer, mellomrammen med headere og `allow` | CORP | ja | isolert | isolert |
 
-`funksjon.mjs` målte det eleven bruker, i rammen **[kjørt]**:
+`funksjon.mjs` (via `maal.mjs`) målte det eleven bruker, i rammen **[kjørt]**:
 
 | | Isolert (Chromium og WebKit) | Ikke isolert (Chromium) |
 |---|---|---|
@@ -56,11 +59,11 @@ Målt med `matrise.mjs` (Playwright, Chromium og WebKit fra `ui/node_modules`) *
 | Avbryt en lang utregning (som Avbryt-knappen) | avbrutt etter 0,3 s | ikke avbrutt; tidsgrensen slo inn etter 4 s |
 | Python `print` | virker | virker |
 | Python `input()` | virker | Setika sier «Programmet kan ikke spørre om svar her» |
-| Python Stopp i en evig løkke | stoppet på 40 ms | ikke målt |
+| Python Stopp i en evig løkke, så ny kjøring | stoppet på 30–200 ms | stoppet på 4 s |
 | `localStorage` og IndexedDB i rammen | virker | virker |
 
-Uten isolering virker altså Setika med CAS og Python uten `input()`, men en lang utregning kan ikke
-avbrytes. Det `webapp.md` sier om avbryt uten global `SharedArrayBuffer`, gjelder en isolert side der
+WebKit uten isolering ga ulikt utfall i to kjøringer for `input()` og Stopp. Det er ikke stabilt målt.
+Uten isolering virker altså CAS og Python uten `input()`, men en lang utregning kan ikke avbrytes. Det `webapp.md` sier om avbryt uten global `SharedArrayBuffer`, gjelder en isolert side der
 bare den globale er borte, ikke en side uten isolering.
 
 ### I TAO
@@ -68,18 +71,23 @@ bare den globale er borte, ikke en side uten isolering.
 TAO Community Edition 2026.05 (portalen viser `2026.05-v1.1.2`, backoffice `2026.07`; image
 `quay.io/tao-ce/tao-ce@sha256:9093b534…`) i containere, med Setika som IMS PCI (`qti/setika-pci/`) i en
 oppgave, i en test, publisert og startet som elev (`demo01`–`demo05`). Målt med `elev.mjs` og
-`forhandsvisning.mjs` i Chromium **[kjørt]**:
+`forhandsvisning.mjs` i Chromium, med TAOs service worker registrert **[kjørt]**:
 
-| TAO | Setika | Isolert | CAS-rad | Avbryt | Python `input()` | Stopp |
-|---|---|---|---|---|---|---|
-| som den kommer | med CORP | nei | virker | nei (4 s) | nei, tydelig melding | ikke målt |
-| med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | 40 ms |
-| med COOP og COEP | uten CORP (som i dag) | rammen blokkert | – | – | – | – |
-| forhåndsvisning, med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | 40 ms |
+| TAO | Setika | Isolert | CAS-rad | Avbryt | `print` | `input()` | Stopp |
+|---|---|---|---|---|---|---|---|
+| som den kommer | med CORP | nei | virker | nei (4 s) | virker | nei, Setikas melding | 190 ms |
+| med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | virker | 35 ms |
+| med COOP og COEP | uten CORP (som i dag) | rammen blokkert | – | – | – | – | – |
+| forhåndsvisning, med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | virker | 40 ms |
 
-Med COEP på hele TAO virket det som ble brukt: innlogging, innholdsbanken, forfatterverktøyet,
-forhåndsvisning, publisering, økter og gjennomføring. Ikke prøvd med COEP: proctoring, retting, rapporter,
-LTI og oppgaver med ressurser fra andre domener. Skjermbilder: [kjoring/skjermbilder/T7/](../kjoring/skjermbilder/T7/).
+Med COEP på hele TAO virket innlogging, innholdsbanken, testforfatting, forhåndsvisning, publisering,
+økter, gjennomføring og TAOs service worker. PCI-opplastingen og forfatteringen av oppgaven ble gjort før
+headerne kom på, og er ikke prøvd med COEP. Ikke prøvd med COEP heller: proctoring, retting, rapporter,
+LTI og oppgaver med ressurser fra andre domener. Meldingen «Your browser does not meet the technical
+requirements to run TAO» står i backoffice, men skjult (`hidden`), med og uten COEP.
+
+Loggene ligger i `<git-common-dir>/testkjor/tao-t7/` (`matrise.log`, `funksjon.log`, `tao-med-headere.log`,
+`tao-uten-headere.log`, `tao-uten-corp.log`). Skjermbilder: [kjoring/skjermbilder/T7/](../kjoring/skjermbilder/T7/).
 
 ## Oppsettet
 
@@ -97,8 +105,9 @@ node qti/proving/ramme.mjs     # siden rundt (8700) og Setika-proxyen med CORP (
 
 Første start henter compose-fila fra releasen `2026.05-v1.1.1-public` og imagene, og TAO svarer etter
 et par minutter. Nettleseren når TAO på `https://community.tao.internal` med
-`--host-resolver-rules=MAP community.tao.internal 127.0.0.1` og godtar det selvsignerte sertifikatet
-(`qti/proving/tao.mjs`). Standardbrukerne er `admin` og `demo01`–`demo05`, med passordet `password`
+`--host-resolver-rules=MAP community.tao.internal 127.0.0.1` og `--ignore-certificate-errors`
+(`qti/proving/tao.mjs`). Uten det siste nekter Chromium TAOs service worker. Skriptene i `qti/proving/`
+bruker `playwright-core` og nettleserne fra `ui/node_modules` (`pnpm -C ui install`). Standardbrukerne er `admin` og `demo01`–`demo05`, med passordet `password`
 fra TAO CE. Oppsettet er bare til prøving.
 
 Oppgaven ble laget for hånd i TAO, med skript i nettleseren:
@@ -109,7 +118,8 @@ Oppgaven ble laget for hånd i TAO, med skript i nettleseren:
    lagre. Adressen i PCI-en er `http://localhost:8701/app/` (proxyen med CORP).
 3. **Testen:** Tests → New test → Authoring, legg oppgaven i seksjonen, lagre og Publish til
    «Assembled Delivery».
-4. **Økten:** portalen → Sessions → Create session med gruppen Demo og leveransen.
+4. **Økten:** portalen → Sessions → Create session med gruppen Demo og leveransen. Hver måling startet
+   økten med en elev som ikke hadde startet den før («T7 Setika» og «T7 Setika 2»).
 
 ## Funn til KR15
 
@@ -118,6 +128,12 @@ Oppgaven ble laget for hånd i TAO, med skript i nettleseren:
   QTI 3.0-pakke, er ikke prøvd **[kjørt]**.
 - **Forfatterdelen av PCI-en** gir feilen `unknown target state : sleep` i forfatterverktøyet. Oppgaven
   ble lagret og kjører likevel **[kjørt]**. Skal rettes i KR15.
+- **Lisens.** Forfatterdelen (`widget.js`, `states.js`) laster og utvider TAOs moduler (TAO er GPL, TAO CE
+  AGPL) og følger mønsteret i TAOs likert-eksempel, uten å kopiere kode. Om det er greit i et repo under
+  Apache 2.0, bør eieren avgjøre før KR15. Kjøredelen bruker bare IMS PCI-grensesnittet.
+- **Andre nettlesere i TAO.** TAO er bare prøvd i Chromium. WebKit og Firefox i TAO er ikke prøvd:
+  Playwrights WebKit kan ikke peke `community.tao.internal` mot `127.0.0.1` uten endring i
+  `/etc/hosts`, og Firefox er ikke installert i `ui/node_modules`. Reglene i WebKit er målt uten TAO (over).
 - **WebKit** skrev «Unable to post message to http://localhost:8701. Recipient has origin
   http://127.0.0.1:8700» i konsollen da Setika lå i rammen. Funksjonene virket. Årsaken er ikke funnet;
   `postMessage` til forelderen finnes ikke i `ui/src` **[kode]**.

@@ -14,7 +14,8 @@ export async function open(profil = "tao-profil") {
   const ctx = await chromium.launchPersistentContext(ut(profil), {
     ignoreHTTPSErrors: true,
     viewport: { width: 1400, height: 900 },
-    args: ["--host-resolver-rules=MAP community.tao.internal 127.0.0.1"],
+    // --ignore-certificate-errors: ellers nekter Chromium TAOs service worker på det selvsignerte sertifikatet.
+    args: ["--host-resolver-rules=MAP community.tao.internal 127.0.0.1", "--ignore-certificate-errors"],
   });
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   return { ctx, page };
