@@ -14,6 +14,7 @@
     "build": "node scripts/check-design.mjs && biome format . && pnpm lint && pnpm pyodide && tsc --noEmit && vite build && node scripts/check-offsite.mjs dist",
     "build:dev": "pnpm pyodide && NODE_ENV=development vite build --mode development --minify false --outDir dist-dev",
     "build:web": "node scripts/check-design.mjs && biome format . && pnpm lint && pnpm pyodide && tsc --noEmit && vite build --mode web --outDir dist-web && node scripts/build-web.mjs && node scripts/check-offsite.mjs dist-web && node scripts/checksums.mjs dist-web",
+    "pakke:web": "pnpm build:web && node scripts/checksums.mjs --pakke dist-web",
     "sjekk:web": "node scripts/checksums.mjs --sjekk",
     "serve:web": "node scripts/serve-web.mjs",
     "preview": "vite preview",

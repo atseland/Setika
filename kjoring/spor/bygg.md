@@ -14,9 +14,22 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
   - CSP i `src-tauri/tauri.conf.json` er ikke endret (`connect-src` har `ipc: http://ipc.localhost`, som Tauri trenger;
     å fjerne den for webappen krever Caddyfile først, se rapporten).
 
+- **KR6** `rust-toolchain.toml` (1.100.1, wasm32, rustfmt, clippy); `mise.toml`: node 26.15.1 og
+  `idiomatic_version_file_enable_tools = ["rust"]` (mise satte `RUSTUP_TOOLCHAIN=stable`, som gikk foran fila);
+  `ui/package.json`: `packageManager: pnpm@12.30.1`. `ui/scripts/build-web.mjs` skriver om `~/.cargo` til `/cargo` i
+  wasm-en (`--remap-path-prefix`; `trim-paths` er ikke stabil). `ui/scripts/checksums.mjs` skriver `SHA256SUMS` og
+  `versjon.json` sist i `build:web`; `pnpm sjekk:web <adresse>` sjekker en kopi; test `ui/unit/checksums.test.mjs`.
+  - Målt: to bygg av c6b96120 fra rene kloner i hver sin mappe og `CARGO_TARGET_DIR`: like `SHA256SUMS` for alle 99
+    filer (110 s og 101 s). Før omskrivingen hadde wasm-en 192 stier `/Users/mainframe/.cargo/registry/...`.
+- **KR4** Basisstien virker: `ui/e2e/web-domene.test.mjs` kjører under `/v/V26/` (`serve-web.mjs --base`).
+  Math-RAG: grenen `setika-kr4-kr5` (59baea0), laget uten worktree (vakta: 3 av 3) med git-plumbing; `main` og
+  arbeidskopien der urørt. `publish-setika.sh --lock V26`, `--start` rører ikke `v/`, Caddy `@app path /app/* /v/*`
+  og `@locked` (immutable). `caddy validate` (caddy:2.11.9) OK; headerne prøvd i lokal Caddy-container.
+- **KR5** `docs/drift.md`; `pnpm -C ui pakke:web` lager `ui/dist-pakke/setika-web-<commit>.tar.gz`.
+
 ## Pågår
 
-KR6.
+KR8.
 
 ## Forkastet
 

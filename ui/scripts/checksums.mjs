@@ -2,6 +2,8 @@
 //
 //   node scripts/checksums.mjs dist-web            skriver dist-web/versjon.json og dist-web/SHA256SUMS
 //                                                  (kjøres sist i `pnpm build:web`)
+//   node scripts/checksums.mjs --pakke dist-web    pakker bygget i dist-pakke/setika-web-<commit>.tar.gz
+//                                                  (`pnpm pakke:web`, til den som vil hoste en kopi selv)
 //   node scripts/checksums.mjs --sjekk <adresse> [SHA256SUMS]
 //                                                  henter hver fil fra en kopi som ligger ute (for eksempel
 //                                                  https://cas.lektorseland.no/app/) og sammenligner med
@@ -11,7 +13,7 @@
 // en mappe uten Node. versjon.json sier hvilken commit og hvilke verktøy bygget kom fra.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -85,6 +87,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       process.exit(1);
     }
     console.log(`checksums: alle ${count} filer i ${base} er like`);
+  } else if (args[0] === "--pakke" && args[1]) {
+    // Pakken selv blir ikke lik fra bygg til bygg (tar har tider og rekkefølge); innholdet sjekkes med
+    // SHA256SUMS i den.
+    const dir = resolve(args[1]);
+    const { commit } = JSON.parse(readFileSync(join(dir, "versjon.json"), "utf8"));
+    const out = join(ui, "dist-pakke");
+    mkdirSync(out, { recursive: true });
+    const file = join(out, `setika-web-${(commit ?? "ukjent").slice(0, 12)}.tar.gz`);
+    execFileSync("tar", ["-czf", file, "-C", dir, "."]);
+    console.log(`checksums: ${relative(process.cwd(), file)}`);
   } else if (args[0] && !args[0].startsWith("-")) {
     const dir = resolve(args[0]);
     writeFileSync(join(dir, "versjon.json"), `${JSON.stringify(buildInfo(), null, 2)}\n`);
@@ -92,7 +104,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     writeFileSync(join(dir, SUMS), text);
     console.log(`checksums: ${text.split("\n").length - 1} filer i ${args[0]}/${SUMS}`);
   } else {
-    console.error("bruk: node scripts/checksums.mjs <byggmappe> | --sjekk <adresse> [SHA256SUMS]");
+    console.error(
+      "bruk: node scripts/checksums.mjs <byggmappe> | --pakke <byggmappe> | --sjekk <adresse> [SHA256SUMS]",
+    );
     process.exit(2);
   }
 }
