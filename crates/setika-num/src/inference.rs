@@ -190,7 +190,7 @@ pub fn binomial_test(
     let p_value = match alternative {
         Alternative::Less => d.cdf(k),
         Alternative::Greater => d.sf(k - 1),
-        Alternative::TwoSided => two_sided_binomial(&d, k, n as i64),
+        Alternative::TwoSided => two_sided_binomial(&d, k, n, p0),
     }
     .clamp(0.0, 1.0);
     let estimate = successes as f64 / n as f64;
@@ -216,16 +216,21 @@ pub fn binomial_test(
     })
 }
 
-/// Tosidig p-verdi: sannsynligheten for utfall som ikke er mer sannsynlige enn `k`. Fordelingen
-/// er unimodal, så utfallene ligger i to haler; grensen på den andre siden finnes ved halvering.
-fn two_sided_binomial(d: &Binomial, k: i64, n: i64) -> f64 {
+/// Halene i en tosidig binomisk test: utfallene som ikke er mer sannsynlige enn `k`. Gir `(l, u)`
+/// for X ≤ l og X ≥ u; en tom hale har `l < 0` eller `u > n`. `None` når alle utfall teller
+/// (p-verdien er 1) eller fordelingen ikke finnes. Panelet tegner halene med denne regelen, så
+/// områdene og p-verdien kommer fra samme sted.
+pub fn two_sided_binomial_tails(n: u64, p0: f64, k: i64) -> Option<(i64, i64)> {
+    let d = Binomial::new(n, p0)?;
+    let n = n as i64;
     // Relativ slakk så like sannsynlige utfall telles med tross avrunding.
     let observed = d.pmf(k) * (1.0 + 1e-7);
     let mode = ((n + 1) as f64 * d.mean() / n as f64).floor() as i64;
     let mode = mode.clamp(0, n);
     if d.pmf(mode) <= observed {
-        return 1.0;
+        return None;
     }
+    // Fordelingen er unimodal, så grensen på den andre siden finnes ved halvering.
     if k < mode {
         // Minste j > mode med pmf(j) ≤ observed.
         let (mut lo, mut hi) = (mode, n + 1);
@@ -233,7 +238,7 @@ fn two_sided_binomial(d: &Binomial, k: i64, n: i64) -> f64 {
             let mid = lo + (hi - lo) / 2;
             if d.pmf(mid) <= observed { hi = mid } else { lo = mid }
         }
-        d.cdf(k) + d.sf(hi - 1)
+        Some((k, hi))
     } else {
         // Største j < mode med pmf(j) ≤ observed.
         let (mut lo, mut hi) = (-1, mode);
@@ -241,7 +246,15 @@ fn two_sided_binomial(d: &Binomial, k: i64, n: i64) -> f64 {
             let mid = lo + (hi - lo) / 2;
             if d.pmf(mid) <= observed { lo = mid } else { hi = mid }
         }
-        d.cdf(lo) + d.sf(k - 1)
+        Some((lo, k))
+    }
+}
+
+/// Tosidig p-verdi: sannsynligheten i halene fra [`two_sided_binomial_tails`].
+fn two_sided_binomial(d: &Binomial, k: i64, n: u64, p0: f64) -> f64 {
+    match two_sided_binomial_tails(n, p0, k) {
+        None => 1.0,
+        Some((l, u)) => d.cdf(l) + d.sf(u - 1),
     }
 }
 
