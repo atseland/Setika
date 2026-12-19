@@ -1,6 +1,6 @@
 //! De nummererte CAS-radene: `$n`-referanser, definisjoner som senere rader ser, og raden vist i
-//! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar; kartet står i
-//! `docs/ARCHITECTURE.md` og i `//!`-linjen øverst i filene.
+//! grafikken som et objekt i konstruksjonen. Hver fil eier ett ansvar, og `//!`-linjen
+//! øverst i filen sier hvilket.
 
 pub(crate) mod above;
 pub(crate) mod compute;

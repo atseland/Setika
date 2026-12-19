@@ -76,58 +76,20 @@ sier):
 
 ### Kart over `setika-api/src/`
 
-Modulene er gruppert etter ansvar (O2 steg 3, 2026-12-14, ren flytting; hver mappe har en `//!`-linje i `mod.rs`).
-Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`, `commands_help` og re-eksportene i `lib.rs`) er uendret.
+Modulene er gruppert etter ansvar. Kartet går ned til mapper; hver fil har en `//!`-linje øverst
+som sier hva den eier, og det er kartet på filnivå i alle cratene
+(`grep -m1 -H '^//!' crates/setika-api/src/cas/rows/*.rs`).
 
 - `render/`: draw, svg, raster, grid, labels, camera, conic, region, shapes, trace, vector_form, export, space (3D-scenen, og `space_fit`: terningen rundt alt i rommet, til «Vis alt» og første åpning av 3D), base64, animate (bilder, scener og eksport) og `view_fit` (rammen om objekter: figuren i besvarelsen og «Vis alt», kommandoen `view_fit` som svarer med utsnitt og målestokk loddrett per vannrett (`Fitted`); aksene får ulik målestokk bare når innholdet ellers blir en stripe, se `docs/besvarelse.md`; grafenes særpunkter kommer fra `setika_geo::Construction::graph_frame`).
 - `storage/`: files, backup, appdata, preserved, document, host, deep (filer og appens data).
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
-- `cas/`: CAS-radene (kartet under).
+- `cas/`: CAS-radene og motoren bak dem: koblingen til den symbolske motoren, navn, eksakte punkter,
+  følger og klikk på svar; `cas/rows/` er gjennomgangen av radene (lesing, utregning, gjenbruk og
+  synkronisering med figuren).
 - Igjen på toppnivå: session (og `session/`), rpc, contract, dto, errors, commands, wire, settings, settings_rpc, snapshot, a11y, custom_tools, dynamics, protocol, props, object, result, format, templates, toolbox, flow, solve_note, guard, perf, latex_input, probability, hypothesis, exam_policy, commands_help.
 
-### Kart over `setika-api/src/cas/`
-
-CAS-radene og motoren bak dem. Hver fil har en `//!`-linje øverst som sier hva den eier. Fordelt etter
-hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og er bare flytting).
-
-| Fil | Ansvar |
-| --- | --- |
-| `cas/engine.rs` | Koblingen til den symbolske motoren (`SymbolicCas`), definisjoner og visning av svar |
-| `cas/names.rs` | Navn på rader uten navn (`→ A = (1, 2)`), `name_rows` |
-| `cas/points.rs` | Eksakte svar for skjæringspunkter, nullpunkter og ekstremalpunkter |
-| `cas/sequences.rs` | Følger (`a(1) := 2`, `a(n) := …`) samlet til én `Sequence` per navn |
-| `cas/rows/mod.rs` | Modulliste og `pub(crate) use` for det resten av craten bruker |
-| `cas/rows/row.rs` | `Row` (raden slik den skrives) og `RowError` |
-| `cas/rows/references.rs` | `$n`-plassholdere, innsetting av svar, `#n`-kopier og ny nummerering |
-| `cas/rows/locals.rs` | `Locals`: det en rad ser av radene over, og hva en rad definerer videre |
-| `cas/rows/reading.rs` | Definisjon, likning eller påstand (`readable`, `refusal`, Q13) |
-| `cas/rows/parse.rs` | `parse_row` (tekst til uttrykk) og `edit_latex` (til mattefeltet) |
-| `cas/rows/measure.rs` | Målinger mot konstruksjonen og eksakt form for punkter og mangekanter |
-| `cas/rows/run.rs` | `run` (én rad mot motoren) og `Outcome` |
-| `cas/parts.rs` | Klikk på svar (D342): hvilke deler av et svar eleven kan sette inn, og hva hver del setter inn |
-| `cas/rows/compute.rs` | `compute` og `pass` (alle rader i rekkefølge) og deloppgavemerker |
-| `cas/rows/start.rs` | `Start`: det en gjennomgang av radene begynner med (hva hver rad eier, det første raden ser) |
-| `cas/rows/form.rs` | Formknappen i raden (D337): = eksakt, ≈ desimaltall, ✓ uregnet, og hva neste klikk gir |
-| `cas/rows/row_sliders.rs` | Gliderne en rad eier (G1) |
-| `cas/rows/curve_points.rs` | `Punkt(r)` på en kurvefunksjon blir `Punkt(r(a))` med en glider raden eier, og `Punkt(c)` på en bane blir `PunktPå(c, 0)` |
-| `cas/rows/reuse.rs` | `Trace`, `Reuse`, `Last`: hvilke rader kan spilles av igjen. Nye rader og objekter til slutt og omskrevne rader regner ut seg selv og dem som leser dem; en vist rad med glidertilbud regnes alltid ut; ellers alt på nytt |
-| `cas/rows/above.rs` | `Above`: det nederste rad og en ny rad ser av radene over, husket fra forrige utregning så skriving og navngiving ikke tolker dem på nytt |
-| `cas/rows/memo.rs` | `evaluate`, `Stamp`, `Memo`: inngangen utenfra og hukommelsen |
-| `cas/rows/surface.rs` | Rader på feil flate (2D/3D): feil, `can_move`, tilbud |
-| `cas/rows/figure_notes.rs` | Hva figuren sier om en rad: glidere, avviste argumenter, «Fra figuren» |
-| `cas/rows/source.rs` | `graphics_source`: uttrykket objektet til en rad defineres med. `Walk` er gjennomgangen av radene over, som `sync` gjenbruker til radene eller konstruksjonen endres |
-| `cas/rows/groups.rs` | `companions` og `Groups`: objekter en rads tekst lager i tillegg |
-| `cas/rows/sync.rs` | Vis, skjul og synkroniser rader og objekter (`set_shown`, `sync`, `show_on_enter`) |
-| `cas/rows/object_rows.rs` | Objekter laget med verktøy: omdøping og `adopt` |
-| `cas/rows/point_rows.rs` | Frie punkter som rader (`follow_points`, `PointRow`) |
-| `cas/rows/removal.rs` | Fjerne en rad og det den eier |
-| `cas/rows/give_rows.rs` | «Hvert objekt har en rad»: `give_rows`, `follow_definitions` |
-| `cas/rows/figure_answer.rs` | Svar til rader figuren eier: kjeglesnitt, sirkler, gradervisning |
-
 ### Kart over `setika-geo/src/` (mapper)
-
-Mapper som ble delt ved O2 steg 1–2 (ren flytting; ansvaret er `//!`-linjen øverst i hver fil).
 
 | Mappe/fil | Ansvar |
 | --- | --- |
@@ -136,24 +98,9 @@ Mapper som ble delt ved O2 steg 1–2 (ren flytting; ansvaret er `//!`-linjen ø
 | `graph/` | Grafer, kurver og områder: `source.rs` (`Graph`, grafen bak et objekt), `curves.rs` (polylinjer og treff), `features.rs` (`GraphFeatures`), `roots.rs` (nullpunkter og topp/bunn), `intersect.rs` (skjæringer), `answer.rs` (`Answer` og deling av søk) |
 | `expression/` | Uttrykk som viser til objekter: `check.rs` (validering), `env.rs` (`GeoEnv`, evaluatorens syn på konstruksjonen), `hooks.rs` (målefunksjonene `x(A)`, `Distance`), `parts.rs` (deler av `Kurve`/`Tekst`, formspørsmål), `tests.rs` |
 
-### Kart over `setika-cas/src/` (nye filer og mapper)
-
-Bare det som ble flyttet ut av `lib.rs`, `inequality.rs` og `numeric.rs`; resten av filene er som før.
-
-| Fil | Ansvar |
-| --- | --- |
-| `map_parts.rs` | Bruker en omskriving på hver algebraisk del av et uttrykk (likninger, lister, `Når`, definisjoner) |
-| `function.rs` | Funksjonsuttrykket og funksjonshodet i `f(x) = …`, `y = …` eller et rent uttrykk |
-| `decimal.rs` | Visning av tall: avrunding til gjeldende siffer, desimaluttrykk, standardform, `decimalize` (regner ikke; verdi og pålitelighet kommer fra `numeric.rs`) |
-| `solve/assuming.rs` | Inngangen til `solve`: velger løser for likning, ulikhet, system og «eller» |
-| `analysis/domain.rs` | Definisjonsmengden en funksjon er gitt, og området et numerisk søk går over |
-| `analysis/found.rs` | Nullpunktene til en funksjon som løsninger med eksakthetsmerke |
-| `inequality/` | Ulikheter i én variabel: `mod.rs` (inngang), `sign_chart.rs` (fortegnsskjema), `pieces.rs` (endepunkter og intervallstykker), `window.rs` (grenser på begge sider og periodiske ulikheter) |
-
 ### Kart over `ui/src/`
 
-Rotfilene ligger i mapper etter O2 steg 1–2 (ren flytting). `state/index.ts` er fasaden: kallerne importerer
-tilstanden derfra.
+`state/index.ts` er fasaden: kallerne importerer tilstanden derfra.
 
 | Mappe | Ansvar |
 | --- | --- |
@@ -244,7 +191,7 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
 
 **Oppgaver (B9 fase 1, filformat 3.0).** Et dokument har én eller flere oppgaver
 (`setika_doc::Task`), vist som faner under toppfeltet (`ui/src/components/app/TaskTabs.tsx`). Hver
-oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
+oppgave har sitt eget innhold: 2D og 3D med CAS-logg og angring, regneark, Python-programmet,
 sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`setika-api/src/assignments/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
 Felles for hele dokumentet er toppteksten (`Header`), dokumentets valg (avrunding, svarform,
@@ -257,8 +204,8 @@ byttes ut; den siste oppgaven kan ikke slettes.
 
 **Visningsvalg per oppgave (E80, brukerens valg 2026-12-16, Q50 O1, filformat 3.11).** Det som
 bestemmer hvordan en figur ser ut, hører til oppgaven (`Task::views`): aksenavn, målestokk og lås,
-akser, tall, rutenett og bakgrunn i Grafikk, og navnene på 3D-aksene (utsnitt og kamera
-sto der fra før). `set_settings` tar alle valgene for den valgte oppgaven (`DocSettings`), og
+akser, tall, rutenett og bakgrunn i Grafikk, navnene på 3D-aksene, utsnittet og
+kameraet. `set_settings` tar alle valgene for den valgte oppgaven (`DocSettings`), og
 `Host::sync_document_settings` gir bare dokumentets valg videre til de andre
 (`DocSettings::take_shared`, der et nytt felt må plasseres). En ny oppgave får appens standardvisning.
 Et angresteg tar bare tilbake den delen det endret (`SettingsStep`), så angring av et aksenavn ikke
@@ -407,8 +354,7 @@ Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren f�
   `input_to_latex {text} -> {latex: string | null}` gir det samme for vilkårlig tekst (utkast,
   innliming). `null` betyr at teksten ikke kan parses (også desimalkomma, som CAS avviser) eller ikke
   kommer uendret tilbake. Hva feltet da gjør, eier UI-et. `CasRowDto.inputViewLatex` er
-  visnings-LaTeX (KaTeX, utskrift, besvarelse) og kan ikke leses tilbake; feltet het `inputLatex`
-  før B15 og ble omdøpt da navnet gikk til den redigerbare formen (agentens forslag, 2026-12-11).
+  visnings-LaTeX (KaTeX, utskrift, besvarelse) og kan ikke leses tilbake.
 - Skrivingen prøver først navn tett inntil hverandre (`ab`, som MathLive skriver), så med `\,`
   mellom, og velger den første som leses tilbake likt med navnene som er definert nå (agentens
   forslag). Defineres et navn senere, kan samme LaTeX bety noe annet.
@@ -501,10 +447,9 @@ Windows-appen `ui/e2e-app` kjøres mot i VM-en på hermes ([windows-test.md](win
 
 ## Kvalitetskrav
 
-`cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`, `cargo nextest run` og `cargo test --doc` for de berørte cratene grønt. CAS har omfattende
-enhetstester (tabelldrevne). Frontend: `pnpm -C ui build` og typecheck grønt. `build` kjører `pnpm lint`
-(oxlint med `eslint-plugin-solid` v2 og typebevisste regler, `ui/.oxlintrc.json`): oxlint fordi det har Solid
-2-reglene og typebevisste regler på TS 7, som typescript-eslint ikke støtter; Biome formaterer bare
+Sjekkene før commit og push står i CLAUDE.md («Før commit», «Tester»). Lint i `ui/` er oxlint
+(`ui/.oxlintrc.json`) fordi det har Solid 2-reglene og typebevisste regler på TS 7, som
+typescript-eslint ikke støtter; Biome formaterer bare
 ([lint-kartlegging.md](review/2026-12-11/lint-kartlegging.md)).
 
 ## Faste regler
@@ -580,12 +525,11 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 
 ## Arbeidsflyt og parallelt arbeid
 
-- Orkestratoren fletter worktree-grener til main. Roller og diskbruk står i CLAUDE.md.
-- Hver agent arbeider i sin egen worktree på sin egen gren. Oppgaver som går samtidig, deles så de
-  i minst mulig grad rører de samme filene.
-- Ny funksjonalitet får egne moduler (`setika-api/src/<funksjon>.rs` med egen `impl Session`, `rpc`
-  og en `Route` i `commands.rs`, `ui/src/components/`, `ui/src/styles/<funksjon>.css`) og egne tester
-  (`ui/e2e/<funksjon>.test.mjs`). I delte filer endres bare det oppgaven trenger.
+Roller, worktrees, tester og fletting står i CLAUDE.md. I tillegg:
+
+- Ny kode får egne moduler (`setika-api/src/<funksjon>.rs` med egen `impl Session`, `rpc` og en
+  `Route` i `commands.rs`; `ui/src/components/`; `ui/src/styles/<funksjon>.css`) og egne tester. I
+  delte filer endres bare det oppgaven trenger.
 - Kommentarer og overskrifter beskriver innholdet. Ikke merk kode med grennavn, bølger eller
   funn-numre; det står i git-loggen.
 - Nye avhengigheter i rotens `[workspace.dependencies]` avklares med orkestratoren.
@@ -744,14 +688,11 @@ så lagring, angring og navnebytte følger med.
 - `NLøsODE(y' = f(x, y); x0, y0, x1)` **med sluttverdi** er et sted (`ObjectKind::Locus`, verdien
   `GeoValue::Locus`), koblet på gjennom `setika_geo::paths` (`Source::Ode`, sjekket av
   `ode::ends`) og regnet ut i beregningssteget uavhengig av utsnittet (`solve_path`). Dermed gjelder
-  `PunktPå`, dra langs, `Skjæring`, `Verdi(sted, x)` og `Punkter(sted)`. En gammel fil med slik
-  definisjon åpnes uendret og får typen sted (stil og egenskaper ligger på objektet).
-  - Løseren er den samme adaptive Dormand–Prince 5(4). **Tett utdata:** mellom to skritt legges det
-    inn punkter fra kubisk Hermite-interpolasjon (ender og stigninger fra skrittet; stigningen i
-    sluttpunktet er siste trinn), så antallet delpunkter i et skritt er det som trengs for at ingen
-    korde avviker mer enn 2·10⁻⁵ av kurvens typiske høyde (3·10⁻³ grovt), og kurven får høyst 4000
-    punkter (400 grovt). Punktene er ujevnt fordelt, tettest der kurven krummer. Kurven stopper
-    ved en singularitet eller når den vokser forbi 10⁸ ganger startskalaen.
+  `PunktPå`, dra langs, `Skjæring`, `Verdi(sted, x)` og `Punkter(sted)`.
+  - Løseren er den samme adaptive Dormand–Prince 5(4). Mellom to skritt legges det inn punkter fra
+    kubisk Hermite-interpolasjon, så mange som trengs for at ingen korde avviker synlig; antallet og
+    toleransene står i `setika_num::ode` (`Effort`). Kurven stopper ved en singularitet eller når den
+    vokser langt forbi startskalaen.
   - **Grov og fin:** under en bevegelse (`deferred.active`) regnes en grov løsning (løsere
     toleranse, færre skritt), objektet står i `pending` (`paths::mark_pending` fra
     `State::refresh`), og `catch_up` ved slipp regner den fine ut. Begge er begrenset av antall
@@ -870,12 +811,8 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.14** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
-  (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
-  (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
-  (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20; fjernet igjen med D340/D341) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
-  utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80) og punkt på en implisitt kurve (`PointOnImplicit`, 3.13, E21 (2)) og bilder satt inn i besvarelsen per deloppgave (`Task::images`, 3.14, D341). Filer i 2.x avvises med en lesbar melding.
+- **Filformatet** står i `FormatVersion::CURRENT` (`setika-doc/src/model.rs`), med hva hver
+  underversjon la til i doc-kommentaren der. Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -1038,15 +975,10 @@ så lagring, angring og navnebytte følger med.
   feilen `cas.intervalRemoved`. `Integral`, `NLøs`, `Løs` med intervall og `Sum` har
   fortsatt sine intervaller.
 - **Tegnegrense for smale topper (E91, PL godtok 2026-12-17).** `setika_num::sample` prøver
-  grafen på et rutenett på 2 piksler med to prøver utenfor rutenettet (`PROBE`), så hullene er
-  høyst omtrent 0,5 piksel. En topp som ligger helt i et hull, kan ikke ses av noen punktvis
-  prøving: halene til `exp(-a(x - c)^2)` er 0 i flyttall der. Målt med 800 piksler over 20
-  enheter og 40 plasseringer per bredde (tapt = toppen tegnes mer enn én piksel for lav):
-  `exp(-a(x - c)^2)` taper 2 av 40 ved a = 10⁵ (0,2 piksler bred), 22 av 40 ved 3·10⁵ og 34 av 40
-  ved 10⁶; `1/(a(x - c)^2 + 1)` taper 2, 6 og 19 av 40. Prøver på alle dybder
-  ville gitt dobbelt så mange evalueringer for tette kurver og hjalp lite for de gaussiske toppene,
-  og motorens ekstremalpunkter som faste prøver ville gjort hvert bilde tregt (svaret huskes
-  bare under én omregning). `Ekstremalpunkt(f)` finner toppen uansett.
+  grafen på et rutenett på 2 piksler med to prøver utenfor (`PROBE`), så hullene er høyst omtrent
+  0,5 piksel, og en topp som ligger helt i et hull, kan ikke ses av noen punktvis prøving. Toppene
+  som går tapt, er smalere enn omtrent 0,2 piksler (målingene: commit `228eefd7`).
+  `Ekstremalpunkt(f)` finner toppen uansett.
 
 ## Tall, vinkler og resultatform
 
@@ -1076,7 +1008,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   brukerens valg: regelen gjelder bare desimalsvar (≈ og numerisk modus), mens eksakte svar og
   heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre; ved et
   valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
-  siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir gammel visning; en rad som ber om
+  siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
   (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti

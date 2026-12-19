@@ -1,6 +1,8 @@
 // ⌘M i tekstsvaret i den ekte appen (D341): menylinjen har «Minimer» på ⌘M, så tasten sendes som
 // et ekte tastetrykk fra System Events (WebDriver går utenom menyen). Tasten skal lage en formel og
 // ikke minimere vinduet. Bare macOS; trenger tilgang til tilgjengelighet for den som kjører testen.
+// Kommer appen ikke foran (noen bruker macen), hoppes testen over i stedet for å feile, og ingen
+// tast sendes: tastetrykket ville gått til vinduet som står foran (brukerens valg 2026-12-19, Q7).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { after, before, describe, it } from "node:test";
@@ -28,7 +30,7 @@ describe("Tekstsvar i appen", { skip: !MAC && "bare macOS har ⌘M i menylinjen"
   );
   after(() => app?.stop());
 
-  it("⌘M lager en formel og minimerer ikke vinduet", async () => {
+  it("⌘M lager en formel og minimerer ikke vinduet", async (t) => {
     await casSet(b, 1, "a)");
     await b.keys("Enter");
     await until("rad 2", () =>
@@ -43,7 +45,13 @@ describe("Tekstsvar i appen", { skip: !MAC && "bare macOS har ⌘M i menylinjen"
       b.execute(() => document.querySelector(".ta-box")?.getAttribute("data-mode"));
     await until("tekst", async () => (await mode()) === "text");
     events(`set frontmost of ${ours()} to true`);
-    await until("appen foran", async () => events(`frontmost of ${ours()}`) === "true");
+    const front = () => events(`frontmost of ${ours()}`) === "true";
+    try {
+      await until("appen foran", async () => front(), 5_000);
+    } catch {
+      t.skip("appen kom ikke foran; macen er i bruk");
+      return;
+    }
     events('keystroke "m" using command down');
     await until("formel", async () => (await mode()) === "math");
     assert.equal(events(`value of attribute "AXMinimized" of window 1 of ${ours()}`), "false");
