@@ -2,6 +2,7 @@
 // lastet ennå, venter synlig på den, og Stopp virker under ventingen.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { PRELOAD } from "../src/python/pyodideFiles.ts";
 import { start } from "./python-harness.mjs";
 
 let app;
@@ -24,15 +25,21 @@ async function slowScipy(wait = () => sleep(3000)) {
   await app.ready();
 }
 
-test("numpy, matplotlib og scipy lastes i bakgrunnen uten at noen trykker Kjør", async () => {
+test("numpy og matplotlib lastes i bakgrunnen uten at noen trykker Kjør", async () => {
+  const from = Date.now();
   await app.page.waitForFunction(
-    () =>
-      ["numpy", "matplotlib", "scipy"].every((p) =>
+    (names) =>
+      names.every((p) =>
         document.querySelector(".python-panel")?.dataset.packages?.split(",").includes(p),
       ),
-    null,
+    PRELOAD,
     { timeout: 120_000 },
   );
+  await app.page.locator('.python-panel[data-warmed="true"]').waitFor({ timeout: 120_000 });
+  // Målingen i KR13 (docs/udir-krav.md): tiden fra Python er klar til bakgrunnslastingen er ferdig.
+  console.log(`bakgrunnslasting av ${PRELOAD.join(", ")} ferdig etter ${Date.now() - from} ms`);
+  // scipy lastes først når koden importerer den.
+  assert.ok(!(await packages()).includes("scipy"), "scipy lastet i bakgrunnen");
   assert.equal(app.errors.length, 0);
 });
 
@@ -90,19 +97,6 @@ test("Kjør før pakken er lastet viser «Laster scipy …» og gir så riktig r
   assert.match(await app.output().innerText(), /2\.0/);
   assert.ok((await packages()).includes("scipy"));
   assert.doesNotMatch(await status().innerText(), /Laster/);
-});
-
-test("Stopp av elevkode under bakgrunnslasting lar scipy fullføre", async () => {
-  await slowScipy();
-  await app.setCode('print("start")\nwhile True:\n    pass');
-  await app.run();
-  await app.output().getByText("start", { exact: false }).first().waitFor();
-  await app.page.getByRole("button", { name: "Stopp", exact: true }).click();
-  await app.finished();
-  await app.setCode("import scipy, numpy, packaging.version\nprint('klar')");
-  await app.run();
-  await app.finished();
-  assert.match(await app.output().innerText(), /^klar/m);
 });
 
 test("pandas kan lese og summere en tabell uten nett", async () => {

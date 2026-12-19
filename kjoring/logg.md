@@ -55,3 +55,23 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   `setika-app`-testen startet eksamen uten kandidatnummer (R1); PL rettet testen (to linjer). G3 bestått på 191 s,
   pushet 75026f20, webappen rullet ut. Worktreen ryddet med `rydd-worktrees.sh --nå`. Status for KR1, KR2, KR10,
   KR11, KR14 ført i `udir-krav.md`; P21 (ekte SEB) og P22 (URL-filteret og `blob:`) i `gjenstar.md`.
+- **PL, `uu` startet** fra c-commit etter fletting av `eksamen` (Opus 5.5 medium). Windows-VM-en er nå `uu` sin (NVDA).
+- **PL, `bygg` (3bcb32ba, Math-RAG 59baea0):** sporet foreslår KR3, KR9, KR13 oppfylt, KR6 oppfylt på macOS (to rene
+  bygg, like sjekksummer for 99 filer), KR8 oppfylt for nn/en og samisk «kan ikke oppfylles i repoet», KR4 og KR5
+  tilrettelagt. Astra-review: 7 funn, alle rettes (små): R1/R2 `--lock` kan låse V26 på et feilet forsøk og rydde en
+  annen kjørings mappe; R3/R6 offsite-sjekken slipper uquoted HTML og hele W3C-verten; R4/R7 i18n-sjekken slipper
+  kopiert bokmål uten ordlisteord og tomme oversettelser (godkjent liste med nøkkel og verdi); R5 tomt manifest gir
+  «like». Avvik fra briefen godtatt: nn sjekkes med ordliste pluss godkjent liste, ikke «ulik nb» (770 tekster er
+  like med rette).
+- **PL, `riktighet` fase 2a (62b013e5):** G1–G4 rettet; benkene: NDLA lik 5388→5398, eksamen galt 3→2, ingen ekte
+  regresjon (2 NDLA-saker er fasitfeil: svaret er nå avgrenset til definisjonsmengden). Astra-review bekreftet tre
+  gjenstående tilfeller i samme klasser med `rad_runner`: R1 `Løs(Deriver(ln(x))=-1)` gir x=-1 (og G2-testen låser
+  inn et galt svar), R2 `2*Deriver(...)(2)` blir fortsatt ganging, R3 røtter langt ute med ensidig grense. Alle rettes.
+- **PL, Q1 fra `riktighet` (presisering av inntastingsreglene):** `x|y|z(...)` gir koordinaten når argumentet regnes
+  ut til en vektor eller et punkt, ellers ganging som før. Samme regel som `x([...])`, avgjort ved utregning. Grunn:
+  ellers gir `z(r(4))` et galt svar som ser riktig ut.
+- **PL, fletting `bygg` (e00c6979):** Astra-kontroll etter rettingsrunden fant én regresjon: `build:web` satte
+  Cargo-flagget med en Windows-sti som ugyldig TOML. PL rettet den på `main` (JSON-escapet streng, prøvd med Cargo)
+  og flettet uten ny kontroll (regelen). G3 bestått på 191 s, pushet f6315f76, webappen rullet ut, worktreen ryddet.
+  Status for KR3, KR4, KR5, KR6, KR8, KR9, KR13 ført i `udir-krav.md`. Math-RAG `setika-kr4-kr5` (cf50090) venter på
+  eierens ja.
