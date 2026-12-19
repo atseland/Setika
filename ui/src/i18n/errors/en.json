@@ -214,7 +214,6 @@
   "error.cas.geometricUnknown": "Cannot decide whether |k| < 1.",
   "error.cas.onlyGeometricInfinite": "Only a geometric series can have infinitely many terms.",
   "error.cas.seriesVariable": "The second argument must be the summation variable.",
-  "error.cas.seriesBoundsVariable": "The bounds cannot contain the summation variable.",
   "error.cas.seriesBoundsSize": "The bounds can be at most 10^12 in absolute value.",
   "error.cas.seriesBoundsInteger": "The bounds must be integers.",
   "error.cas.seriesTerm": "The term must be an expression.",

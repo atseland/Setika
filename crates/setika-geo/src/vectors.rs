@@ -82,6 +82,27 @@ fn is_cross(state: &State, name: &str, args: &[Expr]) -> bool {
         && args.iter().all(|a| pairish(state, a))
 }
 
+/// Vektorproduktet av to romvektorer.
+fn cross(a: Vec<Expr>, b: Vec<Expr>) -> Result<Low, GeoError> {
+    let [a1, a2, a3] = a.as_slice() else {
+        return Err(invalid(msg!("geo.vectorRequired")));
+    };
+    let [b1, b2, b3] = b.as_slice() else {
+        return Err(invalid(msg!("geo.vectorRequired")));
+    };
+    let term = |p: &Expr, q: &Expr, r: &Expr, t: &Expr| {
+        bin(
+            BinaryOp::Sub,
+            bin(BinaryOp::Mul, p.clone(), q.clone()),
+            bin(BinaryOp::Mul, r.clone(), t.clone()),
+        )
+    };
+    Ok(Low::Tuple(
+        vec![term(a2, b3, a3, b2), term(a3, b1, a1, b3), term(a1, b2, a2, b1)],
+        Sort::Vector,
+    ))
+}
+
 /// Står uttrykket for et tallpar: et punkt eller en vektor?
 fn pairish(state: &State, expr: &Expr) -> bool {
     match expr {
@@ -92,6 +113,9 @@ fn pairish(state: &State, expr: &Expr) -> bool {
             BinaryOp::Add | BinaryOp::Sub => pairish(state, lhs) || pairish(state, rhs),
             BinaryOp::Mul => pairish(state, lhs) != pairish(state, rhs),
             BinaryOp::Div => pairish(state, lhs),
+            BinaryOp::Cross => {
+                state.dimension == Dimension::Space && pairish(state, lhs) && pairish(state, rhs)
+            }
             _ => false,
         },
         Expr::Call { name, args } => {
@@ -326,6 +350,12 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             (BinaryOp::Pow, Low::Tuple(v, _), Low::Scalar(k)) if k == Expr::int(2) => {
                 Low::Scalar(dot_all(&v, &v))
             }
+            // `Kryssprodukt(u, v)` er tolket som `u × v`.
+            (BinaryOp::Cross, Low::Tuple(a, _), Low::Tuple(b, _))
+                if state.dimension == Dimension::Space =>
+            {
+                cross(a, b)?
+            }
             _ => return Err(invalid(msg!("geo.notWithVector"))),
         },
         Expr::Call { name, args } if name == "abs" && args.len() == 1 => {
@@ -356,24 +386,7 @@ fn lower(state: &State, expr: &Expr) -> Result<Low, GeoError> {
             }
         }
         Expr::Call { name, args } if is_cross(state, name, args) => {
-            let (a, b) = (tuple(state, &args[0])?, tuple(state, &args[1])?);
-            let [a1, a2, a3] = a.as_slice() else {
-                return Err(invalid(msg!("geo.vectorRequired")));
-            };
-            let [b1, b2, b3] = b.as_slice() else {
-                return Err(invalid(msg!("geo.vectorRequired")));
-            };
-            let term = |p: &Expr, q: &Expr, r: &Expr, t: &Expr| {
-                bin(
-                    BinaryOp::Sub,
-                    bin(BinaryOp::Mul, p.clone(), q.clone()),
-                    bin(BinaryOp::Mul, r.clone(), t.clone()),
-                )
-            };
-            Low::Tuple(
-                vec![term(a2, b3, a3, b2), term(a3, b1, a1, b3), term(a1, b2, a2, b1)],
-                Sort::Vector,
-            )
+            cross(tuple(state, &args[0])?, tuple(state, &args[1])?)?
         }
         Expr::Call { name, args } if is_between(state, name, args) => {
             let (a, b) = (tuple(state, &args[0])?, tuple(state, &args[1])?);

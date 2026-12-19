@@ -47,7 +47,10 @@ mod commands;
 pub mod exact;
 mod inference;
 
-pub use commands::{DistributionCommand, distribution_command, distribution_command_names};
+pub use commands::{
+    CUMULATIVE_FLAGS, DistributionCommand, cumulative_flag, distribution_command,
+    distribution_command_names,
+};
 pub use inference::{
     Alternative, ChiTest, Test, binomial_test, chi_squared_fit, chi_squared_independence,
     proportion_test, t_test, two_sided_binomial_tails, welch_test, z_test,

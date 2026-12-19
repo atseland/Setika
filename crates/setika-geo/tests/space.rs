@@ -661,3 +661,20 @@ fn the_vector_tools_in_space() {
     let name = c.get(made[0]).unwrap().name.clone();
     assert_eq!(point(&c, &name), Vec3::new(1.0, 0.0, 0.0));
 }
+
+#[test]
+fn a_cross_product_written_as_an_operation_is_a_space_vector() {
+    // `Kryssprodukt(u, v)` tolkes som `u × v`; begge skrivemåtene gir en vektor i figuren, som et
+    // plan kan bruke som normalvektor.
+    for text in ["n = a × b", "n = Kryssprodukt(a, b)"] {
+        let mut c = Construction::new_space();
+        input(&mut c, "a = (1, -4, 3)");
+        input(&mut c, "b = Vektor((2, 1, -1))");
+        let n = input(&mut c, text)[0];
+        assert_eq!(c.get(n).unwrap().kind, K::Vector3, "{text}");
+        let GeoValue::Space(SpaceValue::Vector { start, end }) = c.value(n).unwrap() else {
+            panic!("{text}: {:?}", c.value(n))
+        };
+        assert_eq!(*end - *start, Vec3::new(1.0, 7.0, 9.0), "{text}");
+    }
+}
