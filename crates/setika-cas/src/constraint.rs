@@ -136,6 +136,8 @@ thread_local! {
     /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`).
     static DERIVED: std::cell::RefCell<Vec<(Expr, Expr)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// Funksjonene fra [`DERIVED`] som [`as_written`] leser nå.
+    static READING: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
     /// Hvor mange kommandoer som er i gang, ytterste først.
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -191,10 +193,19 @@ pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     if COMPUTED.with(|c| c.borrow().contains(expr)) {
         return;
     }
-    let functions: Vec<Expr> = DERIVED
-        .with(|c| c.borrow().iter().filter(|(d, _)| d == expr).map(|(_, f)| f.clone()).collect());
-    for function in &functions {
-        as_written(function, var, out);
+    // Funksjonene som er derivert til `expr`. En som allerede leses lenger ute hoppes over: den
+    // deriverte av `e^x` er `e^x`, og den ville ellers lest seg selv uten ende.
+    let functions: Vec<Expr> = DERIVED.with(|c| {
+        let c = c.borrow();
+        c.iter().filter(|(d, _)| d == expr).map(|(_, f)| f.clone()).collect()
+    });
+    for function in functions {
+        if READING.with(|r| r.borrow().contains(&function)) {
+            continue;
+        }
+        READING.with(|r| r.borrow_mut().push(function.clone()));
+        as_written(&function, var, out);
+        READING.with(|r| r.borrow_mut().pop());
     }
     let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)

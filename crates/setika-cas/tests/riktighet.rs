@@ -63,5 +63,8 @@ fn a_derivative_inside_solve_keeps_the_domain_of_its_function() {
         ("Løs(Deriver(lg((1-x)/(x+3)))>0;x)", "{}"),
         ("Løs(Deriver(lg((1-x)/(x+3)))<0;x)", "{-3 < x and x < 1}"),
         ("Løs(Deriver(x^3-3x;x)=0;x)", "{x = -1, x = 1}"),
+        // Den deriverte er lik funksjonen: betingelsene leses én gang, uten å gå i ring.
+        ("Løs(Deriver(e^x;x)=2;x)", "{x = ln(2)}"),
+        ("Løs(Deriver(Deriver(e^x;x);x)=2;x)", "{x = ln(2)}"),
     ]);
 }
