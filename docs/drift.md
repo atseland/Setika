@@ -70,43 +70,30 @@ Headerne webappen trenger, på alle filene i mappa:
 | `Cache-Control` | `public, max-age=31536000, immutable` på `assets/*` og på filer som finnes under `pyodide/*`; `no-cache` på resten | Navnene under `assets/` og `pyodide/<nøkkel>/` følger innholdet. `index.html` og `engine/` beholder navnet, så nettleseren må spørre hver gang |
 | `Content-Type` | `application/wasm` for `.wasm`, `text/javascript` for `.js` og `.mjs`, `application/zip` for `.whl` og `.zip`, `font/woff2` for `.woff2` | Nettleseren nekter WebAssembly og moduler med feil type |
 
-Ingen informasjonskapsler, ingen omdirigering til andre domener og ingen skript fra tjeneren. Eksempel med Caddy (slik
-cas.lektorseland.no gjør det, `deploy/Caddyfile` i Math-RAG):
+Ingen informasjonskapsler, ingen omdirigering til andre domener og ingen skript fra tjeneren.
 
-```caddy
-setika.eksempel.no {
-	header {
-		Cross-Origin-Opener-Policy same-origin
-		Cross-Origin-Embedder-Policy require-corp
-		Content-Security-Policy "<verdien fra src-tauri/tauri.conf.json>"
-	}
-	@immutable path /assets/*
-	@pyodide {
-		path /pyodide/*
-		file
-	}
-	header @immutable Cache-Control "public, max-age=31536000, immutable"
-	header @pyodide Cache-Control "public, max-age=31536000, immutable"
-	header ?Cache-Control "no-cache"
-	root * /srv/setika
-	file_server
-}
+**Med Caddy** er [`deploy/Caddyfile`](../deploy/Caddyfile) hele oppsettet: headerne over, HSTS, `nosniff`, komprimering og
+en logg uten spørrestrenger, informasjonskapsler og henvisninger. Den trenger ingenting fra dagens vert:
+
+```sh
+SETIKA_DOMENE=setika.eksempel.no SETIKA_ROOT=/srv/setika caddy run --config deploy/Caddyfile
 ```
+
+Caddy henter sertifikatet selv. CSP-en i fila holdes lik appens av `ui/unit/deploy-caddy.test.mjs`. Prøvd
+2026-12-19 med `caddy:2.11.9` i Docker over HTTP på en lokal port: headerne over, `application/wasm` for motoren,
+og `sjekk:web` fant alle 99 filer like **[kjørt]**. HTTPS med ekte sertifikat og appen i en nettleser er ikke prøvd mot
+denne fila. Med en annen webtjener (nginx, Apache, et CDN) settes de samme headerne der.
 
 Prøv kopien: åpne adressen, regn en CAS-rad, og kjør `import scipy` i Python. Lokalt viser
 `pnpm -C ui serve:web` (med `--base /sti/` for en undermappe) de samme headerne.
 
 ## 4. Låste versjoner (KR4)
 
-Eierens valg D353: en låst versjon heter etter eksamensperioden, `V26` (våren 2026), `H26` (høsten 2026) osv. Den
-ligger på en fast adresse som aldri endres, for eksempel https://cas.lektorseland.no/v/V26/. SEB-filer og
-kommunenes lister peker dit, ikke til `/app/`, som alltid er nyeste versjon.
-
-- På cas.lektorseland.no lages den med `sh deploy/publish-setika.sh --lock V26` i Math-RAG: utgaven `/app/` viser,
-  kopieres én gang til `/srv/setika/v/V26/`. Skriptet nekter et navn som finnes, og ingenting endrer eller sletter
-  mappa etterpå. Caddy gir `/v/*` samme headere som `/app/`. Endringen ligger på grenen `setika-kr4-kr5` i Math-RAG
-  og er ikke tatt i bruk (krever eierens ja).
-- En egen kopi av en låst versjon er bygget fra versjonens commit, med samme `SHA256SUMS`.
+Eierens valg D355 (2026-12-19): bare nyeste versjon hostes nå (`/app/`). Låste versjoner (`V26`, `H26` osv., D353)
+venter til etter public beta. Det som trengs, er forberedt: webbygget kan serveres under en understi som `/v/V26/`
+(`serve-web.mjs --base`, `e2e/web-domene.test.mjs`), og grenen `setika-kr4-kr5` i Math-RAG har
+`publish-setika.sh --lock V26` og Caddy-oppsettet for `/v/*`. Grenen flettes ikke inn i Math-RAGs `main` før eieren
+sier det, fordi pre-push i Setika kjører skriptet derfra.
 
 ## 5. Reserve (KR5)
 
@@ -118,6 +105,19 @@ skolens nett. Det som trengs, og som ikke er satt opp (krever eierens ja):
 - At den låste versjonen (`/v/V26/`) finnes på begge.
 
 Udir, et fylke eller en kommune kan selv være reserven ved å hoste en kopi etter punkt 1–3.
+
+## 6. Flytte hostingen
+
+Webappen kan settes opp på en ny vert fra dette repoet alene: bygg eller pakke (punkt 1), `deploy/Caddyfile` (punkt
+3) og `sjekk:web` (punkt 2). Det som i dag er knyttet til dagens vert (Hostinger), og som må byttes ved en flytting:
+
+| Hva | Hvor | Ved flytting |
+|---|---|---|
+| Utrulling ved push av `main` | `.githooks/pre-push` kaller `deploy/publish-setika.sh` i Math-RAG | Skriptet tar verten og mappa fra `SETIKA_HOST` (standard `vps`, et ssh-navn) og `SETIKA_ROOT` (standard `/srv/setika`) og trenger ssh, rsync og Caddy på verten. Peker du `SETIKA_HOST` til den nye verten, virker det likt; ellers byttes kallet i pre-push |
+| Caddy-oppsettet for cas.lektorseland.no | `deploy/Caddyfile` i Math-RAG (felles med andre tjenester) | Bruk `deploy/Caddyfile` i dette repoet |
+| Domenet | DNS for cas.lektorseland.no | Pek domenet til den nye verten. SEB-filene i `seb/` og kommunelistene bruker adressen, ikke verten |
+| Landingssiden (`/`) | `~/ATSeland/lektorseland_no/portal/setika`, eget repo | Følger ikke med dette repoet; webappen virker uten den |
+| Sikkerhetskopi og logg | Hostingers sikkerhetskopi av tjeneren, Docker-loggen | Den nye verten eier sin egen logg; [personvern.md](personvern.md) oppdateres |
 
 ## Hva bygget sjekker (KR3)
 

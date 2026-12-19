@@ -84,3 +84,12 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   unike saker (833 var linjer med dubletter). Astra-kontroll: to regresjoner fra grenen, gjenskapt med `rad_runner`:
   F1 `x(f(2))^2` binder potensen til hele produktet (galt svar), F2 en definert funksjon `x` taper mot
   koordinatoppslaget. Sporet retter bare dem; flettes uten ny kontroll (regelen). Kvote: Claude 95 %.
+- **eier via stedfortreder (D355):** bare nyeste versjon hostes; låste versjoner (KR4) etter public beta; Math-RAG
+  `setika-kr4-kr5` tas ikke i bruk og flettes ikke, men står som forberedt. KR5 er «tilrettelagt» når en ny vert kan
+  settes opp fra repoet og driftssiden uten Hostinger. Ført i `beslutninger.md`.
+- **PL, KR5 sjekket:** driftssiden hadde bare et Caddy-eksempel uten HSTS, nosniff, komprimering og logg uten
+  persondata; det ekte oppsettet lå i Math-RAG. PL la inn `deploy/Caddyfile` (hele oppsettet, domene og mappe fra
+  miljøvariabler), `ui/unit/deploy-caddy.test.mjs` (CSP lik appens; feiler på et konstruert avvik) og avsnittet
+  «Flytte hostingen» i `drift.md` (pre-push/`SETIKA_HOST`, DNS, landingssiden, logg). Prøvd med `caddy:2.11.9` i
+  Docker over HTTP: headerne, `application/wasm`, spørrestrengen fjernes fra loggen, `sjekk:web` 99/99 like [kjørt].
+  Ikke prøvd: HTTPS med ekte sertifikat og appen i nettleser mot fila. Status KR4 og KR5 oppdatert.

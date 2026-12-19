@@ -445,6 +445,7 @@ Ingen motstrid venter (M1–M5 ble avgjort 2026-12-17, D330–D334). Sier kilden
 | D352 | 2026-12-19 | Kandidatnummeret er en del av besvarelsen. I eksamensmodus kan en besvarelse uten kandidatnummer ikke leveres, og eleven blir bedt om å skrive det inn når eksamen starter (KR10). | samtalen 2026-12-19 (Q2); docs/udir-krav.md KR10 |  |
 | D353 | 2026-12-19 | Låste versjoner heter etter eksamensperioden: V26, H26 osv. Både V og H holdes åpne; Udir kan bestemme noe annet senere (KR4). | samtalen 2026-12-19 (Q3); docs/udir-krav.md KR4 |  |
 | D354 | 2026-12-19 | Utrulling på skolene (KR16) avklares hvis Udir går for løsningen; vår jobb er å legge til rette for den. Appen skal ut i alle appbutikker, så skolenes styringsløsninger for apper kan rulle den ut. | samtalen 2026-12-19 (Q4); docs/udir-krav.md KR16 | ENDRER S2 i gjenstar.md (App Store var «senere release») |
+| D355 | 2026-12-19 | Bare nyeste versjon hostes (`/app/`). Låste versjoner (KR4, V26/H26) venter til etter public beta; Math-RAG-grenen `setika-kr4-kr5` (cf50090) tas ikke i bruk og flettes ikke inn i Math-RAGs `main`, men står som forberedt infrastruktur. Infrastrukturen skal være klar for å flytte hostingen vekk fra Hostinger: KR5 er «tilrettelagt» når en ny vert kan settes opp fra repoet og driftssiden uten avhengighet til Hostinger. | stedfortrederen 2026-12-19 (eierens valg); docs/udir-krav.md KR4, KR5; docs/drift.md | ENDRER D353 (låste versjoner etter public beta) |
 
 ## Arbeidsmåte (bak CLAUDE.md)
 
