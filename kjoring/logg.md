@@ -84,3 +84,20 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   unike saker (833 var linjer med dubletter). Astra-kontroll: to regresjoner fra grenen, gjenskapt med `rad_runner`:
   F1 `x(f(2))^2` binder potensen til hele produktet (galt svar), F2 en definert funksjon `x` taper mot
   koordinatoppslaget. Sporet retter bare dem; flettes uten ny kontroll (regelen). Kvote: Claude 95 %.
+- **eier via stedfortreder (D355):** bare nyeste versjon hostes; låste versjoner (KR4) etter public beta; Math-RAG
+  `setika-kr4-kr5` tas ikke i bruk og flettes ikke, men står som forberedt. KR5 er «tilrettelagt» når en ny vert kan
+  settes opp fra repoet og driftssiden uten Hostinger. Ført i `beslutninger.md`.
+- **PL, KR5 sjekket:** driftssiden hadde bare et Caddy-eksempel uten HSTS, nosniff, komprimering og logg uten
+  persondata; det ekte oppsettet lå i Math-RAG. PL la inn `deploy/Caddyfile` (hele oppsettet, domene og mappe fra
+  miljøvariabler), `ui/unit/deploy-caddy.test.mjs` (CSP lik appens; feiler på et konstruert avvik) og avsnittet
+  «Flytte hostingen» i `drift.md` (pre-push/`SETIKA_HOST`, DNS, landingssiden, logg). Prøvd med `caddy:2.11.9` i
+  Docker over HTTP: headerne, `application/wasm`, spørrestrengen fjernes fra loggen, `sjekk:web` 99/99 like [kjørt].
+  Ikke prøvd: HTTPS med ekte sertifikat og appen i nettleser mot fila. Status KR4 og KR5 oppdatert.
+- **PL, riktighet 2a flettet:** F1 (`x(f(2))^2` ble koordinatkall foran potens) og F2 (elevens funksjon `x` tapte
+  for koordinatoppslaget) rettet i `04778d27` med tester som feiler uten rettingen. Sporet: nextest 2666 bestått,
+  benkene (NDLA 5646, gap 765, eksamen 2220) uten endret klasse. Flettet uten ny kontroll (regresjonsregelen).
+  Kontrakten uendret. Utelatt og ført av sporet: `z(r(4))^2` er ganging som på main; `y([2,3])` med `y(t):=t+5`
+  står uregnet (trolig fra main, ikke sjekket). Worktreen beholdes til fase 2b, som går i samme tråd.
+- **PL, G3 stoppet pushen av riktighet 2a:** ⌘M-testen i `e2e:app` feilet én gang (System Events fant ikke
+  vindu 1, «Invalid index»), etter tre grønne kjøringer samme kveld; flettingen rørte bare én feilkode i UI. Testen
+  venter nå til vinduet er synlig for System Events før `AXMinimized` leses. `e2e:app` 52/52 [kjørt]. Ny push.

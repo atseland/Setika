@@ -52,12 +52,21 @@ describe("Tekstsvar i appen", { skip: !MAC && "bare macOS har ⌘M i menylinjen"
       t.skip("appen kom ikke foran; macen er i bruk");
       return;
     }
+    // System Events kan et øyeblikk melde null vinduer (sett 2026-12-19); vent til vinduet er der før det leses.
+    const minimized = async () => {
+      await until(
+        "vinduet synlig for System Events",
+        async () => events(`count of windows of ${ours()}`) !== "0",
+        5_000,
+      );
+      return events(`value of attribute "AXMinimized" of window 1 of ${ours()}`);
+    };
     events('keystroke "m" using command down');
     await until("formel", async () => (await mode()) === "math");
-    assert.equal(events(`value of attribute "AXMinimized" of window 1 of ${ours()}`), "false");
+    assert.equal(await minimized(), "false");
     // Esc går ut igjen; vinduet står.
     events("key code 53");
     await until("tekst igjen", async () => (await mode()) === "text");
-    assert.equal(events(`value of attribute "AXMinimized" of window 1 of ${ours()}`), "false");
+    assert.equal(await minimized(), "false");
   });
 });

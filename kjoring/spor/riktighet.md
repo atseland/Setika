@@ -1,0 +1,134 @@
+# Spor `riktighet` (KR12, T6)
+
+Gren `t3/math-bench-correctness`, fra `main` 45607101. Bare antall, fag, årganger og kommandonavn står her; saker, fasit og rapporter ligger i `~/ATSeland/Pensumbase/arbeid/` (utenfor git).
+
+## Status
+
+Fase 1 (telling) er ferdig 2026-12-19. Fase 2a (G1–G4) og rettingsrunden (R1–R3, Q1) er ferdige og committet, og main er flettet inn. Den venter på PLs fletting. Fase 2b (hull og feilkoder) er ikke startet.
+
+## Ferdig
+
+### Riggene (utenfor git)
+
+- `skolecas-ndla/kjor.py`, `skolecas-gap/kjor.py` og `skolecas-eksamen/kjor.py`:
+  - Runneren tas fra `SKOLECAS_RUNNER`.
+  - `sigfig` er 10. Appens standard er 3 desimaler, og den ga falske galt.
+  - Den gamle modusen `nSolve` er gjort om til `numeric`.
+  - `badInput` er en egen klasse. Den ble før talt som panic.
+- `skolecas-ndla/rett_syntaks.py`: bruker forslaget i parse-feilen på saker som er skrevet etter eldre inntastingsregler. Det rettet 44 NDLA-saker og 14 gap-saker. Sikkerhetskopi ligger i `saker-backup-2026-12-19/`.
+- `skolecas-eksamen/`, som er ny:
+  - `trekk_ut.py` henter kandidattekst fra eksamens-PDF, matematikk.net og eksamenssett.no.
+  - `BRIEF.md` og `SAKSFORMAT.md` beskriver saksformatet.
+  - `oppsummer.py` teller per fag og årgang.
+- Kommandoer:
+  - Bygg runneren: `cargo build -p setika-api --example rad_runner`.
+  - Kjør et sett: `SKOLECAS_RUNNER=<worktree>/target/debug/examples/rad_runner .pixi/envs/default/bin/python -I kjor.py saker/<sett>.jsonl > resultat/<sett>.jsonl`.
+  - Tell opp: `python3 oppsummer.py resultat/*.jsonl`.
+
+### Fasit (avvik fra briefen)
+
+Udirs sensorveiledninger for MAT1019/1021/1023/1151 og REA R1/R2/S1/S2 har ingen svar, bare poengveiledning. MAT0015 har ingen sensorveiledning. Fasiten kommer derfor fra løsningsforslag skrevet av mennesker på matematikk.net. For 10 sett finnes bare KI-løsning fra eksamenssett.no, og den er merket `eksamenssett-ki`. 2P-Y høst 2026 har ingen kilde og er utelatt.
+
+### Tall (siste kjøring 2026-12-19, runner bygd fra 45607101)
+
+| Benk | Saker | lik | bare numerisk | galt | hull | feilkode | uavklart | fasit mistenkt |
+|---|---|---|---|---|---|---|---|---|
+| NDLA | 5636 | 5388 | 96 | 25 | 2 | 51 | 74 | 89 |
+| Gap | 833 | 757 | 6 | 2 | 6 | 27 | 35 | – |
+| Eksamen (67 sett) | 2220 | 1994 | 145 | 3 | 4 | 32 | 42 | 84 |
+
+`galt` i NDLA og gap er riggens tall. Etter triage er 3 NDLA-saker ekte galt svar og 0 gap-saker. Resten av galt-sakene er riggsammenligning eller fasitfeil.
+
+Eksamen per fag:
+
+| Fag | Saker | galt | hull | feilkode |
+|---|---|---|---|---|
+| 10. trinn (MAT0015) | 181 | 0 | 0 | 0 |
+| 1P | 259 | 0 | 0 | 1 |
+| 1T | 246 | 0 | 0 | 1 |
+| 2P | 292 | 0 | 0 | 0 |
+| 2P-Y | 262 | 1 | 0 | 1 |
+| R1 | 254 | 1 | 0 | 8 |
+| R2 | 239 | 1 | 1 | 7 |
+| S1 | 232 | 0 | 0 | 8 |
+| S2 | 255 | 0 | 3 | 6 |
+
+Tallene per årgang står i `skolecas-eksamen/oppsummer.py`.
+
+### Fase 2a: rettinger (committet)
+
+| G | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| G2 | 6c97271f | Fortegnsskjemaet regnet ut polen i flyttall, og en sum med `ln`-koeffisienter ble et stort tall i stedet for en pol, så polen ble et lukket endepunkt. Nå er et eksakt nullpunkt i nevneren alltid en pol (`setika-cas/src/inequality/sign_chart.rs`). | `setika-cas/tests/riktighet.rs` |
+| G4 | 9a4cd125 | `Kommando(...)(a)` gir `parse.callOnResult` i stedet for stille ganging (`setika-expr` parser). `x/y/z([...])` med en skrevet vektor gir koordinaten (lexer og `setika-api` measure). Regelen står i `docs/inntasting.md`. | `setika-expr/tests/call_on_result.rs`, `setika-api` session-test |
+| G3 | fe0061c8 | Svaret fra `Deriver` inne i `Løs` ble merket som regnet ut, så betingelsene fra `ln` falt bort. Geo-evaluatoren mistet også definisjonsmengden til en definert funksjon inne i `Deriver`. Begge er rettet (`setika-cas/src/constraint.rs`, `command/mod.rs`, `setika-geo` evaluator). | `setika-cas/tests/riktighet.rs`, `setika-api` session-test |
+| G1 | fdbe2346 | En grense på én side søkes i `[a, 10⁶]` med jevne steg på flere enheter, så røtter som ligger tett forsvant. Et intervall bredere enn 10⁴ får nå tette prøver nær origo og endepunktene (`setika-num/src/search/roots.rs`). | `setika-num/tests/search_roots.rs` |
+
+Rettingsrunden (PLs funn fra Codex, R1–R3, og svaret på Q1):
+
+| | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| R1 (G3) | 7c866f20, dbd0a429 | Betingelsene ble lest fra den ferdige deriverte, der `ln x` som `1/x` har mistet `x > 0`. `derivative_scope` husker funksjonen, og `as_written` leser betingelsene i den også. Det gjelder også den utfoldede funksjonen fra geo. En vakt hindrer at `e^x` leser seg selv; uten vakten rant stakken over, og det var benken som fant det. G2-testen prøver nå polen med et kommandosvar (`Løs(Forenkle(…) > 0)`), fordi den gamle fasiten for `lg` av en brøk var gal. | `setika-cas/tests/riktighet.rs` |
+| R2 (G4) | e8241441 | Sjekken lå etter bindingsstyrken, så `2*Deriver(…)(2)` ble ganging. Den står nå foran. | `setika-expr/tests/call_on_result.rs` |
+| Q1 (G4) | 77131dd5 | Lexeren gjør `x ( f(…) )` til et kall når kallet er hele argumentet. Geo-evaluatoren gir koordinaten når svaret er en vektor eller et punkt, og ganging ellers. Regelen står i `docs/inntasting.md`. | `call_on_result.rs`, `setika-api` session-test |
+| R3 (G1) | 6b89b153 | Et steg på flere enheter kan ha to røtter mellom to prøver selv om `\|f\|` i prøven er stor. I et vidt intervall prøves de 64 dypeste bunnene med `close_pair`. Tiden for 20 vanlige `Løs` med grense på én side er den samme før og etter (debug, 0.28 s), og svarene er like. | `setika-num/tests/search_roots.rs` |
+
+| F1, F2 (G4, kontrollen) | 04778d27 | F1: et koordinatkall som blir ganging, bandt som et kall (`x(f(2))^2` ble `(3x)^2`). Lexeren lager ikke kallet når `^` eller `/` står foran, eller `^`, `!`, `%`, `°` eller hevet skrift står etter. Der blir det ganging som på main. F2: en funksjon eleven har kalt `x`, `y` eller `z`, går foran koordinaten til en skrevet vektor i `measure.rs`. | `call_on_result.rs`, `setika-api` session-test |
+
+Hver test er sjekket: den feiler uten rettingen. Etter F1 og F2 (9b616371, `main` flettet inn) er alle tre benkene kjørt på nytt (`resultat/2a-k/`, `resultat-2a-k/`). Tallene er de samme som i tabellen under, og ingen sak har endret klasse.
+
+Benkene er kjørt på nytt med runneren fra dbd0a429, med `main` flettet inn. Resultatene ligger i `resultat/2a-r/` og `resultat-2a-r/`. Sammenligningen er per sak mot fase 1:
+
+| Benk | Saker | lik | galt | lik → noe annet |
+|---|---|---|---|---|
+| NDLA | 5646 | 5388 → 5388 | 25 → 34 | 10 lik → galt. Alle er en funksjon med logaritme og en derivert i `Løs`. Svaret er nå avgrenset til definisjonsmengden, og fasiten ser bort fra den (for eksempel nullpunktet til den deriverte i et punkt der `ln` ikke er definert). Det er fasitfeil, ikke regresjoner. |
+| Gap | 765 | 687 → 693 | 2 → 2 | ingen |
+| Eksamen | 2220 | 1994 → 1996 | 3 → 1 | 1 lik → syntaks. Det er G4: `Kommando(…)(0)` gir en feilkode der stille ganging traff fasit ved et tilfelle. |
+
+Det siste eksamens-galte er én sak der x = 0 er et ekte nullpunkt i endepunktet av intervallet. Fasiten oppgir bare toppunktet, så den er for snever.
+
+Avviket i gap (833 mot 759): 833 er linjer i `resultat/2026-12-19/alle.jsonl`. 74 id-er står to ganger, fordi pilotfilene overlapper fagfilene, så tallet med unike saker er 759. Riktig tall er unike saker, og nå er det 765 i `resultat/2a-r/alle.jsonl` (839 linjer). Tallet 833 i tabellen over er feil telling.
+
+Gap-benken sender nå `space` (riggen er rettet). Den bruker Python-miljøet til NDLA-benken, fordi gap ikke har et eget miljø.
+
+Åpent:
+- `Deriver(U)` vist alene viser ikke definisjonsmengden. Det gjelder bare visningen.
+- `z(r(4))^2` med en vektorfunksjon `r` er ganging, som på main, fordi potensen står etter. `z(r(4))` alene gir koordinaten.
+
+### Feilklasser til fase 2 (lag)
+
+Galt svar som ser riktig ut:
+
+- **G1** `Løs` med en grense på bare én side finner for få røtter eller ingen. Lag: setika-cas/setika-num.
+- **G2** Ulikhet med `lg` i `Løs(Deriver(...)>0)` tar med endepunktet. Med `ln` er svaret riktig. Lag: ulikhetsløseren.
+- **G3** `Deriver` mister definisjonsmengden. `Løs(Deriver(f)=0)` gir da røtter utenfor definisjonsmengden eller utenfor intervallet. Lag: setika-cas.
+- **G4** `navn(a)` blir stille til multiplikasjon når `navn` ikke er en funksjon. Det gjelder `uttrykk(a)` etter en parentes og `z(punkt)` på et listeverdi-punkt. Svaret er tall eller uttrykk uten feilmelding. Lag: setika-expr/setika-cas.
+
+Hull og feilkode der svar burde komme:
+
+- Trigonometri på arcus-verdier blir ikke forenklet, for eksempel `sin(atan(..))` og `cos(asin(..))`.
+- Potenser slås ikke sammen (`4·4^k`), og `e^(k ln x)` blir stående.
+- `Sum` med symbolsk øvre grense, og `Sum` med stor N, gir `tooLarge`.
+- `Plan` og `Projeksjon` med avledede objekter blir stående uregnet.
+- `Løs` med `Normalfordeling`, eller med ukjent inne i et funksjonskall, gir `cannotSolve`.
+- `Løs(f(x)=y)` med definisjonsmengde gir `boundUndecided` eller `assumptionForm`.
+- `Integral` gir `cannotIntegrate` med symbolsk parameter og på enkelte rotuttrykk.
+- `Grense` på `Hvis` med tre deler gir `ifUndecided`, og med en parameter i delegrensen gir den `piecewiseUnsupported`.
+- `Midtpunkt` med parameter gir `notPoint`.
+- `RegEksp` på negative verdier gir `stats.notPositive`.
+- `Kule` fra en likning gir `notRelation`.
+- Variabel fra `Løs` kan ikke brukes som tall (`notRelation`).
+- Mangler: `IntegralMellom`, `SumUnder`, `Invers(f)` og `erf`. Nye kommandoer krever eierens valg.
+- Ytelse: annuitetslikning med `Løs` og `Binomisk`-filter går over 10 s i debug.
+
+## Pågår
+
+Ingenting. Venter på PL før fase 2.
+
+## Forkastet
+
+- Udirs sensorveiledning som fasit: den har ingen svar (se over).
+
+## Neste handling
+
+Når PL sier fra, rettes G1 til G4 først, så hull og feilkode, hver med en test på laveste lag. Så kjøres alle tre benkene på nytt, og `docs/riktighet.md` skrives.

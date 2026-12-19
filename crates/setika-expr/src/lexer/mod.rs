@@ -134,14 +134,35 @@ impl Lexer<'_> {
         self.push(Tok::Name { name, kind }, start, end);
     }
 
-    /// `x ( A )` der `A` er et definert punkt: gjør `x` om til et kall.
+    /// `x ( A )` der `A` er et definert punkt, og `x ( [1, 2] )` med en vektor skrevet inn: gjør
+    /// `x` om til et kall. En vektor ganget med koordinaten ville gitt `[x, 2x]` uten et ord om
+    /// det (KR12, G4).
     fn coordinate_calls(&mut self) {
         for i in 0..self.out.len().saturating_sub(3) {
             let is_coord = matches!(&self.out[i].tok,
                 Tok::Name { name, kind: NameKind::Value } if matches!(name.as_str(), "x" | "y" | "z"));
-            let is_point_arg = self.out[i + 1].tok == Tok::LParen
-                && matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name)||self.ctx.is_vector(name))
+            let named = matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name)||self.ctx.is_vector(name))
                 && self.out[i + 3].tok == Tok::RParen;
+            let written = self.out[i + 2].tok == Tok::LBrack && self.vector_closes_call(i + 2);
+            // `z ( r(4) )`: et kall på en funksjon eller kommando er hele argumentet. Om svaret er
+            // en vektor eller et punkt, avgjøres når det regnes ut; ellers blir det ganging.
+            // Binder et kall og et produkt ulikt med naboene (`x(f(2))^2` er `x·f(2)^2` som
+            // produkt, `1/x(a)` er `(1/x)·a`), lages ikke kallet: blir det ganging, må rekkefølgen
+            // være den samme som før.
+            let called = matches!(&self.out[i + 2].tok, Tok::Name { kind: NameKind::Callable, .. })
+                && self.out.get(i + 3).is_some_and(|t| t.tok == Tok::LParen)
+                && self.call_closes_call(i + 3).is_some_and(|close| {
+                    let after = self.out.get(close + 1).map(|t| &t.tok);
+                    let before = i.checked_sub(1).map(|k| &self.out[k].tok);
+                    let binds_tighter = matches!(
+                        after,
+                        Some(
+                            Tok::Caret | Tok::Bang | Tok::Percent | Tok::Degree | Tok::Super { .. }
+                        )
+                    ) || matches!(before, Some(Tok::Caret | Tok::Slash));
+                    !binds_tighter
+                });
+            let is_point_arg = self.out[i + 1].tok == Tok::LParen && (named || written || called);
             if is_coord
                 && is_point_arg
                 && let Tok::Name { kind, .. } = &mut self.out[i].tok
@@ -149,6 +170,47 @@ impl Lexer<'_> {
                 *kind = NameKind::Callable;
             }
         }
+    }
+
+    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet? Gir
+    /// plassen til den ytre `)`.
+    fn call_closes_call(&self, open: usize) -> Option<usize> {
+        let mut depth = 0usize;
+        for (k, t) in self.out.iter().enumerate().skip(open) {
+            match t.tok {
+                Tok::LParen => depth += 1,
+                Tok::RParen => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self
+                            .out
+                            .get(k + 1)
+                            .is_some_and(|n| n.tok == Tok::RParen)
+                            .then_some(k + 1);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// Lukkes hakeparentesen på `open` og står `)` rett etter, så hele argumentet er vektoren?
+    fn vector_closes_call(&self, open: usize) -> bool {
+        let mut depth = 0usize;
+        for (k, t) in self.out.iter().enumerate().skip(open) {
+            match t.tok {
+                Tok::LBrack => depth += 1,
+                Tok::RBrack => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self.out.get(k + 1).is_some_and(|n| n.tok == Tok::RParen);
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     fn scan(&mut self) -> Result<(), ParseError> {
