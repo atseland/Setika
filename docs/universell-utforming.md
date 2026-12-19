@@ -166,17 +166,18 @@ fargevariablene.
 
 Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. VO = Ctrl+Option.
 
-Sjekklisten under er ikke krysset av. Den automatiske testen (`pnpm -C ui a11y:voiceover`, se
-[TESTING.md](TESTING.md) «Skjermleser») er kjørt mot VoiceOver 2026-12-15, 8 av 8, og dekker punktene om
-CAS-feltet, svar, brøk, omtrentlig svar, piltaster mellom rader, feilmelding og deloppgave. Resten (rotor,
-grafikk, regneark, sannsynlighet, dialoger, språk, kontrast) krever fortsatt et menneske.
+Punktene krysset av under er kjørt automatisk, ikke av et menneske; et menneske må fortsatt gå gjennom
+hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skjermleser») ga 12 av 12
+2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
+omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. NVDA-prøven står under.
 
-- [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet.
+- [x] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (NVDA i Edge
+      mot webappen, ekte tastetrykk, 2026-12-19. Ikke VoiceOver: WebDriver gir ikke ekte Tab.)
 - [ ] VO+U (rotoren) viser landemerker for navigasjon, hovedinnhold og panelene, og overskriftene.
 - [ ] Skriv `f(x) = x^2 - 3`: «Lagt til: Funksjonen f av x …» leses én gang.
 - [ ] Flytt VO-markøren til raden: formelen leses forståelig, ikke tegn for tegn og ikke to ganger.
 - [ ] Skriv `g(x) = (x+1)/(x-2)` og `h(x) = sqrt(x+1)`: teller, nevner og rot er til å skille.
-- [ ] Skriv noe feil: feilmeldingen leses.
+- [x] Skriv noe feil: feilmeldingen leses. (`a11y:voiceover`, 2026-12-19)
 - [ ] Tab til koordinatsystemet: navn, hjelp og oppsummering leses.
 - [ ] Enter: objektlisten åpnes og første objekt leses. Pilene går mellom objektene.
 - [ ] Skriv `A = (1, 2)`, velg A i listen og flytt med pilene: ny posisjon leses, uten opphopning.
@@ -184,13 +185,31 @@ grafikk, regneark, sannsynlighet, dialoger, språk, kontrast) krever fortsatt et
 - [ ] Skriv `a = 2`: glideren i listen leses som glider og justeres med pilene.
 - [ ] Planverktøy: velg «Linjestykke», velg to punkter i listen; fremdrift og «Laget: …» leses.
 - [ ] 3D: skriv `P = (1, 2, 3)`, flytt det fra listen med piler og Page Up.
-- [ ] CAS: regn ut `x^2 = 4` med «Løs»: svaret leses.
+- [x] CAS: regn ut `x^2 = 4` med «Løs»: svaret leses. (`a11y:voiceover` leser svar og løsninger på
+      rader, 2026-12-19; `Løs` med akkurat dette uttrykket er ikke kjørt)
 - [ ] Kalkulator: regn ut `sqrt(8)`: svaret leses.
 - [ ] Regneark: celleadresse og innhold leses når du går i rutenettet.
 - [ ] Sannsynlighet: endre grensen: sannsynligheten leses.
 - [ ] Åpne Innstillinger og Egenskaper: tittelen leses, VoiceOver holder seg i dialogen, Escape gir
-      fokus tilbake.
+      fokus tilbake. (Delvis: Innstillinger med `a11y:voiceover` 2026-12-19, tittel og fokus tilbake;
+      Egenskaper og at VoiceOver holder seg i dialogen er ikke kjørt.)
 - [ ] Bytt til nynorsk og engelsk og gjenta noen av punktene med passende VoiceOver-stemme.
 - [ ] Slå på «Mer kontrast» og «Reduser bevegelse» i Systeminnstillinger → Tilgjengelighet og se at
       appen følger etter.
 - [ ] Sett tekststørrelsen til 28 px og se at ingenting blir utilgjengelig.
+
+## NVDA (Windows, automatisk prøve)
+
+2026-12-19, sporet `uu`: NVDA 2026.3.2 (flyttbar kopi, `-m -l 12`) i Windows-VM-en på hermes, Edge mot
+`https://cas.lektorseland.no/app/` og `?profil=matematikk` (den utrullede `main`, før rettingene i
+bruddlista). Tastetrykkene var ekte (QEMU), og talen ble lest fra NVDAs logg. VM-en har ingen lyd, og
+NVDA hadde bare engelsk stemme, så uttalen er ikke prøvd.
+
+- [x] Siden starter med fokus i CAS-feltet; landemerkene «main», «CAS» og skjemaet leses.
+- [x] Hopplenken er første stopp i tabrekkefølgen, og Enter gir fokus i feltet.
+- [x] `1+1` og Enter: «Rad 1: 2» leses.
+- [x] Kandidatnummerdialogen: tittel, forklaring og feltet («required») leses; etter nummeret leses
+      toppfeltet «Eksamensprofil: Matematikk, Kandidatnr. 1001», og fokus går til CAS-feltet.
+- Funn: SSML-merker i feltnavnet (B2, rettet), fanene som egne tabstopp (B7, åpen).
+- [ ] Grafikk, objektlisten, regneark, sannsynlighet, Python og dialogene med NVDA.
+- [ ] NVDA mot Windows-appen (WebView2): krever et Windows-bygg fra en pushet gren.

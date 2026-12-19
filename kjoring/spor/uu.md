@@ -20,10 +20,19 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
   derfra. Skriptene ligger utenfor repoet (`/private/tmp/claude-501/uu/nvda/`). Prøvd mot den utrullede
   `main` (før rettingene her).
 
+- **VoiceOver** (`pnpm -C ui a11y:voiceover`, ekte app): 12/12 2026-12-19. Nytt: Innstillinger (tittel,
+  fokus tilbake med Escape) og sjekk av at feltnavnet ikke har SSML-merker (B2). Feilmeldingsflyten
+  godtar nå «Ikke definert» (teksten var endret på `main`). Sjekklista i `docs/universell-utforming.md`
+  er krysset av for det som er kjørt, og et NVDA-avsnitt er lagt til.
+- **`pnpm -C ui e2e:app`** grønn etter rettingene.
+- **Skjermbilder** (lyst tema, webappen): `kjoring/skjermbilder/KR7/profil-320px.png`,
+  `gjenoppretting-fokus-paa-forkast.png` (`SKJERMBILDER=1 pnpm -C ui e2e:web e2e/a11y-web.test.mjs`).
+
 ## Forkastet
 - `focusMainInput()` med blur/focus for MathLive: MathLive tror feltet har fokus etter et (syntetisk)
   fokustap i vinduet, og `focus()` gjør da ingenting. Løst i stedet med banneret som reserve.
 
 ## Neste
-- VoiceOver-sjekklisten (`a11y:voiceover`), tilgjengelighetserklæringen, skjermbilder i
-  `kjoring/skjermbilder/KR7/`, flette inn `main`, `cargo clean`.
+- Tilgjengelighetserklæringen, flette inn `main`, `cargo clean`.
+- Hopplenken med VoiceOver lot seg ikke prøve med WebDriver (JS-fokus er ikke et ekte Tab); NVDA har
+  prøvd den med ekte tastetrykk.

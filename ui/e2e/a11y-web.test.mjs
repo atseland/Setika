@@ -2,10 +2,19 @@
 // krasj, som bare finnes der. axe i begge temaer, smal skjerm (320 px, WCAG 1.4.10) og fokus.
 // Kjøres med `pnpm -C ui e2e:web e2e/a11y-web.test.mjs`; utenfor webmodus hoppes fila over.
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import { check, suite, t } from "./a11y-scenarios.mjs";
 import { WEB } from "./harness.mjs";
 
+/** Med `SKJERMBILDER=1` legges bildene i `kjoring/skjermbilder/KR7/` (lyst tema). */
+async function shot(name) {
+  if (process.env.SKJERMBILDER !== "1") return;
+  const dir = fileURLToPath(new URL("../../kjoring/skjermbilder/KR7/", import.meta.url));
+  mkdirSync(dir, { recursive: true });
+  await t.page.screenshot({ path: `${dir}${name}` });
+}
 const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
 const open = async (page, query) => {
   await page.goto(`${t.url.replace(/\/?$/, "/")}${query}`);
@@ -77,6 +86,7 @@ suite(() => {
     }
 
     it("viser kandidatnummeret og toppfeltet uten vannrett rulling ved 320 px", async () => {
+      await t.emulateMedia({ colorScheme: "light", reducedMotion: null, contrast: null });
       await t.page.setViewportSize({ width: 320, height: 640 });
       await open(t.page, "?profil=matematikk");
       const ask = dialog(t.page, "Kandidatnummer");
@@ -87,9 +97,11 @@ suite(() => {
       const top = await bar.boundingBox();
       assert.ok(top.x >= 0 && top.x + top.width <= 321, "toppfeltet får plass");
       assert.ok((await overflow()) <= 1, `${await overflow()} px vannrett rulling`);
+      await shot("profil-320px.png");
     });
 
     it("gjenopprettingen består axe, og fokus blir i dialogen når «Forkast» bekreftes", async () => {
+      await t.emulateMedia({ colorScheme: "light", reducedMotion: null, contrast: null });
       await crashWith("1234");
       await open(t.page, "?profil=matematikk");
       await giveCandidate(t.page, "1234");
@@ -100,6 +112,7 @@ suite(() => {
       const sure = offer.getByRole("button", { name: "Forkast", exact: true });
       await sure.waitFor();
       assert.equal(await focused(), "Forkast", "fokus på bekreftelsen");
+      await shot("gjenoppretting-fokus-paa-forkast.png");
       await offer.getByRole("button", { name: "Behold" }).click();
       await offer.getByRole("button", { name: "Forkast …" }).waitFor();
       assert.equal(await focused(), "Forkast …", "fokus tilbake på «Forkast …»");

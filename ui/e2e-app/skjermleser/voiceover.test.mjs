@@ -77,6 +77,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
       await focusRow(1);
       try {
         await sr.heard(/CAS-inntasting for rad 1/, { timeout: attempt < 3 ? 6000 : 15_000 });
+        // B2 (KR7): MathLives SSML-merker skal ikke stå i navnet (NVDA leste dem 2026-12-19).
+        assert.deepEqual(
+          sr.log().filter((text) => /<mark|mark name/.test(text)),
+          [],
+        );
         return;
       } catch (error) {
         if (attempt === 3) throw error;
@@ -128,10 +133,29 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
   });
 
+  // Sjekklisten: dialogens tittel leses, og Escape gir fokus tilbake.
+  it("leser tittelen på Innstillinger og gir fokus tilbake med Escape", async () => {
+    await focusRow(1);
+    // ⌘, er en menysnarvei i macOS og når ikke webvisningen fra WebDriver; menyen brukes i stedet.
+    await (await b.$('[aria-label="Meny"]')).click();
+    await act(async () =>
+      (await b.$('//*[@role="menuitem"][contains(., "Innstillinger")]')).click(),
+    );
+    await sr.heard(/Innstillinger/, { what: "dialogtittelen" });
+    await act(() => b.keys("Escape"));
+    await b.waitUntil(() => b.execute(() => !document.querySelector("dialog[open]")), {
+      timeout: 5000,
+    });
+    assert.ok(
+      await b.execute(() => document.activeElement !== document.body),
+      "fokus tilbake etter Escape",
+    );
+  });
+
   it("leser en feilmelding når raden ikke kan regnes ut", async () => {
     const row = await rowCount();
     await enterRow(row, "1/0");
-    await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
+    await sr.heard(new RegExp(`Rad ${row}: (Uttrykket er ikke|Ikke) definert`));
   });
 
   // E74 (4): tilbudet om glidere står i raden og leses med svaret.
