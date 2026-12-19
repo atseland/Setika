@@ -75,3 +75,7 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   og flettet uten ny kontroll (regelen). G3 bestått på 191 s, pushet f6315f76, webappen rullet ut, worktreen ryddet.
   Status for KR3, KR4, KR5, KR6, KR8, KR9, KR13 ført i `udir-krav.md`. Math-RAG `setika-kr4-kr5` (cf50090) venter på
   eierens ja.
+- **PL, `tao` startet** i plassen etter `bygg` (fase 1: T7 på hermes). Ikke `utrulling`, fordi «prøves først» der er
+  installasjon i Windows-VM-en, som `uu` bruker nå (NVDA). `utrulling` starter når `uu` er ferdig med VM-en eller en
+  plass blir ledig. Et Windows-installasjonsbygg krever en pushet gren; PL foreslår at `utrulling` flettes og pushes
+  via `main` før VM-prøven, så ingen annen gren må pushes.
