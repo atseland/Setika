@@ -2,7 +2,7 @@ Kode: ui/src/components/answers/AnswerSheet.tsx, ui/src/components/answers/Answe
 
 # Besvarelse
 
-Én redigerbar forhåndsvisning av hele besvarelsen (D341). Den erstatter det gamle besvarelsespanelet og «Forhåndsvis PDF». Eleven åpner den med segmentet «Arbeid | Besvarelse» i oppgaveraden (se Oppgavefaner). Motoren regner ut innholdet (`delivery_view`); flaten viser det og sender elevens valg med oppgavens `source`, så alle oppgavene kan redigeres uten å bytte fane.
+Én redigerbar forhåndsvisning av hele besvarelsen (D341). Eleven åpner den med segmentet «Arbeid | Besvarelse» i oppgaveraden (se Oppgavefaner). Motoren regner ut innholdet (`delivery_view`); flaten viser det og sender elevens valg med oppgavens `source`, så alle oppgavene kan redigeres uten å bytte fane.
 
 - **Flaten** (`.answer-sheet`) ligger over arbeidsområdet, som skjules mens besvarelsen er åpen. Til venstre står sidekolonnen fra Levering (`.delivery-side`: topptekst, valgene og listen over deloppgaver som mangler svar). Til høyre ruller `.answer-scroll` ett langt hvitt ark (`.answer-paper`, 210 mm bredt, papirfarger i begge tema) uten sideskift. Sidene lages først i PDF-en (se Levering).
 - **Oppgave** (`.answer-task`): oppgavenavnet og, når oppgaven har regneark eller Python, valgene «Regneark» og «Python-kode» (`.answer-attachments`). Bare deloppgaver med merke vises (D347). En oppgave uten merker og uten innhold viser «Ingen deloppgaver ennå.».

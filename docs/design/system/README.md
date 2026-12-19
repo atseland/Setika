@@ -1,10 +1,10 @@
 Setika er et CAS-, graf- og Python-verktøy for elever fra 13 til 19 år i norsk skole. Systemet bygger på Lektor Seland-profilen, men er laget for en arbeidsflate eleven sitter i lenge: rolig, tydelig og universelt utformet (WCAG 2.2 AA).
 
-Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/common/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Designet kom opprinnelig fra Claude Design (importert 2026-12-08); de tegnede flatene derfra er fjernet 2026-12-11 (brukerens valg), og de ligger i git-historien. Se «Slik holdes systemet oppdatert» nederst.
+Designsystemet beskriver appen slik den er bygget. Koden er fasit: CSS-en i `ui/src/design/tokens.css` og `ui/src/design/components.css` og ikonene i `ui/src/components/common/Icon.tsx`. Dokumentene her forklarer valgene og hvordan delene brukes. Se «Slik holdes systemet oppdatert» nederst.
 
-## Arbeidsflaten fra 14. desember 2026
+## Arbeidsflaten
 
-Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikoner i fire verktøyfamilier, valgfri matematikkskrift og 3D-visning S2. De konkrete fargeverdiene, målene og plasseringen under «Lesing og syn» er implementasjonsvalg fra Codex. CSS og tegnekoden er fasit for disse detaljene.
+Brukerens valg er en sammenhengende arbeidsflate med petrolfarget toppfelt, ikoner i fire verktøyfamilier, valgfri matematikkskrift og 3D-visning S2. Konkrete fargeverdier, mål og plassering er implementasjon; CSS og tegnekoden er fasit for dem.
 
 ## Prinsipper
 
@@ -96,7 +96,6 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Avviklet – skal ikke bygges
 
-- Eksamensmodus.
 - «Tilpass oppsett». Hver fane er et ferdig oppsett, og grafikken vises eller skjules med en knapp i panelhodet i CAS og Regneark.
 - «Grafikk 2» og visninger side om side som eleven setter sammen selv.
 - Venstre sidemeny (rail) og faner inne i sidepanelet.
@@ -107,6 +106,10 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Røde feilfarger og mørkt fyll som valgt tilstand.
 - Pyntede Python-figurer uten merking.
 
+## Eksamensmodus
+
+Modusen er avskrudd (`EXAM_MODE_ENABLED` i `ui/src/state/flags.ts`; banneret er `ui/src/components/app/ExamBanner.tsx`). Koden beholdes, og modusen slås ikke på uten brukerens beslutning (D329).
+
 ## Bruke systemet i kode
 
 - Last `ui/src/design/tokens.css` og så `ui/src/design/components.css`. Sett `data-theme="light"` eller `"dark"` på roten (appen gjør det i `ui/src/state/theme.ts`).
@@ -116,11 +119,8 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Slik holdes systemet oppdatert
 
-Forslag fra agenten (brukerens ønske 2026-12-11 er at designsystemet skal gjenspeile appen og være operasjonelt).
-
-- **Koden er kilden.** Tokens og de delte komponentreglene står bare i `ui/src/design/tokens.css` og `ui/src/design/components.css`. CSS som hører til ett arbeidsområde eller én visning, ligger i `ui/src/styles/*.css` og navnes i `Kode:`-linjen til komponenten. Ikonene står i `ui/src/components/common/Icon.tsx`. Det finnes ingen kopier i denne mappen.
-- **Én UI-endring, én dokumentendring.** Endrer du hvordan en komponent ser ut eller virker, oppdaterer du beskrivelsen i `docs/design/system/components/<Navn>/README.md` i samme commit. Ny komponent: ny mappe med `README.md` som har `Kode: <sti>, <sti>` som første linje. Endrer et arbeidsområde seg, oppdateres `arbeidsomrader.md`.
-- **Maskinen passer på.** `ui/scripts/check-design.mjs` kjører først i `pnpm -C ui build`. Den feiler når en komponentbeskrivelse mangler `Kode:`-linjen, peker på en fil som ikke finnes, nevner en CSS-klasse (`.klasse` i backticks) som ikke finnes i `ui/src`, eller nevner en sti (`ui/`, `crates/`, `docs/`, `src-tauri/`) som ikke finnes. Sjekken fanger bare navn som forsvinner. At teksten fortsatt beskriver riktig oppførsel, må den som endrer UI-et selv vurdere.
-- **Bilder av appen, ikke tegnede flater.** Skjermbilder lages fra den kjørende appen med `ui/e2e/skjermbilder.mjs` (arbeidsområdene, lyst og mørkt), `ui/e2e/skjermbilder-dialoger.mjs` (dialoger og menyer) og `ui/e2e/skjermbilder-python.mjs` (Python). Kjør dem etter `pnpm -C ui build`; bildene havner i den skjulte mappen «.skjermbilder» under `ui/e2e` (som er ignorert av git) og sjekkes ikke inn.
-- **Forhåndsvisninger.** `components/*/preview.html` viser en komponent med appens egen CSS. Åpne dem rett i nettleseren.
-- **Historikk.** `docs/design/AVVIK.md` er loggen fra første implementasjon (2026-12-08). De tegnede flatene fra Claude Design ble fjernet 2026-12-11 og ligger i git-historien.
+- **Koden er kilden.** Tokens og delte komponentregler står bare i `ui/src/design/tokens.css` og `ui/src/design/components.css`, ikonene i `ui/src/components/common/Icon.tsx`. Det finnes ingen kopier her.
+- **Én UI-endring, én dokumentendring.** Endrer du en komponent, oppdaterer du `components/<Navn>/README.md` i samme commit. Første linje er `Kode: <sti>, <sti>`.
+- **Sjekken** `ui/scripts/check-design.mjs` (kjører i `pnpm -C ui build`) fanger bare navn og stier som forsvinner, ikke at teksten fortsatt stemmer.
+- **Skjermbilder** av appen tas fra den ekte appen med `pnpm -C ui skjermbilder:app` (`ui/e2e-app/ui-review.mjs`).
+- `docs/design/AVVIK.md` er loggen fra første implementasjon.
