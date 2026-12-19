@@ -3,12 +3,18 @@
 // (vite tømmer mappa, så motoren må komme etterpå). Se docs/webapp.md.
 import { spawnSync } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(ui, "..");
 const out = join(ui, "dist-web", "engine");
+// KR6: motoren skal bli lik uansett hvem som bygger. Panikkmeldingene fra avhengighetene har den
+// absolutte stien til Cargos lager (`~/.cargo/registry/…`); den skrives om til `/cargo`, så bare
+// innholdet teller. (`trim-paths` i Cargo er ikke stabil i 1.100.)
+const cargoHome = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
+const remap = `target.wasm32-unknown-unknown.rustflags=["--remap-path-prefix=${cargoHome}=/cargo"]`;
 
 const cargo = spawnSync(
   "cargo",
@@ -21,6 +27,8 @@ const cargo = spawnSync(
     "--profile",
     "web",
     "--message-format=json-render-diagnostics",
+    "--config",
+    remap,
   ],
   { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 1 << 28 },
 );

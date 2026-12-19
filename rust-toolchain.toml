@@ -1,0 +1,7 @@
+# KR6 (docs/udir-krav.md): samme Rust for alle som bygger, så bygget kan gjenskapes og sjekksummene
+# bli like (docs/drift.md). rustup henter versjonen selv. Bytt versjon i en egen commit.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"
