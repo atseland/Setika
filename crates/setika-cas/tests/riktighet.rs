@@ -94,3 +94,37 @@ fn trigonometry_of_arcus_and_degree_values_is_simplified() {
         ("Forenkle(sin(x + pi/2))", "sin(x + π/2)"),
     ]);
 }
+
+/// Hull: en øvre grense med samme navn som løpevariabelen (`Sum(4k − 1; k, 1, k)`) ga en feilkode.
+/// Grensen er den ytre variabelen, slik Giac og SymPy leser det.
+#[test]
+fn a_bound_named_like_the_index_is_the_outer_variable() {
+    table(&[
+        ("Sum(4k - 1; k, 1, k)", "k*(2*k + 1)"),
+        ("Sum(2j + 3; j, 1, j)", "j*(j + 4)"),
+        ("Sum(3^m; m, 0, m)", "3^(m + 1)/2 - 1/2"),
+        // Med et annet navn som før.
+        ("Sum(4k - 1; k, 1, n)", "n*(2*n + 1)"),
+    ]);
+}
+
+/// Hull: en annuitetslikning med desimaler gir et polynom med store koeffisienter, og søket etter
+/// rasjonale røtter og andregradsfaktorer prøvde hver kandidat med brøkregning. Det tok sekunder
+/// og gikk ut på tid. Filtrene i ±1 og 2 må ikke miste en rot eller en faktor.
+#[test]
+fn large_coefficients_do_not_make_solve_slow() {
+    let started = std::time::Instant::now();
+    let answer =
+        answer("Løs(80000 = (120000 - 64011.97)*((1 + r)^10 - 1)/(r*(1 + r)^10), r > 0; r)");
+    let elapsed = started.elapsed();
+    assert!(answer.starts_with("{r = 0.6963"), "{answer}");
+    assert!(elapsed.as_millis() < 1500, "{elapsed:?}");
+    table(&[
+        ("Løs(Utvid((7x - 3)(5x + 2)(11x + 4)(x^4 + 3)) = 0; x)", "{x = -2/5, x = -4/11, x = 3/7}"),
+        ("Løs(Utvid((x - 1)(x + 1)(13x - 2)(x^4 + 5)) = 0; x)", "{x = -1, x = 2/13, x = 1}"),
+        (
+            "Faktoriser(Utvid((x^2 + x + 5)(2x^2 - x + 7)(x^2 + 3)))",
+            "(x^2 + x + 5)*(2*x^2 - x + 7)*(x^2 + 3)",
+        ),
+    ]);
+}

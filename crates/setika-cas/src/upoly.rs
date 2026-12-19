@@ -24,6 +24,16 @@ fn cost(a: &[BigRational], b: &[BigRational]) -> u64 {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct UPoly(pub Vec<BigRational>);
 
+/// `b^n · p(t/b)` i hele tall for et polynom med heltallskoeffisienter (fra grad 0).
+fn homogeneous_value(coefficients: &[BigInt], t: &BigInt, b: &BigInt) -> BigInt {
+    let Some((lead, rest)) = coefficients.split_last() else { return BigInt::zero() };
+    let mut power = BigInt::one();
+    rest.iter().rev().fold(lead.clone(), |acc, c| {
+        power *= b;
+        acc * t + c * &power
+    })
+}
+
 impl UPoly {
     /// Polynomet `p` i uttrykket `x`, når alle variablene i `p` er `x` og koeffisientene tall.
     pub(crate) fn from_mpoly(p: &MPoly, gens: &Gens, x: &Node) -> Option<UPoly> {
@@ -266,14 +276,29 @@ impl UPoly {
         if tops.len() * bottoms.len() > 20_000 {
             return (roots, false);
         }
+        let ints: Vec<BigInt> = q.0.iter().map(|c| c.numer().clone()).collect();
+        let (at_one, at_minus_one) = (q.eval(&arith::int(1)), q.eval(&arith::int(-1)));
+        // `t/b` (forkortet) er en rot i et heltallspolynom bare når `b − t` deler p(1) og `b + t`
+        // deler p(−1). Filteret og prøven i hele tall gjør at store koeffisienter ikke koster
+        // sekunder (en annuitetslikning med desimaler, KR12).
+        let divides = |d: &BigInt, v: &BigRational| {
+            if d.is_zero() { v.is_zero() } else { (v.numer() % d).is_zero() }
+        };
         for t in &tops {
             for b in &bottoms {
                 if crate::budget::charge(q.0.len() as u64 * 4) {
                     return (roots, false);
                 }
+                if !t.gcd(b).is_one() {
+                    continue;
+                }
                 for sign in [1i64, -1] {
-                    let r = BigRational::new(t * sign, b.clone());
-                    if q.eval(&r).is_zero() && !roots.contains(&r) {
+                    let t = t * sign;
+                    if !divides(&(b - &t), &at_one) || !divides(&(b + &t), &at_minus_one) {
+                        continue;
+                    }
+                    let r = BigRational::new(t.clone(), b.clone());
+                    if homogeneous_value(&ints, &t, b).is_zero() && !roots.contains(&r) {
                         roots.push(r);
                     }
                 }
@@ -293,6 +318,7 @@ impl UPoly {
         if leads.len() * zeros.len() * ones.len() * 4 > MAX_KRONECKER_TRIES {
             return None;
         }
+        let (at_minus_one, at_two) = (at(-1).numer().clone(), at(2).numer().clone());
         for a in &leads {
             for c in &zeros {
                 for d in &ones {
@@ -302,6 +328,14 @@ impl UPoly {
                     for (sc, sd) in [(1i64, 1i64), (1, -1), (-1, 1), (-1, -1)] {
                         let c = c * sc;
                         let b = d * sd - a - &c;
+                        // q(−1) og q(2) må dele p(−1) og p(2): et billig filter før divisjonen.
+                        let fits = |x: i64, value: &BigInt| {
+                            let v = &c + &b * x + a * x * x;
+                            v.is_zero() || (value % &v).is_zero()
+                        };
+                        if !fits(-1, &at_minus_one) || !fits(2, &at_two) {
+                            continue;
+                        }
                         let q = UPoly::new(
                             [c, b, a.clone()].into_iter().map(BigRational::from_integer).collect(),
                         );
