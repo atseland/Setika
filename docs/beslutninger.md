@@ -35,8 +35,8 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D1 | 2026-12-17 | T7: ønske om å klikke på en løsning eller verdi i et svar og sette den inn i inntastingsfeltet, med nøstede klikkbokser. | docs/gjenstar.md:35 | IKKE BYGGET |
 | D2 | 2026-12-17 | T8: ny kommando `Høyreside(<rad>, <n>)` som henter høyresiden av løsning n. | docs/gjenstar.md:36 | IKKE BYGGET (sjekket i koden av dokumentet: finnes ikke i `COMMANDS`) |
 | D3 | 2026-12-16 | `a := 2` er global. | docs/beslutninger.md:9; docs/en-flate.md:124-129 | ERSTATTER H1 (l.124) for globale glidere. |
-| D4 | 2026-12-15 | I en trekant heter sidene etter hjørnet overfor (a overfor A osv.) og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (B22 A6). | docs/ARCHITECTURE.md:208 |  |
-| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. | docs/ARCHITECTURE.md:1072-1075; docs/design/system/matematikk.md:14 | Regelen i docs/ARCHITECTURE.md (ikke lest) |
+| D4 | 2026-12-15 | I en trekant heter sidene etter hjørnet overfor (a overfor A osv.) og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (B22 A6). | docs/ARCHITECTURE.md:155 |  |
+| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. | docs/ARCHITECTURE.md:1004-1007; docs/design/system/matematikk.md:14 | Regelen i docs/ARCHITECTURE.md (ikke lest) |
 | D6 | 2026-12-15 | A9: `NLøs` er alias for `Løs`; uten eksakt løsning gis tallsvar merket ≈ med merknaden «ingen eksakt løsning funnet»; området gis som betingelse. | docs/inntasting.md:28 |  |
 | D7 | 2026-12-15 | Q3: intervall skrives bare som ulikhet (`0 <= x < 5`); `x ∈ [a, b]`, `⟨a, b⟩` og `D_f = …` gir feil med riktig form, og svar viser intervaller som ulikheter. | docs/inntasting.md:36 |  |
 | D8 | 2026-12-15 | Q3/Q4: vektor skrives `[3, 4]` og `[1, 2, 3]` i inndata, svar og PDF; `[[1, 2], [3, 4]]` er matrise; fra punkter `Vektor(A, B)` og `Vektor(A)`. | docs/inntasting.md:37 |  |
@@ -55,14 +55,14 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D21 | 2026-12-12 | Q5: sletter eleven en skrevet rad, går punktene som står under raden som «Punkter» med; ett angresteg tar alt tilbake (V10, O3). | docs/review/2026-12-08/cas-flate-codex-backlog.md:34 |  |
 | D22 | 2026-12-12 | V5 (H3): automatisk visning etter endring i en annen rad utgår; Bytt løser det. | docs/review/2026-12-09/en-flate-backlog.md:16 |  |
 | D23 | 2026-12-12 | Et navn definert over kan ikke stå på venstresiden med `=`; en lagret Likning-rad `a = 3` under `a := b + 1` nektes. | docs/review/2026-12-09/en-flate-backlog.md:47 |  |
-| D24 | 2026-12-10 | Navnet et objekt har, står alltid i CAS-raden, uansett om navnelappen vises i grafikken; `style.label_visible` brukes ikke. | docs/ARCHITECTURE.md:202-204; docs/review/2026-12-10/navn-i-cas-backlog.md:4,12 |  |
-| D25 | 2026-12-10 | Sidene i en mangekant og selve mangekanten holdes utenfor CAS-raden (implementørens forslag, godtatt av brukeren). | docs/ARCHITECTURE.md:206-208 |  |
-| D26 | 2026-12-10 | Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden, løst fra definisjonene. | docs/ARCHITECTURE.md:210-211 |  |
+| D24 | 2026-12-10 | Navnet et objekt har, står alltid i CAS-raden, uansett om navnelappen vises i grafikken; `style.label_visible` brukes ikke. | docs/ARCHITECTURE.md:149-151; docs/review/2026-12-10/navn-i-cas-backlog.md:4,12 |  |
+| D25 | 2026-12-10 | Sidene i en mangekant og selve mangekanten holdes utenfor CAS-raden (implementørens forslag, godtatt av brukeren). | docs/ARCHITECTURE.md:153-155 |  |
+| D26 | 2026-12-10 | Skjæringspunkter, nullpunkter og ekstremalpunkter i 2D får eksakt svar i CAS-raden, løst fra definisjonene. | docs/ARCHITECTURE.md:157-158 |  |
 | D27 | 2026-12-10 | Regresjon: CAS eier objektene; datalister blir CAS-rader, modellen en vanlig rad som bygger på datalisten, uten egen lagring i visningen. | docs/regresjon.md:14-15 |  |
 | D28 | 2026-12-10 | To flater, 2D og 3D, hver med egen CAS-logg og egne objekter; fanene heter 2D og 3D. | docs/to-flater.md:13,15 |  |
 | D29 | 2026-12-10 | Q7: kryssprodukt og romvektorer bare i 3D; en vektor med tre koordinater i 2D godtas ikke og får forslaget «Flytt til 3D». | docs/to-flater.md:21-22 |  |
 | D30 | 2026-12-10 | V12: en kjede av rader skrevet i 2D som bruker romuttrykk kan ikke flyttes til 3D; eleven skriver radene i 3D. | docs/to-flater.md:88-93 | Regelen `can_move` er agentens forslag; V12-valget gjelder konsekvensen. |
-| D31 | 2026-12-09 | Glidere lages bare eksplisitt (knappen «Lag glidere a, b»); udefinerte navn avvises, og rader som bruker navn fra figuren merkes «Fra figuren». | docs/ARCHITECTURE.md:536-545; docs/en-flate.md:65-68 | MOTSTRID: l.258 «Å4 venter på et valg» er eldre tekst fra 0M; l.65 og l.258 selv sier at det er avgjort. |
+| D31 | 2026-12-09 | Glidere lages bare eksplisitt (knappen «Lag glidere a, b»); udefinerte navn avvises, og rader som bruker navn fra figuren merkes «Fra figuren». | docs/ARCHITECTURE.md:481-490; docs/en-flate.md:65-68 | MOTSTRID: l.258 «Å4 venter på et valg» er eldre tekst fra 0M; l.65 og l.258 selv sier at det er avgjort. |
 | D32 | 2026-12-09 | Sortering og gruppering etter type droppes; loggen står i rekkefølgen eleven skrev. | docs/en-flate.md:12-13 |  |
 | D33 | 2026-12-09 | Objekter fra Python, regneark, tastaturvalg og egne verktøy får en figurrad; en punktliste er én rad. | docs/en-flate.md:14-15 |  |
 | D34 | 2026-12-09 | Vis ved Enter: alt som kan tegnes, vises når raden lagres. | docs/en-flate.md:16-17 | Glidere ved Enter er erstattet av Å4-valget (2026-12-09) under. |
@@ -76,7 +76,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D42 | 2026-12-08 | F1 del 2: tolkningen (definisjon/likning) lagres som eget felt i filen; `a = 3` er definisjon som standard; ved tvil spør appen (O4). | docs/design/AVVIK.md:135 |  |
 | D43 | 2026-12-08 | F1: skille likning og definisjon i CAS skal godkjennes visuelt før implementering. | docs/review/2026-12-08/laererinnspill-backlog.md:35 | Ikke godkjent visuelt per :42 |
 | D44 | 2026-12-08 | F24: Løs uten eksakt svar gir automatisk numerisk reserve med tydelig merke; eksakt løsning brukes videre også i desimalvisning. | docs/review/2026-12-08/laererinnspill-backlog.md:20 |  |
-| D45 | 2026-12-07 | Et desimaltall i en CAS-rad gir desimalsvar (oppgaver med desimalkoeffisienter er praktiske oppgaver); motoren regner likevel eksakt inni. | docs/ARCHITECTURE.md:1103-1105; docs/review/2026-12-06/gap-giac.md:175; docs/review/2026-12-13/beta/runde2/L2-claude.md:116 | Gap-giac:193: om regelen også gjelder algebrafelt og kalkulator er åpent spørsmål |
+| D45 | 2026-12-07 | Et desimaltall i en CAS-rad gir desimalsvar (oppgaver med desimalkoeffisienter er praktiske oppgaver); motoren regner likevel eksakt inni. | docs/ARCHITECTURE.md:1035-1037; docs/review/2026-12-06/gap-giac.md:175; docs/review/2026-12-13/beta/runde2/L2-claude.md:116 | Gap-giac:193: om regelen også gjelder algebrafelt og kalkulator er åpent spørsmål |
 | D46 | 2026-12-07 | A8: ett navn, én betydning i CAS og kalkulator; regnearket beholder Excel-navnene men bruker den felles koden. | docs/inntasting.md:50-51; docs/inntasting.md:94 |  |
 | D47 | 2026-12-07 | A1: `Sum`/`Produkt` med semikolon er rekke, uten semikolon summeres elementene. | docs/inntasting.md:52 |  |
 | D48 | 2026-12-07 | A2: `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik` og `Varians` tar tall eller liste; komma skiller alltid elementer, så desimaler skrives med punktum overalt. | docs/inntasting.md:53 |  |
@@ -111,7 +111,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D77 | 2026-12-07 | V7: `Grense(f, x, a, +/-)` gir ensidig grense; uten fjerde argument er grensen tosidig. | docs/review/2026-12-06/gap-giac.md:183 |  |
 | D78 | 2026-12-07 | O3: Ekstremalpunkt gir topp- og bunnpunkter, ikke terrassepunkter. | docs/review/2026-12-06/gap-giac.md:184 | Teksten sier «Ikke bygget ennå» (status 209 sier bygget) |
 | D79 | 2026-12-07 | O4: kan en buelengde eller annet integral regnes eksakt, skal svaret være eksakt (uttrykk forenkles før integrasjon). | docs/review/2026-12-06/gap-giac.md:186 | Status 209: bygget for sqrt av fullstendig kvadrat |
-| D80 | 2026-12-03 | Desimaltegnet er punktum overalt, i inndata og visning; komma er argumentskilletegn, og feilmeldingen sier «Bruk punktum som desimaltegn». | docs/review/2026-12-03/README.md:120; docs/design/system/matematikk.md:13; CLAUDE.md:9; docs/ARCHITECTURE.md:1056; docs/design/system/matematikk.md:13 | Ikke merket med bruker i denne filen; se regresjon.md:63 (O2b brukerens valg) |
+| D80 | 2026-12-03 | Desimaltegnet er punktum overalt, i inndata og visning; komma er argumentskilletegn, og feilmeldingen sier «Bruk punktum som desimaltegn». | docs/review/2026-12-03/README.md:120; docs/design/system/matematikk.md:13; CLAUDE.md:9; docs/ARCHITECTURE.md:988; docs/design/system/matematikk.md:13 | Ikke merket med bruker i denne filen; se regresjon.md:63 (O2b brukerens valg) |
 | D81 | 2026-12-03 | Standard resultatform er eksakt; uhåndterlige eksakte svar (store brøker) viser i tillegg ≈ desimalverdi. | docs/review/2026-12-03/README.md:122 |  |
 | D82 | ? | Appen regner bare i euklidsk rom, aldri affint. | docs/inntasting.md:39 | Merket (bruker), uten dato |
 | D83 | ? | B23: de manglende kommandoene (Asymptote, Standardform, Typetall, trappesummer m.fl.) skal bygges. | docs/inntasting.md:46 | Navn og skrivemåter er forslag fra implementereren, ikke brukerens |
@@ -130,7 +130,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D89 | 2026-12-15 | Q16: unntaket om én bokstav ganger x/y/variabel gjelder også navn med indeks (`v_0 t`) og variabelen `Løs` og `LøsODE` løser for. | docs/inntasting.md:41 | Bygget |
 | D90 | 2026-12-15 | A1/Q1: `(1200 + 0,45x)` gir et par og hintet «Mente du 0.45? Bruk punktum»; ingen hint for `(1, 2)`, `(1,2)` og `3*(1,2)`. | docs/inntasting.md:42 | Grensen er utvidet av implementereren (forslag) |
 | D91 | 2026-12-15 | Q10: desimalkomma-hintet gjelder også i `Løs` og sannsynlighetskommandoer når `0,5` står rett foran en bokstav eller tett inntil et annet tall (ga stille feil svar). | docs/inntasting.md:42 |  |
-| D92 | 2026-12-14 | I mattefeltet går `)` ikke ut av eksponenten (etter visuell eval U1). | docs/ARCHITECTURE.md:396 |  |
+| D92 | 2026-12-14 | I mattefeltet går `)` ikke ut av eksponenten (etter visuell eval U1). | docs/ARCHITECTURE.md:343 |  |
 | D93 | 2026-12-14 | Q1: lister er et eget matematisk objekt, og `{…}` er riktig for dem; svar og inndata kan vise lister som `{1, 2, 3}`. | docs/inntasting.md:13; docs/beslutninger.md:11 |  |
 | D94 | 2026-12-14 | Q2: i listekommandoer står indekser, vilkår, variabelvalg, antall og x/y-kolonner etter semikolon, som i regresjon; kommaformen gir feilmelding (U1). | docs/inntasting.md:14 | Bygd |
 | D95 | 2026-12-13 | B18: tierpotens skrives `2*10^(-3)` og e-notasjon (`1e-8`, `2E3`) leses som det samme; svar og visning skriver `10^n`, aldri `e`. | docs/inntasting.md:45; docs/review/2026-12-13/beta/runde1/funn.md:76; docs/review/2026-12-13/beta/runde3/T4-claude.md:45 | Detaljer om `2e`, store heltall m.m. er implementererens forslag |
@@ -138,7 +138,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D97 | 2026-12-12 | O1 (E31): komma skiller fortsatt argumenter; ved tett komma rundt to tall vises svaret og et klikkbart forslag (`Sum(2,5, 4)` gir 11 og forslaget `Sum(2.5, 4)`). | docs/inntasting.md:64; docs/design/system/components/Inntasting/README.md:5 |  |
 | D98 | 2026-12-12 | Ctrl/Cmd+Skift+mellomrom merker raden; senere definisjon gir feil; «Integral …» settes inn ved markøren; Egenskaper er en dialog i begge visningene. | docs/review/2026-12-09/en-flate-backlog.md:26 |  |
 | D99 | 2026-12-12 | Fast lengde skrives `LinjestykkeMedLengde(A, 3)`; punkter får både form og farge. | docs/review/2026-12-09/en-flate-backlog.md:27 |  |
-| D100 | 2026-12-11 | B15: CAS-feltet bruker MathLive (LaTeX-inngang) som første steg, med appens eget MathKeyboard. | docs/ARCHITECTURE.md:393 |  |
+| D100 | 2026-12-11 | B15: CAS-feltet bruker MathLive (LaTeX-inngang) som første steg, med appens eget MathKeyboard. | docs/ARCHITECTURE.md:340 |  |
 | D101 | 2026-12-11 | LaTeX-inngangen: eleven blir i eksponenten til hen går ut med pil eller mellomrom; bare et siffer i tom eksponent hopper ut av seg selv. | docs/review/2026-12-14/visuell-eval.md:15,21,53 | Fra ARCHITECTURE.md (ikke lest) |
 | D102 | 2026-12-08 | A46: Enter beholder redigering (Enter gir ikke «gi nytt navn» som i Finder); F2/Søk+2 gir nytt navn. | docs/design/AVVIK.md:59,115 |  |
 | D103 | 2026-12-07 | R1: vanlige parenteser er de eneste klammene eleven må skrive; `{}` og `[]` er aldri påkrevd (unntak: `[a, b]` er vektor). | docs/inntasting.md:9; docs/review/2026-12-06/gap-giac.md:219 | Delsetningen om `Vektor((3, 4))` er orkestratorens forslag |
@@ -146,7 +146,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D105 | 2026-12-07 | Delt forskrift skrives `f(x) := …, betingelse; …`, og én bit med definisjonsmengde er uendret en rad. | docs/inntasting.md:29-30; docs/review/2026-12-06/gap-giac.md:218 |  |
 | D106 | 2026-12-07 | Definisjonsmengde kan skrives på tre måter (`f(x) = ..., 0 ≤ x < 5`, `x ∈ [0, 5⟩`, `D_f = [0, 5⟩`), også ubegrensede (`x < a` o.l.). | docs/review/2026-12-06/gap-giac.md:202 |  |
 | D107 | 2026-12-07 | V6: mellomrom er ikke skjult gange; bare `5x`, `2pi` og lignende. | docs/review/2026-12-06/gap-giac.md:182 |  |
-| D108 | ? | F3: et felt som sender inn på blur skal ikke sende inn ved vindusbytte; teksten blir stående. | docs/ARCHITECTURE.md:485 |  |
+| D108 | ? | F3: et felt som sender inn på blur skal ikke sende inn ved vindusbytte; teksten blir stående. | docs/ARCHITECTURE.md:431 |  |
 | D109 | ? | Regnemotoren skal ikke gjøre det faglige for eleven, bare fjerne friksjon i inntastingen; det finnes ingen `Kontinuerlig`-kommando, eleven setter ensidige grenser lik hverandre og løser. | docs/inntasting.md:7-8 | Under «Prinsipper (bruker)» |
 | D110 | ? | R2: komma skiller elementer, semikolon skiller grupper (rader, og «hva» fra «hvordan» i en kommando); valg står alltid etter semikolon, og komma foran valgene gir feilmelding med riktig skrivemåte. | docs/inntasting.md:10-11 |  |
 | D111 | ? | R3: `{…}` godtas men kreves aldri; svar viser `{…}` der matematikken bruker det (løsningsmengde). | docs/inntasting.md:12 |  |
@@ -257,11 +257,11 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D178 | 2026-12-17 | T18: «Besvarelse» og «Forhåndsvis PDF» blir én redigerbar visning som heter «Besvarelse». | docs/gjenstar.md:46 | IKKE BYGGET. ERSTATTER delvis K10 (to visninger). |
-| D179 | 2026-12-16 | E80 (Q50 O1): visningsvalg for figurer (aksenavn, målestokk, akser, rutenett, bakgrunn, 3D-aksenavn) hører til oppgaven, ikke dokumentet (filformat 3.11). | docs/ARCHITECTURE.md:258; docs/besvarelse.md:326-328 |  |
+| D179 | 2026-12-16 | E80 (Q50 O1): visningsvalg for figurer (aksenavn, målestokk, akser, rutenett, bakgrunn, 3D-aksenavn) hører til oppgaven, ikke dokumentet (filformat 3.11). | docs/ARCHITECTURE.md:205; docs/besvarelse.md:326-328 |  |
 | D180 | 2026-12-14 | Deloppgavene ordnes alfabetisk i besvarelsen, uansett om de kommer fra CAS, regneark eller begge. | docs/besvarelse.md:271-272; docs/design/system/components/Besvarelse/README.md:8 |  |
 | D181 | 2026-12-14 | Deloppgaver kan få nytt navn («Endre navn»), som endrer merker i CAS og regneark og flytter svar og utsnitt i ett angresteg (agentens forslag, godtatt). | docs/besvarelse.md:273-277 |  |
 | D182 | 2026-12-14 | Q3/O3: svar fra sannsynlighetspanelet kommer med i besvarelsen og PDF som post i deloppgaven (filformat 3.5); grafen og hypotesetestene er ikke med. | docs/review/2026-12-13/beta/README.md:105,109; docs/review/2026-12-13/beta/runde3/funn.md:91 | Flettet |
-| D183 | 2026-12-10 | B9: figuren i besvarelsen følger inkluderte 3D-rader per deloppgave og oppgavens kamera. | docs/ARCHITECTURE.md:303; docs/besvarelse.md:249,251-252 | Overskriften sier brukerens valg; uklart om hver linje er valgt, se Grensetilfeller. |
+| D183 | 2026-12-10 | B9: figuren i besvarelsen følger inkluderte 3D-rader per deloppgave og oppgavens kamera. | docs/ARCHITECTURE.md:250; docs/besvarelse.md:249,251-252 | Overskriften sier brukerens valg; uklart om hver linje er valgt, se Grensetilfeller. |
 | D184 | 2026-12-10 | Q1/O1: hver oppgave er en fane med eget innhold (2D, 3D, CAS-logg, objekter), og navn er egne per oppgave. | docs/besvarelse.md:16 |  |
 | D185 | 2026-12-10 | Q2: regneark og Python hører til hver oppgave. | docs/besvarelse.md:18 |  |
 | D186 | 2026-12-10 | Q3: PDF først som leveringsformat, docx kan komme senere. | docs/besvarelse.md:19 |  |
@@ -288,8 +288,8 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
-| D205 | 2026-12-16 | Q43 O1: en fil åpnet utenfra (andre start) erstatter dokumentet med spørsmål om ulagret arbeid, ikke ny fane eller flere dokumenter. | docs/ARCHITECTURE.md:962-963 |  |
-| D206 | 2026-12-15 | Q22: lagring skriver over uten å sjekke om fila er endret utenfra, i skrivebordsappen og webappen. | docs/ARCHITECTURE.md:945-946; docs/webapp.md:85-86, docs/windows-test.md:37 |  |
+| D205 | 2026-12-16 | Q43 O1: en fil åpnet utenfra (andre start) erstatter dokumentet med spørsmål om ulagret arbeid, ikke ny fane eller flere dokumenter. | docs/ARCHITECTURE.md:899-900 |  |
+| D206 | 2026-12-15 | Q22: lagring skriver over uten å sjekke om fila er endret utenfra, i skrivebordsappen og webappen. | docs/ARCHITECTURE.md:882-883; docs/webapp.md:85-86, docs/windows-test.md:37 |  |
 | D207 | 2026-12-12 | E19: ingen eldre dokumenter finnes; rekkefølgen fra Q10 R-b beholdes. | docs/review/2026-12-09/en-flate-backlog.md:20 |  |
 | D208 | 2026-12-10 | P2: filformat 3.0 med topptekst og liste av oppgaver; ingen migrering, eldre 2.x-filer avvises. | docs/besvarelse.md:74-77 |  |
 | D209 | 2026-12-10 | Begge flatene lagres i samme dokumentfil; filformatet kan endres uten hensyn til eldre filer. | docs/to-flater.md:17-18 |  |
@@ -321,7 +321,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D227 | 2026-12-16 | E38 (4): Windows-installasjonen er NSIS per bruker (ingen MSI), installasjonsprogrammet er på norsk bokmål uten språkvalg. | docs/windows-test.md:169-171 |  |
-| D228 | 2026-12-15 | Q22: bare én kjørende kopi av appen; ny start gir argumentene til den som kjører. | docs/ARCHITECTURE.md:954-961; docs/windows-test.md:188-192 |  |
+| D228 | 2026-12-15 | Q22: bare én kjørende kopi av appen; ny start gir argumentene til den som kjører. | docs/ARCHITECTURE.md:891-898; docs/windows-test.md:188-192 |  |
 | D229 | 2026-12-14 | Ingen bakoverkompatibilitet før brukeren ber om det, heller ikke for egne testfiler; spor av gammelt format fjernes. Ukjente felt fra nyere filer bevares. | CLAUDE.md:10; docs/beslutninger.md:12; docs/inntasting.md:20; docs/review/2026-12-06/gap-giac.md:220 | Står under «Prinsipper (bruker)» |
 | D230 | 2026-12-14 | Q4: flere Setika-vinduer kan kjøre samtidig på Windows (single-instance fjernes). | docs/review/2026-12-13/beta/README.md:105,107; docs/review/2026-12-13/beta/runde3/funn.md:80 | ERSTATTET av Q22 (én kjørende kopi, 2026-12-15; docs/windows-test.md:189) – ERSTATTET tidligere antakelse om én instans (README:103); flettet |
 | D231 | 2026-12-13 | Mål for beta: kvalitet (UI/UX, matematiske algoritmer, kanttilfeller); signering, oppdatering og kanal for tilbakemeldinger er ikke med. | docs/review/2026-12-13/beta/README.md:7; docs/review/2026-12-13/beta/runde3/T1-claude.md:100 |  |
@@ -347,7 +347,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D244 | 2026-12-17 | T14: verktøylinja får «Algebra», «Løs» og «Kalkulus» (Grense, Derivert, Integral), og kategorien «Analyse» i Algebra-menyen forsvinner. | docs/gjenstar.md:42 | IKKE BYGGET |
 | D245 | 2026-12-17 | T22: alle verktøylinjens nedtrekksknapper blir delte knapper (verktøy + pil), unntatt «Løs»; nytt valgt verktøy vises som aktivt. | docs/gjenstar.md:50 | IKKE BYGGET |
 | D246 | 2026-12-16 | Løs er en direkte knapp uten meny i alle bredder, og velger alltid `cas:solve`. | docs/design/system/components/Verktoykolonne/README.md:10 | Fjerning av nSolve/NLøs-knappen er ikke brukerens |
-| D247 | 2026-12-14 | `Field::Algebra` er borte; kommandohjelpen har feltene CAS, Kalkulator og Regneark. | docs/ARCHITECTURE.md:471 |  |
+| D247 | 2026-12-14 | `Field::Algebra` er borte; kommandohjelpen har feltene CAS, Kalkulator og Regneark. | docs/ARCHITECTURE.md:417 |  |
 | D248 | 2026-12-14 | Sammenhengende arbeidsflate med petrolfarget toppfelt, ikoner i fire verktøyfamilier, valgfri matematikkskrift og 3D-visning S2. | docs/design/system/README.md:7 | Fargeverdier, mål og plassering er Codex' implementasjonsvalg, ikke brukerens |
 | D249 | 2026-12-13 | O3: én verktøylinje for både CAS og grafikk, ingen egne verktøylinjer for CAS og grafikk. | docs/design/system/components/Verktoykolonne/README.md:5 |  |
 | D250 | 2026-12-12 | S4: flytting og lukking av paneler (dokking) er forkastet. | docs/gap-analyse.md:52,163; docs/gap-analyse.md:3; docs/review/2026-12-08/laererinnspill-backlog.md:52 |  |
@@ -358,7 +358,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D255 | 2026-12-10 | Begge flatene starter med grafikkvinduet synlig og en dragbar skillelinje mellom CAS og grafikk. | docs/to-flater.md:16 |  |
 | D256 | 2026-12-10 | 3D-fanen vises for alle, ikke bare som innstilling for R2. | docs/to-flater.md:20 |  |
 | D257 | 2026-12-10 | O1: radene i CAS har fortsatt radnummer. | docs/review/2026-12-10/to-flater-backlog.md:4 |  |
-| D258 | 2026-12-09 | Én flate: CAS-loggen eier objektene, og Utforsk, Graf og Geometri finnes ikke. | docs/ARCHITECTURE.md:534; docs/en-flate.md:3-5; docs/design/system/README.md:103; docs/ARCHITECTURE.md:455 |  |
+| D258 | 2026-12-09 | Én flate: CAS-loggen eier objektene, og Utforsk, Graf og Geometri finnes ikke. | docs/ARCHITECTURE.md:479; docs/en-flate.md:3-5; docs/design/system/README.md:103; docs/ARCHITECTURE.md:401 |  |
 | D259 | 2026-12-09 | Glider-raden får være høyere enn 75 px (106 px), så glideren kan dras presist. | docs/en-flate.md:69 |  |
 | D260 | 2026-12-08 | A4: Visning har «Som systemet / Lyst / Mørkt»; THEMES beholdes uendret. | docs/design/AVVIK.md:21 | Fra designet |
 | D261 | 2026-12-08 | A7: vist matte settes som MathML (KaTeX output mathml) i STIX Two Math som standard og uten innstilling; KaTeX-CSS og -skrifter fjernes. | docs/design/AVVIK.md:24,134 | ERSTATTET av Lete Sans Math som standard og STIX Two Math som alternativ (docs/design/system/matematikk.md:3) |
@@ -430,10 +430,10 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D312 | 2026-12-08 | Berørt crate testes med cargo nextest run -p <crate> pluss cargo test --doc -p <crate>. | docs/TESTING.md:7, docs/TESTING.md:286 |  |
 | D313 | 2026-12-08 | T2: fem e2e-filer kjøres samtidig, testserveren bygges én gang per kjøring; én kjøring med parallelle filer teller som én e2e-kjøring. | docs/TESTING.md:8, docs/TESTING.md:41, docs/TESTING.md:106; docs/beslutninger.md:20; CLAUDE.md:34,48; docs/TESTING.md:274 | Forslaget var to filer, innført som fem; Uklar avsender, se Grensetilfeller |
 | D314 | 2026-12-08 | Trace ved feil i e2e-harnessen (oppgaven godkjent av brukeren); at den står på som standard er agentens valg etter måling. | docs/TESTING.md:107 |  |
-| D315 | 2026-12-06 | CI er slått av til lansering. | docs/beslutninger.md:21; CLAUDE.md:39; docs/ARCHITECTURE.md:493 |  |
-| D316 | ? | Den ekte appen testes med `e2e:app` ved endringer i src-tauri, 3D/WebGL eller WKWebView-forskjeller; featuren `e2e-webdriver` skal aldri med i utsendt bygg. | CLAUDE.md:41; docs/ARCHITECTURE.md:531 |  |
+| D315 | 2026-12-06 | CI er slått av til lansering. | docs/beslutninger.md:21; CLAUDE.md:39; docs/ARCHITECTURE.md:439 |  |
+| D316 | ? | Den ekte appen testes med `e2e:app` ved endringer i src-tauri, 3D/WebGL eller WKWebView-forskjeller; featuren `e2e-webdriver` skal aldri med i utsendt bygg. | CLAUDE.md:41; docs/ARCHITECTURE.md:476 |  |
 | D317 | ? | Ytelse måles i det eleven ser (`e2e:ytelse` eller den ekte appen), ikke bare i motoren. | CLAUDE.md:19 |  |
-| D318 | ? | Feilmeldinger er koder med tekster bare i i18n-filene; `cargo test` feiler på manglende og ubrukte koder. | CLAUDE.md:77; docs/ARCHITECTURE.md:423-431 |  |
+| D318 | ? | Feilmeldinger er koder med tekster bare i i18n-filene; `cargo test` feiler på manglende og ubrukte koder. | CLAUDE.md:77; docs/ARCHITECTURE.md:369-377 |  |
 | D319 | ? | G3 før push av main håndheves med en hook (.githooks/pre-push) med LU, to nettlesere og appen (e2e:app); nødutgang git push --no-verify bare når brukeren sier det. | docs/TESTING.md:32, docs/TESTING.md:33, docs/TESTING.md:120, docs/TESTING.md:123; CLAUDE.md:45 | Lagret e2e-resultat gjelder også lagret feil («brukerens ord»); detaljer som ok-<sha> er agentens valg |
 | D320 | ? | Full e2e kjøres bare når brukeren ber om det; ingen nattlig kjøring og ingen full e2e fra hook ved slutten av økt. | docs/TESTING.md:28, docs/TESTING.md:291 | MOTSTRID: docs/TESTING.md:147 sier at orkestratoren også kan kjøre full e2e ved milepæler (2026-12-11), så linje 28 er delvis utvidet |
 | D321 | ? | Agentene kjører bare testene som er berørt av endringen (CLAUDE.md). | docs/TESTING.md:29 |  |
@@ -449,7 +449,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D326 | 2026-12-13 | Orkestratoren avgjør fra nå av («Du styrer avgjørelsene herfra og ut»); ting som ikke kan angres krever fortsatt brukerens ja. | docs/review/2026-12-13/beta/README.md:77 |  |
 | D327 | 2026-12-12 | Videre arbeid og testing av eksamensmodus, inkludert PDF-eksport i eksamensmodus, utsettes til SEB er på plass. | docs/eksamensmodus.md:3; docs/gjenstar.md:114-116 |  |
 | D328 | 2026-12-08 | Sammenslåingen til én flate (CAS og grafikk) flettes inn; herding og større testing defineres etterpå på main. | docs/review/2026-12-08/cas-flate-codex-backlog.md:4 |  |
-| D329 | 2026-12-07 | Eksamensmodus er bevisst avskrudd (`EXAM_MODE_ENABLED`); koden beholdes for et senere spor med SEB, ikke slett og ikke slå på uten brukerens beslutning. | docs/ARCHITECTURE.md:599; docs/eksamensmodus.md:5-7; docs/TESTING.md:103, docs/TESTING.md:261; docs/design/AVVIK.md:22,91; docs/review/2026-12-07/skolepy-delapp-graf-eksport.md:14; docs/review/2026-12-08/tester/D-python.md:39; docs/review/2026-12-08/tester/E-skall.md:37 | MOTSTRID: docs/gap-analyse.md:33,84 og :143 fører eksamensmodus som «Finnes» uten å nevne at den er avskrudd; Beta-README:15: eksamensmodus lovet ikke i betaen, venter på SEB |
+| D329 | 2026-12-07 | Eksamensmodus er bevisst avskrudd (`EXAM_MODE_ENABLED`); koden beholdes for et senere spor med SEB, ikke slett og ikke slå på uten brukerens beslutning. | docs/ARCHITECTURE.md:543; docs/eksamensmodus.md:5-7; docs/TESTING.md:103, docs/TESTING.md:261; docs/design/AVVIK.md:22,91; docs/review/2026-12-07/skolepy-delapp-graf-eksport.md:14; docs/review/2026-12-08/tester/D-python.md:39; docs/review/2026-12-08/tester/E-skall.md:37 | MOTSTRID: docs/gap-analyse.md:33,84 og :143 fører eksamensmodus som «Finnes» uten å nevne at den er avskrudd; Beta-README:15: eksamensmodus lovet ikke i betaen, venter på SEB |
 
 ## Arbeidsmåte (bak CLAUDE.md)
 
