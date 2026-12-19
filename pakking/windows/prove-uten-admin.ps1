@@ -29,8 +29,12 @@ if ($admins) { throw "$user er administrator; proeven gjelder bare en vanlig bru
 $cred = New-Object System.Management.Automation.PSCredential("$env:COMPUTERNAME\$user", $secure)
 
 function Som-Bruker([string]$command, [string]$name) {
+  # Kommandoen gaar som en egen skriptfil: Start-Process slaar argumentene sammen til en linje, og
+  # -Command ville da miste anfoerselstegnene inne i kommandoen.
+  $script = Join-Path $out "$name.ps1"
+  Set-Content -Path $script -Value $command -Encoding ASCII
   $p = Start-Process powershell -Credential $cred -LoadUserProfile -WorkingDirectory $out -Wait -PassThru `
-    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $command `
+    -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script`"" `
     -RedirectStandardOutput (Join-Path $out "$name.txt") -RedirectStandardError (Join-Path $out "$name.err")
   Write-Output "== $name (kode $($p.ExitCode))"
   Get-Content (Join-Path $out "$name.txt"), (Join-Path $out "$name.err") -ErrorAction SilentlyContinue
