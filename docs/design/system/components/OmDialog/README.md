@@ -6,6 +6,7 @@ Kode: ui/src/components/app/AboutDialog.tsx, ui/src/components/settings/Settings
 
 - **Tittel og lukking:** «Om Setika» med lukkeknapp («Lukk Om Setika»), og «Lukk» som hovedknapp nederst. Fokus står på lukkeknappen når dialogen åpnes, ikke på første lenke i NOTICE (E129).
 - **Øverst:** «Setika» med «versjon *x*» (fra `package.json`) og «av Lektor Seland».
+- **Personvern:** overskrift og fem korte avsnitt (`privacy.*`): ingen informasjonskapsler, ingen bruksmåling, ingen KI, hva tjeneren lagrer (bare en teknisk logg), og hva som lagres på maskinen. Påstandene er sjekket i `docs/personvern.md` (KR9).
 - **Opphav** (`.about-notice`): linjene fra `NOTICE` i repoet, med nettadresser som lenker. I appen åpnes lenkene i systemets nettleser.
 - **Lisens:** Apache License 2.0 som en sammenleggbar tekst (`.about-license`) som kan rulles og få fokus med tastaturet.
 - **Tredjepartslisenser:** grupper (skrifter, Python-delen) med en sammenleggbar lisenstekst per del.

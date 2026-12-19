@@ -1,2 +1,9 @@
+# Verktøy bygget trenger, med låst versjon (KR6, docs/drift.md). Rust står i rust-toolchain.toml og
+# pnpm i ui/package.json (packageManager).
 [tools]
 "github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+node = "26.15.1"
+
+# mise setter RUSTUP_TOOLCHAIN, som går foran rust-toolchain.toml; slik leser mise fila i stedet.
+[settings]
+idiomatic_version_file_enable_tools = ["rust"]

@@ -2,8 +2,11 @@
 // webappens forhåndshenting (web/pyodidePrefetch.ts), så de ber om nøyaktig de samme adressene.
 // Uten `document`, så både workeren og enhetstestene kan bruke den.
 
-/** Pakkene workeren laster i bakgrunnen når kjernen er klar, i denne rekkefølgen. */
-export const PRELOAD = ["numpy", "matplotlib", "scipy"];
+/**
+ * Pakkene workeren laster i bakgrunnen når kjernen er klar, i denne rekkefølgen. scipy (16 MB, nesten
+ * halvparten) er ikke med: den lastes når koden importerer den (KR13, docs/udir-krav.md).
+ */
+export const PRELOAD = ["numpy", "matplotlib"];
 
 /**
  * Kjernefilene `loadPyodide` henter, i den rekkefølgen den henter dem. Samme liste som `CORE_FILES` i

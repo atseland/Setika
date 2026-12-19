@@ -668,6 +668,10 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     const text = await box.innerText();
     assert.ok(text.includes(`versjon ${version}`), text);
     assert.ok(text.includes("av Lektor Seland"), text);
+    // Personvern på ett sted (KR9, docs/personvern.md).
+    await box.getByRole("heading", { name: "Personvern", exact: true }).waitFor();
+    for (const claim of ["ingen informasjonskapsler", "ingen bruksmåling", "kunstig intelligens"])
+      assert.ok(text.includes(claim), `mangler «${claim}»`);
     // Hver linje i NOTICE står i visningen, og adressen til repoet er en lenke dit.
     for (const line of notice.split("\n").filter((l) => l.trim())) {
       assert.ok(text.includes(line.trim()), `mangler «${line}»`);
