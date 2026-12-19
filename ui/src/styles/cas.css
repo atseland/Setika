@@ -333,19 +333,6 @@
   gap: 4px;
 }
 
-.cas-shared {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
-  margin: 0;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
-}
-
 /* Navn hentet fra figuren står under svaret, så et svar aldri står uten det det bygger på. */
 .cas-figure {
   margin: 2px 0;
@@ -397,30 +384,6 @@
   flex: none;
   font: 400 12px/1 var(--font-mono);
   color: var(--blekk-dempet);
-}
-
-/* Verditabellen under raden: lukkes med krysset, og rulles innenfor en lav ramme. */
-.cas-row .cas-row-table {
-  position: relative;
-  margin-top: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s, 6px);
-}
-
-.cas-row .cas-row-table-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 32px;
-  height: 32px;
-}
-
-.cas-row .cas-table .table-interval {
-  padding-right: 40px;
-}
-
-.cas-row .cas-table .table-scroll {
-  max-height: 220px;
 }
 
 /* Betingelsen som gjelder alle løsningene, under svaret. */

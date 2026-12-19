@@ -1,0 +1,20 @@
+/* Klasser som bare forhåndsvisningene (preview.html i hver komponentmappe) bruker. Appen laster ikke denne filen;
+   den lastes etter appens CSS i hver preview.html. */
+
+/* Rammen rundt hver forhåndsvisning */
+.ds-ramme { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; }
+.ds-ramme, .ds-ramme *, .ds-ramme *::before, .ds-ramme *::after { box-sizing: border-box; }
+.ds-kol { flex-direction: column; align-items: stretch; }
+.ds-kort { background: var(--flate); border: 1px solid var(--linje); border-radius: var(--radius-xl); overflow: hidden; }
+.ds-merk { font: 400 13px/1.4 var(--font-mono); letter-spacing: .04em; color: var(--blekk-dempet); }
+
+/* Eksempelinnhold */
+.mat-s { font-size: 19px; }
+.py-k { color: var(--matte); font-weight: 700; }
+.py-s { color: var(--fysikk); }
+.py-n { color: var(--fysikk); }
+.py-c { color: var(--blekk-dempet); font-style: italic; }
+.py-f { font-weight: 700; }
+.bolge { text-decoration: underline wavy var(--penn); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.markor { display: inline-block; width: 2px; height: 22px; margin-left: 1px; background: var(--blekk); vertical-align: -5px; }
+.historikkrad .svar .tilnaerming { font: 400 15px/1.2 var(--font-mono); color: var(--blekk-dempet); }
