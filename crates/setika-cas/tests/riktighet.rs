@@ -142,3 +142,13 @@ fn solve_with_a_distribution_command() {
         assert!(got.starts_with(start), "{input}: {got}");
     }
 }
+
+/// R2.5: `1 + tan(u)^2` er den deriverte av `tan(u)`, men integratoren kjente den bare som
+/// `1/cos(u)^2`, så integraler med `tan(u)` som indre funksjon ga `cas.cannotIntegrate`.
+#[test]
+fn one_plus_tangent_squared_is_the_derivative_of_tangent() {
+    table(&[
+        ("Integral((1 + tan(2x)^2)/(tan(2x) + 5); x)", "ln(abs(tan(2*x) + 5))/2"),
+        ("Integral((1 + tan(x)^2)*tan(x)^3; x)", "tan(x)^4/4"),
+    ]);
+}

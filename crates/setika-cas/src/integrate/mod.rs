@@ -53,7 +53,10 @@ pub(crate) fn antiderivative(f: &Node, x: &str) -> Result<Node> {
     if let Some(rewritten) = radical::root_powers(&f, x) {
         f = simplify(&rewritten)?;
     }
-    let result = match attempt(&f, x, 0).or_else(|| by_square_factor(&f, x)) {
+    let result = match attempt(&f, x, 0)
+        .or_else(|| by_square_factor(&f, x))
+        .or_else(|| by_secant_square(&f, x))
+    {
         Some(found) => found,
         None => match abs::indefinite(&f, x) {
             Some(answer) => answer?,
@@ -75,6 +78,45 @@ fn by_square_factor(f: &Node, x: &str) -> Option<Node> {
     let rewritten = simplify(&radical::square_factors(f, x)?).ok()?;
     let result = attempt(&rewritten, x, 0).or_else(|| abs::indefinite(&rewritten, x)?.ok())?;
     defined_at_breaks(&result, x).then_some(result)
+}
+
+/// Siste utvei for `1 + tan(u)^2`: det er `1/cos(u)^2`, den deriverte av `tan(u)`, og skrevet slik
+/// finner substitusjonen `tan(u)` (`(1 + tan(x)^2)/tan(x)` gir `ln(abs(tan(x)))`).
+fn by_secant_square(f: &Node, x: &str) -> Option<Node> {
+    let rewritten = secant_squares(f);
+    if rewritten == *f {
+        return None;
+    }
+    attempt(&simplify(&rewritten).ok()?, x, 0)
+}
+
+/// `c + tan(u)^2` skrevet som `c − 1 + 1/cos(u)^2`, i hele uttrykket.
+fn secant_squares(f: &Node) -> Node {
+    let f = f.map(&mut secant_squares);
+    let Node::Add(terms) = &f else { return f };
+    let tangent = |t: &Node| match t {
+        Node::Pow(base, exponent) if **exponent == node::n(2) => match &**base {
+            Node::Func(name, args) if name == "tan" && args.len() == 1 => Some(args[0].clone()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let (Some(square), Some(constant)) = (
+        terms.iter().position(|t| tangent(t).is_some()),
+        terms.iter().position(|t| matches!(t, Node::Num(_))),
+    ) else {
+        return f;
+    };
+    let Some(u) = tangent(&terms[square]) else { return f };
+    let mut rest: Vec<Node> = terms
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != square && *i != constant)
+        .map(|(_, t)| t.clone())
+        .collect();
+    rest.push(node::add(vec![terms[constant].clone(), node::n(-1)]));
+    rest.push(node::pow(func1("cos", u), node::n(-2)));
+    node::add(rest)
 }
 
 /// Er svaret definert der en `abs(u)` bytter fortegn? `abs(x)·(…)/x` er null over null i `x = 0`
