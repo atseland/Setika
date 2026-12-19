@@ -153,8 +153,10 @@ pub(super) fn measured_from(
 ) -> Expr {
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
-        // `x([1, 2])`: koordinaten til en vektor skrevet rett inn (KR12, G4).
-        if let [v] = args.as_slice()
+        // `x([1, 2])`: koordinaten til en vektor skrevet rett inn (KR12, G4). En funksjon eleven
+        // har kalt `x`, går foran.
+        if !definitions.contains_key(name)
+            && let [v] = args.as_slice()
             && let Some(items) = v.vector_items()
             && let Some(i) = ["x", "y", "z"].iter().position(|n| n == name)
         {

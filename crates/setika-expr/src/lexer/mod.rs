@@ -146,9 +146,22 @@ impl Lexer<'_> {
             let written = self.out[i + 2].tok == Tok::LBrack && self.vector_closes_call(i + 2);
             // `z ( r(4) )`: et kall på en funksjon eller kommando er hele argumentet. Om svaret er
             // en vektor eller et punkt, avgjøres når det regnes ut; ellers blir det ganging.
+            // Binder et kall og et produkt ulikt med naboene (`x(f(2))^2` er `x·f(2)^2` som
+            // produkt, `1/x(a)` er `(1/x)·a`), lages ikke kallet: blir det ganging, må rekkefølgen
+            // være den samme som før.
             let called = matches!(&self.out[i + 2].tok, Tok::Name { kind: NameKind::Callable, .. })
                 && self.out.get(i + 3).is_some_and(|t| t.tok == Tok::LParen)
-                && self.call_closes_call(i + 3);
+                && self.call_closes_call(i + 3).is_some_and(|close| {
+                    let after = self.out.get(close + 1).map(|t| &t.tok);
+                    let before = i.checked_sub(1).map(|k| &self.out[k].tok);
+                    let binds_tighter = matches!(
+                        after,
+                        Some(
+                            Tok::Caret | Tok::Bang | Tok::Percent | Tok::Degree | Tok::Super { .. }
+                        )
+                    ) || matches!(before, Some(Tok::Caret | Tok::Slash));
+                    !binds_tighter
+                });
             let is_point_arg = self.out[i + 1].tok == Tok::LParen && (named || written || called);
             if is_coord
                 && is_point_arg
@@ -159,8 +172,9 @@ impl Lexer<'_> {
         }
     }
 
-    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet?
-    fn call_closes_call(&self, open: usize) -> bool {
+    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet? Gir
+    /// plassen til den ytre `)`.
+    fn call_closes_call(&self, open: usize) -> Option<usize> {
         let mut depth = 0usize;
         for (k, t) in self.out.iter().enumerate().skip(open) {
             match t.tok {
@@ -168,13 +182,17 @@ impl Lexer<'_> {
                 Tok::RParen => {
                     depth -= 1;
                     if depth == 0 {
-                        return self.out.get(k + 1).is_some_and(|n| n.tok == Tok::RParen);
+                        return self
+                            .out
+                            .get(k + 1)
+                            .is_some_and(|n| n.tok == Tok::RParen)
+                            .then_some(k + 1);
                     }
                 }
                 _ => {}
             }
         }
-        false
+        None
     }
 
     /// Lukkes hakeparentesen på `open` og står `)` rett etter, så hele argumentet er vektoren?

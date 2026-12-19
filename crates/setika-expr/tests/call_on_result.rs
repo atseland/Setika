@@ -46,8 +46,21 @@ fn a_coordinate_of_a_written_vector_is_a_call() {
     // `x [1, 2]` uten parentes er fortsatt et produkt.
     assert!(!matches!(parse("x [1, 2]").unwrap(), setika_expr::Expr::Call { .. }));
     // Bare når kallet er hele argumentet; en innebygd funksjon gir et tall og er ganging.
-    for input in ["x(Vektor((3, 4)) + 1)", "x(sin(t))", "x(t + 1)"] {
+    for input in ["x(Vektor((3, 4)) + 1)", "x(sin(t))", "x(t + 1)", "x(Vektor((3, 4)))^2"] {
         let parsed = parse(input).unwrap();
         assert!(!matches!(parsed, setika_expr::Expr::Call { .. }), "{input}: {parsed:?}");
+    }
+}
+
+/// Et koordinatkall som kan bli ganging, lages ikke der kall og produkt binder ulikt med naboene.
+#[test]
+fn a_coordinate_call_keeps_the_order_of_operations_of_a_product() {
+    for (input, text) in [
+        ("x(Vektor((3, 4)))^2", "x*[3, 4]^2"),
+        ("1/x(Vektor((3, 4)))", "1/x*[3, 4]"),
+        ("2^x(Vektor((3, 4)))", "2^x*[3, 4]"),
+        ("x(Vektor((3, 4)))/2", "x([3, 4])/2"),
+    ] {
+        assert_eq!(to_text(&parse(input).unwrap()), text, "{input}");
     }
 }

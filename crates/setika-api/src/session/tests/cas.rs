@@ -917,6 +917,20 @@ fn coordinate_of_a_computed_vector_or_point() {
     assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
 }
 
+/// Når koordinatkallet blir ganging, binder operatorene som før: `x(h(2))^2` er `x·h(2)^2`, og
+/// `1/x(h(2))` er `(1/x)·h(2)`. En funksjon eleven har kalt `x`, går foran koordinaten.
+#[test]
+fn a_coordinate_call_that_is_a_product_keeps_the_order_of_operations() {
+    let mut s = session();
+    next(&mut s, "h(t) := t + 2", CasMode::Exact);
+    assert_eq!(next(&mut s, "Løs(x(h(2))^2 = 48; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(-x(h(2))^2 = -48; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(1/x(h(2)) = 8; x)", CasMode::Exact), "x = 1/2");
+    assert_eq!(next(&mut s, "Løs(x(h(2))/2 = 6; x)", CasMode::Exact), "x = 3");
+    next(&mut s, "x(t) := 3t", CasMode::Exact);
+    assert_eq!(next(&mut s, "x([1, 2])", CasMode::Exact), "u = [3, 6]");
+}
+
 /// KR12, G3: `Deriver` av en funksjon på et intervall beholder intervallet i `Løs` (ga også
 /// roten utenfor).
 #[test]
