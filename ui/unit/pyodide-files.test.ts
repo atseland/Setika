@@ -22,14 +22,13 @@ it("kjernefilene er de samme som settet bygges og nøkles med", () => {
 });
 
 it("tar med avhengighetene én gang, før pakken, og ingenting utenfor PRELOAD", () => {
-  expect(PRELOAD).toEqual(["numpy", "matplotlib", "scipy"]);
+  expect(PRELOAD).toEqual(["numpy", "matplotlib"]);
   expect(wheelFiles(lock, PRELOAD)).toEqual([
     "numpy.whl",
     "pillow.whl",
     "six.whl",
     "python-dateutil.whl",
     "matplotlib.whl",
-    "scipy.whl",
   ]);
 });
 
@@ -39,7 +38,9 @@ it("gir kjernen, låsefila og hjulene under settets adresse", () => {
     ...CORE_FILES.map((file) => `https://x/app/pyodide/abc/${file}`),
     "https://x/app/pyodide/abc/pyodide-lock.json",
   ]);
-  expect(urls).toContain("https://x/app/pyodide/abc/scipy.whl");
+  expect(urls).toContain("https://x/app/pyodide/abc/matplotlib.whl");
+  // scipy lastes når koden importerer den (KR13), og hentes ikke på forhånd.
+  expect(urls).not.toContain("https://x/app/pyodide/abc/scipy.whl");
   expect(urls.some((url) => url.includes("pandas"))).toBe(false);
 });
 

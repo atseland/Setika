@@ -88,7 +88,7 @@ describe("Pyodide hentes på forhånd i webappen", {
         () => {
           const loaded =
             document.querySelector(".python-panel")?.getAttribute("data-packages") ?? "";
-          return ["numpy", "matplotlib", "scipy"].every((name) => loaded.split(",").includes(name));
+          return ["numpy", "matplotlib"].every((name) => loaded.split(",").includes(name));
         },
         null,
         { timeout: 120_000 },
@@ -129,10 +129,12 @@ describe("Pyodide hentes på forhånd i webappen", {
         );
       },
     });
-    for (const file of ["pyodide.asm.wasm", "python_stdlib.zip", "scipy-"])
+    for (const file of ["pyodide.asm.wasm", "python_stdlib.zip", "matplotlib-"])
       assert.ok(
         fetched.some((path) => path.includes(file)),
         `${file} ble ikke hentet: ${fetched.join(", ")}`,
       );
+    // scipy hentes først når koden importerer den (KR13).
+    assert.ok(!fetched.some((path) => path.includes("scipy-")), fetched.join(", "));
   });
 });

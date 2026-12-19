@@ -40,9 +40,18 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
   teksten: Caddy fører tilgangslogg (IP, tid, sti, nettleser). Skjermbilder: `kjoring/skjermbilder/KR9/` (lyst tema,
   webappen, agent-browser).
 
+- **KR13** `PRELOAD = ["numpy", "matplotlib"]` (`ui/src/python/pyodideFiles.ts`); `worker.ts` uendret (lasting ved
+  import fantes). Tester: `unit/pyodide-files.test.ts`, `e2e/python-packages.test.mjs` (test 1 logger tiden og sjekker
+  at scipy ikke er lastet; «Stopp av elevkode under bakgrunnslasting lar scipy fullføre» fjernet, den forutsatte
+  bakgrunnslasting), `e2e/web-pyodide.test.mjs` (sparemodus: scipy hentes ikke), `e2e/web-domene.test.mjs`
+  (`import scipy` i webappen). `docs/python.md` oppdatert.
+  - Målt: bakgrunnslastingen er 16,9 MB i stedet for 32,8 MB (scipy-hjulet 15,9 MB). Tid lokalt (desktop-e2e, én
+    kjøring hver): 1154 ms før, 1143 ms etter, altså ingen forskjell når filene ligger på disk. Webappens
+    forhåndshenting lokalt: 3224/3201 ms (styrt av 3 s forsinkelse). Gevinsten er nedlasting og minne på skolenett.
+
 ## Pågår
 
-KR13.
+Fletting av `main`, sluttsjekker.
 
 ## Forkastet
 
