@@ -227,8 +227,22 @@ fn zero_is_root(f: &dyn Fn(f64) -> f64, xs: &[f64], ys: &[f64], i: usize) -> boo
     })
 }
 
-fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut Vec<f64>) {
+/// Hvor mange bunner i et vidt intervall som prøves for to røtter tett i hverandre (se
+/// [`scan_points`]).
+const DIPS: usize = 64;
+
+/// Røttene mellom prøvepunktene. Med `wide` er stegene så lange (flere enheter) at to røtter kan
+/// ligge mellom to prøver uten at `|f|` i bunnen er liten: de [`DIPS`] dypeste bunnene (minst
+/// `|f|` i forhold til naboene, samme fortegn) prøves da for et par røtter (KR12, G1).
+fn scan_points(
+    f: &dyn Fn(f64) -> f64,
+    points: &[f64],
+    charge: Charge,
+    out: &mut Vec<f64>,
+    wide: bool,
+) {
     let values: Vec<f64> = points.iter().map(|x| f(*x)).collect();
+    let mut dips: Vec<(f64, usize)> = Vec::new();
     for i in 0..points.len() {
         let (x, y) = (points[i], values[i]);
         if y == 0.0 {
@@ -279,11 +293,11 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
                 ((left - right).abs() - 2. * y.abs().sqrt()).abs() < 0.01 * (left + right)
             };
             // Likt langt fra to like prøver (en symmetrisk bunn) teller bare for den ene siden.
-            if y.abs() < p.abs()
-                && y.abs() <= q.abs()
-                && (p < 0.0) == (q < 0.0)
-                && (y.abs() < 1.0 || tangent())
-            {
+            let bottom = y.abs() < p.abs() && y.abs() <= q.abs() && (p < 0.0) == (q < 0.0);
+            if wide && bottom && (y < 0.0) == (p < 0.0) && !(y.abs() < 1.0 || tangent()) {
+                dips.push((y.abs() / p.abs().min(q.abs()), i));
+            }
+            if bottom && (y.abs() < 1.0 || tangent()) {
                 if y.abs() < 1.0
                     && let Some(pair) = close_pair(f, points[i - 1], points[i + 1], p, charge)
                 {
@@ -295,6 +309,12 @@ fn scan_points(f: &dyn Fn(f64) -> f64, points: &[f64], charge: Charge, out: &mut
                     out.push(refine_tangent(f, m));
                 }
             }
+        }
+    }
+    dips.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for &(_, i) in dips.iter().take(DIPS) {
+        if let Some(pair) = close_pair(f, points[i - 1], points[i + 1], values[i - 1], charge) {
+            out.extend(pair);
         }
     }
 }
@@ -440,7 +460,7 @@ fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize, charge: C
         points.dedup();
     }
     let mut out = Vec::new();
-    scan_points(f, &points, charge, &mut out);
+    scan_points(f, &points, charge, &mut out, b - a > WIDE);
     // Intervallet er lukket: en rot i et endepunkt som flyttallene bare nesten treffer (`sin(x)`
     // i `π`), gir verken null eller fortegnsskifte.
     for (end, inner) in [(a, a + h), (b, b - h)] {
@@ -503,7 +523,7 @@ pub fn roots_global_around(
         points.dedup();
     }
     let mut out = Vec::new();
-    scan_points(f, &points, charge, &mut out);
+    scan_points(f, &points, charge, &mut out, false);
     let mut out = tidy(closest(f, out));
     // Ved uendelig mange røtter beholdes de nærmest origo.
     let truncated = out.len() > MAX_ROOTS;

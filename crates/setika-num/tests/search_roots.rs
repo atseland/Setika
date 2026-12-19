@@ -187,3 +187,24 @@ fn a_one_sided_bound_keeps_close_roots() {
     near(&roots("(x - 0.3) * (x - 0.5) * (x + 1)", -2., 1e6), &[-1., 0.3, 0.5], 1e-9);
     near(&roots("(x + 0.3) * (x + 0.5)", -1e6, 1.), &[-0.5, -0.3], 1e-9);
 }
+
+// G1: to røtter tett i hverandre langt fra origo, der bunnen mellom dem er dyp i forhold til
+// stegene, men `|f|` i prøvepunktet nærmest er stor.
+#[test]
+fn a_wide_interval_keeps_close_roots_far_out() {
+    near(
+        &roots("e^(x - 150) - 3(x - 150)", 0., 1e6),
+        &[150.619_061_286_7, 151.512_134_551_7],
+        1e-9,
+    );
+    near(
+        &roots("e^(x - 4000) - 3(x - 4000)", 0., 1e6),
+        &[4_000.619_061_286_7, 4_001.512_134_551_7],
+        1e-9,
+    );
+    near(
+        &roots("e^(-x - 700) + 3(x + 700)", -1e6, 0.),
+        &[-701.512_134_551_7, -700.619_061_286_7],
+        1e-9,
+    );
+}
