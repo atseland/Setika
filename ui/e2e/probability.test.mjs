@@ -317,6 +317,20 @@ describe("Sannsynlighet", () => {
     await t.until(async () => (await stored()).test.kind === "chiIndependence", "lagringen");
   });
 
+  it("hypotesetest i et lavt vindu: feltene presses ikke inn i utregningen (F3)", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 720 });
+    try {
+      await open();
+      await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();
+      const alpha = await field("α").boundingBox();
+      const calc = await panel().locator(".probability-calc").boundingBox();
+      assert.ok(alpha && calc);
+      assert.ok(alpha.y + alpha.height <= calc.y + 0.5, `α ${alpha.y + alpha.height} > ${calc.y}`);
+    } finally {
+      await t.page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
   it("binomisk test: grafen under H₀, boksen og kommandoen (D346)", async () => {
     await open();
     await panel().getByRole("tab", { name: "Hypotesetest", exact: true }).click();

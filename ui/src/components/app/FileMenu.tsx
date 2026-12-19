@@ -20,6 +20,7 @@ import { inWeb } from "../../backend/transport";
 import { fileAccess } from "../../web/files";
 import ContextMenu, { type MenuItem, type MenuSection } from "../common/ContextMenu";
 import { ariaBool } from "../../shared/aria";
+import { inSeb } from "../../shared/seb";
 
 /** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
 const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
@@ -90,7 +91,8 @@ export default function FileMenu() {
       items: [
         command("export", "prefs.menu.export", "export"),
         command("animation", "animation.menu"),
-        command("print", "prefs.menu.print", "print"),
+        // Safe Exam Browser kan ikke skrive ut; PDF-en av besvarelsen går gjennom «Eksporter PDF …».
+        ...(inSeb() ? [] : [command("print", "prefs.menu.print", "print")]),
       ],
     },
     // Egne verktøy er koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.

@@ -81,6 +81,12 @@
   overflow: auto;
 }
 
+/* Delene krymper ikke når kolonnen er lav; da ruller kolonnen i stedet. Ellers presset en fast
+   `min-height` (parametrene) innholdet over utregningen under (F3, 2026-12-19). */
+.probability-body > * {
+  flex-shrink: 0;
+}
+
 /* Tettere enn standard, så utregningen får plass under parametrene i et vanlig vindu. */
 .probability-body .segment {
   padding: 3px;

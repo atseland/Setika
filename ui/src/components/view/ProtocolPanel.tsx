@@ -14,6 +14,7 @@ import { printPage } from "../../backend/transport";
 import Formula from "../common/Formula";
 import { ResultFormula } from "../cas/ResultLines";
 import { useCover } from "../../shared/cover";
+import { inSeb } from "../../shared/seb";
 
 /** Hvor lenge hvert steg står under avspilling. */
 const STEP_MS = 900;
@@ -117,7 +118,7 @@ function Print(props: { steps: ProtocolStep[]; onClose: () => void }) {
           <button
             type="button"
             class="tekstknapp primar"
-            onClick={() => void printPage(props.onClose).catch(fail)}
+            onClick={() => void printPage().catch(fail)}
           >
             {t("print.print")}
           </button>
@@ -330,17 +331,20 @@ export default function ProtocolPanel() {
           <button type="button" class="tekstknapp kant" onClick={() => void save("html")}>
             {t("protocol.html")}
           </button>
-          <button
-            type="button"
-            class="tekstknapp kant"
-            onClick={(event) => {
-              // WebKit gir ikke knapper fokus ved klikk; utskriften skal gi fokus tilbake hit.
-              event.currentTarget.focus();
-              setPrinting(true);
-            }}
-          >
-            {t("protocol.print")}
-          </button>
+          {/* Safe Exam Browser kan ikke skrive ut; Markdown og HTML lastes ned som ellers. */}
+          <Show when={!inSeb()}>
+            <button
+              type="button"
+              class="tekstknapp kant"
+              onClick={(event) => {
+                // WebKit gir ikke knapper fokus ved klikk; utskriften skal gi fokus tilbake hit.
+                event.currentTarget.focus();
+                setPrinting(true);
+              }}
+            >
+              {t("protocol.print")}
+            </button>
+          </Show>
         </div>
       </Show>
       <Show when={printing()}>

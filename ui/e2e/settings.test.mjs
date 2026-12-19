@@ -672,6 +672,11 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     }
     const repo = "https://github.com/atseland/Setika";
     assert.equal(await box.getByRole("link", { name: repo }).getAttribute("href"), repo);
+    // Fokus står på lukkeknappen, ikke på lenken: Enter rett etter åpning skal ikke åpne nettleseren (E129).
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
+      "Lukk Om Setika",
+    );
 
     // Apache-lisensen og hver tredjepartsdel kan foldes ut og har lisensteksten sin.
     const license = box.locator("details", {
