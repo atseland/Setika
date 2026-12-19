@@ -66,14 +66,20 @@ En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene
   (`exam.profileLocked`). En ukjent profil gir en dialog, og appen åpnes ikke. Uten `?profil=` er
   webappen uendret (`ui/e2e/web-profil.test.mjs`). Lenkene i «Om Setika» står bare som tekst.
 - **Nettverk og `pip`:** Python-proben (`ui/src/python/sandbox_probe.py`) prøver også å installere
-  med `micropip`. Det stoppes av sperren i Python-workeren (`lockDown` i `ui/src/python/sandbox.ts`),
-  som gjelder i både appen og webappen, uavhengig av CSP-en **[kjørt]** i `e2e:files` og `e2e:web`.
+  med `micropip`. Det stoppes av CSP-en (`connect-src 'self'`): i appen fra `src-tauri/tauri.conf.json`,
+  i webappen fra Caddyfile (og `ui/scripts/serve-web.mjs` i testene). Sperren i Python-workeren
+  (`lockDown` i `ui/src/python/sandbox.ts`) fjerner i tillegg WebSocket og andre veier CSP-en ikke
+  dekker. Proben ga ingen FAIL i `e2e:files` (Chromium med appens CSP) og i `e2e:web` **[kjørt]**;
+  i `e2e:web` feiler resten av `python-sandbox.test.mjs`, som bare gjelder appen. Ikke kjørt i den
+  ekte appen (WKWebView), men CSP-en er den samme.
 - **Kandidatnummeret** (KR10, D352) spørres om ved start og står i oppgavehodet, i toppfeltet og først i
   PDF-ens filnavn (`1234-<navn>.pdf`). PDF uten kandidatnummer avvises i eksamen og i profilen
   (`exam.noCandidate`).
 - **SEB-kontrollkoden** (KR2): under SEB viser toppfeltet de første 8 tegnene av
-  `SafeExamBrowser.security.configKey` etter `updateKeys`. Eksamensvakten sammenligner den med koden
-  for skolens `.seb`-fil. Koden endres når innstillingene i fila endres, også passordet.
+  `SafeExamBrowser.security.configKey` etter `updateKeys`. SEB regner den som SHA-256 av sidens
+  adresse og fila sin Config Key **[kode]**, så den er fast for en `.seb`-fil og en startadresse.
+  Eksamensvakten sammenligner den med koden `sh seb/kontrollkode.sh` gir ([seb/README.md](../seb/README.md)).
+  Den vises også under SEB uten profil. Ikke prøvd i ekte SEB før utrulling.
 
 **Arbeidet etter krasj (KR11, forslag fra sporet `eksamen`, PLs avgjørelse 2026-12-19):** i profilen
 merkes kopien i nettleseren med profil og kandidatnummer. Etter at kandidatnummeret er skrevet inn,

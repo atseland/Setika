@@ -102,6 +102,14 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
   startet Setika i SEB 3.10.3 i VM-en (mot utrullet `main`, uten profil). Docs: `eksamensmodus.md`
   «Eksamensprofil», `webapp.md`, designsystemets README.
 
+- Etter gjennomgang med advisor: KR11-krasjtesten kjører med `SafeExamBrowser` etterliknet, og
+  gjenopprettingsdialogen viser ikke «Åpne en fil …» i profilen (web-profil og web-lagring 32/32).
+  `setika-og-proveplattform.seb` har bare `cas.lektorseland.no` og `*.inspera.no` (Dugga-adresser ikke
+  gjettet). KR2: JS-`configKey` er SHA-256(adresse + Config Key) på begge plattformer [kode];
+  `seb/kontrollkode.sh` regner ut referansekoden. Docs for nettverk/pip rettet (CSP er sperren, workeren i
+  tillegg). ARCHITECTURE og TESTING sier ikke lenger at eksamensmodus er av. `python:core` 69/69,
+  `unit` 192, `build` ok.
+
 ### Gjenstår
 Kjørt etter fletting av `main`: `e2e:app` 52/52, `smoke` og `smoke:web` grønne (smoke-sjekken for skallet
 peker nå på menyvalget, `EXAM_SKIP` hopper over appens eksamenstester i webmodus). Rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever

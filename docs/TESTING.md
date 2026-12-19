@@ -96,7 +96,7 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 - **Slik er den bygget i dag:** testfilene ligger i `ui/e2e/`. Playwright brukes som bibliotek under `node --test`. De fleste filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
 - **Røyktest (bygget, `pnpm -C ui smoke`):** `ui/e2e/smoke.mjs` kjører én navngitt test per område (cas, numbers, cas-tools, space, sheet, probability, python-runtime, settings, files, shell, a11y) i Chromium og så i WebKit. En test som mangler, er omdøpt eller hoppes over, gir feil.
 - **Faste e2e-tester som alltid er med i røyktesten:**
-  - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
+  - eksamensmodus: på i appen (D351). `smoke` sjekker menyvalget i `shell.test.mjs` («menyvalget for eksamensmodus finnes» i appen, «… finnes ikke i webappen» i webmodus). `EXAM_SKIP` (`e2e/exam-off.mjs`) hopper over appens eksamenstester i webmodus; webappens eksamensprofil prøves i `web-profil.test.mjs`.
   - a11y-sjekkene for skjermene som endres
   - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
 - **T2, flere filer samtidig (brukerens valg 2026-12-08):** `pnpm e2e`, `e2e:files`, `e2e:dev` og `e2e:web` kjører fem filer samtidig (`--test-concurrency=5` i `ui/package.json`). Røyktesten, `ui/e2e/shard.mjs` og `ui/e2e/webkit.mjs` tar tallet fra `CONCURRENCY` i `ui/e2e/global-setup.mjs` (`E2E_CONCURRENCY`, standard 5); røyktesten i WebKit kjører to om gangen, og `webkit.mjs` og stresstesten én om gangen. Serverne har egen port og arbeidsmappe. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg). Testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs` setter `E2E_SERVER_BIN`).
@@ -198,7 +198,7 @@ Måling er utsatt av brukeren (tabellen øverst). Omtrentlig e2e-tid per fil st�
 | Hull | Alvor | Dekkes av |
 |---|---|---|
 | H1 Python uten UI (innført) | kritisk | LP |
-| H2 Eksamensmodus (avskrudd): `shell` i `smoke` er fast gate | kritisk | røyktesten (innført) |
+| H2 Eksamensmodus og eksamensprofil: `shell` i `smoke` og `web-profil` er faste gater | kritisk | røyktesten (innført) |
 | H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; en fysisk PC mangler | kritisk (brukeren) | delvis dekket, se L4 og P20 i gjenstar.md |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |

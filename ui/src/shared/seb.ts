@@ -9,8 +9,8 @@ export const inSeb = () => "SafeExamBrowser" in globalThis || / SEB\/\d/.test(na
 type SebApi = { security?: { configKey?: string; updateKeys?: (done: () => void) => void } };
 
 /**
- * De første 8 tegnene av SEBs konfigurasjonsnøkkel (KR2), som eksamensvakten sammenligner med
- * nøkkelen til `.seb`-filen. SEB fyller den først etter `updateKeys` (macOS); `null` utenfor SEB
+ * De første 8 tegnene av `configKey` (KR2): SHA-256 av sidens adresse og `.seb`-filens Config Key,
+ * som eksamensvakten sammenligner med `sh seb/kontrollkode.sh`. SEB fyller den først etter `updateKeys` (macOS); `null` utenfor SEB
  * eller når SEB ikke har nøkkelen.
  */
 export function sebConfigKey(): Promise<string | null> {

@@ -218,7 +218,11 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
 
   // KR11 (PLs avgjørelse): etter et krasj tilbys kopien bare til samme profil og samme
   // kandidatnummer, aldri uten profil, og kopier eldre enn 12 timer slettes.
+  // Under SEB (etterliknet), der Setika ellers aldri tilbyr en kopi fra en annen fane.
   it("tilbyr kopien etter krasj bare til samme kandidat, og sletter gamle kopier", async () => {
+    await t.context.addInitScript(() => {
+      window.SafeExamBrowser = { security: {} };
+    });
     await crashable();
     const first = t.page;
     await open(first, "?profil=matematikk");
@@ -252,6 +256,7 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     await giveCandidate(same, " 1234 ");
     const offer = dialog(same, "Gjenopprette arbeid?");
     await offer.waitFor();
+    assert.equal(await offer.getByRole("button", { name: "Åpne en fil …" }).count(), 0);
     await shot(same, "KR11", "kopien-tilbys-samme-kandidat.png");
     await offer.getByRole("button", { name: "Gjenopprett" }).click();
     await offer.waitFor({ state: "hidden" });

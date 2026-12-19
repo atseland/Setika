@@ -33,9 +33,6 @@
   <array>
     <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>cas.lektorseland.no</string><key>action</key><integer>1</integer></dict>
     <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.inspera.no</string><key>action</key><integer>1</integer></dict>
-    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.inspera.com</string><key>action</key><integer>1</integer></dict>
-    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.dugga.com</string><key>action</key><integer>1</integer></dict>
-    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.dugga.se</string><key>action</key><integer>1</integer></dict>
   </array>
 </dict>
 </plist>
