@@ -350,6 +350,15 @@ export async function openTab(profile: string | null = null): Promise<Opened> {
       } else await drop(tab);
     }
   }
+  // Profilen er en egen lagringsøkt (R3): kopier fra uten profil eller fra en annen profil tas
+  // ikke opp. De blir liggende som en forlatt fane (markøren sier «lever»), og tilbys der de hører
+  // hjemme; fanen får en ny id.
+  if (release && tab !== null && resumed.some((r) => (r.copy.exam?.profile ?? null) !== profile)) {
+    mark(tab, false);
+    release();
+    release = null;
+    resumed = [];
+  }
   if (!release) {
     tab = newTab();
     release = await hold(tab);
@@ -400,8 +409,14 @@ async function sweepClosed(me: string) {
   }
 }
 
+/** En eksamenskopi kan tilbys: 0 ≤ alder < 12 t. En klokke stilt tilbake gir negativ alder (R4). */
+export const examCopyFresh = (record: Stored, now = Date.now()) => {
+  const age = now - record.savedAt;
+  return age >= 0 && age < MAX_EXAM_COPY_AGE_MS;
+};
+
 const expired = (record: Stored) =>
-  Date.now() - record.savedAt > (record.copy.exam ? MAX_EXAM_COPY_AGE_MS : MAX_ORPHAN_AGE_MS);
+  record.copy.exam ? !examCopyFresh(record) : Date.now() - record.savedAt > MAX_ORPHAN_AGE_MS;
 
 /**
  * Rydd kopiene til faner uten lås. Kopier til lukkede faner (markør) slettes når markøren er eldre
@@ -420,7 +435,13 @@ async function sweep(me: string): Promise<{ orphans: Stored[]; removed: number }
     if (!release) continue; // Fanen lever.
     // Lest etter at låsen er tatt: en annen side kan ha slettet kopiene i mellomtiden, og da er
     // markøren borte, så en gammel liste ville sett ut som et krasj.
-    const records = await read(tab);
+    let records = await read(tab);
+    // Utløpte eksamenskopier slettes hver for seg, selv om fanen har nyere kopier.
+    const old = records.filter((record) => record.copy.exam && expired(record));
+    if (old.length > 0) {
+      await remove(old.map((record) => record.key)).catch(console.warn);
+      records = records.filter((record) => !old.includes(record));
+    }
     // Det som ville blitt tilbudt; en tom eller lagret fane har ingenting å gjenopprette.
     const wanted = records.filter(
       (record) => (record.rescue || record.copy.dirty) && !hidden(record),

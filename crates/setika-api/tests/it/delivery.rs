@@ -667,11 +667,18 @@ fn exam_pdf_export_and_cancel_are_logged_without_ending_the_exam() {
 #[test]
 fn exam_and_profile_refuse_a_pdf_without_candidate_number() {
     let dir = TempDir::new();
+    // Eksamen starter bare med kandidatnummer (D352), så nummeret står først i filnavnet.
     let exam = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     exam.lock().unwrap().start_exam(false, 0).unwrap();
+    let revision = exam.lock().unwrap().delivery_view().unwrap().revision;
+    let printer = Printer::new(Some(dir.join("e.pdf")), vec![pdf(1, true)]);
+    assert_eq!(export_pages(&exam, &revision, &[JPEG], &printer), Ok(json!({"done":true})));
+    assert!(printer.suggested.lock().unwrap().starts_with("1001-"));
+    // Profilen ber om nummeret etter oppstart; før det avvises PDF-en.
     let profiled = Mutex::new(Host::with_exam(None, true));
     profiled.lock().unwrap().set_exam_profile("matematikk").unwrap();
-    for host in [&exam, &profiled] {
+    {
+        let host = &profiled;
         let revision = host.lock().unwrap().delivery_view().unwrap().revision;
         let printer = Printer::new(Some(dir.join("x.pdf")), vec![pdf(1, true)]);
         assert_eq!(export(host, &revision, 1, &printer), Err("exam.noCandidate".into()));

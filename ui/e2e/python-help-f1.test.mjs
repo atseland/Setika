@@ -89,7 +89,7 @@ describe("eksamen: innlimingssperre i Python-editoren", { skip: EXAM_SKIP }, () 
   let app;
   before(async () => {
     app = await start();
-    await app.rpc("exam_start", { blockPaste: true, utcOffsetMinutes: 0 });
+    await app.rpc("exam_start", { blockPaste: true, candidate: "1001", utcOffsetMinutes: 0 });
     await app.page.reload();
     await app.idle();
     await app.app("Python");

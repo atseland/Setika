@@ -71,7 +71,7 @@ describe("skallet", () => {
   it("viser eksamensloggen igjen etter en omstart til den er lukket", {
     skip: EXAM_SKIP,
   }, async () => {
-    await t.rpc("exam_start", { blockPaste: false, utcOffsetMinutes: 0 });
+    await t.rpc("exam_start", { blockPaste: false, candidate: "1001", utcOffsetMinutes: 0 });
     await t.rpc("exam_event", { kind: "focusLost" });
     // Under eksamen kan vinduet ikke lukkes.
     await assert.rejects(t.rpc("close_window", { save: false }), /eksamensmodus/);

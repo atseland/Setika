@@ -7,7 +7,8 @@ import { createSignal } from "solid-js";
 const KEY = "setika.profil";
 
 function pinned(): string | null {
-  const asked = new URLSearchParams(location.search).get("profil");
+  // Skrevet som motoren leser det (`ExamProfile::parse`), så kopiene merkes og finnes likt.
+  const asked = new URLSearchParams(location.search).get("profil")?.trim().toLowerCase() ?? null;
   try {
     const kept = sessionStorage.getItem(KEY);
     if (kept !== null) return kept;

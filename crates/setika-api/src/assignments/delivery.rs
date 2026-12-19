@@ -345,6 +345,11 @@ impl Host {
             date: header_field(&header.date)?,
             unknown: UnknownFields::new(),
         };
+        // I eksamen og eksamensprofil kan kandidatnummeret endres, men ikke tømmes (D352).
+        if next.candidate.trim().is_empty() && (self.exam_active() || self.exam_profile().is_some())
+        {
+            return Err(msg!("exam.noCandidate"));
+        }
         let now = &mut self.tasks.header;
         if (&now.candidate, &now.subject, &now.date) != (&next.candidate, &next.subject, &next.date)
         {

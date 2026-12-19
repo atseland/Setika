@@ -65,13 +65,15 @@ impl Host {
         Ok(self.exam_status())
     }
 
-    /// Start eksamensmodus uten profil og kandidatnummer; se [`Host::start_exam_as`].
+    /// Start eksamensmodus uten profil, med kandidatnummeret 1001; for tester. Se
+    /// [`Host::start_exam_as`].
+    #[doc(hidden)]
     pub fn start_exam(
         &mut self,
         block_paste: bool,
         utc_offset_minutes: i32,
     ) -> Result<ExamStatus, Message> {
-        self.start_exam_as(block_paste, None, "", utc_offset_minutes)
+        self.start_exam_as(block_paste, None, "1001", utc_offset_minutes)
     }
 
     /// Start eksamensmodus med et nytt, tomt dokument, med `profile` og kandidatnummeret
@@ -91,8 +93,14 @@ impl Host {
             return Err(msg!("exam.profileLocked"));
         }
         let candidate = crate::assignments::delivery::header_field(candidate)?;
+        // D352: eksamen starter ikke uten kandidatnummer, før loggen lages og dokumentet byttes.
+        if candidate.trim().is_empty() {
+            return Err(msg!("exam.noCandidate"));
+        }
         self.begin_exam(block_paste, profile, utc_offset_minutes)?;
         self.tasks.header.candidate = candidate;
+        // Sikkerhetskopien skal ha nummeret med en gang, som etter `delivery_set_header`.
+        self.tasks.changed();
         Ok(self.exam_status())
     }
 

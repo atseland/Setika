@@ -206,3 +206,50 @@ fn exam_start_takes_profile_and_candidate_number() {
     assert!(!status.rules.step_by_step && !status.rules.close);
     assert_eq!(host.candidate(), "4321");
 }
+
+#[test]
+fn exam_does_not_start_without_candidate_number() {
+    for candidate in ["", "   "] {
+        let mut host = Host::with_exam(None, true);
+        let generation = host.tasks.generation();
+        let start = serde_json::json!({ "blockPaste": false, "candidate": candidate });
+        let error = crate::rpc::call(&mut host, "exam_start", start).unwrap_err();
+        assert_eq!(error.code, "exam.noCandidate");
+        assert!(!host.exam_status().active);
+        assert_eq!(host.tasks.generation(), generation, "dokumentet er ikke byttet");
+    }
+    let mut host = Host::with_exam(None, true);
+    let start = serde_json::json!({ "blockPaste": false });
+    assert!(crate::rpc::call(&mut host, "exam_start", start).is_err());
+}
+
+#[test]
+fn candidate_number_from_exam_start_is_in_the_backup_at_once() {
+    let mut host = Host::with_exam(None, true);
+    host.start_exam_as(false, None, "4321", 0).unwrap();
+    assert!(host.dirty(), "sikkerhetskopien må skrives med kandidatnummeret");
+}
+
+#[test]
+fn candidate_number_can_change_but_not_be_emptied_in_profile_and_exam() {
+    use crate::assignments::delivery::HeaderDto;
+    let header = |candidate: &str| HeaderDto {
+        candidate: candidate.into(),
+        subject: String::new(),
+        date: String::new(),
+    };
+    let mut profiled = Host::with_exam(None, true);
+    profiled.set_exam_profile("matematikk").unwrap();
+    let mut examining = Host::with_exam(None, true);
+    examining.start_exam_as(false, None, "1001", 0).unwrap();
+    for host in [&mut profiled, &mut examining] {
+        host.delivery_set_header(&header("5555")).unwrap();
+        assert_eq!(host.exam_status().candidate, "5555");
+        let error = host.delivery_set_header(&header("  ")).unwrap_err();
+        assert_eq!(error.code, "exam.noCandidate");
+        assert_eq!(host.exam_status().candidate, "5555");
+    }
+    // Utenfor eksamen og profil kan feltet tømmes som før.
+    let mut free = Host::with_exam(None, true);
+    free.delivery_set_header(&header("")).unwrap();
+}

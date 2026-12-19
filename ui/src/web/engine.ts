@@ -28,6 +28,7 @@ import {
   replacedCopy,
   onStoreFailure,
   MAX_ORPHANS,
+  examCopyFresh,
   openTab,
   type Stored,
   storeCopy,
@@ -367,7 +368,8 @@ let examCopies: Stored[] = [];
  */
 export function offerExamCopies(candidate: string): number {
   orphans = examCopies
-    .filter((o) => sameCandidate(o.copy.exam?.candidate ?? "", candidate))
+    // Alderen sjekkes igjen nå: dialogen for kandidatnummeret kan ha stått lenge (R4).
+    .filter((o) => examCopyFresh(o) && sameCandidate(o.copy.exam?.candidate ?? "", candidate))
     .slice(0, MAX_ORPHANS);
   examCopies = [];
   orphansRemoved = 0;
