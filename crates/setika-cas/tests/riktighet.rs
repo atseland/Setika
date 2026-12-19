@@ -28,12 +28,15 @@ fn table(cases: &[(&str, &str)]) {
 /// ga et stort endelig tall og kom med som endepunkt (`x ≤ −3`).
 #[test]
 fn pole_with_irrational_coefficients_is_never_an_endpoint() {
+    // Nevneren kommer fra et kommandosvar, som `Løs` ikke leser betingelser ut av, så bare
+    // fortegnsskjemaet kan se at nullpunktet er en pol.
     table(&[
-        ("Løs(Deriver(lg((1-x)/(x+3)))>0;x)", "{x < -3, x > 1}"),
-        ("Løs(Deriver(lg((1-x)/(x+3)))>=0;x)", "{x < -3, x > 1}"),
-        ("Løs(Deriver(lg((1-x)/(x+3)))<0;x)", "{-3 < x and x < 1}"),
-        ("Løs(Deriver(log(3,(1-x)/(x+4)))>0;x)", "{x < -4, x > 1}"),
-        ("Løs(Deriver(ln((1-x)/(x+5))/ln(7))>0;x)", "{x < -5, x > 1}"),
+        ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>0;x)", "{x < -3, x > 1}"),
+        ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>=0;x)", "{x < -3, x > 1}"),
+        ("Løs(Utvid(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>0;x)", "{x < -3, x > 1}"),
+        ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))<0;x)", "{-3 < x and x < 1}"),
+        ("Løs(Forenkle(5/(x^2*ln(3)+3*x*ln(3)-4*ln(3)))>0;x)", "{x < -4, x > 1}"),
+        ("Løs(Forenkle(6/(x^2*ln(7)+4*x*ln(7)-5*ln(7)))>0;x)", "{x < -5, x > 1}"),
     ]);
 }
 
@@ -46,5 +49,19 @@ fn a_derivative_inside_solve_keeps_its_domain() {
         ("Løs(Deriver(x^2*ln(x))=0;x)", "{x = 1/sqrt(e)}"),
         ("Løs(Deriver(x*ln(x)^2;x)=0;x)", "{x = 1/e^2, x = 1}"),
         ("Løs(3*x^2*ln(x)+x^2=0;x)", "{x = 1/cbrt(e)}"),
+    ]);
+}
+
+/// G3: betingelsene leses også fra funksjonen før derivasjonen. `1/x` er definert i `x = -1`, men
+/// `ln x` er ikke, og `lg` av en brøk er bare definert der brøken er positiv.
+#[test]
+fn a_derivative_inside_solve_keeps_the_domain_of_its_function() {
+    table(&[
+        ("Løs(Deriver(ln(x);x)=-1;x)", "{}"),
+        ("Løs(Deriver(ln(t);t)=-1;t)", "{}"),
+        ("Løs(Deriver(ln(x);x,2)=-1;x)", "{x = 1}"),
+        ("Løs(Deriver(lg((1-x)/(x+3)))>0;x)", "{}"),
+        ("Løs(Deriver(lg((1-x)/(x+3)))<0;x)", "{-3 < x and x < 1}"),
+        ("Løs(Deriver(x^3-3x;x)=0;x)", "{x = -1, x = 1}"),
     ]);
 }

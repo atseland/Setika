@@ -620,7 +620,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
     });
     let counted = counted.filter(|c| !c.is_empty());
     let inputs: Vec<&Expr> = args.iter().collect();
-    crate::constraint::computed_scope_as(command(op) != Command::Derivative, || {
+    let run = || {
         crate::budget::run(&inputs, || {
             if command(op) == Command::Derivative
                 && let Some(result) = run::fundamental_theorem(args)
@@ -711,7 +711,11 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
                 Mode::Numeric { digits } => decimal::approximate(&result, digits),
             }
         })
-    })
+    };
+    match (command(op), args.first()) {
+        (Command::Derivative, Some(function)) => crate::constraint::derivative_scope(function, run),
+        _ => crate::constraint::computed_scope(run),
+    }
 }
 
 /// Hvor `eval_graph` leter: hele tallinja, et valgt intervall, eller et utsnitt (der funksjonen

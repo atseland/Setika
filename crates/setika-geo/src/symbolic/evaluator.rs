@@ -435,10 +435,13 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<Expr, Message> {
         // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
-        let derivative = cas::command_op(name) == Some(CasOp::Derivative);
-        cas::computed_scope_as(!derivative, || {
-            self.run_command(kind, name, args, bound, keep, depth)
-        })
+        let run = || self.run_command(kind, name, args, bound, keep, depth);
+        match args.first() {
+            Some(function) if cas::command_op(name) == Some(CasOp::Derivative) => {
+                cas::derivative_scope(function, run)
+            }
+            _ => cas::computed_scope(run),
+        }
     }
 
     /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir

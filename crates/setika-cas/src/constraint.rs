@@ -133,6 +133,9 @@ pub(crate) fn broken_between(conditions: &[Constraint], var: &str, low: f64, hig
 thread_local! {
     /// Svarene fra kommandoer inni det som løses (`Integral(…)` i `Løs(Integral(…) = 12; m)`).
     static COMPUTED: std::cell::RefCell<Vec<Expr>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Deriverte inni det som løses, med funksjonen de er derivert av (`(1/x, ln(x))`).
+    static DERIVED: std::cell::RefCell<Vec<(Expr, Expr)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
     /// Hvor mange kommandoer som er i gang, ytterste først.
     static RUNNING: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
@@ -142,30 +145,42 @@ thread_local! {
 pub fn computed_scope<E>(
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    computed_scope_as(true, run)
+    scope(None, run)
 }
 
-/// Som [`computed_scope`]; med `remember` usann leses betingelsene i svaret som skrevet. Det gjelder
-/// den deriverte: den er bare definert der funksjonen er, så `Løs(Deriver(x² ln x) = 0)` skal ikke
-/// gi `x = 0` (KR12, G3).
-pub fn computed_scope_as<E>(
-    remember: bool,
+/// Kjør en derivasjon av `function`. Den deriverte er bare definert der funksjonen er, så
+/// [`as_written`] leser betingelsene både i svaret og i `function`: `Løs(Deriver(x² ln x) = 0)`
+/// skal ikke gi `x = 0`, og `Løs(Deriver(ln x) = -1)` ikke `x = -1` selv om `1/x` er definert der
+/// (KR12, G3).
+pub fn derivative_scope<E>(
+    function: &Expr,
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
-    let mark = COMPUTED.with(|c| c.borrow().len());
+    scope(Some(function), run)
+}
+
+fn scope<E>(
+    derived_from: Option<&Expr>,
+    run: impl FnOnce() -> std::result::Result<Expr, E>,
+) -> std::result::Result<Expr, E> {
+    let marks = (COMPUTED.with(|c| c.borrow().len()), DERIVED.with(|c| c.borrow().len()));
     let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
     let result = run();
     RUNNING.with(|r| r.set(r.get() - 1));
-    COMPUTED.with(|c| {
-        let mut c = c.borrow_mut();
-        c.truncate(mark);
-        if remember
-            && nested
-            && let Ok(answer) = &result
-        {
-            c.push(answer.clone());
+    COMPUTED.with(|c| c.borrow_mut().truncate(marks.0));
+    // Den samme deriverte regnet ut inni (geo sender `f(x)` videre til motoren som `ln(x)`) beholder
+    // funksjonen sin, så betingelsene i den utfoldede funksjonen også følger med.
+    let inner = DERIVED.with(|c| c.borrow_mut().split_off(marks.1));
+    if nested && let Ok(answer) = &result {
+        match derived_from {
+            None => COMPUTED.with(|c| c.borrow_mut().push(answer.clone())),
+            Some(f) => DERIVED.with(|c| {
+                let mut c = c.borrow_mut();
+                c.extend(inner.into_iter().filter(|(d, _)| d == answer));
+                c.push((answer.clone(), f.clone()));
+            }),
         }
-    });
+    }
     result
 }
 
@@ -175,6 +190,11 @@ pub fn computed_scope_as<E>(
 pub(crate) fn as_written(expr: &Expr, var: &str, out: &mut Vec<Constraint>) {
     if COMPUTED.with(|c| c.borrow().contains(expr)) {
         return;
+    }
+    let functions: Vec<Expr> = DERIVED
+        .with(|c| c.borrow().iter().filter(|(d, _)| d == expr).map(|(_, f)| f.clone()).collect());
+    for function in &functions {
+        as_written(function, var, out);
     }
     let add = |out: &mut Vec<Constraint>, e: &Expr, make: fn(Node) -> Constraint| {
         if e.free_symbols().contains(var)
