@@ -19,18 +19,20 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | # | Kriterium | Sted | Brudd | Status |
 |---|---|---|---|---|
 | B1 | 4.1.2 Navn, rolle, verdi | `CasRow.tsx`, rader som vises som tekst | Fokuserbart element med `aria-label`, men uten rolle (axe: «incomplete») | Rettet: `role="textbox"`. Test: `a11y` «gir hvert element med aria-label en rolle» |
-| B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: `textToSpeechMarkup = "ssml_step"` fjerner merkene. Test: samme som B1 |
+| B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: `textToSpeechMarkup = "ssml_step"` fjerner merkene. Test: samme som B1. Den engelske opplesningen står fortsatt, se B13 |
 | B3 | 2.4.3 Fokusrekkefølge | `ExamBanner.tsx`, «Lukk» på eksamensvarselet | Fokus falt til starten av siden | Rettet: fokus til inntastingen, ellers til banneret. Test: `a11y` «flytter fokus fra «Lukk» (ikke til body) …». I testen tar inntastingen ikke fokus etter et syntetisk fokustap (MathLive tror feltet har det), så banneret får det; om det samme skjer etter et ekte vindusbytte, er ikke prøvd |
-| B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: fokus til det nye valget, og til «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og fokus blir i dialogen …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
-| B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, og ingen vannrett rulling ved 320 px (`a11y-web`) |
-| B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen er der (4.1.3 er formelt oppfylt), men noen skjermlesere kunngjør ikke en region som settes inn med teksten | Åpen: må måles med VoiceOver og NVDA før mønsteret endres (T5) |
+| B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: etter «Forkast …» får «Behold» fokus, ikke bekreftelsen, så et gjentatt Enter ikke forkaster (review F1); etter «Behold» får «Forkast …» fokus igjen, og «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og gjentatt Enter forkaster ikke …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
+| B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, også i gjenopprettingen og bekreftelsen av forkasting, og ingen vannrett rulling ved 320 px (`a11y-web`). Andre tilstander i dialogene er ikke dekket |
+| B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen var der, men regionen ble satt inn med teksten, og da kunngjør ikke alle skjermlesere den | Rettet (review): regionen står fast og bare teksten kommer og går; `[role="status"]:empty` er visuelt skjult (`styles.css`). Gjelder alle unntatt `AnswerSheet` (lastemelding ved åpning) og CAS-raden (kunngjøres fra før). Test: `a11y-web` (statusområdet står før teksten). Ikke prøvd med skjermleser |
 | B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Åpen: tastaturet virker (2.1.1); ett stopp med piltaster er vanlig for faner |
 | B8 | 1.4.10 Reflow | Regnearkets rutenett, grafikk og 3D | Todimensjonalt innhold, unntatt i kriteriet | Siden ruller ikke sidelengs ved 320 px i 2D, Sannsynlighet, Kalkulator, 3D, Regneark og Python, og i Innstillinger og eksamensprofilen (`a11y`, `a11y-web`). Besvarelsen er ikke målt |
 | B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Kontrolleres ikke | Åpen (fra før, se «Kjente mangler») |
-| B10 | 1.4.12 Tekstavstand | Hele appen | Ikke prøvd | Åpen |
+| B10 | 1.4.12 Tekstavstand | Hele appen | Prøvd med verdiene i kriteriet i alle seks visninger | Ingen brudd (`a11y`, «kutter ikke tekst med økt tekstavstand»). Dialogene er ikke prøvd |
 | B11 | 2.5.3 Etikett i navn | Formknappene i CAS (`=`, `≈`), aksenavnene i 2D | axe: «incomplete» | Ikke brudd: knappene viser symboler, og aksenavnets navn inneholder den synlige teksten |
 
-| B12 | 3.3.1 / 3.3.2 | Kandidatnummer (`ExamProfile.tsx`, `ExamDialogs.tsx`) | Enter i et tomt felt gjør ingenting og sier ingenting (knappen er av); feilmeldingen fra motoren er ikke knyttet til feltet med `aria-describedby` (den har `role="alert"`) | Åpen, kanttilfelle: feltet er merket «påkrevd» og leses slik (NVDA) |
+| B12 | 3.3.1 / 3.3.2 | Kandidatnummer (`ExamProfile.tsx`, `ExamDialogs.tsx`) | Enter i et tomt felt gjør ingenting og sier ingenting (knappen er av); feilmeldingen fra motoren er ikke knyttet til feltet med `aria-describedby` (den har `role="alert"`) | Rettet: feilen er knyttet til feltet med `aria-describedby` og `aria-invalid` (`ExamProfile.tsx`). Tomt felt: knappen er av og feltet er merket «påkrevd» og leses slik (NVDA). Test: `a11y-web` |
+| B13 | 3.1.2 Språk på deler | `math-field` (MathLive 0.111) | MathLive legger formelen på engelsk i feltnavnet («x squared») og i sin egen `aria-live`-tekst når markøren flyttes, uten `lang`. MathLive har bare engelske taleregler; norsk krever Speech Rule Engine (`textToSpeechRules = "sre"`), en ny og stor avhengighet som ikke er prøvd | Ikke oppfylt. Funnet av Astra (review F2) |
+| B14 | 1.4.13 Innhold ved pekerfokus | Verktøytipsene (`ui/src/shared/tips.ts`) | Tipset forsvant når pekeren ble flyttet ned på det (`pointer-events: none`), og Escape lukket det bare når fokus var i samme flate | Rettet: `.tips::before` dekker mellomrommet, tipset blir stående når pekeren går over på det, og Escape lyttes på `document`. Test: `cas-tools` |
 
 ### Status per WCAG 2.1-kriterium (A og AA)
 
@@ -53,8 +55,8 @@ koden; «–» betyr ikke relevant for Setika. Agentens vurdering 2026-12-19.
 | 1.4.5 Bilder av tekst | Oppfylt (kode) |
 | 1.4.10 Dynamisk tilpasning | Oppfylt med unntak for todimensjonalt innhold (B8) |
 | 1.4.11 Kontrast for ikke-tekstlig innhold | Oppfylt for fokusring og objektfarger (test); egne farger: B9 |
-| 1.4.12 Tekstavstand | Ikke prøvd (B10) |
-| 1.4.13 Innhold ved pekerfokus | Ikke prøvd: hintene (`data-tips`) er ikke sjekket for å kunne lukkes med Escape og holdes |
+| 1.4.12 Tekstavstand | Oppfylt i visningene (B10); dialogene ikke prøvd |
+| 1.4.13 Innhold ved pekerfokus | Oppfylt etter B14 (test: `cas-tools`) |
 | 2.1.1 Tastatur | Oppfylt (tastaturtestene, objektlisten, Ctrl+D/R i regnearket) |
 | 2.1.2 Ingen tastaturfelle | Oppfylt (test i fire visninger og dialogene) |
 | 2.1.4 Hurtigtaster med tegn | Oppfylt (kode: N, +, − virker bare når grafikkfeltet har fokus) |
@@ -70,12 +72,12 @@ koden; «–» betyr ikke relevant for Setika. Agentens vurdering 2026-12-19.
 | 2.4.7 Synlig fokus | Oppfylt (test) |
 | 2.5.1–2.5.4 Pekerbevegelser, avbryt, etikett i navn, bevegelse | Oppfylt (kode: dra har knapper og tastatur som alternativ; B11) |
 | 3.1.1 Språk på siden | Oppfylt (kode: `lang` følger språkvalget, `App.tsx`) |
-| 3.1.2 Språk på deler | Oppfylt (kode: MathLives engelske opplesning står ikke lenger i feltnavnet etter B2) |
+| 3.1.2 Språk på deler | Ikke oppfylt (B13) |
 | 3.2.1–3.2.4 Forutsigbarhet | Oppfylt (kode) |
-| 3.3.1–3.3.4 Inndatahjelp | Oppfylt med B12 åpen |
+| 3.3.1–3.3.4 Inndatahjelp | Oppfylt (B12 rettet) |
 | 4.1.1 Parsing | Oppfylt (axe: like id-er) |
 | 4.1.2 Navn, rolle, verdi | Oppfylt etter B1 og B2 (axe, test) |
-| 4.1.3 Statusmeldinger | Oppfylt formelt; B6 åpen |
+| 4.1.3 Statusmeldinger | Oppfylt etter B6 (test); ikke prøvd med skjermleser |
 
 axe sitt «incomplete» for `color-contrast` gjelder elementer over lerret og overlappende flater; testen
 måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
@@ -240,7 +242,7 @@ omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullførin
 - [ ] Regneark: celleadresse og innhold leses når du går i rutenettet.
 - [ ] Sannsynlighet: endre grensen: sannsynligheten leses.
 - [ ] Åpne Innstillinger og Egenskaper: tittelen leses, VoiceOver holder seg i dialogen, Escape gir
-      fokus tilbake. (Delvis: Innstillinger med `a11y:voiceover` 2026-12-19, tittel og fokus tilbake;
+      fokus tilbake. (Delvis: Innstillinger med `a11y:voiceover` 2026-12-19: dialogen åpnes med fokus i seg, tittelen leses, og Escape gir fokus til menyknappen eller inntastingen;
       Egenskaper og at VoiceOver holder seg i dialogen er ikke kjørt.)
 - [ ] Bytt til nynorsk og engelsk og gjenta noen av punktene med passende VoiceOver-stemme.
 - [ ] Slå på «Mer kontrast» og «Reduser bevegelse» i Systeminnstillinger → Tilgjengelighet og se at
