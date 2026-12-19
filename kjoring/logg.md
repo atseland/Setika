@@ -150,3 +150,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   Kontroll fra Astra: blokker, regresjon fra grenen: `sin(90-acos(1.2))` gir `1.2` (arcus utenfor
   definisjonsmengden forenkles). Sendt tilbake for bare den, i alle omskrivingene fra R2.1; fletting uten ny
   kontroll etterpå.
+- **PL, riktighet 2b flettet:** blokkeren rettet i `116f77dc` (`arcus_defined` før kvartomdreining og samme
+  invers; tester i grad og radian; 524 trigonometrisaker uten endret klasse). Flettet uten ny kontroll.
+  `sin(asin(x))` → `x` for symbolsk `x` som på main, ikke endret. KR12: oppfylt; benkene kjøres igjen i sluttserien.
