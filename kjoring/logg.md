@@ -119,3 +119,16 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, uu (KR7) mottatt:** B1–B5 rettet, VoiceOver 13/13, NVDA mot webappen, utkast til erklæring; forslag
   «tilrettelagt». Utelatt: B6 (4.1.3), B10 (1.4.12), 1.4.13 ikke prøvd, B7, B9, B12, About-lenken. Astra-review
   startet. PL gir uu `AboutDialog.tsx` (bygg er flettet), `ui/src/cas/mathlive.ts` og `ui/scripts/affected.mjs`.
+- **PL, Astra på uu:** F1 blokker (fokus på forkast-bekreftelsen, tastaturrepetisjon kan forkaste), F2 MathLive
+  legger fortsatt engelsk talt tekst i feltnavnet (3.1.2 ikke oppfylt slik docs sier), F3 VoiceOver-testen godtar
+  ethvert fokus etter Escape, F4 erklæringen overdriver axe-dekningen. Rettingsrunden sendt med F1–F4 og fra
+  utelatt-lista B6, B10, 1.4.13, B12, About-lenken og `affected.mjs`. B7 og B9 ført som E133 og E134.
+- **PL, T7 besvart (tao, `14093bc4`, `docs/tao.md`):** isolering i TAOs iframe virker når TAO sender COOP
+  same-origin og COEP require-corp (ikke standard i TAO CE; `credentialless` virker ikke i WebKit), Setika sender
+  `Cross-Origin-Resource-Policy: cross-origin` (cas.lektorseland.no gjør det ikke; krever ja), og rammen har
+  `allow="cross-origin-isolated"` (PCI-en setter det). Uten headerne virker CAS, `print` og Stopp, ikke avbryt og
+  `input()` [kjørt, Chromium; WebKit bare uten TAO]. TAO kjørte i OrbStack på macen (hermes har for lite minne);
+  godtatt. Fase 2 (KR15) sendt. PLs valg: grunnlinje uten isolering; `/app/?tao=1`, webappen uendret uten den
+  (e2e:web); ingen GPL-kode fra TAO i repoet, så forfatterdelen fjernes og oppgaven importeres som QTI-pakke;
+  QTI 3.0 hvis TAO CE tar den, ellers det TAO tar og en notis; CORP i `deploy/Caddyfile` i repoet, ikke på
+  serveren. Eskalert til stedfortrederen: CORP-headeren på cas.lektorseland.no (krever ja).
