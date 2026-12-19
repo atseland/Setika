@@ -144,7 +144,7 @@
 /* Hold midten fri. Smale paneler får kontrollene i en kolonne. Raden er ca. 340 px bred (sju knapper
    på 44 px, med marg 10 px på hver side), så den trenger 360 px; smalere, og den ble klippet av
    panelet ved siden av (E68). */
-.panel-graphics, .panel-graphics2, .panel-graphics3d { container-type: inline-size; }
+.panel-graphics, .panel-graphics3d { container-type: inline-size; }
 @container (min-width: 360px) {
   .corner.bottom-right {
     flex-direction: row;

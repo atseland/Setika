@@ -90,9 +90,6 @@ export type Command =
   | "number_fields"
   | "object_props"
   | "open"
-  | "perspective_delete"
-  | "perspective_save"
-  | "perspectives"
   | "pick"
   | "probability_compute"
   | "probability_nudge"
@@ -262,7 +259,6 @@ export const APPS = [
 export type AppId = (typeof APPS)[number];
 export const VIEWS = [
   "graphics",
-  "graphics2",
 ] as const;
 export type ViewId = (typeof VIEWS)[number];
 export const MENU_ACTIONS = [

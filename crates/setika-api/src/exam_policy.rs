@@ -25,7 +25,6 @@ use crate::{AppSettings, DocSettings, Host};
 pub(crate) const NO_OPENING: Message = msg!("exam.noOpening");
 pub(crate) const NO_CLOSING: Message = msg!("exam.noClosing");
 pub(crate) const FILES_BUSY: Message = msg!("exam.filesBusy");
-pub(crate) const PERSPECTIVES_HIDDEN: Message = msg!("exam.perspectivesHidden");
 
 pub mod window;
 
@@ -35,8 +34,8 @@ pub mod window;
 pub struct ExamRules {
     /// Filer kan åpnes og leses inn, og listen over nylig brukte vises.
     pub read_files: bool,
-    /// Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
-    /// standardvalgene og verktøybiblioteket.
+    /// Tekst lagret utenfor dokumentet er framme: aksetitlene i standardvalgene og
+    /// verktøybiblioteket.
     pub stored_text: bool,
     /// Dokumentet og vinduet kan lukkes.
     pub close: bool,
@@ -160,10 +159,8 @@ impl FileChooser for Watched<'_> {
 pub(crate) fn without_free_text(defaults: &DocSettings) -> DocSettings {
     let mut out = defaults.clone();
     out.space_axes = Default::default();
-    for view in [&mut out.graphics, &mut out.graphics2] {
-        view.x_label.clear();
-        view.y_label.clear();
-    }
+    out.graphics.x_label.clear();
+    out.graphics.y_label.clear();
     out
 }
 
@@ -173,7 +170,7 @@ impl Host {
         if self.exam_rules().read_files { Ok(()) } else { Err(NO_OPENING) }
     }
 
-    /// Skjules tekst lagret utenfor dokumentet (perspektiver, aksetitler, verktøy)?
+    /// Skjules tekst lagret utenfor dokumentet (aksetitler, verktøy)?
     pub(crate) fn exam_hides_stored_text(&self) -> bool {
         !self.exam_rules().stored_text
     }
@@ -192,13 +189,8 @@ impl Host {
         if self.exam_hides_stored_text() {
             let old = &self.app.defaults;
             new.defaults.space_axes.clone_from(&old.space_axes);
-            for (new, old) in [
-                (&mut new.defaults.graphics, &old.graphics),
-                (&mut new.defaults.graphics2, &old.graphics2),
-            ] {
-                new.x_label.clone_from(&old.x_label);
-                new.y_label.clone_from(&old.y_label);
-            }
+            new.defaults.graphics.x_label.clone_from(&old.graphics.x_label);
+            new.defaults.graphics.y_label.clone_from(&old.graphics.y_label);
         }
         new
     }

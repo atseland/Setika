@@ -148,7 +148,7 @@ pub struct Task {
     /// Sannsynlighetspanelets tilstand, med én fane per deloppgave (D346). Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub probability: Option<Value>,
-    /// Navngitte perspektiver og spor brukeren vil beholde. Tolkes ikke her.
+    /// Spor brukeren vil beholde. Tolkes ikke her.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dynamics: Option<Value>,
     /// Egendefinerte verktøy som hører til oppgaven. Tolkes ikke her.
@@ -485,7 +485,6 @@ pub struct CasOutput {
 #[serde(default, rename_all = "camelCase")]
 pub struct Views {
     pub graphics: GraphicsView,
-    pub graphics2: GraphicsView,
     pub view3d: View3d,
     #[serde(flatten)]
     pub unknown: UnknownFields,
@@ -611,8 +610,6 @@ pub struct Layout {
     pub sub_app: SubApp,
     /// Panelene i rekkefølge. En tom liste betyr delappens standardoppsett.
     pub panels: Vec<Panel>,
-    /// Flere paneler side om side kan velges fritt.
-    pub perspective: bool,
     #[serde(flatten)]
     pub unknown: UnknownFields,
 }

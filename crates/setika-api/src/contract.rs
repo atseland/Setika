@@ -10,7 +10,7 @@ pub use crate::settings::{PYTHON_FONT_SIZES, PYTHON_SPLIT, THEMES, app_ids};
 pub const EXAM_MODE_ENABLED: bool = false;
 
 /// Visningene i planet.
-pub const VIEW_IDS: [&str; 2] = ["graphics", "graphics2"];
+pub const VIEW_IDS: [&str; 1] = ["graphics"];
 
 /// Foran navnet på et verktøy brukeren har laget, i klikk og verktøyvalg: `custom:Navn`.
 pub const CUSTOM_TOOL_PREFIX: &str = "custom:";

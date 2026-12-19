@@ -46,7 +46,7 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   `dimension()`). Angres ikke, lagres ikke i `State`.
 - **Per flate** i `Session`: `construction`, `row_memo`, `draw_cache`, `gesture`, `protocol_step`,
   `cas_tool`, `traces`, `active`. **Per dokument:** `file`, `frame`, `preserved`, `defaults`,
-  `perspectives`, `tools`, `clipboard`, `language`, `cas`.
+  `tools`, `clipboard`, `language`, `cas`.
 - Valgt flate settes med kommandoen `set_surface { surface: "plane" | "space" }` når fanen byttes.
   Andre kommandoer virker på valgt flate, med mindre argumentene har `surface` (`rpc::call`;
   grensesnittet sender det alltid, se `ui/src/backend/transport.ts`). `revision` og `generation` gjelder valgt flate.

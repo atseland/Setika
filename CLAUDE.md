@@ -2,16 +2,17 @@
 
 Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, står i `docs/beslutninger.md`.
 
-Setika er en norsk CAS- og matteapp for elever og lærere i videregående skole: desktop for Mac, Windows og Linux, og en webapp på https://cas.lektorseland.no/app/. Den skal gi riktige svar, aldri et galt svar som ser riktig ut, og være enkel å bruke i undervisning og på prøver. (Fra mandatet for langkjøringen 2026-12-18.)
+Setika er en norsk CAS- og matteapp for elever og lærere i videregående skole: desktop for Mac, Windows og Linux, og en webapp på https://cas.lektorseland.no/app/. Den skal gi riktige svar, aldri et galt svar som ser riktig ut, og være enkel å bruke i undervisning, på prøver og eksamen på både 10. trinn og norsk videregående skole. (Fra mandatet for langkjøringen 2026-12-18.)
 
-**Fasen nå (2026-12-19, brukerens valg):** appen er ferdig bygget, og ingen større funksjoner er planlagt herfra. Dette er siste innspurt, og arbeidet er tre ting:
+**Fasen nå (2026-12-19, brukerens valg):** appen er ferdig bygget, og ingen større funksjoner er planlagt herfra. Dette er siste innspurt, og arbeidet handler om følgende:
+- **Kjente feil:** Siste feilkoder og uferdige punkter fra `docs/gjenstar.md`
 - **Kodebasen:** rydde, forenkle og fjerne død kode og dobbel logikk, uten å endre det eleven ser.
 - **UI/UX:** rette det brukeren finner når appen testes og brukes. Se «Feil brukeren melder».
 - **Krav:** kravene for bruk hos Udir, fylker og kommuner i `docs/udir-krav.md`. Lista er agentens forslag; et krav som trenger et valg (for eksempel å slå på eksamensmodus, D329), avgjøres av brukeren.
 
 Foreslå ikke nye funksjoner. Trenger en retting eller et krav ny UX som ikke er liten, spør brukeren først.
 
-Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
+Les `docs/ARCHITECTURE.md` først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
 Desimaltegnet er alltid punktum i inndata og visning (brukerens valg, se `docs/ARCHITECTURE.md`). Ikke spør om det.
 Før du spør brukeren om et valg, søk i `docs/beslutninger.md` og kildene den peker til; et valg som står der, er tatt.

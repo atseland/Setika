@@ -165,7 +165,7 @@ fristen for krasjkopier (1 dag, Q41).
 før det, er den siste endringen borte. Etter Ny og Åpne tas kopien med en gang, og kopien av det
 forrige dokumentet slettes; lastes siden før den nye er skrevet, starter den tom i stedet for å hente
 fram dokumentet eleven la bort (`replacedCopy`, markøren `setika.stale.<id>` fra `pagehide`, E86 (2)).
-Redningskopien røres ikke): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens perspektiver og verktøybiblioteket
+Redningskopien røres ikke): dokumentet (også ulagrede endringer, utsnitt og paneler), appvalgene (`AppSettings`), appens verktøybibliotek
 (`extras`, `Host::app_data_copy`), valgt oppgave og tittelen. Etter omlasting står alt som før, men
 dokumentet regnes som ulagret (unntatt når det er tomt: én oppgave med nytt navn, tomt dokumenthode og
 ingen innhold, `Host::forget_changes_if_blank`) og filhåndtaket er glemt, så Lagre spør hvor filen skal ligge. Angrehistorikken
@@ -256,8 +256,8 @@ inn, får eleven `web.keep.writeFailed` én gang og arbeider videre i motoren (i
 Lot kopien som ikke kunne bygges opp, seg ikke flytte til redningskopien (fullt lager), står den under
 fanens nøkkel; eleven får `web.keep.writeFailed`, og flyttingen prøves igjen ved hver ny kopi (E89).
 
-**Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg,
-perspektiv og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake
+**Prøvd** (`e2e/web-lagring.test.mjs`, Chromium og WebKit): omlasting gir dokument, appvalg
+og verktøybibliotek; gjenoppretting henter appvalg og visning; en side som kommer tilbake
 uten omlasting, viser ingenting; to faner holder hvert sitt dokument gjennom omlasting, også med samme
 fil åpnet i begge; en duplisert fane starter tom; lukking med bekreftelse (nettleserens spørsmål, tilbudet,
 nedlasting, sletting); krasj (fanen lukkes uten at `pagehide` når appen, og i Chromium et ekte krasj av
@@ -421,14 +421,14 @@ WebKit-prosessen til siden krasjer.
 
 ## Virker ikke (fase 1)
 
-- **Ingen datamappe:** nylige filer og sikkerhetskopi på disk finnes ikke. Dokumentet, appvalg,
-  perspektiver og verktøybibliotek huskes bare per fane (se «Lagring per fane»), og slettes når fanen lukkes.
+- **Ingen datamappe:** nylige filer og sikkerhetskopi på disk finnes ikke. Dokumentet, appvalg
+  og verktøybibliotek huskes bare per fane (se «Lagring per fane»), og slettes når fanen lukkes.
 - **Uten File System Access (Firefox, Safari) gir Lagre alltid en ny nedlasting.** Navnet brukeren
   gir i nettleserens lagringsdialog, når ikke appen, så tittelen blir «Uten navn» etter første
   lagring. I Chromium lagres det til filen eleven velger (over).
 - **Nylige filer** vises ikke.
 - **Etter en panic** starter motoren på nytt fra en kopi tatt 300 ms etter siste endring av
-  innholdet, «ulagret», valgt oppgave, appvalgene, perspektivene, verktøybiblioteket eller visningen (utsnitt,
+  innholdet, «ulagret», valgt oppgave, appvalgene, verktøybiblioteket eller visningen (utsnitt,
   kamera, paneler). Angrehistorikken og endringer i de siste
   300 ms er borte. Oppgaven som var valgt, velges igjen. Den nye motoren gir oppgavene id-er videre
   fra der den forrige slapp (`continue_task_ids`, også når det ikke finnes noen kopi), så ingen

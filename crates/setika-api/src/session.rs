@@ -63,8 +63,6 @@ pub struct Session {
     /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
     pub(crate) document_generation: u64,
     pub(crate) defer: Option<DeferPolicy>,
-    /// Navngitte perspektiver som hører til dokumentet.
-    pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
     /// Utklippet i regnearket.
     pub(crate) clipboard: crate::panels::sheet::clipboard::Clipboard,
@@ -120,7 +118,6 @@ impl Session {
             views_id: 0,
             document_generation: settings::next_generation(),
             defer: None,
-            perspectives: Vec::new(),
             tools: Default::default(),
             clipboard: Default::default(),
             language: Default::default(),
@@ -505,7 +502,6 @@ impl Session {
     pub fn draw_list(&self, view: &str, vp: &Viewport) -> DrawList {
         let options = match view {
             "graphics" => &self.frame.views.graphics,
-            "graphics2" => &self.frame.views.graphics2,
             _ => return DrawList::default(),
         };
         if !grid::drawable(vp) {
@@ -514,14 +510,12 @@ impl Session {
         let _format = self.format_scope();
         let mut list = grid::grid_with(vp, options);
         // Sporene ligger under objektene.
-        if view == "graphics" {
-            self.surface.traces.note_viewport(vp);
-        }
+        self.surface.traces.note_viewport(vp);
         let hidden = self.step_hidden();
         let visible = |id| !hidden.contains(&id);
         list.items.extend(self.surface.traces.items(&self.surface.construction, vp, visible));
         let mut cache = self.surface.draw_cache.borrow_mut();
-        let mut cache = cache.view(&self.surface.construction, view);
+        let mut cache = cache.view(&self.surface.construction);
         list.items.extend(draw::objects(&self.surface.construction, vp, &mut cache, visible));
         draw::drop_captions_repeating_the_axis(&mut list);
         list

@@ -12,7 +12,7 @@ import { ariaBool } from "../../shared/aria";
 
 export default function ViewCorner(props: {
   /** Hvilken flat visning knappene styrer akser og rutenett for; 3D har ikke den knappen. */
-  view?: "graphics" | "graphics2";
+  view?: "graphics";
   onHome: () => void;
   /** «Vis alt»: legg utsnittet (i 3D kameraet) rundt alle objektene. */
   onFit?: () => void;
@@ -45,7 +45,7 @@ export default function ViewCorner(props: {
           aria-label={t("graphics.settings")}
           title={t("graphics.settings")}
           aria-haspopup="dialog"
-          onClick={() => openSettings("graphics", props.view)}
+          onClick={() => openSettings("graphics")}
         >
           <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 7h8M18 7h2M4 17h2M12 17h8" />

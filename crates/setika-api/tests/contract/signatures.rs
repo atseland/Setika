@@ -127,9 +127,6 @@ pub const SIGNATURES: &[Signature] = &[
     sig("number_fields", of(TABLE_RS, "Texts"), "Numbers"),
     sig("object_props", of(SETTINGS_RPC, "Ids"), "Vec<PropsDto>"),
     sig("open", of("setika-api/src/storage/files.rs", "Open"), "Done"),
-    sig("perspective_delete", of(PERSPECTIVES_RS, "Delete"), "Perspectives"),
-    sig("perspective_save", of(PERSPECTIVES_RS, "Save"), "Perspectives"),
-    sig("perspectives", Args::None, "Perspectives"),
     sig("pick", of(RPC, "At"), "Option<PickDto>"),
     sig("probability_compute", of(PROBABILITY_RS, "Compute"), "Computed"),
     sig("probability_nudge", of(PROBABILITY_RS, "Nudge"), "Option<Settings>"),
@@ -231,7 +228,6 @@ pub const SIGNATURES: &[Signature] = &[
 const TOOLS_RS: &str = "setika-api/src/custom_tools.rs";
 const HELP_RS: &str = "setika-api/src/commands_help.rs";
 const TABLE_RS: &str = "setika-api/src/panels/table.rs";
-const PERSPECTIVES_RS: &str = "setika-api/src/perspectives.rs";
 const PROBABILITY_RS: &str = "setika-api/src/probability.rs";
 const PYTHON_RS: &str = "setika-api/src/panels/python.rs";
 const REGRESSION_RS: &str = "setika-api/src/panels/regression.rs";

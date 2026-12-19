@@ -7,7 +7,7 @@ grafikk» gjennom motoren.
 ## Hvordan den virker
 
 - `SETIKA_SELFTEST=1` slår den på. Appen starter som vanlig med synlig vindu, men
-  datamappa (innstillinger, nylige filer, sikkerhetskopi, perspektiver, verktøybibliotek) er
+  datamappa (innstillinger, nylige filer, sikkerhetskopi, verktøybibliotek) er
   en ny mappe `setika-selftest-<pid>-…` i den midlertidige mappa, som slettes ved avslutning. Brukerens egen datamappe røres ikke.
   Selvtesten gjør dessuten `localStorage.setItem/removeItem/clear` om til ingenting.
 - Rust (`src-tauri/src/selftest.rs`) registrerer kommandoene `selftest_config`, `selftest_log` og

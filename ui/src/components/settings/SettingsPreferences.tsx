@@ -5,7 +5,6 @@ import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { createStore, snapshot } from "solid-js";
 import { patterns, setPatterns } from "../../shared/a11y";
-import type { ViewId } from "../../backend/api";
 import { APPS, type AppId } from "../../state/layout";
 import Formula from "../common/Formula";
 import type { MathFont, PythonFigures, PythonSettings } from "../../generated/dto";
@@ -111,7 +110,6 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
   const [tab, setTab] = createSignal<TabId>(asked?.tab ?? "general");
   const [chosenPatterns, setChosenPatterns] = createSignal(untrack(patterns));
   const [chosenFont, setChosenFont] = createSignal(untrack(fontSize));
-  const [view, setView] = createSignal<ViewId>(asked?.view ?? "graphics");
   const [asDefault, setAsDefault] = createSignal(false);
 
   // Valgene som hører til appen og ikke dokumentet.
@@ -137,10 +135,10 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     untrack(() => (standard() ? "standard" : draft.rounding.mode)),
   );
 
-  const graphics = () => draft[view()];
+  const graphics = () => draft.graphics;
   const set = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) =>
     setDraft((d) => {
-      d[view()][key] = value;
+      d.graphics[key] = value;
     });
 
   const result = (): DocSettings => {
@@ -273,15 +271,6 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
 
   const drawing = () => (
     <>
-      <Choice<ViewId>
-        label={t("prefs.view")}
-        value={view()}
-        options={[
-          ["graphics", t("panel.graphics")],
-          ["graphics2", t("panel.graphics2")],
-        ]}
-        onChange={setView}
-      />
       <p class="hjelp">{t("prefs.drawing.note")}</p>
       <div class="inn-gruppe">
         <Check

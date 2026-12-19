@@ -15,7 +15,7 @@ export type WebFile = { name: string; bytes: Uint8Array };
 export type Snapshot = {
   document: Uint8Array;
   settings: string;
-  /** Appens perspektiver og verktøybibliotek (`Host::app_data_copy`) som JSON. */
+  /** Appens verktøybibliotek (`Host::app_data_copy`) som JSON. */
   extras: string;
   /** Dokumentets tittel, til listen over kopier. Tom når det ikke har noen. */
   title: string;

@@ -12,13 +12,11 @@ export const HOME: Camera = { cx: 0, cy: 0, scale: 60 };
 // oxlint-disable solid/reactivity
 export const cameras: Record<ViewId, Signal<Camera>> = {
   graphics: createSignal<Camera>(HOME),
-  graphics2: createSignal<Camera>(HOME),
 };
 
 /** Størrelsen visningen sist ble tegnet i. */
 export const sizes: Record<ViewId, Signal<Size | undefined>> = {
   graphics: createSignal<Size>(),
-  graphics2: createSignal<Size>(),
 };
 // oxlint-enable solid/reactivity
 
