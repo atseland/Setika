@@ -4,7 +4,7 @@ Gren `t3/math-bench-correctness`, fra `main` 45607101. Bare antall, fag, årgang
 
 ## Status
 
-Fase 1 (telling) er ferdig 2026-12-19. Fase 2 (retting) venter på PL. Ingen kode i repoet er endret.
+Fase 1 (telling) er ferdig 2026-12-19. Fase 2a (G1–G4) er ferdig og committet, og main er flettet inn. Den venter på PLs fletting. Fase 2b (hull og feilkoder) er ikke startet.
 
 ## Ferdig
 
@@ -54,6 +54,35 @@ Eksamen per fag:
 | S2 | 255 | 0 | 3 | 6 |
 
 Tallene per årgang står i `skolecas-eksamen/oppsummer.py`.
+
+### Fase 2a: rettinger (committet)
+
+| G | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| G2 | 6c97271f | Fortegnsskjemaet regnet ut polen i flyttall, og en sum med `ln`-koeffisienter ble et stort tall i stedet for en pol, så polen ble et lukket endepunkt. Nå er et eksakt nullpunkt i nevneren alltid en pol (`setika-cas/src/inequality/sign_chart.rs`). | `setika-cas/tests/riktighet.rs` |
+| G4 | 9a4cd125 | `Kommando(...)(a)` gir `parse.callOnResult` i stedet for stille ganging (`setika-expr` parser). `x/y/z([...])` med en skrevet vektor gir koordinaten (lexer og `setika-api` measure). Regelen står i `docs/inntasting.md`. | `setika-expr/tests/call_on_result.rs`, `setika-api` session-test |
+| G3 | fe0061c8 | Svaret fra `Deriver` inne i `Løs` ble merket som regnet ut, så betingelsene fra `ln` falt bort. Geo-evaluatoren mistet også definisjonsmengden til en definert funksjon inne i `Deriver`. Begge er rettet (`setika-cas/src/constraint.rs`, `command/mod.rs`, `setika-geo` evaluator). | `setika-cas/tests/riktighet.rs`, `setika-api` session-test |
+| G1 | fdbe2346 | En grense på én side søkes i `[a, 10⁶]` med jevne steg på flere enheter, så røtter som ligger tett forsvant. Et intervall bredere enn 10⁴ får nå tette prøver nær origo og endepunktene (`setika-num/src/search/roots.rs`). | `setika-num/tests/search_roots.rs` |
+
+Hver test er sjekket: den feiler uten rettingen.
+
+Benkene er kjørt på nytt med runneren fra fdbe2346 med `main` flettet inn. Resultatene ligger i `resultat/2a/` og `resultat-2a/`. Sammenligningen før og etter er per sak:
+
+| Benk | lik før → etter | galt før → etter | lik → noe annet |
+|---|---|---|---|
+| NDLA | 5388 → 5398 | 25 → 24 | 2 lik → galt. Det er én oppgave i to fag: den deriverte på en funksjon med definisjonsmengde gir nå svaret avgrenset til mengden. Fasiten ser bort fra mengden, så dette er en fasitfeil og ikke en regresjon. |
+| Gap | 687 → 693 | 2 → 2 | ingen |
+| Eksamen | 1994 → 1995 | 3 → 2 | 1 lik → syntaks. Det er G4 som virker: før traff stille ganging med 0 fasit ved et tilfelle, og nå gir `Lengde(...)(0)` en feilkode. |
+
+Gjenstår av eksamens-galt:
+- `z(r(4))` på en vektorfunksjon. Dette er et valg om inntasting som PL må ta.
+- Én sak der et ekte nullpunkt i endepunktet x = 0 kommer i tillegg til toppunktet. Fasiten er for snever.
+
+Gap-benken sender nå `space` (riggen er rettet). Den bruker Python-miljøet til NDLA-benken, fordi gap ikke har et eget miljø.
+
+Åpent fra 2a:
+- `x|y|z(f(...))` der `f` gir en vektor, og `x(Vektor(...))`, blir fortsatt ganging. Lexeren kjenner ikke resultattypen. Å gjøre dem til uthenting ville endre `x(f(x))`, som i dag er et produkt. Valget er PLs.
+- `Deriver(U)` vist alene viser ikke definisjonsmengden. Dette gjelder bare visningen; `Løs` bruker mengden.
 
 ### Feilklasser til fase 2 (lag)
 
