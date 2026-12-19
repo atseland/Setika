@@ -72,7 +72,8 @@ async function audit() {
   );
 }
 
-async function check(name) {
+/** axe og strukturreglene på siden slik den står; feiler ved brudd (eller skriver ned med `A11Y_RECORD`). */
+export async function check(name) {
   const result = await audit();
   const count = (list) => list.reduce((sum, v) => sum + v.nodes.length, 0);
   const nodes = count(result.violations);

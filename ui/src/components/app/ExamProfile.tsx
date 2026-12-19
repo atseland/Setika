@@ -105,6 +105,7 @@ function CandidateDialog() {
             autocomplete="off"
             spellcheck="false"
             aria-invalid={ariaBool(problem() !== undefined)}
+            aria-describedby={problem() ? "candidate-error" : undefined}
             onInput={(e) => {
               setCandidate(e.currentTarget.value);
               setProblem(undefined);
@@ -112,7 +113,7 @@ function CandidateDialog() {
           />
         </label>
         <Show when={problem()}>
-          <p class="error" role="alert">
+          <p id="candidate-error" class="error" role="alert">
             {problem()}
           </p>
         </Show>

@@ -503,11 +503,9 @@ function ManageDialog(props: { onClose: () => void }) {
         >
           <Section scope="library" />
         </Show>
-        <Show when={status()}>
-          <p class="hint" role="status">
-            {status()}
-          </p>
-        </Show>
+        <p class="hint" role="status">
+          {status()}
+        </p>
         <Show when={problem()}>
           <p class="error" role="alert">
             {problem()}

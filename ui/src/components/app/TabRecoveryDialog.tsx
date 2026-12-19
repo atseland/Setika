@@ -26,6 +26,11 @@ export default function TabRecoveryDialog() {
   /** Kopien eleven er i ferd med å forkaste: forkastingen kan ikke angres, så den må bekreftes. */
   const [discarding, setDiscarding] = createSignal<string>();
   const [downloaded, setDownloaded] = createSignal<string>();
+  /** Knappen som byttes ut, forsvinner med fokus; det nye valget får fokus (WCAG 2.4.3). `autofocus`
+   * virker bare når dialogen åpnes. */
+  let kept: string | undefined;
+  let later: HTMLButtonElement | undefined;
+  const focusNow = (el: HTMLElement) => queueMicrotask(() => el.focus());
   const when = (time: number) => new Date(time).toLocaleString(language());
   return (
     <Show when={orphans().copies.length > 0}>
@@ -37,9 +42,9 @@ export default function TabRecoveryDialog() {
         <Show when={orphans().removed > 0}>
           <p>{t("web.keep.removed", { n: orphans().removed })}</p>
         </Show>
-        <Show when={downloaded()}>
-          {(name) => <p role="status">{t("web.recover.downloaded", { name: name() })}</p>}
-        </Show>
+        <p role="status">
+          <Show when={downloaded()}>{(name) => t("web.recover.downloaded", { name: name() })}</Show>
+        </p>
         <ul class="kopier">
           <For each={orphans().copies}>
             {(copy) => (
@@ -59,6 +64,11 @@ export default function TabRecoveryDialog() {
                         <button
                           type="button"
                           class="leading"
+                          ref={(el) => {
+                            if (kept !== copy.key) return;
+                            kept = undefined;
+                            focusNow(el);
+                          }}
                           onClick={() => setDiscarding(copy.key)}
                         >
                           {t("web.recover.discard")}
@@ -82,16 +92,28 @@ export default function TabRecoveryDialog() {
                       </>
                     }
                   >
-                    <button type="button" class="leading" onClick={() => setDiscarding(undefined)}>
+                    {/* «Behold» får fokus, ikke «Forkast»: et gjentatt Enter fra «Forkast …» skal ikke
+                        forkaste for godt (review F1). */}
+                    <button
+                      type="button"
+                      class="leading"
+                      ref={focusNow}
+                      onClick={() => {
+                        kept = copy.key;
+                        setDiscarding(undefined);
+                      }}
+                    >
                       {t("web.recover.keep")}
                     </button>
                     <button
                       type="button"
                       class="tekstknapp primar"
-                      autofocus
                       onClick={() => {
                         setDiscarding(undefined);
                         orphanDiscard(copy.key);
+                        // Står dialogen med andre kopier, flyttes fokus til «Ikke nå»; ellers gir
+                        // dialogen det tilbake selv.
+                        queueMicrotask(() => later?.isConnected && later.focus());
                       }}
                     >
                       {t("web.recover.discardForGood")}
@@ -103,7 +125,7 @@ export default function TabRecoveryDialog() {
           </For>
         </ul>
         <div class="actions">
-          <button type="button" class="leading" onClick={() => orphanDismiss()}>
+          <button ref={later} type="button" class="leading" onClick={() => orphanDismiss()}>
             {t("web.recover.later")}
           </button>
           {/* Eksamensprofilen stenger filer som leses (KR1). */}

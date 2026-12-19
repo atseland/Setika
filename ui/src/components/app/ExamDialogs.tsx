@@ -136,11 +136,9 @@ function Summary(props: { found: ExamSummary }) {
             )}
           </For>
         </dl>
-        <Show when={saved()}>
-          <p class="hint" role="status">
-            {t("export.saved")}
-          </p>
-        </Show>
+        <p class="hint" role="status">
+          <Show when={saved()}>{t("export.saved")}</Show>
+        </p>
         <div class="actions">
           <button type="button" onClick={() => void save()}>
             {t("exam.saveLog")}

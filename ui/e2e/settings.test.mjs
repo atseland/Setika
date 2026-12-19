@@ -677,7 +677,14 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
       assert.ok(text.includes(line.trim()), `mangler «${line}»`);
     }
     const repo = "https://github.com/atseland/Setika";
-    assert.equal(await box.getByRole("link", { name: repo }).getAttribute("href"), repo);
+    assert.equal(
+      await box.getByRole("link", { name: repo, exact: true }).getAttribute("href"),
+      repo,
+    );
+    // Lenken til tilgjengelighetserklæringen (KR7) står der også.
+    const statement =
+      "https://github.com/atseland/Setika/blob/main/docs/tilgjengelighetserklaering.md";
+    assert.equal(await box.getByRole("link", { name: statement }).getAttribute("href"), statement);
     // Fokus står på lukkeknappen, ikke på lenken: Enter rett etter åpning skal ikke åpne nettleseren (E129).
     assert.equal(
       await t.page.evaluate(() => document.activeElement?.getAttribute("aria-label")),
