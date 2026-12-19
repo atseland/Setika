@@ -23,7 +23,11 @@ let t;
 describe("Webappen i en ramme, med og uten ?tao=1", {
   skip: !WEB && "bare i webmodus (E2E_WEB=1)",
 }, () => {
-  before(async () => (t = await start()), { timeout: 600_000 });
+  // Siden rundt kommer fra `page.route` og har ingen adresse, så Chromiums Local Network Access-sjekk
+  // ville stoppe rammen fra 127.0.0.1. En ekte prøve og Setika ligger begge på nettet.
+  before(async () => (t = await start({ args: ["--disable-features=LocalNetworkAccessChecks"] })), {
+    timeout: 600_000,
+  });
   after(() => t?.stop());
   beforeEach(() => t.reset());
   afterEach(async () => {
