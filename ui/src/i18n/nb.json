@@ -1200,7 +1200,7 @@
   "update.auto": "Oppdater Setika automatisk",
   "update.help": "Setika ser etter en ny versjon når appen starter, og installerer den når du avslutter. Aldri under eksamen.",
   "update.locked": "Skolen har bestemt dette.",
-  "privacy.update": "Når automatisk oppdatering er på, spør appen Setikas nettsted én gang ved oppstart om det finnes en ny versjon. Forespørselen inneholder bare det alle nettforespørsler har (IP-adresse, tid og navnet og versjonen til oppdateringsprogrammet), ikke noe av det du arbeider med. Den kan slås av i innstillingene, og den er alltid av under eksamen.",
+  "privacy.update": "Når automatisk oppdatering er på, spør appen Setikas nettsted én gang ved oppstart om det finnes en ny versjon. Finnes det, lastes den ned derfra, og da ser nettstedet også hvilken plattform du bruker (Windows, macOS eller Linux). Forespørslene inneholder bare det alle nettforespørsler har (IP-adresse, tid og navnet og versjonen til oppdateringsprogrammet), ikke noe av det du arbeider med. Oppdateringen kan slås av i innstillingene, og den er alltid av under eksamen.",
   "about.notice": "Opphav",
   "about.license": "Lisens",
   "about.thirdParty": "Tredjepartslisenser",

@@ -99,27 +99,38 @@ pub(crate) fn update_settings(updates: State<'_, Updates>) -> UpdateSettings {
 /// Elevens valg. Avvises når skolen har bestemt.
 #[tauri::command]
 pub(crate) fn set_auto_update(updates: State<'_, Updates>, on: bool) -> Result<(), ErrorDto> {
-    if updates.school.is_some() {
-        return Err(msg!("update.locked").into());
+    updates.choose(on)
+}
+
+impl Updates {
+    fn choose(&self, on: bool) -> Result<(), ErrorDto> {
+        if self.school.is_some() {
+            return Err(msg!("update.locked").into());
+        }
+        let Some(file) = &self.student_off else { return Err(msg!("update.noFolder").into()) };
+        let written = if on {
+            std::fs::remove_file(file).or_else(|e| match e.kind() {
+                std::io::ErrorKind::NotFound => Ok(()),
+                _ => Err(e),
+            })
+        } else {
+            file.parent()
+                .map_or(Ok(()), std::fs::create_dir_all)
+                .and_then(|()| std::fs::write(file, ""))
+        };
+        written.map_err(crate::foreign)
     }
-    let Some(file) = &updates.student_off else { return Err(msg!("update.noFolder").into()) };
-    let written = if on {
-        std::fs::remove_file(file).or_else(|e| match e.kind() {
-            std::io::ErrorKind::NotFound => Ok(()),
-            _ => Err(e),
-        })
-    } else {
-        file.parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(file, ""))
-    };
-    written.map_err(crate::foreign)
 }
 
 /// Se etter en ny versjon og last den ned i bakgrunnen, hvis det er lov nå.
 pub(crate) fn start(app: &AppHandle) {
     let exam = app.state::<AppState>().exam.load(Ordering::SeqCst);
     if !app.state::<Updates>().allowed(exam) {
+        return;
+    }
+    // Pluginen ber om administratorpassordet når den ikke kan skrive appen selv (macOS: appen i
+    // /Programmer fra en MDM; Linux: .deb). Da oppdaterer styringsløsningen eller pakkesystemet.
+    if !installable() {
         return;
     }
     let app = app.clone();
@@ -151,6 +162,34 @@ pub(crate) fn install_on_exit(app: &AppHandle) {
     {
         eprintln!("Kunne ikke installere oppdateringen: {e}");
     }
+}
+
+/// Kan brukeren selv skrive over appen? NSIS-pakken på Windows er alltid per bruker.
+#[cfg(windows)]
+fn installable() -> bool {
+    true
+}
+
+/// `.app`-mappen og mappen den ligger i må være skrivbare (pluginen bytter ut hele mappen).
+#[cfg(target_os = "macos")]
+fn installable() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    // …/Setika.app/Contents/MacOS/setika-app
+    let Some(bundle) = exe.ancestors().nth(3) else { return false };
+    writable(bundle) && bundle.parent().is_some_and(writable)
+}
+
+/// Bare AppImage, og bare når fila er brukerens; `.deb` oppdateres av pakkesystemet.
+#[cfg(target_os = "linux")]
+fn installable() -> bool {
+    std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .is_some_and(|image| image.parent().is_some_and(writable))
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
+fn writable(dir: &std::path::Path) -> bool {
+    tempfile::tempfile_in(dir).is_ok()
 }
 
 /// Skolens valg fra styringsløsningen, eller `None` når den ikke har satt noe.
@@ -259,6 +298,24 @@ mod tests {
     }
 
     #[test]
+    fn only_a_folder_the_user_can_write_counts_as_installable() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(writable(dir.path()));
+        assert!(!writable(&dir.path().join("finnes-ikke")));
+    }
+
+    #[test]
+    fn the_template_is_a_valid_updater_config() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../pakking/oppdatering/tauri.updater.conf.json");
+        let overlay: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let config: tauri_plugin_updater::Config =
+            serde_json::from_value(overlay["plugins"]["updater"].clone()).unwrap();
+        assert_eq!(config.windows.unwrap().install_mode.nsis_args(), ["/S"]);
+    }
+
+    #[test]
     fn the_student_choice_is_a_file_in_the_data_folder() {
         let dir = tempfile::tempdir().unwrap();
         let updates = Updates {
@@ -268,7 +325,15 @@ mod tests {
             ready: Mutex::default(),
         };
         assert!(updates.allowed(false));
-        std::fs::write(dir.path().join(STUDENT_OFF), "").unwrap();
+        updates.choose(false).unwrap();
+        assert!(dir.path().join(STUDENT_OFF).exists());
         assert!(!updates.allowed(false));
+        updates.choose(true).unwrap();
+        updates.choose(true).unwrap();
+        assert!(updates.allowed(false));
+        // Når skolen har bestemt, avvises elevens valg og ingenting skrives.
+        let locked = Updates { school: Some(true), ..updates };
+        assert_eq!(locked.choose(false).unwrap_err(), msg!("update.locked").into());
+        assert!(!dir.path().join(STUDENT_OFF).exists());
     }
 }

@@ -95,6 +95,10 @@ GitHub.
   bakgrunnen. Den installeres når appen avsluttes på vanlig måte, aldri midt i arbeidet. På Windows kjører
   installasjonsprogrammet stille (`/S`) uten å starte appen igjen.
 - **Under eksamen:** verken sjekk eller installasjon (`may_update`).
+- **Bare der eleven kan bytte ut appen selv** (`installable`): NSIS per bruker på Windows, AppImage på Linux,
+  og på macOS bare når `Setika.app` og mappen den ligger i er skrivbare. En app MDM-en har lagt i
+  `/Programmer` og en `.deb` oppdateres ikke av appen (pluginen ville ellers bedt om administratorpassordet);
+  der oppdaterer styringsløsningen eller pakkesystemet, og skolen kan like gjerne sette `AutoUpdate` til av.
 - **Hvem bestemmer:** skolen (over) går foran eleven, som slår den av under Innstillinger → Generelt →
   Oppdatering. Bryteren vises bare i bygg med oppdatering, og er låst når skolen har bestemt.
 - **Personvern:** forespørselen har IP-adresse, tid og `User-Agent: tauri-plugin-updater/<versjon>`, ingen

@@ -108,7 +108,7 @@ Kalkulatoren er ett kort med én kolonne på 900 px midt i (`--kalk-bredde`). Me
 - **Modale dialoger** har `scrim` bak og `radius-xl`. Tittelen står øverst til venstre. Dialoger som kan lukkes uten følger (Innstillinger, Eksporter), har lukkeknapp til høyre; dialoger som krever et svar («Ble filen lagret?», «Dokumentet er ikke lagret»), har ingen, og Esc gjør det samme som lukkeknappen ville gjort (brukerens valg 2026-12-17, M5 i `beslutninger.md`).
 - **Feltene** har etikett over og hjelpetekst under.
 - **Knappene** står nederst til høyre, med hovedknappen sist og et verb («Gi nytt navn», «Lagre …»). Et valg som «Ikke lagre» står til venstre.
-- **Innstillinger** har navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn) og innhold til høyre. Navigasjonen er et eget tilfelle av faner (`role="tab"`) inne i en dialog. Nederst står «Bruk også i nye dokumenter», Avbryt og Bruk.
+- **Innstillinger** har navigasjon til venstre (Generelt, Regning, Grafikk, Python, Lesing og syn) og innhold til høyre. Navigasjonen er et eget tilfelle av faner (`role="tab"`) inne i en dialog. Nederst står «Bruk også i nye dokumenter», Avbryt og Bruk. Under Generelt står gruppen «Oppdatering» (en `Check`) bare i appbygg med automatisk oppdatering (KR16, [utrulling.md](../../utrulling.md)); når skolen har bestemt, er den låst (`aria-disabled`) og hjelpeteksten sier det.
 - **Kommandohjelp** har søk og kategori øverst, treff og beslektede kommandoer til venstre, og skrivemåter og eksempler med «Sett inn» til høyre.
 - **Om Setika** (`Om-dialog`) åpnes fra Arkiv-menyen: versjon, opphav, Apache-lisensen og tredjepartslisenser.
 - **PDF-forhåndsvisning** er ikke en dialog, men en visning over arbeidet (se «Besvarelse og levering»).

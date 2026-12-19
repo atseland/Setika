@@ -81,6 +81,15 @@ jobs:
       - name: Build AppImage and .deb
         working-directory: src-tauri
         run: cargo tauri build --ci --bundles appimage,deb -- --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setika-linux
+          path: |
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+          retention-days: 14
+          if-no-files-found: error
+      # Etter AppImage og .deb, så en feil her ikke stopper dem.
       - name: Build the Flatpak
         run: |
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
@@ -89,10 +98,7 @@ jobs:
           flatpak build-bundle repo Setika.flatpak no.setika.desktop
       - uses: actions/upload-artifact@v7
         with:
-          name: setika-linux
-          path: |
-            target/release/bundle/appimage/*.AppImage
-            target/release/bundle/deb/*.deb
-            Setika.flatpak
+          name: setika-flatpak
+          path: Setika.flatpak
           retention-days: 14
           if-no-files-found: error

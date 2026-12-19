@@ -11,7 +11,9 @@ $user = 'setikaprove'
 $out = Join-Path $env:TEMP 'setika-prove'
 New-Item -ItemType Directory -Force $out | Out-Null
 icacls $out /grant "Everyone:(OI)(CI)F" | Out-Null
-Copy-Item $Pakke (Join-Path $out 'setup.exe') -Force
+Copy-Item $Pakke $out -Force
+# Intune-kommandoene er det som proeves; de ligger ved siden av pakken, som i Intune-pakken.
+Copy-Item (Join-Path $PSScriptRoot 'intune\*') $out -Force
 
 $chars = [char[]]'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 $plain = -join (1..20 | ForEach-Object { $chars | Get-Random }) + '!9a'
@@ -37,7 +39,7 @@ function Som-Bruker([string]$command, [string]$name) {
 
 # Bevis: brukeren og gruppene den kjoerer med (ingen BUILTIN\Administrators).
 $null = Som-Bruker 'whoami; whoami /groups /fo csv | ConvertFrom-Csv | ForEach-Object { $_."Group Name" + " | " + $_.Attributes }' 'grupper'
-$install = Som-Bruker "`$p = Start-Process '$out\setup.exe' -ArgumentList '/S' -Wait -PassThru; exit `$p.ExitCode" 'installer'
+$install = Som-Bruker "cmd /c `"$out\install.cmd`"; exit `$LASTEXITCODE" 'installer'
 $check = Som-Bruker @'
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $env:LOCALAPPDATA 'Setika\setika-app.exe'
@@ -56,9 +58,8 @@ Start-Sleep -Seconds 2
 if (-not (Test-Path $exe)) { exit 1 }
 exit 0
 '@ 'sjekk'
-Copy-Item (Join-Path $PSScriptRoot 'intune\detect.ps1') (Join-Path $out 'detect.ps1') -Force
 $detect = Som-Bruker "& '$out\detect.ps1'; exit `$LASTEXITCODE" 'deteksjon-etter-installasjon'
-$uninstall = Som-Bruker "`$p = Start-Process (Join-Path `$env:LOCALAPPDATA 'Setika\uninstall.exe') -ArgumentList '/S' -Wait -PassThru; Start-Sleep 5; exit `$p.ExitCode" 'avinstaller'
+$uninstall = Som-Bruker "cmd /c `"$out\uninstall.cmd`"; `$c = `$LASTEXITCODE; Start-Sleep 5; exit `$c" 'avinstaller'
 $gone = Som-Bruker "& '$out\detect.ps1'; if (`$LASTEXITCODE -eq 0) { exit 1 } else { 'borte etter avinstallering'; exit 0 }" 'deteksjon-etter-avinstallering'
 
 $ok = ($install -eq 0) -and ($check -eq 0) -and ($detect -eq 0) -and ($uninstall -eq 0) -and ($gone -eq 0)

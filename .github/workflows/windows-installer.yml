@@ -56,7 +56,14 @@ jobs:
         working-directory: src-tauri
         run: cargo tauri build --ci --bundles nsis -- --locked
 
-      # KR16: MSIX for Microsoft Store og Intune, usignert (pakking/windows/msix/, docs/utrulling.md).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setika-windows-installer
+          path: target/release/bundle/nsis/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+
+      # KR16, etter NSIS-pakken så en feil her ikke stopper den: MSIX for Microsoft Store og Intune, usignert (pakking/windows/msix/, docs/utrulling.md).
       - name: Build the MSIX
         shell: pwsh
         run: |
@@ -67,12 +74,5 @@ jobs:
         with:
           name: setika-windows-msix
           path: pakking/windows/msix/Setika.msix
-          retention-days: 14
-          if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: setika-windows-installer
-          path: target/release/bundle/nsis/*-setup.exe
           retention-days: 14
           if-no-files-found: error
