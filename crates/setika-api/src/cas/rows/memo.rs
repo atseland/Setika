@@ -7,7 +7,7 @@ use super::compute::Pass;
 use super::compute::{compute, pass};
 use super::reuse::{Last, Reuse};
 use super::row::Row;
-use super::start::{Start, Starts};
+use super::start::Start;
 use crate::CasRowDto;
 use crate::cas::engine::SymbolicCas;
 use crate::cas::names::Names;
@@ -47,8 +47,6 @@ pub(crate) struct Stamp {
 #[derive(Default)]
 pub(crate) struct Memo {
     last: Option<Last>,
-    /// Det gjennomgangen starter med, husket til strukturen endres ([`Starts`]).
-    starts: Starts,
     /// Ganger radene er gjennomgått.
     #[cfg(test)]
     pub computed: usize,
@@ -79,7 +77,7 @@ impl Memo {
         let previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
-        let start = self.starts.get(rows, c);
+        let start = std::sync::Arc::new(Start::new(rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r), &start));
         let at = reuse.map(|r| r.at);
         let (all, objects, names, settled) =
@@ -161,12 +159,6 @@ impl Memo {
     pub(crate) fn above(&self, generation: u64) -> Option<std::sync::Arc<Above>> {
         let last = self.last.as_ref().filter(|l| l.stamp.generation == generation)?;
         last.above.clone()
-    }
-
-    /// Ganger starten er bygget ([`Starts`]); testene ser at den huskes.
-    #[cfg(test)]
-    pub(crate) fn starts_built(&self) -> usize {
-        self.starts.built
     }
 
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.

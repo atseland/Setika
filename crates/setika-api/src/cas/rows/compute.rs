@@ -104,7 +104,7 @@ pub(super) fn pass(
     let mut out = Vec::new();
     let mut traces: Vec<Arc<Trace>> = Vec::new();
     let mut redone: Vec<bool> = Vec::new();
-    // Det radene eier og lager, og det første raden ser; husket under draing (`Starts`).
+    // Det radene eier og lager, og det første raden ser.
     let mut locals = start.locals.clone();
     if reuse.is_some_and(|r| r.owns_other(&locals.owned)) {
         return None;

@@ -29,8 +29,11 @@ endret:
   - en fargeregel
   - et symbolsk svar som ikke er ferdig
   - søkeutsnittet, når det er et annet enn sist
-- Oppsettet for radgjennomgangen (`Groups`, `Locals`, eierskap) ble bygget hvert bilde. Nå huskes det
-  (`cas/rows/start.rs`) til navn, slag, foreldre, kall, rader eller deloppgavemerker endres.
+- Oppsettet for radgjennomgangen (`Groups`, `Locals`, eierskap) ble bygget hvert bilde. En tid ble
+  det husket (`Starts`) til navn, slag, foreldre, kall, rader eller deloppgavemerker endret seg.
+  Gevinsten var 8–15 ms under draing i en fil med 5 000 rader (grenen `t3/measure-cas-row-cache`),
+  så huskingen er fjernet igjen (2026-12-19, orkestratorens oppdrag), og `Start::new` bygger
+  oppsettet for hver gjennomgang.
 - Navngivingen (`names::name_rows`) gikk gjennom alle radene over en omregnet rad for å finne
   kilden, ca. 18 µs per rad. Derfor vokste prisen med plassen i fila. Gjennomgangen gir nå det
   raden så (`Pass::seen_by`), og navnene per rad huskes.
@@ -61,10 +64,10 @@ utsnitt. Testene er `a_new_search_view_keeps_rows_that_do_not_search` og
 Draing av et punkt på et objekt (`PunktPå(c, t)`) skriver ny parameter i raden hvert steg (E111).
 Starten på radgjennomgangen ble da bygget på nytt hvert steg: hel runde 42 ms mot 34 for et vanlig
 punkt (samme kjøring). `Groups` leser bare antall argumenter i det skrevne kallet, og om siste
-argument er et tall; nå gjenbrukes starten når bare det tallet er endret (`start::same_call`,
-`groups::written_args`). Etterpå: 28,1 / 28,7 ms, som de andre punktene (last 3,5). Testen er
-`dragging_a_point_on_an_object_keeps_the_start`. Et punkt på en implisitt kurve (`PunktPå(k, x, y)`)
-endrer to tall og bygger fortsatt starten på nytt.
+argument er et tall; da ble starten gjenbrukt når bare det tallet var endret (`start::same_call`,
+fjernet med `Starts`). Etterpå: 28,1 / 28,7 ms, som de andre punktene (last 3,5). Huskingen
+(`Starts`) er fjernet 2026-12-19, se over; testen heter nå
+`dragging_a_point_on_an_object_recomputes_few_rows`.
 
 ### Grensesnittet (`e2e:ytelse`, 2026-12-17)
 
