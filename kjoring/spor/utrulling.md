@@ -44,8 +44,14 @@ Gren `t3/school-deployment-packaging`. Hovedagent Opus 5.5 medium. Kart for IT-a
   `#[allow(unused_mut)]` hadde havnet på feil linje i `lib.rs` (advarsel i release-bygg); rettet, release-clippy grønn.
 - Tester etter rettingene: clippy workspace, nextest setika-app 52/52, `pnpm -C ui build`, `e2e:app` 52/52.
 
+- **Etter push av `21f85303`:** VM-prøven som standardbruker [kjørt]: `RESULTAT: OK` (installasjon,
+  oppstart, `.setika`, deteksjon og avinstallering via Intune-kommandoene). Prøven fant to feil i selve
+  prøveskriptet, rettet: `-Command` mistet anførselstegnene (Astra, nå egen skriptfil per kommando) og
+  utskriften i `Som-Bruker` ble en del av returverdien (nå `Out-Host`). `windows-installer.yml` (NSIS og MSIX)
+  og `pakking.yml` (pkg, AppImage, .deb, snap fra kilden i LXD) er grønne.
+
 ## Pågår
-- Venter på PL: flett og push (G3), så kjører sporet `windows-installer.yml` og prøven uten admin i VM-en.
+- Ingenting. Brukeren `setikaprove` står igjen i VM-en (prøven bruker den igjen og setter nytt passord).
 
 ## Forkastet
 - Sjekk fra JS-pluginen: ville krevd CSP-endring (og Caddyfile). Sjekken går fra Rust.

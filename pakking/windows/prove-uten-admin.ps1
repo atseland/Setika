@@ -36,8 +36,9 @@ function Som-Bruker([string]$command, [string]$name) {
   $p = Start-Process powershell -Credential $cred -LoadUserProfile -WorkingDirectory $out -Wait -PassThru `
     -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$script`"" `
     -RedirectStandardOutput (Join-Path $out "$name.txt") -RedirectStandardError (Join-Path $out "$name.err")
-  Write-Output "== $name (kode $($p.ExitCode))"
-  Get-Content (Join-Path $out "$name.txt"), (Join-Path $out "$name.err") -ErrorAction SilentlyContinue
+  # Out-Host: alt annet en funksjon skriver ut, blir en del av returverdien.
+  "== $name (kode $($p.ExitCode))" | Out-Host
+  Get-Content (Join-Path $out "$name.txt"), (Join-Path $out "$name.err") -ErrorAction SilentlyContinue | Out-Host
   return $p.ExitCode
 }
 

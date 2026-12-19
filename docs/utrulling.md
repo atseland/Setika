@@ -131,7 +131,7 @@ GitHub.
 | Hva | Status |
 |---|---|
 | NSIS stille installasjon og avinstallering i Windows-VM-en, tilknytning i HKCU | [kjørt] 2026-12-14 (P5 i [gjenstar.md](gjenstar.md)), som `elev`, som er administrator |
-| Installasjon som vanlig bruker uten administratorrettigheter | `pakking/windows/prove-uten-admin.ps1`; se «Prøven i VM-en» |
+| Installasjon som vanlig bruker uten administratorrettigheter: Intune-kommandoene `install.cmd` og `uninstall.cmd` og `detect.ps1` som standardbrukeren `setikaprove` (bare `BUILTIN\Users`, Medium-nivå); programfila i `%LOCALAPPDATA%\Setika`, nøkkelen i HKCU, ingen HKLM-nøkkel og ingenting i Program Files; `.setika` registrert; appen lever etter 15 s; borte etter avinstallering | [kjørt] 2026-12-20 i Windows-VM-en, NSIS-pakken fra `windows-installer.yml` på `21f85303` (kjøring 50552266962), `prove-uten-admin.ps1`: `RESULTAT: OK` |
 | Skolens valg, elevens valg og eksamen i `may_update`; Linux-policyfila; at bygget som sendes ut ikke har oppdatering | [kode] tester i `src-tauri/src/update.rs` |
 | Registeret (Windows) og managed preferences (macOS) | [kode], ikke prøvd med en ekte policy eller profil |
 | Oppdatering ende til ende (sjekk, nedlasting, installasjon ved avslutning) | uprøvd: krever nøkkel og adresse |
@@ -139,7 +139,7 @@ GitHub.
 | `Setika.pkg` av en debug-`.app` på macen (`lag-pkg.sh`): installeres i `/Applications`, `auth="root"`, oppgraderer samme bundle-ID | [kjørt] 2026-12-19, ikke installert |
 | App Store-sandkassen: ad hoc-signert med `appstore.entitlements`, appen starter, regner rader og gjenoppretter sikkerhetskopien etter omstart (datamappen i `~/Library/Containers/`) | [kjørt] 2026-12-19 på macen, debug-bygg; uten `network.client` var vinduet tomt. Ikke prøvd: filvelger, dobbeltklikk i Finder, én kopi og PDF i sandkassen |
 | Byggesteget i `snap/snapcraft.yaml` (`override-build`) i en ren `ubuntu:24.04`-container på hermes: verktøyene hentes, UI og `cargo build --release` går, og filene havner i installasjonsmappa | [kjørt] 2026-12-20 på `d286fd9d`; ikke selve `snapcraft pack` i LXD (hermes har verken snapcraft eller LXD), og snap-pakken er ikke startet |
-| MSIX, AppImage, `.deb` og snap-pakken | bygges av workflowene; uprøvd før de er kjørt |
+| MSIX, `Setika.pkg`, AppImage, `.deb` og snap-pakken bygges på GitHub; snap-jobben er et fullt `snapcraft pack` i LXD | [kjørt] 2026-12-20 på `21f85303`: `windows-installer.yml` (50552266962) og `pakking.yml` (50552269550) grønne. Pakkene er bygget, ikke installert eller startet (MSIX, pkg, AppImage, .deb, snap) |
 
 ### Prøven i VM-en
 I Windows-VM-en, i et PowerShell-vindu startet som administrator (å lage brukeren krever det):
