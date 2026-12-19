@@ -28,11 +28,19 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
 - **Skjermbilder** (lyst tema, webappen): `kjoring/skjermbilder/KR7/profil-320px.png`,
   `gjenoppretting-fokus-paa-forkast.png` (`SKJERMBILDER=1 pnpm -C ui e2e:web e2e/a11y-web.test.mjs`).
 
+- **Tilgjengelighetserklæring:** utkast i `docs/tilgjengelighetserklaering.md` (kildene: uutilsynet.no,
+  forskriften § 2 og § 4e). Plikten ligger hos skolen/kommunen; Setika kan levere en
+  leverandørvurdering i Tilsynets leverandørportal (krever eierens org.nr. og ID-porten).
+- **Flettet inn `main`** (bygg, f00bb151) uten konflikter. Etter flettingen grønt:
+  `e2e:files` a11y, a11y-axe, cas-rows, cas, mattefelt 121/121; `e2e:web` a11y-web, web-profil 9/9;
+  `pnpm -C ui unit` 210/210; `pnpm -C ui build`. `a11y-web` er rutet i `affected.mjs` (web-linja) og
+  `NOT_ROUTED`.
+
 ## Forkastet
 - `focusMainInput()` med blur/focus for MathLive: MathLive tror feltet har fokus etter et (syntetisk)
   fokustap i vinduet, og `focus()` gjør da ingenting. Løst i stedet med banneret som reserve.
 
 ## Neste
-- Tilgjengelighetserklæringen, flette inn `main`, `cargo clean`.
+- `cargo clean`, rapport til PL.
 - Hopplenken med VoiceOver lot seg ikke prøve med WebDriver (JS-fokus er ikke et ekte Tab); NVDA har
   prøvd den med ekte tastetrykk.
