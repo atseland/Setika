@@ -23,7 +23,6 @@ fn own_axes(h: &mut Host, name: &str, ratio: f64) {
         s["graphics"]["lockRatio"] = json!(false);
         s["graphics"]["ratio"] = json!(ratio);
         s["graphics"]["gridVisible"] = json!(false);
-        s["graphics2"]["axesVisible"] = json!(false);
         s["spaceAxes"][0] = json!(name);
     });
 }
@@ -74,7 +73,7 @@ fn a_new_task_starts_with_the_default_view_and_the_documents_other_choices() {
     change(&mut h, |s| s["angleUnit"] = json!("degrees"));
     rpc(&mut h, "task_add", json!({}));
     let new = settings(&mut h);
-    for key in ["graphics", "graphics2", "spaceAxes"] {
+    for key in ["graphics", "spaceAxes"] {
         assert_eq!(new[key], defaults[key], "{key}");
     }
     assert_eq!(new["angleUnit"], "degrees");

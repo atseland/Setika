@@ -260,7 +260,6 @@ export const APPS = [
 export type AppId = (typeof APPS)[number];
 export const VIEWS = [
   "graphics",
-  "graphics2",
 ] as const;
 export type ViewId = (typeof VIEWS)[number];
 export const MENU_ACTIONS = [

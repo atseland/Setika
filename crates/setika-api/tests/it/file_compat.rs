@@ -58,7 +58,6 @@ fn ordinary(dir: &TempDir) -> Value {
             panels: vec![PanelSize { id: "cas".into(), size: 0.3 }],
         }),
         graphics: None,
-        graphics2: None,
         camera: None,
     });
     let path = dir.join("vanlig.setika");
@@ -88,7 +87,6 @@ const PLACES: &[&str] = &[
     "/tasks/0/probability",
     "/tasks/0/views",
     "/tasks/0/views/graphics",
-    "/tasks/0/views/graphics2",
     "/tasks/0/views/view3d",
     "/tasks/0/layout",
     "/tasks/0/layout/panels/0",
@@ -163,7 +161,6 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
         generation: state.generation,
         layout: state.layout,
         graphics: Some(setika_doc::ViewportBounds { xmin: 0.0, xmax: 4.0, ymin: 0.0, ymax: 3.0 }),
-        graphics2: None,
         camera: Some(setika_api::OrbitState {
             azimuth: 1.0,
             elevation: 0.2,

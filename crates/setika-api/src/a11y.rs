@@ -497,7 +497,7 @@ impl Session {
             .collect()
     }
 
-    /// Innholdet i en visning: `graphics`, `graphics2` eller `graphics3d`.
+    /// Innholdet i en visning: `graphics` eller `graphics3d`.
     pub fn a11y_view(&self, view: &str, vp: &Viewport, lang: Language) -> A11yView {
         let t = |nb, nn, en| lang.pick(nb, nn, en);
         let _format = self.format_scope();

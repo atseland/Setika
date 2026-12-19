@@ -485,7 +485,6 @@ pub struct CasOutput {
 #[serde(default, rename_all = "camelCase")]
 pub struct Views {
     pub graphics: GraphicsView,
-    pub graphics2: GraphicsView,
     pub view3d: View3d,
     #[serde(flatten)]
     pub unknown: UnknownFields,

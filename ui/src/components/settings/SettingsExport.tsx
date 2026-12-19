@@ -1,22 +1,19 @@
 // Eksport av grafikkvisningen som bilde, og av CAS-radene og objektene som tekstfiler.
 import { createSignal, Show, untrack } from "solid-js";
-import type { ViewId } from "../../backend/api";
 import { copyImage, imageRequest, savePng } from "../../document/exporting";
 import { t } from "../../i18n";
 import { app, surfaceOf } from "../../state/layout";
 import { prefsApi } from "../../backend/prefsApi";
 import { copy3dImage, save3dPng } from "../../space/snapshot";
 import Dialog from "../common/Dialog";
-import { Check, Choice } from "./SettingsPreferences";
+import { Check } from "./SettingsPreferences";
 import { Segment } from "../view/ViewMenu";
 import { reasonText } from "../../backend/transport";
 
 export default function SettingsExport(props: { onClose: () => void }) {
-  // Rommet har bare 3D-visningen, og planet bare 2D-visningene.
-  type Source = ViewId | "graphics3d";
-  // Delappen da dialogen ble åpnet.
-  const only3d = surfaceOf(untrack(app)) === "space";
-  const [view, setView] = createSignal<Source>(only3d ? "graphics3d" : "graphics");
+  // Bildet tas fra visningen på flaten som er framme da dialogen ble åpnet: 3D-visningen i rommet,
+  // grafikken i planet.
+  const space = surfaceOf(untrack(app)) === "space";
   const [scale, setScale] = createSignal(2);
   const [transparent, setTransparent] = createSignal(false);
   const [status, setStatus] = createSignal<string>();
@@ -33,33 +30,17 @@ export default function SettingsExport(props: { onClose: () => void }) {
     }
   }
 
-  const request = () => imageRequest(view() as ViewId, scale(), transparent());
-  const space = () => view() === "graphics3d";
+  const request = () => imageRequest("graphics", scale(), transparent());
   const pdf = () =>
-    space() ? save3dPng(scale(), false, true) : savePng({ ...request(), transparent: false }, true);
-  const png = () => (space() ? save3dPng(scale(), transparent()) : savePng(request()));
-  const copy = () => (space() ? copy3dImage(scale(), transparent()) : copyImage(request()));
+    space ? save3dPng(scale(), false, true) : savePng({ ...request(), transparent: false }, true);
+  const png = () => (space ? save3dPng(scale(), transparent()) : savePng(request()));
+  const copy = () => (space ? copy3dImage(scale(), transparent()) : copyImage(request()));
 
   return (
     <Dialog title={t("export.title")} onCancel={props.onClose} closable>
       <div class="wide-form">
         <fieldset class="export-group">
           <legend>{t("export.image")}</legend>
-          <Choice<Source>
-            label={t("prefs.view")}
-            value={view()}
-            // Bare visningene på flaten som er framme: 2D-bildet tegnes av motoren på flaten som er
-            // valgt, og 3D-bildet fra visningen, som bare finnes i 3D.
-            options={
-              only3d
-                ? [["graphics3d", t("panel.graphics3d")]]
-                : [
-                    ["graphics", t("panel.graphics")],
-                    ["graphics2", t("panel.graphics2")],
-                  ]
-            }
-            onChange={setView}
-          />
           <Segment<number>
             label="export.scale"
             value={scale()}
@@ -78,7 +59,7 @@ export default function SettingsExport(props: { onClose: () => void }) {
             <button type="button" class="tekstknapp kant" onClick={() => void run(pdf, "saved")}>
               {t("export.graphicPdf")}
             </button>
-            <Show when={!space()}>
+            <Show when={!space}>
               <button
                 type="button"
                 class="tekstknapp kant"

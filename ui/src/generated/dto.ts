@@ -1058,7 +1058,7 @@ export interface A11yView {
  * Valgene som lagres sammen med dokumentet, slik den valgte oppgaven har dem.
  * 
  * Avrunding, svarform, vinkelenhet og etiketter er dokumentets og like i alle oppgavene
- * (`DocSettings::take_shared`). `graphics`, `graphics2` og `space_axes` bestemmer hvordan
+ * (`DocSettings::take_shared`). `graphics` og `space_axes` bestemmer hvordan
  * figurene ser ut, og hører til oppgaven.
  */
 export interface DocSettings {
@@ -1068,7 +1068,6 @@ export interface DocSettings {
   angleUnit: AngleUnit;
   labeling: Labeling;
   graphics: GraphicsSettings;
-  graphics2: GraphicsSettings;
   spaceAxes: [string, string, string];
 }
 
@@ -1149,7 +1148,6 @@ export interface ViewState {
   /** `None` for et dokument uten lagret oppsett. */
   layout: LayoutState | null;
   graphics: Bounds | null;
-  graphics2: Bounds | null;
   camera: Orbit | null;
 }
 
@@ -1157,7 +1155,6 @@ export interface ViewUpdate {
   generation?: number;
   layout?: LayoutState;
   graphics?: Bounds | null;
-  graphics2?: Bounds | null;
   camera?: Orbit;
 }
 

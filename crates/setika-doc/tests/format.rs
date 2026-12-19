@@ -224,7 +224,6 @@ fn full_task() -> Task {
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
-            graphics2: graphics_view(0.1, GridType::Isometric),
             view3d: View3d {
                 axis_names: Default::default(),
                 camera: Camera {

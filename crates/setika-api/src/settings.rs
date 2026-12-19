@@ -34,7 +34,7 @@ pub(crate) const FULL_ROUNDING: Rounding =
 /// Valgene som lagres sammen med dokumentet, slik den valgte oppgaven har dem.
 ///
 /// Avrunding, svarform, vinkelenhet og etiketter er dokumentets og like i alle oppgavene
-/// ([`DocSettings::take_shared`]). `graphics`, `graphics2` og `space_axes` bestemmer hvordan
+/// ([`DocSettings::take_shared`]). `graphics` og `space_axes` bestemmer hvordan
 /// figurene ser ut, og hører til oppgaven.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -45,7 +45,6 @@ pub struct DocSettings {
     pub angle_unit: AngleUnit,
     pub labeling: Labeling,
     pub graphics: GraphicsView,
-    pub graphics2: GraphicsView,
     pub space_axes: [String; 3],
 }
 
@@ -57,7 +56,6 @@ impl Default for DocSettings {
             angle_unit: AngleUnit::Standard,
             labeling: Labeling::Automatic,
             graphics: GraphicsView::default(),
-            graphics2: GraphicsView::default(),
             space_axes: Default::default(),
         }
     }
@@ -90,7 +88,6 @@ impl DocSettings {
         let least = u8::from(self.rounding.mode == RoundingMode::SignificantFigures);
         self.rounding.digits = self.rounding.digits.clamp(least, MAX_DIGITS);
         clean_view(&mut self.graphics);
-        clean_view(&mut self.graphics2);
         for label in &mut self.space_axes {
             *label = label.chars().filter(|c| !c.is_control()).take(40).collect();
         }
@@ -104,7 +101,6 @@ impl DocSettings {
             angle_unit: document.settings.angle_unit,
             labeling: document.settings.labeling,
             graphics: known(&document.views.graphics),
-            graphics2: known(&document.views.graphics2),
             space_axes: document.views.view3d.axis_names.clone(),
         }
     }
@@ -112,15 +108,8 @@ impl DocSettings {
     /// Ta dokumentets valg fra `from`. Oppgavens visningsvalg står.
     pub(crate) fn take_shared(&mut self, from: &DocSettings) {
         // Alle feltene nevnes, så et nytt valg må plasseres.
-        let DocSettings {
-            rounding,
-            answer_form,
-            angle_unit,
-            labeling,
-            graphics: _,
-            graphics2: _,
-            space_axes: _,
-        } = from;
+        let DocSettings { rounding, answer_form, angle_unit, labeling, graphics: _, space_axes: _ } =
+            from;
         self.rounding = *rounding;
         self.answer_form = *answer_form;
         self.angle_unit = *angle_unit;
@@ -134,14 +123,10 @@ impl DocSettings {
         document.settings.angle_unit = self.angle_unit;
         document.settings.labeling = self.labeling;
         document.views.view3d.axis_names.clone_from(&self.space_axes);
-        for (target, source) in [
-            (&mut document.views.graphics, &self.graphics),
-            (&mut document.views.graphics2, &self.graphics2),
-        ] {
-            let (viewport, viewport_saved) = (target.viewport, target.viewport_saved);
-            let unknown = std::mem::take(&mut target.unknown);
-            *target = GraphicsView { viewport, viewport_saved, unknown, ..source.clone() };
-        }
+        let target = &mut document.views.graphics;
+        let (viewport, viewport_saved) = (target.viewport, target.viewport_saved);
+        let unknown = std::mem::take(&mut target.unknown);
+        *target = GraphicsView { viewport, viewport_saved, unknown, ..self.graphics.clone() };
     }
 
     /// Gi konstruksjonen valgene den regner med.
@@ -435,7 +420,6 @@ pub struct ViewState {
     /// `None` for et dokument uten lagret oppsett.
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
-    pub graphics2: Option<ViewportBounds>,
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -445,7 +429,6 @@ pub struct ViewUpdate {
     pub generation: u64,
     pub layout: Option<LayoutState>,
     pub graphics: Option<ViewportBounds>,
-    pub graphics2: Option<ViewportBounds>,
     pub camera: Option<crate::OrbitState>,
 }
 
@@ -605,7 +588,6 @@ impl Session {
                     .collect(),
             }),
             graphics: saved(&self.frame.views.graphics),
-            graphics2: saved(&self.frame.views.graphics2),
             camera: crate::render::camera::saved(&self.frame),
         }
     }
@@ -616,14 +598,10 @@ impl Session {
         if update.generation != self.document_generation {
             return ViewAck::default();
         }
-        for (target, bounds) in [
-            (&mut self.frame.views.graphics, update.graphics),
-            (&mut self.frame.views.graphics2, update.graphics2),
-        ] {
-            if let Some(bounds) = bounds.filter(valid_bounds) {
-                target.viewport = bounds;
-                target.viewport_saved = true;
-            }
+        if let Some(bounds) = update.graphics.filter(valid_bounds) {
+            let target = &mut self.frame.views.graphics;
+            target.viewport = bounds;
+            target.viewport_saved = true;
         }
         if let Some(camera) = update.camera {
             crate::render::camera::store(&mut self.frame, camera);

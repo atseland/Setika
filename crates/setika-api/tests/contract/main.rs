@@ -279,7 +279,6 @@ const TYPES: &[Entry] = &[
 const OVERRIDES: &[(&str, &str)] = &[
     ("ToolClick.xRange", "[number, number] | null"),
     ("ViewUpdate.graphics", "Bounds | null"),
-    ("ViewUpdate.graphics2", "Bounds | null"),
     ("AppSettings.language", "Language"),
     ("CalcTranslation.language", "Language"),
     ("CompletionContext.language", "Language"),

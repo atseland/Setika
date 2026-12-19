@@ -159,10 +159,8 @@ impl FileChooser for Watched<'_> {
 pub(crate) fn without_free_text(defaults: &DocSettings) -> DocSettings {
     let mut out = defaults.clone();
     out.space_axes = Default::default();
-    for view in [&mut out.graphics, &mut out.graphics2] {
-        view.x_label.clear();
-        view.y_label.clear();
-    }
+    out.graphics.x_label.clear();
+    out.graphics.y_label.clear();
     out
 }
 
@@ -191,13 +189,8 @@ impl Host {
         if self.exam_hides_stored_text() {
             let old = &self.app.defaults;
             new.defaults.space_axes.clone_from(&old.space_axes);
-            for (new, old) in [
-                (&mut new.defaults.graphics, &old.graphics),
-                (&mut new.defaults.graphics2, &old.graphics2),
-            ] {
-                new.x_label.clone_from(&old.x_label);
-                new.y_label.clone_from(&old.y_label);
-            }
+            new.defaults.graphics.x_label.clone_from(&old.graphics.x_label);
+            new.defaults.graphics.y_label.clone_from(&old.graphics.y_label);
         }
         new
     }

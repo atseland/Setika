@@ -44,7 +44,6 @@ export const [docSettings, setDocSettings] = createSignal<DocSettings>({
   angleUnit: "standard",
   labeling: "automatic",
   graphics: GRAPHICS,
-  graphics2: GRAPHICS,
   spaceAxes: ["", "", ""],
 });
 export const [appSettings, setAppSettings] = createSignal<AppSettings>();
@@ -287,11 +286,8 @@ export async function loadView() {
       state.layout ? restoreLayout(state.layout) : showDefaultApp(),
     );
     const next: ReturnType<typeof pending> = {};
-    for (const view of ["graphics", "graphics2"] as const) {
-      const bounds = state[view];
-      if (bounds) next[view] = bounds;
-      else cameras[view][1](HOME);
-    }
+    if (state.graphics) next.graphics = state.graphics;
+    else cameras.graphics[1](HOME);
     setPending(next);
     restoreOrbit(state.camera);
     generation = state.generation;
@@ -345,7 +341,6 @@ async function sendView() {
       generation: sent,
       layout: layoutState(),
       graphics: bounds("graphics"),
-      graphics2: bounds("graphics2"),
       // Et kamera som ikke er flyttet, lagres ikke: da rammes objektene inn når 3D åpnes.
       ...(orbitMoved() && { camera: orbit() }),
     });
@@ -370,7 +365,6 @@ createRoot(() => {
       // Alt som lagres, leses her, så en endring planlegger en ny sending.
       layoutState();
       bounds("graphics");
-      bounds("graphics2");
       orbit();
       orbitMoves();
     },
@@ -437,13 +431,11 @@ export async function refreshSettings(how?: "undo" | "redo") {
 function takeSettings(settings: DocSettings, how?: "undo" | "redo") {
   const before = untrack(docSettings);
   setDocSettings(settings);
-  for (const view of ["graphics", "graphics2"] as const) {
-    const was = ratioIn(before, view);
-    const now = ratioIn(settings, view);
-    if (!same(was, now)) {
-      holdAutoRatio(view, 1);
-      if (how) followHistory(view, was, now, how);
-    }
+  const was = ratioIn(before, "graphics");
+  const now = ratioIn(settings, "graphics");
+  if (!same(was, now)) {
+    holdAutoRatio("graphics", 1);
+    if (how) followHistory("graphics", was, now, how);
   }
 }
 

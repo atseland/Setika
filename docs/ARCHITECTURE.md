@@ -7,7 +7,7 @@ Mål: én desktop-app for matematikk i skolen som tar det beste fra to referanse
   eksamensmodus. Delappene i dag er CAS (med grafikk og geometri i én flate), 3D, Regneark, Python,
   Sannsynlighet og Kalkulator (`APPS` i `crates/setika-api/src/settings.rs`).
 - Fra *Classic 6*: kraften – flere visninger samtidig, regneark, CAS-visning med
-  rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, Grafikk 2, egenskapsdialog.
+  rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, egenskapsdialog.
 
 ## Clean room
 
@@ -252,7 +252,7 @@ byttes ut; den siste oppgaven kan ikke slettes.
 
 **Visningsvalg per oppgave (E80, brukerens valg 2026-12-16, Q50 O1, filformat 3.11).** Det som
 bestemmer hvordan en figur ser ut, hører til oppgaven (`Task::views`): aksenavn, målestokk og lås,
-akser, tall, rutenett og bakgrunn i Grafikk og Grafikk 2, og navnene på 3D-aksene (utsnitt og kamera
+akser, tall, rutenett og bakgrunn i Grafikk, og navnene på 3D-aksene (utsnitt og kamera
 sto der fra før). `set_settings` tar alle valgene for den valgte oppgaven (`DocSettings`), og
 `Host::sync_document_settings` gir bare dokumentets valg videre til de andre
 (`DocSettings::take_shared`, der et nytt felt må plasseres). En ny oppgave får appens standardvisning.
@@ -466,7 +466,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder det interne navnet. Kommandokategorien
   «Algebra» er faget, ikke flaten, og står.
 - Paneler (`PANELS` i `ui/src/state/layout.ts`): CAS, Verditabell,
-  Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
+  Regneark, Grafikk, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.setika`) og med «Send til grafikk» som lager punktlister
   og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,

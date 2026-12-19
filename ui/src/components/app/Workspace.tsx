@@ -79,9 +79,6 @@ function Content(props: { panel: PanelId }) {
       <Match when={props.panel === "graphics"}>
         <GraphicsView view="graphics" />
       </Match>
-      <Match when={props.panel === "graphics2"}>
-        <GraphicsView view="graphics2" />
-      </Match>
       <Match when={props.panel === "sheet"}>
         <SheetPanel />
       </Match>

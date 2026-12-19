@@ -358,7 +358,6 @@ Agentens valg (forslag, ikke avklart med brukeren):
   for diagrammets enhet gjelder antall). Teksten står ved den høyeste søylen, i 15 px.
 - Med like klassebredder tegner `Histogram` tallene som høyder, så listen i kopien har da
   tettheten (`4/5`), ikke frekvensen.
-- Figuren sendes alltid til Grafikk, ikke Grafikk 2.
 
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.

@@ -13,7 +13,6 @@ export const PANELS = [
   "table",
   "sheet",
   "graphics",
-  "graphics2",
   "graphics3d",
   "probability",
   "calculator",

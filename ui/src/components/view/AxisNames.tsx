@@ -22,7 +22,7 @@ const PAD_PX = 5;
 const ABOVE_BASELINE_PX = 17;
 
 export default function AxisNames(props: {
-  view: "graphics" | "graphics2";
+  view: "graphics";
   list: DrawList;
   camera: Camera;
   size: Size;

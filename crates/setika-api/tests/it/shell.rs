@@ -159,8 +159,8 @@ fn free_text_from_before_the_exam_stays_outside() {
     let dir = folder("freetext");
     let data = dir.join("data");
     let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
-    let defaults = json!({ "defaults": { "graphics": { "xLabel": "abc-formelen" },
-                                         "graphics2": { "yLabel": "pq-formelen" } } });
+    let defaults = json!({ "defaults": { "graphics": { "xLabel": "abc-formelen",
+                                                       "yLabel": "pq-formelen" } } });
     run(&host, "set_app_settings", json!({ "settings": defaults })).unwrap();
 
     let leaks = |host: &Mutex<Host>| {

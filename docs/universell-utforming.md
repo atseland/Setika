@@ -15,7 +15,7 @@ bare en del av WCAG-kravene og er ingen samsvarserklæring.
 - Synlig fokusring overalt; egen lys ring i den mørke topplinjen.
 - Dialoger holder fokus inne, lukkes med Escape (unntatt gjenoppretting, som må besvares) og gir
   fokus tilbake dit det var.
-- **Objektliste** i Grafikk, Grafikk 2 og 3D: velg og flytt objekter, juster glidere og bruk
+- **Objektliste** i Grafikk og 3D: velg og flytt objekter, juster glidere og bruk
   verktøy uten pekeren, også ved å skrive koordinater.
 
 ### Skjermleser
