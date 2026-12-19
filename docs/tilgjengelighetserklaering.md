@@ -60,9 +60,10 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 
 ## Hva eieren må gjøre
 
-1. Bestemme kontaktpunkt og svarfrist for tilbakemeldinger, og om erklæringen skal lenkes fra
-   «Om Setika» (forslag: en lenke «Tilgjengelighet» under personvernlenken i `AboutDialog.tsx`, når
-   sporet `bygg` er flettet) og fra landingssiden.
+1. Bestemme kontaktpunkt og svarfrist for tilbakemeldinger, og lenke erklæringen fra landingssiden.
+   «Om Setika» lenker alt til denne fila i det offentlige repoet (en linje i `NOTICE`, som vises rett
+   under personvernet; skallet åpner bare adresser derfra). Lenken virker når `main` er pushet. Flyttes
+   erklæringen (for eksempel til uustatus.no), byttes adressen i `NOTICE`.
 2. Be Tilsynet om tilgang til leverandørportalen (organisasjonsnummer, ID-porten) og legge inn
    leverandørvurderingen.
 3. La et menneske gå gjennom sjekklista i [universell-utforming.md](universell-utforming.md) med

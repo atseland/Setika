@@ -48,6 +48,17 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
   rett etter at `count of windows` var ulik 0, altså fortsatt kappløp etter a1e5a61a). Testen og
   rettingen er fra `main`, ikke fra dette sporet; meldt til PL. Før flettingen var `e2e:app` 51/0.
 
+- **Rettingsrunden (PL, review fra Astra)**, flettet inn `main` 8e0f83d8 først:
+  - F1: «Behold» får fokus etter «Forkast …», så gjentatt Enter ikke forkaster (`TabRecoveryDialog.tsx`).
+  - F2: MathLive har bare engelske taleregler; 3.1.2 er merket ikke oppfylt (B13) i bruddlista og erklæringen.
+  - F3: VoiceOver-flyten for Innstillinger sjekker at dialogen er åpen med fokus, og hvor fokus går etter Escape.
+  - F4: gjenopprettingen og bekreftelsen kjøres med axe i begge temaer; påstanden i erklæringen og B5 er avgrenset.
+  - B6: statusområdene står fast (7 komponenter), `[role="status"]:empty` er visuelt skjult (`styles.css`).
+  - B10: test av tekstavstand i alle seks visninger, ingen brudd. B14 (1.4.13): tipsene kan holdes og lukkes med Escape fra hvor som helst (`tips.ts`, `components.css`).
+  - B12: kandidatfeilen knyttet til feltet. Lenke til erklæringen i «Om Setika» via `NOTICE`. `affected.mjs`: TabRecoveryDialog og ExamProfile rutes også til webappen.
+  - Kjørt: `e2e:files` (21 berørte filer) 329 ok/1 feil (settings: lenken matchet to adresser, rettet; settings alene 24/24 etterpå),
+    `a11y` + `cas-tools` 62/62, `a11y:voiceover` 13/13, `e2e:app` 52/52, `smoke:web` 11/0, `e2e:web` (6 berørte filer) 90/90.
+
 ## Forkastet
 - `focusMainInput()` med blur/focus for MathLive: MathLive tror feltet har fokus etter et (syntetisk)
   fokustap i vinduet, og `focus()` gjør da ingenting. Løst i stedet med banneret som reserve.
