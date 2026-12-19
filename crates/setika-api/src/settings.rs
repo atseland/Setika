@@ -27,7 +27,7 @@ const MAX_PANELS: usize = 16;
 pub(crate) const DEFAULT_ROUNDING: Rounding = Rounding::DEFAULT;
 
 /// Ti gjeldende siffer er motorens egen visning, uten avrunding på toppen (`Rounding` valgt som
-/// «Gjeldende siffer» med 10). `gap_runner` og NDLA-evalen bruker den.
+/// «Gjeldende siffer» med 10). Testene bruker den (`test_support`).
 pub(crate) const FULL_ROUNDING: Rounding =
     Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
 

@@ -1,12 +1,13 @@
-//! Kjører saker fra en gap-analyse gjennom CAS-radene, slik appen gjør.
+//! Kjører CAS-rader slik appen gjør, for å gjenskape feil (`CLAUDE.md`, «Feil brukeren melder»).
 //!
-//! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}], "degrees": false,
-//! "space": false}`. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
+//! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}]}`. Uten flere
+//! felt gjelder appens standardvalg. `degrees: true` eller `false` velger grader eller radianer. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
 //! `mode` er valgfri (standard `exact`). `decimal: true` gir desimalsvar som standard i dokumentet,
-//! og `flip: true` på en rad bytter svarformen i raden etter at den er regnet. Ut (stdout, én JSON per linje): sakens id, hver rad slik
+//! og `flip: true` på en rad bytter svarformen i raden etter at den er regnet. Avrundingen er appens
+//! standard; `sigfig: 10` gir i stedet så mange gjeldende siffer. Ut (stdout, én JSON per linje): sakens id, hver rad slik
 //! `cas_eval` ga den, tid og eventuelt `timeout` eller `panic`. Hver sak får en ny økt.
 //!
-//! `cargo run -p setika-api --example gap_runner < saker.jsonl > svar.jsonl`
+//! `cargo run -p setika-api --example rad_runner < saker.jsonl > svar.jsonl`
 
 use std::io::{BufRead, Write};
 use std::sync::mpsc;
@@ -21,12 +22,12 @@ use setika_doc::{AngleUnit, AnswerForm, Rounding, RoundingMode};
 struct Case {
     id: String,
     rows: Vec<Row>,
-    #[serde(default)]
-    degrees: bool,
+    degrees: Option<bool>,
     #[serde(default)]
     space: bool,
     #[serde(default)]
     decimal: bool,
+    sigfig: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -47,9 +48,12 @@ const LIMIT: Duration = Duration::from_secs(10);
 fn run(case: &Case) -> Vec<Value> {
     let mut session = Session::new();
     let mut settings = session.settings();
-    settings.angle_unit = if case.degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
-    // Appens standard er tre desimaler (2026-12-15); evalen sammenlignes med ti gjeldende siffer.
-    settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits: 10 };
+    if let Some(degrees) = case.degrees {
+        settings.angle_unit = if degrees { AngleUnit::Degrees } else { AngleUnit::Radians };
+    }
+    if let Some(digits) = case.sigfig {
+        settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits };
+    }
     if case.decimal {
         settings.answer_form = AnswerForm::Decimal;
     }

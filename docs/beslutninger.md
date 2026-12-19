@@ -397,6 +397,7 @@ Ingen motstrid venter (M1–M5 ble avgjort 2026-12-17, D330–D334). Sier kilden
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
+| D349 | 2026-12-19 | SymPy og egenskapstester er fasit for matematisk riktighet; vi sammenligner ikke lenger med Giac (GeoGebras motor). `gap_runner` heter `rad_runner` og kjører med appens standardvalg (agentens forslag A1–A3, godtatt av brukeren). | docs/TESTING.md «Valg og hvem som tok dem»; crates/setika-api/examples/rad_runner.rs | ERSTATTER Giac-delen av D300. |
 | D293 | 2026-12-17 | Fasen er testing og bruk; brukeren melder feil i chatten og flyten «Feil brukeren melder» gjelder (gjenskap, test på laveste lag, sjekk i ekte app, kort svar). | beslutninger.md «Arbeidsmåte» 2026-12-17 (Q1–Q4); CLAUDE.md «Feil brukeren melder» |  |
 | D294 | 2026-12-16 | Mandat: alle kjente feil (E) rettes, S11, B33 og B5 i Windows-VM-en; valgene skal dra mot bedre UI/UX og fullstendige implementeringer. | beslutninger.md «Arbeidsmåte» 2026-12-16 |  |
 | D295 | 2026-12-16 | Små rettinger (under 20 linjer pluss en test) gjøres uansett kategori; agentens «utelatt»-liste sammenholdes med briefen før fletting. | beslutninger.md «Arbeidsmåte» 2026-12-16 («Begge»); CLAUDE.md «Review og rettingsrunder» |  |
@@ -404,7 +405,7 @@ Ingen motstrid venter (M1–M5 ble avgjort 2026-12-17, D330–D334). Sier kilden
 | D297 | 2026-12-14 | F6: runde 3 rettes mot lærerflyter i den ekte appen (installere, åpne `.skcas`, lagre, PDF), ikke flere matematiske kanttilfeller. | docs/review/2026-12-13/beta/runde3/BRIEF.md:7; docs/review/2026-12-13/beta/README.md:33 |  |
 | D298 | 2026-12-13 | Beta-gjennomgangen er gjort etter planen i review/2026-12-13/beta/README.md (første offentlige beta). | beslutninger.md «Arbeidsmåte» 2026-12-13 |  |
 | D299 | 2026-12-13 | Alvorsregel: et funn er blokker bare hvis en lærer kan treffe det i vanlig bruk og det gir galt svar som ser riktig ut, eller datatap (Q3). | docs/review/2026-12-13/beta/runde2/funn.md:5 |  |
-| D300 | 2026-12-12 | V4a/Q4: Matematisk fasit lagres i repoet som tabeller (første sett i integrals.tsv); GIAC eller SymPy kan brukes som fasit. | docs/TESTING.md «Valg og hvem som tok dem» og «L2 Fasit og egenskaper» | SymPy som kilde er agentens valg |
+| D300 | 2026-12-12 | V4a/Q4: Matematisk fasit lagres i repoet som tabeller (første sett i integrals.tsv); GIAC eller SymPy kan brukes som fasit. | docs/TESTING.md «Valg og hvem som tok dem» og «L2 Fasit og egenskaper» | SymPy som kilde er agentens valg; Giac-delen ERSTATTET av D349 |
 | D301 | 2026-12-12 | V4d/T1: En tabell fra endrede stier til e2e-filer (pnpm -C ui affected) avgjør hva «berørt» betyr. | docs/TESTING.md «Valg og hvem som tok dem» og «Hva «berørt» betyr (T1)» |  |
 | D302 | 2026-12-12 | UI-logikk (LU) testes med Vitest i Node uten jsdom (pnpm -C ui unit). | docs/TESTING.md «Valg og hvem som tok dem» og «LU UI-logikk uten nettleser» | V4f er ikke navngitt i teksten; koblingen til Vitest er tolket |
 | D303 | 2026-12-12 | V4g: Røyktesten kjøres i både Chromium og WebKit lokalt. | docs/TESTING.md «Valg og hvem som tok dem» og «L4 e2e» |  |

@@ -24,7 +24,7 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Full e2e kjøres bare når brukeren ber om det. Ingen nattlig kjøring. | brukeren | bestemt |
 | Agentene kjører bare testene som er berørt av endringen. | brukeren | bestemt (`CLAUDE.md`) |
 | Samme kode og kommando gir det lagrede resultatet fra køen; hele suiten og `--på-nytt` krever `# godkjent-av-bruker`. | brukeren (2026-12-08, endret 2026-12-09) | bestemt, bygget (`agent-guard.sh`, `testkjor.py`) |
-| GIAC eller SymPy kan brukes som fasit for matematisk riktighet. GIAC er antatt raskest. | brukeren | bestemt |
+| SymPy og egenskapstester er fasit for matematisk riktighet. Vi sammenligner ikke lenger med Giac (GeoGebras motor). | brukeren (2026-12-19, D349) | bestemt |
 | G3 (før push) håndheves med en hook. | brukeren | bestemt, bygget (`.githooks/pre-push`) |
 | LU, to nettlesere og appen i G3 | brukeren | bygget, se `.githooks/pre-push` |
 | Appen skal støtte Windows og macOS ved lansering (Q7). | brukeren | bestemt |
@@ -52,7 +52,7 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 | Lag | Hører hjemme | Hører ikke hjemme | Budsjett (forslag) |
 |---|---|---|---|
 | L1 Rust-enhet | rene funksjoner, parser, feilkoder, lagrede filer, tidsavbrudd | I/O, UI | ms per test |
-| L2 Fasit og egenskaper | matematisk riktighet mot GIAC/SymPy | koblingen til UI | sekunder per crate |
+| L2 Fasit og egenskaper | matematisk riktighet mot SymPy og egenskaper | koblingen til UI | sekunder per crate |
 | L3 Kontrakt | DTO-er, generert TS, kommandoregister, i18n-koder | logikk | sekunder |
 | LP Python uten UI | kjøring, sandkasse, pakker, filer i Python-delen | visning i UI | sekunder |
 | LU UI-logikk uten nettleser | rene funksjoner i `ui/src` (tekst- og formelbehandling, tilstand) | layout, KaTeX-gjengivelse, canvas, fokus | sekunder i alt |
@@ -67,7 +67,7 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 ### L2 Fasit og egenskaper
 - **Fasittabeller:** input og forventet svar per kommando. Hver kommando i `COMMANDS` har minst én rad, og en test feiler hvis den mangler.
 - **Tabell framfor mange testfunksjoner:** ett nytt tilfelle er én ny rad, ikke en ny `#[test]` eller en ny e2e-test. `crates/setika-cas/tests/corpus/` er et slikt sett i dag og kan bygges ut.
-- **Sammenligning med GIAC/SymPy:** svaret skal være matematisk likt, ikke ha lik tekst. Det betyr at differansen forenkles til 0, eller at verdiene er like i tilfeldige punkter. GeoGebra bruker GIAC, så vi sammenligner aldri hvordan svaret skrives (clean room).
+- **Sammenligning med SymPy:** svaret skal være matematisk likt, ikke ha lik tekst. Det betyr at differansen forenkles til 0, eller at verdiene er like i tilfeldige punkter.
 - **Egenskapstester:** regler som gjelder for alle input. En løsning satt inn i likningen gjør den sann, den deriverte av et integral gir uttrykket tilbake, og like uttrykk har samme verdi i tilfeldige punkter.
 - **Avvik fra fasiten:** når vi og fasiten er uenige, føres tilfellet i en liste over kjente avvik med begrunnelse. Det skal ikke slettes stille.
 - **Lagret fasit (Q4, V4a):** regenerer med `uv run crates/setika-cas/tests/data/integrals.py`. SymPy er versjonsfestet i skriptet. `arc_length.rs` leser bare TSV-filen og sjekker matematisk likhet ved ulik skrivemåte.

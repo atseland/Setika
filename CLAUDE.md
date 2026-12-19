@@ -23,7 +23,7 @@ Push av `main` til `origin` er tillatt uten å spørre når G3 består, og pushe
 Safe Exam Browser startes aldri på macen (kiosk-modus tar over maskinen).
 
 ## Feil brukeren melder
-1. Gjenskap feilen før du retter den: CAS-rader med `crates/setika-api/examples/gap_runner.rs` (`cargo run -p setika-api --example gap_runner < saker.jsonl`, kjører radene slik appen gjør), ellers e2e eller den ekte appen.
+1. Gjenskap feilen før du retter den: CAS-rader med `crates/setika-api/examples/rad_runner.rs` (`cargo run -p setika-api --example rad_runner < saker.jsonl`, kjører radene slik appen gjør), ellers e2e eller den ekte appen.
 2. Skriv en test på laveste lag som feiler uten rettingen. Rett årsaken, også i nærliggende tilfeller, ikke bare eksempelet.
 3. Sjekk rettingen der brukeren så feilen (den ekte appen, webappen eller nettleseren), ikke bare i en proxy. Ytelse måles i det eleven ser (`pnpm -C ui e2e:ytelse` eller den ekte appen), ikke bare i motoren.
 4. Svar kort: årsak, retting, hva som er sjekket, og hva som ikke er det. Fjern punktet fra `docs/gjenstar.md` hvis det sto der, eller før restene der.
