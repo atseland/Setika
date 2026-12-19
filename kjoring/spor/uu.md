@@ -20,7 +20,7 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
   derfra. Skriptene ligger utenfor repoet (`/private/tmp/claude-501/uu/nvda/`). Prøvd mot den utrullede
   `main` (før rettingene her).
 
-- **VoiceOver** (`pnpm -C ui a11y:voiceover`, ekte app): 12/12 2026-12-19. Nytt: Innstillinger (tittel,
+- **VoiceOver** (`pnpm -C ui a11y:voiceover`, ekte app): 13/13 2026-12-19 (12/12 før Løs-flyten). Nytt: Innstillinger (tittel,
   fokus tilbake med Escape) og sjekk av at feltnavnet ikke har SSML-merker (B2). Feilmeldingsflyten
   godtar nå «Ikke definert» (teksten var endret på `main`). Sjekklista i `docs/universell-utforming.md`
   er krysset av for det som er kjørt, og et NVDA-avsnitt er lagt til.
@@ -35,12 +35,19 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
   `e2e:files` a11y, a11y-axe, cas-rows, cas, mattefelt 121/121; `e2e:web` a11y-web, web-profil 9/9;
   `pnpm -C ui unit` 210/210; `pnpm -C ui build`. `a11y-web` er rutet i `affected.mjs` (web-linja) og
   `NOT_ROUTED`.
+- **Sluttkjøring etter e73a18ff** (B2-test i skyggetreet, fokus når én av flere kopier forkastes,
+  WCAG-tabell per kriterium, B12): `e2e:files` a11y-axe, a11y, app, cas-review, cas-row-sliders,
+  cas-rows, cas, files, pupil-ux, shell, mattefelt 165 ok/0 feil; `smoke:web` 11/0;
+  `SKJERMBILDER=1 e2e:web` web, web-lagring, web-pyodide, web-profil, web-domene, a11y-web, a11y-axe,
+  a11y 154/0; `pnpm -C ui e2e:app` 51/0; `pnpm -C ui a11y:voiceover` 13/13 (ny flyt: Løs(x^2 = 4));
+  `e2e:files e2e/a11y.test.mjs` 29/29 etter at debug-utskriften ble fjernet.
+  Skjermbildene for KR10/KR11 ble skrevet på nytt av samme kjøring; de er ikke mine og er ikke committet.
 
 ## Forkastet
 - `focusMainInput()` med blur/focus for MathLive: MathLive tror feltet har fokus etter et (syntetisk)
   fokustap i vinduet, og `focus()` gjør da ingenting. Løst i stedet med banneret som reserve.
 
 ## Neste
-- `cargo clean`, rapport til PL.
+- Rapport til PL (`cargo clean` kjørt).
 - Hopplenken med VoiceOver lot seg ikke prøve med WebDriver (JS-fokus er ikke et ekte Tab); NVDA har
   prøvd den med ekte tastetrykk.

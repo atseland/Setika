@@ -284,10 +284,6 @@ function keyboardTests() {
         .flatMap((root) => [...root.querySelectorAll("[aria-label]")])
         .map((e) => e.getAttribute("aria-label")),
     );
-    console.log(
-      "FELTNAVN",
-      labels.filter((l) => /CAS-inntasting/.test(l)),
-    );
     assert.deepEqual(
       labels.filter((label) => /<[a-z]/i.test(label)),
       [],
