@@ -941,5 +941,9 @@
   "error.cas.searchedPoints": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen.",
   "error.cas.onlyApproximate": "Bygger på tilnærmede verdier, så svaret er tilnærmet.",
   "error.cas.noExactForm": "Svaret finnes bare som desimaltall.",
-  "error.cas.factorUnproven": "Fant ingen videre faktorisering innenfor søkegrensen. Uttrykket kan likevel ha flere faktorer."
+  "error.cas.factorUnproven": "Fant ingen videre faktorisering innenfor søkegrensen. Uttrykket kan likevel ha flere faktorer.",
+  "error.exam.unknownProfile": "Eksamensprofilen «{name}» finnes ikke. Sjekk adressen eksamensvakten ga deg.",
+  "error.exam.profileLocked": "Eksamensprofilen kan ikke endres i denne økten. Åpne adressen eksamensvakten ga deg i en ny fane.",
+  "error.exam.noCandidate": "Skriv inn kandidatnummeret ditt før du leverer besvarelsen.",
+  "error.exam.noStepByStep": "Steg for steg er stengt i denne eksamensprofilen."
 }

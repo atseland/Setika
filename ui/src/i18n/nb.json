@@ -1449,5 +1449,16 @@
   "props.conicStandard.vertex": "Vis med toppunkt",
   "props.conicStandard.lines": "Vis faktorisert",
   "props.conicStandard.point": "Vis med punktet",
-  "props.conicStandard.empty": "Vis som tom mengde"
+  "props.conicStandard.empty": "Vis som tom mengde",
+  "exam.lastLog": "Siste eksamenslogg …",
+  "profile.label": "Eksamensprofil",
+  "profile.matematikk": "Matematikk",
+  "profile.matematikkUtenSteg": "Matematikk uten Steg for steg",
+  "profile.candidate": "Kandidatnr. {n}",
+  "profile.candidateTitle": "Kandidatnummer",
+  "profile.candidateText": "Skriv inn kandidatnummeret ditt. Det står i besvarelsen og først i filnavnet til PDF-en du leverer.",
+  "profile.candidateField": "Kandidatnummer",
+  "profile.candidateOk": "Fortsett",
+  "profile.refusedTitle": "Eksamensprofilen virker ikke",
+  "seb.key": "Kontrollkode"
 }

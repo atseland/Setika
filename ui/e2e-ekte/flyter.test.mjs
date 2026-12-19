@@ -203,7 +203,7 @@ describe("Elevflytene i ekte nettleser", () => {
     await t.until(async () => (await h.outputs())[0] === "1/2", "sin(30) = 1/2");
   });
 
-  it("shell: har ikke menyvalget for eksamensmodus", async () => {
+  it("shell: menyvalget for eksamensmodus finnes ikke i webappen", async () => {
     await (await t.b.$("button.filknapp")).click();
     await t.b.$('//*[@role="menuitem"]', { strict: false }).then((el) => el.waitForDisplayed());
     assert.equal(

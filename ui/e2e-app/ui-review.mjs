@@ -13,6 +13,8 @@
 //                                regneark med diagram og Python
 //   UI_REVIEW_SET=klikk          klikk på svar (D342): ramme under pekeren, Alt+↑ og →, verdien satt
 //                                inn, formel i et tekstsvar, et svar med «gjelder når», Lineær matematikk
+//   UI_REVIEW_SET=eksamen        startdialogen for eksamensmodus med kandidatnummer og profil, og
+//                                banneret etter start (KR1, KR10)
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
 //                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
@@ -1241,6 +1243,20 @@ try {
     await pythonSet(names);
   } else if (process.env.UI_REVIEW_SET === "klikk") {
     await clickSet(names, casTab);
+  } else if (process.env.UI_REVIEW_SET === "eksamen") {
+    await step("70-eksamen-start", async () => {
+      await clickX('//button[contains(@class, "filknapp")]');
+      await clickX('//*[@role="menuitem"][normalize-space()="Start eksamensmodus …"]');
+      const field = await b.$('//dialog//input[@type="text"]');
+      await field.waitForDisplayed();
+      await field.setValue("1001");
+      await b.pause(300);
+      await shot("70-eksamen-start");
+      await clickX('//dialog//button[normalize-space()="Start eksamensmodus"]');
+      await until("banneret", () => b.execute(() => !!document.querySelector(".exam-banner")));
+      await b.pause(800);
+      await shot("71-eksamen-banner");
+    });
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
     // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.
     for (const text of ["a)", "f(x) = x^2 - 2", "c)", "f(3)"]) await type(text);

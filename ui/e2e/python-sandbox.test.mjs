@@ -135,6 +135,7 @@ test("det eleven la igjen før eksamen kan ikke leses tilbake i eksamen", {
   await start
     .getByRole("checkbox", { name: "Sperr innliming av tekst fra andre programmer" })
     .uncheck();
+  await start.getByRole("textbox", { name: "Kandidatnummer" }).fill("1001");
   await start.getByRole("button", { name: "Start eksamensmodus" }).click();
   await app.page.getByRole("region", { name: "Eksamensmodus" }).waitFor();
   await app.idle();

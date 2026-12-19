@@ -55,3 +55,23 @@
 .exam-summary dd {
   margin: 0;
 }
+
+/* Eksamensprofilen uten eksamensmodus (webappen med `?profil=`, eller i SEB): profilen,
+   kandidatnummeret og SEBs kontrollkode, synlig for eksamensvakten (KR1, KR2). */
+.exam-profile {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  padding: 6px 16px;
+  background: #ffe8d6;
+  color: #1b1004;
+  border-bottom: 2px solid #e8590c;
+  font-variant-numeric: tabular-nums;
+}
+
+.seb-key {
+  font-family: var(--font-mono, monospace);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}

@@ -4,33 +4,64 @@ import { dismissSummary, endExam, startExam, summary } from "../../state/exam";
 import { replacing } from "../../document/files";
 import { language, t } from "../../i18n";
 import { prefsApi, type ExamSummary } from "../../backend/prefsApi";
+import type { ExamProfile } from "../../generated/dto";
+import { profileName } from "./ExamProfile";
 import { fail } from "../../state";
 import Dialog from "../common/Dialog";
 import { Check } from "../common/Avkrysning";
 
+const PROFILES: ExamProfile[] = ["matematikk", "matematikkUtenSteg"];
+
+/** Eksamensstarten: profilen (KR1), kandidatnummeret (D352) og sperren mot innliming. */
 export function ExamStartDialog(props: { onClose: () => void }) {
   const [blockPaste, setBlockPaste] = createSignal(true);
-  function start() {
-    const block = blockPaste();
+  const [profile, setProfile] = createSignal<ExamProfile>("matematikk");
+  const [candidate, setCandidate] = createSignal("");
+  function start(event: SubmitEvent) {
+    event.preventDefault();
+    const chosen = { blockPaste: blockPaste(), profile: profile(), candidate: candidate().trim() };
+    if (!chosen.candidate) return;
     props.onClose();
     // Ulagrede endringer tas opp først.
-    replacing(() => startExam(block));
+    replacing(() => startExam(chosen));
   }
   return (
     <Dialog title={t("exam.startTitle")} onCancel={props.onClose}>
-      <div class="wide-form">
+      <form class="wide-form" onSubmit={start}>
         <p>{t("exam.startText")}</p>
         <p class="hint">{t("exam.notSecure")}</p>
+        <label class="field-row">
+          <span>{t("profile.candidateField")}</span>
+          <input
+            type="text"
+            class="field"
+            required
+            inputmode="numeric"
+            autocomplete="off"
+            spellcheck="false"
+            onInput={(e) => setCandidate(e.currentTarget.value)}
+          />
+        </label>
+        <label class="field-row">
+          <span>{t("profile.label")}</span>
+          <select
+            class="field"
+            value={profile()}
+            onChange={(e) => setProfile(e.currentTarget.value as ExamProfile)}
+          >
+            <For each={PROFILES}>{(id) => <option value={id}>{profileName(id)}</option>}</For>
+          </select>
+        </label>
         <Check label={t("exam.blockPaste")} checked={blockPaste()} onChange={setBlockPaste} />
         <div class="actions">
           <button type="button" onClick={() => props.onClose()}>
             {t("common.cancel")}
           </button>
-          <button type="button" class="tekstknapp primar" onClick={start}>
+          <button type="submit" class="tekstknapp primar" disabled={!candidate().trim()}>
             {t("exam.start")}
           </button>
         </div>
-      </div>
+      </form>
     </Dialog>
   );
 }

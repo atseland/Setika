@@ -247,12 +247,15 @@ fn the_rules_in_the_status_are_the_ones_that_are_enforced() {
     let dir = folder("rules");
     let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
     let status = || run(&host, "exam_status", json!({})).unwrap();
-    let free = json!({ "readFiles": true, "storedText": true, "close": true, "guardPaste": false });
+    let free = json!({
+        "readFiles": true, "storedText": true, "close": true, "guardPaste": false, "stepByStep": true,
+    });
     assert_eq!(status()["rules"], free);
     for block_paste in [false, true] {
         let started = start_exam_with(&host, block_paste).unwrap();
         let rules = json!({
             "readFiles": false, "storedText": false, "close": false, "guardPaste": block_paste,
+            "stepByStep": true,
         });
         assert_eq!(started["rules"], rules);
         let chooser = Chooser::new(None, || {});

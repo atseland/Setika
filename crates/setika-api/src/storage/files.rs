@@ -212,11 +212,16 @@ fn export_pdf(
 }
 
 /// Filen PDF-en skrives til, valgt av brukeren; `None` når velgeren avbrytes. Den starter i mappen
-/// dokumentet ligger i.
+/// dokumentet ligger i. I eksamensmodus og en eksamensprofil står kandidatnummeret først i navnet,
+/// og uten kandidatnummer avvises leveringen før velgeren vises (D352, KR10).
 fn choose_pdf(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Option<PathBuf>, Message> {
     let (name, document) = {
         let host = lock(host);
         let name = host.document_state().name.unwrap_or_else(|| host.untitled());
+        let name = match host.require_candidate()? {
+            Some(candidate) => format!("{candidate}-{name}"),
+            None => name,
+        };
         (name, host.path().map(PathBuf::from))
     };
     let dir = document.as_deref().and_then(Path::parent);
