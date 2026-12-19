@@ -179,6 +179,8 @@ Sluttkjøring på 597f1c75 (siste motorkode, runneren bygd fra samme commit): `s
 
 Hullene som står igjen: NDLA `Plan(P, Vektor((0, 0, 0), n))` med `n` en vektor, og eksamen `Projeksjon(punkt, plan)`. `Projeksjon` er i dag vektor på vektor eller linje; punkt på plan er en ny betydning av kommandoen, som ikke er bygget. Begge viser raden uregnet, ikke et galt svar. De 8 `hull`-sakene i `triage.json` (trigonometri) gir nå riktig svar, så triagen gjelder ikke lenger for dem.
 
+Tester etter fletting av `main` (f6478050): `cargo check --workspace --all-targets`; nextest for setika-num, setika-cas, setika-geo og setika-api grønne; clippy uten advarsler; `pnpm -C ui e2e:files` med de 10 filene `pnpm -C ui affected` peker ut: 110 av 110; `pnpm -C ui smoke`: bestått (11 ok, 0 feil). `e2e:app` er ikke kjørt (ingen endring i `src-tauri/`).
+
 ## Pågår
 
 Ingenting. Rettingsrunden for 2b er rapportert til PL.
