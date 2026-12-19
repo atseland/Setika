@@ -12,6 +12,7 @@ import InputError from "../math/InputError";
 import CasComposerHelpers from "./CasComposerHelpers";
 import { cancelCalculation } from "../../backend/transport";
 import { slowRequests, NEW_SUBTASK_SHORTCUT, type CasCtx } from "./CasController";
+import { Glyph } from "../common/Icon";
 
 export default function CasComposer(props: { ctx: CasCtx }) {
   // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
@@ -98,9 +99,7 @@ export default function CasComposer(props: { ctx: CasCtx }) {
                 }
               >
                 {t("cas.startSubtask")}
-                <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+                <Glyph small d="m6 9 6 6 6-6" />
                 <kbd aria-hidden="true">{NEW_SUBTASK_SHORTCUT}</kbd>
               </button>
             }

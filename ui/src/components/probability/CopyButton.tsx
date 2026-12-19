@@ -2,6 +2,7 @@
 import { t } from "../../i18n";
 import { fail } from "../../state";
 import { inform } from "../../state/toast";
+import { Glyph } from "../common/Icon";
 
 export default function CopyButton(props: { text: string }) {
   return (
@@ -17,9 +18,7 @@ export default function CopyButton(props: { text: string }) {
           .catch(fail)
       }
     >
-      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
-      </svg>
+      <Glyph d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
     </button>
   );
 }

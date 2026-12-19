@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import { ariaBool } from "../../shared/aria";
 import LetterList from "./LetterList";
 import { nextLetter } from "./letters";
+import { Glyph } from "./Icon";
 
 export interface SubtaskBarProps {
   /** Delene på flaten, i den rekkefølgen fanene står: bokstaven (`"d"`), eller `""` for delen uten
@@ -82,9 +83,7 @@ export default function SubtaskBar(props: SubtaskBarProps) {
             aria-disabled={ariaBool(props.disabled)}
             onClick={(e) => toggle("make", e.currentTarget)}
           >
-            <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 7h14M5 12h10M5 17h6" />
-            </svg>
+            <Glyph small d="M5 7h14M5 12h10M5 17h6" />
             {t("subtask.make")}
           </button>
         }
@@ -121,9 +120,7 @@ export default function SubtaskBar(props: SubtaskBarProps) {
                 >
                   {label(letter)}
                   <Show when={chosen()}>
-                    <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m6 9 6 6 6-6" />
-                    </svg>
+                    <Glyph small d="m6 9 6 6 6-6" />
                   </Show>
                 </button>
               );
@@ -140,9 +137,7 @@ export default function SubtaskBar(props: SubtaskBarProps) {
           aria-disabled={ariaBool(props.disabled)}
           onClick={(e) => toggle("add", e.currentTarget)}
         >
-          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          <Glyph small d="M12 5v14M5 12h14" />
         </button>
       </Show>
       <Show when={open()}>

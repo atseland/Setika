@@ -15,7 +15,7 @@ import { app, tool } from "../../state/layout";
 import { operationOf, pendingOperation, operationId } from "../../toolbox/workTools";
 import ContextMenu from "../common/ContextMenu";
 import { watchTips } from "../../shared/tips";
-import { ToolIcon } from "../common/Icon";
+import { Glyph, ToolIcon } from "../common/Icon";
 import ToolbarTail from "./ToolbarTail";
 import { groupChoice, groups, groupTools, WIDEST, type Group } from "../../toolbox/toolbarGroups";
 
@@ -202,9 +202,7 @@ export default function ToolColumn() {
                   aria-expanded={ariaBool(menu()?.group === g)}
                   onClick={(e) => open(g, e.currentTarget)}
                 >
-                  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                  <Glyph d="m6 9 6 6 6-6" />
                 </button>
               </Show>
             </div>
@@ -225,9 +223,7 @@ export default function ToolColumn() {
         title={t("toolcolumn.tip", { name: t("tools.all"), key: "Alt+V" })}
         onClick={() => setAllToolsOpen(!allToolsOpen())}
       >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-        </svg>
+        <Glyph d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
         <Show when={!compact()}>
           <span>{t("tools.all")}</span>
         </Show>

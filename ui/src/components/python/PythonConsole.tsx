@@ -10,6 +10,7 @@ import type { ImageSource } from "./PythonFigureActions";
 import PythonErrorCard from "./PythonErrorCard";
 import PythonFigure from "./PythonFigure";
 import PythonTurtle from "./PythonTurtle";
+import { Glyph } from "../common/Icon";
 
 /** Sekunder med én desimal og riktig desimaltegn for språket. */
 export const seconds = (s: number) =>
@@ -200,9 +201,7 @@ export default function PythonConsole(props: {
                 aria-label={t("python.answerSend")}
                 title={`${t("python.answerSend")} (${onMac() ? "Return" : "Enter"})`}
               >
-                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
-                </svg>
+                <Glyph d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
               </button>
             </div>
             <span id="python-answer-help" class="visually-hidden">

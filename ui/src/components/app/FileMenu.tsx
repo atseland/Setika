@@ -21,6 +21,7 @@ import { fileAccess } from "../../web/files";
 import ContextMenu, { type MenuItem, type MenuSection } from "../common/ContextMenu";
 import { ariaBool } from "../../shared/aria";
 import { inSeb } from "../../shared/seb";
+import { Glyph } from "../common/Icon";
 
 /** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
 const [menu, setMenu] = createSignal<{ x: number; y: number; recent: RecentFile[] }>();
@@ -45,9 +46,7 @@ export function MenuButton() {
       aria-expanded={ariaBool(menu() !== undefined)}
       onClick={(e) => void show(e.currentTarget, true)}
     >
-      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      </svg>
+      <Glyph d="M4 7h16M4 12h16M4 17h16" />
     </button>
   );
 }
@@ -143,9 +142,7 @@ export default function FileMenu() {
           <span class="filnavn">{name()}</span>
           <span class="filstatus">{status()}</span>
         </span>
-        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Glyph small d="m6 9 6 6 6-6" />
       </button>
       <Show when={menu()}>
         {(m) => (

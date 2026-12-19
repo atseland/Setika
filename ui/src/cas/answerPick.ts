@@ -201,9 +201,6 @@ export function stopPicking() {
   for (const old of document.querySelectorAll(`.${MARK}`)) old.classList.remove(MARK);
 }
 
-/** Markeres et svar nå? (for tester og stiler) */
-export const isPicking = () => picking !== undefined;
-
 /** Målet for feltet `field` som har fokus: tekstsvaret, eller CAS-feltet selv. */
 function targetFor(field: Element): Target | undefined {
   if (field.closest(".ta-box")) return textAnswerTarget()?.insert;

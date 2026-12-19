@@ -8,6 +8,7 @@ import { t } from "../../i18n";
 import KeyboardToggle from "./KeyboardToggle";
 import MathField from "./MathField";
 import { isMathField } from "../../cas/field";
+import { Glyph } from "../common/Icon";
 
 export default function Komponist(props: {
   /** Synlig etikett over feltet: «Ny inntasting», «Rad 5». */
@@ -96,9 +97,7 @@ export default function Komponist(props: {
             </svg>
           </button>
           <button type="submit" class="sendknapp" aria-label={props.send} title={props.send}>
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
-            </svg>
+            <Glyph d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
           </button>
         </div>
       </form>

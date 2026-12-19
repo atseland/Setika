@@ -45,6 +45,7 @@ import { sheetPointer } from "./sheetPointer";
 import { moved, sheetViewport, type SheetDom } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
+import { Glyph } from "../common/Icon";
 
 const ICON = {
   // Et boksplott, så «Statistikk» ikke ligner søylene på «Diagram».
@@ -57,18 +58,6 @@ type Group = "file" | ToolGroup | "formulas" | "data";
 const GROUPS: readonly Group[] = ["file", "text", "number", "cell", "formulas", "data"];
 /** Plassen «⋯» tar: knappen og gruppens luft og skillelinje. */
 const MORE_WIDTH = 46;
-const Glyph = (props: { d: string }) => (
-  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-    <path d={props.d} />
-  </svg>
-);
-
-const Chevron = () => (
-  <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
-
 export default function SheetPanel() {
   // Fylles av `ref` når elementene lages.
   const [formulas, setFormulas] = createSignal(false);
@@ -309,7 +298,7 @@ export default function SheetPanel() {
               onClick={(e) => openFileMenu(e.currentTarget, [importItem(), ...exportItems()])}
             >
               {t("sheet.file")}
-              <Chevron />
+              <Glyph small d="m6 9 6 6 6-6" />
             </button>
           </div>
         );

@@ -187,6 +187,15 @@ export function ToolIcon(props: { name: string }) {
   );
 }
 
+/** Ett strekikon med én sti, tegnet der det brukes: `.ik` (22px) eller med `small` `.ik ik-s` (18px). */
+export function Glyph(props: { d: string; small?: boolean }) {
+  return (
+    <svg class={props.small ? "ik ik-s" : "ik"} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={props.d} />
+    </svg>
+  );
+}
+
 export default function Icon(props: { name: string }) {
   return (
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">

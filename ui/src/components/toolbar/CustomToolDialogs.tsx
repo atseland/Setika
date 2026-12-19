@@ -13,8 +13,8 @@ import { setTool } from "../../state/layout";
 import { marked } from "../../state/selection";
 import { latest, objects } from "../../state";
 import Dialog from "../common/Dialog";
-import Icon, { iconOr } from "../common/Icon";
-import { Check } from "../settings/SettingsPreferences";
+import Icon, { Glyph, iconOr } from "../common/Icon";
+import { Check } from "../common/Avkrysning";
 import { ariaBool } from "../../shared/aria";
 
 const kindName = (kind: string) => t(`tools.kind.${kindKey(kind)}` as Key);
@@ -145,13 +145,7 @@ function CreateDialog(props: { onClose: () => void }) {
                 class={{ ferdig: step() > at() + 1 }}
               >
                 <span class="tool-step-merke">
-                  {step() > at() + 1 ? (
-                    <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="m5 12 5 5 9-10" />
-                    </svg>
-                  ) : (
-                    at() + 1
-                  )}
+                  {step() > at() + 1 ? <Glyph small d="m5 12 5 5 9-10" /> : at() + 1}
                 </span>
                 {t(label)}
               </li>
@@ -195,9 +189,7 @@ function CreateDialog(props: { onClose: () => void }) {
                       disabled={at() === 0}
                       onClick={() => shift(at(), -1)}
                     >
-                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 19V5M6 11l6-6 6 6" />
-                      </svg>
+                      <Glyph d="M12 19V5M6 11l6-6 6 6" />
                     </button>
                     <button
                       type="button"
@@ -206,9 +198,7 @@ function CreateDialog(props: { onClose: () => void }) {
                       disabled={at() === inputs().length - 1}
                       onClick={() => shift(at(), 1)}
                     >
-                      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 5v14M6 13l6 6 6-6" />
-                      </svg>
+                      <Glyph d="M12 5v14M6 13l6 6 6-6" />
                     </button>
                   </li>
                 )}
@@ -266,9 +256,7 @@ function CreateDialog(props: { onClose: () => void }) {
         <div class="actions">
           <Show when={step() > 1}>
             <button type="button" class="leading tekstknapp" onClick={() => setStep(step() - 1)}>
-              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 6l-6 6 6 6" />
-              </svg>
+              <Glyph d="M15 6l-6 6 6 6" />
               {t("tools.back")}
             </button>
           </Show>

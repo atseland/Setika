@@ -16,6 +16,7 @@ import { rowObject, rowObjectMemo } from "./CasRowObject";
 import SearchNotes, { ExtremumNote } from "./SearchNotes";
 import { openDomain } from "../../cas/functionDomain";
 import { fillDomain } from "./CasTools";
+import { Glyph } from "../common/Icon";
 
 export type CasRowSlotProps = {
   ctx: CasCtx;
@@ -80,9 +81,7 @@ export function CasRowSide(props: CasRowSlotProps) {
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => openProperties(found().id)}
         >
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d={ANALYSIS_ICONS.properties} />
-          </svg>
+          <Glyph d={ANALYSIS_ICONS.properties} />
         </button>
       )}
     </Show>

@@ -30,7 +30,7 @@ import { EngineUnavailable, reasonText, track } from "../../backend/transport";
 import A11yNavigator from "./A11yNavigator";
 import { chooseGraph } from "../cas/CasTools";
 import ContextMenu from "../common/ContextMenu";
-import Icon from "../common/Icon";
+import Icon, { Glyph } from "../common/Icon";
 
 import ToolGuide from "../toolbar/ToolGuide";
 import { coalescing, serial } from "../../backend/queue";
@@ -323,9 +323,7 @@ export default function SpaceView() {
           }}
         >
           <span>{t("space.viewButton")}</span>
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <Glyph d="m6 9 6 6 6-6" />
         </button>
       </Portal>
       <Show when={viewMenu()}>

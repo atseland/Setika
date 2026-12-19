@@ -22,10 +22,6 @@ export function applyTheme(value: Theme = theme()) {
 
 applyTheme();
 
-export function nextTheme() {
-  chooseTheme(THEMES[(THEMES.indexOf(theme()) + 1) % THEMES.length]);
-}
-
 export { THEMES };
 
 export function chooseTheme(next: Theme) {

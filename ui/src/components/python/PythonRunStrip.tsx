@@ -6,6 +6,7 @@ import { Show } from "solid-js";
 import { t } from "../../i18n";
 import { shortcut } from "../../shared/shortcuts";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 export type Phase =
   | "preparing"
@@ -58,9 +59,7 @@ export function PythonRunButtons(props: {
         title={`${t("python.run")} (${shortcut("run").spaced})`}
         onClick={() => props.canRun && props.onRun()}
       >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M8 5v14l11-7z" />
-        </svg>
+        <Glyph d="M8 5v14l11-7z" />
       </button>
       <button
         type="button"
@@ -96,9 +95,7 @@ export default function PythonRunStrip(props: {
         class={["statuschip python-phase", `python-phase-${props.phase}`, CHIP[props.phase]]}
         data-phase={props.phase}
       >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d={ICON[props.phase]} />
-        </svg>
+        <Glyph d={ICON[props.phase]} />
         <span class="python-phase-text">{props.status}</span>
       </span>
       <Show when={props.hint}>
@@ -112,9 +109,7 @@ export default function PythonRunStrip(props: {
         title={t("python.clearTitle")}
         onClick={() => props.canClear && props.onClear()}
       >
-        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
-        </svg>
+        <Glyph small d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
         {t("python.clear")}
       </button>
     </div>
