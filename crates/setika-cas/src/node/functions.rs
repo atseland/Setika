@@ -248,6 +248,9 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                 {
                     return v[0].clone();
                 }
+                if let Some(v) = mixed_inverse(name, a).or_else(|| quarter_turn(name, a)) {
+                    return v;
+                }
                 if negative {
                     let flipped = func1(name, make_term(-c, rest));
                     return if matches!(name, "cos" | "sec") { flipped } else { neg(flipped) };
@@ -346,6 +349,64 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
         return num(a - &m * (a / &m).floor());
     }
     Node::Func(name.to_owned(), args)
+}
+
+/// `sin`, `cos` og `tan` av en annen arcus-funksjon av en brøk, som
+/// `cos(asin(a)) = sqrt(1 − a²)` og `sin(atan(a)) = a/sqrt(1 + a²)` (KR12). Gjelder bare
+/// når arcus-funksjonen er definert for tallet (`|a| ≤ 1` for `asin` og `acos`).
+fn mixed_inverse(name: &str, a: &Node) -> Option<Node> {
+    let Node::Func(inner, v) = a else { return None };
+    let [x] = v.as_slice() else { return None };
+    // En brøk eleven skriver (`3/5`), ikke et prøvetall løseren har laget med lange sifre: røtter
+    // av slike tall vokser uten å bli enklere.
+    let small = |r: &BigRational| r.numer().bits() <= 32 && r.denom().bits() <= 32;
+    if !matches!(name, "sin" | "cos" | "tan") || !x.as_num().is_some_and(small) {
+        return None;
+    }
+    let value = crate::numeric::value(x).filter(|y| y.is_finite())?;
+    let one_minus = || sqrt(sub(n(1), pow(x.clone(), n(2))));
+    let one_plus = || sqrt(add(vec![n(1), pow(x.clone(), n(2))]));
+    let ratio_of = |a: Node, b: Node| mul(vec![a, pow(b, n(-1))]);
+    Some(match (name, inner.as_str()) {
+        ("sin", "acos") | ("cos", "asin") if value.abs() <= 1.0 => one_minus(),
+        ("tan", "asin") if value.abs() < 1.0 => ratio_of(x.clone(), one_minus()),
+        ("tan", "acos") if value.abs() <= 1.0 && value != 0.0 => ratio_of(one_minus(), x.clone()),
+        ("sin", "atan") => ratio_of(x.clone(), one_plus()),
+        ("cos", "atan") => ratio_of(n(1), one_plus()),
+        _ => return None,
+    })
+}
+
+/// `sin`, `cos` og `tan` av `u + j·π/2` der `u` er en arcus-verdi av et tall: `sin(π/2 − u) =
+/// cos(u)` og så videre, så verdien kan regnes videre fra `u` (KR12). Med bokstaver blir argumentet
+/// stående, så elevens skrivemåte beholdes.
+fn quarter_turn(name: &str, a: &Node) -> Option<Node> {
+    let Node::Add(terms) = a else { return None };
+    let (turn, rest): (Vec<&Node>, Vec<&Node>) =
+        terms.iter().partition(|t| pi_multiple(t).is_some());
+    let [turn] = turn.as_slice() else { return None };
+    let halves = pi_multiple(turn)? * int(2);
+    if !halves.is_integer() || rest.is_empty() {
+        return None;
+    }
+    let rest = add(rest.into_iter().cloned().collect());
+    // Bare en arcus-verdi (`π/2 − asin(a)`), som da kan regnes videre. Et lite tall ved siden av
+    // π (`sin(π + 10^-16)`) skal fortsatt regnes med presisjonsvakten.
+    let arcus = matches!(&split_coeff(&rest).1, Node::Func(f, v)
+        if matches!(f.as_str(), "asin" | "acos" | "atan") && v.len() == 1);
+    if !arcus || rest.has_symbols() {
+        return None;
+    }
+    let j = halves.numer().mod_floor(&BigInt::from(4)).to_i64()?;
+    Some(match (name, j) {
+        ("sin", 0) | ("cos", 3) => func1("sin", rest),
+        ("sin", 1) | ("cos", 0) => func1("cos", rest),
+        ("sin", 2) | ("cos", 1) => neg(func1("sin", rest)),
+        ("sin", 3) | ("cos", 2) => neg(func1("cos", rest)),
+        ("tan", 0 | 2) => func1("tan", rest),
+        ("tan", _) => neg(pow(func1("tan", rest), n(-1))),
+        _ => return None,
+    })
 }
 
 /// `asin(sin(u))`, `acos(cos(u))` og `atan(tan(u))` for et reelt tall `u` uten bokstaver: vinkelen

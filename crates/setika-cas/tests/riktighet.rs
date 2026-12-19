@@ -68,3 +68,29 @@ fn a_derivative_inside_solve_keeps_the_domain_of_its_function() {
         ("Løs(Deriver(Deriver(e^x;x);x)=2;x)", "{x = ln(2)}"),
     ]);
 }
+
+/// Hull: trigonometri på arcus- og gradverdier ble stående uforenklet (`sin(π/2 − asin(a))`,
+/// `sin(110°)² + cos(70°)²`). Kvartomdreiningen, blandede arcus-funksjoner og Pytagoras for
+/// vinkler som bare er like etter speiling, gir nå tallet.
+#[test]
+fn trigonometry_of_arcus_and_degree_values_is_simplified() {
+    table(&[
+        ("Forenkle(sin(90° - asin(2/7)))", "3*sqrt(5)/7"),
+        ("Forenkle(cos(90° - asin(2/7)))", "2/7"),
+        ("Forenkle(tan(90° - asin(2/7)))", "3*sqrt(5)/2"),
+        ("Forenkle(cos(90° - acos(3/7)))", "2*sqrt(10)/7"),
+        ("Forenkle(tan(90° - acos(3/7)))", "3*sqrt(10)/20"),
+        ("Forenkle(sin(pi + atan(3)))", "-3*sqrt(10)/10"),
+        ("Forenkle(cos(asin(5/13)))", "12/13"),
+        ("Forenkle(tan(acos(-1/3)))", "-2*sqrt(2)"),
+        ("Forenkle(cos(atan(-2)))", "sqrt(5)/5"),
+        // Utenfor definisjonsmengden til arcus blir uttrykket stående.
+        ("Forenkle(sin(acos(2)))", "sin(acos(2))"),
+        ("Forenkle(sin(130°)^2 + cos(50°)^2)", "1"),
+        ("Forenkle(sin(10°)^2 + sin(80°)^2)", "1"),
+        ("Forenkle(cos(100°)^2 + cos(10°)^2)", "1"),
+        ("Forenkle(3sin(40°)^2 + 3sin(50°)^2)", "3"),
+        // Med bokstaver beholdes elevens skrivemåte.
+        ("Forenkle(sin(x + pi/2))", "sin(x + π/2)"),
+    ]);
+}
