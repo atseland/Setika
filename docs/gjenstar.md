@@ -80,6 +80,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | S18 | Histogram med grenser Excel ikke kan vise (negative eller desimaltall) eksporteres som et bilde fra en egen tegner (`render/raster.rs` `histogram`), ved siden av `SheetChart.tsx`. Endringer i diagrammet må gjøres begge steder, og bildet har enklere regler for tallene. Forslag: la grensesnittet lage bildet fra samme SVG, eller la motoren tegne SVG-en for skjerm, PDF og bilde. | W45 | agentens forslag |
 | S19 | Webappen: nylige filer og sikkerhetskopi på disk (tidligere V23). Lagring per fane er bygget. | Samtalen 2026-12-16 | Brukerens valg 2026-12-16: bygges etter betaen. |
 | S20 | `Above` (husket syn på radene over) koster rundt 100 ms per ny rad i en kjede av 1000 `:=`-rader; rett skrivesiden (`show_drawable` → `Above::walk`), ikke fjern `Above`. Ingen elevfil er så lang. Målingene ligger på grenen `t3/measure-cas-row-cache` (`forsok/cas-gjenbruk/README.md`). | F9–F10, 2026-12-19 | brukerens valg 2026-12-19 (Q9): ikke nå |
+| S21 | Kommandoer eksamensbenken savner: `IntegralMellom`, `SumUnder`, `Invers(f)` og `erf`. Nye funksjoner, så utenfor langkjøringen 2026-12-19 (mandatet). `Typetall` er den eneste statistikkommandoen som ikke tar flate argumenter. | `kjoring/spor/riktighet.md` (fase 1) | PL 2026-12-19: ikke nå; venter på eierens valg |
 
 ## Uprøvd (P)
 

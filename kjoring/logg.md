@@ -19,3 +19,34 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   serveren. Å ta dem i bruk krever eierens ja.
 - **PL, faser:** spor med «prøves først» leverer det som fase 1 og rapporterer før fase 2, så PL får et retnings- og
   kvotepunkt tidlig.
+- **19:45 PL:** bølge 1 startet fra 45607101: `riktighet` (fase 1: benkene kjøres og telles, eksamensbenken bygges) og
+  `eksamen` (fase 1: KR11 i WKWebView-prøven og SEB for Windows, skisse for fase 2). Begge Opus 5.5 medium.
+  `bygg` venter på en ledig plass. Kvoten før start: Claude `seven_day` 90 %.
+- **PL, `eksamen` fase 1 (9784598f, gren `t3/verify-seb-storage`):** SEB tømmer ikke IndexedDB eller localStorage ved
+  krasj, verken på macOS (WKWebView med SEBs lageroppsett) eller Windows (SEB 3.10.3 i VM-en) [kjørt]. Arbeidet mistes
+  fordi Setika skjuler andres kopier under SEB (ny fane-id når sessionStorage tømmes). Vanlig avslutning på Windows
+  sletter profilen. Påstanden i KR11 «SEB tømmer lagringen» stemmer altså ikke; PL retter statusen ved fletting.
+- **PL, KR11 (presisering av agentens forslag):** kopien knyttes til kandidatnummer og profil og tilbys i den
+  gjenopprettingsdialogen som finnes; bare kopier med samme kandidatnummer og profil og yngre enn en fast grense,
+  eldre slettes i profilen; `.seb`-filene beholder `removeBrowserProfile`. Grunn: krasj skal ikke koste arbeid, og en
+  annen elev på samme maskin skal ikke få kopien uten nummeret, og ikke dager senere. Ikke ny UX utover dialogen som
+  finnes og kandidatnummeret (D352). `eksamen` fase 2 startet. Kvote: Claude 91 %.
+- **eier via stedfortreder:** worktreen `t3/measure-cas-row-cache` er fjernet (grenen står); `bygg` startes i plassen.
+  Worktrees fjernes aktivt under kjøringen: rett etter hver fletting (etter push, når grenen er merget) kjører PL
+  `~/ATSeland/maskin/bin/rydd-worktrees.sh --nå <worktree>` og starter neste spor i plassen med en gang.
+- **PL, `eksamen` fase 2 (fbcbc5b7):** sporet foreslår KR1 og KR10 oppfylt, KR11 oppfylt i webappen (ikke prøvd i ekte
+  SEB), KR2 og KR14 tilrettelagt. Astra-review i to deler (Rust, UI): 2 + 4 funn. Rettingsrunde: R1 tomt kandidatnummer
+  avvises i motoren, R2 nummeret registreres som endring, R3 lagringsøktene skilles etter profil (omgikk filsperren),
+  R4 12-timersgrensen per kopi og ved tilbud, R5 toppfeltet i takt med toppteksten. Avvist: gjenopptak i samme fane
+  etter krasj med bevart sessionStorage (samme elev; SEB tømmer sessionStorage).
+- **PL, KR2:** kontrollkoden vises også under SEB uten profil. Endrer ikke noe utenfor SEB, så innenfor mandatet.
+- **PL, funn fra `eksamen`:** kontrollkoden SEB gir siden er SHA-256 av adressen pluss Config Key, ikke Config Key selv
+  [kode]; `seb/kontrollkode.sh` regner ut koden vakten skal se. Profil, kontrollkode og gjenoppretting i ekte SEB
+  krever utrulling (push av `main`).
+- **PL, `riktighet` fase 1 (d666ef66):** Udirs sensorveiledninger har ingen svar, bare poengveiledning, så fasiten er
+  løsningsforslag fra matematikk.net (KI-fasit fra eksamenssett.no i 10 sett, merket). Tall mot 45607101: NDLA 5636
+  saker (3 ekte galt etter triage), gap 833 (0 ekte galt), eksamen 67 sett, 2220 saker (3 galt, 4 hull, 32 feilkode,
+  84 fasit mistenkt). Fire klasser galt svar: G1 `Løs` med ensidig grense mister røtter, G2 ulikhet med `lg`, G3
+  `Deriver` mister definisjonsmengden, G4 `navn(a)` blir stille multiplikasjon. Fase 2 delt: 2a = G1–G4 (flettes
+  først), 2b = hull og feilkoder, sluttkjøring og `docs/riktighet.md`. Nye kommandoer (`IntegralMellom`, `SumUnder`,
+  `Invers`, `erf`) er utenfor kjøringen, ført som S21 i `gjenstar.md`.
