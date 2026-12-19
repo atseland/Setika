@@ -620,7 +620,7 @@ fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) 
     });
     let counted = counted.filter(|c| !c.is_empty());
     let inputs: Vec<&Expr> = args.iter().collect();
-    crate::constraint::computed_scope(|| {
+    crate::constraint::computed_scope_as(command(op) != Command::Derivative, || {
         crate::budget::run(&inputs, || {
             if command(op) == Command::Derivative
                 && let Some(result) = run::fundamental_theorem(args)

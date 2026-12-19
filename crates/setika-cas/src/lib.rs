@@ -82,7 +82,7 @@ pub use condition::{
     ALL, ALL_COMPLEX, Assumptions, Sign, SplitAnswer, WHEN, all_unknowns, condition_text,
     display_latex, display_text, has_conditions, join_solutions, solution_groups, split_condition,
 };
-pub use constraint::{computed_scope, holes, lost_conditions};
+pub use constraint::{computed_scope, computed_scope_as, holes, lost_conditions};
 pub use decimal::{decimalize, has_decimal};
 pub use error::{CasError, Result};
 pub use graph::{

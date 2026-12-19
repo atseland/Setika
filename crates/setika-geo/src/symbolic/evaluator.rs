@@ -434,7 +434,11 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        cas::computed_scope(|| self.run_command(kind, name, args, bound, keep, depth))
+        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
+        let derivative = cas::command_op(name) == Some(CasOp::Derivative);
+        cas::computed_scope_as(!derivative, || {
+            self.run_command(kind, name, args, bound, keep, depth)
+        })
     }
 
     /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir
@@ -707,6 +711,10 @@ impl Evaluator<'_> {
             let found = std::mem::replace(&mut self.restrictions, outer);
             if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found);
+            } else if index == 0 && kind == Family::Derivative {
+                // Den deriverte er definert der funksjonen er: mengden følger med til kommandoen
+                // utenfor (`Løs(Deriver(U(x); x) = 0)` med `U` på et intervall; KR12, G3).
+                self.restrictions.extend(found);
             }
             ready.push(item);
         }

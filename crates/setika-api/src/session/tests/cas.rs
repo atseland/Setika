@@ -899,3 +899,13 @@ fn coordinate_of_a_written_vector() {
     assert_eq!(next(&mut s, "y([5, 7])", CasMode::Exact), "7");
     assert_eq!(next(&mut s, "x([5, 7]) + 1", CasMode::Exact), "6");
 }
+
+/// KR12, G3: `Deriver` av en funksjon på et intervall beholder intervallet i `Løs` (ga også
+/// roten utenfor).
+#[test]
+fn a_derivative_keeps_the_domain_of_the_function() {
+    let mut s = session();
+    next(&mut s, "U(x) := x^3 - 27x, 0 <= x <= 4", CasMode::Exact);
+    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) = 0; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "{3 < x and x <= 4}");
+}

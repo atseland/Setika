@@ -142,6 +142,16 @@ thread_local! {
 pub fn computed_scope<E>(
     run: impl FnOnce() -> std::result::Result<Expr, E>,
 ) -> std::result::Result<Expr, E> {
+    computed_scope_as(true, run)
+}
+
+/// Som [`computed_scope`]; med `remember` usann leses betingelsene i svaret som skrevet. Det gjelder
+/// den deriverte: den er bare definert der funksjonen er, så `Løs(Deriver(x² ln x) = 0)` skal ikke
+/// gi `x = 0` (KR12, G3).
+pub fn computed_scope_as<E>(
+    remember: bool,
+    run: impl FnOnce() -> std::result::Result<Expr, E>,
+) -> std::result::Result<Expr, E> {
     let mark = COMPUTED.with(|c| c.borrow().len());
     let nested = RUNNING.with(|r| r.replace(r.get() + 1)) > 0;
     let result = run();
@@ -149,7 +159,10 @@ pub fn computed_scope<E>(
     COMPUTED.with(|c| {
         let mut c = c.borrow_mut();
         c.truncate(mark);
-        if nested && let Ok(answer) = &result {
+        if remember
+            && nested
+            && let Ok(answer) = &result
+        {
             c.push(answer.clone());
         }
     });

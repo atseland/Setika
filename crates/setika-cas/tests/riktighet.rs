@@ -36,3 +36,15 @@ fn pole_with_irrational_coefficients_is_never_an_endpoint() {
         ("Løs(Deriver(ln((1-x)/(x+5))/ln(7))>0;x)", "{x < -5, x > 1}"),
     ]);
 }
+
+/// G3: svaret fra `Deriver` inni `Løs` mistet definisjonsmengden, så `x = 0` kom med der `ln x`
+/// ikke er definert.
+#[test]
+fn a_derivative_inside_solve_keeps_its_domain() {
+    table(&[
+        ("Løs(Deriver(x^3*ln(x);x)=0;x)", "{x = 1/cbrt(e)}"),
+        ("Løs(Deriver(x^2*ln(x))=0;x)", "{x = 1/sqrt(e)}"),
+        ("Løs(Deriver(x*ln(x)^2;x)=0;x)", "{x = 1/e^2, x = 1}"),
+        ("Løs(3*x^2*ln(x)+x^2=0;x)", "{x = 1/cbrt(e)}"),
+    ]);
+}
