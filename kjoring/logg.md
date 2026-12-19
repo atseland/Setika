@@ -93,3 +93,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   «Flytte hostingen» i `drift.md` (pre-push/`SETIKA_HOST`, DNS, landingssiden, logg). Prøvd med `caddy:2.11.9` i
   Docker over HTTP: headerne, `application/wasm`, spørrestrengen fjernes fra loggen, `sjekk:web` 99/99 like [kjørt].
   Ikke prøvd: HTTPS med ekte sertifikat og appen i nettleser mot fila. Status KR4 og KR5 oppdatert.
+- **PL, riktighet 2a flettet:** F1 (`x(f(2))^2` ble koordinatkall foran potens) og F2 (elevens funksjon `x` tapte
+  for koordinatoppslaget) rettet i `04778d27` med tester som feiler uten rettingen. Sporet: nextest 2666 bestått,
+  benkene (NDLA 5646, gap 765, eksamen 2220) uten endret klasse. Flettet uten ny kontroll (regresjonsregelen).
+  Kontrakten uendret. Utelatt og ført av sporet: `z(r(4))^2` er ganging som på main; `y([2,3])` med `y(t):=t+5`
+  står uregnet (trolig fra main, ikke sjekket). Worktreen beholdes til fase 2b, som går i samme tråd.
