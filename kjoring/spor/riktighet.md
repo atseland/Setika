@@ -121,9 +121,35 @@ Hull og feilkode der svar burde komme:
 - Mangler: `IntegralMellom`, `SumUnder`, `Invers(f)` og `erf`. Nye kommandoer krever eierens valg.
 - Ytelse: annuitetslikning med `Løs` og `Binomisk`-filter går over 10 s i debug.
 
+### Fase 2b (committet)
+
+| | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| Binomisk | 227af997 | Kumulativ binomisk summerte brøker ledd for ledd, og n i hundretallet tok over 3 s i debug og gikk ut på tid i benken. Summen regnes nå eksakt som en heltallssum over én nevner (`setika-num/src/commands.rs`, `binomial_cdf`). Samme verdi, under 20 ms. | `a_cumulative_binomial_is_exact_and_quick` i `setika-num` (feiler uten rettingen: 0.62 s mot grensen 0.2 s) |
+
+Sluttkjøring på 227af997 (runneren er bygd fra den koden): `skolecas-ndla/resultat/2b/`, `skolecas-gap/resultat/2b/`, `skolecas-eksamen/resultat-2b/`. Resultatsiden er `docs/riktighet.md`.
+
+| Benk | Saker | galt fase 1 (rå → etter triage) | galt nå (rå → etter triage) | lik fase 1 → nå | lik → noe annet |
+|---|---|---|---|---|---|
+| NDLA | 5646 | 25 → 3 | 34 → 0 | 5388 → 5388 | 10 lik → fasit mistenkt (definisjonsmengden, G3) |
+| Gap | 765 | 2 → 0 | 2 → 0 | 687 → 694 | ingen |
+| Eksamen | 2220 | 3 → 3 | 1 → 0 | 1994 → 1997 | 1 lik → syntaks (G4, `Kommando(…)(0)`) |
+
+Triagen for hånd ligger i `skolecas-eksamen/triage.json` (id, klasse, grunn og svaret som ble gjennomgått) og brukes av `oppsummer.py` for alle tre benkene. Den gjelder bare så lenge svaret er det samme. Klassene: `fasit_mistenkt` 16 (definisjonsmengden, `n` som øvre grense i en sum, negativ rot fasiten utelater, endepunktet i eksamenssaken), `rigg` 13 (endepunkter er ikke ekstremalpunkter etter brukerens valg D20, svar i flere deler der riggen leser det første, punkt mot x-verdi), `hull` 8 (riktig, men uforenklet trigonometri på grad- og arcusverdier). I alle 16 `fasit_mistenkt` er SymPy enig med fasiten, ikke med Setika, så de er gjennomgått for hånd. Den automatiske merkingen (Giac og SymPy, eller Setika og SymPy, mot fasit) gir 90 NDLA og 84 eksamen, ingen av dem galt. `tabell.py` i samme mappe lager tabellene på resultatsiden.
+
+Gjennomgått og ikke rettet (ikke hull):
+- `space.pointTimesNumber`, `cas.pointSum`, `pointDifference`, `space.pointAsNormal`: valgt oppførsel for punkt og vektor (`docs/inntasting.md`, `docs/to-flater.md`).
+- `cas.noLimit`: grensen på begge sider finnes ikke. SymPy gir grensen på én side.
+- `plane.spaceVector`/`spaceValue`: saker i benken som mangler `space`; riggen.
+- `cas.unknownCommand`: S21, utenfor kjøringen.
+
+Funnet og ikke rettet:
+- Mellomrom som gangetegn inne i et `Løs`-system behandles ulikt: med `a b` løses systemet, med `n q` gir det `cas.cannotSolve`. Utenfor `Løs` gir mellomrom `parse.spacedProduct`. Ikke et galt svar.
+- Hull som gjenstår (10 NDLA, hvorav 8 er uforenklet trigonometri; 5 gap; 3 eksamen) og feilkoder (52, 23, 32): `Sum` der indeksen er lik øvre grense, `Plan` med kryssprodukt, `Projeksjon` på plan, funksjonskall som blir stående, `Løs` med ukjent parameter går ut på tid, `Løs` med `Normalfordeling`, `cannotIntegrate`, `assumptionForm`, trigonometri på arcusverdier blir ikke forenklet. Ingen gir galt svar.
+
 ## Pågår
 
-Ingenting. Venter på PL før fase 2.
+Ingenting. Fase 2b er rapportert til PL.
 
 ## Forkastet
 
@@ -131,4 +157,4 @@ Ingenting. Venter på PL før fase 2.
 
 ## Neste handling
 
-Når PL sier fra, rettes G1 til G4 først, så hull og feilkode, hver med en test på laveste lag. Så kjøres alle tre benkene på nytt, og `docs/riktighet.md` skrives.
+Venter på PL: fletting av fase 2b.
