@@ -168,3 +168,7 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, utrulling flettet (`2d6a3a04`):** F1–F5 rettet (Snap Store i stedet for Flathub, sporets valg med grunn i
   `docs/utrulling.md`). Kontroll fra Astra: CLEAN for elever og lærere; ett funn i `prove-uten-admin.ps1`
   (anførselstegn i `-ArgumentList`), som ikke sendes ut og rettes når sporet kjører prøven i VM-en etter push.
+- **PL, utrulling ferdig (`4c2a3a4a`):** VM-prøven som standardbruker bestått (installasjon per bruker, `.setika`,
+  oppstart, `detect.ps1`, avinstallasjon), alle pakker bygget i CI på `21f85303` (snap fra kilden for første gang).
+  Prøveskriptet rettet (Astras funn og utskrift i returverdien). Flettet uten ny review (bare prøveskript og docs).
+  KR16: tilrettelagt. Brukeren `setikaprove` står i VM-en med vilje.
