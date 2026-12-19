@@ -5,6 +5,8 @@
 //   pnpm -C ui serve:web                 http://127.0.0.1:4173
 //   node scripts/serve-web.mjs --port 0 --stdin   (testene: ledig port, avslutter når stdin lukkes)
 //   --log                                skriver «GET /sti» for hver forespørsel (e2e/web-pyodide.test.mjs)
+//   --base /v/V26/                       serverer bygget under en annen sti, som en låst versjon (KR4,
+//                                        docs/drift.md); alt utenfor stien gir 404
 import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -19,6 +21,9 @@ const option = (name, fallback) => {
 };
 const dist = resolve(option("--dist", join(ui, "dist-web")));
 const port = Number(option("--port", "4173"));
+const base = option("--base", "/");
+if (!base.startsWith("/") || !base.endsWith("/"))
+  throw new Error("--base må starte og slutte med /");
 
 const csp = JSON.parse(readFileSync(join(ui, "../src-tauri/tauri.conf.json"), "utf8")).app.security
   .csp;
@@ -68,8 +73,9 @@ async function serve(request, response) {
     response.writeHead(405, HEADERS).end();
     return;
   }
-  const path = new URL(request.url ?? "/", "http://localhost").pathname;
-  const found = await file(path);
+  const full = new URL(request.url ?? "/", "http://localhost").pathname;
+  const path = full.startsWith(base) ? full.slice(base.length - 1) : undefined;
+  const found = path === undefined ? undefined : await file(path);
   if (!found) {
     response.writeHead(404, { ...HEADERS, "Content-Type": "text/plain" }).end("finnes ikke");
     return;
@@ -88,7 +94,7 @@ const server = createServer((request, response) => {
 
 server.listen(port, "127.0.0.1", () => {
   const { port: bound } = server.address();
-  console.log(`listening http://127.0.0.1:${bound}`);
+  console.log(`listening http://127.0.0.1:${bound}${base === "/" ? "" : base}`);
 });
 
 // Testene holder standard inn åpen; når den lukkes, er de ferdige (som e2e_server.rs).

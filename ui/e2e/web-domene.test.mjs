@@ -2,6 +2,8 @@
 // informasjonskapsler, fra sidelast gjennom en CAS-rad, Python med numpy, matplotlib og scipy, og
 // Pyodides forhåndshenting. Byggesjekken (scripts/check-offsite.mjs) leser tekstfilene; denne ser
 // det nettleseren faktisk ber om, også fra .wasm og .whl.
+// Bygget serveres under `/v/V26/`, som en låst versjon (KR4, D353), så testen viser også at alt
+// hentes relativt til siden: ingen forespørsel går utenfor den stien.
 // Kjøres med `pnpm -C ui e2e:web e2e/web-domene.test.mjs`; utenfor webmodus hoppes fila over.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -13,6 +15,7 @@ import { chromium } from "playwright-core";
 import { WEB } from "./harness.mjs";
 
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const BASE = "/v/V26/";
 
 describe("Webappen holder seg i eget domene", {
   skip: !WEB && "bare i webmodus (E2E_WEB=1)",
@@ -24,7 +27,7 @@ describe("Webappen holder seg i eget domene", {
     const dist = process.env.E2E_DIST ?? join(ui, "dist-web");
     server = spawn(
       process.execPath,
-      [join(ui, "scripts/serve-web.mjs"), "--dist", dist, "--port", "0", "--stdin"],
+      [join(ui, "scripts/serve-web.mjs"), "--dist", dist, "--port", "0", "--stdin", "--base", BASE],
       { stdio: ["pipe", "pipe", "inherit"] },
     );
     url = await new Promise((done, failed) => {
@@ -36,7 +39,7 @@ describe("Webappen holder seg i eget domene", {
   });
   after(() => server?.stdin.end());
 
-  it("ingen forespørsel ut av domenet og ingen informasjonskapsler", async () => {
+  it("ingen forespørsel ut av domenet eller ut av /v/V26/, og ingen informasjonskapsler", async () => {
     const browser = await chromium.launch({
       headless: true,
       executablePath: process.env.CHROME_PATH || undefined,
@@ -46,10 +49,13 @@ describe("Webappen holder seg i eget domene", {
       const origin = new URL(url).origin;
       const offsite = [];
       const cookies = [];
+      const outside = [];
       context.on("request", (request) => {
         const target = request.url();
         if (/^(data|blob):/.test(target)) return;
-        if (new URL(target).origin !== origin) offsite.push(target);
+        const { origin: from, pathname } = new URL(target);
+        if (from !== origin) offsite.push(target);
+        else if (!pathname.startsWith(BASE)) outside.push(pathname);
       });
       context.on("response", async (response) => {
         if ((await response.headerValue("set-cookie")) !== null) cookies.push(response.url());
@@ -92,6 +98,7 @@ describe("Webappen holder seg i eget domene", {
       );
 
       assert.deepEqual(offsite, [], "forespørsler ut av domenet");
+      assert.deepEqual(outside, [], `forespørsler utenfor ${BASE}`);
       assert.deepEqual(cookies, [], "svar med Set-Cookie");
       assert.deepEqual(await context.cookies(), [], "informasjonskapsler i nettleseren");
       assert.equal(await page.evaluate(() => document.cookie), "");
