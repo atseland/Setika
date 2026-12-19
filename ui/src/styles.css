@@ -388,11 +388,6 @@ input[type="number"] {
   background: var(--surface);
 }
 
-.top-left {
-  top: 10px;
-  left: 10px;
-}
-
 .bottom-right {
   right: 10px;
   bottom: 10px;
@@ -509,11 +504,6 @@ dialog {
 
 dialog::backdrop {
   background: var(--scrim);
-}
-
-dialog h2 {
-  margin: 0 0 12px;
-  font-size: 16px;
 }
 
 dialog form {

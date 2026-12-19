@@ -3,12 +3,12 @@
 ## 2D-grafikk (2D, Regneark)
 
 - **Bakgrunn og rutenett:** grafikken ligger på `flate`. Rutenettet (`.g-rute`) er `linje` med 1px for hver andre enhet. Aksene (`.g-akse`) er `blekk` 1,5px, og akseverdiene er tekst i `mono` 14px `blekk-dempet`. Tallene tegnes etter alle kurver og har en 4px glorie i `flate` (`strokeText` under teksten), så de leses over kurver og rutenett i både lyst og mørkt tema og i PDF/eksport (samme tegnekode).
-- **Kurver** (`.g-kurve`) er 3px med runde ender:
+- **Kurver** er 3px med runde ender (tegnes i `crates/setika-api/src/render/draw.rs`):
   - første kurve heltrukket i `matte`
   - andre kurve stiplet i `fysikk` (`stroke-dasharray="10 7"`)
   - flere kurver får egne strektyper, aldri bare ny farge; fargene er `kurve-3` til `kurve-6`
 - **Navn:** hver kurve har navnet sitt (*f*, *g*) i kursiv `matte` ved enden, i samme farge som kurven og på en liten `flate`-lapp.
-- **Punkter:** fylte sirkler i `blekk` med `flate`-kant (`.g-punkt`). Navnet (*A*, *B*) følger valgt matematikkskrift i kursiv, 21 px (`.g-punkt-h`).
+- **Punkter:** fylte sirkler i `blekk` med `flate`-kant (`crates/setika-api/src/render/draw.rs`). Navnet (*A*, *B*) følger valgt matematikkskrift i kursiv, 21 px (`.g-punkt-h`).
 - **Merket i CAS-loggen** (`.pattern-badge` ved øyet på raden) viser det samme som tegnes: en kort strek med samme strektype, et punkt eller en liten flate.
 
 ## 3D

@@ -351,7 +351,6 @@ header {
   border-top: 1px solid var(--linje);
 }
 
-.input-row .keyboard-toggle,
 .cas-row form .keyboard-toggle {
   flex: none;
 }

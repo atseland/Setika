@@ -6,7 +6,7 @@ Vist matematikk skal se ut som i læreboka og kunne leses høyt. Lineær inntast
 
 ## Skrift og tegn
 
-- Sett vist matematikk i `matte` (`.mat`): Lete Sans Math eller STIX Two Math, 21px i lister, 19px i løpende tekst (`.mat-s`), 26–32px i kalkulatoren.
+- Sett vist matematikk i `matte` (`.mat`): Lete Sans Math eller STIX Two Math, 21px i lister; i løpende tekst får MathML (`math` i `ui/src/styles.css`) størrelsen til teksten rundt; 22–26px i kalkulatoren (`ui/src/styles/calculator.css`).
 - Skriv variabler og objektnavn i kursiv (`<i>x</i>`, `<i>f</i>`). Funksjons- og kommandonavn står rett: sin, ln, Kule, Nullpunkt.
 - Bruk ekte minus (U+2212 −), gangetegn · og ≈ for tilnærminger. I inntasting skriver eleven `-`, `*` og `^`.
 - `=` bare når tallet som står der, er verdien uten avrunding; ellers `≈` (en avrundet verdi skal aldri se ut som et eksakt svar). I sannsynlighetsvisningen avgjør motoren det per tall (`probability_exact`, `percent_exact`, `shows_exactly` i `probability.rs`): `=` når avrundingen ikke endret verdien (toleranse 1e-12), f.eks. 0.5, 1 og 0.171875; `≈` ellers, f.eks. 0.945313 og 94.53 %. Gjelder overskriften over grafen, tegnet foran sannsynlighetsfeltet, den skjulte `<output>`, målingen når pekeren står i grafen og forklaringsteksten («er omtrent 94.53 %», nn «er om lag», en «is about»). Skjermleseren får «er omtrent lik» (`a11y.approx`) der tegnet er ≈. Normaltilnærmingen står med kolon, uten likhetstegn.

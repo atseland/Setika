@@ -45,11 +45,11 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Typografi
 
-- **`tekst`** (Atkinson Hyperlegible Next) for all tekst i grensesnittet: `brodtekst` 17/1.5 er standard, `knappetekst` 16, `etikett` 15 fet, `hjelp` 15.
-- **`display`** (Figtree) bare for titler: `paneltittel` 20 fet, `dialogtittel` 24 fet.
+- **`tekst`** (Atkinson Hyperlegible Next) for all tekst i grensesnittet: brødtekst 17/1.5 er standard (`body` i `ui/src/styles.css`), knapper 16 (`.tekstknapp`), `etikett` 15 fet, `hjelp` 15.
+- **`display`** (Figtree) bare for titler: paneltittel 20 fet (`.panelhode h2` i `ui/src/styles/shell.css`, `.korthode h2`; 22 når hodet har en undertittel, `.panelhode-tekst h2` i `ui/src/styles/egenskaper.css`), dialogtittel 24 fet (`dialog.dialog h2`, størrelsen fra `.dialog h2` i `ui/src/design/components.css`).
 - **`mono`** (Atkinson Hyperlegible Mono) for lineær inntasting, Python-kode (`kodelinje` 17/28), hurtigtaster (`hurtigtast` 14) og radnummer.
 - **`matte`** (Lete Sans Math som standard, STIX Two Math som alternativ) bare for vist matematikk og objektnavn. Aldri for vanlig tekst, heller ikke i dialoger.
-- Når «Lesemodus for dysleksi» er på, byttes `tekst` til `dysleksi-tekst` (OpenDyslexic, ekstra bokstav-, ord- og linjeavstand). Matte og kode beholder sine skrifter.
+- Når «Lesemodus for dysleksi» er på, byttes `tekst` til `--font-dysleksi` (OpenDyslexic, ekstra bokstav-, ord- og linjeavstand; `:root[data-dysleksi]` i `ui/src/styles.css`). Matte og kode beholder sine skrifter.
 - Tekststørrelse Normal / Stor / Størst skalerer alle stiler; layouten skal tåle 200 %.
 
 ## Avstand og form
