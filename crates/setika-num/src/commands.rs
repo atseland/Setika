@@ -30,6 +30,15 @@ pub fn distribution_command(name: &str) -> Option<DistributionCommand> {
     }
 }
 
+/// Verdiene argumentet `kumulativ` kan skrives med, utover tall.
+pub const CUMULATIVE_FLAGS: [(&str, f64); 4] =
+    [("sann", 1.0), ("usann", 0.0), ("true", 1.0), ("false", 0.0)];
+
+/// Verdien av `sann`, `usann`, `true` og `false`.
+pub fn cumulative_flag(name: &str) -> Option<f64> {
+    CUMULATIVE_FLAGS.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)
+}
+
 /// Alle kommandonavnene.
 pub fn distribution_command_names() -> impl Iterator<Item = &'static str> {
     commands::names(Owner::Distribution)

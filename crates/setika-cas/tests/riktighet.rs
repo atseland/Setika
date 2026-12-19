@@ -128,3 +128,17 @@ fn large_coefficients_do_not_make_solve_slow() {
         ),
     ]);
 }
+
+/// R2.4: fordelingskommandoene var ukjente for den numeriske løseren, så `Løs` og `NLøs` med en
+/// fordeling i likningen ga `cas.cannotSolve`.
+#[test]
+fn solve_with_a_distribution_command() {
+    for (input, start) in [
+        ("Løs(Normalfordeling(30, 5, x, 1) = 0.8; x)", "{x = 34.208"),
+        ("NLøs(Normalfordeling(40, s, 47, 1) = 0.9; s)", "{s = 5.462"),
+        ("Løs(Binomisk(12, p, 3, 1) = 0.4; p)", "{p = 0.3309"),
+    ] {
+        let got = answer(input);
+        assert!(got.starts_with(start), "{input}: {got}");
+    }
+}

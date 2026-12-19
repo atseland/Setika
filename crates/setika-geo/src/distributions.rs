@@ -11,16 +11,10 @@ use setika_num::distribution_command;
 use crate::ObjectKind;
 use crate::construction::State;
 
-/// Verdiene argumentet `kumulativ` kan skrives med, utover tall.
-const FLAGS: [(&str, f64); 4] = [("sann", 1.0), ("usann", 0.0), ("true", 1.0), ("false", 0.0)];
-
-/// Verdien av `sann`, `usann`, `true` og `false`.
-pub(crate) fn flag_value(name: &str) -> Option<f64> {
-    FLAGS.iter().find(|(n, _)| *n == name).map(|(_, v)| *v)
-}
+pub(crate) use setika_num::cumulative_flag as flag_value;
 
 pub(crate) fn flag_names() -> impl Iterator<Item = &'static str> {
-    FLAGS.iter().map(|(n, _)| *n)
+    setika_num::CUMULATIVE_FLAGS.iter().map(|(n, _)| *n)
 }
 
 /// Er dette et kall av en fordelingskommando med så mange argumenter?

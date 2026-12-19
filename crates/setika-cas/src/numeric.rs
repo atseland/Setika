@@ -3,7 +3,7 @@
 use std::cell::Cell;
 
 use setika_expr::msg;
-use setika_expr::{EmptyEnv, Env, Expr, eval_f64};
+use setika_expr::{Env, EvalError, Expr, eval_f64};
 
 use num_bigint::{BigInt, BigUint};
 use num_integer::Integer;
@@ -22,7 +22,37 @@ use crate::precise;
 
 /// Verdien til et konstant uttrykk, også når den er uendelig eller udefinert (NaN).
 pub(crate) fn raw_value(node: &Node) -> Option<f64> {
-    eval_f64(&convert::to_expr(node).ok()?, &EmptyEnv).ok()
+    eval_f64(&convert::to_expr(node).ok()?, &Constants).ok()
+}
+
+/// Miljøet for konstante uttrykk: ingen variabler, men fordelingskommandoene regnes ut.
+struct Constants;
+
+impl Env for Constants {
+    fn var(&self, _name: &str) -> Option<f64> {
+        None
+    }
+    fn call_expr(&self, name: &str, args: &[Expr]) -> Option<std::result::Result<f64, EvalError>> {
+        distribution(name, args, self)
+    }
+}
+
+/// Et kall av en fordelingskommando (`Normalfordeling(50, 4, x, sann)`) regnet ut i `env`, med
+/// `sann` og `usann` på plassen til `kumulativ`. `None` når kallet ikke er en fordeling.
+fn distribution(
+    name: &str,
+    args: &[Expr],
+    env: &dyn Env,
+) -> Option<std::result::Result<f64, EvalError>> {
+    let command = setika_num::distribution_command(name).filter(|c| c.accepts(args.len()))?;
+    let flag = command.cumulative_position();
+    let values = args.iter().enumerate().map(|(i, arg)| match arg {
+        Expr::Symbol(word) if Some(i) == flag => {
+            setika_num::cumulative_flag(word).ok_or_else(|| EvalError::UnknownSymbol(word.clone()))
+        }
+        _ => eval_f64(arg, env),
+    });
+    Some(values.collect::<std::result::Result<Vec<_>, _>>().map(|v| command.evaluate(&v)))
 }
 
 /// Verdien til et konstant uttrykk, når den er endelig og til å stole på.
@@ -286,6 +316,9 @@ impl Env for Point<'_> {
         }
         let index = placeholder::polynomial_index(name)?;
         self.fun.polynomials.get(index).map(|p| p.at(self.x))
+    }
+    fn call_expr(&self, name: &str, args: &[Expr]) -> Option<std::result::Result<f64, EvalError>> {
+        distribution(name, args, self)
     }
 }
 
