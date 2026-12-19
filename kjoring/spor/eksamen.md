@@ -11,9 +11,9 @@ Gren `t3/verify-seb-storage`, worktree fra `main` 45607101. Eier: se raden `eksa
 | sessionStorage | **borte** [kjørt WKWebView] (SEB tømmer den også ved start [kode]) | står [kjørt WKWebView] | ikke målt (SEB tømmer ikke den, men prosessen er ny) | – |
 | localStorage | står [kjørt WKWebView] | står | står [kjørt SEB 3.10.3] | **slettet** [kjørt] |
 | IndexedDB (Setikas kopi) | står [kjørt WKWebView] | står | står [kjørt SEB 3.10.3] | **slettet** [kjørt] |
-| OPFS | står [kjørt WKWebView] | – | ikke målt | slettet (hele profilen) |
-| Cache API | står [kjørt WKWebView] | – | ikke målt | slettet (hele profilen) |
-| Nedlastet fil | blir liggende (SEB sletter ikke `~/Downloads`) [kode] | – | ikke målt | ikke målt |
+| OPFS | står [kjørt WKWebView] | – | ikke målt | trolig slettet med profilen (ikke målt) |
+| Cache API | står [kjørt WKWebView] | – | ikke målt | trolig slettet med profilen (ikke målt) |
+| Nedlastet fil | blir liggende (SEB sletter ikke `~/Downloads`) [kode], ikke målt her | – | ikke målt | ikke målt |
 | Setikas rader etter omstart | **tomme**: ny fane-id, kopien skjules under SEB | **tilbake** (samme fane-id) | **tomme** (som macOS) | – |
 
 - **macOS** [kode] (seb-mac `71228001`): `SEBBrowserController.m` lager en vanlig `WKWebViewConfiguration`
@@ -25,12 +25,21 @@ Gren `t3/verify-seb-storage`, worktree fra `main` 45607101. Eier: se raden `eksa
   `%LOCALAPPDATA%\SafeExamBrowser\Cache`. Ved vanlig avslutning slettes hele mappa når
   `removeBrowserProfile` og `examSessionClearCookiesOnEnd` er på (begge standard, `CacheResponsibility.cs`);
   ved start slettes bare cookies. [kjørt] SEB 3.10.3 i Windows-VM-en mot `cas.lektorseland.no/app/`:
-  appen startet og regnet `1+1` og `kr11 := 12345`; kopien (IndexedDB) og merket (localStorage) sto
-  igjen etter at `SafeExamBrowser.Client` ble drept, etter at SEB selv avsluttet med «An unrecoverable
-  error», og i neste SEB-økt (nå to fane-id-er); etter «Quit» var alle filene i profilen borte (loggen sier
-  «Failed to delete browser cache!», men bare tomme mapper sto igjen). Klientkrasj avslutter hele SEB
-  på Windows. Setika viste ingen gjenopprettingsdialog i ny økt, som under SEB på macOS; at
-  `inSeb()` slo til på Windows, er sluttet av dette, ikke målt.
+  (den utrullede webappen, altså `origin/main`, ikke denne grenen). Appen startet og regnet `1+1`,
+  `kr11 := 12345` og `3+4`. Fane-id-en sto igjen som nøkkel i IndexedDB og som merke i localStorage
+  (lest fra leveldb-filene) etter at `SafeExamBrowser.Client` ble drept, etter at SEB selv avsluttet med
+  «An unrecoverable error», og i neste SEB-økt (nå to fane-id-er). At innholdet kan leses tilbake, er
+  ikke vist på Windows (kopien er binær). Den nye økta var tom og viste ingen gjenopprettingsdialog
+  (QEMU-skjermbilde med nettleservinduet foran, andre runde). Klientkrasj avslutter hele SEB på Windows.
+  Etter «Quit» var IndexedDB- og Local Storage-mappene borte, og bare `first_party_sets.db` sto igjen;
+  SEB-loggen sa likevel «Failed to delete browser cache!».
+- **`inSeb()` på Windows** [kode]: user agent slutter på `SEB/<versjon>`
+  (`ConfigurationResponsibility.cs`), og `window.SafeExamBrowser` med `security.configKey` og
+  `updateKeys` settes (`Content/Api.js`).
+- **Ekte SEB 3.7.2 på macen** [SEB]: datamappa `~/Library/WebKit/org.safeexambrowser.SafeExamBrowser`
+  har for `cas.lektorseland.no` fortsatt 2 kopier i IndexedDB (`copies`) og 2 merker i localStorage,
+  begge med nuller (siden sa aldri fra at den ble forlatt), fra prøven 2026-12-19 som sluttet 02:25.
+  Hvordan SEB ble avsluttet da, er ikke kjent. Lest fra kopier av filene; SEB ble ikke startet.
 - **Flush:** på macOS sto alt også når prosessen ble drept rett etter siste rad (rundt 1 s) [kjørt].
 
 ### Konklusjon for KR11
@@ -50,18 +59,21 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
 - `ui/e2e-ekte/wkwebview/lagring.sh [url] [ms]`: kjøring 1 skriver til alle lagringsveiene og to rader og
   dreper seg selv, kjøring 2 leser etter SEBs tømming, kjøring 3 krasjer innholdsprosessen. Kjørt med
   0, 400 og 2000 ms mot `serve:web` (port 4174) på denne grenens bygg.
+- VM-en: SEB 3.10.3 (med `SafeExamBrowser.Service`) er installert, og `kr11*`-filer ligger i Shared.
+  Viktig for `utrulling` (installasjon uten administrator) og `uu` (NVDA).
 - `seb/windows-prove/`: `prove.seb` (bare til prøven: VM tillatt, ingen egen skrivebordsflate,
   avslutning uten passord), `ui.ps1` (klikk, lagringsfilene), `jobb.sh`, `q.sh` (QEMU-skjermbilde),
   `tast.sh` (QEMU-tastetrykk). SEB stenger skjermopptak fra Windows og SendKeys; klikk virker.
 - SEB 3.10.3 er installert i VM-en (`SEB_3.10.3.960_SetupBundle.exe /quiet`) og står der til fase 2
-  (KR14). Øyeblikksbildet `snapshot-ren` er urørt.
+  (KR14). Øyeblikksbildet `snapshot-ren` er urørt. SEB er avsluttet.
 
 ## Ikke prøvd
 
 - iOS-SEB, AAC-modus, SEB på macOS med ekte SEB (bare WKWebView med SEBs lageroppsett; SEB startes
   ikke på macen).
-- Hva macOS-SEB gjør ved vanlig avslutning med Setikas `pagehide`-merke: merket gjør kopien «lukket»,
-  og neste oppstart sletter den etter 60 s [kode, `persist.ts`]. Ikke kjørt.
+- Hva macOS-SEB gjør ved vanlig avslutning: dataene i ekte SEB tyder på at `pagehide` ikke kom (merkene
+  er nuller), men avslutningsmåten er ikke kjent.
+- Nedlasting til fil i krasjprøvene (bare [kode] på macOS).
 - OPFS og Cache API på Windows (bare IndexedDB og localStorage, lest fra filene).
 
 ## Skisse for fase 2 (venter på PL)
@@ -74,8 +86,9 @@ Se rapporten i tråden; kort:
 - **KR10:** dialog for kandidatnummer ved eksamensstart (dekket av D352), nummeret i dokumentet og
   filnavnet, levering sperret uten.
 - **KR11:** kopien merkes med kandidatnummer og profil; etter kandidatnummeret tilbys samme elevs kopi
-  med den gamle dialogen. Flagget for PL: hvem som helst som skriver et annet kandidatnummer på samme
-  maskin og konto, får den elevens kopi.
+  med den gamle dialogen. Dekker krasj, ikke vanlig avslutning på Windows (profilen slettes) med mindre
+  `.seb`-filene slår av `removeBrowserProfile`. Flagget for PL: hvem som helst som skriver et annet
+  kandidatnummer på samme maskin og konto, får den elevens kopi.
 - **KR2:** de første 8 tegnene av `SafeExamBrowser.security.configKey` etter `updateKeys` i toppfeltet
   (finnes i både macOS- og Windows-SEB [kode]).
 - **KR14:** `.seb`-filer i `seb/`, prøvd i Windows-VM-en.
