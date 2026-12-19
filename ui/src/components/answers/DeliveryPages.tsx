@@ -245,6 +245,8 @@ async function fontsLoaded() {
     '1em "STIX Two Math"',
     '1em "Lete Sans Math"',
     '1em "Atkinson Hyperlegible Next"',
+    // Variablene i formlene (`d-variable`).
+    'italic 1em "Atkinson Hyperlegible Next"',
     'bold 1em "Atkinson Hyperlegible Next"',
   ];
   await Promise.all(fonts.map((font) => document.fonts.load(font).catch(() => undefined)));
