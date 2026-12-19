@@ -406,7 +406,6 @@ pub struct PanelSize {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LayoutState {
     pub app: String,
-    pub perspective: bool,
     pub panels: Vec<PanelSize>,
 }
 
@@ -598,7 +597,6 @@ impl Session {
             settings: self.settings(),
             layout: (!layout.panels.is_empty()).then(|| LayoutState {
                 app: app.to_owned(),
-                perspective: layout.perspective,
                 panels: layout
                     .panels
                     .iter()
@@ -635,7 +633,6 @@ impl Session {
             && layout.panels.len() <= MAX_PANELS
         {
             self.frame.layout.sub_app = *app;
-            self.frame.layout.perspective = layout.perspective;
             let before = std::mem::take(&mut self.frame.layout.panels);
             self.frame.layout.panels = layout
                 .panels

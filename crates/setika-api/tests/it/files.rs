@@ -289,7 +289,6 @@ fn unreadable_appdata_is_set_aside_and_reported() {
         ("tools.json", "{}"),
         ("settings.json", "{\"language\": \"n"),
         ("settings.json", "{\"theme\": \"dark\", \"fontSize\": \"stor\"}"),
-        ("perspectives.json", "[{\"name\""),
         ("recent.json", "{\"files\": ["),
     ] {
         let dir = TempDir::new();
@@ -335,16 +334,6 @@ fn appdata_is_written_atomically() {
     replaced_atomically(&dir.join("settings.json"), || {
         let settings = host.app_settings();
         host.set_app_settings(settings).unwrap();
-    });
-    replaced_atomically(&dir.join("perspectives.json"), || {
-        let layout = json!({ "app": "cas", "perspective": true,
-                             "panels": [{ "id": "cas", "size": 1.0 }] });
-        call(
-            &mut host,
-            "perspective_save",
-            json!({ "name": "p", "scope": "app", "layout": layout }),
-        )
-        .unwrap();
     });
     replaced_atomically(&dir.join("tools.json"), || {
         input(&mut host, "A = (0, 0)");
@@ -397,17 +386,9 @@ fn a_failed_write_leaves_the_settings_as_they_were() {
     let mut settings = before.clone();
     settings.language = Some(Language::Nn);
     let result = host.set_app_settings(settings);
-    let layout = json!({ "app": "cas", "perspective": true,
-                         "panels": [{ "id": "cas", "size": 1.0 }] });
-    let saved = call(
-        &mut host,
-        "perspective_save",
-        json!({ "name": "p", "scope": "app", "layout": layout }),
-    );
     fs::set_permissions(&data, fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(result.is_err() && saved.is_err());
+    assert!(result.is_err());
     assert_eq!(host.app_settings(), before);
-    assert_eq!(call(&mut host, "perspectives", Value::Null).unwrap()["app"], json!([]));
 }
 
 // En ubesvart sikkerhetskopi.
@@ -603,25 +584,7 @@ fn sheet_csv_export_neutralises_formulas_in_text() {
     }
 }
 
-// Delvis uleselige filer, de dypeste uttrykkene og navnereparasjon.
-
-#[test]
-fn a_partly_unreadable_file_is_reported_only_once() {
-    let dir = TempDir::new();
-    let layout = r#"{"app":"cas","perspective":true,"panels":[{"id":"cas","size":1.0}]}"#;
-    let content = format!(r#"[{{"name":"god","layout":{layout}}},{{"name":7}}]"#);
-    fs::write(dir.join("perspectives.json"), &content).unwrap();
-    let mut first = Host::new(Some(dir.0.clone()));
-    let found = notices(&mut first);
-    assert_eq!(found.len(), 1, "{found:?}");
-    assert_eq!(found[0]["kind"], "partial");
-    assert_eq!(fs::read_to_string(dir.join("perspectives.damaged")).unwrap(), content);
-    let mut second = Host::new(Some(dir.0.clone()));
-    assert!(notices(&mut second).is_empty());
-    assert!(!dir.join("perspectives-2.damaged").exists());
-    let kept = call(&mut second, "perspectives", Value::Null).unwrap();
-    assert_eq!(kept["app"][0]["name"], "god");
-}
+// De dypeste uttrykkene og navnereparasjon.
 
 /// Hele veien gjennom motoren for de dypeste uttrykkene som godtas, på en tråd med `stack` byte.
 fn through_the_engine(stack: usize) {

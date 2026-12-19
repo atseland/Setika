@@ -1,12 +1,10 @@
-//! Dokumentets del for visningen rundt konstruksjonen: spor brukeren beholder og navngitte
-//! perspektiver.
+//! Dokumentets del for visningen rundt konstruksjonen: spor brukeren beholder.
 
 use crate::errors::Reason;
 use serde::{Deserialize, Serialize};
 use setika_doc::Task;
 use setika_expr::Message;
 
-use crate::perspectives::{self, Perspective};
 use crate::render::trace;
 use crate::{Session, SurfaceKind};
 
@@ -19,8 +17,6 @@ struct Saved {
     /// Sporene i 3D (planets ligger flatt ovenfor, slik filene alltid har hatt dem).
     #[serde(skip_serializing_if = "Option::is_none")]
     space_traces: Option<trace::Saved>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    perspectives: Vec<Perspective>,
 }
 
 impl Session {
@@ -32,12 +28,8 @@ impl Session {
         let saved = Saved {
             traces: saved_on(SurfaceKind::Plane),
             space_traces: saved_on(SurfaceKind::Space),
-            perspectives: self.perspectives.clone(),
         };
-        document.dynamics = if saved.traces.is_none()
-            && saved.space_traces.is_none()
-            && saved.perspectives.is_empty()
-        {
+        document.dynamics = if saved.traces.is_none() && saved.space_traces.is_none() {
             None
         } else {
             Some(serde_json::to_value(saved).map_err(Reason::reason)?)
@@ -58,6 +50,5 @@ impl Session {
             let surface = self.surface_mut_of(kind);
             surface.traces.reset(traces.unwrap_or_default(), &surface.construction);
         }
-        self.perspectives = perspectives::sanitize(saved.perspectives);
     }
 }

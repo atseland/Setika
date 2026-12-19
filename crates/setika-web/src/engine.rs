@@ -143,7 +143,7 @@ pub fn call_file(
     Ok(out.into())
 }
 
-/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt, appvalgene, perspektivene og
+/// Innholdsnummeret, om noe er ulagret, oppgaven som er valgt, appvalgene og
 /// verktøybiblioteket, som tekst. Er den endret, gir [`snapshot`] noe nytt.
 #[wasm_bindgen]
 pub fn state() -> String {
@@ -180,7 +180,7 @@ pub fn task_mark() -> f64 {
 }
 
 /// Kopien [`restore`] bygger motoren opp igjen fra: `{ document, settings, extras, title, dirty,
-/// active }`, med dokumentet som innholdet i en `.setika`-fil, innstillingene og appens perspektiver og
+/// active }`, med dokumentet som innholdet i en `.setika`-fil, innstillingene og appens
 /// verktøybibliotek (`extras`) som JSON, dokumentets tittel (uten merke og appnavn) og plassen til
 /// oppgaven som er valgt (id-grensen følger siden med hvert svar, [`task_mark`]). Lar dokumentet seg ikke lagre
 /// (f.eks. over filgrensen), er svaret `{ error }` med motorens melding, og motoren er like hel. Et unntak

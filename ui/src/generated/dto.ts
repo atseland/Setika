@@ -599,7 +599,7 @@ export interface ConicInfo {
 }
 
 /** Hva som er galt med en fil. */
-export type NoticeKind = "damaged" | "partial" | "locked" | "newerFormat" | "programMissing";
+export type NoticeKind = "damaged" | "locked" | "newerFormat" | "programMissing";
 
 /** Noe brukeren bør få vite om filene. Grensesnittet setter sammen teksten. */
 export interface AppNotice {
@@ -1138,7 +1138,6 @@ export interface PanelSize {
 /** Delappen og panelene. */
 export interface LayoutState {
   app: string;
-  perspective: boolean;
   panels: PanelSize[];
 }
 
@@ -1330,8 +1329,8 @@ export interface ExamRules {
   /** Filer kan åpnes og leses inn, og listen over nylig brukte vises. */
   readFiles: boolean;
   /**
-   * Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
-   * standardvalgene og verktøybiblioteket.
+   * Tekst lagret utenfor dokumentet er framme: aksetitlene i standardvalgene og
+   * verktøybiblioteket.
    */
   storedText: boolean;
   /** Dokumentet og vinduet kan lukkes. */
@@ -1758,19 +1757,6 @@ export interface Protocol {
 
 /** Formatene forklaringen kan skrives i. */
 export type ProtocolFormat = "markdown" | "html";
-
-export interface Perspective {
-  name: string;
-  layout: LayoutState;
-}
-
-/** Hvor et perspektiv lagres. */
-export type PerspectiveScope = "document" | "app";
-
-export interface Perspectives {
-  document: Perspective[];
-  app: Perspective[];
-}
 
 /** Oppløsningen scenen lages med: grov mens noe dras eller animeres, fin når det står stille. */
 export type Quality = "coarse" | "fine";

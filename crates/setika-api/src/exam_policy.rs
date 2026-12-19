@@ -25,7 +25,6 @@ use crate::{AppSettings, DocSettings, Host};
 pub(crate) const NO_OPENING: Message = msg!("exam.noOpening");
 pub(crate) const NO_CLOSING: Message = msg!("exam.noClosing");
 pub(crate) const FILES_BUSY: Message = msg!("exam.filesBusy");
-pub(crate) const PERSPECTIVES_HIDDEN: Message = msg!("exam.perspectivesHidden");
 
 pub mod window;
 
@@ -35,8 +34,8 @@ pub mod window;
 pub struct ExamRules {
     /// Filer kan åpnes og leses inn, og listen over nylig brukte vises.
     pub read_files: bool,
-    /// Tekst lagret utenfor dokumentet er framme: appens perspektiver, aksetitlene i
-    /// standardvalgene og verktøybiblioteket.
+    /// Tekst lagret utenfor dokumentet er framme: aksetitlene i standardvalgene og
+    /// verktøybiblioteket.
     pub stored_text: bool,
     /// Dokumentet og vinduet kan lukkes.
     pub close: bool,
@@ -173,7 +172,7 @@ impl Host {
         if self.exam_rules().read_files { Ok(()) } else { Err(NO_OPENING) }
     }
 
-    /// Skjules tekst lagret utenfor dokumentet (perspektiver, aksetitler, verktøy)?
+    /// Skjules tekst lagret utenfor dokumentet (aksetitler, verktøy)?
     pub(crate) fn exam_hides_stored_text(&self) -> bool {
         !self.exam_rules().stored_text
     }

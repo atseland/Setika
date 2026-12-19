@@ -26,8 +26,6 @@ pub enum NoticeKind {
     /// Filen var uleselig og er flyttet til side.
     #[default]
     Damaged,
-    /// Noe kunne ikke leses; hele filen er kopiert.
-    Partial,
     /// Filen kunne ikke flyttes og blir ikke overskrevet.
     Locked,
     /// Dokumentet kommer fra en nyere versjon.
@@ -105,34 +103,6 @@ impl AppData {
     pub(crate) fn set_aside(&mut self, dir: &Path, file: &str) {
         let (kind, moved_to) = match setika_doc::set_aside(&dir.join(file)) {
             Ok(to) => (NoticeKind::Damaged, file_name(&to)),
-            Err(_) => {
-                self.locked.get_mut().insert(file.to_owned());
-                (NoticeKind::Locked, None)
-            }
-        };
-        self.notices.push(AppNotice {
-            kind,
-            file: Some(file.to_owned()),
-            moved_to,
-            ..AppNotice::default()
-        });
-    }
-
-    /// Noe i fila kunne ikke leses: flytt originalen til side og skriv `kept`, det som kunne
-    /// leses, på plassen. Neste oppstart har da ingenting å melde.
-    pub(crate) fn keep_copy<T: Serialize>(&mut self, dir: &Path, file: &str, kept: &T) {
-        let path = dir.join(file);
-        let (kind, moved_to) = match setika_doc::set_aside(&path) {
-            Ok(to) => {
-                // Går skrivingen galt, ligger alt fortsatt i kopien.
-                if let Err(e) = serde_json::to_vec_pretty(kept)
-                    .map_err(Reason::reason)
-                    .and_then(|json| write(&path, &json))
-                {
-                    eprintln!("Kunne ikke skrive «{file}»: {e}");
-                }
-                (NoticeKind::Partial, file_name(&to))
-            }
             Err(_) => {
                 self.locked.get_mut().insert(file.to_owned());
                 (NoticeKind::Locked, None)

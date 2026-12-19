@@ -55,7 +55,6 @@ fn ordinary(dir: &TempDir) -> Value {
         generation: state.generation,
         layout: Some(LayoutState {
             app: "cas".into(),
-            perspective: false,
             panels: vec![PanelSize { id: "cas".into(), size: 0.3 }],
         }),
         graphics: None,
@@ -281,10 +280,8 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
         input(&mut host, "B = (2, 0)"),
         input(&mut host, "M = Midtpunkt(A, B)"),
     ];
-    let layout = json!({ "app": "cas", "perspective": true,
-                         "panels": [{ "id": "cas", "size": 1.0 }] });
     for (command, args) in [
-        ("perspective_save", json!({ "name": "p", "scope": "document", "layout": layout })),
+        ("trace_keep", json!({ "keep": true })),
         (
             "customtool_create",
             json!({ "name": "Midten", "help": "", "icon": "", "inputs": &ids[..2],
@@ -302,7 +299,6 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
         "/tasks/0/views/view3d/camera",
         "/settings/rounding",
         "/tasks/0/dynamics",
-        "/tasks/0/dynamics/perspectives/0",
         "/tasks/0/customTools/0",
     ];
     for place in places {

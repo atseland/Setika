@@ -23,7 +23,7 @@
 }
 
 /* Over arbeidsflaten, så de verken flytter den eller dekker topplinjen,
-   eksamensbanneret eller perspektivvalgene. Bare selve meldingene tar klikk. */
+   eller eksamensbanneret. Bare selve meldingene tar klikk. */
 .body {
   position: relative;
 }

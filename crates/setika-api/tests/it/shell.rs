@@ -159,20 +159,16 @@ fn free_text_from_before_the_exam_stays_outside() {
     let dir = folder("freetext");
     let data = dir.join("data");
     let host = Mutex::new(Host::with_exam(Some(data.clone()), true));
-    let layout = json!({ "app": "cas", "perspective": true,
-                         "panels": [{ "id": "graphics", "size": 1.0 }] });
-    run(&host, "perspective_save", json!({ "name": "s = v*t", "scope": "app", "layout": layout }))
-        .unwrap();
     let defaults = json!({ "defaults": { "graphics": { "xLabel": "abc-formelen" },
                                          "graphics2": { "yLabel": "pq-formelen" } } });
     run(&host, "set_app_settings", json!({ "settings": defaults })).unwrap();
 
     let leaks = |host: &Mutex<Host>| {
         let mut seen = String::new();
-        for command in ["perspectives", "app_settings", "view_state"] {
+        for command in ["app_settings", "view_state"] {
             seen += &run(host, command, json!({})).unwrap().to_string();
         }
-        ["s = v*t", "abc-formelen", "pq-formelen"].iter().any(|t| seen.contains(t))
+        ["abc-formelen", "pq-formelen"].iter().any(|t| seen.contains(t))
     };
     assert!(leaks(&host));
     start_exam(&host).unwrap();
@@ -183,19 +179,14 @@ fn free_text_from_before_the_exam_stays_outside() {
     let shown = run(&host, "app_settings", json!({})).unwrap();
     run(&host, "set_app_settings", json!({ "settings": shown })).unwrap();
     assert!(!leaks(&host), "etter lagring av innstillinger");
-    assert!(
-        run(&host, "perspective_save", json!({ "name": "n", "scope": "app", "layout": layout }))
-            .is_err()
-    );
     // Omstart midt i eksamen.
     let host = Mutex::new(Host::with_exam(Some(data), true));
     assert!(lock(&host).exam_active());
     assert!(!leaks(&host), "etter omstart");
     run(&host, "exam_end", json!({})).unwrap();
     run(&host, "new_document", json!({})).unwrap();
-    let seen = run(&host, "perspectives", json!({})).unwrap().to_string()
-        + &run(&host, "view_state", json!({})).unwrap().to_string();
-    for text in ["s = v*t", "abc-formelen", "pq-formelen"] {
+    let seen = run(&host, "view_state", json!({})).unwrap().to_string();
+    for text in ["abc-formelen", "pq-formelen"] {
         assert!(seen.contains(text), "{text} ble borte");
     }
     let _ = fs::remove_dir_all(dir);

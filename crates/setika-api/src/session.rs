@@ -63,8 +63,6 @@ pub struct Session {
     /// sjekkes mot denne. Flatenes egen `generation` gjelder innholdet.
     pub(crate) document_generation: u64,
     pub(crate) defer: Option<DeferPolicy>,
-    /// Navngitte perspektiver som hører til dokumentet.
-    pub(crate) perspectives: Vec<crate::Perspective>,
     pub(crate) tools: crate::custom_tools::Tools,
     /// Utklippet i regnearket.
     pub(crate) clipboard: crate::panels::sheet::clipboard::Clipboard,
@@ -120,7 +118,6 @@ impl Session {
             views_id: 0,
             document_generation: settings::next_generation(),
             defer: None,
-            perspectives: Vec::new(),
             tools: Default::default(),
             clipboard: Default::default(),
             language: Default::default(),

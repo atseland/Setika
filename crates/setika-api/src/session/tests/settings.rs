@@ -356,7 +356,6 @@ fn the_view_is_stored_with_the_document() {
         generation: view.generation,
         layout: Some(LayoutState {
             app: "threeD".into(),
-            perspective: true,
             panels: vec![PanelSize { id: "graphics".into(), size: 2.5 }],
         }),
         graphics: Some(setika_doc::ViewportBounds { xmin: 1.0, xmax: 5.0, ymin: 2.0, ymax: 4.0 }),
