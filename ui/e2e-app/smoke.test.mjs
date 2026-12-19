@@ -235,7 +235,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.equal(refused, "app.badLink");
     // Fokus står på lukkeknappen, ikke på lenken i NOTICE: Enter skal ikke åpne nettleseren (E129).
     // WebDriver-tastene er syntetiske (`isTrusted` false), og i WebView2 gir en syntetisk Esc ingen
-    // `cancel` på dialogen; ekte Esc gjør det (kjoring/spor/windows-esc.md). Fra lukkeknappen tar
+    // `cancel` på dialogen; ekte Esc gjør det (kjoring/2026-12-18/spor/windows-esc.md). Fra lukkeknappen tar
     // Dialog tasten selv.
     assert.equal(
       await b.execute(() => document.activeElement?.getAttribute("aria-label")),

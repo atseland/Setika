@@ -1,7 +1,7 @@
 //! Aksene i 2D-grafikken følger det som er synlig (E80). En sending til grafikken (diagram fra
 //! regnearket, regresjon, datasett) som kommer alene, setter aksenavn og målestokk og husker
 //! hvilke objekter som gjorde det (`GraphicsView::axes_from`: alle seriene i et linjediagram). Prinsippet er stedfortrederens
-//! (kjoring/logg.md 02:15), og lagringen i fila PLs valg 2026-12-17:
+//! (kjoring/2026-12-16/logg.md 02:15), og lagringen i fila PLs valg 2026-12-17:
 //! - Er ingen av objektene synlige lenger (skjult eller slettet), går aksene tilbake til x/y og
 //!   1:1, og grensesnittet tilpasser utsnittet. Det skjer i samme angresteg som endringen.
 //! - Får et av objektene nytt navn, følger opphavet med i samme angresteg ([`AxesOrigin`]).
