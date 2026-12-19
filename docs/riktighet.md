@@ -21,7 +21,7 @@ Hver sak er én eller flere CAS-rader som kjøres slik appen kjører dem, med `c
 | riktig | Svaret er lik fasiten. Med i tallet er også svar som er riktige som desimaltall der et eksakt svar finnes. |
 | galt | Svaret er et annet enn fasiten, og gjennomgangen har ikke funnet at fasiten eller sammenligningen er feil. |
 | fasit mistenkt | Gjennomgått for hånd: Setikas svar er riktig, og fasiten er feil eller for snever. Typisk er det en fasit som ser bort fra definisjonsmengden. SymPy ser også bort fra den, så i disse sakene er SymPy enig med fasiten. Derfor er hver sak gjennomgått for hånd. |
-| rigg | Gjennomgått for hånd: svaret er riktig, men sammenligningen bommer. Den leser for eksempel bare det første av to punkter, eller sammenligner et punkt mot bare x-verdien. Hit hører også endepunkter: de er ikke topp- eller bunnpunkter i Setika, etter brukerens valg D20 i `docs/beslutninger.md`. |
+| rigg | Gjennomgått for hånd: svaret er riktig, men sammenligningen bommer. Den leser for eksempel bare det første av to punkter, eller sammenligner et punkt mot bare x-verdien. Hit hører også rader som mangler en begrensning fra oppgaven, for eksempel at tiden er positiv, og rader som gir kandidater uten å si hvilken som er svaret. Hit hører også endepunkter: de er ikke topp- eller bunnpunkter i Setika, etter brukerens valg D20 i `docs/beslutninger.md`. |
 | hull | Setika lar uttrykket stå uregnet eller uforenklet, eller bruker for lang tid, der Giac eller SymPy gir et svar. |
 | feilkode | Setika svarer med en feilmelding der Giac eller SymPy gir et svar. Det kan være riktig oppførsel, for eksempel en grense som ikke finnes, eller et punkt ganget med et tall. |
 | uavgjort | Ingen motor ga svar, sammenligningen avgjorde ikke, eller siste rad hadde en skrivefeil i benken. |
@@ -42,11 +42,11 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | 1T | 1431 | 1416 | 0 | 0 | 1 | 6 | 1 | 7 |
 | 2P | 382 | 381 | 0 | 0 | 1 | 0 | 0 | 0 |
 | R1 | 836 | 805 | 0 | 6 | 2 | 0 | 14 | 9 |
-| R2 | 855 | 792 | 0 | 2 | 3 | 4 | 24 | 30 |
+| R2 | 855 | 792 | 0 | 1 | 4 | 4 | 24 | 30 |
 | S1 | 821 | 803 | 0 | 6 | 4 | 0 | 4 | 4 |
 | S2 | 387 | 354 | 0 | 1 | 0 | 0 | 8 | 24 |
 | Selvtest av riggen | 10 | 9 | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Sum** | 5646 | 5484 | 0 | 15 | 11 | 10 | 52 | 74 |
+| **Sum** | 5646 | 5484 | 0 | 14 | 12 | 10 | 52 | 74 |
 
 ## Gap-benken
 
@@ -68,12 +68,12 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | 1P | 259 | 247 | 0 | 0 | 0 | 0 | 1 | 11 |
 | 1T | 246 | 242 | 0 | 0 | 0 | 0 | 1 | 3 |
 | 2P | 292 | 290 | 0 | 0 | 0 | 0 | 0 | 2 |
-| 2P-Y | 262 | 258 | 0 | 1 | 0 | 0 | 1 | 2 |
+| 2P-Y | 262 | 258 | 0 | 0 | 1 | 0 | 1 | 2 |
 | R1 | 254 | 236 | 0 | 0 | 0 | 0 | 8 | 10 |
 | R2 | 239 | 225 | 0 | 0 | 0 | 1 | 7 | 6 |
 | S1 | 232 | 218 | 0 | 0 | 0 | 0 | 8 | 6 |
 | S2 | 255 | 245 | 0 | 0 | 0 | 2 | 6 | 2 |
-| **Sum** | 2220 | 2142 | 0 | 1 | 0 | 3 | 32 | 42 |
+| **Sum** | 2220 | 2142 | 0 | 0 | 1 | 3 | 32 | 42 |
 
 ## Eksamensbenken per fag og årgang
 
@@ -108,7 +108,7 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | 2P | 2026 høst | 39 | 39 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2P | 2026 vår | 36 | 36 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2P-Y | 2023 høst | 41 | 40 | 0 | 0 | 0 | 0 | 1 | 0 |
-| 2P-Y | 2023 vår | 32 | 31 | 0 | 1 | 0 | 0 | 0 | 0 |
+| 2P-Y | 2023 vår | 32 | 31 | 0 | 0 | 1 | 0 | 0 | 0 |
 | 2P-Y | 2024 høst | 35 | 34 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 2P-Y | 2024 vår | 32 | 31 | 0 | 0 | 0 | 0 | 0 | 1 |
 | 2P-Y | 2025 høst | 34 | 34 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -146,7 +146,7 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | S2 | 2025 vår | 32 | 30 | 0 | 0 | 0 | 0 | 1 | 1 |
 | S2 | 2026 høst | 39 | 37 | 0 | 0 | 0 | 0 | 2 | 0 |
 | S2 | 2026 vår | 40 | 38 | 0 | 0 | 0 | 2 | 0 | 0 |
-| **Sum** | | 2220 | 2142 | 0 | 1 | 0 | 3 | 32 | 42 |
+| **Sum** | | 2220 | 2142 | 0 | 0 | 1 | 3 | 32 | 42 |
 
 ## Slik kjøres benkene
 
