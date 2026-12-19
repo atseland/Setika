@@ -165,6 +165,8 @@ export const NOT_ROUTED = {
   web: "dekket av WEB_ONLY/WEB_TOO i affected.mjs",
   "web-lagring": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (lagring per fane i webappen)",
   "web-pyodide": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (forhåndshenting av Pyodide)",
+  "web-profil":
+    "dekket av WEB_ONLY/WEB_TOO i affected.mjs (eksamensprofil i webappen, KR1, KR10, KR11)",
 };
 
 /** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */

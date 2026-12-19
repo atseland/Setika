@@ -93,6 +93,8 @@ pub struct ExamStatus {
     pub block_paste: bool,
     /// Eksamensprofilen, fra eksamensstarten eller adressen (webappen); vises for eksamensvakten.
     pub profile: Option<ExamProfile>,
+    /// Kandidatnummeret i besvarelsen; tomt når det ikke er skrevet inn (D352).
+    pub candidate: String,
     /// Hva som er tillatt nå.
     pub rules: ExamRules,
     #[serde(flatten)]

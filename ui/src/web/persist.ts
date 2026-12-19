@@ -17,6 +17,12 @@ import type { Snapshot } from "./protocol";
 export const MAX_ORPHANS = 5;
 /** Forlatte kopier sist skrevet for lenger siden enn dette, slettes (brukerens valg 2026-12-15, Q41). */
 export const MAX_ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * Kopier fra en eksamensprofil (merket `copy.exam`) beholdes og tilbys bare så lenge: samme maskin
+ * kan ha en ny elev neste dag, og Safe Exam Browser på macOS tømmer aldri lageret (PLs avgjørelse,
+ * agentens forslag til grense, KR11).
+ */
+export const MAX_EXAM_COPY_AGE_MS = 12 * 60 * 60 * 1000;
 /** Så lenge en markør fra `pagehide` venter før kopien slettes: en annen fane kan være midt i en omlasting. */
 const CLOSED_GRACE_MS = 60 * 1000;
 /** Så ofte en åpen fane rydder kopiene til lukkede faner. */
@@ -67,6 +73,8 @@ export type Opened = {
   resumed: Stored[];
   /** Kopier fra faner som krasjet, nyeste først. */
   orphans: Stored[];
+  /** I en eksamensprofil: kopiene fra samme profil, nyeste først, til kandidatnummeret er kjent. */
+  exam: Stored[];
   /** Hvor mange kopier som ville blitt tilbudt, men var for gamle og ble slettet. */
   removed: number;
 };
@@ -322,7 +330,7 @@ const discarded = () => (document as Document & { wasDiscarded?: boolean }).wasD
  * kopiene slettes. Ellers (ny fane, duplisert fane) får fanen en ny id. Avvises når lageret eller
  * markøren ikke kan brukes: da huskes ingenting.
  */
-export async function openTab(): Promise<Opened> {
+export async function openTab(profile: string | null = null): Promise<Opened> {
   await db();
   let tab = sessionTab();
   let release: (() => void) | null = null;
@@ -361,11 +369,18 @@ export async function openTab(): Promise<Opened> {
   addEventListener("pageshow", (event) => {
     if (event.persisted) mark(mine, false);
   });
-  const { orphans, removed } = await sweep(mine);
+  const { orphans: found, removed } = await sweep(mine);
   setInterval(() => void sweepClosed(mine).catch(console.warn), SWEEP_EVERY_MS);
+  // En eksamensprofil tilbyr ingenting før kandidatnummeret er skrevet inn, og da bare kopier fra
+  // samme profil og samme kandidatnummer (`exam`), også i SEB. Uten profil tilbys de aldri.
+  if (profile !== null) {
+    const exam = found.filter((record) => record.copy.exam?.profile === profile);
+    return { tab: mine, resumed, orphans: [], removed: 0, exam };
+  }
+  const orphans = found.filter((record) => !record.copy.exam).slice(0, MAX_ORPHANS);
   // SEB tømmer `sessionStorage` mellom to elever, men ikke IndexedDB: der tilbys ingen andres kopi.
-  if (inSeb()) return { tab: mine, resumed, orphans: [], removed: 0 };
-  return { tab: mine, resumed, orphans, removed };
+  if (inSeb()) return { tab: mine, resumed, orphans: [], removed: 0, exam: [] };
+  return { tab: mine, resumed, orphans, removed, exam: [] };
 }
 
 /** Er `tab` lukket så lenge at den ikke lenger kan være midt i en omlasting? */
@@ -385,7 +400,8 @@ async function sweepClosed(me: string) {
   }
 }
 
-const expired = (record: Stored) => Date.now() - record.savedAt > MAX_ORPHAN_AGE_MS;
+const expired = (record: Stored) =>
+  Date.now() - record.savedAt > (record.copy.exam ? MAX_EXAM_COPY_AGE_MS : MAX_ORPHAN_AGE_MS);
 
 /**
  * Rydd kopiene til faner uten lås. Kopier til lukkede faner (markør) slettes når markøren er eldre
@@ -417,7 +433,7 @@ async function sweep(me: string): Promise<{ orphans: Stored[]; removed: number }
     release();
   }
   found.sort((a, b) => b.savedAt - a.savedAt);
-  return { orphans: found.slice(0, MAX_ORPHANS), removed };
+  return { orphans: found, removed };
 }
 
 // --- Skriving --------------------------------------------------------------------------------

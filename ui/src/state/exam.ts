@@ -10,6 +10,7 @@ import {
   type ExamStatus,
   type ExamSummary,
 } from "../backend/prefsApi";
+import type { ExamProfile } from "../generated/dto";
 import { fail } from "./index";
 import { inform } from "./toast";
 import { inApp } from "../backend/transport";
@@ -20,6 +21,7 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   now: 0,
   blockPaste: false,
   profile: null,
+  candidate: "",
   rules: { readFiles: true, storedText: true, close: true, guardPaste: false, stepByStep: true },
   focusLosses: 0,
   closeAttempts: 0,
@@ -46,9 +48,13 @@ export async function refreshExam() {
 }
 
 /** Start eksamen og last grensesnittet på nytt, så ingenting fra før blir liggende i minnet. */
-export async function startExam(blockPaste: boolean) {
+export async function startExam(start: {
+  blockPaste: boolean;
+  profile: ExamProfile;
+  candidate: string;
+}) {
   if (!EXAM_MODE_ENABLED) return; // motoren avviser også
-  await prefsApi.examStart(blockPaste);
+  await prefsApi.examStart(start);
   window.location.reload();
 }
 

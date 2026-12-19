@@ -20,6 +20,7 @@ type Engine = {
   snapshot(): Snapshot | { error: string };
   restore(document: Uint8Array, settings: string, extras: string, active: number): string;
   continue_task_ids(next: number): void;
+  set_profile(name: string): string;
   set_cancel_flag(flag: Int32Array): void;
 };
 
@@ -157,6 +158,12 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
   if (message.cancel) glue.set_cancel_flag(new Int32Array(message.cancel));
   // Før noe annet: også en motor uten kopi skal ikke gi oppgave-id-er den forrige alt har gitt.
   glue.continue_task_ids(message.nextTask);
+  // Profilen før kopien: hver ny motor i fanen låses til den samme (KR1).
+  if (message.profile !== null) {
+    const profiled = JSON.parse(glue.set_profile(message.profile)) as { error?: unknown };
+    if (profiled.error !== undefined)
+      post({ type: "profileFailed", error: JSON.stringify(profiled.error) });
+  }
   if (message.restore) {
     const { document, settings, extras, active } = message.restore;
     const restored = JSON.parse(glue.restore(document, settings, extras, active)) as {

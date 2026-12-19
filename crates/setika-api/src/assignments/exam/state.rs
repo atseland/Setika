@@ -97,6 +97,7 @@ impl Exam {
             now: now(),
             block_paste: record.is_some_and(|r| r.block_paste),
             profile: record.and_then(|r| r.profile),
+            candidate: String::new(),
             rules: self.rules(),
             counts: record.map(Record::counts).unwrap_or_default(),
             log: record.is_none() && finished.is_some(),

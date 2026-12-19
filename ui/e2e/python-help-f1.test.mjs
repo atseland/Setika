@@ -121,6 +121,9 @@ describe("eksamen: innlimingssperre i Python-editoren", { skip: EXAM_SKIP }, () 
     assert.doesNotMatch(await code(), /utenfra/);
     assert.equal(await blocked(), 1);
 
+    // Det nye programmet har et eksempel; testen skriver på en tom linje til slutt.
+    await app.page.keyboard.press("ControlOrMeta+End");
+    await app.page.keyboard.press("Enter");
     await app.page.keyboard.type("a = 5");
     await app.page.keyboard.press("Shift+Home");
     // Kopiering inne i editoren (CodeMirror fyller utklippstavlen selv).

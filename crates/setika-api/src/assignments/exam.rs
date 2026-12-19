@@ -44,6 +44,7 @@ impl Host {
     pub fn exam_status(&self) -> ExamStatus {
         let mut status = self.exam.status();
         status.profile = status.profile.or(self.profile);
+        status.candidate = self.candidate().to_owned();
         status.rules = self.exam_rules();
         status
     }

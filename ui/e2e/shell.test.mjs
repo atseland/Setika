@@ -53,14 +53,11 @@ describe("skallet", () => {
     assert.deepEqual(t.errors, []);
   });
 
-  it("har ikke menyvalget for eksamensmodus, og motoren avviser start", async () => {
+  // Eksamensmodus er slått på i appen (D351); webappen har ikke menyvalget (`web-profil.test.mjs`).
+  it("har menyvalget for eksamensmodus i appen", { skip: EXAM_SKIP }, async () => {
     await t.page.getByRole("button", { name: "Arkiv" }).click();
-    assert.equal(await t.page.getByRole("menuitem", { name: /eksamensmodus/i }).count(), 0);
+    await t.page.getByRole("menuitem", { name: "Start eksamensmodus …" }).waitFor();
     await t.page.keyboard.press("Escape");
-    await assert.rejects(
-      t.rpc("exam_start", { blockPaste: false, utcOffsetMinutes: 0 }),
-      /avskrudd/,
-    );
     assert.equal((await t.rpc("exam_status")).active, false);
   });
 

@@ -76,23 +76,28 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
 - Nedlasting til fil i krasjprøvene (bare [kode] på macOS).
 - OPFS og Cache API på Windows (bare IndexedDB og localStorage, lest fra filene).
 
-## Skisse for fase 2 (venter på PL)
+## Fase 2 (pågår, PL-avgjørelser i tråden)
 
-Se rapporten i tråden; kort:
-- **KR1:** `?profil=<navn>` leses ved oppstart i webappen; i appen velges profilen i «Start
-  eksamensmodus». `EXAM_MODE_ENABLED` på; reglene i `ExamRules`. CSP-en har `connect-src 'self'`, så
-  nettverk og `pip` fra PyPI er trolig sperret allerede i webappen; sjekkes og låses i `worker.ts`.
-  Navnet i toppfeltet (dekket av KR1).
-- **KR10:** dialog for kandidatnummer ved eksamensstart (dekket av D352), nummeret i dokumentet og
-  filnavnet, levering sperret uten.
-- **KR11:** kopien merkes med kandidatnummer og profil; etter kandidatnummeret tilbys samme elevs kopi
-  med den gamle dialogen. Dekker krasj, ikke vanlig avslutning på Windows (profilen slettes) med mindre
-  `.seb`-filene slår av `removeBrowserProfile`. Flagget for PL: hvem som helst som skriver et annet
-  kandidatnummer på samme maskin og konto, får den elevens kopi.
-- **KR2:** de første 8 tegnene av `SafeExamBrowser.security.configKey` etter `updateKeys` i toppfeltet
-  (finnes i både macOS- og Windows-SEB [kode]).
-- **KR14:** `.seb`-filer i `seb/`, prøvd i Windows-VM-en.
+### Ferdig
+- `c2790397`: `ui/e2e/web-profil.test.mjs` «Webappen uten ?profil=» (grønn før flagget ble snudd).
+- `eea7dbd2` motoren: `EXAM_MODE_ENABLED = true` (D351); `ExamProfile` (`matematikk`,
+  `matematikk-uten-steg`) i `exam_policy.rs`, `Host::set_exam_profile` (låst, kan ikke byttes),
+  `ExamRules.step_by_step` (protokollen sperret i `rpc.rs` når av), eksamensstart tar profil og
+  kandidatnummer, PDF uten kandidatnummer avvises i eksamen og profil, nummeret står først i filnavnet.
+- Webskiva (commit etter denne linja): `?profil=` festes i fanen (`ui/src/web/profile.ts`), workeren kaller
+  `set_profile` (wasm), toppfelt med profil, kandidatnr. og SEB-kontrollkode (`ExamProfile.tsx`),
+  dialog for kandidatnummer, ukjent profil stoppes med en dialog. KR11: kopier merkes med profil og
+  kandidatnummer (`persist.ts`), tilbys bare samme kandidat og profil, profilkopier eldre enn 12 t
+  slettes; umerkede kopier tilbys aldri i profilen. Desktop: startdialog med kandidatnummer og profil,
+  «Åpne» skjult når filer er stengt. `sandbox_probe.py` prøver `pip` (micropip).
+- Kjørt: `cargo nextest -p setika-api` 1539 ok, clippy ok, wasm-check ok, `pnpm -C ui build` ok,
+  `unit` 192 ok, `e2e:web web-profil` 4/4, `e2e:files` settings/shell/python-sandbox/a11y/python-help-f1
+  76/77 (menytesten i shell rettet etterpå, ikke kjørt på nytt).
+
+### Gjenstår
+KR14 `.seb`-filer og prøve i VM-en, KR2 skjermbilde (bare i SEB), docs (`eksamensmodus.md`,
+`webapp.md`, designsystemet), e2e:app, smoke:web, web-lagring/web, flett inn `main`, rapport.
 
 ## Neste handling
 
-Vent på PL for fase 2.
+Kjør shell/python-sandbox og web-lagring igjen, så KR14.

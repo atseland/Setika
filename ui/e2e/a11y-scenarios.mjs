@@ -281,6 +281,7 @@ export const SCENARIOS = {
     const ask = t.dialog("Starte eksamensmodus?");
     await ask.waitFor();
     await check(`${name}: start`);
+    await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1001");
     await ask.getByRole("button", { name: "Start eksamensmodus" }).click();
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
     await banner.waitFor();

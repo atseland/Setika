@@ -46,7 +46,7 @@ if (smoke) console.log("pnpm -C ui smoke");
 for (const line of appRun(paths)) console.log(line);
 if (web)
   console.log(
-    "pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs e2e/web-lagring.test.mjs e2e/web-pyodide.test.mjs",
+    "pnpm -C ui smoke:web && pnpm -C ui e2e:web e2e/web.test.mjs e2e/web-lagring.test.mjs e2e/web-pyodide.test.mjs e2e/web-profil.test.mjs",
   );
 if (files.size)
   console.log("pnpm -C ui e2e:files", ...[...files].sort((a, b) => a.localeCompare(b)));

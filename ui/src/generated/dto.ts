@@ -1353,6 +1353,8 @@ export interface ExamStatus extends ExamCounts {
   blockPaste: boolean;
   /** Eksamensprofilen, fra eksamensstarten eller adressen (webappen); vises for eksamensvakten. */
   profile: ExamProfile | null;
+  /** Kandidatnummeret i besvarelsen; tomt når det ikke er skrevet inn (D352). */
+  candidate: string;
   /** Hva som er tillatt nå. */
   rules: ExamRules;
   /** Loggen fra en avsluttet eksamen kan hentes fram. Aldri mens en ny pågår. */

@@ -70,6 +70,14 @@ def start(target):
             return
         raise RuntimeError("ikke lastet")
 
+    async def pip():
+        # KR1: `pip` er micropip i Pyodide. Den finnes ikke i appen; fantes den, ville
+        # installasjonen hente fra PyPI, et annet opphav.
+        await pyodide_js.loadPackage("micropip")
+        import micropip  # noqa: PLC0415 - forsøket er selve importen
+
+        await micropip.install("six")
+
     async def all_attempts():
         await asyncio.gather(
             _blocked("fetch til et annet opphav", fetch),
@@ -77,6 +85,7 @@ def start(target):
             _blocked("XMLHttpRequest til et annet opphav", xhr),
             _blocked("eval/import() er sperret", eval_import),
             _blocked("loadPackage fra et annet opphav", load_package),
+            _blocked("pip (micropip) installerer ingenting", pip),
         )
         _results.append("DONE")
 
