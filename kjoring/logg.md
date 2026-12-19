@@ -98,3 +98,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   benkene (NDLA 5646, gap 765, eksamen 2220) uten endret klasse. Flettet uten ny kontroll (regresjonsregelen).
   Kontrakten uendret. Utelatt og ført av sporet: `z(r(4))^2` er ganging som på main; `y([2,3])` med `y(t):=t+5`
   står uregnet (trolig fra main, ikke sjekket). Worktreen beholdes til fase 2b, som går i samme tråd.
+- **PL, G3 stoppet pushen av riktighet 2a:** ⌘M-testen i `e2e:app` feilet én gang (System Events fant ikke
+  vindu 1, «Invalid index»), etter tre grønne kjøringer samme kveld; flettingen rørte bare én feilkode i UI. Testen
+  venter nå til vinduet er synlig for System Events før `AXMinimized` leses. `e2e:app` 52/52 [kjørt]. Ny push.
