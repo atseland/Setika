@@ -19,3 +19,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   serveren. Å ta dem i bruk krever eierens ja.
 - **PL, faser:** spor med «prøves først» leverer det som fase 1 og rapporterer før fase 2, så PL får et retnings- og
   kvotepunkt tidlig.
+- **19:45 PL:** bølge 1 startet fra 45607101: `riktighet` (fase 1: benkene kjøres og telles, eksamensbenken bygges) og
+  `eksamen` (fase 1: KR11 i WKWebView-prøven og SEB for Windows, skisse for fase 2). Begge Opus 5.5 medium.
+  `bygg` venter på en ledig plass. Kvoten før start: Claude `seven_day` 90 %.
