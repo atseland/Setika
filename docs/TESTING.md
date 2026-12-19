@@ -1,23 +1,19 @@
 # Testregime for Setika
 
-**Status (oppdatert 2026-12-13):** delvis innført; resten er forslag. Gjeldende regler for testkjøring står i `CLAUDE.md` under «Tester», og de går foran dette dokumentet der de er uenige. Åpne punkter står også i [gjenstar.md](gjenstar.md) (B1, B5).
+**Status:** delvis innført; resten er forslag. Når tester kjøres og hvem som må si ja, står i `CLAUDE.md` under «Tester» og går foran dette dokumentet der de er uenige; her står hvordan. Åpne punkter står i [gjenstar.md](gjenstar.md).
 
-**Innført og sjekket i repoet 2026-12-09:**
-- e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes. Sperren mot samme fil på samme kode (2026-12-08) er erstattet av køens lagrede resultat (2026-12-09).
-- `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for berørt crate (brukerens valg 2026-12-08, `CLAUDE.md`).
-- T2: fem e2e-filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08). Full kjøring er ikke målt på nytt.
+**Innført:**
+- e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes.
+- `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for berørt crate (brukerens valg 2026-12-08).
+- T2: fem e2e-filer samtidig, og testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs`, brukerens valg 2026-12-08).
 - Køen og det lagrede resultatet: `pnpm e2e`-skriptene går gjennom `maskin/bin/testkjor.py`; samme kode og kommando gir det lagrede resultatet (brukerens valg 2026-12-09).
 - Trace ved feil i `ui/e2e/harness.mjs`, og `a11y` delt i `a11y` og `a11y-axe`.
-- `pnpm -C ui e2e:app`: alle `ui/e2e-app/*.test.mjs` (røyktest, gjennomgang, PDF, oppgaver, aksenavn, vektorfunksjoner i 3D, vindusbytte, én kopi; 44 tester på Mac 2026-12-16: 42 i full kjøring, og de to for vektorfunksjoner i 3D kjørt for seg av orkestratoren, 2 av 2 bestått på commit 4700deb6 med pikselkontrollen av WebGL) mot den ekte Tauri-appen (WKWebView), med featuren `e2e-webdriver` (bare debug-bygg). Kjøres i tillegg til L4. `ui/e2e-app` kjøres også i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)).
-- `pnpm -C ui e2e:dev <filer>`: e2e mot utviklingsbygget (`build:dev`, `E2E_SOLID_DEV=1`), der Solid 2-diagnostikk som `STRICT_READ_UNTRACKED` blir konsollfeil og feiler testen (S11). Brukes når en endring rører reaktiviteten i UI-et.
-- `pnpm -C ui e2e:ekte <nettleser>` (W25, 2026-12-15; `safari` eller `firefox`): webappen (`build:web`) i ekte Firefox (geckodriver) og ekte Safari (safaridriver) gjennom WebDriver og WebdriverIO. **Ikke i pre-push (G3).** Se «Ekte Safari og Firefox» under. Status: Firefox kjørt, 15 av 15 bestått (47 s); Safari er skrevet for, men ikke kjørt, fordi Safari kjørte på maskinen (se under).
-- `pnpm -C ui a11y:voiceover` (W24, 2026-12-15): skjermlesertester som starter VoiceOver og leser det den sier med AppleScript, mot den ekte appen (egen liten modul, ingen Guidepup). **Ikke i pre-push (G3) ennå.** Se «Skjermleser (VoiceOver)» under. Status: kjørt mot VoiceOver på Mac mini-en 2026-12-15 (B29, E72). Første kjøring ga 7 av 8 (feltnavnet ble ikke hørt), andre kjøring 8 av 8 etter at testen flytter fokus ut før den leser navnet; årsaken er ikke verifisert, så den testen kan være ustabil.
+- `pnpm -C ui e2e:app`: alle `ui/e2e-app/*.test.mjs` mot den ekte Tauri-appen (WKWebView), med featuren `e2e-webdriver` (bare debug-bygg). Kjøres i tillegg til L4. `ui/e2e-app` kjøres også på Linux ([linux-test.md](linux-test.md)) og i en Windows 11-VM ([windows-test.md](windows-test.md)), begge på hermes.
+- `pnpm -C ui e2e:dev <filer>`: e2e mot utviklingsbygget, se «Dev-bygg og prod-bygg» under.
+- `pnpm -C ui e2e:ekte <nettleser>` (`safari` eller `firefox`): webappen (`build:web`) i ekte Firefox (geckodriver) og ekte Safari (safaridriver) gjennom WebDriver og WebdriverIO. **Ikke i pre-push (G3).** Safari er skrevet for, men ikke kjørt. Se «Ekte Safari og Firefox» under.
+- `pnpm -C ui a11y:voiceover`: skjermlesertester som starter VoiceOver og leser det den sier med AppleScript, mot den ekte appen (egen liten modul, ingen Guidepup). **Ikke i pre-push (G3) ennå.** Se «Skjermleser (VoiceOver)» under.
 
-**G3-hooken** aktiveres med `git config core.hooksPath .githooks`. Etter fmt, bygg, Clippy, nextest og dokumentasjonstestene kjører den `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. Røyktesten krever elleve beståtte elevflyter i hver nettleser, inkludert eksamen og tilgjengelighet. Se `ui/e2e/smoke.mjs`.
-
-**Brukerens valg 2026-12-12** (svaret «Enig med alle anbefalingene dine» på V-listen, V4a, V4d, V4f og V4g). Lagret fasit, Vitest uten jsdom, testvalg fra endrede stier og røyktest i to nettlesere er innført. LP er lagt til i G3. Se [oppfølgingen av testgjennomgangen](review/2026-12-08/tester/README.md).
-
-Forslaget er gjennomgått mot koden av to andre modeller samme dag (GPT-6.2 Astra og Gemini 4 Neon), og funnene er ført inn.
+V-kodene i tabellen under viser til [oppfølgingen av testgjennomgangen](review/2026-12-08/tester/README.md).
 
 Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og for agenter som skriver nye.
 
@@ -36,10 +32,10 @@ Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og fo
 | Windows-appen testes i GitHub Actions hvis kjøringen kommer i gang med en gang, ellers finnes en annen løsning (Q8). | brukeren | bestemt, bygget: Actions bygger appen, VM-en på hermes kjører `ui/e2e-app` ([windows-test.md](windows-test.md)) |
 | Røyktesten kjøres i Chromium og WebKit lokalt. | brukeren | bygget i `smoke.mjs` |
 | Fasit lagres i repoet (V4a). SymPy som kilde er agentens valg. | brukeren | første sett i `integrals.tsv` |
-| Måling av faktiske tider før regimet innføres. | brukeren | ikke nå. e2e-tid per fil er likevel målt utenom Python, se avsnitt 6. |
+| Måling av faktiske tider før regimet innføres. | brukeren | ikke nå |
 | T1: en tabell fra endrede stier til e2e-filer avgjør hva «berørt» betyr. | agenten foreslo, brukeren valgte 2026-12-12 (V4d) | bygget (`pnpm -C ui affected`) |
-| T2: flere e2e-filer samtidig (forslaget var to; innført som fem, avsnitt 3). | agenten foreslo, brukeren valgte 2026-12-08 | innført; stabilitet under last målt bare én gang (Q9) |
-| T3: én integrasjonstest-binær per crate. | agenten | forslag, måles først |
+| T2: flere e2e-filer samtidig (forslaget var to; innført som fem, avsnitt 2 under L4). | agenten foreslo, brukeren valgte 2026-12-08 | innført |
+| T3: én integrasjonstest-binær per crate. | agenten | bygget for `setika-api`; for de andre et forslag (avsnitt 5) |
 | LU med Vitest uten jsdom | brukeren | bygget |
 | Lag, merkelapper, budsjetter og prosessen under. | agenten | forslag |
 
@@ -63,8 +59,8 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 | L4 e2e | brukerflyt og kobling, ett eksempel per flyt | matematisk riktighet utover ett eksempel | hele suiten under 5 min |
 
 ### L1 Rust-enhet
-- **Parser:** `parse(print(x)) == x`, desimalkomma og implisitt multiplikasjon. En fuzz-test sjekker at parseren aldri krasjer.
-- **Lagrede filer:** et dokument lagret av dagens app skal åpnes og gi samme innhold (rundtur). Det finnes ingen eldre filer som skal kunne åpnes før appen er signert for Mac (CLAUDE.md); en fil med nyere hovedversjon eller eldre enn 3.x avvises med en melding.
+- **Parser:** `parse(print(x)) == x`, punktum som desimaltegn (komma mellom to sifre gir en feilmelding, `crates/setika-expr/src/decimal_comma.rs`) og implisitt multiplikasjon. En fuzz-test sjekker at parseren aldri krasjer.
+- **Lagrede filer:** et dokument lagret av dagens app skal åpnes og gi samme innhold (rundtur). Eldre filer skal ikke kunne åpnes (ingen bakoverkompatibilitet, `CLAUDE.md`): en fil med nyere hovedversjon eller eldre versjon, også en eldre underversjon, avvises med en melding (`crates/setika-doc/src/file.rs`).
 - **Heng:** tunge eller patologiske uttrykk gir svar eller en tidsavbruddsfeil innen fast tid.
 - **Feilkoder:** `msg!`-sjekken som finnes i dag.
 
@@ -74,7 +70,7 @@ Bakgrunn: full e2e ble kjørt 130–160 ganger på to døgn, ofte to til fire ga
 - **Sammenligning med GIAC/SymPy:** svaret skal være matematisk likt, ikke ha lik tekst. Det betyr at differansen forenkles til 0, eller at verdiene er like i tilfeldige punkter. GeoGebra bruker GIAC, så vi sammenligner aldri hvordan svaret skrives (clean room).
 - **Egenskapstester:** regler som gjelder for alle input. En løsning satt inn i likningen gjør den sann, den deriverte av et integral gir uttrykket tilbake, og like uttrykk har samme verdi i tilfeldige punkter.
 - **Avvik fra fasiten:** når vi og fasiten er uenige, føres tilfellet i en liste over kjente avvik med begrunnelse. Det skal ikke slettes stille.
-- **Q4.** Regenerer med `uv run crates/setika-cas/tests/data/integrals.py`. SymPy er versjonsfestet i skriptet. `arc_length.rs` leser bare TSV-filen og sjekker matematisk likhet ved ulik skrivemåte.
+- **Lagret fasit (Q4, V4a):** regenerer med `uv run crates/setika-cas/tests/data/integrals.py`. SymPy er versjonsfestet i skriptet. `arc_length.rs` leser bare TSV-filen og sjekker matematisk likhet ved ulik skrivemåte.
 
 ### L3 Kontrakt
 - I en gate kjøres `cargo test -p setika-api --test contract` uten `UPDATE_TS`. Da feiler testen når `ui/src/generated/` ikke stemmer med Rust. Med `UPDATE_TS=1` skrives filene på nytt uten sammenligning, så den varianten er bare for å oppdatere dem.
@@ -97,19 +93,18 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 
 ### L4 e2e
 - Én test per brukerflyt. Den viser at motor og UI henger sammen, ikke at matematikken er riktig.
-- **Slik er den bygget i dag:** 55 testfiler i `ui/e2e/` (2026-12-13). Playwright brukes som bibliotek under `node --test`. De fleste filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
-- **Røyktest (bygget, `pnpm -C ui smoke`):** `ui/e2e/smoke.mjs` kjører én navngitt test per område (cas, numbers, cas-tools, space, sheet, probability, python-runtime, settings, files, shell, a11y) i Chromium og så i WebKit. En test som mangler, er omdøpt eller hoppes over, gir feil. 62 s målt 2026-12-13.
+- **Slik er den bygget i dag:** testfilene ligger i `ui/e2e/`. Playwright brukes som bibliotek under `node --test`. De fleste filene starter sin egen testserver på en ledig port, sin egen arbeidsmappe og sin egen nettleser, og hver test får en ny nettleserkontekst (`ui/e2e/harness.mjs`). Python-filene gjenbruker til dels konteksten (`python-harness.mjs`). Oppsettet venter på tilstand, ikke på tid. Unntak som skal rettes: faste ventinger i `python-ui`, `python-members`, `python-view`, `python-sandbox` og `python-packages` (opptil 4 s), og én pause på 50 ms i `a11y`.
+- **Røyktest (bygget, `pnpm -C ui smoke`):** `ui/e2e/smoke.mjs` kjører én navngitt test per område (cas, numbers, cas-tools, space, sheet, probability, python-runtime, settings, files, shell, a11y) i Chromium og så i WebKit. En test som mangler, er omdøpt eller hoppes over, gir feil.
 - **Faste e2e-tester som alltid er med i røyktesten:**
   - eksamensmodus: så lenge den er avskrudd (brukerens valg 2026-12-07, `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs`), brukes testen i `shell.test.mjs` som sjekker at menyvalget er borte og at motoren avviser start. Testen av aktiv eksamen i `settings.test.mjs` hoppes over nå og teller ikke. Når modusen slås på, byttes den inn igjen.
   - a11y-sjekkene for skjermene som endres
   - En røyktest som hoppes over, regnes som feilet. Røykkjøringen skal vise at hver obligatorisk test faktisk besto.
-- **T2, flere filer samtidig (innført 2026-12-08, brukerens valg):** `pnpm e2e` og `pnpm e2e:files <filer>` kjører fem filer samtidig (`--test-concurrency=5`; `E2E_CONCURRENCY` overstyrer i `shard.mjs`, CI bruker 2; WebKit og stress går fortsatt én om gangen). Før: én om gangen. Serverne har egen port og arbeidsmappe. Målt på 10 filer (82 tester): 452 s én om gangen, 177 s med 3 samtidig, 114 s med 5 samtidig, alle bestått, og tiden per fil var uendret. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg, `CLAUDE.md`). Testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs` setter `E2E_SERVER_BIN`). Stabilitet under last er bare prøvd én gang per nivå.
-  - **Trace ved feil (2026-12-08, oppgave godkjent av brukeren; standard på er agentens valg etter målingen):** `harness.mjs` tar opp hver test med Playwrights tracing (skjermbilder og DOM-øyeblikksbilder) og lagrer opptaket bare når testen feiler, i `ui/e2e-traces/<fil>-<testnavn>.zip` (ikke i git). Stien skrives i testutdataene (`trace: …`). Åpne det med `pnpm -C ui exec playwright-core show-trace <zip>`. `E2E_TRACE=0` slår det av. Ekstra tid: se «Målt 2026-12-08» i avsnitt 6.
-  - **Fra review 2026-12-08:** skjermbildene i `/tmp` og byggingen av testserveren per fil er rettet (sjekket 2026-12-10: `cas.test.mjs` skriver ikke til `/tmp`, serveren bygges i `global-setup.mjs`). Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
+- **T2, flere filer samtidig (brukerens valg 2026-12-08):** `pnpm e2e`, `e2e:files`, `e2e:dev` og `e2e:web` kjører fem filer samtidig (`--test-concurrency=5` i `ui/package.json`). Røyktesten, `ui/e2e/shard.mjs` og `ui/e2e/webkit.mjs` tar tallet fra `CONCURRENCY` i `ui/e2e/global-setup.mjs` (`E2E_CONCURRENCY`, standard 5); røyktesten i WebKit kjører to om gangen, og `webkit.mjs` og stresstesten én om gangen. Serverne har egen port og arbeidsmappe. Taket er den lengste fila. Én kjøring med parallelle filer teller som én e2e-kjøring (brukerens valg). Testserveren bygges én gang per kjøring (`ui/e2e/global-setup.mjs` setter `E2E_SERVER_BIN`).
+  - **Trace ved feil (oppgave godkjent av brukeren; standard på er agentens valg etter måling):** `harness.mjs` tar opp hver test med Playwrights tracing (skjermbilder og DOM-øyeblikksbilder) og lagrer opptaket bare når testen feiler, i `ui/e2e-traces/<fil>-<testnavn>.zip` (ikke i git). Stien skrives i testutdataene (`trace: …`). Åpne det med `pnpm -C ui exec playwright-core show-trace <zip>`. `E2E_TRACE=0` slår det av.
+  - Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - Røyktesten kjøres i både Chromium og WebKit (`smoke.mjs`, brukerens valg V4g 2026-12-12).
-  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Åpne-dialogen og stor tekst er prøvd i VM-en. Fysisk PC med Windows-skjermskalering gjenstår (B5 i [gjenstar.md](gjenstar.md)).
-  - **Alternativ hvis Actions er for tregt:** en Windows 11 ARM-VM på macen, eventuelt som self-hosted runner. Raskere å starte, men trenger 4–8 GB av macens 24 GB og må vedlikeholdes.
+  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelgeren og skjermskalering er prøvd i VM-en. En fysisk Windows-PC står som P20 i [gjenstar.md](gjenstar.md).
 
 ## 3. Gates
 
@@ -117,10 +112,10 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
 |---|---|---|---|
 | G1 | commit | `cargo fmt --all`, `cargo check` | forslag: hook |
 | G2 | agenten melder ferdig | `cargo nextest run` og `cargo test --doc` for berørt crate, clippy, kontrakt, `pnpm -C ui build`, berørte e2e-filer | agentens ansvar. Samme kode gir det lagrede resultatet fra køen (`testkjor.py`). |
-| G3 | før push av `main` | alle Rust-tester (L1–L3), LP, LU og røyktesten; i hooken også fmt, clippy og `pnpm -C ui build` | `.githooks/pre-push` (brukerens valg), se under |
+| G3 | før push av `main` | stegene i `.githooks/pre-push` | hooken (brukerens valg), se under |
 | Full | når brukeren ber om det | alle e2e-filer | `agent-guard.sh` krever `# godkjent-av-bruker` |
 
-**G3-hooken (`.githooks/pre-push`):** slås på per klon med `git config core.hooksPath .githooks` (ikke globalt; det slår av hooks i `.git/hooks`, der det bare ligger eksempelfiler). Den sjekker bare push til `main`; andre grener slipper gjennom. Commiten som pushes må være `HEAD`, og sporede filer må være uendret, fordi hooken tester arbeidstreet (agentens valg). Stegene, billigst først: `cargo fmt --all --check`, `pnpm -C ui build` (Biome, oxlint, tsc), clippy med `-D warnings`, `cargo nextest run --workspace` (kontrakten med, uten `UPDATE_TS`), `cargo test --doc --workspace`, `pnpm -C ui python:core`, `pnpm -C ui unit`, `pnpm -C ui smoke` og `pnpm -C ui e2e:app`. e2e går gjennom køen og gir lagret resultat på samme kode, også en lagret feil: den kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, hoppes over (`<git-common-dir>/pre-push/ok-<sha>`, agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. Målt 2026-12-11 med varm cargo-target i en worktree: 85–151 s uten lagrede testresultater, 42 s med køens lagrede e2e-resultat. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
+**G3-hooken (`.githooks/pre-push`):** stegene, vilkårene og hvordan den slås på, står i kommentaren øverst i hooken. I tillegg: `core.hooksPath` settes per klon, ikke globalt, fordi det slår av hooks i `.git/hooks`. Lagret e2e-resultat gjelder også en lagret feil, så e2e kjøres bare om igjen med ny kode eller `--på-nytt` (brukerens ord). En commit som har bestått, merkes med `<git-common-dir>/pre-push/ok-<sha>` og hoppes over neste gang (agentens valg); loggene ligger i samme mappe. Ved feil skrives halen av loggen (cargo, pnpm) eller hele køsammendraget (e2e) og stien. Kode 75 betyr at køen er full, ikke en testfeil. Nødutgang: `git push --no-verify`, bare når brukeren sier det.
 
 **Endring i en delt crate eller i `ui/src/generated/`** (`setika-expr`, `setika-api` o.l.): «berørte e2e» kan ikke bety alle filene. Da kjøres L1–L3, røyktesten og i tillegg e2e-filene som bruker akkurat det som ble endret. Eksempler: en endret kommandosignatur i registeret utløser `autocomplete`, og en endret konstant i `generated/` utløser filene som tester den. Røyktesten alene er ikke nok, for den dekker ett eksempel per område. Full e2e bare på forespørsel.
 
@@ -154,8 +149,8 @@ For feilsøking og måling utenom testene.
 - `ui/e2e/harness.mjs` bruker `E2E_SERVER_BIN` (en ferdig bygd server, for eksempel en release-bygd til måling) og `E2E_DIST` (et annet bygg enn `ui/dist`).
 
 ### Dev-bygg og prod-bygg
-E2e kjører prod-bygget. Der er Solid sine utviklersjekker fjernet, så feil som Solid 2 kaster bare i dev (skriving til et signal under opprydding, skriving i beregningsdelen av en effekt, `onCleanup` på feil sted) blir usynlige for testene. Tre av feilene i Solid 2-byttet ble bare funnet slik (`docs/review/2026-12-11/solid2-grunnlag/fase2.md`).
-- Dev-bygg: `NODE_ENV=development pnpm -C ui exec vite build --mode development --minify false --outDir <mappe>`, så e2e-filene mot det med `E2E_DIST=<mappe>`. Harness regner `pageerror` og `console.error` som feil, så Solid sine dev-feil feiler testen; `console.warn` (for eksempel `STRICT_READ_UNTRACKED`, som er brukt med vilje flere steder) gjør det ikke.
+E2e kjører prod-bygget. Der er Solid sine utviklersjekker fjernet, så feil som Solid 2 kaster bare i dev (skriving til et signal under opprydding, skriving i beregningsdelen av en effekt, `onCleanup` på feil sted) blir usynlige for testene.
+- `pnpm -C ui e2e:dev <filer>` bygger dev-bygget (`build:dev`, til `ui/dist-dev`) og kjører filene mot det med `E2E_SOLID_DEV=1`. Harness regner `pageerror` og `console.error` som feil, og i dev-bygget også Solid sine diagnoser i `console.warn` (som `[STRICT_READ_UNTRACKED] …`, se `SOLID_DEV` i `ui/e2e/harness.mjs`).
 - Kjør dette når en endring rører reaktiviteten (effekter, opprydding, `flush()`, stores).
 
 ## 4. Regler for nye tester
@@ -200,58 +195,13 @@ Funn merkes [kode] eller [docs].
 4. `implementer` gjør endringene i en worktree og kjører G2.
 5. Neste område. Python og CAS tidlig, fordi de trolig har flest e2e-tester som hører hjemme på et lavere lag (antakelse).
 
-### Rust: færre testbinærer (T3, forslag)
-- **Bygget for `setika-api` (2026-12-14, K5):** de 69 testfilene ligger som moduler i `crates/setika-api/tests/it/` (én binær `it`; `contract` er egen binær). Delte hjelpere ligger i `tests/it/common.rs`, uten `allow(dead_code)`. Kjør én fil: `cargo nextest run -p setika-api -E 'test(/^vectors::/)'`. De andre cratene er ikke gjort.
-- Det finnes ca. 1350 Rust-tester: 950 under `crates/*/tests/` og 404 i `src/`. Testene under `tests/` ligger i 117 filer pluss `contract/main.rs`, altså 118 programmer som lenkes hver for seg, og `cargo test` kjører dem etter hverandre. `setika-api` har 40 slike filer, `setika-geo` 33 og `setika-cas` 25.
-- Forslag: én binær per crate (`tests/it/main.rs` med én modul per dagens fil). Testene og filtreringen på navn er som før: `cargo test -p setika-api --test it cas_tool_rows`.
-- `contract` blir stående som egen binær, fordi kommandoen i `CLAUDE.md` peker på den. `fuzz` i `setika-cas` og `perf` i `setika-space` beholdes også, eller `.github/workflows/slow-tests.yml` oppdateres.
-- CAS-testene deler modulene `common`, `corpus`, `oracle` og `school` og bruker `crate::oracle`. De flyttes til testroten, så stiene fortsatt stemmer. Ingen crate bruker `harness = false`, egne `[[test]]`-oppføringer eller `CARGO_BIN_EXE` (review 2026-12-08).
-- Mål først med én kjøring av `cargo test -p setika-api --timings` hvor mye av tiden som er lenking. Er det lite, droppes forslaget.
+### Rust: testbinærer (T3)
+- `setika-api` har én testbinær `it`: hver testfil er en modul i `crates/setika-api/tests/it/`, med delte hjelpere i `common.rs`; `contract` er egen binær, fordi kommandoen i `CLAUDE.md` peker på den. Kjør én fil: `cargo nextest run -p setika-api -E 'test(/^vectors::/)'`.
+- De andre cratene har én binær per fil i `tests/`. Én binær per crate også der er agentens forslag; en måling av byggetiden for `setika-api` viste ingen sikker gevinst.
 
 ## 6. Tid
 
-### Målt: e2e per fil
-Chromium på macen, 2026-12-06, fra tabellen i `ui/e2e/shard.mjs`. Tabellen dekker de 28 filene utenom Python og summerer til 973 s, ca. 16 min når filene kjøres én om gangen. De 15 `python-*`-filene står ikke i tabellen og er ikke målt, så en full kjøring tar lengre enn dette.
-
-| Fil | Sekunder |
-|---|---|
-| `a11y` | 177 |
-| `layout-ux` | 88 |
-| `space` | 77 |
-| `document-state` | 68 |
-| `sheet` | 59 |
-| `app` | 47 |
-| `geometry-dynamics`, `conics` | 46 hver |
-| `lists-vectors` | 44 |
-| `settings`, `pupil-ux` | 41 hver |
-| `cas` | 39 |
-| resten av de målte (16 filer) | under 40 hver |
-| `python-*` (15 filer) | ikke målt |
-
-`a11y` alene er 18 % av den målte tiden og bør gjennomgås først, sammen med Python-filene når de er målt.
-
-### Målt 2026-12-08
-- e2e per fil har endret seg siden tabellen over: `cas` 101 s (var 39), `a11y` 227 s, `layout-ux` 131 s, `document-state` 87–115 s, `space` 76 s, `sheet` 71 s. De fire Python-filene `python-runtime`, `-sandbox`, `-ui` og `-members` tok 31 s til sammen.
-- `pnpm e2e:files` med de 8 tregeste filene vi kjørte (`a11y`, `layout-ux`, `settings`, `document-state` og fire `python-*`, 163 tester): 233 s, mot ca. 564 s én om gangen. Serveren ble bygget én gang. Taket er `a11y` (229 s).
-- Tregeste e2e-tester: «tastatur, skjermleser og visning» 114 s, «axe, light» og «axe, dark» 56 s hver (alle i `a11y`), «topplinje uten overlapp» 44 s (`layout-ux`).
-- `a11y` delt i to: `a11y` (tastatur, skjermleser, visning) 116 s og `a11y-axe` (axe i lyst og mørkt tema) 116 s, kjørt samtidig med `ytelse` og `python-runtime` og med trace på. Før: 229 s i én fil. Taket for `e2e:files` er nå `layout-ux` (131 s).
-- Trace ved feil, `geometry-dynamics` alene, én kjøring hver: 49,5 s med trace, 49,7 s uten (`E2E_TRACE=0`). Forskjellen er innenfor støy, så trace står på som standard. En lagret trace var 0,7–2,6 MB.
-- Rust, hele workspacet, bygget på forhånd: `cargo test` 185 s, `cargo nextest run` 76 s (1368 tester) pluss `cargo test --doc` 3 s (5 doc-tester, som nextest ikke kjører). Nextest-tiden er nesten bare én test: `session::tests::deep_chains_do_not_hang` (75 s, debug-bygg; etter at kalltaket stopper utregningen 0,06 s, med tidsgrense 2 s). Nest tregest: `unified symbolic_linear_systems…` 29 s, `adversarial formulas` 23 s.
-
-### Anslag per scenario (gjetning, ikke målt)
-
-| Scenario | Gates | Anslag |
-|---|---|---|
-| Bare CSS, tekst eller docs | G1 og ui-build | under 1 min |
-| UI-logikk | G2 og 1–2 e2e-filer | 2–4 min |
-| Én motor-crate | G2 og 1–2 e2e-filer | 4–8 min |
-| Delt crate | G2 med L1–L3 og røyktest | 6–10 min |
-| Push av `main` | G3 | 4–7 min (målt 2026-12-11 før LP, LU og `smoke` kom med: 1,5–2,5 min; ikke målt på nytt) |
-| Full e2e | | over 16 min i dag (16 min målt uten Python), målet er 5 |
-
-Veien til 5 min er T2 (to filer samtidig) og FLYTT NED i gjennomgangen. Ingen av dem er målt.
-
-Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest. En delt build-cache (`CARGO_TARGET_DIR` eller sccache) bør vurderes sammen med målingen.
+Måling er utsatt av brukeren (tabellen øverst). Omtrentlig e2e-tid per fil står i `SECONDS` i `ui/e2e/shard.mjs`, som bare brukes til å fordele filene i biter og trenger bare å stemme omtrent.
 
 ## 7. Kjente hull
 
@@ -259,20 +209,12 @@ Kald bygging i en ny worktree kommer i tillegg og er trolig det som koster mest.
 |---|---|---|
 | H1 Python uten UI (innført) | kritisk | LP |
 | H2 Eksamensmodus (avskrudd): `shell` i `smoke` er fast gate | kritisk | røyktesten (innført) |
-| H3 Gamle lagrede filer testes ikke systematisk | kritisk | L1 |
-| H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; filvelger, skalering og ekte PC mangler | kritisk (brukeren) | delvis dekket, se L4 og B5 i gjenstar.md |
+| H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; en fysisk PC mangler | kritisk (brukeren) | delvis dekket, se L4 og P20 i gjenstar.md |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming: én axe-test i `smoke`; `a11y-axe` kjøres bare som berørt fil | middels | røyktesten (delvis) |
-| H8 Mye UI-logikk testes bare gjennom nettleseren; `ui/unit/` har fire filer | middels | LU (innført) |
-| H9 Stier uten egen regel i affected.mjs utløser bare røyktest | middels | T1 |
-
-## 8. Åpne spørsmål
-
-- **Q4.** Brukeren valgte lagrede fasiter.
-- **Q8:** Besvart 2026-12-10: Actions bygger Windows-appen, og testene kjøres i VM-en på hermes ([windows-test.md](windows-test.md)).
-- **Q9.** Fem samtidige filer beholdes. Åtte berørte filer ga 95 bestått, to hoppet over og ingen feil 2026-12-12.
-- **Q10.** På Mac tok bygg i `cargo test -p setika-api --timings` 5,26 s med varm hurtigbuffer. En separat bygging av `regression_view` med lenkerstatistikk tok 0,33 s totalt. Dette viser ingen sikker gevinst for T3. Testfilene beholdes separat.
+| H8 Mye UI-logikk testes bare gjennom nettleseren | middels | LU (innført, `ui/unit/`) |
+| H9 Stier uten egen regel i `ui/e2e/affected-rules.mjs` utløser bare røyktest | middels | T1 |
 
 ## 9. Verktøy som er vurdert (2026-12-08)
 
@@ -282,9 +224,9 @@ Vurdert av agenten etter et forslag fra ChatGPT og et søk på nett. Ingenting h
 |---|---|---|
 | Vitest uten jsdom | bygget | `pnpm -C ui unit` |
 | Tabell fra sti til e2e-filer | bygget | `pnpm -C ui affected` |
-| Én testbinær per crate | foreslått etter måling (T3) | Cargos egne tester ble ca. 3 ganger raskere å bygge slik (matklad, «Delete Cargo Integration Tests») |
+| Én testbinær per crate | bygget for `setika-api`, ellers forslag (T3) | Cargos egne tester ble ca. 3 ganger raskere å bygge slik (matklad, «Delete Cargo Integration Tests») |
 | `cargo-nextest` | i bruk (brukerens valg 2026-12-08) | kjører tester parallelt, men kutter ikke bygge- og lenketid. Kjører ikke doctester, så `cargo test --doc` kjøres i tillegg. Installert med `mise`. |
-| Overgang til `@playwright/test` | nei | 55 filer må skrives om, og dagens oppsett har allerede én nettleser per fil og ny kontekst per test |
+| Overgang til `@playwright/test` | nei | alle filene i `ui/e2e/` må skrives om, og dagens oppsett har allerede én nettleser per fil og ny kontekst per test |
 | Gjenbruk av en kjørende utviklingsserver i e2e | nei | testene trenger Rust-testserveren, og en gjenbrukt server kan komme fra feil worktree |
 | `vitest --changed`, Playwright `--only-changed` | nei for e2e | følger importer eller endrede testfiler, og e2e-filene importerer ikke kildekoden |
 | `cargo-difftests` | nei | krever nightly og er lite brukt |
@@ -300,14 +242,14 @@ Agentens valg (W24 og rettingsrunden), ikke brukerens, bortsett fra det orkestra
 - **Rører ikke brukerens oppsett, bortsett fra én nøkkel som settes tilbake.** Ingen skriving i `~/Library/Group Containers`, ingen `killall`, ingen nedlasting. VoiceOver på macOS 27 avslutter oppstartsprosessen etter ca. 10 sekunder og viser «VoiceOver Quickstart» i stedet, hvis `doNotShowSplashScreen` i `com.apple.VoiceOverTraining` ikke er satt (målt 2026-12-15). Testen setter den derfor mens den kjører, har notert den gamle verdien i `<git-common-dir>/testkjor/voiceover.pid` først, og `rydd.mjs` setter den tilbake (sletter nøkkelen hvis den ikke fantes), også etter et krasj.
 - **Lås (F4).** `start.sh` tar `<git-common-dir>/testkjor/voiceover.lock` (`mkdir`, eier-PID i fila) før forhåndssjekken og slipper den etter ryddingen. En lås med død eier tas over. Testen nekter å starte VoiceOver uten låsen. To worktrees kan derfor ikke styre VoiceOver samtidig.
 - **Bare vår egen VoiceOver stoppes, på PID.** Testen noterer PID og starttidspunkt; `rydd.mjs` og stoppen sjekker at prosessen fortsatt er `VoiceOver.app` for denne brukeren med samme starttidspunkt før noe sendes til den (først `tell application "VoiceOver" to quit`, så SIGTERM, så SIGKILL). Kjører VoiceOver allerede (brukerens egen), nekter forhåndssjekken å starte, og ingenting røres. Hjelpeprosessene `scrod` og `BrailleTranslationService` styres av macOS og røres ikke.
-- **Loggen tømmes før hver handling (F5).** Testen tømmer loggen rett før hvert tastetrykk og hver fokusendring. Sier VoiceOver nøyaktig den samme setningen én gang til etter tømmingen, ser testen ingen endring og feiler (heller enn å passere på gammel tekst). Lesingen er polling, så to setninger tett etter hverandre kan i teorien gå tapt. I kjøringen 2026-12-15 manglet feltnavnet i loggen mens VoiceOver fortsatt leste velkomsten; om setningen gikk tapt, eller aldri ble sagt, er ikke avklart.
+- **Loggen tømmes før hver handling (F5).** Testen tømmer loggen rett før hvert tastetrykk og hver fokusendring. Sier VoiceOver nøyaktig den samme setningen én gang til etter tømmingen, ser testen ingen endring og feiler (heller enn å passere på gammel tekst). Lesingen er polling, så to setninger tett etter hverandre kan i teorien gå tapt. Feltnavnet har manglet i loggen én gang mens VoiceOver fortsatt leste velkomsten; årsaken er ikke avklart, så den testen kan være ustabil.
 - **Forhåndssjekken** (`forhandssjekk.mjs`) kjører før bygget: macOS, Tilgjengelighet for programmet som kjører testen, og at VoiceOver ikke allerede kjører. Den starter ikke VoiceOver.
 - **Tilganger for programmet som kjører testen** (T3 Code, terminalen eller `claude`; forhåndssjekken skriver stien):
   1. VoiceOver-verktøyet → Generelt → «Tillat at VoiceOver styres med AppleScript». Selve AppleScript-kallet ble ikke avvist med feil 2026-12-15 (kallet ga «-1728», ingen setning ennå), så dette ser ut til å være på, men det er ikke sjekket i VoiceOver-verktøyet.
   2. Systeminnstillinger → Personvern og sikkerhet → Tilgjengelighet (er på for T3 Code (Beta)).
   3. Automatisering: første kall viser «“T3 Code (Beta)” vil styre “VoiceOver”». Trykk **Tillat** (målt 2026-12-15: uten svar blir kallet stående, og testen feiler etter ca. 90 sekunder med en melding om det). Senere kommer samme spørsmål for «System Events» (testen setter appen fremst). Kan også slås på under Personvern og sikkerhet → Automatisering. SIP skal ikke slås av. Full diskilgang trengs ikke.
   4. Viser VoiceOver en velkomstskjerm selv om nøkkelen er satt, huk av «Ikke vis dette igjen» der.
-- **NVDA (neste steg):** `voiceover.mjs` er VoiceOver-spesifikk. NVDA i Windows-VM-en trenger en egen modul med samme grensesnitt (`startVoiceOver()` → `{ pid, clear(), heard(), log(), itemText(), stop() }`), en egen kjørelinje i `windows/kjor.sh` og at VM-en kjører testene innlogget. Ikke gjort.
+- **NVDA** er åpent (P1 i [gjenstar.md](gjenstar.md)). `voiceover.mjs` er VoiceOver-spesifikk; en NVDA-modul trenger samme grensesnitt (`startVoiceOver()` → `{ pid, clear(), heard(), log(), itemText(), stop() }`).
 - Teksten som sjekkes er appens egen (`Rad N: …`, feltnavn, feilmeldinger), ikke rollenavnene skjermleseren legger til, for de følger systemspråket.
 
 ## Ekte Safari og Firefox
