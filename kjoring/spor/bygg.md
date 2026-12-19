@@ -27,9 +27,16 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
   og `@locked` (immutable). `caddy validate` (caddy:2.11.9) OK; headerne prøvd i lokal Caddy-container.
 - **KR5** `docs/drift.md`; `pnpm -C ui pakke:web` lager `ui/dist-pakke/setika-web-<commit>.tar.gz`.
 
+- **KR8** `ui/scripts/check-i18n.mjs` først i `pnpm build` og `build:web`: engelsk lik bokmål feiler (46 nøkler med
+  vilje like i `SAME_IN_EN`); nynorsk med et bokmålsord fra `BOKMAL` feiler (43 ord, hentet fra ord som er byttet ut i
+  de oversatte parene og aldri står i en oversatt nn-tekst). Gjelder også `errors/`. Rettet i `nn.json`:
+  `probability.param.mu`, `probability.view`, `view.title`, `python.custom.off`, `animation.from`,
+  `animation.fromDegrees`. Test `ui/unit/check-i18n.test.mjs`; sjekken ga 6 treff på `main`-versjonen av `nn.json`.
+  Avvik fra briefen: lista over like nn-tekster ville hatt 770 oppføringer (665 + 105), så nn sjekkes med ordliste.
+
 ## Pågår
 
-KR8.
+KR9.
 
 ## Forkastet
 
