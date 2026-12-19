@@ -663,6 +663,22 @@ describe("verktøyene i CAS-flaten", () => {
     await tip.waitFor({ state: "hidden" });
   });
 
+  // WCAG 1.4.13: tipset kan holdes med pekeren og lukkes med Escape mens fokus står et annet sted.
+  it("tipset står når pekeren flyttes ned på det, og Escape lukker det", async () => {
+    const tip = t.page.locator(".tips");
+    await t.field().focus();
+    const arrow = button("Flere varianter for Linje");
+    await arrow.hover();
+    await tip.filter({ hasText: "Flere varianter for Linje" }).waitFor();
+    const [from, box] = await Promise.all([arrow.boundingBox(), tip.boundingBox()]);
+    // Rett ned fra knappen, gjennom mellomrommet, til midten av tipset.
+    await t.page.mouse.move(from.x + from.width / 2, box.y + box.height / 2, { steps: 8 });
+    await t.page.waitForTimeout(700);
+    assert.ok(await tip.isVisible(), "tipset forsvant da pekeren gikk ned på det");
+    await t.page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
+  });
+
   /** Verktøyet `name` i gruppa Graf. */
   const graphTool = async (name) =>
     (await openMenu("Graf")).getByRole("menuitem", { name, exact: true }).click();

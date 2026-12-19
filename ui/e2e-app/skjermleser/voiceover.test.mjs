@@ -141,14 +141,33 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await act(async () =>
       (await b.$('//*[@role="menuitem"][contains(., "Innstillinger")]')).click(),
     );
+    // Dialogen er åpen og har fokus, så «Innstillinger» er ikke bare menyvalget som leses (review F3).
+    await b.waitUntil(
+      () =>
+        b.execute(() => {
+          const open = document.querySelector("dialog[open]");
+          const title = open && document.getElementById(open.getAttribute("aria-labelledby"));
+          return (
+            title?.textContent.includes("Innstillinger") && open.contains(document.activeElement)
+          );
+        }),
+      { timeout: 5000, timeoutMsg: "Innstillinger åpnet ikke med fokus i dialogen" },
+    );
     await sr.heard(/Innstillinger/, { what: "dialogtittelen" });
     await act(() => b.keys("Escape"));
     await b.waitUntil(() => b.execute(() => !document.querySelector("dialog[open]")), {
       timeout: 5000,
     });
+    // Fokus tilbake dit det var (menyknappen), eller til inntastingen når det er borte (Dialog.tsx).
     assert.ok(
-      await b.execute(() => document.activeElement !== document.body),
-      "fokus tilbake etter Escape",
+      await b.execute(() => {
+        const e = document.activeElement;
+        return (
+          e?.getAttribute("aria-label") === "Meny" ||
+          e === document.querySelector(".panel-cas .inntasting math-field")
+        );
+      }),
+      "fokus tilbake på menyknappen eller inntastingen etter Escape",
     );
   });
 

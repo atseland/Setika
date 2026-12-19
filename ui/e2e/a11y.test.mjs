@@ -524,6 +524,46 @@ function visualTests() {
     });
   }
 
+  // WCAG 1.4.12 (B10): tekstavstanden fra kriteriet skal ikke kutte tekst i noen visning.
+  it("kutter ikke tekst med økt tekstavstand", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
+    await t.page.addStyleTag({
+      content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+        word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }`,
+    });
+    const clipped = () =>
+      t.page.evaluate(() =>
+        [...document.querySelectorAll("button, a, label, h1, h2, h3, h4, p, li, span, b, strong")]
+          .filter((e) => {
+            if (
+              !e.offsetParent ||
+              ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+            )
+              return false;
+            const style = getComputedStyle(e);
+            const hides = /hidden|clip/.test(style.overflowX + style.overflowY);
+            return (
+              hides &&
+              // Visuelt skjult med vilje (1 px), for skjermlesere.
+              e.getBoundingClientRect().width > 1 &&
+              !e.closest(".tips") &&
+              (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+            );
+          })
+          .map(
+            (e) =>
+              `${e.tagName.toLowerCase()}.${e.className}: ${e.textContent.trim().slice(0, 30)}`,
+          ),
+      );
+    const found = [];
+    for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D", "Regneark", "Python"]) {
+      await t.app(name);
+      found.push(...(await clipped()).map((e) => `${name}: ${e}`));
+    }
+    assert.deepEqual([...new Set(found)], []);
+  });
+
   it("skiller objekter med mønster som standard, og kan slås av", async () => {
     const choice = async () => {
       await t.menu("Innstillinger …");
