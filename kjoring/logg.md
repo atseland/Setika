@@ -165,3 +165,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   `deploy/Caddyfile` (`c40d62d`, validert med caddy 2.11.9), pushet Math-RAG `main`; CI grønn, serverens CD rullet
   ut. Sjekket: `/app/` sender headeren (og COOP, COEP, CSP som før), `/` uten den, Matteo `/api/health` ok,
   `sjekk:web` 99/99 like [kjørt]. `tao` er orientert. Rulles tilbake ved å reverte commiten i Math-RAG.
+- **PL, utrulling flettet (`2d6a3a04`):** F1–F5 rettet (Snap Store i stedet for Flathub, sporets valg med grunn i
+  `docs/utrulling.md`). Kontroll fra Astra: CLEAN for elever og lærere; ett funn i `prove-uten-admin.ps1`
+  (anførselstegn i `-ArgumentList`), som ikke sendes ut og rettes når sporet kjører prøven i VM-en etter push.
