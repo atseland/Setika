@@ -6,6 +6,7 @@ import { language, t } from "../../i18n";
 import "../../styles/exam.css";
 import { duration } from "./ExamDialogs";
 import ExamProfileLayer, { ExamIdentity } from "./ExamProfile";
+import { mainInput } from "./A11yAnnouncer";
 
 const POLL_MS = 1000;
 
@@ -21,6 +22,7 @@ function Active() {
   });
 
   const [warning, setWarning] = createSignal(false);
+  let banner!: HTMLDivElement;
   const incidents = () => exam().focusLosses + exam().closeAttempts + exam().minimizeAttempts;
   createEffect(incidents, (count, before) => {
     if (count > (before ?? count)) setWarning(true);
@@ -29,7 +31,13 @@ function Active() {
   return (
     <>
       <div class="exam-frame" aria-hidden="true" />
-      <div class="exam-banner" role="region" aria-label={t("exam.title")}>
+      <div
+        ref={banner}
+        class="exam-banner"
+        role="region"
+        aria-label={t("exam.title")}
+        tabindex="-1"
+      >
         <strong>{t("exam.title")}</strong>
         <ExamIdentity />
         <span>
@@ -64,7 +72,16 @@ function Active() {
       <Show when={warning()}>
         <div class="exam-warning" role="alert">
           <span>{t("exam.warning")}</span>
-          <button type="button" onClick={() => setWarning(false)}>
+          <button
+            type="button"
+            onClick={(event) => {
+              // Knappen forsvinner; fokus skal ikke falle til starten av siden (WCAG 2.4.3). Tar ikke
+              // inntastingen fokus (MathLive etter et fokustap i vinduet), får banneret det.
+              mainInput()?.focus();
+              if (document.activeElement === event.currentTarget) banner.focus();
+              setWarning(false);
+            }}
+          >
             {t("common.close")}
           </button>
         </div>

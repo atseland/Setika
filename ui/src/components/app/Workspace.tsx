@@ -169,27 +169,30 @@ export default function Workspace() {
             <Show when={allToolsOpen()}>
               <AllTools />
             </Show>
-            <Show when={pendingOperation()}>
-              {(job) => (
-                <div class="work-pick" role="status">
-                  <b>{operationTitle(job().op)}</b>
-                  {t(
-                    job().first !== undefined
-                      ? "work.second"
-                      : ["roots", "extrema", "inflection", "intersections"].includes(job().op)
-                        ? "work.function"
-                        : "work.pick",
-                  )}
-                  <button
-                    type="button"
-                    class="tekstknapp"
-                    onClick={() => setPendingOperation(undefined)}
-                  >
-                    {t("work.cancel")}
-                  </button>
-                </div>
-              )}
-            </Show>
+            {/* Statusområdet står fast; bare innholdet kommer og går (WCAG 4.1.3, B6). */}
+            <div role="status">
+              <Show when={pendingOperation()}>
+                {(job) => (
+                  <div class="work-pick">
+                    <b>{operationTitle(job().op)}</b>
+                    {t(
+                      job().first !== undefined
+                        ? "work.second"
+                        : ["roots", "extrema", "inflection", "intersections"].includes(job().op)
+                          ? "work.function"
+                          : "work.pick",
+                    )}
+                    <button
+                      type="button"
+                      class="tekstknapp"
+                      onClick={() => setPendingOperation(undefined)}
+                    >
+                      {t("work.cancel")}
+                    </button>
+                  </div>
+                )}
+              </Show>
+            </div>
           </section>
         )}
       </Show>

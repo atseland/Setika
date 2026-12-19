@@ -92,11 +92,9 @@ export default function SettingsExport(props: { onClose: () => void }) {
             </button>
           </div>
         </fieldset>
-        <Show when={status()}>
-          <p class="hint" role="status">
-            {status()}
-          </p>
-        </Show>
+        <p class="hint" role="status">
+          {status()}
+        </p>
         <Show when={problem()}>
           <p class="error" role="alert">
             {problem()}

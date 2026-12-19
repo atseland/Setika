@@ -63,18 +63,25 @@ export function watchTips(root: HTMLElement): () => void {
     if (el?.matches(":focus-visible")) show(el, 0);
     else hide();
   };
+  // WCAG 1.4.13: Escape lukker tipset der fokus enn står, og pekeren kan flyttes over tipset uten
+  // at det forsvinner (`.tips::before` dekker mellomrommet ned fra knappen).
   const escape = (event: KeyboardEvent) => {
     if (event.key === "Escape") hide();
   };
+  const leave = (event: Event) => {
+    const to = (event as PointerEvent).relatedTarget as Node | null;
+    if (to !== tip && !(shown && to && shown.contains(to))) hide();
+  };
   const listeners: [string, EventListener][] = [
     ["pointerover", over],
-    ["pointerleave", hide],
+    ["pointerleave", leave],
     ["pointerdown", hide],
     ["focusin", focus],
     ["focusout", hide],
-    ["keydown", escape as EventListener],
   ];
   for (const [type, fn] of listeners) root.addEventListener(type, fn);
+  tip.addEventListener("pointerleave", leave);
+  document.addEventListener("keydown", escape);
   // Linja bytter form uten at pekeren flytter seg: forsvinner eller skjules knappen med tipset
   // (Verditabell og Regresjon i kompakt form), skjules tipset også.
   const gone = new MutationObserver(() => {
@@ -85,6 +92,8 @@ export function watchTips(root: HTMLElement): () => void {
     gone.disconnect();
     hide();
     for (const [type, fn] of listeners) root.removeEventListener(type, fn);
+    tip.removeEventListener("pointerleave", leave);
+    document.removeEventListener("keydown", escape);
     users--;
     if (users === 0) {
       tip.remove();

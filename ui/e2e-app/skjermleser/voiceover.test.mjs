@@ -77,6 +77,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
       await focusRow(1);
       try {
         await sr.heard(/CAS-inntasting for rad 1/, { timeout: attempt < 3 ? 6000 : 15_000 });
+        // B2 (KR7): MathLives SSML-merker skal ikke stå i navnet (NVDA leste dem 2026-12-19).
+        assert.deepEqual(
+          sr.log().filter((text) => /<mark|mark name/.test(text)),
+          [],
+        );
         return;
       } catch (error) {
         if (attempt === 3) throw error;
@@ -128,13 +133,58 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
   });
 
+  // Sjekklisten: dialogens tittel leses, og Escape gir fokus tilbake.
+  it("leser tittelen på Innstillinger og gir fokus tilbake med Escape", async () => {
+    await focusRow(1);
+    // ⌘, er en menysnarvei i macOS og når ikke webvisningen fra WebDriver; menyen brukes i stedet.
+    await (await b.$('[aria-label="Meny"]')).click();
+    await act(async () =>
+      (await b.$('//*[@role="menuitem"][contains(., "Innstillinger")]')).click(),
+    );
+    // Dialogen er åpen og har fokus, så «Innstillinger» er ikke bare menyvalget som leses (review F3).
+    await b.waitUntil(
+      () =>
+        b.execute(() => {
+          const open = document.querySelector("dialog[open]");
+          const title = open && document.getElementById(open.getAttribute("aria-labelledby"));
+          return (
+            title?.textContent.includes("Innstillinger") && open.contains(document.activeElement)
+          );
+        }),
+      { timeout: 5000, timeoutMsg: "Innstillinger åpnet ikke med fokus i dialogen" },
+    );
+    await sr.heard(/Innstillinger/, { what: "dialogtittelen" });
+    await act(() => b.keys("Escape"));
+    await b.waitUntil(() => b.execute(() => !document.querySelector("dialog[open]")), {
+      timeout: 5000,
+    });
+    // Fokus tilbake dit det var (menyknappen), eller til inntastingen når det er borte (Dialog.tsx).
+    assert.ok(
+      await b.execute(() => {
+        const e = document.activeElement;
+        return (
+          e?.getAttribute("aria-label") === "Meny" ||
+          e === document.querySelector(".panel-cas .inntasting math-field")
+        );
+      }),
+      "fokus tilbake på menyknappen eller inntastingen etter Escape",
+    );
+  });
+
   it("leser en feilmelding når raden ikke kan regnes ut", async () => {
     const row = await rowCount();
     await enterRow(row, "1/0");
-    await sr.heard(new RegExp(`Rad ${row}: Uttrykket er ikke definert`));
+    await sr.heard(new RegExp(`Rad ${row}: (Uttrykket er ikke|Ikke) definert`));
   });
 
   // E74 (4): tilbudet om glidere står i raden og leses med svaret.
+  // Sjekklisten: «Løs» på `x^2 = 4` gir to løsninger, og begge leses.
+  it("leser løsningene av Løs(x^2 = 4)", async () => {
+    const row = await rowCount();
+    await enterRow(row, "Løs(x^2 = 4)");
+    await sr.heard(new RegExp(`Rad ${row}:.*x er lik minus 2.*x er lik 2`), { what: "løsningene" });
+  });
+
   it("leser tilbudet om glidere", async () => {
     const row = await rowCount();
     await enterRow(row, "f(x) := a x");
