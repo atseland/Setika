@@ -137,3 +137,9 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   sporets valg). 3.1.2 merket ikke oppfylt (B13, MathLive har bare engelsk tale). Kontroll fra Astra: CLEAN; ett
   mindre testfunn ført som E135. Panikken i e2e-loggen (`guard.rs:89`) er testen som utløser en panic med vilje.
   KR7: tilrettelagt.
+- **PL, uu pushet og ryddet:** G3 bestått, `75ff80d7` ute. En foreldreløs `sleep 480` fra uu-sporet holdt
+  worktreen; stoppet på PID, worktreen fjernet (803 MB).
+- **PL, utrulling (KR16) startet:** kvoten 96 %. PLs valg: signeringsnøkkel for oppdateringer er «krever ja», så
+  oppdatering er av til eieren legger inn nøkkel og adresse; oppdatering skal kunne slås av sentralt (policy) og er
+  av i eksamensmodus; personvern oppdateres for oppdateringssjekken. Windows-bygget går via PLs fletting og push av
+  `main`, deretter installasjonsprøven i VM-en.
