@@ -1,13 +1,16 @@
 // KR15 (docs/tao.md): importer QTI-pakken (qti/bygg.sh) som oppgave i TAO, som admin i backoffice.
-// node qti/proving/importer.mjs [pakke.zip]
+// node qti/proving/importer.mjs [pakke.zip] [--prove]  (--prove: som test under Tests, med oppgaven)
 import { resolve } from "node:path";
 import { backoffice, login, open, ut } from "./tao.mjs";
 
-const pakke = resolve(process.argv[2] ?? new URL("../setika-qti.zip", import.meta.url).pathname);
+const prove = process.argv.includes("--prove");
+const pakke = resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) ?? new URL("../setika-qti.zip", import.meta.url).pathname);
 const { ctx, page } = await open("tao-admin");
 page.on("console", (m) => m.type() === "error" && console.log("konsoll:", m.text()));
 await login(page);
-await backoffice(page, "https://community.tao.internal/backoffice/tao/Main/index?structure=items&ext=taoItems");
+await backoffice(page, prove
+    ? "https://community.tao.internal/backoffice/tao/Main/index?structure=tests&ext=taoTests"
+    : "https://community.tao.internal/backoffice/tao/Main/index?structure=items&ext=taoItems");
 await page.locator("#decline-cookies").click().catch(() => {});
 await page.locator("a, button").filter({ hasText: /^\s*Import\s*$/ }).first().click();
 await page.waitForTimeout(3000);

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assessmentTest xmlns="http://www.imsglobal.org/xsd/imsqti_v2p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqti_v2p2 http://www.imsglobal.org/xsd/qti/qtiv2p2/imsqti_v2p2.xsd"
+  identifier="setika-prove" title="Setika-prøve">
+  <testPart identifier="del-1" navigationMode="linear" submissionMode="individual">
+    <assessmentSection identifier="seksjon-1" title="Seksjon 1" visible="true">
+      <assessmentItemRef identifier="setika-oppgave" href="setika-oppgave/qti.xml"/>
+    </assessmentSection>
+  </testPart>
+</assessmentTest>
