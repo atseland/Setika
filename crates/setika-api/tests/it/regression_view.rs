@@ -371,6 +371,25 @@ fn a_custom_model_keeps_its_constants_when_applied() {
     assert_eq!(value_at(&mut s, &name, "10"), "21");
 }
 
+/// Årstall som x-verdier: modellen som skrives, bommer ikke på grunn av avrunding (flyttet fra
+/// statistikkdialogens regresjon, D348).
+#[test]
+fn a_regression_on_years_is_not_ruined_by_rounding() {
+    use ModelKind as K;
+    let points =
+        rows(&[("2000", "10"), ("2005", "23"), ("2010", "41"), ("2015", "64"), ("2020", "92")]);
+    for (kind, o) in [(K::Linear, options()), (K::Polynomial, options())] {
+        let mut s = Session::new();
+        let id = s.regression_data_set(None, &points).unwrap().unwrap();
+        let row = ok(s.regression_apply(id, kind, &o));
+        let name = row.input.split('(').next().unwrap().to_owned();
+        let n = s.cas_rows().len() + 1;
+        let at = ok(s.cas_eval(n, &format!("{name}(2010)"), CasMode::Numeric));
+        let value: f64 = at.result[0].value.text.parse().expect("et tall");
+        assert!((value - 43.0).abs() < 4.0, "{kind:?}: {value}");
+    }
+}
+
 #[test]
 fn direct_fit_is_saved_in_the_row() {
     for kind in [ModelKind::Power, ModelKind::Exponential] {

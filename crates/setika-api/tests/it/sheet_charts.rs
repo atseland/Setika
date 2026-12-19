@@ -432,46 +432,6 @@ fn a_figure_in_another_task_stays_round_when_a_histogram_is_sent() {
     assert!((aspect - 264. / 208.).abs() < 1e-9, "{bounds}");
 }
 
-/// E81: målestokken fra regresjonens «Kopier til grafikk» er i samme angresteg som punktene og
-/// modellen, så ett «Angre» tar alt. Har oppgaven figurer, står målestokken.
-#[test]
-fn a_regression_copy_and_its_scale_are_one_undo_step() {
-    let mut h = Host::new(None);
-    h.session.sheet_paste("A1", "0\t1000\n1\t3000\n2\t5000").unwrap();
-    let before = h.session.settings().graphics;
-    let mut settings = serde_json::to_value(h.session.settings()).unwrap();
-    settings["graphics"]["lockRatio"] = json!(false);
-    settings["graphics"]["ratio"] = json!(500.0);
-    let args = json!({ "range": "A1:B3", "model": "linear", "settings": settings });
-    let copy = rpc(&mut h, "stats_to_graphics", args.clone());
-    assert_eq!(copy["status"], "ok", "{copy}");
-    assert_eq!(h.session.settings().graphics.ratio, 500.0);
-    assert_eq!(names(&h.session).len(), 2);
-    rpc(&mut h, "undo", json!({}));
-    assert!(names(&h.session).is_empty());
-    assert_eq!(h.session.settings().graphics, before);
-    // Med figurer fra før står elevens målestokk.
-    put(&mut h.session, "Sirkel((0, 0), 1)");
-    let again = rpc(&mut h, "stats_to_graphics", args);
-    assert_eq!(again["result"]["shared"], true, "{again}");
-    assert_eq!(h.session.settings().graphics, before);
-}
-
-/// Regresjonens «Kopier til grafikk» sier fra om oppgaven hadde figurer fra før (samme regel).
-#[test]
-fn a_regression_copy_says_whether_the_task_already_had_figures() {
-    let mut h = Host::new(None);
-    put(&mut h.session, "Sirkel((0, 0), 1)");
-    rpc(&mut h, "task_add", json!({}));
-    h.session.sheet_paste("A1", "1\t3\n2\t5\n3\t7").unwrap();
-    let settings = serde_json::to_value(h.session.settings()).unwrap();
-    let args = json!({ "range": "A1:B3", "model": "linear", "settings": settings });
-    let first = rpc(&mut h, "stats_to_graphics", args.clone());
-    assert_eq!(first["result"]["shared"], false, "{first}");
-    let again = rpc(&mut h, "stats_to_graphics", args);
-    assert_eq!(again["result"]["shared"], true, "{again}");
-}
-
 #[test]
 fn the_histogram_says_what_the_bars_show_in_the_answer_figure() {
     for relative in [true, false] {

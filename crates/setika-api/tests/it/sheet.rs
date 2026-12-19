@@ -1,7 +1,7 @@
 //! Regneark, statistikk og verditabell gjennom `Session`.
 
 use crate::common::eval;
-use setika_api::{CellKind, InputResult, Model, Session};
+use setika_api::{CellKind, InputResult, Session};
 
 fn rows(s: &Session, range: &str) -> String {
     s.sheet_copy(range, false).expect("gyldig område")
@@ -20,25 +20,18 @@ fn formulas_fill_with_relative_references() {
 }
 
 #[test]
-fn point_list_and_regression_from_two_columns() {
+fn point_list_and_pairs_from_two_columns() {
     let mut s = Session::new();
     s.sheet_paste("A1", "x\ty\n1\t3\n2\t5\n3\t7").unwrap();
     let InputResult::Ok { object } = s.sheet_make_list("A1:B4", true) else { panic!("listen") };
     assert_eq!(object.text, "liste1 := {(A2, B2), (A3, B3), (A4, B4)}");
 
-    let fit = s.stats_regression("A1:B4", Model::Linear).unwrap();
-    assert_eq!(fit.r2, "1");
-    assert_eq!(fit.formula.text, "y = 2*x + 1");
-    let before = s.objects().len();
-    assert_eq!(s.stats_to_graphics("A1:B4", Model::Linear).unwrap().len(), 2);
-    assert_eq!(s.objects().len(), before + 2);
-    // Punktene får et navn som sier hva de er, og en ny kopi får neste nummer.
-    s.stats_to_graphics("A1:B4", Model::Linear).unwrap();
-    let names: Vec<String> = s.objects().into_iter().filter_map(|o| o.name).collect();
-    assert!(names.iter().any(|n| n == "data1") && names.iter().any(|n| n == "data2"), "{names:?}");
-    assert!(s.undo());
-    assert!(s.undo());
-    assert_eq!(s.objects().len(), before, "ett angresteg");
+    // «Regresjon …» i statistikkdialogen sender tallparene; overskriftsraden hoppes over (D348).
+    assert_eq!(s.stats_pairs("A1:B4").unwrap(), vec![[1.0, 3.0], [2.0, 5.0], [3.0, 7.0]]);
+    assert_eq!(s.stats_pairs("A1:A4").unwrap_err().code, "sheetTwoColumns");
+    // To kolonner uten et eneste tallpar.
+    s.sheet_paste("D1", "Buss\t12\nBil\t7").unwrap();
+    assert_eq!(s.stats_pairs("D1:E2").unwrap_err().code, "sheetTwoColumns");
 }
 
 #[test]

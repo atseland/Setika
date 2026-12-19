@@ -86,7 +86,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | 10. Eget oppsett for Sannsynlighet og Kalkulator | Finnes | `PRESETS.probability`, `PRESETS.calculator` |
 | Verditabell | Finnes | `components/sheet/TablePanel.tsx`; e2e «lager verditabell for f(x) = x^2» |
 | Kalkulator | Finnes | `components/cas/CalculatorPanel.tsx`; e2e «regner eksakt i kalkulatoren» |
-| Statistikk og regresjon fra regneark | Finnes | `stats.rs` (`stats_regression`); e2e «finner R² = 1 for eksakte data» |
+| Statistikk og regresjon fra regneark | Finnes | `stats.rs` (`stats_one`, `stats_pairs`); regresjonen i regresjonsvisningen (D348); e2e «sender tallparene til regresjonsflaten» |
 | Lokal lagring som standard | Finnes | `.setika` |
 
 ## 2. Kommandoer: status

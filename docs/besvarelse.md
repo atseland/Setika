@@ -337,8 +337,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Linjediagrammet er koblet («Send til grafikk»), som punktene fra regresjonen: en punktliste og en
   `Polylinje` per serie følger cellene. Radene er de som var med da det ble sendt. Rekkefølgen i
   arket beholdes, uten sortering etter x.
-- Heter et objekt det samme som en av cellene (`B2 = 7` i grafikken), nekter sendingen, listen fra
-  en merking og regresjonspunktene med `sheet.cellNameTaken`, for objektet går foran cellen når
+- Heter et objekt det samme som en av cellene (`B2 = 7` i grafikken), nekter sendingen og listen fra
+  en merking med `sheet.cellNameTaken`, for objektet går foran cellen når
   uttrykket regnes (E82, forslag fra sporet `stat`). Et objekt med et cellenavn kan ikke lages
   etter sendingen, og en CAS-rad som `B2 := 7` tar ikke over cellen.
 - Histogrammet er en kopi med faste tall («Kopier til grafikk»): klassegrensene er intervalltekst
@@ -349,8 +349,7 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Har oppgaven objekter i 2D-grafikken fra før (i noen deloppgave), endres verken navn eller
   målestokk (orkestratorens valg i W46, avgrenset til oppgaven med E80). Figuren rammes inn med
   målestokken oppgaven har, og eleven får vite at aksene ikke er tilpasset. Lave søyler kan da se
-  flate ut, også i PDF-en. Regresjonens «Kopier til grafikk» følger samme regel, og målestokken
-  den setter, er i samme angresteg som punktene og modellen (E81). Regresjonsvinduet i CAS rammer
+  flate ut, også i PDF-en. Regresjonsvinduet i CAS rammer
   inn punktene mens de skrives, men lar målestokken stå når oppgaven har andre figurer (E80,
   forslag fra sporet `stat`).
 - Histogrammet får en synlig bildetekst som sier hva søylene viser: «Relativ frekvenstetthet» eller

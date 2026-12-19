@@ -1471,9 +1471,6 @@ export interface SheetReply {
   error: EngineError | null;
 }
 
-export const MODELS = ["linear", "polynomial2", "polynomial3", "polynomial4", "exponential", "power", "logarithmic", "logistic"] as const;
-export type Model = (typeof MODELS)[number];
-
 /** Et nøkkeltall; grensesnittet oversetter `key`. */
 export interface StatRow {
   key: string;
@@ -1492,14 +1489,6 @@ export interface PlotLabels {
   median: string;
 }
 
-/** Ytterpunktene til punktene, slik aksene i spredningsplottet merkes. */
-export interface AxisEnds {
-  x0: string;
-  x1: string;
-  y0: string;
-  y1: string;
-}
-
 export interface OneVariable {
   rows: StatRow[];
   /** Minimum, nedre kvartil, median, øvre kvartil og maksimum. */
@@ -1509,27 +1498,9 @@ export interface OneVariable {
   labels: PlotLabels;
 }
 
-export interface Regression {
-  formula: Value;
-  /** Forklaringsgraden R² som tekst; `?` når den er udefinert. */
-  r2: string;
-  points: [number, number][];
-  /** Modellen over x-intervallet til punktene. */
-  curve: [number, number][];
-  ends: AxisEnds;
-}
-
 export type StatsReply<T> =
   | { status: "ok"; result: T }
   | { status: "error"; error: EngineError };
-
-/** Svaret på `stats_to_graphics`. */
-export interface StatsCopy {
-  /** Id-ene til listen og funksjonen. */
-  ids: number[];
-  /** Oppgaven hadde objekter i 2D-grafikken fra før, så aksenes målestokk skal stå. */
-  shared: boolean;
-}
 
 export interface FunctionColumn {
   id: number;

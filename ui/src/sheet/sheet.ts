@@ -8,32 +8,17 @@ import { change } from "../state";
 import { call } from "../backend/transport";
 import type {
   CellDto,
-  DocSettings,
   Pos,
   Selection,
   SheetView,
   SheetReply,
   StatsReply,
   OneVariable,
-  Model,
-  Regression,
 } from "../generated/dto";
 import type { Commands } from "../generated/commands";
-export type {
-  CellDto,
-  Pos,
-  Selection,
-  SheetView,
-  SheetReply,
-  StatsReply,
-  OneVariable,
-  Model,
-  Regression,
-};
-import { MODELS } from "../generated/dto";
+export type { CellDto, Pos, Selection, SheetView, SheetReply, StatsReply, OneVariable };
 import { serial } from "../backend/queue";
 import { createWording } from "../shared/wording";
-export { MODELS };
 
 export const COLS = SHEET_COLS;
 export const ROWS = SHEET_ROWS;
@@ -71,9 +56,8 @@ export const sheetApi = {
   commaAsDecimal: () => call("sheet_comma_as_decimal"),
   exportCsv: () => call("sheet_export_csv"),
   statsOne: (range: string) => call("stats_one", { range }),
-  regression: (range: string, model: Model) => call("stats_regression", { range, model }),
-  toGraphics: (range: string, model: Model, settings: DocSettings) =>
-    call("stats_to_graphics", { range, model, settings }),
+  /** Tallparene i to kolonner, til regresjonsflaten (D348). */
+  pairs: (range: string) => call("stats_pairs", { range }),
 };
 
 export function columnName(col: number): string {
@@ -117,8 +101,7 @@ export interface StatsRequest {
   range: string;
   /** Det samme området som grenser. */
   area: ReturnType<typeof bounds>;
-  mode: "one" | "two";
-  /** Delen av merkingen «Én variabel» åpner med. */
+  /** Delen av merkingen dialogen åpner med. */
   part?: string;
 }
 export const [statsRequest, setStatsRequest] = createSignal<StatsRequest>();

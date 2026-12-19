@@ -158,7 +158,7 @@ Inn: `PythonSeries { series: PythonSeriesItem[], view?: Bounds }`, der `PythonSe
 kind: "line" | "points", points: [x, y][] }`. `name` er `label=` fra matplotlib eller tom; `line` er
 `plot`, `points` er `scatter`; `view` er plottets `xlim`/`ylim`. Ut: `PythonSent { created, updated,
 thinned: { name, from, to }[], ids, view }`. Bygges som `Expr` (ingen tekst limes sammen) og er ett
-angresteg (`construction.transaction`, som `stats_to_graphics`); ved feil er ingenting endret.
+angresteg (`construction.transaction`); ved feil er ingenting endret.
 
 Valgene under er agentens forslag (2026-12-07), ikke brukerens beslutninger, bortsett fra det
 orkestratoren bestemte om ny sending av samme navn.
@@ -167,8 +167,7 @@ orkestratoren bestemte om ny sending av samme navn.
   Punktlisten er synlig også for `line`.
 - **Navn på listen:** `label=` med matte mellom `$` og alt som ikke er bokstav eller siffer fjernet
   (`Måling 1` blir `Måling1`, høyst 30 tegn). Brukes ikke navnet (starter ikke med bokstav, avvist
-  av objektmodellen som `sin` eller `x`, eller tomt), blir det `data1`, `data2` … (første ledige,
-  som `stats_to_graphics`). Det er alltid nye objekter: serier uten `label=` oppdaterer aldri noe.
+  av objektmodellen som `sin` eller `x`, eller tomt), blir det `data1`, `data2` … (første ledige). Det er alltid nye objekter: serier uten `label=` oppdaterer aldri noe.
 - **Navn på polylinjen:** listenavnet + `Linje` (`målingLinje`), med `2`, `3` … når navnet er tatt av
   noe annet.
 - **Ny sending av samme navn:** finnes det en punktliste (bare punkter, definert som uttrykk) med

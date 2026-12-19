@@ -210,10 +210,7 @@ export const SCENARIOS = {
     await address.press("Enter");
     await t.page.getByRole("button", { name: "Statistikk", exact: true }).click();
     const stats = t.page.getByRole("dialog");
-    // To tallkolonner åpner med regresjon.
-    await stats.locator("[data-formula]").waitFor();
-    await check(`${name}, regresjonsdialog`);
-    await stats.getByRole("button", { name: "Én variabel", exact: true }).click();
+    // To tallkolonner åpner med y-kolonnen og «Regresjon …».
     await stats.locator("[data-stat]").first().waitFor();
     await check(`${name}, statistikkdialog`);
     await stats.getByRole("combobox", { name: "Data" }).selectOption("A2:B4");

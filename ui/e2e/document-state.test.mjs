@@ -324,29 +324,26 @@ describe("Dokumenttilstand, angring og flyt", () => {
 
   // Statistikk fra regnearket.
 
-  it("åpner statistikken med regresjon når to tallkolonner er merket", async () => {
+  it("åpner statistikken for y-kolonnen og tilbyr regresjon når to tallkolonner er merket", async () => {
     await t.rpc("sheet_paste", { cell: "A1", text: "1\t3\n2\t5\n3\t7" });
     await t.reload();
     await openSheet();
     const tools = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
     const statistics = () =>
       t.press(tools.getByRole("button", { name: "Statistikk", exact: true }));
-    // Én knapp; uten to kolonner sier dialogen hva regresjon trenger.
+    // Én knapp i verktøylinja; «Regresjon …» står i dialogen bare når to kolonner er merket (D348).
     assert.equal(await tools.getByRole("button", { name: /Regresjon|Statistikk/ }).count(), 1);
     await goTo("A1:A3");
     await statistics();
     const dialog = t.page.getByRole("dialog");
-    const regression = dialog.getByRole("button", { name: "Regresjon", exact: true });
-    assert.equal(await regression.isDisabled(), true);
-    await dialog.getByText("Regresjon trenger to kolonner.").waitFor();
+    const regression = dialog.getByRole("button", { name: "Regresjon …", exact: true });
+    await dialog.locator('[data-stat="mean"]').waitFor();
+    assert.equal(await regression.count(), 0);
     await t.press(dialog.getByRole("button", { name: "Lukk" }).last());
     await t.closed(dialog);
     await goTo("A1:B3");
     await statistics();
-    const pressed = (name) =>
-      dialog.getByRole("button", { name, exact: true }).getAttribute("aria-pressed");
-    assert.equal(await pressed("Regresjon"), "true");
-    await t.press(dialog.getByRole("button", { name: "Én variabel" }));
+    await regression.waitFor();
     const data = dialog.getByRole("combobox", { name: "Data" });
     assert.equal(await data.inputValue(), "B1:B3");
     await data.selectOption("A1:B3");

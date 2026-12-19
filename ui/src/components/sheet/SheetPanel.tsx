@@ -101,24 +101,23 @@ export default function SheetPanel() {
     if (born === documentEpoch()) setStatsRequest(request);
   }
 
-  // To tallkolonner er x og y, ikke ett datasett.
+  // To tallkolonner er x og y, ikke ett datasett: dialogen viser y-kolonnen for seg.
   async function suggested(range: string, area: StatsRequest["area"]): Promise<StatsRequest> {
-    const mode = "one" as const;
     const width = area.right - area.left + 1;
-    if (width < 2) return { range, area, mode };
+    if (width < 2) return { range, area };
     try {
       const numeric = await flowApi.statsColumns(range);
-      if (width === 2 && numeric.length === 2) return { range, area, mode: "two" };
-      if (numeric.length === 1) {
+      const pairs = width === 2 && numeric.length === 2;
+      if (pairs || numeric.length === 1) {
         const { top, bottom } = area;
-        const col = numeric[0];
+        const col = numeric[numeric.length - 1];
         const part = rangeName({ active: { col, row: top }, end: { col, row: bottom } });
-        return { range, area, mode, part };
+        return { range, area, part };
       }
     } catch (reason) {
       fail(reason);
     }
-    return { range, area, mode };
+    return { range, area };
   }
 
   async function fileCommand(command: "import" | "export" | "xlsx") {
