@@ -55,16 +55,17 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
 - **Feil:** tracebacken viser bare linjer fra elevens kode (hovedprogrammet og egne moduler), og
   linjen markeres i riktig fil i editoren. Feil som først kommer når en figur tegnes, blir vanlige
   feilkort.
-- **Pakker** lastes i bakgrunnen: når kjernen er klar (`ready`), laster workeren numpy, matplotlib og
-  scipy, én om gangen (`preload()` i `worker.ts`; `packages`-meldingen sier hva som er lastet, og
-  panelet har det i `data-packages`). Kjør virker straks kjernen er klar. Importerer koden (også i
+- **Pakker** lastes i bakgrunnen: når kjernen er klar (`ready`), laster workeren numpy og matplotlib,
+  én om gangen (`preload()` i `worker.ts`, listen `PRELOAD` i `pyodideFiles.ts`). scipy (16 MB) lastes
+  først når koden importerer den (KR13). `packages`-meldingen sier hva som er lastet, og
+  panelet har det i `data-packages`. Kjør virker straks kjernen er klar. Importerer koden (også i
   egne moduler, via `find_imports`) en pakke som ikke er ferdig lastet, sender workeren `loading` med
   pakkenavnene, venter på den samme lastingen (ingen dobbel lasting) og sender `loading` med tom liste
   når den er over. Statuslinjen og skjermleseren sier «Laster numpy …». Lastingen går utenfor
   kjørekøen, så Stopp virker: runneren sender `cancel`, avslutter kjøringen som stoppet med en gang og
   lar lastingen gå ferdig; koden kjøres ikke. Pakker som ikke er med, gir en vanlig
   `ModuleNotFoundError`; låsefila inneholder bare pakkene som følger med.
-- **Oppvarming av matplotlib:** når matplotlib er lastet, og før scipy, kjører workeren
+- **Oppvarming av matplotlib:** når matplotlib er lastet, kjører workeren
   `warm_matplotlib()` i `skolepy.py` i kjørekøen: `import matplotlib.pyplot`, backenden settes opp,
   og en figur med tekst tegnes til PNG (samme oppløsning som `show()`) og gjennom beskrivelsen, «Send
   til grafikk»-dataene og Lettlest-oppsettet. Figuren lukkes uten å sendes, utskrift og advarsler

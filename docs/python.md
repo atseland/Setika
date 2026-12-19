@@ -55,11 +55,12 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
 - **Panelet bygges opp på nytt når delappen forlates og åpnes igjen**: Python startes på nytt (noen
   sekunder), og resultatfeltet er tomt; koden og filene hentes fra `store.ts`.
 - **Pakkene lastes i bakgrunnen** (forslag fra integreringen): kjernen startes fortsatt først når
-  Python-fanen åpnes; når den er klar, laster workeren numpy, matplotlib og scipy, én om gangen.
+  Python-fanen åpnes; når den er klar, laster workeren numpy og matplotlib, én om gangen. scipy (16 MB,
+  nesten halvparten) lastes først når koden importerer den (KR13 i udir-krav.md, 2026-12-19).
   Kjør virker straks kjernen er klar; importerer koden en pakke som ikke er lastet ennå, venter
   kjøringen på den (statuslinjen og skjermleseren sier «Laster scipy …»). Se python-kjoring.md.
 - **Webappen henter filene på forhånd** (D336, brukerens valg): noen sekunder etter oppstart henter
-  `ui/src/web/pyodidePrefetch.ts` kjernen, låsefila og hjulene til numpy, matplotlib og scipy (med
+  `ui/src/web/pyodidePrefetch.ts` kjernen, låsefila og hjulene til numpy og matplotlib (med
   avhengigheter, `python/pyodideFiles.ts`) til nettleserens hurtiglager, én om gangen med lav
   prioritet, uten å starte workeren. Den hopper over i sparemodus (`saveData`) og stopper når Python
   startes; feil er stille. Skrivebordsappen har filene innebygd og gjør ikke dette.

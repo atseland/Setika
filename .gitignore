@@ -3,6 +3,7 @@ node_modules/
 dist/
 # Webappen (pnpm -C ui build:web, docs/webapp.md)
 dist-web/
+dist-pakke/
 # Utviklingsbygget for Solid-diagnosene (pnpm -C ui e2e:dev, S11)
 dist-dev/
 .study/
