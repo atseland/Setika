@@ -1,0 +1,56 @@
+# Setika på egen vert: webappen er statiske filer (docs/drift.md). Denne fila er hele oppsettet som trengs med Caddy,
+# uten noe fra dagens vert. Sett domenet og mappa med miljøvariabler, for eksempel
+#   SETIKA_DOMENE=setika.eksempel.no SETIKA_ROOT=/srv/setika caddy run --config deploy/Caddyfile
+# Caddy henter da sertifikatet selv (HTTPS kreves for isolering). Innholdet i ui/dist-web/ (eller pakken) legges i
+# SETIKA_ROOT, og appen ligger på roten av domenet. CSP-en under må være lik `app.security.csp` i
+# src-tauri/tauri.conf.json; ui/unit/deploy-caddy.test.mjs sjekker det.
+
+{$SETIKA_DOMENE:localhost} {
+	encode zstd gzip
+
+	header {
+		# Isolering: delt minne for Python (input(), Stopp) og for å avbryte en lang CAS-jobb.
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Embedder-Policy require-corp
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost"
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	# Navnene under assets/ og pyodide/<nøkkel>/ følger innholdet og endres aldri. Pyodide bare for filer som finnes:
+	# en hurtiglagret 404 ville ødelegge Python for den eleven i et år. Resten (siden, motoren) beholder navnet mellom
+	# versjoner, så nettleseren spør hver gang.
+	@immutable path /assets/*
+	@pyodide {
+		path /pyodide/*
+		file
+	}
+	@mutable {
+		not path /assets/*
+		not {
+			path /pyodide/*
+			file
+		}
+	}
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	header @pyodide Cache-Control "public, max-age=31536000, immutable"
+	header @mutable Cache-Control "no-cache"
+
+	# Personvern (docs/personvern.md): loggen får verken spørrestrenger, informasjonskapsler eller henvisninger.
+	# Vil verten ikke lagre IP-adresser, slås loggen av ved å fjerne blokken.
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>headers>Cookie delete
+				request>headers>Referer delete
+				request>uri regexp `\?.*$` ""
+			}
+		}
+	}
+
+	root * {$SETIKA_ROOT:/srv/setika}
+	file_server
+}

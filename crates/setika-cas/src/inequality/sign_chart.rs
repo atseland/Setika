@@ -236,12 +236,19 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
     let right_fun = if identical { Fun::new(&left, var)? } else { Fun::new(&right, var)? };
     let sides = Sides { left: Fun::new(&left, var)?, right: right_fun };
     let mut points = Vec::new();
+    let denominator = crate::factor::denominator(&difference)?;
+    // Et eksakt nullpunkt i nevneren er en pol, selv når flyttallene ikke opphever hverandre
+    // (`x²·ln 10 + x·ln 10 − 6·ln 10` i x = −3 blir et stort, endelig tall).
+    let pole = |p: &Critical| {
+        p.exact
+            && denominator.depends_on(var)
+            && simplify(&denominator.subs(var, &p.node)).is_ok_and(|d| simplify::is_zero(&d))
+    };
     // Intervallene der differansen er null overalt (fra det stykkevise søket).
     let mut flat = Vec::new();
     if difference.depends_on(var) {
         let special = solve::boundaries(&conditions, var);
         collect(&mut points, &difference, var, true, &special, &sides, &mut flat)?;
-        let denominator = crate::factor::denominator(&difference)?;
         if denominator.depends_on(var) {
             collect(&mut points, &denominator, var, false, &[], &sides, &mut Vec::new())?;
         }
@@ -278,7 +285,7 @@ fn relation(expr: &Expr, op: RelOp, lhs: &Expr, rhs: &Expr, var: &str) -> Result
         });
         let Some(p) = points.get(i) else { break };
         let defined = conditions.iter().all(|c| holds(c, var, p));
-        let value = if !defined {
+        let value = if !defined || pole(p) {
             false
         } else if p.zero {
             matches!(op, RelOp::Le | RelOp::Ge)

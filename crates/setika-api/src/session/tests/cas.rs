@@ -890,3 +890,53 @@ fn bytt_specializes_a_function_without_changing_the_original() {
         assert!(next(&mut s, "f(2)", CasMode::Exact).contains('a'));
     }
 }
+
+/// KR12, G4: koordinaten til en vektor skrevet rett inn er koordinaten, ikke vektoren ganget med
+/// bokstaven (`y([5, 7])` ga `[5y, 7y]`).
+#[test]
+fn coordinate_of_a_written_vector() {
+    let mut s = session();
+    assert_eq!(next(&mut s, "y([5, 7])", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "x([5, 7]) + 1", CasMode::Exact), "6");
+}
+
+/// KR12, G4 (PLs presisering): `x|y|z(…)` gir koordinaten når argumentet regnes ut til en vektor
+/// eller et punkt, og er ganging ellers.
+#[test]
+fn coordinate_of_a_computed_vector_or_point() {
+    let mut s = session();
+    next(&mut s, "r(t) := [t, 3t]", CasMode::Exact);
+    assert_eq!(next(&mut s, "y(r(5))", CasMode::Exact), "15");
+    assert_eq!(next(&mut s, "x(r(2)) + y(r(1))", CasMode::Exact), "5");
+    next(&mut s, "P(t) := (t, t + 4)", CasMode::Exact);
+    assert_eq!(next(&mut s, "y(P(3))", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "x(Vektor((6, 2)))", CasMode::Exact), "6");
+    // En funksjon med tall som svar: ganging som før.
+    next(&mut s, "g(x) := x^2 + 1", CasMode::Exact);
+    assert_eq!(next(&mut s, "Utvid(x(g(x)))", CasMode::Exact), "x^3 + x");
+    assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
+}
+
+/// Når koordinatkallet blir ganging, binder operatorene som før: `x(h(2))^2` er `x·h(2)^2`, og
+/// `1/x(h(2))` er `(1/x)·h(2)`. En funksjon eleven har kalt `x`, går foran koordinaten.
+#[test]
+fn a_coordinate_call_that_is_a_product_keeps_the_order_of_operations() {
+    let mut s = session();
+    next(&mut s, "h(t) := t + 2", CasMode::Exact);
+    assert_eq!(next(&mut s, "Løs(x(h(2))^2 = 48; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(-x(h(2))^2 = -48; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(1/x(h(2)) = 8; x)", CasMode::Exact), "x = 1/2");
+    assert_eq!(next(&mut s, "Løs(x(h(2))/2 = 6; x)", CasMode::Exact), "x = 3");
+    next(&mut s, "x(t) := 3t", CasMode::Exact);
+    assert_eq!(next(&mut s, "x([1, 2])", CasMode::Exact), "u = [3, 6]");
+}
+
+/// KR12, G3: `Deriver` av en funksjon på et intervall beholder intervallet i `Løs` (ga også
+/// roten utenfor).
+#[test]
+fn a_derivative_keeps_the_domain_of_the_function() {
+    let mut s = session();
+    next(&mut s, "U(x) := x^3 - 27x, 0 <= x <= 4", CasMode::Exact);
+    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) = 0; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "{3 < x and x <= 4}");
+}

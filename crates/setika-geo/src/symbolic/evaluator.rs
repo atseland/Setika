@@ -308,6 +308,20 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `z(r(4))`: koordinaten når argumentet regnes ut til en vektor eller et punkt, ellers
+        // ganging som før (`x(f(x))` med en vanlig funksjon). Lexeren gjør bare `x ( f(…) )` til
+        // et kall (KR12, G4; PLs presisering 2026-12-19).
+        if self.lookup.binding(name).is_none()
+            && let Some(index) = ["x", "y", "z"].iter().position(|n| *n == name)
+            && let [value] = walked.as_slice()
+        {
+            return match value.coordinates() {
+                Some(items) => items.get(index).cloned().ok_or_else(|| msg!("cas.pointOperation")),
+                None => {
+                    Ok(Expr::binary(BinaryOp::Mul, Expr::Symbol(name.to_string()), value.clone()))
+                }
+            };
+        }
         // `Punkt(5)` og `Punkt(f)` for en vanlig funksjon har ingen vektor å lage punktet av (E88).
         if self.lookup.binding(name).is_none()
             && vectors::is_point_of_vector(name)
@@ -434,7 +448,14 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
-        cas::computed_scope(|| self.run_command(kind, name, args, bound, keep, depth))
+        // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
+        let run = || self.run_command(kind, name, args, bound, keep, depth);
+        match args.first() {
+            Some(function) if cas::command_op(name) == Some(CasOp::Derivative) => {
+                cas::derivative_scope(function, run)
+            }
+            _ => cas::computed_scope(run),
+        }
     }
 
     /// `written` med verdiene til navnene i rekkegrensene satt inn: `m*n` med `m := 12` blir
@@ -707,6 +728,10 @@ impl Evaluator<'_> {
             let found = std::mem::replace(&mut self.restrictions, outer);
             if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found);
+            } else if index == 0 && kind == Family::Derivative {
+                // Den deriverte er definert der funksjonen er: mengden følger med til kommandoen
+                // utenfor (`Løs(Deriver(U(x); x) = 0)` med `U` på et intervall; KR12, G3).
+                self.restrictions.extend(found);
             }
             ready.push(item);
         }

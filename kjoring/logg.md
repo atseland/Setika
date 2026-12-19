@@ -75,3 +75,51 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   og flettet uten ny kontroll (regelen). G3 bestått på 191 s, pushet f6315f76, webappen rullet ut, worktreen ryddet.
   Status for KR3, KR4, KR5, KR6, KR8, KR9, KR13 ført i `udir-krav.md`. Math-RAG `setika-kr4-kr5` (cf50090) venter på
   eierens ja.
+- **PL, `tao` startet** i plassen etter `bygg` (fase 1: T7 på hermes). Ikke `utrulling`, fordi «prøves først» der er
+  installasjon i Windows-VM-en, som `uu` bruker nå (NVDA). `utrulling` starter når `uu` er ferdig med VM-en eller en
+  plass blir ledig. Et Windows-installasjonsbygg krever en pushet gren; PL foreslår at `utrulling` flettes og pushes
+  via `main` før VM-prøven, så ingen annen gren må pushes.
+- **PL, `riktighet` 2a etter rettingsrunden (46ad4208):** R1, R2, R3 og Q1 rettet; eksamen galt 3→1 (den siste er en
+  for snever fasit), NDLA 10 nye «galt» er alle fasitfeil (svaret avgrenset til definisjonsmengden). Gap-tallet er 765
+  unike saker (833 var linjer med dubletter). Astra-kontroll: to regresjoner fra grenen, gjenskapt med `rad_runner`:
+  F1 `x(f(2))^2` binder potensen til hele produktet (galt svar), F2 en definert funksjon `x` taper mot
+  koordinatoppslaget. Sporet retter bare dem; flettes uten ny kontroll (regelen). Kvote: Claude 95 %.
+- **eier via stedfortreder (D355):** bare nyeste versjon hostes; låste versjoner (KR4) etter public beta; Math-RAG
+  `setika-kr4-kr5` tas ikke i bruk og flettes ikke, men står som forberedt. KR5 er «tilrettelagt» når en ny vert kan
+  settes opp fra repoet og driftssiden uten Hostinger. Ført i `beslutninger.md`.
+- **PL, KR5 sjekket:** driftssiden hadde bare et Caddy-eksempel uten HSTS, nosniff, komprimering og logg uten
+  persondata; det ekte oppsettet lå i Math-RAG. PL la inn `deploy/Caddyfile` (hele oppsettet, domene og mappe fra
+  miljøvariabler), `ui/unit/deploy-caddy.test.mjs` (CSP lik appens; feiler på et konstruert avvik) og avsnittet
+  «Flytte hostingen» i `drift.md` (pre-push/`SETIKA_HOST`, DNS, landingssiden, logg). Prøvd med `caddy:2.11.9` i
+  Docker over HTTP: headerne, `application/wasm`, spørrestrengen fjernes fra loggen, `sjekk:web` 99/99 like [kjørt].
+  Ikke prøvd: HTTPS med ekte sertifikat og appen i nettleser mot fila. Status KR4 og KR5 oppdatert.
+- **PL, riktighet 2a flettet:** F1 (`x(f(2))^2` ble koordinatkall foran potens) og F2 (elevens funksjon `x` tapte
+  for koordinatoppslaget) rettet i `04778d27` med tester som feiler uten rettingen. Sporet: nextest 2666 bestått,
+  benkene (NDLA 5646, gap 765, eksamen 2220) uten endret klasse. Flettet uten ny kontroll (regresjonsregelen).
+  Kontrakten uendret. Utelatt og ført av sporet: `z(r(4))^2` er ganging som på main; `y([2,3])` med `y(t):=t+5`
+  står uregnet (trolig fra main, ikke sjekket). Worktreen beholdes til fase 2b, som går i samme tråd.
+- **PL, G3 stoppet pushen av riktighet 2a:** ⌘M-testen i `e2e:app` feilet én gang (System Events fant ikke
+  vindu 1, «Invalid index»), etter tre grønne kjøringer samme kveld; flettingen rørte bare én feilkode i UI. Testen
+  venter nå til vinduet er synlig for System Events før `AXMinimized` leses. `e2e:app` 52/52 [kjørt]. Ny push.
+- **PL, riktighet 2b mottatt:** én retting (kumulativ binomisk eksakt, `e552f538`), triage av 37 eksamenssaker
+  (16 fasit mistenkt, 13 rigg, 8 hull) og `docs/riktighet.md`; 0 galt etter triage i alle tre benkene. Hull
+  10/5/3 og feilkoder 52/23/32 står igjen. PL: i 16 «fasit mistenkt» er SymPy enig med fasiten, ikke med
+  Setika, så briefens regel (Setika og SymPy mot fasiten) er ikke oppfylt; det og de 10 NDLA-sakene som gikk fra
+  lik til mistenkt etter G3 (definisjonsmengden) sjekkes uavhengig av Astra sammen med differansen. Hullene i
+  utelatt-lista sto i briefen og går tilbake i rettingsrunden (utelatt mot briefen).
+- **PL, Astra på 2b:** binomial-rettingen er ekvivalent, også ved grensene; 27 triagesaker ok, ingen galt svar
+  fra motoren, de 10 NDLA-sakene etter G3 utelukker ingen gyldige løsninger. To saker var feilklassifisert som
+  fasit mistenkt (endepunkt som ikke er minimum; negativ rot som tid) og skal være rigg. Rettingsrunden sendt:
+  R1 de to sakene og tellingene, R2 hullene fra utelatt-lista i rekkefølge etter antall saker (trigonometri på
+  arcus/grad, mellomrom som gangetegn i `Løs`-system, uregnede kall og `Sum`, `Løs` med parameter og
+  `Normalfordeling`, `Plan`/`Projeksjon`/`cannotIntegrate`/`assumptionForm`). Feilkodene sporet kalte riktig
+  oppførsel eller utenfor, er godtatt av PL. Merges etter rettingen med kontroll fra Astra.
+- **PL, ⌘M-testen igjen:** uu så den feile etter `count of windows` ≠ 0 (kappløp mellom to kall). Testen spør nå
+  om `AXMinimized` for alle vinduer i én spørring og gjentar til lista ikke er tom (`8e0f83d8`, `e2e:app` 52/52).
+- **PL, uu (KR7) mottatt:** B1–B5 rettet, VoiceOver 13/13, NVDA mot webappen, utkast til erklæring; forslag
+  «tilrettelagt». Utelatt: B6 (4.1.3), B10 (1.4.12), 1.4.13 ikke prøvd, B7, B9, B12, About-lenken. Astra-review
+  startet. PL gir uu `AboutDialog.tsx` (bygg er flettet), `ui/src/cas/mathlive.ts` og `ui/scripts/affected.mjs`.
+- **PL, Astra på uu:** F1 blokker (fokus på forkast-bekreftelsen, tastaturrepetisjon kan forkaste), F2 MathLive
+  legger fortsatt engelsk talt tekst i feltnavnet (3.1.2 ikke oppfylt slik docs sier), F3 VoiceOver-testen godtar
+  ethvert fokus etter Escape, F4 erklæringen overdriver axe-dekningen. Rettingsrunden sendt med F1–F4 og fra
+  utelatt-lista B6, B10, 1.4.13, B12, About-lenken og `affected.mjs`. B7 og B9 ført som E133 og E134.
