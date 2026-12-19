@@ -79,3 +79,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   installasjon i Windows-VM-en, som `uu` bruker nå (NVDA). `utrulling` starter når `uu` er ferdig med VM-en eller en
   plass blir ledig. Et Windows-installasjonsbygg krever en pushet gren; PL foreslår at `utrulling` flettes og pushes
   via `main` før VM-prøven, så ingen annen gren må pushes.
+- **PL, `riktighet` 2a etter rettingsrunden (46ad4208):** R1, R2, R3 og Q1 rettet; eksamen galt 3→1 (den siste er en
+  for snever fasit), NDLA 10 nye «galt» er alle fasitfeil (svaret avgrenset til definisjonsmengden). Gap-tallet er 765
+  unike saker (833 var linjer med dubletter). Astra-kontroll: to regresjoner fra grenen, gjenskapt med `rad_runner`:
+  F1 `x(f(2))^2` binder potensen til hele produktet (galt svar), F2 en definert funksjon `x` taper mot
+  koordinatoppslaget. Sporet retter bare dem; flettes uten ny kontroll (regelen). Kvote: Claude 95 %.
