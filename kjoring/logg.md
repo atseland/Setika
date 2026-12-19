@@ -70,3 +70,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, Q1 fra `riktighet` (presisering av inntastingsreglene):** `x|y|z(...)` gir koordinaten når argumentet regnes
   ut til en vektor eller et punkt, ellers ganging som før. Samme regel som `x([...])`, avgjort ved utregning. Grunn:
   ellers gir `z(r(4))` et galt svar som ser riktig ut.
+- **PL, fletting `bygg` (e00c6979):** Astra-kontroll etter rettingsrunden fant én regresjon: `build:web` satte
+  Cargo-flagget med en Windows-sti som ugyldig TOML. PL rettet den på `main` (JSON-escapet streng, prøvd med Cargo)
+  og flettet uten ny kontroll (regelen). G3 bestått på 191 s, pushet f6315f76, webappen rullet ut, worktreen ryddet.
+  Status for KR3, KR4, KR5, KR6, KR8, KR9, KR13 ført i `udir-krav.md`. Math-RAG `setika-kr4-kr5` (cf50090) venter på
+  eierens ja.
