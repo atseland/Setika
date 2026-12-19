@@ -7,7 +7,7 @@ use super::compute::Pass;
 use super::compute::{compute, pass};
 use super::reuse::{Last, Reuse};
 use super::row::Row;
-use super::start::{Start, Starts};
+use super::start::Start;
 use crate::CasRowDto;
 use crate::cas::engine::SymbolicCas;
 use crate::cas::names::Names;
@@ -47,8 +47,6 @@ pub(crate) struct Stamp {
 #[derive(Default)]
 pub(crate) struct Memo {
     last: Option<Last>,
-    /// Det gjennomgangen starter med, husket til strukturen endres ([`Starts`]).
-    starts: Starts,
     /// Ganger radene er gjennomgått.
     #[cfg(test)]
     pub computed: usize,
@@ -79,7 +77,7 @@ impl Memo {
         let previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
-        let start = self.starts.get(rows, c);
+        let start = std::sync::Arc::new(Start::new(rows, c));
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r), &start));
         let at = reuse.map(|r| r.at);
         let (all, objects, names, settled) =
@@ -163,12 +161,6 @@ impl Memo {
         last.above.clone()
     }
 
-    /// Ganger starten er bygget ([`Starts`]); testene ser at den huskes.
-    #[cfg(test)]
-    pub(crate) fn starts_built(&self) -> usize {
-        self.starts.built
-    }
-
     /// Det navnene i radene regnes av, for radene [`Memo::get`] sist ga.
     #[expect(clippy::expect_used, reason = "kalles bare etter Memo::get, som setter last")]
     pub(crate) fn names(&mut self) -> &mut Names {
@@ -202,5 +194,6 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
     }
     assert_eq!(reused.dtos.len(), full.dtos.len());
-    assert_eq!(reused.results, full.results, "svarene radene gir videre (`$n`)");
+    let results = |pass: &Pass| pass.traces.iter().map(|t| t.result.clone()).collect::<Vec<_>>();
+    assert_eq!(results(reused), results(&full), "svarene radene gir videre (`$n`)");
 }

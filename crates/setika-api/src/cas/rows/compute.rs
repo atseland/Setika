@@ -53,7 +53,8 @@ pub(super) fn compute(
     let start = Start::new(rows, c);
     let all = pass(rows, c, cas, form, None, &start)
         .expect("uten gjenbruk gir gjennomgangen alltid svar");
-    (all.dtos.into_iter().map(Arc::unwrap_or_clone).collect(), all.results)
+    let results = all.traces.iter().map(|t| t.result.clone()).collect();
+    (all.dtos.into_iter().map(Arc::unwrap_or_clone).collect(), results)
 }
 
 /// Det én gjennomgang av radene ga: svarene, det hver rad gir radene under, og det neste
@@ -61,7 +62,7 @@ pub(super) fn compute(
 pub(super) struct Pass {
     /// Radene; en rad som er spilt av, er den samme `Arc` som sist.
     pub(super) dtos: Vec<Arc<CasRowDto>>,
-    pub(super) results: Vec<Option<Expr>>,
+    /// Det hver rad gir radene under (svaret til `$n`, hva den henter fra figuren).
     pub(super) traces: Vec<Arc<Trace>>,
     pub(super) figure_definitions: Definitions,
     pub(super) owned: Arc<Vec<Vec<String>>>,
@@ -100,11 +101,10 @@ pub(super) fn pass(
         FULL_ROWS.set(FULL_ROWS.get() + rows.len());
     }
     cas.make_room(rows.len());
-    let mut results: Vec<Option<Expr>> = Vec::new();
     let mut out = Vec::new();
     let mut traces: Vec<Arc<Trace>> = Vec::new();
     let mut redone: Vec<bool> = Vec::new();
-    // Det radene eier og lager, og det første raden ser; husket under draing (`Starts`).
+    // Det radene eier og lager, og det første raden ser.
     let mut locals = start.locals.clone();
     if reuse.is_some_and(|r| r.owns_other(&locals.owned)) {
         return None;
@@ -124,9 +124,8 @@ pub(super) fn pass(
         .filter(|(name, _)| !locals.is_below(name))
         .map(|(name, d)| (name.clone(), d.clone()))
         .collect();
-    // Hva hver rad henter fra figuren, så en rad som viser til den med `$n`, kan arve det, og
-    // hva et radlokalt navn bygger på.
-    let mut marks: Vec<BTreeSet<String>> = Vec::new();
+    // Hva et radlokalt navn henter fra figuren. Det hver rad henter (`Trace::marks`), arver en rad
+    // som viser til den med `$n`.
     let mut local_marks: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // Objekter radene selv har vist i grafikken; raden er kilden til dem.
     let shown_by_rows: BTreeSet<&str> = rows.iter().filter_map(|r| r.shown_name(c)).collect();
@@ -152,8 +151,6 @@ pub(super) fn pass(
         // Et deloppgavemerke (`b)`) er en overskrift: det tolkes ikke og har ikke svar.
         if let Some(letter) = crate::assignments::subtasks::marker(&saved.input) {
             let first = *markers.entry(letter).or_insert(row);
-            results.push(None);
-            marks.push(BTreeSet::new());
             locals.pass(row, None);
             out.push(Arc::new(marker_row(row, saved, letter, first)));
             traces.push(Arc::new(Trace::marker(saved)));
@@ -189,8 +186,6 @@ pub(super) fn pass(
                     sequential.insert(name.clone(), d.clone());
                 }
             }
-            results.push(trace.result.clone());
-            marks.push(trace.marks.clone());
             listed_points.extend(trace.listed.iter().copied());
             out.push(Arc::clone(&r.last.dtos[index]));
             traces.push(Arc::clone(trace));
@@ -298,7 +293,7 @@ pub(super) fn pass(
                 let full = substitute(&asked, |i| {
                     #[cfg(test)]
                     ANSWERS_READ.set(ANSWERS_READ.get() + 1);
-                    traces.get(i)?.counted.as_ref().or_else(|| results.get(i)?.as_ref())
+                    traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
                 // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
@@ -433,7 +428,8 @@ pub(super) fn pass(
                         }
                     }
                     for n in &refs {
-                        let inherited = n.checked_sub(1).and_then(|i| marks.get(i));
+                        let inherited =
+                            n.checked_sub(1).and_then(|i| traces.get(i)).map(|t| &t.marks);
                         figure.extend(inherited.into_iter().flatten().cloned());
                     }
                 }
@@ -664,10 +660,10 @@ pub(super) fn pass(
             approximate,
             shows_decimal: saved.mode == CasMode::Numeric || showing_decimal,
             saved: saved.clone(),
-            result: result.clone(),
+            result,
             question,
             counted,
-            marks: figure.clone(),
+            marks: figure,
             parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
             passed: passed.clone(),
             after,
@@ -705,8 +701,6 @@ pub(super) fn pass(
                 dirty.insert(name.clone());
             }
         }
-        results.push(result);
-        marks.push(figure);
         traces.push(Arc::new(trace));
         redone.push(true);
         let defined_in =
@@ -783,7 +777,6 @@ pub(super) fn pass(
         companions,
         shown,
         dtos: out,
-        results,
         figure_definitions,
         owned,
         redone,

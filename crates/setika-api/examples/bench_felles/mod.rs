@@ -24,7 +24,9 @@ pub fn host() -> Host {
 }
 
 /// Skriv linjen som ny rad nederst i CAS-loggen og vis den; navn som ikke er definert, blir
-/// glidere. Gir id-en til objektet raden laget, eller hvorfor ikke.
+/// glidere. Gir id-en til objektet raden laget, eller hvorfor ikke. Vises raden alt etter Enter,
+/// trykkes ikke «Lag glidere»: appen viser knappen bare når raden har navn uten verdi, og på en
+/// vist rad med flere løsninger (`N = Nullpunkt(f)`) gir den feil.
 pub fn try_input(host: &mut Host, text: &str) -> Result<u64, String> {
     let at = host.session.cas_rows().len() + 1;
     for step in 0..2 {
@@ -38,7 +40,7 @@ pub fn try_input(host: &mut Host, text: &str) -> Result<u64, String> {
                 if let Some(error) = row.error {
                     return Err(format!("{error:?}"));
                 }
-                if step == 1 {
+                if step == 1 || (row.shown && row.object.is_some()) {
                     return row
                         .object
                         .ok_or_else(|| format!("raden laget ikke noe objekt: {row:?}"));

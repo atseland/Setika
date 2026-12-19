@@ -136,22 +136,12 @@ pub(crate) fn changed_since(
     seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
     c: &Construction,
 ) -> Option<HashSet<ObjectId>> {
-    changed_since_with(seen, c, |_, _| {})
-}
-
-/// Som [`changed_since`]; `each` får hvert endrede objekt slik det var og slik det er.
-pub(crate) fn changed_since_with(
-    seen: &mut HashMap<ObjectId, setika_geo::GeoObject>,
-    c: &Construction,
-    mut each: impl FnMut(&setika_geo::GeoObject, &setika_geo::GeoObject),
-) -> Option<HashSet<ObjectId>> {
     let mut changed = HashSet::new();
     let mut same_set = seen.len() == c.len();
     for o in c.objects() {
         match seen.get_mut(&o.id) {
             Some(before) if *before == *o => {}
             Some(before) => {
-                each(before, o);
                 *before = o.clone();
                 changed.insert(o.id);
             }
