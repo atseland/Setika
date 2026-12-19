@@ -160,6 +160,7 @@ Funnet og ikke rettet:
 | R2.4 | 597f1c75 | Logistisk modell med desimaltall i eksponenten tok 6–9 s og gikk ut på tid i eksamensbenken under last: tredjegradsfaktorer ble prøvd med eksakt divisjon. `upoly.rs`: kandidaten må dele p(2) og p(−2). | `a_logistic_model_with_decimals_is_quick` (1.6 s uten, 0.04 s med) |
 | R2.5 | 83259858 | `1 + tan(u)²` ble ikke kjent som den deriverte av `tan(u)`: `cannotIntegrate`. `integrate/mod.rs`: siste utvei skriver `c + tan(u)²` som `c − 1 + 1/cos(u)²`. | `one_plus_tangent_squared_is_the_derivative_of_tangent` |
 | R2.5 | 93ec1714 | `n := Kryssprodukt(a, b)` ble bare en CAS-verdi, og `Plan(P, n)` sto uregnet: parseren gjør kallet om til `a × b`, som geo ikke regnet. `geo/vectors.rs`: `u × v` av romvektorer er en vektor i figuren. En rad uten navn får navnet figuren gir (som `Enhetsvektor`). | `a_cross_product_written_as_an_operation_is_a_space_vector`; tre forventninger i `setika-api/tests/it/vectors.rs` endret fra `[…]` til `w = […]` |
+| R2.1, kontroll | 116f77dc | Regresjon funnet av Astra: kvartomdreiningen gjorde `sin(π/2 − acos(1.3))` (og `sin(90 − acos(1.3))` i grader) om til `cos(acos(1.3))`, og regelen `cos(acos x) = x` fjernet kallet, så svaret ble 1.3. `node/functions.rs`: `arcus_defined` sjekker at tallet ligger i definisjonsmengden (`|x| ≤ 1` for `asin` og `acos`, alle reelle for `atan`) før kvartomdreiningen og før regelen for samme invers fjerner kallet. Med bokstaver er regelen for samme invers som på `main`. Pytagoras for speilede vinkler gjelder bare rasjonale π-multipler og fjerner ingen arcus-kall; `mixed_inverse` sjekket allerede. | `arcus_outside_its_domain_is_never_removed` (radianer) og `numbers::a_quarter_turn_keeps_arcus_outside_its_domain` i setika-api (grader og radianer); begge feiler uten rettingen. De 524 benksakene med trigonometri eller arcus (NDLA 350, gap 62, eksamen 112) er kjørt på nytt: ingen endret klasse mot 2e. |
 
 Riggen (utenfor git): `space: true` er satt på 3D-sakene i gap-benken som ga `plane.space*`, `crossProduct` eller uregnet funksjonskall (13 id-er, 16 linjer, `skolecas-gap/saker/r2-*.jsonl`). Med `space` regnes de.
 
@@ -183,7 +184,7 @@ Tester etter fletting av `main` (f6478050): `cargo check --workspace --all-targe
 
 ## Pågår
 
-Ingenting. Rettingsrunden for 2b er rapportert til PL.
+Ingenting. Rettingen etter kontrollen er rapportert til PL.
 
 ## Forkastet
 
