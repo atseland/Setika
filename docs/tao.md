@@ -17,9 +17,9 @@ sender headerne. Vilkårene:
    (`/etc/tao-ce/config/Caddyfile`, samme mappe som `tao.yaml`, som dokumentasjonen sier kan monteres inn).
    Det er en endring i TAOs oppsett, ikke en innstilling TAO dokumenterer. `credentialless` i stedet for
    `require-corp` virker i Chromium, men ikke i WebKit (Safari, SEB på macOS og iPad) **[kjørt]**.
-2. **Setika sender `Cross-Origin-Resource-Policy: cross-origin`.** Den utrullede webappen gjør det ikke i dag.
-   Da blokkerer nettleseren hele Setika-rammen så snart TAO har COEP (`chrome-error`, ingenting vises)
-   **[kjørt]**. Endringen er én linje i Caddyfile i Math-RAG og krever eierens ja.
+2. **Setika sender `Cross-Origin-Resource-Policy: cross-origin`.** Uten den blokkerer nettleseren hele
+   Setika-rammen så snart TAO har COEP (`chrome-error`, ingenting vises) **[kjørt]**. cas.lektorseland.no
+   sender den fra 2026-12-19 (Math-RAG `c40d62d`, eierens ja), og `deploy/Caddyfile` for egen hosting har den.
 3. **Rammen har `allow="cross-origin-isolated"`.** Uten den er rammen ikke isolert, selv om TAO og Setika
    har headerne **[kjørt]**. PCI-en setter attributtet selv, og TAO lar det stå **[kjørt]**.
 4. **Hver ramme mellom TAO-siden og Setika har COEP og gir `allow` videre.** I gjennomføringen
@@ -121,35 +121,49 @@ Oppgaven ble laget for hånd i TAO, med skript i nettleseren:
 4. **Økten:** portalen → Sessions → Create session med gruppen Demo og leveransen. Hver måling startet
    økten med en elev som ikke hadde startet den før («T7 Setika» og «T7 Setika 2»).
 
-## Funn til KR15
+## Setika i en QTI-oppgave (KR15)
 
-- **QTI-versjon.** Importen i denne TAO tar «QTI/APIP Content Package» og «QTI/APIP XML Item Document»,
-  altså QTI 2.x. PCI-registeret tar IMS PCI (`imsPciCreator.json`, AMD-moduler). Om TAO CE tar imot en
-  QTI 3.0-pakke, er ikke prøvd **[kjørt]**.
-- **Forfatterdelen av PCI-en** gir feilen `unknown target state : sleep` i forfatterverktøyet. Oppgaven
-  ble lagret og kjører likevel **[kjørt]**. Skal rettes i KR15.
-- **Lisens.** Forfatterdelen (`widget.js`, `states.js`) laster og utvider TAOs moduler (TAO er GPL, TAO CE
-  AGPL) og følger mønsteret i TAOs likert-eksempel, uten å kopiere kode. Om det er greit i et repo under
-  Apache 2.0, bør eieren avgjøre før KR15. Kjøredelen bruker bare IMS PCI-grensesnittet.
-- **Andre nettlesere i TAO.** TAO er bare prøvd i Chromium. WebKit og Firefox i TAO er ikke prøvd:
-  Playwrights WebKit kan ikke peke `community.tao.internal` mot `127.0.0.1` uten endring i
-  `/etc/hosts`, og Firefox er ikke installert i `ui/node_modules`. Reglene i WebKit er målt uten TAO (over).
-- **WebKit** skrev «Unable to post message to http://localhost:8701. Recipient has origin
-  http://127.0.0.1:8700» i konsollen da Setika lå i rammen. Funksjonene virket. Årsaken er ikke funnet;
-  `postMessage` til forelderen finnes ikke i `ui/src` **[kode]**.
-- **Lagring i rammen.** `localStorage` og IndexedDB virker i en ramme fra et annet nettsted **[kjørt]**.
-  Chromium skiller lagringen etter nettstedet rundt (partisjonering), så Setikas kopi i TAO er en annen
-  enn på cas.lektorseland.no. Ikke målt for seg.
+**Slik virker det.** Oppgaven er en QTI 2.2-pakke med en IMS PCI (`qti/`). PCI-en viser Setika i en ramme
+med `?tao=1` og `allow="cross-origin-isolated"`. Med `?tao=1` eier PCI-en tilstanden, ikke nettleseren
+(`ui/src/web/tao.ts`): Setika sier «klar», får tilstanden fra forrige gang, sender ny tilstand etter hver
+endring, og «Eksporter PDF» sender PDF-en (bildeveien, som i SEB) til PCI-en i stedet for å laste den ned.
+Endres dokumentet etter leveringen, sier Setika «utdatert», PCI-en glemmer PDF-en, og eleven får beskjed
+om å eksportere på nytt. Da finnes aldri en gammel PDF som ser ut som besvarelsen. Meldingene står i
+`qti/setika-pci/setika/runtime/setika.js`. Setika leser bare meldinger fra `window.parent`, og sender
+innhold bare til opprinnelsen som svarte på «klar»; PCI-en leser bare meldinger fra rammen med Setikas
+opprinnelse. Uten `?tao=1` er webappen uendret (`ui/e2e/web-tao.test.mjs` **[kjørt]**).
 
-## Plan for KR15
+- `getInstance(dom, config, state)`: rammen, og tilstanden fra `state` gis til Setika ved «klar».
+- `getState()`: `{tilstand, svar}`. `tilstand` er JSON med dokumentet (`.setika`, base64), innstillingene
+  og verktøyene, som Setikas egen kopi i nettleseren.
+- `getResponse()`: `{base: {file: {data, mime: "application/pdf", name}}}`, eller `{base: null}` før
+  levering og etter en endring. PNG trengs ikke: PDF-en lages alltid som bilder av sidene.
 
-1. **Setika:** en egen inngang for TAO, for eksempel `/app/?tao=1` (eller en egen side), som snakker med
-   PCI-en over `postMessage` med fast opphav. Uten parameteren er webappen uendret.
-2. **PCI-en (`qti/setika-pci/`):** `getState` ber rammen om `.setika`-tilstanden og gir den videre;
-   `getInstance(dom, config, state)` gir tilstanden tilbake til rammen, så arbeidet følger eleven mellom
-   oppgaver og ved ny innlogging. `getResponse` gir svaret som fil (PDF fra «Eksporter PDF», ellers PNG),
-   i base64 i `base.file`. Adressen til Setika er en egenskap i PCI-en.
-3. **Pakken:** en QTI-pakke med oppgaven og PCI-en, prøvd med import i TAO CE. QTI 3.0 hvis TAO tar den,
-   ellers QTI 2.2 med IMS PCI og et avvik i rapporten.
-4. **Krever eierens ja:** CORP-headeren på cas.lektorseland.no (vilkår 2). Uten den virker PCI-en bare i
-   en TAO uten COEP, og da uten avbryt og `input()`.
+**Bygge og prøve:**
+
+```sh
+SETIKA_URL=https://cas.lektorseland.no/app/ sh qti/bygg.sh   # qti/setika-qti.zip (oppgave og test)
+node qti/proving/registrer.mjs     # PCI-en i TAOs register (qti/setika-pci.zip)
+node qti/proving/importer.mjs --prove && node qti/proving/publiser.mjs
+node qti/proving/okt.mjs "navn"    # økt for gruppen Demo
+ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, se at arbeidet er tilbake
+```
+
+**Funn [kjørt]:**
+
+- **QTI 3.0 går ikke i TAO CE 2026.05.** Importen avviser enhver QTI 3.0-oppgave: TAOs eget skjema
+  (`taoQtiItem/model/qti/data/qtiv3p0/`) lar seg ikke kompilere (MathML3- og SSML-importene peker feil;
+  `xmllint` gir 441 feil i skjemaet uten noen oppgave). Pakken er derfor QTI 2.2 med IMS PCI. For QTI 3.0
+  trengs en TAO med rettet skjema; oppgaven må da skrives om til `qti-portable-custom-interaction`.
+- **Import uten forfatterdel virker.** Pakken importeres uten at PCI-en er registrert, og TAO registrerer
+  en PCI med bare kjøredel (`runtimeOnly`). Forfatterdelen (`widget.js`, `states.js`) er fjernet (GPL),
+  og med den feilen `unknown target state : sleep`.
+- **Gjennomføringen trenger PCI-en i TAOs register.** Uten registrering, og med bare kjøredel, stopper
+  runneren med `Cannot read properties of null (reading 'runtime')`: deliver-delen av TAO kompilerer
+  oppgaven med tom PCI-liste (`portableElements.json`). Se sporfila for diagnosen.
+- **Lagring i rammen.** `localStorage` og IndexedDB virker i en ramme fra et annet nettsted, men brukes
+  ikke med `?tao=1`.
+- **Andre nettlesere i TAO.** TAO er bare prøvd i Chromium (Playwrights WebKit når ikke
+  `community.tao.internal` uten `/etc/hosts`, og Firefox er ikke installert).
+- **«Unable to post message»** i konsollen kommer ikke fra `tao.ts`; den sto der også i T7 uten
+  `?tao=1`. Årsaken er ikke funnet.
