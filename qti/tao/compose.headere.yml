@@ -1,0 +1,5 @@
+# TAOs Caddyfile med COOP og COEP (tao.sh lager den fra imaget), så Setika får isolering i PCI-rammen.
+services:
+  tao:
+    volumes:
+      - ./Caddyfile:/etc/tao-ce/config/Caddyfile:ro

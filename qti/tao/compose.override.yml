@@ -1,0 +1,10 @@
+# T7 (docs/tao.md): TAO Community Edition 2026.05 til prøving, bare på 127.0.0.1.
+# Brukes sammen med release-fila som tao.sh henter. Prosjektnavnet er setika-tao.
+services:
+  tao:
+    image: quay.io/tao-ce/tao-ce@sha256:9093b5348d2132df68218aa63dac5253784e35b1c05a3a4d6105ae717602eff7
+    ports: !override
+      - "127.0.0.1:443:443"
+  es:
+    environment:
+      ES_JAVA_OPTS: -Xms128m -Xmx768m

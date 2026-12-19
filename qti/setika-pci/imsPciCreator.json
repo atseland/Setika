@@ -1,0 +1,38 @@
+{
+  "model": "IMSPCI",
+  "typeIdentifier": "setikaInteraction",
+  "label": "Setika",
+  "short": "Setika",
+  "description": "Setika i en ramme (T7-prøven, docs/tao.md)",
+  "version": "0.1.1",
+  "author": "Setika",
+  "email": "setika@example.org",
+  "tags": [
+    "setika"
+  ],
+  "response": {
+    "baseType": "string",
+    "cardinality": "single"
+  },
+  "runtime": {
+    "hook": "setika/runtime/setika.js",
+    "modules": {
+      "setikaInteraction/setika/runtime/setika": [
+        "setika/runtime/setika.js"
+      ]
+    },
+    "src": [
+      "./setika/runtime/setika.js"
+    ]
+  },
+  "creator": {
+    "icon": "./setika/creator/icon.svg",
+    "hook": "./imsPciCreator.js",
+    "src": [
+      "./imsPciCreator.js",
+      "./setika/creator/widget.js",
+      "./setika/creator/states.js",
+      "./setika/creator/markup.tpl"
+    ]
+  }
+}
