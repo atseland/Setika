@@ -343,6 +343,19 @@ JPEG-bytene lagres slik de er.
   MathML), graffigur, PNG fra Python og æ, ø og å kom med, canvas ble ikke «tainted», og CSP ga ingen
   brudd. **[kjørt]** i Chromium: mørkt og lyst tema gir byte-like sidebilder. `e2e/web.test.mjs` prøver det samme i Chromium med nedlasting til disk. SEB-merket er
   testbryteren; koden har ingen egen.
+- **Sidebildet er tro mot siden (F2, 2026-12-19):** i ekte SEB 3.7.2 sto nevneren i inntastingen
+  nesten oppå telleren i svaret, og variablene i tekstsvar sto rett. Ingen av delene kom fra
+  `modern-screenshot`. **[kjørt]** i WKWebView: `.d-in` og `.d-out` var like høye på
+  besvarelsesflaten og i utskriftskopien (37,0 og 41,9 px), og flaten hadde samme kollisjon.
+  Årsaken **[kode]** er at MathML-boksen i WebKit slutter der blekket slutter, og at en formel som
+  er høyere enn linja, selv bestemmer linjehøyden: inntasting og svar sto kant i kant. Nå har
+  formlene i rader og tekstsvar 0.2 em luft over og under (`padding-block` i `delivery.css`,
+  forslag fra implementereren). Det øker ikke høyden på en linje der formelen er lavere enn linja.
+  Kursiven manglet fordi regelen for `mi.d-variable` bare gjaldt `.d-math`, mens `fitWidth` også
+  setter klassen i `.ta-math`. **[kjørt]** i WKWebView-sidebildet (192 dpi): mellom «4» og «11» i
+  `2/3+1/4` var det før 0 blanke pikselrader og etter 14, og mellom «3» og «4√2» i
+  `sqrt(2)/3 + 2^(1/2)` før 3 og etter 17. Bildene ligger i `kjoring/skjermbilder/F2/`.
+  `e2e/besvarelse-pdf.test.mjs` måler avstanden og kursiven i Chromium.
 - **Ikke prøvd:** SEB selv og nedlastingen der, minnet canvas får på iPad, og 3D-figur i besvarelsen
   gjennom denne veien.
 
