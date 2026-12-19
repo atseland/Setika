@@ -8,6 +8,7 @@ import { operationId, operationTitle } from "../../toolbox/workTools";
 import { operate } from "./CasTools";
 import { PRIMARY, type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 export default function CasComposerHelpers(props: { ctx: CasCtx; row: number }) {
   // oxlint-disable-next-line solid/reactivity -- `ctx` er samme objekt så lenge CAS-panelet lever
@@ -43,9 +44,7 @@ export default function CasComposerHelpers(props: { ctx: CasCtx; row: number }) 
         }}
       >
         {t("cas.more")}
-        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Glyph small d="m6 9 6 6 6-6" />
       </button>
     </div>
   );

@@ -49,9 +49,6 @@ const ENGINE_URL = new URL("engine/", document.baseURI).href;
 const cancelBuffer = sharedMemory(4);
 const cancelFlag = cancelBuffer ? new Int32Array(cancelBuffer) : null;
 
-/** Kan en lang utregning avbrytes? Bare når siden er isolert (se `serve-web.mjs`). */
-export const webCanCancel = cancelFlag !== null;
-
 /** Avbryt jobben `request` mens motoren regner (som `cancel_calculation` i appen). */
 export function webCancel(request: number) {
   if (cancelFlag) Atomics.store(cancelFlag, 0, request);

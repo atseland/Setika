@@ -27,6 +27,7 @@ import { clearMarks, marked, toggleMark } from "../../state/selection";
 import { type CasCtx } from "./CasController";
 import { ariaBool } from "../../shared/aria";
 import { cssColor } from "../../shared/color";
+import { Glyph } from "../common/Icon";
 
 const FORM_SIGN: Record<RowForm, string> = { exact: "=", decimal: "≈", keep: "✓" };
 const FORM_NOW: Record<RowForm, Key> = {
@@ -405,9 +406,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                         {found().reading === "definition"
                           ? t("cas.tag.definition")
                           : t("cas.tag.equation")}
-                        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
+                        <Glyph small d="m6 9 6 6 6-6" />
                       </button>
                     </Show>
                   )}
@@ -564,9 +563,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void remove(row)}
           >
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <Glyph d="M6 6l12 12M18 6 6 18" />
           </button>
         </Show>
       </div>

@@ -6,7 +6,7 @@ import { language, t } from "../../i18n";
 import { prefsApi, type ExamSummary } from "../../backend/prefsApi";
 import { fail } from "../../state";
 import Dialog from "../common/Dialog";
-import { Check } from "../settings/SettingsPreferences";
+import { Check } from "../common/Avkrysning";
 
 export function ExamStartDialog(props: { onClose: () => void }) {
   const [blockPaste, setBlockPaste] = createSignal(true);

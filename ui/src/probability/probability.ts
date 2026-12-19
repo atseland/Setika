@@ -5,32 +5,9 @@ import { createSignal } from "solid-js";
 import { onNewDocument, onPendingEdits } from "../state/documentScope";
 import { fail, refresh } from "../state";
 import { call } from "../backend/transport";
-import type { Distribution } from "../generated/contract";
-export type { Distribution };
+export type { Distribution } from "../generated/contract";
 import { DISTRIBUTIONS } from "../generated/contract";
-import type {
-  Mode,
-  BoundKey,
-  TestKind,
-  TestSettings,
-  Settings,
-  FieldError,
-  Parameter,
-  Bound,
-  Bar,
-  Sample,
-  Chart,
-  Outcome,
-  Computed,
-  TestOutcome,
-  TestReply,
-  TestSide,
-  Tick,
-  Mark,
-  Panel,
-  Tab,
-  NullDistribution,
-} from "../generated/dto";
+import type { BoundKey, TestSettings, Settings, FieldError, Panel } from "../generated/dto";
 export type {
   Mark,
   Panel,
@@ -53,7 +30,7 @@ export type {
   TestReply,
   TestSide,
   Tick,
-};
+} from "../generated/dto";
 import { MODES, TEST_SIDES, TESTS } from "../generated/dto";
 import { serial } from "../backend/queue";
 import { currentTab, withSettings } from "./tabs";

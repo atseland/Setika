@@ -15,6 +15,7 @@ import Formula from "../common/Formula";
 import { ResultFormula } from "../cas/ResultLines";
 import { useCover } from "../../shared/cover";
 import { inSeb } from "../../shared/seb";
+import { Glyph } from "../common/Icon";
 
 /** Hvor lenge hvert steg står under avspilling. */
 const STEP_MS = 900;
@@ -260,9 +261,7 @@ export default function ProtocolPanel() {
         run();
       }}
     >
-      <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-        <path d={icon} />
-      </svg>
+      <Glyph d={icon} />
     </button>
   );
 
@@ -278,9 +277,7 @@ export default function ProtocolPanel() {
             current() === 0,
           )}
           <button type="button" class="tekstknapp primar" onClick={play}>
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d={timer() ? "M9 5v14M15 5v14" : "M8 5v14l11-7z"} />
-            </svg>
+            <Glyph d={timer() ? "M9 5v14M15 5v14" : "M8 5v14l11-7z"} />
             {t(timer() ? "protocol.pause" : "protocol.play")}
           </button>
           {button(

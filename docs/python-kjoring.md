@@ -164,7 +164,7 @@ Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene lig
   eller 400 tegn. Feil går til `role="alert"`.
 - **Tastatur**: Ctrl/⌘+Enter og Shift+Enter kjører, Ctrl/⌘+. stopper, F6/Shift+F6 bytter mellom
   editor, kjørestripe og resultat, Alt+F8 går til feillinjen, F8 til neste merknad.
-- **`components/python/pythonHelp.json`** og **`components/python/pythonHelp.ts`**: innholdet til Python-kategorien i Setikas
+- **`components/python/pythonHelp.json`** (lest av `pythonModules.ts`): innholdet til Python-kategorien i Setikas
   kommandohjelp (F1): 61 oppføringer med hele eksempelprogrammer på nb, nn og en.
   `ui/e2e/python-help.test.mjs` kjører hvert eksempel. F1 i editoren åpner kommandohjelpen med Python-kategorien (se python.md).
 

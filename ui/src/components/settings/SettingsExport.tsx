@@ -7,7 +7,8 @@ import { app, surfaceOf } from "../../state/layout";
 import { prefsApi } from "../../backend/prefsApi";
 import { copy3dImage, save3dPng } from "../../space/snapshot";
 import Dialog from "../common/Dialog";
-import { Check, Choice } from "./SettingsPreferences";
+import { Choice } from "./SettingsPreferences";
+import { Check } from "../common/Avkrysning";
 import { Segment } from "../view/ViewMenu";
 import { reasonText } from "../../backend/transport";
 

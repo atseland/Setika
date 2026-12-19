@@ -29,7 +29,7 @@ import { showCommand } from "../../cas/help";
 import { fail } from "../../state";
 import { mathGroups, operationId } from "../../toolbox/workTools";
 import { app } from "../../state/layout";
-import { ToolIcon } from "../common/Icon";
+import { Glyph, ToolIcon } from "../common/Icon";
 
 /** Så mange kommandotreff vises; resten finnes i kommandohjelpen. */
 const COMMANDS = 8;
@@ -154,9 +154,7 @@ export default function AllTools() {
           title={t("common.close")}
           onClick={close}
         >
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
+          <Glyph d="M6 6l12 12M18 6 6 18" />
         </button>
       </div>
       <div class="alle-verktoy-sok felt-gruppe">

@@ -2,25 +2,10 @@
 // (crates/setika-api/src/{settings,props,render/export,assignments/exam}.rs).
 import { call } from "./transport";
 import type {
-  RoundingMode,
-  AngleUnit,
-  Labeling,
-  GridType,
-  Bounds,
-  GraphicsSettings,
   DocSettings,
   AppSettings,
-  LayoutState,
-  ViewState,
   ViewUpdate,
-  Dash,
-  PointStyle,
-  LabelContent,
-  ObjectProps,
   ImageRequest,
-  ExamCounts,
-  ExamStatus,
-  ExamSummary,
   ExamEventKind,
 } from "../generated/dto";
 export type {
@@ -44,7 +29,7 @@ export type {
   ExamStatus,
   ExamSummary,
   ExamEventKind,
-};
+} from "../generated/dto";
 
 export const prefsApi = {
   appSettings: () => call("app_settings"),

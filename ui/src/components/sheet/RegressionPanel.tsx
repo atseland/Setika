@@ -32,6 +32,7 @@ import { createWording } from "../../shared/wording";
 import { ariaBool } from "../../shared/aria";
 import "../../styles/table.css";
 import "../../styles/regression.css";
+import { Glyph } from "../common/Icon";
 
 const DEGREES = [2, 3, 4, 5, 6, 7];
 const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
@@ -554,9 +555,7 @@ export default function RegressionPanel() {
                     )}
                   </For>
                 </select>
-                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+                <Glyph d="m6 9 6 6 6-6" />
               </span>
             </Show>
             <Show when={dataset() !== null}>
@@ -707,9 +706,7 @@ export default function RegressionPanel() {
                     )}
                   </For>
                 </select>
-                <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
+                <Glyph d="m6 9 6 6 6-6" />
               </span>
             </div>
           </Show>

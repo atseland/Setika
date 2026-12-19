@@ -5,6 +5,7 @@ import { Show } from "solid-js";
 import { t } from "../../i18n";
 import type { PyError } from "../../python/runner";
 import { explain } from "./pythonErrors";
+import { Glyph } from "../common/Icon";
 
 export default function PythonErrorCard(props: {
   error: PyError;
@@ -79,9 +80,7 @@ export default function PythonErrorCard(props: {
       </Show>
       <details class="sammenlegg python-error-original">
         <summary>
-          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <Glyph small d="m6 9 6 6 6-6" />
           {t("python.err.showOriginal")}
         </summary>
         <pre class="mono">

@@ -12,6 +12,7 @@ import { ariaBool } from "../../shared/aria";
 import { drill, setDrill } from "../../state/layout";
 import { hasToolHeader, selectTool } from "../../toolbox/geometryTools";
 import { operationId } from "../../toolbox/workTools";
+import { Glyph } from "../common/Icon";
 
 /** Tekststørrelsen i piksler for Normal, Stor og Størst: 100, 129 og 157 % av grunnstørrelsen (14).
  * Kontrakten tar hele piksler, og alle tre står i listen i Innstillinger. */
@@ -159,9 +160,7 @@ export default function ViewMenu() {
           <path d="M15.5 19l3-8 3 8M16.6 16.3h3.8" />
         </svg>
         <span class="visning-tekst">{t("view.title")}</span>
-        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Glyph small d="m6 9 6 6 6-6" />
       </button>
       <Show when={popup.open()}>
         <div ref={popup.setPanel} class="dialog visning" role="dialog" aria-labelledby={titleId}>

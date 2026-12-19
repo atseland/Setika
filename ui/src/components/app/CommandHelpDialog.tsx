@@ -25,6 +25,7 @@ import { newest } from "../../backend/queue";
 import type { Field } from "../../backend/helpApi";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
+import { Glyph } from "../common/Icon";
 
 /** Feltene en skrivemåte virker i. */
 const fieldNames = (fields: Field[]) => [...new Set(fields)].map((f) => t(`panel.${f}`)).join(", ");
@@ -193,9 +194,7 @@ function Contents(props: { request: HelpRequest }) {
                   {(c) => <option value={c}>{t(`help.category.${c}`)}</option>}
                 </For>
               </select>
-              <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+              <Glyph d="m6 9 6 6 6-6" />
             </span>
           </div>
         </Show>

@@ -7,13 +7,7 @@ import { arrowNav } from "../../shared/focus";
 import { t } from "../../i18n";
 import { createPopup } from "../../shared/popup";
 import { ariaBool } from "../../shared/aria";
-import { ToolIcon } from "../common/Icon";
-
-const Icon = (props: { d: string }) => (
-  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-    <path d={props.d} />
-  </svg>
-);
+import { Glyph, ToolIcon } from "../common/Icon";
 
 export default function PythonFileMenu(props: {
   /** Åpning er ikke mulig mens koden kjører. */
@@ -70,7 +64,7 @@ export default function PythonFileMenu(props: {
             aria-disabled={ariaBool(!props.canOpen)}
             onClick={() => props.canOpen && pick(props.onOpen)()}
           >
-            <Icon d="M3 7h6l2 2h10v10H3z" />
+            <Glyph d="M3 7h6l2 2h10v10H3z" />
             {t("python.program.open")}
           </button>
           <button
@@ -79,7 +73,7 @@ export default function PythonFileMenu(props: {
             class="menyvalg"
             onClick={() => pick(props.onExport)()}
           >
-            <Icon d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+            <Glyph d="M12 4v11M7 10l5 5 5-5M5 20h14" />
             {t("python.program.export")}
           </button>
           <button
@@ -89,7 +83,7 @@ export default function PythonFileMenu(props: {
             aria-disabled={ariaBool(!props.canCopy)}
             onClick={() => props.canCopy && pick(props.onCopy)()}
           >
-            <Icon d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            <Glyph d="M8 8h12v12H8zM16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
             {props.copy === "copy" ? t("python.copySheet") : t("python.runAndCopy")}
           </button>
           <hr />

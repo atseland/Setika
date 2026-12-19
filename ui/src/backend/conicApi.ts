@@ -1,7 +1,6 @@
 // Kjeglesnitt: kommandoene i crates/setika-api/src/render/conic.rs.
 import { call } from "./transport";
-import type { ConicInfo } from "../generated/dto";
-export type { ConicInfo };
+export type { ConicInfo } from "../generated/dto";
 
 export const conicApi = {
   form: (id: number, general: boolean) => call("conic_form", { id, general }),
