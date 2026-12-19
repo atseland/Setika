@@ -125,6 +125,15 @@ export default function AboutDialog(props: { onClose: () => void }) {
           <br />
           {t("about.byline")}
         </p>
+        {/* KR9 (docs/udir-krav.md): personvern på ett sted. Hver påstand er sjekket i docs/personvern.md. */}
+        <section>
+          <h3>{t("privacy.title")}</h3>
+          <p>{t("privacy.cookies")}</p>
+          <p>{t("privacy.tracking")}</p>
+          <p>{t("privacy.ai")}</p>
+          <p>{t("privacy.server")}</p>
+          <p>{t("privacy.local")}</p>
+        </section>
         <section class="about-notice" aria-label={t("about.notice")}>
           <For each={lines}>{(line) => <NoticeLine line={line} />}</For>
         </section>

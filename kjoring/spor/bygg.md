@@ -34,9 +34,15 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
   `animation.fromDegrees`. Test `ui/unit/check-i18n.test.mjs`; sjekken ga 6 treff på `main`-versjonen av `nn.json`.
   Avvik fra briefen: lista over like nn-tekster ville hatt 770 oppføringer (665 + 105), så nn sjekkes med ordliste.
 
+- **KR9** Seksjonen «Personvern» i «Om Setika» (`AboutDialog.tsx`, `privacy.*` på nb, nn, en), `docs/personvern.md`
+  med bevis per påstand. E2e: `settings.test.mjs` «viser NOTICE … i «Om Setika»» sjekker overskrift og tre påstander;
+  `web-domene.test.mjs` sjekker informasjonskapsler. Live 2026-12-19: `/` og `/app/` uten `Set-Cookie`. Forbehold i
+  teksten: Caddy fører tilgangslogg (IP, tid, sti, nettleser). Skjermbilder: `kjoring/skjermbilder/KR9/` (lyst tema,
+  webappen, agent-browser).
+
 ## Pågår
 
-KR9.
+KR13.
 
 ## Forkastet
 
