@@ -3,7 +3,8 @@ import { createSignal, Show } from "solid-js";
 import type { AppDialog } from "../../state/commands";
 import type { MenuAction } from "../../generated/contract";
 import type { RecentFile } from "../../backend/api";
-import { CUSTOM_TOOLS_ENABLED } from "../../state/flags";
+import { CUSTOM_TOOLS_ENABLED, EXAM_MODE_ENABLED } from "../../state/flags";
+import { exam, examActive, examRules, showLastLog } from "../../state/exam";
 import {
   confirmDownload,
   documentDirty,
@@ -68,7 +69,8 @@ export default function FileMenu() {
       items: [
         // Chrome og Edge gir ikke Ctrl+N til siden (nytt nettleservindu), så webappen viser den ikke.
         command("new", "file.new", inWeb ? undefined : "new"),
-        command("open", "file.open", "open"),
+        // Eksamensmodus og eksamensprofilen åpner ingen filer (motoren avviser også).
+        ...(examRules().readFiles ? [command("open", "file.open", "open")] : []),
         command("save", "file.save", "save"),
         command("saveAs", "file.saveAs", "saveAs"),
         // Webappen uten File System Access: beskjeden om nedlastingen kan være borte (E36 (5)).
@@ -94,6 +96,20 @@ export default function FileMenu() {
         ...(inSeb() ? [] : [command("print", "prefs.menu.print", "print")]),
       ],
     },
+    // Eksamensmodus i appen (D351). Webappen får eksamensprofilen fra adressen (`?profil=`) og har
+    // ingen meny for den, så webappen uten profil er som før.
+    ...(EXAM_MODE_ENABLED && !inWeb
+      ? [
+          {
+            items: [
+              examActive()
+                ? command("examEnd", "prefs.menu.examEnd")
+                : command("examStart", "prefs.menu.examStart"),
+              ...(exam().log ? [{ label: t("exam.lastLog"), run: () => void showLastLog() }] : []),
+            ],
+          },
+        ]
+      : []),
     // Egne verktøy er koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.
     ...(CUSTOM_TOOLS_ENABLED
       ? [

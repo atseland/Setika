@@ -83,6 +83,8 @@ pub struct Host {
     pub(crate) comma_csv: Option<(u64, String, String)>,
     /// Om `exam_start` tas imot; se [`Host::with_exam`].
     pub(crate) exam_enabled: bool,
+    /// Eksamensprofilen økten er låst til uten eksamensmodus (webappen med `?profil=`, KR1).
+    pub(crate) profile: Option<crate::exam_policy::ExamProfile>,
     /// Objektene og radene `ui_snapshot` sist sendte, så neste svar kan nøye seg med endringene.
     pub(crate) sent: crate::snapshot::Sent,
     /// Avtrykk av bytene [`Host::write_to`] sist skrev, eller ville skrevet rett etter åpning, så
@@ -100,7 +102,6 @@ impl Host {
     /// `new`, som følger `contract::EXAM_MODE_ENABLED`; testene av eksamenslogikken bruker `true`.
     /// Er den av, avvises `exam_start`, og en eksamen som sto aktiv i datamappen tas ikke opp
     /// igjen (eleven låses ikke inne). Filen `exam.json` røres ikke.
-    /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `docs/eksamensmodus.md`.
     /// Bare for tester (`cfg(test)` eller featuren `exam-testing`), så ingen kaller i appen kan
     /// slå eksamen på utenom `EXAM_MODE_ENABLED`.
     #[cfg(any(test, feature = "exam-testing"))]
@@ -138,6 +139,7 @@ impl Host {
             app,
             exam,
             exam_enabled,
+            profile: None,
             library,
             animation: Default::default(),
             history: Default::default(),

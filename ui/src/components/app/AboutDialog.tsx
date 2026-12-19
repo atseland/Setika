@@ -10,7 +10,7 @@ import lete from "../../../../docs/lisenser/LeteSansMath-OFL.txt?raw";
 import dyslexic from "../../../../docs/lisenser/OpenDyslexic-OFL.txt?raw";
 import fontsTable from "../../../../docs/lisenser-skrifter.md?raw";
 import pythonTable from "../../../../docs/lisenser-python.md?raw";
-import { examActive } from "../../state/exam";
+import { examLocked } from "../../state/exam";
 import { t } from "../../i18n";
 import { fail } from "../../state";
 import { inApp, openNoticeLink } from "../../backend/transport";
@@ -67,10 +67,10 @@ const groups = [
   },
 ] as const;
 
-/** En adresse fra NOTICE. Under eksamen bare som tekst; i appen åpner skallet den i nettleseren. */
+/** En adresse fra NOTICE. Under eksamen og i eksamensprofilen bare som tekst; i appen åpner skallet den i nettleseren. */
 function Link(props: { href: string }) {
   return (
-    <Show when={!examActive()} fallback={<span class="about-url">{props.href}</span>}>
+    <Show when={!examLocked()} fallback={<span class="about-url">{props.href}</span>}>
       <a
         href={props.href}
         target="_blank"

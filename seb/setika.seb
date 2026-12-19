@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Setika i eksamensprofilen Matematikk. Se seb/README.md. Uten passord for avslutning: sett det i SEB Config Tool. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>startURL</key><string>https://cas.lektorseland.no/app/?profil=matematikk</string>
+  <key>sebConfigPurpose</key><integer>0</integer>
+  <key>allowQuit</key><true/>
+  <key>allowVirtualMachine</key><false/>
+  <key>removeBrowserProfile</key><true/>
+  <key>examSessionClearCookiesOnStart</key><true/>
+  <key>examSessionClearCookiesOnEnd</key><true/>
+  <key>browserWindowWebView</key><integer>3</integer>
+  <key>browserWindowAllowReload</key><true/>
+  <key>showReloadButton</key><true/>
+  <key>browserWindowAllowAddressBar</key><false/>
+  <key>newBrowserWindowAllowAddressBar</key><false/>
+  <key>allowDownUploads</key><true/>
+  <key>allowDownloads</key><true/>
+  <key>allowUploads</key><true/>
+  <key>allowUploadsiOS</key><true/>
+  <key>allowOpenAndSavePanel</key><true/>
+  <key>useTemporaryDownUploadDirectory</key><false/>
+  <key>allowPrint</key><false/>
+  <key>enablePrivateClipboard</key><true/>
+  <key>URLFilterEnable</key><false/>
+</dict>
+</plist>

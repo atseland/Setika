@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use super::record::{Record, clock, now};
 use super::state::{EXAM_FILE, store};
 use super::*;
+use crate::exam_policy::ExamProfile;
 use crate::storage::appdata::AppData;
 
 fn folder(name: &str) -> PathBuf {
@@ -129,12 +130,12 @@ fn a_log_that_cannot_be_written_keeps_the_exam_going() {
     let _ = fs::remove_dir_all(dir);
 }
 
-// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et
-// senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
 #[test]
 fn the_entrance_is_closed_while_the_exam_mode_is_off() {
-    let mut host = Host::new(None);
+    assert!(Host::new(None).exam_enabled, "slått på (D351)");
+    let mut host = Host::with_exam(None, false);
     assert!(host.start_exam(false, 0).unwrap_err().code == "exam.disabled");
+    assert_eq!(host.set_exam_profile("matematikk").unwrap_err().code, "exam.disabled");
     let rpc = crate::rpc::call(&mut host, "exam_start", serde_json::json!({ "blockPaste": false }));
     assert!(rpc.is_err());
     assert!(!host.exam_active());
@@ -149,4 +150,106 @@ fn an_exam_left_active_on_disk_does_not_lock_the_student_in_while_it_is_off() {
     let off = Host::with_exam(Some(dir.clone()), false);
     assert!(!off.exam_active() && off.exam_rules().read_files);
     let _ = fs::remove_dir_all(dir);
+}
+
+/// KR1: en eksamensprofil (webappen med `?profil=`) stenger filene og eventuelt Steg for steg,
+/// kan ikke byttes i økten, og står når motoren bygges opp igjen fra kopien.
+#[test]
+fn a_profile_locks_the_session_and_survives_a_restore() {
+    let mut host = Host::with_exam(None, true);
+    assert_eq!(host.exam_status().profile, None);
+    assert!(host.exam_rules().read_files);
+    assert_eq!(host.set_exam_profile("ukjent").unwrap_err().code, "exam.unknownProfile");
+
+    let status = host.set_exam_profile(" Matematikk-uten-steg ").unwrap();
+    assert_eq!(status.profile, Some(ExamProfile::MatematikkUtenSteg));
+    assert!(!status.active, "en profil er ikke eksamensmodus");
+    assert!(!status.rules.read_files && !status.rules.stored_text && !status.rules.step_by_step);
+    assert_eq!(host.require_reading().unwrap_err().code, "exam.noOpening");
+    let steps = crate::rpc::call(&mut host, "protocol", serde_json::json!({}));
+    assert_eq!(steps.unwrap_err().code, "exam.noStepByStep");
+    // Samme profil igjen (ny motor i samme fane) godtas, en annen ikke.
+    assert!(host.set_exam_profile("matematikk-uten-steg").is_ok());
+    assert_eq!(host.set_exam_profile("matematikk").unwrap_err().code, "exam.profileLocked");
+    assert_eq!(
+        host.start_exam_as(false, Some(ExamProfile::Matematikk), "1", 0).unwrap_err().code,
+        "exam.profileLocked"
+    );
+
+    // Kopien (`restore` i webappen) lastes uten filvelger, også når filene er stengt.
+    eval(&mut host.session, "a = 2");
+    let copy = host.to_document().unwrap();
+    let mut fresh = Host::with_exam(None, true);
+    fresh.set_exam_profile("matematikk-uten-steg").unwrap();
+    fresh.restore_copy(&copy).unwrap();
+    assert!(fresh.session.objects().iter().any(|o| o.name.as_deref() == Some("a")));
+    assert_eq!(fresh.exam_profile(), Some(ExamProfile::MatematikkUtenSteg));
+
+    let mut open = Host::with_exam(None, true);
+    open.set_exam_profile("matematikk").unwrap();
+    assert!(open.exam_rules().step_by_step);
+    assert!(crate::rpc::call(&mut open, "protocol", serde_json::json!({})).is_ok());
+}
+
+/// D352 og KR1 i appen: eksamensstarten tar profilen og kandidatnummeret i besvarelsen.
+#[test]
+fn exam_start_takes_profile_and_candidate_number() {
+    let mut host = Host::with_exam(None, true);
+    let start = serde_json::json!({
+        "blockPaste": false, "profile": "matematikkUtenSteg", "candidate": " 4321 "
+    });
+    let reply = crate::rpc::call(&mut host, "exam_start", start).unwrap();
+    assert_eq!(reply["profile"], "matematikkUtenSteg");
+    let status = host.exam_status();
+    assert!(status.active);
+    assert_eq!(status.profile, Some(ExamProfile::MatematikkUtenSteg));
+    assert!(!status.rules.step_by_step && !status.rules.close);
+    assert_eq!(host.candidate(), "4321");
+}
+
+#[test]
+fn exam_does_not_start_without_candidate_number() {
+    for candidate in ["", "   "] {
+        let mut host = Host::with_exam(None, true);
+        let generation = host.tasks.generation();
+        let start = serde_json::json!({ "blockPaste": false, "candidate": candidate });
+        let error = crate::rpc::call(&mut host, "exam_start", start).unwrap_err();
+        assert_eq!(error.code, "exam.noCandidate");
+        assert!(!host.exam_status().active);
+        assert_eq!(host.tasks.generation(), generation, "dokumentet er ikke byttet");
+    }
+    let mut host = Host::with_exam(None, true);
+    let start = serde_json::json!({ "blockPaste": false });
+    assert!(crate::rpc::call(&mut host, "exam_start", start).is_err());
+}
+
+#[test]
+fn candidate_number_from_exam_start_is_in_the_backup_at_once() {
+    let mut host = Host::with_exam(None, true);
+    host.start_exam_as(false, None, "4321", 0).unwrap();
+    assert!(host.dirty(), "sikkerhetskopien må skrives med kandidatnummeret");
+}
+
+#[test]
+fn candidate_number_can_change_but_not_be_emptied_in_profile_and_exam() {
+    use crate::assignments::delivery::HeaderDto;
+    let header = |candidate: &str| HeaderDto {
+        candidate: candidate.into(),
+        subject: String::new(),
+        date: String::new(),
+    };
+    let mut profiled = Host::with_exam(None, true);
+    profiled.set_exam_profile("matematikk").unwrap();
+    let mut examining = Host::with_exam(None, true);
+    examining.start_exam_as(false, None, "1001", 0).unwrap();
+    for host in [&mut profiled, &mut examining] {
+        host.delivery_set_header(&header("5555")).unwrap();
+        assert_eq!(host.exam_status().candidate, "5555");
+        let error = host.delivery_set_header(&header("  ")).unwrap_err();
+        assert_eq!(error.code, "exam.noCandidate");
+        assert_eq!(host.exam_status().candidate, "5555");
+    }
+    // Utenfor eksamen og profil kan feltet tømmes som før.
+    let mut free = Host::with_exam(None, true);
+    free.delivery_set_header(&header("")).unwrap();
 }

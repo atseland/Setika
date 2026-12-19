@@ -384,7 +384,9 @@ fn app_settings_and_exam_mode_through_the_commands() {
     assert_eq!(host.app_settings().language, Some(crate::Language::Nn));
     assert_eq!(host.session.settings().rounding.digits, 3);
 
-    let status = rpc::call(&mut host, "exam_start", json!({ "blockPaste": true })).unwrap();
+    let status =
+        rpc::call(&mut host, "exam_start", json!({ "blockPaste": true, "candidate": "1001" }))
+            .unwrap();
     assert_eq!(status["active"], true);
     let mut doc = host.session.settings();
     doc.space_axes[2] = "Høgd".into();

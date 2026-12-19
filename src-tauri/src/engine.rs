@@ -224,7 +224,7 @@ mod tests {
         let (jobs, inbox) = mpsc::channel::<Message<Waiting>>();
         let start = Job {
             command: "exam_start".to_owned(),
-            args: json!({ "blockPaste": false }),
+            args: json!({ "blockPaste": false, "candidate": "1001" }),
             replies: Vec::new(),
         };
         jobs.send(Message::Command(start)).unwrap();
@@ -234,7 +234,6 @@ mod tests {
         })))
         .unwrap();
         drop(jobs);
-        // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); testen slår den på.
         let host = Mutex::new(Host::with_exam(None, true));
         let mut seen = Vec::new();
         run(&inbox, &host, rpc::call, |o| seen.push(o.exam));

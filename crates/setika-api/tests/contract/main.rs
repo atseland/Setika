@@ -173,6 +173,7 @@ const TYPES: &[Entry] = &[
     out(EXAM, "ExamEvent", "ExamEvent"),
     out(EXAM, "ExamCounts", "ExamCounts"),
     out("setika-api/src/exam_policy.rs", "ExamRules", "ExamRules"),
+    out("setika-api/src/exam_policy.rs", "ExamProfile", "ExamProfile"),
     out(EXAM, "ExamStatus", "ExamStatus"),
     out(EXAM, "ExamSummary", "ExamSummary"),
     out("setika-api/src/render/export.rs", "ImageRequest", "ImageRequest"),

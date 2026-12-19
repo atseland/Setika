@@ -1,9 +1,7 @@
 import { readFileSync } from "node:fs";
 
-// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et
-// senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
-// Testene som går gjennom den stengte inngangen, hoppes over med denne begrunnelsen så lenge
-// EXAM_MODE_ENABLED er false. Slås flagget på, kjøres de (skip: false).
+// Eksamensmodus finnes bare i appen (D351); webappen har eksamensprofilen (`web-profil.test.mjs`).
+// Testene som går gjennom «Start eksamensmodus», hoppes over i webmodus og når EXAM_MODE_ENABLED er false.
 
 /** Leser flagget fra den genererte kontrakten, og kaster hvis det ikke finnes. */
 function examModeEnabled() {
@@ -13,6 +11,8 @@ function examModeEnabled() {
   return found[1] === "true";
 }
 
-export const EXAM_SKIP = examModeEnabled()
-  ? false
-  : "Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se EXAM_MODE_ENABLED";
+export const EXAM_SKIP = process.env.E2E_WEB
+  ? "eksamensmodus finnes bare i appen; webappen har eksamensprofilen (web-profil.test.mjs)"
+  : examModeEnabled()
+    ? false
+    : "eksamensmodus er av; se EXAM_MODE_ENABLED";

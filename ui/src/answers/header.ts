@@ -13,6 +13,7 @@ import type { DeliveryHeader } from "../generated/dto";
 import { checkBeforeClosing } from "../python/store";
 import { refresh } from "../state";
 import { call } from "../backend/transport";
+import { examLocked, refreshExam } from "../state/exam";
 
 /** Toppteksten som er skrevet, men ikke bekreftet av motoren (speilet fra `pending`). */
 const [draft, setDraft] = createSignal<DeliveryHeader>();
@@ -32,7 +33,11 @@ const pending = createDraft<DeliveryHeader>({
     setDraft(pending.value);
     setFailure(pending.failure);
   },
-  settled: () => void refresh(),
+  settled: () => {
+    void refresh();
+    // Toppfeltet for eksamensvakten viser kandidatnummeret fra dokumentet (R5).
+    if (examLocked()) void refreshExam();
+  },
 });
 
 /** Toppteksten som vises: utkastet, ellers den motoren sist bekreftet, ellers den fra visningen. */

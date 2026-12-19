@@ -942,5 +942,9 @@
   "error.cas.searchedPoints": "Found numerically. There may be more points; check with the graph.",
   "error.cas.onlyApproximate": "Builds on approximate values, so the answer is approximate.",
   "error.cas.noExactForm": "The answer exists only as a decimal number.",
-  "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors."
+  "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors.",
+  "error.exam.unknownProfile": "The exam profile “{name}” does not exist. Check the address the invigilator gave you.",
+  "error.exam.profileLocked": "The exam profile cannot be changed in this session. Open the address the invigilator gave you in a new tab.",
+  "error.exam.noCandidate": "Enter your candidate number before you hand in your answers.",
+  "error.exam.noStepByStep": "Step by step is turned off in this exam profile."
 }

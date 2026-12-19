@@ -7,6 +7,7 @@ import type {
   ViewUpdate,
   ImageRequest,
   ExamEventKind,
+  ExamProfile,
 } from "../generated/dto";
 export type {
   RoundingMode,
@@ -46,11 +47,8 @@ export const prefsApi = {
     call(pdf ? "export_graphic_pdf" : "export_png", { data, request }),
   saveMarkdown: () => call("export_markdown"),
   saveCsv: () => call("export_csv"),
-  examStart: (blockPaste: boolean) =>
-    call("exam_start", {
-      blockPaste,
-      utcOffsetMinutes: -new Date().getTimezoneOffset(),
-    }),
+  examStart: (start: { blockPaste: boolean; profile: ExamProfile; candidate: string }) =>
+    call("exam_start", { ...start, utcOffsetMinutes: -new Date().getTimezoneOffset() }),
   examStatus: () => call("exam_status"),
   examEvent: (kind: ExamEventKind) => call("exam_event", { kind }),
   examEnd: () => call("exam_end"),
