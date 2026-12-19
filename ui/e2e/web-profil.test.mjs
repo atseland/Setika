@@ -170,7 +170,13 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     assert.equal(await page.getByRole("menuitem", { name: "Åpne …", exact: true }).count(), 0);
     await shot(page, "KR1", "profil-meny-uten-apne.png");
+    // Ingen lenker ut av appen: adressene i «Om Setika» står bare som tekst.
+    await page.getByRole("menuitem", { name: "Om Setika" }).click();
+    const about = dialog(page, "Om Setika");
+    await about.locator(".about-url").first().waitFor();
+    assert.equal(await about.locator("a[href^='http']").count(), 0, "ingen lenker ut");
     await page.keyboard.press("Escape");
+    await about.waitFor({ state: "hidden" });
 
     await keptFor(page, "1234");
     await open(page, "");

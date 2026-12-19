@@ -35,6 +35,8 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   logPending: false,
 });
 export const examActive = () => exam().active;
+/** Eksamen eller eksamensprofil: lenker ut av appen vises bare som tekst (KR1). */
+export const examLocked = () => exam().active || exam().profile !== null;
 /** Hva eksamensmodus tillater nå; reglene står i motoren (`exam_policy.rs`). */
 export const examRules = () => exam().rules;
 export const [summary, setSummary] = createSignal<ExamSummary>();

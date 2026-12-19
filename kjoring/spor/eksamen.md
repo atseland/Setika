@@ -94,10 +94,18 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
   `unit` 192 ok, `e2e:web web-profil` 4/4, `e2e:files` settings/shell/python-sandbox/a11y/python-help-f1
   76/77 (menytesten i shell rettet etterpå, ikke kjørt på nytt).
 
+- `26ff8ee5` webskiva. Etterpå kjørt: `e2e:files` shell/python-sandbox/settings 30/30, `e2e:web` web,
+  web-lagring, web-profil, web-pyodide 81/81. Python-proben med micropip har null FAIL også i e2e:web
+  (resten av python-sandbox er bare for appen).
+- KR1: lenkene i «Om Setika» er tekst også i profilen (`examLocked` i `ui/src/state/exam.ts`), testet i
+  web-profil. KR14: `seb/setika.seb`, `seb/setika-og-proveplattform.seb`, `seb/README.md`; `setika.seb`
+  startet Setika i SEB 3.10.3 i VM-en (mot utrullet `main`, uten profil). Docs: `eksamensmodus.md`
+  «Eksamensprofil», `webapp.md`, designsystemets README.
+
 ### Gjenstår
-KR14 `.seb`-filer og prøve i VM-en, KR2 skjermbilde (bare i SEB), docs (`eksamensmodus.md`,
-`webapp.md`, designsystemet), e2e:app, smoke:web, web-lagring/web, flett inn `main`, rapport.
+e2e:app, smoke:web, flett inn `main`, rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever
+utrulling), `setika-og-proveplattform.seb` (T1).
 
 ## Neste handling
 
-Kjør shell/python-sandbox og web-lagring igjen, så KR14.
+Flett inn `main`, kjør e2e:app og smoke:web, rapport til PL.

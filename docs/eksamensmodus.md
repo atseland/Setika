@@ -1,10 +1,8 @@
 # Eksamensmodus
 
-Brukeren utsatte 2026-12-12 videre arbeid og testing av eksamensmodus til SEB er på plass. Dette omfatter også PDF-eksport i eksamensmodus.
-
-> **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.**
->
-> Ett flagg: `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs` (til grensesnittet i `ui/src/generated/contract.ts`). Er det `false`, finnes ikke menyvalget «Start eksamensmodus», og `exam_start` avvises med feilkoden `exam.disabled`. En eksamen som sto aktiv i datamappen (`exam.json`) tas ikke opp igjen, så eleven låses ikke inne; filen røres ikke. Avslutningsveien (`exam_end`, `exam_event`, `exam_summary`) er uendret. Resten av dette dokumentet beskriver koden slik den er bygd, ikke hva appen gjør nå.
+Eksamensmodus er på i appen (brukerens valg D351, 2026-12-19, erstatter D327 og D329). Webappen har ingen
+eksamensmodus, men en **eksamensprofil** (under). Flagget er `EXAM_MODE_ENABLED` i
+`crates/setika-api/src/contract.rs`.
 
 Eksamensmodus gjør det synlig at eleven arbeider i et rent Setika-vindu, og loggfører det
 programmet selv kan se av avbrudd. **Setika er ikke en sikker eksamensnettleser.** Eksamensmodus
@@ -12,8 +10,9 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 
 ## Slik brukes den
 
-1. Velg **Arkiv → Start eksamensmodus …** og bekreft. Har dokumentet ulagrede endringer, blir du
-   spurt om å lagre dem først.
+1. Velg **Arkiv → Start eksamensmodus …**, skriv kandidatnummeret, velg profil og bekreft.
+   Knappen er sperret til kandidatnummeret er skrevet (D352). Har dokumentet ulagrede endringer,
+   blir du spurt om å lagre dem først.
 2. Valget **Sperr innliming av tekst fra andre programmer** er på fra start og kan slås av før du
    starter. Det kan ikke endres underveis.
 3. Appen åpner et nytt, tomt dokument. Grensesnittet lastes på nytt, så for eksempel historikken i
@@ -50,6 +49,40 @@ bygges i grensesnittet, ikke i motoren).
 
 Du kan fortsatt lagre og eksportere arbeidet ditt under eksamen, også animasjoner. Alt skrives bare
 dit du velger i filvelgeren. En animasjonseksport som var påbegynt før eksamen, forkastes.
+
+## Eksamensprofil
+
+En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene står i motoren
+(`ExamProfile` i `crates/setika-api/src/exam_policy.rs`):
+
+| Profil | Adresse i webappen | Stenger |
+| --- | --- | --- |
+| Matematikk | `/app/?profil=matematikk` | filer som leses (Åpne, import, verktøybiblioteket), fritekst fra før |
+| Matematikk uten Steg for steg | `/app/?profil=matematikk-uten-steg` | det samme, og Steg for steg (motoren avviser `protocol` med `exam.noStepByStep`) |
+
+- **Appen:** profilen velges i «Start eksamensmodus …». Eksamensmodus kommer i tillegg (vindu, logg).
+- **Webappen:** `?profil=` leses ved oppstart og festes i fanen (sessionStorage `setika.profil`), så en
+  omlasting uten adressen beholder den. Profilen kan ikke byttes eller slås av i samme fane
+  (`exam.profileLocked`). En ukjent profil gir en dialog, og appen åpnes ikke. Uten `?profil=` er
+  webappen uendret (`ui/e2e/web-profil.test.mjs`). Lenkene i «Om Setika» står bare som tekst.
+- **Nettverk og `pip`:** Python-proben (`ui/src/python/sandbox_probe.py`) prøver også å installere
+  med `micropip`. Det stoppes av sperren i Python-workeren (`lockDown` i `ui/src/python/sandbox.ts`),
+  som gjelder i både appen og webappen, uavhengig av CSP-en **[kjørt]** i `e2e:files` og `e2e:web`.
+- **Kandidatnummeret** (KR10, D352) spørres om ved start og står i oppgavehodet, i toppfeltet og først i
+  PDF-ens filnavn (`1234-<navn>.pdf`). PDF uten kandidatnummer avvises i eksamen og i profilen
+  (`exam.noCandidate`).
+- **SEB-kontrollkoden** (KR2): under SEB viser toppfeltet de første 8 tegnene av
+  `SafeExamBrowser.security.configKey` etter `updateKeys`. Eksamensvakten sammenligner den med koden
+  for skolens `.seb`-fil. Koden endres når innstillingene i fila endres, også passordet.
+
+**Arbeidet etter krasj (KR11, forslag fra sporet `eksamen`, PLs avgjørelse 2026-12-19):** i profilen
+merkes kopien i nettleseren med profil og kandidatnummer. Etter at kandidatnummeret er skrevet inn,
+tilbys bare kopier med samme profil og samme kandidatnummer (mellomrom og store bokstaver telles
+ikke), i den vanlige dialogen «Gjenopprette arbeid?». Umerkede kopier tilbys aldri i profilen, og
+merkede kopier tilbys aldri utenfor den. Profilkopier eldre enn **12 timer** slettes ved oppstart
+(`MAX_EXAM_COPY_AGE_MS` i `ui/src/web/persist.ts`): SEB på macOS tømmer aldri IndexedDB. Prisen: en
+annen elev som skriver samme kandidatnummer på samme maskin innen 12 timer, får kopien. `.seb`-filene
+har `removeBrowserProfile` på, så en vanlig avslutning av SEB på Windows sletter alt.
 
 ## Nettverk
 

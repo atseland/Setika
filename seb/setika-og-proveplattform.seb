@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prøveplattform (Inspera; for Dugga byttes adressene) med Setika i eget vindu. Bytt startURL og filterreglene til skolens adresser i SEB Config Tool. Se seb/README.md. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>startURL</key><string>https://SKOLEN.inspera.no/</string>
+  <key>sebConfigPurpose</key><integer>0</integer>
+  <key>allowQuit</key><true/>
+  <key>allowVirtualMachine</key><false/>
+  <key>removeBrowserProfile</key><true/>
+  <key>examSessionClearCookiesOnStart</key><true/>
+  <key>examSessionClearCookiesOnEnd</key><true/>
+  <key>browserWindowWebView</key><integer>3</integer>
+  <key>browserWindowAllowReload</key><true/>
+  <key>showReloadButton</key><true/>
+  <key>browserWindowAllowAddressBar</key><false/>
+  <key>newBrowserWindowAllowAddressBar</key><false/>
+  <key>allowDownUploads</key><true/>
+  <key>allowDownloads</key><true/>
+  <key>allowUploads</key><true/>
+  <key>allowUploadsiOS</key><true/>
+  <key>allowOpenAndSavePanel</key><true/>
+  <key>useTemporaryDownUploadDirectory</key><false/>
+  <key>allowPrint</key><false/>
+  <key>enablePrivateClipboard</key><true/>
+  <key>newBrowserWindowByLinkPolicy</key><integer>2</integer>
+  <key>newBrowserWindowByLinkBlockForeign</key><false/>
+  <key>newBrowserWindowByScriptPolicy</key><integer>2</integer>
+  <key>newBrowserWindowByScriptBlockForeign</key><false/>
+  <key>URLFilterEnable</key><true/>
+  <key>URLFilterEnableContentFilter</key><false/>
+  <key>URLFilterRules</key>
+  <array>
+    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>cas.lektorseland.no</string><key>action</key><integer>1</integer></dict>
+    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.inspera.no</string><key>action</key><integer>1</integer></dict>
+    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.inspera.com</string><key>action</key><integer>1</integer></dict>
+    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.dugga.com</string><key>action</key><integer>1</integer></dict>
+    <dict><key>active</key><true/><key>regex</key><false/><key>expression</key><string>*.dugga.se</string><key>action</key><integer>1</integer></dict>
+  </array>
+</dict>
+</plist>
