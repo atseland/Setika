@@ -12,6 +12,9 @@
 		# Isolering: delt minne for Python (input(), Stopp) og for å avbryte en lang CAS-jobb.
 		Cross-Origin-Opener-Policy same-origin
 		Cross-Origin-Embedder-Policy require-corp
+		# Lar en isolert side på et annet domene vise appen i en ramme (TAO, docs/tao.md). Uten den blokkerer
+		# nettleseren rammen så snart siden rundt sender COEP.
+		Cross-Origin-Resource-Policy cross-origin
 		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost"
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff
