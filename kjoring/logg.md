@@ -114,3 +114,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   arcus/grad, mellomrom som gangetegn i `Løs`-system, uregnede kall og `Sum`, `Løs` med parameter og
   `Normalfordeling`, `Plan`/`Projeksjon`/`cannotIntegrate`/`assumptionForm`). Feilkodene sporet kalte riktig
   oppførsel eller utenfor, er godtatt av PL. Merges etter rettingen med kontroll fra Astra.
+- **PL, ⌘M-testen igjen:** uu så den feile etter `count of windows` ≠ 0 (kappløp mellom to kall). Testen spør nå
+  om `AXMinimized` for alle vinduer i én spørring og gjentar til lista ikke er tom (`8e0f83d8`, `e2e:app` 52/52).
+- **PL, uu (KR7) mottatt:** B1–B5 rettet, VoiceOver 13/13, NVDA mot webappen, utkast til erklæring; forslag
+  «tilrettelagt». Utelatt: B6 (4.1.3), B10 (1.4.12), 1.4.13 ikke prøvd, B7, B9, B12, About-lenken. Astra-review
+  startet. PL gir uu `AboutDialog.tsx` (bygg er flettet), `ui/src/cas/mathlive.ts` og `ui/scripts/affected.mjs`.
