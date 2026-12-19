@@ -54,7 +54,7 @@ export function buildInfo() {
 export function sums(dir) {
   return [...files(dir)]
     .filter((file) => file !== SUMS)
-    .sort()
+    .sort((a, b) => (a < b ? -1 : 1))
     .map((file) => `${sha256(readFileSync(join(dir, file)))}  ${file}\n`)
     .join("");
 }
