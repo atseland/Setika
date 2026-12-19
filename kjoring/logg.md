@@ -22,3 +22,12 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **19:45 PL:** bølge 1 startet fra 45607101: `riktighet` (fase 1: benkene kjøres og telles, eksamensbenken bygges) og
   `eksamen` (fase 1: KR11 i WKWebView-prøven og SEB for Windows, skisse for fase 2). Begge Opus 5.5 medium.
   `bygg` venter på en ledig plass. Kvoten før start: Claude `seven_day` 90 %.
+- **PL, `eksamen` fase 1 (9784598f, gren `t3/verify-seb-storage`):** SEB tømmer ikke IndexedDB eller localStorage ved
+  krasj, verken på macOS (WKWebView med SEBs lageroppsett) eller Windows (SEB 3.10.3 i VM-en) [kjørt]. Arbeidet mistes
+  fordi Setika skjuler andres kopier under SEB (ny fane-id når sessionStorage tømmes). Vanlig avslutning på Windows
+  sletter profilen. Påstanden i KR11 «SEB tømmer lagringen» stemmer altså ikke; PL retter statusen ved fletting.
+- **PL, KR11 (presisering av agentens forslag):** kopien knyttes til kandidatnummer og profil og tilbys i den
+  gjenopprettingsdialogen som finnes; bare kopier med samme kandidatnummer og profil og yngre enn en fast grense,
+  eldre slettes i profilen; `.seb`-filene beholder `removeBrowserProfile`. Grunn: krasj skal ikke koste arbeid, og en
+  annen elev på samme maskin skal ikke få kopien uten nummeret, og ikke dager senere. Ikke ny UX utover dialogen som
+  finnes og kandidatnummeret (D352). `eksamen` fase 2 startet. Kvote: Claude 91 %.
