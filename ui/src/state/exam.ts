@@ -1,5 +1,4 @@
-// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
-// Flagget er EXAM_MODE_ENABLED (generated/contract.ts, sendt videre som `boolean` fra flags.ts).
+// Eksamensmodus er slått på (brukerens valg D351); flagget er EXAM_MODE_ENABLED (generated/contract.ts).
 // Eksamensmodus i grensesnittet: status, meldinger om tapt fokus og sperren mot innliming
 // utenfra. Selve reglene håndheves i Rust.
 import { createSignal } from "solid-js";
@@ -20,7 +19,8 @@ export const [exam, setExam] = createSignal<ExamStatus>({
   started: 0,
   now: 0,
   blockPaste: false,
-  rules: { readFiles: true, storedText: true, close: true, guardPaste: false },
+  profile: null,
+  rules: { readFiles: true, storedText: true, close: true, guardPaste: false, stepByStep: true },
   focusLosses: 0,
   closeAttempts: 0,
   minimizeAttempts: 0,
@@ -47,7 +47,7 @@ export async function refreshExam() {
 
 /** Start eksamen og last grensesnittet på nytt, så ingenting fra før blir liggende i minnet. */
 export async function startExam(blockPaste: boolean) {
-  if (!EXAM_MODE_ENABLED) return; // avskrudd, se toppen; motoren avviser også
+  if (!EXAM_MODE_ENABLED) return; // motoren avviser også
   await prefsApi.examStart(blockPaste);
   window.location.reload();
 }

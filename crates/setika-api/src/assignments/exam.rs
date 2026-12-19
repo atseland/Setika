@@ -1,5 +1,4 @@
-//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
-//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//! Eksamensmodus er slått på (brukerens valg D351); flagget er `contract::EXAM_MODE_ENABLED`.
 //!
 //! Eksamensmodus: nytt tomt dokument, ingen åpning av eksisterende filer, og en logg over når
 //! vinduet mistet fokus. Tilstanden skrives til datamappen, så en omstart av appen verken
@@ -14,7 +13,7 @@
 use setika_expr::{Message, msg};
 
 use crate::Host;
-use crate::exam_policy::{ExamRules, without_free_text};
+use crate::exam_policy::{ExamProfile, ExamRules, without_free_text};
 
 mod record;
 mod state;
@@ -29,32 +28,77 @@ impl Host {
         self.exam.is_active()
     }
 
-    /// Hva eksamensmodus tillater nå.
+    /// Hva eksamensmodus eller eksamensprofilen tillater nå.
     pub fn exam_rules(&self) -> ExamRules {
-        self.exam.rules()
+        match self.profile {
+            Some(profile) if !self.exam_active() => ExamRules::profiled(profile),
+            _ => self.exam.rules(),
+        }
+    }
+
+    /// Eksamensprofilen som gjelder: fra eksamensstarten, ellers fra adressen (webappen).
+    pub fn exam_profile(&self) -> Option<ExamProfile> {
+        self.exam.status().profile.or(self.profile)
     }
 
     pub fn exam_status(&self) -> ExamStatus {
-        self.exam.status()
+        let mut status = self.exam.status();
+        status.profile = status.profile.or(self.profile);
+        status.rules = self.exam_rules();
+        status
     }
 
-    /// Start eksamensmodus med et nytt, tomt dokument. Grensesnittet har spurt om ulagrede
-    /// endringer først. Avvises mens eksamensmodus er avskrudd for verten.
-    /// Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07), se `contract::EXAM_MODE_ENABLED`.
+    /// Lås økten til eksamensprofilen `name` (webappen med `?profil=`, KR1). Den kan ikke endres
+    /// etterpå: samme profil igjen godtas (hver ny motor i samme fane får den), en annen avvises.
+    pub fn set_exam_profile(&mut self, name: &str) -> Result<ExamStatus, Message> {
+        if !self.exam_enabled {
+            return Err(msg!("exam.disabled"));
+        }
+        let profile = ExamProfile::parse(name)?;
+        if self.profile.is_some_and(|locked| locked != profile) {
+            return Err(msg!("exam.profileLocked"));
+        }
+        self.profile = Some(profile);
+        self.apply_defaults();
+        self.sync_library();
+        Ok(self.exam_status())
+    }
+
+    /// Start eksamensmodus uten profil og kandidatnummer; se [`Host::start_exam_as`].
     pub fn start_exam(
         &mut self,
         block_paste: bool,
         utc_offset_minutes: i32,
     ) -> Result<ExamStatus, Message> {
+        self.start_exam_as(block_paste, None, "", utc_offset_minutes)
+    }
+
+    /// Start eksamensmodus med et nytt, tomt dokument, med `profile` og kandidatnummeret
+    /// `candidate` i besvarelsen (D352). Grensesnittet har spurt om ulagrede endringer først.
+    /// Avvises mens eksamensmodus er avskrudd for verten.
+    pub fn start_exam_as(
+        &mut self,
+        block_paste: bool,
+        profile: Option<ExamProfile>,
+        candidate: &str,
+        utc_offset_minutes: i32,
+    ) -> Result<ExamStatus, Message> {
         if !self.exam_enabled {
             return Err(msg!("exam.disabled"));
         }
-        self.begin_exam(block_paste, utc_offset_minutes)
+        if self.profile.is_some_and(|locked| Some(locked) != profile) {
+            return Err(msg!("exam.profileLocked"));
+        }
+        let candidate = crate::assignments::delivery::header_field(candidate)?;
+        self.begin_exam(block_paste, profile, utc_offset_minutes)?;
+        self.tasks.header.candidate = candidate;
+        Ok(self.exam_status())
     }
 
     fn begin_exam(
         &mut self,
         block_paste: bool,
+        profile: Option<ExamProfile>,
         utc_offset_minutes: i32,
     ) -> Result<ExamStatus, Message> {
         if self.exam_active() {
@@ -64,8 +108,13 @@ impl Host {
             return Err(msg!("exam.recoveryFirst"));
         }
         self.exam.require_no_files()?;
-        let record =
-            Exam::prepare(&self.files, self.dir.as_deref(), block_paste, utc_offset_minutes)?;
+        let record = Exam::prepare(
+            &self.files,
+            self.dir.as_deref(),
+            block_paste,
+            profile,
+            utc_offset_minutes,
+        )?;
         // Det nye dokumentet skal ikke få fritekst fra appens standardvalg.
         self.session.set_defaults(without_free_text(&self.app.defaults));
         self.new_document()?;
@@ -76,6 +125,29 @@ impl Host {
         // Biblioteket skjules under eksamen.
         self.sync_library();
         Ok(self.exam_status())
+    }
+
+    /// Kandidatnummeret i besvarelsen; tomt når det ikke er skrevet inn.
+    pub fn candidate(&self) -> &str {
+        &self.tasks.header.candidate
+    }
+
+    /// I eksamensmodus og i en eksamensprofil leveres ingen besvarelse uten kandidatnummer (D352).
+    /// Svaret er kandidatnummeret slik det kan stå i et filnavn, eller ingenting utenfor eksamen.
+    pub(crate) fn require_candidate(&self) -> Result<Option<String>, Message> {
+        if !self.exam_active() && self.profile.is_none() {
+            return Ok(None);
+        }
+        let candidate = self.candidate().trim();
+        if candidate.is_empty() {
+            return Err(msg!("exam.noCandidate"));
+        }
+        // Tegn som ikke kan stå i et filnavn i Windows, macOS eller Linux, blir `_`.
+        let safe = candidate
+            .chars()
+            .map(|c| if c.is_alphanumeric() || matches!(c, '-' | '_' | '.') { c } else { '_' })
+            .collect();
+        Ok(Some(safe))
     }
 
     /// Meld en hendelse fra vinduet eller grensesnittet.

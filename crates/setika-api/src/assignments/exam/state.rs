@@ -10,7 +10,7 @@ use setika_expr::{Message, msg};
 
 use super::record::{ExamEventKind, ExamStatus, ExamSummary, Record, now};
 use crate::errors::Reason;
-use crate::exam_policy::{ExamRules, FILES_BUSY};
+use crate::exam_policy::{ExamProfile, ExamRules, FILES_BUSY};
 use crate::storage::appdata::AppData;
 
 pub(super) const EXAM_FILE: &str = "exam.json";
@@ -83,7 +83,9 @@ impl Exam {
     }
 
     pub(super) fn rules(&self) -> ExamRules {
-        self.active.as_ref().map_or(ExamRules::FREE, |r| ExamRules::examining(r.block_paste))
+        self.active
+            .as_ref()
+            .map_or(ExamRules::FREE, |r| ExamRules::examining(r.block_paste, r.profile))
     }
 
     pub(super) fn status(&self) -> ExamStatus {
@@ -94,6 +96,7 @@ impl Exam {
             started: record.map_or(0, |r| r.started),
             now: now(),
             block_paste: record.is_some_and(|r| r.block_paste),
+            profile: record.and_then(|r| r.profile),
             rules: self.rules(),
             counts: record.map(Record::counts).unwrap_or_default(),
             log: record.is_none() && finished.is_some(),
@@ -121,11 +124,13 @@ impl Exam {
         files: &AppData,
         dir: Option<&Path>,
         block_paste: bool,
+        profile: Option<ExamProfile>,
         utc_offset_minutes: i32,
     ) -> Result<Record, Message> {
         let mut record = Record {
             started: now(),
             block_paste,
+            profile,
             utc_offset_minutes: utc_offset_minutes.clamp(-14 * 60, 14 * 60),
             ..Record::default()
         };

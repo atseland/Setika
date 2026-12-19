@@ -354,7 +354,7 @@ export const ENGINE_PANIC = "enginePanic";
 export const CUSTOM_TOOL_PREFIX = "custom:";
 
 /** Om eksamensmodus kan startes. Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); se docs/eksamensmodus.md. */
-export const EXAM_MODE_ENABLED = false;
+export const EXAM_MODE_ENABLED = true;
 
 /** Skriftstørrelsen til punktnavn og gliderens tekst, i skjermpiksler. */
 export const POINT_LABEL_PX = 21;

@@ -356,7 +356,10 @@ fn route(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> 
         Route::Help => crate::commands_help::rpc(&mut host.session, command, args),
         Route::LatexInput => crate::latex_input::rpc(&host.session, command, args),
         Route::Probability => crate::probability::rpc(&mut host.session, command, args),
-        Route::Protocol => crate::protocol::rpc(&mut host.session, command, args),
+        Route::Protocol => {
+            host.require_step_by_step()?;
+            crate::protocol::rpc(&mut host.session, command, args)
+        }
         Route::Python => crate::panels::python::rpc(host, command, args),
         Route::Regression => crate::panels::regression::rpc(host, command, args),
         Route::Settings => crate::settings_rpc::rpc(host, command, args),

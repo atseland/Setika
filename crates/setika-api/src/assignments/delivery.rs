@@ -286,7 +286,7 @@ impl Session {
 }
 
 /// Et felt i toppteksten, uten mellomrom i endene.
-fn header_field(text: &str) -> Result<String, Message> {
+pub(crate) fn header_field(text: &str) -> Result<String, Message> {
     let text = text.trim();
     if text.chars().count() > MAX_HEADER_CHARS {
         return Err(msg!("delivery.headerTooLong", max = MAX_HEADER_CHARS));

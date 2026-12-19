@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use setika_doc::Language;
 use setika_expr::{Message, msg};
 
-use crate::exam_policy::ExamRules;
+use crate::exam_policy::{ExamProfile, ExamRules};
 
 /// Flere hendelser enn dette telles ikke opp; loggen skal ikke kunne fylle disken.
 const MAX_EVENTS: usize = 10_000;
@@ -62,6 +62,8 @@ pub(super) struct Record {
     pub(super) started: u64,
     pub(super) ended: Option<u64>,
     pub(super) block_paste: bool,
+    /// Profilen valgt ved starten (KR1).
+    pub(super) profile: Option<ExamProfile>,
     /// Forskjellen fra UTC, til klokkeslettene i loggen.
     pub(super) utc_offset_minutes: i32,
     pub(super) events: Vec<ExamEvent>,
@@ -89,6 +91,8 @@ pub struct ExamStatus {
     pub started: u64,
     pub now: u64,
     pub block_paste: bool,
+    /// Eksamensprofilen, fra eksamensstarten eller adressen (webappen); vises for eksamensvakten.
+    pub profile: Option<ExamProfile>,
     /// Hva som er tillatt nå.
     pub rules: ExamRules,
     #[serde(flatten)]

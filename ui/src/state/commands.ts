@@ -48,7 +48,7 @@ const COMMANDS: AppDialog[] = [
 
 /** Menyvalg som åpner en dialog. `false` for andre valg. */
 export function dialogCommand(id: string): boolean {
-  // Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07); `examEnd` virker som utgang.
+  // Uten eksamensmodus virker `examEnd` likevel som utgang.
   if (id === "examStart" && !EXAM_MODE_ENABLED) return false;
   // Egne verktøy er bevisst koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.
   if ((id === "toolCreate" || id === "toolManage") && !CUSTOM_TOOLS_ENABLED) return false;
