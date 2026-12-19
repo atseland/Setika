@@ -49,9 +49,22 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
     kjøring hver): 1154 ms før, 1143 ms etter, altså ingen forskjell når filene ligger på disk. Webappens
     forhåndshenting lokalt: 3224/3201 ms (styrt av 3 s forsinkelse). Gevinsten er nedlasting og minne på skolenett.
 
+- **CI-låsing (følge av KR6):** arbeidsflytene brukte pnpm 12.25.1 og Rust `stable`. Nå leser
+  `pnpm/action-setup` `ui/package.json` (`package_json_file`), og `dtolnay/rust-toolchain@1.100.1`. Ikke kjørt
+  (ingen CI i kjøringen). `ui/pnpm-lock.yaml` fikk bare pnpm-dokumentet øverst (følge av `packageManager`).
+- **Sluttsjekk etter fletting av `main`** (alt grønt): `cargo fmt --check`, `cargo clippy --workspace --all-targets
+  -D warnings`, `pnpm -C ui unit` (200), `build`, `build:web`, `smoke:web`, `smoke` (11), `e2e:app` (52),
+  `e2e:web` web/web-lagring/web-pyodide/web-domene (78), `e2e:files` med de 23 filene `affected` ga (238 bestått,
+  3 hoppet over). Logger under `<git-common-dir>/testkjor/`.
+
 ## Pågår
 
-Fletting av `main`, sluttsjekker.
+Ingenting. Venter på PL.
+
+## Ikke verifisert
+
+- `import scipy` i den ekte appen: `e2e:app` importerer ikke scipy; sett i desktop-e2e og webappen.
+- KR6 på tvers av OS (bare macOS målt). Caddy-loggen (KR9) bare lest i Caddyfile, ikke på serveren.
 
 ## Forkastet
 
