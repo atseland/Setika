@@ -42,6 +42,11 @@ Gren `t3/wcag-accessibility-review`, worktree fra `main` a08798c7. Eier: raden `
   a11y 154/0; `pnpm -C ui e2e:app` 51/0; `pnpm -C ui a11y:voiceover` 13/13 (ny flyt: Løs(x^2 = 4));
   `e2e:files e2e/a11y.test.mjs` 29/29 etter at debug-utskriften ble fjernet.
   Skjermbildene for KR10/KR11 ble skrevet på nytt av samme kjøring; de er ikke mine og er ikke committet.
+- **Flettet inn `main` (f83cbd16)**: motoren (riktighet), feilkoder, Caddy, ⌘M-testen. Etterpå:
+  `pnpm -C ui build` grønn; `e2e:files` a11y-axe, a11y, cas, cas-rows 117/0; `pnpm -C ui e2e:app`
+  51 ok/1 feil: `tekstsvar.test.mjs` «⌘M … minimerer ikke vinduet» (System Events: «Can't get window 1»
+  rett etter at `count of windows` var ulik 0, altså fortsatt kappløp etter a1e5a61a). Testen og
+  rettingen er fra `main`, ikke fra dette sporet; meldt til PL. Før flettingen var `e2e:app` 51/0.
 
 ## Forkastet
 - `focusMainInput()` med blur/focus for MathLive: MathLive tror feltet har fokus etter et (syntetisk)
