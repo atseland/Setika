@@ -61,11 +61,45 @@ export function sums(dir) {
     .join("");
 }
 
+/** Filene et bygg av webappen alltid har; mangler en av dem i SHA256SUMS, er lista ikke for et helt bygg. */
+export const REQUIRED = [
+  "index.html",
+  "versjon.json",
+  "engine/setika_web.js",
+  "engine/setika_web_bg.wasm",
+  /^pyodide\/[0-9a-f]+\/pyodide\.mjs$/,
+];
+
+const LINE = /^([0-9a-f]{64}) {2}((?!\/)(?!\.\.(?:\/|$))(?!.*\/\.\.(?:\/|$))\S(?:.*\S)?)$/;
+
+/**
+ * Linjene i en SHA256SUMS-tekst som `{ want, file }`. Kaster når lista er tom, har en linje som ikke
+ * er `<sha256>  <sti>` (eller en sti ut av mappa), har samme fil to ganger, eller mangler en fil i
+ * REQUIRED: da ville en sjekk ellers si «alle filene er like» om nesten ingenting.
+ */
+export function parseSums(list) {
+  const lines = list.split("\n").filter((line) => line !== "");
+  if (!lines.length) throw new Error("SHA256SUMS er tom");
+  const entries = lines.map((line, i) => {
+    const match = line.match(LINE);
+    if (!match) throw new Error(`SHA256SUMS linje ${i + 1} er ugyldig: ${JSON.stringify(line)}`);
+    return { want: match[1], file: match[2] };
+  });
+  const seen = new Set();
+  for (const { file } of entries) {
+    if (seen.has(file)) throw new Error(`SHA256SUMS har ${file} to ganger`);
+    seen.add(file);
+  }
+  for (const need of REQUIRED)
+    if (!entries.some(({ file }) => (typeof need === "string" ? file === need : need.test(file))))
+      throw new Error(`SHA256SUMS mangler ${need} og er ikke for et helt bygg`);
+  return entries;
+}
+
 /** Filene i `list` (SHA256SUMS-tekst) som ikke er like under `base`, med grunn. */
 export async function verify(base, list, get = fetch) {
   const wrong = [];
-  for (const line of list.split("\n").filter(Boolean)) {
-    const [want, file] = line.split("  ");
+  for (const { want, file } of parseSums(list)) {
     const response = await get(new URL(file, base));
     if (!response.ok) wrong.push(`${file}: ${response.status}`);
     else if (sha256(Buffer.from(await response.arrayBuffer())) !== want)
@@ -79,9 +113,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (args[0] === "--sjekk" && args[1]) {
     const base = args[1].endsWith("/") ? args[1] : `${args[1]}/`;
     const list = readFileSync(args[2] ?? join(ui, "dist-web", SUMS), "utf8");
+    let count;
+    try {
+      count = parseSums(list).length;
+    } catch (error) {
+      console.error(`checksums: ${error.message}`);
+      process.exit(1);
+    }
     const wrong = await verify(base, list);
     for (const line of wrong) console.error(line);
-    const count = list.split("\n").filter(Boolean).length;
     if (wrong.length) {
       console.error(`checksums: ${wrong.length} av ${count} filer i ${base} er ikke like`);
       process.exit(1);

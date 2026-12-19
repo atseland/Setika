@@ -16,13 +16,15 @@ const TEXT = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".webmani
 
 /**
  * Adresser som står i bygget uten å bli hentet. Hver gjelder bare filene `file` treffer, så samme
- * vert et annet sted (for eksempel en `<script src>`) fortsatt feiler.
+ * vert et annet sted (for eksempel en `<script src>`) fortsatt feiler. Har unntaket `url`, gjelder det
+ * bare adressene den treffer.
  */
 export const ALLOWED = [
   {
     host: "www.w3.org",
+    url: /^http:\/\/www\.w3\.org\/(1999\/xhtml|2000\/svg|1999\/xlink|1998\/Math\/MathML|XML\/1998\/namespace|2001\/10\/synthesis)$/,
     file: /\.(js|mjs|html|svg)$/,
-    why: "navnerom i XML og SVG (xmlns), et navn og ikke en adresse som hentes",
+    why: "navnerom (xmlns: XHTML, SVG, XLink, MathML, XML og SSML for talen i MathLive), navn og ikke adresser som hentes",
   },
   {
     host: "crates.io",
@@ -51,9 +53,23 @@ export const ALLOWED = [
   },
 ];
 
-// En adresse rett etter et anførselstegn, `url(` eller `@import`: der står den alene og kan hentes.
+// En adresse rett etter et anførselstegn, `url(`, `@import` eller `attributt=` (HTML uten
+// anførselstegn): der står den alene og kan hentes.
 const ADDRESS =
-  /(?:["'`]|url\(\s*["']?|@import\s+["']?)((?:https?:)?\/\/([A-Za-z0-9.-]+)[^\s"'`)]*)/g;
+  /(?:["'`]|url\(\s*["']?|@import\s+["']?|[\s<][\w:-]+=)((?:https?:)?\/\/([A-Za-z0-9.-]+)[^\s"'`)>]*)/g;
+// `srcset` har flere adresser, skilt med komma; hver av dem kan hentes.
+const SRCSET = /srcset\s*=\s*(["'`])(.*?)\1/gs;
+const URL_START = /^((?:https?:)?\/\/([A-Za-z0-9.-]+)\S*)/;
+
+/** Adressene i `text` som kan hentes, som `[url, host]`. */
+function* addresses(text) {
+  for (const [, url, host] of text.matchAll(ADDRESS)) yield [url, host];
+  for (const [, , list] of text.matchAll(SRCSET))
+    for (const candidate of list.split(",").slice(1)) {
+      const match = candidate.trim().match(URL_START);
+      if (match) yield [match[1], match[2]];
+    }
+}
 
 function* files(dir, root = dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
@@ -70,8 +86,9 @@ export function findOffsite(dir) {
   const found = [];
   for (const file of files(dir)) {
     const text = readFileSync(join(dir, file), "utf8");
-    for (const [, url, host] of text.matchAll(ADDRESS)) {
-      if (ALLOWED.some((a) => a.host === host && a.file.test(file))) continue;
+    for (const [url, host] of addresses(text)) {
+      if (ALLOWED.some((a) => a.host === host && a.file.test(file) && (!a.url || a.url.test(url))))
+        continue;
       found.push({ file, url });
     }
   }

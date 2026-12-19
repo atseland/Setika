@@ -68,4 +68,30 @@ describe("check-offsite", () => {
       ["index.html https://cdn.jsdelivr.net/npm/x.js"],
     );
   });
+
+  it("finner HTML-attributter uten anførselstegn og hver adresse i srcset", () => {
+    assert.deepEqual(
+      build({
+        "index.html":
+          "<script src=https://cdn.example.net/a.js></script>" +
+          '<img srcset="./a.png 1x, https://img.example.net/b.png 2x,//img.example.net/c.png 3x">',
+      }),
+      [
+        "index.html https://cdn.example.net/a.js",
+        "index.html https://img.example.net/b.png",
+        "index.html //img.example.net/c.png",
+      ],
+    );
+  });
+
+  it("W3C-unntaket gjelder bare navnerommene, ikke andre adresser hos W3C", () => {
+    assert.deepEqual(
+      build({
+        "index.html":
+          '<svg xmlns="http://www.w3.org/2000/svg"></svg><script src="https://www.w3.org/x.js"></script>',
+        "assets/a.js": 'fetch("http://www.w3.org/2000/svg/data.json")',
+      }),
+      ["assets/a.js http://www.w3.org/2000/svg/data.json", "index.html https://www.w3.org/x.js"],
+    );
+  });
 });

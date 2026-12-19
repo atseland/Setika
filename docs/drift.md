@@ -47,6 +47,9 @@ pnpm -C ui sjekk:web https://setika.eksempel.no/        # mot ui/dist-web/SHA256
 pnpm -C ui sjekk:web https://setika.eksempel.no/ SHA256SUMS-fra-lektorseland
 ```
 
+Sjekken avviser en tom eller ugyldig `SHA256SUMS` og en liste som mangler `index.html`, `versjon.json`, motoren
+(`engine/`) eller Pyodide (`REQUIRED` i `ui/scripts/checksums.mjs`), så den kan ikke si «like» om et halvt bygg.
+
 **Målt 2026-12-19** (macOS, arm64): to bygg av samme commit fra rene kloner i hver sin mappe, med hver sin
 `CARGO_TARGET_DIR`, ga like `SHA256SUMS` for alle 99 filene. Stiene til Cargos lager i motorens panikkmeldinger skrives
 om til `/cargo` (`ui/scripts/build-web.mjs`), så hjemmemappa til den som bygger ikke kommer med. Ikke målt: bygg på
