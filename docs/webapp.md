@@ -361,7 +361,9 @@ JPEG-bytene lagres slik de er.
   Årsaken **[kode]** er at MathML-boksen i WebKit slutter der blekket slutter, og at en formel som
   er høyere enn linja, selv bestemmer linjehøyden: inntasting og svar sto kant i kant. Nå har
   formlene i rader og tekstsvar 0.2 em luft over og under (`padding-block` i `delivery.css`,
-  forslag fra implementereren). Det øker ikke høyden på en linje der formelen er lavere enn linja.
+  forslag fra implementereren). Linja blir høyere bare der formelen med luften er høyere enn linja:
+  **[kjørt]** i WKWebView ble en rad med `Løs(x^2 = 2; x)` 3 til 4 px høyere i inntasting og svar,
+  og et tekstsvar på fem linjer med `x^2` og `x_1^2` 0,7 px høyere. Sidene får derfor litt færre rader.
   Kursiven manglet fordi regelen for `mi.d-variable` bare gjaldt `.d-math`, mens `fitWidth` også
   setter klassen i `.ta-math`. **[kjørt]** i WKWebView-sidebildet (192 dpi): mellom «4» og «11» i
   `2/3+1/4` var det før 0 blanke pikselrader og etter 14, og mellom «3» og «4√2» i

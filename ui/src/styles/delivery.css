@@ -195,8 +195,8 @@
 
 /* Luft over og under hver formel (F2a). En formel høyere enn linja (brøk, rot, potens) bestemmer
    selv linjehøyden, og i WebKit slutter MathML-boksen der blekket slutter: uten dette står nevneren
-   i inntastingen rett på telleren i svaret under, på skjermen og i PDF-en. En formel som er lavere
-   enn linja, endrer ikke linjehøyden. */
+   i inntastingen rett på telleren i svaret under, på skjermen og i PDF-en. Linja blir høyere bare
+   der formelen med luften er høyere enn linja (brøk, rot, potens); kort tekstmatte endres ikke. */
 .d-math math,
 .d-answer .ta-math math {
   padding-block: 0.2em;
