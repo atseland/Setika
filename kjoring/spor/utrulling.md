@@ -64,12 +64,6 @@ Gren `t3/school-deployment-packaging`. Hovedagent Opus 5.5 medium. Kart for IT-a
 - Windows-prøven krever et pushet bygg; meldes med hash.
 
 ## Neste
-- I VM-en: `gh workflow run windows-installer.yml --ref main`; `gh run download <id> -n setika-windows-installer
-  -D <scratch>`; `scp -r pakking/windows <pakke> hermes:~/.local/share/windows-test/shared/`; kjør i VM-en som jobb
-  (jobbkøen installerte SEB med `/quiet`, så den har trolig full rett; ellers et PowerShell-vindu som
-  administrator via noVNC): `prove-uten-admin.ps1 -Pakke Z:\Setika_0.1.0_x64-setup.exe`. Les `RESULTAT:` og
-  gruppelista i loggen; legg resultatet i `docs/utrulling.md` og P5 i rapporten. Første bygg kompilerer også
-  Windows-koden i `update.rs` for første gang. MSIX-steget i workflowen
-  prøves samtidig. `pakking.yml` kan kjøres for macOS- og Linux-pakkene.
-- Etter push: kjør `pakking.yml`; jobben `snap` er første ekte `snapcraft pack` (LXD).
-- Etter testen: `~/Library/Containers/no.setika.desktop` på macen er laget av sandkasseprøven.
+- PL fletter `t3/school-deployment-packaging` (bare prøveskriptet og docs siden `21f85303`).
+- For eieren: nøkkel og adresse for oppdatering, kontoer og innsending (`docs/utrulling.md`, «Det eieren må gjøre»).
+- `~/Library/Containers/no.setika.desktop` på macen er laget av sandkasseprøven.
