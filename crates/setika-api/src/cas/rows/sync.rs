@@ -125,20 +125,31 @@ pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize,
     let waiting = hidden(c, rows).is_some_and(|id| {
         before.get(row - 1).is_some_and(|b| b.graphics == Some(id))
             && (!super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
-                || graphics_source_over(None, before, row, c)
-                    .and_then(|expr| c.clone().edit_input(id, expr))
-                    .is_err())
+                || !builds(c, before, row, id))
     });
     sync_where(c, rows, row, Some(row), |_| true);
+    // Vises igjen bare når den nye teksten gir objektet, ikke ved en ny feil (`Nullpunkt(g)`, så
+    // `Nullpunkt(h)`).
     if waiting
         && let Some(id) = hidden(c, rows)
         && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
+        && builds(c, rows, row, id)
     {
         let sides = companions(c, rows, id);
         for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
             let _ = c.set_visible(id, true);
         }
     }
+}
+
+/// Gir rad `row` objektet `id` (med de andre løsningene av samme kall)? Prøves på en kopi.
+fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -> bool {
+    let sides = companions(c, rows, id);
+    let group: Vec<ObjectId> = std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
+    graphics_source_over(None, rows, row, c).is_ok_and(|expr| {
+        let mut trial = c.clone();
+        trial.edit_input(id, expr.clone()).is_ok() || trial.edit_input_all(&group, expr).is_ok()
+    })
 }
 
 /// Som [`sync`], men bare for radene som viser til svaret på en annen rad (`$n`): de andre binder

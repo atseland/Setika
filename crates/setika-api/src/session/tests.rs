@@ -192,6 +192,12 @@ fn a_rewritten_row_with_an_error_hides_its_old_object_until_it_is_fixed() {
     };
     assert!(row.error.is_some() && !row.shown);
     assert_eq!(points(&s), 0);
+    // En ny feil viser dem ikke igjen.
+    let CasResult::Ok { row } = s.cas_eval(2, "N := Nullpunkt(h)", CasMode::Exact) else {
+        panic!()
+    };
+    assert!(row.error.is_some() && !row.shown);
+    assert_eq!(points(&s), 0);
     // Rettet rad viser punktene igjen.
     let CasResult::Ok { row } = s.cas_eval(2, "N := Nullpunkt(f)", CasMode::Exact) else {
         panic!()
