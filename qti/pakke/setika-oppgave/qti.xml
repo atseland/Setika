@@ -15,7 +15,7 @@
             <pci:property key="url">http://localhost:8701/app/</pci:property>
           </pci:properties>
           <pci:modules>
-            <pci:module id="setikaInteraction" primaryPath="../setika/runtime/setika.js"/>
+            <pci:module id="setikaInteraction" primaryPath="setika/runtime/setika.js"/>
           </pci:modules>
           <pci:markup>
             <html5:div class="setika-ramme"/>

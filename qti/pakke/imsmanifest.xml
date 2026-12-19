@@ -11,7 +11,7 @@
   <resources>
     <resource identifier="setika-oppgave" type="imsqti_item_xmlv2p2" href="setika-oppgave/qti.xml">
       <file href="setika-oppgave/qti.xml"/>
-      <file href="setika/runtime/setika.js"/>
+      <file href="setika-oppgave/setika/runtime/setika.js"/>
     </resource>
     <resource identifier="setika-prove" type="imsqti_test_xmlv2p2" href="setika-prove.xml">
       <file href="setika-prove.xml"/>

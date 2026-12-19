@@ -9,8 +9,8 @@ trap 'rm -rf "$tmp"' EXIT
 cp -R pakke/. "$tmp/"
 sed "s|<pci:property key=\"url\">[^<]*<|<pci:property key=\"url\">${SETIKA_URL:-http://localhost:8701/app/}<|" \
   pakke/setika-oppgave/qti.xml >"$tmp/setika-oppgave/qti.xml"
-mkdir -p "$tmp/setika/runtime"
-cp setika-pci/setika/runtime/setika.js "$tmp/setika/runtime/"
+mkdir -p "$tmp/setika-oppgave/setika/runtime"
+cp setika-pci/setika/runtime/setika.js "$tmp/setika-oppgave/setika/runtime/"
 rm -f setika-qti.zip
 (cd "$tmp" && zip -qr "$OLDPWD/setika-qti.zip" .)
 echo "qti/setika-qti.zip"
