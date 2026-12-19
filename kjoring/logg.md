@@ -43,3 +43,10 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, funn fra `eksamen`:** kontrollkoden SEB gir siden er SHA-256 av adressen pluss Config Key, ikke Config Key selv
   [kode]; `seb/kontrollkode.sh` regner ut koden vakten skal se. Profil, kontrollkode og gjenoppretting i ekte SEB
   krever utrulling (push av `main`).
+- **PL, `riktighet` fase 1 (d666ef66):** Udirs sensorveiledninger har ingen svar, bare poengveiledning, så fasiten er
+  løsningsforslag fra matematikk.net (KI-fasit fra eksamenssett.no i 10 sett, merket). Tall mot 45607101: NDLA 5636
+  saker (3 ekte galt etter triage), gap 833 (0 ekte galt), eksamen 67 sett, 2220 saker (3 galt, 4 hull, 32 feilkode,
+  84 fasit mistenkt). Fire klasser galt svar: G1 `Løs` med ensidig grense mister røtter, G2 ulikhet med `lg`, G3
+  `Deriver` mister definisjonsmengden, G4 `navn(a)` blir stille multiplikasjon. Fase 2 delt: 2a = G1–G4 (flettes
+  først), 2b = hull og feilkoder, sluttkjøring og `docs/riktighet.md`. Nye kommandoer (`IntegralMellom`, `SumUnder`,
+  `Invers`, `erf`) er utenfor kjøringen, ført som S21 i `gjenstar.md`.
