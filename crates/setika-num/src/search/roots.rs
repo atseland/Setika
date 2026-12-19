@@ -416,6 +416,10 @@ pub fn all_roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> O
     found.complete.then_some(found.points)
 }
 
+/// Bredden der jevne prøver ikke lenger er tette nok nær origo og endepunktene (et ensidig
+/// intervall søkes i `[a, 10⁶]`); smalere intervaller har steg på høyst 0.11 i det fineste søket.
+const WIDE: f64 = 1e4;
+
 /// Røtter i `[a, b]`.
 pub fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Vec<f64> {
     sampled_roots(f, a, b, 4000, charge)
@@ -423,7 +427,18 @@ pub fn roots_in(f: &dyn Fn(f64) -> f64, a: f64, b: f64, charge: Charge) -> Vec<f
 
 fn sampled_roots(f: &dyn Fn(f64) -> f64, a: f64, b: f64, steps: usize, charge: Charge) -> Vec<f64> {
     let h = (b - a) / steps as f64;
-    let points: Vec<f64> = (0..=steps).map(|i| a + h * i as f64).collect();
+    let mut points: Vec<f64> = (0..=steps).map(|i| a + h * i as f64).collect();
+    // Et vidt intervall (`x ≥ 0` søkes i `[0, 10⁶]`) får like tette prøver nær origo og
+    // endepunktene som søket på hele tallinja; med jevne steg på flere enheter forsvant to røtter
+    // som ligger tett (KR12, G1).
+    if b - a > WIDE {
+        let near_ends = (0..=200).map(|i| 1e-4 * 10f64.powf(10.0 * f64::from(i) / 200.0));
+        points.extend(near_ends.flat_map(|d| [a + d, b - d]));
+        points.extend((-10_000..=10_000).map(|i| f64::from(i) * 0.01));
+        points.retain(|x| (a..=b).contains(x));
+        points.sort_by(f64::total_cmp);
+        points.dedup();
+    }
     let mut out = Vec::new();
     scan_points(f, &points, charge, &mut out);
     // Intervallet er lukket: en rot i et endepunkt som flyttallene bare nesten treffer (`sin(x)`
