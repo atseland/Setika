@@ -31,3 +31,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   eldre slettes i profilen; `.seb`-filene beholder `removeBrowserProfile`. Grunn: krasj skal ikke koste arbeid, og en
   annen elev på samme maskin skal ikke få kopien uten nummeret, og ikke dager senere. Ikke ny UX utover dialogen som
   finnes og kandidatnummeret (D352). `eksamen` fase 2 startet. Kvote: Claude 91 %.
+- **eier via stedfortreder:** worktreen `t3/measure-cas-row-cache` er fjernet (grenen står); `bygg` startes i plassen.
+  Worktrees fjernes aktivt under kjøringen: rett etter hver fletting (etter push, når grenen er merget) kjører PL
+  `~/ATSeland/maskin/bin/rydd-worktrees.sh --nå <worktree>` og starter neste spor i plassen med en gang.
