@@ -193,9 +193,20 @@
   font-family: var(--font-matte);
 }
 
+/* Luft over og under hver formel (F2a). En formel høyere enn linja (brøk, rot, potens) bestemmer
+   selv linjehøyden, og i WebKit slutter MathML-boksen der blekket slutter: uten dette står nevneren
+   i inntastingen rett på telleren i svaret under, på skjermen og i PDF-en. Linja blir høyere bare
+   der formelen med luften er høyere enn linja (brøk, rot, potens); kort tekstmatte endres ikke. */
+.d-math math,
+.d-answer .ta-math math {
+  padding-block: 0.2em;
+}
+
 /* Behold bokstavens Unicode-verdi i PDF-teksten også når WebKit
-   ellers velger matematiske kursivtegn fra et eget skriftutsnitt. */
-.d-math mi.d-variable {
+   ellers velger matematiske kursivtegn fra et eget skriftutsnitt. Samme utvalg som `fitWidth` i
+   DeliveryPages.tsx: rader og formler i tekstsvar (F2b). */
+.d-math mi.d-variable,
+.ta-math mi.d-variable {
   font-style: italic;
   font-family: var(--font-tekst);
 }

@@ -460,6 +460,49 @@ describe("PDF-sidene", () => {
     assert.deepEqual(fit, { left: true, right: true });
   });
 
+  // F2a: en brøk i inntastingen sto rett på brøken i svaret under, og to brøker i et tekstsvar på
+  // hver sin linje rørte hverandre (i WebKit slutter MathML-boksen der blekket slutter). Avstanden
+  // måles mellom innholdet i formlene (`semantics > :first-child`), ikke `math`-boksene rundt.
+  it("høye formler i rader og tekstsvar står ikke oppå linja over eller under (F2a)", async () => {
+    await t.casTypeAll("a)", "2/3+1/4", "sqrt(2)/3 + 2^(1/2)");
+    await t.rpc("answer_set", { letter: "a", text: "\\(\\frac{1}{4}\\)\n\\(\\frac{3}{4}\\)" });
+    const gaps = await pdfPages((pages) =>
+      pages.first().evaluate((page) => {
+        const content = (parent) =>
+          [...parent.querySelectorAll("semantics > :first-child")].map((n) =>
+            n.getBoundingClientRect(),
+          );
+        const rows = [...page.querySelectorAll(".d-math")].map((math) => {
+          const input = content(math.querySelector(".d-in"));
+          const output = content(math.querySelector(".d-out"));
+          return Math.min(...output.map((r) => r.top)) - Math.max(...input.map((r) => r.bottom));
+        });
+        const [first, second] = [...page.querySelectorAll(".d-answer")].flatMap(content);
+        return { rows, answer: second.top - first.bottom };
+      }),
+    );
+    // 0,2 em over og under hver formel: minst 5 px (Chromium ga 0 og 4,5 px uten).
+    assert.equal(gaps.rows.length, 2);
+    for (const gap of [...gaps.rows, gaps.answer]) assert.ok(gap >= 5, JSON.stringify(gaps));
+  });
+
+  // F2b: variablene i et tekstsvar sto rett i PDF-en; de skal se ut som variablene i radene.
+  it("variablene i tekstsvar står kursiv i samme skrift som i radene (F2b)", async () => {
+    await t.casTypeAll("a)", "x^2 = 2");
+    await t.rpc("answer_set", { letter: "a", text: "Svaret er \\(x^2 = 2\\)." });
+    const styles = await pdfPages((pages) =>
+      pages.first().evaluate((page) =>
+        [".d-math mi", ".d-answer mi"].map((selector) => {
+          const mi = page.querySelector(selector);
+          const style = getComputedStyle(mi);
+          return [mi.textContent, style.fontStyle, style.fontFamily];
+        }),
+      ),
+    );
+    assert.equal(styles[0][1], "italic", JSON.stringify(styles));
+    assert.deepEqual(styles[1], styles[0]);
+  });
+
   it("mange og brede rader deles på sider og holder seg innenfor sidebredden", async () => {
     const wide = Array.from({ length: 14 }, (_, i) => `x_${i + 1}`).join(" + ");
     // Svært bred: brytes ved siden av figuren (punktet A).
