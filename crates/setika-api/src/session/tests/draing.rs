@@ -1,6 +1,5 @@
 //! Under draing endres noen få objekter og rader av mange. `ui_snapshot` skal da bare bygge
-//! dem på nytt: objektene huskes per objekt (`ObjectDtos`), starten på radene (`Starts`),
-//! navnene per rad, og en uendret rad er den samme `Arc` som sist (E10). Debug-bygg sammenligner
+//! dem på nytt: objektene huskes per objekt (`ObjectDtos`), navnene per rad, og en uendret rad er den samme `Arc` som sist (E10). Debug-bygg sammenligner
 //! hver hurtigvei med en full utregning; her sjekkes at hurtigveiene faktisk tas.
 
 use super::cas_differential::compare;
@@ -43,14 +42,11 @@ fn dragging_a_point_in_the_middle_rebuilds_only_what_reads_it() {
     let point = shown_by(&s, 12);
     // Første bilde: draingen begynner.
     let (_, rows_before) = frame(&mut s, point, 2.5);
-    let starts = s.surface.row_memo.borrow().starts_built();
     crate::cas::names::NAME_WALKS.set(0);
     let (objects, rows) = frame(&mut s, point, 2.6);
     // Bare punktet er nytt.
     let rebuilt = s.surface.object_dtos.borrow().rebuilt;
     assert_eq!(rebuilt, 1, "{rebuilt} av {} objekter bygget på nytt", objects.len());
-    // Starten på radene er den samme: navnene, slagene og foreldrene er ikke endret.
-    assert_eq!(s.surface.row_memo.borrow().starts_built(), starts, "starten bygget på nytt");
     // Navngivingen fant kilden til raden midt i uten å gå gjennom radene over.
     assert_eq!(crate::cas::names::NAME_WALKS.get(), 0, "navngivingen gikk gjennom radene");
     // De andre radene er de samme som sist, så JSON-en deres kan gjenbrukes.
@@ -127,9 +123,9 @@ fn pan(s: &mut Session, x: f64) {
 }
 
 /// Et dratt punkt på et objekt får ny parameter i raden (`PunktPå(c, 0.35)`, E111). Raden regnes
-/// ut på nytt, men starten på radgjennomgangen er den samme: kallet har like mange argumenter.
+/// ut på nytt, men ikke radene som ikke leser punktet.
 #[test]
-fn dragging_a_point_on_an_object_keeps_the_start() {
+fn dragging_a_point_on_an_object_recomputes_few_rows() {
     let mut s = many_points(12);
     write(&mut s, 13, "c: x^2 + y^2 = 4");
     write(&mut s, 14, "W := PunktPå(c, 0.3)");
@@ -140,11 +136,9 @@ fn dragging_a_point_on_an_object_keeps_the_start() {
     let input = |s: &Session| s.cas_rows()[13].input.clone();
     let before = input(&s);
     frame(&mut s, point, 0.5);
-    let starts = s.surface.row_memo.borrow().starts_built();
     let (_, rows_before) = frame(&mut s, point, 1.0);
     assert_ne!(input(&s), before, "raden fikk ikke ny parameter; testen prøver ikke det den skal");
     let (_, rows) = frame(&mut s, point, 1.5);
-    assert_eq!(s.surface.row_memo.borrow().starts_built(), starts, "starten bygget på nytt");
     let new = rows.iter().zip(&rows_before).filter(|(now, was)| !Arc::ptr_eq(now, was)).count();
     assert!(new <= 2, "{new} rader regnet ut på nytt");
     compare(&s, &["dra punktet på sirkelen".to_owned()]);

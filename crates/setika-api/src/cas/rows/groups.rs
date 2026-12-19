@@ -26,7 +26,7 @@ pub(crate) fn companions(c: &Construction, rows: &[Row], main: ObjectId) -> Vec<
 
 /// Kallet objektet er definert med (`Skjæring(c, f, 1)` for `A = Skjæring(c, f, 1)`), når det er
 /// et kall.
-pub(crate) fn call_of(c: &Construction, id: ObjectId) -> Option<Expr> {
+fn call_of(c: &Construction, id: ObjectId) -> Option<Expr> {
     call_value(c, id).filter(|e| matches!(e, Expr::Call { .. }))
 }
 
@@ -58,8 +58,6 @@ pub(crate) struct Groups<'c> {
     sides: HashMap<ObjectId, Vec<ObjectId>>,
     // To identiske kall eier hvert sitt sett løsninger, i opprettelsesrekkefølge.
     owner: HashMap<ObjectId, ObjectId>,
-    /// Kallene i `calls` som uttrykk ([`call_of`]).
-    call_exprs: HashMap<ObjectId, Expr>,
 }
 
 impl<'c> Groups<'c> {
@@ -73,7 +71,6 @@ impl<'c> Groups<'c> {
             by_parent: HashMap::new(),
             sides: HashMap::new(),
             owner: HashMap::new(),
-            call_exprs: HashMap::new(),
         };
         for r in rows {
             if let Some(id) = r.graphics {
@@ -108,10 +105,7 @@ impl<'c> Groups<'c> {
                     groups.sides.entry(polygon).or_default().push(o.id);
                 }
             }
-            if let Some(call @ Expr::Call { .. }) = call_of(c, o.id) {
-                let Expr::Call { name, args } = &call else { unreachable!() };
-                let (name, args) = (name.clone(), args.clone());
-                groups.call_exprs.insert(o.id, call);
+            if let Some(Expr::Call { name, args }) = call_of(c, o.id) {
                 groups.by_command.entry(name.clone()).or_default().push(o.id);
                 if let [parent] = o.parents() {
                     groups.by_parent.entry(*parent).or_default().push(o.id);
@@ -127,12 +121,6 @@ impl<'c> Groups<'c> {
             }
         }
         groups
-    }
-
-    /// Kallet objektet `id` er definert med ([`call_of`]), når det er et kall. Teksten i raden
-    /// leses bare gjennom [`written_args`].
-    pub(crate) fn call(&self, id: ObjectId) -> Option<&Expr> {
-        self.call_exprs.get(&id)
     }
 
     /// En rad med inndata `input` viser nå `id`.
@@ -216,7 +204,7 @@ pub(super) fn side_of(c: &Construction, id: ObjectId) -> Option<ObjectId> {
 
 /// Antall argumenter i kallet raden `input` er skrevet med (`Skjæring(c, f)` gir 2), når den er et
 /// kall. Det eneste [`Groups`] leser i teksten til en rad med et kall.
-pub(crate) fn written_args(input: &str) -> Option<usize> {
+fn written_args(input: &str) -> Option<usize> {
     let expr = setika_expr::parse(input).ok()?;
     match expr.assigned_value().unwrap_or(&expr) {
         Expr::Call { args, .. } => Some(args.len()),
