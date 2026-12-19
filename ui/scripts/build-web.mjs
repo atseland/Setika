@@ -14,7 +14,8 @@ const out = join(ui, "dist-web", "engine");
 // absolutte stien til Cargos lager (`~/.cargo/registry/…`); den skrives om til `/cargo`, så bare
 // innholdet teller. (`trim-paths` i Cargo er ikke stabil i 1.100.)
 const cargoHome = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
-const remap = `target.wasm32-unknown-unknown.rustflags=["--remap-path-prefix=${cargoHome}=/cargo"]`;
+// JSON.stringify gir en gyldig TOML-streng, også for Windows-stier (`C:\Users\…`).
+const remap = `target.wasm32-unknown-unknown.rustflags=[${JSON.stringify(`--remap-path-prefix=${cargoHome}=/cargo`)}]`;
 
 const cargo = spawnSync(
   "cargo",
