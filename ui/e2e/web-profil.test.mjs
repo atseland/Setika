@@ -185,6 +185,22 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     assert.equal(again.candidate, "1234");
     assert.equal(await dialog(page, "Kandidatnummer").count(), 0);
     await shot(page, "KR1", "profil-toppfelt.png");
+
+    // R5: retter eleven nummeret i besvarelsen, følger toppfeltet med; tomt godtas ikke.
+    await page.getByRole("button", { name: "Besvarelse", exact: true }).click();
+    const field = page.getByRole("textbox", { name: "Kandidatnummer", exact: true });
+    await field.fill("5678");
+    await page
+      .getByRole("region", { name: "Eksamensprofil" })
+      .getByText("Kandidatnr. 5678")
+      .waitFor();
+    await field.fill("");
+    await page
+      .getByText("Skriv inn kandidatnummeret ditt før du leverer besvarelsen.")
+      .first()
+      .waitFor();
+    assert.equal((await call(page, "exam_status")).candidate, "5678");
+    await field.fill("5678");
   });
 
   it("stopper en profil som ikke finnes", async () => {
