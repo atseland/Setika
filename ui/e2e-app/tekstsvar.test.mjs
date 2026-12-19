@@ -52,14 +52,23 @@ describe("Tekstsvar i appen", { skip: !MAC && "bare macOS har ⌘M i menylinjen"
       t.skip("appen kom ikke foran; macen er i bruk");
       return;
     }
-    // System Events kan et øyeblikk melde null vinduer (sett 2026-12-19); vent til vinduet er der før det leses.
+    // System Events kan et øyeblikk melde null vinduer (sett 2026-12-19). Én spørring om alle vinduene,
+    // gjentatt til lista ikke er tom, så det ikke blir et kappløp mellom å telle og å lese vindu 1.
     const minimized = async () => {
+      let svar = "";
       await until(
         "vinduet synlig for System Events",
-        async () => events(`count of windows of ${ours()}`) !== "0",
+        async () => {
+          try {
+            svar = events(`value of attribute "AXMinimized" of every window of ${ours()}`);
+          } catch {
+            svar = "";
+          }
+          return svar !== "";
+        },
         5_000,
       );
-      return events(`value of attribute "AXMinimized" of window 1 of ${ours()}`);
+      return svar.split(", ").includes("true") ? "true" : "false";
     };
     events('keystroke "m" using command down');
     await until("formel", async () => (await mode()) === "math");

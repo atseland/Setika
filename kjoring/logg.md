@@ -101,3 +101,21 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, G3 stoppet pushen av riktighet 2a:** ⌘M-testen i `e2e:app` feilet én gang (System Events fant ikke
   vindu 1, «Invalid index»), etter tre grønne kjøringer samme kveld; flettingen rørte bare én feilkode i UI. Testen
   venter nå til vinduet er synlig for System Events før `AXMinimized` leses. `e2e:app` 52/52 [kjørt]. Ny push.
+- **PL, riktighet 2b mottatt:** én retting (kumulativ binomisk eksakt, `e552f538`), triage av 37 eksamenssaker
+  (16 fasit mistenkt, 13 rigg, 8 hull) og `docs/riktighet.md`; 0 galt etter triage i alle tre benkene. Hull
+  10/5/3 og feilkoder 52/23/32 står igjen. PL: i 16 «fasit mistenkt» er SymPy enig med fasiten, ikke med
+  Setika, så briefens regel (Setika og SymPy mot fasiten) er ikke oppfylt; det og de 10 NDLA-sakene som gikk fra
+  lik til mistenkt etter G3 (definisjonsmengden) sjekkes uavhengig av Astra sammen med differansen. Hullene i
+  utelatt-lista sto i briefen og går tilbake i rettingsrunden (utelatt mot briefen).
+- **PL, Astra på 2b:** binomial-rettingen er ekvivalent, også ved grensene; 27 triagesaker ok, ingen galt svar
+  fra motoren, de 10 NDLA-sakene etter G3 utelukker ingen gyldige løsninger. To saker var feilklassifisert som
+  fasit mistenkt (endepunkt som ikke er minimum; negativ rot som tid) og skal være rigg. Rettingsrunden sendt:
+  R1 de to sakene og tellingene, R2 hullene fra utelatt-lista i rekkefølge etter antall saker (trigonometri på
+  arcus/grad, mellomrom som gangetegn i `Løs`-system, uregnede kall og `Sum`, `Løs` med parameter og
+  `Normalfordeling`, `Plan`/`Projeksjon`/`cannotIntegrate`/`assumptionForm`). Feilkodene sporet kalte riktig
+  oppførsel eller utenfor, er godtatt av PL. Merges etter rettingen med kontroll fra Astra.
+- **PL, ⌘M-testen igjen:** uu så den feile etter `count of windows` ≠ 0 (kappløp mellom to kall). Testen spør nå
+  om `AXMinimized` for alle vinduer i én spørring og gjentar til lista ikke er tom (`8e0f83d8`, `e2e:app` 52/52).
+- **PL, uu (KR7) mottatt:** B1–B5 rettet, VoiceOver 13/13, NVDA mot webappen, utkast til erklæring; forslag
+  «tilrettelagt». Utelatt: B6 (4.1.3), B10 (1.4.12), 1.4.13 ikke prøvd, B7, B9, B12, About-lenken. Astra-review
+  startet. PL gir uu `AboutDialog.tsx` (bygg er flettet), `ui/src/cas/mathlive.ts` og `ui/scripts/affected.mjs`.
