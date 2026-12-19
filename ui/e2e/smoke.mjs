@@ -14,7 +14,7 @@ const checks = {
   "python-runtime": "print vises i rekkefølge",
   settings: "avrunder verdiene som vises",
   files: "lagrer og åpner et dokument med en lang liste",
-  shell: "har ikke menyvalget for eksamensmodus",
+  shell: "menyvalget for eksamensmodus finnes",
   a11y: "består axe også med høy kontrast",
 };
 globalSetup();

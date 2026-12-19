@@ -1,7 +1,7 @@
 // Skallet og eksamensmodus: en panic i motoren, loggen etter en omstart og lukking under eksamen.
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { start, WEB } from "./harness.mjs";
 import { EXAM_SKIP } from "./exam-off.mjs";
 
 describe("skallet", () => {
@@ -54,7 +54,14 @@ describe("skallet", () => {
   });
 
   // Eksamensmodus er slått på i appen (D351); webappen har ikke menyvalget (`web-profil.test.mjs`).
-  it("har menyvalget for eksamensmodus i appen", { skip: EXAM_SKIP }, async () => {
+  it("menyvalget for eksamensmodus finnes ikke i webappen", { skip: !WEB }, async () => {
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: "Om Setika" }).waitFor();
+    assert.equal(await t.page.getByRole("menuitem", { name: /eksamensmodus/i }).count(), 0);
+    await t.page.keyboard.press("Escape");
+  });
+
+  it("menyvalget for eksamensmodus finnes i appen", { skip: EXAM_SKIP }, async () => {
     await t.page.getByRole("button", { name: "Arkiv" }).click();
     await t.page.getByRole("menuitem", { name: "Start eksamensmodus …" }).waitFor();
     await t.page.keyboard.press("Escape");

@@ -103,7 +103,8 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
   «Eksamensprofil», `webapp.md`, designsystemets README.
 
 ### Gjenstår
-e2e:app, smoke:web, flett inn `main`, rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever
+Kjørt etter fletting av `main`: `e2e:app` 52/52, `smoke` og `smoke:web` grønne (smoke-sjekken for skallet
+peker nå på menyvalget, `EXAM_SKIP` hopper over appens eksamenstester i webmodus). Rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever
 utrulling), `setika-og-proveplattform.seb` (T1).
 
 ## Neste handling
