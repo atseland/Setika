@@ -18,8 +18,8 @@ lange notater. Hva som er rettet når, står i git.
 
 ## Neste byggerunde
 
-Ingen ny byggerunde med større funksjoner er planlagt (brukerens valg 2026-12-19, se «Fasen nå» i `CLAUDE.md`),
-og ingen langkjøring pågår.
+Langkjøringen 2026-12-19 «Setika klar for Udir» bygger kravene KR1–KR16 i [udir-krav.md](udir-krav.md)
+(brukerens valg D350–D354) og prøven T7 der. Mandatet står øverst i `CLAUDE.md`, planen i `kjoring/plan.md`.
 
 ## Fra brukerens testing (T)
 
@@ -74,7 +74,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | Kode | Punkt | Kilde | Hvem sa det |
 |---|---|---|---|
 | S1 | Prøv lineær matematikk og «Kopier som tekst» med fysisk leselist før lansering. Bryteren og kopieringen er testet i `cas-rows.test.mjs`. | F20a | brukerens valg |
-| S2 | macOS App Store (sandkasse, sertifikater). | F23b | brukerens valg, senere release |
+| S2 | macOS App Store (sandkasse, sertifikater). | F23b | Brukerens valg; D354 2026-12-19: appen skal i alle appbutikker, og langkjøringen legger til rette (KR16). Innsending krever eierens kontoer. |
 | S16 | Struktur- og vedlikeholdsklager fra seks agenter (K1 til K10). Gjenstår: K7, K9 og resten av K8 (`Command` mot `CasOp` er en oversettelse, ikke en kopi); K3: svartypen per kommando står i en håndskrevet tabell (`crates/setika-api/tests/contract/signatures.rs`, som `ui/src/generated/commands.ts` genereres fra), og testene sjekker ikke at handleren faktisk svarer med den typen; K6: likningsskrivingen i `conic.rs` er visning og blir i api. 3D-syntaksen i space og geo er bare en delvis kopi med ulike regler; bare småhjelpere kan deles. | [klager](review/2026-12-14/klager/README.md) | Forslag fra agentene; brukeren ba om gjennomgangen. |
 | S17 | Innstilling for å feste CAS-feltet til venstre eller høyre side (idé fra brukeren etter VoiceOver-kjøringen 2026-12-15). Q39: noteres, bygges ikke nå. | VoiceOver-kjøringen | brukerens valg |
 | S18 | Histogram med grenser Excel ikke kan vise (negative eller desimaltall) eksporteres som et bilde fra en egen tegner (`render/raster.rs` `histogram`), ved siden av `SheetChart.tsx`. Endringer i diagrammet må gjøres begge steder, og bildet har enklere regler for tallene. Forslag: la grensesnittet lage bildet fra samme SVG, eller la motoren tegne SVG-en for skjerm, PDF og bilde. | W45 | agentens forslag |
@@ -102,4 +102,4 @@ Gjenstående kontroller og målinger.
 
 ## Utsatt til SEB er på plass
 
-**Eksamensmodus: vindushåndtering og PDF-eksport.** Brukerens beslutning 2026-12-12 (D327): videre arbeid og testing venter til SEB er på plass. Eksamensmodus er av (D329). Webappen er prøvd i SEB uten eksamensmodus (P14); testing av eksamensmodus i appen på hver plattform gjenstår. Simulert eksport og avbrudd er testet i `crates/setika-api/tests/it/delivery.rs`. Se [eksamensmodus.md](eksamensmodus.md).
+**Eksamensmodus: vindushåndtering og PDF-eksport.** D327 og D329 er erstattet av D351 (2026-12-19): eksamensmodus slås på så langt Udirs krav trenger, i langkjøringen 2026-12-19 (KR1). Webappen er prøvd i SEB uten eksamensmodus (P14); testing av eksamensmodus i appen på hver plattform gjenstår. Simulert eksport og avbrudd er testet i `crates/setika-api/tests/it/delivery.rs`. Se [eksamensmodus.md](eksamensmodus.md).

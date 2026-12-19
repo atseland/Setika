@@ -1,3 +1,103 @@
+# Mandat for langkjøringen 2026-12-19: Setika klar for Udir
+
+Mandatet er skrevet av orkestratoren etter eierens bestilling 2026-12-19 («sett igang langkjøring», spor S1–S5 avtalt i samtalen). Det går foran «Fra før kjøringen» der de er uenige. Forrige kjørings filer ligger i `kjoring/2026-12-18/`.
+
+# Formål
+
+Setika er en norsk CAS- og matteapp for elever og lærere på 10. trinn og i videregående skole: desktop for Mac, Windows og Linux, og en webapp på https://cas.lektorseland.no/app/. Den skal gi riktige svar, aldri et galt svar som ser riktig ut, og være enkel å bruke i undervisning, på prøver og eksamen.
+
+# Kjøringen
+
+Kjøringen gjør Setika klar for at Udir, fylker og kommuner kan vurdere og bruke den. Specen er `docs/udir-krav.md` (KR1–KR16 og testene T1–T8) med eierens valg D350–D354 i `docs/beslutninger.md`. Eierens valg (D350): kravene er absolutte, og det som krever hosting eller kontoer eieren har, legges til rette for. Byggingen skal være fullstendig: rett årsaken, ikke bare eksempelet. Etterpå avgjør eieren hva som rulles ut og sendes til Udir.
+
+Grenser som ikke kan forhandles:
+- Utenfor kjøringen: nye funksjoner som ikke trengs for et krav, og punkter i `docs/gjenstar.md` som ikke henger sammen med et krav, bortsett fra små feil et spor må rette for å bygge et krav og feil benken i `riktighet` finner.
+- Det som er merket «krever ja», gjøres ikke før eieren har sagt ja: `git push --no-verify`; endringer på serveren (Caddy, `publish-setika.sh --start`, nye adresser som `/v/V26/` på cas.lektorseland.no, et nytt domene); utrulling utenom en push; opprettelse av kontoer, sertifikater og innsending til appbutikker; sletting av data som ikke kan gjenskapes; endringer i `CLAUDE.md`.
+- Push av `main` til `origin` er tillatt når G3 består, og ruller ut webappen («Fra før kjøringen»). Eksamensmodus må ikke endre webappen for elever som ikke har valgt en eksamensprofil.
+- Repoet er offentlig: oppgavetekster og tall fra NDLA, lærebøker, eksamenssett.no og Udirs eksamener skrives aldri inn. Benkene ligger i `~/ATSeland/Pensumbase/arbeid/` (utenfor git). I repoet står bare antall, fag, årganger og kommandonavn. Ingen hemmeligheter. Clean room: ingenting fra GeoGebra.
+- Safe Exam Browser startes ikke på macen; SEB for Windows kan kjøres i Windows-VM-en på hermes. Featuren `e2e-webdriver` kommer aldri med i et bygg som sendes ut.
+- Ingen bakoverkompatibilitet: et formatbytte kan gjøre eldre filer uleselige.
+
+# Roller og fullmakter
+
+- **Eieren** er Aleksander. Eier målet, beslutningene, dette mandatet og `CLAUDE.md`.
+- **Stedfortrederen** er tråden eieren startet kjøringen fra. Den avgjør det PL eskalerer, og går videre til eieren bare ved retningsendring, ny UX som kravene og beslutningene ikke dekker og som ikke er liten, eller «krever ja».
+- **Prosjektlederen (PL)** er en egen tråd i T3 (Opus 5.5, effort `high`) som delegerer til sporene og styrer dem. Den avgjør alt innenfor målet, kravene og dette mandatet uten å spørre, og eier `kjoring/`, `docs/gjenstar.md`, statuskolonnen i `docs/udir-krav.md`, `main` og flettingene. PL har rollen «orkestrator» i «Fra før kjøringen».
+- **Sporene** arbeider i hver sin worktree, med én hovedagent på Opus 5.5 med effort `medium` (`implementer`). Hovedagenten kan bruke egne subagenter (Haiku eller Sonnet til lesing og søk), men aldri med effort `max`, og kan rådføre seg med Fable gjennom `advisor` når den står fast. Høyst 3 spor samtidig.
+- Agentene kan se og styre appen selv, og «ikke sett i appen» er bare godtatt sammen med verktøyet som manglet: den ekte appen via `startApp` i `ui/e2e-app/app.mjs`, `pnpm -C ui e2e:app` og `skjermbilder:app`; webappen med `agent-browser` og `e2e:web`; ekte Safari og Firefox med `e2e:ekte`; WKWebView som i SEB med `ui/e2e-ekte/wkwebview/seb.sh`; VoiceOver med `a11y:voiceover`; Linux og Windows (med skjermbilder og noVNC) via skriptene i `ui/e2e-app/`. Detaljer i `docs/TESTING.md`.
+
+# Sannheten
+
+- Dette mandatet sier mål og fullmakter. `docs/udir-krav.md` og D350–D354 sier hva som skal bygges. `docs/*.md` sier hva som er avtalt om oppførselen ellers. Kode og tester viser hva som faktisk er bygget.
+- Det som er merket «brukerens valg» står. Det som er agentens forslag i `udir-krav.md`, kan PL presisere når det gjør kravet mer oppfylt; endringen føres i `kjoring/logg.md` med begrunnelse.
+- Agentene eier implementeringen. De avgjør selv det kravene lar stå åpent, og fører valget i docs der andre finner det.
+- Mer kode må kunne forsvares med et krav, en test som feiler uten den, eller en måling.
+
+# Sporene
+
+Bølge 1: `riktighet`, `eksamen`, `bygg`. Bølge 2 når plass blir ledig: `uu`, `utrulling`, `tao`. PL fordeler filene i `kjoring/plan.md`.
+
+| Spor | Krav | Prøves først |
+|---|---|---|
+| `riktighet` | KR12 og T6: NDLA-benken (`Pensumbase/arbeid/skolecas-ndla/`) og gap-benken kjøres med `rad_runner` mot `main`; en eksamensbenk bygges fra `~/ATSeland/prøveretter/kilder/eksamensoppgaver/` (10. trinn, 1P, 1T, 2P, 2P-Y, R1, R2, S1, S2, 2023–2026) med Udirs sensorveiledninger som fasit (`prøveretter/kilder/udir-tekst/`). Når Setika og SymPy er enige mot en menneskeskrevet fasit, merkes fasiten mistenkt. Alle galt svar og hull rettes på laveste lag. En resultatside i repoet viser bare tall per fag og årgang. | Kjøre NDLA-benken på nytt og telle hva som gjenstår |
+| `eksamen` | KR1 (eksamensprofil i app og webapp, D351), KR10 (kandidatnummer, D352), KR2, KR14, KR11 | KR11: hva SEB beholder etter krasj (WKWebView-prøven og SEB i Windows-VM-en); kan ende med «går ikke», med grunn |
+| `bygg` | KR3, KR6, KR4 (V26, H26, D353; repo- og skriptdelen, utrulling krever ja), KR5 (pakke og driftsside for egen hosting), KR8 (sjekk for uoversatt tekst), KR9 (personvern i appen), KR13 | – |
+| `uu` | KR7: WCAG 2.1 AA, VoiceOver-sjekklisten så langt den kan automatiseres, NVDA i Windows-VM-en, tilgjengelighetserklæring | Starter etter at eksamensprofilen er flettet |
+| `utrulling` | KR16 (D354): stille installasjon uten administratorrettigheter, pakker for skolenes styringsløsninger, automatisk oppdatering som kan slås av, og bygg som oppfyller kravene i Mac App Store, Microsoft Store og en Linux-butikk. Innsending og kontoer krever ja | Installasjon uten administratorrettigheter i Windows-VM-en |
+| `tao` | T7 i TAO Community Edition på hermes; virker isolering i TAOs iframe, bygges KR15 | T7. Virker det ikke, stopper sporet med en rapport |
+
+- Et spor eier bare det PL har gitt det, og to spor eier aldri samme fil samtidig. Delte filer (`commands.rs`, feilkodene, DTO-ene, `ui/src/i18n/`, designsystemet, `crates/setika-api/src/contract.rs`) har én eier per bølge. Ressursene per spor står i `kjoring/plan.md`.
+- Venter et annet spor på en commit, leveres hashen til PL så snart den finnes.
+- Sporet som leverer, kjører testene som dekker endringen, med repoets testskript («Tester» i «Fra før kjøringen»). PL ber om siste resultat og loggen, ikke om en ny kjøring. Subagenter i et spor kjører ikke e2e. Hele e2e-suiten kjører PL ved milepæler.
+- Endrer et spor UI, tar det skjermbilder av det ferdige i den ekte appen (lyst tema) eller webappen og legger dem i `kjoring/skjermbilder/<krav>/` før det melder ferdig.
+- En bakgrunnsjobb har alltid en ansvarlig agent som følger den til den er ferdig.
+- Et spor stopper bare egne prosesser, med lagret PID, og installerer aldri pakker i en worktree andre spor bruker.
+- Hvert spor fører `kjoring/spor/<spor>.md` og oppdaterer den ved hver commit: hva som er ferdig (med stier og kommandoer), hva som pågår, avtaler med PL, veier som er prøvd og forkastet med grunn, og neste handling. Ferdig arbeid står aldri som ventende.
+- Etter en komprimering leser sporet sin `kjoring/spor/<spor>.md` før noe annet. Mangler noe der, spør det `traad-leser` om det står i egen T3-tråd før arbeid gjøres på nytt. PL og tilsynet bruker også `traad-leser` når de vil vite hva som skjedde i et spor.
+
+# Review
+
+- Følg «Review og rettingsrunder» i «Fra før kjøringen»: Astra (codex-review-skillen) på differansen før fletting, triage, én rettingsrunde, kontroll, og «utelatt mot briefen».
+- Nye mindre funn føres i `docs/gjenstar.md`. De er ikke en del av «Ferdig når».
+- PL får konklusjonen og funnene som er avvist eller fortsatt uavklart.
+
+# Ferdig når
+
+1. Hvert krav KR1–KR16 i `docs/udir-krav.md` har status «oppfylt» eller «tilrettelagt» med bevis ([kode], [kjørt] eller skjermbilde), eller «kan ikke oppfylles i repoet» med grunn og hva eieren må gjøre. T7 er besvart.
+2. KR12: NDLA-benken og eksamensbenken er kjørt på siste `main`, ingen kjent sak gir galt svar som ser riktig ut, og resultatsiden er i repoet.
+3. Eksamensprofilen er prøvd i den ekte appen (`e2e:app`), i webappen (`e2e:web`) og i WKWebView-prøven.
+4. Ingen regresjon: G3, full e2e, `e2e:app` og `smoke:web` er grønne på siste `main`, og Linux (hermes) og Windows-VM-en er kjørt på samme commit.
+5. `main` er pushet, og `kjoring/sluttrapport.md` sier hva som er bygget og verifisert, hva som fortsatt er uverifisert, og hva eieren må gjøre (utrulling, kontoer, Udir).
+
+**Sluttstrek:** når siste spor er flettet, kjøres én integrert sluttserie (punkt 4). Holder den ikke, får sporene én runde med rettinger og én ny serie. Deretter stopper kjøringen uansett, og det som feiler, står i sluttrapporten med årsak.
+
+# Stopp når
+
+PL stopper og spør stedfortrederen bare når:
+- prosjektet må endre retning eller gå på akkord med målet
+- et krav ikke kan oppfylles uten å bryte et av eierens valg, eller krever ny UX som kravene og beslutningene ikke dekker og som ikke er liten
+- noe er merket «krever ja»
+
+**Kvoten (eierens valg 2026-12-19):** når et Claude-kvotevindu har 1 % igjen (99 % brukt, `~/.claude/skills/langkjoring/scripts/kvote.py --terskel 0.99`), committer sporene det de har, PL fører status i `kjoring/logg.md`, og kjøringen stopper. Den startes igjen bare når eieren sier det.
+
+# Fremdrift
+
+- Tilsynet er stedfortrederens tråd. Den ser på kjøringen hvert 30. minutt, sjekker kvoten og melder til eieren.
+- Har et spor gått én time siden siste commit uten bedring, gir PL problemet til Fable og Astra med effort `high`, hver for seg, med beskjed om å tenke utenfor boksen og foreslå løsninger. Hovedagenten velger veien videre.
+- Tilsynet melder til eieren når ingen commit har ført nærmere ferdig når på fire timer.
+
+# Prosjektet
+
+- `docs/udir-krav.md`: specen og status per krav. `docs/beslutninger.md` D350–D354: eierens valg. `docs/eksamensmodus.md`, `docs/webapp.md` («Safe Exam Browser»), `docs/universell-utforming.md`, `docs/windows-test.md`, `docs/linux-test.md`.
+- Benkene og kildene (utenfor git): `~/ATSeland/Pensumbase/arbeid/skolecas-ndla/` og `skolecas-gap/`, `~/ATSeland/prøveretter/kilder/` (eksamenssett, sensorveiledninger, `kunnskapsbase/data/eksamener.json`), `~/ATSeland/Fysikksimuleringer/matematikk.net/res/eksamen/` (løsningsforslag fra brukere).
+- `crates/setika-api/examples/rad_runner.rs`: kjører CAS-rader slik appen gjør.
+- `~/ATSeland/Math-RAG/deploy/` (`publish-setika.sh`, `Caddyfile`): utrullingen; endringer der krever ja før de tas i bruk.
+- `kjoring/plan.md`, `kjoring/logg.md`, `kjoring/spor/<spor>.md`, `kjoring/skjermbilder/` og `kjoring/sluttrapport.md`: kjøringens egne filer. `kjoring/2026-12-18/brief-felles.md` er et godt utgangspunkt for den felles briefen.
+- Testkøen (`pnpm -C ui e2e:files`, `e2e:app`, `e2e:web`, `e2e:ekte`, `smoke`, `smoke:web`, `a11y:voiceover`), `ui/e2e-app/linux/kjor.sh` (hermes), `ui/e2e-app/windows/kjor.sh` (Windows-VM, krever pushet gren).
+- `~/ATSeland/maskin/bin/rydd-worktrees.sh --nå <worktree>` etter fletting.
+
+# Fra før kjøringen
+
 # Setika
 
 Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, står i `docs/beslutninger.md`.
