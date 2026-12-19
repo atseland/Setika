@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Setika</displayName>
+  <description>Innstillinger for Setika</description>
+  <resources>
+    <stringTable>
+      <string id="Setika">Setika</string>
+      <string id="AutoUpdate">Automatisk oppdatering</string>
+      <string id="AutoUpdate_Help">Aktivert: Setika ser etter en ny versjon ved oppstart og installerer den når appen avsluttes. Deaktivert: Setika ser aldri etter oppdateringer. I begge tilfeller kan eleven ikke endre valget. Ikke konfigurert: eleven bestemmer i innstillingene. Under eksamen oppdateres Setika aldri. Maskininnstillingen går foran brukerinnstillingen.</string>
+    </stringTable>
+  </resources>
+</policyDefinitionResources>

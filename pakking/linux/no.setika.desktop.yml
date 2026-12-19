@@ -1,0 +1,33 @@
+# Flatpak (Flathub) for Setika (docs/utrulling.md, "Linux"). Bygger fra .deb-pakken som `tauri build`
+# lager, slik Tauri anbefaler; Flathub krever i tillegg at pakken bygges fra kilden på deres maskiner,
+# se docs/utrulling.md. Prøves med:
+#   flatpak-builder --user --force-clean --install-deps-from=flathub bygg pakking/linux/no.setika.desktop.yml
+# Ingen nettverkstilgang (--share=network mangler med vilje): Flatpak-bygget har ikke automatisk
+# oppdatering; Flathub oppdaterer. Filer åpnes gjennom portalen (filvelgeren).
+id: no.setika.desktop
+runtime: org.gnome.Platform
+runtime-version: '48'
+sdk: org.gnome.Sdk
+command: setika-app
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+modules:
+  - name: setika
+    buildsystem: simple
+    sources:
+      - type: file
+        path: ../../target/release/bundle/deb/Setika_0.1.0_amd64.deb
+        dest-filename: setika.deb
+      - type: file
+        path: no.setika.desktop.metainfo.xml
+    build-commands:
+      - ar -x setika.deb
+      - tar -xf data.tar.gz
+      - install -Dm755 usr/bin/setika-app /app/bin/setika-app
+      - install -Dm644 usr/share/applications/Setika.desktop /app/share/applications/no.setika.desktop.desktop
+      - desktop-file-edit --set-icon=no.setika.desktop /app/share/applications/no.setika.desktop.desktop
+      - install -Dm644 usr/share/icons/hicolor/128x128/apps/setika-app.png /app/share/icons/hicolor/128x128/apps/no.setika.desktop.png
+      - install -Dm644 no.setika.desktop.metainfo.xml /app/share/metainfo/no.setika.desktop.metainfo.xml

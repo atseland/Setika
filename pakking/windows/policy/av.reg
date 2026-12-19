@@ -1,0 +1,6 @@
+Windows Registry Editor Version 5.00
+
+; Slaar av automatisk oppdatering av Setika for alle brukere paa maskinen (skolens valg).
+; AutoUpdate=1 slaar den paa og laaser den. Uten verdien bestemmer eleven. Se docs/utrulling.md.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Setika]
+"AutoUpdate"=dword:00000000

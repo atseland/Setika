@@ -1,0 +1,98 @@
+# Pakkene for skolenes styringsløsninger og butikkene på macOS og Linux (KR16, docs/utrulling.md):
+# Setika.app og Setika.pkg (Jamf/MDM), AppImage og .deb, og Flatpak-bygget. Releasebygg uten
+# `e2e-webdriver` (lib.rs nekter featuren i --release), usignert og uten automatisk oppdatering.
+# Windows-pakkene (NSIS og MSIX) lages av windows-installer.yml.
+#
+# Bare manuell start: gh workflow run pakking.yml --ref <gren>
+name: Pakker for macOS og Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  macos:
+    name: Setika.app og Setika.pkg (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: pakking-macos
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: pnpm -C ui install --frozen-lockfile
+      - name: Install tauri-cli
+        run: cargo install tauri-cli --version "~2.13" --locked
+      - name: Build Setika.app
+        working-directory: src-tauri
+        run: cargo tauri build --ci --bundles app -- --locked
+      - name: Build Setika.pkg
+        run: sh pakking/macos/lag-pkg.sh target/release/bundle/macos/Setika.app Setika.pkg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setika-macos-pkg
+          path: Setika.pkg
+          retention-days: 14
+          if-no-files-found: error
+
+  linux:
+    name: AppImage, .deb og Flatpak (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf flatpak flatpak-builder
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: pakking-linux
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ui/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: ui/pnpm-lock.yaml
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: pnpm -C ui install --frozen-lockfile
+      - name: Install tauri-cli
+        run: cargo install tauri-cli --version "~2.13" --locked
+      - name: Build AppImage and .deb
+        working-directory: src-tauri
+        run: cargo tauri build --ci --bundles appimage,deb -- --locked
+      - name: Build the Flatpak
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=repo bygg \
+            pakking/linux/no.setika.desktop.yml
+          flatpak build-bundle repo Setika.flatpak no.setika.desktop
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setika-linux
+          path: |
+            target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+            Setika.flatpak
+          retention-days: 14
+          if-no-files-found: error
