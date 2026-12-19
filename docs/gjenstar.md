@@ -20,8 +20,7 @@ og kopierer ikke lange notater. Historikk om hva som er rettet når, står i git
 
 ## Neste byggerunde
 
-Det som er avklart og skal bygges i neste runde. Innholdet står i `beslutninger.md` og i T-punktene under; her står
-bare hva runden omfatter og hvilke utkast som gjelder.
+Ingen ny byggerunde med større funksjoner er planlagt (brukerens valg 2026-12-19, se «Fasen nå» i `CLAUDE.md`).
 
 Køen er tom, og ingen langkjøring pågår. Forrige runde (D338–D347, T34–T38) ble bygget i langkjøringen 2026-12-18;
 filene fra den ligger i `kjoring/2026-12-18/` (sluttrapporten i `sluttrapport.md`).

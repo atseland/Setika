@@ -4,7 +4,12 @@ Reglene her er brukerens valg der ikke annet står. Når og hvorfor de kom, stå
 
 Setika er en norsk CAS- og matteapp for elever og lærere i videregående skole: desktop for Mac, Windows og Linux, og en webapp på https://cas.lektorseland.no/app/. Den skal gi riktige svar, aldri et galt svar som ser riktig ut, og være enkel å bruke i undervisning og på prøver. (Fra mandatet for langkjøringen 2026-12-18.)
 
-**Fasen nå (2026-12-17):** appen er nesten ferdig. Brukeren tester og bruker den og melder feil i chatten. Se «Feil brukeren melder».
+**Fasen nå (2026-12-19, brukerens valg):** appen er ferdig bygget, og ingen større funksjoner er planlagt herfra. Dette er siste innspurt, og arbeidet er tre ting:
+- **Kodebasen:** rydde, forenkle og fjerne død kode og dobbel logikk, uten å endre det eleven ser.
+- **UI/UX:** rette det brukeren finner når appen testes og brukes. Se «Feil brukeren melder».
+- **Krav:** kravene for bruk hos Udir, fylker og kommuner i `docs/udir-krav.md`. Lista er agentens forslag; et krav som trenger et valg (for eksempel å slå på eksamensmodus, D329), avgjøres av brukeren.
+
+Foreslå ikke nye funksjoner. Trenger en retting eller et krav ny UX som ikke er liten, spør brukeren først.
 
 Les docs/ARCHITECTURE.md først. Backend er Rust (Cargo-workspace i crates/ + src-tauri/); ui/ er kun visning.
 Clean room: ikke kopier kode, tekst, ikoner eller ressurser fra GeoGebra.
