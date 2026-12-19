@@ -57,6 +57,35 @@ Worktree: `t3/setika-udir-build`. Brief fra PL 2026-12-19.
   `e2e:web` web/web-lagring/web-pyodide/web-domene (78), `e2e:files` med de 23 filene `affected` ga (238 bestått,
   3 hoppet over). Logger under `<git-common-dir>/testkjor/`.
 
+- **Rettingsrunden (PL, Astra-funn R1–R7)**
+  - R3 og R6 (`ui/scripts/check-offsite.mjs`): HTML-attributter uten anførselstegn og hver adresse i `srcset` fanges;
+    W3C-unntaket gjelder bare navnerommene (XHTML, SVG, XLink, MathML, XML og SSML). Tester i
+    `unit/check-offsite.test.mjs`.
+  - R5 (`ui/scripts/checksums.mjs`): `parseSums` avviser en tom eller ugyldig `SHA256SUMS`, stier ut av mappa, doble
+    filer og en liste uten `REQUIRED` (index.html, versjon.json, motoren, Pyodide). Test i `unit/checksums.test.mjs`.
+  - R4 og R7 (`ui/scripts/check-i18n.mjs`): en nn-tekst som er lik nb, feiler med mindre nøkkelen og teksten står i
+    `ui/src/i18n/nn-lik-nb.json`. En endret nb-tekst gjør oppføringen utdatert, og sjekken feiler. Ordlista
+    BOKMAL står fortsatt, nå også med «legeme» og «legemer». En tom oversettelse feiler på nn og en.
+    - Lista er laget fra 758 like tekster (654 fra hovedtekstene og 104 fra feilmeldingene). En subagent gikk
+      gjennom dem, og jeg tok en stikkprøve: 1 var uoversatt (`toolcolumn.solid` «Legeme» → «Lekam»). Én
+      til ble rettet utenfor lista (`group.shapes` → «Figurar og lekamar»), altså 2 rettet.
+    - 8 nye tekster fra `eksamen` er gjennomgått og lagt til. Tester i `unit/check-i18n.test.mjs`.
+  - Alle sju nye enhetstestene feiler mot skriptene fra før rettingen.
+  - R1 og R2 (Math-RAG `setika-kr4-kr5`, `cf50090`, ikke flettet og ikke pushet): `--lock` kopierer til en egen
+    mappe per kjøring (mktemp). Kopien sjekkes mot sin `SHA256SUMS`, mot `/app/`s liste og med headerne og den
+    eksakte CSP-en slik `/v/` serverer dem. Først da tas navnet med `mv -n -T`, som aldri erstatter noe. Ved feil
+    fjernes bare den egne mappa.
+    - `deploy/test-publish-setika-lock.sh` kjører mot en lokal Caddy i docker der `ssh` er byttet med
+      `docker exec`: 17 sjekker består. Mot skriptet fra før feiler 9 av dem.
+    - `sh -n` og `shellcheck -S warning` består; bare SC2029-merknader står igjen, og de er tilsiktede.
+- Sjekk etter rettingsrunden og flettingen (alt grønt): `cargo fmt --check`, `clippy -D warnings`, `pnpm -C ui unit`
+  (210), `build`, `build:web`, `smoke:web` (`757f7bfd1a22e1f1/31f3a6faad8f`), `smoke` (`757f7bfd1a22e1f1/2a034654da95`),
+  `e2e:app` (`87ff3f09367e973d/6d630963bb88`), `e2e:web` med web, web-lagring, web-pyodide, web-profil og web-domene
+  (83/83, `87ff3f09367e973d/802b89ff0a22`), `e2e:files` error-language, language og settings (33/33,
+  `87ff3f09367e973d/8f564ba7d6cd`).
+- Flettet inn `main` med `eksamen` (6fc04799). `affected.mjs` og `affected-rules.mjs` har begge sporenes regler, og
+  «Om Setika» har både personvernseksjonen og `examLocked`.
+
 ## Pågår
 
 Ingenting. Venter på PL.
