@@ -242,9 +242,12 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                     "tan" => "atan",
                     _ => "",
                 };
+                // `sin(asin(1.2))` er ikke 1.2: arcus-kallet fjernes ikke for et tall utenfor
+                // definisjonsmengden.
                 if let Node::Func(inner, v) = a
                     && inner == inverse
                     && v.len() == 1
+                    && (v[0].has_symbols() || arcus_defined(a))
                 {
                     return v[0].clone();
                 }
@@ -377,6 +380,22 @@ fn mixed_inverse(name: &str, a: &Node) -> Option<Node> {
     })
 }
 
+/// Er `f` et kall av `asin`, `acos` eller `atan` av et reelt tall der funksjonen er definert
+/// (`|x| ≤ 1` for `asin` og `acos`)? Et uttrykk med bokstaver eller uten kjent verdi gir `false`.
+fn arcus_defined(f: &Node) -> bool {
+    let Node::Func(name, v) = f else { return false };
+    let [x] = v.as_slice() else { return false };
+    if x.has_symbols() {
+        return false;
+    }
+    let Some(value) = crate::numeric::value(x).filter(|y| y.is_finite()) else { return false };
+    match name.as_str() {
+        "asin" | "acos" => value.abs() <= 1.0,
+        "atan" => true,
+        _ => false,
+    }
+}
+
 /// `sin`, `cos` og `tan` av `u + j·π/2` der `u` er en arcus-verdi av et tall: `sin(π/2 − u) =
 /// cos(u)` og så videre, så verdien kan regnes videre fra `u` (KR12). Med bokstaver blir argumentet
 /// stående, så elevens skrivemåte beholdes.
@@ -394,7 +413,7 @@ fn quarter_turn(name: &str, a: &Node) -> Option<Node> {
     // π (`sin(π + 10^-16)`) skal fortsatt regnes med presisjonsvakten.
     let arcus = matches!(&split_coeff(&rest).1, Node::Func(f, v)
         if matches!(f.as_str(), "asin" | "acos" | "atan") && v.len() == 1);
-    if !arcus || rest.has_symbols() {
+    if !arcus || rest.has_symbols() || !arcus_defined(&split_coeff(&rest).1) {
         return None;
     }
     let j = halves.numer().mod_floor(&BigInt::from(4)).to_i64()?;

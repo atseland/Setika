@@ -429,3 +429,17 @@ fn zero_and_extreme_points_keep_their_index_in_the_row() {
         assert!(latex.ends_with(shown), "{text}: {latex}");
     }
 }
+
+/// Kontrollen av riktighet R2.1: en kvartomdreining fjernet `acos` også utenfor definisjonsmengden,
+/// så `sin(90 - acos(1.3))` i grader ga det eksakte svaret 1.3. Gjelder grader og radianer.
+#[test]
+fn a_quarter_turn_keeps_arcus_outside_its_domain() {
+    let mut h = host();
+    degrees(&mut h, "degrees");
+    let out = cas(&mut h, 1, "sin(90 - acos(1.3))")["row"]["output"]["text"].clone();
+    assert!(out.as_str().is_some_and(|t| t.contains("acos")), "{out}");
+    assert_eq!(cas(&mut h, 2, "sin(90 - acos(0.3))")["row"]["output"]["text"], "0.3");
+    degrees(&mut h, "radians");
+    let out = cas(&mut h, 3, "sin(pi/2 - acos(1.3))")["row"]["output"]["text"].clone();
+    assert!(out.as_str().is_some_and(|t| t.contains("acos")), "{out}");
+}

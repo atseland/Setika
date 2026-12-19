@@ -164,3 +164,25 @@ fn a_logistic_model_with_decimals_is_quick() {
     assert!(answer.contains("ln") || answer.starts_with("{t = 11.10"), "{answer}");
     assert!(elapsed.as_millis() < 500, "{elapsed:?}");
 }
+
+/// Kontrollen av R2.1: kvartomdreiningen og `cos(acos x) = x` fjernet arcus-kallet også for et
+/// tall utenfor definisjonsmengden, så `sin(π/2 − acos(1.3))` ga det eksakte svaret 1.3.
+#[test]
+fn arcus_outside_its_domain_is_never_removed() {
+    for input in [
+        "Forenkle(sin(pi/2 - acos(13/10)))",
+        "Forenkle(cos(pi/2 - asin(-7/5)))",
+        "Forenkle(cos(acos(13/10)))",
+        "Forenkle(sin(asin(-7/5)))",
+        "Forenkle(tan(pi + acos(3/2)))",
+    ] {
+        let got = answer(input);
+        assert!(got.contains("acos") || got.contains("asin"), "{input}: {got}");
+    }
+    // Innenfor definisjonsmengden forenkles det fortsatt.
+    table(&[
+        ("Forenkle(sin(pi/2 - acos(3/10)))", "3/10"),
+        ("Forenkle(cos(acos(-1)))", "-1"),
+        ("Forenkle(sin(pi/2 + atan(7)))", "sqrt(2)/10"),
+    ]);
+}
