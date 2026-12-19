@@ -180,20 +180,10 @@ Hver test får nøyaktig én:
 - **SLETT:** tester detaljer i implementasjonen, funksjoner som er borte, eller noe som ikke kan gå galt.
 - **RETT:** ustabil, treg eller avhengig av rekkefølge.
 
-### Oversikt per område
-`reader` lager én tabell per område i `docs/review/tester-<område>.md`:
-
-| Fil | Test | Lag | Beskytter mot | Tid | Duplikat av | Merkelapp | Begrunnelse |
-|---|---|---|---|---|---|---|---|
-
-Funn merkes [kode] eller [docs].
-
-### Rekkefølge
-1. Mål hvor tiden går. e2e-tid per fil finnes for alt utenom Python (avsnitt 6). Det som mangler er Python-filene, kald bygging i ny worktree og `cargo test` per crate. Utsatt av brukeren.
-2. `reader` lager oversikten for ett område. De tyngste e2e-filene først (tabellen i avsnitt 6), fordi de gir mest tid tilbake.
-3. Brukeren godkjenner SLETT og SLÅ SAMMEN for området.
-4. `implementer` gjør endringene i en worktree og kjører G2.
-5. Neste område. Python og CAS tidlig, fordi de trolig har flest e2e-tester som hører hjemme på et lavere lag (antakelse).
+### Når gjennomgangen kjøres
+Gjennomgangen er ikke kjørt; første steg (måling) er utsatt av brukeren (tabellen øverst). Planen for
+rekkefølge og oversikt per område ligger i git (commit `f3608af9` og eldre). Merkelappene over gjelder
+likevel når en test fjernes eller flyttes (avsnitt 4).
 
 ### Rust: testbinærer (T3)
 - `setika-api` har én testbinær `it`: hver testfil er en modul i `crates/setika-api/tests/it/`, med delte hjelpere i `common.rs`; `contract` er egen binær, fordi kommandoen i `CLAUDE.md` peker på den. Kjør én fil: `cargo nextest run -p setika-api -E 'test(/^vectors::/)'`.

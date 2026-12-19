@@ -369,8 +369,8 @@ JPEG-bytene lagres slik de er.
   `2/3+1/4` var det før 0 blanke pikselrader og etter 14, og mellom «3» og «4√2» i
   `sqrt(2)/3 + 2^(1/2)` før 3 og etter 17. Bildene ligger i `kjoring/skjermbilder/F2/`.
   `e2e/besvarelse-pdf.test.mjs` måler avstanden og kursiven i Chromium.
-- **Ikke prøvd:** SEB selv og nedlastingen der, minnet canvas får på iPad, og 3D-figur i besvarelsen
-  gjennom denne veien.
+- **Ikke prøvd:** minnet canvas får på iPad, og 3D-figur i besvarelsen gjennom denne veien. I ekte SEB
+  på macOS er PDF-en av sidebilder lastet ned (se «Prøvd i ekte SEB»).
 
 **Hva som virker, og hva det krever:**
 
@@ -415,9 +415,9 @@ URLFilterEnable                 NO    (eller prøv nedlasting med filteret før 
 
 Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før elevene får den.
 
-**Ikke prøvd:** SEB selv, på macOS eller iOS (heller ikke nedlasting av PDF-en); Windows-SEB (en annen motor, ikke i dette kildetreet);
-hosting over https med COOP og COEP (uten dem virker ikke Python eller avbryt); hva SEB gjør når
-WebKit-prosessen til siden krasjer.
+**Ikke prøvd:** det som står under «Prøvd i ekte SEB» (AAC-modus, låst appbytte, iOS, 3D, Python og
+diagram); Windows-SEB (en annen motor, ikke i dette kildetreet); hva SEB gjør når WebKit-prosessen til
+siden krasjer.
 
 ## Virker ikke (fase 1)
 

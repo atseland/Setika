@@ -255,7 +255,7 @@ Orkestratorens valg:
   2026-12-17 av sporet `cas2`.
 
 ### Fra 0M (agentens forslag; Å4 og mangekanter er avgjort over)
-- **Å4 venter på et valg.** En glider radene regner med, gjør parametere til tall:
+- **Å4 (avgjort over: glidere lages ikke ved Enter).** En glider radene regner med, gjør parametere til tall:
   `f(x) := a x^2 + b` og så `Løs(f(1) = 3, f(2) = 9; a, b)` feiler. En glider laget ved Enter kan
   ikke skilles fra en eleven laget uten et nytt felt i filen. En rad med udefinerte navn står
   uvist (`SLIDERS_ON_ENTER` i `cas/rows/sync.rs`), og etter valget over spør raden med «Lag glidere»

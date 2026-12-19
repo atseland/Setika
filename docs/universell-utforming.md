@@ -4,8 +4,8 @@ Mål: WCAG 2.1 nivå A og AA, som norsk lov krever for programvare i skolen. Dok
 støttes, hvordan det brukes, hva som mangler, og hvordan det prøves for hånd.
 
 **Status for etterprøving:** det automatiske settet (`ui/e2e/a11y-axe.test.mjs` og `ui/e2e/a11y.test.mjs`) kjører i hodeløs
-Chromium. Appen bruker WKWebView på macOS, og **VoiceOver er ikke prøvd**. Sjekklisten nederst må
-gjennomføres av et menneske før appen kan sies å virke med skjermleser. Automatisk testing finner
+Chromium. Appen bruker WKWebView på macOS. Den automatiske VoiceOver-testen (`pnpm -C ui a11y:voiceover`) ga 8 av 8
+2026-12-15, men sjekklisten nederst er ikke gjennomført, og den må gjøres av et menneske før appen kan sies å virke med skjermleser. Automatisk testing finner
 bare en del av WCAG-kravene og er ingen samsvarserklæring.
 
 ## Hva som støttes

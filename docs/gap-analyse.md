@@ -30,7 +30,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | **Må ha:** glidere med animasjon og synlighetsbetingelser | Finnes | `components/view/SliderControl.tsx` (spill/pause); e2e «skjuler objekter etter vilkår» |
 | **Må ha:** tilgjengelighet fra start (roller, etiketter, tastatur) | Delvis | `docs/universell-utforming.md`; e2e `a11y-axe.test.mjs` og `a11y.test.mjs`. VoiceOver og NVDA/JAWS er ikke prøvd («Kjente mangler») |
 | **Må ha:** eksport PNG/SVG og eget format | Finnes | e2e `settings.test.mjs`: «eksporterer SVG … PNG og tekstfiler»; `.setika` i ARCHITECTURE |
-| **Må ha:** eksamensmodus (låst, begrenset deling) | Finnes | `docs/eksamensmodus.md`; e2e `settings.test.mjs`: «kjører eksamensmodus med banner, sperrer og logg» |
+| **Må ha:** eksamensmodus (låst, begrenset deling) | Finnes, avskrudd til brukeren avgjør (D329) | `docs/eksamensmodus.md`; e2e `settings.test.mjs`: «kjører eksamensmodus med banner, sperrer og logg» |
 | **Bør ha:** regneark med formelreferanser og fylling | Finnes | e2e `sheet.test.mjs`: «skriver, regner ut og fyller formler med relative referanser». Fylling mot høyre krever peker (kjent mangel) |
 | **Bør ha:** sannsynlighetspanel med fordelingsvisning | Finnes | `components/probability/ProbabilityDistribution.tsx`; e2e `probability.test.mjs` |
 | **Bør ha:** egenskapsdialog med faner | Delvis | `components/settings/SettingsProperties.tsx`: fire faner (Grunnleggende, Farge, Stil, Avansert). Ingen egen Algebra-fane |
@@ -81,7 +81,7 @@ kunnskap)» er ikke verifisert mot appen; de er vurdert ut fra det de beskriver.
 | 5. Glidere for parametre | Finnes | Lages bare eksplisitt: feilen «a, b er ikke definert.» har knappen «Lag glidere a, b» (`components/math/InputError.tsx`); e2e «avviser navn som ikke er definert, og lager glidere bare med knappen» |
 | 6. Angre/gjør om og zoom i hjørnene | Finnes | `components/view/GraphicsView.tsx` (`ZOOM_STEP`); `graphics.zoomIn` / `graphics.zoomOut` i i18n |
 | 7. Matematisk tastatur med faner | Finnes | `components/math/MathKeyboard.tsx` |
-| 8. Eksamensmodus | Finnes | Se 1a |
+| 8. Eksamensmodus | Finnes, avskrudd (D329) | Se 1a |
 | 9. Verktøyliste per delapp | Finnes | `PRESETS` i `state/layout.ts` |
 | 10. Eget oppsett for Sannsynlighet og Kalkulator | Finnes | `PRESETS.probability`, `PRESETS.calculator` |
 | Verditabell | Finnes | `components/sheet/TablePanel.tsx`; e2e «lager verditabell for f(x) = x^2» |
@@ -140,7 +140,7 @@ fordelingen, geometri gir linjen), og hjelpen viser begge (`commands_help/tests.
 | S1 | Statistikk, histogram, boksplott | Finnes (regneark og kommandoer) |
 | S1 | Regresjon fra data | Finnes (regneark og `RegLin` m.fl.) |
 | S2 | Normal, binomisk, konfidensintervall, hypotesetest | Finnes (e2e `probability.test.mjs`, t-test og intervall) |
-| Del 2 på eksamen | Eksamensmodus, utskrift, eksport | Finnes |
+| Del 2 på eksamen | Eksamensmodus, utskrift, eksport | Finnes; eksamensmodus avskrudd (D329) |
 
 ## 4. Gjenstående mangler
 
