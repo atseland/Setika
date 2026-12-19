@@ -806,7 +806,11 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       await Promise.all(["n", "mean", "median", "stdPopulation", "q1", "q3"].map(value)),
       ["8", "5", "4.5", "2", "4", "6"],
     );
-    await dialog.getByRole("img", { name: "Histogram" }).waitFor();
+    const histogram = dialog.getByRole("img", { name: "Histogram" });
+    await histogram.waitFor();
+    // Den felles dialogbredden (520 px) krympet diagrammene til en tredjedel; de skal ha full bredde.
+    if (t.page.viewportSize().width >= 800)
+      assert.equal(Math.round((await histogram.boundingBox()).width), 352);
     await dialog.getByRole("button", { name: "Lukk" }).last().click();
   });
 

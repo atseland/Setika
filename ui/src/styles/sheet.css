@@ -203,27 +203,19 @@
   user-select: text;
 }
 
-/* Statistikkdialogen: designsystemets dialog, 760 px bred. */
-dialog:has(.stats) {
-  position: fixed;
+/* Statistikkdialogen: designsystemets dialog, 760 px bred, så diagrammene får sine 352 px ved
+   siden av tallene. `dialog.dialog` foran, ellers vinner dialogens 520 px (dialog.css lastes etter). */
+dialog.dialog:has(.stats) {
   width: min(760px, calc(100% - 32px));
-  max-height: calc(100vh - 32px);
-  overflow: auto;
-  padding: 28px;
-  border: 1px solid var(--linje);
-  border-radius: var(--radius-xl);
-  background: var(--flate);
-  color: var(--blekk);
-  font-family: var(--font-tekst);
 }
 
-dialog:has(.stats) h2 {
+dialog.dialog:has(.stats) h2 {
   margin: 0 56px 4px 0;
   font: 700 24px/1.2 var(--font-display);
   letter-spacing: -0.01em;
 }
 
-dialog:has(.stats) .dialog-subtitle {
+dialog.dialog:has(.stats) .dialog-subtitle {
   margin: 0 0 20px;
   color: var(--blekk-dempet);
   font-size: 15px;

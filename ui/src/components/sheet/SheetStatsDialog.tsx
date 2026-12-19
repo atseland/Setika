@@ -92,10 +92,11 @@ function Histogram(props: { stats: OneVariable }) {
         )}
       </For>
       <path class="g-akse" d="M30 142H344" />
-      <text class="g-tall" x={geometry().low} y="162" text-anchor="middle">
+      {/* Endetallene står inn mot midten fra kantene, så lange tall ikke kuttes. */}
+      <text class="g-tall" x={geometry().low} y="162" text-anchor="start">
         {geometry().labels.low}
       </text>
-      <text class="g-tall" x={geometry().high} y="162" text-anchor="middle">
+      <text class="g-tall" x={geometry().high} y="162" text-anchor="end">
         {geometry().labels.high}
       </text>
     </svg>
