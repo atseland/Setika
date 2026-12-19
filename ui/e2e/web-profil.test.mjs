@@ -195,6 +195,27 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     assert.equal(await dialog(page, "Kandidatnummer").count(), 0);
   });
 
+  // KR2: under SEB viser toppfeltet de første 8 tegnene av Config Key, lest etter `updateKeys`
+  // (SEBs API er etterliknet; ekte SEB er ikke prøvd før utrulling, se seb/README.md).
+  it("viser SEB-kontrollkoden i toppfeltet", async () => {
+    const page = await newPage();
+    await page.addInitScript(() => {
+      const security = { configKey: "" };
+      security.updateKeys = (done) =>
+        setTimeout(() => {
+          security.configKey = "3f9a1c7be2d04a55aa";
+          done();
+        }, 50);
+      window.SafeExamBrowser = { security };
+    });
+    await open(page, "?profil=matematikk");
+    await giveCandidate(page, "1001");
+    const bar = page.getByRole("region", { name: "Eksamensprofil" });
+    await bar.getByText("3f9a1c7b", { exact: true }).waitFor();
+    await shot(page, "KR2", "kontrollkode-i-toppfeltet.png");
+    await page.close();
+  });
+
   // KR11 (PLs avgjørelse): etter et krasj tilbys kopien bare til samme profil og samme
   // kandidatnummer, aldri uten profil, og kopier eldre enn 12 timer slettes.
   it("tilbyr kopien etter krasj bare til samme kandidat, og sletter gamle kopier", async () => {
