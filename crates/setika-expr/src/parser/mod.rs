@@ -98,6 +98,38 @@ fn solved_variables(src: &str, tokens: &[Token]) -> Vec<(String, Span)> {
     found
 }
 
+/// En bokstav `Løs` løser for, er en variabel og aldri en funksjon inni kallet: `q (1 - q)` i
+/// `Løs({n q = 6, n q (1 - q) = 4}; n, q)` er et produkt, som `b (1 - b)` er (KR12). Uten dette ble
+/// bokstaver utenfor `FACTOR_LETTERS` et kall til en funksjon som ikke finnes, og `Løs` ga opp. En
+/// funksjon eleven har definert, og den ukjente funksjonen i `LøsODE`, beholder kallet.
+fn solved_are_values(src: &str, mut tokens: Vec<Token>, ctx: &ParseContext) -> Vec<Token> {
+    let solved: Vec<(String, Span)> = solved_variables(src, &tokens)
+        .into_iter()
+        .filter(|(_, call)| {
+            let head = &src[call.start..];
+            let end = head.find(|c: char| !c.is_alphanumeric()).unwrap_or(head.len());
+            crate::commands::solves_for_variable(&head[..end])
+        })
+        .collect();
+    if solved.is_empty() {
+        return tokens;
+    }
+    for i in 0..tokens.len() {
+        let at = tokens[i].span.start;
+        let before_paren = matches!(tokens.get(i + 1).map(|t| &t.tok), Some(Tok::LParen));
+        if let Tok::Name { name, kind } = &mut tokens[i].tok
+            && matches!(kind, lexer::NameKind::Callable)
+            && before_paren
+            && one_letter(name)
+            && !ctx.is_function(name)
+            && solved.iter().any(|(v, call)| v == name && call.start < at && at < call.end)
+        {
+            *kind = lexer::NameKind::Value;
+        }
+    }
+    tokens
+}
+
 /// Variablene kallet som starter med `tokens[i]` løser for.
 fn solved_in_call(src: &str, tokens: &[Token], i: usize) -> Vec<String> {
     let text = |t: &Token| &src[t.span.start..t.span.end];
@@ -285,7 +317,7 @@ fn parse_within(
     }
     let extended = definition::extended_context(src, ctx);
     let ctx = extended.as_ref().unwrap_or(ctx);
-    let tokens = lex(src, ctx)?;
+    let tokens = solved_are_values(src, lex(src, ctx)?, ctx);
     if limits.typed && ctx.explicit_products() {
         check_products(src, &tokens, ctx)?;
     }

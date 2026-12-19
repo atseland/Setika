@@ -64,17 +64,32 @@ fn index_of(term: &Expr, index: &Expr) -> Result<(String, Expr)> {
     }
 }
 
+/// `Sum(6n − 5; n, 1, n)`: en grense med samme navn som løpevariabelen er den ytre variabelen, slik
+/// Giac og SymPy leser det. Løpevariabelen får et nytt navn i leddet (KR12; før ga det en feilkode).
+fn free_bounds(var: String, body: Expr, from: &Expr, to: &Expr) -> (String, Expr) {
+    if !from.mentions(&var) && !to.mentions(&var) {
+        return (var, body);
+    }
+    let mut fresh = format!("{var}_0");
+    while body.mentions(&fresh) || from.mentions(&fresh) || to.mentions(&fresh) {
+        fresh.push('0');
+    }
+    let renamed = convert::replace(
+        &body,
+        &|x| matches!(x, Expr::Symbol(s) if *s == var),
+        &Expr::symbol(fresh.clone()),
+    );
+    (fresh, renamed)
+}
+
 enum Bound {
     Whole(i64),
     Symbolic(Node),
     Infinite,
 }
 
-fn bound(e: &Expr, var: &str) -> Result<Bound> {
+fn bound(e: &Expr) -> Result<Bound> {
     let n = simplify(&convert::from_expr(e)?)?;
-    if n.depends_on(var) {
-        return invalid(msg!("cas.seriesBoundsVariable"));
-    }
     if n == node::inf() {
         return Ok(Bound::Infinite);
     }
@@ -92,6 +107,7 @@ fn bound(e: &Expr, var: &str) -> Result<Bound> {
 
 fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<Expr> {
     let (var, body) = index_of(term, index)?;
+    let (var, body) = free_bounds(var, body, from, to);
     if matches!(
         body,
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::List(_) | Expr::Assign { .. }
@@ -99,7 +115,7 @@ fn run(kind: Kind, term: &Expr, index: &Expr, from: &Expr, to: &Expr) -> Result<
     {
         return invalid(msg!("cas.seriesTerm"));
     }
-    let (from, to) = (bound(from, &var)?, bound(to, &var)?);
+    let (from, to) = (bound(from)?, bound(to)?);
     if let (Bound::Whole(a), Bound::Whole(b)) = (&from, &to) {
         let (a, b) = (*a, *b);
         if b < a {
