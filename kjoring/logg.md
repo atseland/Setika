@@ -63,3 +63,10 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   kopiert bokmål uten ordlisteord og tomme oversettelser (godkjent liste med nøkkel og verdi); R5 tomt manifest gir
   «like». Avvik fra briefen godtatt: nn sjekkes med ordliste pluss godkjent liste, ikke «ulik nb» (770 tekster er
   like med rette).
+- **PL, `riktighet` fase 2a (62b013e5):** G1–G4 rettet; benkene: NDLA lik 5388→5398, eksamen galt 3→2, ingen ekte
+  regresjon (2 NDLA-saker er fasitfeil: svaret er nå avgrenset til definisjonsmengden). Astra-review bekreftet tre
+  gjenstående tilfeller i samme klasser med `rad_runner`: R1 `Løs(Deriver(ln(x))=-1)` gir x=-1 (og G2-testen låser
+  inn et galt svar), R2 `2*Deriver(...)(2)` blir fortsatt ganging, R3 røtter langt ute med ensidig grense. Alle rettes.
+- **PL, Q1 fra `riktighet` (presisering av inntastingsreglene):** `x|y|z(...)` gir koordinaten når argumentet regnes
+  ut til en vektor eller et punkt, ellers ganging som før. Samme regel som `x([...])`, avgjort ved utregning. Grunn:
+  ellers gir `z(r(4))` et galt svar som ser riktig ut.
