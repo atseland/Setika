@@ -121,9 +121,13 @@ pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize,
     let hidden = |c: &Construction, rows: &[Row]| {
         rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
     };
+    // Raden ventet på navn, eller teksten før ga ikke noe objekt, så objektet ble skjult (R2).
     let waiting = hidden(c, rows).is_some_and(|id| {
         before.get(row - 1).is_some_and(|b| b.graphics == Some(id))
-            && !super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
+            && (!super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
+                || graphics_source_over(None, before, row, c)
+                    .and_then(|expr| c.clone().edit_input(id, expr))
+                    .is_err())
     });
     sync_where(c, rows, row, Some(row), |_| true);
     if waiting
@@ -195,7 +199,18 @@ fn sync_where(
             walked = None;
             continue;
         }
-        let Some(Ok(expr)) = source else { continue };
+        let expr = match source {
+            Some(Ok(expr)) => expr,
+            // Den omskrevne raden gir ikke noe uttrykk: skjult til den er rettet, som under (R2).
+            Some(Err(_)) if rewritten == Some(row) => {
+                let sides = companions(c, rows, id);
+                for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
+                    let _ = c.set_visible(id, false);
+                }
+                continue;
+            }
+            _ => continue,
+        };
         // Står objektet alt definert slik raden sier, endrer ikke en ny redefinering noe
         // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
         // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).
@@ -248,11 +263,16 @@ fn sync_where(
                     rows[row - 1].graphics = None;
                     walked = None;
                 }
-                // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`): figuren
-                // viser ikke den gamle definisjonen som om den var radens. Objektet står skjult
-                // (for angre og det som bygger på det), og raden er ikke vist, til eleven trykker
-                // «Lag glidere» eller retter raden ([`sync_rewritten`], E40 (7)).
-                Err(GeoError::UndefinedNames(_)) if rewritten == Some(row) => {
+                // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`, E40 (7)) eller
+                // gir en annen feil (`N := Nullpunkt(g)` med `g` ukjent, R2): figuren viser ikke
+                // den gamle definisjonen som om den var radens. Objektet står skjult (for angre og
+                // det som bygger på det), og raden er ikke vist, til eleven trykker «Lag glidere»
+                // eller retter raden ([`sync_rewritten`]). En rad som hører til den andre flaten,
+                // står vist til den er flyttet.
+                Err(e)
+                    if rewritten == Some(row)
+                        && (fits || matches!(e, GeoError::UndefinedNames(_))) =>
+                {
                     for &id in &group {
                         let _ = c.set_visible(id, false);
                     }

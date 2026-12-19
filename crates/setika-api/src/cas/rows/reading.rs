@@ -135,15 +135,23 @@ pub(super) fn refusal(
     statement: &Option<Statement>,
     outcome: &Outcome,
 ) -> Option<Message> {
-    if outcome.error.is_some() || !is_single_equation(saved, expr) {
+    if !is_single_equation(saved, expr) {
         return None;
     }
-    // Navnet er tatt uansett svar; ellers nektes raden bare når svaret er sann eller usann.
-    name_taken(saved, expr, statement).or_else(|| match (statement, outcome.boolean.is_some()) {
+    // Navnet er tatt uansett svar, også når regningen feilet: `c = Sirkel(…)` der `c` er en side i
+    // trekanten over, sa ellers «Forventet et uttrykk, ikke et punkt» (R3, 2026-12-19). Ellers
+    // nektes raden bare når svaret er sann eller usann.
+    if let Some(message) = name_taken(saved, expr, statement) {
+        return Some(message);
+    }
+    if outcome.error.is_some() {
+        return None;
+    }
+    match (statement, outcome.boolean.is_some()) {
         (Some(s), true) => Some(taken_message(s)),
         (None, true) => Some(msg!("cas.equalsIsNotACheck")),
         _ => None,
-    })
+    }
 }
 
 /// `a = …` skrevet med én `=` på øverste nivå. En definisjon (`p = ErVinkelrett(u, v)`) er ingen

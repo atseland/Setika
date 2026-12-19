@@ -408,7 +408,8 @@ pub(super) fn pass(
                     (false, None) => refusal(saved, &expr, &statement, &outcome),
                     _ => None,
                 };
-                can_check = refused.is_some();
+                // «Sjekk i stedet» bare når regningen gikk: ellers ville sjekken gitt samme feil.
+                can_check = refused.is_some() && outcome.error.is_none();
                 reads.extend(outcome.used.iter().cloned());
                 let outcome = match refused {
                     Some(message) => Outcome::failed(message),
@@ -556,9 +557,12 @@ pub(super) fn pass(
         let trial_run = tried.is_some() && saved.object(c).is_some();
         let undefined_names = tried.unwrap_or_default();
         // En funksjon er vist når den er synlig. Andre objekter er vist når raden har dem, men
-        // ikke når objektet står skjult fordi raden mangler navn (E40 (7)).
+        // ikke når objektet står skjult fordi raden mangler navn (E40 (7)) eller gir en feil (R2).
         let shown = saved.object(c).is_some_and(|o| {
-            o.style.visible || (o.kind != ObjectKind::Function && undefined_names.is_empty())
+            o.style.visible
+                || (o.kind != ObjectKind::Function
+                    && undefined_names.is_empty()
+                    && outcome.error.is_none())
         });
         // En konstant derivert kan vises som en vannrett graf i planet.
         let number_only = !(derivative && c.dimension() == Dimension::Plane)

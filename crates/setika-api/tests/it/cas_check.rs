@@ -86,6 +86,18 @@ fn equals_never_gives_true_or_false_also_without_a_new_name() {
 }
 
 #[test]
+fn a_name_taken_by_a_polygon_side_is_refused_even_when_the_definition_fails() {
+    // Trekanten ABC gir sidene a, b og c; `c = Sirkel(…)` sa «Forventet et uttrykk, ikke et punkt» (R3).
+    let triangle = ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "v = Mangekant(A, B, C)"];
+    for typed in ["c = Sirkel((0, 0), 2)", "c = Linje(A, B)"] {
+        let row = after(&triangle, typed);
+        assert_eq!(code(&row), Some("cas.nameTaken"), "{typed}");
+        assert!(!row.shown && row.object.is_none(), "{typed}");
+        assert!(!row.can_check, "{typed}: sjekken ville gitt samme feil");
+    }
+}
+
+#[test]
 fn the_rule_holds_in_the_numeric_mode_and_for_names_defined_by_expressions() {
     // Ctrl/⌘+Enter (`Numeric`) er en vanlig inntasting, ikke en kommando.
     let mut s = Session::new();
