@@ -4,7 +4,7 @@ Gren `t3/math-bench-correctness`, fra `main` 45607101. Bare antall, fag, årgang
 
 ## Status
 
-Fase 1 (telling) er ferdig 2026-12-19. Fase 2a (G1–G4) er ferdig og committet, og main er flettet inn. Den venter på PLs fletting. Fase 2b (hull og feilkoder) er ikke startet.
+Fase 1 (telling) er ferdig 2026-12-19. Fase 2a (G1–G4) og rettingsrunden (R1–R3, Q1) er ferdige og committet, og main er flettet inn. Den venter på PLs fletting. Fase 2b (hull og feilkoder) er ikke startet.
 
 ## Ferdig
 
@@ -64,25 +64,33 @@ Tallene per årgang står i `skolecas-eksamen/oppsummer.py`.
 | G3 | fe0061c8 | Svaret fra `Deriver` inne i `Løs` ble merket som regnet ut, så betingelsene fra `ln` falt bort. Geo-evaluatoren mistet også definisjonsmengden til en definert funksjon inne i `Deriver`. Begge er rettet (`setika-cas/src/constraint.rs`, `command/mod.rs`, `setika-geo` evaluator). | `setika-cas/tests/riktighet.rs`, `setika-api` session-test |
 | G1 | fdbe2346 | En grense på én side søkes i `[a, 10⁶]` med jevne steg på flere enheter, så røtter som ligger tett forsvant. Et intervall bredere enn 10⁴ får nå tette prøver nær origo og endepunktene (`setika-num/src/search/roots.rs`). | `setika-num/tests/search_roots.rs` |
 
+Rettingsrunden (PLs funn fra Codex, R1–R3, og svaret på Q1):
+
+| | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| R1 (G3) | 7c866f20, dbd0a429 | Betingelsene ble lest fra den ferdige deriverte, der `ln x` som `1/x` har mistet `x > 0`. `derivative_scope` husker funksjonen, og `as_written` leser betingelsene i den også. Det gjelder også den utfoldede funksjonen fra geo. En vakt hindrer at `e^x` leser seg selv; uten vakten rant stakken over, og det var benken som fant det. G2-testen prøver nå polen med et kommandosvar (`Løs(Forenkle(…) > 0)`), fordi den gamle fasiten for `lg` av en brøk var gal. | `setika-cas/tests/riktighet.rs` |
+| R2 (G4) | e8241441 | Sjekken lå etter bindingsstyrken, så `2*Deriver(…)(2)` ble ganging. Den står nå foran. | `setika-expr/tests/call_on_result.rs` |
+| Q1 (G4) | 77131dd5 | Lexeren gjør `x ( f(…) )` til et kall når kallet er hele argumentet. Geo-evaluatoren gir koordinaten når svaret er en vektor eller et punkt, og ganging ellers. Regelen står i `docs/inntasting.md`. | `call_on_result.rs`, `setika-api` session-test |
+| R3 (G1) | 6b89b153 | Et steg på flere enheter kan ha to røtter mellom to prøver selv om `\|f\|` i prøven er stor. I et vidt intervall prøves de 64 dypeste bunnene med `close_pair`. Tiden for 20 vanlige `Løs` med grense på én side er den samme før og etter (debug, 0.28 s), og svarene er like. | `setika-num/tests/search_roots.rs` |
+
 Hver test er sjekket: den feiler uten rettingen.
 
-Benkene er kjørt på nytt med runneren fra fdbe2346 med `main` flettet inn. Resultatene ligger i `resultat/2a/` og `resultat-2a/`. Sammenligningen før og etter er per sak:
+Benkene er kjørt på nytt med runneren fra dbd0a429, med `main` flettet inn. Resultatene ligger i `resultat/2a-r/` og `resultat-2a-r/`. Sammenligningen er per sak mot fase 1:
 
-| Benk | lik før → etter | galt før → etter | lik → noe annet |
-|---|---|---|---|
-| NDLA | 5388 → 5398 | 25 → 24 | 2 lik → galt. Det er én oppgave i to fag: den deriverte på en funksjon med definisjonsmengde gir nå svaret avgrenset til mengden. Fasiten ser bort fra mengden, så dette er en fasitfeil og ikke en regresjon. |
-| Gap | 687 → 693 | 2 → 2 | ingen |
-| Eksamen | 1994 → 1995 | 3 → 2 | 1 lik → syntaks. Det er G4 som virker: før traff stille ganging med 0 fasit ved et tilfelle, og nå gir `Lengde(...)(0)` en feilkode. |
+| Benk | Saker | lik | galt | lik → noe annet |
+|---|---|---|---|---|
+| NDLA | 5646 | 5388 → 5388 | 25 → 34 | 10 lik → galt. Alle er en funksjon med logaritme og en derivert i `Løs`. Svaret er nå avgrenset til definisjonsmengden, og fasiten ser bort fra den (for eksempel nullpunktet til den deriverte i et punkt der `ln` ikke er definert). Det er fasitfeil, ikke regresjoner. |
+| Gap | 765 | 687 → 693 | 2 → 2 | ingen |
+| Eksamen | 2220 | 1994 → 1996 | 3 → 1 | 1 lik → syntaks. Det er G4: `Kommando(…)(0)` gir en feilkode der stille ganging traff fasit ved et tilfelle. |
 
-Gjenstår av eksamens-galt:
-- `z(r(4))` på en vektorfunksjon. Dette er et valg om inntasting som PL må ta.
-- Én sak der et ekte nullpunkt i endepunktet x = 0 kommer i tillegg til toppunktet. Fasiten er for snever.
+Det siste eksamens-galte er én sak der x = 0 er et ekte nullpunkt i endepunktet av intervallet. Fasiten oppgir bare toppunktet, så den er for snever.
+
+Avviket i gap (833 mot 759): 833 er linjer i `resultat/2026-12-19/alle.jsonl`. 74 id-er står to ganger, fordi pilotfilene overlapper fagfilene, så tallet med unike saker er 759. Riktig tall er unike saker, og nå er det 765 i `resultat/2a-r/alle.jsonl` (839 linjer). Tallet 833 i tabellen over er feil telling.
 
 Gap-benken sender nå `space` (riggen er rettet). Den bruker Python-miljøet til NDLA-benken, fordi gap ikke har et eget miljø.
 
-Åpent fra 2a:
-- `x|y|z(f(...))` der `f` gir en vektor, og `x(Vektor(...))`, blir fortsatt ganging. Lexeren kjenner ikke resultattypen. Å gjøre dem til uthenting ville endre `x(f(x))`, som i dag er et produkt. Valget er PLs.
-- `Deriver(U)` vist alene viser ikke definisjonsmengden. Dette gjelder bare visningen; `Løs` bruker mengden.
+Åpent:
+- `Deriver(U)` vist alene viser ikke definisjonsmengden. Det gjelder bare visningen.
 
 ### Feilklasser til fase 2 (lag)
 
