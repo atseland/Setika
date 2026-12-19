@@ -1,5 +1,5 @@
 # Pakkene for skolenes styringsløsninger og butikkene på macOS og Linux (KR16, docs/utrulling.md):
-# Setika.app og Setika.pkg (Jamf/MDM), AppImage og .deb, og Flatpak-bygget. Releasebygg uten
+# Setika.app og Setika.pkg (Jamf/MDM), AppImage og .deb, og snap-pakken (Snap Store). Releasebygg uten
 # `e2e-webdriver` (lib.rs nekter featuren i --release), usignert og uten automatisk oppdatering.
 # Windows-pakkene (NSIS og MSIX) lages av windows-installer.yml.
 #
@@ -52,7 +52,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: AppImage, .deb og Flatpak (Linux)
+    name: AppImage og .deb (Linux)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -61,7 +61,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf flatpak flatpak-builder
+            libayatana-appindicator3-dev librsvg2-dev patchelf
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
         with:
@@ -89,16 +89,19 @@ jobs:
             target/release/bundle/deb/*.deb
           retention-days: 14
           if-no-files-found: error
-      # Etter AppImage og .deb, så en feil her ikke stopper dem.
-      - name: Build the Flatpak
-        run: |
-          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=repo bygg \
-            pakking/linux/no.setika.desktop.yml
-          flatpak build-bundle repo Setika.flatpak no.setika.desktop
+
+  snap:
+    name: snap (Snap Store, bygget fra kilden)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      # snapcraft i LXD med snap/snapcraft.yaml, slik Launchpad bygger for Snap Store.
+      - uses: snapcore/action-build@v1
+        id: snap
       - uses: actions/upload-artifact@v7
         with:
-          name: setika-flatpak
-          path: Setika.flatpak
+          name: setika-snap
+          path: ${{ steps.snap.outputs.snap }}
           retention-days: 14
           if-no-files-found: error
