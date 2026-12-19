@@ -172,3 +172,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   oppstart, `detect.ps1`, avinstallasjon), alle pakker bygget i CI på `21f85303` (snap fra kilden for første gang).
   Prøveskriptet rettet (Astras funn og utskrift i returverdien). Flettet uten ny review (bare prøveskript og docs).
   KR16: tilrettelagt. Brukeren `setikaprove` står i VM-en med vilje.
+- **PL, tao står fast (`e9a1caf3`):** Setika-siden av KR15 er bygget (`?tao=1`, PCI med `getState`/`getResponse`,
+  QTI 2.2 fordi TAO CE ikke tar 3.0, CORP i `deploy/Caddyfile`, `e2e:web` web-tao 2/2), men en importert oppgave
+  laster ikke i TAOs gjennomføring («reading 'runtime'», tom `portableElements.json`, tom `data-version`). Fire
+  forsøk uten fremgang. Etter mandatet («én time uten bedring») gis problemet til Astra (nå) og Fable (etter at
+  Claude-vinduet nullstilles 01:00; kvoten 97 %), hver for seg, effort high.
