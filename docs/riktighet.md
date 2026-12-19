@@ -2,7 +2,7 @@
 
 Denne siden er resultatsiden i KR12 (`docs/udir-krav.md`). Den viser bare tall per benk, fag og årgang. Oppgavetekstene, tallene i oppgavene og fasitene ligger utenfor repoet, fordi de tilhører NDLA, forlagene og Udir.
 
-Kjørt på commit `227af997` (2026-12-19).
+Kjørt på commit `e552f538` (2026-12-19).
 
 ## Benkene
 

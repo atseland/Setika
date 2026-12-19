@@ -125,9 +125,9 @@ Hull og feilkode der svar burde komme:
 
 | | Commit | Årsak og retting | Test |
 |---|---|---|---|
-| Binomisk | 227af997 | Kumulativ binomisk summerte brøker ledd for ledd, og n i hundretallet tok over 3 s i debug og gikk ut på tid i benken. Summen regnes nå eksakt som en heltallssum over én nevner (`setika-num/src/commands.rs`, `binomial_cdf`). Samme verdi, under 20 ms. | `a_cumulative_binomial_is_exact_and_quick` i `setika-num` (feiler uten rettingen: 0.62 s mot grensen 0.2 s) |
+| Binomisk | e552f538 | Kumulativ binomisk summerte brøker ledd for ledd, og n i hundretallet tok over 3 s i debug og gikk ut på tid i benken. Summen regnes nå eksakt som en heltallssum over én nevner (`setika-num/src/commands.rs`, `binomial_cdf`). Samme verdi, under 20 ms. | `a_cumulative_binomial_is_exact_and_quick` i `setika-num` (feiler uten rettingen: 0.62 s mot grensen 0.2 s) |
 
-Sluttkjøring på 227af997 (runneren er bygd fra den koden): `skolecas-ndla/resultat/2b/`, `skolecas-gap/resultat/2b/`, `skolecas-eksamen/resultat-2b/`. Resultatsiden er `docs/riktighet.md`.
+Sluttkjøring på e552f538 (runneren er bygd fra samme motorkode; commiten skiller seg bare i tallene i en enhetstest og en kommentar): `skolecas-ndla/resultat/2b/`, `skolecas-gap/resultat/2b/`, `skolecas-eksamen/resultat-2b/`. Resultatsiden er `docs/riktighet.md`.
 
 | Benk | Saker | galt fase 1 (rå → etter triage) | galt nå (rå → etter triage) | lik fase 1 → nå | lik → noe annet |
 |---|---|---|---|---|---|
