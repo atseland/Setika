@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Prøvekonfig for KR11 i Windows-VM-en, ikke til eksamen: tillater VM, ingen ny skrivebordsflate, avslutning uten passord. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>sebConfigPurpose</key><integer>0</integer>
+  <key>startURL</key><string>https://cas.lektorseland.no/app/</string>
+  <key>allowQuit</key><true/>
+  <key>hashedQuitPassword</key><string></string>
+  <key>quitURLConfirm</key><false/>
+  <key>allowVirtualMachine</key><true/>
+  <key>createNewDesktop</key><false/>
+  <key>killExplorerShell</key><false/>
+  <key>sebServicePolicy</key><integer>0</integer>
+  <key>browserWindowAllowReload</key><true/>
+  <key>allowDownUploads</key><true/>
+  <key>allowApplicationLog</key><true/>
+  <key>showApplicationLogButton</key><true/>
+</dict>
+</plist>

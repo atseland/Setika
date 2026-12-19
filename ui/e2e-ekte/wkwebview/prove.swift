@@ -7,14 +7,19 @@
 // Et steg er et JS-uttrykk eller `--reload`. Uttrykket (fra en fil: "$(cat fil.js)") kjøres i siden,
 // ventes på (et løfte går fint) og logges. `--reload` laster om slik SEB gjør det (`load(url)` etter
 // tømt hurtigbuffer, ikke `reload`). `--seb` setter `window.SafeExamBrowser` ved dokumentstart, som
-// SEB gjør (`SEBAbstractModernWebView.swift`). Lageret til prøven tømmes først. Etter hvert steg
-// logges antall vinduer og om det står et ark, så en dialog fra `window.print()` synes.
+// SEB gjør (`SEBAbstractModernWebView.swift`). Lageret til prøven tømmes først; med `--behold` tømmes
+// bare det SEB tømmer ved start (cookies, SessionStorage, diskcache: `resetAllCookies` i
+// `SEBBrowserController.m`), så en kjøring kan lese det en tidligere kjøring skrev (lagring.sh). Steget
+// `--drep` dreper prosessen (SIGKILL), som et krasj i SEB. `--krasj-side` dreper innholdsprosessen til
+// siden og laster om slik SEB gjør (`webViewWebContentProcessDidTerminate`). Etter hvert steg logges
+// antall vinduer og om det står et ark, så en dialog fra `window.print()` synes.
 import AppKit
 import WebKit
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 let seb = arguments.contains("--seb")
-arguments.removeAll { $0 == "--seb" }
+let keep = arguments.contains("--behold")
+arguments.removeAll { $0 == "--seb" || $0 == "--behold" }
 guard arguments.count > 1, let url = URL(string: arguments.removeFirst()) else {
   print("bruk: swift prove.swift <url> [--seb] <uttrykk | --reload> …")
   exit(2)
@@ -22,6 +27,8 @@ guard arguments.count > 1, let url = URL(string: arguments.removeFirst()) else {
 
 final class Log: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   var finished = 0
+  var terminated = 0
+  func webViewWebContentProcessDidTerminate(_: WKWebView) { terminated += 1 }
   func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
     print("  [side] \(message.body)")
   }
@@ -64,8 +71,11 @@ content.addUserScript(
   WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
 var cleared = false
+let sebClears: Set<String> = [
+  WKWebsiteDataTypeCookies, WKWebsiteDataTypeSessionStorage, WKWebsiteDataTypeDiskCache,
+]
 configuration.websiteDataStore.removeData(
-  ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
+  ofTypes: keep ? sebClears : WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast
 ) { cleared = true }
 spin(10) { cleared }
 
@@ -105,7 +115,20 @@ func load() {
 print("== \(url.absoluteString) \(seb ? "(window.SafeExamBrowser satt)" : "")")
 load()
 for step in arguments {
-  if step == "--reload" {
+  if step == "--drep" {
+    print("> --drep (SIGKILL)")
+    fflush(stdout)
+    kill(getpid(), SIGKILL)
+  }
+  if step == "--krasj-side" {
+    // Privat WebKit-API (`_webProcessIdentifier`): drep innholdsprosessen. SEB laster da om med `reload()` (under).
+    let before = log.terminated
+    let pid = (view.value(forKey: "_webProcessIdentifier") as? NSNumber)?.int32Value ?? 0
+    print("> --krasj-side: innholdsprosessen \(pid) får SIGKILL")
+    if pid > 0 { kill(pid, SIGKILL) }
+    print("  innholdsprosessen død: \(spin(10) { log.terminated > before })")
+  }
+  if step == "--reload" || step == "--krasj-side" {
     // Som SEBs omlasting (`reload()` i SEBAbstractModernWebView.swift): tøm hurtigbufferen, så `load`.
     var emptied = false
     WKWebsiteDataStore.default().removeData(
