@@ -73,7 +73,9 @@ Rettingsrunden (PLs funn fra Codex, R1–R3, og svaret på Q1):
 | Q1 (G4) | 77131dd5 | Lexeren gjør `x ( f(…) )` til et kall når kallet er hele argumentet. Geo-evaluatoren gir koordinaten når svaret er en vektor eller et punkt, og ganging ellers. Regelen står i `docs/inntasting.md`. | `call_on_result.rs`, `setika-api` session-test |
 | R3 (G1) | 6b89b153 | Et steg på flere enheter kan ha to røtter mellom to prøver selv om `\|f\|` i prøven er stor. I et vidt intervall prøves de 64 dypeste bunnene med `close_pair`. Tiden for 20 vanlige `Løs` med grense på én side er den samme før og etter (debug, 0.28 s), og svarene er like. | `setika-num/tests/search_roots.rs` |
 
-Hver test er sjekket: den feiler uten rettingen.
+| F1, F2 (G4, kontrollen) | 04778d27 | F1: et koordinatkall som blir ganging, bandt som et kall (`x(f(2))^2` ble `(3x)^2`). Lexeren lager ikke kallet når `^` eller `/` står foran, eller `^`, `!`, `%`, `°` eller hevet skrift står etter. Der blir det ganging som på main. F2: en funksjon eleven har kalt `x`, `y` eller `z`, går foran koordinaten til en skrevet vektor i `measure.rs`. | `call_on_result.rs`, `setika-api` session-test |
+
+Hver test er sjekket: den feiler uten rettingen. Etter F1 og F2 (9b616371, `main` flettet inn) er alle tre benkene kjørt på nytt (`resultat/2a-k/`, `resultat-2a-k/`). Tallene er de samme som i tabellen under, og ingen sak har endret klasse.
 
 Benkene er kjørt på nytt med runneren fra dbd0a429, med `main` flettet inn. Resultatene ligger i `resultat/2a-r/` og `resultat-2a-r/`. Sammenligningen er per sak mot fase 1:
 
@@ -91,6 +93,7 @@ Gap-benken sender nå `space` (riggen er rettet). Den bruker Python-miljøet til
 
 Åpent:
 - `Deriver(U)` vist alene viser ikke definisjonsmengden. Det gjelder bare visningen.
+- `z(r(4))^2` med en vektorfunksjon `r` er ganging, som på main, fordi potensen står etter. `z(r(4))` alene gir koordinaten.
 
 ### Feilklasser til fase 2 (lag)
 
