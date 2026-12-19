@@ -101,3 +101,9 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, G3 stoppet pushen av riktighet 2a:** ⌘M-testen i `e2e:app` feilet én gang (System Events fant ikke
   vindu 1, «Invalid index»), etter tre grønne kjøringer samme kveld; flettingen rørte bare én feilkode i UI. Testen
   venter nå til vinduet er synlig for System Events før `AXMinimized` leses. `e2e:app` 52/52 [kjørt]. Ny push.
+- **PL, riktighet 2b mottatt:** én retting (kumulativ binomisk eksakt, `e552f538`), triage av 37 eksamenssaker
+  (16 fasit mistenkt, 13 rigg, 8 hull) og `docs/riktighet.md`; 0 galt etter triage i alle tre benkene. Hull
+  10/5/3 og feilkoder 52/23/32 står igjen. PL: i 16 «fasit mistenkt» er SymPy enig med fasiten, ikke med
+  Setika, så briefens regel (Setika og SymPy mot fasiten) er ikke oppfylt; det og de 10 NDLA-sakene som gikk fra
+  lik til mistenkt etter G3 (definisjonsmengden) sjekkes uavhengig av Astra sammen med differansen. Hullene i
+  utelatt-lista sto i briefen og går tilbake i rettingsrunden (utelatt mot briefen).
