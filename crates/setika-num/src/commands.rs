@@ -418,6 +418,27 @@ fn choose(n: u64, k: u64) -> BigInt {
     (0..k).fold(BigInt::one(), |acc, i| acc * (n - i) / (i + 1))
 }
 
+/// P(X ≤ top) for X binomisk med `n` forsøk og sannsynlighet `p`, eksakt. Med `p = a/d` er hvert
+/// ledd `C(n, k)·a^k·(d − a)^(n−k)/d^n`: tellerne summeres som hele tall og oppdateres ledd for
+/// ledd, og det deles én gang. Ledd for ledd som brøker tok sekunder for n i hundretallet (KR12).
+fn binomial_cdf(n: u64, p: &BigRational, top: u64) -> BigRational {
+    let (a, d) = (p.numer().clone(), p.denom().clone());
+    let b = &d - &a;
+    // b^(n−k) for k = 0..=top, bakfra: b^(n−top), …, b^n.
+    let mut tail = vec![num_traits::pow::Pow::pow(&b, n - top)];
+    for _ in 0..top {
+        let next = tail.last().map_or_else(BigInt::one, |x| x * &b);
+        tail.push(next);
+    }
+    let (mut ways, mut a_power, mut sum) = (BigInt::one(), BigInt::one(), BigInt::zero());
+    for k in 0..=top {
+        sum += &ways * &a_power * &tail[usize::try_from(top - k).unwrap_or(0)];
+        ways = ways * (n - k) / (k + 1);
+        a_power *= &a;
+    }
+    BigRational::new(sum, num_traits::pow::Pow::pow(&d, n))
+}
+
 /// Største populasjon og antall trekk eksakt regning tar på seg.
 const EXACT_LIMIT: u64 = 2000;
 
@@ -516,6 +537,9 @@ impl DistributionCommand {
             if work > EXACT_WORK {
                 return None;
             }
+            if let (Family::Binomial, [n, p]) = (self.family, &args[..parameters]) {
+                return Some(binomial_cdf(whole(n)?, p, top));
+            }
             Some((floor..=top).map(&pmf).fold(BigRational::zero(), |a, b| a + b))
         } else {
             Some(inside(&value).map_or_else(BigRational::zero, &pmf))
@@ -544,6 +568,35 @@ mod tests {
         assert_eq!(upper("Binomisk", &[10.0, 0.5, 3.0, 0.0]), None);
         assert_eq!(upper("Binomisk", &[10.0, 0.5, 3.0]), None);
         assert_eq!(upper("InversNormal", &[0.0, 1.0, 0.5]), None);
+    }
+
+    /// Den kumulative binomiske regnes eksakt uten å bygge hvert ledd som brøk: den er lik summen
+    /// av punktsannsynlighetene, og `n = 320` tar ikke sekunder (KR12).
+    #[test]
+    fn a_cumulative_binomial_is_exact_and_quick() {
+        let rational =
+            |a: i64, b: i64| Expr::Number(Number::rational(&BigRational::new(a.into(), b.into())));
+        let int = |a: i64| rational(a, 1);
+        let binomial = distribution_command("Binomisk").unwrap();
+        for (n, p, top) in [(10, (1, 2), 3), (7, (2, 7), 0), (12, (5, 6), 11), (30, (3, 10), 17)] {
+            let p = rational(p.0, p.1);
+            let cumulative = binomial
+                .evaluate_exact(&rationals(&[int(n), p.clone(), int(top), int(1)], false).unwrap());
+            let sum = (0..=top)
+                .map(|k| {
+                    binomial
+                        .evaluate_exact(&rationals(&[int(n), p.clone(), int(k)], false).unwrap())
+                        .unwrap()
+                })
+                .fold(BigRational::zero(), |a, b| a + b);
+            assert_eq!(cumulative, Some(sum), "{n} {top}");
+        }
+        let started = std::time::Instant::now();
+        let big = binomial.evaluate_exact(
+            &rationals(&[int(320), rational(3, 4), int(235), int(1)], false).unwrap(),
+        );
+        assert!(big.is_some());
+        assert!(started.elapsed().as_millis() < 200, "{:?}", started.elapsed());
     }
 
     #[test]
