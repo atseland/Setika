@@ -153,3 +153,4 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, riktighet 2b flettet:** blokkeren rettet i `116f77dc` (`arcus_defined` før kvartomdreining og samme
   invers; tester i grad og radian; 524 trigonometrisaker uten endret klasse). Flettet uten ny kontroll.
   `sin(asin(x))` → `x` for symbolsk `x` som på main, ikke endret. KR12: oppfylt; benkene kjøres igjen i sluttserien.
+- **PL:** `6fe78382` pushet (G3 bestått, webappen ute); riktighet-worktreen fjernet (15 GB). Igjen: `tao` (KR15) og `utrulling` (KR16); ingen flere spor å starte.
