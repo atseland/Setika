@@ -136,6 +136,30 @@ helhet. Heftet er også metoden å følge:
 - **Q1 Kommandonavn.** Skal kommandoene få nordsamiske navn, eller skal eleven skrive de norske
   (`Løs`, `RegLin`) med nordsamisk grensesnitt rundt? Det avgjør om parseren (`commands.rs`) må endres,
   og hvordan oppgaver og løsningsforslag skrives. Brukerens valg.
+
+  **Agentens anbefaling (2026-12-19, ikke vedtatt): norske kommandonavn, og alt rundt dem på
+  nordsamisk** (grensesnitt, hjelpetekst, parameterord og feilmeldinger). Ingen kilde svarer direkte;
+  anbefalingen er en slutning fra dagens praksis:
+  - Samiske elever skriver allerede norske kommandoer: GeoGebra har ikke samisk (`Language.java`)
+    [kode], og ingen samisk språkpakke for Excel ble funnet (Divvun lager bare stavekontroll).
+  - Matteeksamen på 10. trinn (MAT0010) ble i 2019 laget på bokmål, nordsamisk og nynorsk
+    ([eksamensveiledning 2019](https://marienlyst.osloskolen.no/siteassets/bildekarusell/eksamen-19/eksamensveiledning-i-matematikk_2019_bokmal.pdf));
+    oppgaveteksten er samisk, verktøyene norske. Ikke sjekket mot 2027.
+  - Sametinget skriver at lærebøker oversatt til samisk ofte har nettressurser på norsk.
+  - GeoGebra slår opp i språkets egen tabell og godtar ellers alltid de interne engelske navnene
+    (`Localization.java:941`, `getReverseCommand`) [kode]. Setika godtar norske og engelske navn og
+    lagrer det norske for konstruksjonskommandoer (`commands.rs:16`) [kode].
+
+  Begrunnelse: eleven slipper å lære om; kommandoer er kode og trenger én fast form, mens nordsamisk
+  bøyer mye og mange kommandoer trolig ville havnet i klasse C–E; et samisk navn i elevenes filer må
+  støttes for alltid, mens samiske alternativer er billige å legge til senere.
+
+  Det som kan endre svaret: den samiske læreplanen (2026) legger vekt på samiske begreper, og Hedy
+  (programmeringsspråk for elever) har nøkkelord på elevens språk
+  ([diskusjon](https://github.com/hedyorg/hedy/discussions/776)). Vil samiske mattelærere ha
+  kommandoer på samisk, legges de til som alternativer der det finnes en normert term (klasse A),
+  mens de norske navnene alltid virker. Minste test som avgjør: spør to–tre nordsamisktalende
+  mattelærere.
 - **Q2 Når en tekst mangler.** Agentens forslag: vis bokmål og logg hvilke tekster som mangler, i
   stedet for å vise nøkkelen.
 - **Q3 Lule- og sørsamisk.** Skolverket har også en lulesamisk liste. Ikke vurdert.
