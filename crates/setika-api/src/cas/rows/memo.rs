@@ -194,5 +194,6 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
         assert_eq!(a, b, "rad {} brukt om igjen er ikke den samme som utregnet", i + 1);
     }
     assert_eq!(reused.dtos.len(), full.dtos.len());
-    assert_eq!(reused.results, full.results, "svarene radene gir videre (`$n`)");
+    let results = |pass: &Pass| pass.traces.iter().map(|t| t.result.clone()).collect::<Vec<_>>();
+    assert_eq!(results(reused), results(&full), "svarene radene gir videre (`$n`)");
 }
