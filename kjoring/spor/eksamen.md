@@ -110,6 +110,11 @@ er Setika som skjuler kopien. `docs/webapp.md` er riktig og ikke endret.
   tillegg). ARCHITECTURE og TESTING sier ikke lenger at eksamensmodus er av. `python:core` 69/69,
   `unit` 192, `build` ok.
 
+- WKWebView-prøven med profilen [kjørt]: `sh ui/e2e-ekte/wkwebview/seb.sh "http://127.0.0.1:4175/?profil=matematikk" --seb`
+  mot `serve:web` på grenen: `crossOriginIsolated` true, rader regnes, SEBs omlasting beholder radene.
+  Med `?profil=matematikk-uten-steg`: `exam_status` gir profilen, `readFiles` false, `stepByStep` false,
+  dialogen «Kandidatnummer» og toppfeltet vises.
+
 ### Gjenstår
 Kjørt etter fletting av `main`: `e2e:app` 52/52, `smoke` og `smoke:web` grønne (smoke-sjekken for skallet
 peker nå på menyvalget, `EXAM_SKIP` hopper over appens eksamenstester i webmodus). Rapport. Ikke prøvd: profilen og kontrollkoden i ekte SEB (krever
@@ -119,4 +124,4 @@ utrulling), `setika-og-proveplattform.seb` (T1).
 
 ## Neste handling
 
-Flett inn `main`, kjør e2e:app og smoke:web, rapport til PL.
+Rapport til PL er levert; vent på PL.

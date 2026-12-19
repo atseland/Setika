@@ -65,6 +65,8 @@ En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene
   omlasting uten adressen beholder den. Profilen kan ikke byttes eller slås av i samme fane
   (`exam.profileLocked`). En ukjent profil gir en dialog, og appen åpnes ikke. Uten `?profil=` er
   webappen uendret (`ui/e2e/web-profil.test.mjs`). Lenkene i «Om Setika» står bare som tekst.
+  Prøvd i WKWebView med `window.SafeExamBrowser` (`ui/e2e-ekte/wkwebview/seb.sh`) **[kjørt]**: profilen,
+  reglene, kandidatdialogen, isolering og SEBs omlasting.
 - **Nettverk og `pip`:** Python-proben (`ui/src/python/sandbox_probe.py`) prøver også å installere
   med `micropip`. Det stoppes av CSP-en (`connect-src 'self'`): i appen fra `src-tauri/tauri.conf.json`,
   i webappen fra Caddyfile (og `ui/scripts/serve-web.mjs` i testene). Sperren i Python-workeren
