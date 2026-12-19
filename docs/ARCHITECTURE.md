@@ -105,7 +105,12 @@ hvorfor koden endres (kartet er laget ved oppdelingen 2026-12-14, O2 steg 1, og 
 | `cas/rows/parse.rs` | `parse_row` (tekst til uttrykk) og `edit_latex` (til mattefeltet) |
 | `cas/rows/measure.rs` | Målinger mot konstruksjonen og eksakt form for punkter og mangekanter |
 | `cas/rows/run.rs` | `run` (én rad mot motoren) og `Outcome` |
-| `cas/rows/compute.rs` | `compute` og `pass` (alle rader i rekkefølge), deloppgavemerker og poster |
+| `cas/parts.rs` | Klikk på svar (D342): hvilke deler av et svar eleven kan sette inn, og hva hver del setter inn |
+| `cas/rows/compute.rs` | `compute` og `pass` (alle rader i rekkefølge) og deloppgavemerker |
+| `cas/rows/start.rs` | `Start`: det en gjennomgang av radene begynner med (hva hver rad eier, det første raden ser) |
+| `cas/rows/form.rs` | Formknappen i raden (D337): = eksakt, ≈ desimaltall, ✓ uregnet, og hva neste klikk gir |
+| `cas/rows/row_sliders.rs` | Gliderne en rad eier (G1) |
+| `cas/rows/curve_points.rs` | `Punkt(r)` på en kurvefunksjon blir `Punkt(r(a))` med en glider raden eier, og `Punkt(c)` på en bane blir `PunktPå(c, 0)` |
 | `cas/rows/reuse.rs` | `Trace`, `Reuse`, `Last`: hvilke rader kan spilles av igjen. Nye rader og objekter til slutt og omskrevne rader regner ut seg selv og dem som leser dem; en vist rad med glidertilbud regnes alltid ut; ellers alt på nytt |
 | `cas/rows/above.rs` | `Above`: det nederste rad og en ny rad ser av radene over, husket fra forrige utregning så skriving og navngiving ikke tolker dem på nytt |
 | `cas/rows/memo.rs` | `evaluate`, `Stamp`, `Memo`: inngangen utenfra og hukommelsen |
@@ -155,17 +160,17 @@ tilstanden derfra.
 | `backend/` | Veien til motoren: `transport.ts` (Tauri, WebAssembly eller HTTP), `api.ts` og `*Api.ts` (typede kommandoer), `queue.ts` (rekkefølge mot motoren) |
 | `state/` | Delt tilstand. `index.ts` (fasade), `content.ts` (signalene), `snapshot.ts` (henting og flette), `change.ts` og `drag.ts` (endringer og dra), `animation.ts`, `recovery.ts` (motoren stopper), `held.ts`, `fail.ts`; i tillegg `layout.ts` (delapper og paneler), `prefs.ts`, `theme.ts`, `choices.ts` (valg i nettleseren), `viewstate.ts`, `selection.ts`, `flow.ts`, `toast.ts`, `commands.ts` (dialoger som er framme), `documentScope.ts`, `listChanges.ts`, `exam.ts`, `flags.ts`, `calm.ts` |
 | `document/` | Dokumentkommandoer: `files.ts` (nytt, åpne, lagre), `tasks.ts` (oppgavefaner), `exporting.ts` (bilder), `appdata.ts` (meldinger om filer som ikke kan leses) |
-| `answers/` | Besvarelsen: `answers.ts` (svar per deloppgave), `draft.ts` (ubekreftede utkast), `delivery.ts` (PDF-levering) |
+| `answers/` | Besvarelsen: `answers.ts` (svar per deloppgave), `draft.ts` (ubekreftede utkast), `header.ts` (toppteksten), `delivery.ts` (PDF-levering), `paginate.ts` (deling i A4-sider) |
 | `sheet/` | Regneark og regresjon sett fra UI: `sheet.ts`, `regression.ts`, `dataView.ts` (måledata til grafikk) |
-| `probability/` | `probability.ts`: typer og tilstand for sannsynlighetspanelet |
+| `probability/` | Sannsynlighetspanelet: `probability.ts` (typer og tilstand), `tabs.ts` (fanene per deloppgave), `image.ts` (bildet til besvarelsen) |
 | `toolbox/` | Verktøy: `tools.ts` (aktivt verktøy), `geometryTools.ts` (verktøyhode, Alle verktøy), `workTools.ts` og `objectActions.ts` (handlinger ved CAS-rader og objekter), `sliders.ts`, `customTools.ts` |
 | `cas/` | Mattefeltet og inntasting: `field.ts`, `mathlive.ts`, `latexBridge.ts` (LaTeX til motortekst), `keyboard.ts` (skjermtastatur), `help.ts` (autoforslag og kommandohjelp), `linearCas.ts`, `lists.ts`, `mathBreak.ts` (linjebrudd i svar) |
 | `canvas/` | Felles for 2D og 3D: `render.ts` (tegnelister på Canvas 2D), `canvas.ts` (farger, oppløsning, bilde), `canvasGestures.ts` og `canvasKeys.ts` |
 | `shared/` | Småhjelpere uten eget område: `a11y.ts`, `aria.ts`, `focus.ts`, `popup.ts`, `shortcuts.ts`, `windowFocus.ts`, `crash.ts`, `cover.ts`, `color.ts`, `arrays.ts`, `wording.ts`, `glidestil.ts` |
-| `components/answers/` | Besvarelsespanelet og leveringssidene (`AnswerPanel`, `DeliveryPages`, `DeliveryPreview`) |
+| `components/answers/` | Besvarelsesflaten og PDF-sidene: `AnswerSheet` (flaten), `DeliveryPages` (sidene som skrives ut), `AnswerParts` (bladene begge viser), `TextAnswer` |
 | `components/app/` | Skallet: `Header`, `Workspace`, `TaskTabs`, `FileMenu`, `ExamBanner`/`ExamDialogs`, og dialoger for lukking, gjenoppretting, endret fil, om og kommandohjelp |
 | `components/cas/` | CAS-panelet og radene (`CasPanel`, `CasRow*`, `CasComposer`, `CasLog`, `CasController`, `CasTools`), `CalculatorPanel`, notater og forslag |
-| `components/common/` | Delte byggeklosser: `Dialog`, `ContextMenu`, `Icon`, `Splitter`, `Panelhode`, `Toasts`, `Formula`, `Clip` |
+| `components/common/` | Delte byggeklosser: `Dialog`, `ContextMenu`, `Icon` (og `Glyph`), `Avkrysning` (`Check`, `RadioGroup`), `Splitter`, `Panelhode`, `Toasts`, `Formula`, `Clip`, `LetterList` og `SubtaskBar` (deloppgaver) |
 | `components/math/` | Matteinndata: `MathField`, `MathKeyboard`, `Komponist`, `DecimalInput`, `DecimalSuggestion`, `CompletionLayer`, `InputError`, `KeyboardToggle` |
 | `components/probability/` | Sannsynlighetspanelet: fordeling, diagram, tabell, tester, bryter |
 | `components/python/` | Python-delappen: panel, editor, konsoll, figur og skilpadde, feilkort, sendedialog, og editorens hjelpefiler (`python*.ts`, `pythonHelp.json`, `pythonMembers.json`) |
@@ -195,9 +200,9 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   `session/rows.rs`), `tool_click` (`session/tools.rs`) og `save_to`/`open`
   (`session/storage.rs`).
 - Navnet objektet har, står også i CAS-raden (`setika-api/src/cas/names.rs`), uansett om navnelappen
-  vises i grafikken (`style.label_visible` brukes ikke; brukerens valg 2026-12-10, «navnelappen
+  vises i grafikken (raden ser ikke på `style.label_visible`; brukerens valg 2026-12-10, «navnelappen
   eksisterer i CAS uansett»). En rad uten navn som lager synlige, tegnbare objekter (hovedobjektet og
-  `own_companions`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
+  objektene den lager i tillegg, `cas/rows/groups.rs`) svarer `→ A = (1, 2)` og setter `defines`; inndataen skrives ikke om. Ligninger
   (linjer, kjeglesnitt, funksjoner) bruker kolonformen: `c: x^2 + y^2 = 4`, `g: y = 2x - 2`. Sidene i
   en mangekant og selve mangekanten holdes utenfor raden (forslag fra implementøren, godtatt av
   brukeren 2026-12-10). I en trekant heter sidene etter hjørnet overfor (`a` overfor A, `b`, `c`; er navnet tatt, `a_1`), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (`Construction::insert_sides`, `setika-geo/src/input/shape.rs`, brukerens valg 2026-12-15, B22 A6). Navnene settes ved lesing i `Session::rows_of` etter `row_memo`, så
@@ -290,8 +295,10 @@ objektene eller lagret i `Task::figures`). ●/○ er `CasRow::included` (tomt: 
 `included_by_rule`, rader med feil er ute) og lagres i radens tagg som `*1`/`*0`, så det angres
 som en radendring (`cas_include`). I grensesnittet eier `ui/src/answers/answers.ts` utkastene: de sendes
 etter en kort pause og alltid før dokumentet byttes (`onPendingEdits`), og et avvist utkast
-stopper byttet. Panelet (`components/answers/AnswerPanel.tsx`) står ved siden av `.content` i alle
-arbeidsområder og bygges på nytt med dokumentet.
+stopper byttet. Besvarelsen er én redigerbar flate uten sider (D341,
+`components/answers/AnswerSheet.tsx`): bryteren ved oppgavefanene (`deliveryMode` i
+`ui/src/answers/delivery.ts`) legger den over arbeidsflaten, som står urørt og `inert` under, og den
+bygges på nytt med dokumentet.
 
 **3D og vedlegg i besvarelsen (B9, filformat 3.3).** Brukeren valgte at figuren følger
 inkluderte 3D-rader per deloppgave og oppgavens kamera. `answer_scene` henter scenen fra
@@ -304,12 +311,12 @@ vedleggene. `delivery_view` leser celleverdier og kildekode direkte fra hver opp
 leveres (`delivery_view`: oppgavene i rekkefølge med radene som er med, figur og svar, svar uten
 deloppgave, og hele CAS-loggen når den er lagt ved), toppteksten (`Document::header`) og valget om
 vedlegg (`cas_log_attached`); begge endrer revisjonen og gjør dokumentet ulagret. `export_pdf` er en
-filkommando (`files.rs`) som ber skallet skrive ut (`FileChooser::print_pdf`, `src-tauri/src/pdf.rs`:
+filkommando (`storage/files.rs`) som ber skallet skrive ut (`FileChooser::print_pdf`, `src-tauri/src/pdf.rs`:
 WKWebView på macOS, WebView2 `PrintToPdf` på Windows, `WebKitPrintOperation` på Linux) og skriver fila selv, etter å ha sjekket at
 PDF-en har sidetallet grensesnittet la ut og tekst på hver side (`check_pdf`, `lopdf`). Grensesnittet eier sidene:
 `ui/src/answers/delivery.ts` (utkast til topptekst, sendt før bytte som svarene, og eksporten) og
-`components/answers/DeliveryPages.tsx` (deler i A4-sider), brukt både i forhåndsvisningen og i kopien som
-skrives ut (`delivery.css`). Webbygget skriver ut med nettleseren. I Safe Exam Browser, som ikke kan
+`components/answers/DeliveryPages.tsx` (deler i A4-sider med `answers/paginate.ts`; det er denne kopien som
+skrives ut, `delivery.css`). Flaten og sidene viser de samme bladene (`AnswerParts.tsx`). Webbygget skriver ut med nettleseren. I Safe Exam Browser, som ikke kan
 skrive ut, tegner grensesnittet hver side til et JPEG-bilde (`ui/src/web/pageImages.ts`), og
 filkommandoen `export_pages_pdf` setter dem sammen til én A4-side per bilde (`pages_pdf` i
 `render/export.rs`, [webapp.md](webapp.md)). Appens vei bruker ikke den kommandoen.
@@ -325,11 +332,12 @@ klikkverktøyet som er i bruk (`session/active.rs`: høyst ett, og alle valg i p
   kommandotolk, `setika_api::rpc`: JSON inn og ut. Kommandonavnene er blant annet
   `draw_list`, `ui_snapshot`, `tool_click`, `tool_value`, `tool_preview`, `cas_eval`, `undo`, `save`
   og `open`; hele listen står i `setika_api::contract`.
-- En modul med egne kommandoer har `handles` (hvilke) og `rpc` (utfør), og dispatcheren bare spør.
-  Der to deler et prefiks (utklipp og `sheet_`, flyt og `stats_`), står den med de navngitte
-  kommandoene først.
+- Hvert kommandonavn står én gang i registeret `setika-api/src/commands.rs` med tilgangsklasse
+  (`Access`: lese, skrive, intern) og modulen som utfører det (`Route`). `rpc::call` slår opp eksakt
+  navn (ingen prefiks, ingen rekkefølge) og sender til modulens `rpc`; et ukjent navn gir
+  `rpc.unknownCommand`. `contract::READ_COMMANDS`/`WRITE_COMMANDS` er de samme linjene.
 - Argumentene leses og svaret pakkes med `wire::{arguments, reply}`; ingen modul har egne.
-- Kommandoer som kan vise en filvelger, står én gang i tabellen i `files.rs`, med hva de gjør med
+- Kommandoer som kan vise en filvelger, står én gang i tabellen i `storage/files.rs`, med hva de gjør med
   filen og hvem som utfører dem. `rpc::FILE_COMMANDS` leses derfra, og de kjøres med
   `rpc::call_file`. Blant dem er `export_graphic_pdf`, som lagrer 2D- eller 3D-grafikken som PDF
   med ett rasterbilde.
@@ -364,9 +372,9 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   dokumentet og angringen, i motsetning til å stoppe workeren, og fordi siden uansett må være
   cross-origin-isolert for Python. Uten isolering er avbryt slått av (`canCancel`).
 - **Filer** (`setika-doc/src/web_files.rs`): motoren leser og skriver et minnelager i stedet for
-  disken, så filkommandoene i `files.rs` kjører uendret. En fil brukeren velger
+  disken, så filkommandoene i `storage/files.rs` kjører uendret. En fil brukeren velger
   (`<input type=file>`, `ui/src/web/files.ts`) legges inn før kallet; det motoren skrev, kommer
-  tilbake med svaret og lastes ned. `FILE_READS` (fra `files.rs` gjennom kontrakten) sier hvilke
+  tilbake med svaret og lastes ned. `FILE_READS` (fra `storage/files.rs` gjennom kontrakten) sier hvilke
   kommandoer som viser velgeren først. `export_pdf` åpner nettleserens utskrift i stedet (i Safe Exam Browser brukes `export_pages_pdf`). Med File
   System Access (Chromium) går Lagre og Åpne av dokumentet gjennom nettleserens dialoger: siden
   holder filhåndtaket, motoren lagrer under filens navn, og siden skriver det motoren lagret, til
@@ -431,7 +439,7 @@ filnavn, eksamensloggen, CAS-eksporten, README i filene) er meldingskoder, skrev
 appvalgene. `Host` gir det til økten (`Session::set_language`), og `Session::format_scope` setter
 det for tråden (`setika_expr::language_scope`), så koden skriver med `Message::localized`; uten
 omfang gjelder bokmål. Svar regnes ut av dokumentet ved hvert bilde og følger derfor et språkbytte.
-Kalkulatorens historikk (`calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
+Kalkulatorens historikk (`panels/calculator/history.rs`, hos `Host`) regnes ikke ut på nytt, så hvert
 svar har med de andre ordlydene (`CalcDto::translations`). Filens språk bytter aldri brukerens.
 
 **I grensesnittet** går all tekst gjennom `t()`; `unit/i18n-text.test.mjs` (`pnpm -C ui unit`) finner
@@ -455,7 +463,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   `loadView` (`ui/src/state/prefs.ts`) innholdet én gang, etter flatebyttet (`restoringSurface` i
   `ui/src/state/layout.ts`); den som kaller, henter ikke selv. Grafikken ber ikke om tegnelister mens
   `loadView` pågår (`drawingHeld` i `ui/src/state/held.ts`), og opplest matematikk samles i ett
-  `a11y_speech`-kall (`ui/src/shared/a11y.ts`). `e2e/ytelse.test.mjs` låser antall kall.
+  `a11y_speech`-kall (`ui/src/shared/a11y.ts`). `ui/e2e/ytelse.test.mjs` låser antall kall.
 - **Algebrapanelet (panel-id `algebra`) finnes ikke** (fjernet i bølge 3, [en-flate.md](en-flate.md)). 3D har
   CAS-panelet ved siden av rommet, og romverktøyene gir én CAS-rad per handling (`as_cas_row`).
   Egenskaper åpnes alltid i en dialog (agentens forslag 2026-12-09: «nærmest planet»).
@@ -482,14 +490,14 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
 
 ## CI
 
-CI er slått av til lansering (CLAUDE.md): `ci.yml` og `slow-tests.yml` ligger i `.github/workflows/`,
-men er deaktivert på GitHub, og lokalt kjøres bare de berørte testene. `ci.yml` kjører Rust-sjekkene
-i CLAUDE.md på macOS og Linux, og e2e delt i tre samtidige biter per nettleser: Chromium på Linux og
-WebKit på macOS, ved push til `main` (ikke for endringer bare i `docs/` og `*.md`). `slow-tests.yml`
-kjører de ignorerte og tidsfølsomme testene i release hver mandag og på bestilling. `python-selftest.yml`
-er aktiv og startes bare manuelt ([python-selvtest.md](python-selvtest.md)); den bygger også
-Windows-appen som `ui/e2e-app` kjøres mot i en VM på hermes ([windows-test.md](windows-test.md)).
-Hvilke tester som kjøres når, står i CLAUDE.md («Tester»); testregimet i [TESTING.md](TESTING.md).
+CI er slått av til lansering (CLAUDE.md). Sjekket mot GitHub 2026-12-19: `ci.yml` (Rust-sjekkene på
+macOS og Linux og e2e i Chromium og WebKit, ved push, pull request og for hånd) og `slow-tests.yml`
+(ignorerte og tidsfølsomme tester i release, mandager og for hånd) er deaktivert. Aktive, og bare
+startet for hånd: `python-selftest.yml` ([python-selvtest.md](python-selvtest.md)), som også bygger
+Windows-appen `ui/e2e-app` kjøres mot i VM-en på hermes ([windows-test.md](windows-test.md)), og
+`windows-installer.yml` (installasjonspakken til samme VM). Det som stopper en feil før den når
+`origin`, er G3 i `.githooks/pre-push`. Hvilke tester som kjøres når: CLAUDE.md («Tester») og
+[TESTING.md](TESTING.md).
 
 ## Kvalitetskrav
 
@@ -575,8 +583,8 @@ hører til (`FileStatus`). `Host` og `Session` kaller metodene deres og rører i
 - Orkestratoren fletter worktree-grener til main. Roller og diskbruk står i CLAUDE.md.
 - Hver agent arbeider i sin egen worktree på sin egen gren. Oppgaver som går samtidig, deles så de
   i minst mulig grad rører de samme filene.
-- Ny funksjonalitet får egne moduler (`setika-api/src/<funksjon>.rs` med egen `impl Session` og
-  `handles`/`rpc`, `ui/src/components/`, `ui/src/styles/<funksjon>.css`) og egne tester
+- Ny funksjonalitet får egne moduler (`setika-api/src/<funksjon>.rs` med egen `impl Session`, `rpc`
+  og en `Route` i `commands.rs`, `ui/src/components/`, `ui/src/styles/<funksjon>.css`) og egne tester
   (`ui/e2e/<funksjon>.test.mjs`). I delte filer endres bare det oppgaven trenger.
 - Kommentarer og overskrifter beskriver innholdet. Ikke merk kode med grennavn, bølger eller
   funn-numre; det står i git-loggen.
@@ -591,11 +599,11 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 - **Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.** Flagget er `contract::EXAM_MODE_ENABLED`; `Host::with_exam` lar testene slå logikken på. Se `docs/eksamensmodus.md`.
 - **Hva eksamen tillater** står samlet i `setika-api/src/exam_policy.rs`: `ExamRules` (som også
   grensesnittet får, i `ExamStatus`) og vindusreglene i `exam_policy/window.rs`. Tilstanden og
-  loggen ligger i `exam.rs`: tilstanden og overgangene i `exam/state.rs`, hendelsene og teksten i
-  `exam/record.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
+  loggen ligger i `assignments/exam.rs`: tilstanden og overgangene i `assignments/exam/state.rs`,
+  hendelsene og teksten i `assignments/exam/record.rs`. Motoren, `src-tauri/src/exam.rs` og grensesnittet spør reglene og
   avgjør ingenting selv; en ny begrensning føres inn der.
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
-  filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
+  filkommando pågår. En ny filkommando føres i tabellen i `storage/files.rs` som lesende eller skrivende;
   en ukjent regnes som lesende.
 - **Fritekst fra før eksamen holdes utenfor** (aksetitler i appvalgene,
   verktøybiblioteket). Ny tekst som lagres utenfor dokumentet, må vurderes på samme måte
@@ -863,12 +871,12 @@ så lagring, angring og navnebytte følger med.
 
 ## Filer, grenser og appdata
 
-- **Gjeldende filformat er 3.13** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
+- **Gjeldende filformat er 3.14** (`FormatVersion::CURRENT` i `setika-doc/src/model.rs`): oppgaver
   (3.0), svar, figurutsnitt og ●/○ per deloppgave (3.1) og valget om CAS-loggen legges ved PDF-en
   (3.2), valgfrie regneark- og Python-vedlegg per oppgave (3.3), e-notasjon som tierpotens
   (3.4, B18), poster fra sannsynlighetspanelet som CAS-rader (3.5, B20; fjernet igjen med D340/D341) og glidere en CAS-rad eier (`CasRow::sliders`, 3.6, G1) og ett Python-program per deloppgave med
   utskriften fra siste kjøring (`Task::python`, 3.7, B22 A5) og figurene og turtle-tegningen fra
-  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80) og punkt på en implisitt kurve (`PointOnImplicit`, 3.13, E21 (2)). Filer i 2.x avvises med en lesbar melding.
+  samme kjøring (`PythonRun::images`, PNG i arkivet, 3.8, B26) og valget om «(ikke besvart)» står i leveringen (`Document::unanswered_hidden`, 3.9, E38 (10)) og diagramvalgene enhet og «Vis verdier» i regnearket (`SheetChart`, 3.10, B30) og visningsvalgene per oppgave (3.11, E80) og objektet som satte aksene ved sending (`GraphicsView::axes_from`, 3.12, E80) og punkt på en implisitt kurve (`PointOnImplicit`, 3.13, E21 (2)) og bilder satt inn i besvarelsen per deloppgave (`Task::images`, 3.14, D341). Filer i 2.x avvises med en lesbar melding.
 - **Python per deloppgave (B22 A5).** `Task::python` er et kart fra nøkkel til `PythonProgram`;
   nøkkelen er `""` (programmet uten deloppgave) eller en bokstav a–z. Koden ligger i arkivet
   (`python/<nr>/main.py` eller `python/<nr>/<bokstav>/main.py`); utskriften og et fingeravtrykk av
@@ -914,10 +922,10 @@ så lagring, angring og navnebytte følger med.
   ikke flytte, overskrives den ikke. Kan bare noe av en fil leses, flyttes originalen til side og
   det leselige skrives tilbake.
 - En sikkerhetskopi fra forrige kjøring fjernes bare når brukeren har svart (`Host::recover`).
-- **Hver økt har sin egen sikkerhetskopi** (`setika_doc::Autosave`, `backup.rs`): `autosave-<id>.setika`
+- **Hver økt har sin egen sikkerhetskopi** (`setika_doc::Autosave` i `setika-doc/src/recovery.rs`, eid av `storage/backup.rs`): `autosave-<id>.setika`
   i datamappen, eid av en lås (`autosave-<id>.lock`, `File::try_lock`) som operativsystemet slipper
   når økten slutter, også ved krasj. Ved oppstart er bare kopier der låsen kan tas, foreldreløse
-  (`setika_doc::orphans`); den eldste overtas (`Backup::pending`) og tilbys. Når eleven har svart
+  (`setika_doc::orphans`); den eldste overtas (feltet `pending` i `Backup`) og tilbys. Når eleven har svart
   («Forkast» eller «Gjenopprett»), tilbys den neste i samme økt (E26 (1)). Er arbeidet ulagret da,
   ber `RecoveryDialog` om å lagre det før neste gjenopprettes, så det ikke erstattes. Kopien som
   gjenopprettes, blir øktens egen; den forrige egne kopien blir foreldreløs og tilbys igjen. Dermed kan to økter mot samme datamappe aldri tilby eller slette
@@ -939,7 +947,7 @@ så lagring, angring og navnebytte følger med.
 - Dype trær behandles rekursivt, så åpning, lagring og eksport kjøres på en tråd med stor stakk
   (`setika-api/src/storage/deep.rs`).
 - Ukjente felt fra en nyere underversjon beholdes, også nede i dokumentet (unntakene står i
-  `setika-api/tests/it/file_compat.rs` og `preserved.rs`), og brukeren får beskjed.
+  `setika-api/tests/it/file_compat.rs` og `storage/preserved.rs`), og brukeren får beskjed.
 
 ## Skallet: motorkø, panic og avslutning
 
@@ -1070,8 +1078,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre; ved et
   valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
   siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir gammel visning; en rad som ber om
-  siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, posten og panelet fra
-  sannsynlighetspanelet (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
+  siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
+  (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
   tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)
@@ -1138,8 +1146,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `onPendingEdits`, så de sendes før dokumentet byttes. Tilstand i en komponent trenger ingenting:
   arbeidsflaten bygges opp på nytt.
 - **Kontrakten genereres.** `ui/src/generated/` skrives fra Rust og redigeres aldri for hånd. En ny
-  rpc-kommando føres i `setika_api::contract` (`READ_COMMANDS` eller `WRITE_COMMANDS`, eventuelt
-  `SUPERSEDABLE_COMMANDS`/`SUPERSEDABLE_READS`/`SHELL_COMMANDS`), og lesekommandoer får eksempelargumenter i
+  rpc-kommando føres i registeret `setika-api/src/commands.rs` (lese eller skrive; `contract` gir
+  listene videre), eventuelt også i `SUPERSEDABLE_COMMANDS`/`SUPERSEDABLE_READS`/`SHELL_COMMANDS` i `contract`, og lesekommandoer får eksempelargumenter i
   `tests/contract/commands.rs`. En ny DTO føres i `TYPES` i `tests/contract/main.rs`; et svar skrives som en type
   med `Serialize`, ikke med `json!`, og et felt med faste verdier som en enum. Skriv filene
   med `UPDATE_TS=1 cargo test -p setika-api --test contract`; testen feiler ved drift.
@@ -1163,7 +1171,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `ui/src/state/listChanges.ts`; passer endringene ikke, hentes alt på nytt.
 - **Bevegelse.** Verdier som dras sendes med `dragSender` og avsluttes med `release` (`state/drag.ts`).
   Henting som ikke trenger å følge hvert bilde (forslag, opplesning, utklipp) abonnerer på
-  `calmRevision`, ikke `revision`. `e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
+  `calmRevision`, ikke `revision`. `ui/e2e/ytelse.test.mjs` fester hvilke kall et dragsteg gir.
   Draing på 2D-lerretet følger `pointerrawupdate` der nettleseren har den (Chromium, WebView2), så
   steget ikke venter på neste bilde før det sendes. Tegnelistene følger `drawRevision`, som ved en
   ren flytting øker før øyeblikksbildet hentes, så `draw_list` sendes rett etter `ui_snapshot`.
