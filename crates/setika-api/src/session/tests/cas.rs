@@ -900,6 +900,23 @@ fn coordinate_of_a_written_vector() {
     assert_eq!(next(&mut s, "x([5, 7]) + 1", CasMode::Exact), "6");
 }
 
+/// KR12, G4 (PLs presisering): `x|y|z(…)` gir koordinaten når argumentet regnes ut til en vektor
+/// eller et punkt, og er ganging ellers.
+#[test]
+fn coordinate_of_a_computed_vector_or_point() {
+    let mut s = session();
+    next(&mut s, "r(t) := [t, 3t]", CasMode::Exact);
+    assert_eq!(next(&mut s, "y(r(5))", CasMode::Exact), "15");
+    assert_eq!(next(&mut s, "x(r(2)) + y(r(1))", CasMode::Exact), "5");
+    next(&mut s, "P(t) := (t, t + 4)", CasMode::Exact);
+    assert_eq!(next(&mut s, "y(P(3))", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "x(Vektor((6, 2)))", CasMode::Exact), "6");
+    // En funksjon med tall som svar: ganging som før.
+    next(&mut s, "g(x) := x^2 + 1", CasMode::Exact);
+    assert_eq!(next(&mut s, "Utvid(x(g(x)))", CasMode::Exact), "x^3 + x");
+    assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
+}
+
 /// KR12, G3: `Deriver` av en funksjon på et intervall beholder intervallet i `Løs` (ga også
 /// roten utenfor).
 #[test]

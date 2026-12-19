@@ -39,10 +39,15 @@ fn other_products_with_a_parenthesis_stay_products() {
 
 #[test]
 fn a_coordinate_of_a_written_vector_is_a_call() {
-    for input in ["x([1, 2])", "z([1, 2, 3])"] {
+    for input in ["x([1, 2])", "z([1, 2, 3])", "x(Vektor((3, 4)))", "y(Punkt([1, 2]))"] {
         let parsed = parse(input).unwrap();
         assert!(matches!(parsed, setika_expr::Expr::Call { .. }), "{input}: {parsed:?}");
     }
     // `x [1, 2]` uten parentes er fortsatt et produkt.
     assert!(!matches!(parse("x [1, 2]").unwrap(), setika_expr::Expr::Call { .. }));
+    // Bare når kallet er hele argumentet; en innebygd funksjon gir et tall og er ganging.
+    for input in ["x(Vektor((3, 4)) + 1)", "x(sin(t))", "x(t + 1)"] {
+        let parsed = parse(input).unwrap();
+        assert!(!matches!(parsed, setika_expr::Expr::Call { .. }), "{input}: {parsed:?}");
+    }
 }

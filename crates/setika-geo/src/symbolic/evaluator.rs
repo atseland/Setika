@@ -308,6 +308,20 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `z(r(4))`: koordinaten når argumentet regnes ut til en vektor eller et punkt, ellers
+        // ganging som før (`x(f(x))` med en vanlig funksjon). Lexeren gjør bare `x ( f(…) )` til
+        // et kall (KR12, G4; PLs presisering 2026-12-19).
+        if self.lookup.binding(name).is_none()
+            && let Some(index) = ["x", "y", "z"].iter().position(|n| *n == name)
+            && let [value] = walked.as_slice()
+        {
+            return match value.coordinates() {
+                Some(items) => items.get(index).cloned().ok_or_else(|| msg!("cas.pointOperation")),
+                None => {
+                    Ok(Expr::binary(BinaryOp::Mul, Expr::Symbol(name.to_string()), value.clone()))
+                }
+            };
+        }
         // `Punkt(5)` og `Punkt(f)` for en vanlig funksjon har ingen vektor å lage punktet av (E88).
         if self.lookup.binding(name).is_none()
             && vectors::is_point_of_vector(name)

@@ -144,7 +144,12 @@ impl Lexer<'_> {
             let named = matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name)||self.ctx.is_vector(name))
                 && self.out[i + 3].tok == Tok::RParen;
             let written = self.out[i + 2].tok == Tok::LBrack && self.vector_closes_call(i + 2);
-            let is_point_arg = self.out[i + 1].tok == Tok::LParen && (named || written);
+            // `z ( r(4) )`: et kall på en funksjon eller kommando er hele argumentet. Om svaret er
+            // en vektor eller et punkt, avgjøres når det regnes ut; ellers blir det ganging.
+            let called = matches!(&self.out[i + 2].tok, Tok::Name { kind: NameKind::Callable, .. })
+                && self.out.get(i + 3).is_some_and(|t| t.tok == Tok::LParen)
+                && self.call_closes_call(i + 3);
+            let is_point_arg = self.out[i + 1].tok == Tok::LParen && (named || written || called);
             if is_coord
                 && is_point_arg
                 && let Tok::Name { kind, .. } = &mut self.out[i].tok
@@ -152,6 +157,24 @@ impl Lexer<'_> {
                 *kind = NameKind::Callable;
             }
         }
+    }
+
+    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet?
+    fn call_closes_call(&self, open: usize) -> bool {
+        let mut depth = 0usize;
+        for (k, t) in self.out.iter().enumerate().skip(open) {
+            match t.tok {
+                Tok::LParen => depth += 1,
+                Tok::RParen => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self.out.get(k + 1).is_some_and(|n| n.tok == Tok::RParen);
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     /// Lukkes hakeparentesen på `open` og står `)` rett etter, så hele argumentet er vektoren?
