@@ -36,7 +36,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D2 | 2026-12-17 | T8: ny kommando `Høyreside(<rad>, <n>)` som henter høyresiden av løsning n. | docs/gjenstar.md:36 | IKKE BYGGET (sjekket i koden av dokumentet: finnes ikke i `COMMANDS`) |
 | D3 | 2026-12-16 | `a := 2` er global. | docs/beslutninger.md:9; docs/en-flate.md:124-129 | ERSTATTER H1 (l.124) for globale glidere. |
 | D4 | 2026-12-15 | I en trekant heter sidene etter hjørnet overfor (a overfor A osv.) og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (B22 A6). | docs/ARCHITECTURE.md:155 |  |
-| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. | docs/ARCHITECTURE.md:1004-1007; docs/design/system/matematikk.md:14 | Regelen i docs/ARCHITECTURE.md (ikke lest) |
+| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. | docs/ARCHITECTURE.md:1003-1006; docs/design/system/matematikk.md:14 | Regelen i docs/ARCHITECTURE.md (ikke lest) |
 | D6 | 2026-12-15 | A9: `NLøs` er alias for `Løs`; uten eksakt løsning gis tallsvar merket ≈ med merknaden «ingen eksakt løsning funnet»; området gis som betingelse. | docs/inntasting.md:28 |  |
 | D7 | 2026-12-15 | Q3: intervall skrives bare som ulikhet (`0 <= x < 5`); `x ∈ [a, b]`, `⟨a, b⟩` og `D_f = …` gir feil med riktig form, og svar viser intervaller som ulikheter. | docs/inntasting.md:36 |  |
 | D8 | 2026-12-15 | Q3/Q4: vektor skrives `[3, 4]` og `[1, 2, 3]` i inndata, svar og PDF; `[[1, 2], [3, 4]]` er matrise; fra punkter `Vektor(A, B)` og `Vektor(A)`. | docs/inntasting.md:37 |  |
@@ -76,7 +76,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D42 | 2026-12-08 | F1 del 2: tolkningen (definisjon/likning) lagres som eget felt i filen; `a = 3` er definisjon som standard; ved tvil spør appen (O4). | docs/design/AVVIK.md:135 |  |
 | D43 | 2026-12-08 | F1: skille likning og definisjon i CAS skal godkjennes visuelt før implementering. | docs/review/2026-12-08/laererinnspill-backlog.md:35 | Ikke godkjent visuelt per :42 |
 | D44 | 2026-12-08 | F24: Løs uten eksakt svar gir automatisk numerisk reserve med tydelig merke; eksakt løsning brukes videre også i desimalvisning. | docs/review/2026-12-08/laererinnspill-backlog.md:20 |  |
-| D45 | 2026-12-07 | Et desimaltall i en CAS-rad gir desimalsvar (oppgaver med desimalkoeffisienter er praktiske oppgaver); motoren regner likevel eksakt inni. | docs/ARCHITECTURE.md:1035-1037; docs/review/2026-12-06/gap-giac.md:175; docs/review/2026-12-13/beta/runde2/L2-claude.md:116 | Gap-giac:193: om regelen også gjelder algebrafelt og kalkulator er åpent spørsmål |
+| D45 | 2026-12-07 | Et desimaltall i en CAS-rad gir desimalsvar (oppgaver med desimalkoeffisienter er praktiske oppgaver); motoren regner likevel eksakt inni. | docs/ARCHITECTURE.md:1034-1036; docs/review/2026-12-06/gap-giac.md:175; docs/review/2026-12-13/beta/runde2/L2-claude.md:116 | Gap-giac:193: om regelen også gjelder algebrafelt og kalkulator er åpent spørsmål |
 | D46 | 2026-12-07 | A8: ett navn, én betydning i CAS og kalkulator; regnearket beholder Excel-navnene men bruker den felles koden. | docs/inntasting.md:50-51; docs/inntasting.md:94 |  |
 | D47 | 2026-12-07 | A1: `Sum`/`Produkt` med semikolon er rekke, uten semikolon summeres elementene. | docs/inntasting.md:52 |  |
 | D48 | 2026-12-07 | A2: `Min`, `Maks`, `Snitt`, `Median`, `Standardavvik` og `Varians` tar tall eller liste; komma skiller alltid elementer, så desimaler skrives med punktum overalt. | docs/inntasting.md:53 |  |
@@ -111,7 +111,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | D77 | 2026-12-07 | V7: `Grense(f, x, a, +/-)` gir ensidig grense; uten fjerde argument er grensen tosidig. | docs/review/2026-12-06/gap-giac.md:183 |  |
 | D78 | 2026-12-07 | O3: Ekstremalpunkt gir topp- og bunnpunkter, ikke terrassepunkter. | docs/review/2026-12-06/gap-giac.md:184 | Teksten sier «Ikke bygget ennå» (status 209 sier bygget) |
 | D79 | 2026-12-07 | O4: kan en buelengde eller annet integral regnes eksakt, skal svaret være eksakt (uttrykk forenkles før integrasjon). | docs/review/2026-12-06/gap-giac.md:186 | Status 209: bygget for sqrt av fullstendig kvadrat |
-| D80 | 2026-12-03 | Desimaltegnet er punktum overalt, i inndata og visning; komma er argumentskilletegn, og feilmeldingen sier «Bruk punktum som desimaltegn». | docs/review/2026-12-03/README.md:120; docs/design/system/matematikk.md:13; CLAUDE.md:9; docs/ARCHITECTURE.md:988; docs/design/system/matematikk.md:13 | Ikke merket med bruker i denne filen; se regresjon.md:63 (O2b brukerens valg) |
+| D80 | 2026-12-03 | Desimaltegnet er punktum overalt, i inndata og visning; komma er argumentskilletegn, og feilmeldingen sier «Bruk punktum som desimaltegn». | docs/review/2026-12-03/README.md:120; docs/design/system/matematikk.md:13; CLAUDE.md:9; docs/ARCHITECTURE.md:987; docs/design/system/matematikk.md:13 | Ikke merket med bruker i denne filen; se regresjon.md:63 (O2b brukerens valg) |
 | D81 | 2026-12-03 | Standard resultatform er eksakt; uhåndterlige eksakte svar (store brøker) viser i tillegg ≈ desimalverdi. | docs/review/2026-12-03/README.md:122 |  |
 | D82 | ? | Appen regner bare i euklidsk rom, aldri affint. | docs/inntasting.md:39 | Merket (bruker), uten dato |
 | D83 | ? | B23: de manglende kommandoene (Asymptote, Standardform, Typetall, trappesummer m.fl.) skal bygges. | docs/inntasting.md:46 | Navn og skrivemåter er forslag fra implementereren, ikke brukerens |
@@ -288,8 +288,8 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
-| D205 | 2026-12-16 | Q43 O1: en fil åpnet utenfra (andre start) erstatter dokumentet med spørsmål om ulagret arbeid, ikke ny fane eller flere dokumenter. | docs/ARCHITECTURE.md:899-900 |  |
-| D206 | 2026-12-15 | Q22: lagring skriver over uten å sjekke om fila er endret utenfra, i skrivebordsappen og webappen. | docs/ARCHITECTURE.md:882-883; docs/webapp.md:85-86, docs/windows-test.md:37 |  |
+| D205 | 2026-12-16 | Q43 O1: en fil åpnet utenfra (andre start) erstatter dokumentet med spørsmål om ulagret arbeid, ikke ny fane eller flere dokumenter. | docs/ARCHITECTURE.md:898-899 |  |
+| D206 | 2026-12-15 | Q22: lagring skriver over uten å sjekke om fila er endret utenfra, i skrivebordsappen og webappen. | docs/ARCHITECTURE.md:881-882; docs/webapp.md:85-86, docs/windows-test.md:37 |  |
 | D207 | 2026-12-12 | E19: ingen eldre dokumenter finnes; rekkefølgen fra Q10 R-b beholdes. | docs/review/2026-12-09/en-flate-backlog.md:20 |  |
 | D208 | 2026-12-10 | P2: filformat 3.0 med topptekst og liste av oppgaver; ingen migrering, eldre 2.x-filer avvises. | docs/besvarelse.md:74-77 |  |
 | D209 | 2026-12-10 | Begge flatene lagres i samme dokumentfil; filformatet kan endres uten hensyn til eldre filer. | docs/to-flater.md:17-18 |  |
@@ -321,7 +321,7 @@ Erstattet uten motstrid (til opplysning): flere Setika-vinduer på Windows (Q4) 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
 | D227 | 2026-12-16 | E38 (4): Windows-installasjonen er NSIS per bruker (ingen MSI), installasjonsprogrammet er på norsk bokmål uten språkvalg. | docs/windows-test.md:169-171 |  |
-| D228 | 2026-12-15 | Q22: bare én kjørende kopi av appen; ny start gir argumentene til den som kjører. | docs/ARCHITECTURE.md:891-898; docs/windows-test.md:188-192 |  |
+| D228 | 2026-12-15 | Q22: bare én kjørende kopi av appen; ny start gir argumentene til den som kjører. | docs/ARCHITECTURE.md:890-897; docs/windows-test.md:188-192 |  |
 | D229 | 2026-12-14 | Ingen bakoverkompatibilitet før brukeren ber om det, heller ikke for egne testfiler; spor av gammelt format fjernes. Ukjente felt fra nyere filer bevares. | CLAUDE.md:10; docs/beslutninger.md:12; docs/inntasting.md:20; docs/review/2026-12-06/gap-giac.md:220 | Står under «Prinsipper (bruker)» |
 | D230 | 2026-12-14 | Q4: flere Setika-vinduer kan kjøre samtidig på Windows (single-instance fjernes). | docs/review/2026-12-13/beta/README.md:105,107; docs/review/2026-12-13/beta/runde3/funn.md:80 | ERSTATTET av Q22 (én kjørende kopi, 2026-12-15; docs/windows-test.md:189) – ERSTATTET tidligere antakelse om én instans (README:103); flettet |
 | D231 | 2026-12-13 | Mål for beta: kvalitet (UI/UX, matematiske algoritmer, kanttilfeller); signering, oppdatering og kanal for tilbakemeldinger er ikke med. | docs/review/2026-12-13/beta/README.md:7; docs/review/2026-12-13/beta/runde3/T1-claude.md:100 |  |
