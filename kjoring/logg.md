@@ -119,3 +119,7 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, uu (KR7) mottatt:** B1–B5 rettet, VoiceOver 13/13, NVDA mot webappen, utkast til erklæring; forslag
   «tilrettelagt». Utelatt: B6 (4.1.3), B10 (1.4.12), 1.4.13 ikke prøvd, B7, B9, B12, About-lenken. Astra-review
   startet. PL gir uu `AboutDialog.tsx` (bygg er flettet), `ui/src/cas/mathlive.ts` og `ui/scripts/affected.mjs`.
+- **PL, Astra på uu:** F1 blokker (fokus på forkast-bekreftelsen, tastaturrepetisjon kan forkaste), F2 MathLive
+  legger fortsatt engelsk talt tekst i feltnavnet (3.1.2 ikke oppfylt slik docs sier), F3 VoiceOver-testen godtar
+  ethvert fokus etter Escape, F4 erklæringen overdriver axe-dekningen. Rettingsrunden sendt med F1–F4 og fra
+  utelatt-lista B6, B10, 1.4.13, B12, About-lenken og `affected.mjs`. B7 og B9 ført som E133 og E134.
