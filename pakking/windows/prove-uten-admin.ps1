@@ -52,11 +52,13 @@ $assoc = (Get-ItemProperty 'HKCU:\Software\Classes\.setika' -ErrorAction Silentl
 "Program Files: $(Test-Path (Join-Path $env:ProgramFiles 'Setika'))"
 $app = Start-Process $exe -PassThru
 Start-Sleep -Seconds 15
-"appen kjoerer etter 15 s: $(-not $app.HasExited)"
-if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+$running = -not $app.HasExited
+"appen kjoerer etter 15 s: $running"
+if ($running) { Stop-Process -Id $app.Id } else { "appen avsluttet med kode $($app.ExitCode)" }
 Start-Sleep -Seconds 2
-if (-not (Test-Path $exe)) { exit 1 }
-exit 0
+# Alle vilkaar maa holde: programfila, noekkelen, tilknytningen og at appen ikke krasjet.
+$ok = (Test-Path $exe) -and $key.DisplayVersion -and ($assoc -ne $null -and $assoc -ne '') -and $running
+if ($ok) { exit 0 } else { exit 1 }
 '@ 'sjekk'
 $detect = Som-Bruker "& '$out\detect.ps1'; exit `$LASTEXITCODE" 'deteksjon-etter-installasjon'
 $uninstall = Som-Bruker "cmd /c `"$out\uninstall.cmd`"; `$c = `$LASTEXITCODE; Start-Sleep 5; exit `$c" 'avinstaller'

@@ -47,21 +47,35 @@ pub(crate) fn configured(config: &tauri::Config) -> bool {
     key && endpoints
 }
 
-/// Det oppdateringen vet, lest én gang ved oppstart.
+/// Skolens valg leses på nytt hver gang: styringsløsningen kan endre det mens appen er åpen.
+type SchoolChoice = Box<dyn Fn() -> Option<bool> + Send + Sync>;
+
+/// Oppdateringens tilstand.
 pub(crate) struct Updates {
-    configured: bool,
-    school: Option<bool>,
+    /// Har bygget nøkkel og adresse, og kan eleven bytte ut appen selv (`installable`)?
+    usable: bool,
+    school: SchoolChoice,
     student_off: Option<PathBuf>,
+    /// Jobben som ser etter og laster ned en ny versjon; avbrytes når eksamen starter.
+    job: Mutex<Option<tauri::async_runtime::JoinHandle<()>>>,
     /// En nedlastet versjon som venter på at appen avsluttes.
     ready: Mutex<Option<(Update, Vec<u8>)>>,
 }
 
 impl Updates {
     pub(crate) fn new(configured: bool, data_dir: Option<PathBuf>) -> Self {
+        // Pluginen ber om administratorpassordet når den ikke kan skrive appen selv (macOS: appen i
+        // /Programmer fra en MDM; Linux: .deb). Da oppdaterer styringsløsningen eller pakkesystemet,
+        // og innstillingen vises ikke.
+        Self::with(configured && installable(), Box::new(school_choice), data_dir)
+    }
+
+    fn with(usable: bool, school: SchoolChoice, data_dir: Option<PathBuf>) -> Self {
         Self {
-            configured,
-            school: school_choice(),
+            usable,
+            school,
             student_off: data_dir.map(|d| d.join(STUDENT_OFF)),
+            job: Mutex::default(),
             ready: Mutex::default(),
         }
     }
@@ -71,40 +85,29 @@ impl Updates {
     }
 
     fn allowed(&self, exam: bool) -> bool {
-        may_update(self.configured, self.school, self.student(), exam)
+        may_update(self.usable, (self.school)(), self.student(), exam)
     }
-}
 
-/// Det innstillingene viser.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub(crate) struct UpdateSettings {
-    /// Har dette bygget automatisk oppdatering? Ellers vises ingenting om den.
-    configured: bool,
-    /// Er den på (skolens valg hvis den har ett, ellers elevens)?
-    on: bool,
-    /// Har skolen bestemt, så eleven ikke kan endre det?
-    locked: bool,
-}
-
-#[tauri::command]
-pub(crate) fn update_settings(updates: State<'_, Updates>) -> UpdateSettings {
-    UpdateSettings {
-        configured: updates.configured,
-        on: updates.school.unwrap_or(updates.student()),
-        locked: updates.school.is_some(),
+    /// Eksamen har startet: stopp en sjekk eller nedlasting som pågår (forespørselen avbrytes med
+    /// jobben), og glem en nedlastet versjon.
+    pub(crate) fn stop(&self) {
+        if let Some(job) = lock_plain(&self.job).take() {
+            job.abort();
+        }
+        lock_plain(&self.ready).take();
     }
-}
 
-/// Elevens valg. Avvises når skolen har bestemt.
-#[tauri::command]
-pub(crate) fn set_auto_update(updates: State<'_, Updates>, on: bool) -> Result<(), ErrorDto> {
-    updates.choose(on)
-}
+    fn settings(&self) -> UpdateSettings {
+        let school = (self.school)();
+        UpdateSettings {
+            configured: self.usable,
+            on: school.unwrap_or(self.student()),
+            locked: school.is_some(),
+        }
+    }
 
-impl Updates {
     fn choose(&self, on: bool) -> Result<(), ErrorDto> {
-        if self.school.is_some() {
+        if (self.school)().is_some() {
             return Err(msg!("update.locked").into());
         }
         let Some(file) = &self.student_off else { return Err(msg!("update.noFolder").into()) };
@@ -122,30 +125,64 @@ impl Updates {
     }
 }
 
+/// Det innstillingene viser.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct UpdateSettings {
+    /// Kan dette bygget oppdatere seg selv her? Ellers vises ingenting om oppdatering.
+    configured: bool,
+    /// Er den på (skolens valg hvis den har ett, ellers elevens)?
+    on: bool,
+    /// Har skolen bestemt, så eleven ikke kan endre det?
+    locked: bool,
+}
+
+#[tauri::command]
+pub(crate) fn update_settings(updates: State<'_, Updates>) -> UpdateSettings {
+    updates.settings()
+}
+
+/// Elevens valg. Avvises når skolen har bestemt.
+#[tauri::command]
+pub(crate) fn set_auto_update(updates: State<'_, Updates>, on: bool) -> Result<(), ErrorDto> {
+    updates.choose(on)
+}
+
+fn exam(app: &AppHandle) -> bool {
+    app.try_state::<AppState>().is_some_and(|s| s.exam.load(Ordering::SeqCst))
+}
+
 /// Se etter en ny versjon og last den ned i bakgrunnen, hvis det er lov nå.
 pub(crate) fn start(app: &AppHandle) {
-    let exam = app.state::<AppState>().exam.load(Ordering::SeqCst);
-    if !app.state::<Updates>().allowed(exam) {
-        return;
-    }
-    // Pluginen ber om administratorpassordet når den ikke kan skrive appen selv (macOS: appen i
-    // /Programmer fra en MDM; Linux: .deb). Da oppdaterer styringsløsningen eller pakkesystemet.
-    if !installable() {
+    let updates = app.state::<Updates>();
+    if !updates.allowed(exam(app)) {
         return;
     }
     let app = app.clone();
-    tauri::async_runtime::spawn(async move {
+    let job = tauri::async_runtime::spawn(async move {
         if let Err(e) = fetch(&app).await {
             eprintln!("Oppdateringen feilet: {e}");
         }
     });
+    *lock_plain(&updates.job) = Some(job);
 }
 
+/// Hver nettoperasjon sjekker først at oppdatering fortsatt er lov; eksamen avbryter i tillegg
+/// jobben midt i en forespørsel ([`Updates::stop`]).
 async fn fetch(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
+    let still = || app.state::<Updates>().allowed(exam(app));
     let updater = app.updater_builder().restart_after_install(false).build()?;
+    if !still() {
+        return Ok(());
+    }
     let Some(update) = updater.check().await? else { return Ok(()) };
+    if !still() {
+        return Ok(());
+    }
     let bytes = update.download(|_, _| {}, || {}).await?;
-    *lock_plain(&app.state::<Updates>().ready) = Some((update, bytes));
+    if still() {
+        *lock_plain(&app.state::<Updates>().ready) = Some((update, bytes));
+    }
     Ok(())
 }
 
@@ -153,8 +190,7 @@ async fn fetch(app: &AppHandle) -> tauri_plugin_updater::Result<()> {
 /// oppdateringen av, eller en eksamen kan ha startet, siden den ble lastet ned.
 pub(crate) fn install_on_exit(app: &AppHandle) {
     let Some(updates) = app.try_state::<Updates>() else { return };
-    let exam = app.try_state::<AppState>().is_some_and(|s| s.exam.load(Ordering::SeqCst));
-    if !updates.allowed(exam) {
+    if !updates.allowed(exam(app)) {
         return;
     }
     if let Some((update, bytes)) = lock_plain(&updates.ready).take()
@@ -315,15 +351,17 @@ mod tests {
         assert_eq!(config.windows.unwrap().install_mode.nsis_args(), ["/S"]);
     }
 
+    /// Skolens valg i testene: en verdi testen kan endre mens «appen» kjører.
+    fn school(choice: &std::sync::Arc<Mutex<Option<bool>>>) -> SchoolChoice {
+        let choice = choice.clone();
+        Box::new(move || *choice.lock().unwrap())
+    }
+
     #[test]
     fn the_student_choice_is_a_file_in_the_data_folder() {
         let dir = tempfile::tempdir().unwrap();
-        let updates = Updates {
-            configured: true,
-            school: None,
-            student_off: Some(dir.path().join(STUDENT_OFF)),
-            ready: Mutex::default(),
-        };
+        let choice = std::sync::Arc::new(Mutex::new(None));
+        let updates = Updates::with(true, school(&choice), Some(dir.path().to_path_buf()));
         assert!(updates.allowed(false));
         updates.choose(false).unwrap();
         assert!(dir.path().join(STUDENT_OFF).exists());
@@ -331,9 +369,77 @@ mod tests {
         updates.choose(true).unwrap();
         updates.choose(true).unwrap();
         assert!(updates.allowed(false));
-        // Når skolen har bestemt, avvises elevens valg og ingenting skrives.
-        let locked = Updates { school: Some(true), ..updates };
-        assert_eq!(locked.choose(false).unwrap_err(), msg!("update.locked").into());
-        assert!(!dir.path().join(STUDENT_OFF).exists());
+    }
+
+    /// F2: skolen kan endre valget mens appen er åpen; det gjelder straks, også for elevens valg
+    /// og for installasjonen ved avslutning (`allowed`).
+    #[test]
+    fn a_school_choice_made_while_the_app_runs_counts_at_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let choice = std::sync::Arc::new(Mutex::new(None));
+        let updates = Updates::with(true, school(&choice), Some(dir.path().to_path_buf()));
+        assert!(updates.allowed(false));
+        *choice.lock().unwrap() = Some(false);
+        assert!(!updates.allowed(false), "skolen slo den av etter oppstart");
+        assert_eq!(updates.choose(true).unwrap_err(), msg!("update.locked").into());
+        assert!(!dir.path().join(STUDENT_OFF).exists(), "ingenting skrives når valget er låst");
+        let shown = updates.settings();
+        assert!(!shown.on && shown.locked);
+        *choice.lock().unwrap() = None;
+        assert!(updates.allowed(false));
+    }
+
+    /// F5: et bygg som ikke kan oppdatere seg selv her, viser ingen bryter.
+    #[test]
+    fn an_app_that_cannot_replace_itself_shows_no_switch() {
+        let choice = std::sync::Arc::new(Mutex::new(Some(true)));
+        let updates = Updates::with(false, school(&choice), None);
+        assert!(!updates.settings().configured);
+        assert!(!updates.allowed(false));
+    }
+
+    /// F1: eksamen avbryter en sjekk eller nedlasting som pågår, og glemmer det som er lastet ned.
+    #[test]
+    fn an_exam_stops_a_running_download() {
+        let updates = Updates::with(true, Box::new(|| None), None);
+        let reached = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let flag = reached.clone();
+        let job = tauri::async_runtime::spawn(async move {
+            // Står for en forespørsel som venter på svar.
+            tokio_sleep().await;
+            flag.store(true, Ordering::SeqCst);
+        });
+        *lock_plain(&updates.job) = Some(job);
+        updates.stop();
+        std::thread::sleep(std::time::Duration::from_millis(400));
+        assert!(!reached.load(Ordering::SeqCst), "jobben fortsatte etter at eksamen startet");
+        assert!(lock_plain(&updates.job).is_none());
+        assert!(lock_plain(&updates.ready).is_none());
+    }
+
+    async fn tokio_sleep() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            let _ = tx.send(());
+        });
+        // Venter uten å blokkere: spør til tråden har sendt.
+        while rx.try_recv().is_err() {
+            yield_now().await;
+        }
+    }
+
+    async fn yield_now() {
+        let mut yielded = false;
+        std::future::poll_fn(|cx| {
+            if yielded {
+                std::task::Poll::Ready(())
+            } else {
+                yielded = true;
+                cx.waker().wake_by_ref();
+                std::task::Poll::Pending
+            }
+        })
+        .await;
     }
 }

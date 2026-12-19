@@ -27,6 +27,10 @@ pub(crate) fn apply(app: &AppHandle, active: bool) {
 pub(crate) fn mirror(app: &AppHandle, active: bool) {
     if app.state::<AppState>().exam.swap(active, Ordering::SeqCst) != active {
         apply(app, active);
+        // Ingen nettforespørsel under eksamen: stopp en oppdatering som pågår (KR16).
+        if active && let Some(updates) = app.try_state::<crate::update::Updates>() {
+            updates.stop();
+        }
     }
 }
 
