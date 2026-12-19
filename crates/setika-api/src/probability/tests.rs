@@ -399,6 +399,15 @@ fn the_marked_area_and_the_command_give_the_p_value() {
     assert_eq!(r.command, "1 - Binomisk(25, 0.3, 11, sann)");
     assert_eq!(r.null.distribution, "binomial");
     assert!(r.reject);
+
+    // Tosidig med tom nedre hale (ingen utfall under 0 er like usannsynlige som 7): bare den
+    // øvre halen står i kommandoen og blant områdene, ikke `Binomisk(10, 0.3, -1, sann)`.
+    let settings: TestSettings = serde_json::from_value(json!({ "kind": "binomial",
+        "fields": { "successes": "7", "n": "10", "p0": "0.3" }, "alternative": "two" }))
+    .unwrap();
+    let r = Session::new().hypothesis_test(&settings).result.unwrap();
+    assert_eq!(r.command, "1 - Binomisk(10, 0.3, 6, sann)");
+    assert_eq!(r.chart.marks.len(), 1);
 }
 
 /// Astra F1 (api): p-verdien vises med nok sifre til at den ikke motsier konklusjonen, også med
