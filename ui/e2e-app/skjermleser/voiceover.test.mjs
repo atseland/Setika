@@ -159,6 +159,13 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
   });
 
   // E74 (4): tilbudet om glidere står i raden og leses med svaret.
+  // Sjekklisten: «Løs» på `x^2 = 4` gir to løsninger, og begge leses.
+  it("leser løsningene av Løs(x^2 = 4)", async () => {
+    const row = await rowCount();
+    await enterRow(row, "Løs(x^2 = 4)");
+    await sr.heard(new RegExp(`Rad ${row}:.*x er lik minus 2.*x er lik 2`), { what: "løsningene" });
+  });
+
   it("leser tilbudet om glidere", async () => {
     const row = await rowCount();
     await enterRow(row, "f(x) := a x");

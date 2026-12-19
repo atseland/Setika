@@ -49,6 +49,10 @@ async function crashWith(candidate) {
   const first = await t.context.newPage();
   await open(first, "?profil=matematikk");
   await giveCandidate(first, candidate);
+  // En kopi fra et tidligere krasj tilbys også denne fanen; «Ikke nå» lar den ligge.
+  const offer = dialog(first, "Gjenopprette arbeid?");
+  await first.waitForTimeout(500);
+  if (await offer.count()) await offer.getByRole("button", { name: "Ikke nå" }).click();
   await first.evaluate(async () => {
     const rows = (await window.__setikaRpc("cas_rows")).ok.length;
     await window.__setikaRpc("cas_eval", { row: rows + 1, text: "a := 7", mode: "exact" });
@@ -97,6 +101,7 @@ suite(() => {
       const top = await bar.boundingBox();
       assert.ok(top.x >= 0 && top.x + top.width <= 321, "toppfeltet får plass");
       assert.ok((await overflow()) <= 1, `${await overflow()} px vannrett rulling`);
+      await t.page.evaluate(() => window.scrollTo(0, 0));
       await shot("profil-320px.png");
     });
 
@@ -116,6 +121,25 @@ suite(() => {
       await offer.getByRole("button", { name: "Behold" }).click();
       await offer.getByRole("button", { name: "Forkast …" }).waitFor();
       assert.equal(await focused(), "Forkast …", "fokus tilbake på «Forkast …»");
+    });
+
+    it("holder fokus i gjenopprettingen når én av to kopier forkastes", async () => {
+      await crashWith("1234");
+      await crashWith("1234");
+      await open(t.page, "?profil=matematikk");
+      await giveCandidate(t.page, "1234");
+      const offer = dialog(t.page, "Gjenopprette arbeid?");
+      await t.until(
+        async () => (await offer.getByRole("button", { name: "Forkast …" }).count()) === 2,
+        "to kopier",
+      );
+      await offer.getByRole("button", { name: "Forkast …" }).first().click();
+      await offer.getByRole("button", { name: "Forkast", exact: true }).click();
+      await t.until(
+        async () => (await offer.getByRole("button", { name: "Forkast …" }).count()) === 1,
+        "én kopi igjen",
+      );
+      assert.notEqual(await focused(), "body", "fokus falt ut av dialogen");
     });
   });
 });

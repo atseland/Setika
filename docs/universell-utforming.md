@@ -3,10 +3,12 @@
 Mål: WCAG 2.1 nivå A og AA, som norsk lov krever for programvare i skolen. Dokumentet sier hva som
 støttes, hvordan det brukes, hva som mangler, og hvordan det prøves for hånd.
 
-**Status for etterprøving:** det automatiske settet (`ui/e2e/a11y-axe.test.mjs` og `ui/e2e/a11y.test.mjs`) kjører i hodeløs
-Chromium. Appen bruker WKWebView på macOS. Den automatiske VoiceOver-testen (`pnpm -C ui a11y:voiceover`) ga 8 av 8
-2026-12-15, men sjekklisten nederst er ikke gjennomført, og den må gjøres av et menneske før appen kan sies å virke med skjermleser. Automatisk testing finner
-bare en del av WCAG-kravene og er ingen samsvarserklæring.
+**Status for etterprøving:** det automatiske settet (`ui/e2e/a11y-axe.test.mjs`, `ui/e2e/a11y.test.mjs` og,
+for webappen, `ui/e2e/a11y-web.test.mjs`) kjører i hodeløs Chromium. Appen bruker WKWebView på macOS. Den
+automatiske VoiceOver-testen (`pnpm -C ui a11y:voiceover`) ga 12 av 12 2026-12-19, og NVDA er prøvd mot
+webappen samme dag (under), men sjekklisten nederst er ikke gjennomført av et menneske, og det må gjøres
+før appen kan sies å virke med skjermleser (T5). Automatisk testing finner bare en del av WCAG-kravene og
+er ingen samsvarserklæring.
 
 ## Bruddliste (KR7, sporet `uu` 2026-12-19)
 
@@ -18,8 +20,8 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 |---|---|---|---|---|
 | B1 | 4.1.2 Navn, rolle, verdi | `CasRow.tsx`, rader som vises som tekst | Fokuserbart element med `aria-label`, men uten rolle (axe: «incomplete») | Rettet: `role="textbox"`. Test: `a11y` «gir hvert element med aria-label en rolle» |
 | B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: `textToSpeechMarkup = "ssml_step"` fjerner merkene. Test: samme som B1 |
-| B3 | 2.4.3 Fokusrekkefølge | `ExamBanner.tsx`, «Lukk» på eksamensvarselet | Fokus falt til starten av siden | Rettet: fokus til inntastingen, ellers til banneret. Test: `a11y` «gir fokus tilbake til inntastingen når eksamensvarselet lukkes» |
-| B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: fokus til det nye valget. Test: `a11y-web` «gjenopprettingen består axe, og fokus blir i dialogen …» |
+| B3 | 2.4.3 Fokusrekkefølge | `ExamBanner.tsx`, «Lukk» på eksamensvarselet | Fokus falt til starten av siden | Rettet: fokus til inntastingen, ellers til banneret. Test: `a11y` «flytter fokus fra «Lukk» (ikke til body) …». I testen tar inntastingen ikke fokus etter et syntetisk fokustap (MathLive tror feltet har det), så banneret får det; om det samme skjer etter et ekte vindusbytte, er ikke prøvd |
+| B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: fokus til det nye valget, og til «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og fokus blir i dialogen …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
 | B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, og ingen vannrett rulling ved 320 px (`a11y-web`) |
 | B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen er der (4.1.3 er formelt oppfylt), men noen skjermlesere kunngjør ikke en region som settes inn med teksten | Åpen: må måles med VoiceOver og NVDA før mønsteret endres (T5) |
 | B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Åpen: tastaturet virker (2.1.1); ett stopp med piltaster er vanlig for faner |
@@ -27,6 +29,53 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Kontrolleres ikke | Åpen (fra før, se «Kjente mangler») |
 | B10 | 1.4.12 Tekstavstand | Hele appen | Ikke prøvd | Åpen |
 | B11 | 2.5.3 Etikett i navn | Formknappene i CAS (`=`, `≈`), aksenavnene i 2D | axe: «incomplete» | Ikke brudd: knappene viser symboler, og aksenavnets navn inneholder den synlige teksten |
+
+| B12 | 3.3.1 / 3.3.2 | Kandidatnummer (`ExamProfile.tsx`, `ExamDialogs.tsx`) | Enter i et tomt felt gjør ingenting og sier ingenting (knappen er av); feilmeldingen fra motoren er ikke knyttet til feltet med `aria-describedby` (den har `role="alert"`) | Åpen, kanttilfelle: feltet er merket «påkrevd» og leses slik (NVDA) |
+
+### Status per WCAG 2.1-kriterium (A og AA)
+
+«Test» betyr en automatisk test i `ui/e2e/a11y*.test.mjs` eller `a11y:voiceover`; «kode» betyr lest i
+koden; «–» betyr ikke relevant for Setika. Agentens vurdering 2026-12-19.
+
+| Kriterium | Status |
+|---|---|
+| 1.1.1 Ikke-tekstlig innhold | Oppfylt med merknad: formler, grafikk og objekter har tekst (test); utskriftsbildet har kort tekst |
+| 1.2.1–1.2.5 Tidsbasert media | – (ingen lyd eller video) |
+| 1.3.1 Informasjon og relasjoner | Oppfylt (axe, test av rader og formler) |
+| 1.3.2 Meningsfylt rekkefølge | Oppfylt (axe, tastaturtesten) |
+| 1.3.3 Sensoriske egenskaper | Oppfylt (kode: instruksjonene viser til navn, ikke farge eller plass) |
+| 1.3.4 Visningsretning | Oppfylt (kode: ingen låsing) |
+| 1.3.5 Identifiser formål med inndata | – (ingen felt om brukeren selv; kandidatnummeret har `autocomplete="off"`) |
+| 1.4.1 Bruk av farge | Oppfylt (mønstre og merker, test) |
+| 1.4.2 Styring av lyd | – |
+| 1.4.3 Kontrast (minimum) | Oppfylt for appens farger (axe, test av fargevariablene); egne farger: B9 |
+| 1.4.4 Endring av tekststørrelse | Oppfylt (test ved 640 × 400 og tekst til 28 px) |
+| 1.4.5 Bilder av tekst | Oppfylt (kode) |
+| 1.4.10 Dynamisk tilpasning | Oppfylt med unntak for todimensjonalt innhold (B8) |
+| 1.4.11 Kontrast for ikke-tekstlig innhold | Oppfylt for fokusring og objektfarger (test); egne farger: B9 |
+| 1.4.12 Tekstavstand | Ikke prøvd (B10) |
+| 1.4.13 Innhold ved pekerfokus | Ikke prøvd: hintene (`data-tips`) er ikke sjekket for å kunne lukkes med Escape og holdes |
+| 2.1.1 Tastatur | Oppfylt (tastaturtestene, objektlisten, Ctrl+D/R i regnearket) |
+| 2.1.2 Ingen tastaturfelle | Oppfylt (test i fire visninger og dialogene) |
+| 2.1.4 Hurtigtaster med tegn | Oppfylt (kode: N, +, − virker bare når grafikkfeltet har fokus) |
+| 2.2.1 Justerbar hastighet | Oppfylt (meldinger forsvinner ikke mens de har fokus; eksamenstid settes av vakten, ikke appen) |
+| 2.2.2 Pause, stopp, skjul | Oppfylt (ingenting beveger seg av seg selv, test) |
+| 2.3.1 Tre glimt | Oppfylt (kode) |
+| 2.4.1 Hoppe over blokker | Oppfylt (hopplenken, test; NVDA) |
+| 2.4.2 Sidetitler | Oppfylt (kode: `<title>` følger dokumentet) |
+| 2.4.3 Fokusrekkefølge | Oppfylt etter B3 og B4 (test) |
+| 2.4.4 Formål med lenker | Oppfylt (axe) |
+| 2.4.5 Flere måter | – (én side) |
+| 2.4.6 Overskrifter og ledetekster | Oppfylt (axe, strukturreglene) |
+| 2.4.7 Synlig fokus | Oppfylt (test) |
+| 2.5.1–2.5.4 Pekerbevegelser, avbryt, etikett i navn, bevegelse | Oppfylt (kode: dra har knapper og tastatur som alternativ; B11) |
+| 3.1.1 Språk på siden | Oppfylt (kode: `lang` følger språkvalget, `App.tsx`) |
+| 3.1.2 Språk på deler | Oppfylt (kode: MathLives engelske opplesning står ikke lenger i feltnavnet etter B2) |
+| 3.2.1–3.2.4 Forutsigbarhet | Oppfylt (kode) |
+| 3.3.1–3.3.4 Inndatahjelp | Oppfylt med B12 åpen |
+| 4.1.1 Parsing | Oppfylt (axe: like id-er) |
+| 4.1.2 Navn, rolle, verdi | Oppfylt etter B1 og B2 (axe, test) |
+| 4.1.3 Statusmeldinger | Oppfylt formelt; B6 åpen |
 
 axe sitt «incomplete» for `color-contrast` gjelder elementer over lerret og overlappende flater; testen
 måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
@@ -171,8 +220,9 @@ hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skje
 2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
 omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. NVDA-prøven står under.
 
-- [x] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (NVDA i Edge
-      mot webappen, ekte tastetrykk, 2026-12-19. Ikke VoiceOver: WebDriver gir ikke ekte Tab.)
+- [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (Delvis: NVDA i
+      Edge 2026-12-19 leste lenken og Enter ga fokus i feltet, men siden starter med fokus i feltet, så
+      lenken ble nådd med Skift+Tab. Ikke VoiceOver: WebDriver gir ikke ekte Tab.)
 - [ ] VO+U (rotoren) viser landemerker for navigasjon, hovedinnhold og panelene, og overskriftene.
 - [ ] Skriv `f(x) = x^2 - 3`: «Lagt til: Funksjonen f av x …» leses én gang.
 - [ ] Flytt VO-markøren til raden: formelen leses forståelig, ikke tegn for tegn og ikke to ganger.
@@ -185,8 +235,7 @@ omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullførin
 - [ ] Skriv `a = 2`: glideren i listen leses som glider og justeres med pilene.
 - [ ] Planverktøy: velg «Linjestykke», velg to punkter i listen; fremdrift og «Laget: …» leses.
 - [ ] 3D: skriv `P = (1, 2, 3)`, flytt det fra listen med piler og Page Up.
-- [x] CAS: regn ut `x^2 = 4` med «Løs»: svaret leses. (`a11y:voiceover` leser svar og løsninger på
-      rader, 2026-12-19; `Løs` med akkurat dette uttrykket er ikke kjørt)
+- [x] CAS: regn ut `x^2 = 4` med «Løs»: svaret leses. (`a11y:voiceover`, 2026-12-19)
 - [ ] Kalkulator: regn ut `sqrt(8)`: svaret leses.
 - [ ] Regneark: celleadresse og innhold leses når du går i rutenettet.
 - [ ] Sannsynlighet: endre grensen: sannsynligheten leses.

@@ -29,6 +29,7 @@ export default function TabRecoveryDialog() {
   /** Knappen som byttes ut, forsvinner med fokus; det nye valget får fokus (WCAG 2.4.3). `autofocus`
    * virker bare når dialogen åpnes. */
   let kept: string | undefined;
+  let later: HTMLButtonElement | undefined;
   const focusNow = (el: HTMLElement) => queueMicrotask(() => el.focus());
   const when = (time: number) => new Date(time).toLocaleString(language());
   return (
@@ -108,6 +109,9 @@ export default function TabRecoveryDialog() {
                       onClick={() => {
                         setDiscarding(undefined);
                         orphanDiscard(copy.key);
+                        // Står dialogen med andre kopier, flyttes fokus til «Ikke nå»; ellers gir
+                        // dialogen det tilbake selv.
+                        queueMicrotask(() => later?.isConnected && later.focus());
                       }}
                     >
                       {t("web.recover.discardForGood")}
@@ -119,7 +123,7 @@ export default function TabRecoveryDialog() {
           </For>
         </ul>
         <div class="actions">
-          <button type="button" class="leading" onClick={() => orphanDismiss()}>
+          <button ref={later} type="button" class="leading" onClick={() => orphanDismiss()}>
             {t("web.recover.later")}
           </button>
           {/* Eksamensprofilen stenger filer som leses (KR1). */}

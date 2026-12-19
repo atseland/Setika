@@ -270,16 +270,31 @@ function keyboardTests() {
         .map((e) => e.outerHTML.slice(0, 100)),
     );
     assert.deepEqual(generic, []);
-    // NVDA leste `<mark name="…"/>` i navnet til CAS-feltet (KR7, 2026-12-19).
-    const markup = await t.page.evaluate(() =>
-      [...document.querySelectorAll("[aria-label]")]
-        .map((e) => e.getAttribute("aria-label"))
-        .filter((label) => /<[a-z]/i.test(label)),
+    // NVDA leste `<mark name="…"/>` i navnet til CAS-feltet (KR7, 2026-12-19). MathLive setter navnet
+    // på tastemottakeren i skyggetreet, så det leses derfra, med en formel i feltet og etter fokus.
+    const field = t.field();
+    await field.focus();
+    await field.pressSequentially("x^2+1");
+    await t.page.keyboard.press("ArrowLeft");
+    await t.page.locator(".skip-link").focus();
+    await field.focus();
+    const labels = await t.page.evaluate(() =>
+      [document, ...[...document.querySelectorAll("math-field")].map((m) => m.shadowRoot)]
+        .filter(Boolean)
+        .flatMap((root) => [...root.querySelectorAll("[aria-label]")])
+        .map((e) => e.getAttribute("aria-label")),
     );
-    assert.deepEqual(markup, []);
+    console.log(
+      "FELTNAVN",
+      labels.filter((l) => /CAS-inntasting/.test(l)),
+    );
+    assert.deepEqual(
+      labels.filter((label) => /<[a-z]/i.test(label)),
+      [],
+    );
   });
 
-  it("gir fokus tilbake til inntastingen når eksamensvarselet lukkes", {
+  it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
     skip: EXAM_SKIP,
   }, async () => {
     await t.menu("Start eksamensmodus …");
