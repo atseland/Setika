@@ -2,7 +2,7 @@
 
 Denne siden er resultatsiden i KR12 (`docs/udir-krav.md`). Den viser bare tall per benk, fag og årgang. Oppgavetekstene, tallene i oppgavene og fasitene ligger utenfor repoet, fordi de tilhører NDLA, forlagene og Udir.
 
-Kjørt på commit `e552f538` (2026-12-19).
+Kjørt på commit `597f1c75` (2026-12-19).
 
 ## Benkene
 
@@ -39,14 +39,14 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | Fag | Saker | riktig | galt | fasit mistenkt | rigg | hull | feilkode | uavgjort |
 |---|---|---|---|---|---|---|---|---|
 | 1P | 924 | 924 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 1T | 1431 | 1416 | 0 | 0 | 1 | 6 | 1 | 7 |
+| 1T | 1431 | 1422 | 0 | 0 | 1 | 0 | 1 | 7 |
 | 2P | 382 | 381 | 0 | 0 | 1 | 0 | 0 | 0 |
 | R1 | 836 | 805 | 0 | 6 | 2 | 0 | 14 | 9 |
-| R2 | 855 | 792 | 0 | 1 | 4 | 4 | 24 | 30 |
+| R2 | 855 | 795 | 0 | 1 | 4 | 1 | 24 | 30 |
 | S1 | 821 | 803 | 0 | 6 | 4 | 0 | 4 | 4 |
-| S2 | 387 | 354 | 0 | 1 | 0 | 0 | 8 | 24 |
+| S2 | 387 | 355 | 0 | 1 | 0 | 0 | 7 | 24 |
 | Selvtest av riggen | 10 | 9 | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Sum** | 5646 | 5484 | 0 | 14 | 12 | 10 | 52 | 74 |
+| **Sum** | 5646 | 5494 | 0 | 14 | 12 | 1 | 51 | 74 |
 
 ## Gap-benken
 
@@ -54,11 +54,11 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 |---|---|---|---|---|---|---|---|---|
 | 1T | 133 | 122 | 0 | 0 | 0 | 0 | 0 | 11 |
 | R1 | 134 | 117 | 0 | 0 | 1 | 0 | 6 | 10 |
-| R2 | 190 | 166 | 0 | 0 | 0 | 4 | 15 | 5 |
+| R2 | 190 | 183 | 0 | 0 | 0 | 0 | 2 | 5 |
 | S1 | 142 | 134 | 0 | 0 | 1 | 0 | 1 | 6 |
-| S2 | 160 | 155 | 0 | 0 | 0 | 1 | 1 | 3 |
+| S2 | 160 | 157 | 0 | 0 | 0 | 0 | 0 | 3 |
 | Selvtest av riggen | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **Sum** | 765 | 700 | 0 | 0 | 2 | 5 | 23 | 35 |
+| **Sum** | 765 | 719 | 0 | 0 | 2 | 0 | 9 | 35 |
 
 ## Eksamensbenken per fag
 
@@ -70,10 +70,10 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | 2P | 292 | 290 | 0 | 0 | 0 | 0 | 0 | 2 |
 | 2P-Y | 262 | 258 | 0 | 0 | 1 | 0 | 1 | 2 |
 | R1 | 254 | 236 | 0 | 0 | 0 | 0 | 8 | 10 |
-| R2 | 239 | 225 | 0 | 0 | 0 | 1 | 7 | 6 |
+| R2 | 239 | 226 | 0 | 0 | 0 | 1 | 6 | 6 |
 | S1 | 232 | 218 | 0 | 0 | 0 | 0 | 8 | 6 |
-| S2 | 255 | 245 | 0 | 0 | 0 | 2 | 6 | 2 |
-| **Sum** | 2220 | 2142 | 0 | 0 | 1 | 3 | 32 | 42 |
+| S2 | 255 | 252 | 0 | 0 | 0 | 0 | 1 | 2 |
+| **Sum** | 2220 | 2150 | 0 | 0 | 1 | 1 | 26 | 42 |
 
 ## Eksamensbenken per fag og årgang
 
@@ -123,7 +123,7 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | R1 | 2026 høst | 19 | 18 | 0 | 0 | 0 | 0 | 0 | 1 |
 | R1 | 2026 vår | 26 | 26 | 0 | 0 | 0 | 0 | 0 | 0 |
 | R2 | 2023 høst | 27 | 26 | 0 | 0 | 0 | 0 | 0 | 1 |
-| R2 | 2023 vår | 32 | 27 | 0 | 0 | 0 | 1 | 3 | 1 |
+| R2 | 2023 vår | 32 | 28 | 0 | 0 | 0 | 1 | 2 | 1 |
 | R2 | 2024 høst | 28 | 26 | 0 | 0 | 0 | 0 | 2 | 0 |
 | R2 | 2024 vår | 25 | 24 | 0 | 0 | 0 | 0 | 0 | 1 |
 | R2 | 2025 høst | 28 | 25 | 0 | 0 | 0 | 0 | 2 | 1 |
@@ -141,12 +141,12 @@ Radene «Selvtest av riggen» er saker som prøver riggen selv, ikke oppgaver. D
 | S2 | 2023 høst | 27 | 25 | 0 | 0 | 0 | 0 | 1 | 1 |
 | S2 | 2023 vår | 30 | 30 | 0 | 0 | 0 | 0 | 0 | 0 |
 | S2 | 2024 høst | 23 | 23 | 0 | 0 | 0 | 0 | 0 | 0 |
-| S2 | 2024 vår | 31 | 29 | 0 | 0 | 0 | 0 | 2 | 0 |
+| S2 | 2024 vår | 31 | 31 | 0 | 0 | 0 | 0 | 0 | 0 |
 | S2 | 2025 høst | 33 | 33 | 0 | 0 | 0 | 0 | 0 | 0 |
-| S2 | 2025 vår | 32 | 30 | 0 | 0 | 0 | 0 | 1 | 1 |
-| S2 | 2026 høst | 39 | 37 | 0 | 0 | 0 | 0 | 2 | 0 |
-| S2 | 2026 vår | 40 | 38 | 0 | 0 | 0 | 2 | 0 | 0 |
-| **Sum** | | 2220 | 2142 | 0 | 0 | 1 | 3 | 32 | 42 |
+| S2 | 2025 vår | 32 | 31 | 0 | 0 | 0 | 0 | 0 | 1 |
+| S2 | 2026 høst | 39 | 39 | 0 | 0 | 0 | 0 | 0 | 0 |
+| S2 | 2026 vår | 40 | 40 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **Sum** | | 2220 | 2150 | 0 | 0 | 1 | 1 | 26 | 42 |
 
 ## Slik kjøres benkene
 

@@ -144,12 +144,44 @@ Gjennomgått og ikke rettet (ikke hull):
 - `cas.unknownCommand`: S21, utenfor kjøringen.
 
 Funnet og ikke rettet:
-- Mellomrom som gangetegn inne i et `Løs`-system behandles ulikt: med `a b` løses systemet, med `n q` gir det `cas.cannotSolve`. Utenfor `Løs` gir mellomrom `parse.spacedProduct`. Ikke et galt svar.
+- Mellomrom som gangetegn inne i et `Løs`-system: rettet i R2.2 under.
 - Hull som gjenstår (10 NDLA, hvorav 8 er uforenklet trigonometri; 5 gap; 3 eksamen) og feilkoder (52, 23, 32): `Sum` der indeksen er lik øvre grense, `Plan` med kryssprodukt, `Projeksjon` på plan, funksjonskall som blir stående, `Løs` med ukjent parameter går ut på tid, `Løs` med `Normalfordeling`, `cannotIntegrate`, `assumptionForm`, trigonometri på arcusverdier blir ikke forenklet. Ingen gir galt svar.
+
+### Rettingsrunden for 2b (committet)
+
+| | Commit | Årsak og retting | Test |
+|---|---|---|---|
+| R1 | 3baad7c8 | To saker flyttet fra `fasit_mistenkt` til `rigg` i `triage.json` (rad uten begrensningen fra oppgaven, og kandidater uten klassifisering). | – |
+| R2.1 | 4a05ef87 | sin, cos og tan av arcusverdier og gradverdier ble ikke forenklet. `node/functions.rs`: blandede arcus-funksjoner av en brøk (`sin(acos x)` = `sqrt(1 − x²)` osv.) og kvartomdreininger (`sin(π/2 + asin x)`); `simplify.rs`: Pytagoras for speilede vinkler (`sin²(50°) + sin²(40°)`). | `trigonometry_of_arcus_and_degree_values_is_simplified` |
+| R2.2 | ddbd2c1a | En bokstav `Løs` løser for, ble lest som funksjon foran en parentes (`q (1 − q)`), og systemet ga `cannotSolve`. `parser/mod.rs`: en bokstav som er en ukjent i kallet, er alltid en verdi inni kallet. | `setika-expr/tests/solved_variable.rs` |
+| R2.3 | c3581708 | `Sum(…; k, 1, k)` ga `cas.seriesBoundsVariable`. `series.rs`: løpevariabelen får nytt navn når en grense nevner den; feilkoden er fjernet. | `a_bound_named_like_the_index_is_the_outer_variable` |
+| R2.4 | c3581708 | Annuitetslikningen gikk ut på tid: rasjonale røtter og andregradsfaktorer ble prøvd med eksakt brøkdivisjon. `upoly.rs`: heltallsfiltre før divisjonen. | `large_coefficients_do_not_make_solve_slow` (4.0 s uten, 0.10 s med) |
+| R2.4 | 717a2830 | `Løs` og `NLøs` med en fordelingskommando ga `cannotSolve`: den numeriske løseren kjente ikke fordelingene. `numeric.rs`: miljøet regner dem ut; sannhetsordene har flyttet til `setika-num` (`cumulative_flag`). | `solve_with_a_distribution_command` |
+| R2.4 | 597f1c75 | Logistisk modell med desimaltall i eksponenten tok 6–9 s og gikk ut på tid i eksamensbenken under last: tredjegradsfaktorer ble prøvd med eksakt divisjon. `upoly.rs`: kandidaten må dele p(2) og p(−2). | `a_logistic_model_with_decimals_is_quick` (1.6 s uten, 0.04 s med) |
+| R2.5 | 83259858 | `1 + tan(u)²` ble ikke kjent som den deriverte av `tan(u)`: `cannotIntegrate`. `integrate/mod.rs`: siste utvei skriver `c + tan(u)²` som `c − 1 + 1/cos(u)²`. | `one_plus_tangent_squared_is_the_derivative_of_tangent` |
+| R2.5 | 93ec1714 | `n := Kryssprodukt(a, b)` ble bare en CAS-verdi, og `Plan(P, n)` sto uregnet: parseren gjør kallet om til `a × b`, som geo ikke regnet. `geo/vectors.rs`: `u × v` av romvektorer er en vektor i figuren. En rad uten navn får navnet figuren gir (som `Enhetsvektor`). | `a_cross_product_written_as_an_operation_is_a_space_vector`; tre forventninger i `setika-api/tests/it/vectors.rs` endret fra `[…]` til `w = […]` |
+
+Riggen (utenfor git): `space: true` er satt på 3D-sakene i gap-benken som ga `plane.space*`, `crossProduct` eller uregnet funksjonskall (13 id-er, 16 linjer, `skolecas-gap/saker/r2-*.jsonl`). Med `space` regnes de.
+
+Utelatt, med grunn:
+- `Løs(…, 0 < a < r; a)` med en parameter som grense gir `assumptionForm`; med `b < k` gir den `boundUndecided`. Å svare krever at løseren gir svar med vilkår på parameteren (`når k > 0`), som er ny logikk og ny svarform. Ikke et galt svar.
+- `Integral(sqrt(x² − c·x⁴); x)`: den antideriverte er `−sign(x)(…)^(3/2)/…`; fasiten gjelder bare for x > 0. Motoren nekter med vilje (`defined_at_breaks`).
+- `Plan(P, Vektor((0, 0, 0), n))` med `n` en vektor, og `Plan(P, Kryssprodukt(a, b))` skrevet inni kallet, står fortsatt uregnet: `Plan` regner ikke ut vektoruttrykk i argumentene. Med `n := Kryssprodukt(a, b)` på egen rad virker det nå.
+- `Projeksjon` på plan: ingen sak i benkene gir det etter at `space` er satt; ikke undersøkt videre.
+
+Sluttkjøring på 597f1c75 (siste motorkode, runneren bygd fra samme commit): `skolecas-ndla/resultat/2e/`, `skolecas-gap/resultat/2e/`, `skolecas-eksamen/resultat-2e/`. Sammenlignet med 2b per sak: ingen sak fra riktig til noe annet, ingen galt. Tabellene i `docs/riktighet.md` er laget på nytt.
+
+| Benk | Saker | riktig 2b → 2e | galt | hull 2b → 2e | feilkode 2b → 2e | Endret |
+|---|---|---|---|---|---|---|
+| NDLA | 5646 | 5484 → 5494 | 0 → 0 | 10 → 1 | 52 → 51 | hull → lik 9, feilkode → lik 1 |
+| Gap | 765 | 700 → 719 | 0 → 0 | 5 → 0 | 23 → 9 | feilkode → lik 13 (riggen: `space`), hull → lik 5, feilkode → bare numerisk 1 |
+| Eksamen | 2220 | 2142 → 2150 | 0 → 0 | 3 → 1 | 32 → 26 | feilkode → lik 6, hull → lik 2 |
+
+Hullene som står igjen: NDLA `Plan(P, Vektor((0, 0, 0), n))` med `n` en vektor, og eksamen `Projeksjon(punkt, plan)`. `Projeksjon` er i dag vektor på vektor eller linje; punkt på plan er en ny betydning av kommandoen, som ikke er bygget. Begge viser raden uregnet, ikke et galt svar. De 8 `hull`-sakene i `triage.json` (trigonometri) gir nå riktig svar, så triagen gjelder ikke lenger for dem.
 
 ## Pågår
 
-Ingenting. Fase 2b er rapportert til PL.
+Ingenting. Rettingsrunden for 2b er rapportert til PL.
 
 ## Forkastet
 
@@ -157,4 +189,4 @@ Ingenting. Fase 2b er rapportert til PL.
 
 ## Neste handling
 
-Venter på PL: fletting av fase 2b.
+Venter på PL: fletting av rettingsrunden for 2b.
