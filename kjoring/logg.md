@@ -107,3 +107,10 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   Setika, så briefens regel (Setika og SymPy mot fasiten) er ikke oppfylt; det og de 10 NDLA-sakene som gikk fra
   lik til mistenkt etter G3 (definisjonsmengden) sjekkes uavhengig av Astra sammen med differansen. Hullene i
   utelatt-lista sto i briefen og går tilbake i rettingsrunden (utelatt mot briefen).
+- **PL, Astra på 2b:** binomial-rettingen er ekvivalent, også ved grensene; 27 triagesaker ok, ingen galt svar
+  fra motoren, de 10 NDLA-sakene etter G3 utelukker ingen gyldige løsninger. To saker var feilklassifisert som
+  fasit mistenkt (endepunkt som ikke er minimum; negativ rot som tid) og skal være rigg. Rettingsrunden sendt:
+  R1 de to sakene og tellingene, R2 hullene fra utelatt-lista i rekkefølge etter antall saker (trigonometri på
+  arcus/grad, mellomrom som gangetegn i `Løs`-system, uregnede kall og `Sum`, `Løs` med parameter og
+  `Normalfordeling`, `Plan`/`Projeksjon`/`cannotIntegrate`/`assumptionForm`). Feilkodene sporet kalte riktig
+  oppførsel eller utenfor, er godtatt av PL. Merges etter rettingen med kontroll fra Astra.
