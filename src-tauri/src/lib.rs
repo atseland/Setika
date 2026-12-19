@@ -654,7 +654,6 @@ pub fn run() {
     let builder = builder
         .setup(move |app| {
             create_main_window(app)?;
-            #[allow(unused_mut, reason = "`seed` endrer verten bare i debug-bygg")]
             let data_dir = if selftest::temp_data() {
                 // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
                 Some(selftest::data_dir())
@@ -662,6 +661,7 @@ pub fn run() {
                 app.path().app_data_dir().ok()
             };
             app.manage(update::Updates::new(updates, data_dir.clone()));
+            #[allow(unused_mut, reason = "`seed` endrer verten bare i debug-bygg")]
             let mut host = Host::new(data_dir);
             #[cfg(debug_assertions)]
             seed(&mut host);

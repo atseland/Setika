@@ -138,6 +138,7 @@ GitHub.
 | Intune-opplasting, Jamf, MDM, Partner Center, App Store Connect, Snap Store | uprøvd: krever kontoer |
 | `Setika.pkg` av en debug-`.app` på macen (`lag-pkg.sh`): installeres i `/Applications`, `auth="root"`, oppgraderer samme bundle-ID | [kjørt] 2026-12-19, ikke installert |
 | App Store-sandkassen: ad hoc-signert med `appstore.entitlements`, appen starter, regner rader og gjenoppretter sikkerhetskopien etter omstart (datamappen i `~/Library/Containers/`) | [kjørt] 2026-12-19 på macen, debug-bygg; uten `network.client` var vinduet tomt. Ikke prøvd: filvelger, dobbeltklikk i Finder, én kopi og PDF i sandkassen |
+| Byggesteget i `snap/snapcraft.yaml` (`override-build`) i en ren `ubuntu:24.04`-container på hermes: verktøyene hentes, UI og `cargo build --release` går, og filene havner i installasjonsmappa | [kjørt] 2026-12-20 på `d286fd9d`; ikke selve `snapcraft pack` i LXD (hermes har verken snapcraft eller LXD), og snap-pakken er ikke startet |
 | MSIX, AppImage, `.deb` og snap-pakken | bygges av workflowene; uprøvd før de er kjørt |
 
 ### Prøven i VM-en
