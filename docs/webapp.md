@@ -271,10 +271,20 @@ ekte nettleser.
 
 ## Safe Exam Browser
 
-Webappen skal virke i [Safe Exam Browser](https://safeexambrowser.org) (SEB) på macOS og iOS. SEB er
-**ikke prøvd**: den tar over maskinen i kioskmodus og er ikke installert her. Det som står under, er
-lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, eller prøvd i en WKWebView på
-`127.0.0.1`, merket **[kjørt]**. Eksamensmodus i Setika er fortsatt av ([eksamensmodus.md](eksamensmodus.md)).
+Webappen skal virke i [Safe Exam Browser](https://safeexambrowser.org) (SEB) på macOS og iOS. Det som står under, er
+lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, prøvd i en WKWebView på
+`127.0.0.1`, merket **[kjørt]**, eller prøvd i ekte SEB, merket **[SEB]**. Eksamensmodus i Setika er fortsatt av ([eksamensmodus.md](eksamensmodus.md)).
+
+**Prøvd i ekte SEB** (2026-12-19, SEB 3.7.2 på macOS 27.2, mot `cas.lektorseland.no/app/`, med brukerens
+ja for denne ene prøven). Oppsettet var mykere enn på eksamen: klassisk kiosk (`lockdownModePolicy` 1,
+ikke AAC), bytte mellom apper tillatt, `detectAccessibilityApps` av (ellers krever SEB full disktilgang),
+og anbefalingene under. Virket **[SEB]**: appen starter i SEB-vinduet; CAS med brøk, `Løs` og ≈-bryteren;
+klikk på svar inn i inntastingen (D342); besvarelsen med tekstsvar og formel; «Eksporter PDF …» gir
+PDF-en av sidebilder og lastes ned til `~/Downloads`; regnearket (D339); Sannsynlighet og Hypotesetest;
+SEBs omlasting beholder arbeidet; Lagre laster ned `.setika`, og Åpne går gjennom SEBs filpanel.
+Funn som er rettet: «Skriv ut …» sto i Arkiv (F1), α-feltet i Hypotesetest ble presset inn i
+utregningen i et lavt vindu (F3), og to feil i PDF-en av sidebilder (F2, se under). Ikke prøvd i SEB:
+AAC-modus, låst appbytte, iOS, 3D, Python og diagram i regnearket.
 
 **WKWebView-prøven** (`sh ui/e2e-ekte/wkwebview/seb.sh [url] [--seb]`, 2026-12-16, macOS 27.2, standard
 `WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).
@@ -310,9 +320,10 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
   ikke tilbake sitt eget arbeid. Eleven bør lagre underveis.
 - **«Eksporter PDF …» lager PDF-en selv** (Q54, brukerens ja 2026-12-16) og laster den ned, uten
   `window.print()`. Se «PDF av sidebilder» under.
-- **«Skriv ut» på papir** i innstillingsutskriften og konstruksjonsprotokollen gir meldingen «Safe
-  Exam Browser kan ikke skrive ut.», og utskriftsvisningen lukkes, ellers ville den dekket meldingen.
-  SEB har ingen utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**.
+- **Ingen «Skriv ut» på papir:** «Skriv ut …» vises ikke i Arkiv, ⌘P/Ctrl+P gjør ingenting, og
+  «Skriv ut forklaringen» vises ikke i Steg for steg (Markdown og HTML lastes ned som ellers). SEB har
+  ingen utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**. Før 2026-12-19
+  sto valgene der og ga en melding; det forvirret i ekte SEB (F1).
 
 **PDF av sidebilder.** Mekanismen, oppløsningen og grensene er forslag fra implementereren. Hver
 A4-side i den skjulte utskriftskopien tegnes til et JPEG-bilde (`ui/src/web/pageImages.ts`:
