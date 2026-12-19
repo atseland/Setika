@@ -75,5 +75,5 @@ kjøringen før noe slettes. Mappen er delt mellom alle worktrees: én kjøring
 om gangen.
 
 ## Pakkene (KR16)
-AppImage, `.deb` og Flatpak for utrulling bygges av `.github/workflows/pakking.yml`, ikke på hermes; se
+AppImage, `.deb` og snap-pakken for utrulling bygges av `.github/workflows/pakking.yml`, ikke på hermes; se
 [utrulling.md](utrulling.md).

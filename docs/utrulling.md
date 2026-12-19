@@ -9,7 +9,7 @@ avklaringen kommer hvis Udir går for løsningen. D355: bare nyeste versjon host
 |---|---|---|---|---|
 | Windows | `Setika_<versjon>_x64-setup.exe` (NSIS, per bruker) | ja, under `%LOCALAPPDATA%\Setika` | Intune Win32-app, GPO/ADMX | MSIX (Microsoft Store) |
 | macOS | `Setika.app`, `Setika.pkg` | `.app` i `~/Programmer`; `.pkg` installeres av MDM-en | Jamf, Apple School Manager-MDM, konfigurasjonsprofil | Mac App Store (sandkasse) |
-| Linux | AppImage, `.deb`, Flatpak | AppImage og `flatpak --user` | – | Flathub |
+| Linux | AppImage, `.deb`, snap | AppImage | – | Snap Store |
 
 ## Windows
 
@@ -77,14 +77,19 @@ opplasting. Butikkbygget har ikke automatisk oppdatering.
 ## Linux
 - **AppImage:** `chmod +x Setika_*.AppImage` og start; ingen installasjon og ingen rettigheter.
 - **.deb:** `sudo apt install ./Setika_*.deb` (krever administrator).
-- **Flatpak og Flathub:** `pakking/linux/no.setika.desktop.yml` (GNOME 48-runtime, uten nettverk) og
-  AppStream-fila `no.setika.desktop.metainfo.xml`. `flatpak install --user Setika.flatpak` krever ingen
-  rettigheter. Manifestet bygger fra `.deb`-pakken; Flathub krever at appen bygges fra kilden på deres
-  maskiner, så innsending krever et manifest med Rust- og npm-kildene (`flatpak-cargo-generator`,
-  `flatpak-node-generator`).
+- **Snap Store:** `snap/snapcraft.yaml` bygger appen fra kilden (Rust, Node, pnpm og Pyodide hentes under
+  bygget), med streng sandkasse (`strict`), GNOME-utvidelsen (WebKitGTK og filvelgeren gjennom portalen),
+  `home` og `removable-media`, og uten nettverk. AppStream-fila `pakking/linux/no.setika.desktop.metainfo.xml`
+  gir beskrivelsen. Bygg: `snapcraft pack` i rotmappa (LXD), eller jobben `snap` i `pakking.yml`. Installasjon
+  fra butikken (`snap install setika`) krever administrator eller at skolen ruller den ut.
+  **Hvorfor Snap Store og ikke Flathub** (agentens valg i rettingsrunden): Flathub bygger uten nett, så
+  manifestet måtte hatt alle Rust-pakker, alle pnpm-pakker og hele Pyodide-settet som genererte, låste kilder,
+  og `pnpm pyodide` (uv, forhåndskompilering) måtte skrives om for et bygg uten nett. Snap Stores bygg
+  (Launchpad, `snapcraft` i LXD) har nett, så hele bygget kan beskrives i repoet med de samme låste
+  versjonene som ellers (`rust-toolchain.toml`, `mise.toml`, `ui/package.json`, låsefilene).
 - **Skolens valg for oppdatering:** `/etc/setika/policy.json` med `{"autoUpdate": false}`.
 
-`.github/workflows/pakking.yml` (bare manuell start) lager `Setika.pkg`, AppImage, `.deb` og Flatpak på
+`.github/workflows/pakking.yml` (bare manuell start) lager `Setika.pkg`, AppImage, `.deb` og snap-pakken på
 GitHub.
 
 ## Automatisk oppdatering
@@ -94,18 +99,22 @@ GitHub.
 - **Når den er på:** appen henter én fast adresse (`latest.json`) ved oppstart og laster ned en ny versjon i
   bakgrunnen. Den installeres når appen avsluttes på vanlig måte, aldri midt i arbeidet. På Windows kjører
   installasjonsprogrammet stille (`/S`) uten å starte appen igjen.
-- **Under eksamen:** verken sjekk eller installasjon (`may_update`).
+- **Under eksamen:** verken sjekk, nedlasting eller installasjon (`may_update`). Starter eksamen mens en sjekk
+  eller nedlasting pågår, avbrytes den (`Updates::stop`, kalt fra `exam::mirror`), og hver nettoperasjon sjekker
+  først på nytt.
 - **Bare der eleven kan bytte ut appen selv** (`installable`): NSIS per bruker på Windows, AppImage på Linux,
   og på macOS bare når `Setika.app` og mappen den ligger i er skrivbare. En app MDM-en har lagt i
   `/Programmer` og en `.deb` oppdateres ikke av appen (pluginen ville ellers bedt om administratorpassordet);
   der oppdaterer styringsløsningen eller pakkesystemet, og skolen kan like gjerne sette `AutoUpdate` til av.
-- **Hvem bestemmer:** skolen (over) går foran eleven, som slår den av under Innstillinger → Generelt →
-  Oppdatering. Bryteren vises bare i bygg med oppdatering, og er låst når skolen har bestemt.
+- **Hvem bestemmer:** skolen (over) går foran eleven, og skolens valg leses på nytt hver gang (før sjekk,
+  nedlasting, installasjon og når eleven endrer valget), så en policy satt mens appen er åpen gjelder straks. Eleven slår den av under Innstillinger → Generelt →
+  Oppdatering. Bryteren vises bare når bygget har oppdatering og appen kan bytte ut seg selv (`installable`),
+  og den er låst når skolen har bestemt.
 - **Personvern:** forespørselen har IP-adresse, tid og `User-Agent: tauri-plugin-updater/<versjon>`, ingen
   variabler i adressen ([personvern.md](personvern.md)). «Om Setika» viser avsnittet `privacy.update` bare i
   bygg med oppdatering.
 - **D355:** bare nyeste versjon hostes. `latest.json` peker alltid på nyeste.
-- **Butikkbygg** (App Store, Microsoft Store, Flathub) og MSIX har ikke denne oppdateringen; butikken
+- **Butikkbygg** (App Store, Microsoft Store, Snap Store) og MSIX har ikke denne oppdateringen; butikken
   oppdaterer.
 
 ### Slik slår eieren den på
@@ -126,10 +135,10 @@ GitHub.
 | Skolens valg, elevens valg og eksamen i `may_update`; Linux-policyfila; at bygget som sendes ut ikke har oppdatering | [kode] tester i `src-tauri/src/update.rs` |
 | Registeret (Windows) og managed preferences (macOS) | [kode], ikke prøvd med en ekte policy eller profil |
 | Oppdatering ende til ende (sjekk, nedlasting, installasjon ved avslutning) | uprøvd: krever nøkkel og adresse |
-| Intune-opplasting, Jamf, MDM, Partner Center, App Store Connect, Flathub | uprøvd: krever kontoer |
+| Intune-opplasting, Jamf, MDM, Partner Center, App Store Connect, Snap Store | uprøvd: krever kontoer |
 | `Setika.pkg` av en debug-`.app` på macen (`lag-pkg.sh`): installeres i `/Applications`, `auth="root"`, oppgraderer samme bundle-ID | [kjørt] 2026-12-19, ikke installert |
 | App Store-sandkassen: ad hoc-signert med `appstore.entitlements`, appen starter, regner rader og gjenoppretter sikkerhetskopien etter omstart (datamappen i `~/Library/Containers/`) | [kjørt] 2026-12-19 på macen, debug-bygg; uten `network.client` var vinduet tomt. Ikke prøvd: filvelger, dobbeltklikk i Finder, én kopi og PDF i sandkassen |
-| MSIX, AppImage, `.deb` og Flatpak | bygges av workflowene; uprøvd før de er kjørt |
+| MSIX, AppImage, `.deb` og snap-pakken | bygges av workflowene; uprøvd før de er kjørt |
 
 ### Prøven i VM-en
 I Windows-VM-en, i et PowerShell-vindu startet som administrator (å lage brukeren krever det):
@@ -143,7 +152,8 @@ stille avinstallering og `detect.ps1` igjen. Det skriver `RESULTAT: OK` eller `F
    `Identity` i `AppxManifest.xml`; innsending til Microsoft Store.
 2. Apple Developer-konto: Developer ID Application og Installer, notarisering, App Store Connect,
    provisioning-profil og innsending til Mac App Store.
-3. Flathub: manifest som bygger fra kilden og innsending.
+3. Snap Store: registrere navnet `setika` (snapcraft.io-konto), koble repoet til byggetjenesten eller laste opp
+   snap-pakken fra workflowen, og be om gjennomgang av `home` og `removable-media` hvis butikken krever det.
 4. Automatisk oppdatering: nøkkelparet, adressen og `latest.json` på serveren («Slik slår eieren den på»).
    Ny adresse på cas.lektorseland.no krever ja.
 5. Prøve Intune, Jamf og MDM med en ekte skole.

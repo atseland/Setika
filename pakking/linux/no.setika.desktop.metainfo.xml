@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- AppStream-metadata for Flathub og programvaresentrene i Linux (docs/utrulling.md). -->
+<!-- AppStream-metadata for Snap Store og programvaresentrene i Linux (docs/utrulling.md). -->
 <component type="desktop-application">
   <id>no.setika.desktop</id>
   <name>Setika</name>
