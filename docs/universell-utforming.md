@@ -8,6 +8,29 @@ Chromium. Appen bruker WKWebView på macOS. Den automatiske VoiceOver-testen (`p
 2026-12-15, men sjekklisten nederst er ikke gjennomført, og den må gjøres av et menneske før appen kan sies å virke med skjermleser. Automatisk testing finner
 bare en del av WCAG-kravene og er ingen samsvarserklæring.
 
+## Bruddliste (KR7, sporet `uu` 2026-12-19)
+
+Kartlagt med axe (`a11y-axe`, også i webmodus), tastatur- og visningstestene (`a11y`), den nye
+`a11y-web.test.mjs` (eksamensprofilen og gjenopprettingen i webappen), en gjennomgang av koden og NVDA
+i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vurdering, ikke brukerens.
+
+| # | Kriterium | Sted | Brudd | Status |
+|---|---|---|---|---|
+| B1 | 4.1.2 Navn, rolle, verdi | `CasRow.tsx`, rader som vises som tekst | Fokuserbart element med `aria-label`, men uten rolle (axe: «incomplete») | Rettet: `role="textbox"`. Test: `a11y` «gir hvert element med aria-label en rolle» |
+| B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: `textToSpeechMarkup = "ssml_step"` fjerner merkene. Test: samme som B1 |
+| B3 | 2.4.3 Fokusrekkefølge | `ExamBanner.tsx`, «Lukk» på eksamensvarselet | Fokus falt til starten av siden | Rettet: fokus til inntastingen, ellers til banneret. Test: `a11y` «gir fokus tilbake til inntastingen når eksamensvarselet lukkes» |
+| B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: fokus til det nye valget. Test: `a11y-web` «gjenopprettingen består axe, og fokus blir i dialogen …» |
+| B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, og ingen vannrett rulling ved 320 px (`a11y-web`) |
+| B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen er der (4.1.3 er formelt oppfylt), men noen skjermlesere kunngjør ikke en region som settes inn med teksten | Åpen: må måles med VoiceOver og NVDA før mønsteret endres (T5) |
+| B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Åpen: tastaturet virker (2.1.1); ett stopp med piltaster er vanlig for faner |
+| B8 | 1.4.10 Reflow | Regnearkets rutenett, grafikk og 3D | Todimensjonalt innhold, unntatt i kriteriet | Siden ruller ikke sidelengs ved 320 px i 2D, Sannsynlighet, Kalkulator, 3D, Regneark og Python, og i Innstillinger og eksamensprofilen (`a11y`, `a11y-web`). Besvarelsen er ikke målt |
+| B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Kontrolleres ikke | Åpen (fra før, se «Kjente mangler») |
+| B10 | 1.4.12 Tekstavstand | Hele appen | Ikke prøvd | Åpen |
+| B11 | 2.5.3 Etikett i navn | Formknappene i CAS (`=`, `≈`), aksenavnene i 2D | axe: «incomplete» | Ikke brudd: knappene viser symboler, og aksenavnets navn inneholder den synlige teksten |
+
+axe sitt «incomplete» for `color-contrast` gjelder elementer over lerret og overlappende flater; testen
+måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
+
 ## Hva som støttes
 
 ### Tastatur
@@ -105,8 +128,8 @@ verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
 
 ## Kjente mangler
 
-- VoiceOver i WKWebView er ikke prøvd (se under). NVDA og JAWS er heller ikke prøvd; appen bygges i
-  dag for macOS.
+- VoiceOver i WKWebView er prøvd automatisk, ikke av et menneske (se under). NVDA er prøvd automatisk
+  mot webappen i Edge (2026-12-19, se «NVDA»); JAWS og NVDA mot Windows-appen er ikke prøvd.
 - Mønstervalget gjelder ikke 3D eller
   eksporterte bilder.
 - Utskriftsvisningens bilde har bare
@@ -125,6 +148,7 @@ verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
 ```
 pnpm -C ui e2e                      # hele settet
 pnpm -C ui e2e:files e2e/a11y-axe.test.mjs e2e/a11y.test.mjs   # bare universell utforming
+pnpm -C ui e2e:web e2e/a11y-web.test.mjs e2e/a11y-axe.test.mjs    # webappen og eksamensprofilen
 A11Y_RECORD=funn.json pnpm -C ui e2e:files e2e/a11y-axe.test.mjs e2e/a11y.test.mjs   # skriv ned funn uten å feile
 ```
 

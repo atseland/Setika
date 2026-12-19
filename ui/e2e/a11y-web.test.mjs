@@ -1,0 +1,108 @@
+// Universell utforming i webappen (KR7): eksamensprofilen (`?profil=`, KR1) og gjenopprettingen etter et
+// krasj, som bare finnes der. axe i begge temaer, smal skjerm (320 px, WCAG 1.4.10) og fokus.
+// Kjøres med `pnpm -C ui e2e:web e2e/a11y-web.test.mjs`; utenfor webmodus hoppes fila over.
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { check, suite, t } from "./a11y-scenarios.mjs";
+import { WEB } from "./harness.mjs";
+
+const dialog = (page, name) => page.getByRole("dialog", { name, exact: true });
+const open = async (page, query) => {
+  await page.goto(`${t.url.replace(/\/?$/, "/")}${query}`);
+  await page.getByRole("tablist", { name: "Arbeidsområde" }).waitFor();
+};
+const giveCandidate = async (page, candidate) => {
+  const ask = dialog(page, "Kandidatnummer");
+  await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill(candidate);
+  await ask.getByRole("button", { name: "Fortsett" }).click();
+  await ask.waitFor({ state: "hidden" });
+};
+/** Vannrett rulling på siden, i CSS-piksler. */
+const overflow = () =>
+  t.page.evaluate(() => document.scrollingElement.scrollWidth - window.innerWidth);
+const focused = () =>
+  t.page.evaluate(() => {
+    const e = document.activeElement;
+    return e === document.body ? "body" : (e?.getAttribute("aria-label") ?? e?.textContent ?? "");
+  });
+
+/** Et krasj i en annen fane: siden lukkes uten å si fra, så kopien blir liggende (som web-profil). */
+async function crashWith(candidate) {
+  await t.context.addInitScript(() =>
+    addEventListener(
+      "pagehide",
+      (event) => {
+        if (window.name === "krasjer") event.stopImmediatePropagation();
+      },
+      true,
+    ),
+  );
+  const first = await t.context.newPage();
+  await open(first, "?profil=matematikk");
+  await giveCandidate(first, candidate);
+  await first.evaluate(async () => {
+    const rows = (await window.__setikaRpc("cas_rows")).ok.length;
+    await window.__setikaRpc("cas_eval", { row: rows + 1, text: "a := 7", mode: "exact" });
+  });
+  await t.until(
+    () => first.evaluate(async () => (await window.__setikaRpc("document_state")).ok.dirty),
+    "ulagret rad",
+  );
+  // Kopien skrives etter en kort pause (som i web-profil.test.mjs).
+  await new Promise((done) => setTimeout(done, 800));
+  await first.evaluate(() => {
+    window.name = "krasjer";
+  });
+  await first.close({ runBeforeUnload: false });
+}
+
+suite(() => {
+  describe("webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
+    for (const theme of ["light", "dark"]) {
+      it(`eksamensprofilen består axe (${theme})`, async () => {
+        await t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null });
+        await open(t.page, "?profil=matematikk");
+        await dialog(t.page, "Kandidatnummer").waitFor();
+        await check(`${theme}: profil, kandidatnummer`);
+        await giveCandidate(t.page, "1001");
+        await t.page.getByRole("region", { name: "Eksamensprofil" }).waitFor();
+        await check(`${theme}: profil, toppfeltet`);
+        // Profilen står gjennom omlasting i samme fane, så den ukjente prøves i en ny.
+        await t.reset();
+        await t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null });
+        await t.page.goto(`${t.url.replace(/\/?$/, "/")}?profil=ukjent`);
+        await dialog(t.page, "Eksamensprofilen virker ikke").waitFor();
+        await check(`${theme}: profil som ikke finnes`);
+      });
+    }
+
+    it("viser kandidatnummeret og toppfeltet uten vannrett rulling ved 320 px", async () => {
+      await t.page.setViewportSize({ width: 320, height: 640 });
+      await open(t.page, "?profil=matematikk");
+      const ask = dialog(t.page, "Kandidatnummer");
+      const box = await ask.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= 320, "dialogen får plass i bredden");
+      await giveCandidate(t.page, "1001");
+      const bar = t.page.getByRole("region", { name: "Eksamensprofil" });
+      const top = await bar.boundingBox();
+      assert.ok(top.x >= 0 && top.x + top.width <= 321, "toppfeltet får plass");
+      assert.ok((await overflow()) <= 1, `${await overflow()} px vannrett rulling`);
+    });
+
+    it("gjenopprettingen består axe, og fokus blir i dialogen når «Forkast» bekreftes", async () => {
+      await crashWith("1234");
+      await open(t.page, "?profil=matematikk");
+      await giveCandidate(t.page, "1234");
+      const offer = dialog(t.page, "Gjenopprette arbeid?");
+      await offer.waitFor();
+      await check("gjenoppretting med profil");
+      await offer.getByRole("button", { name: "Forkast …" }).click();
+      const sure = offer.getByRole("button", { name: "Forkast", exact: true });
+      await sure.waitFor();
+      assert.equal(await focused(), "Forkast", "fokus på bekreftelsen");
+      await offer.getByRole("button", { name: "Behold" }).click();
+      await offer.getByRole("button", { name: "Forkast …" }).waitFor();
+      assert.equal(await focused(), "Forkast …", "fokus tilbake på «Forkast …»");
+    });
+  });
+});

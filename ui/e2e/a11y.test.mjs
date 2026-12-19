@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { BROWSER } from "./harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 import { SCENARIOS, seed, submit, suite, t } from "./a11y-scenarios.mjs";
 
 suite(() => {
@@ -256,6 +257,56 @@ function keyboardTests() {
     });
   }
 
+  // WCAG 4.1.2: et navn (`aria-label`) på et element uten rolle leses ikke alltid (ARIA 1.2 forbyr det
+  // på generiske elementer). axe lar dette stå som «incomplete», så testen sjekker det selv.
+  it("gir hvert element med aria-label en rolle", async () => {
+    await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
+    await t.type("1 + 1");
+    // Radene som ikke redigeres, vises som tekst med navnet til feltet.
+    await t.page.locator(".cas-input-vist").first().waitFor();
+    const generic = await t.page.evaluate(() =>
+      [...document.querySelectorAll("div[aria-label], span[aria-label]")]
+        .filter((e) => !e.hasAttribute("role"))
+        .map((e) => e.outerHTML.slice(0, 100)),
+    );
+    assert.deepEqual(generic, []);
+    // NVDA leste `<mark name="…"/>` i navnet til CAS-feltet (KR7, 2026-12-19).
+    const markup = await t.page.evaluate(() =>
+      [...document.querySelectorAll("[aria-label]")]
+        .map((e) => e.getAttribute("aria-label"))
+        .filter((label) => /<[a-z]/i.test(label)),
+    );
+    assert.deepEqual(markup, []);
+  });
+
+  it("gir fokus tilbake til inntastingen når eksamensvarselet lukkes", {
+    skip: EXAM_SKIP,
+  }, async () => {
+    await t.menu("Start eksamensmodus …");
+    const ask = t.dialog("Starte eksamensmodus?");
+    await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1001");
+    await ask.getByRole("button", { name: "Start eksamensmodus" }).click();
+    await t.page.getByRole("region", { name: "Eksamensmodus" }).waitFor();
+    await t.idle();
+    await t.page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await t.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const close = t.page.locator(".exam-warning").getByRole("button", { name: "Lukk" });
+    await close.focus();
+    await press("Enter");
+    await t.page.locator(".exam-warning").waitFor({ state: "detached" });
+    assert.notEqual(
+      await t.page.evaluate(() => document.activeElement === document.body),
+      true,
+      "fokus falt til body",
+    );
+    await t.page.getByRole("region", { name: "Eksamensmodus" }).getByRole("button").click();
+    await t
+      .dialog("Avslutte eksamensmodus?")
+      .getByRole("button", { name: "Avslutt eksamensmodus" })
+      .click();
+    await t.dialog("Eksamensmodus er avsluttet").waitFor();
+  });
+
   it("gir formler og rader en opplest etikett fra motoren", async () => {
     await t.type("f(x) = x^2 - 1/2");
     await t.page
@@ -435,7 +486,9 @@ function visualTests() {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
-      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
+      // Regnearkets rutenett og grafikken er todimensjonalt innhold (unntatt i WCAG 1.4.10); siden
+      // rundt skal likevel ikke rulle sidelengs.
+      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D", "Regneark", "Python"]) {
         await t.app(name);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,

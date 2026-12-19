@@ -26,6 +26,10 @@ export default function TabRecoveryDialog() {
   /** Kopien eleven er i ferd med å forkaste: forkastingen kan ikke angres, så den må bekreftes. */
   const [discarding, setDiscarding] = createSignal<string>();
   const [downloaded, setDownloaded] = createSignal<string>();
+  /** Knappen som byttes ut, forsvinner med fokus; det nye valget får fokus (WCAG 2.4.3). `autofocus`
+   * virker bare når dialogen åpnes. */
+  let kept: string | undefined;
+  const focusNow = (el: HTMLElement) => queueMicrotask(() => el.focus());
   const when = (time: number) => new Date(time).toLocaleString(language());
   return (
     <Show when={orphans().copies.length > 0}>
@@ -59,6 +63,11 @@ export default function TabRecoveryDialog() {
                         <button
                           type="button"
                           class="leading"
+                          ref={(el) => {
+                            if (kept !== copy.key) return;
+                            kept = undefined;
+                            focusNow(el);
+                          }}
                           onClick={() => setDiscarding(copy.key)}
                         >
                           {t("web.recover.discard")}
@@ -82,13 +91,20 @@ export default function TabRecoveryDialog() {
                       </>
                     }
                   >
-                    <button type="button" class="leading" onClick={() => setDiscarding(undefined)}>
+                    <button
+                      type="button"
+                      class="leading"
+                      onClick={() => {
+                        kept = copy.key;
+                        setDiscarding(undefined);
+                      }}
+                    >
                       {t("web.recover.keep")}
                     </button>
                     <button
                       type="button"
                       class="tekstknapp primar"
-                      autofocus
+                      ref={focusNow}
                       onClick={() => {
                         setDiscarding(undefined);
                         orphanDiscard(copy.key);
