@@ -50,3 +50,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   `Deriver` mister definisjonsmengden, G4 `navn(a)` blir stille multiplikasjon. Fase 2 delt: 2a = G1–G4 (flettes
   først), 2b = hull og feilkoder, sluttkjøring og `docs/riktighet.md`. Nye kommandoer (`IntegralMellom`, `SumUnder`,
   `Invers`, `erf`) er utenfor kjøringen, ført som S21 i `gjenstar.md`.
+- **PL, fletting `eksamen`:** Astra-kontroll etter rettingsrunden: CLEAN (ingen regresjon uten profil). Flettet,
+  contract uendret, `smoke:web` og `web-profil`/`web-lagring` (32/32) grønne på `main`. Første push stoppet i G3:
+  `setika-app`-testen startet eksamen uten kandidatnummer (R1); PL rettet testen (to linjer). G3 bestått på 191 s,
+  pushet 75026f20, webappen rullet ut. Worktreen ryddet med `rydd-worktrees.sh --nå`. Status for KR1, KR2, KR10,
+  KR11, KR14 ført i `udir-krav.md`; P21 (ekte SEB) og P22 (URL-filteret og `blob:`) i `gjenstar.md`.
