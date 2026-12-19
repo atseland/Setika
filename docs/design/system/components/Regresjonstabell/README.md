@@ -2,7 +2,7 @@ Kode: ui/src/components/sheet/RegressionPanel.tsx, ui/src/components/sheet/Model
 
 # Regresjonstabell
 
-Regresjon er en drill-visning i CAS-panelet (`.panel-body.table-panel.regression-panel`), på samme måte som Verditabell og Steg for steg. Den åpnes fra «Regresjon» i panelhodet (2D) eller «Regresjon …» under en rad som er et datasett. Panelhodet får tilbakepilen «Tilbake til CAS», og loggen beholder teksten mens visningen er åpen. Regresjonen tegnes i grafikken i planet. Den er et annet sted enn Statistikk-dialogen i Regneark.
+Regresjon er en drill-visning i CAS-panelet (`.panel-body.table-panel.regression-panel`), på samme måte som Verditabell og Steg for steg. Den åpnes fra «Regresjon» i panelhodet (2D), «Regresjon …» under en rad som er et datasett, eller «Regresjon …» i Statistikk-dialogen i Regneark med to kolonner merket (tallparene kopieres, D348). Panelhodet får tilbakepilen «Tilbake til CAS», og loggen beholder teksten mens visningen er åpen. Regresjonen tegnes i grafikken i planet. Den er et annet sted enn Statistikk-dialogen i Regneark.
 
 Visningen har tre steg under hverandre (D338), hvert i en `.regression-step` med nummer (`.step-nr`) og tittel (`.regression-step-title`).
 

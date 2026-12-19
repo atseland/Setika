@@ -57,6 +57,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
   ingen sinus passer, en feilmelding.
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
+- **D348** Brukerens valg 2026-12-19: regresjon skjer ikke lenger fra regnearket. Statistikkdialogen har ingen egen regresjon (modellvalg, spredningsplott, formel, R² og «Kopier til grafikk» er borte). Med to kolonner merket viser den y-kolonnen for seg og har knappen «Regresjon …», som henter tallparene med `stats_pairs` (`crates/setika-api/src/panels/stats.rs`; rader uten tall i begge cellene hoppes over) og åpner regresjonsvisningen med dem. Koblingen til cellene forsvinner. Agentens valg: knappen vises bare når merkingen er nøyaktig to kolonner, og radmenyen heter fortsatt «Statistikk og regresjon».
 - **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
   `crates/setika-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Velg denne modellen».

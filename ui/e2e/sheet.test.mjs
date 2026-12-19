@@ -732,54 +732,35 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await goTo("A1:B4");
     const intercept = async (route) => {
       const { command } = route.request().postDataJSON();
-      if (["stats_regression", "stats_one"].includes(command))
+      if (command === "stats_one")
         return route.fulfill({ json: { error: { code: "offline", message: "Frakoblet" } } });
       return route.continue();
     };
     await t.page.route("**/rpc", intercept);
     const dialog = t.page.getByRole("dialog");
+    const data = dialog.getByRole("combobox", { name: "Data" });
     try {
       await menu("A1", "Statistikk og regresjon");
       await dialog.getByRole("alert").filter({ hasText: "Frakoblet" }).waitFor();
-      await dialog.getByRole("button", { name: "Én variabel" }).click();
+      await data.selectOption("A1:A4");
       await t.idle();
       assert.match(await dialog.getByRole("alert").innerText(), /Frakoblet/);
     } finally {
       await t.page.unroute("**/rpc", intercept);
     }
-    await dialog.getByRole("button", { name: "Regresjon", exact: true }).click();
-    await dialog.getByText("R² = 1", { exact: true }).waitFor();
+    await data.selectOption("B1:B4");
+    await dialog.locator('[data-stat="mean"]').waitFor();
     assert.equal(await dialog.getByRole("alert").count(), 0);
   });
 
-  it("åpner utvalget i den felles regresjonstabellen", async () => {
+  it("sender tallparene til regresjonsflaten, uten egen regresjon i dialogen (D348)", async () => {
     await open();
-    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
-    await goTo("A1:B4");
-    await menu("A1", "Statistikk og regresjon");
-    await t.page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Regresjon …", exact: true })
-      .click();
-    await t.page.locator(".regression-panel").waitFor();
-    assert.ok(
-      (await t.casRows()).some((r) => r.input === "data := {(0, 1), (1, 3), (2, 5), (3, 7)}"),
-    );
-  });
-
-  it("finner R² = 1 for eksakte data og kopierer modellen til grafikken", async () => {
-    await open();
-    await paste("A1", "0\t1\n1\t3\n2\t5\n3\t7");
-    await goTo("A1:B4");
+    // Overskriftene og raden uten tall i begge kolonnene blir ikke med.
+    await paste("A1", "x\ty\n0\t1\n1\t3\n2\t5\n3\t7\n4\t");
+    await goTo("A1:B6");
     await menu("A1", "Statistikk og regresjon");
     const dialog = t.page.getByRole("dialog");
-    await dialog.getByText("R² = 1", { exact: true }).waitFor();
-    assert.equal(
-      await dialog.locator("[data-formula]").getAttribute("data-formula"),
-      "y = 2*x + 1",
-    );
-    // Én variabel fra en regresjon viser y-kolonnen for seg.
-    await dialog.getByRole("button", { name: "Én variabel" }).click();
+    // Dialogen viser y-kolonnen for seg, og ingen modell, formel eller kopi til grafikken.
     await t.until(
       async () =>
         (await dialog
@@ -788,71 +769,19 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
           .catch(() => "")) === "4",
       "gjennomsnittet av y",
     );
-    await dialog.getByRole("button", { name: "Regresjon", exact: true }).click();
-    await dialog.getByRole("combobox", { name: "Modell" }).selectOption("logarithmic");
-    await dialog.getByRole("alert").getByText("positive").waitFor();
-    await dialog.getByRole("combobox", { name: "Modell" }).selectOption("linear");
-    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
+    assert.equal(await dialog.getByRole("combobox", { name: "Data" }).inputValue(), "B1:B6");
+    assert.equal(await dialog.getByRole("combobox", { name: "Modell" }).count(), 0);
+    assert.equal(await dialog.getByRole("button", { name: "Kopier til grafikk" }).count(), 0);
+    assert.equal(await dialog.locator("[data-formula]").count(), 0);
+    await dialog.getByRole("button", { name: "Regresjon …", exact: true }).click();
     await dialog.waitFor({ state: "detached" });
-    await t.idle();
-    const objects = await t.objects();
-    assert.deepEqual(
-      objects.map((o) => o.kind),
-      ["list", "function"],
+    await t.page.locator(".regression-panel").waitFor();
+    await t.until(
+      async () =>
+        (await t.casRows()).some((r) => r.input === "data := {(0, 1), (1, 3), (2, 5), (3, 7)}"),
+      "datasettet",
     );
-    assert.equal((await points(objects[0].id)).length, 4);
-    assert.ok(
-      (await t.drawList()).some((i) => i.type === "polyline" && i.object === objects[1].id),
-    );
-    // Angreknappen ved grafikken; kvitteringen har sin egen.
-    await t.page.locator("header").getByRole("button", { name: "Angre" }).click();
-    await t.until(async () => (await t.objects()).length === 0, "ett angresteg");
-  });
-
-  it("kvitteringens «Angre» etter regresjonens kopi tar punktene, modellen og målestokken (E81)", async () => {
-    await open();
-    const before = (await t.rpc("view_state")).settings.graphics;
-    // Verdier i tusener gir aksene ulik målestokk, et eget valg i samme angresteg.
-    await paste("A1", "0\t1000\n1\t3000\n2\t5000\n3\t7000");
-    await goTo("A1:B4");
-    await menu("A1", "Statistikk og regresjon");
-    const dialog = t.page.getByRole("dialog");
-    await dialog.getByText("R² = 1", { exact: true }).waitFor();
-    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
-    await dialog.waitFor({ state: "detached" });
-    await t.idle();
-    assert.equal((await t.objects()).length, 2);
-    assert.equal((await t.rpc("view_state")).settings.graphics.lockRatio, false);
-    await t.page
-      .getByText(/er kopiert til grafikken/)
-      .first()
-      .locator("..")
-      .getByRole("button", { name: "Angre" })
-      .click();
-    await t.until(async () => (await t.objects()).length === 0, "kopien angret");
-    await t.idle();
-    const { lockRatio, ratio } = (await t.rpc("view_state")).settings.graphics;
-    assert.deepEqual([lockRatio, ratio], [before.lockRatio, before.ratio]);
-  });
-
-  it("«Kopier til grafikk» fra regresjonen lar målestokken stå når oppgaven har figurer (E80)", async () => {
-    await open();
-    assert.equal((await t.eval("Sirkel((0, 0), 1)")).status, "ok");
-    // Verdier i tusener ville ellers gitt aksene ulik målestokk.
-    await paste("A1", "0\t1000\n1\t3000\n2\t5000\n3\t7000");
-    await goTo("A1:B4");
-    await menu("A1", "Statistikk og regresjon");
-    const dialog = t.page.getByRole("dialog");
-    await dialog.getByText("R² = 1", { exact: true }).waitFor();
-    await dialog.getByRole("button", { name: "Kopier til grafikk" }).click();
-    await dialog.waitFor({ state: "detached" });
-    await t.page
-      .getByText(/er kopiert til grafikken\. Aksene er ikke tilpasset/)
-      .first()
-      .waitFor();
-    await t.idle();
-    const { lockRatio, ratio } = (await t.rpc("view_state")).settings.graphics;
-    assert.deepEqual([lockRatio, ratio], [true, 1]);
+    assert.equal((await t.objects()).filter((o) => o.kind === "function").length, 0);
   });
 
   it("viser statistikk for én variabel", async () => {

@@ -20,7 +20,7 @@ const MAX_PARTS: usize = 1_000;
 pub const MAX_SERIES: usize = 50;
 /// Lengste navn laget av en `label=`, i tegn.
 const MAX_NAME: usize = 30;
-/// Begynnelsen på reservenavnet, som i `stats_to_graphics`.
+/// Begynnelsen på reservenavnet, som datasettene i regresjonsflaten.
 const FALLBACK_NAME: &str = "data";
 /// Endelsen på polylinjen som hører til en liste: `måling` gir `målingLinje`.
 const LINE_SUFFIX: &str = "Linje";

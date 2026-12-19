@@ -241,17 +241,6 @@ dialog:has(.stats) .dialog-subtitle {
   right: 22px;
 }
 
-.stats-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-}
-
-.stats-top .hjelp {
-  max-width: 300px;
-}
-
 .stats-pick {
   display: flex;
   align-items: center;
@@ -324,17 +313,6 @@ dialog:has(.stats) .dialog-subtitle {
   fill: none;
   stroke: var(--blekk);
   stroke-width: 2;
-}
-
-.stats-formula,
-.stats-r2 {
-  margin: 0;
-  overflow-x: auto;
-}
-
-.stats-r2 {
-  font-family: var(--font-mono);
-  font-size: 17px;
 }
 
 /* Verktøylinja i Excel-stil (D339): én rad med grupper skilt av en strek. */

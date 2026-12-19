@@ -1,28 +1,22 @@
-// Statistikk og regresjon for tallene i et område. Alle tall regnes ut i Rust; her tegnes
-// histogrammet, boksplottet og spredningsplottet som SVG i designsystemets farger.
+// Statistikk for tallene i et område. Alle tall regnes ut i Rust; her tegnes histogrammet og
+// boksplottet som SVG i designsystemets farger. Regresjon skjer i regresjonsflaten (D348):
+// «Regresjon …» sender tallparene dit som et øyeblikksbilde.
 import { createDeferred, createSignal, For, isPending, Show } from "solid-js";
 import { regressionFrom } from "../../sheet/regression";
-import { copyRegression } from "../../sheet/dataView";
 import { errorText, t, type Key } from "../../i18n";
 import {
   columnName,
-  MODELS,
   rangeName,
   sheetApi,
-  type Model,
   type OneVariable,
-  type Regression,
   type StatsRequest,
 } from "../../sheet/sheet";
 import { fail, revision } from "../../state";
 import Dialog from "../common/Dialog";
-import Formula from "../common/Formula";
-import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 import { Glyph } from "../common/Icon";
 
 const unavailable = (reason: unknown) => ({ status: "unavailable" as const, reason });
-type Unavailable = ReturnType<typeof unavailable>;
 
 const WIDTH = 352;
 
@@ -149,62 +143,9 @@ function Boxplot(props: { stats: OneVariable }) {
   );
 }
 
-function Scatter(props: { fit: Regression }) {
-  const H = 240;
-  const geometry = () => {
-    const { points, curve } = props.fit;
-    const xs = points.map((p) => p[0]);
-    const ys = points.map((p) => p[1]);
-    const x0 = Math.min(...xs);
-    const x1 = Math.max(...xs);
-    const y0 = Math.min(...ys);
-    const y1 = Math.max(...ys);
-    const x = scale(x0, x1, 56, WIDTH - 12);
-    const y = scale(y0, y1, H - 36, 16);
-    const line = curve.map(([a, b], i) => `${i ? "L" : "M"}${x(a)} ${y(b)}`).join("");
-    return { x, y, line, x0: x(x0), x1: x(x1), y0: y(y0), y1: y(y1) };
-  };
-  return (
-    <svg
-      width={WIDTH}
-      height={H}
-      viewBox={`0 0 ${WIDTH} ${H}`}
-      role="img"
-      aria-label={t("sheet.stats.scatter")}
-    >
-      <path class="g-akse" d={`M52 8V${H - 28}H${WIDTH - 4}`} />
-      <path class="stats-line" d={geometry().line} />
-      <For each={props.fit.points}>
-        {([a, b]) => (
-          <circle
-            cx={geometry().x(a)}
-            cy={geometry().y(b)}
-            r="4"
-            style={{ fill: "var(--matte)" }}
-          />
-        )}
-      </For>
-      <text class="g-tall" x={geometry().x0} y={H - 8} text-anchor="middle">
-        {props.fit.ends.x0}
-      </text>
-      <text class="g-tall" x={geometry().x1} y={H - 8} text-anchor="middle">
-        {props.fit.ends.x1}
-      </text>
-      <text class="g-tall" x="46" y={geometry().y1 + 5} text-anchor="end">
-        {props.fit.ends.y1}
-      </text>
-      <text class="g-tall" x="46" y={geometry().y0 + 5} text-anchor="end">
-        {props.fit.ends.y0}
-      </text>
-    </svg>
-  );
-}
-
 export default function SheetStatsDialog(props: { request: StatsRequest; onClose: () => void }) {
   // oxlint-disable-next-line solid/reactivity -- fast: `Show keyed` i SheetPanel lager ny dialog for en ny forespørsel
-  const { mode: firstMode, range, area: whole, part: firstPart } = props.request;
-  const [mode, setMode] = createSignal(firstMode);
-  const [model, setModel] = createSignal<Model>("linear");
+  const { range, area: whole, part: firstPart } = props.request;
   const [problem, setProblem] = createSignal<string>();
   /** Kolonnene hver for seg, når merkingen har flere (men ikke uoverkommelig mange). */
   const columns =
@@ -219,38 +160,21 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
       : [];
   /** Regresjon trenger x i én kolonne og y i den neste. */
   const paired = whole.right - whole.left === 1;
-  /** Et eksempel på en merking regresjon kan bruke. */
-  const example = rangeName({
-    active: { col: whole.left, row: whole.top },
-    end: { col: whole.left + 1, row: Math.max(whole.bottom, whole.top + 7) },
-  });
-  // Fra en regresjon er det y-verdiene man vanligvis vil se på for seg.
-  const [part, setPart] = createSignal(
-    firstPart ?? (firstMode === "two" ? (columns[columns.length - 1]?.range ?? range) : range),
-  );
+  const [part, setPart] = createSignal(firstPart ?? range);
 
-  // I den andre modusen hentes ingenting, og forrige svar står (som `latest` i 1.x).
-  const one = createDeferred(
-    (previous?: Awaited<ReturnType<typeof sheetApi.statsOne>> | Unavailable) => {
-      if (mode() !== "one") return previous;
+  const stats = createDeferred(
+    () => {
       revision();
       return sheetApi.statsOne(part()).catch(unavailable);
     },
     { loadingValue: undefined },
   );
-  const two = createDeferred(
-    (previous?: Awaited<ReturnType<typeof sheetApi.regression>> | Unavailable) => {
-      if (mode() !== "two") return previous;
-      revision();
-      return sheetApi.regression(range, model()).catch(unavailable);
-    },
-    { loadingValue: undefined },
-  );
-  const result = <T,>(
-    reply: { status: "ok"; result: T } | { status: "error" } | Unavailable | undefined,
-  ) => (reply?.status === "ok" ? reply.result : undefined);
+  const result = () => {
+    const reply = stats();
+    return reply?.status === "ok" ? reply.result : undefined;
+  };
   const failure = () => {
-    const reply = mode() === "one" ? one() : two();
+    const reply = stats();
     if (reply?.status === "unavailable")
       return t("engine.failed", { reason: reasonText(reply.reason) });
     return reply?.status === "error" ? errorText(reply.error) : problem();
@@ -258,9 +182,9 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
 
   /** «8 tall fra kolonne A» når tallene kommer fra én kolonne. */
   const subtitle = () => {
-    const stats = mode() === "one" ? result(one()) : undefined;
-    if (!stats) return undefined;
-    const count = value(stats, "n");
+    const values = result();
+    if (!values) return undefined;
+    const count = value(values, "n");
     const single =
       whole.right === whole.left
         ? columnName(whole.left)
@@ -270,13 +194,20 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
       : t("sheet.stats.sub", { count });
   };
 
-  async function toGraphics() {
-    const points = result(two())?.points;
-    if (!points) return;
+  /** Send tallparene til regresjonsflaten som et øyeblikksbilde (D139, D348). */
+  async function toRegression() {
+    setProblem(undefined);
     try {
-      const error = await copyRegression(range, model(), points);
-      if (error) setProblem(errorText(error));
-      else props.onClose();
+      const reply = await sheetApi.pairs(range);
+      if (reply.status === "error") {
+        setProblem(errorText(reply.error));
+        return;
+      }
+      await regressionFrom(
+        reply.result.map(([x, y]) => [String(x), String(y)]),
+        [],
+        props.onClose,
+      );
     } catch (reason) {
       fail(reason);
     }
@@ -284,19 +215,15 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
 
   /** Tallene som tekst, én verdi per linje: navn, tabulator, verdi. */
   function numbers(): string {
-    const stats = mode() === "one" ? result(one()) : undefined;
-    if (stats)
-      return ordered(stats)
-        .map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`)
-        .join("\n");
-    const fit = result(two());
-    return fit ? `${t("sheet.stats.formula")}\t${fit.formula.text}\nR²\t${fit.r2}` : "";
+    const values = result();
+    return values
+      ? ordered(values)
+          .map((r) => `${t(`sheet.stat.${r.key}` as Key)}\t${r.value}`)
+          .join("\n")
+      : "";
   }
-  /** Motoren har ikke svart for gjeldende kolonne og modus ennå; da er tallene som vises, fra før. */
-  const waiting = () => {
-    const reply = mode() === "one" ? one : two;
-    return reply() === undefined || isPending(reply);
-  };
+  /** Motoren har ikke svart for gjeldende kolonne ennå; da er tallene som vises, fra før. */
+  const waiting = () => stats() === undefined || isPending(stats);
   const copyNumbers = () => {
     const text = waiting() ? "" : numbers();
     if (text) void navigator.clipboard.writeText(text).catch(fail);
@@ -318,32 +245,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
         >
           <Glyph d="M6 6l12 12M18 6 6 18" />
         </button>
-        <div class="stats-top">
-          <div class="segment" role="group" aria-label={t("sheet.stats.kind")}>
-            <button
-              type="button"
-              aria-pressed={ariaBool(mode() === "one")}
-              onClick={() => setMode("one")}
-            >
-              {t("sheet.stats.one")}
-            </button>
-            <button
-              type="button"
-              aria-pressed={ariaBool(mode() === "two")}
-              disabled={!paired}
-              aria-describedby={paired ? undefined : "stats-needs-two"}
-              onClick={() => setMode("two")}
-            >
-              {t("sheet.stats.two")}
-            </button>
-          </div>
-          <Show when={!paired}>
-            <p class="hjelp" id="stats-needs-two">
-              {t("sheet.stats.needsTwo", { example })}
-            </p>
-          </Show>
-        </div>
-        <Show when={mode() === "one" && columns.length > 0}>
+        <Show when={columns.length > 0}>
           <label class="stats-pick">
             {t("sheet.stats.data")}
             <select
@@ -364,37 +266,19 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             </select>
           </label>
         </Show>
-        <Show when={mode() === "one" && columns.length > 0 && part() === range}>
+        <Show when={columns.length > 0 && part() === range}>
           <p class="hjelp">{t("flow.mixedColumns")}</p>
-        </Show>
-        <Show when={mode() === "two"}>
-          <label class="stats-pick">
-            {t("sheet.stats.model")}
-            <select
-              class="felt liten-felt tekst"
-              autofocus
-              value={model()}
-              onChange={(e) => {
-                setProblem(undefined);
-                setModel(e.currentTarget.value as Model);
-              }}
-            >
-              <For each={MODELS}>
-                {(m) => <option value={m}>{t(`sheet.model.${m}` as Key)}</option>}
-              </For>
-            </select>
-          </label>
         </Show>
         <Show when={failure()}>
           <p class="error" role="alert">
             {failure()}
           </p>
         </Show>
-        <Show when={mode() === "one" && result(one())}>
-          {(stats) => (
+        <Show when={result()}>
+          {(values) => (
             <div class="stats-body">
               <dl class="stats-values">
-                <For each={ordered(stats())}>
+                <For each={ordered(values())}>
                   {(row) => (
                     <div data-stat={row.key}>
                       <dt>{t(`sheet.stat.${row.key}` as Key)}</dt>
@@ -405,23 +289,10 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
               </dl>
               <div class="stats-plots">
                 <h3 class="gruppetittel">{t("sheet.stats.histogram")}</h3>
-                <Histogram stats={stats()} />
+                <Histogram stats={values()} />
                 <h3 class="gruppetittel">{t("sheet.stats.boxplot")}</h3>
-                <Boxplot stats={stats()} />
+                <Boxplot stats={values()} />
               </div>
-            </div>
-          )}
-        </Show>
-        <Show when={mode() === "two" && result(two())}>
-          {(fit) => (
-            <div class="stats-body">
-              <div class="stats-plots">
-                <p class="stats-formula" data-formula={fit().formula.text}>
-                  <Formula latex={fit().formula.latex} text={fit().formula.text} />
-                </p>
-                <p class="stats-r2">R² = {fit().r2}</p>
-              </div>
-              <Scatter fit={fit()} />
             </div>
           )}
         </Show>
@@ -438,37 +309,12 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
             </svg>
             {t("sheet.stats.copy")}
           </button>
-          <Show when={mode() === "two"}>
-            <button
-              type="button"
-              class="tekstknapp kant"
-              disabled={!result(two())}
-              onClick={() => {
-                const points = result(two())?.points;
-                if (points)
-                  void regressionFrom(
-                    points.map(([x, y]) => [String(x), String(y)]),
-                    [],
-                    props.onClose,
-                  );
-              }}
-            >
+          <Show when={paired}>
+            <button type="button" class="tekstknapp kant" onClick={() => void toRegression()}>
               {t("cas.next.regression")}
             </button>
-            <button
-              type="button"
-              class="tekstknapp primar"
-              disabled={!result(two())}
-              onClick={() => void toGraphics()}
-            >
-              {t("sheet.stats.toGraphics")}
-            </button>
           </Show>
-          <button
-            type="button"
-            class={mode() === "two" ? "tekstknapp kant" : "tekstknapp primar"}
-            onClick={() => props.onClose()}
-          >
+          <button type="button" class="tekstknapp primar" onClick={() => props.onClose()}>
             {t("common.close")}
           </button>
         </div>

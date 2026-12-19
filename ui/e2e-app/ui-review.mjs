@@ -18,6 +18,8 @@
 //                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
 //   UI_REVIEW_SET=regneark       regnearket (D339): verktøylinja, galleriet åpent med grå typer, et
 //                                diagram med tittel og akse under redigering, desimalknappene brukt
+//   UI_REVIEW_SET=statistikk     statistikkdialogen i regnearket med to tallkolonner merket (D348), og
+//                                regresjonsflaten etter «Regresjon …»
 //   UI_REVIEW_SET=sannsynlighet  sannsynlighetspanelet (D340, D346): binomisk, hypergeometrisk,
 //                                tabell, deloppgavebaren, bokstavlista, «Angre», hypotesetest og
 //                                bildet i besvarelsen
@@ -497,6 +499,41 @@ async function sheetSet() {
     await goTo("F8");
     await settle();
     await shot("84-desimaler");
+  });
+}
+
+/** Statistikkdialogen med to tallkolonner merket (D348), og regresjonsflaten den åpner. */
+async function statsSet() {
+  const goTo = async (range) => {
+    await clickX('//input[@aria-label="Celle eller område"]');
+    await b.keys([MOD, "a"]);
+    await b.keys(range);
+    await b.keys("Enter");
+    await b.pause(300);
+  };
+  const dialog = "//dialog";
+  await step("90-statistikk", async () => {
+    await engine("sheet_paste", {
+      cell: "A1",
+      text: "1\t2.1\n2\t3.9\n3\t6.2\n4\t7.8\n5\t10.1\n6\t12.2",
+    });
+    await (await tab("Regneark")).click();
+    await until("arket", () => b.execute(() => !!document.querySelector('[data-cell="A1"]')));
+    await goTo("A1:B6");
+    await clickX(
+      '//*[@role="toolbar"]//button[@aria-label="Statistikk" or normalize-space()="Statistikk"]',
+    );
+    await until("dialogen", () => b.execute(() => !!document.querySelector("dialog .stats-body")));
+    await b.pause(600);
+    await shot("90-statistikk");
+  });
+  await step("91-regresjonsflaten", async () => {
+    await clickX(`${dialog}//button[normalize-space()="Regresjon …"]`);
+    await until("regresjonsflaten", () =>
+      b.execute(() => !!document.querySelector(".regression-panel")),
+    );
+    await settle();
+    await shot("91-regresjonsflaten");
   });
 }
 
@@ -1196,6 +1233,8 @@ try {
     await regressionSet();
   } else if (process.env.UI_REVIEW_SET === "regneark") {
     await sheetSet();
+  } else if (process.env.UI_REVIEW_SET === "statistikk") {
+    await statsSet();
   } else if (process.env.UI_REVIEW_SET === "sannsynlighet") {
     await probabilitySet(names);
   } else if (process.env.UI_REVIEW_SET === "python") {

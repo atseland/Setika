@@ -716,8 +716,7 @@ så lagring, angring og navnebytte følger med.
   punktene figuren rammes inn etter, eller hvorfor diagrammet ikke kan sendes;
   `sheet_chart_to_graphics` legger inn objektene og oppgavens visningsvalg (aksenavn, målestokk) som
   ett angresteg (`Construction::remember_document_in_last_step`). Har oppgaven 2D-objekter fra før
-  (`Session::has_plane_figures`), står valgene. Regresjonens «Kopier til grafikk» følger samme regel:
-  `stats_to_graphics` svarer med `shared`, og grensesnittet lar da målestokken stå. Histogrammet får bildeteksten som objektetikett, og
+  (`Session::has_plane_figures`), står valgene. Histogrammet får bildeteksten som objektetikett, og
   `render/draw.rs` `caption` plasserer den for strekfigurer: ved det høyeste synlige punktet, til
   høyre for y-aksen når teksten får plass der, og ikke når y-aksen har samme navn
   (`drop_captions_repeating_the_axis`, agentens valg). Linjediagrammet er koblet til
@@ -1105,9 +1104,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   svaret ikke skrives med desimaler, står det eksakte svaret. Eksponentialfunksjoner med store
   eksponenttall (`e^(-0.368t)`, `e^(-60k)`) er én generator i `mpoly` (`Gens::unit`), ikke et
   polynom av grad 46 eller 60.
-- **Regresjon**: statistikkdialogen i regnearket, regresjonsvisningen i CAS, objektet i grafikken og
-  forklaringen bruker samme avrundede formel
-  (minst fem gjeldende siffer, flere når modellen ellers slutter å passe).
+- **Regresjon** skjer bare i regresjonsvisningen i CAS (`panels/regression.rs`); statistikkdialogen i
+  regnearket sender tallparene dit med «Regresjon …» (`stats_pairs`, D348).
 - **Én vinkelenhet per dokument** (`DocSettings::angle_unit`) for CAS med grafikken, 3D,
   Kalkulator, tabeller og regneark. `standard` regner i radianer og viser målte vinkler i grader;
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
