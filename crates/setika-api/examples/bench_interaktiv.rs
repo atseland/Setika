@@ -252,10 +252,11 @@ fn scenario_g() {
     for text in [
         "A = PunktPå(c_{0}, 1)",
         "N = Midtpunkt(A, H)",
-        "s = GeometriskSted(N, A)",
+        // Mangekantenes sider har tatt de små bokstavene (a, b, … s, t, …).
+        "s_{20} = GeometriskSted(N, A)",
         "L = Linje(A, H)",
         "T = Skjæring(L, m_{0})",
-        "t = GeometriskSted(T, A)",
+        "t_{20} = GeometriskSted(T, A)",
     ] {
         input(&mut h, text);
     }

@@ -172,6 +172,40 @@ fn a_redefinition_needing_sliders_leaves_the_row_until_asked() {
     assert_eq!(texts(&s), ["f(x) = x^2"]);
 }
 
+#[test]
+fn a_rewritten_row_with_an_error_hides_its_old_object_until_it_is_fixed() {
+    let mut s = Session::new();
+    for (row, text) in [(1, "f(x) := x^3 - 3x"), (2, "N := Nullpunkt(f)")] {
+        let CasResult::Ok { .. } = s.cas_eval(row, text, CasMode::Exact) else { panic!("{text}") };
+    }
+    let points = |s: &Session| {
+        s.construction()
+            .objects()
+            .filter(|o| o.style.visible && o.kind == setika_geo::ObjectKind::Point)
+            .count()
+    };
+    assert_eq!(points(&s), 3);
+    // Raden sier «Ukjent navn «g»»; de gamle nullpunktene står ikke i figuren som om de var radens
+    // (R2, 2026-12-19, som E40 (7)).
+    let CasResult::Ok { row } = s.cas_eval(2, "N := Nullpunkt(g)", CasMode::Exact) else {
+        panic!()
+    };
+    assert!(row.error.is_some() && !row.shown);
+    assert_eq!(points(&s), 0);
+    // En ny feil viser dem ikke igjen.
+    let CasResult::Ok { row } = s.cas_eval(2, "N := Nullpunkt(h)", CasMode::Exact) else {
+        panic!()
+    };
+    assert!(row.error.is_some() && !row.shown);
+    assert_eq!(points(&s), 0);
+    // Rettet rad viser punktene igjen.
+    let CasResult::Ok { row } = s.cas_eval(2, "N := Nullpunkt(f)", CasMode::Exact) else {
+        panic!()
+    };
+    assert!(row.error.is_none() && row.shown);
+    assert_eq!(points(&s), 3);
+}
+
 /// Neste ledige radnummer; glidere som lages legger til egne rader.
 fn next(s: &Session) -> usize {
     s.cas_rows().len() + 1
