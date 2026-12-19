@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 import { applySettings, docSettings } from "../../state/prefs";
 import { fail } from "../../state";
 import ContextMenu from "../common/ContextMenu";
-import Icon from "../common/Icon";
+import Icon, { Glyph } from "../common/Icon";
 import { ariaBool } from "../../shared/aria";
 
 export default function ViewCorner(props: {
@@ -67,9 +67,7 @@ export default function ViewCorner(props: {
             setAxesMenu({ x: Math.max(8, box.left - 232), y: box.top });
           }}
         >
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 5h16v14H4zM9.3 5v14M14.6 5v14M4 10h16M4 14.5h16" />
-          </svg>
+          <Glyph d="M4 5h16v14H4zM9.3 5v14M14.6 5v14M4 10h16M4 14.5h16" />
         </button>
       </Show>
       <span class="skille" role="separator" aria-orientation="horizontal" />

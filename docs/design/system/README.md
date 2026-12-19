@@ -76,7 +76,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - Tegn ikoner som innebygd SVG med `viewBox="0 0 24 24"`, `stroke="currentColor"`, strekbredde 2, runde ender og hjørner, med selektivt fyll for verktøyenes silhuetter. Bruk `.ik` (22px) eller `.ik-s` (18px).
 - Ikonet er alltid `aria-hidden="true"`. Knappen får navnet sitt fra `aria-label` (ikonknapper) eller synlig tekst.
 - Ikonknapper får også `title` med det samme navnet og eventuell hurtigtast: `title="Kjør (Ctrl + Enter)"`.
-- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, står som `<svg>` i komponenten som bruker dem. Forhåndsvisningene av toppfelt, oppgaverad, verktøylinje og CAS-rad viser statiske eksempler hentet fra Mac-appen.
+- Ikonene tegnes i koden og har ingen egne filer: `ui/src/components/common/Icon.tsx` er kilden for grensesnittikonene (`Icon`) og geometriverktøyene (`ToolIcon`). Små ikoner som bare brukes ett sted, tegnes med `Glyph` (én sti, `.ik` eller med `small` `.ik ik-s`) fra samme fil, eller som `<svg>` i komponenten når ikonet har flere former. Forhåndsvisningene av toppfelt, oppgaverad, verktøylinje og CAS-rad viser statiske eksempler hentet fra Mac-appen.
 - Logomerket (`Logo` i `ui/src/components/common/Icon.tsx`) er et `navy` kvadrat med en `teal` kurve og et `rav` punkt. Det står alltid ved ordet «Setika» i toppfeltet.
 
 ## Tilgjengelighet

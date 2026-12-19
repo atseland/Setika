@@ -24,8 +24,10 @@ import { takeSettingsTab, type SettingsTab } from "../../state/commands";
 import { chooseTheme, theme, THEMES, type Theme } from "../../state/theme";
 import DecimalInput from "../math/DecimalInput";
 import Dialog from "../common/Dialog";
+import { Check, RadioGroup } from "../common/Avkrysning";
 import { Segment, Switch } from "../view/ViewMenu";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
 
@@ -54,60 +56,9 @@ export function Choice<T extends string | number>(props: {
             )}
           </For>
         </select>
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Glyph d="m6 9 6 6 6-6" />
       </span>
     </label>
-  );
-}
-
-export function Check(props: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <label class="avkryss check-row">
-      <input
-        type="checkbox"
-        checked={props.checked}
-        aria-disabled={ariaBool(props.disabled)}
-        onClick={(e) => props.disabled && e.preventDefault()}
-        onChange={(e) => props.onChange(e.currentTarget.checked)}
-      />
-      <span>{props.label}</span>
-    </label>
-  );
-}
-
-/** Valg av ett alternativ i en liten gruppe, med radioknapper (lange tekster passer ikke i et segment). */
-function Radios<T extends string>(props: {
-  legend: string;
-  values: T[];
-  value: T;
-  label: (value: T) => string;
-  onChange: (value: T) => void;
-}) {
-  const name = createUniqueId();
-  return (
-    <fieldset class="inn-gruppe">
-      <legend>{props.legend}</legend>
-      <For each={props.values}>
-        {(value) => (
-          <label class="avkryss">
-            <input
-              type="radio"
-              name={name}
-              checked={props.value === value}
-              onChange={() => props.onChange(value)}
-            />
-            {props.label(value)}
-          </label>
-        )}
-      </For>
-    </fieldset>
   );
 }
 
@@ -427,14 +378,14 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           onChange={(on) => setPython((p) => void (p.completionKeywords = on))}
         />
       </div>
-      <Radios<PythonSettings["layout"]>
+      <RadioGroup<PythonSettings["layout"]>
         legend={t("python.view.layout")}
         values={["auto", "side", "stacked"]}
         value={python.layout ?? "auto"}
         label={(v) => t(`python.view.layout.${v}`)}
         onChange={(v) => setPython((p) => void (p.layout = v))}
       />
-      <Radios<PythonSettings["verbosity"]>
+      <RadioGroup<PythonSettings["verbosity"]>
         legend={t("python.view.verbosity")}
         values={["all", "summary", "status"]}
         value={python.verbosity ?? "summary"}

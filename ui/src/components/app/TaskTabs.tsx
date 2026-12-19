@@ -31,6 +31,7 @@ import { pressed, shortcut, withShortcut } from "../../shared/shortcuts";
 import "../../styles/tasks.css";
 import "../../styles/answers.css";
 import "../../styles/delivery.css";
+import { Glyph } from "../common/Icon";
 
 export default function TaskTabs() {
   const [editing, setEditing] = createSignal<number>();
@@ -186,9 +187,7 @@ export default function TaskTabs() {
                     title={withShortcut(t("tasks.delete", { name: task().name }), "delete")}
                     onClick={() => void remove(task())}
                   >
-                    <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M7 7l10 10M17 7 7 17" />
-                    </svg>
+                    <Glyph d="M7 7l10 10M17 7 7 17" />
                   </button>
                 </Show>
               </div>
@@ -203,9 +202,7 @@ export default function TaskTabs() {
         title={t("tasks.add")}
         onClick={addTask}
       >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+        <Glyph d="M12 5v14M5 12h14" />
       </button>
       <span class="fyll" />
       {/* Arbeidet eller besvarelsen slik den leveres (D341), og eksporten som hovedhandling. */}

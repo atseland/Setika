@@ -30,6 +30,7 @@ import ProbabilityChart from "./ProbabilityChart";
 import CopyButton from "./CopyButton";
 import ProbabilitySwitch from "./ProbabilitySwitch";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 interface Field {
   key: string;
@@ -82,11 +83,7 @@ const FIELDS: Record<TestKind, Field[]> = {
   chiIndependence: [area("table", "10 20\n20 10")],
 };
 
-const Chevron = () => (
-  <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-);
+const Chevron = () => <Glyph d="m6 9 6 6 6-6" />;
 
 /** Parameteren og verdien den sammenlignes med, i valget av alternativ hypotese. */
 const COMPARED: Partial<Record<TestKind, [string, string]>> = {

@@ -19,6 +19,7 @@ import Dialog from "../common/Dialog";
 import Formula from "../common/Formula";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
+import { Glyph } from "../common/Icon";
 
 const unavailable = (reason: unknown) => ({ status: "unavailable" as const, reason });
 type Unavailable = ReturnType<typeof unavailable>;
@@ -315,9 +316,7 @@ export default function SheetStatsDialog(props: { request: StatsRequest; onClose
           title={t("common.close")}
           onClick={() => props.onClose()}
         >
-          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M6 6l12 12M18 6 6 18" />
-          </svg>
+          <Glyph d="M6 6l12 12M18 6 6 18" />
         </button>
         <div class="stats-top">
           <div class="segment" role="group" aria-label={t("sheet.stats.kind")}>

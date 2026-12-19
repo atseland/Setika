@@ -2,44 +2,15 @@
 import { call } from "./transport";
 import type {
   Viewport,
-  Style,
-  DrawItem,
-  DrawList,
-  ObjectKind,
-  Value,
-  ResultSign,
-  ResultLine,
-  AnswerPart,
-  Slider,
-  EngineError,
-  ObjectDto,
   ObjectPatch,
   InputResult,
   CasMode,
-  CasInterpretation,
-  FormCycle,
-  RowForm,
   Interpretation,
-  CasRow,
-  CasResult,
-  Substitution,
-  CalcAnswer,
   ToolClick,
-  ToolResult,
-  Pick,
-  RecentFile,
-  DocumentState,
   Known,
-  Snapshot,
   ViewId,
-  AppNotice,
-  Done,
-  NumberFields,
   SweepPhase,
   SurfaceKind,
-  GraphicsFrame,
-  CalcEntry,
-  CalcRun,
 } from "../generated/dto";
 export type {
   Viewport,
@@ -81,7 +52,7 @@ export type {
   GraphicsFrame,
   CalcEntry,
   CalcRun,
-};
+} from "../generated/dto";
 
 export type Vec2 = [number, number];
 

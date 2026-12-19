@@ -31,15 +31,14 @@ const FIELDS: { key: "start" | "end" | "step"; label: Key }[] = [
   { key: "step", label: "table.step" },
 ];
 
-/** Funksjonsverdiene. Med `only` vises bare den funksjonen, uten valg av funksjoner (CAS-raden). */
-function Values(props: { only?: number }) {
+/** Funksjonsverdiene. */
+function Values() {
   // `undefined` til de er hentet, så den tomme tilstanden ikke blinker.
   // Lik liste regnes som uendret, så verdiene ikke hentes to ganger per endring.
   const [loaded, setFunctions] = createSignal<FunctionColumn[] | undefined>(undefined, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
-  const functions = () =>
-    (loaded() ?? []).filter((f) => props.only === undefined || f.id === props.only);
+  const functions = () => loaded() ?? [];
   const [table, setTable] = createSignal<Table>();
   const [problem, setProblem] = createWording();
 
@@ -53,7 +52,7 @@ function Values(props: { only?: number }) {
       revision();
       const ids = functions()
         .map((f) => f.id)
-        .filter((id) => props.only !== undefined || !leftOut().has(id));
+        .filter((id) => !leftOut().has(id));
       return { ids, ...tableInterval() };
     },
     ({ ids, start, end, step }) => {
@@ -101,26 +100,24 @@ function Values(props: { only?: number }) {
         </Show>
       }
     >
-      <Show when={props.only === undefined}>
-        <fieldset class="table-functions">
-          <legend class="visually-hidden">{t("table.functions")}</legend>
-          <For each={functions()}>
-            {(f) => (
-              <label class="funksjonsvalg">
-                <input
-                  type="checkbox"
-                  checked={!leftOut().has(f.id)}
-                  onChange={(e) => toggle(f.id, e.currentTarget.checked)}
-                />
-                <svg class="strek" viewBox="0 0 28 20" aria-hidden="true">
-                  <path d="M2 10h24" style={{ stroke: `var(${f.color})` }} />
-                </svg>
-                <span class="mat">{`${f.name}(${f.variable})`}</span>
-              </label>
-            )}
-          </For>
-        </fieldset>
-      </Show>
+      <fieldset class="table-functions">
+        <legend class="visually-hidden">{t("table.functions")}</legend>
+        <For each={functions()}>
+          {(f) => (
+            <label class="funksjonsvalg">
+              <input
+                type="checkbox"
+                checked={!leftOut().has(f.id)}
+                onChange={(e) => toggle(f.id, e.currentTarget.checked)}
+              />
+              <svg class="strek" viewBox="0 0 28 20" aria-hidden="true">
+                <path d="M2 10h24" style={{ stroke: `var(${f.color})` }} />
+              </svg>
+              <span class="mat">{`${f.name}(${f.variable})`}</span>
+            </label>
+          )}
+        </For>
+      </fieldset>
       <div class="table-interval">
         <For each={FIELDS}>
           {(field) => (
@@ -348,15 +345,6 @@ function Points() {
         </table>
       </div>
     </>
-  );
-}
-
-/** Verditabellen for én funksjon, under CAS-raden som eier den. Intervallet deles med panelet. */
-export function FunctionTable(props: { id: number }) {
-  return (
-    <div class="table-panel cas-table">
-      <Values only={props.id} />
-    </div>
   );
 }
 

@@ -21,6 +21,7 @@ import InputError, { type SourcedFailure } from "../math/InputError";
 import ResultLines, { SIGNS } from "./ResultLines";
 import Note from "./Note";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 // Motorens historikk slik den vises. Kopien og valget overlever bytte av delapp.
 const [history, setHistory] = createSignal<CalcEntry[]>([]);
@@ -332,10 +333,7 @@ export default function CalculatorPanel() {
     {
       face: (
         <>
-          <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />
-          </svg>{" "}
-          {t("calc.previous")}
+          <Glyph small d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /> {t("calc.previous")}
         </>
       ),
       name: "calc.previousName",
@@ -605,9 +603,7 @@ export default function CalculatorPanel() {
             aria-label={t("calc.runKey")}
             title={t("calc.runKey")}
           >
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
-            </svg>
+            <Glyph d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
           </button>
         </form>
       </div>

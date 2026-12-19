@@ -2,6 +2,7 @@ import { createUniqueId, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { t } from "../../i18n";
 import { mainInput } from "../app/A11yAnnouncer";
+import { Glyph } from "./Icon";
 
 /** Modal dialog; nettleserens `<dialog>` holder fokus inne og lukker med Escape. Utseendet følger
  * designsystemets Dialog: tittel øverst til venstre, felt med etikett over, knapper nederst til høyre. */
@@ -91,9 +92,7 @@ export default function Dialog(props: {
             title={t("common.close")}
             onClick={() => props.onCancel?.()}
           >
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <Glyph d="M6 6l12 12M18 6 6 18" />
           </button>
         </Show>
       </div>

@@ -1,0 +1,67 @@
+# Krav for at Udir, fylker og kommuner kan bruke Setika
+
+Status: **agentens forslag (2026-12-19), ikke vedtatt.** Brukeren ba om lista og om å legge den her;
+ingen krav er bestemt av brukeren ennå. Hentet fra en kartlegging i SEB-repoet (seb-mac) og av
+GeoGebras åpne repoer, se «Bakgrunn». Merker: **[kode]** er lest i koden, **[docs]** står i
+dokumentasjon, **ikke sjekket** er ikke undersøkt.
+
+## Tre nivåer
+Hvert nivå bygger på det forrige. N1 krever ikke Udir.
+
+| | Nivå | Hvem bestemmer |
+|---|---|---|
+| **N1** | Tillatt hjelpemiddel: kommunens liste (10. trinn, høyst 15 nettbaserte hjelpemidler) og fylkenes liste (Novari) | Kommune og fylke |
+| **N2** | Inne i Udirs SEB: domenet står i Udirs SEB-oppsett og nettverksliste, slik geogebra.org gjør | Udir |
+| **N3** | Inne i eksamenssystemet (EPS, som er TAO): Setika som QTI 3.0-oppgave (PCI) | Udir |
+
+## Krav (KR) og status
+Krav er det som kan bygges uten å vite mer først.
+
+| | Krav | Nivå | Status 2026-12-19 |
+|---|---|---|---|
+| **KR1** | **Eksamensprofil.** En adresse som `?profil=…` låser det som gir tilgang utenfra: åpne og importere filer, `pip` og nettverk fra Python, og eventuelt Steg for steg. Python er **på** i matteprofilene (programmering er i læreplanene og har vært på eksamen). Profilen kan ikke endres i økten, og navnet vises for eksamensvakten. | N1 | Koden finnes, men er av: `EXAM_MODE_ENABLED = false` (`crates/setika-api/src/contract.rs:10`) **[kode]**. Å slå den på er brukerens beslutning (D329, D327) |
+| **KR2** | **Kontrollkode i SEB.** Vis de første 8 tegnene av `window.SafeExamBrowser.security.configKey` (etter `updateKeys`) i toppfeltet, slik GeoGebra gjør. | N1 | SEB kjennes igjen (`ui/src/shared/seb.ts:7`), `configKey` leses ikke **[kode]** |
+| **KR3** | **Ingen forespørsler til andre domener.** CSP `default-src 'self'` og en byggesjekk som feiler hvis koden peker ut av domenet. | N1 | CSP finnes (`Math-RAG/deploy/Caddyfile:108`) **[kode]**. Byggesjekken mangler |
+| **KR4** | **Låste versjoner med fast adresse**, for eksempel `/v/2027v/`, som aldri endres. SEB-filer og kommunelister peker dit, ikke til `/app/`. | N1 | Delvis: utgaver beholdes i `/srv/setika/releases/`, men `/app/` peker alltid på den nyeste (`Math-RAG/deploy/publish-setika.sh`) **[kode]** |
+| **KR5** | **Hosting med reserve.** Et andre domene eller speil som kan stå på samme hviteliste, og en driftsside om hvordan Udir hoster en kopi selv. | N2 | Mangler: én server **[kode]** |
+| **KR6** | **Bygg alle kan gjenskape**, med publiserte sjekksummer, så en kopi kan bekreftes lik. | N2 | Delvis: `Cargo.lock` og `ui/pnpm-lock.yaml` finnes, verktøykjeden er ikke låst i repoet (ingen `rust-toolchain.toml`) **[kode]** |
+| **KR7** | **Universell utforming:** WCAG 2.1 AA og en tilgjengelighetserklæring. | N1 | Delvis: automatiske tester finnes, ikke prøvd med skjermleser ([universell-utforming.md](universell-utforming.md)) **[docs]** |
+| **KR8** | **Språk:** bokmål, nynorsk og engelsk fullstendig, med en byggesjekk som feiler når en tekst mangler. Nordsamisk som fjerde språk, oversatt av et menneske med fagbegrepene fra den samiske læreplanen; feilmeldingene i `i18n/errors/` må med. Strategi: [samisk.md](samisk.md). | N1 | nb, nn og en finnes (`ui/src/i18n/`) **[kode]**. Sjekken og samisk mangler. GeoGebra har ikke samisk (`Language.java`) **[kode]** |
+| **KR9** | **Personvern på én side:** ingen informasjonskapsler, ingen bruksmåling, ingen lagring på serveren, ingen KI. | N1 | Ingen egen side funnet i dette repoet; landingssiden er ikke sjekket |
+| **KR10** | **Besvarelse som PDF inne i SEB**, uten utskriftsdialog, med kandidatnummer i filnavnet. | N1 | Delvis: prøvd i ekte SEB 3.7.2 (macOS) 2026-12-19, F2 rettet ([webapp.md](webapp.md)) **[docs]**. Filnavnet ikke sjekket |
+| **KR11** | **Arbeidet overlever krasj i SEB.** | N1 | Delvis: overlever omlasting; SEB tømmer lagringen, så krasj eller avslutning mister arbeidet (`webapp.md:319`) **[docs]** |
+| **KR12** | **Riktighet dokumentert:** en testpakke med Udirs tidligere eksamensoppgaver (MAT0015, 1P, 2P, 1T, R1, R2, S1, S2) og en offentlig resultatside. | N2 | Ingen slik pakke funnet i testene **[kode]** |
+| **KR13** | **Rask oppstart:** motoren først, Python med numpy og matplotlib i bakgrunnen, scipy først når koden importerer den. | N1 | scipy lastes på forhånd: `PRELOAD = ["numpy", "matplotlib", "scipy"]` (`ui/src/python/pyodideFiles.ts:6`) **[kode]**. `loadImports` laster allerede ved behov |
+| **KR14** | **Ferdige .seb-filer:** én med bare Setika, én med Setika og Dugga eller Inspera, med innstillingene i [webapp.md](webapp.md). | N1 | Mangler: ingen `.seb` i repoet **[kode]** |
+| **KR15** | **QTI 3.0-pakke (PCI) for TAO:** `getState` gir `.setika`-tilstanden, `getResponse` gir svaret (PDF eller PNG). | N3 | Mangler |
+
+## Tester (T)
+Spørsmål bare en prøve kan svare på. Svaret avgjør hvordan et krav bygges.
+
+| | Spørsmål | Avgjør |
+|---|---|---|
+| **T1** | Kan eleven laste opp en PDF fra Setika i en Dugga- eller Inspera-prøve i SEB? | KR14, heldagsprøver |
+| **T2** | Virker isolering (COOP/COEP), Python og PDF i Udirs SEB-versjoner: Windows 3.10.2 og iPad? | KR10, KR13 |
+| **T3** | Virker Setika på Chromebook i Udirs låste Google-oppsett? | Om 10. trinn er innenfor |
+| **T4** | Hvor mange elever samtidig tåler serveren, og hvor mange en CDN? | KR5 |
+| **T5** | VoiceOver og NVDA etter sjekklisten i [universell-utforming.md](universell-utforming.md), av et menneske. | KR7 |
+| **T6** | Gir Setika riktig svar på Udirs eksamensoppgaver? | Innholdet i KR12 |
+| **T7** | Får Setika isolering (SharedArrayBuffer) inne i TAOs iframe? Uten den virker ikke Python og avbryt. Risikoen som mest sannsynlig velter N3; prøves først, i TAO Community Edition. | Om KR15 er mulig |
+| **T8** | Minne og fart på billig PC og iPad. | KR13 |
+
+## Ikke krav til koden
+- **Hvem står bak.** Setika er et privat prosjekt under Apache 2.0 (`github.com/atseland/Setika`, personlig konto, ikke et firma). Det taler for Novari-kriteriet om at aktørene ikke skal være kommersielle; vurderingen er fylkenes. GeoGebra er derimot bare gratis til ikke-kommersiell bruk og ikke fri programvare som helhet (`geogebra/legal`) **[docs]**.
+- **Hvem som svarer** når noe feiler, og hvem som overtar hvis eieren ikke kan.
+- **Innspill til Udirs hjelpemiddelmodell** (KD-oppdraget om eksamen med og uten hjelpemidler). Lista over tillatte ressurser for 2027 ventes fra Udir i desember eller januar (Bergen kommune).
+- **Uavklart:** hvordan programmeringsoppgaver løses på videregående når del 2 skrives for hånd fra 2027.
+
+## Bakgrunn: hvor langt GeoGebra er kommet (lest 2026-12-19)
+- I SEB: ferdige .seb-filer (`geogebra/SEB`, sist endret januar 2024, merket «work in progress»), og
+  appen viser «Safe Exam Browser (8 tegn av configKey)» (`GlobalHeader.java`) **[kode]**.
+- Eksamensprofiler for Nederland, Bayern, Tyskland, Niedersachsen, Vlaanderen og IB, ingen for Norge
+  (`ExamType.java`) **[kode]**.
+- Svaret ut: eksamensarbeidet ligger i et midlertidig lager som tømmes når eksamen avsluttes
+  (`ExamController.java`), og .seb-filene slår av utskrift og opp- og nedlasting **[kode]**.
+  TAO-tillegget deres er fra 2017 og forlatt.
+- Udirs hinder for GeoGebra på eksamen er trolig levering og kombinasjonen av del 1 og del 2 i
+  eksamenssystemet, ikke at GeoGebra ikke virker i SEB. Det er en slutning, ingen kilde sier det rett ut.

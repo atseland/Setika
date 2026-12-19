@@ -9,6 +9,7 @@ import { createPopup } from "../../shared/popup";
 import { fail } from "../../state";
 import { chartIndex, edit, rangeName, selection, setChartIndex, sheetApi } from "../../sheet/sheet";
 import SheetChart from "./SheetChart";
+import { Glyph } from "../common/Icon";
 
 /** Teksten under navnet på et grått kort. */
 const UNFIT = {
@@ -120,12 +121,8 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
         aria-controls={popup.open() ? popup.panelId : undefined}
         onClick={popup.toggle}
       >
-        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M5 19v-7M10 19V6M15 19v-5M19 19v-9M3 19.5h18" />
-        </svg>
-        <svg class="ik ik-s" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <Glyph d="M5 19v-7M10 19V6M15 19v-5M19 19v-9M3 19.5h18" />
+        <Glyph small d="m6 9 6 6 6-6" />
       </button>
       <Show when={popup.open()}>
         <div

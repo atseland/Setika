@@ -71,12 +71,6 @@ export function serializeAnswer(pieces: Piece[]): string {
     .join("");
 }
 
-/** Svaret som ren tekst med formlene som LaTeX, f.eks. for skjermlesere og en formel som ikke kan settes. */
-export const plainAnswer = (stored: string) =>
-  parseAnswer(stored)
-    .map((p) => (p.kind === "text" ? p.text : p.latex))
-    .join("");
-
 /** Linjene i svaret, hver som biter; en formel står alltid på én linje. */
 export function answerLines(stored: string): Piece[][] {
   const lines: Piece[][] = [[]];

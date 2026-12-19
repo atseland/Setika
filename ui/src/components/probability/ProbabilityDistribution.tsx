@@ -40,6 +40,7 @@ import ProbabilityChart from "./ProbabilityChart";
 import ProbabilitySwitch from "./ProbabilitySwitch";
 import ProbabilityTable from "./ProbabilityTable";
 import { ariaBool } from "../../shared/aria";
+import { Glyph } from "../common/Icon";
 
 /** Fordelingene i velgeren, i to grupper (T30). Hver fordeling står i nøyaktig én gruppe. */
 const DISTRIBUTION_GROUPS: { name: "discrete" | "continuous"; items: Distribution[] }[] = [
@@ -420,9 +421,7 @@ export default function ProbabilityDistribution() {
                 {t(`probability.distribution.${s().distribution}`)}
               </span>
             </button>
-            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <Glyph d="m6 9 6 6 6-6" />
           </span>
           <Show when={menuAt()}>
             {(at) => (
