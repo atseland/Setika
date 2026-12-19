@@ -29,6 +29,9 @@ fn point_list_and_pairs_from_two_columns() {
     // «Regresjon …» i statistikkdialogen sender tallparene; overskriftsraden hoppes over (D348).
     assert_eq!(s.stats_pairs("A1:B4").unwrap(), vec![[1.0, 3.0], [2.0, 5.0], [3.0, 7.0]]);
     assert_eq!(s.stats_pairs("A1:A4").unwrap_err().code, "sheetTwoColumns");
+    // To kolonner uten et eneste tallpar.
+    s.sheet_paste("D1", "Buss\t12\nBil\t7").unwrap();
+    assert_eq!(s.stats_pairs("D1:E2").unwrap_err().code, "sheetTwoColumns");
 }
 
 #[test]

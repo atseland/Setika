@@ -782,6 +782,12 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       "datasettet",
     );
     assert.equal((await t.objects()).filter((o) => o.kind === "function").length, 0);
+    // To kolonner uten et eneste tallpar gir en forklaring, ingen tom regresjon.
+    await paste("D1", "Buss\t12\nBil\t7");
+    await goTo("D1:E2");
+    await menu("D1", "Statistikk og regresjon");
+    await dialog.getByRole("button", { name: "Regresjon …", exact: true }).click();
+    await dialog.getByRole("alert").getByText("Merk to kolonner").waitFor();
   });
 
   it("viser statistikk for én variabel", async () => {

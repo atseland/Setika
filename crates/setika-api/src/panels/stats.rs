@@ -76,13 +76,15 @@ fn two_columns(range: &str) -> Result<CellRange, ErrorDto> {
 
 impl Session {
     /// Tallparene i to kolonner, x i den første og y i den andre. Rader uten tall i begge cellene
-    /// hoppes over. «Regresjon …» sender dem til regresjonsflaten som et øyeblikksbilde (D348).
+    /// hoppes over; uten et eneste par er det en feil. «Regresjon …» sender dem til
+    /// regresjonsflaten som et øyeblikksbilde (D348).
     pub fn stats_pairs(&self, range: &str) -> Result<Vec<[f64; 2]>, ErrorDto> {
         let range = two_columns(range)?;
-        Ok(numeric_rows(self.construction().sheet(), range)
+        let pairs: Vec<[f64; 2]> = numeric_rows(self.construction().sheet(), range)
             .iter()
             .map(|r| [r[0].1, r[1].1])
-            .collect())
+            .collect();
+        if pairs.is_empty() { Err(msg!("sheetTwoColumns").into()) } else { Ok(pairs) }
     }
 
     /// Nøkkeltall og histogram for alle tallene i et område.
