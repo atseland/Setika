@@ -26,6 +26,13 @@ Gren `t3/school-deployment-packaging`. Hovedagent Opus 5.5 medium. Kart for IT-a
 - Tester etter fletting av main: clippy workspace, nextest setika-app 47/47, messages 4/4, `pnpm -C ui build`,
   e2e:files (7 filer) 68 ok, `e2e:app` 52/52, `smoke:web` 11 ok.
 
+- Etter advisor-runden (648060ce): oppdatering bare når eleven kan bytte ut appen selv (`installable`; pluginen
+  ber ellers om administratorpassord på macOS og bruker pkexec/sudo for .deb); `choose` testet rundt; malen lest
+  som pluginens `Config`; `install.cmd` gir installasjonens kode; VM-prøven kjører Intune-kommandoene; MSIX og
+  Flatpak går etter de andre pakkene i workflowene. Windows-registerkoden kryss-sjekket alene mot
+  `x86_64-pc-windows-msvc` (kladdcrate); hele appen kan ikke kryss-sjekkes fra macen (`ring` trenger Windows-SDK).
+  `e2e:app` 52/52 på 648060ce. Skjermbildet er i mørkt tema (avvik fra briefen: temaet kan ikke byttes uten klikk).
+
 ## Pågår
 - Venter på PL: flett og push (G3), så kjører sporet `windows-installer.yml` og prøven uten admin i VM-en.
 
@@ -37,7 +44,11 @@ Gren `t3/school-deployment-packaging`. Hovedagent Opus 5.5 medium. Kart for IT-a
 - Windows-prøven krever et pushet bygg; meldes med hash.
 
 ## Neste
-- I VM-en: `gh workflow run windows-installer.yml --ref main`, last ned, kopier `pakking/` og pakken til Shared,
-  kjør `prove-uten-admin.ps1` som administrator (lager standardbrukeren `setikaprove`). MSIX-steget i workflowen
+- I VM-en: `gh workflow run windows-installer.yml --ref main`; `gh run download <id> -n setika-windows-installer
+  -D <scratch>`; `scp -r pakking/windows <pakke> hermes:~/.local/share/windows-test/shared/`; kjør i VM-en som jobb
+  (jobbkøen installerte SEB med `/quiet`, så den har trolig full rett; ellers et PowerShell-vindu som
+  administrator via noVNC): `prove-uten-admin.ps1 -Pakke Z:\Setika_0.1.0_x64-setup.exe`. Les `RESULTAT:` og
+  gruppelista i loggen; legg resultatet i `docs/utrulling.md` og P5 i rapporten. Første bygg kompilerer også
+  Windows-koden i `update.rs` for første gang. MSIX-steget i workflowen
   prøves samtidig. `pakking.yml` kan kjøres for macOS- og Linux-pakkene.
 - Etter testen: `~/Library/Containers/no.setika.desktop` på macen er laget av sandkasseprøven.
