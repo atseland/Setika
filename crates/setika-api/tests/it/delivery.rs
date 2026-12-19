@@ -270,11 +270,19 @@ struct Printer {
     printed: AtomicU64,
     /// Kjøres midt i utskriften, som en endring som kommer mens webviewen skriver ut.
     during: Option<Box<dyn Fn() + Sync>>,
+    /// Navnet velgeren sist foreslo.
+    suggested: Mutex<String>,
 }
 
 impl Printer {
     fn new(path: Option<PathBuf>, pdfs: Vec<Vec<u8>>) -> Self {
-        Printer { path, pdfs: Mutex::new(pdfs), printed: AtomicU64::new(0), during: None }
+        Printer {
+            path,
+            pdfs: Mutex::new(pdfs),
+            printed: AtomicU64::new(0),
+            during: None,
+            suggested: Mutex::default(),
+        }
     }
 }
 
@@ -285,6 +293,7 @@ impl FileChooser for Printer {
 
     fn save_path(&self, suggested: &str) -> Option<PathBuf> {
         assert!(suggested.ends_with(".pdf"), "{suggested}");
+        suggested.clone_into(&mut self.suggested.lock().unwrap());
         self.path.clone()
     }
 
@@ -635,11 +644,13 @@ fn space_figure_only_draws_the_included_section_even_when_parked() {
 fn exam_pdf_export_and_cancel_are_logged_without_ending_the_exam() {
     let dir = TempDir::new();
     let host = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
-    host.lock().unwrap().start_exam(true, 0).unwrap();
+    host.lock().unwrap().start_exam_as(true, None, "1234 / 5", 0).unwrap();
     let revision = host.lock().unwrap().delivery_view().unwrap().revision;
     let path = dir.join("eksamen.pdf");
     let cancel = Printer::new(None, vec![]);
     assert_eq!(export(&host, &revision, 1, &cancel), Ok(json!({"done":false})));
+    // Kandidatnummeret står først i navnet, med tegn et filnavn ikke tåler byttet ut (KR10).
+    assert!(cancel.suggested.lock().unwrap().starts_with("1234___5-"), "{:?}", cancel.suggested);
     assert_eq!(cancel.printed.load(Ordering::Relaxed), 0);
     let printer = Printer::new(Some(path.clone()), vec![pdf(1, true)]);
     assert_eq!(export(&host, &revision, 1, &printer), Ok(json!({"done":true})));
@@ -649,6 +660,44 @@ fn exam_pdf_export_and_cancel_are_logged_without_ending_the_exam() {
     let log = host.lock().unwrap().exam_log().unwrap();
     assert_eq!(log.matches("Filvelger åpnet").count(), 2, "{log}");
     assert_eq!(log.matches("Filvelger lukket").count(), 2, "{log}");
+}
+
+/// D352: i eksamensmodus og i en eksamensprofil leveres ingen besvarelse uten kandidatnummer,
+/// verken som utskrift (appen) eller som sidebilder (webappen i SEB). Velgeren vises ikke.
+#[test]
+fn exam_and_profile_refuse_a_pdf_without_candidate_number() {
+    let dir = TempDir::new();
+    // Eksamen starter bare med kandidatnummer (D352), så nummeret står først i filnavnet.
+    let exam = Mutex::new(Host::with_exam(Some(dir.join("data")), true));
+    exam.lock().unwrap().start_exam(false, 0).unwrap();
+    let revision = exam.lock().unwrap().delivery_view().unwrap().revision;
+    let printer = Printer::new(Some(dir.join("e.pdf")), vec![pdf(1, true)]);
+    assert_eq!(export_pages(&exam, &revision, &[JPEG], &printer), Ok(json!({"done":true})));
+    assert!(printer.suggested.lock().unwrap().starts_with("1001-"));
+    // Profilen ber om nummeret etter oppstart; før det avvises PDF-en.
+    let profiled = Mutex::new(Host::with_exam(None, true));
+    profiled.lock().unwrap().set_exam_profile("matematikk").unwrap();
+    {
+        let host = &profiled;
+        let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+        let printer = Printer::new(Some(dir.join("x.pdf")), vec![pdf(1, true)]);
+        assert_eq!(export(host, &revision, 1, &printer), Err("exam.noCandidate".into()));
+        assert_eq!(
+            export_pages(host, &revision, &[JPEG], &printer),
+            Err("exam.noCandidate".into())
+        );
+        assert!(printer.suggested.lock().unwrap().is_empty(), "ingen velger");
+        let header = setika_api::HeaderDto { candidate: "77".into(), ..Default::default() };
+        host.lock().unwrap().delivery_set_header(&header).unwrap();
+        let revision = host.lock().unwrap().delivery_view().unwrap().revision;
+        assert_eq!(export_pages(host, &revision, &[JPEG], &printer), Ok(json!({"done":true})));
+        assert!(printer.suggested.lock().unwrap().starts_with("77-"));
+    }
+    // Utenfor eksamen er levering uten kandidatnummer som før.
+    let free = Mutex::new(Host::new(None));
+    let revision = free.lock().unwrap().delivery_view().unwrap().revision;
+    let printer = Printer::new(Some(dir.join("y.pdf")), vec![pdf(1, true)]);
+    assert_eq!(export(&free, &revision, 1, &printer), Ok(json!({"done":true})));
 }
 
 #[test]

@@ -1,3 +1,4 @@
+import { examRules } from "../../state/exam";
 import { hasToolHeader, allToolsOpen } from "../../toolbox/geometryTools";
 import { pendingOperation, setPendingOperation, operationTitle } from "../../toolbox/workTools";
 import ToolColumn from "../toolbar/ToolColumn";
@@ -66,7 +67,7 @@ function Content(props: { panel: PanelId }) {
         <Show when={drill() === "table"}>
           <TablePanel />
         </Show>
-        <Show when={drill() === "protocol"}>
+        <Show when={drill() === "protocol" && examRules().stepByStep}>
           <ProtocolPanel />
         </Show>
         <Show when={drill() === "regression"}>

@@ -8,6 +8,7 @@ import {
 import { documentDirty, fileCommand } from "../../document/files";
 import { language } from "../../state/choices";
 import { t } from "../../i18n";
+import { examRules } from "../../state/exam";
 import { orphans } from "../../state/recovery";
 import Dialog from "../common/Dialog";
 
@@ -105,15 +106,18 @@ export default function TabRecoveryDialog() {
           <button type="button" class="leading" onClick={() => orphanDismiss()}>
             {t("web.recover.later")}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              orphanDismiss();
-              fileCommand("open");
-            }}
-          >
-            {t("web.recover.open")}
-          </button>
+          {/* Eksamensprofilen stenger filer som leses (KR1). */}
+          <Show when={examRules().readFiles}>
+            <button
+              type="button"
+              onClick={() => {
+                orphanDismiss();
+                fileCommand("open");
+              }}
+            >
+              {t("web.recover.open")}
+            </button>
+          </Show>
         </div>
       </Dialog>
     </Show>

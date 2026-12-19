@@ -5,6 +5,7 @@ import { exam, examActive, refreshExam } from "../../state/exam";
 import { language, t } from "../../i18n";
 import "../../styles/exam.css";
 import { duration } from "./ExamDialogs";
+import ExamProfileLayer, { ExamIdentity } from "./ExamProfile";
 
 const POLL_MS = 1000;
 
@@ -30,6 +31,7 @@ function Active() {
       <div class="exam-frame" aria-hidden="true" />
       <div class="exam-banner" role="region" aria-label={t("exam.title")}>
         <strong>{t("exam.title")}</strong>
+        <ExamIdentity />
         <span>
           {t("exam.clock")}{" "}
           <time>{new Date(now()).toLocaleTimeString(language() === "en" ? "en-GB" : "nb-NO")}</time>
@@ -73,8 +75,11 @@ function Active() {
 
 export default function ExamBanner() {
   return (
-    <Show when={examActive()}>
-      <Active />
-    </Show>
+    <>
+      <Show when={examActive()}>
+        <Active />
+      </Show>
+      <ExamProfileLayer />
+    </>
   );
 }

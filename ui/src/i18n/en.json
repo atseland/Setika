@@ -1455,5 +1455,16 @@
   "props.conicStandard.vertex": "Show with vertex",
   "props.conicStandard.lines": "Show factored",
   "props.conicStandard.point": "Show with the point",
-  "props.conicStandard.empty": "Show as the empty set"
+  "props.conicStandard.empty": "Show as the empty set",
+  "exam.lastLog": "Last exam log …",
+  "profile.label": "Exam profile",
+  "profile.matematikk": "Mathematics",
+  "profile.matematikkUtenSteg": "Mathematics without Step by step",
+  "profile.candidate": "Candidate no. {n}",
+  "profile.candidateTitle": "Candidate number",
+  "profile.candidateText": "Enter your candidate number. It appears in your answers and at the start of the PDF file name you hand in.",
+  "profile.candidateField": "Candidate number",
+  "profile.candidateOk": "Continue",
+  "profile.refusedTitle": "The exam profile does not work",
+  "seb.key": "Check code"
 }

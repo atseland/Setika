@@ -210,6 +210,14 @@ pub fn snapshot() -> Result<JsValue, JsValue> {
                 Reflect::set(&out, &"title".into(), &title.into())?;
                 Reflect::set(&out, &"dirty".into(), &host.dirty().into())?;
                 Reflect::set(&out, &"active".into(), &host.active_task_index().into())?;
+                // Merket en kopi fra en eksamensprofil får (KR11): bare samme profil og samme
+                // kandidatnummer får den tilbudt (`ui/src/web/persist.ts`).
+                if let Some(profile) = host.exam_profile() {
+                    let exam = Object::new();
+                    Reflect::set(&exam, &"profile".into(), &profile.name().into())?;
+                    Reflect::set(&exam, &"candidate".into(), &host.candidate().into())?;
+                    Reflect::set(&out, &"exam".into(), &exam.into())?;
+                }
             }
             Err(error) => {
                 let error = serde_json::to_string(&error).map_err(js_error)?;
@@ -245,6 +253,17 @@ pub fn restore(document: &[u8], settings: &str, extras: &str, active: usize) -> 
         // Finnes ikke plassen (skal ikke skje), står den første.
         let _ = host.select_task_index(active);
         Ok(Value::Null)
+    }))
+}
+
+/// Lås motoren til eksamensprofilen `name` (`?profil=`, KR1). Kalles i hver ny motor før
+/// [`restore`], så profilen følger fanen gjennom omstart og gjenoppretting. Svaret er som fra
+/// [`call`]: eksamensstatusen, eller feilen når profilen ikke finnes.
+#[wasm_bindgen]
+pub fn set_profile(name: &str) -> String {
+    reply(HOST.with(|host| {
+        let status = lock(host).set_exam_profile(name)?;
+        serde_json::to_value(status).map_err(raw)
     }))
 }
 

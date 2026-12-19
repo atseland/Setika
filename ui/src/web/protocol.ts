@@ -21,6 +21,8 @@ export type Snapshot = {
   title: string;
   dirty: boolean;
   active: number;
+  /** Fra en eksamensprofil (KR11): profilen og kandidatnummeret i besvarelsen da kopien ble tatt. */
+  exam?: { profile: string; candidate: string };
 };
 
 export type ToWorker =
@@ -32,6 +34,8 @@ export type ToWorker =
       cancel: SharedArrayBuffer | null;
       /** Id-en den nye motorens første oppgave tidligst får (`continue_task_ids`), med eller uten kopi. */
       nextTask: number;
+      /** Eksamensprofilen fra adressen (`web/profile.ts`); settes før kopien bygges opp. */
+      profile: string | null;
       restore: Snapshot | null;
     }
   | {
@@ -65,5 +69,7 @@ export type FromWorker =
   | { type: "copyFailed"; error: string }
   /** Den nye motoren kunne ikke bygge dokumentet fra kopien; `error` er motorens feil som JSON. */
   | { type: "restoreFailed"; error: string }
+  /** Motoren avviste eksamensprofilen; `error` er motorens feil som JSON. */
+  | { type: "profileFailed"; error: string }
   /** Motoren stoppet (panic i WebAssembly, eller den lot seg ikke laste). */
   | { type: "crashed"; reason: string };

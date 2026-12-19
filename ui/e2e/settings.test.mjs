@@ -564,10 +564,12 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     t.page.on("request", record);
 
     await t.menu("Start eksamensmodus …");
-    await t
-      .dialog("Starte eksamensmodus?")
-      .getByRole("button", { name: "Start eksamensmodus" })
-      .click();
+    const ask = t.dialog("Starte eksamensmodus?");
+    // Uten kandidatnummer kan eksamen ikke starte (D352).
+    const go = ask.getByRole("button", { name: "Start eksamensmodus" });
+    assert.equal(await go.isDisabled(), true);
+    await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1001");
+    await go.click();
     const banner = t.page.getByRole("region", { name: "Eksamensmodus" });
     await banner.waitFor();
     await t.page.locator(".exam-frame").waitFor({ state: "attached" });

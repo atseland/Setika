@@ -1,5 +1,4 @@
-//! Eksamensmodus er bevisst avskrudd (brukerens beslutning 2026-12-07). Koden beholdes for et senere spor med SEB. Ikke slett, ikke slå på uten brukerens beslutning.
-//! Flagget er `contract::EXAM_MODE_ENABLED`.
+//! Eksamensmodus er slått på (brukerens valg D351); flagget er `contract::EXAM_MODE_ENABLED`.
 //!
 //! Det eksamensmodus tillater, samlet ett sted: hva som er stengt ([`ExamRules`]), hvilke
 //! filkommandoer som kan kjøres, hva som skjer med vinduet ([`window`]) og hvilken fritekst fra før
@@ -16,7 +15,7 @@ use setika_expr::msg;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::rpc::{FileChooser, lock};
 use crate::storage::files;
@@ -41,15 +40,78 @@ pub struct ExamRules {
     pub close: bool,
     /// Bare tekst kopiert inne i appen kan limes inn.
     pub guard_paste: bool,
+    /// Steg for steg (konstruksjonsforklaringen) kan vises.
+    pub step_by_step: bool,
 }
 
 impl ExamRules {
-    pub(crate) const FREE: ExamRules =
-        ExamRules { read_files: true, stored_text: true, close: true, guard_paste: false };
+    pub(crate) const FREE: ExamRules = ExamRules {
+        read_files: true,
+        stored_text: true,
+        close: true,
+        guard_paste: false,
+        step_by_step: true,
+    };
 
-    /// Reglene under en eksamen; `block_paste` er valgt ved starten.
-    pub(crate) fn examining(block_paste: bool) -> ExamRules {
-        ExamRules { read_files: false, stored_text: false, close: false, guard_paste: block_paste }
+    /// Reglene under en eksamen; `block_paste` og profilen er valgt ved starten.
+    pub(crate) fn examining(block_paste: bool, profile: Option<ExamProfile>) -> ExamRules {
+        ExamRules {
+            read_files: false,
+            stored_text: false,
+            close: false,
+            guard_paste: block_paste,
+            step_by_step: profile.is_none_or(ExamProfile::step_by_step),
+        }
+    }
+
+    /// Reglene i en eksamensprofil uten eksamensmodus (webappen med `?profil=`): det som gir
+    /// tilgang utenfra er stengt, resten er som ellers. Vinduet styres av eksamensnettleseren.
+    pub(crate) fn profiled(profile: ExamProfile) -> ExamRules {
+        ExamRules {
+            read_files: false,
+            stored_text: false,
+            close: true,
+            guard_paste: false,
+            step_by_step: profile.step_by_step(),
+        }
+    }
+}
+
+/// En eksamensprofil (KR1, `docs/eksamensmodus.md` «Eksamensprofil»): hva som er stengt i økten.
+/// Nettverk og `pip` fra Python er alltid stengt (`ui/src/python/sandbox.ts` og CSP-en). Python er
+/// på i begge (programmering er i læreplanene).
+/// I kontrakten heter de `matematikk` og `matematikkUtenSteg`; i adressen [`ExamProfile::name`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ExamProfile {
+    /// Alt i appen unntatt det som gir tilgang utenfra.
+    Matematikk,
+    /// Som `Matematikk`, men uten Steg for steg.
+    MatematikkUtenSteg,
+}
+
+impl ExamProfile {
+    pub const ALL: [ExamProfile; 2] = [ExamProfile::Matematikk, ExamProfile::MatematikkUtenSteg];
+
+    /// Navnet i adressen (`?profil=`) og for eksamensvakten.
+    pub fn name(self) -> &'static str {
+        match self {
+            ExamProfile::Matematikk => "matematikk",
+            ExamProfile::MatematikkUtenSteg => "matematikk-uten-steg",
+        }
+    }
+
+    /// Profilen med navnet `name`; store og små bokstaver og mellomrom rundt teller ikke.
+    pub fn parse(name: &str) -> Result<ExamProfile, Message> {
+        let name = name.trim().to_lowercase();
+        ExamProfile::ALL
+            .into_iter()
+            .find(|p| p.name() == name)
+            .ok_or_else(|| msg!("exam.unknownProfile", name = name))
+    }
+
+    fn step_by_step(self) -> bool {
+        self == ExamProfile::Matematikk
     }
 }
 
@@ -168,6 +230,11 @@ impl Host {
     /// Kan en fil leses inn nå?
     pub(crate) fn require_reading(&self) -> Result<(), Message> {
         if self.exam_rules().read_files { Ok(()) } else { Err(NO_OPENING) }
+    }
+
+    /// Avviser Steg for steg når profilen stenger det (KR1).
+    pub(crate) fn require_step_by_step(&self) -> Result<(), Message> {
+        if self.exam_rules().step_by_step { Ok(()) } else { Err(msg!("exam.noStepByStep")) }
     }
 
     /// Skjules tekst lagret utenfor dokumentet (aksetitler, verktøy)?

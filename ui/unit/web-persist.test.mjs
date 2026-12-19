@@ -70,6 +70,7 @@ async function load({
   length = 1,
   opener = false,
   name = "",
+  profile = null,
 } = {}) {
   vi.resetModules();
   const listeners = {};
@@ -84,7 +85,7 @@ async function load({
   vi.spyOn(performance, "getEntriesByType").mockReturnValue([{ type }]);
   const before = new Set(locks.held);
   const persist = await import("../src/web/persist.ts");
-  const opened = await persist.openTab();
+  const opened = await persist.openTab(profile);
   const mine = `setika-tab-${opened.tab}`;
   if (!before.has(mine)) own.add(mine);
   /** Siden er borte uten `pagehide` (krasj): låsene slippes. */
@@ -462,4 +463,66 @@ describe("plass i lageret", () => {
       );
     });
   }
+});
+
+// Eksamensprofilen (KR11, PLs rettingsrunde R3 og R4).
+const examCopy = (text, candidate = "1234") => ({
+  ...copy(text),
+  exam: { profile: "matematikk", candidate },
+});
+
+describe("eksamensprofil", () => {
+  it("tar ikke opp arbeid fra uten profil i samme fane, og lar det ligge til en fane uten profil", async () => {
+    const plain = await working("vanlig");
+    await plain.close();
+    const exam = await load({ session: plain.session, type: "reload", profile: "matematikk" });
+    assert.deepEqual(exam.resumed, []);
+    assert.notEqual(exam.tab, plain.tab, "ny lagringsøkt");
+    assert.deepEqual(exam.exam, [], "en kopi uten profil tilbys aldri i profilen");
+    assert.deepEqual(await titles(), ["vanlig"], "det vanlige arbeidet er ikke slettet");
+    await exam.close();
+    const after = await load();
+    assert.deepEqual(
+      after.orphans.map((record) => record.copy.title),
+      ["vanlig"],
+    );
+  });
+
+  it("tar ikke opp arbeid fra en annen profil i samme fane", async () => {
+    const first = await load({ profile: "matematikk-uten-steg" });
+    first.storeCopy(first.tab, {
+      ...copy("steg"),
+      exam: { profile: "matematikk-uten-steg", candidate: "1" },
+    });
+    await settle();
+    await first.close();
+    const other = await load({ session: first.session, type: "reload", profile: "matematikk" });
+    assert.deepEqual(other.resumed, []);
+  });
+
+  it("sletter en utløpt eksamenskopi selv om fanen har en nyere", async () => {
+    const first = await load({ profile: "matematikk" });
+    first.storeCopy(first.tab, examCopy("gammel"), true);
+    await settle();
+    later = 13 * HOUR;
+    first.storeCopy(first.tab, examCopy("ny"));
+    await settle();
+    await first.crash();
+    const second = await load({ profile: "matematikk" });
+    assert.deepEqual(
+      second.exam.map((record) => record.copy.title),
+      ["ny"],
+    );
+    assert.deepEqual(await titles(), ["ny"]);
+  });
+
+  it("en eksamenskopi tilbys bare når 0 ≤ alder < 12 t", async () => {
+    const { examCopyFresh } = await load();
+    const now = 1_000_000_000;
+    const at = (savedAt) => examCopyFresh({ savedAt, copy: examCopy("x") }, now);
+    assert.equal(at(now), true);
+    assert.equal(at(now - 11 * HOUR), true);
+    assert.equal(at(now - 12 * HOUR), false);
+    assert.equal(at(now + HOUR), false, "klokka stilt tilbake");
+  });
 });

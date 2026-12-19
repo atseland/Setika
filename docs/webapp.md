@@ -273,7 +273,7 @@ ekte nettleser.
 
 Webappen skal virke i [Safe Exam Browser](https://safeexambrowser.org) (SEB) på macOS og iOS. Det som står under, er
 lest i SEB-kilden (seb-mac, `71228001`, 2026-12-02), merket **[kode]**, prøvd i en WKWebView på
-`127.0.0.1`, merket **[kjørt]**, eller prøvd i ekte SEB, merket **[SEB]**. Eksamensmodus i Setika er fortsatt av ([eksamensmodus.md](eksamensmodus.md)).
+`127.0.0.1`, merket **[kjørt]**, eller prøvd i ekte SEB, merket **[SEB]**. Under eksamen brukes en eksamensprofil (`?profil=`, [eksamensmodus.md](eksamensmodus.md) «Eksamensprofil»), og ferdige `.seb`-filer ligger i [`seb/`](../seb/README.md).
 
 **Prøvd i ekte SEB** (2026-12-19, SEB 3.7.2 på macOS 27.2, mot `cas.lektorseland.no/app/`, med brukerens
 ja for denne ene prøven). Oppsettet var mykere enn på eksamen: klassisk kiosk (`lockdownModePolicy` 1,
@@ -317,7 +317,8 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
   som standard), men **ikke** IndexedDB eller localStorage **[kode]**. Kopien til forrige elev ligger
   der fortsatt (til den er 1 dag gammel), så under SEB brukes bare kopien til fanens egen id, og
   dialogen «Gjenopprette arbeid?» vises aldri. Prisen: krasjer eller avsluttes SEB, får eleven heller
-  ikke tilbake sitt eget arbeid. Eleven bør lagre underveis.
+  ikke tilbake sitt eget arbeid. Eleven bør lagre underveis. I eksamensprofilen tilbys i stedet kopien med
+  samme profil og kandidatnummer etter at nummeret er skrevet inn (KR11, [eksamensmodus.md](eksamensmodus.md)).
 - **«Eksporter PDF …» lager PDF-en selv** (Q54, brukerens ja 2026-12-16) og laster den ned, uten
   `window.print()`. Se «PDF av sidebilder» under.
 - **Ingen «Skriv ut» på papir:** «Skriv ut …» vises ikke i Arkiv, ⌘P/Ctrl+P gjør ingenting, og

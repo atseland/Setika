@@ -1334,13 +1334,27 @@ export interface ExamRules {
   close: boolean;
   /** Bare tekst kopiert inne i appen kan limes inn. */
   guardPaste: boolean;
+  /** Steg for steg (konstruksjonsforklaringen) kan vises. */
+  stepByStep: boolean;
 }
+
+/**
+ * En eksamensprofil (KR1, `docs/eksamensmodus.md` «Eksamensprofil»): hva som er stengt i økten.
+ * Nettverk og `pip` fra Python er alltid stengt (`ui/src/python/sandbox.ts` og CSP-en). Python er
+ * på i begge (programmering er i læreplanene).
+ * I kontrakten heter de `matematikk` og `matematikkUtenSteg`; i adressen `ExamProfile::name`.
+ */
+export type ExamProfile = "matematikk" | "matematikkUtenSteg";
 
 export interface ExamStatus extends ExamCounts {
   active: boolean;
   started: number;
   now: number;
   blockPaste: boolean;
+  /** Eksamensprofilen, fra eksamensstarten eller adressen (webappen); vises for eksamensvakten. */
+  profile: ExamProfile | null;
+  /** Kandidatnummeret i besvarelsen; tomt når det ikke er skrevet inn (D352). */
+  candidate: string;
   /** Hva som er tillatt nå. */
   rules: ExamRules;
   /** Loggen fra en avsluttet eksamen kan hentes fram. Aldri mens en ny pågår. */

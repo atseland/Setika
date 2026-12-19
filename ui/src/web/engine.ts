@@ -27,6 +27,8 @@ import {
   moveCopy,
   replacedCopy,
   onStoreFailure,
+  MAX_ORPHANS,
+  examCopyFresh,
   openTab,
   type Stored,
   storeCopy,
@@ -41,6 +43,7 @@ import {
   type ToWorker,
   type WebFile,
 } from "./protocol";
+import { sameCandidate, setProfileRefused, webProfile } from "./profile";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
@@ -356,6 +359,24 @@ export async function webOrphanRestore(key: string) {
   replaced();
 }
 
+/** I en eksamensprofil: de forlatte kopiene fra samme profil, til kandidatnummeret er kjent. */
+let examCopies: Stored[] = [];
+
+/**
+ * Kandidatnummeret er skrevet inn i en eksamensprofil (KR11): tilby kopiene fra samme profil og
+ * samme kandidatnummer i den vanlige dialogen, også i SEB. Svaret er hvor mange som tilbys.
+ */
+export function offerExamCopies(candidate: string): number {
+  orphans = examCopies
+    // Alderen sjekkes igjen nå: dialogen for kandidatnummeret kan ha stått lenge (R4).
+    .filter((o) => examCopyFresh(o) && sameCandidate(o.copy.exam?.candidate ?? "", candidate))
+    .slice(0, MAX_ORPHANS);
+  examCopies = [];
+  orphansRemoved = 0;
+  if (orphans.length > 0) orphansOffered(offer());
+  return orphans.length;
+}
+
 /** «Ikke nå»: slutt å tilby kopiene her. En ny fane tilbyr dem igjen. */
 export function webOrphanDismiss() {
   orphans = [];
@@ -368,9 +389,10 @@ export function webOrphanDismiss() {
  * (`latest`, `rescued`), så den første motoren starter fra dem. Svarer ikke lageret, regner
  * motoren som før, og eleven får vite at ingenting huskes.
  */
-const ready: Promise<void> = openTab().then(
+const ready: Promise<void> = openTab(webProfile).then(
   (opened) => {
     tab = opened.tab;
+    examCopies = opened.exam;
     for (const record of opened.resumed) {
       if (record.rescue) {
         rescued = record.copy;
@@ -404,6 +426,7 @@ function startWorker(): Worker {
     // Ingen id grensesnittet har sett, brukes om igjen: heller ikke uten kopi, eller for oppgaver
     // lagt til etter kopien.
     nextTask,
+    profile: webProfile,
     restore: latest,
   };
   restoringFrom = latest;
@@ -443,6 +466,8 @@ function receive(from: Worker, message: FromWorker) {
     copyFailing = true;
     const reason = errorText(JSON.parse(message.error) as EngineError);
     warnUser(() => t("engine.copyFailed", { reason }));
+  } else if (message.type === "profileFailed") {
+    setProfileRefused(errorText(JSON.parse(message.error) as EngineError));
   } else if (message.type === "restoreFailed") {
     // Den nye motoren startet tom: filen hører ikke til det den har, og kopien beholdes for eleven.
     documentFile = null;
