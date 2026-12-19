@@ -16,15 +16,14 @@ export type AppDialog =
 
 export const [dialog, setDialog] = createSignal<AppDialog>();
 
-/** Fanene i innstillingene og grafikkvisningene fanen «Grafikk» gjelder. */
+/** Fanene i innstillingene. */
 export type SettingsTab = "general" | "calculation" | "graphics" | "python" | "reading";
-export type SettingsView = "graphics" | "graphics2";
 
-let wanted: { tab: SettingsTab; view?: SettingsView } | undefined;
+let wanted: { tab: SettingsTab } | undefined;
 
-/** Åpne innstillingene, på fanen `tab` (og for grafikkvisningen `view`) om den er gitt. */
-export function openSettings(tab?: SettingsTab, view?: SettingsView) {
-  wanted = tab ? { tab, view } : undefined;
+/** Åpne innstillingene, på fanen `tab` om den er gitt. */
+export function openSettings(tab?: SettingsTab) {
+  wanted = tab ? { tab } : undefined;
   setDialog("settings");
 }
 

@@ -6,8 +6,8 @@ Mål: én desktop-app for matematikk i skolen som tar det beste fra to referanse
 - Fra *Calculator Suite*: moderne, enkel UI, app-velger, matematisk tastatur, verditabell,
   eksamensmodus. Delappene i dag er CAS (med grafikk og geometri i én flate), 3D, Regneark, Python,
   Sannsynlighet og Kalkulator (`APPS` i `crates/setika-api/src/settings.rs`).
-- Fra *Classic 6*: kraften – flere visninger samtidig (perspektiver), regneark, CAS-visning med
-  rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, Grafikk 2, egenskapsdialog.
+- Fra *Classic 6*: kraften – flere visninger samtidig, regneark, CAS-visning med
+  rader, full verktøylinje for konstruksjon, inntastingsfelt med kommandoer, egenskapsdialog.
 
 ## Clean room
 
@@ -84,7 +84,7 @@ Offentlige stier (`contract`, `rpc`, `probability`, `hypothesis`, `exam_policy`,
 - `panels/`: sheet, table, stats, regression, python, python_graphics, calculator.
 - `assignments/`: exam, tasks, subtasks, answers, delivery (oppgaveflyt, besvarelse og eksamen).
 - `cas/`: CAS-radene (kartet under).
-- Igjen på toppnivå: session (og `session/`), rpc, contract, dto, errors, commands, wire, settings, settings_rpc, snapshot, a11y, custom_tools, dynamics, perspectives, protocol, props, object, result, format, templates, toolbox, flow, solve_note, guard, perf, latex_input, probability, hypothesis, exam_policy, commands_help.
+- Igjen på toppnivå: session (og `session/`), rpc, contract, dto, errors, commands, wire, settings, settings_rpc, snapshot, a11y, custom_tools, dynamics, protocol, props, object, result, format, templates, toolbox, flow, solve_note, guard, perf, latex_input, probability, hypothesis, exam_policy, commands_help.
 
 ### Kart over `setika-api/src/cas/`
 
@@ -243,7 +243,7 @@ oppgave er det et dokument var før: 2D og 3D med CAS-logg og angring, regneark,
 sannsynlighet, dynamikk, egne verktøy og layout. `Host` eier listen (`setika-api/src/assignments/tasks.rs`,
 `Tasks`): den valgte oppgaven er `host.session`, de andre ligger parkert som egne `Session`-er.
 Felles for hele dokumentet er toppteksten (`Header`), dokumentets valg (avrunding, svarform,
-vinkelenhet, etiketter), appvalg, verktøybibliotek, perspektiver, kalkulatorhistorikk,
+vinkelenhet, etiketter), appvalg, verktøybibliotek, kalkulatorhistorikk,
 utklippet (følger med ved bytte) og sikkerhetskopien. Hver økt har sitt eget
 `document_generation`, så et oppgavebytte bygger arbeidsflaten på nytt som ved «Åpne»; lagring,
 ulagret-status og «Lagre som» gjelder hele dokumentet (`Host::dirty`, `document_revision`,
@@ -252,7 +252,7 @@ byttes ut; den siste oppgaven kan ikke slettes.
 
 **Visningsvalg per oppgave (E80, brukerens valg 2026-12-16, Q50 O1, filformat 3.11).** Det som
 bestemmer hvordan en figur ser ut, hører til oppgaven (`Task::views`): aksenavn, målestokk og lås,
-akser, tall, rutenett og bakgrunn i Grafikk og Grafikk 2, og navnene på 3D-aksene (utsnitt og kamera
+akser, tall, rutenett og bakgrunn i Grafikk, og navnene på 3D-aksene (utsnitt og kamera
 sto der fra før). `set_settings` tar alle valgene for den valgte oppgaven (`DocSettings`), og
 `Host::sync_document_settings` gir bare dokumentets valg videre til de andre
 (`DocSettings::take_shared`, der et nytt felt må plasseres). En ny oppgave får appens standardvisning.
@@ -372,7 +372,7 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
   holder filhåndtaket, motoren lagrer under filens navn, og siden skriver det motoren lagret, til
   filen (`saveToFile` i `ui/src/web/engine.ts`, [webapp.md](webapp.md)).
 - **Ingen datamappe, men lagring per fane:** nylige filer og sikkerhetskopi på disk finnes ikke.
-  Kopien motoren tar etter hver endring (dokument, appvalg, perspektiver, verktøybibliotek) legges i
+  Kopien motoren tar etter hver endring (dokument, appvalg, verktøybibliotek) legges i
   IndexedDB under id-en til fanen (`ui/src/web/persist.ts`, `sessionStorage` + Web Lock + en markør i
   `localStorage`), tas tilbake etter omlasting, tilbys som gjenoppretting etter krasj og slettes når
   fanen er lukket. I Safe Exam Browser («Safe Exam Browser» i [webapp.md](webapp.md)) tilbys ingen
@@ -440,7 +440,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
 
 ## Frontend-struktur
 
-- App-velger (Suite-stil) + "Perspektiver" (Classic-stil, flere paneler side om side, kan dras).
+- App-velger (Suite-stil) med et fast oppsett per delapp (`PRESETS` i `ui/src/state/layout.ts`); bredden på første panel kan dras.
 - **Startdelapp: CAS.** Elever begynner å skrive i den første flaten de ser, så den første er den de
   leverer fra. Rekkefølgen i delapp-raden (CAS, 3D, Regneark, Python, Sannsynlighet, Kalkulator) er
   `APPS` i `setika-api/src/settings.rs` (kontrakten gir den til `ui/src/generated/contract.ts`).
@@ -466,7 +466,7 @@ funksjon (`Wording`, `ui/src/shared/wording.ts`), ikke som en ferdig streng.
   i18n-nøklene `algebra.list`/`algebra.makeSlider*` beholder det interne navnet. Kommandokategorien
   «Algebra» er faget, ikke flaten, og står.
 - Paneler (`PANELS` i `ui/src/state/layout.ts`): CAS, Verditabell,
-  Regneark, Grafikk, Grafikk 2, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
+  Regneark, Grafikk, 3D, Sannsynlighet, Kalkulator, Forklaring (`protocol`) og Python.
 - **Python-delappen** (`python`) er en Python-editor med Pyodide i en Web
   Worker, lagret i dokumentet (`python/` i `.setika`) og med «Send til grafikk» som lager punktlister
   og `Polylinje`. Den krever at vinduet er cross-origin-isolert (COOP/COEP i `tauri.conf.json`,
@@ -597,7 +597,7 @@ Reglene håndheves i Rust; `docs/eksamensmodus.md` sier hva modusen gjør og ikk
 - **Ingen kommando som leser en fil, kjører under en eksamen**, og en eksamen kan ikke starte mens en
   filkommando pågår. En ny filkommando føres i tabellen i `files.rs` som lesende eller skrivende;
   en ukjent regnes som lesende.
-- **Fritekst fra før eksamen holdes utenfor** (lagrede perspektiver, aksetitler i appvalgene,
+- **Fritekst fra før eksamen holdes utenfor** (aksetitler i appvalgene,
   verktøybiblioteket). Ny tekst som lagres utenfor dokumentet, må vurderes på samme måte
   (`Host::exam_hides_stored_text`).
 - Dokumentet kan ikke lukkes under en eksamen; forsøket loggføres.
@@ -758,7 +758,7 @@ så lagring, angring og navnebytte følger med.
 - `ParseContext::read_numbered_names_as_factors` (satt av konstruksjonen) gjør `K0 (…)` til et
   produkt når `K0` ikke er en funksjon.
 
-## Dynamisk geometri: steder, spor, forklaring, farger og perspektiver
+## Dynamisk geometri: steder, spor, forklaring og farger
 
 - **Punkt på en graf** (`PunktPå(f, 1)`, verktøyene «Punkt» og «Punkt på objekt», `Definition::PointOnObject`; valgene under er forslag fra implementereren, ikke brukerens):
   en funksjon eller en likning som kan leses som `y = f(x)` er en bærer (`ObjectKind::is_path`;
@@ -835,9 +835,8 @@ så lagring, angring og navnebytte følger med.
   ikke en avhengighet. `Farge`, `Vis`, `Skjul` og `SettVerdi` endrer objekter og lager ingen nye.
 - **Tekster med verdier** (`setika_geo::text`): `%navn` og `%Funksjon(…)` i teksten gjør objektene
   til foreldre; tallene formateres i api-laget.
-- **Dokumentets `dynamics`-felt** (navngitte perspektiver og beholdte spor) tolkes bare av api-laget.
-  Objektenes egne valg (spor, stoppunkt, fargeuttrykk) står i `toolDefinition`. Perspektiver for alle
-  dokumenter ligger i `perspectives.json` i datamappen.
+- **Dokumentets `dynamics`-felt** (beholdte spor) tolkes bare av api-laget. Objektenes egne valg
+  (spor, stoppunkt, fargeuttrykk) står i `toolDefinition`.
 
 ## Egendefinerte verktøy og animasjonseksport
 

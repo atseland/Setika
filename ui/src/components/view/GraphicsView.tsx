@@ -51,7 +51,7 @@ import TraceControls from "./TraceControls";
 import ViewCorner from "./ViewCorner";
 
 export default function GraphicsView(props: { view: ViewId }) {
-  // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» eller «graphics2» som tekst
+  // oxlint-disable-next-line solid/reactivity -- fast per forekomst: Workspace gir «graphics» som tekst
   const view = props.view;
   let canvas!: HTMLCanvasElement;
 
@@ -80,12 +80,12 @@ export default function GraphicsView(props: { view: ViewId }) {
   const { list, failure } = drawListOf(view, camera, size);
   const sketch = rubberBand(camera, size);
   // Regresjonsvisningen: modellen stiplet og punktet som er valgt i tabellen.
-  const regression = regressionOverlay(view, camera, size);
+  const regression = regressionOverlay(camera, size);
   const [cursor, setCursor] = createSignal<Vec2>();
   const [hover, setHover] = createSignal<PointItem>();
   /** Aksen pekeren står over, så den kan dras ut og inn (B25). */
   const [axisHover, setAxisHover] = createSignal<"x" | "y">();
-  onSettled(() => (view === "graphics" ? registerPick(toolOn) : undefined));
+  onSettled(() => registerPick(toolOn));
   const [selected, rememberSelected] = createSignal<number | null>(null);
   const setSelected = (id: number | null, yAxis = false) => {
     rememberSelected(id);
@@ -104,7 +104,7 @@ export default function GraphicsView(props: { view: ViewId }) {
       const highlight = new Set([...picked(), ...marked()]);
       for (const id of [
         hover()?.object,
-        view === "graphics" && tool() === "move" ? (activeObject() ?? selected()) : selected(),
+        tool() === "move" ? (activeObject() ?? selected()) : selected(),
       ])
         if (id != null) highlight.add(id);
       // Mønstrene følger brukerens valg og fargene, så de leses her. `patterned` skriver det som

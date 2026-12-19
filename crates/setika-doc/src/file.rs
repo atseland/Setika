@@ -111,10 +111,8 @@ fn check_task_finite(task: &Task) -> Result<(), DocError> {
     let camera = views.view3d.camera;
     let mut numbers = vec![camera.azimuth, camera.elevation, camera.distance];
     numbers.extend(camera.target);
-    for view in [&views.graphics, &views.graphics2] {
-        let v = view.viewport;
-        numbers.extend([v.xmin, v.xmax, v.ymin, v.ymax, view.ratio]);
-    }
+    let (v, ratio) = (views.graphics.viewport, views.graphics.ratio);
+    numbers.extend([v.xmin, v.xmax, v.ymin, v.ymax, ratio]);
     numbers.extend(task.layout.panels.iter().map(|p| p.size));
     if numbers.iter().all(|v| v.is_finite()) {
         Ok(())

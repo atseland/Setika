@@ -1,18 +1,9 @@
-// Kommandoene for spor, konstruksjonsforklaringen og navngitte perspektiver
-// (crates/setika-api/src/{trace,protocol,perspectives}.rs).
-import type { LayoutState } from "./prefsApi";
+// Kommandoene for spor og konstruksjonsforklaringen
+// (crates/setika-api/src/{render/trace,protocol}.rs).
 import type { Language } from "../generated/contract";
 import { call } from "./transport";
-import type {
-  TraceInfo,
-  ProtocolStep,
-  Protocol,
-  Perspective,
-  PerspectiveScope,
-  Perspectives,
-  ProtocolFormat,
-} from "../generated/dto";
-export type { TraceInfo, ProtocolStep, Protocol, Perspective, PerspectiveScope, Perspectives };
+import type { TraceInfo, ProtocolStep, Protocol, ProtocolFormat } from "../generated/dto";
+export type { TraceInfo, ProtocolStep, Protocol };
 
 export const traceApi = {
   info: () => call("trace_info"),
@@ -25,11 +16,4 @@ export const protocolApi = {
   show: (step: number | null) => call("protocol_step", { step }),
   save: (format: ProtocolFormat, language: Language) =>
     call("export_protocol", { format, language }),
-};
-
-export const perspectiveApi = {
-  list: () => call("perspectives"),
-  save: (name: string, scope: PerspectiveScope, layout: LayoutState) =>
-    call("perspective_save", { name, scope, layout }),
-  delete: (name: string, scope: PerspectiveScope) => call("perspective_delete", { name, scope }),
 };

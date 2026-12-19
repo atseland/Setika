@@ -156,9 +156,7 @@ describe("Kjeglesnitt og 3D", () => {
     await t.type("k = Kule((0, 0, 0), 3)");
     await t.menu("Eksporter …");
     const box = t.page.getByRole("dialog", { name: "Eksporter" });
-    const choice = box.getByRole("combobox", { name: "Visning", exact: true });
-    // Bare 3D er fremme, så det er foreslått.
-    assert.equal(await choice.locator("option:checked").innerText(), "3D-grafikk");
+    // Bare 3D er fremme, så bildet tas derfra (ingen SVG, som bare planet har).
     assert.equal(await box.getByRole("button", { name: "Lagre SVG …" }).count(), 0);
     const save = () => box.getByRole("button", { name: "Lagre PNG …" }).click();
     const solid = await inspect(await t.written("rom.png", save));

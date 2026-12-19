@@ -449,7 +449,7 @@ impl Session {
             let name = free_name(&c, "regresjon");
             if let Ok(f) = Self::trial(&mut c, &name, &command) {
                 let mut cache = crate::perf::DrawCache::default();
-                let mut cache = cache.view(&c, "graphics");
+                let mut cache = cache.view(&c);
                 items.extend(
                     crate::render::draw::objects(&c, vp, &mut cache, |o| o == f).into_iter().map(
                         |mut item| {

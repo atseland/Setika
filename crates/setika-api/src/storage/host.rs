@@ -67,8 +67,6 @@ pub struct Host {
     recovered_from: Option<PathBuf>,
     pub(crate) app: AppSettings,
     pub(crate) exam: Exam,
-    /// Perspektivene som er lagret for alle dokumenter.
-    pub(crate) perspectives: Vec<crate::Perspective>,
     /// Appens verktøybibliotek.
     pub(crate) library: crate::custom_tools::Shelf,
     /// Eksporten som pågår.
@@ -122,8 +120,6 @@ impl Host {
         let backup = dir.as_deref().map(|dir| Backup::find(dir, &mut files)).unwrap_or_default();
         let app = dir.as_deref().map(|d| AppSettings::load(d, &mut files)).unwrap_or_default();
         let exam = Exam::resume(dir.as_deref(), &mut files, exam_enabled);
-        let perspectives =
-            dir.as_deref().map(|d| crate::perspectives::load(d, &mut files)).unwrap_or_default();
         let mut session = Session::new();
         session.set_defer_policy(Some(setika_geo::DeferPolicy::default()));
         let library = dir
@@ -142,7 +138,6 @@ impl Host {
             app,
             exam,
             exam_enabled,
-            perspectives,
             library,
             animation: Default::default(),
             history: Default::default(),
@@ -163,24 +158,18 @@ impl Host {
         self.app.language.unwrap_or_default()
     }
 
-    /// Appens egne valg som ikke ligger i dokumentet eller i `AppSettings`: perspektivene og
-    /// verktøybiblioteket som hører til alle dokumenter. Webappen har ingen datamappe og tar dem med
-    /// i kopien (`setika-web`); `restore_app_data` tar dem inn igjen. Ukjente felt beholdes.
+    /// Appens egne valg som ikke ligger i dokumentet eller i `AppSettings`: verktøybiblioteket som
+    /// hører til alle dokumenter. Webappen har ingen datamappe og tar det med i kopien
+    /// (`setika-web`); `restore_app_data` tar det inn igjen.
     pub fn app_data_copy(&self) -> Result<serde_json::Value, Message> {
         Ok(serde_json::json!({
-            "perspectives": self.perspectives,
             "library": self.library_json()?,
         }))
     }
 
     /// Ta inn det [`Host::app_data_copy`] ga. Det som ikke kan leses, hoppes over (se
-    /// `perspectives::sanitize` og `Shelf::read`).
+    /// `Shelf::read`).
     pub fn restore_app_data(&mut self, copy: &serde_json::Value) {
-        let found: Vec<crate::perspectives::Perspective> = copy
-            .get("perspectives")
-            .and_then(|v| serde_json::from_value(v.clone()).ok())
-            .unwrap_or_default();
-        self.perspectives = crate::perspectives::sanitize(found);
         self.set_library_json(copy.get("library"));
     }
 
@@ -523,27 +512,21 @@ mod tests {
         let _ = fs::remove_dir_all(dir);
     }
 
-    // Webappen har ingen datamappe: perspektiver og bibliotek følger kopien og må komme tilbake.
+    // Webappen har ingen datamappe: biblioteket følger kopien og må komme tilbake.
     #[test]
     fn app_data_survives_a_copy_and_restore() {
-        use crate::perspectives::Scope;
-        use crate::settings::{LayoutState, PanelSize};
         let mut first = Host::new(None);
-        let layout = LayoutState {
-            app: "cas".into(),
-            perspective: false,
-            panels: vec![PanelSize { id: "cas".into(), size: 1.0 }],
-        };
-        first.save_perspective("Min visning", Scope::App, layout).unwrap();
+        // Et verktøy som ikke kan leses, beholdes urørt (`Shelf::read`), så det holder som innhold.
+        let library = serde_json::json!([{ "name": "f", "ukjent": 1 }]);
+        first.set_library_json(Some(&library));
         let copy = first.app_data_copy().unwrap();
         let mut second = Host::new(None);
-        assert!(second.perspectives().app.is_empty());
+        assert_eq!(second.library_json().unwrap(), serde_json::json!([]));
         second.restore_app_data(&copy);
-        let names: Vec<_> = second.perspectives().app.into_iter().map(|p| p.name).collect();
-        assert_eq!(names, ["Min visning"]);
+        assert_eq!(second.library_json().unwrap(), library);
         // Skrot i kopien gir tomt, ikke feil.
-        second.restore_app_data(&serde_json::json!({ "perspectives": 5, "library": "x" }));
-        assert!(second.perspectives().app.is_empty());
+        second.restore_app_data(&serde_json::json!({ "library": "x" }));
+        assert_eq!(second.library_json().unwrap(), serde_json::json!([]));
     }
 
     // Webappen: en omlastet, tom side er ikke ulagret; har den innhold, er den det.

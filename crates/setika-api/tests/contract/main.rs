@@ -33,7 +33,6 @@ const TABLE: &str = "setika-api/src/panels/table.rs";
 const REGRESSION: &str = "setika-api/src/panels/regression.rs";
 const TOOLS: &str = "setika-api/src/custom_tools.rs";
 const ANIMATE: &str = "setika-api/src/render/animate.rs";
-const PERSPECTIVES: &str = "setika-api/src/perspectives.rs";
 const PROTOCOL: &str = "setika-api/src/protocol.rs";
 const SNAPSHOT: &str = "setika-api/src/snapshot.rs";
 const SPACE: &str = "setika-api/src/render/space.rs";
@@ -225,9 +224,6 @@ const TYPES: &[Entry] = &[
     out(PROTOCOL, "ProtocolStep", "ProtocolStep"),
     out(PROTOCOL, "Protocol", "Protocol"),
     out(PROTOCOL, "Format", "ProtocolFormat"),
-    out(PERSPECTIVES, "Perspective", "Perspective"),
-    out(PERSPECTIVES, "Scope", "PerspectiveScope"),
-    out(PERSPECTIVES, "Perspectives", "Perspectives"),
     out(SPACE, "SceneQuality", "Quality"),
     input(SPACE, "SpaceToolClick", "SpaceClick"),
     out("setika-space/src/scene.rs", "Style3", "Style3"),
@@ -283,7 +279,6 @@ const TYPES: &[Entry] = &[
 const OVERRIDES: &[(&str, &str)] = &[
     ("ToolClick.xRange", "[number, number] | null"),
     ("ViewUpdate.graphics", "Bounds | null"),
-    ("ViewUpdate.graphics2", "Bounds | null"),
     ("AppSettings.language", "Language"),
     ("CalcTranslation.language", "Language"),
     ("CompletionContext.language", "Language"),

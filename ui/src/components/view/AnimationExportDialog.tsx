@@ -1,11 +1,9 @@
 // Dialogen for eksport av en animasjon som GIF eller PNG-filer.
 import { createSignal, onCleanup, onSettled, Show } from "solid-js";
-import type { ViewId } from "../../backend/api";
 import { animationApi, type Animatable, type AnimationRequest } from "../../backend/animationApi";
 import { dialog, setDialog } from "../../state/commands";
 import { imageRequest } from "../../document/exporting";
 import { t, type Key } from "../../i18n";
-import { panels } from "../../state/layout";
 import { fail, pauseAll } from "../../state";
 import DecimalInput from "../math/DecimalInput";
 import Dialog from "../common/Dialog";
@@ -58,7 +56,6 @@ function DecimalField(props: { label: string; value: number; onChange: (v: numbe
 }
 
 function ExportDialog(props: { onClose: () => void }) {
-  const [view, setView] = createSignal<ViewId>("graphics");
   const [found, setFound] = createSignal<Animatable[]>();
   const [chosen, setChosen] = createSignal<number>();
   const [from, setFrom] = createSignal(0);
@@ -146,8 +143,8 @@ function ExportDialog(props: { onClose: () => void }) {
       setReady(false);
       setWorking(true);
       let at = await animationApi.start({
-        view: view(),
-        viewport: imageRequest(view(), 1, false).viewport,
+        view: "graphics",
+        viewport: imageRequest("graphics", 1, false).viewport,
         object: o.id,
         from: engine(from()),
         to: engine(to()),
@@ -191,17 +188,6 @@ function ExportDialog(props: { onClose: () => void }) {
                 options={list().map((o) => [o.id, label(o)])}
                 onChange={(id) => pick(id)}
               />
-              <Show when={panels().includes("graphics2")}>
-                <Choice<ViewId>
-                  label={t("prefs.view")}
-                  value={view()}
-                  options={[
-                    ["graphics", t("panel.graphics")],
-                    ["graphics2", t("panel.graphics2")],
-                  ]}
-                  onChange={setView}
-                />
-              </Show>
               <div class="felt-par">
                 <DecimalField
                   label={t(object()?.angle ? "animation.fromDegrees" : "animation.from")}

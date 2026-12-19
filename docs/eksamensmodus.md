@@ -33,7 +33,7 @@ er et hjelpemiddel for tilsynet, ikke en sperre mot juks.
 | Nytt, tomt dokument | Motoren tømmer dokumentet og sikkerhetskopien fra før eksamen, også filene i Python-delappen. |
 | Eksisterende filer kan ikke åpnes | Motoren avviser alle filkommandoer som leser en fil («Åpne», import av CSV og verktøyfiler, og import av `.py`-filer og datafiler i Python-delappen) og gir en tom liste over nylig brukte filer. Eksamensmodus kan heller ikke startes mens en filkommando pågår. |
 | Verktøybiblioteket er skjult | Egne verktøy lagret før eksamen kan ikke brukes eller kopieres. Nye kan lages i dokumentet. |
-| Annen fritekst fra før holdes utenfor | Perspektiver lagret for alle dokumenter er skjult, og nye dokumenter får ikke aksetitlene fra appens standardvalg. Alt er tilbake etter eksamen. |
+| Annen fritekst fra før holdes utenfor | Nye dokumenter får ikke aksetitlene fra appens standardvalg. Alt er tilbake etter eksamen. |
 | Fullskjerm, øverst, uten minimering | Settes av appvinduet. Går vinduet ut av fullskjerm, settes det tilbake når det får fokus igjen. |
 | Lukking stoppes | Lukkeknappen, «Avslutt» i menyen og i Dock (macOS, også ved utlogging) gjør ingenting; forsøket loggføres. Motoren avviser også å lukke vinduet. |
 | Minimering | Blir vinduet likevel minimert, hentes det fram igjen, og forsøket loggføres. |

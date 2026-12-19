@@ -13,7 +13,6 @@ export const PANELS = [
   "table",
   "sheet",
   "graphics",
-  "graphics2",
   "graphics3d",
   "probability",
   "calculator",
@@ -295,7 +294,6 @@ export function showPanel(panel: PanelId) {
 /** Delappen og panelene slik de lagres med dokumentet. Størrelsen er 1, bortsett fra det dragbare panelet: der er den bredden i piksler. */
 export const layoutState = () => ({
   app: app(),
-  perspective: false,
   panels: panels().map((id) => ({
     id,
     size: (id === PRESETS[app()].panels[0] && custom()[app()]) || 1,
@@ -303,11 +301,7 @@ export const layoutState = () => ({
 });
 
 /** Fra en fil brukes bare delappen, bredden på første panel og om grafikken vises. */
-export function restoreLayout(state: {
-  app: string;
-  perspective: boolean;
-  panels: { id: string; size: number }[];
-}) {
+export function restoreLayout(state: { app: string; panels: { id: string; size: number }[] }) {
   const next = APPS.find((a) => a === state.app);
   const known = state.panels.filter((p) => (PANELS as readonly string[]).includes(p.id));
   if (!next) return;

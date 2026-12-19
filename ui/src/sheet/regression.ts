@@ -4,7 +4,7 @@
 // ingenting av dem.
 import { createEffect, createSignal } from "solid-js";
 import { onNewDocument, onSurfaceChange } from "../state/documentScope";
-import type { DrawList, ViewId } from "../backend/api";
+import type { DrawList } from "../backend/api";
 import type { ModelFit, RegressionModel, RegressionOptions } from "../generated/dto";
 import { drill, setDrill, showPanel } from "../state/layout";
 import type { Camera, Size } from "../canvas/render";
@@ -112,8 +112,8 @@ onSurfaceChange(clear);
 
 const NOTHING: DrawList = { items: [] };
 
-/** Det visningen tegner over grafikken `view`: modellen stiplet og det valgte punktet. */
-export function regressionOverlay(view: ViewId, camera: () => Camera, size: () => Size) {
+/** Det visningen tegner over grafikken: modellen stiplet og det valgte punktet. */
+export function regressionOverlay(camera: () => Camera, size: () => Size) {
   const [overlay, setOverlay] = createSignal<DrawList>(NOTHING);
   // Bare det nyeste spørsmålet sendes, og et svar som er foreldet, vises ikke.
   const ask = coalescing((job: () => Promise<void>) => job().catch(fail));
@@ -125,7 +125,7 @@ export function regressionOverlay(view: ViewId, camera: () => Camera, size: () =
       revision();
       return {
         id: dataset(),
-        open: drill() === "regression" && view === "graphics",
+        open: drill() === "regression",
         s: size(),
         cam: camera(),
         model: shownModel() ?? null,

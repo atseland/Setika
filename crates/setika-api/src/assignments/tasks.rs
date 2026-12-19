@@ -184,7 +184,7 @@ fn clean_name(name: &str) -> Result<String, Message> {
 
 impl Session {
     /// Har oppgaven ikke noe eleven kan miste: objekter, CAS-rader, celler og kolonnebredder i
-    /// regnearket, panelinnstillinger (sannsynlighet), egne verktøy, perspektiver eller Python?
+    /// regnearket, panelinnstillinger (sannsynlighet), egne verktøy eller Python?
     pub(crate) fn is_blank(&self) -> bool {
         SurfaceKind::ALL.iter().all(|kind| {
             let c = self.construction_of(*kind);
@@ -194,7 +194,6 @@ impl Session {
                 && c.column_widths().is_empty()
                 && c.panel_state(crate::probability::PANEL).is_none()
         }) && self.tools.document.tools.is_empty()
-            && self.perspectives.is_empty()
             && self.frame.python.values().all(|p| p.text.trim().is_empty())
             // Elevens svar er innhold, også når merket det hørte til er borte (P4).
             && self.frame.answers.is_empty()

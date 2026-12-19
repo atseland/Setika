@@ -18,17 +18,17 @@ struct Cached<T> {
     points: T,
 }
 
-/// Punktene i grafene, kurvene og områdene slik de sist ble regnet ut, per visning og objekt.
+/// Punktene i grafene, kurvene og områdene slik de sist ble regnet ut, per objekt.
 /// En oppføring gjelder så lenge utsnittet og alt objektet leser, er det samme.
 #[derive(Default)]
 pub(crate) struct DrawCache {
-    lines: HashMap<(u8, u64), Cached<Lines>>,
-    rings: HashMap<(u8, u64), Cached<Rings>>,
+    lines: HashMap<u64, Cached<Lines>>,
+    rings: HashMap<u64, Cached<Rings>>,
 }
 
 fn lookup<'a, T>(
-    map: &'a mut HashMap<(u8, u64), Cached<T>>,
-    at: (u8, u64),
+    map: &'a mut HashMap<u64, Cached<T>>,
+    at: u64,
     viewport: &Viewport,
     key: SampleKey,
     compute: impl FnOnce() -> T,
@@ -42,10 +42,9 @@ fn lookup<'a, T>(
     &entry.points
 }
 
-/// Cachen sett fra én visning.
+/// Cachen for planvisningen.
 pub(crate) struct ViewCache<'a> {
     cache: &'a mut DrawCache,
-    view: u8,
 }
 
 impl ViewCache<'_> {
@@ -53,7 +52,7 @@ impl ViewCache<'_> {
         let compute = || c.curves(id, &draw::numeric(vp));
         // `sample_key` mangler bare for objekter som ikke finnes; de har ingen kurver.
         match c.sample_key(id) {
-            Some(key) => lookup(&mut self.cache.lines, (self.view, id.0), vp, key, compute),
+            Some(key) => lookup(&mut self.cache.lines, id.0, vp, key, compute),
             None => &EMPTY_LINES,
         }
     }
@@ -61,7 +60,7 @@ impl ViewCache<'_> {
     pub fn rings(&mut self, c: &Construction, id: ObjectId, expr: &Expr, vp: &Viewport) -> &Rings {
         let compute = || region::rings(expr, &c.env(), vp);
         match c.sample_key(id) {
-            Some(key) => lookup(&mut self.cache.rings, (self.view, id.0), vp, key, compute),
+            Some(key) => lookup(&mut self.cache.rings, id.0, vp, key, compute),
             None => &EMPTY_RINGS,
         }
     }
@@ -71,12 +70,11 @@ static EMPTY_LINES: Lines = Vec::new();
 static EMPTY_RINGS: Rings = Vec::new();
 
 impl DrawCache {
-    /// Cachen for visningen `view`, uten objekter som er borte.
-    pub fn view(&mut self, c: &Construction, view: &str) -> ViewCache<'_> {
-        let view = u8::from(view == "graphics2");
-        self.lines.retain(|(_, id), _| c.get(ObjectId(*id)).is_some());
-        self.rings.retain(|(_, id), _| c.get(ObjectId(*id)).is_some());
-        ViewCache { cache: self, view }
+    /// Cachen for planvisningen, uten objekter som er borte.
+    pub fn view(&mut self, c: &Construction) -> ViewCache<'_> {
+        self.lines.retain(|id, _| c.get(ObjectId(*id)).is_some());
+        self.rings.retain(|id, _| c.get(ObjectId(*id)).is_some());
+        ViewCache { cache: self }
     }
 
     pub fn clear(&mut self) {

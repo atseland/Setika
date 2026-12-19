@@ -330,17 +330,6 @@ fn axis_names_follow_the_settings_and_are_saved_with_the_file() {
     change(&mut s, |c| c.graphics.x_label = "tid (s)".into());
     assert_eq!(names(&s), [(x, "tid (s)".to_owned()), (y, "y".to_owned())]);
     assert!(s.dirty());
-    // Navnet hører til visningen: den andre grafikken har sine egne.
-    assert_eq!(
-        s.draw_list("graphics2", &viewport())
-            .items
-            .iter()
-            .filter(|i| {
-                matches!(i, DrawItem::Text { axis: Some(_), text, .. } if text == "tid (s)")
-            })
-            .count(),
-        0
-    );
     assert_eq!(names(&reload(&s)), names(&s));
     // Tomt navn gir standardnavnet igjen.
     change(&mut s, |c| c.graphics.x_label.clear());
@@ -356,11 +345,9 @@ fn the_view_is_stored_with_the_document() {
         generation: view.generation,
         layout: Some(LayoutState {
             app: "threeD".into(),
-            perspective: true,
             panels: vec![PanelSize { id: "graphics".into(), size: 2.5 }],
         }),
         graphics: Some(setika_doc::ViewportBounds { xmin: 1.0, xmax: 5.0, ymin: 2.0, ymax: 4.0 }),
-        graphics2: None,
         // Se `crate::render::camera`.
         camera: None,
     };
@@ -370,7 +357,6 @@ fn the_view_is_stored_with_the_document() {
     let restored = loaded.view_state();
     assert_eq!(restored.layout, update.layout);
     assert_eq!(restored.graphics, update.graphics);
-    assert!(restored.graphics2.is_none());
     // En oppdatering fra forrige dokument forkastes.
     s.new_document();
     assert!(!s.set_view_state(update).accepted);

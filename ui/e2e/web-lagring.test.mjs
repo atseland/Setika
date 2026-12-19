@@ -152,25 +152,19 @@ describe("Webappen husker dokumentet per fane", {
   const tabsIn = async (page) =>
     (await stored(page)).filter((record) => !record.rescue).map((record) => record.tab);
 
-  // V1 punkt 1: omlasting i samme fane gir tilbake dokumentet, appvalg og perspektiver, og
-  // verktøybiblioteket; ingen dialog (det er ikke et krasj).
-  it("gir tilbake dokument, appvalg, perspektiver og verktøybibliotek etter omlasting", async () => {
+  // V1 punkt 1: omlasting i samme fane gir tilbake dokumentet og appvalgene (verktøybiblioteket
+  // i testen under); ingen dialog (det er ikke et krasj).
+  it("gir tilbake dokument og appvalg etter omlasting", async () => {
     const page = t.page;
     await enter(page, "a := 5");
     await enter(page, "b := a + 1");
     const settings = await call(page, "app_settings");
     await call(page, "set_app_settings", { settings: { ...settings, dyslexia: true } });
-    const layout = { app: "cas", perspective: false, panels: [{ id: "cas", size: 1 }] };
-    await call(page, "perspective_save", { name: "Min visning", scope: "app", layout });
     await kept(page, "kopien av dokumentet");
     await page.reload();
     await ready(page);
     assert.deepEqual(await outputs(page), ["a = 5", "b = 6"]);
     assert.equal((await call(page, "app_settings")).dyslexia, true, "appvalget");
-    assert.deepEqual(
-      (await call(page, "perspectives")).app.map((p) => p.name),
-      ["Min visning"],
-    );
     assert.equal(
       await dialog(page, "Gjenopprette arbeid?").count(),
       0,

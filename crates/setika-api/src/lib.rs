@@ -35,10 +35,8 @@ pub use render::animate::{
     Animatable, AnimationFormat, AnimationRequest, Progress as AnimationProgress,
 };
 mod dynamics;
-mod perspectives;
 mod protocol;
 mod templates;
-pub use perspectives::{Perspective, Perspectives, Scope as PerspectiveScope};
 pub use protocol::{Format as ProtocolFormat, Protocol, ProtocolStep};
 pub use render::trace::TraceInfo;
 mod cas;

@@ -96,15 +96,12 @@ impl Animation {
 
     fn draw(&mut self, session: &Session, value: f64) -> Result<tiny_skia::Pixmap, Message> {
         let _format = session.format_scope();
-        let options = match self.request.view.as_str() {
-            "graphics2" => &session.frame.views.graphics2,
-            _ => &session.frame.views.graphics,
-        };
+        let options = &session.frame.views.graphics;
         self.construction.begin_group();
         let moved = self.construction.set_motion(self.motion.driver, value);
         let list = moved.map(|()| {
             let mut list: DrawList = grid::grid_with(&self.viewport, options);
-            let mut cache = self.cache.view(&self.construction, &self.request.view);
+            let mut cache = self.cache.view(&self.construction);
             list.items.extend(draw::objects(
                 &self.construction,
                 &self.viewport,

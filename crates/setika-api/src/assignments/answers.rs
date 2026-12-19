@@ -328,7 +328,7 @@ impl Session {
         let mut list = grid::grid_with(&vp, &view);
         // Et eget buffer: figurene har andre utsnitt enn grafikken, og skal ikke fortrenge den.
         let mut cache = DrawCache::default();
-        let mut cache = cache.view(c, "graphics");
+        let mut cache = cache.view(c);
         list.items.extend(draw::objects(c, &vp, &mut cache, |id| ids.contains(&id)));
         draw::drop_captions_repeating_the_axis(&mut list);
         Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })

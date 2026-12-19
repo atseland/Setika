@@ -55,11 +55,9 @@ fn ordinary(dir: &TempDir) -> Value {
         generation: state.generation,
         layout: Some(LayoutState {
             app: "cas".into(),
-            perspective: false,
             panels: vec![PanelSize { id: "cas".into(), size: 0.3 }],
         }),
         graphics: None,
-        graphics2: None,
         camera: None,
     });
     let path = dir.join("vanlig.setika");
@@ -89,7 +87,6 @@ const PLACES: &[&str] = &[
     "/tasks/0/probability",
     "/tasks/0/views",
     "/tasks/0/views/graphics",
-    "/tasks/0/views/graphics2",
     "/tasks/0/views/view3d",
     "/tasks/0/layout",
     "/tasks/0/layout/panels/0",
@@ -164,7 +161,6 @@ fn unknown_fields_follow_what_they_belong_to_through_edits() {
         generation: state.generation,
         layout: state.layout,
         graphics: Some(setika_doc::ViewportBounds { xmin: 0.0, xmax: 4.0, ymin: 0.0, ymax: 3.0 }),
-        graphics2: None,
         camera: Some(setika_api::OrbitState {
             azimuth: 1.0,
             elevation: 0.2,
@@ -281,10 +277,8 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
         input(&mut host, "B = (2, 0)"),
         input(&mut host, "M = Midtpunkt(A, B)"),
     ];
-    let layout = json!({ "app": "cas", "perspective": true,
-                         "panels": [{ "id": "cas", "size": 1.0 }] });
     for (command, args) in [
-        ("perspective_save", json!({ "name": "p", "scope": "document", "layout": layout })),
+        ("trace_keep", json!({ "keep": true })),
         (
             "customtool_create",
             json!({ "name": "Midten", "help": "", "icon": "", "inputs": &ids[..2],
@@ -302,7 +296,6 @@ fn unknown_fields_inside_values_the_app_rewrites_are_not_kept() {
         "/tasks/0/views/view3d/camera",
         "/settings/rounding",
         "/tasks/0/dynamics",
-        "/tasks/0/dynamics/perspectives/0",
         "/tasks/0/customTools/0",
     ];
     for place in places {

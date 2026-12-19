@@ -224,7 +224,6 @@ fn full_task() -> Task {
         spreadsheet_layout: Some(json!({"widths": {"A": 120}})),
         views: Views {
             graphics: graphics_view(3.0, GridType::Polar),
-            graphics2: graphics_view(0.1, GridType::Isometric),
             view3d: View3d {
                 axis_names: Default::default(),
                 camera: Camera {
@@ -246,13 +245,12 @@ fn full_task() -> Task {
                 size: 0.3,
                 unknown: later("panel"),
             }],
-            perspective: true,
             unknown: later("oppsett"),
         },
         // Valgene står i dokumentet, ikke i oppgaven.
         settings: Settings::default(),
         probability: Some(serde_json::json!({ "distribution": "normal" })),
-        dynamics: Some(serde_json::json!({ "perspectives": [] })),
+        dynamics: Some(serde_json::json!({ "keep": true, "traces": [] })),
         custom_tools: Some(serde_json::json!([{ "name": "Passer" }])),
         python: BTreeMap::from([(
             String::new(),

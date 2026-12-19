@@ -69,7 +69,7 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
   oppgave er det et dokument er i dag: 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
   sannsynlighet og dynamikk, og egne navn. Angrehistorikken ligger i `Construction` per flate, så
   bytte med `load_document` ville mistet den; en liste beholder alt. Felles for alle oppgaver blir
-  det `Host` har i dag (kalkulatorhistorikk, appvalg, verktøybibliotek, perspektiver) og toppteksten.
+  det `Host` har i dag (kalkulatorhistorikk, appvalg, verktøybibliotek) og toppteksten.
   `customTools` og `layout` følger oppgaven i første omgang, fordi de ligger i dokumentet i dag.
 - **P2 Filformat 3.0 (godtatt).** `document.json` får topptekst og en liste med oppgaver. Ny major
   gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`). Brukeren: ingen gamle filer
@@ -358,7 +358,6 @@ Agentens valg (forslag, ikke avklart med brukeren):
   for diagrammets enhet gjelder antall). Teksten står ved den høyeste søylen, i 15 px.
 - Med like klassebredder tegner `Histogram` tallene som høyder, så listen i kopien har da
   tettheten (`4/5`), ikke frekvensen.
-- Figuren sendes alltid til Grafikk, ikke Grafikk 2.
 
 Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]` og `<a, b>`,
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
