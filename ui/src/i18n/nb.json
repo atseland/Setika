@@ -1466,5 +1466,8 @@
   "profile.candidateField": "Kandidatnummer",
   "profile.candidateOk": "Fortsett",
   "profile.refusedTitle": "Eksamensprofilen virker ikke",
-  "seb.key": "Kontrollkode"
+  "seb.key": "Kontrollkode",
+  "tao.noContact": "Setika får ikke kontakt med prøven. Det du gjør her, lagres ikke i prøven.",
+  "tao.delivered": "PDF-en er levert som besvarelse i prøven. Endrer du noe etterpå, må du eksportere PDF på nytt.",
+  "tao.outdated": "Du har endret noe etter at PDF-en ble levert. Eksporter PDF på nytt, så besvarelsen i prøven er oppdatert."
 }

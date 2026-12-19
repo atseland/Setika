@@ -44,6 +44,7 @@ import {
   type WebFile,
 } from "./protocol";
 import { sameCandidate, setProfileRefused, webProfile } from "./profile";
+import { inTao, taoAnswer, taoSnapshot, taoStart } from "./tao";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
@@ -389,31 +390,36 @@ export function webOrphanDismiss() {
  * (`latest`, `rescued`), så den første motoren starter fra dem. Svarer ikke lageret, regner
  * motoren som før, og eleven får vite at ingenting huskes.
  */
-const ready: Promise<void> = openTab(webProfile).then(
-  (opened) => {
-    tab = opened.tab;
-    examCopies = opened.exam;
-    for (const record of opened.resumed) {
-      if (record.rescue) {
-        rescued = record.copy;
-        rescueReason = record.reason ?? "";
-      } else {
-        latest = record.copy;
-        copiedSinceReplaced = true;
-        // Motorens svar retter dette; til da gjelder det kopien sa.
-        dirty = record.copy.dirty;
-      }
-    }
-    orphans = opened.orphans;
-    orphansRemoved = opened.removed;
-    if (orphans.length > 0 || orphansRemoved > 0) orphansOffered(offer());
-    if (rescued && rescueReason !== undefined) rescueOffered(rescueReason);
-  },
-  (reason) => {
-    console.warn("lageret i nettleseren kan ikke brukes:", reason);
-    warnUser(() => t("web.keep.unavailable"));
-  },
-);
+const ready: Promise<void> = inTao
+  ? // I en prøve (`?tao=1`) eier PCI-en tilstanden: ingen kopi i nettleseren og ingen gjenoppretting her.
+    taoStart().then((state) => {
+      latest = state;
+    })
+  : openTab(webProfile).then(
+      (opened) => {
+        tab = opened.tab;
+        examCopies = opened.exam;
+        for (const record of opened.resumed) {
+          if (record.rescue) {
+            rescued = record.copy;
+            rescueReason = record.reason ?? "";
+          } else {
+            latest = record.copy;
+            copiedSinceReplaced = true;
+            // Motorens svar retter dette; til da gjelder det kopien sa.
+            dirty = record.copy.dirty;
+          }
+        }
+        orphans = opened.orphans;
+        orphansRemoved = opened.removed;
+        if (orphans.length > 0 || orphansRemoved > 0) orphansOffered(offer());
+        if (rescued && rescueReason !== undefined) rescueOffered(rescueReason);
+      },
+      (reason) => {
+        console.warn("lageret i nettleseren kan ikke brukes:", reason);
+        warnUser(() => t("web.keep.unavailable"));
+      },
+    );
 
 function startWorker(): Worker {
   const spawned = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
@@ -449,7 +455,9 @@ function receive(from: Worker, message: FromWorker) {
   } else if (message.type === "reply") {
     const call = pending.get(message.id);
     pending.delete(message.id);
-    if (!call?.ownFiles) for (const file of message.files) download(file);
+    if (!call?.ownFiles)
+      for (const file of message.files)
+        if (!(inTao && call?.command === "export_pages_pdf" && taoAnswer(file))) download(file);
     dirty = message.dirty;
     downloaded = message.downloaded;
     nextTask = Math.max(nextTask, message.nextTask);
@@ -459,7 +467,8 @@ function receive(from: Worker, message: FromWorker) {
     latest = message.snapshot;
     copiedSinceReplaced = true;
     copyFailing = false;
-    keep(latest);
+    if (inTao) taoSnapshot(latest);
+    else keep(latest);
   } else if (message.type === "copyFailed") {
     // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.
     if (copyFailing) return;

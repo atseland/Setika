@@ -1,4 +1,5 @@
 // Dokumentkommandoene: nytt, åpne og lagre, med spørsmål om ulagrede endringer.
+import { inTao } from "../web/tao";
 import type { MenuAction } from "../generated/contract";
 import { createSignal, untrack } from "solid-js";
 import { api } from "../backend/api";
@@ -409,7 +410,8 @@ export const [closeOffer, setCloseOffer] = createSignal(false);
 // Har eleven lastet ned dokumentet slik det er nå («Last ned dokumentet»), går ingenting tapt, og
 // siden lukkes eller lastes på nytt uten spørsmål til neste endring (T31). Dokumentet er likevel ulagret.
 // Velger eleven «Last inn siden på nytt» i appens dialog, er kopien skrevet, og siden spør ikke (`reloadAnyway`).
-if (inWeb) {
+// I en prøve i TAO har prøven tilstanden (`web/tao.ts`), så ingenting går tapt når prøven går videre.
+if (inWeb && !inTao) {
   window.addEventListener("beforeunload", (event) => {
     if (reloadChosen) return void (reloadChosen = false);
     if (!(webUnsaved() || hasUnsentEdits() || untrack(documentDirty))) return;

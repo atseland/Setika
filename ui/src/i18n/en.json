@@ -1466,5 +1466,8 @@
   "profile.candidateField": "Candidate number",
   "profile.candidateOk": "Continue",
   "profile.refusedTitle": "The exam profile does not work",
-  "seb.key": "Check code"
+  "seb.key": "Check code",
+  "tao.noContact": "Setika cannot reach the test. Your work here is not saved in the test.",
+  "tao.delivered": "The PDF has been submitted as your answer in the test. If you change anything afterwards, export the PDF again.",
+  "tao.outdated": "You have changed something since the PDF was submitted. Export the PDF again so your answer in the test is up to date."
 }
