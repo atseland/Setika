@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<assessmentItem xmlns="http://www.imsglobal.org/xsd/imsqti_v2p2"
+  xmlns:html5="html5"
+  xmlns:pci="http://www.imsglobal.org/xsd/portableCustomInteraction_v1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqti_v2p2 http://www.imsglobal.org/xsd/qti/qtiv2p2/imsqti_v2p2.xsd"
+  identifier="setika-oppgave" title="Setika" adaptive="false" timeDependent="false" xml:lang="nb">
+  <responseDeclaration identifier="RESPONSE" cardinality="single" baseType="file"/>
+  <itemBody>
+    <div>
+      <p>Løs oppgaven i Setika, og lever besvarelsen med «Eksporter PDF».</p>
+      <customInteraction responseIdentifier="RESPONSE">
+        <pci:portableCustomInteraction customInteractionTypeIdentifier="setikaInteraction" data-version="0.2.0">
+          <pci:properties>
+            <pci:property key="url">http://localhost:8701/app/</pci:property>
+          </pci:properties>
+          <pci:modules>
+            <pci:module id="setikaInteraction" primaryPath="../setika/runtime/setika.js"/>
+          </pci:modules>
+          <pci:markup>
+            <html5:div class="setika-ramme"/>
+          </pci:markup>
+        </pci:portableCustomInteraction>
+      </customInteraction>
+    </div>
+  </itemBody>
+</assessmentItem>
