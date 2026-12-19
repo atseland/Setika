@@ -161,3 +161,7 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   Linux-butikks krav (blokker), F4 VM-prøven feiler ikke på manglende filtilknytning eller krasj, F5 bryteren viser
   «på» der appen ikke kan oppdateres. Alle sendt i rettingsrunden, pluss skjermbilder i lyst tema. PLs valg for F3:
   sporet velger Flathub fra kilden eller Snap Store, der kravene kan oppfylles fullt i repoet.
+- **Eieren 2026-12-19, ja til CORP:** PL la `header /app/* Cross-Origin-Resource-Policy cross-origin` i Math-RAG
+  `deploy/Caddyfile` (`c40d62d`, validert med caddy 2.11.9), pushet Math-RAG `main`; CI grønn, serverens CD rullet
+  ut. Sjekket: `/app/` sender headeren (og COOP, COEP, CSP som før), `/` uten den, Matteo `/api/health` ok,
+  `sjekk:web` 99/99 like [kjørt]. `tao` er orientert. Rulles tilbake ved å reverte commiten i Math-RAG.
