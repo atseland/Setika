@@ -14,9 +14,8 @@ use serde::{Deserialize, Serialize};
 use setika_expr::find_decimal_comma;
 use setika_geo::Construction;
 use setika_num::{
-    Alternative, Binomial, ChiTest, Discrete, Test, binomial_test, chi_squared_fit,
-    chi_squared_independence, mean, proportion_test, stddev_sample, sum, t_test, welch_test,
-    z_test,
+    Alternative, ChiTest, Test, binomial_test, chi_squared_fit, chi_squared_independence, mean,
+    proportion_test, stddev_sample, sum, t_test, two_sided_binomial_tails, welch_test, z_test,
 };
 
 use crate::Session;
@@ -350,12 +349,23 @@ impl Null {
             }
             (_, Alternative::Less) => (vec![(low, statistic)], below(statistic)),
             (Null::Binomial { n, p0 }, Alternative::TwoSided) => {
-                match binomial_tails(*n, *p0, statistic as i64) {
+                match two_sided_binomial_tails(*n, *p0, statistic as i64) {
                     None => (vec![(low, high)], "1".to_owned()),
-                    Some((l, u)) => (
-                        vec![(low, l as f64), (u as f64, high)],
-                        format!("{} + {}", below(l as f64), above(u as f64)),
-                    ),
+                    Some((l, u)) => {
+                        // En tom hale (X ≤ -1 eller X ≥ n + 1) tas ikke med, verken som område
+                        // eller i kommandoen; halen med `k` er aldri tom.
+                        let mut areas = Vec::new();
+                        let mut terms = Vec::new();
+                        if l >= 0 {
+                            areas.push((low, l as f64));
+                            terms.push(below(l as f64));
+                        }
+                        if u <= *n as i64 {
+                            areas.push((u as f64, high));
+                            terms.push(above(u as f64));
+                        }
+                        (areas, terms.join(" + "))
+                    }
                 }
             }
             (_, Alternative::TwoSided) => {
@@ -363,34 +373,6 @@ impl Null {
                 (vec![(low, -z), (z, high)], format!("2*({})", above(z)))
             }
         }
-    }
-}
-
-/// Halene i en tosidig binomisk test, med samme regel som p-verdien i [`binomial_test`]: utfallene
-/// som ikke er mer sannsynlige enn `k`. Gir `(l, u)`: X ≤ l og X ≥ u; `None` når alle utfall
-/// teller (p-verdien er 1).
-fn binomial_tails(n: u64, p0: f64, k: i64) -> Option<(i64, i64)> {
-    let d = Binomial::new(n, p0)?;
-    let n = n as i64;
-    let observed = d.pmf(k) * (1.0 + 1e-7);
-    let mode = (((n + 1) as f64 * p0).floor() as i64).clamp(0, n);
-    if d.pmf(mode) <= observed {
-        return None;
-    }
-    if k < mode {
-        let (mut lo, mut hi) = (mode, n + 1);
-        while hi - lo > 1 {
-            let mid = lo + (hi - lo) / 2;
-            if d.pmf(mid) <= observed { hi = mid } else { lo = mid }
-        }
-        Some((k, hi))
-    } else {
-        let (mut lo, mut hi) = (-1, mode);
-        while hi - lo > 1 {
-            let mid = lo + (hi - lo) / 2;
-            if d.pmf(mid) <= observed { lo = mid } else { hi = mid }
-        }
-        Some((lo, k))
     }
 }
 
