@@ -70,6 +70,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E132 | CAS: `D = PunktPå(c, 1)` der `c` er en side i en trekant over, gir riktig punkt, men raden viser `PunktPå(4, 1)`, altså sidelengden i stedet for navnet. Ikke et galt svar, men rart å lese. | Kartleggingen av R3, 2026-12-19 | [kjørt] gap_runner (nå rad_runner). |
 | E133 | UU: hver fane i fanelinja er et eget tabstopp (B7 i `docs/universell-utforming.md`), så tastaturbrukere må tabbe gjennom alle faner. Ikke et WCAG AA-brudd, men tungvint. | Sporet `uu`, PL 2026-12-19 (mindre) | [kode] sporet `uu`. |
 | E134 | UU: farger eleven velger selv på objekter, kontrolleres ikke for kontrast (B9). | Sporet `uu`, PL 2026-12-19 (mindre) | [kode] sporet `uu`. |
+| E135 | UU-test: VoiceOver-flyten for Innstillinger tømmer taleloggen før klikket på menyvalget, så `heard(/Innstillinger/)` skiller ikke menyvalget fra dialogtittelen (`ui/e2e-app/skjermleser/voiceover.test.mjs`). | Astra-kontroll av `uu`, PL 2026-12-19 (mindre) | [kode] |
 
 ## Senere (S)
 

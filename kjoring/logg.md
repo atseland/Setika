@@ -132,3 +132,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   (e2e:web); ingen GPL-kode fra TAO i repoet, så forfatterdelen fjernes og oppgaven importeres som QTI-pakke;
   QTI 3.0 hvis TAO CE tar den, ellers det TAO tar og en notis; CORP i `deploy/Caddyfile` i repoet, ikke på
   serveren. Eskalert til stedfortrederen: CORP-headeren på cas.lektorseland.no (krever ja).
+- **PL, uu flettet:** rettingsrunden rettet F1–F4, B6, B10, B12, B14 (1.4.13, tips som forsvant ved hover) og
+  `affected.mjs`; lenken til erklæringen står i `NOTICE` (vises i «Om Setika»; skallet åpner bare adresser derfra,
+  sporets valg). 3.1.2 merket ikke oppfylt (B13, MathLive har bare engelsk tale). Kontroll fra Astra: CLEAN; ett
+  mindre testfunn ført som E135. Panikken i e2e-loggen (`guard.rs:89`) er testen som utløser en panic med vilje.
+  KR7: tilrettelagt.
