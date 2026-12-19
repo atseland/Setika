@@ -18,9 +18,25 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
   isolert, CAS-rad, avbryt 0,3 s, `input()`, Stopp 35 ms; uten headerne ikke isolert, avbryt nei, `input()` nei, `print`
   og Stopp (190 ms) ja; med headerne og Setika uten CORP er rammen blokkert. Logger i `<git-common-dir>/testkjor/tao-t7/`. Skjermbilder i `kjoring/skjermbilder/T7/`.
 
-## Pågår
+## Ferdig (fase 2, KR15, til nå)
 
-Ingenting. Venter på PL for fase 2.
+- `deploy/Caddyfile` sender CORP, med test i `ui/unit/deploy-caddy.test.mjs`. `docs/webapp.md` er rettet (avbryt virker ikke uten isolering), og `docs/drift.md` har CORP (cas.lektorseland.no sender den, Math-RAG `c40d62d`). Commit `3f1cc7f7`, `c35fe748`.
+- Forfatterdelen av PCI-en er fjernet (GPL). Kjøredelen `qti/setika-pci/setika/runtime/setika.js` har `getState` ({tilstand, svar}), `getResponse` (PDF som `base.file`) og `postMessage` mot Setikas opprinnelse.
+- `?tao=1`: `ui/src/web/tao.ts`, koblet inn i `web/engine.ts` (tilstand fra og til PCI-en, ingen kopi i nettleseren), `answers/delivery.ts` (bilde-PDF uten dialog, til PCI-en) og `document/files.ts` (ingen `beforeunload` i TAO). Tekstene `tao.*` er på nb, nn og en. Commit `3a081755`.
+- `e2e:web` med `e2e/web-tao.test.mjs` bestått 2/2: uten `?tao=1` sendes ingenting til siden rundt, og med `?tao=1` kommer tilstanden tilbake etter omlasting uten gjenopprettingsdialog **[kjørt]**.
+- QTI: TAO CE avviser QTI 3.0, fordi skjemaet ikke kompilerer (logg i `<git-common-dir>/testkjor/tao-kr15/`). QTI 2.2-pakken (`qti/bygg.sh`, oppgave og test) importeres. `importer.mjs`, `publiser.mjs`, `okt.mjs`, `registrer.mjs` og `kr15.mjs` gjør hele oppsettet uten håndarbeid **[kjørt]**.
+
+## Pågår: blokkert i gjennomføringen
+
+Den importerte oppgaven lastes ikke i TAOs gjennomføring. Runneren stopper med `Cannot read properties of null (reading 'runtime')`, og deliver-delen kompilerer oppgaven med `portableElements.json` = `{"pci":[]}` og `modules: {}`. Det er prøvd:
+- PCI-en registrert før import (`runtimeOnly`): samme feil.
+- Kjøredelen i oppgavemappa i stedet for `../`: samme feil.
+- Registrert med en minimal forfatterdel (en tom modul, bare som diagnose, ikke committet): samme feil. Forfatterdelen er altså ikke årsaken.
+- Modul-id som i T7 (`setikaInteraction/setika/runtime/setika`), versjon 0.2.2: samme feil.
+
+I T7 virket den samme kjøredelen i en oppgave laget i TAOs forfatterverktøy. Forskjellen ligger derfor i hvordan TAO lagrer eller kompilerer en importert oppgave. Den lagrede XML-en har `data-version=""` selv om pakken har `0.2.2`. Neste spor å følge er deliver-kompilatoren (`/opt/tao-ce/deliver/backend/src/Qti/Compiler/QtiPackageCompiler.php`, der `itemData['portableElements']` kommer fra) og hvorfor versjonen forsvinner ved import.
+
+TAO er stoppet, og data ligger i volumene (`sh qti/tao/tao.sh start`, og etter en nullstilling ofte `stopp` og `start` én gang til før den blir «healthy»). Proxyen og webserveren er stoppet.
 
 ## Avtaler med PL
 
