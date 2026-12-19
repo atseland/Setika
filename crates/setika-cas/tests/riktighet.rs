@@ -152,3 +152,15 @@ fn one_plus_tangent_squared_is_the_derivative_of_tangent() {
         ("Integral((1 + tan(x)^2)*tan(x)^3; x)", "tan(x)^4/4"),
     ]);
 }
+
+/// R2.4: tredjegradsfaktorene i Kronecker ble prøvd med eksakt divisjon for hver kandidat. En
+/// logistisk modell med desimaltall (`e^(−0.24 t)` er en sjettegradspotens av `e^(t/25)`) brukte
+/// sekunder på det. Nå siles kandidatene med heltallsverdiene i 2 og −2 først.
+#[test]
+fn a_logistic_model_with_decimals_is_quick() {
+    let started = std::time::Instant::now();
+    let answer = answer("Løs(187.43/(1 + 14.37*e^(-0.24*t)) = 187.43/2; t)");
+    let elapsed = started.elapsed();
+    assert!(answer.contains("ln") || answer.starts_with("{t = 11.10"), "{answer}");
+    assert!(elapsed.as_millis() < 500, "{elapsed:?}");
+}

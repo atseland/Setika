@@ -369,6 +369,8 @@ impl UPoly {
         {
             return None;
         }
+        let (at_two, at_minus_two) =
+            (p.eval(&arith::int(2)).numer().clone(), p.eval(&arith::int(-2)).numer().clone());
         for u in &plus {
             for v in &minus {
                 if (u - v).is_odd() {
@@ -381,6 +383,14 @@ impl UPoly {
                         }
                         let b = (u + v) / 2 - d;
                         let c = (u - v) / 2 - a;
+                        // q(2) og q(−2) må dele p(2) og p(−2): et billig filter før divisjonen.
+                        let fits = |x: i64, value: &BigInt| {
+                            let q: BigInt = d + &c * x + &b * x * x + a * x * x * x;
+                            q.is_zero() || (value % &q).is_zero()
+                        };
+                        if !fits(2, &at_two) || !fits(-2, &at_minus_two) {
+                            continue;
+                        }
                         let q = UPoly::new(
                             [d.clone(), c, b, a.clone()]
                                 .into_iter()
