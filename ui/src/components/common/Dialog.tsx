@@ -31,11 +31,13 @@ export default function Dialog(props: {
   onSettled(() => {
     dialog.showModal();
     // Lukkeknappen står først, men fokus skal til dialogens første felt eller knapp, som før.
+    // Er det første en lenke, blir fokus på lukkeknappen: Enter skal ikke åpne nettleseren (E129).
     if (closer && document.activeElement === closer) {
       const focusable = dialog.querySelectorAll<HTMLElement>(
         "input, select, textarea, button, a[href], [tabindex]:not([tabindex='-1'])",
       );
-      [...focusable].find((el) => el !== closer && !el.matches(":disabled"))?.focus();
+      const first = [...focusable].find((el) => el !== closer && !el.matches(":disabled"));
+      if (first && !first.matches("a[href]")) first.focus();
     }
     return () => {
       leaving = true;

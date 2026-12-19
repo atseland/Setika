@@ -77,7 +77,7 @@ export default function SettingsPrint(props: { onClose: () => void }) {
         <button
           type="button"
           class="tekstknapp primar"
-          onClick={() => void printPage(props.onClose).catch(fail)}
+          onClick={() => void printPage().catch(fail)}
         >
           {t("print.print")}
         </button>

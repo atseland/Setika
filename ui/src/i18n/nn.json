@@ -137,7 +137,6 @@
   "web.close.reload": "Last inn sida på nytt",
   "web.close.reloading": "Lastar inn på nytt …",
   "web.close.reloadFailed": "Sida vart ikkje lasta på nytt: kopien i nettlesaren kunne ikkje lagrast. Last ned dokumentet først.",
-  "web.seb.noPrint": "Safe Exam Browser kan ikkje skrive ut.",
   "replace.downloadTitle": "Vart fila lagra?",
   "replace.downloadText": "Nettlesaren har starta nedlastinga av «{name}». Sjekk at fila er lagra før dokumentet blir lukka.",
   "replace.downloadYes": "Ja, fila er lagra",

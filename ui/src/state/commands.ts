@@ -1,6 +1,7 @@
 // Hvilke av dialogene for innstillinger, eksport, utskrift, eksamen og «Om Setika» som er framme.
 import { createSignal } from "solid-js";
 import { CUSTOM_TOOLS_ENABLED, EXAM_MODE_ENABLED } from "./flags";
+import { inSeb } from "../shared/seb";
 
 export type AppDialog =
   | "settings"
@@ -52,6 +53,8 @@ export function dialogCommand(id: string): boolean {
   if (id === "examStart" && !EXAM_MODE_ENABLED) return false;
   // Egne verktøy er bevisst koblet ut (brukerens beslutning 2026-12-08); se CUSTOM_TOOLS_ENABLED.
   if ((id === "toolCreate" || id === "toolManage") && !CUSTOM_TOOLS_ENABLED) return false;
+  // Safe Exam Browser kan ikke skrive ut: valget vises ikke, og ⌘P gjør ingenting (F1, 2026-12-19).
+  if (id === "print" && inSeb()) return true;
   const found = COMMANDS.find((c) => c === id);
   if (found) setDialog(found);
   return found !== undefined;
