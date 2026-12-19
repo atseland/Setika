@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Konfigurasjonsprofil for Jamf, Apple School Manager-MDM o.l. (docs/utrulling.md): slår av automatisk
+     oppdatering av Setika og låser valget. <true/> slår den på og låser den. Uten profil bestemmer eleven.
+     Bytt PayloadUUID-ene og PayloadOrganization før bruk. -->
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key>
+      <string>no.setika.desktop</string>
+      <key>PayloadIdentifier</key>
+      <string>no.setika.desktop.innstillinger</string>
+      <key>PayloadUUID</key>
+      <string>6F1C2A4E-6E43-4C1B-9E2D-3B7C0B1A5D01</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>PayloadDisplayName</key>
+      <string>Setika</string>
+      <key>AutoUpdate</key>
+      <false/>
+    </dict>
+  </array>
+  <key>PayloadDisplayName</key>
+  <string>Setika: automatisk oppdatering</string>
+  <key>PayloadIdentifier</key>
+  <string>no.setika.desktop.profil</string>
+  <key>PayloadOrganization</key>
+  <string>Skolen</string>
+  <key>PayloadScope</key>
+  <string>System</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>0B3E8D52-91A7-4F0E-8C6D-7A2F4E9B1C02</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>

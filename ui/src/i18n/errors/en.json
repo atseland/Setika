@@ -881,6 +881,8 @@
   "error.help.exampleUnusable": "the example does not work here",
   "error.app.badZoom": "invalid zoom factor",
   "error.app.badLink": "invalid link",
+  "error.update.locked": "your school decides whether Setika updates automatically",
+  "error.update.noFolder": "could not find the folder where the choice is stored",
   "error.app.engineStopped": "the engine has stopped",
   "error.solve.noReal": "No real solutions.",
   "error.math.value": "{text}",

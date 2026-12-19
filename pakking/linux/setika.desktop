@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Setika
+Comment=Matematikk for skolen
+Comment[en]=Mathematics for school
+Exec=setika %f
+Icon=${SNAP}/usr/share/icons/hicolor/256x256/apps/setika.png
+Terminal=false
+Categories=Education;Math;

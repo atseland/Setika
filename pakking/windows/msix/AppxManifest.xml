@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MSIX for Microsoft Store og Intune (docs/utrulling.md, «MSIX»). Utkast: Identity Name og Publisher
+     faar eieren fra Partner Center; Version settes av lag-msix.ps1 fra tauri.conf.json.
+     runFullTrust: Setika er en vanlig skrivebordsapp (WebView2). Ingen nettverkskapabilitet trengs:
+     butikkbygget har ikke automatisk oppdatering (butikken oppdaterer). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="EIEREN.Setika" Publisher="CN=EIEREN" Version="0.0.0.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Setika</DisplayName>
+    <PublisherDisplayName>Setika</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="nb-NO" />
+    <Resource Language="nn-NO" />
+    <Resource Language="en-US" />
+  </Resources>
+  <Applications>
+    <Application Id="Setika" Executable="setika-app.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Setika" Description="Matematikk for skolen" BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="setika">
+            <uap:DisplayName>Setika-dokument</uap:DisplayName>
+            <uap:SupportedFileTypes><uap:FileType>.setika</uap:FileType></uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

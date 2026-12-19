@@ -881,6 +881,8 @@
   "error.help.exampleUnusable": "dømet verkar ikkje her",
   "error.app.badZoom": "ugyldig skalering",
   "error.app.badLink": "ugyldig lenke",
+  "error.update.locked": "skulen har bestemt om Setika blir oppdatert automatisk",
+  "error.update.noFolder": "fann ikkje mappa der valet blir lagra",
   "error.app.engineStopped": "motoren har stoppa",
   "error.solve.noReal": "Ingen reelle løysingar.",
   "error.math.value": "{text}",

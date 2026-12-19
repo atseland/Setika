@@ -1,0 +1,74 @@
+# Snap Store (KR16, D354; docs/utrulling.md, «Linux»). Bygges fra kilden i repoet: Launchpad og
+# `snapcraft pack` i LXD henter Rust, Node, pnpm, uv og Pyodide under bygget, slik Snap Store tillater.
+# Streng sandkasse (strict) med GNOME-utvidelsen, som gir WebKitGTK og portalene for filvelgeren.
+# Ingen nettverkstilgang: snap-bygget har ikke automatisk oppdatering (butikken oppdaterer).
+# Prøves: `snapcraft pack` (LXD) i rotmappa, eller jobben `snap` i .github/workflows/pakking.yml.
+name: setika
+title: Setika
+base: core24
+adopt-info: setika
+grade: stable
+confinement: strict
+license: Apache-2.0
+contact: https://github.com/atseland/Setika/issues
+issues: https://github.com/atseland/Setika/issues
+source-code: https://github.com/atseland/Setika
+website: https://cas.lektorseland.no/
+platforms:
+  amd64:
+
+apps:
+  setika:
+    command: usr/bin/setika-app
+    desktop: usr/share/applications/setika.desktop
+    common-id: no.setika.desktop
+    extensions: [gnome]
+    # Dokumenter i hjemmemappa og på minnepinner; filvelgeren går ellers gjennom portalen.
+    plugs: [home, removable-media]
+
+parts:
+  setika:
+    plugin: nil
+    source: .
+    parse-info: [pakking/linux/no.setika.desktop.metainfo.xml]
+    build-packages:
+      - build-essential
+      - curl
+      - pkg-config
+      - libssl-dev
+      - libwebkit2gtk-4.1-dev
+      - libxdo-dev
+      - librsvg2-dev
+      - libayatana-appindicator3-dev
+      - xz-utils
+    stage-packages:
+      - libwebkit2gtk-4.1-0
+      - libxdo3
+      - libayatana-appindicator3-1
+    override-pull: |
+      craftctl default
+      craftctl set version="$(grep -m1 '"version"' src-tauri/tauri.conf.json | cut -d'"' -f4)"
+    override-build: |
+      set -eu
+      export HOME="$CRAFT_PART_BUILD/.hjem" && mkdir -p "$HOME"
+      # Rust etter rust-toolchain.toml, Node etter mise.toml, pnpm etter ui/package.json (KR6).
+      curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+      export PATH="$HOME/.cargo/bin:$PATH"
+      rustup toolchain install
+      node=$(grep -m1 '^node' mise.toml | cut -d'"' -f2)
+      curl -sSfL "https://nodejs.org/dist/v$node/node-v$node-linux-x64.tar.xz" | tar -xJ -C "$HOME"
+      export PATH="$HOME/node-v$node-linux-x64/bin:$PATH"
+      curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$HOME/.uv" sh
+      export PATH="$HOME/.uv:$PATH"
+      # Node 25 og nyere har ikke corepack; pnpm legges i Node-mappa over.
+      npm install --global "$(grep -m1 '"packageManager"' ui/package.json | cut -d'"' -f4)"
+      pnpm -C ui install --frozen-lockfile
+      pnpm -C ui build
+      # Som `tauri build`: release med innebygde filer, uten `e2e-webdriver`.
+      cargo build --release --locked -p setika-app --features custom-protocol
+      install -Dm755 target/release/setika-app "$CRAFT_PART_INSTALL/usr/bin/setika-app"
+      install -Dm644 pakking/linux/setika.desktop "$CRAFT_PART_INSTALL/usr/share/applications/setika.desktop"
+      install -Dm644 src-tauri/icons/128x128@2x.png \
+        "$CRAFT_PART_INSTALL/usr/share/icons/hicolor/256x256/apps/setika.png"
+      install -Dm644 pakking/linux/no.setika.desktop.metainfo.xml \
+        "$CRAFT_PART_INSTALL/usr/share/metainfo/no.setika.desktop.metainfo.xml"

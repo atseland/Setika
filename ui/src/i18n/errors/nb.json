@@ -881,6 +881,8 @@
   "error.help.exampleUnusable": "eksempelet virker ikke her",
   "error.app.badZoom": "ugyldig skalering",
   "error.app.badLink": "ugyldig lenke",
+  "error.update.locked": "skolen har bestemt om Setika oppdateres automatisk",
+  "error.update.noFolder": "fant ikke mappen der valget lagres",
   "error.app.engineStopped": "motoren er stoppet",
   "error.solve.noReal": "Ingen reelle løsninger.",
   "error.math.value": "{text}",
