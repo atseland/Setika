@@ -196,17 +196,18 @@ impl Parser {
                     continue;
                 }
                 _ if self.starts_factor() => {
-                    if BP_MUL < min_bp {
-                        break;
-                    }
                     // `Deriver(f(x); x)(2)` ser ut som et kall på svaret, men ville blitt ganging
-                    // med 2 uten et ord om det (KR12, G4). Svaret må få et navn først.
+                    // med 2 uten et ord om det (KR12, G4). Svaret må få et navn først. Sjekken står
+                    // før bindingsstyrken, så den gjelder også inni et produkt (`2*Deriver(…)(2)`).
                     if *self.peek() == Tok::LParen
                         && let Expr::Call { name, .. } = &lhs
                         && name.starts_with(char::is_uppercase)
                         && crate::commands::named(name).next().is_some()
                     {
                         return Err(self.error(msg!("parse.callOnResult", name = name)));
+                    }
+                    if BP_MUL < min_bp {
+                        break;
                     }
                     let rhs = self.expr(BP_UNARY)?;
                     height = self.within_height(height.max(self.tallest) + 1)?;

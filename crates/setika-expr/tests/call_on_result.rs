@@ -9,7 +9,17 @@ fn error_code(input: &str) -> String {
 
 #[test]
 fn a_parenthesis_after_a_command_result_is_an_error() {
-    for input in ["Deriver(x^3; x)(2)", "Lengde([3, 4])(5)", "Faktoriser(x^2 - 1)(x + 2)"] {
+    for input in [
+        "Deriver(x^3; x)(2)",
+        "Lengde([3, 4])(5)",
+        "Faktoriser(x^2 - 1)(x + 2)",
+        // Inni et produkt, en potens, en brøk og etter fortegn.
+        "2*Deriver(x^3; x)(2)",
+        "1/Lengde([3, 4])(5)",
+        "-Deriver(x^3; x)(2)",
+        "3^Deriver(x^3; x)(2)",
+        "Løs(2*Deriver(x^3; x)(2) = 1; x)",
+    ] {
         assert_eq!(error_code(input), "parse.callOnResult", "{input}");
     }
 }
