@@ -42,9 +42,9 @@ export default function TabRecoveryDialog() {
         <Show when={orphans().removed > 0}>
           <p>{t("web.keep.removed", { n: orphans().removed })}</p>
         </Show>
-        <Show when={downloaded()}>
-          {(name) => <p role="status">{t("web.recover.downloaded", { name: name() })}</p>}
-        </Show>
+        <p role="status">
+          <Show when={downloaded()}>{(name) => t("web.recover.downloaded", { name: name() })}</Show>
+        </p>
         <ul class="kopier">
           <For each={orphans().copies}>
             {(copy) => (
@@ -92,9 +92,12 @@ export default function TabRecoveryDialog() {
                       </>
                     }
                   >
+                    {/* «Behold» får fokus, ikke «Forkast»: et gjentatt Enter fra «Forkast …» skal ikke
+                        forkaste for godt (review F1). */}
                     <button
                       type="button"
                       class="leading"
+                      ref={focusNow}
                       onClick={() => {
                         kept = copy.key;
                         setDiscarding(undefined);
@@ -105,7 +108,6 @@ export default function TabRecoveryDialog() {
                     <button
                       type="button"
                       class="tekstknapp primar"
-                      ref={focusNow}
                       onClick={() => {
                         setDiscarding(undefined);
                         orphanDiscard(copy.key);

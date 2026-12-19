@@ -105,23 +105,54 @@ suite(() => {
       await shot("profil-320px.png");
     });
 
-    it("gjenopprettingen består axe, og fokus blir i dialogen når «Forkast» bekreftes", async () => {
-      await t.emulateMedia({ colorScheme: "light", reducedMotion: null, contrast: null });
-      await crashWith("1234");
+    it("knytter feilen i kandidatnummeret til feltet (B12)", async () => {
       await open(t.page, "?profil=matematikk");
-      await giveCandidate(t.page, "1234");
-      const offer = dialog(t.page, "Gjenopprette arbeid?");
-      await offer.waitFor();
-      await check("gjenoppretting med profil");
-      await offer.getByRole("button", { name: "Forkast …" }).click();
-      const sure = offer.getByRole("button", { name: "Forkast", exact: true });
-      await sure.waitFor();
-      assert.equal(await focused(), "Forkast", "fokus på bekreftelsen");
-      await shot("gjenoppretting-fokus-paa-forkast.png");
-      await offer.getByRole("button", { name: "Behold" }).click();
-      await offer.getByRole("button", { name: "Forkast …" }).waitFor();
-      assert.equal(await focused(), "Forkast …", "fokus tilbake på «Forkast …»");
+      const ask = dialog(t.page, "Kandidatnummer");
+      const field = ask.getByRole("textbox", { name: "Kandidatnummer" });
+      await field.fill("1".repeat(500));
+      await ask.getByRole("button", { name: "Fortsett" }).click();
+      const error = ask.getByRole("alert");
+      await error.waitFor();
+      assert.equal(await field.getAttribute("aria-invalid"), "true");
+      const id = await field.getAttribute("aria-describedby");
+      assert.ok(id, "feltet peker på feilen");
+      assert.equal(await error.getAttribute("id"), id);
+      await check("kandidatnummer med feil");
     });
+
+    for (const theme of ["light", "dark"]) {
+      it(`gjenopprettingen består axe, og gjentatt Enter forkaster ikke (${theme})`, async () => {
+        await t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null });
+        await crashWith("1234");
+        await open(t.page, "?profil=matematikk");
+        await giveCandidate(t.page, "1234");
+        const offer = dialog(t.page, "Gjenopprette arbeid?");
+        await offer.waitFor();
+        await check(`${theme}: gjenoppretting med profil`);
+        // Statusområdet for nedlastingen står før teksten kommer, og tar ikke plass (B6, 4.1.3).
+        const status = offer.locator('[role="status"]');
+        assert.equal(await status.count(), 1, "statusområdet står før teksten");
+        assert.ok((await status.boundingBox()).height <= 1, "det tomme statusområdet tar plass");
+        await offer.getByRole("button", { name: "Forkast …" }).focus();
+        await t.page.keyboard.press("Enter");
+        await offer.getByRole("button", { name: "Forkast", exact: true }).waitFor();
+        assert.equal(await focused(), "Behold", "fokus på «Behold», ikke på bekreftelsen");
+        await check(`${theme}: bekreft forkasting`);
+        if (theme === "light") await shot("gjenoppretting-fokus-paa-behold.png");
+        // Enter som repeteres: «Behold», så «Forkast …» igjen, aldri «Forkast» (review F1).
+        await t.page.keyboard.press("Enter");
+        await offer.getByRole("button", { name: "Forkast …" }).waitFor();
+        assert.equal(await focused(), "Forkast …", "fokus tilbake på «Forkast …»");
+        await t.page.keyboard.press("Enter");
+        await t.page.keyboard.press("Enter");
+        await offer.getByRole("button", { name: "Forkast …" }).waitFor();
+        assert.equal(
+          await offer.getByRole("button", { name: "Forkast …" }).count(),
+          1,
+          "kopien står",
+        );
+      });
+    }
 
     it("holder fokus i gjenopprettingen når én av to kopier forkastes", async () => {
       await crashWith("1234");
