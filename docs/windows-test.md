@@ -78,8 +78,9 @@ i `src-tauri/src/lib.rs` leser den flettede konfigen.
 4. I VM-en: dobbeltklikk pakken i Shared (Z:). Pakken er usignert, så SmartScreen kan advare om en ukjent
    utgiver («Mer info» og «Kjør likevel», på engelsk «More info» og «Run anyway»). NSIS installerer for
    brukeren under `%LOCALAPPDATA%`, uten administratorrettigheter, og lager en snarvei i Start.
-   Hva som er prøvd, og hva som gjenstår (blant annet installasjon som en bruker uten
-   administratorrettigheter; `elev` er administrator), står under P5 i [gjenstar.md](gjenstar.md).
+   Hva som er prøvd, og hva som gjenstår, står under P5 i [gjenstar.md](gjenstar.md). Installasjon som en
+   vanlig bruker uten administratorrettigheter (`elev` er administrator) prøves med
+   `pakking/windows/prove-uten-admin.ps1`, se «Prøven i VM-en» i [utrulling.md](utrulling.md).
 5. Sjekk etterpå: appen starter fra Start uten konsollvindu, Egenskaper for en `.setika` sier at den
    åpnes med Setika, og et dobbeltklikk på en `.setika` åpner den. Appen kjører bare i én kopi (Q22,
    brukerens valg 2026-12-15): kjører den alt, skal et dobbeltklikk åpne fila i vinduet som kjører, uten
