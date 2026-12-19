@@ -890,3 +890,12 @@ fn bytt_specializes_a_function_without_changing_the_original() {
         assert!(next(&mut s, "f(2)", CasMode::Exact).contains('a'));
     }
 }
+
+/// KR12, G4: koordinaten til en vektor skrevet rett inn er koordinaten, ikke vektoren ganget med
+/// bokstaven (`y([5, 7])` ga `[5y, 7y]`).
+#[test]
+fn coordinate_of_a_written_vector() {
+    let mut s = session();
+    assert_eq!(next(&mut s, "y([5, 7])", CasMode::Exact), "7");
+    assert_eq!(next(&mut s, "x([5, 7]) + 1", CasMode::Exact), "6");
+}

@@ -153,6 +153,13 @@ pub(super) fn measured_from(
 ) -> Expr {
     rewrite(expr, &|e| {
         let Expr::Call { name, args } = e else { return None };
+        // `x([1, 2])`: koordinaten til en vektor skrevet rett inn (KR12, G4).
+        if let [v] = args.as_slice()
+            && let Some(items) = v.vector_items()
+            && let Some(i) = ["x", "y", "z"].iter().position(|n| n == name)
+        {
+            return items.get(i).cloned();
+        }
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));

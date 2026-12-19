@@ -199,6 +199,15 @@ impl Parser {
                     if BP_MUL < min_bp {
                         break;
                     }
+                    // `Deriver(f(x); x)(2)` ser ut som et kall på svaret, men ville blitt ganging
+                    // med 2 uten et ord om det (KR12, G4). Svaret må få et navn først.
+                    if *self.peek() == Tok::LParen
+                        && let Expr::Call { name, .. } = &lhs
+                        && name.starts_with(char::is_uppercase)
+                        && crate::commands::named(name).next().is_some()
+                    {
+                        return Err(self.error(msg!("parse.callOnResult", name = name)));
+                    }
                     let rhs = self.expr(BP_UNARY)?;
                     height = self.within_height(height.max(self.tallest) + 1)?;
                     lhs = Expr::binary(BinaryOp::Mul, lhs, rhs);
