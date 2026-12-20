@@ -14,6 +14,7 @@ import {
   recentFiles,
 } from "../../document/files";
 import { openHelp } from "../../cas/help";
+import { openGuide } from "../../guide/state";
 import { t, type Key } from "../../i18n";
 import { shortcut, type ShortcutId } from "../../shared/shortcuts";
 import { documentState } from "../../state";
@@ -131,6 +132,7 @@ export default function FileMenu() {
           run: () => void openHelp(),
           shortcut: shortcut("help"),
         },
+        { label: t("guide.menu"), run: () => openGuide() },
         command("about", "about.menu"),
       ],
     },
