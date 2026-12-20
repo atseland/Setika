@@ -5,9 +5,9 @@ use super::*;
 const LINE_P: &[&str] = &["A = (0, 0)", "B = (4, 2)", "g = Linje(A, B)", "P = (1, 3)"];
 const CIRCLE: &[&str] = &["M = (0, 0)", "c = Sirkel(M, 2)"];
 const FOCI: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (0, 4)"];
-const FOCI_RIGHT: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (4, 3)"];
+const FOCI_RIGHT: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "P = (3, 2.5)"];
 const FOCUS_LINE: &[&str] = &["F = (0, 1)", "A = (0, -1)", "B = (2, -1)", "d = Linje(A, B)"];
-const FIVE: &[&str] = &["A = (3, 0)", "B = (-3, 0)", "C = (0, 2)", "D = (0, -2)", "P = (2, 1.5)"];
+const FIVE: &[&str] = &["A = (3, 0)", "B = (-3, 0)", "C = (0, 2)", "D = (0, -2)", "P = (1.8, 1.6)"];
 const ELLIPSE: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "k = Ellipse(F, G, 5)"];
 const HYPERBOLA: &[&str] = &["F = (-3, 0)", "G = (3, 0)", "h = Hyperbel(F, G, 2)"];
 
@@ -36,7 +36,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sentrum i ein sirkel, ellipse eller hyperbel.",
             "The centre of a circle, ellipse or hyperbola.",
         ],
-        &[with(CIRCLE, "Sentrum(c)"), with(ELLIPSE, "Sentrum(k)")],
+        &[with(CIRCLE, "Sentrum(c)").gives("→ A = (0, 0)"), with(ELLIPSE, "Sentrum(k)").gives("→ A = (0, 0)")],
     ),
     command(
         Category::Geometry,
@@ -47,7 +47,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom to punkt. I rommet kan retninga vere ein vektor eller ei linje.",
             "The line through two points. In space the direction may be a vector or a line.",
         ],
-        &[with(AB, "Linje(A, B)"), with(&[], "Linje((0, 2), (1, 2))")],
+        &[with(AB, "Linje(A, B)").gives("→ f: y = x/2"), with(&[], "Linje((0, 2), (1, 2))").gives("→ f: y = 2")],
     ),
     command(
         Category::Geometry,
@@ -58,7 +58,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linjestykket mellom to punkt.",
             "The segment between two points.",
         ],
-        &[with(AB, "Linjestykke(A, B)")],
+        &[with(AB, "Linjestykke(A, B)").gives("→ a = 4.472")],
     ),
     command(
         Category::Geometry,
@@ -69,7 +69,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Strålen frå eit startpunkt gjennom eit anna punkt.",
             "The ray from a start point through another point.",
         ],
-        &[with(AB, "Stråle(A, B)")],
+        &[with(AB, "Stråle(A, B)").gives("→ f = Stråle(A, B)")],
     ),
     command(
         Category::Geometry,
@@ -80,7 +80,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt eller tre tal vektoren frå origo; (1, 2, 3) åleine er eit punkt.",
             "The vector from one point to another. In space one point or three numbers give the vector from the origin; (1, 2, 3) alone is a point.",
         ],
-        &[with(AB, "Vektor(A, B)"), ex(KF, "Vektor((1, 2, 3))"), ex(KF, "Vektor(1, 2, 3)")],
+        &[with(AB, "Vektor(A, B)").gives("→ u = [4, 2]"), ex(KF, "Vektor((1, 2, 3))"), ex(KF, "Vektor(1, 2, 3)")],
     ),
     command(
         Category::Geometry,
@@ -92,9 +92,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The point a position vector points to, from the origin: Point(r(3)) is O + r(3). Point(r) gives a point that moves along the curve, with a slider for the parameter.",
         ],
         &[
-            ex(KF, "Punkt([1, 2])"),
-            with(&["r(t) := [t^2, 2t]"], "Punkt(r(3))"),
-            with(&["r(t) := [t^2, 2t]"], "Punkt(r)"),
+            ex(KF, "Punkt([1, 2])").gives("→ A = (1, 2)"),
+            with(&["r(t) := [t^2, 2t]"], "Punkt(r(3))").gives("→ A = (9, 6)"),
+            with(&["r(t) := [t^2, 2t]"], "Punkt(r)").gives("→ A = (a^2, 2*a)"),
         ],
     ),
     command(
@@ -107,8 +107,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The derivative of a point or vector function, drawn as an arrow from the point on the curve. With a point A from Point(r), the arrow follows the point as you drag it. The vector itself is free, so Length and Point count from the origin.",
         ],
         &[
-            with(&["r(t) := [t^2, 2t]"], "Tangentvektor(r, 2)"),
-            with(&["r(t) := [t^2, 2t]", "A := Punkt(r)"], "Tangentvektor(r, A)"),
+            with(&["r(t) := [t^2, 2t]"], "Tangentvektor(r, 2)").gives("→ u = [4, 2]"),
+            with(&["r(t) := [t^2, 2t]", "A := Punkt(r)"], "Tangentvektor(r, A)").gives("→ u = [2*a, 2]"),
         ],
     ),
     command(
@@ -120,7 +120,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som er parallell med ei gitt linje.",
             "The line through a point parallel to a given line.",
         ],
-        &[with(LINE_P, "Parallell(g, P)")],
+        &[with(LINE_P, "Parallell(g, P)").gives("→ f: y = 0.5x + 2.5")],
     ),
     command(
         Category::Geometry,
@@ -131,7 +131,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan (normalen). Normal(g, P) tyder det same; Normal med tal er normalfordelinga.",
             "The line through a point perpendicular to a line or a plane. Normal(g, P) means the same; Normal with numbers is the normal distribution.",
         ],
-        &[with(LINE_P, "Vinkelrett(g, P)")],
+        &[with(LINE_P, "Vinkelrett(g, P)").gives("→ f: y = -2x + 5")],
     ),
     command(
         Category::Geometry,
@@ -142,7 +142,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som står midt på og vinkelrett på avstanden mellom to punkt.",
             "The line that cuts the distance between two points in half at a right angle.",
         ],
-        &[with(AB, "Midtnormal(A, B)")],
+        &[with(AB, "Midtnormal(A, B)").gives("→ f: y = -2x + 5")],
     ),
     command(
         Category::Geometry,
@@ -153,7 +153,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som deler ein vinkel i to like store delar.",
             "The line that divides an angle into two equal parts.",
         ],
-        &[with(ABC, "Halveringslinje(B, A, C)")],
+        &[with(ABC, "Halveringslinje(B, A, C)").gives("→ f: y = 0.7207592201x")],
     ),
     command(
         Category::Geometry,
@@ -169,9 +169,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A circle given by centre and radius, centre and a point, or three points.",
         ],
         &[
-            with(&["M = (0, 0)"], "Sirkel(M, 2)"),
-            with(ABC, "Sirkel(A, B, C)"),
-            with(&[], "Sirkel((0, 0), 3)"),
+            with(&["M = (0, 0)"], "Sirkel(M, 2)").gives("→ c: x^2 + y^2 = 4"),
+            with(ABC, "Sirkel(A, B, C)").gives("≈ c: (x - 2)^2 + (y - 1)^2 = 5"),
+            with(&[], "Sirkel((0, 0), 3)").gives("→ c: x^2 + y^2 = 9"),
         ],
     ),
     command(
@@ -194,7 +194,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ein regulær mangekant med ei gitt side.",
             "A regular polygon with a given side.",
         ],
-        &[with(AB, "RegulærMangekant(A, B, 6)")],
+        &[with(AB, "RegulærMangekant(A, B, 6)").gives("≈ C = (4.267949192, 6.464101615)\n≈ D = (0.5358983849, 8.92820323)\n≈ E = (-3.464101615, 6.92820323)\n≈ F = (-3.732050808, 2.464101615)")],
     ),
     command(
         Category::Geometry,
@@ -205,7 +205,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Hjørne nummer n i ein mangekant. For endepunkta på aksane til eit kjeglesnitt, sjå Aksepunkt.",
             "Vertex number n of a polygon. For the endpoints of the axes of a conic, see AxisPoint.",
         ],
-        &[with(TRIANGLE, "Hjørne(poly, 2)")],
+        &[with(TRIANGLE, "Hjørne(poly, 2)").gives("→ D = (4, 0)")],
     ),
     command(
         Category::Geometry,
@@ -219,7 +219,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ellipsen med to brennpunkt og ei stor halvakse, eller gjennom eit punkt.",
             "The ellipse with two foci and a semi-major axis, or through a point.",
         ],
-        &[with(FOCI, "Ellipse(F, G, P)"), with(FOCI, "Ellipse(F, G, 5)")],
+        &[with(FOCI, "Ellipse(F, G, P)").gives("→ c: x^2/25 + y^2/16 = 1"), with(FOCI, "Ellipse(F, G, 5)").gives("→ c: x^2/25 + y^2/16 = 1")],
     ),
     command(
         Category::Geometry,
@@ -233,7 +233,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Hyperbelen med to brennpunkt og ei halv hovudakse, eller gjennom eit punkt.",
             "The hyperbola with two foci and a semi-transverse axis, or through a point.",
         ],
-        &[with(FOCI_RIGHT, "Hyperbel(F, G, P)"), with(FOCI, "Hyperbel(F, G, 2)")],
+        &[with(FOCI_RIGHT, "Hyperbel(F, G, P)").gives("→ c: x^2/4 - y^2/5 = 1"), with(FOCI, "Hyperbel(F, G, 2)").gives("→ c: x^2/4 - y^2/5 = 1")],
     ),
     command(
         Category::Geometry,
@@ -244,7 +244,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Parabelen med gitt brennpunkt og styrelinje.",
             "The parabola with a given focus and directrix.",
         ],
-        &[with(FOCUS_LINE, "Parabel(F, d)"), with(&[], "Parabel((1, 4), y = 2)")],
+        &[with(FOCUS_LINE, "Parabel(F, d)").gives("→ c: x^2 = 4y"), with(&[], "Parabel((1, 4), y = 2)").gives("→ c: (x - 1)^2 = 4(y - 3)")],
     ),
     command(
         Category::Geometry,
@@ -255,7 +255,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Kjeglesnittet gjennom fem punkt.",
             "The conic through five points.",
         ],
-        &[with(FIVE, "Kjeglesnitt(A, B, C, D, P)")],
+        &[with(FIVE, "Kjeglesnitt(A, B, C, D, P)").gives("→ c: x^2/9 + y^2/4 = 1")],
     ),
     command(
         Category::Geometry,
@@ -266,7 +266,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Brennpunkta til eit kjeglesnitt.",
             "The foci of a conic.",
         ],
-        &[with(ELLIPSE, "Brennpunkt(k)")],
+        &[with(ELLIPSE, "Brennpunkt(k)").gives("→ A = (-3, 0)\n≈ B = (3, 0)")],
     ),
     command(
         Category::Geometry,
@@ -277,7 +277,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Endepunkta på aksane til eit kjeglesnitt (ellipse: storaksen først). Toppunkt er berre maksimum for funksjonar.",
             "The endpoints of the axes of a conic (ellipse: the major axis first). Use LocalMaximum for the maximum of a function.",
         ],
-        &[with(ELLIPSE, "Aksepunkt(k)")],
+        &[with(ELLIPSE, "Aksepunkt(k)").gives("→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)")],
     ),
     command(
         Category::Geometry,
@@ -295,8 +295,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(HYPERBOLA, "Asymptote(h)"),
-            with(&["f(x) = (2x + 1)/(x - 3)"], "Asymptote(f)"),
-            ex(C | K, "Asymptote((x^2 + 1)/x)"),
+            with(&["f(x) = (2x + 1)/(x - 3)"], "Asymptote(f)").gives("→ {x = 3, y = 2}"),
+            ex(C | K, "Asymptote((x^2 + 1)/x)").gives("→ {x = 0, y = x}"),
         ],
     )
     .terms(&["vannrett", "loddrett", "skrå", "horisontal", "vertikal", "oblique", "vertical", "horizontal"]),
@@ -309,7 +309,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Styrelinjene til ein ellipse, hyperbel eller parabel.",
             "The directrices of an ellipse, hyperbola or parabola.",
         ],
-        &[with(ELLIPSE, "Styrelinje(k)")],
+        &[with(ELLIPSE, "Styrelinje(k)").gives("→ f: x = -8.333333333\n≈ g: x = 8.333333333")],
     ),
     command(
         Category::Geometry,
@@ -320,7 +320,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Symmetriaksane til eit kjeglesnitt, hovudaksen først.",
             "The axes of symmetry of a conic, the major axis first.",
         ],
-        &[with(ELLIPSE, "Akse(k)")],
+        &[with(ELLIPSE, "Akse(k)").gives("→ f: y = 0\n≈ g: x = 0")],
     ),
     command(
         Category::Geometry,
@@ -342,7 +342,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Polarlinja til eit punkt med omsyn på eit kjeglesnitt.",
             "The polar line of a point with respect to a conic.",
         ],
-        &[with(POLE, "Polarlinje(P, k)")],
+        &[with(POLE, "Polarlinje(P, k)").gives("→ f: y = -2.56x + 8")],
     ),
     command(
         Category::Geometry,
@@ -353,7 +353,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit punkt som ligg på ei linje, sirkel eller graf og kan dragast langs henne.",
             "A point on a line, circle or graph that can be dragged along it.",
         ],
-        &[with(CIRCLE, "PunktPå(c, 0.5)")],
+        &[with(CIRCLE, "PunktPå(c, 0.5)").gives("≈ A = (1.755165124, 0.9588510772)")],
     ),
     command(
         Category::Geometry,
@@ -364,7 +364,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit vassrett linjestykke mot høgre frå punktet.",
             "A horizontal segment extending right from the point.",
         ],
-        &[with(AB, "LinjestykkeMedLengde(A, 3)")],
+        &[with(AB, "LinjestykkeMedLengde(A, 3)").gives("→ a = 3")],
     ),
     command(
         Category::Geometry,
@@ -375,7 +375,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit punkt i ein gitt avstand og retning frå eit anna punkt.",
             "A point at a given distance and direction from another point.",
         ],
-        &[with(AB, "PunktIAvstand(A, 3, 1.57)")],
+        &[with(AB, "PunktIAvstand(A, 3, π/2)").gives("→ C = (0, 3)")],
     ),
     command(
         Category::Geometry,
@@ -387,8 +387,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The intersection points or line of two objects, in the plane or in space. The arguments may be written in place, as equations or other commands.",
         ],
         &[
-            with(TWO_GRAPHS, "Skjæring(f, g)"),
-            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))"),
+            with(TWO_GRAPHS, "Skjæring(f, g)").gives("→ A = (-2, 0)\n→ B = (3, 5)"),
+            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))").gives("→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.645751311, -0.8228756555)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.645751311, 1.822875656)"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     )
@@ -402,7 +402,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Speglar eit objekt om ei linje eller eit punkt.",
             "Reflects an object in a line or a point.",
         ],
-        &[with(LINE_P, "Speil(P, g)")],
+        &[with(LINE_P, "Speil(P, g)").gives("→ P' = (3, -1)")],
     ),
     command(
         Category::Geometry,
@@ -413,7 +413,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Dreier eit objekt ein vinkel om eit punkt.",
             "Rotates an object by an angle about a point.",
         ],
-        &[with(AB, "Roter(B, A, 90°)")],
+        &[with(AB, "Roter(B, A, 90°)").gives("→ B' = (-2, 4)")],
     ),
     command(
         Category::Geometry,
@@ -424,7 +424,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Parallellforskyver eit objekt med ein vektor.",
             "Translates an object by a vector.",
         ],
-        &[with(&["A = (0, 0)", "B = (2, 1)", "u = Vektor(A, B)", "P = (1, 3)"], "Forskyv(P, u)")],
+        &[with(&["A = (0, 0)", "B = (2, 1)", "u = Vektor(A, B)", "P = (1, 3)"], "Forskyv(P, u)").gives("→ P' = (3, 4)")],
     ),
     command(
         Category::Geometry,
@@ -435,7 +435,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Forstørrar eller forminskar eit objekt ut frå eit punkt.",
             "Enlarges or shrinks an object from a point.",
         ],
-        &[with(AB, "Skaler(B, A, 2)")],
+        &[with(AB, "Skaler(B, A, 2)").gives("→ B' = (8, 4)")],
     ),
     command(
         Category::Geometry,
@@ -446,7 +446,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Avstanden mellom to punkt, eller frå eit punkt til ei linje eller eit plan.",
             "The distance between two points, or from a point to a line or plane.",
         ],
-        &[measure(AB, "Avstand(A, B)")],
+        &[measure(AB, "Avstand(A, B)").gives("= 2*sqrt(5)")],
     ),
     command(
         Category::Geometry,
@@ -458,8 +458,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The angle at the corner, the middle point, from 0° to 180°, or the angle between two vectors.",
         ],
         &[
-            measure(ABC, "Vinkel(B, A, C)"),
-            with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)"),
+            measure(ABC, "Vinkel(B, A, C)").gives("≈ α = 71.565°"),
+            with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)").gives("→ α = π/4"),
         ],
     ),
     command(
@@ -471,7 +471,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Arealet til ein mangekant eller sirkel.",
             "The area of a polygon or circle.",
         ],
-        &[measure(TRIANGLE, "Areal(poly)")],
+        &[measure(TRIANGLE, "Areal(poly)").gives("= 6")],
     ),
     command(
         Category::Geometry,
@@ -482,7 +482,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Omkrinsen til ein mangekant eller sirkel.",
             "The perimeter of a polygon or circle.",
         ],
-        &[measure(TRIANGLE, "Omkrets(poly)")],
+        &[measure(TRIANGLE, "Omkrets(poly)").gives("= 4 + sqrt(10) + 3*sqrt(2)")],
     ),
     command(
         Category::Geometry,
@@ -493,21 +493,21 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lengda av eit linjestykke eller ein vektor. Talet på ledd i ei liste heiter Antall.",
             "The length of a segment or vector. The number of items in a list is Count.",
         ],
-        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)")],
+        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)").gives("= 5")],
     ),
     command(
         Category::Geometry,
         &["Radius"],
         &[f(M, &["Sirkel"])],
         ["Radien i en sirkel.", "Radien i ein sirkel.", "The radius of a circle."],
-        &[measure(CIRCLE, "Radius(c)")],
+        &[measure(CIRCLE, "Radius(c)").gives("= 2")],
     ),
     command(
         Category::Geometry,
         &["Stigning", "Slope"],
         &[f(M, &["Linje"])],
         ["Stigningstallet til en linje.", "Stigningstalet til ei linje.", "The slope of a line."],
-        &[measure(LINE_P, "Stigning(g)")],
+        &[measure(LINE_P, "Stigning(g)").gives("= 1/2")],
     )
     .hidden(&["Stiging"]),
     function(
@@ -519,7 +519,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "x-koordinaten til eit punkt eller ein vektor.",
             "The x coordinate of a point or vector.",
         ],
-        &[measure(AB, "x(B)")],
+        &[measure(AB, "x(B)").gives("= 4")],
     ),
     function(
         Category::Geometry,
@@ -530,7 +530,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "y-koordinaten til eit punkt eller ein vektor.",
             "The y coordinate of a point or vector.",
         ],
-        &[measure(AB, "y(B)")],
+        &[measure(AB, "y(B)").gives("= 2")],
     ),
     command(
         Category::Algebra,
@@ -541,21 +541,21 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Gir ei liste med kvotient og rest.",
             "Returns the quotient and remainder as a list.",
         ],
-        &[ex(C, "Polynomdivisjon(x^3 + 1, x + 1)")],
+        &[ex(C, "Polynomdivisjon(x^3 + 1, x + 1)").gives("= {x^2 - x + 1, 0}")],
     ),
     command(
         Category::Algebra,
         &["Re"],
         &[f(C, signature::EXPRESSION)],
         ["Realdelen av tallet.", "Realdelen av talet.", "The real part of a number."],
-        &[ex(C, "Re(3 + 2i)")],
+        &[ex(C, "Re(3 + 2i)").gives("= 3")],
     ),
     command(
         Category::Algebra,
         &["Im"],
         &[f(C, signature::EXPRESSION)],
         ["Imaginærdelen av tallet.", "Imaginærdelen av talet.", "The imaginary part of a number."],
-        &[ex(C, "Im(3 + 2i)")],
+        &[ex(C, "Im(3 + 2i)").gives("= 2")],
     ),
     command(
         Category::Algebra,
@@ -566,7 +566,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Det komplekskonjugerte talet.",
             "The complex conjugate.",
         ],
-        &[ex(C, "Konjugert(3 + 2i)")],
+        &[ex(C, "Konjugert(3 + 2i)").gives("= 3 - 2*i")],
     ),
     command(
         Category::Algebra,
@@ -577,6 +577,6 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen frå positiv realakse.",
             "Angle from the positive real axis.",
         ],
-        &[ex(C, "Arg(1 + i)")],
+        &[ex(C, "Arg(1 + i)").gives("= π/4")],
     ),
 ];

@@ -154,93 +154,9 @@ InversT
 Kjikvadrat
 InversKjikvadrat
 # geometry
-Sentrum
-Linje
-Linjestykke
-Stråle
-Vektor
-Punkt
-Tangentvektor
-Parallell
-Vinkelrett
-Midtnormal
-Halveringslinje
-Sirkel
-Mangekant
-RegulærMangekant
-Hjørne
-Ellipse
-Hyperbel
-Parabel
-Kjeglesnitt
-Brennpunkt
-Aksepunkt
-Asymptote
-Styrelinje
-Akse
-Eksentrisitet
-Polarlinje
-PunktPå
-LinjestykkeMedLengde
-PunktIAvstand
-Skjæring
-Speil
-Roter
-Forskyv
-Skaler
-Avstand
-Vinkel
-Areal
-Omkrets
-Lengde
-Radius
-Stigning
-x
-y
-# algebra
-Polynomdivisjon
-Re
-Im
-Konjugert
-Arg
-# space
-Kryssprodukt
-z
-Plan
-Kule
-Prisme
-Pyramide
-Kube
-Tetraeder
-Oktaeder
-Dodekaeder
-Ikosaeder
-Sylinder
-Kjegle
-Flate
-Volum
-Overflate
-# geometry
-GeometriskSted
-Farge
-Vis
-Skjul
-SettVerdi
 ZoomInn
 ZoomUt
 Vinduoppsett
-Tyngdepunkt
-Medianlinje
-Omsenter
-Innsenter
-InnskrevetSirkel
-OmskrevetSirkel
-Sirkelbue
-Sektor
-BueGjennom
-SektorGjennom
-Halvsirkel
-Passer
 # text
 Tekst
 LaTeX
@@ -471,88 +387,12 @@ InversT | InversT(10, 0.975)
 Kjikvadrat | Kjikvadrat(4, 9.49)
 InversKjikvadrat | InversKjikvadrat(4, 0.95)
 # geometry
-Sentrum | Sentrum(c)
-Sentrum | Sentrum(k)
-Linje | Linje(A, B)
-Linje | Linje((0, 2), (1, 2))
-Linjestykke | Linjestykke(A, B)
-Stråle | Stråle(A, B)
-Vektor | Vektor(A, B)
-Punkt | Punkt([1, 2])
-Punkt | Punkt(r(3))
-Punkt | Punkt(r)
-Tangentvektor | Tangentvektor(r, 2)
-Tangentvektor | Tangentvektor(r, A)
-Parallell | Parallell(g, P)
-Vinkelrett | Vinkelrett(g, P)
-Midtnormal | Midtnormal(A, B)
-Halveringslinje | Halveringslinje(B, A, C)
-Sirkel | Sirkel(M, 2)
-Sirkel | Sirkel(A, B, C)
-Sirkel | Sirkel((0, 0), 3)
-RegulærMangekant | RegulærMangekant(A, B, 6)
-Hjørne | Hjørne(poly, 2)
-Ellipse | Ellipse(F, G, P)
-Ellipse | Ellipse(F, G, 5)
-Hyperbel | Hyperbel(F, G, P)
-Hyperbel | Hyperbel(F, G, 2)
-Parabel | Parabel(F, d)
-Parabel | Parabel((1, 4), y = 2)
-Kjeglesnitt | Kjeglesnitt(A, B, C, D, P)
-Brennpunkt | Brennpunkt(k)
-Aksepunkt | Aksepunkt(k)
-Asymptote | Asymptote(f)
-Asymptote | Asymptote((x^2 + 1)/x)
-Styrelinje | Styrelinje(k)
-Akse | Akse(k)
-Polarlinje | Polarlinje(P, k)
-PunktPå | PunktPå(c, 0.5)
-LinjestykkeMedLengde | LinjestykkeMedLengde(A, 3)
-PunktIAvstand | PunktIAvstand(A, 3, 1.57)
-Skjæring | Skjæring(f, g)
-Skjæring | Skjæring(k, Linje((0, 1), (2, 2)))
-Speil | Speil(P, g)
-Roter | Roter(B, A, 90°)
-Forskyv | Forskyv(P, u)
-Skaler | Skaler(B, A, 2)
-Avstand | Avstand(A, B)
-Vinkel | Vinkel(B, A, C)
-Vinkel | Vinkel(u, v)
-Areal | Areal(poly)
-Omkrets | Omkrets(poly)
-Lengde | Lengde(s)
-Radius | Radius(c)
-Stigning | Stigning(g)
-x | x(B)
-y | y(B)
-# algebra
-Polynomdivisjon | Polynomdivisjon(x^3 + 1, x + 1)
-Re | Re(3 + 2i)
-Im | Im(3 + 2i)
-Konjugert | Konjugert(3 + 2i)
-Arg | Arg(1 + i)
-# geometry
-GeometriskSted | GeometriskSted(M, A)
 ZoomInn | ZoomInn()
 ZoomInn | ZoomInn(2)
 ZoomUt | ZoomUt()
 ZoomUt | ZoomUt(2)
 Vinduoppsett | Vinduoppsett()
 Vinduoppsett | Vinduoppsett(-5, 5, -2, 8)
-Tyngdepunkt | Tyngdepunkt(A, B, C)
-Tyngdepunkt | Tyngdepunkt(poly)
-Medianlinje | Medianlinje(A, B, C)
-Omsenter | Omsenter(A, B, C)
-Innsenter | Innsenter(A, B, C)
-InnskrevetSirkel | InnskrevetSirkel(A, B, C)
-OmskrevetSirkel | OmskrevetSirkel(A, B, C)
-Sirkelbue | Sirkelbue(A, B, C)
-Sektor | Sektor(A, B, C)
-BueGjennom | BueGjennom(A, B, C)
-SektorGjennom | SektorGjennom(A, B, C)
-Halvsirkel | Halvsirkel(A, B)
-Passer | Passer(A, B, C)
-Passer | Passer(s, M)
 # text
 Tekst | Tekst("Toppunkt", (1, 2))
 Tekst | Tekst("Areal = %Areal(poly)", (1, 2))

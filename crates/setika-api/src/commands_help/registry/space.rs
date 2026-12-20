@@ -199,7 +199,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The path of a dependent point while a point on an object moves along it, or a slider moves between its bounds.",
         ],
         &[
-            with(LOCUS_CIRCLE, "GeometriskSted(M, A)"),
+            with(LOCUS_CIRCLE, "GeometriskSted(M, A)").gives("→ sted1 = GeometriskSted(M, A)").gives("→ sted1 = GeometriskSted(M, A)"),
             with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
         ],
     )
@@ -240,12 +240,12 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["SettVerdi", "SetValue"],
-        &[f(KF, &["Glider eller fritt punkt", "Verdi"])],
+        &[f(KF, &["Fritt punkt", "Punkt"])],
         [
-            "Setter verdien til en glider, eller flytter et fritt punkt.",
-            "Set verdien til ein glidar, eller flyttar eit fritt punkt.",
-            "Sets the value of a slider, or moves a free point.",
+            "Flytter et fritt punkt til et nytt sted.",
+            "Flyttar eit fritt punkt til ein ny stad.",
+            "Moves a free point to a new place.",
         ],
-        &[with(&["a = 1"], "SettVerdi(a, 3)"), with(AB, "SettVerdi(A, (1, 1))")],
+        &[with(AB, "SettVerdi(A, (1, 1))")],
     ),
 ];
