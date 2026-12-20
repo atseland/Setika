@@ -16,7 +16,8 @@
 //   UI_REVIEW_SET=eksamen        startdialogen for eksamensmodus med kandidatnummer og profil, og
 //                                banneret etter start (KR1, KR10)
 //   UI_REVIEW_SET=hjelp          brukerhjelpen: innholdslista, panelet med veiledningen ved siden
-//                                av CAS, kommandooppslaget for Løs, Nullpunkt med oppsettlinjen, og panelet og
+//                                av CAS, kommandooppslaget for Løs, Nullpunkt med oppsettlinjen, veiledningen om
+//                                ulikheter, og panelet og
 //                                arbeidsflaten i et vindu 700 px bredt
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
@@ -1301,6 +1302,20 @@ try {
       );
       await settle();
       await shot("84-hjelp-oppsett");
+    });
+    // En veiledning med svar som mengder (∧ og klammer), åpnet fra innholdslista.
+    await step("85-hjelp-ulikhet", async () => {
+      await clickX('//*[contains(@class,"hjelp-panel")]//button[@aria-label="Lukk brukerhjelpen"]');
+      await clickX('//button[contains(@class, "filknapp")]');
+      await clickX('//*[@role="menuitem"][normalize-space()="Brukerhjelp"]');
+      await clickX(
+        '//*[contains(@class,"hjelp-panel")]//button[normalize-space()="Løs en ulikhet i CAS"]',
+      );
+      await until("veiledningen", () =>
+        b.execute(() => !!document.querySelector(".hjelp-panel .hjelp-rader")),
+      );
+      await settle();
+      await shot("85-hjelp-ulikhet");
     });
     // Under 760 px står panelet under arbeidsflaten i full bredde (guide.css).
     await step("82-hjelp-smalt", async () => {

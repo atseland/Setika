@@ -34,7 +34,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Skriv eit uttrykk på ei enklare form.",
             "Rewrites an expression in a simpler form.",
         ],
-        &[ex(SYM, "Forenkle((x^2 - 1)/(x - 1))"), ex(SYM, "Forenkle(sqrt(50))")],
+        &[ex(SYM, "Forenkle((x^2 - 1)/(x - 1))").gives("= x + 1"), ex(SYM, "Forenkle(sqrt(50))").gives("= 5*sqrt(2)")],
     ),
     command(
         Category::Algebra,
@@ -45,7 +45,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Gongar ut parentesar og samlar like ledd.",
             "Multiplies out brackets and collects like terms.",
         ],
-        &[ex(SYM, "Utvid((x + 2)^3)"), ex(C | K, "Utvid((a - b)(a + b))")],
+        &[ex(SYM, "Utvid((x + 2)^3)").gives("= x^3 + 6*x^2 + 12*x + 8"), ex(C | K, "Utvid((a - b)(a + b))").gives("= a^2 - b^2")],
     ),
     command(
         Category::Algebra,
@@ -56,7 +56,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Faktoriserer òg med komplekse røter.",
             "Factors using complex roots as well.",
         ],
-        &[ex(SYM, "CFaktoriser(x^2 + 1)")],
+        &[ex(SYM, "CFaktoriser(x^2 + 1)").gives("= (x - i)*(x + i)")],
     ),
     command(
         Category::Algebra,
@@ -67,7 +67,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Faktoriserer med reelle røter. Bruk CFaktoriser for komplekse røter. Heiltal blir delte i primfaktorar.",
             "Factors using real roots. Use CFactor for complex roots. Integers are split into prime factors.",
         ],
-        &[ex(SYM, "Faktoriser(x^2 - 9)"), ex(SYM, "Faktoriser(360)")],
+        &[ex(SYM, "Faktoriser(x^2 - 9)").gives("= (x - 3)*(x + 3)"), ex(SYM, "Faktoriser(360)").gives("= 2^3*3^2*5")],
     ),
     command(
         Category::Algebra,
@@ -78,7 +78,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Spaltar ein rasjonal funksjon i ein sum av delbrøkar.",
             "Splits a rational function into a sum of partial fractions.",
         ],
-        &[ex(SYM, "Delbrøk(1/(x^2 - 1))"), ex(SYM, "Delbrøk((3x + 5)/(x^2 + 3x + 2); x)")],
+        &[ex(SYM, "Delbrøk(1/(x^2 - 1))").gives("= -1/(2*(x + 1)) + 1/(2*(x - 1))"), ex(SYM, "Delbrøk((3x + 5)/(x^2 + 3x + 2); x)").gives("= 1/(x + 2) + 2/(x + 1)")],
     ),
     command(
         Category::Algebra,
@@ -89,7 +89,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Set ein verdi eller eit anna uttrykk inn for ein variabel.",
             "Puts a value or another expression in place of a variable.",
         ],
-        &[ex(SYM, "Bytt(x^2 + 1; x = 3)"), ex(SYM, "Bytt(a*b + 1; a = 2, b = 5)")],
+        &[ex(SYM, "Bytt(x^2 + 1; x = 3)").gives("= 10"), ex(SYM, "Bytt(a*b + 1; a = 2, b = 5)").gives("= 11")],
     ),
     command(
         Category::Algebra,
@@ -100,7 +100,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Høgresida av likning nummer n, til dømes løysing n frå Løys i ei rad over ($3). Utan nummer gir éi likning høgresida si og fleire ei liste av høgresidene.",
             "The right side of equation number n, for example solution n from Solve in a row above ($3). Without a number, one equation gives its right side and several give a list of right sides.",
         ],
-        &[ex(SYM, "Høyreside(Løs(x^2 = 4), 2)"), ex(SYM, "Høyreside(x + 1 = 3)")],
+        &[ex(SYM, "Høyreside(Løs(x^2 = 4), 2)").gives("= 2"), ex(SYM, "Høyreside(x + 1 = 3)").gives("= 3")],
     ),
     command(
         Category::Algebra,
@@ -111,7 +111,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Venstresida av likning nummer n. Utan nummer gir éi likning venstresida si og fleire ei liste av venstresidene.",
             "The left side of equation number n. Without a number, one equation gives its left side and several give a list of left sides.",
         ],
-        &[ex(SYM, "Venstreside(x^2 + 1 = 5)"), ex(SYM, "Venstreside({x + y = 3, x - y = 1}, 2)")],
+        &[ex(SYM, "Venstreside(x^2 + 1 = 5)").gives("= x^2 + 1"), ex(SYM, "Venstreside({x + y = 3, x - y = 1}, 2)").gives("= x - y")],
     ),
     constant(
         &["pi", "π"],
@@ -121,7 +121,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Talet pi, forholdet mellom omkrinsen og diameteren i ein sirkel.",
             "The number pi, the ratio of a circle's circumference to its diameter.",
         ],
-        &[ex(ALL, "2*pi*3")],
+        &[ex(ALL, "2*pi*3").gives("= 6*π")],
     ),
     constant(
         &["e"],
@@ -131,7 +131,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eulers tal, grunntalet i den naturlege logaritmen.",
             "Euler's number, the base of the natural logarithm.",
         ],
-        &[ex(ALL, "e^2")],
+        &[ex(ALL, "e^2").gives("= e^2")],
     ),
     constant(
         &["i"],
@@ -141,7 +141,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Den imaginære eininga, der i² er lik −1.",
             "The imaginary unit, where i² equals −1.",
         ],
-        &[ex(C | K, "(1 + i)^2")],
+        &[ex(C | K, "(1 + i)^2").gives("= 2*i")],
     ),
     constant(
         &["inf", "infinity", "uendelig", "∞"],
@@ -151,6 +151,6 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Uendeleg, brukt mellom anna i grenser og integral.",
             "Infinity, used for instance in limits and integrals.",
         ],
-        &[ex(SYM, "Grense(1/x; x, uendelig)")],
+        &[ex(SYM, "Grense(1/x; x, uendelig)").gives("= 0")],
     ),
 ];

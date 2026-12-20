@@ -1,0 +1,18 @@
+---
+kommando: Deriver
+---
+
+## Svaret
+
+Gir den deriverte som et uttrykk, med =. Uten variabel deriveres det med hensyn på $x$, eller på den eneste variabelen i uttrykket. Med en variabel etter semikolon deriveres det med hensyn på den, og et tall etter variabelen gir den deriverte av den ordenen: `Deriver(sin(t)^2; t, 2)` er den andrederiverte.
+
+## Begrensninger
+
+- For en funksjon du har definert, gir også `f'(x)` den deriverte og `f'(2)` verdien av den i $x = 2$.
+- Svaret sier ikke hvor den deriverte ikke finnes. `Deriver(abs(x))` gir $\frac{x}{|x|}$, som ikke er definert for $x = 0$.
+
+## Se også
+
+- [Integral](kommando:Integral): finner en antiderivert.
+- [Ekstremalpunkt](kommando:Ekstremalpunkt): finner topp- og bunnpunktene, der den deriverte er null.
+- [Tangent](kommando:Tangent): gir tangenten i en x-verdi.

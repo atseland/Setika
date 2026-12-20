@@ -8,8 +8,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["ZoomInn", "ZoomIn"],
         &[f(KF, &[]), f(KF, &["Faktor"])],
         [
-            "Zoomer inn i grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
-            "Zoomar inn i grafikkfeltet, med faktor 1,4 viss ingen faktor er oppgitt. Skriven på ei ny rad endrar kommandoen utsnittet, og det kjem inga ny rad.",
+            "Zoomer inn i grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+            "Zoomar inn i grafikkfeltet, med faktor 1.4 viss ingen faktor er oppgitt. Skriven på ei ny rad endrar kommandoen utsnittet, og det kjem inga ny rad.",
             "Zooms in on the graphics view, by a factor of 1.4 if none is given. Typed on a new row, the command changes the view and adds no row.",
         ],
         &[ex(KF, "ZoomInn()"), ex(KF, "ZoomInn(2)")],
@@ -20,8 +20,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["ZoomUt", "ZoomOut"],
         &[f(KF, &[]), f(KF, &["Faktor"])],
         [
-            "Zoomer ut av grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
-            "Zoomar ut av grafikkfeltet, med faktor 1,4 viss ingen faktor er oppgitt. Skriven på ei ny rad endrar kommandoen utsnittet, og det kjem inga ny rad.",
+            "Zoomer ut av grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+            "Zoomar ut av grafikkfeltet, med faktor 1.4 viss ingen faktor er oppgitt. Skriven på ei ny rad endrar kommandoen utsnittet, og det kjem inga ny rad.",
             "Zooms out of the graphics view, by a factor of 1.4 if none is given. Typed on a new row, the command changes the view and adds no row.",
         ],
         &[ex(KF, "ZoomUt()"), ex(KF, "ZoomUt(2)")],
