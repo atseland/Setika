@@ -1,0 +1,17 @@
+---
+kommando: Standardavvik
+---
+
+## Svaret
+
+Gir standardavviket til tallene som en hel populasjon: kvadratroten av variansen, der summen av kvadratavvikene deles på $n$. Svaret er eksakt, for eksempel $\sqrt{5}$.
+
+## Begrensninger
+
+- Tallene kan stå i en liste, `Standardavvik({3, 5, 10})`, eller etter hverandre med komma, `Standardavvik(3, 5, 10)`. I **Regneark** tar den et område.
+- Med to lister, verdiene og frekvensene, regnes hver verdi med så mange ganger frekvensen sier: `Standardavvik({1, 2, 3}, {2, 3, 1})`.
+
+## Se også
+
+- [UtvalgStandardavvik](kommando:UtvalgStandardavvik): standardavviket til et utvalg, der det deles på $n - 1$.
+- [Varians](kommando:Varians): variansen, kvadratet av standardavviket.

@@ -5,72 +5,6 @@
 # noe står her som ikke mangler. Rekkefølgen er registerets, med kategorien som kommentar.
 
 [kommandofil]
-# algebra
-Forenkle
-Utvid
-CFaktoriser
-Faktoriser
-Delbrøk
-Bytt
-Høyreside
-Venstreside
-pi
-e
-i
-inf
-# cas
-KLøs
-Numerisk
-# functions
-Deriver
-Integral
-NedreTrappesum
-ØvreTrappesum
-Trapesmetoden
-Grense
-Nullpunkt
-Ekstremalpunkt
-Toppunkt
-Bunnpunkt
-Terrassepunkt
-Vendepunkt
-Tangent
-SkjæringYAkse
-GrafSkjæring
-Kurve
-sin
-cos
-tan
-cot
-sec
-csc
-asin
-acos
-atan
-acot
-atan2
-sinh
-cosh
-tanh
-asinh
-acosh
-atanh
-sqrt
-cbrt
-nroot
-exp
-ln
-lg
-log
-log2
-abs
-floor
-ceil
-round
-sign
-mod
-gcd
-lcm
 # lists
 Sum
 Produkt
@@ -114,16 +48,6 @@ ErVinkelrett
 # lists
 min
 max
-# statistics
-Snitt
-Median
-Standardavvik
-UtvalgStandardavvik
-Varians
-VariansUtvalg
-Kvartil1
-Kvartil3
-Typetall
 # sheet
 OG
 ELLER
@@ -227,9 +151,6 @@ Farge
 Vis
 Skjul
 SettVerdi
-ZoomInn
-ZoomUt
-Vinduoppsett
 Tyngdepunkt
 Medianlinje
 Omsenter
@@ -271,9 +192,6 @@ ProsentFraVekstfaktor
 Prosentendring
 
 [lagret svar]
-# algebra
-# cas
-# functions
 # lists
 Sum | Sum(k^2; k, 1, 10)
 Sum | Sum(k^2; k, 1, n)
@@ -335,7 +253,6 @@ min | min(4, 2, 9)
 min | min({4, 2, 9})
 max | max(4, 2, 9)
 max | max({4, 2, 9})
-# statistics
 # sheet
 Antall | Antall(3, 8, 12)
 Antall | Antall({3, 8, 12})

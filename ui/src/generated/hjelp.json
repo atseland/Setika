@@ -159,7 +159,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/forenkle.md",
       "id": "Forenkle",
       "name": "Forenkle",
       "signatures": [
@@ -223,7 +223,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/utvid.md",
       "id": "Utvid",
       "name": "Utvid",
       "signatures": [
@@ -266,7 +266,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cfaktoriser.md",
       "id": "CFaktoriser",
       "name": "CFaktoriser",
       "signatures": [
@@ -330,7 +330,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/faktoriser.md",
       "id": "Faktoriser",
       "name": "Faktoriser",
       "signatures": [
@@ -394,7 +394,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/delbrok.md",
       "id": "Delbrøk",
       "name": "Delbrøk",
       "signatures": [
@@ -465,7 +465,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/bytt.md",
       "id": "Bytt",
       "name": "Bytt",
       "signatures": [
@@ -531,7 +531,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/hoyreside.md",
       "id": "Høyreside",
       "name": "Høyreside",
       "signatures": [
@@ -602,7 +602,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/venstreside.md",
       "id": "Venstreside",
       "name": "Venstreside",
       "signatures": [
@@ -653,7 +653,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/pi.md",
       "id": "pi",
       "name": "pi",
       "signatures": [
@@ -696,7 +696,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/e.md",
       "id": "e",
       "name": "e",
       "signatures": [
@@ -738,7 +738,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/i.md",
       "id": "i",
       "name": "i",
       "signatures": [
@@ -783,7 +783,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/inf.md",
       "id": "inf",
       "name": "inf",
       "signatures": [
@@ -826,7 +826,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/klos.md",
       "id": "KLøs",
       "name": "KLøs",
       "signatures": [
@@ -898,7 +898,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/numerisk.md",
       "id": "Numerisk",
       "name": "Numerisk",
       "signatures": [
@@ -970,7 +970,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/deriver.md",
       "id": "Deriver",
       "name": "Deriver",
       "signatures": [
@@ -1049,7 +1049,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/integral.md",
       "id": "Integral",
       "name": "Integral",
       "signatures": [
@@ -1135,7 +1135,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nedretrappesum.md",
       "id": "NedreTrappesum",
       "name": "NedreTrappesum",
       "signatures": [
@@ -1201,7 +1201,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ovretrappesum.md",
       "id": "ØvreTrappesum",
       "name": "ØvreTrappesum",
       "signatures": [
@@ -1267,7 +1267,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/trapesmetoden.md",
       "id": "Trapesmetoden",
       "name": "Trapesmetoden",
       "signatures": [
@@ -1353,7 +1353,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/grense.md",
       "id": "Grense",
       "name": "Grense",
       "signatures": [
@@ -1435,7 +1435,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nullpunkt.md",
       "id": "Nullpunkt",
       "name": "Nullpunkt",
       "signatures": [
@@ -1544,7 +1544,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ekstremalpunkt.md",
       "id": "Ekstremalpunkt",
       "name": "Ekstremalpunkt",
       "signatures": [
@@ -1616,7 +1616,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/toppunkt.md",
       "id": "Toppunkt",
       "name": "Toppunkt",
       "signatures": [
@@ -1709,7 +1709,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/bunnpunkt.md",
       "id": "Bunnpunkt",
       "name": "Bunnpunkt",
       "signatures": [
@@ -1759,7 +1759,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/terrassepunkt.md",
       "id": "Terrassepunkt",
       "name": "Terrassepunkt",
       "signatures": [
@@ -1809,7 +1809,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/vendepunkt.md",
       "id": "Vendepunkt",
       "name": "Vendepunkt",
       "signatures": [
@@ -1931,7 +1931,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tangent.md",
       "id": "Tangent",
       "name": "Tangent",
       "signatures": [
@@ -1993,7 +1993,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/skjaeringyakse.md",
       "id": "SkjæringYAkse",
       "name": "SkjæringYAkse",
       "signatures": [
@@ -2037,7 +2037,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/grafskjaering.md",
       "id": "GrafSkjæring",
       "name": "GrafSkjæring",
       "signatures": [
@@ -2087,7 +2087,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/kurve.md",
       "id": "Kurve",
       "name": "Kurve",
       "signatures": [
@@ -2155,7 +2155,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sin.md",
       "id": "sin",
       "name": "sin",
       "signatures": [
@@ -2219,7 +2219,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cos.md",
       "id": "cos",
       "name": "cos",
       "signatures": [
@@ -2283,7 +2283,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tan.md",
       "id": "tan",
       "name": "tan",
       "signatures": [
@@ -2326,7 +2326,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cot.md",
       "id": "cot",
       "name": "cot",
       "signatures": [
@@ -2369,7 +2369,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sec.md",
       "id": "sec",
       "name": "sec",
       "signatures": [
@@ -2412,7 +2412,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/csc.md",
       "id": "csc",
       "name": "csc",
       "signatures": [
@@ -2457,7 +2457,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/asin.md",
       "id": "asin",
       "name": "asin",
       "signatures": [
@@ -2502,7 +2502,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acos.md",
       "id": "acos",
       "name": "acos",
       "signatures": [
@@ -2547,7 +2547,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atan.md",
       "id": "atan",
       "name": "atan",
       "signatures": [
@@ -2595,7 +2595,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acot.md",
       "id": "acot",
       "name": "acot",
       "signatures": [
@@ -2638,7 +2638,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atan2.md",
       "id": "atan2",
       "name": "atan2",
       "signatures": [
@@ -2686,7 +2686,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sinh.md",
       "id": "sinh",
       "name": "sinh",
       "signatures": [
@@ -2734,7 +2734,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cosh.md",
       "id": "cosh",
       "name": "cosh",
       "signatures": [
@@ -2782,7 +2782,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tanh.md",
       "id": "tanh",
       "name": "tanh",
       "signatures": [
@@ -2830,7 +2830,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/asinh.md",
       "id": "asinh",
       "name": "asinh",
       "signatures": [
@@ -2878,7 +2878,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acosh.md",
       "id": "acosh",
       "name": "acosh",
       "signatures": [
@@ -2921,7 +2921,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atanh.md",
       "id": "atanh",
       "name": "atanh",
       "signatures": [
@@ -2964,7 +2964,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sqrt.md",
       "id": "sqrt",
       "name": "sqrt",
       "signatures": [
@@ -3007,7 +3007,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cbrt.md",
       "id": "cbrt",
       "name": "cbrt",
       "signatures": [
@@ -3052,7 +3052,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nroot.md",
       "id": "nroot",
       "name": "nroot",
       "signatures": [
@@ -3095,7 +3095,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/exp.md",
       "id": "exp",
       "name": "exp",
       "signatures": [
@@ -3138,7 +3138,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ln.md",
       "id": "ln",
       "name": "ln",
       "signatures": [
@@ -3183,7 +3183,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/lg.md",
       "id": "lg",
       "name": "lg",
       "signatures": [
@@ -3226,7 +3226,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/log.md",
       "id": "log",
       "name": "log",
       "signatures": [
@@ -3277,7 +3277,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/log2.md",
       "id": "log2",
       "name": "log2",
       "signatures": [
@@ -3320,7 +3320,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/abs.md",
       "id": "abs",
       "name": "abs",
       "signatures": [
@@ -3363,7 +3363,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/floor.md",
       "id": "floor",
       "name": "floor",
       "signatures": [
@@ -3406,7 +3406,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ceil.md",
       "id": "ceil",
       "name": "ceil",
       "signatures": [
@@ -3449,7 +3449,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/round.md",
       "id": "round",
       "name": "round",
       "signatures": [
@@ -3492,7 +3492,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sign.md",
       "id": "sign",
       "name": "sign",
       "signatures": [
@@ -3535,7 +3535,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/mod.md",
       "id": "mod",
       "name": "mod",
       "signatures": [
@@ -3577,7 +3577,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/gcd.md",
       "id": "gcd",
       "name": "gcd",
       "signatures": [
@@ -3618,7 +3618,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/lcm.md",
       "id": "lcm",
       "name": "lcm",
       "signatures": [
@@ -5257,7 +5257,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/snitt.md",
       "id": "Snitt",
       "name": "Snitt",
       "signatures": [
@@ -5334,7 +5334,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/median.md",
       "id": "Median",
       "name": "Median",
       "signatures": [
@@ -5414,7 +5414,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/standardavvik.md",
       "id": "Standardavvik",
       "name": "Standardavvik",
       "signatures": [
@@ -5493,7 +5493,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/utvalgstandardavvik.md",
       "id": "UtvalgStandardavvik",
       "name": "UtvalgStandardavvik",
       "signatures": [
@@ -5572,7 +5572,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/varians.md",
       "id": "Varians",
       "name": "Varians",
       "signatures": [
@@ -5651,7 +5651,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/variansutvalg.md",
       "id": "VariansUtvalg",
       "name": "VariansUtvalg",
       "signatures": [
@@ -5730,7 +5730,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/kvartil1.md",
       "id": "Kvartil1",
       "name": "Kvartil1",
       "signatures": [
@@ -5809,7 +5809,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/kvartil3.md",
       "id": "Kvartil3",
       "name": "Kvartil3",
       "signatures": [
@@ -5887,7 +5887,7 @@
           }
         }
       ],
-      "file": null,
+      "file": "kommandoer/typetall.md",
       "id": "Typetall",
       "name": "Typetall",
       "signatures": [
@@ -9740,7 +9740,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/zoominn.md",
       "id": "ZoomInn",
       "name": "ZoomInn",
       "signatures": [
@@ -9785,7 +9785,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/zoomut.md",
       "id": "ZoomUt",
       "name": "ZoomUt",
       "signatures": [
@@ -9830,7 +9830,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/vinduoppsett.md",
       "id": "Vinduoppsett",
       "name": "Vinduoppsett",
       "signatures": [
