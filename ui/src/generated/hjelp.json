@@ -11313,6 +11313,16 @@
       "type": "veiledning"
     },
     {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "besvarelse-og-pdf.md",
+      "id": "besvarelse-og-pdf",
+      "summary": "Del CAS-loggen i deloppgaver, skriv tekstsvarene i Besvarelse og eksporter PDF-en.",
+      "title": "Lag besvarelsen og lever den som PDF",
+      "type": "veiledning"
+    },
+    {
       "blocks": [
         [
           {
@@ -11837,6 +11847,59 @@
       "summary": "Velg en test i panelet Sannsynlighet, fyll inn tallene og les p-verdien og konklusjonen.",
       "title": "Gjør en hypotesetest",
       "type": "veiledning"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "kom-i-gang-python.md",
+      "id": "kom-i-gang-python",
+      "summary": "Skriv og kjør et lite program, stopp det, og gjør det til en deloppgave i besvarelsen.",
+      "title": "Kom i gang med Python",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [],
+      "commands": [
+        "Sum",
+        "Snitt"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-regneark.md",
+      "id": "kom-i-gang-regneark",
+      "summary": "Skriv tall og formler, kopier en formel nedover og finn summen.",
+      "title": "Kom i gang med regnearket",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "1 - Binomisk(12, 0.25, 5, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.054",
+                  "sign": "≈",
+                  "text": "0.054"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Binomisk"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-sannsynlighet.md",
+      "id": "kom-i-gang-sannsynlighet",
+      "summary": "Finn en binomisk sannsynlighet i panelet Sannsynlighet og regn den samme i CAS.",
+      "title": "Kom i gang med sannsynlighet",
+      "type": "kom-i-gang"
     },
     {
       "blocks": [],

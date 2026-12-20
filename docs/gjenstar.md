@@ -81,6 +81,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E144 | CAS: `LaTeX("\frac{1}{2}", (0, 0))` fjerner skråstreken uten melding og viser «frac{1}{2}». En skråstrek i tekst må skrives `\\` (lexeren leser `\` som unntakstegn, `crates/setika-expr/src/lexer/literals.rs`). Kommandofila for LaTeX sier det. | Hjelpesporet G3 2026-12-20, funnet med testraden i CAS, ikke rettet | [kode] `literals.rs` `string`. |
 | E145 | Regnearket: `Produkt(A1:A3)` gir `#NAVN?`, men registeret lover `Produkt( <Område> )` i **Regneark**. Forklaringen til en cellefeil (`cell.cycle`, `cell.ref` og så videre i `crates/setika-sheet/src/error.rs`) vises ikke i appen; cellen viser bare koden, som `#SIRKEL`, og verktøytipset viser formelen. | Hjelpesporet G3 2026-12-20, funnet med testraden i CAS, ikke rettet | [kode] `Session::sheet_set`, `ui/src/components/sheet/SheetGrid.tsx:167`. |
 | E146 | CAS: en rekursiv følge, `b(n) := Følge(b(n - 1) + 2n, b(1) = 1; n >= 2)`, vises med tegnet ≟ (sjekk) i stedet for som en definisjon. Følgen virker (`b(5)` gir 29). | Hjelpesporet G3 2026-12-20, funnet med testraden i CAS, ikke rettet | [kode] `hjelp/lister-og-folger.md`. |
+| E147 | Python: tiden etter en kjøring vises med desimalkomma, «Ferdig på 0,4 s», mot regelen om punktum i visning. `seconds()` i `ui/src/components/python/PythonConsole.tsx` formaterer med `nb-NO`, og `python-ui.test.mjs` venter komma (`/Ferdig på [\d,]+ s/`). | Hjelpesporet G3 2026-12-20, sett i e2e, ikke rettet | [kode] `ui/src/components/python/PythonConsole.tsx:16`. |
 
 ## Senere (S)
 
