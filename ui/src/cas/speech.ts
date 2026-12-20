@@ -17,7 +17,9 @@ import sreUrl from "speech-rule-engine/lib/sre.js?url";
 import { track } from "../backend/transport";
 import { language, LANGUAGES, t, type Language } from "../i18n";
 import { helpApi } from "../backend/helpApi";
-import { localizeLive, nameCommands } from "./liveSpeech";
+import { objects } from "../state";
+import { localizeLive } from "./liveSpeech";
+import { forSpeech, SRE_OPTIONS } from "./speechMathml";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -31,7 +33,7 @@ const MAPS: Partial<Record<string, () => Promise<{ default: string }>>> = {
   nb: () => import("speech-rule-engine/lib/mathmaps/nb.json?raw"),
   nn: () => import("speech-rule-engine/lib/mathmaps/nn.json?raw"),
 };
-const OPTIONS = { domain: "clearspeak", modality: "speech", markup: "none" };
+const OPTIONS = SRE_OPTIONS;
 
 async function rules(locale: string) {
   const load = MAPS[locale.replace(/\.json$/, "")];
@@ -53,7 +55,11 @@ const facade = {
   toSpeech(mathml: string) {
     if (!real || ready !== language()) return "";
     try {
-      return real.toSpeech(nameCommands(mathml, names));
+      const functions = new Set(
+        objects().flatMap((o) => (o.kind === "function" && o.name ? [o.name] : [])),
+      );
+      const groupExponents = ready !== "en";
+      return real.toSpeech(forSpeech(mathml, { commands: names, functions, groupExponents }));
     } catch (error) {
       console.warn("SRE.toSpeech", error);
       return "";

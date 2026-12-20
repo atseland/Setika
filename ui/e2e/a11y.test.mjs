@@ -327,7 +327,7 @@ function keyboardTests() {
           .map((u) => (u.origin === location.origin ? u.pathname.split("/").at(-1) : u.href)),
       );
     await field.evaluate((m) => m.setText("sqrt(x) + 1"));
-    await named(/: kvadratroten av x pluss 1$/, "navnet på bokmål");
+    await named(/: kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål");
     await t.page.keyboard.press("End");
     // Inn i roten bakfra: «x; end of …» fra MathLive blir «x; slutt på …».
     for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowLeft");
@@ -354,14 +354,20 @@ function keyboardTests() {
     assert.ok(!files.some((f) => /^nn-[\w-]+\.js$/.test(f)), "nn-reglene lastes ikke på bokmål");
 
     await t.language("nn");
-    await named(/: kvadratrota av x pluss 1$/, "navnet på nynorsk");
+    await named(/: kvadratrota av x slutt rot pluss 1$/, "navnet på nynorsk");
     await t.language("en");
-    await named(/: the square root of x plus 1$/, "navnet på engelsk");
+    await named(/: the square root of x end root plus 1$/, "navnet på engelsk");
     await t.language("nb");
-    await named(/: kvadratroten av x pluss 1$/, "navnet på bokmål igjen");
+    await named(/: kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål igjen");
     // Et kommandonavn er ett ord, ikke bokstaver med «ganger» mellom.
     await field.evaluate((m) => m.setText("Løs(x^2 = 4)"));
     await named(/: Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
+    // En funksjon i dokumentet leses som kall, som motoren regner den (`a(2)` er 3, ikke 2a).
+    await field.evaluate((m) => m.setText("a(2)"));
+    await named(/: a ganger 2$/, "a uten definisjon er et produkt");
+    await t.casType("a(x) := x + 1");
+    await field.evaluate((m) => m.setText("a(2)"));
+    await named(/: a av 2$/, "a som funksjon er et kall");
   });
   it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
     skip: EXAM_SKIP,

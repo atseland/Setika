@@ -231,7 +231,10 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
       await b.execute(() => document.activeElement?.blur());
       await focusRow(1);
       try {
-        await sr.heard(/kvadratroten av x pluss 1/, { timeout: 8000, what: "formelen på bokmål" });
+        await sr.heard(/kvadratroten av x slutt rot pluss 1/, {
+          timeout: 8000,
+          what: "formelen på bokmål",
+        });
         assert.deepEqual(
           sr.log().filter((text) => /square root|plus 1/.test(text)),
           [],

@@ -31,7 +31,7 @@ describe("Opplesning av formler i appen", () => {
             field.focus();
             return field.shadowRoot.querySelector(".ML__keyboard-sink").getAttribute("aria-label");
           });
-          return label.endsWith(": kvadratroten av x pluss 1");
+          return label.endsWith(": kvadratroten av x slutt rot pluss 1");
         },
         { timeout: 30_000, interval: 200 },
       )

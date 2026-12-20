@@ -2,7 +2,7 @@
 // formeldelene (fra SRE) og mellomrommene MathLive bruker for å gjenta en kunngjøring, står.
 import { describe, expect, it } from "vitest";
 import nb from "../src/i18n/nb.json";
-import { localizeLive, nameCommands } from "../src/cas/liveSpeech";
+import { localizeLive } from "../src/cas/liveSpeech";
 
 const t = (key: string, params: Record<string, string | number> = {}) =>
   (nb as Record<string, string>)[key].replace(/\{(\w+)\}/g, (_, name) => String(params[name]));
@@ -31,28 +31,5 @@ describe("localizeLive", () => {
 
   it("lar formeltekst stå", () => {
     expect(localizeLive("brøk med teller a og nevner 3", t)).toBe("brøk med teller a og nevner 3");
-  });
-});
-
-describe("nameCommands", () => {
-  const names = new Set(["Løs", "Deriver"]);
-  const letters = (word: string) =>
-    word
-      .split("")
-      .map((c) => `<mi>${c}</mi>`)
-      .join("<mo>&#8290;</mo>");
-
-  it("gjør et kjent kommandonavn foran en parentes til ett ord med funksjonsanvendelse", () => {
-    const mathml = `<mrow>${letters("Løs")}<mo>&#8290;</mo><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>`;
-    expect(nameCommands(mathml, names)).toBe(
-      "<mrow><mi>Løs</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mi>x</mi><mo>)</mo></mrow></mrow>",
-    );
-  });
-
-  it("lar ukjente navn og bokstaver uten parentes stå", () => {
-    const xy = `<mrow>${letters("xy")}<mo>&#8290;</mo><mrow><mo>(</mo><mn>3</mn><mo>)</mo></mrow></mrow>`;
-    expect(nameCommands(xy, names)).toBe(xy);
-    const bare = `<mrow>${letters("Løs")}</mrow>`;
-    expect(nameCommands(bare, names)).toBe(bare);
   });
 });
