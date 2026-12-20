@@ -65,3 +65,17 @@ export function localizeLive(text: string, t: Translate): string {
     return `; ${t("a11y.field.end", { part: part(end) })}`;
   });
 }
+
+// MathLive gjør et kommandonavn i utkastet til enkeltbokstaver med usynlig gangetegn (U+2062)
+// mellom, så SRE ville lest «Løs(…)» som «L ø s ganger …». Et kjent navn foran en parentes blir ett
+// ord med funksjonsanvendelse (U+2061), som motoren leser det: «Løs av …». Ukjente navn står, for
+// motoren leser `xy(3)` som x·y·3.
+const LETTERS = /((?:<mi>[^<]<\/mi><mo>&#8290;<\/mo>){2,})(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
+
+/** MathML-en fra MathLive med kommandonavnene i `names` som ord. */
+export function nameCommands(mathml: string, names: ReadonlySet<string>): string {
+  return mathml.replace(LETTERS, (run: string) => {
+    const name = run.replace(/<mo>&#8290;<\/mo>|<\/?mi>/g, "");
+    return names.has(name) ? `<mi>${name}</mi><mo>&#x2061;</mo>` : run;
+  });
+}

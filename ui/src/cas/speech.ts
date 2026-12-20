@@ -15,8 +15,9 @@ import type { MathfieldElement } from "mathlive";
 import { createEffect, createRoot } from "solid-js";
 import sreUrl from "speech-rule-engine/lib/sre.js?url";
 import { track } from "../backend/transport";
-import { language, t, type Language } from "../i18n";
-import { localizeLive } from "./liveSpeech";
+import { language, LANGUAGES, t, type Language } from "../i18n";
+import { helpApi } from "../backend/helpApi";
+import { localizeLive, nameCommands } from "./liveSpeech";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -41,6 +42,8 @@ async function rules(locale: string) {
 /** `window.SREfeature`: SREs oppsett, lest når skriptet starter og ved hvert `setupEngine`. */
 const feature = { ...OPTIONS, locale: "nb" as string, custom: rules };
 let real: Sre | undefined;
+/** Kommandonavnene på alle språkene (hjelpekatalogen), så «Løs(…)» leses som ett ord. */
+let names: ReadonlySet<string> = new Set();
 /** Språket SRE er klar til å lese på; ellers gir fasaden tom tekst. */
 let ready: Language | undefined;
 
@@ -50,7 +53,7 @@ const facade = {
   toSpeech(mathml: string) {
     if (!real || ready !== language()) return "";
     try {
-      return real.toSpeech(mathml);
+      return real.toSpeech(nameCommands(mathml, names));
     } catch (error) {
       console.warn("SRE.toSpeech", error);
       return "";
@@ -103,6 +106,12 @@ export function startSpeech(mfe: typeof MathfieldElement) {
   script.onload = () => {
     if (!real) return fail(new Error("window.SRE ble ikke satt"));
     use(language()).then(done, fail);
+    // Uten navnene leses et kommandonavn bokstav for bokstav, men resten virker.
+    Promise.all(LANGUAGES.map(({ id }) => helpApi.list("", null, id)))
+      .then((lists) => {
+        names = new Set(lists.flat().map((item) => item.name));
+      })
+      .catch((error: unknown) => console.warn("Kommandonavnene til opplesningen mangler", error));
     createRoot(() =>
       createEffect(
         language,

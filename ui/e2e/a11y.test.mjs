@@ -293,6 +293,7 @@ function keyboardTests() {
   // B13 (WCAG 3.1.2): formelen i CAS-feltets navn og i MathLives `aria-live` leses på appens språk
   // (Speech Rule Engine, `src/cas/speech.ts`), også etter et språkbytte uten omlasting. Reglene
   // kommer fra eget bygg, og bare for språket som brukes.
+
   it("leser formelen i CAS-feltet på appens språk", async () => {
     const field = t.field();
     const sink = (what) =>
@@ -358,6 +359,9 @@ function keyboardTests() {
     await named(/: the square root of x plus 1$/, "navnet på engelsk");
     await t.language("nb");
     await named(/: kvadratroten av x pluss 1$/, "navnet på bokmål igjen");
+    // Et kommandonavn er ett ord, ikke bokstaver med «ganger» mellom.
+    await field.evaluate((m) => m.setText("Løs(x^2 = 4)"));
+    await named(/: Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
   });
   it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
     skip: EXAM_SKIP,
