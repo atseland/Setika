@@ -50,6 +50,19 @@
   padding-left: 22px;
 }
 
+.hjelp-innhold table {
+  margin: 0 0 10px;
+  border-collapse: collapse;
+}
+
+.hjelp-innhold th,
+.hjelp-innhold td {
+  padding: 4px 10px;
+  border: 1px solid var(--linje);
+  text-align: left;
+  vertical-align: top;
+}
+
 .hjelp-innhold code {
   font-family: var(--font-mono);
   font-size: 0.95em;

@@ -10,6 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import katex from "katex";
 import remarkFrontmatter from "remark-frontmatter";
+import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -130,6 +131,9 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
   const cas = () => (tree) => {
     visit(tree, (node, index, parent) => {
       if (node.type === "html") throw new Error(`${where}: rå HTML er ikke lov i hjelpen`);
+      // En tabell som ikke ble lest, står ellers som `|---|` i teksten.
+      if (node.type === "text" && /^\s*\|.*\|\s*$/m.test(node.value))
+        throw new Error(`${where}: en tabell ble ikke lest som tabell`);
       // Svar står bare i `cas`-blokker, som testen i Rust kjører; andre kodeblokker avvises.
       if (node.type === "code" && (node.lang !== "cas" || (node.meta && node.meta !== "nytt")))
         throw new Error(
@@ -185,6 +189,8 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
     unified()
       .use(remarkParse)
       .use(remarkFrontmatter)
+      // Tabeller; `~` alene blir ikke gjennomstreking.
+      .use(remarkGfm, { singleTilde: false })
       .use(remarkMath)
       .use(cas)
       .use(remarkRehype, { allowDangerousHtml: true })
