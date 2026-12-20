@@ -29,8 +29,9 @@ sender headerne. Vilkårene:
 
 Udir og HK-dir måtte gjøre vilkår 1 i EPS. Om EPS sender headerne, eller kan, er ukjent: EPS-versjonen
 er ikke kjent, og Udir er ikke spurt. COEP på hele TAO stopper også bilder, video og skript fra andre
-domener i oppgavene, med mindre de sender CORP. Det må Udir vurdere. For KR15 må EPS i tillegg hente
-PCI-ens tilstand mens eleven arbeider, ellers mister en omlasting arbeidet (se «Setika i en QTI-oppgave»).
+domener i oppgavene, med mindre de sender CORP. Det må Udir vurdere. For KR15 må EPS i tillegg hente og
+lagre PCI-ens tilstand mens eleven arbeider, ellers mister en omlasting arbeidet (se «Setika i en
+QTI-oppgave»).
 
 ## Målt
 
@@ -147,7 +148,8 @@ PROVE=Setika-1 SETIKA_URL=https://cas.lektorseland.no/app/ sh qti/bygg.sh   # se
 node qti/proving/registrer.mjs     # PCI-en i TAOs register (qti/setika-pci.zip)
 node qti/proving/importer.mjs qti/setika-qti.zip --prove && PROVE=Setika-1 node qti/proving/publiser.mjs
 PROVE=Setika-1 node qti/proving/okt.mjs "Økt 1"    # økt for gruppen Demo
-OKT="Økt 1" ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, se at arbeidet er tilbake
+OKT="Økt 1" ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, lever inn (MODUS: lever,
+                                                     # uten-eksport, endret)
 ```
 
 **Funn [kjørt]:**
@@ -159,24 +161,33 @@ OKT="Økt 1" ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nyt
 - **Import uten forfatterdel virker.** Pakken importeres uten at PCI-en er registrert, og TAO registrerer
   en PCI med bare kjøredel (`runtimeOnly`). Forfatterdelen (`widget.js`, `states.js`) er fjernet (GPL),
   og med den feilen `unknown target state : sleep`.
-- **Resultat 2026-12-20.** En demo-elev løste oppgaven i TAOs gjennomføring (Chromium), leverte PDF-en
-  og lastet siden på nytt; raden og svaret var tilbake. Med TAOs headere var rammen isolert
-  (`crossOriginIsolated` sant), uten dem ikke, og alt annet var likt. Skjermbilder:
-  `kjoring/skjermbilder/KR15/tao-{med,uten}-headere-{levert,omlastet}.png`.
+- **Resultat 2026-12-20.** Demo-elever løste oppgaven i TAOs gjennomføring (Chromium) med `kr15.mjs`, med og
+  uten TAOs headere. I alle forsøkene var raden tilbake etter omlasting: før eksport, etter eksport, og
+  etter eksport fulgt av en endring. Ved innlevering («Finish the test») godtok TAO svaret (200, prøven
+  lukket): med PDF-en når den var levert, og uten fil når dokumentet var endret etterpå. Med headerne var
+  rammen isolert (`crossOriginIsolated` sant), uten dem ikke. Skjermbilder i `kjoring/skjermbilder/KR15/`.
 - **Navnerommet til PCI-en må stå på elementet.** Med `xmlns:pci` på roten og `pci:`-prefiks kompilerte
   TAO oppgaven med tom PCI-liste (`portableElements.json` = `{"pci":[]}`), og runneren stoppet med
   `Cannot read properties of null (reading 'runtime')`. Backoffice skriver PCI-noden om uten prefiks ved
   import, men deliver-delen leter etter modulene med prefikset fra roten. Med standard-`xmlns` på
   `portableCustomInteraction` og XHTML som standard-`xmlns` på `markup` kommer PCI-en med. PCI-en må
   fortsatt være i TAOs register (`registrer.mjs`).
-- **Plattformen må hente tilstanden mens eleven arbeider (vilkår for KR15, ikke for isolering).** IMS PCI har ingen måte å si fra
-  om endringer på; plattformen kaller `getState()` når den selv vil. TAO CE gjør det med standardoppsettet
-  bare når eleven går videre eller leverer, så en omlasting midt i oppgaven mister arbeidet (prøvd: 0 rader
-  etter omlasting). Med `localItemState.triggerUpdate.interval` (3000 ms) i TAOs oppsett for
-  gjennomføringen henter TAO tilstanden jevnlig og legger den tilbake etter omlasting. `qti/tao/tao.sh`
-  setter det i prøve-TAO-en. Lagring på tjeneren (`saveState`) gjelder i TAO bare oppgaver med ubegrenset
-  antall forsøk; prøven her har ett, så det er nettleserens kopi i TAO som gir gjenopprettingen. Dette er
-  ikke prøvd: at arbeidet overlever en ny nettleser eller maskin.
+- **Plattformen må hente og lagre tilstanden mens eleven arbeider (vilkår for KR15, ikke for isolering).**
+  IMS PCI har ingen måte å si fra om endringer på; plattformen kaller `getState()` når den selv vil. TAO CE
+  gjør det med standardoppsettet bare når eleven går videre, så en omlasting midt i oppgaven mistet
+  arbeidet (0 rader). To innstillinger trengs i TAO, begge prøvd:
+  - `localItemState.triggerUpdate.interval` (3000 ms) i oppsettet for gjennomføringen: TAO henter
+    tilstanden jevnlig. `qti/tao/tao.sh` setter det i prøve-TAO-en, ved å endre malen oppsettet lages fra.
+  - Ubegrenset antall forsøk (`itemSessionControl maxAttempts="0"`, i `qti/pakke/setika-prove.xml`): TAO
+    lagrer tilstanden på tjeneren (`saveState`) bare da. Med ett forsøk legger TAO bare nettleserens kopi
+    tilbake, og bare når oppgaven er besvart, så arbeidet før første eksport gikk tapt.
+  Ikke prøvd: at arbeidet overlever en annen nettleser eller maskin.
+- **Filnavnet i svaret kan ikke ha mellomrom.** TAO (qtism) lagrer et fil-svar som `id : navn` og leser
+  det med `sscanf("%s : %s")`. «Uten navn.pdf» ble «Uten», og neste steg i prøven feilet («Unexpected
+  error»). PCI-en bytter mellomrom med bindestrek.
+- **Størrelse.** PDF-en (base64, omtrent 150 kB for én side) ligger både i `getState()` og `getResponse()`,
+  og TAO henter begge hvert tredje sekund og sender dem til tjeneren med 5 til 20 sekunders mellomrom. En
+  besvarelse med mange sider er ikke målt.
 - **Lagring i rammen.** `localStorage` og IndexedDB virker i en ramme fra et annet nettsted, men brukes
   ikke med `?tao=1`.
 - **Andre nettlesere i TAO.** TAO er bare prøvd i Chromium (Playwrights WebKit når ikke

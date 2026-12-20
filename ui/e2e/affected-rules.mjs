@@ -170,6 +170,7 @@ export const NOT_ROUTED = {
     "dekket av WEB_ONLY/WEB_TOO i affected.mjs (eksamensprofil i webappen, KR1, KR10, KR11)",
   "a11y-web":
     "dekket av WEB_ONLY/WEB_TOO i affected.mjs (universell utforming i eksamensprofilen og gjenopprettingen, KR7)",
+  "web-tao": "dekket av WEB_ONLY/WEB_TOO i affected.mjs (Setika i en QTI-oppgave med ?tao=1, KR15)",
 };
 
 /** Navn (uten e2e/ og .test.mjs) som en endret sti gir. Tom liste betyr «mangler regel». */
