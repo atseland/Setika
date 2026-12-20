@@ -87,17 +87,25 @@ describe("Brukerhjelpen i webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1
 
   it("virker i eksamensprofilen og etter at nettet er borte", async () => {
     const page = t.page;
-    // Hjelpen lastes like etter oppstart; deretter trengs ikke nettet.
-    const loaded = page.waitForResponse((r) => r.url().includes("_virtual_hjelp"), {
+    // Hjelpen lastes like etter oppstart; deretter trengs ikke nettet. Matematikkskriftene lastes
+    // ved første formel (her en CAS-rad) før nettet forsvinner. Pyodide varmes opp i bakgrunnen og
+    // er ikke en del av hjelpen; de forespørslene telles for seg.
+    const ready = page.waitForResponse((r) => r.url().includes("_virtual_hjelp"), {
       timeout: 30_000,
     });
+    const failed = [];
+    page.on("requestfailed", (r) => failed.push(r.url()));
     await page.goto(`${t.url.replace(/\/?$/, "/")}?profil=matematikk`);
     const ask = page.getByRole("dialog", { name: "Kandidatnummer", exact: true });
     await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1234");
     await ask.getByRole("button", { name: "Fortsett" }).click();
     await ask.waitFor({ state: "hidden" });
     await page.getByRole("region", { name: "Eksamensprofil" }).waitFor();
-    await loaded;
+    await t.casType("Løs(x^2 = 9)");
+    await page.locator('[data-cas-row="1"] math').first().waitFor();
+    await ready;
+    await page.evaluate(() => document.fonts.ready);
+    failed.length = 0;
     await t.context.setOffline(true);
     try {
       await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
@@ -108,5 +116,15 @@ describe("Brukerhjelpen i webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1
     } finally {
       await t.context.setOffline(false);
     }
+    const python = failed.filter((url) => new URL(url).pathname.startsWith("/pyodide/"));
+    assert.deepEqual(
+      failed.filter((url) => !python.includes(url)),
+      [],
+      "bare Pyodide trenger nettet",
+    );
+    // Meldingene i konsollen om Pyodide-filene som ikke kom.
+    const offline = (e) => e.includes("ERR_INTERNET_DISCONNECTED");
+    assert.equal(t.errors.filter(offline).length, python.length);
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !offline(e)));
   });
 });
