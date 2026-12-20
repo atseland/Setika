@@ -90,28 +90,6 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     }
   });
 
-  // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
-  // MathLives engelske («the square root of x plus 1»).
-  it("leser formelen i CAS-feltet på bokmål", async () => {
-    await casSet(b, 1, "sqrt(x) + 1");
-    for (let attempt = 1; ; attempt++) {
-      await b.execute(() => document.activeElement?.blur());
-      await focusRow(1);
-      try {
-        await sr.heard(/kvadratroten av x pluss 1/, { timeout: 8000, what: "formelen på bokmål" });
-        assert.deepEqual(
-          sr.log().filter((text) => /square root|plus 1/.test(text)),
-          [],
-        );
-        break;
-      } catch (error) {
-        if (attempt === 3) throw error;
-        console.log(`# forsøk ${attempt} ga ikke formelen:\n${error.message}`);
-      }
-    }
-    await casSet(b, 1, "");
-  });
-
   // E74 (1): tastaturhjelpen beskriver feltet. Den står utenfor MathLives skyggetre, så den når
   // tastemottakeren som element (ARIA-refleksjon), ikke som ID. VoiceOver leser beskrivelsen etter
   // en pause.
@@ -243,5 +221,27 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(escaped), { what: `forslaget «${second}»` });
     await b.keys("Escape");
     await casSet(b, row, "");
+  });
+
+  // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
+  // MathLives engelske («the square root of x plus 1»). Sist, for formelen blir stående i rad 1.
+  it("leser formelen i CAS-feltet på bokmål", async () => {
+    await casSet(b, 1, "sqrt(x) + 1");
+    for (let attempt = 1; ; attempt++) {
+      await b.execute(() => document.activeElement?.blur());
+      await focusRow(1);
+      try {
+        await sr.heard(/kvadratroten av x pluss 1/, { timeout: 8000, what: "formelen på bokmål" });
+        assert.deepEqual(
+          sr.log().filter((text) => /square root|plus 1/.test(text)),
+          [],
+        );
+        console.log(`# VoiceOver sa: ${sr.log().join(" | ")}`);
+        break;
+      } catch (error) {
+        if (attempt === 3) throw error;
+        console.log(`# forsøk ${attempt} ga ikke formelen:\n${error.message}`);
+      }
+    }
   });
 });
