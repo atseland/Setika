@@ -114,7 +114,8 @@ pub(crate) fn written_position(text: &str, at: usize, end: bool) -> usize {
         let mark_end = mark_start + 1 + digits;
         let from = source + found;
         let to = from + format!(" {PLACEHOLDER}_{n} ").len();
-        if at < from {
+        // Plassholderens venstre grense er like før `$n`, også for slutten av et spenn (`ab$1`).
+        if at <= from {
             break;
         }
         if at < to {

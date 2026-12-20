@@ -596,3 +596,30 @@ fn the_graph_tangent_takes_one_click_on_a_function_row() {
     assert_eq!(inputs(&s), ["f(x):=x^2"]);
     assert_eq!(names(&s), ["f"]);
 }
+
+#[test]
+fn rows_that_call_a_curve_or_a_space_point_follow_a_new_name() {
+    // G4: det gamle navnet leses av samme slag som objektet, så `P(0.5)` er et kall på kurven og
+    // `x(A)` en koordinat også i rommet.
+    let rename = |s: &mut Session, from: &str, to: &str| {
+        let patch = setika_api::ObjectPatch { name: Some(to.into()), ..Default::default() };
+        let done = s.update_objects(&[id(s, from)], &patch);
+        assert!(matches!(done, setika_api::InputResult::Ok { .. }), "{done:?}");
+    };
+    let mut s = crate::common::ten_digits();
+    for (n, text) in ["P := Kurve(t, t^2, t, 0, 1)", "P(0.5)"].iter().enumerate() {
+        assert!(matches!(s.cas_eval(n + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    rename(&mut s, "P", "K");
+    assert_eq!(inputs(&s)[1], "K(0.5)");
+    s.set_surface(setika_api::SurfaceKind::Space);
+    for (n, text) in
+        ["A := (1, 2, 3)", "z(A) + 1", "v := Vektor((1, 2, 3))", "y(v)"].iter().enumerate()
+    {
+        assert!(matches!(s.cas_eval(n + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
+    }
+    rename(&mut s, "A", "B");
+    rename(&mut s, "v", "w");
+    assert_eq!(inputs(&s)[1], "z(B) + 1");
+    assert_eq!(inputs(&s)[3], "y(w)");
+}

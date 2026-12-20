@@ -81,16 +81,11 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     let Some((new, kind)) = c.get(id).map(|o| (o.name.clone(), o.kind)) else { return false };
     let mut changed = false;
     // Radene leses som CAS-raden leser dem, med `$n` (M8). Det gamle navnet er av samme slag som
-    // objektet, så `f(3)` er et kall og `x(A)` en koordinat (G4).
+    // objektet, så `f(3)` og `P(0.5)` på en kurve er kall og `x(A)` en koordinat (G4).
     let read = |text: &str| -> Option<Expr> {
         let (source, refs) = placeholders(text);
         let mut ctx: ParseContext = c.parse_context();
-        match kind {
-            ObjectKind::Function => ctx.define_function(old),
-            ObjectKind::Point => ctx.define_point(old),
-            ObjectKind::Vector => ctx.define_vector(old),
-            _ => ctx.define_variable(old),
-        }
+        setika_geo::register(&mut ctx, old, kind);
         for n in refs {
             ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
         }

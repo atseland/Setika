@@ -360,7 +360,7 @@ pub(crate) fn parse_context<'a>(
     // `Histogram(a; b, rådata)`: ordet som sier hvordan listene leses.
     crate::paths::reading_words().for_each(|name| ctx.define_variable(name));
     // Kommandoene og målefunksjonene leses som kall. `x` og `y` utelates: `x(A)` blir et kall når
-    // `A` er et punkt, ellers multiplikasjon.
+    // `A` er et punkt eller en vektor, ellers en feil som ber om `*` (G4).
     crate::names::function_names()
         .filter(|n| !expression::COORDINATES.contains(n))
         .for_each(|name| ctx.define_function(name));
@@ -370,7 +370,8 @@ pub(crate) fn parse_context<'a>(
     ctx
 }
 
-fn register(ctx: &mut ParseContext, name: &str, kind: ObjectKind) {
+/// Navnet til et objekt av slaget `kind`, slik CAS-radene og inndataene leser det.
+pub fn register(ctx: &mut ParseContext, name: &str, kind: ObjectKind) {
     match kind {
         // Kurver kalles som funksjoner: `P(3)` er punktet på kurven `P`, ikke `P` ganger 3.
         ObjectKind::Function | ObjectKind::Curve | ObjectKind::Curve3 => ctx.define_function(name),

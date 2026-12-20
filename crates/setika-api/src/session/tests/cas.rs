@@ -918,10 +918,15 @@ fn coordinate_of_a_computed_vector_or_point() {
     next(&mut s, "g(x) := x^2 + 1", CasMode::Exact);
     let line = s.cas_rows().len() + 1;
     let row = eval(&mut s, line, "Utvid(x(g(x)))", CasMode::Exact);
+    // Rett-knappen bytter bare kallet, ikke kommandoen rundt.
+    assert_eq!(row.correction.as_deref(), Some("Utvid(x*(g(x)))"));
     let error = row.error.expect("x(g(x)) er ingen koordinat");
     assert_eq!(error.code, "cas.coordinateOfValue");
     assert_eq!(error.params.get("suggestion"), Some(&Param::Text("x*(g(x))".into())));
     assert_eq!(next(&mut s, "Utvid(x*(g(x)))", CasMode::Exact), "x^3 + x");
+    let row = eval(&mut s, line, "2 + Utvid(x ( g( x ) )) + 1", CasMode::Exact);
+    assert_eq!(row.correction.as_deref(), Some("2 + Utvid(x*( g( x ) )) + 1"));
+    assert_eq!(eval(&mut s, line, "Utvid(x*(g(x)))", CasMode::Exact).correction, None);
     assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
 }
 
@@ -964,13 +969,16 @@ fn the_error_span_points_at_the_name_also_with_row_references() {
         ("a(2) + $1", (0, 4), "a*(2) + $1"),
         ("$1 + $1 + q(1-q) + $1", (10, 16), "$1 + $1 + q*(1-q) + $1"),
         ("$1(2)", (0, 5), "$1*(2)"),
+        ("ab$1", (0, 2), "a*b$1"),
     ] {
         let CasResult::Error { error, start, end } = s.cas_eval(2, text, CasMode::Exact) else {
             panic!("{text} skulle gi feil");
         };
-        assert_eq!(error.code, "parse.notAFunction", "{text}");
+        assert!(["parse.notAFunction", "parse.product"].contains(&error.code.as_str()), "{text}");
         assert_eq!((start, end), span, "{text}");
-        let Some(Param::Text(suggestion)) = error.params.get("suggestion") else { panic!("{text}") };
+        let Some(Param::Text(suggestion)) = error.params.get("suggestion") else {
+            panic!("{text}")
+        };
         assert_eq!(format!("{}{suggestion}{}", &text[..start], &text[end..]), fixed);
     }
 }
