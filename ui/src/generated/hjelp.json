@@ -117,24 +117,46 @@
       "description": "Skriver et uttrykk på en enklere form.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x + 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Forenkle((x^2 - 1)/(x - 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x + 1",
+                "sign": "=",
+                "text": "x + 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 5*sqrt(2)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Forenkle(sqrt(50))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5 \\sqrt{2}",
+                "sign": "=",
+                "text": "5*sqrt(2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -159,24 +181,46 @@
       "description": "Ganger ut parenteser og samler like ledd.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^3 + 6*x^2 + 12*x + 8",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Utvid((x + 2)^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{3} + 6 x^{2} + 12 x + 8",
+                "sign": "=",
+                "text": "x^3 + 6*x^2 + 12*x + 8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= a^2 - b^2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Utvid((a - b)(a + b))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "a^{2} - b^{2}",
+                "sign": "=",
+                "text": "a^2 - b^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -201,14 +245,25 @@
       "description": "Faktoriserer også med komplekse røtter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= (x - i)*(x + i)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "CFaktoriser(x^2 + 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "(x - i) (x + i)",
+                "sign": "=",
+                "text": "(x - i)*(x + i)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -233,24 +288,46 @@
       "description": "Faktoriserer med reelle røtter. Bruk CFaktoriser for komplekse røtter. Heltall deles i primfaktorer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= (x - 3)*(x + 3)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Faktoriser(x^2 - 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "(x - 3) (x + 3)",
+                "sign": "=",
+                "text": "(x - 3)*(x + 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2^3*3^2*5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Faktoriser(360)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2^{3} \\cdot 3^{2} \\cdot 5",
+                "sign": "=",
+                "text": "2^3*3^2*5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -275,24 +352,46 @@
       "description": "Spalter en rasjonal funksjon i en sum av delbrøker.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -1/(2*(x + 1)) + 1/(2*(x - 1))",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Delbrøk(1/(x^2 - 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-\\frac{1}{2 (x + 1)} + \\frac{1}{2 (x - 1)}",
+                "sign": "=",
+                "text": "-1/(2*(x + 1)) + 1/(2*(x - 1))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/(x + 2) + 2/(x + 1)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Delbrøk((3x + 5)/(x^2 + 3x + 2); x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{x + 2} + \\frac{2}{x + 1}",
+                "sign": "=",
+                "text": "1/(x + 2) + 2/(x + 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -324,24 +423,46 @@
       "description": "Setter en verdi eller et annet uttrykk inn for en variabel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 10",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Bytt(x^2 + 1; x = 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "10",
+                "sign": "=",
+                "text": "10"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 11",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Bytt(a*b + 1; a = 2, b = 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "11",
+                "sign": "=",
+                "text": "11"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -368,24 +489,46 @@
       "description": "Høyresiden av likning nummer n, for eksempel løsning n fra Løs i en rad over ($3). Uten nummer gir én likning høyresiden sin og flere en liste av høyresidene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Høyreside(Løs(x^2 = 4), 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Høyreside(x + 1 = 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -417,24 +560,46 @@
       "description": "Venstresiden av likning nummer n. Uten nummer gir én likning venstresiden sin og flere en liste av venstresidene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^2 + 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Venstreside(x^2 + 1 = 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{2} + 1",
+                "sign": "=",
+                "text": "x^2 + 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= x - y",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Venstreside({x + y = 3, x - y = 1}, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x - y",
+                "sign": "=",
+                "text": "x - y"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -466,7 +631,7 @@
       "description": "Tallet pi, forholdet mellom omkretsen og diameteren i en sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6*π",
           "fields": [
             "cas",
             "calculator",
@@ -474,7 +639,18 @@
           ],
           "index": 0,
           "line": "2*pi*3",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6 \\pi",
+                "sign": "=",
+                "text": "6*π"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -498,7 +674,7 @@
       "description": "Eulers tall, grunntallet i den naturlige logaritmen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= e^2",
           "fields": [
             "cas",
             "calculator",
@@ -506,7 +682,18 @@
           ],
           "index": 0,
           "line": "e^2",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{e}^{2}",
+                "sign": "=",
+                "text": "e^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -530,14 +717,25 @@
       "description": "Den imaginære enheten, der i² er lik −1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2*i",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "(1 + i)^2",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2 i",
+                "sign": "=",
+                "text": "2*i"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -564,14 +762,25 @@
       "description": "Uendelig, brukt blant annet i grenser og integraler.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 0",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Grense(1/x; x, uendelig)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0",
+                "sign": "=",
+                "text": "0"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -596,14 +805,25 @@
       "description": "Løser en likning over de komplekse tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ x = -2*i ∨ x = 2*i",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "KLøs(x^2 + 4 = 0)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-2 i} \\lor x = 2 i",
+                "sign": "→",
+                "text": "x = -2*i ∨ x = 2*i"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -636,24 +856,46 @@
       "description": "Regner ut et uttrykk som desimaltall med så mange gjeldende siffer du ønsker.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 3.14159265359",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Numerisk(pi; 12)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3.14159265359",
+                "sign": "≈",
+                "text": "3.14159265359"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1.414",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Numerisk(sqrt(2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.414",
+                "sign": "≈",
+                "text": "1.414"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -686,24 +928,46 @@
       "description": "Finner den deriverte av en funksjon eller et uttrykk, også av høyere orden.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3*x^2 - 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Deriver(x^3 - 2x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3 x^{2} - 2",
+                "sign": "=",
+                "text": "3*x^2 - 2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2*cos(t)^2 - 2*sin(t)^2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Deriver(sin(t)^2; t, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2 \\cos^{2}(t) - 2 \\sin^{2}(t)",
+                "sign": "=",
+                "text": "2*cos(t)^2 - 2*sin(t)^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -743,24 +1007,46 @@
       "description": "Finner en antiderivert eller et bestemt integral. For delt forskrift skjøtes delene med én konstant per sammenhengende intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Integral(3x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{3}",
+                "sign": "=",
+                "text": "x^3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 9",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Integral(x^2; x, 0, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -806,17 +1092,28 @@
       "description": "Nedre trappesum: arealet av n like brede rektangler under grafen mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 14",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "NedreTrappesum(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "14",
+                "sign": "=",
+                "text": "14"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 70",
           "fields": [
             "cas"
           ],
@@ -824,7 +1121,18 @@
           "line": "NedreTrappesum(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "70",
+                "sign": "=",
+                "text": "70"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -850,17 +1158,28 @@
       "description": "Øvre trappesum: arealet av n like brede rektangler over grafen mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 30",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "ØvreTrappesum(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "30",
+                "sign": "=",
+                "text": "30"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 110",
           "fields": [
             "cas"
           ],
@@ -868,7 +1187,18 @@
           "line": "ØvreTrappesum(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "110",
+                "sign": "=",
+                "text": "110"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -894,17 +1224,28 @@
       "description": "Trapesmetoden: tilnærmer arealet under grafen mellom a og b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 22",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Trapesmetoden(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "22",
+                "sign": "=",
+                "text": "22"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 90",
           "fields": [
             "cas"
           ],
@@ -912,7 +1253,18 @@
           "line": "Trapesmetoden(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "90",
+                "sign": "=",
+                "text": "90"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -938,34 +1290,67 @@
       "description": "Finner grenseverdien når variabelen nærmer seg en verdi. Fjerde argument er + for grensen ovenfra eller - for grensen nedenfra; utelat det for tosidig grense.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Grense(sin(x)/x; x, 0)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Grense((2x + 1)/(x - 3); x, uendelig)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "Grense(abs(x)/x; x, 0, +)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "≈",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -997,7 +1382,7 @@
       "description": "Finner nullpunktene til en funksjon.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)",
           "fields": [
             "cas"
           ],
@@ -1005,17 +1390,49 @@
           "line": "Nullpunkt(f)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-2} \\lor x = 2",
+                "sign": "→",
+                "text": "x = -2 ∨ x = 2"
+              },
+              {
+                "latex": "A = ({-2}, 0)",
+                "sign": "→",
+                "text": "A = (-2, 0)"
+              },
+              {
+                "latex": "B = (2, 0)",
+                "sign": "→",
+                "text": "B = (2, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ x = -sqrt(2) ∨ x = sqrt(2)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Nullpunkt(x^2 - 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-\\sqrt{2}} \\lor x = \\sqrt{2}",
+                "sign": "→",
+                "text": "x = -sqrt(2) ∨ x = sqrt(2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1047,7 +1464,7 @@
       "description": "Finner lokale topp- og bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ A = (-1, 2)\n→ B = (1, -2)",
           "fields": [
             "cas"
           ],
@@ -1055,20 +1472,52 @@
           "line": "Ekstremalpunkt(f)",
           "setup": [
             "f(x) = x^3 - 3x"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                "sign": "→",
+                "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+              },
+              {
+                "latex": "A = ({-1}, 2)",
+                "sign": "→",
+                "text": "A = (-1, 2)"
+              },
+              {
+                "latex": "B = (1, {-2})",
+                "sign": "→",
+                "text": "B = (1, -2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ {Bunnpunkt = (2, -3)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Ekstremalpunkt(x^2 - 4x + 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (2, {-3})\\}",
+                "sign": "→",
+                "text": "{Bunnpunkt = (2, -3)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ {Bunnpunkt = (0, 0)}\n→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -1076,7 +1525,23 @@
           "line": "Ekstremalpunkt(f)",
           "setup": [
             "f(x) := x^2, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+                "sign": "→",
+                "text": "{Bunnpunkt = (0, 0)}"
+              },
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
       "file": null,
@@ -1108,17 +1573,28 @@
       "description": "Finner lokale toppunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(-1, 2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Toppunkt(x^3 - 3x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{({-1}, 2)\\}",
+                "sign": "=",
+                "text": "{(-1, 2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {}",
           "fields": [
             "cas"
           ],
@@ -1126,7 +1602,18 @@
           "line": "Toppunkt(f)",
           "setup": [
             "f(x) := x^3, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\}",
+                "sign": "=",
+                "text": "{}"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
       "file": null,
@@ -1158,27 +1645,49 @@
       "description": "Finner lokale bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(1, -2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Bunnpunkt(x^3 - 3x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(1, {-2})\\}",
+                "sign": "=",
+                "text": "{(1, -2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {(0, 0)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Bunnpunkt(x^4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 0)\\}",
+                "sign": "=",
+                "text": "{(0, 0)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {}",
           "fields": [
             "cas"
           ],
@@ -1186,7 +1695,18 @@
           "line": "Bunnpunkt(f)",
           "setup": [
             "f(x) := x^3, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\}",
+                "sign": "=",
+                "text": "{}"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
       "file": null,
@@ -1218,14 +1738,25 @@
       "description": "Finner terrassepunktene til en funksjon: der den deriverte er null uten å skifte fortegn, som x^3 i origo.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(0, 0)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Terrassepunkt(x^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 0)\\}",
+                "sign": "=",
+                "text": "{(0, 0)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1257,14 +1788,25 @@
       "description": "Finner punktene der grafen skifter krumning.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(1, -2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Vendepunkt(x^3 - 3x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(1, {-2})\\}",
+                "sign": "=",
+                "text": "{(1, -2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1294,17 +1836,28 @@
       "description": "Tangenten til en graf ved en x-verdi, eller tangentene fra eller i et punkt til en sirkel eller et kjeglesnitt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = 4*x - 4",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Tangent(2, x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 4 x - 4",
+                "sign": "→",
+                "text": "f: y = 4*x - 4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.5773502692x + 2.309401077\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.5773502692x - 2.309401077",
           "fields": [
             "cas"
           ],
@@ -1314,10 +1867,41 @@
             "M = (0, 0)",
             "c = Sirkel(M, 2)",
             "P = (4, 0)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3} \\lor y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "sign": "→",
+                "text": "y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+              },
+              {
+                "latex": "f: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "sign": "→",
+                "text": "f: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+              },
+              {
+                "latex": "f: y = -0.5773502692x + 2.309401077",
+                "sign": "≈",
+                "text": "f: y = -0.5773502692x + 2.309401077"
+              },
+              {
+                "latex": "g: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
+                "sign": "→",
+                "text": "g: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
+              },
+              {
+                "latex": "g: y = 0.5773502692x - 2.309401077",
+                "sign": "≈",
+                "text": "g: y = 0.5773502692x - 2.309401077"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ f: y = -0.2796730281x + 4.237384224\n≈ g: y = 1.100185849x - 6.801486789",
           "fields": [
             "cas"
           ],
@@ -1328,7 +1912,23 @@
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)",
             "P = (8, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = {-0.2796730281 x + 4.237384224}",
+                "sign": "→",
+                "text": "f: y = -0.2796730281x + 4.237384224"
+              },
+              {
+                "latex": "g: y = 1.100185849x - 6.801486789",
+                "sign": "≈",
+                "text": "g: y = 1.100185849x - 6.801486789"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1371,7 +1971,7 @@
       "description": "Punktet der grafen skjærer y-aksen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ A = (0, -4)",
           "fields": [
             "cas"
           ],
@@ -1379,7 +1979,18 @@
           "line": "SkjæringYAkse(f)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, -4)",
+                "sign": "≈",
+                "text": "A = (0, -4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1403,7 +2014,7 @@
       "description": "Skjæringspunkt nummer n mellom to grafer i et intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (-2, 0)",
           "fields": [
             "cas"
           ],
@@ -1412,7 +2023,18 @@
           "setup": [
             "f(x) = x^2 - 4",
             "g(x) = x + 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = ({-2}, 0)",
+                "sign": "→",
+                "text": "A = (-2, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1436,13 +2058,24 @@
       "description": "En parameterkurve i planet eller i rommet. c(2) gir punktet og c'(t) den deriverte vektoren.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ kurve1 = Kurve(3*cos(t), 2*sin(t), t, 0, 2*π)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Kurve(3cos(t), 2sin(t), t, 0, 2pi)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(3 \\cos(t), 2 \\sin(t), t, 0, 2 \\pi)",
+                "sign": "→",
+                "text": "kurve1 = Kurve(3*cos(t), 2*sin(t), t, 0, 2*π)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
           "answer": null,
@@ -1479,7 +2112,7 @@
       "description": "Sinus til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator",
@@ -1487,17 +2120,39 @@
           ],
           "index": 0,
           "line": "sin(pi/6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "sin(30°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1521,7 +2176,7 @@
       "description": "Cosinus til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator",
@@ -1529,17 +2184,39 @@
           ],
           "index": 0,
           "line": "cos(pi/3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "cos(60°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1563,7 +2240,7 @@
       "description": "Tangens til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator",
@@ -1571,17 +2248,39 @@
           ],
           "index": 0,
           "line": "tan(pi/4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "tan(45°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1605,7 +2304,7 @@
       "description": "Cotangens til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator",
@@ -1613,7 +2312,18 @@
           ],
           "index": 0,
           "line": "cot(pi/4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1637,7 +2347,7 @@
       "description": "Sekans, 1 delt på cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -1645,7 +2355,18 @@
           ],
           "index": 0,
           "line": "sec(pi/3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1669,7 +2390,7 @@
       "description": "Kosekans, 1 delt på sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -1677,7 +2398,18 @@
           ],
           "index": 0,
           "line": "csc(pi/6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1703,7 +2435,7 @@
       "description": "Vinkelen som har den gitte sinusverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.524",
           "fields": [
             "cas",
             "calculator",
@@ -1711,7 +2443,18 @@
           ],
           "index": 0,
           "line": "asin(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.524",
+                "sign": "≈",
+                "text": "0.524"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1737,7 +2480,7 @@
       "description": "Vinkelen som har den gitte cosinusverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 1.047",
           "fields": [
             "cas",
             "calculator",
@@ -1745,7 +2488,18 @@
           ],
           "index": 0,
           "line": "acos(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.047",
+                "sign": "≈",
+                "text": "1.047"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1771,7 +2525,7 @@
       "description": "Vinkelen som har den gitte tangensverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= π/4",
           "fields": [
             "cas",
             "calculator",
@@ -1779,7 +2533,18 @@
           ],
           "index": 0,
           "line": "atan(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{\\pi}{4}",
+                "sign": "=",
+                "text": "π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1803,7 +2568,7 @@
       "description": "Vinkelen som har den gitte cotangensverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= acot(1)\n≈ 0.785",
           "fields": [
             "cas",
             "calculator",
@@ -1811,7 +2576,23 @@
           ],
           "index": 0,
           "line": "acot(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{acot}(1)",
+                "sign": "=",
+                "text": "acot(1)"
+              },
+              {
+                "latex": "0.785",
+                "sign": "≈",
+                "text": "0.785"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1835,7 +2616,7 @@
       "description": "Retningsvinkelen til punktet (x, y), i riktig kvadrant.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3*π/4",
           "fields": [
             "cas",
             "calculator",
@@ -1843,7 +2624,18 @@
           ],
           "index": 0,
           "line": "atan2(1, -1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{3 \\pi}{4}",
+                "sign": "=",
+                "text": "3*π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1867,7 +2659,7 @@
       "description": "Hyperbolsk sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= sinh(1)\n≈ 1.175",
           "fields": [
             "cas",
             "calculator",
@@ -1875,7 +2667,23 @@
           ],
           "index": 0,
           "line": "sinh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sinh(1)",
+                "sign": "=",
+                "text": "sinh(1)"
+              },
+              {
+                "latex": "1.175",
+                "sign": "≈",
+                "text": "1.175"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1899,7 +2707,7 @@
       "description": "Hyperbolsk cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= cosh(1)\n≈ 1.543",
           "fields": [
             "cas",
             "calculator",
@@ -1907,7 +2715,23 @@
           ],
           "index": 0,
           "line": "cosh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\cosh(1)",
+                "sign": "=",
+                "text": "cosh(1)"
+              },
+              {
+                "latex": "1.543",
+                "sign": "≈",
+                "text": "1.543"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1931,7 +2755,7 @@
       "description": "Hyperbolsk tangens.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= tanh(1)\n≈ 0.762",
           "fields": [
             "cas",
             "calculator",
@@ -1939,7 +2763,23 @@
           ],
           "index": 0,
           "line": "tanh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\tanh(1)",
+                "sign": "=",
+                "text": "tanh(1)"
+              },
+              {
+                "latex": "0.762",
+                "sign": "≈",
+                "text": "0.762"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1963,7 +2803,7 @@
       "description": "Invers hyperbolsk sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= asinh(1)\n≈ 0.881",
           "fields": [
             "cas",
             "calculator",
@@ -1971,7 +2811,23 @@
           ],
           "index": 0,
           "line": "asinh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{asinh}(1)",
+                "sign": "=",
+                "text": "asinh(1)"
+              },
+              {
+                "latex": "0.881",
+                "sign": "≈",
+                "text": "0.881"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -1995,7 +2851,7 @@
       "description": "Invers hyperbolsk cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= acosh(2)\n≈ 1.317",
           "fields": [
             "cas",
             "calculator",
@@ -2003,7 +2859,23 @@
           ],
           "index": 0,
           "line": "acosh(2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{acosh}(2)",
+                "sign": "=",
+                "text": "acosh(2)"
+              },
+              {
+                "latex": "1.317",
+                "sign": "≈",
+                "text": "1.317"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2027,7 +2899,7 @@
       "description": "Invers hyperbolsk tangens.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.549",
           "fields": [
             "cas",
             "calculator",
@@ -2035,7 +2907,18 @@
           ],
           "index": 0,
           "line": "atanh(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.549",
+                "sign": "≈",
+                "text": "0.549"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2059,7 +2942,7 @@
       "description": "Kvadratroten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator",
@@ -2067,7 +2950,18 @@
           ],
           "index": 0,
           "line": "sqrt(144)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2091,7 +2985,7 @@
       "description": "Tredjeroten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2099,7 +2993,18 @@
           ],
           "index": 0,
           "line": "cbrt(27)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2125,7 +3030,7 @@
       "description": "Den n-te roten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -2133,7 +3038,18 @@
           ],
           "index": 0,
           "line": "nroot(32, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2157,7 +3073,7 @@
       "description": "e opphøyd i et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= e^2",
           "fields": [
             "cas",
             "calculator",
@@ -2165,7 +3081,18 @@
           ],
           "index": 0,
           "line": "exp(2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{e}^{2}",
+                "sign": "=",
+                "text": "e^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2189,7 +3116,7 @@
       "description": "Den naturlige logaritmen, med grunntall e.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2197,7 +3124,18 @@
           ],
           "index": 0,
           "line": "ln(e^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2223,7 +3161,7 @@
       "description": "Briggs logaritme, med grunntall 10.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2231,7 +3169,18 @@
           ],
           "index": 0,
           "line": "lg(1000)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2255,7 +3204,7 @@
       "description": "Logaritmen med et valgt grunntall. Med ett argument brukes grunntall 10.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2263,7 +3212,18 @@
           ],
           "index": 0,
           "line": "log(2, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2295,7 +3255,7 @@
       "description": "Logaritmen med grunntall 2.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator",
@@ -2303,7 +3263,18 @@
           ],
           "index": 0,
           "line": "log2(64)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2327,7 +3298,7 @@
       "description": "Absoluttverdien, avstanden fra tallet til null.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 7",
           "fields": [
             "cas",
             "calculator",
@@ -2335,7 +3306,18 @@
           ],
           "index": 0,
           "line": "abs(-7)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "7",
+                "sign": "=",
+                "text": "7"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2359,7 +3341,7 @@
       "description": "Runder ned til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2367,7 +3349,18 @@
           ],
           "index": 0,
           "line": "floor(3.7)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2391,7 +3384,7 @@
       "description": "Runder opp til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 4",
           "fields": [
             "cas",
             "calculator",
@@ -2399,7 +3392,18 @@
           ],
           "index": 0,
           "line": "ceil(3.2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "4",
+                "sign": "=",
+                "text": "4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2423,7 +3427,7 @@
       "description": "Runder av til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2431,7 +3435,18 @@
           ],
           "index": 0,
           "line": "round(2.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2455,7 +3470,7 @@
       "description": "Fortegnet til et tall: −1, 0 eller 1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -1",
           "fields": [
             "cas",
             "calculator",
@@ -2463,7 +3478,18 @@
           ],
           "index": 0,
           "line": "sign(-12)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-1",
+                "sign": "=",
+                "text": "-1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2487,7 +3513,7 @@
       "description": "Resten når et tall deles på et annet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -2495,7 +3521,18 @@
           ],
           "index": 0,
           "line": "mod(17, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2519,14 +3556,25 @@
       "description": "Største felles divisor av hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "gcd(84, 36)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2549,14 +3597,25 @@
       "description": "Minste felles multiplum av hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "lcm(4, 6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4155,7 +5214,7 @@
       "description": "Gjennomsnittet av tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator",
@@ -4163,17 +5222,39 @@
           ],
           "index": 0,
           "line": "Snitt(3, 5, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Snitt({3, 5, 10})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4210,7 +5291,7 @@
       "description": "Den midterste verdien når tallene sorteres.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 11/2",
           "fields": [
             "cas",
             "calculator",
@@ -4218,17 +5299,39 @@
           ],
           "index": 0,
           "line": "Median(7, 1, 4, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{11}{2}",
+                "sign": "=",
+                "text": "11/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 11/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Median({7, 1, 4, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{11}{2}",
+                "sign": "=",
+                "text": "11/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4268,7 +5371,7 @@
       "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= sqrt(5)",
           "fields": [
             "cas",
             "calculator",
@@ -4276,17 +5379,39 @@
           ],
           "index": 0,
           "line": "Standardavvik(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sqrt{5}",
+                "sign": "=",
+                "text": "sqrt(5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= sqrt(5)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Standardavvik({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sqrt{5}",
+                "sign": "=",
+                "text": "sqrt(5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4325,7 +5450,7 @@
       "description": "Standardavviket til et utvalg (deler på n − 1).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2*sqrt(15)/3",
           "fields": [
             "cas",
             "calculator",
@@ -4333,17 +5458,39 @@
           ],
           "index": 0,
           "line": "UtvalgStandardavvik(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\sqrt{15}}{3}",
+                "sign": "=",
+                "text": "2*sqrt(15)/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2*sqrt(15)/3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "UtvalgStandardavvik({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\sqrt{15}}{3}",
+                "sign": "=",
+                "text": "2*sqrt(15)/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4382,7 +5529,7 @@
       "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 5",
           "fields": [
             "cas",
             "calculator",
@@ -4390,17 +5537,39 @@
           ],
           "index": 0,
           "line": "Varians(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5",
+                "sign": "=",
+                "text": "5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Varians({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5",
+                "sign": "=",
+                "text": "5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4439,7 +5608,7 @@
       "description": "Variansen til et utvalg (deler på n − 1).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 20/3",
           "fields": [
             "cas",
             "calculator",
@@ -4447,17 +5616,39 @@
           ],
           "index": 0,
           "line": "VariansUtvalg(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{20}{3}",
+                "sign": "=",
+                "text": "20/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 20/3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "VariansUtvalg({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{20}{3}",
+                "sign": "=",
+                "text": "20/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4496,7 +5687,7 @@
       "description": "Den nedre kvartilen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -4504,17 +5695,39 @@
           ],
           "index": 0,
           "line": "Kvartil1(1, 3, 5, 7, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Kvartil1({1, 3, 5, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4553,7 +5766,7 @@
       "description": "Den øvre kvartilen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 8",
           "fields": [
             "cas",
             "calculator",
@@ -4561,17 +5774,39 @@
           ],
           "index": 0,
           "line": "Kvartil3(1, 3, 5, 7, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "8",
+                "sign": "=",
+                "text": "8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 8",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Kvartil3({1, 3, 5, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "8",
+                "sign": "=",
+                "text": "8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4610,24 +5845,46 @@
       "description": "Typetallet: verdien som forekommer oftest. Svaret er en liste, fordi flere verdier kan forekomme like ofte.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {2}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Typetall({1, 2, 2, 3})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{2\\}",
+                "sign": "=",
+                "text": "{2}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {4, 7}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Typetall({4, 4, 7, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{4, 7\\}",
+                "sign": "=",
+                "text": "{4, 7}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -8462,7 +9719,7 @@
         "ZoomIn"
       ],
       "category": "geometry",
-      "description": "Zoomer inn i grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+      "description": "Zoomer inn i grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
       "examples": [
         {
           "answer": null,
@@ -8507,7 +9764,7 @@
         "ZoomOut"
       ],
       "category": "geometry",
-      "description": "Zoomer ut av grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+      "description": "Zoomer ut av grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
       "examples": [
         {
           "answer": null,

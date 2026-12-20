@@ -17,7 +17,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn den deriverte av ein funksjon eller eit uttrykk, òg av høgare orden.",
             "Finds the derivative of a function or expression, also of higher order.",
         ],
-        &[ex(SYM, "Deriver(x^3 - 2x)"), ex(SYM, "Deriver(sin(t)^2; t, 2)")],
+        &[ex(SYM, "Deriver(x^3 - 2x)").gives("= 3*x^2 - 2"), ex(SYM, "Deriver(sin(t)^2; t, 2)").gives("= 2*cos(t)^2 - 2*sin(t)^2")],
     ),
     command(
         Category::Functions,
@@ -33,7 +33,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn ein antiderivert eller eit bestemt integral. For delt forskrift blir delane skøytte med éin konstant per samanhengande intervall.",
             "Finds an antiderivative or a definite integral. Piecewise primitives share one constant per connected interval.",
         ],
-        &[ex(SYM, "Integral(3x^2)"), ex(SYM, "Integral(x^2; x, 0, 3)")],
+        &[ex(SYM, "Integral(3x^2)").gives("= x^3"), ex(SYM, "Integral(x^2; x, 0, 3)").gives("= 9")],
     ),
     command(
         Category::Functions,
@@ -44,7 +44,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Nedre trappesum: arealet av n like breie rektanglar under grafen mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
             "The lower step sum: the area of n equally wide rectangles under the graph between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
         ],
-        &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)")],
+        &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)").gives("= 14"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)").gives("= 70")],
     )
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
@@ -56,7 +56,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Øvre trappesum: arealet av n like breie rektanglar over grafen mellom a og b, med største verdi i kvar del som høgd. Skriv ØvreTrappesum(f; a, b, n).",
             "The upper step sum: the area of n equally wide rectangles over the graph between a and b, with the largest value in each part as height. Write UpperSum(f; a, b, n).",
         ],
-        &[ex(SYM, "ØvreTrappesum(x^2; 0, 4, 4)"), with(PARABOLA, "ØvreTrappesum(f; 3, 7, 4)")],
+        &[ex(SYM, "ØvreTrappesum(x^2; 0, 4, 4)").gives("= 30"), with(PARABOLA, "ØvreTrappesum(f; 3, 7, 4)").gives("= 110")],
     )
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
@@ -68,7 +68,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Trapesmetoden: tilnærmar arealet under grafen mellom a og b med n like breie trapesar. Skriv Trapesmetoden(f; a, b, n).",
             "The trapezoidal rule: approximates the area under the graph between a and b with n equally wide trapezoids. Write TrapezoidalRule(f; a, b, n).",
         ],
-        &[ex(SYM, "Trapesmetoden(x^2; 0, 4, 4)"), with(PARABOLA, "Trapesmetoden(f; 3, 7, 4)")],
+        &[ex(SYM, "Trapesmetoden(x^2; 0, 4, 4)").gives("= 22"), with(PARABOLA, "Trapesmetoden(f; 3, 7, 4)").gives("= 90")],
     )
     .terms(&["trapes", "areal", "integral", "numerisk", "trapezoid", "area"]),
     command(
@@ -81,9 +81,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finds the limit as the variable approaches a value. The fourth argument is + for the limit from above or - for the limit from below; leave it out for a two-sided limit.",
         ],
         &[
-            ex(SYM, "Grense(sin(x)/x; x, 0)"),
-            ex(SYM, "Grense((2x + 1)/(x - 3); x, uendelig)"),
-            ex(SYM, "Grense(abs(x)/x; x, 0, +)"),
+            ex(SYM, "Grense(sin(x)/x; x, 0)").gives("= 1"),
+            ex(SYM, "Grense((2x + 1)/(x - 3); x, uendelig)").gives("= 2"),
+            ex(SYM, "Grense(abs(x)/x; x, 0, +)").gives("≈ 1"),
         ],
     ),
     command(
@@ -95,7 +95,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn nullpunkta til ein funksjon.",
             "Finds the zeros of a function.",
         ],
-        &[with(PARABOLA, "Nullpunkt(f)"), ex(SYM, "Nullpunkt(x^2 - 2)")],
+        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)")],
     ),
     command(
         Category::Functions,
@@ -107,9 +107,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finds local maxima and minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
         &[
-            with(CUBIC, "Ekstremalpunkt(f)"),
-            ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)"),
-            with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)"),
+            with(CUBIC, "Ekstremalpunkt(f)").gives("→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ A = (-1, 2)\n→ B = (1, -2)"),
+            ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)").gives("→ {Bunnpunkt = (2, -3)}"),
+            with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)").gives("→ {Bunnpunkt = (0, 0)}\n→ A = (0, 0)"),
         ],
     )
     .terms(&[
@@ -124,7 +124,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn lokale toppunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
             "Finds local maxima inside the domain. Use Max or Min to include closed endpoints.",
         ],
-        &[ex(SYM, "Toppunkt(x^3 - 3x)"), with(DOMAIN, "Toppunkt(f)")],
+        &[ex(SYM, "Toppunkt(x^3 - 3x)").gives("= {(-1, 2)}"), with(DOMAIN, "Toppunkt(f)").gives("= {}")],
     )
     .terms(&["domene", "domain"]),
     command(
@@ -136,7 +136,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn lokale botnpunkt i det indre av definisjonsmengda. Bruk Maks eller Min for å ta med lukka endepunkt.",
             "Finds local minima inside the domain. Use Max or Min to include closed endpoints.",
         ],
-        &[ex(SYM, "Bunnpunkt(x^3 - 3x)"), ex(SYM, "Bunnpunkt(x^4)"), with(DOMAIN, "Bunnpunkt(f)")],
+        &[ex(SYM, "Bunnpunkt(x^3 - 3x)").gives("= {(1, -2)}"), ex(SYM, "Bunnpunkt(x^4)").gives("= {(0, 0)}"), with(DOMAIN, "Bunnpunkt(f)").gives("= {}")],
     )
     .hidden(&["Botnpunkt"])
     .terms(&["domene", "domain"]),
@@ -149,7 +149,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn terrassepunkta til ein funksjon: der den deriverte er null utan å skifte forteikn, som x^3 i origo.",
             "Finds the stationary inflection points of a function: where the derivative is zero without changing sign, like x^3 at the origin.",
         ],
-        &[ex(SYM, "Terrassepunkt(x^3)")],
+        &[ex(SYM, "Terrassepunkt(x^3)").gives("= {(0, 0)}")],
     ),
     command(
         Category::Functions,
@@ -160,7 +160,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn punkta der grafen skiftar krumming.",
             "Finds the points where the graph changes its curvature.",
         ],
-        &[ex(SYM, "Vendepunkt(x^3 - 3x^2)")],
+        &[ex(SYM, "Vendepunkt(x^3 - 3x^2)").gives("= {(1, -2)}")],
     ),
     command(
         Category::Functions,
@@ -177,9 +177,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The tangent to a graph at an x value, or the tangents from or at a point to a circle or conic.",
         ],
         &[
-            ex(SYM, "Tangent(2, x^2)"),
-            with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)"),
-            with(POLE, "Tangent(P, k)"),
+            ex(SYM, "Tangent(2, x^2)").gives("→ f: y = 4*x - 4"),
+            with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)").gives("→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.5773502692x + 2.309401077\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.5773502692x - 2.309401077"),
+            with(POLE, "Tangent(P, k)").gives("→ f: y = -0.2796730281x + 4.237384224\n≈ g: y = 1.100185849x - 6.801486789"),
         ],
     ),
     command(
@@ -191,7 +191,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Punktet der grafen skjer y-aksen.",
             "The point where the graph crosses the y-axis.",
         ],
-        &[with(PARABOLA, "SkjæringYAkse(f)")],
+        &[with(PARABOLA, "SkjæringYAkse(f)").gives("≈ A = (0, -4)")],
     )
     .hidden(&["SkjeringYAkse"]),
     command(
@@ -203,7 +203,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Skjeringspunkt nummer n mellom to grafar i eit intervall.",
             "Intersection number n of two graphs within an interval.",
         ],
-        &[with(TWO_GRAPHS, "GrafSkjæring(f, g, 1, -10, 10)")],
+        &[with(TWO_GRAPHS, "GrafSkjæring(f, g, 1, -10, 10)").gives("→ A = (-2, 0)")],
     )
     .hidden(&["GrafSkjering"]),
     command(
@@ -219,7 +219,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A parametric curve in the plane or in space. c(2) gives the point and c'(t) the derivative vector.",
         ],
         &[
-            ex(KF, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)"),
+            ex(KF, "Kurve(3cos(t), 2sin(t), t, 0, 2pi)").gives("→ kurve1 = Kurve(3*cos(t), 2*sin(t), t, 0, 2*π)"),
             ex(KF, "Kurve(cos(t), sin(t), t/4, t, 0, 4pi)"),
         ],
     ),
@@ -228,7 +228,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["sin"],
         ANGLE,
         ["Sinus til en vinkel.", "Sinus til ein vinkel.", "The sine of an angle."],
-        &[ex(ALL, "sin(pi/6)"), ex(SYM, "sin(30°)")],
+        &[ex(ALL, "sin(pi/6)").gives("= 1/2"), ex(SYM, "sin(30°)").gives("= 1/2")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
@@ -236,7 +236,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["cos"],
         ANGLE,
         ["Cosinus til en vinkel.", "Cosinus til ein vinkel.", "The cosine of an angle."],
-        &[ex(ALL, "cos(pi/3)"), ex(SYM, "cos(60°)")],
+        &[ex(ALL, "cos(pi/3)").gives("= 1/2"), ex(SYM, "cos(60°)").gives("= 1/2")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
@@ -244,7 +244,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["tan"],
         ANGLE,
         ["Tangens til en vinkel.", "Tangens til ein vinkel.", "The tangent of an angle."],
-        &[ex(ALL, "tan(pi/4)"), ex(SYM, "tan(45°)")],
+        &[ex(ALL, "tan(pi/4)").gives("= 1"), ex(SYM, "tan(45°)").gives("= 1")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians", "periode", "period"]),
     function(
@@ -252,21 +252,21 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["cot"],
         ANGLE,
         ["Cotangens til en vinkel.", "Cotangens til ein vinkel.", "The cotangent of an angle."],
-        &[ex(ALL, "cot(pi/4)")],
+        &[ex(ALL, "cot(pi/4)").gives("= 1")],
     ),
     function(
         Category::Functions,
         &["sec"],
         ANGLE,
         ["Sekans, 1 delt på cosinus.", "Sekans, 1 delt på cosinus.", "Secant, 1 over cosine."],
-        &[ex(ALL, "sec(pi/3)")],
+        &[ex(ALL, "sec(pi/3)").gives("= 2")],
     ),
     function(
         Category::Functions,
         &["csc"],
         ANGLE,
         ["Kosekans, 1 delt på sinus.", "Kosekans, 1 delt på sinus.", "Cosecant, 1 over sine."],
-        &[ex(ALL, "csc(pi/6)")],
+        &[ex(ALL, "csc(pi/6)").gives("= 2")],
     ),
     function(
         Category::Functions,
@@ -277,7 +277,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen som har den gitte sinusverdien.",
             "The angle with the given sine.",
         ],
-        &[ex(ALL, "asin(0.5)")],
+        &[ex(ALL, "asin(0.5)").gives("≈ 0.524")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
@@ -289,7 +289,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen som har den gitte cosinusverdien.",
             "The angle with the given cosine.",
         ],
-        &[ex(ALL, "acos(0.5)")],
+        &[ex(ALL, "acos(0.5)").gives("≈ 1.047")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
@@ -301,7 +301,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen som har den gitte tangensverdien.",
             "The angle with the given tangent.",
         ],
-        &[ex(ALL, "atan(1)")],
+        &[ex(ALL, "atan(1)").gives("= π/4")],
     )
     .terms(&["grader", "gradar", "degrees", "radianer", "radianar", "radians"]),
     function(
@@ -313,7 +313,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vinkelen som har den gitte cotangensverdien.",
             "The angle with the given cotangent.",
         ],
-        &[ex(ALL, "acot(1)")],
+        &[ex(ALL, "acot(1)").gives("= acot(1)\n≈ 0.785")],
     ),
     function(
         Category::Functions,
@@ -324,77 +324,77 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Retningsvinkelen til punktet (x, y), i rett kvadrant.",
             "The direction angle of the point (x, y), in the correct quadrant.",
         ],
-        &[ex(ALL, "atan2(1, -1)")],
+        &[ex(ALL, "atan2(1, -1)").gives("= 3*π/4")],
     ),
     function(
         Category::Functions,
         &["sinh"],
         NUMBER,
         ["Hyperbolsk sinus.", "Hyperbolsk sinus.", "Hyperbolic sine."],
-        &[ex(ALL, "sinh(1)")],
+        &[ex(ALL, "sinh(1)").gives("= sinh(1)\n≈ 1.175")],
     ),
     function(
         Category::Functions,
         &["cosh"],
         NUMBER,
         ["Hyperbolsk cosinus.", "Hyperbolsk cosinus.", "Hyperbolic cosine."],
-        &[ex(ALL, "cosh(1)")],
+        &[ex(ALL, "cosh(1)").gives("= cosh(1)\n≈ 1.543")],
     ),
     function(
         Category::Functions,
         &["tanh"],
         NUMBER,
         ["Hyperbolsk tangens.", "Hyperbolsk tangens.", "Hyperbolic tangent."],
-        &[ex(ALL, "tanh(1)")],
+        &[ex(ALL, "tanh(1)").gives("= tanh(1)\n≈ 0.762")],
     ),
     function(
         Category::Functions,
         &["asinh"],
         NUMBER,
         ["Invers hyperbolsk sinus.", "Invers hyperbolsk sinus.", "Inverse hyperbolic sine."],
-        &[ex(ALL, "asinh(1)")],
+        &[ex(ALL, "asinh(1)").gives("= asinh(1)\n≈ 0.881")],
     ),
     function(
         Category::Functions,
         &["acosh"],
         NUMBER,
         ["Invers hyperbolsk cosinus.", "Invers hyperbolsk cosinus.", "Inverse hyperbolic cosine."],
-        &[ex(ALL, "acosh(2)")],
+        &[ex(ALL, "acosh(2)").gives("= acosh(2)\n≈ 1.317")],
     ),
     function(
         Category::Functions,
         &["atanh"],
         NUMBER,
         ["Invers hyperbolsk tangens.", "Invers hyperbolsk tangens.", "Inverse hyperbolic tangent."],
-        &[ex(ALL, "atanh(0.5)")],
+        &[ex(ALL, "atanh(0.5)").gives("≈ 0.549")],
     ),
     function(
         Category::Functions,
         &["sqrt"],
         NUMBER,
         ["Kvadratroten av et tall.", "Kvadratrota av eit tal.", "The square root of a number."],
-        &[ex(ALL, "sqrt(144)")],
+        &[ex(ALL, "sqrt(144)").gives("= 12")],
     ),
     function(
         Category::Functions,
         &["cbrt"],
         NUMBER,
         ["Tredjeroten av et tall.", "Tredjerota av eit tal.", "The cube root of a number."],
-        &[ex(ALL, "cbrt(27)")],
+        &[ex(ALL, "cbrt(27)").gives("= 3")],
     ),
     function(
         Category::Functions,
         &["nroot", "nrot"],
         &[f(ALL, &["Tall", "n"])],
         ["Den n-te roten av et tall.", "Den n-te rota av eit tal.", "The n-th root of a number."],
-        &[ex(ALL, "nroot(32, 5)")],
+        &[ex(ALL, "nroot(32, 5)").gives("= 2")],
     ),
     function(
         Category::Functions,
         &["exp"],
         NUMBER,
         ["e opphøyd i et tall.", "e opphøgd i eit tal.", "e raised to a number."],
-        &[ex(ALL, "exp(2)")],
+        &[ex(ALL, "exp(2)").gives("= e^2")],
     ),
     function(
         Category::Functions,
@@ -405,7 +405,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Den naturlege logaritmen, med grunntal e.",
             "The natural logarithm, base e.",
         ],
-        &[ex(ALL, "ln(e^3)")],
+        &[ex(ALL, "ln(e^3)").gives("= 3")],
     ),
     function(
         Category::Functions,
@@ -416,7 +416,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Briggs logaritme, med grunntal 10.",
             "The common logarithm, base 10.",
         ],
-        &[ex(ALL, "lg(1000)")],
+        &[ex(ALL, "lg(1000)").gives("= 3")],
     ),
     function(
         Category::Functions,
@@ -427,14 +427,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logaritmen med eit valt grunntal. Med eitt argument blir grunntal 10 brukt.",
             "The logarithm to a chosen base. With one argument the base is 10.",
         ],
-        &[ex(ALL, "log(2, 8)")],
+        &[ex(ALL, "log(2, 8)").gives("= 3")],
     ),
     function(
         Category::Functions,
         &["log2"],
         NUMBER,
         ["Logaritmen med grunntall 2.", "Logaritmen med grunntal 2.", "The logarithm base 2."],
-        &[ex(ALL, "log2(64)")],
+        &[ex(ALL, "log2(64)").gives("= 6")],
     ),
     function(
         Category::Functions,
@@ -445,7 +445,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Absoluttverdien, avstanden frå talet til null.",
             "The absolute value, the distance from the number to zero.",
         ],
-        &[ex(ALL, "abs(-7)")],
+        &[ex(ALL, "abs(-7)").gives("= 7")],
     ),
     function(
         Category::Functions,
@@ -456,7 +456,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Rundar ned til næraste heile tal.",
             "Rounds down to the nearest integer.",
         ],
-        &[ex(ALL, "floor(3.7)")],
+        &[ex(ALL, "floor(3.7)").gives("= 3")],
     ),
     function(
         Category::Functions,
@@ -467,7 +467,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Rundar opp til næraste heile tal.",
             "Rounds up to the nearest integer.",
         ],
-        &[ex(ALL, "ceil(3.2)")],
+        &[ex(ALL, "ceil(3.2)").gives("= 4")],
     ),
     function(
         Category::Functions,
@@ -478,7 +478,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Rundar av til næraste heile tal.",
             "Rounds to the nearest integer.",
         ],
-        &[ex(ALL, "round(2.5)")],
+        &[ex(ALL, "round(2.5)").gives("= 3")],
     ),
     function(
         Category::Functions,
@@ -489,7 +489,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Forteiknet til eit tal: −1, 0 eller 1.",
             "The sign of a number: −1, 0 or 1.",
         ],
-        &[ex(ALL, "sign(-12)")],
+        &[ex(ALL, "sign(-12)").gives("= -1")],
     ),
     function(
         Category::Functions,
@@ -500,7 +500,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Resten når eit tal blir delt på eit anna.",
             "The remainder when one number is divided by another.",
         ],
-        &[ex(ALL, "mod(17, 5)")],
+        &[ex(ALL, "mod(17, 5)").gives("= 2")],
     ),
     function(
         Category::Functions,
@@ -511,7 +511,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Største felles divisor av heile tal.",
             "The greatest common divisor of integers.",
         ],
-        &[ex(C | K, "gcd(84, 36)")],
+        &[ex(C | K, "gcd(84, 36)").gives("= 12")],
     ),
     function(
         Category::Functions,
@@ -522,6 +522,6 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Minste felles multiplum av heile tal.",
             "The least common multiple of integers.",
         ],
-        &[ex(C | K, "lcm(4, 6)")],
+        &[ex(C | K, "lcm(4, 6)").gives("= 12")],
     ),
 ];

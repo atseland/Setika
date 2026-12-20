@@ -638,6 +638,10 @@ fn missing(entries: &[Reference]) -> (Vec<String>, Vec<String>, Vec<(String, Str
                 without.push((key, "ikke CAS".to_owned()));
                 continue;
             }
+            if entry.interface {
+                without.push((key, "grensesnittet utfører den".to_owned()));
+                continue;
+            }
             let setup = example.example.setup.iter().map(|s| (s.as_str(), false));
             let rows: Vec<_> = setup.chain([(example.example.line.as_str(), false)]).collect();
             let (last, _) = run(&rows).pop().expect("rad");
