@@ -4,7 +4,7 @@ kommando: PunktIAvstand
 
 ## Svaret
 
-Lager et punkt og viser koordinatene, for eksempel $C = (0, 3)$.
+Lager et punkt og viser koordinatene, for eksempel $C = (0, 3)$. Drar du punktet, skriver raden den nye retningen med gradtegn.
 
 ## Begrensninger
 
