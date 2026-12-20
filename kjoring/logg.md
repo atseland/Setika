@@ -198,3 +198,7 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
 - **PL, tao flettet (`d0634cbb`):** F3a/F3b/F3c/F4 rettet med fire nye tester (web-tao 12/12). Flettet uten ny
   kontroll. KR15: oppfylt i TAO CE med QTI 2.2 og vilkår for plattformen; T7 besvart i `udir-krav.md`. Alle spor er
   flettet; sluttserien starter etter push.
+- **PL, sluttserien på `def3ba9f` [kjørt]:** G3 bestått ved push; full e2e 748 ok / 0 feil; Linux på hermes 53 ok /
+  0 feil (første forsøk stoppet på `mise.toml` som ikke var godkjent i klonen; `kjor.sh` rettet); Windows-VM-en 50 ok /
+  0 feil (bygg 50568808588); benkene NDLA, gap og eksamen 0 galt. Alle punkter i «Ferdig når» er nådd.
+  `kjoring/sluttrapport.md` skrevet. Kjøringen stopper her.
