@@ -106,13 +106,15 @@ export function startSpeech(mfe: typeof MathfieldElement) {
   script.onload = () => {
     // Skriptet kjørte uten å sette `window.SRE`.
     if (!real) return fail(script.src);
-    use(language()).then(done, fail);
-    // Uten navnene leses et kommandonavn bokstav for bokstav, men resten virker.
+    // Navnene først, så et kommandonavn aldri leses bokstav for bokstav når SRE er klar. Uten dem
+    // virker resten.
     Promise.all(LANGUAGES.map(({ id }) => helpApi.list("", null, id)))
       .then((lists) => {
         names = new Set(lists.flat().map((item) => item.name));
       })
-      .catch((error: unknown) => console.warn("Kommandonavnene til opplesningen mangler", error));
+      .catch((error: unknown) => console.warn("Kommandonavnene til opplesningen mangler", error))
+      .then(() => use(language()))
+      .then(done, fail);
     createRoot(() =>
       createEffect(
         language,
@@ -123,7 +125,11 @@ export function startSpeech(mfe: typeof MathfieldElement) {
       ),
     );
   };
-  setTimeout(() => document.head.append(script));
+  // Når nettleseren er ledig etter oppstarten, så første skjerm og første rad ikke venter
+  // (KR13). Safari (WKWebView) har ikke `requestIdleCallback`.
+  const append = () => document.head.append(script);
+  if ("requestIdleCallback" in window) requestIdleCallback(append, { timeout: 3000 });
+  else setTimeout(append, 1000);
 }
 
 /**
