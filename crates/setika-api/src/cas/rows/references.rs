@@ -93,6 +93,41 @@ pub(crate) fn placeholders(text: &str) -> (String, Vec<usize>) {
     (out.unwrap_or_default(), refs)
 }
 
+/// En posisjon i teksten fra [`placeholders`] regnet tilbake til det eleven skrev. En posisjon inne
+/// i en plassholder blir starten av `$n` (eller slutten, med `end`), så et spenn som dekker
+/// plassholderen, dekker `$n`.
+pub(crate) fn written_position(text: &str, at: usize, end: bool) -> usize {
+    let mut shift = 0isize;
+    let mut source = 0;
+    let mut rest = text;
+    let mut written = 0;
+    while let Some(found) = rest.find('$') {
+        let after = &rest[found + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let Ok(n) = after[..digits].parse::<usize>() else {
+            written += found + 1;
+            source += found + 1;
+            rest = after;
+            continue;
+        };
+        let mark_start = written + found;
+        let mark_end = mark_start + 1 + digits;
+        let from = source + found;
+        let to = from + format!(" {PLACEHOLDER}_{n} ").len();
+        if at < from {
+            break;
+        }
+        if at < to {
+            return if end { mark_end } else { mark_start };
+        }
+        shift = mark_end as isize - to as isize;
+        written = mark_end;
+        source = to;
+        rest = &after[digits..];
+    }
+    (at as isize + shift).clamp(0, text.len() as isize) as usize
+}
+
 pub(super) fn size(expr: &Expr) -> usize {
     1 + expr.children().into_iter().map(size).sum::<usize>()
 }

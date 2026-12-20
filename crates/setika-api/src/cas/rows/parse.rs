@@ -3,7 +3,7 @@
 
 use super::locals::Locals;
 use super::reading::interpret;
-use super::references::{PLACEHOLDER, placeholders};
+use super::references::{PLACEHOLDER, placeholders, written_position};
 use super::row::{Row, RowError};
 use crate::InterpretationDto;
 use setika_expr::Message;
@@ -115,8 +115,15 @@ pub(super) fn parse_row_read(
         {
             return RowError::whole(text, msg!("cellRange", range = range));
         }
-        // Posisjonene gjelder den omskrevne teksten når raden har referanser.
-        let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
+        // Posisjonene gjelder teksten med plassholdere; regn dem tilbake til det eleven skrev.
+        let span = if refs.is_empty() {
+            span
+        } else {
+            Span::new(
+                written_position(text, span.start, false),
+                written_position(text, span.end, true),
+            )
+        };
         let mut message = message;
         refs_written_back(&mut message, &refs);
         RowError { error: message, span }

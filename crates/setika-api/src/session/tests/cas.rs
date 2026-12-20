@@ -952,3 +952,25 @@ fn a_derivative_keeps_the_domain_of_the_function() {
     assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) = 0; x)", CasMode::Exact), "x = 3");
     assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "{3 < x and x <= 4}");
 }
+
+/// Med `$n` i raden peker feilen på navnet foran parentesen, ikke på hele raden, så rett-knappen
+/// bytter bare den biten (G4).
+#[test]
+fn the_error_span_points_at_the_name_also_with_row_references() {
+    let mut s = Session::new();
+    next(&mut s, "3", CasMode::Exact);
+    for (text, span, fixed) in [
+        ("$1 + a(2)", (5, 9), "$1 + a*(2)"),
+        ("a(2) + $1", (0, 4), "a*(2) + $1"),
+        ("$1 + $1 + q(1-q) + $1", (10, 16), "$1 + $1 + q*(1-q) + $1"),
+        ("$1(2)", (0, 5), "$1*(2)"),
+    ] {
+        let CasResult::Error { error, start, end } = s.cas_eval(2, text, CasMode::Exact) else {
+            panic!("{text} skulle gi feil");
+        };
+        assert_eq!(error.code, "parse.notAFunction", "{text}");
+        assert_eq!((start, end), span, "{text}");
+        let Some(Param::Text(suggestion)) = error.params.get("suggestion") else { panic!("{text}") };
+        assert_eq!(format!("{}{suggestion}{}", &text[..start], &text[end..]), fixed);
+    }
+}
