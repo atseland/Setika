@@ -35,6 +35,17 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
 - `smoke:web` bestått (11 ok) og `e2e:web` med `e2e/web-tao.test.mjs` bestått 2/2 etter fletting av `main`. `unit` bestått 213/213 etter at `web-tao` ble rutet i `ui/e2e/affected-rules.mjs` og `affected.mjs` (testen feilet uten). `pnpm -C ui build` bestått **[kjørt]**.
 - Ikke verifisert: andre nettlesere i TAO, en annen nettleser eller maskin etter avbrudd, store besvarelser (PDF-en ligger i både tilstand og svar og sendes hvert 5. til 20. sekund), og opphavet til «target origin does not match» i konsollen.
 
+## Ferdig: rettingsrunden etter Astras review (2026-12-20)
+
+- **F1 og F4:** PDF-en knyttes til det eksporterte dokumentet med en SHA-256 av dokumentbytene (`levert` i tilstanden). Arbeideren sender et øyeblikksbilde før svaret på `export_pages_pdf`, og hashen lagres med tilstanden, så en endring etter omlasting gir `utdatert` (`ui/src/web/tao.ts`, `engine.worker.ts`, `protocol.ts`, `engine.ts`).
+- **F2:** `?tao=1` starter bare når foreldresidens opprinnelse står i `tao.json` ved siden av appen (`ui/public/tao.json`, tom som standard). Uten den nekter appen med en dialog. Ingen CSP-endring. Står i `docs/drift.md` og `docs/tao.md`; `qti/proving/ramme.mjs` serverer fila for test-TAO.
+- **F3:** advarselen ved lukking står til PCI-en har kvittert med `lagret` for siste `nr`. Kvitteringen sendes når TAO kaller `getState()` (PCI 0.2.4).
+- **F5:** etter tidsavbruddet fjernes lytteren og ingenting sendes; et sent `start` avvises.
+- **F6:** kontrollen uten CORP i `ramme.mjs` fjerner headeren; mot den utrullede appen gir 8702 ingen CORP **[kjørt]**.
+- Tester: `e2e/web-tao.test.mjs` 8/8; med kildefilene fra før runden feiler 6/8 (alle seks nye) **[kjørt]**. `unit` 213/213, `pnpm -C ui build`, `web-profil` 5/5 og `smoke:web` bestått **[kjørt]**.
+- TAO med headere, prøven Setika-prøve-o4, `kr15.mjs` MODUS=lever: isolert, levert, raden og svaret tilbake etter omlasting, innlevering godtatt (200, prøven lukket) **[kjørt]**. Commits `b473d9a0`, `fc450070`.
+- Ikke verifisert: at F4-testen alene fanger rekkefølgen i arbeideren (den feiler uten rettingen også fordi `levert` mangler); advarselen ved lukking fra en iframe på tvers av opprinnelser når TAO avslutter prøven; at `lagret` kommer fram i TAO; andre nettlesere enn Chromium. «target origin does not match» i konsollen fantes før runden.
+
 ## Avtaler med PL
 
 - KR15 oppfylles med QTI 2.2 og IMS PCI i TAO CE; QTI 3.0 står som funn i `docs/tao.md` (PL).
@@ -57,4 +68,4 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
 
 ## Neste handling
 
-Rapport til PL med hash og statusforslag for KR15 («oppfylt» med vilkårene for EPS i `docs/tao.md`). TAO er stoppet (`sh qti/tao/tao.sh start` starter den igjen med data og lagringsoppsettet).
+Rapport til PL med hash for rettingsrunden. TAO er stoppet (`sh qti/tao/tao.sh start` starter den igjen).
