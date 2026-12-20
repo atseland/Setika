@@ -378,7 +378,6 @@ describe("Layout og navigasjon", () => {
   });
 
   it("fjerner inntastingsfeilen når feltet endres", async () => {
-    // CAS godtar `h(x) = Q(x)` med Q som ukjent funksjon, så feilen lages med en uferdig inntasting.
     await input().fill("1 +");
     await t.idle();
     await input().press("Enter");

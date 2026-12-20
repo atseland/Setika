@@ -364,7 +364,7 @@ function keyboardTests() {
     await named(/: Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
     // En funksjon i dokumentet leses som kall, som motoren regner den (`a(2)` er 3, ikke 2a).
     await field.evaluate((m) => m.setText("a(2)"));
-    await named(/: a ganger 2$/, "a uten definisjon er et produkt");
+    await named(/: a ganger 2$/, "a uten definisjon er ingen funksjon");
     await t.casType("a(x) := x + 1");
     await field.evaluate((m) => m.setText("a(2)"));
     await named(/: a av 2$/, "a som funksjon er et kall");
