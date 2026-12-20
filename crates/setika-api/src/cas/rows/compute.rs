@@ -397,9 +397,13 @@ pub(super) fn pass(
                         };
                         if let Some(message) = refused {
                             Outcome::failed(message)
-                        } else if let Some((lines, note)) =
-                            crate::cas::names::existing_point_lines(c, cas, &existing)
-                        {
+                        } else if let Some((lines, note)) = crate::cas::names::existing_point_lines(
+                            c,
+                            cas,
+                            &existing,
+                            saved.mode == CasMode::Numeric
+                                || (form == AnswerForm::Decimal) != saved.flipped,
+                        ) {
                             // Punktene følger grafene og utsnittet: raden regnes ut på nytt når de
                             // endres, som raden som eier dem.
                             reads.extend(

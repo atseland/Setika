@@ -284,6 +284,7 @@ fn name_lines(
     // bare når raden ber om alle (R1).
     let mut found = points::solutions(c, main, shown);
     found.periodic &= asks_for_all(&saved.input);
+    let found = found.listed(shown.len());
     name_row(dto, c, cas, main, found, &named, decimal_first);
 }
 
@@ -480,17 +481,20 @@ pub(crate) fn existing_point_lines(
     c: &Construction,
     cas: &SymbolicCas,
     ids: &[ObjectId],
+    decimal_first: bool,
 ) -> Option<(Vec<ResultLine>, Option<setika_expr::Message>)> {
     let shown: Vec<&GeoObject> =
         ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
     let main = *shown.first()?;
-    let found = points::solutions(c, main, &shown);
+    let found = points::solutions(c, main, &shown).listed(shown.len());
+    // Samme svarform som i raden som eier punktene (`name_row`).
+    let found = if decimal_first { found.marks_only() } else { found };
     let note = match (found.searched, found.periodic) {
         (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
         (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
         _ => None,
     };
-    let lines = shown.iter().flat_map(|o| point_lines(c, cas, o, false, &found)).collect();
+    let lines = shown.iter().flat_map(|o| point_lines(c, cas, o, decimal_first, &found)).collect();
     Some((lines, note))
 }
 

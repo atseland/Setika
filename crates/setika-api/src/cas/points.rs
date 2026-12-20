@@ -71,6 +71,15 @@ impl Found {
         Found { searched: self.searched, periodic: self.periodic, ..Found::default() }
     }
 
+    /// `count` punkter står i raden. Er lista kuttet ved grensen grafikken lager punkter opp til,
+    /// står ikke alle i utsnittet der: søkemerknaden i stedet for «uendelig mange» (K1).
+    pub(crate) fn listed(self, count: usize) -> Found {
+        match self.periodic && count >= setika_geo::MAX_SUGGESTED {
+            true => Found { searched: true, periodic: false, ..self },
+            false => self,
+        }
+    }
+
     /// Det eksakte punktet som hører til `o`, når koblingen er entydig.
     pub(crate) fn at(&self, o: &GeoObject) -> Option<&Exact> {
         self.points.get(*self.linked.get(&o.id)?)

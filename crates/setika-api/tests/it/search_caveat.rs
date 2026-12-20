@@ -173,3 +173,40 @@ fn intersections_after_the_graph_search_follow_the_view() {
     assert!(lines(&s, 2)[0].starts_with("A = (21.99"), "{:?}", lines(&s, 2));
     assert_eq!(lines(&s, 3), lines(&s, 2));
 }
+
+/// K1: en liste som er kuttet ved grensen for punkter, viser ikke alle i utsnittet.
+#[test]
+fn a_cut_list_of_a_family_says_there_may_be_more() {
+    use setika_api::ViewUpdate;
+    use setika_doc::ViewportBounds;
+    let mut s = Session::new();
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: -100.0, xmax: 100.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0");
+    for call in ["GrafSkjæring(f, g)", "Skjæring(f, g)"] {
+        let n = s.cas_rows().len() + 1;
+        let CasResult::Ok { row } = s.cas_eval(n, call, CasMode::Exact) else { panic!("{call}") };
+        assert_eq!(row.result.len(), setika_geo::MAX_SUGGESTED, "{call}");
+        assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.searchedPoints"), "{call}");
+    }
+}
+
+/// K2: punktene raden viser uten å eie dem, står i samme svarform som i raden som eier dem.
+#[test]
+fn existing_points_follow_the_answer_form() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    note(&mut s, "f(x) := x^2");
+    note(&mut s, "g(x) := 2");
+    note(&mut s, "GrafSkjæring(f, g)");
+    note(&mut s, "Skjæring(f, g)");
+    let rows = s.cas_rows();
+    let lines = |i: usize| rows[i].result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>();
+    assert_eq!(lines(3), lines(2));
+    assert!(lines(3)[0].contains("1.414"), "{:?}", lines(3));
+}
