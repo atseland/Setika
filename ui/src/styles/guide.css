@@ -76,6 +76,11 @@
   margin-bottom: 8px;
 }
 
+/* En lang tittel brytes over flere linjer; knappen midtstiller ellers teksten. */
+.hjelp-liste .lenkeknapp {
+  text-align: start;
+}
+
 /* Én CAS-rad i et eksempel: inndata og svar hver for seg, så inndataen kan kopieres alene. */
 .hjelp-innhold ol.hjelp-rader,
 ol.hjelp-rader {
@@ -149,4 +154,24 @@ ol.hjelp-rader {
     border-top: 1px solid var(--linje);
     border-left: 0;
   }
+}
+
+/* Kommandooppslagene står gruppert per kategori, lukket til eleven åpner en gruppe. */
+.hjelp-gruppe {
+  margin: 0 0 4px;
+}
+
+.hjelp-gruppe > summary {
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hjelp-gruppe > summary:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+.hjelp-gruppe > ul {
+  margin-top: 4px;
 }

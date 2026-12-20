@@ -17,7 +17,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summerer eit uttrykk over heile tal (òg til ei bokstavgrense), tala i ei liste eller celler i reknearket.",
             "Adds up an expression over integers (also to a symbolic limit), the numbers in a list or cells in the spreadsheet.",
         ],
-        &[ex(SYM, "Sum(k^2; k, 1, 10)"), ex(C | K, "Sum(k^2; k, 1, n)"), ex(ALL, "Sum(2, 4, 9)")],
+        &[ex(SYM, "Sum(k^2; k, 1, 10)").gives("= 385"), ex(C | K, "Sum(k^2; k, 1, n)").gives("= n*(2*n + 1)*(n + 1)/6"), ex(ALL, "Sum(2, 4, 9)").gives("= 15")],
     ),
     command(
         Category::Lists,
@@ -34,9 +34,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Multiplies an expression over a range of integers, or the numbers in a list.",
         ],
         &[
-            ex(SYM, "Produkt(k; k, 1, 5)"),
-            ex(ALL, "Produkt(2, 3, 4)"),
-            ex(SYM, "Produkt({2, 3, 4})"),
+            ex(SYM, "Produkt(k; k, 1, 5)").gives("= 120"),
+            ex(ALL, "Produkt(2, 3, 4)").gives("= 24"),
+            ex(SYM, "Produkt({2, 3, 4})").gives("= 24"),
         ],
     ),
     command(
@@ -48,7 +48,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lagar ei liste av ledda. Det same som å setje ledda i krøllparentesar.",
             "Makes a list of the items. The same as putting the items in braces.",
         ],
-        &[ex(KF | C, "Liste(1, 2, 3)")],
+        &[ex(KF | C, "Liste(1, 2, 3)").gives("= {1, 2, 3}")],
     ),
     command(
         Category::Lists,
@@ -59,7 +59,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lagar ei matrise. Radene blir skilde med semikolon, tala i ei rad med komma.",
             "Makes a matrix. Rows are separated by semicolons, the numbers in a row by commas.",
         ],
-        &[ex(C | K, "Matrise(1, 2; 3, 4)")],
+        &[ex(C | K, "Matrise(1, 2; 3, 4)").gives("= [[1, 2], [3, 4]]")],
     ),
     command(
         Category::Lists,
@@ -70,7 +70,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Fylgjer. Ei endeleg fylgje er ei liste: Følge(2n + 1; 1 <= n <= 5). Ei eksplisitt fylgje blir definert som a(n) := Følge(2n + 1; n >= 1), ei rekursiv med startverdiar: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Utan val er første indeks 1.",
             "Sequences. A finite sequence is a list: Sequence(2n + 1; 1 <= n <= 5). An explicit sequence is defined as a(n) := Sequence(2n + 1; n >= 1), a recursive one with starting values: a(n) := Sequence(2a(n - 1), a(1) = 2; n >= 2). Without options the first index is 1.",
         ],
-        &[ex(SYM, "Følge(2n + 1; 1 <= n <= 5)"), ex(SYM, "Følge(k^2; 0 <= k <= 10)")],
+        &[ex(SYM, "Følge(2n + 1; 1 <= n <= 5)").gives("= {3, 5, 7, 9, 11}"), ex(SYM, "Følge(k^2; 0 <= k <= 10)").gives("= {0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100}")],
     )
     .hidden(&["Følgje"]),
     command(
@@ -82,7 +82,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Leddet med eit bestemt nummer i ei liste eller verdien i ei matrise etter rad og kolonne. Tel frå 1.",
             "A list item by position or a matrix entry by row and column, counting from 1.",
         ],
-        &[ex(KF | C, "Element({4, 7, 9}; 2)"), ex(KF | C, "Element(Matrise(1, 2; 3, 4); 1, 2)")],
+        &[ex(KF | C, "Element({4, 7, 9}; 2)").gives("= 7"), ex(KF | C, "Element(Matrise(1, 2; 3, 4); 1, 2)").gives("= 2")],
     ),
     command(
         Category::Lists,
@@ -93,7 +93,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lista i stigande rekkjefølgje. Punkt blir sorterte etter x, deretter y.",
             "The list in increasing order. Points are ordered by x, then y.",
         ],
-        &[ex(KF | C, "Sorter({3, 1, 2})")],
+        &[ex(KF | C, "Sorter({3, 1, 2})").gives("= {1, 2, 3}")],
     ),
     command(
         Category::Lists,
@@ -104,7 +104,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lista i motsett rekkjefølgje.",
             "The list in reverse order.",
         ],
-        &[ex(KF | C, "Snu({1, 2, 3})")],
+        &[ex(KF | C, "Snu({1, 2, 3})").gives("= {3, 2, 1}")],
     ),
     command(
         Category::Lists,
@@ -115,7 +115,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lista utan gjentakingar; kvart ledd står der det først førekjem.",
             "The list without repeats; each item stays where it first occurs.",
         ],
-        &[ex(KF | C, "Unik({2, 1, 2, 3, 1})")],
+        &[ex(KF | C, "Unik({2, 1, 2, 3, 1})").gives("= {2, 1, 3}")],
     ),
     command(
         Category::Lists,
@@ -127,8 +127,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The items that meet the condition. Use x for the item (x and y for points), or name the variable.",
         ],
         &[
-            ex(KF | C, "Filtrer({1, 5, 2, 8}; x > 3)"),
-            ex(KF | C, "Filtrer({1, 5, 2, 8}; k < 3, k)"),
+            ex(KF | C, "Filtrer({1, 5, 2, 8}; x > 3)").gives("= {5, 8}"),
+            ex(KF | C, "Filtrer({1, 5, 2, 8}; k < 3, k)").gives("= {1, 2}"),
         ],
     ),
     command(
@@ -140,7 +140,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Dei første ledda i ei liste, eller ledda frå eitt nummer til eit anna.",
             "The first items of a list, or the items from one number to another.",
         ],
-        &[ex(KF | C, "Del({4, 5, 6, 7}; 2)"), ex(KF | C, "Del({4, 5, 6, 7}; 2, 3)")],
+        &[ex(KF | C, "Del({4, 5, 6, 7}; 2)").gives("= {4, 5}"), ex(KF | C, "Del({4, 5, 6, 7}; 2, 3)").gives("= {5, 6}")],
     ),
     command(
         Category::Lists,
@@ -157,9 +157,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Plots frequencies in equal-width bins with an optional bin count. With raw data and class limits it counts the values in each class. With class limits and one frequency per class it plots grouped data: the height is the frequency, or frequency divided by width (frequency density) when the classes differ in width. When two lists can be read either way, end with data or frequencies.",
         ],
         &[
-            ex(KF | C, "Histogram({1, 2, 2, 3, 7}; {0, 4, 8})"),
-            ex(KF | C, "Histogram({0, 10, 20, 50}; {5, 8, 3})"),
-            ex(KF | C, "Histogram({1, 2, 3, 4}; {0, 2, 5}, data)"),
+            ex(KF | C, "Histogram({1, 2, 2, 3, 7}; {0, 4, 8})").gives("→ histogram1 = Histogram({1, 2, 2, 3, 7}; {0, 4, 8}, rådata)"),
+            ex(KF | C, "Histogram({0, 10, 20, 50}; {5, 8, 3})").gives("→ histogram1 = Histogram({0, 10, 20, 50}; {5, 8, 3})"),
+            ex(KF | C, "Histogram({1, 2, 3, 4}; {0, 2, 5}, data)").gives("→ histogram1 = Histogram({1, 2, 3, 4}; {0, 2, 5}, data)"),
         ],
     ),
     command(
@@ -171,7 +171,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Teiknar eit boksplott med minimum, kvartilar, median og maksimum.",
             "Draws a box plot with minimum, quartiles, median and maximum.",
         ],
-        &[ex(KF | C, "Boksplott({1, 2, 3, 4})")],
+        &[ex(KF | C, "Boksplott({1, 2, 3, 4})").gives("→ boksplott1 = Boksplott({1, 2, 3, 4})")],
     ),
     command(
         Category::Lists,
@@ -182,7 +182,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Set inn eitt ledd frå kvar liste om gongen. Stoppar ved den kortaste lista.",
             "Evaluates the expression in parallel over the lists, stopping at the shortest.",
         ],
-        &[ex(KF | C, "Zip(u + v; u, {1, 2}, v, {3, 4})")],
+        &[ex(KF | C, "Zip(u + v; u, {1, 2}, v, {3, 4})").gives("= {4, 6}")],
     ),
     command(
         Category::Lists,
@@ -193,7 +193,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Set lister etter kvarandre til éi liste.",
             "Puts lists one after another into one list.",
         ],
-        &[ex(KF | C, "Kombiner({1, 2}, {3, 4})")],
+        &[ex(KF | C, "Kombiner({1, 2}, {3, 4})").gives("= {1, 2, 3, 4}")],
     ),
     command(
         Category::Lists,
@@ -205,8 +205,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Makes a list of points from a list of x values and a list of y values, or from the points of a locus (Locus, Polyline, a differential equation solution). The points of a numeric differential equation solution are unevenly spaced: they are dense where the curve bends most. A list with even x values is made with Sequence and ValueAt.",
         ],
         &[
-            ex(KF | C, "Punkter({1, 2, 3}; {2, 4, 8})"),
-            with(&["s = Polylinje((0, 1), (2, 5), (4, 3))"], "Punkter(s)"),
+            ex(KF | C, "Punkter({1, 2, 3}; {2, 4, 8})").gives("→ liste1 = {(1, 2), (2, 4), (3, 8)}"),
+            with(&["s = Polylinje((0, 1), (2, 5), (4, 3))"], "Punkter(s)").gives("→ liste1 = {(0, 1), (2, 5), (4, 3)}"),
         ],
     ),
     command(
@@ -219,8 +219,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A locus (a curve) through the points of a list, in the order they stand. The list can build on objects and follows them. An undefined point splits the curve into branches. The locus works with PointOn, Intersect, ValueAt and Points.",
         ],
         &[
-            ex(KF, "Polylinje((1, 2), (3, 4), (5, 1))"),
-            with(&["A = (0, 0)", "B = (2, 3)"], "Polylinje(A, B, (4, 1))"),
+            ex(KF, "Polylinje((1, 2), (3, 4), (5, 1))").gives("→ polylinje1 = Polylinje({(1, 2), (3, 4), (5, 1)})"),
+            with(&["A = (0, 0)", "B = (2, 3)"], "Polylinje(A, B, (4, 1))").gives("→ polylinje1 = Polylinje({A, B, (4, 1)})"),
         ],
     ),
     command(
@@ -246,7 +246,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Det minste talet i ei liste eller den minste verdien ein funksjon oppnår på eit avgrensa intervall.",
             "The minimum of a list or the smallest value attained on a bounded interval.",
         ],
-        &[ex(KF | C, "Min({4, 2, 9})")],
+        &[ex(KF | C, "Min({4, 2, 9})").gives("= 2")],
     ),
     command(
         Category::Lists,
@@ -257,7 +257,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Det største talet i ei liste eller den største verdien ein funksjon oppnår på eit avgrensa intervall.",
             "The maximum of a list or the largest value attained on a bounded interval.",
         ],
-        &[ex(KF | C, "Maks({4, 2, 9})")],
+        &[ex(KF | C, "Maks({4, 2, 9})").gives("= 9")],
     ),
     command(
         Category::Statistics,
@@ -273,9 +273,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The least-squares straight line through the points. Write the points as arguments, as a list, or as the x-values and y-values separated by a semicolon.",
         ],
         &[
-            ex(KF | C, "RegLin((0, 1), (1, 3), (2, 4))"),
-            ex(KF | C, "RegLin({(0, 1), (1, 3), (2, 4)})"),
-            ex(KF | C, "RegLin(0, 1, 2; 1, 3, 4)"),
+            ex(KF | C, "RegLin((0, 1), (1, 3), (2, 4))").gives("→ f(x) = 1.5*x + 1.167"),
+            ex(KF | C, "RegLin({(0, 1), (1, 3), (2, 4)})").gives("→ f(x) = 1.5*x + 1.167"),
+            ex(KF | C, "RegLin(0, 1, 2; 1, 3, 4)").gives("→ f(x) = 1.5*x + 1.167"),
         ],
     ),
     command(
@@ -287,7 +287,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Proporsjonal samanheng y = k·x tilpassa punkta: linja gjennom origo.",
             "The proportional relation y = k·x fitted to the points: the line through the origin.",
         ],
-        &[ex(KF | C, "RegProp((1, 2.1), (2, 3.9), (3, 6.2))")],
+        &[ex(KF | C, "RegProp((1, 2.1), (2, 3.9), (3, 6.2))").gives("≈ f(x) = 2.036*x")],
     ),
     command(
         Category::Statistics,
@@ -298,7 +298,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Omvendt proporsjonal samanheng y = k/x tilpassa punkta. Ingen x-verdi kan vere 0.",
             "The inverse proportional relation y = k/x fitted to the points. No x value can be 0.",
         ],
-        &[ex(KF | C, "RegOmvProp((1, 12), (2, 6.1), (4, 2.9))")],
+        &[ex(KF | C, "RegOmvProp((1, 12), (2, 6.1), (4, 2.9))").gives("≈ f(x) = 12.019/x")],
     ),
     command(
         Category::Statistics,
@@ -309,7 +309,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Polynom av vald grad tilpassa punkta.",
             "A polynomial of the chosen degree fitted to the points.",
         ],
-        &[ex(KF | C, "RegPoly((0, 1), (1, 3), (2, 9), (3, 19); 2)")],
+        &[ex(KF | C, "RegPoly((0, 1), (1, 3), (2, 9), (3, 19); 2)").gives("→ f(x) = 2*x^2 + 1")],
     ),
     command(
         Category::Statistics,
@@ -320,7 +320,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·b^x tilpassa punkta. y-verdiane må vere positive.",
             "The exponential a·b^x fitted to the points. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEksp((0, 2), (1, 5), (2, 13))")],
+        &[ex(KF | C, "RegEksp((0, 2), (1, 5), (2, 13))").gives("→ f(x) = 1.987*2.55^x")],
     ),
     command(
         Category::Statistics,
@@ -331,7 +331,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·e^(kx) tilpassa punkta, same kurve som a·b^x. y-verdiane må vere positive.",
             "The exponential a·e^(kx) fitted to the points, the same curve as a·b^x. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEkspE((0, 2), (1, 5), (2, 13))")],
+        &[ex(KF | C, "RegEkspE((0, 2), (1, 5), (2, 13))").gives("→ f(x) = 1.987*e^(0.936*x)")],
     ),
     command(
         Category::Statistics,
@@ -342,7 +342,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Potensfunksjonen a·x^b tilpassa punkta. Alle verdiar må vere positive.",
             "The power function a·x^b fitted to the points. All values must be positive.",
         ],
-        &[ex(KF | C, "RegPot((1, 3), (2, 11), (3, 28))")],
+        &[ex(KF | C, "RegPot((1, 3), (2, 11), (3, 28))").gives("→ f(x) = 2.922*x^2.016")],
     ),
     command(
         Category::Statistics,
@@ -353,7 +353,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logaritmefunksjonen a + b·ln x tilpassa punkta. x-verdiane må vere positive.",
             "The logarithmic function a + b·ln x fitted to the points. The x values must be positive.",
         ],
-        &[ex(KF | C, "RegLog((1, 1), (2, 2), (4, 3))")],
+        &[ex(KF | C, "RegLog((1, 1), (2, 2), (4, 3))").gives("→ f(x) = 1 + 1.443*ln(x)")],
     ),
     command(
         Category::Statistics,
@@ -364,7 +364,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logistisk funksjon tilpassa punkta, for vekst mot ei øvre grense.",
             "A logistic function fitted to the points, for growth towards a limit.",
         ],
-        &[ex(KF | C, "RegLogistisk((0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5))")],
+        &[ex(KF | C, "RegLogistisk((0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5))").gives("≈ f(x) = 10.039/(1 + 9.217*e^(-1.011*x))")],
     ),
     command(
         Category::Statistics,
@@ -375,7 +375,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sinusfunksjonen a·sin(bx + c) + d tilpassa punkta, for svingingar. Krev minst fire punkt.",
             "The sine function a·sin(bx + c) + d fitted to the points, for oscillations. Needs at least four points.",
         ],
-        &[ex(KF | C, "RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))")],
+        &[ex(KF | C, "RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))").gives("≈ f(x) = 2.543*sin(1.207*x - 0.015) + 3.076")],
     )
     .terms(&["periode", "period", "svingning", "svingingar"]),
     command(
@@ -387,7 +387,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Din eigen modell tilpassa punkta. Skriv modellen etter semikolon med konstantar som skal finnast, som a x^2 + b*ln(x) + c. Alle namn utanom x er konstantar, og modellen må vere ein sum av ledd med éin konstant framfor kvart.",
             "Your own model fitted to the points. Write the model after a semicolon with the constants to find, as in a x^2 + b*ln(x) + c. Every name except x is a constant, and the model must be a sum of terms with one constant in front of each.",
         ],
-        &[ex(KF | C, "RegModell((1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6); a x^2 + b*ln(x) + c)")],
+        &[ex(KF | C, "RegModell((1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6); a x^2 + b*ln(x) + c)").gives("≈ f(x) = 1.918*x^2 - 1.197*ln(x) + 0.519")],
     ),
     command(
         Category::Statistics,
@@ -399,9 +399,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The coefficient of determination R² of a fit, or of a function against data points.",
         ],
         &[
-            ex(KF | C, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))"),
-            with(&["l = {(0, 1), (1, 3), (2, 4)}", "f = RegLin(l)"], "Forklaringsgrad(f)"),
-            with(&["f(x) = 2x + 1"], "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)"),
+            ex(KF | C, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))").gives("= 0.964"),
+            with(&["l = {(0, 1), (1, 3), (2, 4)}", "f = RegLin(l)"], "Forklaringsgrad(f)").gives("≈ 0.964"),
+            with(&["f(x) = 2x + 1"], "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)").gives("= 0.786"),
         ],
     ),
     command(
@@ -414,8 +414,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The scalar product u·v of two plane vectors.",
         ],
         &[
-            ex(KF | C, "Skalarprodukt((1, 2), (3, 4))"),
-            with(&["u = Vektor((1, 2))", "v = Vektor((3, 4))"], "Skalarprodukt(u, v)"),
+            ex(KF | C, "Skalarprodukt((1, 2), (3, 4))").gives("= 11"),
+            with(&["u = Vektor((1, 2))", "v = Vektor((3, 4))"], "Skalarprodukt(u, v)").gives("= 11"),
         ],
     ),
     command(
@@ -427,7 +427,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Projeksjonen av den første vektoren på den andre.",
             "The projection of the first vector onto the second.",
         ],
-        &[ex(KF | C, "Projeksjon((3, 4), (1, 1))")],
+        &[ex(KF | C, "Projeksjon((3, 4), (1, 1))").gives("→ u = [7/2, 7/2]")],
     ),
     command(
         Category::Geometry,
@@ -438,7 +438,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vektoren med lengd 1 i same retning.",
             "The vector of length 1 in the same direction.",
         ],
-        &[ex(KF | C, "Enhetsvektor((3, 4))")],
+        &[ex(KF | C, "Enhetsvektor((3, 4))").gives("→ u = [3/5, 4/5]")],
     )
     .hidden(&["Einingsvektor"]),
     command(
@@ -450,7 +450,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sant når to vektorar eller linjer er parallelle.",
             "True when two vectors or lines are parallel.",
         ],
-        &[with(&["u = Vektor((1, 2))", "v = Vektor((2, 4))"], "ErParallell(u, v)")],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((2, 4))"], "ErParallell(u, v)").gives("→ true")],
     ),
     command(
         Category::Geometry,
@@ -461,14 +461,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sant når to vektorar eller linjer står vinkelrett på kvarandre.",
             "True when two vectors or lines are perpendicular.",
         ],
-        &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)")],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)").gives("→ true")],
     ),
     function(
         Category::Lists,
         &["min"],
         &[f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Det minste av tallene.", "Det minste av tala.", "The smallest of the numbers."],
-        &[ex(ALL, "min(4, 2, 9)"), ex(SYM, "min({4, 2, 9})")],
+        &[ex(ALL, "min(4, 2, 9)").gives("= 2"), ex(SYM, "min({4, 2, 9})").gives("= 2")],
     )
     .hidden(&["minimum"]),
     function(
@@ -476,7 +476,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["max"],
         &[f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Det største av tallene.", "Det største av tala.", "The largest of the numbers."],
-        &[ex(ALL, "max(4, 2, 9)"), ex(SYM, "max({4, 2, 9})")],
+        &[ex(ALL, "max(4, 2, 9)").gives("= 9"), ex(SYM, "max({4, 2, 9})").gives("= 9")],
     )
     .hidden(&["maks", "maksimum"]),
 ];

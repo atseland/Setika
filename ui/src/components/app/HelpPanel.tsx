@@ -2,6 +2,7 @@
 // arbeider. Innholdet ble laget da appen ble bygget (`virtual:hjelp`, ui/scripts/hjelp.mjs), så
 // panelet virker uten nett, i webappen og i eksamensprofilen. Se docs/hjelp.md.
 import { createEffect, createSignal, For, Show } from "solid-js";
+import { CATEGORIES } from "../../backend/helpApi";
 import { closeGuide, guideView, openGuide, viewOfLink, type GuideView } from "../../guide/state";
 import type { Guide, GuideCommand, GuidePage } from "../../guide/types";
 import { language, t } from "../../i18n";
@@ -80,25 +81,43 @@ function Contents(props: { guide: Guide }) {
           </Show>
         )}
       </For>
-      <section>
-        <h3>{t("guide.commands")}</h3>
-        <ul lang="nb">
-          <For each={commands()}>
-            {(command) => (
-              <li>
-                <button
-                  type="button"
-                  class="lenkeknapp"
-                  onClick={() => openGuide({ kind: "command", id: command.id })}
-                >
-                  {command.name}
-                </button>
-                <span class="liten dempet">{command.description.split(". ")[0]}.</span>
-              </li>
-            )}
+      <Show when={commands().length > 0}>
+        <section>
+          <h3>{t("guide.commands")}</h3>
+          {/* Gruppert per kategori i registeret, så lista er til å finne fram i med mange oppslag. */}
+          <For
+            each={CATEGORIES.filter((c) => commands().some((command) => command.category === c))}
+          >
+            {(category) => {
+              const inCategory = () => commands().filter((c) => c.category === category);
+              return (
+                <details class="hjelp-gruppe">
+                  <summary>
+                    {t(`help.category.${category}`)}{" "}
+                    <span class="liten dempet">({inCategory().length})</span>
+                  </summary>
+                  <ul lang="nb">
+                    <For each={inCategory()}>
+                      {(command) => (
+                        <li>
+                          <button
+                            type="button"
+                            class="lenkeknapp"
+                            onClick={() => openGuide({ kind: "command", id: command.id })}
+                          >
+                            {command.name}
+                          </button>
+                          <span class="liten dempet">{command.description.split(". ")[0]}.</span>
+                        </li>
+                      )}
+                    </For>
+                  </ul>
+                </details>
+              );
+            }}
           </For>
-        </ul>
-      </section>
+        </section>
+      </Show>
     </div>
   );
 }
