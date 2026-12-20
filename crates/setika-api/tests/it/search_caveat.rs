@@ -152,3 +152,24 @@ fn intersections_after_the_graph_search_follow_the_figure() {
     assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
     assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
 }
+
+/// R2: punktene følger utsnittet; raden som viser dem uten å eie dem, følger med.
+#[test]
+fn intersections_after_the_graph_search_follow_the_view() {
+    use setika_api::ViewUpdate;
+    use setika_doc::ViewportBounds;
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0");
+    note(&mut s, "GrafSkjæring(f, g)");
+    note(&mut s, "Skjæring(f, g)");
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        s.cas_rows()[row].result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    assert!(lines(&s, 2)[0].starts_with("A = (21.99"), "{:?}", lines(&s, 2));
+    assert_eq!(lines(&s, 3), lines(&s, 2));
+}

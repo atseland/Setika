@@ -400,6 +400,11 @@ pub(super) fn pass(
                         } else if let Some((lines, note)) =
                             crate::cas::names::existing_point_lines(c, cas, &existing)
                         {
+                            // Punktene følger grafene og utsnittet: raden regnes ut på nytt når de
+                            // endres, som raden som eier dem.
+                            reads.extend(
+                                existing.iter().filter_map(|id| c.get(*id)).map(|o| o.name.clone()),
+                            );
                             Outcome {
                                 output: lines.first().map(|l| l.value.clone()),
                                 status: CasStatus::Ok,
