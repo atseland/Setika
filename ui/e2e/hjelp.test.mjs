@@ -168,7 +168,10 @@ describe("Brukerhjelpen", () => {
     await panel().waitFor({ state: "detached" });
     // Nettet er tilbake: neste gang panelet åpnes, lastes hjelpen.
     await t.page.unroute(/_virtual_hjelp/, blocked);
-    const loaded = t.page.waitForResponse((r) => /_virtual_hjelp/.test(r.url()) && r.ok());
+    // Det nye forsøket går til en ny adresse (`?forsok=n`), som nettleseren ikke har husket.
+    const loaded = t.page.waitForResponse(
+      (r) => /_virtual_hjelp.*[?&]forsok=\d+/.test(r.url()) && r.ok(),
+    );
     await openPanel();
     await loaded;
     await panel().getByRole("heading", { name: "Veiledninger" }).waitFor();

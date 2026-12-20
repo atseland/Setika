@@ -46,6 +46,6 @@ Mangekant | Mangekant(A, B, C) | lager en figur i Grafikk, ingen svarlinje
 SettVerdi | SettVerdi(A, (1, 1)) | flytter et punkt, ingen svarlinje
 SettVerdi | SettVerdi(a, 3) | i CAS gir raden feilen geo.arguments (mistenkt feil i eksempelet, meldt 2026-12-20)
 Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje
-Verdi | Verdi(s, 1) | setter verdien til glideren, ingen svarlinje
-Verdi | Verdi(s, x(A)) | setter verdien til glideren, ingen svarlinje
+Verdi | Verdi(s, 1) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
+Verdi | Verdi(s, x(A)) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
 Vis | Vis(A, B) | viser objekter, ingen svarlinje
