@@ -1302,6 +1302,29 @@ try {
       await settle();
       await shot("84-hjelp-oppsett");
     });
+    // To sider fra innholdslista: en veiledning med panelsteg og en kom-i-gang-side uten CAS.
+    for (const [name, title] of [
+      ["85-hjelp-binomisk", "Regn ut binomiske sannsynligheter"],
+      ["86-hjelp-kom-i-gang-regneark", "Kom i gang med regnearket"],
+    ]) {
+      await step(name, async () => {
+        await clickX(
+          '//*[contains(@class,"hjelp-panel")]//button[@aria-label="Tilbake til Innhold"]',
+        );
+        await until("innholdslista", () =>
+          b.execute(() => !!document.querySelector(".hjelp-panel .hjelp-liste")),
+        );
+        await clickX(`//*[contains(@class,"hjelp-panel")]//button[normalize-space()="${title}"]`);
+        await until("siden", () =>
+          b.execute(
+            (t) => document.querySelector(".hjelp-panel h3[tabindex]")?.textContent === t,
+            title,
+          ),
+        );
+        await settle();
+        await shot(name);
+      });
+    }
     // Under 760 px står panelet under arbeidsflaten i full bredde (guide.css).
     await step("82-hjelp-smalt", async () => {
       await resizeWindow(b, "700x800");
