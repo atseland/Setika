@@ -393,8 +393,12 @@ fn write(out: &mut String, e: &Expr) {
         }
         Expr::Text(s) => {
             out.push('"');
-            for c in s.chars() {
-                if c == '"' || c == '\\' {
+            // Lexeren leser bare `\"` og `\\` som unntakstegn (E153), så en skråstrek dobles bare
+            // foran `"`, `\` og slutten: `"\frac{1}{2}"` står som eleven skrev den.
+            let mut chars = s.chars().peekable();
+            while let Some(c) = chars.next() {
+                let escaped = matches!(chars.peek(), None | Some('"' | '\\'));
+                if c == '"' || c == '\\' && escaped {
                     out.push('\\');
                 }
                 out.push(c);

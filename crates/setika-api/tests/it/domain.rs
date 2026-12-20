@@ -149,7 +149,8 @@ fn comma_conditions_in_each_piece() {
     assert_eq!(run(&[f, "f(2)"]), "4");
     assert_eq!(run(&[f, "f(3)"]), "3");
     assert_eq!(run(&[f, "f(4)"]), "ERR cas.undefinedAt");
-    for text in ["x ∈ [0, 5]", "⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
+    assert_eq!(run(&["x ∈ [0, 5]"]), "ERR parse.inequalityExample");
+    for text in ["⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
         assert_eq!(run(&[text]), "ERR parse.inequality");
     }
 }

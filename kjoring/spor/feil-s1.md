@@ -12,6 +12,14 @@ endres der feilen ligger, og står i rapporten.
   KLøs/Re/Im/Arg/Konjugert/CFaktoriser regnes som før. `atan2(0, 0)` er NaN i `eval.rs`. Test:
   `tests/it/domain.rs::a_number_outside_the_domain_of_a_function_is_an_error`. Hjelpen: `hjelp/definisjonsmengde.md`.
 
+- **E143:** `parser/mod.rs` `interval_example`: `x ∈ [0, 3]` gir `parse.inequalityExample` med elevens tall
+  («Skriv 0 <= x <= 3.»), også åpne ender (`]0, 3[`, `⟨`, `(`). Test: `setika-expr/tests/text_literals.rs`.
+- **E152:** `parser/operands.rs`: en sum eller et produkt med mer enn ett ledd foran semikolonet gir
+  `parse.optionsMain`. Test: `tests/semicolon.rs::a_sum_has_one_term_before_the_semicolon`.
+- **E153:** lexeren leser bare `\"` og `\\` som unntakstegn; skriveren (`text.rs`) dobler en skråstrek bare foran
+  `"`, `\` og slutten. `LaTeX("\frac{1}{2}", …)` beholder skråstreken. Test: `tests/text_literals.rs`. Hjelpen:
+  `hjelp/kommandoer/latex.md`.
+
 ## Pågår
 
 - Resten av feilene.
@@ -22,4 +30,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E143, E152, E153 (parser og lexer), E155, E140, E146, E149, E162, E151, E159, E126, E147, E139, E144.
+- E155, E140, E146, E149, E162, E151, E159, E126, E147, E139, E144.

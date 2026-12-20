@@ -90,8 +90,14 @@ impl Lexer<'_> {
                     self.push(Tok::Str(text), start, end);
                     return Ok(end);
                 }
+                // Bare `\"` og `\\` er unntakstegn. Andre skråstreker står, så LaTeX i en tekst
+                // (`"\frac{1}{2}"`) beholder dem (E153).
                 '\\' => match chars.next() {
-                    Some((_, e)) => text.push(e),
+                    Some((_, e @ ('"' | '\\'))) => text.push(e),
+                    Some((_, e)) => {
+                        text.push('\\');
+                        text.push(e);
+                    }
                     None => break,
                 },
                 c => text.push(c),

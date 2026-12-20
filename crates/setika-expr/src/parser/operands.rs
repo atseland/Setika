@@ -260,6 +260,11 @@ impl Parser {
                         args.extend(options);
                         Ok(Expr::Call { name, args })
                     }
+                    // En sum eller et produkt har ett ledd foran semikolonet: `Sum(k^2; k, 1, 3)`.
+                    // `Sum(1, 2; k, 1, 3)` ville summert valgene som et tall (E152).
+                    commands::Layout::Grouped if args.len() != 1 && sum_or_product(&name) => {
+                        fail(msg!("parse.optionsMain", name = &name, count = 1_i64))
+                    }
                     commands::Layout::Grouped => {
                         args.push(Expr::options(options));
                         Ok(Expr::Call { name, args })
@@ -389,4 +394,18 @@ impl Parser {
             }
         }
     }
+}
+
+/// Er en kommando med navnet en sum eller et produkt (`Sum`, `Produkt`)? Regnearkets `sum` deler
+/// navnet, men tar aldri semikolon.
+fn sum_or_product(name: &str) -> bool {
+    use commands::{CasOp, ListOp, SeriesOp};
+    commands::named(name).any(|c| {
+        matches!(
+            c.op,
+            Op::Cas(CasOp::Sum | CasOp::Product)
+                | Op::List(ListOp::Sum | ListOp::Product)
+                | Op::Series(SeriesOp::Sum | SeriesOp::Product)
+        )
+    })
 }

@@ -334,7 +334,12 @@ fn parse_within(
             if name.strip_prefix("D_").is_some_and(|suffix| suffix.starts_with(char::is_alphabetic)))
             && tokens.get(i + 1).is_some_and(|n| n.tok == Tok::Eq);
         if domain_label || matches!(token.tok, Tok::Elem | Tok::LAngle | Tok::RAngle) {
-            return Err(ParseError::new(msg!("parse.inequality"), token.span));
+            // `x ∈ [0, 3]`: meldingen bruker elevens tall og bokstav (E143).
+            let message = match interval_example(src, &tokens, i) {
+                Some(example) => msg!("parse.inequalityExample", example = example),
+                None => msg!("parse.inequality"),
+            };
+            return Err(ParseError::new(message, token.span));
         }
     }
     if tokens.len() > limits.tokens {
@@ -414,4 +419,50 @@ impl From<Constant> for Expr {
     fn from(c: Constant) -> Self {
         Expr::Constant(c)
     }
+}
+
+/// `x ∈ [0, 3⟩` skrevet som ulikhet, `0 <= x < 3`, når `∈` står på plass `at` mellom en bokstav og
+/// et intervall med to grenser. `]0, 3[` og `(0, 3)` er åpne ender, som `⟨0, 3⟩`.
+fn interval_example(src: &str, tokens: &[Token], at: usize) -> Option<String> {
+    let text = |from: &Token, to: &Token| src.get(from.span.start..to.span.end);
+    let (Tok::Elem, Some(Tok::Name { .. })) =
+        (&tokens.get(at)?.tok, at.checked_sub(1).map(|b| &tokens[b].tok))
+    else {
+        return None;
+    };
+    let variable = text(&tokens[at - 1], &tokens[at - 1])?;
+    let left = match tokens.get(at + 1)?.tok {
+        Tok::LBrack => "<=",
+        Tok::LParen | Tok::LAngle | Tok::RBrack => "<",
+        _ => return None,
+    };
+    let rest = tokens.get(at + 2..)?;
+    let mut depth = 0_usize;
+    let mut comma = None;
+    let mut close = None;
+    for (k, t) in rest.iter().enumerate() {
+        match t.tok {
+            Tok::LParen | Tok::LBrace => depth += 1,
+            Tok::RParen | Tok::RBrace if depth > 0 => depth -= 1,
+            Tok::Comma if depth == 0 => {
+                if comma.is_some() {
+                    return None;
+                }
+                comma = Some(k);
+            }
+            Tok::RBrack | Tok::RParen | Tok::RAngle | Tok::LBrack if depth == 0 => {
+                close = Some(k);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let (comma, close) = (comma?, close?);
+    if comma == 0 || close == comma + 1 {
+        return None;
+    }
+    let right = if rest[close].tok == Tok::RBrack { "<=" } else { "<" };
+    let low = text(&rest[0], &rest[comma - 1])?.trim();
+    let high = text(&rest[comma + 1], &rest[close - 1])?.trim();
+    Some(format!("{low} {left} {variable} {right} {high}"))
 }
