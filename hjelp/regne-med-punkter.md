@@ -29,10 +29,6 @@ Feil: Bruk Vektor(A) for å regne med posisjonsvektoren.
 **Gjør dette:** Lag en vektor med Vektor, og regn med den. `Vektor(A, B)` er vektoren fra A til B:
 
 ```cas
-A = (1, 2)
-→ A = (1, 2)
-B = (3, 5)
-→ B = (3, 5)
 Vektor(A, B)
 → u = [2, 3]
 ```

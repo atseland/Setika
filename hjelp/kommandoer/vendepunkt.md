@@ -8,6 +8,7 @@ Gir mengden av vendepunkter som koordinatpar, også terrassepunktene. Har funksj
 
 ## Begrensninger
 
+- Er svaret funnet ved et numerisk søk, står det en merknad om at det kan finnes flere punkter. Da kan også $\{\}$ bety at søket ikke fant noen.
 - Har funksjonen uendelig mange vendepunkter, som $\sin(x)$, gir Vendepunkt en feilmelding. Gi funksjonen en definisjonsmengde, for eksempel `f(x) := sin(x), 0 <= x <= 7`.
 
 ## Se også

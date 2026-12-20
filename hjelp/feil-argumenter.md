@@ -25,8 +25,6 @@ Feil: «Mangekant» forventer minst tre punkter, fikk 2 argumenter.
 **Gjør dette:** Skriv argumentene meldingen nevner. Skrivemåtene står i oppslaget for kommandoen, for eksempel [Sirkel](kommando:Sirkel).
 
 ```cas
-A = (1, 2)
-→ A = (1, 2)
 Sirkel(A, 3)
 → c: (x - 1)^2 + (y - 2)^2 = 9
 ```

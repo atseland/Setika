@@ -28,8 +28,6 @@ f(a + 1)
 Navnet virker også i kommandoer. Løs finner x-verdiene der funksjonen har en bestemt verdi, og Nullpunkt finner nullpunktene som både x-verdier og punkter:
 
 ```cas
-f(x) := x^2 - 3x
-→ f(x) = x^2 - 3*x
 Løs(f(x) = 4)
 → x = -1 ∨ x = 4
 Nullpunkt(f)
@@ -42,12 +40,12 @@ Står det «Ukjent navn» i en rad, er funksjonen ikke definert i en rad over, e
 
 ## Når funksjonen bare gjelder for noen x
 
-Skriv definisjonsmengden etter et komma. Utenfor den har funksjonen ingen verdi:
+Skriv definisjonsmengden etter et komma. Utenfor den har funksjonen ingen verdi. Her heter funksjonen $g$, fordi $f$ alt er definert:
 
 ```cas
-f(x) := 2x + 1, 0 <= x <= 5
-→ f(x) = 2*x + 1, 0 <= x <= 5
-f(7)
+g(x) := 2x + 1, 0 <= x <= 5
+→ g(x) = 2*x + 1, 0 <= x <= 5
+g(7)
 Feil: Ikke definert for x = 7.
 ```
 

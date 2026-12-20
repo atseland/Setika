@@ -4,7 +4,7 @@ kommando: acosh
 
 ## Svaret
 
-Gir den inverse av hyperbolsk cosinus. Svaret står eksakt med desimalverdien på linjen under.
+Gir den inverse av hyperbolsk cosinus. Med et eksakt tall inn står svaret eksakt med desimalverdien på linjen under. Et desimaltall inn gir bare desimalverdien, med ≈.
 
 ## Se også
 

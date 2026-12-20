@@ -12,5 +12,5 @@ Tallet $\pi$. CAS regner med det eksakt og viser $\pi$ i svaret, for eksempel $6
 
 ## Se også
 
-- [Numerisk](kommando:Numerisk): gir π som desimaltall med så mange siffer du vil.
+- [Numerisk](kommando:Numerisk): gir π som desimaltall med opptil 15 gjeldende siffer.
 - [e](kommando:e): Eulers tall.

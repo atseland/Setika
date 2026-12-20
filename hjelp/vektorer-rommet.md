@@ -45,17 +45,17 @@ Et plan kan også skrives som en likning. Skjæringen mellom planet og en linje 
 p: x + y + z = 6
 → p: x + y + z = 6
 Skjæring(p, Linje((0, 0, 0), [1, 1, 1]))
-≈ A = (2, 2, 2)
+≈ D = (2, 2, 2)
 ```
 
-To plan skjærer hverandre i en linje, som står på parameterform:
+To plan som ikke er parallelle, skjærer hverandre i en linje, som står på parameterform:
 
 ```cas
-p: z = 0
-→ p: z = 0
-q: x = 1
-→ q: x = 1
-Skjæring(p, q)
+q: z = 0
+→ q: z = 0
+r: x = 1
+→ r: x = 1
+Skjæring(q, r)
 → g = (1, 0, 0) + t·[0, 1, 0]
 ```
 

@@ -25,10 +25,6 @@ Velg fanen **3D** øverst i vinduet. Da står **CAS** til venstre og **3D-grafik
 2. Regn med punktene. Vektoren fra $A$ til $B$ og lengden av den:
 
    ```cas
-   A = (1, 0, 0)
-   → A = (1, 0, 0)
-   B = (0, 2, 0)
-   → B = (0, 2, 0)
    Vektor(A, B)
    → u = [-1, 2, 0]
    Avstand(A, B)
@@ -37,7 +33,7 @@ Velg fanen **3D** øverst i vinduet. Da står **CAS** til venstre og **3D-grafik
 
 ## Verktøyene i 3D-grafikk
 
-Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
+Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
 
 - **Punkt**: **Punkt**, **Skjæringspunkt**.
 - **Linje**: **Linje**.

@@ -4,7 +4,7 @@ kommando: NedreTrappesum
 
 ## Svaret
 
-Gir summen av arealene til $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del er den minste verdien til funksjonen i delen. Svaret er eksakt.
+Gir summen for $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del er den minste verdien til funksjonen i delen. Hvert rektangel teller med bredden ganger funksjonsverdien, så der grafen ligger under x-aksen, teller det negativt. Summen er da ikke et areal. Svaret er eksakt.
 
 ## Begrensninger
 

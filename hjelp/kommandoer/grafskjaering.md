@@ -9,9 +9,9 @@ Gir skjæringspunkt nummer $n$ mellom to grafer i intervallet fra og til, regnet
 ## Begrensninger
 
 - Finnes ikke skjæringspunkt nummer $n$ i intervallet, står kallet uregnet i stedet for et svar.
-- Hvis du vil ha alle skjæringspunktene, løs likningen $f(x) = g(x)$ med Løs.
+- Hvis du vil ha x-verdiene til skjæringspunktene, løs likningen $f(x) = g(x)$ med Løs. Finner Løs dem numerisk, kan det finnes flere.
 
 ## Se også
 
-- [Løs](kommando:Løs): gir alle løsningene av $f(x) = g(x)$.
+- [Løs](kommando:Løs): løser $f(x) = g(x)$.
 - [Skjæring](kommando:Skjæring): skjæringspunkter mellom figurer og grafer i Grafikk.

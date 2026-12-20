@@ -1,9 +1,9 @@
 ---
 id: nullpunkter-ekstremalpunkter
 type: veiledning
-title: Finn nullpunkter og ekstremalpunkter
-summary: Finn nullpunktene, toppunktene og bunnpunktene til en funksjon, med verktøyene i Graf eller med kommandoer i CAS.
-commands: Nullpunkt, Ekstremalpunkt, Toppunkt, Bunnpunkt, Vendepunkt
+title: Finn nullpunkter og ekstremalpunkter med verktøyene i Graf
+summary: Finn nullpunktene, toppunktene og bunnpunktene til en funksjon med verktøyene i Graf, og få dem tegnet i Grafikk.
+commands: Nullpunkt, Ekstremalpunkt, Vendepunkt
 ---
 
 Du finner nullpunktene og ekstremalpunktene til $f(x) = x^3 - 3x$ og får dem tegnet som punkter i **Grafikk**.
@@ -15,11 +15,9 @@ Du finner nullpunktene og ekstremalpunktene til $f(x) = x^3 - 3x$ og får dem te
    → f(x) = x^3 - 3*x
    ```
 
-2. Velg **Nullpunkter** i **Graf**, og klikk grafen hvis det står «Velg en funksjon». Raden `Nullpunkt(f)` kommer i CAS. Først står x-verdiene, så punktene. Et punkt med irrasjonal koordinat står både eksakt og som desimaltall.
+2. Velg **Nullpunkter** i **Graf**, og klikk grafen hvis det står «Velg en funksjon». Raden `Nullpunkt(f)` kommer i CAS. Først står x-verdiene, så punktene. Her finner Setika nullpunktene eksakt, så punktene med irrasjonal koordinat står både eksakt og som desimaltall. Finnes nullpunktene bare ved et numerisk søk, står de med ≈ og en merknad om at det kan finnes flere.
 
    ```cas
-   f(x) := x^3 - 3x
-   → f(x) = x^3 - 3*x
    Nullpunkt(f)
    → x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)
    → A = (-sqrt(3), 0)
@@ -29,28 +27,15 @@ Du finner nullpunktene og ekstremalpunktene til $f(x) = x^3 - 3x$ og får dem te
    ≈ C = (1.732050808, 0)
    ```
 
-3. Velg **Ekstremalpunkt** i **Graf**. Svaret sier hvilket punkt som er toppunkt og hvilket som er bunnpunkt, og punktene tegnes.
+3. Velg **Ekstremalpunkt** i **Graf**. Svaret sier hvilket punkt som er toppunkt og hvilket som er bunnpunkt, og punktene tegnes. De heter D og E, fordi A, B og C er i bruk.
 
    ```cas
-   f(x) := x^3 - 3x
-   → f(x) = x^3 - 3*x
    Ekstremalpunkt(f)
    → {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}
-   → A = (-1, 2)
-   → B = (1, -2)
+   → D = (-1, 2)
+   → E = (1, -2)
    ```
-
-Vil du bare ha én sort, skriv `Toppunkt(f)` eller `Bunnpunkt(f)`. De gir en liste uten å tegne punkter:
-
-```cas
-f(x) := x^3 - 3x
-→ f(x) = x^3 - 3*x
-Toppunkt(f)
-= {(-1, 2)}
-Bunnpunkt(f)
-= {(1, -2)}
-```
 
 **Vendepunkt** i **Graf** finner vendepunktene, også terrassepunkter.
 
-Har funksjonen en definisjonsmengde, gjelder svaret bare der. Se [Tegn en graf med definisjonsmengde](graf-definisjonsmengde.md).
+Hvordan du finner de samme punktene med kommandoer i CAS, også bare toppunktene eller bunnpunktene, står i [Finn topp-, bunn- og vendepunkter med CAS](ekstremalpunkter.md). Har funksjonen en definisjonsmengde, gjelder svaret bare der. Se [Tegn en graf med definisjonsmengde](graf-definisjonsmengde.md).

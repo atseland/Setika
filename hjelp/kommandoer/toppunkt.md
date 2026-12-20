@@ -8,6 +8,7 @@ Gir mengden av lokale toppunkter som koordinatpar, for eksempel $\{(-1, 2)\}$. H
 
 ## Begrensninger
 
+- Er svaret funnet ved et numerisk søk, står det en merknad om at det kan finnes flere punkter. Da kan også $\{\}$ bety at søket ikke fant noen.
 - Bare punkter i det indre av definisjonsmengden er med. Bruk Maks for å ta med et lukket endepunkt.
 
 ## Se også

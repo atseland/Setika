@@ -16,22 +16,13 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
    → f(x) = x^2 - 4*x, 0 <= x <= 5
    ```
 
-   Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**. Da står malen sist i raden, og du fyller inn grensene.
+   Skriv intervallet med `<`, `<=`, `>` og `>=`. Skrivemåten `x ∈ [0, 5]` gir en feilmelding. Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**; på tastaturet åpner `Shift+F10` den samme menyen. Da står malen sist i raden, og du fyller inn grensene.
 
-2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert:
-
-   ```cas
-   f(x) := x^2 - 4x, 0 <= x <= 5
-   → f(x) = x^2 - 4*x, 0 <= x <= 5
-   f(6)
-   Feil: Ikke definert for x = 6.
-   ```
+2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert, så `f(6)` gir feilmeldingen «Ikke definert for x = 6.».
 
 3. Nullpunktene og ekstremalpunktene gjelder bare i definisjonsmengden:
 
    ```cas
-   f(x) := x^2 - 4x, 0 <= x <= 5
-   → f(x) = x^2 - 4*x, 0 <= x <= 5
    Nullpunkt(f)
    → x = 0 ∨ x = 4
    → A = (0, 0)
@@ -44,4 +35,4 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
 
 Med en definisjonsmengde leter `Ekstremalpunkt` numerisk. Sjekk svaret mot grafen, slik merknaden sier. Endepunktene i definisjonsmengden regnes ikke som ekstremalpunkter her.
 
-Hvordan du skriver definisjonsmengden, og hva den endrer i Maks og Min, står i [Definisjonsmengde](definisjonsmengde.md).
+Hva definisjonsmengden endrer, også i Maks og Min, står i [Definisjonsmengde](definisjonsmengde.md).

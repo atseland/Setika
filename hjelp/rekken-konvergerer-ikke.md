@@ -16,7 +16,7 @@ GeometriskSum(4, 1.5, ∞)
 Feil: Den geometriske rekken konvergerer bare når |k| < 1.
 ```
 
-**Årsak:** I en geometrisk rekke blir hvert ledd kvotienten ganger leddet før. Er kvotienten 1 eller større, eller -1 eller mindre, blir leddene ikke mindre, og summen vokser uten grense. Rekken har da ingen sum.
+**Årsak:** I en geometrisk rekke blir hvert ledd kvotienten ganger leddet før. Er kvotienten 1 eller større, eller -1 eller mindre, blir leddene ikke mindre, og delsummene nærmer seg ikke ett bestemt tall. De kan vokse uten grense, eller veksle, som $1 - 1 + 1 - \ldots$ med kvotient $-1$. Rekken har da ingen sum.
 
 **Gjør dette:** Sjekk kvotienten. Står det et tall som $\frac{3}{2}$ der du mente $\frac{2}{3}$, rett det. Med en kvotient mellom -1 og 1 får rekken en sum:
 

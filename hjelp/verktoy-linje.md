@@ -6,7 +6,7 @@ summary: Lag linjer, linjestykker, stråler, normaler, parallelle linjer, midtno
 commands: Linje, Linjestykke, Stråle, LinjestykkeMedLengde, Vinkelrett, Parallell, Midtnormal, Halveringslinje, Tangent
 ---
 
-Gruppa **Linje** står i verktøylinja over **Grafikk**, med hurtigtasten `3`. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. De står under to overskrifter: **Linjer** og **Konstruksjoner**. Øverst i **Grafikk** står det hva verktøyet venter på, og `Esc` eller **Avbryt** stopper det.
+Gruppa **Linje** står i verktøylinja over **Grafikk**, med hurtigtasten `3`. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. De står under to overskrifter: **Linjer** og **Konstruksjoner**. Øverst i **Grafikk** står det hva verktøyet venter på, og `Esc` eller **Avbryt** stopper det.
 
 Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte.
 
@@ -36,20 +36,14 @@ Linjestykke(A, B)
 - **Parallell**: Klikk et punkt og en linje, i hvilken som helst rekkefølge. Kommando: [Parallell](kommando:Parallell).
 - **Midtnormal**: Klikk to punkter eller et linjestykke. Kommando: [Midtnormal](kommando:Midtnormal).
 - **Halveringslinje**: Klikk tre punkter med toppunktet i midten, eller to linjer. To linjer gir begge halveringslinjene. Kommando: [Halveringslinje](kommando:Halveringslinje).
-- **Tangenter**: Klikk på en graf, eller et punkt og en sirkel eller graf. Kommando: [Tangent](kommando:Tangent).
+- **Tangenter**: Klikk et punkt og en sirkel eller graf. Fra **Graf** er ett klikk på grafen nok, se **Tangent** i [Verktøyene i Graf](verktoy-graf.md). Kommando: [Tangent](kommando:Tangent).
 
 ```cas
-A = (0, 0)
-→ A = (0, 0)
-B = (4, 2)
-→ B = (4, 2)
-g = Linje(A, B)
-→ y = x/2
 P = (1, 3)
 → P = (1, 3)
-Vinkelrett(g, P)
-→ f: y = -2x + 5
-Parallell(g, P)
+Vinkelrett(f, P)
+→ g: y = -2x + 5
+Parallell(f, P)
 → h: y = 0.5x + 2.5
 ```
 
@@ -60,14 +54,14 @@ M = (0, 0)
 → M = (0, 0)
 c = Sirkel(M, 2)
 → x^2 + y^2 = 4
-P = (0, 4)
-→ P = (0, 4)
-Tangent(P, c)
+Q = (0, 4)
+→ Q = (0, 4)
+Tangent(Q, c)
 → y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x
-→ f: y = sqrt(3)*x + 4
-≈ f: y = 1.732050808x + 4
-→ g: y = 4 - sqrt(3)*x
-≈ g: y = -1.732050808x + 4
+→ j: y = sqrt(3)*x + 4
+≈ j: y = 1.732050808x + 4
+→ k: y = 4 - sqrt(3)*x
+≈ k: y = -1.732050808x + 4
 ```
 
 Tangenten til en graf står i veiledningen [Tegn en tangent](tangent.md).

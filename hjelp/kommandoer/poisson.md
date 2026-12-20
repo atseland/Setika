@@ -4,7 +4,7 @@ kommando: Poisson
 
 ## Svaret
 
-Uten `sann` til slutt gir Poisson sannsynligheten $P(X = k)$ når forventet antall hendelser er λ. Med `sann` til slutt gir den $P(X \le k)$. En k som ikke er et helt tall gir 0 med en merknad.
+Uten `sann` til slutt gir Poisson sannsynligheten $P(X = k)$ når forventet antall hendelser er λ. Med `sann` til slutt gir den $P(X \le k)$. Er k ikke et helt tall, gir den uten `sann` 0 med en merknad. Med `sann` gir den uten merknad $P(X \le k)$, altså sannsynligheten for høyst det største hele tallet under k.
 
 ## Begrensninger
 

@@ -33,10 +33,6 @@ Feil: Skriv Midtpunkt(A, B).
 **Gjør dette:** Skriv vektorer med hakeparenteser, eller bruk `Vektor` og `Midtpunkt`:
 
 ```cas
-A = (1, 2)
-→ A = (1, 2)
-B = (4, 6)
-→ B = (4, 6)
 Vektor(A, B)
 → u = [3, 4]
 A + 2 [1, 1]

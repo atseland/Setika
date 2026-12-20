@@ -20,9 +20,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Numerisk", "Numeric", "Tilnærm"],
         &[f(SYM, &["Uttrykk"]), f(SYM, signature::NUMERIC)],
         [
-            "Regner ut et uttrykk som desimaltall med så mange gjeldende siffer du ønsker.",
-            "Reknar ut eit uttrykk som desimaltal med så mange gjeldande siffer du vil ha.",
-            "Evaluates an expression as a decimal number with the number of digits you choose.",
+            "Regner ut et uttrykk som desimaltall, med opptil 15 gjeldende siffer.",
+            "Reknar ut eit uttrykk som desimaltal, med opptil 15 gjeldande siffer.",
+            "Evaluates an expression as a decimal number, with up to 15 significant digits.",
         ],
         &[
             ex(SYM, "Numerisk(pi; 12)").gives("≈ 3.14159265359"),

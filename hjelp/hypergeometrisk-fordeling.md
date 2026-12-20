@@ -43,7 +43,7 @@ $P(X \ge 1)$ er $1 - P(X = 0)$:
 
 ### Eksakte brøker
 
-Med små tall står svaret som en eksakt brøk:
+Er nevneren i den forkortede brøken høyst 1000, står svaret som en eksakt brøk. Ellers står det med ≈, som over:
 
 ```cas
 Hypergeometrisk(20, 8, 5, 2)

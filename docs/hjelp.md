@@ -144,7 +144,15 @@ Feil: Ukjent kommando «Lsø».
 - Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`. Andre
   kodeblokker (uten markør, `text`, `CAS`, `cas numerisk`) stopper testen og bygget, for svar som
   ingen test kjører, hører ikke hjemme i hjelpen (agentens forslag i rettingsrunden 2026-12-20).
-- Hver blokk er én ny økt, så radene i en blokk kan bygge på hverandre.
+- Alle blokkene på en side kjøres etter hverandre i én økt, i rekkefølgen de står, slik eleven følger
+  siden i samme dokument. En blokk kan bruke navn fra blokkene over, og et navn som defineres på nytt,
+  gir `cas.nameTaken` eller `cas.alreadyDefined` i testen, som hos eleven. Bruk navnene fra før, eller et
+  nytt navn (`g` når `f` er i bruk), og skriv navnene motoren gir (D og E når A, B og C er laget).
+- En blokk som begynner i et tomt dokument, merkes ```` ```cas nytt ````. Bruk merket bare der teksten
+  sier at eleven starter på nytt. Det er den eneste andre markøren (agentens forslag i rettingsrunden
+  2026-12-20; før kjørte hver blokk i en egen økt, og feil som eleven fikk, ble ikke fanget).
+- Kommandofilene i `hjelp/kommandoer/` har ingen blokker. Eksemplene i registeret kjøres hvert for seg
+  med setup-radene først, slik oppslaget viser dem.
 - Svarene gjelder CAS (eksakt modus), ikke Kalkulator.
 
 Det som vises, er ikke teksten i blokken, men det motoren ga da `hjelp.json` sist ble skrevet: tegn,
@@ -196,7 +204,8 @@ og fordi registeret ligger i samme crate. Feilmeldingene gir fil og linje.
 | Test | Vokter |
 |---|---|
 | `every_stored_answer_in_the_registry_is_what_the_engine_gives` | Hvert `.gives` er det motoren gir, og ingen gir en feil. |
-| `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), ingen `cas`-blokk er tom, hver rad gir det blokken sier, og lenkene virker. |
+| `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), ingen `cas`-blokk er tom, hver rad gir det blokken sier (alle blokkene på siden i én økt), og lenkene virker. |
+| `the_blocks_on_a_page_share_one_session` | Negativ prøve: to blokker som definerer samme navn, gir avvik i blokk 2; med `cas nytt` gjør de det ikke. |
 | `every_command_file_belongs_to_an_entry_and_has_the_sections` | Hver fil i `hjelp/kommandoer/` (utenom `_mal.md`) hører til en oppføring og har riktig filnavn, overskriftene og «Se også» er på formen over, og lenkene virker. Ingen to oppføringer får samme filnavn. |
 | `the_blocklist_lists_exactly_what_is_missing` (T2) | Sperrelista er nøyaktig det som mangler, og `hjelp/uten-svar.txt` er nøyaktig eksemplene som ikke kan ha svar, hvert med grunn. |
 | `bold_text_is_a_name_in_the_app` (T3) | Tekst i fet skrift i `hjelp/**/*.md` er en verdi i `ui/src/i18n/nb.json`, et navn i registeret (også de andre navnene) eller et tegn på svarformknappen (`FORM_SIGN` i `ui/src/components/cas/CasRow.tsx`: `=`, `≈`, `✓`). Unntak står i `hjelp/fet-unntak.txt` med grunn, og et unntak som ikke brukes lenger, feiler. |

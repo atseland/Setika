@@ -6,7 +6,7 @@ summary: Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desi
 commands: Løs
 ---
 
-CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et tilnærmet svar er et avrundet desimaltall. I hjelpen står `=` foran eksakte svar og `≈` foran tilnærmede. I CAS-raden viser knappen til høyre formen, og et desimaltall står uten tegn foran.
+CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et tilnærmet svar er et avrundet desimaltall. I hjelpen står `=` foran eksakte svar og `≈` foran tilnærmede. I CAS-raden viser knappen til høyre formen. Er svaret tilnærmet, står det uten tegn foran, og knappen viser ≈. En linje med desimaltall under et eksakt svar beholder ≈. Et desimaltall kan også være eksakt, og da står `=` foran.
 
 ```cas
 sqrt(8)
@@ -37,18 +37,20 @@ Du kan også velge form når du trykker på tastaturet:
 
 ## Desimaltall i inntastingen
 
-Skriver du et desimaltall, er svaret et desimaltall:
+Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, står ≈ foran; er det eksakt, står `=`:
 
 ```cas
 2000*1.05^10
 ≈ 3257.789
+2.5 + 1
+= 3.5
 ```
 
 Skriv brøk i stedet for desimaltall hvis du vil ha et eksakt svar.
 
 ## Antall desimaler
 
-Desimaltallene har 3 desimaler. Du endrer det under **Svar som** i **Innstillinger**.
+Desimaltallene har 3 desimaler. Du endrer det i **Innstillinger**: velg **Antall desimaler** eller **Gjeldende siffer** under **Avrunding**, og skriv antallet i feltet **Antall**.
 
 Noen svar finnes bare tilnærmet, for eksempel når Løs leter numerisk. Da står det en merknad under svaret:
 

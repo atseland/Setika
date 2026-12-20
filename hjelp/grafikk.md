@@ -23,8 +23,10 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
    B = (2, 2)
    → B = (2, 2)
    Linje(A, B)
-   → f: y = 2*x - 2
+   → g: y = 2*x - 2
    ```
+
+   Linjen heter $g$, fordi funksjoner og linjer får navn fra samme rekke og $f$ er i bruk.
 
    Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
 
@@ -32,7 +34,7 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
 
 ## Verktøylinja
 
-Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
+Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
 
 Øverst i Grafikk står det hva verktøyet venter på. `Esc` eller **Avbryt** stopper det.
 

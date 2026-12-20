@@ -4,7 +4,7 @@ kommando: Standardavvik
 
 ## Svaret
 
-Gir standardavviket til tallene som en hel populasjon: kvadratroten av variansen, der summen av kvadratavvikene deles på $n$. Svaret er eksakt, for eksempel $\sqrt{5}$.
+Gir standardavviket til tallene som en hel populasjon: kvadratroten av variansen, der summen av kvadratavvikene deles på $n$. Med hele tall og brøker er svaret eksakt, for eksempel $\sqrt{5}$. Med desimaltall står det med ≈.
 
 ## Begrensninger
 

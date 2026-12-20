@@ -6,7 +6,7 @@ summary: Lag mangekanter, sirkler og kjeglesnitt med klikk i Grafikk.
 commands: Mangekant, RegulærMangekant, Sirkel, Passer, Ellipse, Hyperbel, Parabel, Kjeglesnitt
 ---
 
-Gruppa **Figur** står i verktøylinja over **Grafikk**, med hurtigtasten `5`. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. De står under tre overskrifter: **Figurer og legemer**, **Sirkler** og **Kjeglesnitt**.
+Gruppa **Figur** står i verktøylinja over **Grafikk**, med hurtigtasten `5`. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. De står under tre overskrifter: **Figurer og legemer**, **Sirkler** og **Kjeglesnitt**.
 
 Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte. Klikker du på et tomt sted i stedet for et punkt, lages et nytt punkt der.
 
