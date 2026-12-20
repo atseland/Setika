@@ -166,7 +166,7 @@ function drawing(d: ChartView, scale: number) {
             </text>
             {/* oxlint-disable-next-line solid/prefer-for -- søylene er ferdig beregnet over */}
             {row.map((bar, j) => {
-              const title = d.labels[i] + " · " + d.series[j] + " · " + number(d.values[i][j]);
+              const title = d.labels[i] + " · " + d.series[j] + " · " + d.valueTexts[i][j];
               return d.kind === "line" ? (
                 <circle cx={mid} cy={bar.to} r="4" fill={color(j)}>
                   <title>{title}</title>

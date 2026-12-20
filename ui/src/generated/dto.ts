@@ -1405,6 +1405,11 @@ export interface ChartView {
   widths: number[];
   /** Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av. */
   valueLabels: string[][];
+  /**
+   * Tallene som cellene viser dem (tettheten i et histogram regnet ut), alltid med: teksten
+   * under musepekeren (T33, D331).
+   */
+  valueTexts: string[][];
   /** Sier hvilket tall histogrammet viser; tom ellers. */
   valueNote: string;
 }

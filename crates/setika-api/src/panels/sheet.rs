@@ -100,6 +100,9 @@ pub struct ChartView {
     pub widths: Vec<f64>,
     /// Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av.
     pub value_labels: Vec<Vec<String>>,
+    /// Tallene som cellene viser dem (tettheten i et histogram regnet ut), alltid med: teksten
+    /// under musepekeren (T33, D331).
+    pub value_texts: Vec<Vec<String>>,
     /// Sier hvilket tall histogrammet viser; tom ellers.
     pub value_note: String,
 }
