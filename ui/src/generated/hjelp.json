@@ -11276,6 +11276,941 @@
         [
           {
             "flipped": null,
+            "input": "f(x) := x^2 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(-1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(a + 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "a^{2} - a - 2",
+                  "sign": "=",
+                  "text": "a^2 - a - 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-1} \\lor x = 4",
+                  "sign": "→",
+                  "text": "x = -1 ∨ x = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 0 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 0 ∨ x = 3"
+                },
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := 2x + 1, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2 x + 1,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = 2*x + 1, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(7)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 7.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Nullpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "definer-funksjon.md",
+      "id": "definer-funksjon",
+      "summary": "Gi en funksjon et navn med := i CAS, og regn ut funksjonsverdier og løs likninger med den.",
+      "title": "Definer en funksjon og regn ut verdier",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2, -1 < x <= 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2},\\; -1 < x \\le 2",
+                  "sign": "→",
+                  "text": "f(x) = x^2, -1 < x <= 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := 2x + 1, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2 x + 1,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = 2*x + 1, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(7)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 7.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Maks(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20",
+                  "sign": "=",
+                  "text": "20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Min(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0",
+                  "sign": "=",
+                  "text": "0"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Maks",
+        "Min",
+        "Ekstremalpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "definisjonsmengde.md",
+      "id": "definisjonsmengde",
+      "summary": "Hvordan du gir en funksjon en definisjonsmengde, og hva den endrer i svarene.",
+      "title": "Definisjonsmengde",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f'(x) = 3 x^{2} - 12 x + 9",
+                  "sign": "→",
+                  "text": "f'(x) = 3*x^2 - 12*x + 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-3",
+                  "sign": "=",
+                  "text": "-3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f''(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f''(x) = 6 x - 12",
+                  "sign": "→",
+                  "text": "f''(x) = 6*x - 12"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f'(x) = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Deriver(x^3; x, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "6",
+                  "sign": "=",
+                  "text": "6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Deriver",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "derivert.md",
+      "id": "derivert",
+      "summary": "Deriver en funksjon med f'(x) eller Deriver, og regn ut stigningstallet i et punkt.",
+      "title": "Finn den deriverte i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "2,5 + 1",
+            "shown": {
+              "answer": [],
+              "error": "Bruk punktum som desimaltegn: 2.5",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2.5 + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3.5",
+                  "sign": "=",
+                  "text": "3.5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "decimalComma"
+      ],
+      "file": "desimalkomma.md",
+      "id": "desimalkomma",
+      "summary": "Feilen når et desimaltall er skrevet med komma.",
+      "title": "Bruk punktum som desimaltegn",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y' = 2y, y(0) = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = 3 \\mathrm{e}^{2 x}",
+                  "sign": "→",
+                  "text": "y = 3*e^(2*x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y' = 2y)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = C_{1} \\mathrm{e}^{2 x}",
+                  "sign": "→",
+                  "text": "y = C_1*e^(2*x)"
+                }
+              ],
+              "error": null,
+              "note": "Den generelle løsningen har konstanter (C_1, C_2) og ingen graf. Gi en startverdi for å tegne den, for eksempel LøsODE(y' = 2y, y(0) = 1)."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\sin(x)",
+                  "sign": "→",
+                  "text": "y = sin(x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "LøsODE"
+      ],
+      "errors": [],
+      "file": "differensiallikning.md",
+      "id": "differensiallikning",
+      "summary": "Løs en differensiallikning med LøsODE, med eller uten startverdier.",
+      "title": "Løs en differensiallikning i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": {
+              "answer": [
+                {
+                  "latex": "2.828",
+                  "sign": "≈",
+                  "text": "2.828"
+                }
+              ],
+              "error": null,
+              "note": null
+            },
+            "input": "sqrt(8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\sqrt{2}",
+                  "sign": "=",
+                  "text": "2*sqrt(2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2000*1.05^10",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3257.789",
+                  "sign": "≈",
+                  "text": "3257.789"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^x = 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2.129",
+                  "sign": "≈",
+                  "text": "x = 2.129"
+                }
+              ],
+              "error": null,
+              "note": "Numerisk løsning. Det kan finnes flere; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "eksakt-og-tilnaermet.md",
+      "id": "eksakt-og-tilnaermet",
+      "summary": "Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desimaltall og inntastingen.",
+      "title": "Eksakt og tilnærmet svar",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(3^x = 81)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 4",
+                  "sign": "→",
+                  "text": "x = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2^x = 10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\ln(10)}{\\ln(2)}",
+                  "sign": "→",
+                  "text": "x = ln(10)/ln(2)"
+                },
+                {
+                  "latex": "x = 3.322",
+                  "sign": "≈",
+                  "text": "x = 3.322"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2000*1.05^x = 3000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 8.31",
+                  "sign": "≈",
+                  "text": "x = 8.31"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-1000000, 1000000] (numerisk søk – beviser ikke at det ikke finnes løsninger). Prøv et intervall: Løs(likning, a <= x <= b).",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "cas.noSolutionTryInterval"
+      ],
+      "file": "eksponentiallikning.md",
+      "id": "eksponentiallikning",
+      "summary": "Løs en likning der den ukjente står i eksponenten, med Løs.",
+      "title": "Løs en eksponentiallikning i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = (1, 4), \\mathrm{Bunnpunkt} = (3, 0)\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (1, 4), Bunnpunkt = (3, 0)}"
+                },
+                {
+                  "latex": "A = (1, 4)",
+                  "sign": "→",
+                  "text": "A = (1, 4)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Toppunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(1, 4)\\}",
+                  "sign": "=",
+                  "text": "{(1, 4)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Bunnpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(3, 0)\\}",
+                  "sign": "=",
+                  "text": "{(3, 0)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vendepunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(2, 2)\\}",
+                  "sign": "=",
+                  "text": "{(2, 2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = (1, 4), \\mathrm{Bunnpunkt} = (3, 0)\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (1, 4), Bunnpunkt = (3, 0)}"
+                },
+                {
+                  "latex": "A = (1, 4)",
+                  "sign": "→",
+                  "text": "A = (1, 4)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Ekstremalpunkt",
+        "Toppunkt",
+        "Bunnpunkt",
+        "Vendepunkt"
+      ],
+      "errors": [],
+      "file": "ekstremalpunkter.md",
+      "id": "ekstremalpunkter",
+      "summary": "Finn ekstremalpunktene og vendepunktene til en funksjon med Ekstremalpunkt og Vendepunkt.",
+      "title": "Finn topp-, bunn- og vendepunkter med CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Faktoriser(3x^2 - 12)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3 (x - 2) (x + 2)",
+                  "sign": "=",
+                  "text": "3*(x - 2)*(x + 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid((x - 3)^2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 6 x + 9",
+                  "sign": "=",
+                  "text": "x^2 - 6*x + 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Forenkle((x^2 - 9)/(x + 3))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x - 3",
+                  "sign": "=",
+                  "text": "x - 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Faktoriser(x^2 - 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x - \\sqrt{5}) (x + \\sqrt{5})",
+                  "sign": "=",
+                  "text": "(x - sqrt(5))*(x + sqrt(5))"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Forenkle(sqrt(12))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\sqrt{3}",
+                  "sign": "=",
+                  "text": "2*sqrt(3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Faktoriser",
+        "Utvid",
+        "Forenkle"
+      ],
+      "errors": [],
+      "file": "faktoriser-og-forenkle.md",
+      "id": "faktoriser-og-forenkle",
+      "summary": "Skriv om et uttrykk med Faktoriser, Utvid og Forenkle i CAS.",
+      "title": "Faktoriser, utvid og forenkle et uttrykk",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Utvid(2(x + 1))",
             "shown": {
               "answer": [
@@ -11401,6 +12336,715 @@
         [
           {
             "flipped": null,
+            "input": "Grense(1/x; x, 0)",
+            "shown": {
+              "answer": [],
+              "error": "Grenseverdien finnes ikke, eller kunne ikke bestemmes.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, +)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\infty",
+                  "sign": "=",
+                  "text": "∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, -)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-\\infty",
+                  "sign": "=",
+                  "text": "-∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Grense"
+      ],
+      "errors": [
+        "cas.noLimit"
+      ],
+      "file": "grense-feil.md",
+      "id": "grense-feil",
+      "summary": "Feilen når Grense ikke finner noen grenseverdi.",
+      "title": "Grenseverdien finnes ikke",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Grense((x^2 - 1)/(x - 1); x, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense((3x^2 + 1)/(x^2 - 2); x, inf)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, +)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\infty",
+                  "sign": "=",
+                  "text": "∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, -)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-\\infty",
+                  "sign": "=",
+                  "text": "-∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Grense"
+      ],
+      "errors": [],
+      "file": "grenseverdi.md",
+      "id": "grenseverdi",
+      "summary": "Regn ut en grenseverdi med Grense, også fra én side og mot uendelig.",
+      "title": "Finn en grenseverdi i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Integral(e^(x^2))",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen antiderivert med de metodene som er støttet. Et bestemt integral, med tall som grenser, kan ofte regnes ut likevel.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(e^(x^2); x, 0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.463",
+                  "sign": "≈",
+                  "text": "1.463"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(1/x; x, 0, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Integralet er uegentlig eller divergerer i intervallet.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Integral"
+      ],
+      "errors": [
+        "cas.cannotIntegrate",
+        "cas.divergentIntegral"
+      ],
+      "file": "integral-feil.md",
+      "id": "integral-feil",
+      "summary": "Feilene når Integral ikke finner en antiderivert, eller integralet divergerer.",
+      "title": "Integralet kan ikke regnes ut",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2; x, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "=",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{3}}{3}",
+                  "sign": "=",
+                  "text": "x^3/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2 - 1; x, 0, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{2}{3}",
+                  "sign": "=",
+                  "text": "2/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(abs(x^2 - 1); x, 0, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2}",
+                  "sign": "→",
+                  "text": "f(x) = x^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := 2x + 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = 2 x + 3",
+                  "sign": "→",
+                  "text": "g(x) = 2*x + 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = g(x))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-1} \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = -1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(abs(f(x) - g(x)); x, -1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{32}{3}",
+                  "sign": "=",
+                  "text": "32/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(1/x^2; x, 1, inf)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Integral",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "integral-og-areal.md",
+      "id": "integral-og-areal",
+      "summary": "Regn ut et bestemt integral med Integral, og finn arealet mellom to grafer.",
+      "title": "Regn ut et bestemt integral og arealet mellom to grafer",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "x^2 - 4x + 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 4 x + 3",
+                  "sign": "=",
+                  "text": "x^2 - 4*x + 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Faktoriser($1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x - 3) (x - 1)",
+                  "sign": "=",
+                  "text": "(x - 3)*(x - 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs($1 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Faktoriser"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-cas.md",
+      "id": "kom-i-gang-cas",
+      "summary": "Skriv en rad i CAS, regn den ut, og bruk svaret videre i nye rader.",
+      "title": "Kom i gang med CAS",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 2 = 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 3",
+                  "sign": "→",
+                  "text": "x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-kalkulator.md",
+      "id": "kom-i-gang-kalkulator",
+      "summary": "Regn ut tall, brøker og røtter i Kalkulator, og bruk tidligere svar.",
+      "title": "Kom i gang med Kalkulator",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2x + y = 7, x - y = 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 3, y = 1",
+                  "sign": "→",
+                  "text": "x = 3, y = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y + z = 6, x - y = 1, x + 2z = 8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2, y = 1, z = 3",
+                  "sign": "→",
+                  "text": "x = 2, y = 1, z = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + y = 5, x - y = 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x = {-3}, y = {-4}) \\lor (x = 2, y = 1)",
+                  "sign": "→",
+                  "text": "(x = -3, y = -4) ∨ (x = 2, y = 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y = 2, x + y = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y = 2, 2x + 2y = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2 - y",
+                  "sign": "→",
+                  "text": "x = 2 - y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "likningssett.md",
+      "id": "likningssett",
+      "summary": "Løs to eller flere likninger med flere ukjente samtidig med Løs.",
+      "title": "Løs et likningssett i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-1000000, 1000000] (numerisk søk – beviser ikke at det ikke finnes løsninger). Prøv et intervall: Løs(likning, a <= x <= b).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x + 2, 0 <= x <= 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1.146",
+                  "sign": "≈",
+                  "text": "x = 1.146"
+                }
+              ],
+              "error": null,
+              "note": "Numerisk løsning. Det kan finnes flere; sjekk med grafen."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x, -10 <= x <= 10)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-10, 10] (numerisk søk – beviser ikke at det ikke finnes løsninger).",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "cas.noSolutionTryInterval",
+        "cas.noSolutionInInterval"
+      ],
+      "file": "los-feil.md",
+      "id": "los-feil",
+      "summary": "Feilene når Løs leter numerisk og ikke finner noen løsning.",
+      "title": "Løs finner ingen løsning",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 5x + 6 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 2 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger. Komplekse løsninger (KLøs): x = -i ∨ x = i"
+            }
+          },
+          {
+            "flipped": null,
+            "input": "KLøs(x^2 = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-i} \\lor x = i",
+                  "sign": "→",
+                  "text": "x = -i ∨ x = i"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(sin(x) = 1/2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\pi}{6} + k \\cdot 2\\pi \\lor x = \\frac{5 \\pi}{6} + k \\cdot 2\\pi \\quad (k \\in \\mathbb{Z})",
+                  "sign": "→",
+                  "text": "x = π/6 + k·2π ∨ x = 5*π/6 + k·2π (k ∈ ℤ)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(sin(x) = 1/2, 0 <= x <= 2π)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\pi}{6} \\lor x = \\frac{5 \\pi}{6}",
+                  "sign": "→",
+                  "text": "x = π/6 ∨ x = 5*π/6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "KLøs"
+      ],
+      "errors": [],
+      "file": "losningsmengde.md",
+      "id": "losningsmengde",
+      "summary": "Hvordan du leser svarene fra Løs: ∨, tomme mengder, klammer og generelle løsninger.",
+      "title": "Løsningsmengde, ∨ og {}",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Løs(k(k - 2) = 0; k)",
             "shown": {
               "answer": [],
@@ -11440,6 +13084,634 @@
       "summary": "Feilen når Setika ikke vet om et navn foran en parentes eller to bokstaver betyr ganging.",
       "title": "Mente du … med *?",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs((x + 1 = 3)",
+            "shown": {
+              "answer": [],
+              "error": "Forventet «)», men fant slutten av uttrykket.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 1 = 3))",
+            "shown": {
+              "answer": [],
+              "error": "«)» har ingen tilhørende start.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2 +",
+            "shown": {
+              "answer": [],
+              "error": "Uttrykket er ikke fullført.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 1 = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2",
+                  "sign": "→",
+                  "text": "x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "parse.expected",
+        "parse.unmatched",
+        "parse.incomplete"
+      ],
+      "file": "parenteser.md",
+      "id": "parenteser",
+      "summary": "Feilene når en parentes mangler, er til overs, eller uttrykket slutter for tidlig.",
+      "title": "Parentesene går ikke opp",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Prosent(20, 500)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "100",
+                  "sign": "=",
+                  "text": "100"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vekstfaktor(-15)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.85",
+                  "sign": "=",
+                  "text": "0.85"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vekstfaktor(8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.08",
+                  "sign": "=",
+                  "text": "1.08"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "ProsentFraVekstfaktor(0.85)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-15",
+                  "sign": "=",
+                  "text": "-15"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Prosentendring(400, 500)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "25",
+                  "sign": "=",
+                  "text": "25"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Prosentendring(500, 400)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-20",
+                  "sign": "=",
+                  "text": "-20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2000*1.05^10",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3257.789",
+                  "sign": "≈",
+                  "text": "3257.789"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2000*1.05^x = 3000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 8.31",
+                  "sign": "≈",
+                  "text": "x = 8.31"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Prosent",
+        "Vekstfaktor",
+        "ProsentFraVekstfaktor",
+        "Prosentendring",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "prosent-og-vekstfaktor.md",
+      "id": "prosent-og-vekstfaktor",
+      "summary": "Regn ut prosentdeler, vekstfaktorer og prosentvis endring med prosentkommandoene i CAS.",
+      "title": "Regn med prosent og vekstfaktor",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (3, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + B",
+            "shown": {
+              "answer": [],
+              "error": "To punkter kan ikke legges sammen.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B - A",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Vektor(A, B).",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2A",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor(A) for å regne med posisjonsvektoren.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (3, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 3]",
+                  "sign": "→",
+                  "text": "u = [2, 3]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor"
+      ],
+      "errors": [
+        "cas.pointSum",
+        "cas.pointDifference",
+        "cas.pointProduct"
+      ],
+      "file": "regne-med-punkter.md",
+      "id": "regne-med-punkter",
+      "summary": "Feilene når du regner med punkter som om de var vektorer.",
+      "title": "Punkter kan ikke legges sammen",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2, x, 0, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Valgene i «Integral» står etter semikolon. Skriv Integral(x^2; x, 0, 1).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4, x)",
+            "shown": {
+              "answer": [],
+              "error": "De ukjente skrives etter semikolon: «Løs(x^2 = 4; x)».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2; x, 0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{1}{3}",
+                  "sign": "=",
+                  "text": "1/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4; x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Deriver",
+        "Integral",
+        "Løs"
+      ],
+      "errors": [
+        "parse.optionsSemicolon",
+        "cas.solveUnknowns"
+      ],
+      "file": "semikolon.md",
+      "id": "semikolon",
+      "summary": "Feilen når variabelen eller grensene i en kommando er skilt med komma i stedet for semikolon.",
+      "title": "Valgene står etter semikolon",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Standardform(4500000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4.5 \\cdot 10^{6}",
+                  "sign": "=",
+                  "text": "4.5*10^6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Standardform(0.000023)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2.3 \\cdot 10^{-5}",
+                  "sign": "=",
+                  "text": "2.3*10^-5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Standardform(123456; 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.23 \\cdot 10^{5}",
+                  "sign": "≈",
+                  "text": "1.23*10^5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2.3e-5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2.3 \\cdot 10^{-5}",
+                  "sign": "=",
+                  "text": "2.3*10^-5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "3e8*2e3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "600000000000",
+                  "sign": "=",
+                  "text": "600000000000"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Standardform"
+      ],
+      "errors": [],
+      "file": "standardform.md",
+      "id": "standardform",
+      "summary": "Gjør om et tall til standardform med Standardform, og skriv tall på standardform med e.",
+      "title": "Skriv tall på standardform",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Sum(k^2; k, 1, 10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "385",
+                  "sign": "=",
+                  "text": "385"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Sum(2k - 1; k, 1, n)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "n^{2}",
+                  "sign": "=",
+                  "text": "n^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(1/2^k; k, 1, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(1/k; k, 1, ∞)",
+            "shown": {
+              "answer": [],
+              "error": "Rekken konvergerer ikke, eller kan ikke summeres.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "AritmetiskSum(3, 4, 20)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "820",
+                  "sign": "=",
+                  "text": "820"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "GeometriskSum(5, 2, 8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1275",
+                  "sign": "=",
+                  "text": "1275"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "GeometriskSum(5, 0.5, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "10",
+                  "sign": "=",
+                  "text": "10"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Sum",
+        "Rekke",
+        "AritmetiskSum",
+        "GeometriskSum"
+      ],
+      "errors": [
+        "cas.seriesDiverges"
+      ],
+      "file": "summer-og-rekker.md",
+      "id": "summer-og-rekker",
+      "summary": "Regn ut en sum med Sum, en uendelig rekke med Rekke, og aritmetiske og geometriske summer.",
+      "title": "Regn ut summer og rekker",
+      "type": "veiledning"
     },
     {
       "blocks": [
@@ -11493,6 +13765,233 @@
       "summary": "Hva meldingen «Ukjent kommando» betyr, og hvordan du retter den.",
       "title": "Ukjent kommando",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2x + 1 > 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x > 2\\}",
+                  "sign": "→",
+                  "text": "{x > 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 < 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{{-2 < x \\land x < 2}\\}",
+                  "sign": "=",
+                  "text": "{-2 < x and x < 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 >= 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x \\le {-2}, x \\ge 2\\}",
+                  "sign": "→",
+                  "text": "{x <= -2, x >= 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs((x - 1)/(x + 2) <= 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{{-2 < x \\land x \\le 1}\\}",
+                  "sign": "=",
+                  "text": "{-2 < x and x <= 1}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + 1 > 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x \\in \\mathbb{R}\\}",
+                  "sign": "→",
+                  "text": "{x ∈ ℝ}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + 1 < 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "ulikhet.md",
+      "id": "ulikhet",
+      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret som en mengde.",
+      "title": "Løs en ulikhet i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 4",
+                  "sign": "=",
+                  "text": "x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(x^2 - 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) = x^2 - 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "8",
+                  "sign": "=",
+                  "text": "8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "y = 2x + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = 2 x + 1",
+                  "sign": "→",
+                  "text": "f: y = 2*x + 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Nullpunkt"
+      ],
+      "errors": [],
+      "file": "uttrykk-eller-funksjon.md",
+      "id": "uttrykk-eller-funksjon",
+      "summary": "Når en rad i CAS er et uttrykk du regner med, og når den definerer en funksjon med navn og graf.",
+      "title": "Uttrykk eller funksjon",
+      "type": "begrep"
     }
   ]
 }

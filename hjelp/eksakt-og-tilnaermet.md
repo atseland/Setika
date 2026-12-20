@@ -1,0 +1,59 @@
+---
+id: eksakt-og-tilnaermet
+type: begrep
+title: Eksakt og tilnærmet svar
+summary: Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desimaltall og inntastingen.
+commands: Løs
+---
+
+CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et eksakt svar har tegnet `=`. Et tilnærmet svar er et avrundet desimaltall og har tegnet `≈`.
+
+```cas
+sqrt(8)
+= 2*sqrt(2)
+⇄
+≈ 2.828
+```
+
+## Knappen til høyre i raden
+
+Knappen viser formen svaret står i nå. Hvert klikk går videre til neste form:
+
+| Knappen viser | Betyr |
+|---|---|
+| = | Eksakt. |
+| ≈ | Desimaltall. |
+| ✓ | Beholdt uregnet. Raden viser inntastingen og regnes ikke ut. |
+
+Former raden ikke har, hoppes over. Har svaret ingen annen form, er knappen grå.
+
+Du kan også velge form når du trykker på tastaturet:
+
+| Tast | Gir |
+|---|---|
+| `Enter` | eksakt svar |
+| `Ctrl+Enter` (`⌘+Enter` på Mac) | desimaltall |
+| `Alt+Enter` | beholder inntastingen |
+
+## Desimaltall i inntastingen
+
+Skriver du et desimaltall, er svaret et desimaltall:
+
+```cas
+2000*1.05^10
+≈ 3257.789
+```
+
+Skriv brøk i stedet for desimaltall hvis du vil ha et eksakt svar.
+
+## Antall desimaler
+
+Desimaltallene har 3 desimaler. Du endrer det under **Svar som** i **Innstillinger**.
+
+Noen svar finnes bare tilnærmet, for eksempel når Løs leter numerisk. Da står det en merknad under svaret:
+
+```cas
+Løs(x^x = 5)
+≈ x = 2.129
+Merknad: Numerisk løsning. Det kan finnes flere; sjekk med grafen.
+```
