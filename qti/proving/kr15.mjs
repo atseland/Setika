@@ -12,7 +12,8 @@ const ut1 = {};
 
 async function setika() {
   for (let i = 0; i < 60; i++) {
-    const f = page.frames().find((x) => x.url().includes(":8701"));
+    const el = await page.$("iframe.setika-iframe");
+    const f = el && (await el.contentFrame());
     if (f && (await f.evaluate(() => typeof window.__setikaRpc === "function").catch(() => false))) return f;
     await page.waitForTimeout(1000);
   }
@@ -24,17 +25,26 @@ const rows = (f) => f.evaluate(async () => (await window.__setikaRpc("cas_rows",
 
 await login(page, elev, "password");
 await page.waitForTimeout(3000);
-const start = page.getByRole("button", { name: /start|enter|begin|resume|continue/i }).first();
+// OKT velger økten etter navn (okt.mjs); uten den tas første økt i lista.
+const okt = process.env.OKT;
+const kort = okt ? page.locator("div, li, article").filter({ hasText: okt }).filter({ has: page.getByRole("button") }).last() : page;
+const start = kort.getByRole("button", { name: /start|enter|begin|resume|continue/i }).first();
 if (await start.count()) await start.click();
 let f = await setika();
 ut1.isolert = await f.evaluate(() => crossOriginIsolated);
 ut1.radFør = (await rows(f)).length;
+await page.evaluate(() => {
+  window.__meldinger = [];
+  addEventListener("message", (e) => e.data && e.data.setika && window.__meldinger.push(e.data.setika));
+});
 await f.evaluate(() => window.__setikaRpc("cas_eval", { row: 1, text: "Løs(x^2-5x+6=0)", mode: "exact", request: 1 }));
 await page.waitForTimeout(1500);
 await f.getByRole("button", { name: /^Eksporter PDF/ }).click();
 const levert = f.getByText(/levert som besvarelse/);
 ut1.levert = await levert.waitFor({ timeout: 60000 }).then(() => true, () => false);
 await page.screenshot({ path: ut(`kr15-${navn}-levert.png`) });
+ut1.meldinger = await page.evaluate(() => window.__meldinger);
+ut1.raderFør = (await rows(f)).length;
 
 await page.reload();
 await page.waitForTimeout(3000);

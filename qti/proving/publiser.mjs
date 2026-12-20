@@ -1,11 +1,12 @@
 // KR15: publiser prøven «Setika-prøve» (importert med importer.mjs --prove) til en leveranse i TAO.
 import { backoffice, login, open, ut } from "./tao.mjs";
+const prove = process.env.PROVE ?? "Setika-prøve"; // samme navn som bygg.sh fikk
 
 const { ctx, page } = await open("tao-admin");
 await login(page);
 await backoffice(page, "https://community.tao.internal/backoffice/tao/Main/index?structure=tests&ext=taoTests");
 await page.locator("#decline-cookies").click().catch(() => {});
-await page.getByText("Setika-prøve", { exact: true }).last().click();
+await page.getByText(prove, { exact: true }).last().click();
 await page.waitForTimeout(3000);
 await page.locator("a, button").filter({ hasText: /^\s*Publish\s*$/ }).first().click();
 await page.waitForTimeout(4000);
