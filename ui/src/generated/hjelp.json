@@ -10870,6 +10870,100 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [{-1}, 2, 0]",
+                  "sign": "→",
+                  "text": "u = [-1, 2, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\sqrt{5}",
+                  "sign": "=",
+                  "text": "sqrt(5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (0, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (0, 0, 0)",
+                  "sign": "→",
+                  "text": "M = (0, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kube(M, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{figur1} = 8",
+                  "sign": "→",
+                  "text": "figur1 = 8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -10883,6 +10977,105 @@
       "summary": "Lag punkter, en vektor og et plan i rommet, og regn med dem i CAS.",
       "title": "Kom i gang med 3D-grafikk",
       "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Roter(B, A, 90°)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B' = ({-2, 4})",
+                  "sign": "→",
+                  "text": "B' = (-2, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (3, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (3, 1)",
+                  "sign": "→",
+                  "text": "P = (3, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Speil(P, (0, 0))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P' = ({-3, -1})",
+                  "sign": "→",
+                  "text": "P' = (-3, -1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Speil",
+        "Roter",
+        "Forskyv",
+        "Skaler",
+        "GeometriskSted",
+        "Tyngdepunkt",
+        "Omsenter",
+        "Innsenter",
+        "Sirkelbue",
+        "Halvsirkel"
+      ],
+      "errors": [],
+      "file": "alle-verktoy.md",
+      "id": "alle-verktoy",
+      "summary": "Finn alle verktøyene i Grafikk, også dem som ikke står i verktøylinja, og søk etter verktøy og kommandoer.",
+      "title": "Alle verktøy",
+      "type": "verktøy"
     },
     {
       "blocks": [
@@ -10991,6 +11184,999 @@
       "summary": "Finn løsningene av en andregradslikning med Løs, og les svaret.",
       "title": "Løs en andregradslikning i CAS",
       "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(6)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 6.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 0 \\lor x = 4",
+                  "sign": "→",
+                  "text": "x = 0 ∨ x = 4"
+                },
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                },
+                {
+                  "latex": "B = (4, 0)",
+                  "sign": "→",
+                  "text": "B = (4, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Bunnpunkt} = (2, {-4})\\}",
+                  "sign": "→",
+                  "text": "{Bunnpunkt = (2, -4)}"
+                },
+                {
+                  "latex": "C = (2, {-4})",
+                  "sign": "→",
+                  "text": "C = (2, -4)"
+                }
+              ],
+              "error": null,
+              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "definisjonsmengde.md",
+      "id": "definisjonsmengde",
+      "summary": "Gi en funksjon en definisjonsmengde, så tegnes grafen bare der, og nullpunkter og ekstremalpunkter gjelder bare der.",
+      "title": "Tegn en graf med definisjonsmengde",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(A)",
+            "shown": {
+              "answer": [],
+              "error": "«Sirkel» forventer et sentrum og et punkt, et sentrum og en radius, eller tre punkter, fikk ett argument.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A)",
+            "shown": {
+              "answer": [],
+              "error": "«Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk «A», som er et punkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Mangekant((0, 0), (1, 0))",
+            "shown": {
+              "answer": [],
+              "error": "«Mangekant» forventer minst tre punkter, fikk 2 argumenter.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(A, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Sirkel",
+        "Midtpunkt",
+        "Mangekant"
+      ],
+      "errors": [
+        "geo.arguments"
+      ],
+      "file": "feil-argumenter.md",
+      "id": "feil-argumenter",
+      "summary": "Feilmeldingen når en geometrikommando får feil antall eller feil slags argumenter.",
+      "title": "Kommandoen forventer andre argumenter",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, -2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, {-2})",
+                  "sign": "→",
+                  "text": "A = (0, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (2, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (2, 2)",
+                  "sign": "→",
+                  "text": "B = (2, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = 2 x - 2",
+                  "sign": "→",
+                  "text": "f: y = 2*x - 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Nullpunkt",
+        "Skjæring"
+      ],
+      "errors": [],
+      "file": "grafikk.md",
+      "id": "grafikk",
+      "summary": "Tegn grafer og lag punkter og linjer i Grafikk, med CAS eller med verktøyene i verktøylinja.",
+      "title": "Kom i gang med Grafikk",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "F = (-3, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "F = ({-3}, 0)",
+                  "sign": "→",
+                  "text": "F = (-3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "G = (3, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "G = (3, 0)",
+                  "sign": "→",
+                  "text": "G = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "k = Ellipse(F, G, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{2}}{25} + \\frac{y^{2}}{16} = 1",
+                  "sign": "→",
+                  "text": "x^2/25 + y^2/16 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h = Hyperbel(F, G, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{2}}{4} - \\frac{y^{2}}{5} = 1",
+                  "sign": "→",
+                  "text": "x^2/4 - y^2/5 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "F = (0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "F = (0, 1)",
+                  "sign": "→",
+                  "text": "F = (0, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Parabel(F, y = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: x^{2} = 4 y",
+                  "sign": "→",
+                  "text": "c: x^2 = 4y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "c: x^2 + y^2 - 4x + 2y = 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c\\colon\\ (x - 2)^{2} + (y + 1)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 2)^2 + (y + 1)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sentrum(c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (2, {-1})",
+                  "sign": "→",
+                  "text": "A = (2, -1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Radius(c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "k: x^2/9 + y^2/4 = 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "k\\colon\\ \\frac{x^{2}}{9} + \\frac{y^{2}}{4} = 1",
+                  "sign": "→",
+                  "text": "k: x^2/9 + y^2/4 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Brennpunkt(k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2.236067977, 0})",
+                  "sign": "≈",
+                  "text": "A = (-2.236067977, 0)"
+                },
+                {
+                  "latex": "B = (2.236067977, 0)",
+                  "sign": "≈",
+                  "text": "B = (2.236067977, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Aksepunkt(k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = ({-3, 0})",
+                  "sign": "→",
+                  "text": "C = (-3, 0)"
+                },
+                {
+                  "latex": "D = (3, 0)",
+                  "sign": "≈",
+                  "text": "D = (3, 0)"
+                },
+                {
+                  "latex": "E = (0, -2)",
+                  "sign": "≈",
+                  "text": "E = (0, -2)"
+                },
+                {
+                  "latex": "F = (0, 2)",
+                  "sign": "≈",
+                  "text": "F = (0, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Ellipse",
+        "Hyperbel",
+        "Parabel",
+        "Kjeglesnitt",
+        "Sentrum",
+        "Radius",
+        "Brennpunkt",
+        "Aksepunkt"
+      ],
+      "errors": [],
+      "file": "kjeglesnitt.md",
+      "id": "kjeglesnitt",
+      "summary": "Lag sirkler, ellipser, hyperbler og parabler fra brennpunkter eller likninger, og finn sentrum, brennpunkter og akser.",
+      "title": "Kjeglesnitt",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
+                  "sign": "→",
+                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
+                },
+                {
+                  "latex": "A = ({-\\sqrt{3}}, 0)",
+                  "sign": "→",
+                  "text": "A = (-sqrt(3), 0)"
+                },
+                {
+                  "latex": "A = ({-1.732050808, 0})",
+                  "sign": "≈",
+                  "text": "A = (-1.732050808, 0)"
+                },
+                {
+                  "latex": "B = (0, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 0)"
+                },
+                {
+                  "latex": "C = (\\sqrt{3}, 0)",
+                  "sign": "→",
+                  "text": "C = (sqrt(3), 0)"
+                },
+                {
+                  "latex": "C = (1.732050808, 0)",
+                  "sign": "≈",
+                  "text": "C = (1.732050808, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+                },
+                {
+                  "latex": "A = ({-1}, 2)",
+                  "sign": "→",
+                  "text": "A = (-1, 2)"
+                },
+                {
+                  "latex": "B = (1, {-2})",
+                  "sign": "→",
+                  "text": "B = (1, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Toppunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{({-1}, 2)\\}",
+                  "sign": "=",
+                  "text": "{(-1, 2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Bunnpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(1, {-2})\\}",
+                  "sign": "=",
+                  "text": "{(1, -2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt",
+        "Toppunkt",
+        "Bunnpunkt",
+        "Vendepunkt"
+      ],
+      "errors": [],
+      "file": "nullpunkter-ekstremalpunkter.md",
+      "id": "nullpunkter-ekstremalpunkter",
+      "summary": "Finn nullpunktene, toppunktene og bunnpunktene til en funksjon, med verktøyene i Graf eller med kommandoer i CAS.",
+      "title": "Finn nullpunkter og ekstremalpunkter",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "2 (1, 2, 3)",
+            "shown": {
+              "answer": [],
+              "error": "Et tall ganger et punkt gir ikke mening. Skriv retningen som en vektor med klammer, for eksempel [2, 0, 1].",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2, 3)",
+                  "sign": "→",
+                  "text": "A = (1, 2, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 0, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 2, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 2, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2 [1, 2, 3]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 4, 6]",
+                  "sign": "→",
+                  "text": "u = [2, 4, 6]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Vektor"
+      ],
+      "errors": [
+        "space.pointTimesNumber"
+      ],
+      "file": "punkt-ganger-tall.md",
+      "id": "punkt-ganger-tall",
+      "summary": "Feilmeldingen når en retning i rommet skrives med vanlige parenteser.",
+      "title": "Et tall ganger et punkt i rommet",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + B",
+            "shown": {
+              "answer": [],
+              "error": "To punkter kan ikke legges sammen.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B - A",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Vektor(A, B).",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "(4, 6) - (1, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor med startpunkt og sluttpunkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "3A",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor(A) for å regne med posisjonsvektoren.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 (1, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk posisjonsvektoren til punktet.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "(A + B)/2",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Midtpunkt(A, B).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "D = \\left(\\frac{5}{2}, 4\\right)",
+                  "sign": "→",
+                  "text": "D = (5/2, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Midtpunkt"
+      ],
+      "errors": [
+        "cas.pointSum",
+        "cas.pointDifference",
+        "cas.pointDifferenceGeneral",
+        "cas.pointProduct",
+        "cas.pointOperation",
+        "cas.pointMidpoint"
+      ],
+      "file": "punkt-og-vektor.md",
+      "id": "punkt-og-vektor",
+      "summary": "Feilmeldingene når et punkt brukes som et tall eller en vektor, og hva du skriver i stedet.",
+      "title": "Regn med punkter og vektorer",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "P = (1, 2, 3)",
+            "shown": {
+              "answer": [],
+              "error": "Dette er et uttrykk i rommet.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u = [1, 2, 3]",
+            "shown": {
+              "answer": [],
+              "error": "En vektor med tre koordinater hører til 3D.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [],
+      "errors": [
+        "plane.spaceValue",
+        "plane.spaceVector"
+      ],
+      "file": "rommet-i-planet.md",
+      "id": "rommet-i-planet",
+      "summary": "Feilmeldingene når et punkt eller en vektor med tre koordinater skrives i 2D.",
+      "title": "Uttrykk i rommet i 2D",
+      "type": "feilsøking"
     },
     {
       "blocks": [
@@ -11166,6 +12352,219 @@
         [
           {
             "flipped": null,
+            "input": "f(x) := x^2 - 2x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 2 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 2*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(3, f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g: y = 4 x - 9",
+                  "sign": "→",
+                  "text": "g: y = 4*x - 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Tangent",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "tangent.md",
+      "id": "tangent",
+      "summary": "Tegn tangenten til en graf i et punkt, med verktøyet Tangent eller med kommandoen Tangent i CAS.",
+      "title": "Tegn en tangent",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x/sin(40°) = 7/sin(65°))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{7 \\sin\\left(\\frac{2 \\pi}{9}\\right)}{\\sin\\left(\\frac{13 \\pi}{36}\\right)}",
+                  "sign": "→",
+                  "text": "x = 7*sin(2*π/9)/sin(13*π/36)"
+                },
+                {
+                  "latex": "x = 4.965",
+                  "sign": "≈",
+                  "text": "x = 4.965"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(c^2 = 5^2 + 7^2 - 2*5*7*cos(50°), c > 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c = \\frac{\\sqrt{296 - 280 \\cos\\left(\\frac{5 \\pi}{18}\\right)}}{2}",
+                  "sign": "→",
+                  "text": "c = sqrt(296 - 280*cos(5*π/18))/2"
+                },
+                {
+                  "latex": "c = 5.386",
+                  "sign": "≈",
+                  "text": "c = 5.386"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (6, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (6, 0)",
+                  "sign": "→",
+                  "text": "B = (6, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (2, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 3)",
+                  "sign": "→",
+                  "text": "C = (2, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(B, A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = 56.31^{\\circ}",
+                  "sign": "≈",
+                  "text": "α = 56.31°"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Areal(Mangekant(A, B, C))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "=",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Avstand",
+        "Vinkel",
+        "Areal"
+      ],
+      "errors": [],
+      "file": "trekantberegning.md",
+      "id": "trekantberegning",
+      "summary": "Bruk sinussetningen og cosinussetningen med Løs, og kontroller med en konstruksjon i Grafikk.",
+      "title": "Regn ut sider og vinkler i en trekant",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Lsø(x^2 = 4)",
             "shown": {
               "answer": [],
@@ -11213,6 +12612,1160 @@
       "summary": "Hva meldingen «Ukjent kommando» betyr, og hvordan du retter den.",
       "title": "Ukjent kommando",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "u = [3, 4]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "v = [2, -1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [2, {-1}]",
+                  "sign": "→",
+                  "text": "v = [2, -1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u + v",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "w = [5, 3]",
+                  "sign": "→",
+                  "text": "w = [5, 3]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2u",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u_{1} = [6, 8]",
+                  "sign": "→",
+                  "text": "u_1 = [6, 8]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Lengde(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skalarprodukt(u, v)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u*v",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(u, v)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = \\arctan\\left(\\frac{11}{2}\\right)",
+                  "sign": "→",
+                  "text": "α = atan(11/2)"
+                },
+                {
+                  "latex": "1.391",
+                  "sign": "≈",
+                  "text": "1.391"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Lengde",
+        "Skalarprodukt",
+        "Vinkel",
+        "Punkt"
+      ],
+      "errors": [],
+      "file": "vektorer-planet.md",
+      "id": "vektorer-planet",
+      "summary": "Lag vektorer, legg dem sammen, finn lengden, skalarproduktet og vinkelen, og regn mellom punkter og vektorer.",
+      "title": "Regn med vektorer i planet",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Vektor((1, 1, 0), (3, 2, 2))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 1, 2]",
+                  "sign": "→",
+                  "text": "u = [2, 1, 2]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Lengde([1, 2, 2])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skalarprodukt([1, 2, 3], [2, 0, 1])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kryssprodukt([1, 0, 0], [0, 1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [0, 0, 1]",
+                  "sign": "→",
+                  "text": "v = [0, 0, 1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (0, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (0, 0, 3)",
+                  "sign": "→",
+                  "text": "C = (0, 0, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Plan(A, B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "sign": "→",
+                  "text": "plan1: 6x + 3y + 2z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "p: x + y + z = 6",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p\\colon\\ x + y + z = 6",
+                  "sign": "→",
+                  "text": "p: x + y + z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(p, Linje((0, 0, 0), [1, 1, 1]))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (2, 2, 2)",
+                  "sign": "≈",
+                  "text": "A = (2, 2, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "p: z = 0",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p\\colon\\ z = 0",
+                  "sign": "→",
+                  "text": "p: z = 0"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "q: x = 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "q\\colon\\ x = 1",
+                  "sign": "→",
+                  "text": "q: x = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(p, q)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g = (1, 0, 0) + t [0, 1, 0]",
+                  "sign": "→",
+                  "text": "g = (1, 0, 0) + t·[0, 1, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "P = (0, 0, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (0, 0, 5)",
+                  "sign": "→",
+                  "text": "P = (0, 0, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(P, Linje((0, 0, 0), [1, 0, 0]))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel([1, 0, 0], [1, 1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{\\pi}{4}",
+                  "sign": "=",
+                  "text": "π/4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Lengde",
+        "Kryssprodukt",
+        "Skalarprodukt",
+        "Plan",
+        "Linje",
+        "Skjæring",
+        "Avstand",
+        "Vinkel"
+      ],
+      "errors": [],
+      "file": "vektorer-rommet.md",
+      "id": "vektorer-rommet",
+      "summary": "Regn med vektorer i rommet, lag plan og linjer, og finn skjæringspunkter, avstander og vinkler i 3D-grafikk.",
+      "title": "Vektorer, linjer og plan i rommet",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (2, 0)",
+                  "sign": "→",
+                  "text": "B = (2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "RegulærMangekant(A, B, 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 2)",
+                  "sign": "≈",
+                  "text": "C = (2, 2)"
+                },
+                {
+                  "latex": "D = (0, 2)",
+                  "sign": "≈",
+                  "text": "D = (0, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (1, 2)",
+                  "sign": "→",
+                  "text": "M = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(M, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Mangekant",
+        "RegulærMangekant",
+        "Sirkel",
+        "Passer",
+        "Ellipse",
+        "Hyperbel",
+        "Parabel",
+        "Kjeglesnitt"
+      ],
+      "errors": [],
+      "file": "verktoy-figur.md",
+      "id": "verktoy-figur",
+      "summary": "Lag mangekanter, sirkler og kjeglesnitt med klikk i Grafikk.",
+      "title": "Verktøyene i Figur",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := a x^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = a x^{2}",
+                  "sign": "→",
+                  "text": "f(x) = a*x^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "SettVerdi"
+      ],
+      "errors": [],
+      "file": "verktoy-glider.md",
+      "id": "verktoy-glider",
+      "summary": "Lag en glider for et tall og se hvordan grafen og konstruksjonen endrer seg når du drar.",
+      "title": "Glider",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
+                  "sign": "→",
+                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
+                },
+                {
+                  "latex": "A = ({-\\sqrt{3}}, 0)",
+                  "sign": "→",
+                  "text": "A = (-sqrt(3), 0)"
+                },
+                {
+                  "latex": "A = ({-1.732050808, 0})",
+                  "sign": "≈",
+                  "text": "A = (-1.732050808, 0)"
+                },
+                {
+                  "latex": "B = (0, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 0)"
+                },
+                {
+                  "latex": "C = (\\sqrt{3}, 0)",
+                  "sign": "→",
+                  "text": "C = (sqrt(3), 0)"
+                },
+                {
+                  "latex": "C = (1.732050808, 0)",
+                  "sign": "≈",
+                  "text": "C = (1.732050808, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+                },
+                {
+                  "latex": "D = ({-1}, 2)",
+                  "sign": "→",
+                  "text": "D = (-1, 2)"
+                },
+                {
+                  "latex": "E = (1, {-2})",
+                  "sign": "→",
+                  "text": "E = (1, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vendepunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(0, 0)\\}",
+                  "sign": "=",
+                  "text": "{(0, 0)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 2x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 2 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 2*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(3, f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g: y = 4 x - 9",
+                  "sign": "→",
+                  "text": "g: y = 4*x - 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt",
+        "Vendepunkt",
+        "Skjæring",
+        "SkjæringYAkse",
+        "Tangent",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "verktoy-graf.md",
+      "id": "verktoy-graf",
+      "summary": "Finn nullpunkter, ekstremalpunkter, vendepunkter, skjæringspunkter og tangenter til en graf, og lag en verditabell.",
+      "title": "Verktøyene i Graf",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = \\frac{x}{2}",
+                  "sign": "→",
+                  "text": "f: y = x/2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linjestykke(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "a = 4.472",
+                  "sign": "→",
+                  "text": "a = 4.472"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g = Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\frac{x}{2}",
+                  "sign": "→",
+                  "text": "y = x/2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (1, 3)",
+                  "sign": "→",
+                  "text": "P = (1, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkelrett(g, P)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = {-2 x + 5}",
+                  "sign": "→",
+                  "text": "f: y = -2x + 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Parallell(g, P)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h: y = 0.5 x + 2.5",
+                  "sign": "→",
+                  "text": "h: y = 0.5x + 2.5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (0, 0)",
+                  "sign": "→",
+                  "text": "M = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "c = Sirkel(M, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} + y^{2} = 4",
+                  "sign": "→",
+                  "text": "x^2 + y^2 = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (0, 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (0, 4)",
+                  "sign": "→",
+                  "text": "P = (0, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(P, c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\sqrt{3} x + 4 \\lor y = 4 - \\sqrt{3} x",
+                  "sign": "→",
+                  "text": "y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x"
+                },
+                {
+                  "latex": "f: y = \\sqrt{3} x + 4",
+                  "sign": "→",
+                  "text": "f: y = sqrt(3)*x + 4"
+                },
+                {
+                  "latex": "f: y = 1.732050808x + 4",
+                  "sign": "≈",
+                  "text": "f: y = 1.732050808x + 4"
+                },
+                {
+                  "latex": "g: y = 4 - \\sqrt{3} x",
+                  "sign": "→",
+                  "text": "g: y = 4 - sqrt(3)*x"
+                },
+                {
+                  "latex": "g: y = -1.732050808x + 4",
+                  "sign": "≈",
+                  "text": "g: y = -1.732050808x + 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Linjestykke",
+        "Stråle",
+        "LinjestykkeMedLengde",
+        "Vinkelrett",
+        "Parallell",
+        "Midtnormal",
+        "Halveringslinje",
+        "Tangent"
+      ],
+      "errors": [],
+      "file": "verktoy-linje.md",
+      "id": "verktoy-linje",
+      "summary": "Lag linjer, linjestykker, stråler, normaler, parallelle linjer, midtnormaler, halveringslinjer og tangenter med klikk i Grafikk.",
+      "title": "Verktøyene i Linje",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 0)",
+                  "sign": "→",
+                  "text": "B = (4, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (1, 3)",
+                  "sign": "→",
+                  "text": "C = (1, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(B, A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = 71.565^{\\circ}",
+                  "sign": "≈",
+                  "text": "α = 71.565°"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\sqrt{10}",
+                  "sign": "=",
+                  "text": "sqrt(10)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Areal(Mangekant(A, B, C))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "6",
+                  "sign": "=",
+                  "text": "6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g = Linje(A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = 3 x",
+                  "sign": "→",
+                  "text": "y = 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Stigning(g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vinkel",
+        "Avstand",
+        "Areal",
+        "Stigning"
+      ],
+      "errors": [],
+      "file": "verktoy-mal.md",
+      "id": "verktoy-mal",
+      "summary": "Mål vinkler, avstander, arealer og stigningstall med klikk i Grafikk.",
+      "title": "Verktøyene i Mål",
+      "type": "verktøy"
     },
     {
       "blocks": [
@@ -11344,6 +13897,174 @@
       "id": "verktoy-punkt",
       "summary": "Lag punkter, skjæringspunkter, midtpunkter og punkter på et objekt med klikk i Grafikk.",
       "title": "Verktøyene i Punkt",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := RegLin({(1, 2), (2, 4.1), (3, 5.9), (4, 8.2)})",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2.04 x - 0.05",
+                  "sign": "→",
+                  "text": "f(x) = 2.04*x - 0.05"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20.35",
+                  "sign": "=",
+                  "text": "20.35"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "RegLin"
+      ],
+      "errors": [],
+      "file": "verktoy-regresjon.md",
+      "id": "verktoy-regresjon",
+      "summary": "Skriv inn måledata, velg en modell og få funksjonen i CAS.",
+      "title": "Regresjon",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 1)",
+                  "sign": "→",
+                  "text": "A = (1, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 5)",
+                  "sign": "→",
+                  "text": "B = (4, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u = Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Enhetsvektor(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [\\frac{3}{5}, \\frac{4}{5}]",
+                  "sign": "→",
+                  "text": "v = [3/5, 4/5]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Projeksjon(u, [1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "w = [3, 0]",
+                  "sign": "→",
+                  "text": "w = [3, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u_{1} = [1, 1]",
+                  "sign": "→",
+                  "text": "u_1 = [1, 1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Punkt(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Enhetsvektor",
+        "Projeksjon",
+        "Punkt"
+      ],
+      "errors": [],
+      "file": "verktoy-vektor.md",
+      "id": "verktoy-vektor",
+      "summary": "Lag vektorer, enhetsvektorer og projeksjoner, og gjør om mellom punkt og vektor med klikk i Grafikk.",
+      "title": "Verktøyene i Vektor",
       "type": "verktøy"
     }
   ]

@@ -21,3 +21,42 @@ Velg fanen **3D** øverst i vinduet. Da står **CAS** til venstre og **3D-grafik
    Plan(A, B, C)
    → plan1: 6x + 3y + 2z = 6
    ```
+
+2. Regn med punktene. Vektoren fra $A$ til $B$ og lengden av den:
+
+   ```cas
+   A = (1, 0, 0)
+   → A = (1, 0, 0)
+   B = (0, 2, 0)
+   → B = (0, 2, 0)
+   Vektor(A, B)
+   → u = [-1, 2, 0]
+   Avstand(A, B)
+   = sqrt(5)
+   ```
+
+3. Dra i **3D-grafikk** for å snu rommet.
+
+## Verktøyene i 3D-grafikk
+
+Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`.
+
+| Gruppe | Verktøy |
+|---|---|
+| **Punkt** | **Punkt**, **Skjæringspunkt** |
+| **Linje** | **Linje** |
+| **Vektor** | **Kryssprodukt**, **Gjør om til punkt/vektor** |
+| **Plan** | **Plan gjennom 3 punkter** |
+| **Legeme** | **Kule**, **Prisme**, **Pyramide** |
+| **Mål** | **Avstand**, **Volum** |
+
+Et legeme viser volumet i CAS-raden:
+
+```cas
+M = (0, 0, 0)
+→ M = (0, 0, 0)
+Kube(M, 2)
+→ figur1 = 8
+```
+
+Veiledningen [Vektorer, linjer og plan i rommet](vektorer-rommet.md) viser mer.
