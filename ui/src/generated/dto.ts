@@ -1458,6 +1458,8 @@ export interface CellDto {
   decimals: number | null;
   /** `left`, `center`, `right` eller `auto`. */
   align: Align;
+  /** Forklaringen til en feilcelle; cellen selv viser bare koden, som `#SIRKEL` (E154). */
+  error?: EngineError;
 }
 
 /** En celle, 0-basert. */

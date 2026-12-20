@@ -58,7 +58,7 @@ test("▶ og ■ først i kodehodet: ■ virker bare mens programmet går; Tøm 
 test("sluttlinjen sier hvor lang tid kjøringen tok", async () => {
   await runCode('print("hei")');
   assert.equal(await phase(), "done");
-  assert.match(await app.output().innerText(), /Ferdig på [\d,]+ s/);
+  assert.match(await app.output().innerText(), /Ferdig på \d+(\.\d)? s/);
 });
 
 test("resultatfeltet er ikke en live region; skjermleseren får en dosert kanal", async () => {

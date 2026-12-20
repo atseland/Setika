@@ -257,6 +257,20 @@ function keyboardTests() {
     });
   }
 
+  // E133: fanelinja i toppfeltet er ett tabstopp (den valgte fanen); piltastene flytter mellom fanene.
+  it("gir hovedfanene ett tabstopp med piltaster mellom", async () => {
+    const tabs = t.page.locator(".hovedfane");
+    const stops = await tabs.evaluateAll((all) => all.filter((e) => e.tabIndex === 0).length);
+    assert.equal(stops, 1);
+    const selected = t.page.locator('.hovedfane[aria-selected="true"]');
+    await selected.focus();
+    const before = await selected.innerText();
+    await t.page.keyboard.press("ArrowRight");
+    const now = await t.page.evaluate(() => document.activeElement?.textContent);
+    assert.notEqual(now, before);
+    assert.equal(await t.page.evaluate(() => document.activeElement?.tabIndex), -1);
+  });
+
   // WCAG 4.1.2: et navn (`aria-label`) på et element uten rolle leses ikke alltid (ARIA 1.2 forbyr det
   // på generiske elementer). axe lar dette stå som «incomplete», så testen sjekker det selv.
   it("gir hvert element med aria-label en rolle", async () => {

@@ -24,7 +24,7 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: etter «Forkast …» får «Behold» fokus, ikke bekreftelsen, så et gjentatt Enter ikke forkaster (review F1); etter «Behold» får «Forkast …» fokus igjen, og «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og gjentatt Enter forkaster ikke …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
 | B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, også i gjenopprettingen og bekreftelsen av forkasting, og ingen vannrett rulling ved 320 px (`a11y-web`). Andre tilstander i dialogene er ikke dekket |
 | B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen var der, men regionen ble satt inn med teksten, og da kunngjør ikke alle skjermlesere den | Rettet (review): regionen står fast og bare teksten kommer og går; `[role="status"]:empty` er visuelt skjult (`styles.css`). Gjelder alle unntatt `AnswerSheet` (lastemelding ved åpning) og CAS-raden (kunngjøres fra før). Test: `a11y-web` (statusområdet står før teksten). Ikke prøvd med skjermleser |
-| B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Åpen: tastaturet virker (2.1.1); ett stopp med piltaster er vanlig for faner |
+| B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Rettet (E133): den valgte fanen er eneste tabstopp, piltastene, Home og End flytter mellom fanene (`Header.tsx`), som i `TaskTabs.tsx` |
 | B8 | 1.4.10 Reflow | Regnearkets rutenett, grafikk og 3D | Todimensjonalt innhold, unntatt i kriteriet | Siden ruller ikke sidelengs ved 320 px i 2D, Sannsynlighet, Kalkulator, 3D, Regneark og Python, og i Innstillinger og eksamensprofilen (`a11y`, `a11y-web`). Besvarelsen er ikke målt |
 | B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Kontrolleres ikke | Åpen (fra før, se «Kjente mangler») |
 | B10 | 1.4.12 Tekstavstand | Hele appen | Prøvd med verdiene i kriteriet i alle seks visninger | Ingen brudd (`a11y`, «kutter ikke tekst med økt tekstavstand»). Dialogene er ikke prøvd |
@@ -261,6 +261,6 @@ NVDA hadde bare engelsk stemme, så uttalen er ikke prøvd.
 - [x] `1+1` og Enter: «Rad 1: 2» leses.
 - [x] Kandidatnummerdialogen: tittel, forklaring og feltet («required») leses; etter nummeret leses
       toppfeltet «Eksamensprofil: Matematikk, Kandidatnr. 1001», og fokus går til CAS-feltet.
-- Funn: SSML-merker i feltnavnet (B2, rettet), fanene som egne tabstopp (B7, åpen).
+- Funn: SSML-merker i feltnavnet (B2, rettet), fanene som egne tabstopp (B7, rettet med E133).
 - [ ] Grafikk, objektlisten, regneark, sannsynlighet, Python og dialogene med NVDA.
 - [ ] NVDA mot Windows-appen (WebView2): krever et Windows-bygg fra en pushet gren.

@@ -2,8 +2,8 @@
 // cellen.
 import ChartFrame from "./ChartFrame";
 import RenameSubtask from "./RenameSubtask";
-import { createMemo, For, Show } from "solid-js";
-import { t } from "../../i18n";
+import { createEffect, createMemo, For, Show } from "solid-js";
+import { errorText, t } from "../../i18n";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../../sheet/sheet";
 import type { sheetClipboard } from "./sheetClipboard";
@@ -13,6 +13,7 @@ import type { SheetDom, SheetViewport } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 
 import { cellInk } from "./cellInk";
+import { fontSize } from "../../state/prefs";
 export default function SheetGrid(props: {
   formulas: boolean;
   dom: SheetDom;
@@ -152,8 +153,32 @@ export default function SheetGrid(props: {
                         return !!area && col() >= area.left && col() <= area.right;
                       };
                       const name = () => cellName({ col: col(), row: row() });
+                      const explanation = () => {
+                        const error = content()?.error;
+                        return error ? errorText(error) : undefined;
+                      };
+                      const formula = () =>
+                        !!props.formulas && !!content()?.input.trimStart().startsWith("=");
+                      // E128: et tall som ikke får plass, vises som ### i stedet for å avkortes,
+                      // så det ikke kan leses feil. Teksten står i DOM-en (skjermleseren leser
+                      // tallet), og bredden måles på nytt når tall, kolonne eller skrift endres.
+                      let box!: HTMLDivElement;
+                      createEffect(
+                        () => [
+                          content()?.kind === "number" && !formula() ? content()?.text : null,
+                          offsets()[col() + 1] - offsets()[col()],
+                          fontSize(),
+                        ],
+                        ([text]) => {
+                          box.toggleAttribute(
+                            "data-for-bredt",
+                            !!text && box.scrollWidth > box.clientWidth + 1,
+                          );
+                        },
+                      );
                       return (
                         <div
+                          ref={box}
                           class={[
                             "sheet-cell",
                             content()?.kind ?? "empty",
@@ -166,11 +191,15 @@ export default function SheetGrid(props: {
                           aria-selected={ariaBool(marked())}
                           title={
                             // Tomme celler leser ikke «Vis formler»: ellers abonnerer hver celle
-                            // i rutenettet på bryteren (HUGE_FAN_OUT i Solid 2).
-                            content() && (content()?.kind === "error" || props.formulas)
-                              ? content()?.input
-                              : undefined
+                            // i rutenettet på bryteren (HUGE_FAN_OUT i Solid 2). En feilcelle
+                            // forklarer koden først, så formelen (E154).
+                            explanation()
+                              ? `${explanation()}\n${content()?.input}`
+                              : content() && props.formulas
+                                ? content()?.input
+                                : undefined
                           }
+                          aria-description={explanation()}
                           style={{
                             background:
                               content()?.background != null
@@ -182,9 +211,13 @@ export default function SheetGrid(props: {
                             width: `${offsets()[col() + 1] - offsets()[col()]}px`,
                           }}
                         >
-                          {content()?.input.trimStart().startsWith("=") && props.formulas
-                            ? content()?.input
-                            : content()?.text}
+                          {formula() ? (
+                            content()?.input
+                          ) : content()?.kind === "number" ? (
+                            <span class="sheet-tall">{content()?.text}</span>
+                          ) : (
+                            content()?.text
+                          )}
                         </div>
                       );
                     }}

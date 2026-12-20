@@ -59,6 +59,9 @@ pub struct CellDto {
     pub decimals: Option<u8>,
     /// `left`, `center`, `right` eller `auto`.
     pub align: Align,
+    /// Forklaringen til en feilcelle; cellen selv viser bare koden, som `#SIRKEL` (E154).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<ErrorDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -232,6 +235,10 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         thousands: format.thousands,
         decimals: format.decimals,
         align: format.align,
+        error: match sheet.value(c) {
+            CellValue::Error(e) => Some(e.message().into()),
+            _ => None,
+        },
     }
 }
 

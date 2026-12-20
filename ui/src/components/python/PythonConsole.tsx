@@ -11,12 +11,10 @@ import PythonErrorCard from "./PythonErrorCard";
 import PythonFigure from "./PythonFigure";
 import PythonTurtle from "./PythonTurtle";
 import { Glyph } from "../common/Icon";
+import { formatNumber } from "../../shared/number";
 
-/** Sekunder med én desimal og riktig desimaltegn for språket. */
-export const seconds = (s: number) =>
-  new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO", {
-    maximumFractionDigits: 1,
-  }).format(s);
+/** Sekunder med én desimal og punktum som desimaltegn (E156). */
+export const seconds = (s: number) => formatNumber(s, language(), { maximumFractionDigits: 1 });
 
 export default function PythonConsole(props: {
   chunks: Chunk[];

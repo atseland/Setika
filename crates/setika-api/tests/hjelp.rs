@@ -159,13 +159,18 @@ fn read_line(file: &str, rows: &mut Vec<Expected>, line: &str) {
     }
 }
 
-/// Ordene foran et vilkår i svaret, slik appen skriver dem (`cas.condition` i `ui/src/i18n/nb.json`).
-fn condition_lead() -> String {
+/// En tekst fra grensesnittet på bokmål (`ui/src/i18n/nb.json`).
+fn ui_text(key: &str) -> String {
     let nb: Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("ui/src/i18n/nb.json")).expect("nb.json"),
     )
     .expect("json");
-    nb["cas.condition"].as_str().expect("cas.condition").to_owned()
+    nb[key].as_str().expect(key).to_owned()
+}
+
+/// Ordene foran et vilkår i svaret, slik appen skriver dem (`cas.condition`).
+fn condition_lead() -> String {
+    ui_text("cas.condition")
 }
 
 /// En rad slik motoren ga den: resultatlinjene med LaTeX, merknaden og feilen.
@@ -179,6 +184,13 @@ impl Ran {
     }
 
     fn result(&self) -> Vec<(&'static str, String, String)> {
+        // En avgjort sammenligning står som sann eller usann, som i appen (`rowLines` i
+        // `ui/src/cas/lists.ts`), ikke som motorens `true` (E150).
+        if let Some(truth) = self.row["boolean"].as_bool() {
+            let text = ui_text(if truth { "lists.true" } else { "lists.false" });
+            let latex = format!("\\text{{{text}}}");
+            return vec![("→", text, latex)];
+        }
         let lines = self.row["result"].as_array().cloned().unwrap_or_default();
         lines
             .iter()

@@ -134,6 +134,20 @@
   text-align: right;
 }
 
+/* E128: et tall som ikke får plass, vises som ###, aldri avkortet. Tallet står usynlig under
+   (skjermleseren leser det); `/ ""` holder ### utenfor navnet der nettleseren støtter det. */
+.sheet-cell[data-for-bredt] > .sheet-tall {
+  color: transparent;
+}
+
+.sheet-cell[data-for-bredt]::after {
+  content: "###";
+  content: "###" / "";
+  position: absolute;
+  inset: 0 10px;
+  text-align: right;
+}
+
 .sheet-cell.error {
   color: var(--penn);
   text-align: center;

@@ -3826,12 +3826,6 @@
         },
         {
           "fields": [
-            "sheet"
-          ],
-          "label": "Produkt( <Område> )"
-        },
-        {
-          "fields": [
             "cas",
             "calculator",
             "sheet"
@@ -5609,7 +5603,7 @@
       "description": "Sant når to vektorer eller linjer er parallelle.",
       "examples": [
         {
-          "answer": "→ true",
+          "answer": "→ sann",
           "fields": [
             "cas"
           ],
@@ -5622,9 +5616,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\text{true}",
+                "latex": "\\text{sann}",
                 "sign": "→",
-                "text": "true"
+                "text": "sann"
               }
             ],
             "error": null,
@@ -5653,7 +5647,7 @@
       "description": "Sant når to vektorer eller linjer står vinkelrett på hverandre.",
       "examples": [
         {
-          "answer": "→ true",
+          "answer": "→ sann",
           "fields": [
             "cas"
           ],
@@ -5666,9 +5660,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\text{true}",
+                "latex": "\\text{sann}",
                 "sign": "→",
-                "text": "true"
+                "text": "sann"
               }
             ],
             "error": null,

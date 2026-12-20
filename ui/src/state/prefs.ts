@@ -5,6 +5,7 @@ import type { ViewId } from "../backend/api";
 import { openSettings } from "./commands";
 import { onNewDocument } from "./documentScope";
 import { inform } from "./toast";
+import { formatNumber } from "../shared/number";
 import { language, setLanguage, t } from "../i18n";
 import { layoutState, restoreLayout, restoringSurface, showDefaultApp } from "./layout";
 import {
@@ -184,13 +185,12 @@ const RATIOS = [1e-9, 1e9];
 
 /**
  * Tallene `lo` og `hi` med så mange gjeldende sifre at de to kan skilles (E47 U6): «0 til 0» sier
- * ingenting om et utsnitt fra 0 til 0,001.
+ * ingenting om et utsnitt fra 0 til 0.001.
  */
 function distinct(lo: number, hi: number): [string, string] {
-  const locale = language() === "en" ? "en-GB" : "nb-NO";
   for (let digits = 4; digits < 15; digits++) {
-    const format = new Intl.NumberFormat(locale, { maximumSignificantDigits: digits });
-    const [a, b] = [format.format(lo), format.format(hi)];
+    const options = { maximumSignificantDigits: digits };
+    const [a, b] = [formatNumber(lo, language(), options), formatNumber(hi, language(), options)];
     if (a !== b) return [a, b];
   }
   return [String(lo), String(hi)];

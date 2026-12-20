@@ -172,6 +172,31 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await auto.isDisabled(), false);
   });
 
+  it("en feilcelle forklarer koden i verktøytipset og for skjermleseren (E154)", async () => {
+    await paste("B1", "=B1+1");
+    await shows("B1", "#SIRKEL");
+    const title = await cell("B1").getAttribute("title");
+    assert.match(title, /viser til seg selv/);
+    assert.match(title, /=B1\+1/);
+    assert.match(await cell("B1").getAttribute("aria-description"), /viser til seg selv/);
+  });
+
+  it("et tall som ikke får plass, vises som ###, ikke avkortet (E128)", async () => {
+    await paste("A1", "1234567.5");
+    await paste("A2", "0.5");
+    await goTo("A1");
+    const more = t.page.getByRole("button", { name: "Flere desimaler", exact: true });
+    for (let i = 0; i < 8; i++) await more.click();
+    await t.idle();
+    const wide = (name) => cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+    assert.equal(await wide("A1"), true, await cell("A1").innerText());
+    assert.equal(await wide("A2"), false);
+    // Tallet står i cellen for skjermleseren, og ### er det som vises.
+    assert.match(await cell("A1").innerText(), /1.234.567\.5/);
+    const shown = await cell("A1").evaluate((e) => getComputedStyle(e, "::after").content);
+    assert.match(shown, /###/);
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
