@@ -119,6 +119,28 @@ struct Example {
     /// Linjer som lager objektene eksempelet bruker, skrevet som rader i CAS.
     setup: &'static [&'static str],
     line: &'static str,
+    /// Svaret i CAS, slik `tests/hjelp.rs` sjekker det: én linje per resultatlinje, med tegnet
+    /// foran (`→`, `=`, `≈`, `≟`) og svaret som tekst. `None` når svaret ikke er lagret ennå.
+    answer: Option<&'static str>,
+}
+
+impl Example {
+    /// Eksempelet med lagret svar (se `answer`).
+    const fn gives(mut self, answer: &'static str) -> Self {
+        self.answer = Some(answer);
+        self
+    }
+}
+
+/// Kort fakta til kommandooppslaget i brukerhjelpen (`docs/hjelp.md`), bare på bokmål (D356).
+/// Valgfritt: oppføringer uten fakta vises med beskrivelse, skrivemåter og eksempler.
+struct Facts {
+    /// Hva svaret er: type og form.
+    answer: &'static str,
+    /// Forutsetninger og grenser, én per linje. `kode` i baktikker vises som inndata.
+    limits: &'static [&'static str],
+    /// Beslektede oppføringer (navnet slik det står først i registeret) og hva som skiller dem.
+    see_also: &'static [(&'static str, &'static str)],
 }
 
 struct Entry {
@@ -138,6 +160,8 @@ struct Entry {
     /// Grensesnittet utfører kommandoen i planet (`Owner::View`); ingen motor kjenner den. Den
     /// foreslås derfor ikke i 3D, og testene kjører ikke eksemplene mot en motor.
     interface: bool,
+    /// Fakta til kommandooppslaget i brukerhjelpen.
+    facts: Option<&'static Facts>,
 }
 
 impl Entry {
@@ -159,7 +183,13 @@ impl Entry {
             examples,
             terms: &[],
             interface: false,
+            facts: None,
         }
+    }
+
+    const fn facts(mut self, facts: &'static Facts) -> Self {
+        self.facts = Some(facts);
+        self
     }
 
     const fn interface(mut self) -> Self {
@@ -400,6 +430,83 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             })
             .collect(),
     }
+}
+
+/// Et eksempel i kommandooppslaget i brukerhjelpen.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceExample {
+    #[serde(flatten)]
+    pub example: ExampleDto,
+    /// Det lagrede svaret i CAS (se `Example::answer`); `tests/hjelp.rs` sjekker det mot motoren.
+    pub answer: Option<String>,
+}
+
+/// En beslektet oppføring og hva som skiller den fra denne.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeeAlso {
+    pub id: String,
+    pub why: String,
+}
+
+/// Fakta til kommandooppslaget, bare på bokmål (D356).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceFacts {
+    pub answer: String,
+    pub limits: Vec<String>,
+    pub see_also: Vec<SeeAlso>,
+}
+
+/// Én oppføring i kommandooppslaget i brukerhjelpen (`docs/hjelp.md`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reference {
+    pub id: String,
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub category: Category,
+    pub description: String,
+    pub signatures: Vec<SignatureDto>,
+    pub examples: Vec<ReferenceExample>,
+    pub facts: Option<ReferenceFacts>,
+}
+
+/// Registeret på bokmål, med lagrede svar og fakta, til brukerhjelpen. `tests/hjelp.rs` skriver
+/// det til `ui/src/generated/hjelp.json`.
+pub fn reference() -> Vec<Reference> {
+    registry::entries()
+        .map(|entry| {
+            let help = help_of(entry, Language::Nb);
+            Reference {
+                id: help.id,
+                name: help.name,
+                aliases: help.aliases,
+                category: help.category,
+                description: help.description,
+                signatures: help.signatures,
+                examples: help
+                    .examples
+                    .into_iter()
+                    .zip(entry.examples)
+                    .map(|(example, source)| ReferenceExample {
+                        example,
+                        answer: source.answer.map(str::to_owned),
+                    })
+                    .collect(),
+                facts: entry.facts.map(|f| ReferenceFacts {
+                    answer: f.answer.to_owned(),
+                    limits: f.limits.iter().map(|l| (*l).to_owned()).collect(),
+                    see_also: f
+                        .see_also
+                        .iter()
+                        .map(|(id, why)| SeeAlso { id: (*id).to_owned(), why: (*why).to_owned() })
+                        .collect(),
+                }),
+            }
+        })
+        .collect()
 }
 
 /// Full hjelp for et navn (norsk, engelsk eller en annen godtatt skrivemåte). Noen navn har flere
