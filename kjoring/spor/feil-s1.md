@@ -1,0 +1,25 @@
+# Spor S1 «svar» (feilrunden, D358)
+
+Gren `t3/feil-s1`. Eier: `crates/setika-expr`, `crates/setika-num`, `crates/setika-api/src/cas/rows/`,
+`ui/src/i18n/errors/{nb,nn,en}.json`. Andre filer uten eier i runden (`setika-cas`, `result.rs`, `hypothesis.rs`)
+endres der feilen ligger, og står i rapporten.
+
+## Ferdig
+
+- **E142, E141 (del):** `cas/rows/domain.rs` (`outside_domain`, kalt i `run.rs` etter `evaluate_tracked`). Et kall
+  eller en potens av endelige tall uten reell verdi gir `cas.outsideDomain` («sqrt(−4) er ikke definert …»),
+  `f(-4)` gir `cas.undefinedAt` som D345. Et svar med `i` uten slik kilde gir `cas.notReal`. Rader med `i` eller
+  KLøs/Re/Im/Arg/Konjugert/CFaktoriser regnes som før. `atan2(0, 0)` er NaN i `eval.rs`. Test:
+  `tests/it/domain.rs::a_number_outside_the_domain_of_a_function_is_an_error`. Hjelpen: `hjelp/definisjonsmengde.md`.
+
+## Pågår
+
+- Resten av feilene.
+
+## Forkastet
+
+- Rette i `setika-geo` evaluator (`undefined_at`): fila eies av S2. Sjekken i radene dekker også `sqrt(-4)` skrevet rett inn.
+
+## Neste
+
+- E143, E152, E153 (parser og lexer), E155, E140, E146, E149, E162, E151, E159, E126, E147, E139, E144.

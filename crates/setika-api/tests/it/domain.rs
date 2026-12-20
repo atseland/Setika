@@ -365,3 +365,39 @@ fn undefined_at_shows_a_true_minus() {
     assert_eq!(error["params"]["value"], "\u{2212}1", "{row}");
     assert_eq!(error["params"]["variable"], "x", "{row}");
 }
+
+/// D358 Q1 (E142, E141): et tall utenfor definisjonsmengden til en funksjon gir en feilmelding,
+/// ikke et komplekst eller uregnet svar. Rader som selv regner med komplekse tall, står som før.
+#[test]
+fn a_number_outside_the_domain_of_a_function_is_an_error() {
+    assert_eq!(run(&["f(x) := sqrt(x)", "f(-4)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["g(x) := ln(x)", "2*g(-1)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["h(x) := asin(x)", "h(2)"]), "ERR cas.undefinedAt");
+    for outside in [
+        "sqrt(-4)",
+        "(-4)^(1/2)",
+        "ln(-1)",
+        "log(-2)",
+        "asin(2)",
+        "acos(2)",
+        "atan2(0, 0)",
+        "gcd(2.5, 5)",
+        "a := sqrt(-4)",
+    ] {
+        assert_eq!(run(&[outside]), "ERR cas.outsideDomain", "{outside}");
+    }
+    for (row, answer) in [
+        ("(-8)^(1/3)", "-2"),
+        ("f(x) := sqrt(x)", "f(x) = sqrt(x)"),
+        ("sqrt(-4)*i", "-2"),
+        ("(2 + i)^2", "3 + 4*i"),
+        ("e^(i*pi)", "-1"),
+        ("Re(3 + 2i)", "3"),
+        ("Arg(1 + i)", "π/4"),
+        ("CFaktoriser(x^2 + 4)", "(x - 2*i)*(x + 2*i)"),
+        ("KLøs(x^2 + 1 = 0)", "x = -i ∨ x = i"),
+        ("Løs(x^3 - 3x + 1 = 0)", "x = 2*cos(10*π/9) ∨ x = 2*cos(4*π/9) ∨ x = 2*cos(2*π/9)"),
+    ] {
+        assert_eq!(run(&[row]), answer, "{row}");
+    }
+}

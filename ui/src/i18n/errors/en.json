@@ -248,6 +248,8 @@
   "error.cas.taylorPoint": "The expansion point must be a real number.",
   "error.cas.undefined": "Not defined.",
   "error.cas.undefinedAt": "Not defined for {variable} = {value}.",
+  "error.cas.outsideDomain": "{expr} is not defined: the number is outside the domain.",
+  "error.cas.notReal": "The answer is not a real number. Type i yourself to work with complex numbers.",
   "error.cas.tooLarge": "The expression is too large to compute.",
   "error.cas.unknownCommand": "Unknown command “{name}”.",
   "error.cas.unknownCommandNear": "Unknown command “{name}”. Did you mean {suggestion}?",

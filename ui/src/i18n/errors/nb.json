@@ -248,6 +248,8 @@
   "error.cas.taylorPoint": "Utviklingspunktet må være et reelt tall.",
   "error.cas.undefined": "Ikke definert.",
   "error.cas.undefinedAt": "Ikke definert for {variable} = {value}.",
+  "error.cas.outsideDomain": "{expr} er ikke definert: tallet ligger utenfor definisjonsmengden.",
+  "error.cas.notReal": "Svaret er ikke et reelt tall. Skriv i selv for å regne med komplekse tall.",
   "error.cas.tooLarge": "Uttrykket er for stort til å regnes ut.",
   "error.cas.unknownCommand": "Ukjent kommando «{name}».",
   "error.cas.unknownCommandNear": "Ukjent kommando «{name}». Mente du {suggestion}?",

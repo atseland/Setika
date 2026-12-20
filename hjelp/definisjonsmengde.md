@@ -4,7 +4,7 @@ type: begrep
 title: Definisjonsmengde
 summary: Hva definisjonsmengden til en funksjon er, og hva den endrer i grafen og svarene.
 commands: Maks, Min, Ekstremalpunkt
-errors: cas.undefinedAt
+errors: cas.undefinedAt, cas.outsideDomain
 ---
 
 Definisjonsmengden er x-verdiene funksjonen gjelder for. I Setika står den som en ulikhet etter et komma i definisjonen, som `f(x) := 2x + 1, 0 <= x <= 5`. Hvordan du gir en funksjon en definisjonsmengde, står i [Tegn en graf med definisjonsmengde](graf-definisjonsmengde.md).
@@ -36,3 +36,16 @@ Nullpunkt og Ekstremalpunkt gir bare punktene i definisjonsmengden, og endepunkt
 ## Uten definisjonsmengde
 
 Uten definisjonsmengde gjelder funksjonen for alle x der uttrykket har en verdi. `f(0)` for $f(x) = \frac{1}{x}$ gir derfor feilmeldingen «Ikke definert for x = 0.».
+
+Setika regner med reelle tall. Et tall der uttrykket ikke har en reell verdi, gir derfor en feilmelding, ikke et komplekst tall:
+
+```cas
+h(x) := sqrt(x)
+→ h(x) = sqrt(x)
+h(-4)
+Feil: Ikke definert for x = −4.
+ln(-1)
+Feil: ln(−1) er ikke definert: tallet ligger utenfor definisjonsmengden.
+```
+
+Skriver du `i` selv, regner raden med komplekse tall.

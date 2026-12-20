@@ -14083,6 +14083,41 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "h(x) := sqrt(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h(x) = \\sqrt{x}",
+                  "sign": "→",
+                  "text": "h(x) = sqrt(x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h(-4)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = −4.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "ln(-1)",
+            "shown": {
+              "answer": [],
+              "error": "ln(−1) er ikke definert: tallet ligger utenfor definisjonsmengden.",
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -14091,7 +14126,8 @@
         "Ekstremalpunkt"
       ],
       "errors": [
-        "cas.undefinedAt"
+        "cas.undefinedAt",
+        "cas.outsideDomain"
       ],
       "file": "definisjonsmengde.md",
       "id": "definisjonsmengde",

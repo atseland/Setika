@@ -279,6 +279,11 @@ fn run_rounded(
         Ok(result) => {
             // Motorens form (radianer) lagres og sammenlignes; gradformen bare til tilbakelesing.
             let inserted = engine::inserted(&asked, definitions);
+            if let Some(message) =
+                super::domain::outside_domain(&asked, &inserted, &result, definitions)
+            {
+                return Outcome::failed(message);
+            }
             let question = angles::degree_form(&inserted);
             // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
             // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
