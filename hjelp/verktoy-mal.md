@@ -6,7 +6,7 @@ summary: Mål vinkler, avstander, arealer og stigningstall med klikk i Grafikk.
 commands: Vinkel, Avstand, Areal, Stigning
 ---
 
-Gruppa **Mål** er den sjette knappen i verktøylinja over **Grafikk**, med hurtigtasten `6`. Velg ▾ ved knappen for å se verktøyene. Målet står som svar i en ny rad i **CAS** og følger med når objektene flyttes.
+Gruppa **Mål** står i verktøylinja over **Grafikk**, med hurtigtasten `6`. Velg ▾ ved knappen for å se verktøyene. Målet står som svar i en ny rad i **CAS** og følger med når objektene flyttes.
 
 - **Vinkel**: Klikk tre punkter med toppunktet i midten, eller to linjer. Kommando: [Vinkel](kommando:Vinkel).
 - **Avstand**: Klikk to punkter, eller et punkt og en linje. Kommando: [Avstand](kommando:Avstand).

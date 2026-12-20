@@ -40,4 +40,4 @@ Speil(P, (0, 0))
 
 Med standardinnstillingen for vinkelmål er en vinkel uten gradtegn radianer: skriv `90°` eller `π/2`. Med **Grader overalt** i **Innstillinger** er tallet grader.
 
-Under 1024 px samles **Punkt**, **Linje**, **Vektor** og **Figur** i **Konstruer**.
+Er vinduet smalere enn 1024 px, eller får ikke linja plass, samles **Punkt**, **Linje**, **Vektor** og **Figur** i **Konstruer**.

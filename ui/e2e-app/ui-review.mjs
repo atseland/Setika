@@ -1317,6 +1317,34 @@ try {
       await settle();
       await shot("85-hjelp-ulikhet");
     });
+    // En verktøyside (G2), åpnet fra innholdslista.
+    await step("86-hjelp-verktoy", async () => {
+      await clickX('//*[contains(@class,"hjelp-panel")]//button[@aria-label="Lukk brukerhjelpen"]');
+      await clickX('//button[contains(@class, "filknapp")]');
+      await clickX('//*[@role="menuitem"][normalize-space()="Brukerhjelp"]');
+      await clickX(
+        '//*[contains(@class,"hjelp-panel")]//button[normalize-space()="Verktøyene i Punkt"]',
+      );
+      await until("siden", () =>
+        b.execute(() => !!document.querySelector(".hjelp-panel .hjelp-rader")),
+      );
+      await settle();
+      await shot("86-hjelp-verktoy");
+    });
+    // En veiledning for geometri (G2) med lagrede svar fra Trekant.
+    await step("87-hjelp-trekant", async () => {
+      await clickX('//*[contains(@class,"hjelp-panel")]//button[@aria-label="Lukk brukerhjelpen"]');
+      await clickX('//button[contains(@class, "filknapp")]');
+      await clickX('//*[@role="menuitem"][normalize-space()="Brukerhjelp"]');
+      await clickX(
+        '//*[contains(@class,"hjelp-panel")]//button[normalize-space()="Regn ut sider og vinkler i en trekant"]',
+      );
+      await until("siden", () =>
+        b.execute(() => !!document.querySelector(".hjelp-panel .hjelp-rader")),
+      );
+      await settle();
+      await shot("87-hjelp-trekant");
+    });
     // Under 760 px står panelet under arbeidsflaten i full bredde (guide.css).
     await step("82-hjelp-smalt", async () => {
       await resizeWindow(b, "700x800");

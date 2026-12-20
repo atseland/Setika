@@ -6,7 +6,7 @@ summary: Lag linjer, linjestykker, stråler, normaler, parallelle linjer, midtno
 commands: Linje, Linjestykke, Stråle, LinjestykkeMedLengde, Vinkelrett, Parallell, Midtnormal, Halveringslinje, Tangent
 ---
 
-Gruppa **Linje** er den tredje knappen i verktøylinja over **Grafikk**, med hurtigtasten `3`. Velg ▾ ved knappen for å se verktøyene. De står under to overskrifter: **Linjer** og **Konstruksjoner**. Øverst i **Grafikk** står det hva verktøyet venter på, og `Esc` eller **Avbryt** stopper det.
+Gruppa **Linje** står i verktøylinja over **Grafikk**, med hurtigtasten `3`. I et smalt vindu ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. De står under to overskrifter: **Linjer** og **Konstruksjoner**. Øverst i **Grafikk** står det hva verktøyet venter på, og `Esc` eller **Avbryt** stopper det.
 
 Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte.
 

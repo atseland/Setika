@@ -6,7 +6,7 @@ summary: Lag punkter, skjæringspunkter, midtpunkter og punkter på et objekt me
 commands: Skjæring, Midtpunkt, Sentrum, PunktPå
 ---
 
-Gruppa **Punkt** er den andre knappen i verktøylinja over **Grafikk**, med hurtigtasten `2`. Velg ▾ ved knappen for å se alle verktøyene i gruppa. Når et verktøy er valgt, står det øverst i **Grafikk** hva verktøyet venter på. `Esc` eller **Avbryt** stopper verktøyet.
+Gruppa **Punkt** står i verktøylinja over **Grafikk**, med hurtigtasten `2`. I et smalt vindu ligger den i **Konstruer**. Velg ▾ ved knappen for å se alle verktøyene i gruppa. Når et verktøy er valgt, står det øverst i **Grafikk** hva verktøyet venter på. `Esc` eller **Avbryt** stopper verktøyet.
 
 Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte. Du kan endre raden etterpå, eller skrive kommandoen selv.
 
