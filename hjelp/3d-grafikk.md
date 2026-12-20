@@ -37,7 +37,7 @@ Velg fanen **3D** øverst i vinduet. Da står **CAS** til venstre og **3D-grafik
 
 ## Verktøyene i 3D-grafikk
 
-Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`. Er vinduet smalt, eller får ikke linja plass, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
+Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
 
 - **Punkt**: **Punkt**, **Skjæringspunkt**.
 - **Linje**: **Linje**.

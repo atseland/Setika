@@ -32,7 +32,7 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
 
 ## Verktøylinja
 
-Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Er vinduet smalt, eller får ikke linja plass, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
+Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
 
 Øverst i Grafikk står det hva verktøyet venter på. `Esc` eller **Avbryt** stopper det.
 

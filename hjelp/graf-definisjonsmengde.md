@@ -43,3 +43,5 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
    ```
 
 Med en definisjonsmengde leter `Ekstremalpunkt` numerisk. Sjekk svaret mot grafen, slik merknaden sier. Endepunktene i definisjonsmengden regnes ikke som ekstremalpunkter her.
+
+Hvordan du skriver definisjonsmengden, og hva den endrer i Maks og Min, står i [Definisjonsmengde](definisjonsmengde.md).
