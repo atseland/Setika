@@ -15,8 +15,8 @@
 //                                inn, formel i et tekstsvar, et svar med «gjelder når», Lineær matematikk
 //   UI_REVIEW_SET=eksamen        startdialogen for eksamensmodus med kandidatnummer og profil, og
 //                                banneret etter start (KR1, KR10)
-//   UI_REVIEW_SET=hjelp          brukerhjelpen: panelet med veiledningen ved siden av CAS, og
-//                                kommandooppslaget for Løs
+//   UI_REVIEW_SET=hjelp          brukerhjelpen: innholdslista, panelet med veiledningen ved siden
+//                                av CAS, kommandooppslaget for Løs, og panelet i et vindu 700 px bredt
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
 //                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
@@ -1261,10 +1261,16 @@ try {
     });
   } else if (process.env.UI_REVIEW_SET === "hjelp") {
     await type("Løs(x^2 - 5x + 6 = 0)");
-    await step("80-hjelp-veiledning", async () => {
+    await step("79-hjelp-innhold", async () => {
       await clickX('//button[contains(@class, "filknapp")]');
       await clickX('//*[@role="menuitem"][normalize-space()="Brukerhjelp"]');
-      await until("panelet", () => b.execute(() => !!document.querySelector(".hjelp-panel")));
+      await until("innholdslista", () =>
+        b.execute(() => !!document.querySelector(".hjelp-panel .hjelp-liste")),
+      );
+      await settle();
+      await shot("79-hjelp-innhold");
+    });
+    await step("80-hjelp-veiledning", async () => {
       await clickX(
         '//*[contains(@class,"hjelp-panel")]//button[normalize-space()="Løs en andregradslikning i CAS"]',
       );
@@ -1283,6 +1289,14 @@ try {
       );
       await settle();
       await shot("81-hjelp-kommando");
+    });
+    // Under 760 px står panelet under arbeidsflaten i full bredde (guide.css).
+    await step("82-hjelp-smalt", async () => {
+      await resizeWindow(b, "700x800");
+      await b.pause(500);
+      await b.execute(() => document.querySelector(".hjelp-panel")?.scrollIntoView());
+      await settle();
+      await shot("82-hjelp-smalt");
     });
   } else if (process.env.UI_REVIEW_SET === "deloppgave") {
     // a) og c) er i bruk (c i loggen etter at a og b ble gjort på papir); d) er markert.

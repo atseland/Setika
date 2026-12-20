@@ -262,6 +262,18 @@ export const SCENARIOS = {
     await box.waitFor();
     await check(name);
   },
+  Brukerhjelp: async (name) => {
+    await t.menu("Brukerhjelp");
+    const help = t.page.getByRole("complementary", { name: "Brukerhjelp" });
+    await help.getByRole("heading", { name: "Kommandooppslag" }).waitFor();
+    await check(`${name}, innhold`);
+    await help.getByRole("button", { name: "Løs en andregradslikning i CAS" }).click();
+    await help.locator(".hjelp-rad math").first().waitFor();
+    await check(`${name}, veiledning`);
+    await help.getByRole("link", { name: "kommandooppslaget for Løs" }).click();
+    await help.getByRole("heading", { name: "Begrensninger" }).waitFor();
+    await check(`${name}, kommandooppslag`);
+  },
   "Dialog om": async (name) => {
     await t.menu("Om Setika");
     const box = t.dialog("Om Setika");

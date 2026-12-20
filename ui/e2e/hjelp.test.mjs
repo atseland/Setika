@@ -44,11 +44,28 @@ describe("Brukerhjelpen", () => {
     await panel().getByRole("link", { name: "kommandooppslaget for Løs" }).click();
     await panel().getByRole("heading", { name: "Løs", exact: true }).waitFor();
     await panel().getByRole("heading", { name: "Begrensninger" }).waitFor();
+    // Seksjonene kommer fra hjelp/kommandoer/los.md; lenkene der åpner andre oppslag i panelet.
+    await panel().getByRole("heading", { name: "Se også" }).waitFor();
+    await panel().getByRole("link", { name: "Nullpunkt" }).click();
+    await panel().getByRole("heading", { name: "Nullpunkt", exact: true }).waitFor();
     // Tilbake til innholdslista, og lukk.
     await panel().getByRole("button", { name: "Tilbake til Innhold" }).click();
     await panel().getByRole("heading", { name: "Kommandooppslag" }).waitFor();
     await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
     await panel().waitFor({ state: "detached" });
+  });
+
+  it("står under arbeidsflaten i full bredde i et smalt vindu", async () => {
+    await t.page.setViewportSize({ width: 700, height: 800 });
+    await openPanel();
+    const box = await panel().boundingBox();
+    assert.ok(box && box.width >= 690, `panelet er ${box?.width} px bredt`);
+    assert.ok(
+      (await t.page.evaluate(() => document.documentElement.scrollWidth)) <= 700,
+      "siden ruller ikke sidelengs",
+    );
+    await panel().getByRole("button", { name: "Løs en andregradslikning i CAS" }).click();
+    await panel().locator(".hjelp-rad math").first().waitFor();
   });
 
   it("går fra kommandohjelpen til oppslaget med «Les mer i hjelpen»", async () => {
