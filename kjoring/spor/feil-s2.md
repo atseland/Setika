@@ -1,15 +1,37 @@
 # Spor S2 «geometri» (feilrunden 2026-12-21)
 
-Gren `t3/feil-s2`, worktree `t3-ca6d93d3-…`. Eier E110, E112, E117, E118, E119, E120, E121, E131, E132, E138, E145, E160, E161, E163, E164.
+Gren `t3/feil-s2`. Eier E110, E112, E117, E118, E119, E120, E121, E131, E132, E138, E145, E160, E161, E163, E164.
+Filer: `crates/setika-geo`, `cas/names.rs`, `cas/points.rs`, `cas/rows/figure_answer.rs`, `cas/rows/point_rows.rs`,
+geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows/` (svarform) og feilkodene.
 
 ## Ferdig
-- **E117**: `PunktIAvstand` dratt skriver ny vinkel i raden, avrundet innenfor en halv piksel.
-  `Construction::point_parameter`/`read_point_parameter` (geo `command.rs`) kjenner retningen,
-  `PointRow` (`point_rows.rs`) leser argument 3, `rounds_parameter`/`round_parameter` (`drag.rs`) runder vinkelen.
-  Test: `cargo nextest run -p setika-api a_dragged_point_at_distance` (begge vinkelenheter).
+- **E117** (b3428c42 + oppfølging): `PunktIAvstand` dratt skriver ny vinkel i raden, avrundet innenfor en halv piksel,
+  også i rad uten navn. `Construction::point_parameter`/`read_point_parameter` (geo `command.rs`), `PointRow`
+  (`point_rows.rs`) leser argument 3, `rounds_parameter`/`round_parameter` (`drag.rs`) runder vinkelen.
+  Test: `cargo nextest run -p setika-api a_dragged_point_at_distance` (begge vinkelenheter). Ytelse (dev-bygg, 500 drag):
+  47 µs per drag mot 40 µs for et fritt punkt. Hjelpen: `hjelp/kommandoer/punktiavstand.md` (kommandofilene leses av
+  `ui/scripts/hjelp.mjs`, ikke av `hjelp.json`).
+
+## Kartlegging 2026-12-21 (rad_runner)
+- E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
+  `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).
+- E121: `Parallell(l, (1,1))` med `l: y = 2/3 x + 1` gir `0.6666666667x + 0.3333333333` (figurrad, `plane_form` i
+  `rows/measure.rs` kjenner ikke Parallell/Vinkelrett). `Parallell(m,(0,0))` med `m: y = -0.5x + 2` er desimal fordi m er det.
+- E132: `D = PunktPå(c, 1)` etter `Mangekant(A, B, C)` gir `D = PunktPå(4, 1)`.
+- E160: `Skjæring(p, q)` for parallelle plan: ekko, ingen svar, ingen melding.
+- E120: `l(x) := Linje(A, B)` gir `cas.notPoint`.
+- E110 (1): `PunktPå(k, 1)` på `x^4 + (y - 0.01)^2 = 1` gir «Fant ikke».
+- E138: (a) `Asymptote(h)` gir nå feil «Forventet en funksjon eller et uttrykk», `Eksentrisitet(k)` ekko, `e = Eksentrisitet(k)`
+  feil «ikke en likning». (b) `SettVerdi(a, 3)` med `a = 1`: «forventer navnet på et objekt». (c) Kjeglesnitt gjennom fem
+  punkter med fire på linje: ekko. (f) `Sirkel(A, B)` uten B: `cas.notPoint`; `Linje(P, Q)` ekko. (g) `g := Tangent(A, f)`
+  etter `A := PunktPå(f, 1)`: ekko, og `A = PunktPå(x^2, 1)`. (c, e) må kjøres på nytt med gyldig inndata (`poly :=`).
+- E161, E163, E164, E131: krever API-tester (rad regnes på nytt på plass med `cas_eval(n, …)`).
 
 ## Pågår
+- E145 og E121 (desimaler).
 
 ## Forkastet
 
 ## Neste
+- Gruppe «rad uten svar og melding» (E160, E161, E138 a/c/g): se om alle ender i ekko-fallet i `figure_outcome`.
+- E163/E164 (`existing_point_lines`, commit 03306267), E118, E120 (les `kjoring/2026-12-18/spor/motor.md` først).

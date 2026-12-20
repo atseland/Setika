@@ -299,12 +299,19 @@ mod tests {
                 setika_doc::AngleUnit::Radians
             };
             s.set_settings(settings);
-            for text in ["P = (1, 1)", "A := PunktIAvstand(P, 2, 30°)", "x(A)"] {
+            for text in
+                ["P = (1, 1)", "A := PunktIAvstand(P, 2, 30°)", "x(A)", "PunktIAvstand(P, 1, 0°)"]
+            {
                 eval(&mut s, text);
             }
             let before = inputs(&s);
             drag(&mut s, "A", 1.0, 3.0);
             assert_eq!(inputs(&s)[1], "A := PunktIAvstand(P, 2, 90°)", "grader: {degrees}");
+            // En rad uten navn følger punktet og står fortsatt uten navn.
+            let unnamed = s.cas_rows()[3].object.unwrap();
+            assert!(s.move_point(unnamed, 0.0, 1.0, 0.01, None));
+            assert_eq!(inputs(&s)[3], "PunktIAvstand(P, 1, 180°)", "grader: {degrees}");
+            s.undo();
             let mut fresh = Session::new();
             fresh.set_settings(s.settings());
             for text in inputs(&s) {
