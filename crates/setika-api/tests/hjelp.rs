@@ -84,9 +84,9 @@ fn fence(line: &str) -> Option<(char, usize, &str)> {
     (len >= 3).then(|| (mark, len, line[len..].trim()))
 }
 
-/// Som [`parse`], for teksten i en fil. Hver kodeblokk med markøren `cas` leses, også med innrykk;
-/// en markør som ligner (`CAS`, `cas numerisk`, `cas-…`) gir feil i stedet for å bli hoppet over,
-/// for `ui/scripts/hjelp.mjs` viser hver blokk med språket `cas` som svar fra motoren.
+/// Som [`parse`], for teksten i en fil. Hver kodeblokk med markøren `cas` leses, også med innrykk.
+/// En blokk med en annen markør eller uten markør gir feil i stedet for å bli hoppet over: svar i
+/// hjelpen står bare i `cas`-blokker, som testen kjører.
 fn parse_text(file: String, text: &str) -> Page {
     let text = text.replace("\r\n", "\n");
     let mut lines = text.lines();
@@ -100,26 +100,22 @@ fn parse_text(file: String, text: &str) -> Page {
         meta.push((key.trim().to_owned(), value.trim().to_owned()));
     }
     let mut blocks = Vec::new();
-    // Den åpne blokken: gjerdet og radene, `None` for en blokk som ikke er `cas`.
-    let mut open: Option<((char, usize), Option<Vec<Expected>>)> = None;
+    // Den åpne blokken: gjerdet og radene.
+    let mut open: Option<((char, usize), Vec<Expected>)> = None;
     for line in lines {
         match (&mut open, fence(line)) {
             (None, Some((mark, len, info))) => {
-                let word = info.split_whitespace().next().unwrap_or_default();
-                let cas = info == "cas";
                 assert!(
-                    cas || !word.to_lowercase().starts_with("cas"),
+                    info == "cas",
                     "{file}: ukjent markør «{info}» på en kodeblokk; eksempler skrives i ```cas"
                 );
-                open = Some(((mark, len), cas.then(Vec::new)));
+                open = Some(((mark, len), Vec::new()));
             }
             (Some(((mark, len), _)), Some((m, l, ""))) if m == *mark && l >= *len => {
-                if let Some((_, Some(rows))) = open.take() {
-                    blocks.push(rows);
-                }
+                blocks.extend(open.take().map(|(_, rows)| rows));
             }
-            (Some((_, Some(rows))), _) => read_line(&file, rows, line.trim()),
-            _ => {}
+            (Some((_, rows)), _) => read_line(&file, rows, line.trim()),
+            (None, None) => {}
         }
     }
     assert!(open.is_none(), "{file}: en kodeblokk er ikke lukket");
@@ -360,11 +356,17 @@ fn an_indented_block_with_a_wrong_answer_is_caught() {
     assert!(wrong.iter().any(|w| w.contains("x = 3")), "{wrong:?}");
 }
 
-/// Negativ prøve: en kodeblokk med en markør som ligner `cas`, gir feil.
+/// Negativ prøve: en kodeblokk med en annen markør enn `cas`, eller uten markør, gir feil.
 #[test]
 #[should_panic(expected = "ukjent markør")]
 fn a_block_with_an_unknown_marker_fails() {
     parse_text("prove.md".into(), "---\nid: prove\n---\n\n```CAS\nLøs(x = 1)\n→ x = 3\n```\n");
+}
+
+#[test]
+#[should_panic(expected = "ukjent markør")]
+fn a_block_without_a_marker_fails() {
+    parse_text("prove.md".into(), "---\nid: prove\n---\n\n```\nLøs(x = 1)\n→ x = 3\n```\n");
 }
 
 #[test]
@@ -558,7 +560,7 @@ fn command_file_errors(path: &Path, entries: &[Reference], slugs: &[String]) -> 
     let mut section = "";
     for (n, line) in lines.iter().enumerate().skip(3) {
         let at = format!("{file}:{}", n + 1);
-        if line.starts_with("```") {
+        if fence(line).is_some() {
             wrong.push(format!(
                 "{at}: kodeblokker hører ikke hjemme her; eksemplene står i registeret med .gives(…)"
             ));

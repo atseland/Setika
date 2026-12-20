@@ -130,12 +130,11 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
   const cas = () => (tree) => {
     visit(tree, (node, index, parent) => {
       if (node.type === "html") throw new Error(`${where}: rå HTML er ikke lov i hjelpen`);
-      if (
-        node.type === "code" &&
-        node.lang?.toLowerCase().startsWith("cas") &&
-        (node.lang !== "cas" || node.meta)
-      )
-        throw new Error(`${where}: ukjent markør «${node.lang} ${node.meta ?? ""}» på en kodeblokk`);
+      // Svar står bare i `cas`-blokker, som testen i Rust kjører; andre kodeblokker avvises.
+      if (node.type === "code" && (node.lang !== "cas" || node.meta))
+        throw new Error(
+          `${where}: ukjent markør «${[node.lang, node.meta].filter(Boolean).join(" ")}» på en kodeblokk`,
+        );
       if (node.type === "code" && node.lang === "cas") {
         const rows = blocks[block++];
         const written = node.value.split("\n").filter((l) => l.trim() !== "");
@@ -146,6 +145,14 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
         parent.children[index] = { type: "html", value: blockHtml(rows) };
       } else if (node.type === "inlineMath" || node.type === "math") {
         parent.children[index] = { type: "html", value: mathml(node.value, node.type === "math") };
+      } else if (node.type === "image" || node.type === "imageReference") {
+        throw new Error(`${where}: bilder er ikke lov i hjelpen`);
+      } else if (node.type === "definition") {
+        // `[a]: adresse` bærer adressen for referanselenkene `[tekst][a]`; den sjekkes som en lenke.
+        const url = target(node.url);
+        if (url === null)
+          throw new Error(`${where}: skriv lenken til ${node.url} som [tekst](${node.url})`);
+        node.url = url;
       } else if (node.type === "link") {
         const url = target(node.url);
         if (url === null) {

@@ -4,7 +4,7 @@ kommando: Løs
 
 ## Svaret
 
-Gir løsningene som likninger med ∨ («eller») mellom, for eksempel $x = 2 \lor x = 3$. Et system gir én verdi per ukjent, og en ulikhet gir en mengde med intervaller. Avhenger løsningen av et vilkår på bokstavene, deles svaret i tilfeller med vilkåret etter «når»: `Løs(a x = 1; x)` gir $x = \frac{1}{a}$ når $a \neq 0$. Uten et slikt vilkår kommer svaret uten tilfeller, som $x = 3 - a$ for `Løs(x + a = 3; x)`. Uten reelle løsninger er svaret den tomme mengden $\{\}$. Har likningen komplekse løsninger, viser merknaden dem, eller ber deg bruke KLøs når de er for lange til å stå i merknaden. Løsninger funnet numerisk står med ≈.
+Gir løsningene som likninger med ∨ («eller») mellom, for eksempel $x = 2 \lor x = 3$. Et system gir én verdi per ukjent, og en ulikhet gir en mengde med intervaller. Avhenger løsningen av et vilkår på bokstavene, for eksempel at en koeffisient ikke er null, deles svaret i tilfeller med vilkåret etter «når». Ellers står svaret uten tilfeller. Uten reelle løsninger er svaret den tomme mengden $\{\}$. Har likningen komplekse løsninger, viser merknaden dem; er de for lange til å stå der, viser merknaden til KLøs. Løsninger funnet numerisk står med ≈.
 
 ## Begrensninger
 

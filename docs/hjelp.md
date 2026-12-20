@@ -134,8 +134,9 @@ Feil: Ukjent kommando «Lsø».
 - `→ `, `= `, `≈ `, `≟ ` er en svarlinje: tegnet og svaret som tekst, slik motoren skriver det.
 - `Merknad: ` og `Feil: ` er meldingen under raden, ordrett. En feil skal ha koden i `errors:`.
 - `⇄` er ett klikk på svarformknappen; svarlinjene etter den gjelder svaret etter klikket.
-- Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`; en
-  markør som ligner (`CAS`, `cas numerisk`), stopper testen og bygget.
+- Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`. Andre
+  kodeblokker (uten markør, `text`, `CAS`, `cas numerisk`) stopper testen og bygget, for svar som
+  ingen test kjører, hører ikke hjemme i hjelpen.
 - Hver blokk er én ny økt, så radene i en blokk kan bygge på hverandre.
 - Svarene gjelder CAS (eksakt modus), ikke Kalkulator.
 
