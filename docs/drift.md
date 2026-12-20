@@ -73,6 +73,19 @@ Headerne webappen trenger, på alle filene i mappa:
 
 Ingen informasjonskapsler, ingen omdirigering til andre domener og ingen skript fra tjeneren.
 
+**Prøveplattformer (KR15).** `tao.json` i mappa sier hvilke prøveplattformer (TAO eller en annen EPS med Setikas PCI,
+[tao.md](tao.md)) som får vise Setika som oppgave med `?tao=1`:
+
+```json
+{ "opprinnelser": ["https://eps.eksempel.no"] }
+```
+
+En opprinnelse er skjema, vertsnavn og eventuelt port, uten sti og uten skråstrek til slutt, slik nettleseren
+skriver `event.origin`. Bygget har en tom liste, så `?tao=1` nekter å starte med en melding til eleven til
+verten har lagt inn plattformen. Bare plattformene i lista får dokumentet og PDF-en; eleven og siden rundt kan
+ikke endre lista. På cas.lektorseland.no endres den med en commit av `ui/public/tao.json` og en push. Hoster du
+selv, bytter du fila i mappa. Da skiller den seg fra `SHA256SUMS`, og `sjekk:web` melder den som endret.
+
 **Med Caddy** er [`deploy/Caddyfile`](../deploy/Caddyfile) hele oppsettet: headerne over, HSTS, `nosniff`, komprimering og
 en logg uten spørrestrenger, informasjonskapsler og henvisninger. Den trenger ingenting fra dagens vert:
 

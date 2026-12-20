@@ -79,7 +79,7 @@ oppgave, i en test, publisert og startet som elev (`demo01`–`demo05`). Målt m
 |---|---|---|---|---|---|---|---|
 | som den kommer | med CORP | nei | virker | nei (4 s) | virker | nei, Setikas melding | 190 ms |
 | med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | virker | 35 ms |
-| med COOP og COEP | uten CORP (som i dag) | rammen blokkert | – | – | – | – | – |
+| med COOP og COEP | uten CORP (som cas.lektorseland.no før 2026-12-19) | rammen blokkert | – | – | – | – | – |
 | forhåndsvisning, med COOP og COEP | med CORP | ja | virker | 0,3 s | virker | virker | 40 ms |
 
 Med COEP på hele TAO virket innlogging, innholdsbanken, testforfatting, forhåndsvisning, publisering,
@@ -131,13 +131,28 @@ med `?tao=1` og `allow="cross-origin-isolated"`. Med `?tao=1` eier PCI-en tilsta
 endring, og «Eksporter PDF» sender PDF-en (bildeveien, som i SEB) til PCI-en i stedet for å laste den ned.
 Endres dokumentet etter leveringen, sier Setika «utdatert», PCI-en glemmer PDF-en, og eleven får beskjed
 om å eksportere på nytt. Da finnes aldri en gammel PDF som ser ut som besvarelsen. Meldingene står i
-`qti/setika-pci/setika/runtime/setika.js`. Setika leser bare meldinger fra `window.parent`, og sender
-innhold bare til opprinnelsen som svarte på «klar»; PCI-en leser bare meldinger fra rammen med Setikas
-opprinnelse. Uten `?tao=1` er webappen uendret (`ui/e2e/web-tao.test.mjs` **[kjørt]**).
+`qti/setika-pci/setika/runtime/setika.js`. PCI-en leser bare meldinger fra rammen med Setikas opprinnelse.
+Uten `?tao=1` er webappen uendret. Vernet, alt prøvd i `ui/e2e/web-tao.test.mjs` **[kjørt]**:
+
+- **Bare godkjente plattformer.** Setika godtar «start» bare fra en opprinnelse i `tao.json` ved siden av
+  appen, som verten bestemmer ([drift.md](drift.md), «Prøveplattformer»). Uten fila eller med tom liste
+  (som i bygget) nekter `?tao=1` å starte og viser en melding; ingenting sendes, heller ikke «klar». En
+  side som ikke står i lista, får bare «klar», uten innhold. Prøve-TAO-en får sin `tao.json` fra proxyen
+  (`qti/proving/ramme.mjs`, `TAO_OPPRINNELSER`, standard `https://community.tao.internal`).
+- **Sent svar.** Svarer ikke PCI-en innen 10 sekunder, starter Setika tomt, avslutter håndtrykket og sender
+  aldri noe. Et svar som kommer etterpå, låser ingenting, så den tomme motoren kan ikke skrive over
+  tilstanden prøven har.
+- **PDF-en hører til ett dokument.** Tilstanden har `levert`, SHA-256 av dokumentet PDF-en ble laget fra.
+  Motoren sender kopien før svaret på eksporten, så `levert` er dokumentet som ble eksportert, også rett
+  etter en endring. Etter eksporten sendes tilstanden på nytt med `levert`, så koblingen overlever en
+  omlasting: en endring etterpå gir «utdatert», også etter omlasting.
+- **Advarsel ved lukking.** Hver tilstand har et nummer, og PCI-en svarer «lagret» når plattformen har hentet
+  den med `getState()`. Til da, og når kontakten mangler, spør nettleseren før siden lukkes eller lastes på
+  nytt. Med TAO-oppsettet under hentes tilstanden hvert tredje sekund.
 
 - `getInstance(dom, config, state)`: rammen, og tilstanden fra `state` gis til Setika ved «klar».
-- `getState()`: `{tilstand, svar}`. `tilstand` er JSON med dokumentet (`.setika`, base64), innstillingene
-  og verktøyene, som Setikas egen kopi i nettleseren.
+- `getState()`: `{tilstand, svar}`. `tilstand` er JSON med dokumentet (`.setika`, base64), innstillingene,
+  verktøyene og `levert`. Kallet er også kvitteringen «lagret» til Setika.
 - `getResponse()`: `{base: {file: {data, mime: "application/pdf", name}}}`, eller `{base: null}` før
   levering og etter en endring. PNG trengs ikke: PDF-en lages alltid som bilder av sidene.
 
