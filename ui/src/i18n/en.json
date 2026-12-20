@@ -1472,6 +1472,9 @@
   "profile.candidateOk": "Continue",
   "profile.refusedTitle": "The exam profile does not work",
   "seb.key": "Check code",
+  "tao.refusedTitle": "Setika cannot be used in this test",
+  "tao.notAllowed": "The site showing Setika has not been approved by whoever runs Setika. Tell your teacher or whoever made the test.",
+  "tao.insecure": "The browser does not give Setika what it needs to save your work in the test (a secure connection). Tell your teacher.",
   "tao.noContact": "Setika cannot reach the test. Your work here is not saved in the test.",
   "tao.delivered": "The PDF has been submitted as your answer in the test. If you change anything afterwards, export the PDF again.",
   "tao.outdated": "You have changed something since the PDF was submitted. Export the PDF again so your answer in the test is up to date."

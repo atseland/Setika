@@ -8,20 +8,33 @@
 //   http://localhost:8701/  proxy til den utrullede webappen som legger til
 //     Cross-Origin-Resource-Policy: cross-origin; http://localhost:8702/ samme proxy uten.
 //   SETIKA_URL=… gir en annen Setika enn https://cas.lektorseland.no.
+//   Proxyen er verten i prøven: den svarer selv på tao.json (opprinnelsene som får vise Setika med
+//   ?tao=1, docs/drift.md), med TAO_OPPRINNELSER (kommaskilt, standard prøve-TAO-en og siden over).
 // localhost og 127.0.0.1 er sikre kontekster og to ulike nettsteder.
 import { createServer } from "node:http";
 
 const UPSTREAM = process.env.SETIKA_URL ?? "https://cas.lektorseland.no";
 
+const TAO_OPPRINNELSER = (process.env.TAO_OPPRINNELSER ?? "https://community.tao.internal,http://127.0.0.1:8700")
+  .split(",")
+  .filter(Boolean);
+
 function proxy(corp) {
   return async (req, res) => {
+    if (new URL(req.url, "http://x").pathname.endsWith("/tao.json")) {
+      const body = JSON.stringify({ opprinnelser: TAO_OPPRINNELSER });
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store", ...(corp ? { "cross-origin-resource-policy": "cross-origin" } : {}) }).end(body);
+      return;
+    }
     const up = await fetch(UPSTREAM + req.url, { headers: { "accept-encoding": "identity" } });
     const headers = {};
     for (const [k, v] of up.headers) {
       if (["content-encoding", "content-length", "transfer-encoding", "connection", "alt-svc", "strict-transport-security"].includes(k)) continue;
       headers[k] = v;
     }
+    // Kontrollen uten CORP fjerner headeren også når Setika selv sender den (cas.lektorseland.no gjør det).
     if (corp) headers["cross-origin-resource-policy"] = "cross-origin";
+    else delete headers["cross-origin-resource-policy"];
     const body = Buffer.from(await up.arrayBuffer());
     headers["content-length"] = String(body.length);
     res.writeHead(up.status, headers).end(body);

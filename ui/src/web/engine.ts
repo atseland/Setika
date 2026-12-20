@@ -44,7 +44,7 @@ import {
   type WebFile,
 } from "./protocol";
 import { sameCandidate, setProfileRefused, webProfile } from "./profile";
-import { inTao, taoAnswer, taoSnapshot, taoStart } from "./tao";
+import { inTao, taoAnswer, taoEngineState, taoSnapshot, taoStart } from "./tao";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
@@ -460,6 +460,7 @@ function receive(from: Worker, message: FromWorker) {
         if (!(inTao && call?.command === "export_pages_pdf" && taoAnswer(file))) download(file);
     dirty = message.dirty;
     downloaded = message.downloaded;
+    if (inTao) taoEngineState(message.state);
     nextTask = Math.max(nextTask, message.nextTask);
     if (call?.command === "task_list" && message.reply.startsWith('{"ok"')) listed = generation;
     call?.answer(message.reply, message.files);
@@ -467,7 +468,7 @@ function receive(from: Worker, message: FromWorker) {
     latest = message.snapshot;
     copiedSinceReplaced = true;
     copyFailing = false;
-    if (inTao) taoSnapshot(latest);
+    if (inTao) taoSnapshot(latest, message.state);
     else keep(latest);
   } else if (message.type === "copyFailed") {
     // Motoren regner videre; bare kopien mangler. Eleven får vite det én gang.

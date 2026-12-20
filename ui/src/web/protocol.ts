@@ -63,8 +63,11 @@ export type FromWorker =
       nextTask: number;
       /** Er dokumentet slik det var da eleven sist lastet ned en kopi (`web_download`)? */
       downloaded: boolean;
+      /** Motorens tilstand etter kallet (`state()`); i en prøve følges den til prøven har hentet den. */
+      state: string;
     }
-  | { type: "snapshot"; snapshot: Snapshot }
+  /** `state`: motorens tilstand da kopien ble tatt. */
+  | { type: "snapshot"; snapshot: Snapshot; state: string }
   /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
   | { type: "copyFailed"; error: string }
   /** Den nye motoren kunne ikke bygge dokumentet fra kopien; `error` er motorens feil som JSON. */

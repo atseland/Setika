@@ -60,7 +60,7 @@ function snapshot(): boolean {
       post({ type: "copyFailed", error: copy.error });
       return false;
     }
-    post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+    post({ type: "snapshot", snapshot: copy, state: lastState }, [copy.document.buffer]);
     return true;
   } catch (reason) {
     crashed(reason);
@@ -88,6 +88,7 @@ const after = (running: Engine, now: string) => ({
   dirty: running.dirty(),
   nextTask: running.task_mark(),
   downloaded: now === downloadedState,
+  state: now,
 });
 
 /** En kopi av dokumentet som fil, uten at motoren lagrer (siden laster den ned). */
@@ -136,6 +137,14 @@ function run(message: ToWorker) {
         message.saveName,
       );
       now = running.state();
+      // PDF-en i en prøve (`web/tao.ts`) hører til dokumentet slik det er nå: kopien går før svaret,
+      // så siden vet hvilket dokument PDF-en ble laget fra, også om en endring venter på pausen.
+      if (message.command === "export_pages_pdf" && files.length > 0) {
+        clearTimeout(timer);
+        lastState = now;
+        snapshot();
+        if (engine !== running) return;
+      }
       post(
         { type: "reply", id: message.id, reply, files, ...after(running, now) },
         files.map((f) => f.bytes.buffer),

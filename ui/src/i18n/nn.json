@@ -1472,6 +1472,9 @@
   "profile.candidateOk": "Hald fram",
   "profile.refusedTitle": "Eksamensprofilen verkar ikkje",
   "seb.key": "Kontrollkode",
+  "tao.refusedTitle": "Setika kan ikkje brukast i denne prøva",
+  "tao.notAllowed": "Nettstaden som viser Setika, er ikkje godkjend av den som driftar Setika. Sei frå til læraren eller den som har laga prøva.",
+  "tao.insecure": "Nettlesaren gir ikkje Setika det som trengst for å lagre arbeidet i prøva (sikker tilkopling). Sei frå til læraren.",
   "tao.noContact": "Setika får ikkje kontakt med prøva. Det du gjer her, blir ikkje lagra i prøva.",
   "tao.delivered": "PDF-en er levert som svar i prøva. Endrar du noko etterpå, må du eksportere PDF på nytt.",
   "tao.outdated": "Du har endra noko etter at PDF-en vart levert. Eksporter PDF på nytt, så svaret i prøva er oppdatert."

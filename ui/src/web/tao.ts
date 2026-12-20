@@ -3,13 +3,19 @@
 // tilstanden ved oppstart, sender den etter hver endring, og sender PDF-en eleven eksporterer som
 // besvarelse. Uten parameteren (eller uten forelder) gjør ingenting her noe, og webappen er uendret.
 //
+// Bare sider verten har godkjent, får snakke med Setika: `tao.json` ved siden av appen lister
+// opprinnelsene til prøveplattformene (`{"opprinnelser": ["https://…"]}`, docs/drift.md). Uten fila,
+// eller med tom liste, starter Setika ikke i en prøve.
+//
 // Meldingene (samme liste står i qti/setika-pci/setika/runtime/setika.js):
 //   Setika -> PCI  {setika:"klar"}                         uten innhold, til alle: forelderens opprinnelse er ukjent ennå
-//   PCI -> Setika  {setika:"start", tilstand}              låser opprinnelsen; tilstanden er `null` første gang
-//   Setika -> PCI  {setika:"tilstand", tilstand}           etter hver endring
+//   PCI -> Setika  {setika:"start", tilstand}              fra en godkjent opprinnelse; `null` første gang
+//   Setika -> PCI  {setika:"tilstand", tilstand, nr}       etter hver endring
+//   PCI -> Setika  {setika:"lagret", nr}                   plattformen har hentet tilstand `nr` (`getState`)
 //   Setika -> PCI  {setika:"svar", svar:{data,mime,name}}  PDF-en (base64)
 //   Setika -> PCI  {setika:"utdatert"}                     dokumentet er endret etter PDF-en, så den gjelder ikke lenger
 // Bare meldinger fra `window.parent` leses, og alt med innhold sendes bare til opprinnelsen fra `start`.
+import { createSignal } from "solid-js";
 import { t } from "../i18n";
 import { inform, warnUser } from "../state/toast";
 import type { Snapshot, WebFile } from "./protocol";
@@ -21,10 +27,22 @@ export const inTao =
 /** Så lenge Setika venter på tilstanden før den starter tom og sier fra. */
 const START_WAIT_MS = 10_000;
 
+/** Prøven får ikke vise Setika (ingen godkjent opprinnelse); teksten er grunnen. Ingenting sendes. */
+export const [taoRefused, setTaoRefused] = createSignal<string>();
+
 let parentOrigin: string | null = null;
-/** Dokumentet da PDF-en ble sendt; en kopi med et annet dokument gjør PDF-en utdatert. */
-let delivered: Uint8Array | null = null;
-let latestDocument: Uint8Array | null = null;
+/** SHA-256 av dokumentet PDF-en ble laget fra; et annet dokument gjør PDF-en utdatert. Ligger i tilstanden. */
+let delivered: string | null = null;
+/** Siste kopi fra motoren og tilstanden den ble tatt i. */
+let latest: { copy: Snapshot; state: string } | null = null;
+/** Motorens tilstand (`state()`) etter siste kall, og den siste plattformen har hentet. */
+let engineState: string | undefined;
+let savedState: string | undefined;
+/** Sendte tilstander som venter på «lagret»: nummer -> motorens tilstand. */
+const unsaved = new Map<number, string>();
+let sent = 0;
+/** Meldingene til PCI-en går i rekkefølge, også når en hash må regnes ut først. */
+let queue: Promise<void> = Promise.resolve();
 
 type State = {
   versjon: 1;
@@ -33,6 +51,7 @@ type State = {
   extras: string;
   title: string;
   active: number;
+  levert: string | null;
 };
 
 function toBase64(bytes: Uint8Array): string {
@@ -44,12 +63,17 @@ function toBase64(bytes: Uint8Array): string {
 
 const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
+async function digest(bytes: Uint8Array): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function decode(text: string): Snapshot | null {
   try {
     const state = JSON.parse(text) as Omit<State, "versjon"> & { versjon: unknown };
     if (state.versjon !== 1) return null;
     const document = fromBase64(state.document);
-    latestDocument = document;
+    delivered = typeof state.levert === "string" ? state.levert : null;
     return { ...state, document, dirty: false };
   } catch (reason) {
     console.warn("tilstanden fra prøven kunne ikke leses:", reason);
@@ -61,59 +85,133 @@ function send(message: object) {
   if (parentOrigin) window.parent.postMessage(message, parentOrigin);
 }
 
+/** Opprinnelsene verten har godkjent (`tao.json`), eller `null` når fila mangler eller er feil. */
+async function allowedOrigins(): Promise<string[] | null> {
+  try {
+    const response = await fetch(new URL("tao.json", location.href), { cache: "no-store" });
+    if (!response.ok) return null;
+    const config = (await response.json()) as { opprinnelser?: unknown };
+    const list = config.opprinnelser;
+    if (!Array.isArray(list)) return null;
+    return list.filter((o): o is string => typeof o === "string" && o !== "");
+  } catch (reason) {
+    console.warn("tao.json kunne ikke leses:", reason);
+    return null;
+  }
+}
+
 /**
- * Tilstanden PCI-en hadde lagret (`null` første gang). Svarer ikke PCI-en, starter Setika tomt, og
- * eleven får vite at arbeidet ikke lagres i prøven.
+ * Tilstanden PCI-en hadde lagret (`null` første gang). Svarer ikke PCI-en, starter Setika tomt og
+ * sender aldri noe, og eleven får vite at arbeidet ikke lagres i prøven. Har verten ikke godkjent
+ * noen prøveplattform, eller mangler Web Crypto, nekter Setika (`taoRefused`).
  */
-export function taoStart(): Promise<Snapshot | null> {
+export async function taoStart(): Promise<Snapshot | null> {
+  const origins = await allowedOrigins();
+  if (!origins?.length) {
+    setTaoRefused(t("tao.notAllowed"));
+    return null;
+  }
+  // Web Crypto (til `levert`) finnes bare i en sikker kontekst.
+  if (!window.isSecureContext) {
+    setTaoRefused(t("tao.insecure"));
+    return null;
+  }
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      warnUser(() => t("tao.noContact"));
-      resolve(null);
-    }, START_WAIT_MS);
     const listen = (event: MessageEvent) => {
       const message = event.data as { setika?: unknown; tilstand?: unknown } | null;
-      if (event.source !== window.parent || message?.setika !== "start" || parentOrigin) return;
+      if (event.source !== window.parent || message?.setika !== "start") return;
+      if (!origins.includes(event.origin)) return;
       parentOrigin = event.origin;
       window.removeEventListener("message", listen);
+      window.addEventListener("message", saved);
       clearTimeout(timer);
       resolve(typeof message.tilstand === "string" ? decode(message.tilstand) : null);
     };
+    // Kommer svaret for sent, er motoren alt startet tom: da låses ingenting, og ingenting sendes,
+    // så den tomme motoren aldri skriver over tilstanden prøven har.
+    const timer = setTimeout(() => {
+      window.removeEventListener("message", listen);
+      warnUser(() => t("tao.noContact"));
+      resolve(null);
+    }, START_WAIT_MS);
     window.addEventListener("message", listen);
     window.parent.postMessage({ setika: "klar" }, "*");
   });
 }
 
-const sameBytes = (a: Uint8Array, b: Uint8Array) =>
-  a.length === b.length && a.every((byte, i) => byte === b[i]);
+/** «lagret» fra PCI-en: plattformen har hentet tilstand `nr` (og alle før). */
+function saved(event: MessageEvent) {
+  const message = event.data as { setika?: unknown; nr?: unknown } | null;
+  if (event.source !== window.parent || event.origin !== parentOrigin) return;
+  if (message?.setika !== "lagret" || typeof message.nr !== "number") return;
+  for (const [nr, state] of unsaved) {
+    if (nr > message.nr) break;
+    savedState = state;
+    unsaved.delete(nr);
+  }
+}
 
-/** Motorens kopi etter en endring: til PCI-en, og PDF-en er utdatert om dokumentet er endret. */
-export function taoSnapshot(copy: Snapshot) {
-  latestDocument = copy.document;
-  const state: State = {
+/** Motorens tilstand etter et kall (`state()`); endret, er den ikke hos prøven før «lagret». */
+export function taoEngineState(state: string) {
+  engineState = state;
+}
+
+/**
+ * Noe eleven har gjort, er ikke hentet av prøven ennå: endret siden siste «lagret», også når
+ * kontakten mangler. Leses ved lukking (`document/files.ts`).
+ */
+export const taoUnsaved = () => engineState !== undefined && engineState !== savedState;
+
+/** Tilstanden til PCI-en, med PDF-ens dokument (`levert`). Kalles bare i køen. */
+function post(copy: Snapshot, state: string) {
+  const tilstand: State = {
     versjon: 1,
     document: toBase64(copy.document),
     settings: copy.settings,
     extras: copy.extras,
     title: copy.title,
     active: copy.active,
+    levert: delivered,
   };
-  send({ setika: "tilstand", tilstand: JSON.stringify(state) });
-  if (delivered && !sameBytes(delivered, copy.document)) {
-    delivered = null;
-    send({ setika: "utdatert" });
-    warnUser(() => t("tao.outdated"));
-  }
+  sent++;
+  unsaved.set(sent, state);
+  send({ setika: "tilstand", tilstand: JSON.stringify(tilstand), nr: sent });
 }
 
-/** PDF-en fra eksporten er besvarelsen: den går til PCI-en i stedet for å lastes ned. */
-export function taoAnswer(file: WebFile): boolean {
-  if (!parentOrigin) return false;
-  send({
-    setika: "svar",
-    svar: { data: toBase64(file.bytes), mime: "application/pdf", name: file.name },
+/**
+ * Motorens kopi etter en endring (`state` er motorens tilstand den ble tatt i): til PCI-en, og
+ * PDF-en er utdatert om dokumentet er endret.
+ */
+export function taoSnapshot(copy: Snapshot, state: string) {
+  latest = { copy, state };
+  queue = queue.then(async () => {
+    if (!parentOrigin) return;
+    if (delivered && delivered !== (await digest(copy.document))) {
+      delivered = null;
+      send({ setika: "utdatert" });
+      warnUser(() => t("tao.outdated"));
+    }
+    post(copy, state);
   });
-  delivered = latestDocument;
-  inform(() => t("tao.delivered"));
+}
+
+/**
+ * PDF-en fra eksporten er besvarelsen: den går til PCI-en i stedet for å lastes ned. Motoren sender
+ * kopien av dokumentet før svaret på eksporten (`engine.worker.ts`), så `latest` er det PDF-en ble
+ * laget fra. Tilstanden sendes på nytt med `levert`, så koblingen overlever en omlasting.
+ */
+export function taoAnswer(file: WebFile): boolean {
+  // Uten kopi vet ikke Setika hvilket dokument PDF-en hører til, og kan ikke merke den utdatert.
+  const from = latest;
+  if (!parentOrigin || !from) return false;
+  queue = queue.then(async () => {
+    delivered = await digest(from.copy.document);
+    send({
+      setika: "svar",
+      svar: { data: toBase64(file.bytes), mime: "application/pdf", name: file.name },
+    });
+    post(from.copy, from.state);
+    inform(() => t("tao.delivered"));
+  });
   return true;
 }
