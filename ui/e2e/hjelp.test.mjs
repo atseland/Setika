@@ -109,15 +109,16 @@ describe("Brukerhjelpen", () => {
   it("Escape i panelet lukker panelet og lar verktøyet stå; i arbeidsflaten avbryter den verktøyet", async () => {
     await t.show("Verktøy");
     await t.tool("Linjestykke");
-    const segment = t.page.getByRole("button", { name: "Linjestykke", exact: true, pressed: true });
-    await segment.waitFor();
+    // Et annet verktøy enn «Flytt» er valgt.
+    const move = (pressed) => t.page.getByRole("button", { name: "Flytt", exact: true, pressed });
+    await move(false).waitFor();
     // Fokus i panelet: Escape lukker det, gir fokus tilbake, og når ikke snarveiene.
     await openPanel();
     assert.equal(await panel().evaluate((p) => p.contains(document.activeElement)), true);
     await t.page.keyboard.press("Escape");
     await panel().waitFor({ state: "detached" });
     assert.equal(await panel().count(), 0);
-    assert.equal(await segment.count(), 1, "verktøyet står fortsatt");
+    assert.equal(await move(false).count(), 1, "verktøyet står fortsatt");
     assert.equal(
       await t.page.evaluate(() => document.activeElement?.closest(".hjelp-panel") ?? null),
       null,
@@ -127,7 +128,7 @@ describe("Brukerhjelpen", () => {
     await openPanel();
     await t.page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
     await t.page.keyboard.press("Escape");
-    await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
+    await move(true).waitFor();
     assert.equal(await panel().isVisible(), true);
   });
 
