@@ -75,13 +75,14 @@ const blockHtml = (rows) =>
 
 /** Sidene fra `hjelp.json`, med teksten fra `hjelp/` gjort om til HTML.
  *  `links.page(id)` og `links.command(id)` gir adressene for `side.md` og `kommando:Navn`.
- *  `headingOffset` flytter overskriftene i teksten ned (`##` blir h2 + offset). */
-export function loadHelp({ links, headingOffset = 0 }) {
-  const data = JSON.parse(readFileSync(generatedFile, "utf8"));
+ *  `headingOffset` flytter overskriftene i teksten ned (`##` blir h2 + offset).
+ *  `from` er repoets rot når denne fila er bundlet et annet sted (Astro), ellers `root`. */
+export function loadHelp({ links, headingOffset = 0, from = root }) {
+  const data = JSON.parse(readFileSync(join(from, "ui/src/generated/hjelp.json"), "utf8"));
   const ids = new Set(data.pages.map((p) => p.id));
   const commands = new Set(data.commands.map((c) => c.id));
   const pages = data.pages.map((page) => {
-    const markdown = readFileSync(join(sourceDir, page.file), "utf8");
+    const markdown = readFileSync(join(from, "hjelp", page.file), "utf8");
     return { ...page, html: render(page, markdown, { links, headingOffset, ids, commands }) };
   });
   return { commands: data.commands, pages };
