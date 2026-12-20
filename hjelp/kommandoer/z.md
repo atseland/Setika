@@ -8,7 +8,7 @@ Et tall, for eksempel $3$ for $P = (1, 2, 3)$.
 
 ## Begrensninger
 
-- Virker bare i **3D-grafikk**. I Grafikk er $z$ ikke en funksjon.
+- Virker bare i fanen **3D**. I fanen **2D** er $z$ ikke en funksjon.
 
 ## Se også
 

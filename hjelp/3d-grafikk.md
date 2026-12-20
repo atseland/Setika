@@ -35,20 +35,16 @@ Velg fanen **3D** øverst i vinduet. Da står **CAS** til venstre og **3D-grafik
    = sqrt(5)
    ```
 
-3. Dra i **3D-grafikk** for å snu rommet.
-
 ## Verktøyene i 3D-grafikk
 
 Over 3D-grafikk står verktøygruppene **Flytt**, **Punkt**, **Linje**, **Vektor**, **Plan**, **Legeme** og **Mål**, med hurtigtastene `1` til `7`.
 
-| Gruppe | Verktøy |
-|---|---|
-| **Punkt** | **Punkt**, **Skjæringspunkt** |
-| **Linje** | **Linje** |
-| **Vektor** | **Kryssprodukt**, **Gjør om til punkt/vektor** |
-| **Plan** | **Plan gjennom 3 punkter** |
-| **Legeme** | **Kule**, **Prisme**, **Pyramide** |
-| **Mål** | **Avstand**, **Volum** |
+- **Punkt**: **Punkt**, **Skjæringspunkt**.
+- **Linje**: **Linje**.
+- **Vektor**: **Kryssprodukt**, **Gjør om til punkt/vektor**.
+- **Plan**: **Plan gjennom 3 punkter**.
+- **Legeme**: **Kule**, **Prisme**, **Pyramide**.
+- **Mål**: **Avstand**, **Volum**.
 
 Et legeme viser volumet i CAS-raden:
 

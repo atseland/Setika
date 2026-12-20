@@ -12,12 +12,10 @@ Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte.
 
 ## Linjer
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Linjestykke** | Klikk to punkter. | [Linjestykke](kommando:Linjestykke) |
-| **Linje** | Klikk to punkter. | [Linje](kommando:Linje) |
-| **Stråle** | Klikk startpunktet og et punkt til. | [Stråle](kommando:Stråle) |
-| **Linjestykke med lengde** | Klikk startpunktet og oppgi lengden. Linjestykket går vannrett mot høyre. | [LinjestykkeMedLengde](kommando:LinjestykkeMedLengde) |
+- **Linjestykke**: Klikk to punkter. Kommando: [Linjestykke](kommando:Linjestykke).
+- **Linje**: Klikk to punkter. Kommando: [Linje](kommando:Linje).
+- **Stråle**: Klikk startpunktet og et punkt til. Kommando: [Stråle](kommando:Stråle).
+- **Linjestykke med lengde**: Klikk startpunktet og oppgi lengden. Linjestykket går vannrett mot høyre. Kommando: [LinjestykkeMedLengde](kommando:LinjestykkeMedLengde).
 
 Klikker du på et tomt sted i stedet for et punkt, lages et nytt punkt der.
 
@@ -34,13 +32,11 @@ Linjestykke(A, B)
 
 ## Konstruksjoner
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Normal** | Klikk et punkt og en linje, i hvilken som helst rekkefølge. | [Vinkelrett](kommando:Vinkelrett) |
-| **Parallell** | Klikk et punkt og en linje, i hvilken som helst rekkefølge. | [Parallell](kommando:Parallell) |
-| **Midtnormal** | Klikk to punkter eller et linjestykke. | [Midtnormal](kommando:Midtnormal) |
-| **Halveringslinje** | Klikk tre punkter med toppunktet i midten, eller to linjer. To linjer gir begge halveringslinjene. | [Halveringslinje](kommando:Halveringslinje) |
-| **Tangenter** | Klikk på en graf, eller et punkt og en sirkel eller graf. | [Tangent](kommando:Tangent) |
+- **Normal**: Klikk et punkt og en linje, i hvilken som helst rekkefølge. Kommando: [Vinkelrett](kommando:Vinkelrett).
+- **Parallell**: Klikk et punkt og en linje, i hvilken som helst rekkefølge. Kommando: [Parallell](kommando:Parallell).
+- **Midtnormal**: Klikk to punkter eller et linjestykke. Kommando: [Midtnormal](kommando:Midtnormal).
+- **Halveringslinje**: Klikk tre punkter med toppunktet i midten, eller to linjer. To linjer gir begge halveringslinjene. Kommando: [Halveringslinje](kommando:Halveringslinje).
+- **Tangenter**: Klikk på en graf, eller et punkt og en sirkel eller graf. Kommando: [Tangent](kommando:Tangent).
 
 ```cas
 A = (0, 0)

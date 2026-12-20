@@ -15,7 +15,7 @@ I **3D-grafikk** er `(1, 2, 3)` et punkt. Et tall ganger et punkt gir en feil:
 Feil: Et tall ganger et punkt gir ikke mening. Skriv retningen som en vektor med klammer, for eksempel [2, 0, 1].
 ```
 
-**Årsak:** En retning eller en vektor er skrevet med vanlige parenteser, ofte i en parameterframstilling.
+**Årsak:** En retning eller en vektor er skrevet med vanlige parenteser.
 
 **Gjør dette:** Skriv vektoren med hakeparenteser:
 

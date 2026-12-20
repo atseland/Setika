@@ -8,7 +8,7 @@ Lager banen i grafikken. Svarlinja viser kommandoen, for eksempel $sted1 = Geome
 
 ## Begrensninger
 
-- Det andre argumentet må være et punkt laget med `PunktPå` eller en glider fra verktøyet **Glider**. En variabel definert i CAS, som `a = 1`, gir ikke noe sted.
+- Det andre argumentet må være et punkt laget med `PunktPå` eller en glider. En variabel definert i CAS, som `a = 1`, er ikke en glider og gir ikke noe sted.
 
 ## Se også
 

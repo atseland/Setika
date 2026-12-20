@@ -10,13 +10,11 @@ commands: Speil, Roter, Forskyv, Skaler, GeometriskSted, Tyngdepunkt, Omsenter, 
 
 I **2D** har vinduet disse gruppene i tillegg til dem i verktøylinja:
 
-| Gruppe | Verktøy |
-|---|---|
-| **Buer og sektorer** | **Halvsirkel**, **Sirkelbue**, **Bue gjennom tre punkter**, **Sektor**, **Sektor gjennom tre punkter** |
-| **Trekant** | **Median i trekant**, **Tyngdepunkt**, **Omsenter**, **Innsenter**, **Innskrevet sirkel** |
-| **Sted** | **Geometrisk sted** |
-| **Avbildninger** | **Speiling**, **Rotasjon**, **Parallell­forskyvning**, **Skalering** |
-| **Annet** | **Glider**, **Tekst** |
+- **Buer og sektorer**: **Halvsirkel**, **Sirkelbue**, **Bue gjennom tre punkter**, **Sektor**, **Sektor gjennom tre punkter**.
+- **Trekant**: **Median i trekant**, **Tyngdepunkt**, **Omsenter**, **Innsenter**, **Innskrevet sirkel**.
+- **Sted**: **Geometrisk sted**.
+- **Avbildninger**: **Speiling**, **Rotasjon**, **Parallell­forskyvning**, **Skalering**.
+- **Annet**: **Glider**, **Tekst**.
 
 Øverst i **Grafikk** står det hva verktøyet venter på. Etter første klikk står det hva som er valgt, for eksempel «Velg ett punkt til.». Noen eksempler:
 
@@ -40,6 +38,6 @@ Speil(P, (0, 0))
 → P' = (-3, -1)
 ```
 
-En vinkel uten gradtegn er radianer. Skriv `90°` eller `π/2`.
+Med standardinnstillingen for vinkelmål er en vinkel uten gradtegn radianer: skriv `90°` eller `π/2`. Med **Grader overalt** i **Innstillinger** er tallet grader.
 
 Under 1024 px samles **Punkt**, **Linje**, **Vektor** og **Figur** i **Konstruer**.

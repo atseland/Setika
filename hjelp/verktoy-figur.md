@@ -12,10 +12,8 @@ Hvert verktøy legger til en rad i **CAS** med kommandoen det brukte. Klikker du
 
 ## Figurer og legemer
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Mangekant** | Klikk hjørnene og avslutt på det første. | [Mangekant](kommando:Mangekant) |
-| **Regulær mangekant** | Klikk to nabohjørner og oppgi antallet. | [RegulærMangekant](kommando:RegulærMangekant) |
+- **Mangekant**: Klikk hjørnene og avslutt på det første. Kommando: [Mangekant](kommando:Mangekant).
+- **Regulær mangekant**: Klikk to nabohjørner og oppgi antallet. Kommando: [RegulærMangekant](kommando:RegulærMangekant).
 
 ```cas
 A = (0, 0)
@@ -29,12 +27,10 @@ RegulærMangekant(A, B, 4)
 
 ## Sirkler
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Sirkel med sentrum og punkt** | Klikk sentrum og et punkt på sirkelen. | [Sirkel](kommando:Sirkel) |
-| **Sirkel med radius** | Klikk sentrum og oppgi radien. | [Sirkel](kommando:Sirkel) |
-| **Sirkel gjennom tre punkter** | Klikk tre punkter. | [Sirkel](kommando:Sirkel) |
-| **Passer** | Klikk et linjestykke eller to punkter for radien, deretter sentrum. | [Passer](kommando:Passer) |
+- **Sirkel med sentrum og punkt**: Klikk sentrum og et punkt på sirkelen. Kommando: [Sirkel](kommando:Sirkel).
+- **Sirkel med radius**: Klikk sentrum og oppgi radien. Kommando: [Sirkel](kommando:Sirkel).
+- **Sirkel gjennom tre punkter**: Klikk tre punkter. Kommando: [Sirkel](kommando:Sirkel).
+- **Passer**: Klikk et linjestykke eller to punkter for radien, deretter sentrum. Kommando: [Passer](kommando:Passer).
 
 ```cas
 M = (1, 2)
@@ -45,11 +41,9 @@ Sirkel(M, 3)
 
 ## Kjeglesnitt
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Ellipse** | Klikk de to brennpunktene og et punkt på ellipsen. | [Ellipse](kommando:Ellipse) |
-| **Hyperbel** | Klikk de to brennpunktene og et punkt på hyperbelen. | [Hyperbel](kommando:Hyperbel) |
-| **Parabel** | Klikk brennpunktet og styrelinjen. | [Parabel](kommando:Parabel) |
-| **Kjeglesnitt gjennom fem punkter** | Klikk fem punkter. | [Kjeglesnitt](kommando:Kjeglesnitt) |
+- **Ellipse**: Klikk de to brennpunktene og et punkt på ellipsen. Kommando: [Ellipse](kommando:Ellipse).
+- **Hyperbel**: Klikk de to brennpunktene og et punkt på hyperbelen. Kommando: [Hyperbel](kommando:Hyperbel).
+- **Parabel**: Klikk brennpunktet og styrelinjen. Kommando: [Parabel](kommando:Parabel).
+- **Kjeglesnitt gjennom fem punkter**: Klikk fem punkter. Kommando: [Kjeglesnitt](kommando:Kjeglesnitt).
 
 Veiledningen [Kjeglesnitt](kjeglesnitt.md) viser likningene og hvordan du velger formen på dem.

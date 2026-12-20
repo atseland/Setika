@@ -8,12 +8,10 @@ commands: Vektor, Enhetsvektor, Projeksjon, Punkt
 
 Gruppa **Vektor** er den fjerde knappen i verktøylinja over **Grafikk**, med hurtigtasten `4`. Velg ▾ ved knappen for å se verktøyene. Hvert verktøy legger til en rad i **CAS** med kommandoen eleven ellers ville skrevet.
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Vektor** | Klikk start og slutt. | [Vektor](kommando:Vektor) |
-| **Enhetsvektor** | Klikk en vektor. | [Enhetsvektor](kommando:Enhetsvektor) |
-| **Projeksjon** | Klikk vektoren som skal projiseres, så vektoren eller linjen den projiseres på. | [Projeksjon](kommando:Projeksjon) |
-| **Gjør om til punkt/vektor** | Klikk et punkt eller en vektor. Et punkt gir posisjonsvektoren, en vektor gir punktet den peker på fra origo. | [Vektor](kommando:Vektor), [Punkt](kommando:Punkt) |
+- **Vektor**: Klikk start og slutt. Kommando: [Vektor](kommando:Vektor).
+- **Enhetsvektor**: Klikk en vektor. Kommando: [Enhetsvektor](kommando:Enhetsvektor).
+- **Projeksjon**: Klikk vektoren som skal projiseres, så vektoren eller linjen den projiseres på. Kommando: [Projeksjon](kommando:Projeksjon).
+- **Gjør om til punkt/vektor**: Klikk et punkt eller en vektor. Et punkt gir posisjonsvektoren, en vektor gir punktet den peker på fra origo. Kommando: [Vektor](kommando:Vektor), [Punkt](kommando:Punkt).
 
 ```cas
 A = (1, 1)

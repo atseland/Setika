@@ -26,7 +26,7 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
    → f: y = 2*x - 2
    ```
 
-   Eller velg **Linje** i verktøylinja og klikk to steder i Grafikk.
+   Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
 
 3. Velg **Flytt** (`1`) og dra et punkt. Linjen og radene som bygger på punktet, følger med.
 

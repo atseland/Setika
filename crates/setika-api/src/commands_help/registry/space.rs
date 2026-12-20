@@ -199,8 +199,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The path of a dependent point while a point on an object moves along it, or a slider moves between its bounds.",
         ],
         &[
-            with(LOCUS_CIRCLE, "GeometriskSted(M, A)").gives("→ sted1 = GeometriskSted(M, A)").gives("→ sted1 = GeometriskSted(M, A)"),
-            with(&["a = 1", "P = (a, a^2)"], "GeometriskSted(P, a)"),
+            with(LOCUS_CIRCLE, "GeometriskSted(M, A)").gives("→ sted1 = GeometriskSted(M, A)"),
         ],
     )
     .hidden(&["GeometriskStad"]),

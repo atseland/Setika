@@ -8,7 +8,7 @@ Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for e
 
 ## Begrensninger
 
-- Skjærer ikke objektene hverandre, gir raden feilen «Objektene skjærer ikke hverandre.».
+- Skjærer objektene ikke hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
 
 ## Se også
 

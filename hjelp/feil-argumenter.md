@@ -22,7 +22,7 @@ Feil: «Mangekant» forventer minst tre punkter, fikk 2 argumenter.
 
 **Årsak:** Et argument mangler, det er for mange, eller et argument er av feil slag.
 
-**Gjør dette:** Skriv argumentene meldingen nevner. Skrivemåtene står i oppslaget for kommandoen, for eksempel [Sirkel](kommando:Sirkel). Begynner du å skrive kommandonavnet i CAS, foreslår feltet skrivemåtene.
+**Gjør dette:** Skriv argumentene meldingen nevner. Skrivemåtene står i oppslaget for kommandoen, for eksempel [Sirkel](kommando:Sirkel).
 
 ```cas
 A = (1, 2)

@@ -10,14 +10,12 @@ Gruppa **Graf** står i verktøylinja etter **Mål**. Velg ▾ ved knappen for �
 
 Har du klikket en graf først, brukes den med en gang. Ellers står det «Velg en funksjon», og du klikker grafen eller funksjonsraden. `Esc` stopper verktøyet.
 
-| Verktøy | Slik bruker du det | Raden i CAS |
-|---|---|---|
-| **Nullpunkter** | Velg en funksjon. | `Nullpunkt(f)` |
-| **Ekstremalpunkt** | Velg en funksjon. | `Ekstremalpunkt(f)` |
-| **Vendepunkt** | Velg en funksjon. | `Vendepunkt(f)` |
-| **Skjæring** | Velg en funksjon, så den andre grafen eller funksjonsraden. Klikk y-aksen i stedet for den andre grafen for å få skjæringen med y-aksen. | `Skjæring(f, g)` eller `SkjæringYAkse(f)` |
-| **Tangent** | Klikk på grafen der tangenten skal gå. | `A := PunktPå(f, 1)` og `g := Tangent(A, f)` |
-| **Verditabell** | Åpner **Verditabell** for funksjonene i CAS. | |
+- **Nullpunkter**: Velg en funksjon. Raden: `Nullpunkt(f)`.
+- **Ekstremalpunkt**: Velg en funksjon. Raden: `Ekstremalpunkt(f)`.
+- **Vendepunkt**: Velg en funksjon. Raden: `Vendepunkt(f)`.
+- **Skjæring**: Velg en funksjon, så den andre grafen eller funksjonsraden. Klikk y-aksen i stedet for den andre grafen for å få skjæringen med y-aksen. Raden: `Skjæring(f, g)` eller `SkjæringYAkse(f)`.
+- **Tangent**: Klikk på grafen der tangenten skal gå. Raden: `A := PunktPå(f, 1)` og `g := Tangent(A, f)`.
+- **Verditabell**: Åpner **Verditabell** for funksjonene i CAS.
 
 ```cas
 f(x) := x^3 - 3x

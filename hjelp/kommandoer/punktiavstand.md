@@ -8,7 +8,7 @@ Lager et punkt og viser koordinatene, for eksempel $C = (0, 3)$.
 
 ## Begrensninger
 
-- Retningen er i radianer, målt fra positiv x-akse: skriv `π/2` for rett opp.
+- Retningen måles fra positiv x-akse. Med standardinnstillingen for vinkelmål er en vinkel uten gradtegn radianer: skriv `90°` eller `π/2` for rett opp. Med **Grader overalt** i **Innstillinger** er tallet grader.
 
 ## Se også
 

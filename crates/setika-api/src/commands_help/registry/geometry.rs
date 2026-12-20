@@ -36,7 +36,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sentrum i ein sirkel, ellipse eller hyperbel.",
             "The centre of a circle, ellipse or hyperbola.",
         ],
-        &[with(CIRCLE, "Sentrum(c)").gives("→ A = (0, 0)"), with(ELLIPSE, "Sentrum(k)").gives("→ A = (0, 0)")],
+        &[
+            with(CIRCLE, "Sentrum(c)").gives("→ A = (0, 0)"),
+            with(ELLIPSE, "Sentrum(k)").gives("→ A = (0, 0)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -47,7 +50,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom to punkt. I rommet kan retninga vere ein vektor eller ei linje.",
             "The line through two points. In space the direction may be a vector or a line.",
         ],
-        &[with(AB, "Linje(A, B)").gives("→ f: y = x/2"), with(&[], "Linje((0, 2), (1, 2))").gives("→ f: y = 2")],
+        &[
+            with(AB, "Linje(A, B)").gives("→ f: y = x/2"),
+            with(&[], "Linje((0, 2), (1, 2))").gives("→ f: y = 2"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -80,7 +86,11 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vektoren frå eitt punkt til eit anna. I rommet gir eitt punkt eller tre tal vektoren frå origo; (1, 2, 3) åleine er eit punkt.",
             "The vector from one point to another. In space one point or three numbers give the vector from the origin; (1, 2, 3) alone is a point.",
         ],
-        &[with(AB, "Vektor(A, B)").gives("→ u = [4, 2]"), ex(KF, "Vektor((1, 2, 3))"), ex(KF, "Vektor(1, 2, 3)")],
+        &[
+            with(AB, "Vektor(A, B)").gives("→ u = [4, 2]"),
+            ex(KF, "Vektor((1, 2, 3))"),
+            ex(KF, "Vektor(1, 2, 3)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -194,7 +204,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ein regulær mangekant med ei gitt side.",
             "A regular polygon with a given side.",
         ],
-        &[with(AB, "RegulærMangekant(A, B, 6)").gives("≈ C = (4.267949192, 6.464101615)\n≈ D = (0.5358983849, 8.92820323)\n≈ E = (-3.464101615, 6.92820323)\n≈ F = (-3.732050808, 2.464101615)")],
+        &[
+            with(AB, "RegulærMangekant(A, B, 6)").gives("≈ C = (4.267949192, 6.464101615)\n≈ D = (0.5358983849, 8.92820323)\n≈ E = (-3.464101615, 6.92820323)\n≈ F = (-3.732050808, 2.464101615)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -219,7 +231,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ellipsen med to brennpunkt og ei stor halvakse, eller gjennom eit punkt.",
             "The ellipse with two foci and a semi-major axis, or through a point.",
         ],
-        &[with(FOCI, "Ellipse(F, G, P)").gives("→ c: x^2/25 + y^2/16 = 1"), with(FOCI, "Ellipse(F, G, 5)").gives("→ c: x^2/25 + y^2/16 = 1")],
+        &[
+            with(FOCI, "Ellipse(F, G, P)").gives("→ c: x^2/25 + y^2/16 = 1"),
+            with(FOCI, "Ellipse(F, G, 5)").gives("→ c: x^2/25 + y^2/16 = 1"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -233,7 +248,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Hyperbelen med to brennpunkt og ei halv hovudakse, eller gjennom eit punkt.",
             "The hyperbola with two foci and a semi-transverse axis, or through a point.",
         ],
-        &[with(FOCI_RIGHT, "Hyperbel(F, G, P)").gives("→ c: x^2/4 - y^2/5 = 1"), with(FOCI, "Hyperbel(F, G, 2)").gives("→ c: x^2/4 - y^2/5 = 1")],
+        &[
+            with(FOCI_RIGHT, "Hyperbel(F, G, P)").gives("→ c: x^2/4 - y^2/5 = 1"),
+            with(FOCI, "Hyperbel(F, G, 2)").gives("→ c: x^2/4 - y^2/5 = 1"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -244,7 +262,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Parabelen med gitt brennpunkt og styrelinje.",
             "The parabola with a given focus and directrix.",
         ],
-        &[with(FOCUS_LINE, "Parabel(F, d)").gives("→ c: x^2 = 4y"), with(&[], "Parabel((1, 4), y = 2)").gives("→ c: (x - 1)^2 = 4(y - 3)")],
+        &[
+            with(FOCUS_LINE, "Parabel(F, d)").gives("→ c: x^2 = 4y"),
+            with(&[], "Parabel((1, 4), y = 2)").gives("→ c: (x - 1)^2 = 4(y - 3)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -277,7 +298,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Endepunkta på aksane til eit kjeglesnitt (ellipse: storaksen først). Toppunkt er berre maksimum for funksjonar.",
             "The endpoints of the axes of a conic (ellipse: the major axis first). Use LocalMaximum for the maximum of a function.",
         ],
-        &[with(ELLIPSE, "Aksepunkt(k)").gives("→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)")],
+        &[
+            with(ELLIPSE, "Aksepunkt(k)").gives("→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -369,7 +392,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["PunktIAvstand", "PointAtDistance"],
-        &[f(KF, &["Punkt", "Avstand", "Retning i radianer"])],
+        &[f(KF, &["Punkt", "Avstand", "Retning"])],
         [
             "Et punkt i en gitt avstand og retning fra et annet punkt.",
             "Eit punkt i ein gitt avstand og retning frå eit anna punkt.",
@@ -424,7 +447,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Parallellforskyver eit objekt med ein vektor.",
             "Translates an object by a vector.",
         ],
-        &[with(&["A = (0, 0)", "B = (2, 1)", "u = Vektor(A, B)", "P = (1, 3)"], "Forskyv(P, u)").gives("→ P' = (3, 4)")],
+        &[
+            with(&["A = (0, 0)", "B = (2, 1)", "u = Vektor(A, B)", "P = (1, 3)"], "Forskyv(P, u)").gives("→ P' = (3, 4)"),
+        ],
     ),
     command(
         Category::Geometry,
@@ -493,7 +518,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Lengda av eit linjestykke eller ein vektor. Talet på ledd i ei liste heiter Antall.",
             "The length of a segment or vector. The number of items in a list is Count.",
         ],
-        &[measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)").gives("= 5")],
+        &[
+            measure(&["A = (0, 0)", "B = (3, 4)", "s = Linjestykke(A, B)"], "Lengde(s)").gives("= 5"),
+        ],
     ),
     command(
         Category::Geometry,

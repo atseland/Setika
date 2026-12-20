@@ -8,7 +8,7 @@ Lager vektoren og viser koordinatene, for eksempel $u = [4, 2]$. I **3D-grafikk*
 
 ## Begrensninger
 
-- Vektorer med tre koordinater gir i Grafikk feilen «En vektor med tre koordinater hører til 3D.».
+- Vektorer med tre koordinater gir i fanen **2D** feilen «En vektor med tre koordinater hører til 3D.».
 
 ## Se også
 

@@ -6,7 +6,7 @@ summary: Bruk sinussetningen og cosinussetningen med Løs, og kontroller med en 
 commands: Løs, Avstand, Vinkel, Areal
 ---
 
-Med grader skriver du gradtegnet: `sin(40°)`. Uten gradtegn er vinkelen i radianer.
+Skriv gradtegnet: `sin(40°)`. Med standardinnstillingen for vinkelmål er en vinkel uten gradtegn radianer. Med **Grader overalt** i **Innstillinger** er tallet grader.
 
 ## Sinussetningen
 

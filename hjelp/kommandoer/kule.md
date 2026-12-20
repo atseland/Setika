@@ -8,7 +8,7 @@ Lager kuleflaten i 3D-grafikk, og svarlinja viser likningen, for eksempel $kule1
 
 ## Begrensninger
 
-- I Grafikk gir raden feilen «Dette er et uttrykk i rommet.». Velg **3D-grafikk** først.
+- I fanen **2D** gir raden feilen «Dette er et uttrykk i rommet.». Velg fanen **3D** først.
 
 ## Se også
 

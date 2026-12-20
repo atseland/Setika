@@ -8,12 +8,10 @@ commands: Vinkel, Avstand, Areal, Stigning
 
 Gruppa **Mål** er den sjette knappen i verktøylinja over **Grafikk**, med hurtigtasten `6`. Velg ▾ ved knappen for å se verktøyene. Målet står som svar i en ny rad i **CAS** og følger med når objektene flyttes.
 
-| Verktøy | Slik bruker du det | Kommando |
-|---|---|---|
-| **Vinkel** | Klikk tre punkter med toppunktet i midten, eller to linjer. | [Vinkel](kommando:Vinkel) |
-| **Avstand** | Klikk to punkter, eller et punkt og en linje. | [Avstand](kommando:Avstand) |
-| **Areal** | Klikk en mangekant eller sirkel. | [Areal](kommando:Areal) |
-| **Stigning** | Klikk en linje. | [Stigning](kommando:Stigning) |
+- **Vinkel**: Klikk tre punkter med toppunktet i midten, eller to linjer. Kommando: [Vinkel](kommando:Vinkel).
+- **Avstand**: Klikk to punkter, eller et punkt og en linje. Kommando: [Avstand](kommando:Avstand).
+- **Areal**: Klikk en mangekant eller sirkel. Kommando: [Areal](kommando:Areal).
+- **Stigning**: Klikk en linje. Kommando: [Stigning](kommando:Stigning).
 
 ```cas
 A = (0, 0)

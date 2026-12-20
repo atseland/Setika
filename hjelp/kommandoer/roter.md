@@ -8,7 +8,7 @@ Lager det dreide objektet og viser det, for eksempel $B' = (-2, 4)$. Positiv vin
 
 ## Begrensninger
 
-- En vinkel uten gradtegn er radianer: skriv `90°` eller `π/2`, ikke `90`.
+- Med standardinnstillingen for vinkelmål er en vinkel uten gradtegn radianer: skriv `90°` eller `π/2`. Med **Grader overalt** i **Innstillinger** er tallet grader.
 
 ## Se også
 

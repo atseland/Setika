@@ -41,7 +41,6 @@ Asymptote | Asymptote(h) | ingen svarlinje og intet objekt i CAS for en hyperbel
 Eksentrisitet | Eksentrisitet(k) | ingen svarlinje i CAS for en ellipse (motorfeil, E138)
 Farge | Farge(A, "rød") | endrer fargen på et objekt, ingen svarlinje
 Farge | Farge(A, a, 0, 1 - a) | endrer fargen på et objekt, ingen svarlinje
-GeometriskSted | GeometriskSted(P, a) | a må være en glider fra Glider-verktøyet; med a = 1 i CAS lages ikke noe sted
 Mangekant | Mangekant(A, B, C) | lager en figur i Grafikk, ingen svarlinje
 SettVerdi | SettVerdi(A, (1, 1)) | flytter et punkt, ingen svarlinje
 Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje

@@ -7436,7 +7436,7 @@
           "fields": [
             "cas"
           ],
-          "label": "PunktIAvstand( <Punkt>, <Avstand>, <Retning i radianer> )"
+          "label": "PunktIAvstand( <Punkt>, <Avstand>, <Retning> )"
         }
       ],
       "slug": "punktiavstand"
@@ -9009,18 +9009,6 @@
             "error": null,
             "note": null
           }
-        },
-        {
-          "answer": null,
-          "fields": [
-            "cas"
-          ],
-          "index": 1,
-          "line": "GeometriskSted(P, a)",
-          "setup": [
-            "a = 1",
-            "P = (a, a^2)"
-          ]
         }
       ],
       "file": "kommandoer/geometrisksted.md",
