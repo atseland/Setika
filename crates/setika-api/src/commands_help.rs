@@ -435,6 +435,10 @@ pub struct Reference {
     pub description: String,
     pub signatures: Vec<SignatureDto>,
     pub examples: Vec<ReferenceExample>,
+    /// Grensesnittet utfører kommandoen (`ZoomInn`, `Vinduoppsett`), så raden gir aldri et svar i
+    /// appen; eksemplene står i `hjelp/uten-svar.txt`.
+    #[serde(skip)]
+    pub interface: bool,
 }
 
 /// Registeret på bokmål, med lagrede svar, til brukerhjelpen. `tests/hjelp.rs` skriver
@@ -459,6 +463,7 @@ pub fn reference() -> Vec<Reference> {
                         answer: source.answer.map(str::to_owned),
                     })
                     .collect(),
+                interface: entry.interface,
             }
         })
         .collect()

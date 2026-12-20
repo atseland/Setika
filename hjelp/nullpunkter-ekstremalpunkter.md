@@ -53,4 +53,4 @@ Bunnpunkt(f)
 
 **Vendepunkt** i **Graf** finner vendepunktene, også terrassepunkter.
 
-Har funksjonen en definisjonsmengde, gjelder svaret bare der. Se [Tegn en graf med definisjonsmengde](definisjonsmengde.md).
+Har funksjonen en definisjonsmengde, gjelder svaret bare der. Se [Tegn en graf med definisjonsmengde](graf-definisjonsmengde.md).

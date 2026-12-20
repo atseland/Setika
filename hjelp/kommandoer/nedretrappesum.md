@@ -1,0 +1,18 @@
+---
+kommando: NedreTrappesum
+---
+
+## Svaret
+
+Gir summen av arealene til $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del er den minste verdien til funksjonen i delen. Svaret er eksakt.
+
+## Begrensninger
+
+- Antall deler må være et helt tall fra 1 til 1000, og starten må være mindre enn slutten.
+- Variabelen kan stå først etter semikolon: `NedreTrappesum(x^2; x, 0, 4, 4)`.
+
+## Se også
+
+- [ØvreTrappesum](kommando:ØvreTrappesum): bruker den største verdien i hver del.
+- [Trapesmetoden](kommando:Trapesmetoden): bruker trapeser i stedet for rektangler.
+- [Integral](kommando:Integral): gir det bestemte integralet.

@@ -18,8 +18,8 @@ const ts = createRequire(join(ui, "package.json"))("typescript-api");
 const SKIPPED = ["i18n", "generated", "styles", "selftest"];
 
 /** Det samme på alle språk: appens navn, ord i inntastingsspråket, filendelser, variansen
- * Var(X) i sannsynlighetspanelet og sidetypen `feilsøking` i hjelp/ (en nøkkel, teksten er
- * `guide.kind.feilsøking`). */
+ * Var(X) i sannsynlighetspanelet og sidetypene `feilsøking` og `verktøy` i hjelp/ (nøkler, tekstene
+ * er `guide.kind.*`). */
 const NAMES = new Set([
   "Setika",
   "ans",
@@ -28,6 +28,7 @@ const NAMES = new Set([
   ".setikaverktøy",
   "Var",
   "feilsøking",
+  "verktøy",
 ]);
 
 /** Tastenavn (`KeyboardEvent.key`) og plattformen, som er ett ord med stor forbokstav. */

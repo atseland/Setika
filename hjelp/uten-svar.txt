@@ -47,3 +47,11 @@ Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje
 Verdi | Verdi(s, 1) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
 Verdi | Verdi(s, x(A)) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
 Vis | Vis(A, B) | viser objekter, ingen svarlinje
+
+# Utsnittet: grensesnittet utfører kommandoen i grafikkfeltet, og det kommer ingen rad i CAS.
+ZoomInn | ZoomInn() | endrer utsnittet i Grafikk, ingen rad
+ZoomInn | ZoomInn(2) | endrer utsnittet i Grafikk, ingen rad
+ZoomUt | ZoomUt() | endrer utsnittet i Grafikk, ingen rad
+ZoomUt | ZoomUt(2) | endrer utsnittet i Grafikk, ingen rad
+Vinduoppsett | Vinduoppsett() | endrer utsnittet i Grafikk, ingen rad
+Vinduoppsett | Vinduoppsett(-5, 5, -2, 8) | endrer utsnittet i Grafikk, ingen rad

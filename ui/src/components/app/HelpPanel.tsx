@@ -11,7 +11,7 @@ import { Glyph } from "../common/Icon";
 import address from "virtual:hjelp-adresse";
 
 /** Sidetypene i den rekkefølgen innholdslista viser dem. */
-const KINDS = ["kom-i-gang", "veiledning", "verktøy", "feilsøking"] as const;
+const KINDS = ["kom-i-gang", "veiledning", "verktøy", "begrep", "feilsøking"] as const;
 
 const [guide, setGuide] = createSignal<Guide>();
 const [failed, setFailed] = createSignal(false);

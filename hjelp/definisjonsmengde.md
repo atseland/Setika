@@ -1,45 +1,45 @@
 ---
 id: definisjonsmengde
-type: veiledning
-title: Tegn en graf med definisjonsmengde
-summary: Gi en funksjon en definisjonsmengde, så tegnes grafen bare der, og nullpunkter og ekstremalpunkter gjelder bare der.
-commands: Nullpunkt, Ekstremalpunkt
+type: begrep
+title: Definisjonsmengde
+summary: Hvordan du gir en funksjon en definisjonsmengde, og hva den endrer i svarene.
+commands: Maks, Min, Ekstremalpunkt
 errors: cas.undefinedAt
 ---
 
-Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
+Definisjonsmengden er x-verdiene funksjonen gjelder for. Skriv den som en ulikhet etter et komma i definisjonen:
 
-1. Skriv definisjonsmengden etter et komma i funksjonsraden:
+```cas
+f(x) := x^2, -1 < x <= 2
+→ f(x) = x^2, -1 < x <= 2
+```
 
-   ```cas
-   f(x) := x^2 - 4x, 0 <= x <= 5
-   → f(x) = x^2 - 4*x, 0 <= x <= 5
-   ```
+Du kan også høyreklikke på funksjonsraden og velge **Definisjonsmengde …**. På tastaturet åpner `Shift+F10` den samme menyen.
 
-   Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**. Da står malen sist i raden, og du fyller inn grensene.
+## Hva den endrer
 
-2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert:
+Grafen tegnes bare i definisjonsmengden. Utenfor den har funksjonen ingen verdi:
 
-   ```cas
-   f(x) := x^2 - 4x, 0 <= x <= 5
-   → f(x) = x^2 - 4*x, 0 <= x <= 5
-   f(6)
-   Feil: Ikke definert for x = 6.
-   ```
+```cas
+f(x) := 2x + 1, 0 <= x <= 5
+→ f(x) = 2*x + 1, 0 <= x <= 5
+f(7)
+Feil: Ikke definert for x = 7.
+```
 
-3. Nullpunktene og ekstremalpunktene gjelder bare i definisjonsmengden:
+Maks og Min gir største og minste verdi i definisjonsmengden, også i endepunktene:
 
-   ```cas
-   f(x) := x^2 - 4x, 0 <= x <= 5
-   → f(x) = x^2 - 4*x, 0 <= x <= 5
-   Nullpunkt(f)
-   → x = 0 ∨ x = 4
-   → A = (0, 0)
-   → B = (4, 0)
-   Ekstremalpunkt(f)
-   → {Bunnpunkt = (2, -4)}
-   → C = (2, -4)
-   Merknad: Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen.
-   ```
+```cas
+f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5
+→ f(x) = x^3 - 6*x^2 + 9*x, 0 <= x <= 5
+Maks(f)
+= 20
+Min(f)
+= 0
+```
 
-Med en definisjonsmengde leter `Ekstremalpunkt` numerisk. Sjekk svaret mot grafen, slik merknaden sier. Endepunktene i definisjonsmengden regnes ikke som ekstremalpunkter her.
+## Bare som ulikhet
+
+Skriv intervallet med `<`, `<=`, `>` og `>=`, for eksempel `0 <= x <= 3`. Skrivemåten `x ∈ [0, 3]` gir en feilmelding.
+
+Uten definisjonsmengde gjelder funksjonen for alle x der uttrykket har en verdi. `f(0)` for $f(x) = \frac{1}{x}$ gir derfor feilmeldingen «Ikke definert for x = 0.».
