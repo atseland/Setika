@@ -35,7 +35,7 @@ const OPTIONS = { domain: "clearspeak", modality: "speech", markup: "none" };
 
 async function rules(locale: string) {
   const load = MAPS[locale.replace(/\.json$/, "")];
-  if (!load) throw new Error(`SRE: ukjent språk ${locale}`);
+  if (!load) throw new Error(`SRE: no rules for ${locale}`);
   return (await load()).default;
 }
 
@@ -104,7 +104,8 @@ export function startSpeech(mfe: typeof MathfieldElement) {
   script.dataset.sre = "";
   script.onerror = fail;
   script.onload = () => {
-    if (!real) return fail(new Error("window.SRE ble ikke satt"));
+    // Skriptet kjørte uten å sette `window.SRE`.
+    if (!real) return fail(script.src);
     use(language()).then(done, fail);
     // Uten navnene leses et kommandonavn bokstav for bokstav, men resten virker.
     Promise.all(LANGUAGES.map(({ id }) => helpApi.list("", null, id)))
