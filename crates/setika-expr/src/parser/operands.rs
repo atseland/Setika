@@ -56,7 +56,7 @@ impl Parser {
                 self.bump();
                 match kind {
                     NameKind::Builtin => self.builtin(name, None),
-                    NameKind::Callable if *self.peek() == Tok::LParen => {
+                    NameKind::Callable | NameKind::Unknown if *self.peek() == Tok::LParen => {
                         let groups = self.argument_groups()?;
                         self.command_call(name, groups, span)
                     }

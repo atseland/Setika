@@ -395,12 +395,8 @@ fn product(lhs: &Expr, rhs: &Expr) -> String {
     let right = paren_if(rhs, wrap_right);
     let fraction = matches!(rhs, Expr::Binary { op: BinaryOp::Div, .. })
         || matches!(rhs, Expr::Number(Number::Rational { .. }));
-    // `f·(x+1)` må ikke se ut som et funksjonskall.
-    let looks_like_call = wrap_right
-        && matches!(lhs, Expr::Symbol(s)
-            if s.starts_with(|c: char| c.is_alphabetic()
-                && !lexical::is_greek(c)
-                && !builtins::FACTOR_LETTERS.contains(c)));
+    // `a·(x+1)` må ikke se ut som et funksjonskall: et navn rett foran `(` er et kall (G4).
+    let looks_like_call = wrap_right && matches!(lhs, Expr::Symbol(_));
     // Skalarproduktet av to vektorer.
     let dot = (is_vector(lhs) && is_vector(rhs))
         || (!wrap_right && starts_with_digit(rhs))

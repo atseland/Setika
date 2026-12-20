@@ -50,7 +50,7 @@ fn definitions_in_the_document_decide_the_condition_in_cas_but_not_in_the_calcul
     let reply = calculate(&mut host, "If(a > 0, a, -a)");
     assert_eq!(reply["code"], "cas.ifUndecided", "{reply}");
     let reply = calculate(&mut host, "f(a)");
-    assert_eq!(reply["answer"]["exact"]["text"], "f(a)", "{reply}");
+    assert_eq!(reply["code"], "parse.notAFunction", "{reply}");
 }
 
 #[test]

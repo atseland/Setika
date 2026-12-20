@@ -35,8 +35,7 @@ describe("Setika i nettleseren", () => {
     );
     for (const o of all) assert.ok((await t.drawn(o.id)).length > 0, o.text);
     assert.equal(await t.page.locator(".cas-row").count(), 4);
-    // «Ukjent funksjon «Q».» for `g(x) = Q(x)` fantes bare i Utforsk: CAS godtar Q som en ukjent
-    // funksjon og gir ingen feil, heller ikke fra øyet. Feil i inntastingen dekkes i layout-ux.
+    // Feil i inntastingen (som `g(x) = Q(x)`, der Q ikke er en funksjon, G4) dekkes i layout-ux.
   });
 
   it("lager glidere for frie parametre, og grafen følger dem", async () => {

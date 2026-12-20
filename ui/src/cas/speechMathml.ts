@@ -14,12 +14,6 @@ export const SRE_OPTIONS = {
   style: "Roots_RootEnd:AbsoluteValue_AbsEnd:Fraction_EndFrac",
 };
 
-// Bokstavene motoren leser som tall foran en parentes (`t(3)` er 3t), ellers er en bokstav foran `(`
-// et funksjonskall (`h(2)`). Samme liste som `FACTOR_LETTERS` i
-// `crates/setika-expr/src/builtins.rs`; testen sjekker at de er like. `e` og `i` er konstanter.
-export const FACTOR_LETTERS = "abcdkmntxyz";
-const VALUE_LETTERS = `${FACTOR_LETTERS}ei`;
-
 interface Context {
   /** Kommandonavnene i hjelpekatalogen («Løs»), på alle språkene. */
   commands: ReadonlySet<string>;
@@ -44,32 +38,19 @@ function products(mathml: string): string {
 }
 
 // MathLive setter usynlig gangetegn mellom bokstaver og foran en parentes, så SRE ville lest `h(2)`
-// som «h ganger 2» og «Løs(…)» som «L ø s ganger …». Er bokstavene foran parentesen et navn motoren
-// kaller, blir de ett navn med funksjonsanvendelse (U+2061): «h av 2», «Løs av …». Hele bokstavrekka
-// prøves først (kommandoer og egne funksjoner med flere bokstaver), så den siste bokstaven alene
-// (`2h(2)`). Andre står: motoren leser `a(b+c)` og `xy(3)` som produkt.
-//
-// Er motoren ikke sikker på et kall, står produktet («t ganger 3»):
-// - Med `\left(…\right)` utelater MathLive gangetegnet, og SRE gjetter selv «t av 3»; motoren
-//   regner 3t. Gangetegnet settes inn, så regelen over gjelder også her.
-// - Inni en kommando kan bokstaven være variabelen det løses for, og da ganger motoren
-//   (`Løs(q(1-q)=0;q)`, `parser/mod.rs` `solved_are_values`). Står det en kommando i uttrykket, er
-//   bare funksjonene i dokumentet kall.
+// som «h ganger 2» og «Løs(…)» som «L ø s ganger …». Er bokstavene foran parentesen en funksjon i
+// dokumentet eller en kommando, blir de ett navn med funksjonsanvendelse (U+2061): «h av 2», «Løs av
+// …». Hele bokstavrekka prøves først (kommandoer og egne funksjoner med flere bokstaver), så den
+// siste bokstaven alene (`2h(2)`). Andre navn foran `(` er ingen funksjon, og raden gir en feil i
+// motoren (G4, brukerens valg 2026-12-20); de står som MathLive gir dem. Med `\left(…\right)`
+// utelater MathLive gangetegnet, og SRE gjetter selv «t av 3»; gangetegnet settes inn, så regelen
+// over gjelder også her.
 const LETTERS = /((?:<mi>[^<]<\/mi><mo>&#8290;<\/mo>)+)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
 const BEFORE_PAREN = /(<mi>[^<]<\/mi>)(?=(?:<mrow>)?<mo>\(<\/mo>)/g;
 
 function callNames(source: string, { commands, functions }: Context): string {
   const mathml = source.replace(BEFORE_PAREN, "$1<mo>&#8290;</mo>");
-  const command = [...mathml.matchAll(LETTERS)].some(([run]) =>
-    commands.has(run.replace(/<mo>&#8290;<\/mo>|<\/?mi>/g, "")),
-  );
-  const called = (name: string) =>
-    commands.has(name) ||
-    functions.has(name) ||
-    (!command &&
-      name.length === 1 &&
-      /\p{Script=Latin}/u.test(name) &&
-      !VALUE_LETTERS.includes(name));
+  const called = (name: string) => commands.has(name) || functions.has(name);
   return mathml.replace(LETTERS, (run: string) => {
     const letters = [...run.matchAll(/<mi>([^<])<\/mi>/g)].map((m) => m[1]);
     const call = (name: string) => `<mi>${name}</mi><mo>&#x2061;</mo>`;

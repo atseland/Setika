@@ -110,7 +110,7 @@ fn typed_lists_and_sequences_survive_save_and_open() {
 fn many_terms_with_implicit_multiplication_survive_save_and_open() {
     let dir = TempDir::new();
     let mut host = Host::new(None);
-    let terms: Vec<String> = (2..122).map(|k| format!("{k}x(x+0)")).collect();
+    let terms: Vec<String> = (2..122).map(|k| format!("{k}x*(x+0)")).collect();
     input(&mut host, &format!("f(x) = {}", terms.join("+")));
     reopen(&mut host, &dir);
 }
@@ -864,4 +864,34 @@ fn saving_an_opened_file_without_changes_keeps_its_modified_time() {
     input(&mut other, "b := 3");
     other.save_to(renamed.clone()).unwrap();
     assert!(setika_doc::load(&renamed).unwrap().metadata.modified > modified);
+}
+
+// Rader skrevet før `*` ble påkrevd foran parentes (D357) åpnes og viser feilen.
+
+#[test]
+fn rows_without_a_product_sign_before_a_bracket_open_and_show_the_error() {
+    use setika_api::CasMode;
+    let dir = TempDir::new();
+    let mut host = Host::new(None);
+    let rows = ["a := 3", "p*(1 - p)", "K0*(1 + r)", "a*(2)", "a + 1"];
+    for (n, text) in rows.iter().enumerate() {
+        host.session.cas_eval(n + 1, text, CasMode::Exact);
+    }
+    let path = dir.join("gammel.setika");
+    host.save_to(path.clone()).unwrap();
+    // Gjør radene om til slik de kunne stå i en fil fra før regelen.
+    let mut document = setika_doc::load(&path).unwrap();
+    for row in &mut document.tasks[0].plane.cas_rows {
+        row.input = row.input.replace("*(", "(").replace("K0(", "K0 (");
+    }
+    setika_doc::save(&document, &path).unwrap();
+    let mut other = Host::new(None);
+    other.open(path).unwrap();
+    let opened = other.session.cas_rows();
+    let inputs: Vec<&str> = opened.iter().map(|r| r.input.as_str()).collect();
+    assert_eq!(inputs, ["a := 3", "p(1 - p)", "K0 (1 + r)", "a(2)", "a + 1"]);
+    let codes: Vec<Option<&str>> =
+        opened.iter().map(|r| r.error.as_ref().map(|e| e.code.as_str())).collect();
+    let bad = Some("parse.notAFunction");
+    assert_eq!(codes, [None, bad, bad, bad, None]);
 }

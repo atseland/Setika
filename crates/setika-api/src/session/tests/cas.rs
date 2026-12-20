@@ -306,7 +306,10 @@ fn measurements_inside_definitions_reach_rows_but_not_the_calculator() {
     assert_eq!(next(&mut s, "f", CasMode::Derivative), "3");
     assert_eq!(next(&mut s, "k + f(1)", CasMode::Exact), "8");
     // Kalkulatoren ser ikke figuren: `f` og `k` er navn uten verdi.
-    assert_eq!(calc(&s, "f(2) + k", &[]).exact.text, "k + f(2)");
+    assert_eq!(calc(&s, "k + 1", &[]).exact.text, "k + 1");
+    assert!(
+        matches!(s.calculate("f(2) + k", &[]), CalcResult::Error { ref error, .. } if error.code == "parse.notAFunction")
+    );
     let d = ok(&mut s, "Derivative(f)");
     assert_eq!(d.exact_value.unwrap().text, "3");
     assert!(s.move_point(a.id, 5.0, 4.0, 0.01, None));
@@ -911,22 +914,43 @@ fn coordinate_of_a_computed_vector_or_point() {
     next(&mut s, "P(t) := (t, t + 4)", CasMode::Exact);
     assert_eq!(next(&mut s, "y(P(3))", CasMode::Exact), "7");
     assert_eq!(next(&mut s, "x(Vektor((6, 2)))", CasMode::Exact), "6");
-    // En funksjon med tall som svar: ganging som før.
+    // En funksjon med tall som svar gir ingen koordinat, og raden sier at det er `x*(…)` (G4).
     next(&mut s, "g(x) := x^2 + 1", CasMode::Exact);
-    assert_eq!(next(&mut s, "Utvid(x(g(x)))", CasMode::Exact), "x^3 + x");
+    let line = s.cas_rows().len() + 1;
+    let row = eval(&mut s, line, "Utvid(x(g(x)))", CasMode::Exact);
+    // Rett-knappen bytter bare kallet, ikke kommandoen rundt.
+    assert_eq!(row.correction.as_deref(), Some("Utvid(x*(g(x)))"));
+    let error = row.error.expect("x(g(x)) er ingen koordinat");
+    assert_eq!(error.code, "cas.coordinateOfValue");
+    assert_eq!(error.params.get("suggestion"), Some(&Param::Text("x*(g(x))".into())));
+    assert_eq!(next(&mut s, "Utvid(x*(g(x)))", CasMode::Exact), "x^3 + x");
+    let row = eval(&mut s, line, "2 + Utvid(x ( g( x ) )) + 1", CasMode::Exact);
+    assert_eq!(row.correction.as_deref(), Some("2 + Utvid(x*( g( x ) )) + 1"));
+    // Et tegn med flere byte etter en tidligere `x` (`x²`, `x−`) krasjet rett-knappen.
+    for (text, fixed) in
+        [("Utvid(x² + x(g(x)))", "Utvid(x² + x*(g(x)))"), ("Utvid(x−x(g(x)))", "Utvid(x−x*(g(x)))")]
+    {
+        let row = eval(&mut s, line, text, CasMode::Exact);
+        assert_eq!(row.correction.as_deref(), Some(fixed), "{text}");
+    }
+    assert_eq!(eval(&mut s, line, "Utvid(x*(g(x)))", CasMode::Exact).correction, None);
     assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
 }
 
-/// Når koordinatkallet blir ganging, binder operatorene som før: `x(h(2))^2` er `x·h(2)^2`, og
-/// `1/x(h(2))` er `(1/x)·h(2)`. En funksjon eleven har kalt `x`, går foran koordinaten.
+/// `x(h(2))` der `h(2)` er et tall, er ingen koordinat, heller ikke når `x` er den ukjente i
+/// `Løs`: raden gir feilen og aldri `{}` (G4). Med `*` er det et produkt. En funksjon eleven har
+/// kalt `x`, går foran koordinaten.
 #[test]
-fn a_coordinate_call_that_is_a_product_keeps_the_order_of_operations() {
+fn a_coordinate_of_a_number_is_an_error_also_in_solve() {
     let mut s = session();
     next(&mut s, "h(t) := t + 2", CasMode::Exact);
-    assert_eq!(next(&mut s, "Løs(x(h(2))^2 = 48; x)", CasMode::Exact), "x = 3");
-    assert_eq!(next(&mut s, "Løs(-x(h(2))^2 = -48; x)", CasMode::Exact), "x = 3");
-    assert_eq!(next(&mut s, "Løs(1/x(h(2)) = 8; x)", CasMode::Exact), "x = 1/2");
-    assert_eq!(next(&mut s, "Løs(x(h(2))/2 = 6; x)", CasMode::Exact), "x = 3");
+    for text in ["Løs(x(h(2))^2 = 48; x)", "Løs(-x(h(2))^2 = -48; x)", "Løs(1/x(h(2)) = 8; x)"] {
+        let line = s.cas_rows().len() + 1;
+        let row = eval(&mut s, line, text, CasMode::Exact);
+        assert_eq!(row.error.map(|e| e.code).as_deref(), Some("cas.coordinateOfValue"), "{text}");
+    }
+    assert_eq!(next(&mut s, "Løs(x*(h(2))^2 = 48; x)", CasMode::Exact), "x = 3");
+    assert_eq!(next(&mut s, "Løs(x*(h(2))/2 = 6; x)", CasMode::Exact), "x = 3");
     next(&mut s, "x(t) := 3t", CasMode::Exact);
     assert_eq!(next(&mut s, "x([1, 2])", CasMode::Exact), "u = [3, 6]");
 }
@@ -939,4 +963,29 @@ fn a_derivative_keeps_the_domain_of_the_function() {
     next(&mut s, "U(x) := x^3 - 27x, 0 <= x <= 4", CasMode::Exact);
     assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) = 0; x)", CasMode::Exact), "x = 3");
     assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "{3 < x and x <= 4}");
+}
+
+/// Med `$n` i raden peker feilen på navnet foran parentesen, ikke på hele raden, så rett-knappen
+/// bytter bare den biten (G4).
+#[test]
+fn the_error_span_points_at_the_name_also_with_row_references() {
+    let mut s = Session::new();
+    next(&mut s, "3", CasMode::Exact);
+    for (text, span, fixed) in [
+        ("$1 + a(2)", (5, 9), "$1 + a*(2)"),
+        ("a(2) + $1", (0, 4), "a*(2) + $1"),
+        ("$1 + $1 + q(1-q) + $1", (10, 16), "$1 + $1 + q*(1-q) + $1"),
+        ("$1(2)", (0, 5), "$1*(2)"),
+        ("ab$1", (0, 2), "a*b$1"),
+    ] {
+        let CasResult::Error { error, start, end } = s.cas_eval(2, text, CasMode::Exact) else {
+            panic!("{text} skulle gi feil");
+        };
+        assert!(["parse.notAFunction", "parse.product"].contains(&error.code.as_str()), "{text}");
+        assert_eq!((start, end), span, "{text}");
+        let Some(Param::Text(suggestion)) = error.params.get("suggestion") else {
+            panic!("{text}")
+        };
+        assert_eq!(format!("{}{suggestion}{}", &text[..start], &text[end..]), fixed);
+    }
 }

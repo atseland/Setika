@@ -118,7 +118,7 @@ fn cas_rows_solve_differential_equations() {
     assert_eq!(cas(&mut s, 1, "LøsODE(y' = 2y, y(0) = 3)"), "y = 3*e^(2*x)");
     assert_eq!(cas(&mut s, 2, "r := 1/5"), "r = 1/5");
     assert_eq!(
-        cas(&mut s, 3, "SolveODE(y' = r y (1 - y/100), y(0) = 10)"),
+        cas(&mut s, 3, "SolveODE(y' = r y*(1 - y/100), y(0) = 10)"),
         "y = 100/(9*e^(-x/5) + 1)"
     );
     assert_eq!(cas(&mut s, 4, "LøsODE(dy/dx = x/y, y(0) = 2)"), "y = sqrt(x^2 + 4)");
@@ -178,7 +178,12 @@ fn matrices_and_curves_work_with_texts_protocol_and_colours() {
 #[test]
 fn numbered_names_before_a_bracket_are_products() {
     let mut s = session();
-    let k = input(&mut s, "K = K0 (1 + r/100)^n");
+    // `K0 (…)` uten `*` er ingen funksjon (G4).
+    let refused = eval(&mut s, "K = K0 (1 + r/100)^n");
+    assert!(
+        matches!(refused, InputResult::Error { ref error, .. } if error.code == "parse.notAFunction")
+    );
+    let k = input(&mut s, "K = K0*(1 + r/100)^n");
     assert_eq!(k.text, "K = K0*(1 + r/100)^n");
     assert_eq!(object(&s, "K0").kind, ObjectKind::Number);
     // En definert funksjon med tall i navnet kalles fortsatt.

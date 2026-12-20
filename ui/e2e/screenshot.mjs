@@ -34,13 +34,13 @@ try {
   await t.show("CAS");
   await t.type(`M = Sentrum(${circle})`);
   await t.type("α = Vinkel(B, A, C)");
-  await t.typeWithSliders("f(x) = k (x - 3)^2 - 2");
+  await t.typeWithSliders("f(x) = k*(x - 3)^2 - 2");
   await t.page.getByRole("slider", { name: "Glider k" }).fill("0.8");
   // Analysene er fjernet fra radmenyen (D344); nullpunktene skrives som kommando.
   await t.casShow(await t.casType("Nullpunkt(f)"));
   await t.page.waitForTimeout(200);
   // Raden til f er valgt.
-  await (await t.casRowFor("f(x) = k (x - 3)^2 - 2")).scrollIntoViewIfNeeded();
+  await (await t.casRowFor("f(x) = k*(x - 3)^2 - 2")).scrollIntoViewIfNeeded();
   await t.page.mouse.move(0, 0);
   await t.page.waitForTimeout(500);
   await t.page.screenshot({ path: target });

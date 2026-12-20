@@ -90,14 +90,11 @@ fn scan_subscript(src: &str, underscore: usize) -> Result<(String, usize), Parse
     }
 }
 
-/// Klassifiser en enkelt bokstav, ev. med siffer og indeks.
-pub(super) fn letter_kind(full: &str, primes: usize) -> NameKind {
-    let first = full.chars().next().unwrap_or('x');
-    if primes > 0 || !(is_greek(first) || builtins::FACTOR_LETTERS.contains(first)) {
-        NameKind::Callable
-    } else {
-        NameKind::Value
-    }
+/// En bokstav, ev. med siffer og indeks, som ikke er definert: med apostrof er den en derivert og
+/// et kall (`f'(2)`, `y'(x)`), ellers har den ingen kjent betydning. Ingen bokstav gjettes å være et
+/// tall eller en funksjon (G4, brukerens valg 2026-12-20).
+pub(super) fn letter_kind(primes: usize) -> NameKind {
+    if primes > 0 { NameKind::Callable } else { NameKind::Unknown }
 }
 
 fn is_single_letter(base: &str) -> bool {
@@ -174,17 +171,14 @@ impl Lexer<'_> {
         }
         if let Some(g) = builtins::greek_by_name(&w.base) {
             let name = join_name(&g.to_string(), w.sub.as_deref(), w.primes);
-            let kind = letter_kind(&name, w.primes);
+            let kind = letter_kind(w.primes);
             return Some(Tok::Name { name, kind });
         }
         if is_command_name(&w.base) {
             return named(NameKind::Callable);
         }
         if is_single_letter(&w.base) {
-            if self.reads_as_numbered_factor(w) {
-                return named(NameKind::Value);
-            }
-            return named(letter_kind(&full, w.primes));
+            return named(letter_kind(w.primes));
         }
         None
     }

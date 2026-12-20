@@ -1,31 +1,14 @@
 //! Skrivemåtene som bare har mening i differensiallikninger: `dy/dx`, den ukjente funksjonen
-//! `y(x)` og startverdier som `K0 (…)`.
+//! `y(x)` og betingelsen `y(0) = 3`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use super::words::{Word, letter_kind};
+use super::words::letter_kind;
 use super::{Lexer, NameKind, Tok, Token, char_at, take_while};
 use crate::builtins;
 use crate::lexical::{is_prime, is_word_letter};
 
-/// En bokstav med tall bak (`K0`) eller som indeks (`N_0`).
-fn is_numbered(w: &Word) -> bool {
-    let digits = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit());
-    let mut rest = w.base.chars();
-    rest.next();
-    match &w.sub {
-        Some(sub) => rest.next().is_none() && digits(sub),
-        None => digits(rest.as_str()),
-    }
-}
-
 impl Lexer<'_> {
-    /// `K0 (1 + r)` leses som et produkt når konteksten ber om det: i en differensiallikning er
-    /// `K0` startverdien, ikke en funksjon.
-    pub(super) fn reads_as_numbered_factor(&self, w: &Word) -> bool {
-        self.ctx.numbered_products() && w.primes == 0 && is_numbered(w)
-    }
-
     /// `dy/dx` og `d^2y/dx^2` (også `d²y/dx²`) leses som `y'(x)` og `y''(x)`. Gir posisjonen
     /// etter uttrykket, eller `None` når teksten er noe annet eller et av navnene er definert.
     pub(super) fn leibniz(&mut self, start: usize) -> Option<usize> {
@@ -74,14 +57,14 @@ impl Lexer<'_> {
         self.name(name, NameKind::Callable, start, pos);
         self.push(Tok::LParen, start, pos);
         let variable = independent.to_string();
-        let kind = letter_kind(&variable, 0);
+        let kind = letter_kind(0);
         self.name(variable, kind, start, pos);
         self.push(Tok::RParen, start, pos);
         Some(pos)
     }
 
     /// I en differensiallikning er `y` den ukjente funksjonen: `y(x)` og betingelsen `y(0) = 3`
-    /// er kall, mens `y (1 - y)` fortsatt er et produkt.
+    /// er kall. Ellers er `y (1 - y)` ingen funksjon, og eleven skriver `y*(1 - y)` (G4).
     pub(super) fn unknown_calls(&mut self) {
         let unknowns: BTreeSet<String> = self
             .out
@@ -96,11 +79,9 @@ impl Lexer<'_> {
         if unknowns.is_empty() {
             return;
         }
-        // Parentesparene og plassene til de ukjente finnes i ett gjennomløp; å lete fra hvert
-        // kall ville tatt kvadratisk tid.
+        // Parentesparene finnes i ett gjennomløp; å lete fra hvert kall ville tatt kvadratisk tid.
         let mut closing = vec![None; self.out.len()];
         let mut open = Vec::new();
-        let mut places: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (i, t) in self.out.iter().enumerate() {
             match &t.tok {
                 Tok::LParen => open.push(i),
@@ -108,9 +89,6 @@ impl Lexer<'_> {
                     if let Some(start) = open.pop() {
                         closing[start] = Some(i);
                     }
-                }
-                Tok::Name { name, .. } if unknowns.contains(name) => {
-                    places.entry(name.clone()).or_default().push(i);
                 }
                 _ => {}
             }
@@ -128,21 +106,13 @@ impl Lexer<'_> {
             let inside = &self.out[i + 2..end];
             let variable = matches!(inside,
                 [Token { tok: Tok::Name { name, .. }, .. }] if name == "x" || name == "t");
-            let own = places.get(name).is_some_and(|at| {
-                at.get(at.partition_point(|&j| j < i + 2)).is_some_and(|&j| j < end)
-            });
-            let listed = i > 0 && matches!(self.out[i - 1].tok, Tok::Comma | Tok::LBrace);
+            let listed =
+                i > 0 && matches!(self.out[i - 1].tok, Tok::Comma | Tok::LBrace | Tok::Semi);
             let condition = listed && self.out.get(end + 1).map(|t| &t.tok) == Some(&Tok::Eq);
-            // `N(500 - N)`: en funksjon av seg selv gir ingen mening, så det er et produkt.
-            let new = if own {
-                NameKind::Value
-            } else if variable || condition {
-                NameKind::Callable
-            } else {
-                continue;
-            };
-            if let Tok::Name { kind, .. } = &mut self.out[i].tok {
-                *kind = new;
+            if (variable || condition)
+                && let Tok::Name { kind, .. } = &mut self.out[i].tok
+            {
+                *kind = NameKind::Callable;
             }
         }
     }
@@ -169,23 +139,26 @@ mod tests {
         assert_eq!(read("dy/dx", &named), "d*y/d*x");
     }
 
+    /// Den ukjente funksjonen er et kall der eleven skriver den som funksjon. `y (1 - y)` og
+    /// `K0 (1 + r)` er ingen funksjon og krever `*` (G4, brukerens valg 2026-12-20).
     #[test]
     fn the_unknown_function_is_a_call() {
-        let ctx = ParseContext::new();
-        assert_eq!(read("y' = y (1 - y)", &ctx), "y' = y*(1 - y)");
-        assert_eq!(read("SolveODE(y' = y(x), y(0) = 3)", &ctx), "SolveODE(y' = y(x), y(0) = 3)");
-        // Uten en derivert i teksten er `y(0)` et produkt.
-        assert_eq!(read("y(0) + 1", &ctx), "y*0 + 1");
-    }
-
-    #[test]
-    fn numbered_names_are_factors_only_when_asked_for() {
-        assert_eq!(to_text(&parse("K0 (1 + r)").unwrap()), "K0(1 + r)");
         let mut ctx = ParseContext::new();
-        ctx.read_numbered_names_as_factors();
-        assert_eq!(read("K0 (1 + r)", &ctx), "K0*(1 + r)");
-        assert_eq!(read("N_0 (2)", &ctx), "N_0*2");
+        ctx.require_product_signs();
+        assert_eq!(read("SolveODE(y' = y(x), y(0) = 3)", &ctx), "SolveODE(y' = y(x), y(0) = 3)");
+        // Betingelsen kan stå etter `;` (`NLøsODE(dN/dt = 0.2 N; N(0) = 1, 4)`).
+        assert_eq!(
+            read("NSolveODE(dN/dt = 0.2 N; N(0) = 1, 4)", &ctx),
+            "NSolveODE(N'(t) = 0.2*N; N(0) = 1, 4)"
+        );
+        assert_eq!(read("y' = y*(1 - y)", &ctx), "y' = y*(1 - y)");
+        for src in ["y' = y (1 - y)", "y' = y(1 - y)", "K0 (1 + r)", "N_0 (2)", "y(0) + 1"] {
+            let error = parse_with(src, &ctx).expect_err(src);
+            assert_eq!(error.message.code, "parse.notAFunction", "{src}");
+        }
         ctx.define_function("K0");
         assert_eq!(read("K0 (1 + r)", &ctx), "K0(1 + r)");
+        // Lagret tekst har alltid `*` i et produkt, så et navn foran `(` er et kall der.
+        assert_eq!(to_text(&parse("K0 (1 + r)").unwrap()), "K0(1 + r)");
     }
 }

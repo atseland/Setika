@@ -38,7 +38,7 @@ fn one_case_alone_and_same_conditions_are_not_a_brace() {
     // To løsninger under samme betingelse er ikke to tilfeller.
     assert!(!latex("Løs(x^2 = a; x)").contains("cases"));
     // En løsning uten betingelse blant tilfeller er en union, ikke en klamme.
-    assert!(!latex("Løs(x (x^2 - a) = 0; x)").contains("cases"));
+    assert!(!latex("Løs(x*(x^2 - a) = 0; x)").contains("cases"));
 }
 
 #[test]

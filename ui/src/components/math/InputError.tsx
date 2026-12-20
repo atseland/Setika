@@ -20,7 +20,9 @@ export default function InputError(props: {
     const { code, params, source, start, end } = props.error;
     if (
       props.onCorrect &&
-      (code === "parse.product" || code === "parse.spacedProduct") &&
+      (code === "parse.product" ||
+        code === "parse.spacedProduct" ||
+        code === "parse.notAFunction") &&
       typeof params?.suggestion === "string"
     ) {
       return {

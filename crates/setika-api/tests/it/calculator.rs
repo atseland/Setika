@@ -183,9 +183,10 @@ fn the_calculator_does_not_read_names_from_the_figure() {
         assert!(found != "2" && found != "5", "{text}: {found}");
     }
     assert_eq!(reply(&mut with, "a + b"), "a + b");
-    assert_eq!(reply(&mut with, "f(2)"), "f(2)");
-    // Det gjelder uansett hvordan navnet er definert, også for en funksjon som `f(2)` står i.
-    assert_eq!(reply(&mut with, "f(2) + 1"), "1 + f(2)");
+    // `f` er ingen funksjon i kalkulatoren, så `f(2)` krever `*` (G4), uansett hvordan `f` er
+    // definert i figuren.
+    assert_eq!(reply(&mut with, "f(2)"), "feil: parse.notAFunction");
+    assert_eq!(reply(&mut with, "f(2) + 1"), "feil: parse.notAFunction");
 }
 
 #[test]

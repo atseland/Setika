@@ -479,11 +479,11 @@ fn df4_a_vector_function_is_drawn_as_a_space_curve_in_3d() {
 fn df6_a_row_reading_a_2d_name_is_not_moved() {
     let mut s = session_on(Plane);
     put(&mut s, "k := 2");
-    let row = put(&mut s, "k (1, 2, 3)");
+    let row = put(&mut s, "k*(1, 2, 3)");
     assert_eq!(code(&row), Some("plane.spaceVector"));
     assert_eq!(row.offer, None);
     assert_eq!(s.cas_move_to_space(2).unwrap_err().code, "cas.cannotMove");
-    assert_eq!(inputs(&s, Plane), ["k := 2", "k (1, 2, 3)"]);
+    assert_eq!(inputs(&s, Plane), ["k := 2", "k*(1, 2, 3)"]);
     assert!(s.cas_rows_of(Space).is_empty());
 
     let mut s = session_on(Plane);

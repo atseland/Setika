@@ -11,6 +11,9 @@ pub(super) struct Evaluator<'a> {
     /// Ulikheter fra definisjonsmengdene til funksjonene som er satt inn med argumenter som ikke
     /// kan avgjøres ennå (`f(x)` i `Løs(f(x) = 16)`). Kommandoen som bruker uttrykket, tar dem med.
     pub(super) restrictions: Vec<Expr>,
+    /// Variablene i differensiallikningene rundt: `y(0)` i `LøsODE(y' = 2y, y(0) = 1)` er
+    /// betingelsen på den ukjente funksjonen, ingen koordinat.
+    pub(super) ode_names: Names,
     /// Spørres det etter punktene på en graf, legges svaret på `Nullpunkt`/`Ekstremalpunkt` her.
     pub(super) graph: Option<GraphQuery>,
 }
@@ -308,17 +311,19 @@ impl Evaluator<'_> {
         }
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
-        // `z(r(4))`: koordinaten når argumentet regnes ut til en vektor eller et punkt, ellers
-        // ganging som før (`x(f(x))` med en vanlig funksjon). Lexeren gjør bare `x ( f(…) )` til
-        // et kall (KR12, G4; PLs presisering 2026-12-19).
+        // `z(r(4))`: koordinaten når argumentet regnes ut til en vektor eller et punkt. Ellers er
+        // `x(…)` ingen funksjon, og eleven skriver `x*(f(x))` (KR12, G4; brukerens valg
+        // 2026-12-20). Lexeren gjør bare `x ( f(…) )` til et kall.
         if self.lookup.binding(name).is_none()
+            && !self.ode_names.contains(name)
             && let Some(index) = ["x", "y", "z"].iter().position(|n| *n == name)
-            && let [value] = walked.as_slice()
+            && let ([arg], [value]) = (args, walked.as_slice())
         {
             return match value.coordinates() {
                 Some(items) => items.get(index).cloned().ok_or_else(|| msg!("cas.pointOperation")),
                 None => {
-                    Ok(Expr::binary(BinaryOp::Mul, Expr::Symbol(name.to_string()), value.clone()))
+                    let suggestion = format!("{name}*({})", setika_expr::to_text(arg));
+                    Err(msg!("cas.coordinateOfValue", name = name, suggestion = suggestion))
                 }
             };
         }
@@ -890,10 +895,14 @@ impl Evaluator<'_> {
         depth: u32,
     ) -> Result<Expr, Message> {
         let mut inner = keep.clone();
-        inner.extend(command_variables(Family::Ode, args, self.lookup));
+        let own = command_variables(Family::Ode, args, self.lookup);
+        inner.extend(own.iter().cloned());
+        let outer = self.ode_names.clone();
+        self.ode_names.extend(own);
         // En likning skrevet øverst i argumentet kan være lest som en tilordning.
-        let ready = self.walk_all(args, bound, &inner, depth)?;
-        cas::solve_ode(&ready).map_err(|e| e.message())
+        let ready = self.walk_all(args, bound, &inner, depth);
+        self.ode_names = outer;
+        cas::solve_ode(&ready?).map_err(|e| e.message())
     }
 
     /// Argumentene til en regresjon med innsatte navn, valgene etter semikolon som egen gruppe.

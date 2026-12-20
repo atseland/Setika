@@ -84,7 +84,7 @@ pub use actions::ColorRule;
 pub use color::{hex_digits, long_hex};
 pub(crate) use conic::tangent;
 pub use conic::{Conic, ConicDef, ConicShape, ConicType, polar};
-pub use construction::{Construction, Dimension, GeoObject, SPACE_FIRST_ID, TextRow};
+pub use construction::{Construction, Dimension, GeoObject, SPACE_FIRST_ID, TextRow, register};
 pub use defer::DeferPolicy;
 pub use definition::{Definition, ObjectKind};
 pub use error::GeoError;
