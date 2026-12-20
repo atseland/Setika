@@ -103,7 +103,12 @@ impl Construction {
                 Intent::Commands(found) => found,
                 Intent::Graph(kind, graph_ids) => {
                     let (from, to) = WHOLE_LINE;
-                    graph::definitions(&c.state, kind, &graph_ids, from, to)
+                    let found = graph::definitions(&c.state, kind, &graph_ids, from, to);
+                    // Som i `edit_input`: et søk som bare så utsnittet, beviser ikke «ingen».
+                    if found.is_empty() {
+                        return Err(c.nothing_in_range(kind, &graph_ids).unwrap_or_else(no_points));
+                    }
+                    found
                 }
                 _ => return c.edit_input(first, expr),
             };

@@ -11,8 +11,8 @@ use crate::graph;
 use crate::search::WHOLE_LINE;
 use crate::{Definition, GeoError, ObjectId};
 
-/// Flest punkter ett forslag lager.
-const MAX_SUGGESTED: usize = 50;
+/// Flest punkter ett forslag eller en grafkommando lager; lista kan være avkortet her.
+pub const MAX_SUGGESTED: usize = 50;
 
 /// Noe man kan finne på en graf.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

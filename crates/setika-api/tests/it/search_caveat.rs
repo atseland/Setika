@@ -39,9 +39,15 @@ fn intersections_found_by_the_search_say_there_may_be_more() {
     // Eksakte og bevist komplette lister har ingen merknad.
     note(&mut s, "h(x) := x^3 - 2x");
     assert_eq!(note(&mut s, "Skjæring(h, y = 1)"), None);
-    // Periodiske skjæringer er en eksakt familie; punktene i utsnittet er alle.
+    // Periodiske skjæringer er en eksakt familie med uendelig mange punkter; raden viser dem i
+    // utsnittet og sier det (E158).
+    let periodic = Some("cas.periodicPoints".to_string());
     note(&mut s, "p(x) := sin(x)");
-    assert_eq!(note(&mut s, "Skjæring(p, y = 0)"), None);
+    assert_eq!(note(&mut s, "Skjæring(p, y = 0)"), periodic);
+    note(&mut s, "q(x) := 0");
+    assert_eq!(note(&mut s, "Skjæring(p, q)"), periodic);
+    // `Nullpunkt` skriver familien selv i svaret.
+    assert_eq!(note(&mut s, "Nullpunkt(p)"), None);
     note(&mut s, "c := Sirkel((0, 0), 2)");
     assert_eq!(note(&mut s, "Skjæring(c, Linje((0, 0), (1, 1)))"), None);
 }
@@ -62,4 +68,145 @@ fn a_factorisation_that_gave_up_says_so() {
     assert_eq!(note(&mut s, "Faktoriser(x^3 y^3 + 1)"), Some("cas.factorUnproven".to_string()));
     assert_eq!(note(&mut s, "Faktoriser(x^4 + 1)"), None);
     assert_eq!(note(&mut s, "Faktoriser(x^2 - 5x + 6)"), None);
+}
+
+/// E158: desimaltall i en av grafene endrer ikke at søket bare så utsnittet, heller ikke når
+/// svaret står med desimaler.
+#[test]
+fn decimals_keep_the_search_note() {
+    let points = Some("cas.searchedPoints".to_string());
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0.1x");
+    assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := x/10");
+    assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
+}
+
+/// E157: `Skjæring(f, g)` etter `GrafSkjæring(f, g)` gir punktene (med merknaden), ikke «skjærer
+/// ikke», også når bare grafikken kan svare (`0.1x`).
+#[test]
+fn intersections_after_the_graph_search_are_not_lost() {
+    for g in ["0.1x", "x/10"] {
+        let mut s = Session::new();
+        note(&mut s, "f(x) := sin(x)");
+        note(&mut s, &format!("g(x) := {g}"));
+        note(&mut s, "GrafSkjæring(f, g)");
+        let CasResult::Ok { row } = s.cas_eval(4, "Skjæring(f, g)", CasMode::Exact) else {
+            panic!("{g}")
+        };
+        assert!(row.error.is_none(), "{g}: {:?}", row.error);
+        assert_eq!(row.result.len(), 7, "{g}: {:?}", row.result);
+        assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.searchedPoints"), "{g}");
+    }
+}
+
+/// R1: ett punkt med nummer, eller i et valgt intervall, er ikke uendelig mange.
+#[test]
+fn one_point_of_a_family_has_no_family_note() {
+    for (call, expected) in [
+        ("Skjæring(f, g)", Some("cas.periodicPoints")),
+        ("GrafSkjæring(f, g)", Some("cas.periodicPoints")),
+        ("Skjæring(f, g, 1)", None),
+        ("GrafSkjæring(f, g, 1)", None),
+        ("GrafSkjæring(f, g, 1, -1, 1)", None),
+        ("Skjæring(f, y = 0, 1)", None),
+    ] {
+        let mut s = Session::new();
+        note(&mut s, "f(x) := sin(x)");
+        note(&mut s, "g(x) := 0");
+        assert_eq!(note(&mut s, call).as_deref(), expected, "{call}");
+    }
+}
+
+/// R2: raden lager ikke nye punkter oppå de som finnes, og følger med når de endres eller går.
+#[test]
+fn intersections_after_the_graph_search_follow_the_figure() {
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0.1x");
+    note(&mut s, "GrafSkjæring(f, g)");
+    let before = s.construction().objects().count();
+    note(&mut s, "Skjæring(f, g)");
+    assert_eq!(s.construction().objects().count(), before, "ingen nye punkter");
+    let lines = |s: &Session| -> Vec<String> {
+        let row = &s.cas_rows()[3];
+        assert!(row.error.is_none(), "{:?}", row.error);
+        row.result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    assert_eq!(lines(&s).len(), 7);
+    assert!(lines(&s)[0].starts_with("A = "), "{:?}", lines(&s));
+    // Punktene følger g.
+    let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
+    assert_eq!(
+        lines(&s),
+        ["A = (-2.59573908, -0.5191478159)", "B = (0, 0)", "C = (2.59573908, 0.5191478159)"]
+    );
+    // Går punktene, kan raden tegne sine egne.
+    assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
+    assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
+}
+
+/// R2: punktene følger utsnittet; raden som viser dem uten å eie dem, følger med.
+#[test]
+fn intersections_after_the_graph_search_follow_the_view() {
+    use setika_api::ViewUpdate;
+    use setika_doc::ViewportBounds;
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0");
+    note(&mut s, "GrafSkjæring(f, g)");
+    note(&mut s, "Skjæring(f, g)");
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        s.cas_rows()[row].result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    assert!(lines(&s, 2)[0].starts_with("A = (21.99"), "{:?}", lines(&s, 2));
+    assert_eq!(lines(&s, 3), lines(&s, 2));
+}
+
+/// K1: en liste som er kuttet ved grensen for punkter, viser ikke alle i utsnittet.
+#[test]
+fn a_cut_list_of_a_family_says_there_may_be_more() {
+    use setika_api::ViewUpdate;
+    use setika_doc::ViewportBounds;
+    let mut s = Session::new();
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: -100.0, xmax: 100.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0");
+    for call in ["GrafSkjæring(f, g)", "Skjæring(f, g)"] {
+        let n = s.cas_rows().len() + 1;
+        let CasResult::Ok { row } = s.cas_eval(n, call, CasMode::Exact) else { panic!("{call}") };
+        assert_eq!(row.result.len(), setika_geo::MAX_SUGGESTED, "{call}");
+        assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.searchedPoints"), "{call}");
+    }
+}
+
+/// K2: punktene raden viser uten å eie dem, står i samme svarform som i raden som eier dem.
+#[test]
+fn existing_points_follow_the_answer_form() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    note(&mut s, "f(x) := x^2");
+    note(&mut s, "g(x) := 2");
+    note(&mut s, "GrafSkjæring(f, g)");
+    note(&mut s, "Skjæring(f, g)");
+    let rows = s.cas_rows();
+    let lines = |i: usize| rows[i].result.iter().map(|l| l.value.text.clone()).collect::<Vec<_>>();
+    assert_eq!(lines(3), lines(2));
+    assert!(lines(3)[0].contains("1.414"), "{:?}", lines(3));
 }

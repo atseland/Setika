@@ -671,3 +671,40 @@ fn a_graph_along_an_asymptote_gives_no_false_points() {
         }
     }
 }
+
+/// E157: finnes punktene en grafkommando gir fra før (fra `GrafSkjæring` eller samme kommando),
+/// lages ingen nye, og [`Construction::existing_graph_points`] gir de som finnes.
+#[test]
+fn a_graph_command_whose_points_exist_reuses_them() {
+    let mut c = Construction::new();
+    add(&mut c, "f(x) = sin(x)");
+    add(&mut c, "g(x) = 0.1x");
+    let first = add(&mut c, "GrafSkjæring(f, g)");
+    assert_eq!(first.len(), 7);
+    let again = c.parse("Skjæring(f, g)").unwrap();
+    assert_eq!(c.existing_graph_points(&again), first);
+    add(&mut c, "h(x) = x^2 - 4");
+    let roots = c.parse("Nullpunkt(h)").unwrap();
+    assert!(c.existing_graph_points(&roots).is_empty(), "ingen finnes ennå");
+    let made = add(&mut c, "Nullpunkt(h)");
+    assert_eq!(made.len(), 2);
+    let count = c.objects().count();
+    assert!(c.input(roots.clone()).is_err(), "ingen nye punkter");
+    assert_eq!(c.objects().count(), count);
+    assert_eq!(c.existing_graph_points(&roots), made);
+}
+
+/// Å endre en rad som eier alle skjæringspunktene, til en skjæring søket ikke finner i
+/// utsnittet, sier det samme som når den skrives inn: søket så bare utsnittet, ikke «ingen».
+#[test]
+fn editing_all_points_to_a_search_without_points_says_it_searched() {
+    let mut c = Construction::new();
+    add(&mut c, "f(x) = sin(x)");
+    add(&mut c, "g(x) = x/10");
+    add(&mut c, "h(x) = x/10 + 100");
+    let typed = c.input(c.parse("Skjæring(f, h)").unwrap()).expect_err("ingen i utsnittet");
+    let ids = add(&mut c, "Skjæring(f, g)");
+    let edited = c.edit_input_all(&ids, c.parse("Skjæring(f, h)").unwrap()).expect_err("ingen");
+    assert_eq!(edited, typed);
+    assert_ne!(edited, setika_geo::GeoError::InvalidDefinition(setika_expr::msg!("geo.noPoints")));
+}

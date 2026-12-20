@@ -9,7 +9,7 @@ Gir summen som et tall eller et uttrykk. Med en bokstav som øvre grense, som i 
 ## Begrensninger
 
 - Grensene må være hele tall.
-- Med høyst 1000 ledd regnes summen eksakt. Med flere ledd, opp til 100 000, regnes den med desimaltall. Over det gir Sum en melding om at uttrykket blir for stort.
+- Med høyst 1000 ledd regnes summen eksakt. Med flere ledd, opp til 100 000, regnes den med desimaltall, og svaret står med ≈. Over det gir Sum en melding om at uttrykket blir for stort.
 - Finner motoren ingen lukket form for en bokstavgrense, står summen uregnet tilbake.
 - Med to lister, `Sum({1, 2, 3}, {4, 5, 6})`, leses den første som verdier og den andre som frekvenser, og svaret er summen av verdi ganger frekvens.
 - I **Regneark** summerer Sum et område, som `Sum(A1:A5)`.

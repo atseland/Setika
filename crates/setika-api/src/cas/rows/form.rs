@@ -131,7 +131,10 @@ pub(crate) fn is_command(mode: CasMode) -> bool {
 
 /// Merknadene om hvor sikkert et numerisk svar er. De står i hintet på knappen, ikke under svaret.
 pub(crate) fn in_hint(code: &str) -> bool {
-    matches!(code, "cas.searchedSolutions" | "cas.searchedPoints" | "solve.approximate")
+    matches!(
+        code,
+        "cas.searchedSolutions" | "cas.searchedPoints" | "cas.periodicPoints" | "solve.approximate"
+    )
 }
 
 #[cfg(test)]

@@ -4,7 +4,7 @@ kommando: Skjæring
 
 ## Svaret
 
-Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Finner Setika koordinatene eksakt og de er irrasjonale, kommer hvert punkt eksakt og som desimaltall. Kan skjæringen bare finnes ved et numerisk søk i utsnittet, står punktene bare med ≈ og en merknad om at det kan finnes flere. I **3D-grafikk** kan svaret være et punkt eller en linje.
+Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Finner Setika koordinatene eksakt og de er irrasjonale, kommer hvert punkt eksakt og som desimaltall. Kan skjæringen bare finnes ved et numerisk søk i utsnittet, står punktene bare med ≈ og en merknad om at det kan finnes flere. Skjærer grafene hverandre i uendelig mange punkter, som $\sin(x)$ og $y = 0$, står punktene i utsnittet med en merknad om det. I **3D-grafikk** kan svaret være et punkt eller en linje.
 
 ## Begrensninger
 

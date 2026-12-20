@@ -5,7 +5,7 @@ use crate::command::Kind as GraphKind;
 use crate::compute;
 use crate::graph::{self, GraphFeatures};
 use crate::search::WHOLE_LINE;
-use crate::{Construction, Definition, GeoError, ObjectId};
+use crate::{Construction, Definition, GeoError, ObjectId, Point2};
 use setika_expr::msg;
 
 impl Construction {
@@ -126,6 +126,28 @@ impl Construction {
         from: f64,
         to: f64,
     ) -> Result<Vec<ObjectId>, GeoError> {
+        let mut created = Vec::new();
+        let mut placed: Vec<Point2> = Vec::new();
+        for (definition, point, existing) in self.graph_found(a, b, suggestion, from, to)? {
+            // To løsninger på samme sted (et tangeringspunkt funnet fra hver side) blir ett punkt.
+            if existing.is_none() && !placed.iter().any(|p| p.distance(point) < 1e-7) {
+                placed.push(point);
+                created.push(self.insert(None, definition)?);
+            }
+        }
+        Ok(created)
+    }
+
+    /// Punktene grafkommandoen `suggestion` finner, hvert med punktet som finnes fra før på samme
+    /// sted (samme slags punkt på de samme grafene), om det gjør det.
+    pub(super) fn graph_found(
+        &self,
+        a: ObjectId,
+        b: Option<ObjectId>,
+        suggestion: Suggestion,
+        from: f64,
+        to: f64,
+    ) -> Result<Vec<(Definition, Point2, Option<ObjectId>)>, GeoError> {
         let state = &self.state;
         let found = match (suggestion, b) {
             (Suggestion::Roots, _) => graph::root_points(state, a, from, to),
@@ -134,7 +156,7 @@ impl Construction {
             (Suggestion::Intersections, Some(b)) => graph::intersections(state, a, b, from, to),
             (Suggestion::Intersections, None) => Vec::new(),
         };
-        let mut created = Vec::new();
+        let mut out = Vec::new();
         for (index, point) in found.into_iter().take(MAX_SUGGESTED).enumerate() {
             let definition = match (suggestion, b) {
                 (Suggestion::Roots, _) => Definition::Root { object: a, index, from, to },
@@ -147,15 +169,16 @@ impl Construction {
             };
             compute::analyze(&self.state, &definition)?;
             let kind = graph::graph_point(&definition);
-            let exists = self.objects().any(|o| {
-                graph::graph_point(&o.definition) == kind
-                    && o.definition.object_parents() == definition.object_parents()
-                    && o.value.as_point().is_some_and(|p| p.distance(point) < 1e-7)
-            });
-            if !exists {
-                created.push(self.insert(None, definition)?);
-            }
+            let existing = self
+                .objects()
+                .find(|o| {
+                    graph::graph_point(&o.definition) == kind
+                        && o.definition.object_parents() == definition.object_parents()
+                        && o.value.as_point().is_some_and(|p| p.distance(point) < 1e-7)
+                })
+                .map(|o| o.id);
+            out.push((definition, point, existing));
         }
-        Ok(created)
+        Ok(out)
     }
 }

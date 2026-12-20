@@ -243,3 +243,23 @@ fn a_decimal_document_shows_parameters_with_decimals() {
         assert_eq!(shown_of(&row(&mut s, at + 1, text)), [(shown.0, shown.1.to_owned())], "{text}");
     }
 }
+
+/// E148: et desimaltall motoren har regnet ut fra eksakte inndata (forklaringsgraden, en lang
+/// sum), og som er avrundet i visningen, står med `≈`, ikke `=`. Et desimaltall som er akkurat
+/// det svaret viser, står med `=`.
+#[test]
+fn a_computed_decimal_from_exact_input_is_approx_when_rounded() {
+    let mut s = session(AnswerForm::Exact);
+    row(&mut s, 1, "f(x) = 2x + 1");
+    for (n, text, shown) in [
+        (2, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))", "0.964"),
+        (3, "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)", "0.786"),
+        (4, "Sum(1/k; k, 1, 1001)", "7.486"),
+    ] {
+        let r = row(&mut s, n, text);
+        assert_eq!(shown_of(&r), [(ResultSign::Approx, shown.to_owned())], "{text}: {r:?}");
+    }
+    // Rader under som bruker svaret, regner med en tilnærmet verdi.
+    let r = row(&mut s, 5, "$2 + 1");
+    assert_eq!(r.result[0].sign, ResultSign::Approx, "{r:?}");
+}

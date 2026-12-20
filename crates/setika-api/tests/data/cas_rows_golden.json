@@ -16856,14 +16856,18 @@
           "next": null,
           "now": "decimal",
           "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
           }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
         "inputViewLatex": "\\text{Skjæring}(f, l)",
         "mode": "exact",
+        "note": {
+          "code": "cas.periodicPoints",
+          "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+        },
         "object": 10,
         "output": {
           "latex": "H = (21.99114858, 0)",
@@ -17258,14 +17262,18 @@
             "next": null,
             "now": "decimal",
             "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
             }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
           "inputViewLatex": "\\text{Skjæring}(f, l)",
           "mode": "exact",
+          "note": {
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+          },
           "object": 10,
           "output": {
             "latex": "H = ({-9.424777961, 0})",
@@ -31103,14 +31111,18 @@
           "next": null,
           "now": "decimal",
           "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
           }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
         "inputViewLatex": "\\text{Skjæring}(f, l)",
         "mode": "exact",
+        "note": {
+          "code": "cas.periodicPoints",
+          "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+        },
         "object": 11,
         "output": {
           "latex": "H = (31.41592654, 0)",
@@ -31686,14 +31698,18 @@
             "next": null,
             "now": "decimal",
             "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
             }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
           "inputViewLatex": "\\text{Skjæring}(f, l)",
           "mode": "exact",
+          "note": {
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+          },
           "object": 11,
           "output": {
             "latex": "H = ({-9.424777961, 0})",
@@ -32382,14 +32398,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = (21.99114858, 0)",
@@ -32902,14 +32922,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = ({-9.424777961, 0})",
@@ -33438,14 +33462,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = (31.41592654, 0)",

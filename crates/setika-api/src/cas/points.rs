@@ -58,11 +58,28 @@ pub(crate) struct Found {
     linked: HashMap<ObjectId, usize>,
     /// Motoren løste ikke systemet, eller løsningene kom fra et numerisk søk: lista over punkter
     /// (grafikkens) er ikke vist komplett, og raden får `cas.searchedPoints` (U1, E20a). `false`
-    /// når motoren ikke ble spurt (desimaltall, tiden gikk ut): da vet vi det ikke.
+    /// når motoren ikke ble spurt (tiden gikk ut): da vet vi det ikke.
     pub searched: bool,
+    /// Grafene møtes i en periodisk familie (`sin(x) = 0`): punktene er uendelig mange, og
+    /// grafikken viser dem i utsnittet. Raden får `cas.periodicPoints` (E158).
+    pub periodic: bool,
 }
 
 impl Found {
+    /// Bare merkene om lista, uten de eksakte punktene: svaret vises med desimaler.
+    pub(crate) fn marks_only(self) -> Found {
+        Found { searched: self.searched, periodic: self.periodic, ..Found::default() }
+    }
+
+    /// `count` punkter står i raden. Er lista kuttet ved grensen grafikken lager punkter opp til,
+    /// står ikke alle i utsnittet der: søkemerknaden i stedet for «uendelig mange» (K1).
+    pub(crate) fn listed(self, count: usize) -> Found {
+        match self.periodic && count >= setika_geo::MAX_SUGGESTED {
+            true => Found { searched: true, periodic: false, ..self },
+            false => self,
+        }
+    }
+
     /// Det eksakte punktet som hører til `o`, når koblingen er entydig.
     pub(crate) fn at(&self, o: &GeoObject) -> Option<&Exact> {
         self.points.get(*self.linked.get(&o.id)?)
@@ -80,11 +97,20 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let lookup = symbolic::lookup(c);
     let cx = Ctx { c, lookup: &lookup };
     let Some(query) = query(&cx, kind, args) else { return Found::default() };
-    if query.equations.iter().any(setika_cas::has_decimal) {
+    let decimal = query.equations.iter().any(setika_cas::has_decimal);
+    // Med desimaltall er oppslaget bare for merknaden om søket, som gjelder grafer.
+    if decimal && graphs_meet(&query).is_none() {
         return Found::default();
     }
-    let Solved { branches, searched } =
+    let Solved { branches, searched, periodic } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
+    // `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    let periodic = periodic && matches!(kind, Kind::Intersection);
+    // Med desimaltall står punktene som grafikken fant dem, men om lista er komplett, gjelder
+    // like fullt (E158: `g(x) := 0.1x` hadde ingen merknad).
+    if decimal {
+        return Found { searched, periodic, ..Found::default() };
+    }
     let mut points: Vec<Exact> = Vec::new();
     let mut others = Vec::new();
     for b in branches {
@@ -97,7 +123,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let located: Vec<(ObjectId, (f64, f64))> =
         objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
     let linked = link(&points, &others, &located);
-    Found { points, linked, searched }
+    Found { points, linked, searched, periodic }
 }
 
 /// Kobler objektene til løsningene. Et objekt hører til den nærmeste eksakte løsningen når den
@@ -392,6 +418,7 @@ struct Expired;
 struct Solved {
     branches: Vec<Branch>,
     searched: bool,
+    periodic: bool,
 }
 
 fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
@@ -400,6 +427,7 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
     setika_cas::set_caveat(setika_cas::Caveat::default());
     let solved = solve(query, limit);
     let mut searched = setika_cas::caveat().searched;
+    let mut periodic = false;
     // Grafer (`y = f`, `y = g`, eller `f' = 0`): systemløseren lister en periodisk familie med
     // søket, men likningen i `x` gir familien eksakt, og da er grafikkens liste i utsnittet komplett.
     if let (Ok(_), Some(single)) = (&solved, graphs_meet(query)) {
@@ -408,7 +436,17 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
             setika_cas::with_time_limit(limit, || setika_cas::solve(&single, &["x".to_owned()]));
         // Gikk tiden ut, vet vi ikke, og merknaden står ikke.
         searched = match answer {
-            Ok(_) => setika_cas::caveat().searched,
+            Ok(found) => {
+                // En familie har en heltallsparameter som ikke står i likningen (`x = π·n`).
+                let own = single.free_symbols();
+                periodic = found.iter().any(|s| match s {
+                    Solution::Values { values, .. } => values
+                        .iter()
+                        .any(|(_, v)| v.free_symbols().iter().any(|n| !own.contains(n))),
+                    _ => false,
+                });
+                setika_cas::caveat().searched
+            }
             Err(CasError::TooLarge) => false,
             Err(_) => true,
         };
@@ -417,6 +455,7 @@ fn run(query: &Query, limit: Duration) -> Result<Solved, Expired> {
     solved.map(|(branches, answered)| Solved {
         branches,
         searched: searched || (!answered && graphs_meet(query).is_none()),
+        periodic,
     })
 }
 

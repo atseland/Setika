@@ -943,6 +943,7 @@
   "error.cas.slopeSpace": "Ei linje i rommet har inga stiging. Bruk retningsvektoren, eller Vinkel mellom linja og eit plan.",
   "error.cas.searchedSolutions": "Numerisk løysing. Det kan finnast fleire; sjekk med grafen.",
   "error.cas.searchedPoints": "Funne numerisk. Det kan finnast fleire punkt; sjekk med grafen.",
+  "error.cas.periodicPoints": "Det finst uendeleg mange punkt. Her står dei som er i utsnittet; sjekk med grafen.",
   "error.cas.onlyApproximate": "Byggjer på tilnærma verdiar, så svaret er tilnærma.",
   "error.cas.noExactForm": "Svaret finst berre som desimaltal.",
   "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar.",
