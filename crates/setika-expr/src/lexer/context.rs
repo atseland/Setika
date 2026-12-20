@@ -19,8 +19,6 @@ pub struct ParseContext {
     /// Variabler som holder et uttrykk med en bokstav (`g := Deriver(f)` gir `3x²`): `g(2)` er et
     /// kall, ikke et produkt (T2-C-1). Et tall foran en parentes ganges fortsatt (`a(2)`).
     holding: NameSet,
-    /// Navn av typen `K0` og `N_0` foran en parentes er produkter når de ikke er funksjoner.
-    numbered_products: bool,
     explicit_products: bool,
     pub(crate) parameters: BTreeSet<String>,
     /// Kommandoenes registrerte skrivemåter.
@@ -147,16 +145,6 @@ impl ParseContext {
             .get(lower)
             .map(String::as_str)
             .or_else(|| self.base.as_ref()?.folded_command(lower))
-    }
-
-    /// Les en bokstav med tall foran en parentes, som `K0 (1 + r)`, som et produkt når navnet
-    /// ikke er en definert funksjon.
-    pub fn read_numbered_names_as_factors(&mut self) {
-        self.numbered_products = true;
-    }
-
-    pub(super) fn numbered_products(&self) -> bool {
-        self.numbered_products || self.base.as_ref().is_some_and(|b| b.numbered_products())
     }
 
     pub fn is_point(&self, name: &str) -> bool {

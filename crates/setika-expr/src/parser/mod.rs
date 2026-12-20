@@ -46,7 +46,7 @@ pub fn parse(src: &str) -> Result<Expr, ParseError> {
 
 /// Tolk en inntasting der navnene i `ctx` er definert fra før.
 pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    let expr = parse_within(src, ctx, &TYPED, lexer::lex)
+    let expr = parse_within(src, ctx, &TYPED, lexer::lex, false)
         .map_err(|e| crate::decimal_comma::explain(src, e))?;
     match crate::decimal_comma::mixed_solve(src, &expr) {
         Some(error) => Err(error),
@@ -57,14 +57,14 @@ pub fn parse_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
 /// Tolk en regnearkformel: e-notasjon leses ikke her (`2e-3A1` er `2·e − 3·A1`), for skanneren i
 /// regnearket avgjør om en formel er tvetydig.
 pub fn parse_formula_with(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &TYPED, lexer::lex_formula)
+    parse_within(src, ctx, &TYPED, lexer::lex_formula, true)
         .map_err(|e| crate::decimal_comma::explain(src, e))
 }
 
 /// Tolk kanonisk tekst fra en lagret fil, med romslige grenser: det som kunne lagres, skal kunne
 /// åpnes igjen.
 pub fn parse_stored(src: &str, ctx: &ParseContext) -> Result<Expr, ParseError> {
-    parse_within(src, ctx, &STORED, lexer::lex)
+    parse_within(src, ctx, &STORED, lexer::lex, false)
 }
 
 /// Variablene en kommando løser for (Q16): navnene etter semikolonet i `Løs(at^2 = 8; t)`, og den
@@ -96,38 +96,6 @@ fn solved_variables(src: &str, tokens: &[Token]) -> Vec<(String, Span)> {
         found.extend(names.into_iter().map(|n| (n, call)));
     }
     found
-}
-
-/// En bokstav `Løs` løser for, er en variabel og aldri en funksjon inni kallet: `q (1 - q)` i
-/// `Løs({n q = 6, n q (1 - q) = 4}; n, q)` er et produkt, som `b (1 - b)` er (KR12). Uten dette ble
-/// bokstaver utenfor `FACTOR_LETTERS` et kall til en funksjon som ikke finnes, og `Løs` ga opp. En
-/// funksjon eleven har definert, og den ukjente funksjonen i `LøsODE`, beholder kallet.
-fn solved_are_values(src: &str, mut tokens: Vec<Token>, ctx: &ParseContext) -> Vec<Token> {
-    let solved: Vec<(String, Span)> = solved_variables(src, &tokens)
-        .into_iter()
-        .filter(|(_, call)| {
-            let head = &src[call.start..];
-            let end = head.find(|c: char| !c.is_alphanumeric()).unwrap_or(head.len());
-            crate::commands::solves_for_variable(&head[..end])
-        })
-        .collect();
-    if solved.is_empty() {
-        return tokens;
-    }
-    for i in 0..tokens.len() {
-        let at = tokens[i].span.start;
-        let before_paren = matches!(tokens.get(i + 1).map(|t| &t.tok), Some(Tok::LParen));
-        if let Tok::Name { name, kind } = &mut tokens[i].tok
-            && matches!(kind, lexer::NameKind::Callable)
-            && before_paren
-            && one_letter(name)
-            && !ctx.is_function(name)
-            && solved.iter().any(|(v, call)| v == name && call.start < at && at < call.end)
-        {
-            *kind = lexer::NameKind::Value;
-        }
-    }
-    tokens
 }
 
 /// Variablene kallet som starter med `tokens[i]` løser for.
@@ -202,8 +170,12 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
         let letter = |t: &Token| {
             matches!(
                 t.tok,
-                Tok::Name { kind: lexer::NameKind::Value | lexer::NameKind::Callable, .. }
-                    | Tok::Const(Constant::E | Constant::I)
+                Tok::Name {
+                    kind: lexer::NameKind::Value
+                        | lexer::NameKind::Callable
+                        | lexer::NameKind::Unknown,
+                    ..
+                } | Tok::Const(Constant::E | Constant::I)
             )
         };
         if !letter(left) || !letter(right) {
@@ -290,6 +262,38 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
     Ok(())
 }
 
+/// Et navn rett foran `(` som ikke er en funksjon, krever `*` (G4, brukerens valg 2026-12-20):
+/// `p(1 - p)`, `t(3)`, `N_0(1 + r)`, `q(1 - q)` i `Løs(…; q)` og `h(3)` uten `h` definert. Motoren
+/// gjetter ikke om bokstaven er et tall eller en funksjon. En funksjon er en funksjon i dokumentet,
+/// en innebygd funksjon eller en kommando; de har lexeren alt lest som kall. Feilen dekker navnet
+/// og parentesen, og forslaget `p*(1 - p)` gir rett-knappen. Regnearkets formler følger Excel og
+/// har ikke denne regelen.
+fn check_calls(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
+    for (i, token) in tokens.iter().enumerate() {
+        let Tok::Name { kind: lexer::NameKind::Value | lexer::NameKind::Unknown, .. } = token.tok
+        else {
+            continue;
+        };
+        let Some(open) = tokens.get(i + 1).filter(|t| t.tok == Tok::LParen) else { continue };
+        let mut depth = 0usize;
+        let close = tokens[i + 1..].iter().find(|t| {
+            match t.tok {
+                Tok::LParen => depth += 1,
+                Tok::RParen => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        });
+        // Uten `)` sier parseren fra om parentesen.
+        let Some(close) = close.filter(|c| c.tok == Tok::RParen) else { continue };
+        let name = &src[token.span.start..token.span.end];
+        let suggestion = format!("{name}*{}", &src[open.span.start..close.span.end]);
+        let message = msg!("parse.notAFunction", name = name, suggestion = suggestion);
+        return Err(ParseError::new(message, Span::new(token.span.start, close.span.end)));
+    }
+    Ok(())
+}
+
 /// Det norske navnet på kommandoen som lager en mangekant av punkter.
 fn polygon_name() -> Option<&'static str> {
     use crate::commands::{COMMANDS, Language, Op};
@@ -307,6 +311,7 @@ fn parse_within(
     ctx: &ParseContext,
     limits: &'static Limits,
     lex: fn(&str, &ParseContext) -> Result<Vec<Token>, ParseError>,
+    formula: bool,
 ) -> Result<Expr, ParseError> {
     let too_long = || ParseError::new(msg!("parse.tooLong"), Span::new(0, src.len()));
     if src.len() > limits.bytes {
@@ -317,9 +322,12 @@ fn parse_within(
     }
     let extended = definition::extended_context(src, ctx);
     let ctx = extended.as_ref().unwrap_or(ctx);
-    let tokens = solved_are_values(src, lex(src, ctx)?, ctx);
+    let tokens = lex(src, ctx)?;
     if limits.typed && ctx.explicit_products() {
         check_products(src, &tokens, ctx)?;
+        if !formula {
+            check_calls(src, &tokens)?;
+        }
     }
     for (i, token) in tokens.iter().enumerate() {
         let domain_label = matches!(&token.tok, Tok::Name { name, .. }

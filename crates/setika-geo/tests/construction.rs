@@ -337,8 +337,9 @@ fn expressions_reference_objects() {
 fn expression_type_errors() {
     let (mut c, [a, b, _]) = triangle();
     add(&mut c, D::LineThrough { a, b });
+    // `x(f)` avvises alt når teksten leses: `f` er ingen punkt (G4).
     let bad = |c: &mut Construction, text: &str| {
-        let e = c.parse(text).unwrap();
+        let Ok(e) = c.parse(text) else { return };
         let before = c.len();
         let result = c.add(D::Expression(e));
         assert!(result.is_err(), "{text}: {result:?}");

@@ -19,7 +19,7 @@ fn contexts() -> Vec<ParseContext> {
     }
     named.define_function("gå");
     named.define_point("Ø");
-    named.read_numbered_names_as_factors();
+    named.require_product_signs();
     vec![ParseContext::new(), named]
 }
 

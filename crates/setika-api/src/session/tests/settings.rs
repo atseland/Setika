@@ -134,7 +134,7 @@ fn degree_mode_with_the_symbolic_engine() {
     assert_eq!(calculate(&s, "sin(30)").0, "1/2");
     assert_eq!(calculate(&s, "sin(α)").0, "sin(α)");
     assert_eq!(calculate(&s, "asin(1/2)").0, "30");
-    assert_eq!(calculate(&s, "f(30)").0, "f(30)");
+    assert!(matches!(s.calculate("f(30)", &[]), CalcResult::Error { .. }));
 
     let loaded = reload(&s);
     assert_eq!(shown_value(&loaded, "b"), "1");
@@ -145,7 +145,7 @@ fn degree_mode_with_the_symbolic_engine() {
     assert!(calculate(&s, "sin(30)").1.starts_with("-0.988"));
     assert_eq!(calculate(&s, "sin(α)").0, "sin(α)");
     assert_eq!(calculate(&s, "asin(1/2)").0, "π/6");
-    assert_eq!(calculate(&s, "f(30)").0, "f(30)");
+    assert!(matches!(s.calculate("f(30)", &[]), CalcResult::Error { .. }));
 }
 
 #[test]

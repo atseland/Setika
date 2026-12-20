@@ -63,6 +63,11 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
     return !!reason && reason.code === slot().note?.code;
   };
   const failure = () => (ctx.error()?.row === row ? ctx.error() : undefined);
+  const correction = () => {
+    const source = slot().correction;
+    const suggestion = slot().error?.params?.suggestion;
+    return source && typeof suggestion === "string" ? { source, suggestion } : undefined;
+  };
   const object = rowObjectMemo(slot);
   // Et lagret, uendret deloppgavemerke (`b)`) vises som overskrift uten svar (P3).
   const subtask = () => (changed(row) ? undefined : slot().subtask);
@@ -486,6 +491,21 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             {(e) => (
               <p class="error" role="status">
                 {errorText(e())}
+              </p>
+            )}
+          </Show>
+          {/* `Utvid(x(g(x)))`: knappen bytter bare kallet med forslaget i feilen (G4). */}
+          <Show when={correction()}>
+            {(fix) => (
+              <p class="feil-handlinger">
+                <button
+                  type="button"
+                  class="tekstknapp kant chip"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => ctx.rewrite(row, fix().source, slot().mode)}
+                >
+                  {t("input.correctDecimal", { number: fix().suggestion })}
+                </button>
               </p>
             )}
           </Show>

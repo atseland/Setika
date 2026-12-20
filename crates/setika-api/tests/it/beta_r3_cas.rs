@@ -27,10 +27,10 @@ fn run_in(session: &mut Session, rows: &[&str]) -> Vec<String> {
     // Radene skrives under dem som alt står der.
     let first = session.cas_rows().len() + 1;
     for (i, text) in rows.iter().enumerate() {
-        let CasResult::Ok { row } = session.cas_eval(first + i, text, CasMode::Exact) else {
-            panic!("{text}: kunne ikke leses")
-        };
-        out.push(answer(&to_value(row).unwrap()));
+        match session.cas_eval(first + i, text, CasMode::Exact) {
+            CasResult::Ok { row } => out.push(answer(&to_value(row).unwrap())),
+            CasResult::Error { error, .. } => out.push(format!("ERR {}", error.code)),
+        }
     }
     out
 }
@@ -53,7 +53,7 @@ fn check(cases: &[(&[&str], &str)]) {
 }
 
 /// T2-C-1: et navn definert som et uttrykk (`g := Deriver(f)`) og skrevet `g(…)` kalles, i
-/// stedet for å ganges. Et tall foran en parentes ganges som før (`a := 3`, `a(2)`).
+/// stedet for å ganges. Et navn som holder et tall, krever `*` foran en parentes (G4).
 #[test]
 fn a_name_holding_an_expression_is_called() {
     let derived = ["f(x) := x^3", "g := Deriver(f)"];
@@ -72,15 +72,19 @@ fn a_name_holding_an_expression_is_called() {
         (&["k := a x", "k(2)"], "equals 2*a"),
         // To frie symboler uten x: ikke et kall, og ikke et produkt.
         (&["k := a*b", "k(2)"], "ERR fn.notFunction"),
-        // Et tall foran en parentes er et produkt, som før.
-        (&["a := 3", "a(2)"], "equals 6"),
-        (&["a := 3", "a(x + 1)"], "equals 3*x + 3"),
-        (&["K := 5000", "K(1 + 0.05)^2"], "equals 5512.5"),
-        (&["r := 2", "A := π r^2", "A(3)"], "equals 12*π"),
-        // Et navn som holder en kommando, kalles; er verdien et tall, ganges den, også i en
-        // potens: `s(2)^2` er `s·2²`, som før.
-        (&["s := Sum(k; k, 1, 10)", "s(2)"], "equals 110"),
-        (&["s := Sum(k; k, 1, 10)", "s(2)^2"], "equals 220"),
+        // Et navn som holder et tall, er ingen funksjon: raden krever `*` (G4).
+        (&["a := 3", "a(2)"], "ERR parse.notAFunction"),
+        (&["a := 3", "a*(2)"], "equals 6"),
+        (&["a := 3", "a(x + 1)"], "ERR parse.notAFunction"),
+        (&["a := 3", "a*(x + 1)"], "equals 3*x + 3"),
+        (&["K := 5000", "K(1 + 0.05)^2"], "ERR parse.notAFunction"),
+        (&["K := 5000", "K*(1 + 0.05)^2"], "equals 5512.5"),
+        (&["r := 2", "A := π r^2", "A(3)"], "ERR parse.notAFunction"),
+        // Et navn som holder en kommando, kalles; er verdien et tall, krever raden `*`, også i en
+        // potens: `s*(2)^2` er `s·2²`.
+        (&["s := Sum(k; k, 1, 10)", "s(2)"], "ERR parse.notAFunction"),
+        (&["s := Sum(k; k, 1, 10)", "s*(2)"], "equals 110"),
+        (&["s := Sum(k; k, 1, 10)", "s*(2)^2"], "equals 220"),
     ]);
 }
 
@@ -100,21 +104,23 @@ fn a_called_name_is_not_drawn_as_a_product() {
     let row = last.unwrap();
     assert_eq!(answer(&row), "equals 12");
     assert!(row.get("object").is_none_or(Value::is_null), "{row}");
-    // Mattefeltet leser `g(2)` med de samme navnene: som kall, ikke som produktet `a(2)` er.
+    // Mattefeltet leser `g(2)` med de samme navnene: som kall. `a(2)` med `a := 3` kan ikke
+    // leses (G4), og `a*(2)` er produktet.
     assert_eq!(session.edit_latex("g(2)").as_deref(), Some("g(2)"));
     let mut product = crate::common::ten_digits();
     run_in(&mut product, &["a := 3"]);
-    assert_eq!(product.edit_latex("a(2)").as_deref(), Some(r"a\cdot 2"));
+    assert_eq!(product.edit_latex("a(2)"), None);
+    assert_eq!(product.edit_latex("a*(2)").as_deref(), Some(r"a\cdot 2"));
 }
 
-/// T2-C-1: et navn som holder et tall regnet fra en funksjon (`k := f'(1)`), ganges som før:
-/// ettpunktsformelen `k(x - 1) + 1` er `2*x - 1`. Uten navn er den et uttrykk og tegnes ikke
+/// T2-C-1: et navn som holder et tall regnet fra en funksjon (`k := f'(1)`), ganges:
+/// ettpunktsformelen `k*(x - 1) + 1` er `2*x - 1`; uten `*` gir raden en feil (G4). Uten navn er den et uttrykk og tegnes ikke
 /// (D344 K1).
 #[test]
 fn a_number_from_a_function_is_still_a_product() {
     for (definition, want) in [("k := f'(1)", "2*x - 1"), ("k := f(1)", "x")] {
         let mut session = crate::common::ten_digits();
-        let rows = ["f(x) := x^2", definition, "k(x - 1) + 1"];
+        let rows = ["f(x) := x^2", definition, "k*(x - 1) + 1"];
         let mut last = None;
         for (i, text) in rows.iter().enumerate() {
             let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
@@ -126,7 +132,10 @@ fn a_number_from_a_function_is_still_a_product() {
         assert_eq!(row["output"]["text"], want, "{definition}: {row}");
         assert!(row.get("object").is_none_or(Value::is_null), "{definition}: {row}");
     }
-    check(&[(&["s := Sum(k; k, 1, 10)", "s(3)!"], "equals 330")]);
+    check(&[
+        (&["s := Sum(k; k, 1, 10)", "s*(3)!"], "equals 330"),
+        (&["f(x) := x^2", "k := f'(1)", "k(x - 1) + 1"], "ERR parse.notAFunction"),
+    ]);
 }
 
 /// T2-C-1: også når en rad over endres og radene regnes ut på nytt.
@@ -190,12 +199,13 @@ fn unknown_commands_are_errors() {
         (&[f, "Nullpunkter(f)"], "ERR cas.unknownCommand"),
         (&[f, "Funksjon(f, 0, 2)"], "ERR cas.unknownCommand"),
         (&["Tull(x, 2)"], "ERR cas.unknownCommand"),
-        // Uendret: kjente kommandoer, egne funksjoner og ukjente funksjoner med liten bokstav.
+        // Uendret: kjente kommandoer og egne funksjoner. Et navn som ikke er en funksjon,
+        // krever `*` foran en parentes (G4).
         (&[f, "Derivert(f)"], "equals 3*x^2 - 3"),
         (&["Kost(x) := 2x + 3", "Kost(2)"], "equals 7"),
         (&["Kost(x) = 2x + 3", "Kost(2)"], "equals 7"),
         (&["Saldo(1) := 100", "Saldo(n) := Saldo(n-1)*1.05", "Saldo(3)"], "equals 441/4"),
-        (&["g(a)"], "equals g(a)"),
+        (&["g(a)"], "ERR parse.notAFunction"),
         // Den deriverte av en egen funksjon (GPT-kontrollen F2).
         (&["Kost(x) := 2x + 3", "Kost'(2)"], "equals 2"),
         (&["Kost(x) = 2x + 3", "Kost'(2)"], "equals 2"),
@@ -231,27 +241,36 @@ fn drawn(rows: &[&str]) -> (String, bool) {
 /// er `a := 3`, som alltid er et produkt.
 #[test]
 fn a_number_from_a_row_reference_or_command_is_a_product() {
-    let tails =
-        ["(a(2))^2", "a(2)^2", "(a(2))!", "a(2)!", "6/a(2)", "2^a(2)", "a(x+1)", "a(x+1)^2"];
+    let tails = [
+        "(a*(2))^2",
+        "a*(2)^2",
+        "(a*(2))!",
+        "a*(2)!",
+        "6/(a*(2))",
+        "2^(a*(2))",
+        "a*(x+1)",
+        "a*(x+1)^2",
+    ];
     for tail in tails {
         let want = drawn(&["a := 3", tail]);
         assert_eq!(drawn(&["3", "a := $1", tail]), want, "a := $1, {tail}");
     }
     let s = "s := Sum(k; k, 1, 10)";
-    for (tail, want) in [("(s(2))^2", "equals 12100"), ("s(2)^2", "equals 220")] {
+    for (tail, want) in [("(s*(2))^2", "equals 12100"), ("s*(2)^2", "equals 220")] {
         assert_eq!(drawn(&[s, tail]).0, want, "{tail}");
     }
     // Et uttrykk i x uten navn tegnes ikke (D344 K1).
-    let (answer, object) = drawn(&[s, "s(x+1)"]);
-    assert!(answer == "equals 55*x + 55" && !object, "s(x+1): {answer}, {object}");
+    let (answer, object) = drawn(&[s, "s*(x+1)"]);
+    assert!(answer == "equals 55*x + 55" && !object, "s*(x+1): {answer}, {object}");
 }
 
 /// GPT-kontrollen F1: når raden `$n` viser til endres, leses navnet på nytt.
 #[test]
 fn a_row_reference_changing_kind_is_read_again() {
-    for (first, then, before, after) in
-        [("x^2", "3", "equals 4", "equals 6"), ("3", "x^2", "equals 6", "equals 4")]
-    {
+    for (first, then, before, after) in [
+        ("x^2", "3", "equals 4", "ERR parse.notAFunction"),
+        ("3", "x^2", "ERR parse.notAFunction", "equals 4"),
+    ] {
         let mut session = crate::common::ten_digits();
         let rows = [first, "a := $1", "a(2)"];
         assert_eq!(run_in(&mut session, &rows).pop().unwrap(), before, "{first}");
@@ -290,8 +309,12 @@ fn a_name_holding_a_value_is_read_the_same_in_the_field_the_view_and_the_answer(
         s.cas_eval(1, first, CasMode::Exact);
         assert_eq!(s.edit_latex("s(2)").as_deref(), Some("s(2)"), "{first}");
         let CasResult::Ok { row } = s.cas_eval(2, "s(2)", CasMode::Exact) else { panic!() };
-        let view = if product { r"s \cdot 2" } else { "s(2)" };
-        assert_eq!(row.input_view_latex, view, "{first}");
+        // Holder navnet et tall, er `s(2)` ingen funksjon (G4).
+        if product {
+            assert_eq!(row.error.map(|e| e.code).as_deref(), Some("parse.notAFunction"), "{first}");
+            continue;
+        }
+        assert_eq!(row.input_view_latex, "s(2)", "{first}");
         assert_eq!(row.output.map(|o| o.text).as_deref(), Some(answer), "{first}");
     }
 }

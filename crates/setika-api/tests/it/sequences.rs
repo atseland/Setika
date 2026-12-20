@@ -30,6 +30,15 @@ impl Rows {
         row["output"]["text"].as_str().unwrap_or_default().to_owned()
     }
 
+    /// Koden når teksten ikke kan leses.
+    fn unreadable(&mut self, text: &str) -> String {
+        self.count += 1;
+        let args = json!({ "row": self.count, "text": text, "mode": "exact" });
+        let reply =
+            rpc::call(&mut self.host, "cas_eval", args).unwrap_or_else(|e| panic!("{text}: {e}"));
+        reply["code"].as_str().unwrap_or_else(|| panic!("{text}: {reply}")).to_owned()
+    }
+
     fn code(&mut self, text: &str) -> (String, Value) {
         let row = self.add(text);
         assert_eq!(row["status"], "error", "{text}: {row}");
@@ -229,7 +238,6 @@ fn a_plain_function_and_an_equation_are_not_sequences() {
     let mut doc = Rows::new();
     doc.ok("f(n) := 2n + 1");
     assert_eq!(doc.ok("Sum(f(k); k, 1, 30)"), "960");
-    // `f(2) = 3` uten `:=` er en likning, ikke en startverdi.
-    assert_eq!(doc.ok("g(2) = 3"), "g(2) = 3");
-    assert_eq!(doc.ok("g(2)"), "g(2)");
+    // `g(2) = 3` uten `:=` er ingen startverdi, og `g` er ingen funksjon: raden krever `*` (G4).
+    assert_eq!(doc.unreadable("g(2) = 3"), "parse.notAFunction");
 }

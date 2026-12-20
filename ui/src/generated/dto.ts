@@ -346,6 +346,11 @@ export interface CasRow {
   /** Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par. */
   pairDecimal?: string;
   /**
+   * Hele inndataen med `x(…)` skrevet som `x*(…)` når feilen er `cas.coordinateOfValue` (G4).
+   * Grensesnittet viser forslaget i feilen som en knapp. Brukes bare etter et klikk.
+   */
+  correction?: string;
+  /**
    * «2e-1 er lest som 2*10^(-1)»: e-notasjon i inndataen er en tierpotens, ikke Eulers tall
    * (B18, E38 (14)). Et råd, ikke en feil.
    */

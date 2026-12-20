@@ -668,9 +668,13 @@ mod tests {
         let f = p("f(x) = x(A)*x");
         let value = f.assigned_value().unwrap_or_else(|| panic!("{f:?}"));
         assert_eq!(eval_f64(value, &BindVar { name: "x", value: 3.0, parent: &P }).unwrap(), 6.0);
-        assert_eq!(to_text(&p("f(x) = x(x + 1)")), "f(x) = x*(x + 1)");
-        assert_eq!(to_text(&p("x(x + 1)")), "x*(x + 1)");
-        assert_eq!(to_text(&p("x(a)")), "x*a");
         assert_eq!(to_text(&p("y(A) - 1")), "y(A) - 1");
+        // Uten et punkt er `x(…)` et kall bare i lagret tekst, der produkter har `*` (G4).
+        assert_eq!(to_text(&p("x(x + 1)")), "x(x + 1)");
+        ctx.require_product_signs();
+        for src in ["f(x) = x(x + 1)", "x(x + 1)", "x(a)"] {
+            let error = parse_with(src, &ctx).expect_err(src);
+            assert_eq!(error.message.code, "parse.notAFunction", "{src}");
+        }
     }
 }

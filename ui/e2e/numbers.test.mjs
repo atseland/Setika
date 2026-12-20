@@ -45,6 +45,17 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.until(async () => (await t.casAnswer(3)) === "6", "rettet produkt");
   });
 
+  it("retter bare det markerte når raden har $n, og bare kallet i x(…) (G4)", async () => {
+    await t.casTypeAll("a := 2", "b := 3", "5");
+    await t.casType("ab$3", { rejected: true });
+    await t.page.getByRole("button", { name: "Mente du a*b?" }).click();
+    await t.page.getByRole("button", { name: "Mente du b*$3?" }).click();
+    await t.until(async () => (await t.casAnswer(4)) === "30", "rettet med $3");
+    await t.casTypeAll("g(x) := x^2 + 1", "Utvid(x(g(x)))");
+    await t.page.getByRole("button", { name: "Mente du x*(g(x))?" }).click();
+    await t.until(async () => (await t.casAnswer(6)) === "x^3 + x", "rettet koordinatkall");
+  });
+
   it("viser desimaltallet ved siden av paret før eleven retter det", async () => {
     await t.casType("(1200 + 0,45*x)/x");
     const hint = t.page.locator(".decimal-suggestion");

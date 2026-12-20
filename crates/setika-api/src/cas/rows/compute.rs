@@ -755,6 +755,10 @@ pub(super) fn pass(
             decimal_suggestion,
             pair_decimal: pair_decimal.flatten(),
             scientific_note: format::scientific_note(&saved.input),
+            correction: outcome
+                .error
+                .as_ref()
+                .and_then(|e| super::parse::coordinate_correction(&saved.input, e)),
             error: outcome.error,
             note: outcome.note.map(Into::into),
             from_figure,
@@ -834,6 +838,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         interpretation: None,
         decimal_suggestion: None,
         pair_decimal: None,
+        correction: None,
         scientific_note: None,
         note: again.map(Into::into),
         from_figure: None,

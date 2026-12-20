@@ -49,9 +49,6 @@ pub(crate) const EMBEDDED: &[&str] = &[
     "ln", "lg", "pi",
 ];
 
-/// Bokstaver som gir multiplikasjon, ikke funksjonskall, foran `(`.
-pub(crate) const FACTOR_LETTERS: &str = "abcdkmntxyz";
-
 /// Variabler som aldri blir tilordnet med `=`.
 pub(crate) const COORDINATES: &[&str] = &["x", "y", "z"];
 

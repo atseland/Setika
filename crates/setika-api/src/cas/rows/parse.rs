@@ -3,7 +3,7 @@
 
 use super::locals::Locals;
 use super::reading::interpret;
-use super::references::{PLACEHOLDER, placeholders};
+use super::references::{PLACEHOLDER, placeholders, written_position};
 use super::row::{Row, RowError};
 use crate::InterpretationDto;
 use setika_expr::Message;
@@ -115,8 +115,15 @@ pub(super) fn parse_row_read(
         {
             return RowError::whole(text, msg!("cellRange", range = range));
         }
-        // Posisjonene gjelder den omskrevne teksten når raden har referanser.
-        let span = if refs.is_empty() { span } else { Span::new(0, text.len()) };
+        // Posisjonene gjelder teksten med plassholdere; regn dem tilbake til det eleven skrev.
+        let span = if refs.is_empty() {
+            span
+        } else {
+            Span::new(
+                written_position(text, span.start, false),
+                written_position(text, span.end, true),
+            )
+        };
         let mut message = message;
         refs_written_back(&mut message, &refs);
         RowError { error: message, span }
@@ -288,4 +295,40 @@ pub(super) fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
         latex = latex.replacen(" = ", r" \coloneqq ", 1);
     }
     latex
+}
+
+/// Hele inndataen med kallet `x(…)` fra `cas.coordinateOfValue` skrevet som forslaget i feilen
+/// (`x*(…)`), for rett-knappen (G4). Bare kallet byttes; resten står slik eleven skrev det.
+/// `None` når feilen er en annen, eller kallet ikke finnes i teksten slik motoren leste det.
+pub(crate) fn coordinate_correction(input: &str, error: &crate::ErrorDto) -> Option<String> {
+    if error.code != "cas.coordinateOfValue" {
+        return None;
+    }
+    let (Some(Param::Text(name)), Some(Param::Text(suggestion))) =
+        (error.params.get("name"), error.params.get("suggestion"))
+    else {
+        return None;
+    };
+    let word = |c: char| c.is_alphanumeric() || c == '_' || c == '\'';
+    input.match_indices(name.as_str()).find_map(|(at, _)| {
+        if input[..at].chars().next_back().is_some_and(word) {
+            return None;
+        }
+        // Neste tegn kan ha flere byte (`x²`, `x−…`), så sjekk `(` før posisjonen regnes ut.
+        let rest = input[at + name.len()..].trim_start().strip_prefix('(')?;
+        let body = input.len() - rest.len();
+        let mut depth = 1;
+        let close = input[body..].char_indices().find_map(|(i, c)| {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => {}
+            }
+            (depth == 0).then_some(body + i)
+        })?;
+        let inner = &input[body..close];
+        let read = setika_expr::parse(&placeholders(inner).0).ok()?;
+        (format!("{name}*({})", setika_expr::to_text(&read)) == *suggestion)
+            .then(|| format!("{}{name}*({inner}){}", &input[..at], &input[close + 1..]))
+    })
 }

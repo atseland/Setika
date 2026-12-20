@@ -73,11 +73,14 @@ fn measurement_uses_the_parameter_in_the_figure() {
 #[test]
 fn earlier_row_cannot_use_a_later_graph() {
     let mut s = crate::common::ten_digits();
-    fill(&mut s, &["f(2)", "f(x) := x^2", "f(2)"]);
-    assert_eq!(answer(&s, 1), "f(2)");
+    // Over definisjonen er `f` ingen funksjon, så `f(2)` krever `*` (G4).
+    fill(&mut s, &["1", "f(x) := x^2", "f(2)"]);
+    let refused = s.cas_eval(1, "f(2)", CasMode::Exact);
+    assert!(
+        matches!(refused, CasResult::Error { ref error, .. } if error.code == "parse.notAFunction")
+    );
     assert_eq!(answer(&s, 3), "4");
     put(&mut s, 2, "f(x) := x^3");
-    assert_eq!(answer(&s, 1), "f(2)");
     assert_eq!(answer(&s, 3), "8");
 }
 #[test]

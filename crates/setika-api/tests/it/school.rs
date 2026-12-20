@@ -254,8 +254,9 @@ fn a_row_without_an_answer_is_read_as_typed() {
     // `$n` er svaret på rad n, ikke et dollartegn; rad 1 og rad 12 blandes ikke.
     assert_eq!(read("$1 + $12", Nb), "svaret i rad 1 pluss svaret i rad 12");
     assert_eq!(read("$2^2", En), "the answer in row 2 squared");
-    // `$n` er en verdi, ikke et funksjonsnavn: parentesen etter den er en faktor.
-    assert_eq!(read("$1(2 + 4)", Nb), "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt");
+    // `$n` er en verdi, ikke et funksjonsnavn: `$1(2 + 4)` krever `*` (G4) og leses som skrevet.
+    assert_eq!(read("$1*(2 + 4)", Nb), "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt");
+    assert_eq!(read("$1(2 + 4)", Nb), "$1(2 + 4)");
     // Hele kallet opphøyd høres annerledes enn argumentet opphøyd.
     assert_eq!(read("sin(x^2)", Nb), "sinus av x i andre");
     assert_eq!(read("sin(x)^2", Nb), "sinus av x, i andre");
@@ -273,9 +274,9 @@ fn a_row_is_read_with_the_names_it_was_calculated_with() {
         s.a11y_row(row, lines[row - 1], &[], &[], Nb)
     };
     // `a` er ukjent på rad 1 (svaret er `6a`) og en funksjon først fra rad 2.
-    assert_eq!(read(["a(2+4)", "a(x) := x^2"], 1), "a ganger parentes 2 pluss 4 parentes slutt");
+    assert_eq!(read(["a*(2+4)", "a(x) := x^2"], 1), "a ganger parentes 2 pluss 4 parentes slutt");
     assert_eq!(
-        read(["3", "$1(2 + 4)"], 2),
+        read(["3", "$1*(2 + 4)"], 2),
         "svaret i rad 1 ganger parentes 2 pluss 4 parentes slutt"
     );
 }
@@ -316,7 +317,7 @@ fn answers_are_spoken_as_they_are_shown() {
         (false, "Løs(sin(x) > 1/2, 0 <= x <= 2π; x)"),
         (false, "Rekke(r^k; k, 0, ∞)"),
         (false, "Løs(sqrt(x) = a; x)"),
-        (false, "Løs(K = K0 (1 + r/100)^n; r)"),
+        (false, "Løs(K = K0*(1 + r/100)^n; r)"),
         (false, "Invers([[1, 2], [3, 4]])"),
     ] {
         let said = spoken(degrees, line);

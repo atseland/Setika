@@ -25,8 +25,12 @@ pub(crate) enum NameKind {
     Builtin,
     /// `navn(` er et funksjonskall.
     Callable,
-    /// `navn(` er multiplikasjon.
+    /// Et definert tall, punkt eller objekt: `navn(` er multiplikasjon i lagret tekst, og en feil
+    /// der eleven skriver (G4).
     Value,
+    /// Et navn uten kjent betydning. Foran `(` er det et kall i lagret tekst, der produkter alltid
+    /// har `*`, og en feil der eleven skriver (G4, brukerens valg 2026-12-20).
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -135,33 +139,23 @@ impl Lexer<'_> {
     }
 
     /// `x ( A )` der `A` er et definert punkt, og `x ( [1, 2] )` med en vektor skrevet inn: gjør
-    /// `x` om til et kall. En vektor ganget med koordinaten ville gitt `[x, 2x]` uten et ord om
-    /// det (KR12, G4).
+    /// `x` om til et kall. Ellers er `x(…)` ingen funksjon, og raden gir `parse.notAFunction`
+    /// (KR12, G4).
     fn coordinate_calls(&mut self) {
+        let bound = self.filter_variables();
         for i in 0..self.out.len().saturating_sub(3) {
             let is_coord = matches!(&self.out[i].tok,
-                Tok::Name { name, kind: NameKind::Value } if matches!(name.as_str(), "x" | "y" | "z"));
-            let named = matches!(&self.out[i + 2].tok, Tok::Name { name, .. } if self.ctx.is_point(name)||self.ctx.is_vector(name))
+                Tok::Name { name, kind: NameKind::Value | NameKind::Unknown } if matches!(name.as_str(), "x" | "y" | "z"));
+            let named = matches!(&self.out[i + 2].tok, Tok::Name { name, .. }
+                    if self.ctx.is_point(name) || self.ctx.is_vector(name) || bound.iter().any(|(v, span)| v == name && span.contains(&i)))
                 && self.out[i + 3].tok == Tok::RParen;
             let written = self.out[i + 2].tok == Tok::LBrack && self.vector_closes_call(i + 2);
             // `z ( r(4) )`: et kall på en funksjon eller kommando er hele argumentet. Om svaret er
-            // en vektor eller et punkt, avgjøres når det regnes ut; ellers blir det ganging.
-            // Binder et kall og et produkt ulikt med naboene (`x(f(2))^2` er `x·f(2)^2` som
-            // produkt, `1/x(a)` er `(1/x)·a`), lages ikke kallet: blir det ganging, må rekkefølgen
-            // være den samme som før.
+            // en vektor eller et punkt, avgjøres når det regnes ut; ellers gir utregningen
+            // `cas.coordinateOfValue`. En innebygd funksjon gir aldri et punkt (`x(sin(t))`).
             let called = matches!(&self.out[i + 2].tok, Tok::Name { kind: NameKind::Callable, .. })
                 && self.out.get(i + 3).is_some_and(|t| t.tok == Tok::LParen)
-                && self.call_closes_call(i + 3).is_some_and(|close| {
-                    let after = self.out.get(close + 1).map(|t| &t.tok);
-                    let before = i.checked_sub(1).map(|k| &self.out[k].tok);
-                    let binds_tighter = matches!(
-                        after,
-                        Some(
-                            Tok::Caret | Tok::Bang | Tok::Percent | Tok::Degree | Tok::Super { .. }
-                        )
-                    ) || matches!(before, Some(Tok::Caret | Tok::Slash));
-                    !binds_tighter
-                });
+                && self.call_closes_call(i + 3);
             let is_point_arg = self.out[i + 1].tok == Tok::LParen && (named || written || called);
             if is_coord
                 && is_point_arg
@@ -172,9 +166,43 @@ impl Lexer<'_> {
         }
     }
 
-    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet? Gir
-    /// plassen til den ytre `)`.
-    fn call_closes_call(&self, open: usize) -> Option<usize> {
+    /// Variabelen `Q` i `Filtrer(l; y(Q) > 3, Q)` står for et ledd i lista, og inni kallet er
+    /// `x(Q)` og `y(Q)` koordinatene til leddet. Gir variabelen og token-spennet til kallet.
+    fn filter_variables(&self) -> Vec<(String, std::ops::Range<usize>)> {
+        let mut out = Vec::new();
+        for i in 0..self.out.len() {
+            let Tok::Name { name, .. } = &self.out[i].tok else { continue };
+            if self.out.get(i + 1).map(|t| &t.tok) != Some(&Tok::LParen)
+                || !crate::commands::named(name)
+                    .any(|c| c.op == crate::commands::Op::List(crate::commands::ListOp::Filter))
+            {
+                continue;
+            }
+            let mut depth = 0usize;
+            for k in i + 1..self.out.len() {
+                match self.out[k].tok {
+                    Tok::LParen => depth += 1,
+                    Tok::RParen => {
+                        depth -= 1;
+                        if depth == 0 {
+                            if k >= 2
+                                && self.out[k - 2].tok == Tok::Comma
+                                && let Tok::Name { name, .. } = &self.out[k - 1].tok
+                            {
+                                out.push((name.clone(), i + 2..k));
+                            }
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        out
+    }
+
+    /// Lukkes parentesen på `open` og står `)` rett etter, så hele argumentet er kallet?
+    fn call_closes_call(&self, open: usize) -> bool {
         let mut depth = 0usize;
         for (k, t) in self.out.iter().enumerate().skip(open) {
             match t.tok {
@@ -182,17 +210,13 @@ impl Lexer<'_> {
                 Tok::RParen => {
                     depth -= 1;
                     if depth == 0 {
-                        return self
-                            .out
-                            .get(k + 1)
-                            .is_some_and(|n| n.tok == Tok::RParen)
-                            .then_some(k + 1);
+                        return self.out.get(k + 1).is_some_and(|n| n.tok == Tok::RParen);
                     }
                 }
                 _ => {}
             }
         }
-        None
+        false
     }
 
     /// Lukkes hakeparentesen på `open` og står `)` rett etter, så hele argumentet er vektoren?

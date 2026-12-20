@@ -61,11 +61,13 @@ fn only_the_names_that_would_become_sliders_are_offered() {
 #[test]
 fn the_usual_error_comes_before_the_offer() {
     let mut c = Construction::new();
-    // `h` er en funksjon som ikke finnes; en glider `a` hjelper ikke.
-    let expr = parse(&c, "g(x) = h(x) + a");
+    // `h` er en funksjon som ikke finnes; en glider `a` hjelper ikke. `h(1)` foran et tall
+    // stopper alt når teksten leses (G4), `Q + a` med en ukjent kommando når den regnes ut.
+    assert_eq!(c.parse("g(x) = h(x) + a").unwrap_err().message.code, "parse.notAFunction");
+    let expr = parse(&c, "g(x) = Ukjent(x) + a");
     let error = c.input(expr).unwrap_err();
     assert!(!matches!(error, GeoError::UndefinedNames(_)), "{error:?}");
-    let expr = parse(&c, "g(x) = h(x) + a");
+    let expr = parse(&c, "g(x) = Ukjent(x) + a");
     assert_eq!(c.input_with(expr, Sliders::Create), Err(error));
     assert!(names(&c).is_empty());
 }

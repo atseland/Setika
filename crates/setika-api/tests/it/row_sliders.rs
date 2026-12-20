@@ -546,7 +546,9 @@ fn a_definition_in_the_properties_cannot_name_the_hidden_slider() {
         let InputResult::Error { error, .. } = s.update_objects(&[p], &patch) else {
             panic!("{text} nådde glideren")
         };
-        assert_eq!((error.code.as_str(), error.message.contains("a_r1")), ("unknownName", true));
+        // `a_r1(2)` krever `*` (G4); feilen nevner navnet, men når ikke glideren.
+        let want = if text == "a_r1(2)" { "parse.notAFunction" } else { "unknownName" };
+        assert_eq!((error.code.as_str(), error.message.contains("a_r1")), (want, true), "{text}");
     }
     for patch in [
         ObjectPatch { condition: Some("a_r1 > 0".into()), ..Default::default() },

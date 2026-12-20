@@ -70,8 +70,7 @@ fn unnamed_input_and_redefinition() {
         let expr = c.parse(bad).unwrap();
         assert_eq!(c.input(expr), Err(expected), "{bad}");
     }
-    let expr = c.parse("h(x) = Q(x)").unwrap();
-    assert_eq!(c.input(expr), Err(GeoError::UnknownFunction("Q".into())));
+    assert_eq!(c.parse("h(x) = Q(x)").unwrap_err().message.code, "parse.notAFunction");
     assert_eq!(c.len(), 4);
 }
 
@@ -96,9 +95,9 @@ fn object_functions_work_through_plain_eval() {
     assert_eq!(c.eval_function(f, &[10.0]), Some(40.0));
     let line = &c.curves(f, &view())[0];
     assert!(line.iter().all(|p| (p.1 - 4.0 * p.0).abs() < 1e-9), "{line:?}");
-    // `x(a)` for et tall er fortsatt multiplikasjon.
+    // `x(k)` for et tall krever `*` (G4).
     one(&mut c, "k = 3");
-    assert_eq!(setika_expr::to_text(&c.parse("x(k)").unwrap()), "x*k");
+    assert_eq!(c.parse("x(k)").unwrap_err().message.code, "parse.notAFunction");
 }
 
 #[test]
