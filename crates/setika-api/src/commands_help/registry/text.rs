@@ -13,8 +13,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A text in the graphics view, placed at a point. %name or %Area(t) in the text shows the value.",
         ],
         &[
-            ex(KF, "Tekst(\"Toppunkt\", (1, 2))"),
-            with(TRIANGLE, "Tekst(\"Areal = %Areal(poly)\", (1, 2))"),
+            ex(KF, "Tekst(\"Toppunkt\", (1, 2))").gives("→ tekst1 = Tekst(\"Toppunkt\", (1, 2))"),
+            with(TRIANGLE, "Tekst(\"Areal = %Areal(poly)\", (1, 2))").gives("→ tekst1 = Tekst(\"Areal = %Areal(poly)\", (1, 2))"),
         ],
     ),
     command(
@@ -26,7 +26,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ein formel skriven med LaTeX i grafikkfeltet.",
             "A formula written in LaTeX in the graphics view.",
         ],
-        &[ex(KF, "LaTeX(\"x^2 + y^2\", (1, 2))")],
+        &[ex(KF, "LaTeX(\"x^2 + y^2\", (1, 2))").gives("→ tekst1 = LaTeX(\"x^2 + y^2\", (1, 2))")],
     ),
     command(
         Category::Algebra,
@@ -37,7 +37,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Determinanten til ei kvadratisk matrise, skriven [[1, 2], [3, 4]].",
             "The determinant of a square matrix, written [[1, 2], [3, 4]].",
         ],
-        &[ex(C | K, "Determinant([[1, 2], [3, 4]])")],
+        &[ex(C | K, "Determinant([[1, 2], [3, 4]])").gives("= -2")],
     ),
     command(
         Category::Algebra,
@@ -48,7 +48,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Den inverse matrisa. Singulære matriser har ingen invers.",
             "The inverse matrix. Singular matrices have none.",
         ],
-        &[ex(C | K, "Invers([[1, 2], [3, 4]])")],
+        &[ex(C | K, "Invers([[1, 2], [3, 4]])").gives("= [[-2, 1], [3/2, -1/2]]")],
     )
     .terms(&["omvendt matrise", "invers matrise"]),
     command(
@@ -60,7 +60,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Byter rader og kolonnar i ei matrise.",
             "Swaps the rows and columns of a matrix.",
         ],
-        &[ex(C | K, "Transponer([[1, 2, 3], [4, 5, 6]])")],
+        &[ex(C | K, "Transponer([[1, 2, 3], [4, 5, 6]])").gives("= [[1, 4], [2, 5], [3, 6]]")],
     ),
     command(
         Category::Algebra,
@@ -71,7 +71,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Rangen til ei matrise: talet på lineært uavhengige rader.",
             "The rank of a matrix: the number of linearly independent rows.",
         ],
-        &[ex(C | K, "Rang([[1, 2], [2, 4]])")],
+        &[ex(C | K, "Rang([[1, 2], [2, 4]])").gives("= 1")],
     ),
     command(
         Category::Algebra,
@@ -82,7 +82,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Redusert trappeform med Gauss–Jordan. Løs(matrise) løyser systemet med denne totalmatrisa.",
             "Reduced row echelon form by Gauss–Jordan. Solve(matrix) solves the system with this augmented matrix.",
         ],
-        &[ex(C | K, "Trappeform([[1, 1, 3], [1, -1, 1]])"), ex(C | K, "Løs([[1, 2], [3, 4]] x = [[5], [11]]; x)")],
+        &[ex(C | K, "Trappeform([[1, 1, 3], [1, -1, 1]])").gives("= [[1, 0, 2], [0, 1, 1]]"), ex(C | K, "Løs([[1, 2], [3, 4]] x = [[5], [11]]; x)").gives("→ x = [[1], [2]]")],
     )
     .hidden(&["RREF", "ReducedRowEchelonForm"]),
     command(
@@ -94,7 +94,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Identitetsmatrisa med n rader og kolonnar.",
             "The identity matrix with n rows and columns.",
         ],
-        &[ex(C | K, "Identitet(3)")],
+        &[ex(C | K, "Identitet(3)").gives("= [[1, 0, 0], [0, 1, 0], [0, 0, 1]]")],
     ),
     command(
         Category::Functions,
@@ -110,9 +110,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Solves a differential equation exactly: separable or linear of first order, or linear of second order with constant coefficients. Write the derivative as y', y'' or dy/dx, and give initial values such as y(0) = 3.",
         ],
         &[
-            ex(SYM, "LøsODE(y' = 2y, y(0) = 3)"),
-            ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)"),
-            ex(C | K, "LøsODE(y' = 0.2 y*(1 - y/100))"),
+            ex(SYM, "LøsODE(y' = 2y, y(0) = 3)").gives("→ y = 3*e^(2*x)"),
+            ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)").gives("→ y = sin(x)"),
+            ex(C | K, "LøsODE(y' = 0.2 y*(1 - y/100))").gives("→ y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0"),
         ],
     )
     .hidden(&["Losode", "LøysODE"]),
@@ -130,9 +130,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Draws the solution of y' = f(x, y) through a starting point, computed numerically (Runge–Kutta). Without an end value the curve is followed both ways across the view. With an end value the solution becomes a curve (a locus) you can put points on and intersect with other objects; its points are unevenly spaced, densest where the curve bends.",
         ],
         &[
-            ex(KF, "NLøsODE(y' = x - y; 0, 1)"),
-            ex(KF, "NLøsODE(y' = y*(1 - y/5); 0, 1, 10)"),
-            with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)"),
+            ex(KF, "NLøsODE(y' = x - y; 0, 1)").gives("→ kurve1 = NLøsODE(y' = x - y; 0, 1)"),
+            ex(KF, "NLøsODE(y' = y*(1 - y/5); 0, 1, 10)").gives("→ sted1 = NLøsODE(y' = y*(1 - y/5); 0, 1, 10)"),
+            with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)").gives("→ kurve1 = NLøsODE(y' = x - y; A)"),
         ],
     )
     .hidden(&["NLøysODE"]),
@@ -145,7 +145,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Teiknar retningsfeltet til y' = f(x, y): ein kort strek med stigninga f i kvart punkt i eit rutenett.",
             "Draws the slope field of y' = f(x, y): a short dash with slope f at each point of a grid.",
         ],
-        &[ex(KF, "Retningsfelt(y' = x - y)"), ex(KF, "Retningsfelt(x/y, 15)")],
+        &[ex(KF, "Retningsfelt(y' = x - y)").gives("→ kurve1 = Retningsfelt(y' = x - y)"), ex(KF, "Retningsfelt(x/y, 15)").gives("→ kurve1 = Retningsfelt(x/y, 15)")],
     ),
     command(
         Category::Functions,
@@ -156,7 +156,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Taylorpolynomet til ein funksjon om eit punkt, eksakt, opp til oppgjeven orden.",
             "The exact Taylor polynomial of a function about a point, up to the given order.",
         ],
-        &[ex(SYM, "Taylor(sin(x); x, 0, 5)"), ex(SYM, "Taylor(ln(x); 1, 3)")],
+        &[ex(SYM, "Taylor(sin(x); x, 0, 5)").gives("= x - x^3/6 + x^5/120"), ex(SYM, "Taylor(ln(x); 1, 3)").gives("= x - 1 - (x - 1)^2/2 + (x - 1)^3/3")],
     ),
     command(
         Category::Lists,
@@ -167,7 +167,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summen av ei rekkje, òg uendeleg. Ei geometrisk rekkje med bokstav som kvotient får konvergensvilkåret med.",
             "The sum of a series, also infinite. A geometric series with a symbolic ratio states when it converges.",
         ],
-        &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)"), ex(C | K, "Rekke(r^k; k, 0, ∞)")],
+        &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)").gives("= 1"), ex(C | K, "Rekke(r^k; k, 0, ∞)").gives("= -1/(r - 1)")],
     )
     .hidden(&["Rekkje"]),
     command(
@@ -179,7 +179,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ledd nummer n i ei aritmetisk følgje med første ledd a1 og differanse d.",
             "Term number n of an arithmetic sequence with first term a1 and difference d.",
         ],
-        &[ex(SYM, "AritmetiskLedd(2, 3, 10)")],
+        &[ex(SYM, "AritmetiskLedd(2, 3, 10)").gives("= 29")],
     ),
     command(
         Category::Lists,
@@ -190,7 +190,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summen av dei n første ledda i ei aritmetisk rekkje.",
             "The sum of the first n terms of an arithmetic series.",
         ],
-        &[ex(SYM, "AritmetiskSum(2, 3, 10)"), ex(C | K, "AritmetiskSum(1, 1, n)")],
+        &[ex(SYM, "AritmetiskSum(2, 3, 10)").gives("= 155"), ex(C | K, "AritmetiskSum(1, 1, n)").gives("= n*(n + 1)/2")],
     ),
     command(
         Category::Lists,
@@ -201,7 +201,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Ledd nummer n i ei geometrisk følgje med første ledd a1 og kvotient k.",
             "Term number n of a geometric sequence with first term a1 and ratio k.",
         ],
-        &[ex(SYM, "GeometriskLedd(3, 2, 5)")],
+        &[ex(SYM, "GeometriskLedd(3, 2, 5)").gives("= 48")],
     )
     .terms(&["rente", "renter", "rentesrente", "sparing", "interest", "savings"]),
     command(
@@ -213,7 +213,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summen av dei n første ledda i ei geometrisk rekkje; med n = ∞ summen når |k| < 1.",
             "The sum of the first n terms of a geometric series; with n = ∞ the sum when |k| < 1.",
         ],
-        &[ex(SYM, "GeometriskSum(1, 2, 10)"), ex(SYM, "GeometriskSum(1, 1/2, ∞)"), ex(C | K, "GeometriskSum(a, k, n)")],
+        &[ex(SYM, "GeometriskSum(1, 2, 10)").gives("= 1023"), ex(SYM, "GeometriskSum(1, 1/2, ∞)").gives("= 2"), ex(C | K, "GeometriskSum(a, k, n)").gives("= (a*k^n - a)/(k - 1)")],
     )
     .terms(&["rente", "renter", "lån", "annuitet", "annuitetslån", "sparing", "interest", "loan", "savings"]),
     command(
@@ -225,7 +225,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Skriv eit tal på standardform a·10^n med 1 ≤ |a| < 10. Utan tal på siffer må talet ha endeleg mange siffer; med tal på siffer blir talet runda først: Standardform(123456; 3) er 1.23*10^5.",
             "Writes a number in scientific notation a·10^n with 1 ≤ |a| < 10. Without a number of digits the number must have finitely many digits; with one the number is rounded first: ScientificNotation(123456; 3) is 1.23*10^5.",
         ],
-        &[ex(SYM, "Standardform(0.000023)"), ex(SYM, "Standardform(123456; 3)")],
+        &[ex(SYM, "Standardform(0.000023)").gives("= 2.3*10^-5"), ex(SYM, "Standardform(123456; 3)").gives("≈ 1.23*10^5")],
     )
     .terms(&["tierpotens", "vitenskapelig notasjon", "scientific notation", "eksponentiell"]),
     command(
@@ -237,7 +237,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Så mange prosent av ein heilskap: Prosent(20, 500) er 100.",
             "That percentage of a whole: Percent(20, 500) is 100.",
         ],
-        &[ex(SYM, "Prosent(20, 500)")],
+        &[ex(SYM, "Prosent(20, 500)").gives("= 100")],
     ),
     command(
         Category::Algebra,
@@ -248,7 +248,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vekstfaktoren for ei endring i prosent; negativ prosent er ein nedgang.",
             "The growth factor of a percentage change; a negative percentage is a decrease.",
         ],
-        &[ex(SYM, "Vekstfaktor(-15)")],
+        &[ex(SYM, "Vekstfaktor(-15)").gives("= 0.85")],
     )
     .terms(&["rente", "renter", "rentesrente", "lån", "sparing", "interest", "loan", "savings"]),
     command(
@@ -260,7 +260,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Endringa i prosent som svarer til ein vekstfaktor.",
             "The percentage change that matches a growth factor.",
         ],
-        &[ex(SYM, "ProsentFraVekstfaktor(0.85)")],
+        &[ex(SYM, "ProsentFraVekstfaktor(0.85)").gives("= -15")],
     ),
     command(
         Category::Algebra,
@@ -271,6 +271,6 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Endringa i prosent frå ein gammal til ein ny verdi.",
             "The change in percent from an old value to a new one.",
         ],
-        &[ex(SYM, "Prosentendring(80, 100)")],
+        &[ex(SYM, "Prosentendring(80, 100)").gives("= 25")],
     ),
 ];

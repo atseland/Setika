@@ -46,7 +46,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             f(SYM, &["Tall", "Tall", "…"]),
         ],
         ["Hvor mange tall det er.", "Kor mange tal det er.", "How many numbers there are."],
-        &[ex(S, "Antall(3, 8, 12)"), ex(SYM, "Antall({3, 8, 12})"), ex(SYM, "Antall(3, 8, 12)")],
+        &[ex(S, "Antall(3, 8, 12)"), ex(SYM, "Antall({3, 8, 12})").gives("= 3"), ex(SYM, "Antall(3, 8, 12)").gives("= 3")],
     )
     .hidden(&["Antal"]),
     command(
@@ -81,7 +81,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Vel mellom to verdiar etter om eit vilkår er sant.",
             "Chooses between two values depending on whether a condition is true.",
         ],
-        &[ex(KF | S, "Hvis(3 > 2, 10, 20)")],
+        &[ex(KF | S, "Hvis(3 > 2, 10, 20)").gives("= 10")],
     )
     .hidden(&["Viss"])
     .terms(&["stykkevis", "stykkevis funksjon", "piecewise", "tilfeller", "grenvis"]),

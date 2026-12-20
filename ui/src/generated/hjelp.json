@@ -2582,27 +2582,49 @@
       "description": "Summerer et uttrykk over hele tall (også til en bokstavgrense), tallene i en liste eller celler i regnearket.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 385",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Sum(k^2; k, 1, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "385",
+                "sign": "=",
+                "text": "385"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= n*(2*n + 1)*(n + 1)/6",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Sum(k^2; k, 1, n)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{n \\cdot (2 n + 1) (n + 1)}{6}",
+                "sign": "=",
+                "text": "n*(2*n + 1)*(n + 1)/6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 15",
           "fields": [
             "cas",
             "calculator",
@@ -2610,7 +2632,18 @@
           ],
           "index": 2,
           "line": "Sum(2, 4, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "15",
+                "sign": "=",
+                "text": "15"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2657,17 +2690,28 @@
       "description": "Ganger sammen et uttrykk for hele tall fra og til, eller tallene i en liste.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 120",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Produkt(k; k, 1, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "120",
+                "sign": "=",
+                "text": "120"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 24",
           "fields": [
             "cas",
             "calculator",
@@ -2675,17 +2719,39 @@
           ],
           "index": 1,
           "line": "Produkt(2, 3, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "24",
+                "sign": "=",
+                "text": "24"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 24",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "Produkt({2, 3, 4})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "24",
+                "sign": "=",
+                "text": "24"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2731,13 +2797,24 @@
       "description": "Lager en liste av leddene. Det samme som å sette leddene i krøllparenteser.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {1, 2, 3}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Liste(1, 2, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{1, 2, 3\\}",
+                "sign": "=",
+                "text": "{1, 2, 3}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2761,14 +2838,25 @@
       "description": "Lager en matrise. Radene skilles med semikolon, tallene i en rad med komma.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= [[1, 2], [3, 4]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Matrise(1, 2; 3, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}",
+                "sign": "=",
+                "text": "[[1, 2], [3, 4]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2793,24 +2881,46 @@
       "description": "Følger. En endelig følge er en liste: Følge(2n + 1; 1 <= n <= 5). En eksplisitt følge defineres som a(n) := Følge(2n + 1; n >= 1), en rekursiv med startverdier: a(n) := Følge(2a(n - 1), a(1) = 2; n >= 2). Uten valg er første indeks 1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {3, 5, 7, 9, 11}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Følge(2n + 1; 1 <= n <= 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{3, 5, 7, 9, 11\\}",
+                "sign": "=",
+                "text": "{3, 5, 7, 9, 11}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Følge(k^2; 0 <= k <= 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100\\}",
+                "sign": "=",
+                "text": "{0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2833,22 +2943,44 @@
       "description": "Leddet med et bestemt nummer i en liste eller verdien i en matrise etter rad og kolonne. Tell fra 1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 7",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Element({4, 7, 9}; 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "7",
+                "sign": "=",
+                "text": "7"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Element(Matrise(1, 2; 3, 4); 1, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2878,13 +3010,24 @@
       "description": "Listen i stigende rekkefølge. Punkter sorteres etter x, deretter y.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {1, 2, 3}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Sorter({3, 1, 2})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{1, 2, 3\\}",
+                "sign": "=",
+                "text": "{1, 2, 3}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2908,13 +3051,24 @@
       "description": "Listen i motsatt rekkefølge.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {3, 2, 1}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Snu({1, 2, 3})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{3, 2, 1\\}",
+                "sign": "=",
+                "text": "{3, 2, 1}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2938,13 +3092,24 @@
       "description": "Listen uten gjentakelser; hvert ledd står der det først forekommer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {2, 1, 3}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Unik({2, 1, 2, 3, 1})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{2, 1, 3\\}",
+                "sign": "=",
+                "text": "{2, 1, 3}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -2968,22 +3133,44 @@
       "description": "Leddene som oppfyller vilkåret. Bruk x for leddet (x og y for punkter), eller oppgi variabelen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {5, 8}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Filtrer({1, 5, 2, 8}; x > 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{5, 8\\}",
+                "sign": "=",
+                "text": "{5, 8}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {1, 2}",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Filtrer({1, 5, 2, 8}; k < 3, k)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{1, 2\\}",
+                "sign": "=",
+                "text": "{1, 2}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3013,22 +3200,44 @@
       "description": "De første leddene i en liste, eller leddene fra ett nummer til et annet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {4, 5}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Del({4, 5, 6, 7}; 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{4, 5\\}",
+                "sign": "=",
+                "text": "{4, 5}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {5, 6}",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Del({4, 5, 6, 7}; 2, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{5, 6\\}",
+                "sign": "=",
+                "text": "{5, 6}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3056,31 +3265,64 @@
       "description": "Tegner frekvenser i like brede klasser. Velg eventuelt antall klasser. Med rådata og klassegrenser telles verdiene i hver klasse. Med klassegrenser og en frekvens per klasse tegnes grupperte data: høyden er frekvensen, eller frekvens delt på bredde (frekvenstetthet) når klassene er ulikt brede. Kan to lister leses begge veier, skriver du rådata eller frekvenser til slutt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ histogram1 = Histogram({1, 2, 2, 3, 7}; {0, 4, 8}, rådata)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Histogram({1, 2, 2, 3, 7}; {0, 4, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{histogram1} = \\operatorname{Histogram}(\\{1, 2, 2, 3, 7\\}; \\{0, 4, 8\\}, \\text{rådata})",
+                "sign": "→",
+                "text": "histogram1 = Histogram({1, 2, 2, 3, 7}; {0, 4, 8}, rådata)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ histogram1 = Histogram({0, 10, 20, 50}; {5, 8, 3})",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Histogram({0, 10, 20, 50}; {5, 8, 3})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{histogram1} = \\operatorname{Histogram}(\\{0, 10, 20, 50\\}; \\{5, 8, 3\\})",
+                "sign": "→",
+                "text": "histogram1 = Histogram({0, 10, 20, 50}; {5, 8, 3})"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ histogram1 = Histogram({1, 2, 3, 4}; {0, 2, 5}, data)",
           "fields": [
             "cas"
           ],
           "index": 2,
           "line": "Histogram({1, 2, 3, 4}; {0, 2, 5}, data)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{histogram1} = \\operatorname{Histogram}(\\{1, 2, 3, 4\\}; \\{0, 2, 5\\}, \\mathrm{data})",
+                "sign": "→",
+                "text": "histogram1 = Histogram({1, 2, 3, 4}; {0, 2, 5}, data)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3122,13 +3364,24 @@
       "description": "Tegner et boksplott med minimum, kvartiler, median og maksimum.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ boksplott1 = Boksplott({1, 2, 3, 4})",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Boksplott({1, 2, 3, 4})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{boksplott1} = \\operatorname{Boksplott}(\\{1, 2, 3, 4\\})",
+                "sign": "→",
+                "text": "boksplott1 = Boksplott({1, 2, 3, 4})"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3150,13 +3403,24 @@
       "description": "Setter inn ett ledd fra hver liste om gangen. Stopper ved den korteste listen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {4, 6}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Zip(u + v; u, {1, 2}, v, {3, 4})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{4, 6\\}",
+                "sign": "=",
+                "text": "{4, 6}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3180,13 +3444,24 @@
       "description": "Setter lister etter hverandre til én liste.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {1, 2, 3, 4}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Kombiner({1, 2}, {3, 4})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{1, 2, 3, 4\\}",
+                "sign": "=",
+                "text": "{1, 2, 3, 4}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3210,16 +3485,27 @@
       "description": "Lager en liste med punkter av en liste med x-verdier og en med y-verdier, eller av punktene til et sted (GeometriskSted, Polylinje, løsning av en differensiallikning). Punktene fra en numerisk løsning av en differensiallikning er ujevnt fordelt: de ligger tett der kurven krummer mest. En liste med jevne x-verdier lager du med Følge og Verdi.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ liste1 = {(1, 2), (2, 4), (3, 8)}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Punkter({1, 2, 3}; {2, 4, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{liste1} = \\{(1, 2), (2, 4), (3, 8)\\}",
+                "sign": "→",
+                "text": "liste1 = {(1, 2), (2, 4), (3, 8)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ liste1 = {(0, 1), (2, 5), (4, 3)}",
           "fields": [
             "cas"
           ],
@@ -3227,7 +3513,18 @@
           "line": "Punkter(s)",
           "setup": [
             "s = Polylinje((0, 1), (2, 5), (4, 3))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{liste1} = \\{(0, 1), (2, 5), (4, 3)\\}",
+                "sign": "→",
+                "text": "liste1 = {(0, 1), (2, 5), (4, 3)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3257,16 +3554,27 @@
       "description": "Et sted (en kurve) gjennom punktene i en liste, i rekkefølgen de står. Listen kan bygge på objekter og følger dem. Et udefinert punkt deler kurven i grener. Stedet kan brukes med PunktPå, Skjæring, Verdi og Punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ polylinje1 = Polylinje({(1, 2), (3, 4), (5, 1)})",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Polylinje((1, 2), (3, 4), (5, 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{polylinje1} = \\operatorname{Polylinje}(\\{(1, 2), (3, 4), (5, 1)\\})",
+                "sign": "→",
+                "text": "polylinje1 = Polylinje({(1, 2), (3, 4), (5, 1)})"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ polylinje1 = Polylinje({A, B, (4, 1)})",
           "fields": [
             "cas"
           ],
@@ -3275,7 +3583,18 @@
           "setup": [
             "A = (0, 0)",
             "B = (2, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{polylinje1} = \\operatorname{Polylinje}(\\{A, B, (4, 1)\\})",
+                "sign": "→",
+                "text": "polylinje1 = Polylinje({A, B, (4, 1)})"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3347,13 +3666,24 @@
       "description": "Det minste tallet i en liste eller den minste verdien en funksjon oppnår på et avgrenset intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Min({4, 2, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3383,13 +3713,24 @@
       "description": "Det største tallet i en liste eller den største verdien en funksjon oppnår på et avgrenset intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 9",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Maks({4, 2, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3419,31 +3760,64 @@
       "description": "Rett linje tilpasset punktene med minste kvadraters metode. Punktene skrives som argumenter, som en liste, eller som x-verdiene og y-verdiene skilt med semikolon.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegLin((0, 1), (1, 3), (2, 4))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.5 x + 1.167",
+                "sign": "→",
+                "text": "f(x) = 1.5*x + 1.167"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "RegLin({(0, 1), (1, 3), (2, 4)})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.5 x + 1.167",
+                "sign": "→",
+                "text": "f(x) = 1.5*x + 1.167"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
           "index": 2,
           "line": "RegLin(0, 1, 2; 1, 3, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.5 x + 1.167",
+                "sign": "→",
+                "text": "f(x) = 1.5*x + 1.167"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3479,13 +3853,24 @@
       "description": "Proporsjonal sammenheng y = k·x tilpasset punktene: linjen gjennom origo.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ f(x) = 2.036*x",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegProp((1, 2.1), (2, 3.9), (3, 6.2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 2.036 x",
+                "sign": "≈",
+                "text": "f(x) = 2.036*x"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3515,13 +3900,24 @@
       "description": "Omvendt proporsjonal sammenheng y = k/x tilpasset punktene. Ingen x-verdi kan være 0.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ f(x) = 12.019/x",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegOmvProp((1, 12), (2, 6.1), (4, 2.9))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = \\frac{12.019}{x}",
+                "sign": "≈",
+                "text": "f(x) = 12.019/x"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3551,13 +3947,24 @@
       "description": "Polynom av valgt grad tilpasset punktene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 2*x^2 + 1",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegPoly((0, 1), (1, 3), (2, 9), (3, 19); 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 2 x^{2} + 1",
+                "sign": "→",
+                "text": "f(x) = 2*x^2 + 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3581,13 +3988,24 @@
       "description": "Eksponentialfunksjonen a·b^x tilpasset punktene. y-verdiene må være positive.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 1.987*2.55^x",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegEksp((0, 2), (1, 5), (2, 13))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.987 \\cdot 2.55^{x}",
+                "sign": "→",
+                "text": "f(x) = 1.987*2.55^x"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3617,13 +4035,24 @@
       "description": "Eksponentialfunksjonen a·e^(kx) tilpasset punktene, samme kurve som a·b^x. y-verdiene må være positive.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 1.987*e^(0.936*x)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegEkspE((0, 2), (1, 5), (2, 13))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.987 \\mathrm{e}^{0.936 x}",
+                "sign": "→",
+                "text": "f(x) = 1.987*e^(0.936*x)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3653,13 +4082,24 @@
       "description": "Potensfunksjonen a·x^b tilpasset punktene. Alle verdier må være positive.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 2.922*x^2.016",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegPot((1, 3), (2, 11), (3, 28))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 2.922 x^{2.016}",
+                "sign": "→",
+                "text": "f(x) = 2.922*x^2.016"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3689,13 +4129,24 @@
       "description": "Logaritmefunksjonen a + b·ln x tilpasset punktene. x-verdiene må være positive.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f(x) = 1 + 1.443*ln(x)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegLog((1, 1), (2, 2), (4, 3))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1 + 1.443 \\ln(x)",
+                "sign": "→",
+                "text": "f(x) = 1 + 1.443*ln(x)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3725,13 +4176,24 @@
       "description": "Logistisk funksjon tilpasset punktene, for vekst mot en øvre grense.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ f(x) = 10.039/(1 + 9.217*e^(-1.011*x))",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegLogistisk((0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = \\frac{10.039}{1 + 9.217 \\mathrm{e}^{-1.011 x}}",
+                "sign": "≈",
+                "text": "f(x) = 10.039/(1 + 9.217*e^(-1.011*x))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3761,13 +4223,24 @@
       "description": "Sinusfunksjonen a·sin(bx + c) + d tilpasset punktene, for svingninger. Krever minst fire punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ f(x) = 2.543*sin(1.207*x - 0.015) + 3.076",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 2.543 \\sin(1.207 x - 0.015) + 3.076",
+                "sign": "≈",
+                "text": "f(x) = 2.543*sin(1.207*x - 0.015) + 3.076"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3797,13 +4270,24 @@
       "description": "Din egen modell tilpasset punktene. Skriv modellen etter semikolon med konstanter som skal finnes, som a x^2 + b*ln(x) + c. Alle navn utenom x er konstanter, og modellen må være en sum av ledd med én konstant foran hver.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ f(x) = 1.918*x^2 - 1.197*ln(x) + 0.519",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "RegModell((1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6); a x^2 + b*ln(x) + c)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f(x) = 1.918 x^{2} - 1.197 \\ln(x) + 0.519",
+                "sign": "≈",
+                "text": "f(x) = 1.918*x^2 - 1.197*ln(x) + 0.519"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3828,16 +4312,27 @@
       "description": "Forklaringsgraden R² til en regresjon, eller til en funksjon mot datapunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 0.964",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.964",
+                "sign": "=",
+                "text": "0.964"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 0.964",
           "fields": [
             "cas"
           ],
@@ -3846,10 +4341,21 @@
           "setup": [
             "l = {(0, 1), (1, 3), (2, 4)}",
             "f = RegLin(l)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.964",
+                "sign": "≈",
+                "text": "0.964"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 0.786",
           "fields": [
             "cas"
           ],
@@ -3857,7 +4363,18 @@
           "line": "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)",
           "setup": [
             "f(x) = 2x + 1"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.786",
+                "sign": "=",
+                "text": "0.786"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3887,16 +4404,27 @@
       "description": "Skalarproduktet u·v av to vektorer i planet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 11",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Skalarprodukt((1, 2), (3, 4))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "11",
+                "sign": "=",
+                "text": "11"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 11",
           "fields": [
             "cas"
           ],
@@ -3905,7 +4433,18 @@
           "setup": [
             "u = Vektor((1, 2))",
             "v = Vektor((3, 4))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "11",
+                "sign": "=",
+                "text": "11"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3929,13 +4468,24 @@
       "description": "Projeksjonen av den første vektoren på den andre.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ u = [7/2, 7/2]",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Projeksjon((3, 4), (1, 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "u = [\\frac{7}{2}, \\frac{7}{2}]",
+                "sign": "→",
+                "text": "u = [7/2, 7/2]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3959,13 +4509,24 @@
       "description": "Vektoren med lengde 1 i samme retning.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ u = [3/5, 4/5]",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Enhetsvektor((3, 4))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "u = [\\frac{3}{5}, \\frac{4}{5}]",
+                "sign": "→",
+                "text": "u = [3/5, 4/5]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -3989,7 +4550,7 @@
       "description": "Sant når to vektorer eller linjer er parallelle.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ true",
           "fields": [
             "cas"
           ],
@@ -3998,7 +4559,18 @@
           "setup": [
             "u = Vektor((1, 2))",
             "v = Vektor((2, 4))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\text{true}",
+                "sign": "→",
+                "text": "true"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4022,7 +4594,7 @@
       "description": "Sant når to vektorer eller linjer står vinkelrett på hverandre.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ true",
           "fields": [
             "cas"
           ],
@@ -4031,7 +4603,18 @@
           "setup": [
             "u = Vektor((1, 2))",
             "v = Vektor((-2, 1))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\text{true}",
+                "sign": "→",
+                "text": "true"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4053,7 +4636,7 @@
       "description": "Det minste av tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -4061,17 +4644,39 @@
           ],
           "index": 0,
           "line": "min(4, 2, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "min({4, 2, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4102,7 +4707,7 @@
       "description": "Det største av tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 9",
           "fields": [
             "cas",
             "calculator",
@@ -4110,17 +4715,39 @@
           ],
           "index": 0,
           "line": "max(4, 2, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 9",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "max({4, 2, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4749,24 +5376,46 @@
           "setup": []
         },
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Antall({3, 8, 12})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "Antall(3, 8, 12)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4880,14 +5529,25 @@
       "description": "Velger mellom to verdier etter om et vilkår er sant.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 10",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Hvis(3 > 2, 10, 20)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "10",
+                "sign": "=",
+                "text": "10"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4919,14 +5579,25 @@
       "description": "Fakultetet n!, produktet av de hele tallene fra 1 til n.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 720",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Fakultet(6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "720",
+                "sign": "=",
+                "text": "720"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4951,7 +5622,7 @@
       "description": "Fakultetet n!, antall måter å ordne n elementer på.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 120",
           "fields": [
             "cas",
             "calculator",
@@ -4959,7 +5630,18 @@
           ],
           "index": 0,
           "line": "factorial(5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "120",
+                "sign": "=",
+                "text": "120"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -4985,7 +5667,7 @@
       "description": "Antall måter å velge r av n elementer på når rekkefølgen ikke teller.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 120",
           "fields": [
             "cas",
             "calculator",
@@ -4993,7 +5675,18 @@
           ],
           "index": 0,
           "line": "nCr(10, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "120",
+                "sign": "=",
+                "text": "120"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5017,7 +5710,7 @@
       "description": "Antall ordnede utvalg av r blant n elementer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 720",
           "fields": [
             "cas",
             "calculator",
@@ -5025,7 +5718,18 @@
           ],
           "index": 0,
           "line": "nPr(10, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "720",
+                "sign": "=",
+                "text": "720"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5051,24 +5755,46 @@
       "description": "Binomisk fordeling: P(X = k), eller P(X ≤ k) når kumulativ er sann.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.117",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Binomisk(10, 0.5, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.117",
+                "sign": "≈",
+                "text": "0.117"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 0.172",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 1,
           "line": "Binomisk(10, 0.5, 3, sann)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.172",
+                "sign": "≈",
+                "text": "0.172"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5100,14 +5826,25 @@
       "description": "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 7",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversBinomisk(10, 0.5, 0.9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "7",
+                "sign": "≈",
+                "text": "7"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5133,14 +5870,25 @@
       "description": "Hypergeometrisk fordeling: trekk uten tilbakelegging.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 385/969",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Hypergeometrisk(20, 8, 5, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{385}{969}",
+                "sign": "=",
+                "text": "385/969"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5172,14 +5920,25 @@
       "description": "Minste k der den kumulative sannsynligheten er minst p.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 2",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversHypergeometrisk(20, 8, 5, 0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "≈",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5202,24 +5961,46 @@
       "description": "Poissonfordeling: antall hendelser når forventningen er kjent.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.224",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Poisson(3, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.224",
+                "sign": "≈",
+                "text": "0.224"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 0.423",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 1,
           "line": "Poisson(3, 2, sann)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.423",
+                "sign": "≈",
+                "text": "0.423"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5251,14 +6032,25 @@
       "description": "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 6",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversPoisson(3, 0.95)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "≈",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5283,24 +6075,46 @@
       "description": "Normalfordeling: P(X ≤ x), eller tettheten når kumulativ er usann. Den kan også skrives Normal(μ, σ, x) med tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.975",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Normalfordeling(0, 1, 1.96)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.975",
+                "sign": "≈",
+                "text": "0.975"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 0.011",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 1,
           "line": "Normalfordeling(100, 15, 120, usann)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.011",
+                "sign": "≈",
+                "text": "0.011"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5332,14 +6146,25 @@
       "description": "Verdien x der P(X ≤ x) er lik p i en normalfordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 1.96",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversNormal(0, 1, 0.975)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.96",
+                "sign": "≈",
+                "text": "1.96"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5362,14 +6187,25 @@
       "description": "Uniform (jevn) fordeling på et intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 0.3",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Uniform(0, 10, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.3",
+                "sign": "=",
+                "text": "0.3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5401,14 +6237,25 @@
       "description": "Verdien x der P(X ≤ x) er lik p i en uniform fordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2.5",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversUniform(0, 10, 0.25)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2.5",
+                "sign": "=",
+                "text": "2.5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5433,14 +6280,25 @@
       "description": "Eksponentialfordeling, ofte brukt om ventetider.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.632",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Eksponential(0.5, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.632",
+                "sign": "≈",
+                "text": "0.632"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5472,14 +6330,25 @@
       "description": "Verdien x der P(X ≤ x) er lik p i en eksponentialfordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 1.386",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversEksponential(0.5, 0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.386",
+                "sign": "≈",
+                "text": "1.386"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5504,14 +6373,25 @@
       "description": "Students t-fordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.963",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "TFordeling(10, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.963",
+                "sign": "≈",
+                "text": "0.963"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5543,14 +6423,25 @@
       "description": "Verdien t der P(T ≤ t) er lik p i en t-fordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 2.228",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversT(10, 0.975)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2.228",
+                "sign": "≈",
+                "text": "2.228"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5575,14 +6466,25 @@
       "description": "Kjikvadratfordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.95",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "Kjikvadrat(4, 9.49)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.95",
+                "sign": "≈",
+                "text": "0.95"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -5614,14 +6516,25 @@
       "description": "Verdien x der P(X ≤ x) er lik p i en kjikvadratfordeling.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 9.488",
           "fields": [
             "cas",
             "sheet"
           ],
           "index": 0,
           "line": "InversKjikvadrat(4, 0.95)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9.488",
+                "sign": "≈",
+                "text": "9.488"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9047,16 +9960,27 @@
       "description": "En tekst i grafikkfeltet, plassert i et punkt. %navn eller %Areal(t) i teksten viser verdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ tekst1 = Tekst(\"Toppunkt\", (1, 2))",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Tekst(\"Toppunkt\", (1, 2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{tekst1} = \\operatorname{Tekst}(\\text{Toppunkt}, (1, 2))",
+                "sign": "→",
+                "text": "tekst1 = Tekst(\"Toppunkt\", (1, 2))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ tekst1 = Tekst(\"Areal = %Areal(poly)\", (1, 2))",
           "fields": [
             "cas"
           ],
@@ -9067,7 +9991,18 @@
             "B = (4, 0)",
             "C = (1, 3)",
             "poly := Mangekant(A, B, C)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{tekst1} = \\operatorname{Tekst}(\\text{Areal = \\%Areal(poly)}, (1, 2))",
+                "sign": "→",
+                "text": "tekst1 = Tekst(\"Areal = %Areal(poly)\", (1, 2))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9089,13 +10024,24 @@
       "description": "En formel skrevet med LaTeX i grafikkfeltet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ tekst1 = LaTeX(\"x^2 + y^2\", (1, 2))",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "LaTeX(\"x^2 + y^2\", (1, 2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{tekst1} = \\operatorname{LaTeX}(\\text{x\\textasciicircum{}2 + y\\textasciicircum{}2}, (1, 2))",
+                "sign": "→",
+                "text": "tekst1 = LaTeX(\"x^2 + y^2\", (1, 2))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9117,14 +10063,25 @@
       "description": "Determinanten til en kvadratisk matrise, skrevet [[1, 2], [3, 4]].",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Determinant([[1, 2], [3, 4]])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-2",
+                "sign": "=",
+                "text": "-2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9149,14 +10106,25 @@
       "description": "Den inverse matrisen. Singulære matriser har ingen invers.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= [[-2, 1], [3/2, -1/2]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Invers([[1, 2], [3, 4]])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\begin{bmatrix} -2 & 1 \\\\ \\frac{3}{2} & -\\frac{1}{2} \\end{bmatrix}",
+                "sign": "=",
+                "text": "[[-2, 1], [3/2, -1/2]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9181,14 +10149,25 @@
       "description": "Bytter rader og kolonner i en matrise.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= [[1, 4], [2, 5], [3, 6]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Transponer([[1, 2, 3], [4, 5, 6]])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\begin{bmatrix} 1 & 4 \\\\ 2 & 5 \\\\ 3 & 6 \\end{bmatrix}",
+                "sign": "=",
+                "text": "[[1, 4], [2, 5], [3, 6]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9213,14 +10192,25 @@
       "description": "Rangen til en matrise: antall lineært uavhengige rader.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Rang([[1, 2], [2, 4]])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9245,24 +10235,46 @@
       "description": "Redusert trappeform med Gauss–Jordan. Løs(matrise) løser systemet med denne totalmatrisen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= [[1, 0, 2], [0, 1, 1]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Trappeform([[1, 1, 3], [1, -1, 1]])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\begin{bmatrix} 1 & 0 & 2 \\\\ 0 & 1 & 1 \\end{bmatrix}",
+                "sign": "=",
+                "text": "[[1, 0, 2], [0, 1, 1]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ x = [[1], [2]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Løs([[1, 2], [3, 4]] x = [[5], [11]]; x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = \\begin{bmatrix} 1 \\\\ 2 \\end{bmatrix}",
+                "sign": "→",
+                "text": "x = [[1], [2]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9287,14 +10299,25 @@
       "description": "Identitetsmatrisen med n rader og kolonner.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= [[1, 0, 0], [0, 1, 0], [0, 0, 1]]",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Identitet(3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 1 & 0 \\\\ 0 & 0 & 1 \\end{bmatrix}",
+                "sign": "=",
+                "text": "[[1, 0, 0], [0, 1, 0], [0, 0, 1]]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9319,34 +10342,67 @@
       "description": "Løser en differensiallikning eksakt: separabel eller lineær av første orden, eller lineær av andre orden med konstante koeffisienter. Skriv den deriverte y', y'' eller dy/dx, og gi startverdier som y(0) = 3.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ y = 3*e^(2*x)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "LøsODE(y' = 2y, y(0) = 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "y = 3 \\mathrm{e}^{2 x}",
+                "sign": "→",
+                "text": "y = 3*e^(2*x)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ y = sin(x)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "y = \\sin(x)",
+                "sign": "→",
+                "text": "y = sin(x)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "LøsODE(y' = 0.2 y*(1 - y/100))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "y = \\frac{100}{C_{1} \\mathrm{e}^{-x \\cdot 0.2} + 1} \\lor y = 0",
+                "sign": "→",
+                "text": "y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0"
+              }
+            ],
+            "error": null,
+            "note": "Den generelle løsningen har konstanter (C_1, C_2) og ingen graf. Gi en startverdi for å tegne den, for eksempel LøsODE(y' = 2y, y(0) = 1)."
+          }
         }
       ],
       "file": null,
@@ -9385,25 +10441,47 @@
       "description": "Tegner løsningen av y' = f(x, y) gjennom et startpunkt, regnet ut numerisk (Runge–Kutta). Uten sluttverdi følges kurven begge veier over hele utsnittet. Med sluttverdi blir løsningen en kurve (et sted) som du kan sette punkter på og skjære med andre objekter; punktene er ujevnt fordelt, tettest der kurven krummer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ kurve1 = NLøsODE(y' = x - y; 0, 1)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "NLøsODE(y' = x - y; 0, 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\text{NLøsODE}(y' = x - y; 0, 1)",
+                "sign": "→",
+                "text": "kurve1 = NLøsODE(y' = x - y; 0, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ sted1 = NLøsODE(y' = y*(1 - y/5); 0, 1, 10)",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "NLøsODE(y' = y*(1 - y/5); 0, 1, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{sted1} = \\text{NLøsODE}\\left(y' = y \\cdot \\left(1 - \\frac{y}{5}\\right); 0, 1, 10\\right)",
+                "sign": "→",
+                "text": "sted1 = NLøsODE(y' = y*(1 - y/5); 0, 1, 10)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ kurve1 = NLøsODE(y' = x - y; A)",
           "fields": [
             "cas"
           ],
@@ -9411,7 +10489,18 @@
           "line": "NLøsODE(y' = x - y; A)",
           "setup": [
             "A = (0, 1)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\text{NLøsODE}(y' = x - y; A)",
+                "sign": "→",
+                "text": "kurve1 = NLøsODE(y' = x - y; A)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9447,22 +10536,44 @@
       "description": "Tegner retningsfeltet til y' = f(x, y): en kort strek med stigningen f i hvert punkt i et rutenett.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ kurve1 = Retningsfelt(y' = x - y)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Retningsfelt(y' = x - y)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\operatorname{Retningsfelt}(y' = x - y)",
+                "sign": "→",
+                "text": "kurve1 = Retningsfelt(y' = x - y)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ kurve1 = Retningsfelt(x/y, 15)",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Retningsfelt(x/y, 15)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\operatorname{Retningsfelt}\\left(\\frac{x}{y}, 15\\right)",
+                "sign": "→",
+                "text": "kurve1 = Retningsfelt(x/y, 15)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9493,24 +10604,46 @@
       "description": "Taylorpolynomet til en funksjon om et punkt, eksakt, opp til oppgitt orden.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x - x^3/6 + x^5/120",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Taylor(sin(x); x, 0, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x - \\frac{x^{3}}{6} + \\frac{x^{5}}{120}",
+                "sign": "=",
+                "text": "x - x^3/6 + x^5/120"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= x - 1 - (x - 1)^2/2 + (x - 1)^3/3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Taylor(ln(x); 1, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x - 1 - \\frac{(x - 1)^{2}}{2} + \\frac{(x - 1)^{3}}{3}",
+                "sign": "=",
+                "text": "x - 1 - (x - 1)^2/2 + (x - 1)^3/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9542,24 +10675,46 @@
       "description": "Summen av en rekke, også uendelig. En geometrisk rekke med bokstav som kvotient får konvergensvilkåret med.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Rekke(1/2^k; k, 1, ∞)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= -1/(r - 1)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Rekke(r^k; k, 0, ∞)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-\\frac{1}{r - 1}",
+                "sign": "=",
+                "text": "-1/(r - 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9584,14 +10739,25 @@
       "description": "Ledd nummer n i en aritmetisk følge med første ledd a1 og differanse d.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 29",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "AritmetiskLedd(2, 3, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "29",
+                "sign": "=",
+                "text": "29"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9616,24 +10782,46 @@
       "description": "Summen av de n første leddene i en aritmetisk rekke.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 155",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "AritmetiskSum(2, 3, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "155",
+                "sign": "=",
+                "text": "155"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= n*(n + 1)/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "AritmetiskSum(1, 1, n)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{n \\cdot (n + 1)}{2}",
+                "sign": "=",
+                "text": "n*(n + 1)/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9658,14 +10846,25 @@
       "description": "Ledd nummer n i en geometrisk følge med første ledd a1 og kvotient k.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 48",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "GeometriskLedd(3, 2, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "48",
+                "sign": "=",
+                "text": "48"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9690,34 +10889,67 @@
       "description": "Summen av de n første leddene i en geometrisk rekke; med n = ∞ summen når |k| < 1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1023",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "GeometriskSum(1, 2, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1023",
+                "sign": "=",
+                "text": "1023"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "GeometriskSum(1, 1/2, ∞)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= (a*k^n - a)/(k - 1)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "GeometriskSum(a, k, n)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{a k^{n} - a}{k - 1}",
+                "sign": "=",
+                "text": "(a*k^n - a)/(k - 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9742,24 +10974,46 @@
       "description": "Skriver et tall på standardform a·10^n med 1 ≤ |a| < 10. Uten antall siffer må tallet ha endelig mange siffer; med antall siffer rundes tallet først: Standardform(123456; 3) er 1.23*10^5.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2.3*10^-5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Standardform(0.000023)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2.3 \\cdot 10^{-5}",
+                "sign": "=",
+                "text": "2.3*10^-5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1.23*10^5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Standardform(123456; 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.23 \\cdot 10^{5}",
+                "sign": "≈",
+                "text": "1.23*10^5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9784,14 +11038,25 @@
       "description": "Så mange prosent av en helhet: Prosent(20, 500) er 100.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 100",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Prosent(20, 500)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "100",
+                "sign": "=",
+                "text": "100"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9816,14 +11081,25 @@
       "description": "Vekstfaktoren for en endring i prosent; negativ prosent er en nedgang.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 0.85",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Vekstfaktor(-15)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.85",
+                "sign": "=",
+                "text": "0.85"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9848,14 +11124,25 @@
       "description": "Endringen i prosent som svarer til en vekstfaktor.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -15",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "ProsentFraVekstfaktor(0.85)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-15",
+                "sign": "=",
+                "text": "-15"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
@@ -9880,14 +11167,25 @@
       "description": "Endringen i prosent fra en gammel til en ny verdi.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 25",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Prosentendring(80, 100)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "25",
+                "sign": "=",
+                "text": "25"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": null,
