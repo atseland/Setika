@@ -16,7 +16,8 @@
 //   UI_REVIEW_SET=eksamen        startdialogen for eksamensmodus med kandidatnummer og profil, og
 //                                banneret etter start (KR1, KR10)
 //   UI_REVIEW_SET=hjelp          brukerhjelpen: innholdslista, panelet med veiledningen ved siden
-//                                av CAS, kommandooppslaget for Løs, og panelet og arbeidsflaten i et vindu 700 px bredt
+//                                av CAS, kommandooppslaget for Løs, Nullpunkt med oppsettlinjen, og panelet og
+//                                arbeidsflaten i et vindu 700 px bredt
 //   UI_REVIEW_SET=deloppgave     bokstavlista «Start deloppgave» åpen i CAS (D347)
 //   UI_REVIEW_SET=regresjon      regresjonen i tre steg (D338): tabellen med sju punkter (T37),
 //                                modellvalget åpent med grå modeller, steg 3 og etter «Velg denne modellen»
@@ -1289,6 +1290,17 @@ try {
       );
       await settle();
       await shot("81-hjelp-kommando");
+    });
+    // Et eksempel med oppsett («Lager først: f(x) = x^2 - 4») over inndataene.
+    await step("84-hjelp-oppsett", async () => {
+      await clickX('//*[contains(@class,"hjelp-panel")]//a[normalize-space()="Nullpunkt"]');
+      await until("oppslaget", () =>
+        b.execute(
+          () => document.querySelector(".hjelp-panel h3[tabindex]")?.textContent === "Nullpunkt",
+        ),
+      );
+      await settle();
+      await shot("84-hjelp-oppsett");
     });
     // Under 760 px står panelet under arbeidsflaten i full bredde (guide.css).
     await step("82-hjelp-smalt", async () => {
