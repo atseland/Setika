@@ -1,20 +1,90 @@
 # Brukerhjelpen: kilder, eksport og tester
 
-Hvordan hjelpen er bygget. Hvordan den skrives, står i `docs/hjelp-stil.md`. Valgene om hjelpen står i
-D356. Det som står under og ikke er i D356, er agentens forslag fra første skive (2026-12-20).
+Hvordan hjelpen er bygget, og hvordan en agent legger til et oppslag eller en side. Hvordan teksten
+skrives, står i `docs/hjelp-stil.md`; de to filene er alt som trengs for å skrive hjelp. Valgene om
+hjelpen står i D356. Det som står under og ikke er i D356, er agentens forslag (første skive og
+formatet for volum, 2026-12-20).
 
 ## Hvor teksten bor
 
 | Hva | Hvor | Språk |
 |---|---|---|
-| Kommandooppslaget: beskrivelse, skrivemåter, eksempler | registeret i `crates/setika-api/src/commands_help/registry/` | nb, nn, en |
-| Fakta i oppslaget: «Svaret», «Begrensninger», «Se også» | `Facts` i samme register, satt med `.facts(&…)` på oppføringen | bare nb |
+| Kortbeskrivelse, skrivemåter, eksempler (brukes også av `F1` og søket) | registeret i `crates/setika-api/src/commands_help/registry/` | nb, nn, en |
 | Lagret svar for et eksempel | `.gives("→ x = 2 ∨ x = 3")` på eksempelet i registeret | tegnet og teksten fra motoren |
-| Veiledninger, feilsøking og andre sider | `hjelp/<id>.md` i repoets rot | bare nb |
+| «Svaret», «Begrensninger», «Se også» i et kommandooppslag | `hjelp/kommandoer/<filnavn>.md`, én fil per oppføring | bare nb |
+| Veiledninger, feilsøking og andre sider | `hjelp/<id>.md` | bare nb |
+| Det som ennå mangler (kan bare krympe) | `hjelp/sperreliste.txt` | |
+| Tekst i fet skrift som ikke er et navn i appen | `hjelp/fet-unntak.txt` | |
 | Tekst i panelet (knapper, overskrifter) | `ui/src/i18n/{nb,nn,en}.json`, nøklene `guide.*` | nb, nn, en |
 
-Første skive har fakta bare for `Løs`, én veiledning (`hjelp/andregradslikning.md`) og én
-feilsøkingsside (`hjelp/ukjent-kommando.md`).
+Teksten i `hjelp/` er ikke med i appens motor (wasm og Tauri), bare i hjelpechunken i UI-et. Da
+faktateksten for Løs flyttet ut av registeret, ble `setika_web.wasm` 2 496 byte mindre
+(17 304 305 → 17 301 809, profilen `web`), og setningene står ikke lenger i fila.
+
+## Legge til et kommandooppslag
+
+1. Finn filnavnet. Regelen: navnet slik det står først i registeret, med små bokstaver, `æ ø å` som `ae o a`, og
+   andre tegn som `-` (`Løs` → `los.md`, `GrafSkjæring` → `grafskjaering.md`, `nCr` → `ncr.md`).
+   Gir to navn samme filnavn, får navnet med liten forbokstav `-funksjon` til slutt (bare `min`:
+   `min-funksjon.md`, mens `Min` er `min.md`). Filnavnet er også adressen på nettet
+   (`/hjelp/kommando/<filnavn>/`) og står som `slug` i `hjelp.json`. Har fila feil navn, sier
+   `every_command_file_belongs_to_an_entry_and_has_the_sections` hva den skal hete.
+2. Kopier `hjelp/kommandoer/_mal.md` til fila og fyll den ut etter type A i `docs/hjelp-stil.md`.
+3. Gi eksemplene i registeret lagret svar med `.gives(…)` (under).
+4. Fjern oppføringen under `[kommandofil]` og eksemplene under `[lagret svar]` i
+   `hjelp/sperreliste.txt`.
+5. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`, så
+   `cargo nextest run -p setika-api --test hjelp`. Begge skal være grønne.
+6. Se oppslaget i panelet (`pnpm -C ui build`, eller `pnpm -C ui skjermbilder:app` med
+   `UI_REVIEW_SET=hjelp` for Løs).
+
+### Kommandofila
+
+```markdown
+---
+kommando: Løs
+---
+
+## Svaret
+
+Hva svaret er: type og form. Påkrevd.
+
+## Begrensninger
+
+- Én forutsetning eller grense per punkt.
+
+## Se også
+
+- [KLøs](kommando:KLøs): hva som skiller den fra denne.
+```
+
+- Forsiden har bare `kommando:`, med navnet nøyaktig som det står først i registeret.
+- Overskriftene er `## Svaret`, `## Begrensninger` og `## Se også`, i den rekkefølgen. `Svaret` er
+  påkrevd; en tom seksjon utelates. Andre overskrifter, tekst før første overskrift og kodeblokker er
+  ikke lov: eksemplene står i registeret, så hvert svar kommer fra `.gives`.
+- Appen og nettsidene setter registerdelene inn mellom seksjonene: navnet og kortbeskrivelsen øverst,
+  så «Svaret», skrivemåtene og eksemplene, så «Begrensninger» og «Se også».
+- Hvert punkt under «Se også» er `- [Navn](kommando:Navn): hva som skiller dem`, til en annen
+  oppføring.
+- Markdown som i sidene: `kode`, `$…$`, lenker og fet skrift.
+
+### Lagret svar
+
+`.gives("…")` på et eksempel i registeret er svaret i CAS (eksakt modus), én linje per resultatlinje
+med tegnet foran (`→`, `=`, `≈`, `≟`), slik motoren skriver det som tekst:
+
+```rust
+ex(SYM, "Løs(x^2 - 5x + 6 = 0)").gives("→ x = 2 ∨ x = 3"),
+```
+
+Testen kjører eksempelet i en ny økt, med setup-radene først, og sammenligner. Skriv ikke svaret selv:
+kjør eksempelet (`rad_runner` eller testen, som skriver hva motoren ga) og lim inn det motoren gir,
+etter å ha sjekket at det er riktig. Er det feil, er det motoren som skal rettes, ikke fasiten. Et
+eksempel som gir en feil i CAS, kan ikke få `.gives`.
+
+Bare eksempler med CAS i feltene, som CAS gir et svar på, trenger lagret svar. Eksempler som bare
+gjelder **Regneark**, 3D-objekter og figurer uten svarlinje telles ikke (39 nå); testen finner dem
+selv ved å kjøre dem.
 
 ## Sidene i `hjelp/`
 
@@ -37,9 +107,12 @@ errors: cas.unknownCommand
 - Verdien er resten av linja, uten kommentarer.
 
 Resten er markdown. Matematikk skrives `$…$` eller `$$…$$` og blir MathML med appens KaTeX.
-Lenker går bare til en annen side (`[tekst](ukjent-kommando.md)`) eller et oppslag
-(`[tekst](kommando:Løs)`); andre lenker og rå HTML avvises når hjelpen bygges. Et oppslag må ha fakta i registeret, ellers
-feiler testen (bare oppslag med fakta har en side på nettet).
+
+**Lenker** går bare til en side (`[tekst](ukjent-kommando.md)`, med sidens id, også fra en
+kommandofil) eller et oppslag (`[tekst](kommando:Løs)`). Andre lenker og rå HTML avvises når hjelpen
+bygges. En side det lenkes til, må finnes. Et oppslag må finnes i registeret, men trenger ikke
+kommandofil ennå: i appen åpner lenken oppslaget med det registeret har, og på nettet står navnet som
+`kode` til fila finnes. Da kan flere agenter skrive oppslag som lenker til hverandre samtidig.
 
 **Eksempler** står i en kodeblokk med språket `cas`. Hver linje uten markør er inndata i en ny CAS-rad;
 linjene etter den sier hva raden skal vise:
@@ -65,41 +138,90 @@ Feil: Ukjent kommando «Lsø».
 Det som vises, er ikke teksten i blokken, men det motoren ga da `hjelp.json` sist ble skrevet: tegn,
 tekst og LaTeX for hvert svar. Blokken er fasiten testen sjekker motoren mot.
 
+### Legge til en side
+
+1. Skriv `hjelp/<id>.md` med forsiden over og minst én `cas`-blokk, etter `docs/hjelp-stil.md`.
+2. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`. Feiler en rad, er det motoren eller
+   teksten som er feil; rett det som er galt, ikke fasiten for å få testen grønn.
+3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Sidetypene `veiledning` og `feilsøking`
+   står i innholdslista (`KINDS` i `HelpPanel.tsx` og i portalens `data.ts`); en ny type må legges
+   til der.
+
+## Sperrelista
+
+`hjelp/sperreliste.txt` lister det som mangler nå, og testen sørger for at den bare krymper:
+
+```
+[kommandofil]
+# algebra
+Forenkle
+…
+[lagret svar]
+# algebra
+Forenkle | Forenkle(sqrt(50))
+…
+```
+
+- Under `[kommandofil]` står oppføringene uten fil i `hjelp/kommandoer/`, under `[lagret svar]`
+  eksemplene (`Navn | linje`) uten `.gives`. `#`-linjer er kommentarer (kategorien).
+- Testen feiler når noe mangler som ikke står på lista («lag den»), og når noe står på lista som ikke
+  mangler lenger («fjern linja»). Ny oppføring eller nytt eksempel i registeret må altså ha fil og svar
+  med en gang, eller føres på lista med vilje.
+- Når lista er tom (bare de to overskriftene), krever testen full dekning.
+- Lista ble fylt 2026-12-20: 245 oppføringer uten kommandofil (alle utenom Løs) og 309 eksempler uten
+  lagret svar.
+
+## Testene
+
+Alle ligger i `crates/setika-api/tests/hjelp.rs` og kjøres med
+`cargo nextest run -p setika-api --test hjelp` (rundt 2 sekunder). Testen ligger i `setika-api`
+fordi `Session::cas_eval` der kjører radene slik appen gjør (samme vei som `examples/rad_runner.rs`),
+og fordi registeret ligger i samme crate. Feilmeldingene gir fil og linje.
+
+| Test | Vokter |
+|---|---|
+| `every_stored_answer_in_the_registry_is_what_the_engine_gives` | Hvert `.gives` er det motoren gir, og ingen gir en feil. |
+| `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), hver side har minst én `cas`-blokk, hver rad gir det blokken sier, og lenkene virker. |
+| `every_command_file_belongs_to_an_entry_and_has_the_sections` | Hver fil i `hjelp/kommandoer/` (utenom `_mal.md`) hører til en oppføring og har riktig filnavn, overskriftene og «Se også» er på formen over, og lenkene virker. Ingen to oppføringer får samme filnavn. |
+| `the_blocklist_lists_exactly_what_is_missing` (T2) | Sperrelista er nøyaktig det som mangler. |
+| `bold_text_is_a_name_in_the_app` (T3) | Tekst i fet skrift i `hjelp/**/*.md` er en verdi i `ui/src/i18n/nb.json`, et navn i registeret (også de andre navnene) eller et tegn på svarformknappen (`FORM_SIGN` i `ui/src/components/cas/CasRow.tsx`: `=`, `≈`, `✓`). Unntak står i `hjelp/fet-unntak.txt` med grunn, og et unntak som ikke brukes lenger, feiler. |
+| `the_help_follows_the_style_guide` (T4) | I løpende tekst i `hjelp/**/*.md` (også `title:` og `summary:`, ikke `kode`, `$…$` og kodeblokker): ordene «enkelt», «kraftig…», «intuitiv…», «sømløs…», «selvsagt» og «det er bare å»; tankestrek (—); utropstegn; emojier; desimalkomma (siffer, komma, siffer). «Enkelte» er lov. |
+| `generated_help_is_current` | `ui/src/generated/hjelp.json` er det eksporten ville skrevet. |
+
+I UI: `ui/e2e/hjelp.test.mjs` (panelet fra menyen og fra `F1`, lenkene i «Se også», smalt vindu,
+eksamensmodus, og webappen med eksamensprofil uten nett) og scenarioet «Brukerhjelp» i
+`ui/e2e/a11y-scenarios.mjs` (axe med panelet åpent: innholdslista, en veiledning og et oppslag).
+
+## Flere agenter samtidig
+
+- Fordel arbeidet per registerfil (`algebra.rs`, `functions.rs`, `geometry.rs`, …): `.gives` står i
+  registerfila, og sperrelista er gruppert i samme rekkefølge. Kommandofilene og sidene er egne filer
+  og kolliderer ikke.
+- `ui/src/generated/hjelp.json` gir alltid flettekonflikt. Flett den aldri for hånd: ta den ene siden,
+  og kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp` etter flettingen.
+- Konflikt i `hjelp/sperreliste.txt` (to agenter fjernet linjer ved siden av hverandre): behold
+  fjerningene fra begge sider. Testen sier fra om noe ble feil.
+
 ## Eksport
 
 ```
 UPDATE_HJELP=1 cargo test -p setika-api --test hjelp
 ```
 
-skriver `ui/src/generated/hjelp.json`. Uten miljøvariabelen feiler testen `generated_help_is_current`
-hvis fila er utdatert. Fila redigeres aldri for hånd. Formatet:
+skriver `ui/src/generated/hjelp.json`. Uten miljøvariabelen feiler `generated_help_is_current` hvis
+fila er utdatert. Fila redigeres aldri for hånd. Formatet:
 
 - `commands`: alle oppføringene i registeret på bokmål (id, navn, aliaser, kategori, beskrivelse,
-  skrivemåter, eksempler og `facts` eller `null`). Et eksempel med lagret svar har `shown`:
-  `{ answer: [{ sign, text, latex }], note, error }`.
+  skrivemåter, eksempler, `slug` og `file`: `kommandoer/<slug>.md` eller `null`). Et eksempel med
+  lagret svar har `shown`: `{ answer: [{ sign, text, latex }], note, error }`.
 - `pages`: per side `id, file, type, title, summary, commands, errors` og `blocks`, én liste per
   `cas`-blokk med `{ input, shown, flipped }` per rad (`flipped` er svaret etter `⇄`, ellers `null`).
 
-Både appen og nettsidene leser denne fila og `hjelp/*.md` gjennom `ui/scripts/hjelp.mjs`, som gjør
+Både appen og nettsidene leser denne fila og markdown-filene gjennom `ui/scripts/hjelp.mjs`, som gjør
 markdown om til HTML (unified og remark/rehype, matematikken med KaTeX som MathML, samme valg som
-`Formula.tsx`) og setter svarene inn fra JSON-en. Stemmer en blokk ikke med JSON-en, stopper bygget med
-beskjed om å kjøre eksporten.
-
-## Testene
-
-`crates/setika-api/tests/hjelp.rs`. Testen ligger i `setika-api` fordi `Session::cas_eval` der kjører
-radene slik appen gjør (samme vei som `examples/rad_runner.rs`), og fordi registeret ligger i samme crate.
-
-- `every_stored_answer_in_the_registry_is_what_the_engine_gives`: hvert eksempel med `.gives(…)` kjøres
-  i en egen økt, med setup-radene først, og svarlinjene må være like.
-- `see_also_names_entries_in_the_registry`: «Se også» peker bare på oppføringer som finnes.
-- `every_answer_in_the_pages_is_what_the_engine_gives`: forsiden er gyldig, kommandoene og feilkodene
-  finnes (kodene i `ui/src/i18n/errors/nb.json`), hver side har minst én blokk, og hver rad gir de
-  svarlinjene, merknaden og feilen som står i blokken.
-- `generated_help_is_current`: `hjelp.json` er lik det eksporten ville skrevet.
-
-I UI: `ui/e2e/hjelp.test.mjs` (panelet fra menyen og fra F1, eksamensmodus, og webappen med
-eksamensprofil uten nett).
+`Formula.tsx`) og setter svarene inn fra JSON-en. En kommando med fil får `doc: { answer, limits,
+seeAlso }` som HTML. Stemmer en blokk ikke med JSON-en, stopper bygget med beskjed om å kjøre
+eksporten.
 
 ## I appen
 
@@ -107,9 +229,9 @@ eksamensprofil uten nett).
 Panelet (`HelpPanel.tsx`, se `docs/design/system/components/Hjelpepanel/`) laster modulen som en egen
 chunk første gang det åpnes, og appen henter chunken i bakgrunnen 3 sekunder etter oppstart, så
 panelet virker også når nettet forsvinner senere (webappen har ingen service worker). Ingen markdown
-leses mens appen kjører.
+leses mens appen kjører. Under «Kommandooppslag» i innholdslista står oppføringene med kommandofil.
 
-Hovedsjekken trenger `pnpm install` i `ui/` for de nye avhengighetene (unified, remark-*, rehype-*).
+Hovedsjekken trenger `pnpm install` i `ui/` for avhengighetene (unified, remark-*, rehype-*).
 
 ## På nettet (`/hjelp/`)
 
@@ -121,19 +243,5 @@ annen sjekk av SkoleCAS (en worktree); ellers brukes `../../../SkoleCAS/`.
 SETIKA_ROOT=<sti til SkoleCAS> pnpm -C ~/ATSeland/lektorseland_no/portal build:setika
 ```
 
-Adressene er `/hjelp/`, `/hjelp/<id>/` og `/hjelp/kommando/<navn>/` (små bokstaver, æ ø å som ae o a).
-Bare kommandoer med fakta får en side på nettet; lenker en side til et oppslag uten fakta, stopper
-bygget. Utrulling krever brukerens ja (D356).
-
-## Legge til en side
-
-1. Skriv `hjelp/<id>.md` med forsiden over og minst én `cas`-blokk, etter `docs/hjelp-stil.md`.
-2. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`. Feiler en rad, er det motoren eller
-   teksten som er feil; rett det som er galt, ikke fasiten for å få testen grønn.
-3. Bygg appen (`pnpm -C ui build`) og se siden i panelet.
-
-## Legge til fakta for en kommando
-
-Legg en `const …: Facts` ved oppføringen i registeret og sett `.facts(&…)`. Sett `.gives(…)` på
-eksemplene, kjør eksporten og testen. Oppføringen kommer da med under «Kommandooppslag» i panelet og
-får en side på nettet.
+Adressene er `/hjelp/`, `/hjelp/<id>/` og `/hjelp/kommando/<slug>/`. Bare oppføringer med kommandofil
+får en side. Utrulling krever brukerens ja (D356).

@@ -112,7 +112,7 @@ Velg typen etter hva leseren trenger. Flere behov gir flere sider med lenker mel
 
 ### A. Kommandooppslag
 
-Lages fra registeret; skrives ikke for hånd i markdown.
+Navnet, beskrivelsen, skrivemåtene og eksemplene med svar kommer fra registeret. «Svaret», «Begrensninger» og «Se også» skrives i `hjelp/kommandoer/` etter malen `_mal.md` (`docs/hjelp.md`).
 
 ```markdown
 # Kommandonavn
