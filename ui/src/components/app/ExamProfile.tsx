@@ -9,6 +9,7 @@ import { fail } from "../../state";
 import { errorText, t, type Key } from "../../i18n";
 import { inSeb, sebConfigKey } from "../../shared/seb";
 import { profileRefused, webProfile } from "../../web/profile";
+import { taoRefused } from "../../web/tao";
 import type { ExamProfile } from "../../generated/dto";
 import type { EngineError } from "../../generated/dto";
 import Dialog from "../common/Dialog";
@@ -128,9 +129,9 @@ function CandidateDialog() {
 }
 
 /** Adressen har en profil som ikke finnes: ingenting kan gjøres i denne fanen. */
-function RefusedDialog(props: { reason: string }) {
+function RefusedDialog(props: { title: string; reason: string }) {
   return (
-    <Dialog title={t("profile.refusedTitle")}>
+    <Dialog title={props.title}>
       <p role="alert">{props.reason}</p>
     </Dialog>
   );
@@ -165,7 +166,13 @@ export default function ExamProfileLayer() {
       <Show when={asking()}>
         <CandidateDialog />
       </Show>
-      <Show when={profileRefused()}>{(reason) => <RefusedDialog reason={reason()} />}</Show>
+      <Show when={profileRefused()}>
+        {(reason) => <RefusedDialog title={t("profile.refusedTitle")} reason={reason()} />}
+      </Show>
+      {/* Prøven får ikke vise Setika (KR15, web/tao.ts): ingenting kan gjøres her. */}
+      <Show when={taoRefused()}>
+        {(reason) => <RefusedDialog title={t("tao.refusedTitle")} reason={reason()} />}
+      </Show>
     </>
   );
 }

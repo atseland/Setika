@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/imscp_v1p1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imscp_v1p1 http://www.imsglobal.org/xsd/qti/qtiv2p2/qtiv2p2_imscpv1p2_v1p0.xsd"
+  identifier="setika-pakke">
+  <metadata>
+    <schema>QTIv2.2 Package</schema>
+    <schemaversion>1.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="setika-oppgave" type="imsqti_item_xmlv2p2" href="setika-oppgave/qti.xml">
+      <file href="setika-oppgave/qti.xml"/>
+      <file href="setika-oppgave/setika/runtime/setika.js"/>
+    </resource>
+    <resource identifier="setika-prove" type="imsqti_test_xmlv2p2" href="setika-prove.xml">
+      <file href="setika-prove.xml"/>
+      <dependency identifierref="setika-oppgave"/>
+    </resource>
+  </resources>
+</manifest>

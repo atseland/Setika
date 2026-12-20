@@ -302,6 +302,9 @@ Dette er ikke SEB. **[kjørt]**
 En WKWebView uten global `SharedArrayBuffer` (som i Tauri, [python-spike-tauri.md](python-spike-tauri.md))
 ble ikke sett her. Det er prøvd i Chromium med `SharedArrayBuffer` slettet: før rettingen lot motoren
 seg ikke laste, nå brukes delt WebAssembly-minne, og avbryt virker (`web.test.mjs`).
+Det gjelder bare en side som fortsatt er isolert (`crossOriginIsolated`). Uten isolering, for eksempel
+i en ramme i en side uten COOP og COEP, virker ikke avbryt: jobben stopper først ved tidsgrensen, og
+`input()` gir Setikas melding om at programmet ikke kan spørre om svar ([tao.md](tao.md), [kjørt]).
 
 **Hva Setika gjør under SEB.** SEB kjennes på `window.SafeExamBrowser`, som bare den moderne
 WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user agent, som begge får

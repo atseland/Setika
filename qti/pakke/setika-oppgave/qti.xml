@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Navnerommene til PCI-en og markeringen står på elementene selv, ikke som prefiks på roten: TAOs
+     backoffice skriver PCI-noden uten prefiks ved import, og deliver-delen leter etter modulene med
+     prefikset fra roten (docs/tao.md). -->
+<assessmentItem xmlns="http://www.imsglobal.org/xsd/imsqti_v2p2"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqti_v2p2 http://www.imsglobal.org/xsd/qti/qtiv2p2/imsqti_v2p2.xsd"
+  identifier="setika-oppgave" title="Setika" adaptive="false" timeDependent="false" xml:lang="nb">
+  <responseDeclaration identifier="RESPONSE" cardinality="single" baseType="file"/>
+  <itemBody>
+    <div>
+      <p>Løs oppgaven i Setika, og lever besvarelsen med «Eksporter PDF».</p>
+      <customInteraction responseIdentifier="RESPONSE">
+        <portableCustomInteraction xmlns="http://www.imsglobal.org/xsd/portableCustomInteraction_v1"
+          customInteractionTypeIdentifier="setikaInteraction" data-version="0.2.5">
+          <properties>
+            <property key="url">http://localhost:8701/</property>
+          </properties>
+          <modules>
+            <module id="setikaInteraction/setika/runtime/setika" primaryPath="setika/runtime/setika.js"/>
+          </modules>
+          <markup xmlns="http://www.w3.org/1999/xhtml">
+            <div class="setika-ramme"/>
+          </markup>
+        </portableCustomInteraction>
+      </customInteraction>
+    </div>
+  </itemBody>
+</assessmentItem>

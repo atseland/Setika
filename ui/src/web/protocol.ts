@@ -52,7 +52,7 @@ export type ToWorker =
     };
 
 export type FromWorker =
-  | { type: "ready" }
+  | { type: "ready"; state: string }
   /** `dirty`: er noe ulagret etter kallet? `nextTask`: id-en neste oppgave får (`task_mark`). */
   | {
       type: "reply";
@@ -63,8 +63,13 @@ export type FromWorker =
       nextTask: number;
       /** Er dokumentet slik det var da eleven sist lastet ned en kopi (`web_download`)? */
       downloaded: boolean;
+      /** Motorens tilstand etter kallet (`state()`); i en prøve følges den til prøven har hentet den. */
+      state: string;
+      /** Eksport av PDF: kopien av dokumentet lot seg ikke ta, så PDF-en kan ikke leveres i en prøve. */
+      copyFailed?: true;
     }
-  | { type: "snapshot"; snapshot: Snapshot }
+  /** `state`: motorens tilstand da kopien ble tatt. */
+  | { type: "snapshot"; snapshot: Snapshot; state: string }
   /** Kopien kunne ikke tas (f.eks. dokumentet over filgrensen); `error` er motorens feil som JSON. */
   | { type: "copyFailed"; error: string }
   /** Den nye motoren kunne ikke bygge dokumentet fra kopien; `error` er motorens feil som JSON. */

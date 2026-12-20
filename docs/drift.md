@@ -66,11 +66,25 @@ Headerne webappen trenger, på alle filene i mappa:
 |---|---|---|
 | `Cross-Origin-Opener-Policy` | `same-origin` | Isolering: delt minne for Python (`input()`, Stopp) og for å avbryte en lang CAS-jobb |
 | `Cross-Origin-Embedder-Policy` | `require-corp` | Samme. Vises appen i en ramme, må siden rundt også ha begge |
+| `Cross-Origin-Resource-Policy` | `cross-origin` | Lar en isolert side på et annet domene, som en prøve i TAO, vise appen i en ramme ([tao.md](tao.md)). Uten den blokkerer nettleseren rammen når siden rundt sender COEP. cas.lektorseland.no sender den (Math-RAG `c40d62d`, eierens ja 2026-12-19) |
 | `Content-Security-Policy` | verdien `app.security.csp` i `src-tauri/tauri.conf.json` | Samme regler som i appen: bare eget domene (KR3) |
 | `Cache-Control` | `public, max-age=31536000, immutable` på `assets/*` og på filer som finnes under `pyodide/*`; `no-cache` på resten | Navnene under `assets/` og `pyodide/<nøkkel>/` følger innholdet. `index.html` og `engine/` beholder navnet, så nettleseren må spørre hver gang |
 | `Content-Type` | `application/wasm` for `.wasm`, `text/javascript` for `.js` og `.mjs`, `application/zip` for `.whl` og `.zip`, `font/woff2` for `.woff2` | Nettleseren nekter WebAssembly og moduler med feil type |
 
 Ingen informasjonskapsler, ingen omdirigering til andre domener og ingen skript fra tjeneren.
+
+**Prøveplattformer (KR15).** `tao.json` i mappa sier hvilke prøveplattformer (TAO eller en annen EPS med Setikas PCI,
+[tao.md](tao.md)) som får vise Setika som oppgave med `?tao=1`:
+
+```json
+{ "opprinnelser": ["https://eps.eksempel.no"] }
+```
+
+En opprinnelse er skjema, vertsnavn og eventuelt port, uten sti og uten skråstrek til slutt, slik nettleseren
+skriver `event.origin`. Bygget har en tom liste, så `?tao=1` nekter å starte med en melding til eleven til
+verten har lagt inn plattformen. Bare plattformene i lista får dokumentet og PDF-en; eleven og siden rundt kan
+ikke endre lista. På cas.lektorseland.no endres den med en commit av `ui/public/tao.json` og en push. Hoster du
+selv, bytter du fila i mappa. Da skiller den seg fra `SHA256SUMS`, og `sjekk:web` melder den som endret.
 
 **Med Caddy** er [`deploy/Caddyfile`](../deploy/Caddyfile) hele oppsettet: headerne over, HSTS, `nosniff`, komprimering og
 en logg uten spørrestrenger, informasjonskapsler og henvisninger. Den trenger ingenting fra dagens vert:

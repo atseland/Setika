@@ -60,7 +60,7 @@ function snapshot(): boolean {
       post({ type: "copyFailed", error: copy.error });
       return false;
     }
-    post({ type: "snapshot", snapshot: copy }, [copy.document.buffer]);
+    post({ type: "snapshot", snapshot: copy, state: lastState }, [copy.document.buffer]);
     return true;
   } catch (reason) {
     crashed(reason);
@@ -88,6 +88,7 @@ const after = (running: Engine, now: string) => ({
   dirty: running.dirty(),
   nextTask: running.task_mark(),
   downloaded: now === downloadedState,
+  state: now,
 });
 
 /** En kopi av dokumentet som fil, uten at motoren lagrer (siden laster den ned). */
@@ -136,8 +137,25 @@ function run(message: ToWorker) {
         message.saveName,
       );
       now = running.state();
+      // PDF-en i en prøve (`web/tao.ts`) hører til dokumentet slik det er nå: kopien går før svaret,
+      // så siden vet hvilket dokument PDF-en ble laget fra, også om en endring venter på pausen.
+      // Lot kopien seg ikke ta, sier svaret det, så prøven ikke får PDF-en med en eldre kopi.
+      let copied = true;
+      if (message.command === "export_pages_pdf" && files.length > 0) {
+        clearTimeout(timer);
+        lastState = now;
+        copied = snapshot();
+        if (engine !== running) return;
+      }
       post(
-        { type: "reply", id: message.id, reply, files, ...after(running, now) },
+        {
+          type: "reply",
+          id: message.id,
+          reply,
+          files,
+          ...after(running, now),
+          ...(copied ? {} : { copyFailed: true as const }),
+        },
         files.map((f) => f.bytes.buffer),
       );
     } else {
@@ -175,7 +193,7 @@ async function start(message: Extract<ToWorker, { type: "start" }>) {
   }
   engine = glue;
   lastState = glue.state();
-  post({ type: "ready" });
+  post({ type: "ready", state: lastState });
   for (const waiting of early.splice(0)) run(waiting);
 }
 

@@ -19,3 +19,7 @@ it("deploy/Caddyfile gir isolering", () => {
   assert.match(caddy, /Cross-Origin-Opener-Policy same-origin/);
   assert.match(caddy, /Cross-Origin-Embedder-Policy require-corp/);
 });
+
+it("deploy/Caddyfile lar en isolert side på et annet domene vise appen i en ramme (TAO)", () => {
+  assert.match(caddy, /Cross-Origin-Resource-Policy cross-origin/);
+});

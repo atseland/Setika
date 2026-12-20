@@ -12,6 +12,7 @@ import { change, stopAnimations } from "../state";
 import { inform, warnUser } from "../state/toast";
 import { call, inWeb, logError, reasonText } from "../backend/transport";
 import { inSeb } from "../shared/seb";
+import { inTao } from "../web/tao";
 
 export type DeliveryMode = "work" | "answers";
 /** «Arbeid» eller «Besvarelse». */
@@ -47,9 +48,10 @@ export const [exporting, setExporting] = createSignal(false);
 
 /**
  * Lages PDF-en av bilder av sidene? Bare i webappen i Safe Exam Browser, som ikke har utskrift
- * (`window.print()` gjør ingenting der, uten å si fra). Ellers gir utskriften en PDF med ekte tekst.
+ * (`window.print()` gjør ingenting der, uten å si fra), og i en prøve i TAO, der PDF-en går til
+ * prøven og ikke til en fil (`web/tao.ts`). Ellers gir utskriften en PDF med ekte tekst.
  */
-export const imagePdf = () => inWeb && inSeb();
+export const imagePdf = () => inWeb && (inSeb() || inTao);
 
 /**
  * Webappen: spørsmålet før eksporten står åpent; `answer(true)` fortsetter, `answer(false)` avbryter.
@@ -82,7 +84,8 @@ export async function exportPdf(): Promise<void> {
   if (exporting() || pdfHint()) return;
   // Utskriftsdialogen sier ikke at PDF er valget, og bildene i SEB har ikke tekst; forklar først. Før
   // `exporting`: en avbrutt forklaring skal ikke etterlate knappen i «Lager PDF …».
-  if (inWeb && !(await askPdfHint())) return;
+  // I en prøve i TAO er PDF-en besvarelsen og går rett til prøven (`web/tao.ts`), så ingen forklaring.
+  if (inWeb && !inTao && !(await askPdfHint())) return;
   setExporting(true);
   try {
     // Glidere som går, stoppes, og det siste de sendte er med; det samme med svar og topptekst
@@ -94,7 +97,8 @@ export async function exportPdf(): Promise<void> {
       setPrinting({ view, ready, failed }),
     );
     if (imagePdf()) {
-      if (await downloadPageImages(view.revision)) inform(() => t("delivery.downloaded"));
+      if ((await downloadPageImages(view.revision)) && !inTao)
+        inform(() => t("delivery.downloaded"));
     } else if (await printPages(view.revision, pages)) inform(() => t("delivery.exported"));
   } catch (reason) {
     logError(reason);
