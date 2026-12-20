@@ -20,7 +20,7 @@ Løs(2x + 1 > 5)
 
 ## Når svaret er et intervall
 
-Ligger løsningene mellom to tall, står de to grensene med ∧ («og») mellom. Under står tegnet som `and`:
+Ligger løsningene mellom to tall, står de to grensene med ∧ («og») mellom:
 
 ```cas
 Løs(x^2 - 4 < 0)
