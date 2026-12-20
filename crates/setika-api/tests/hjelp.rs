@@ -234,22 +234,24 @@ fn new_session(space: bool) -> Session {
     session
 }
 
-/// Kjører radene etter radene som alt står i økten, som nye rader nederst i CAS. `flip` er radene
-/// som får ett klikk på svarformknappen etterpå; de gis tilbake to ganger, før og etter klikket.
+/// Kjører radene som nye rader nederst i CAS, etter radene som alt står i økten. En rad med feil
+/// som motoren ikke tar inn i dokumentet (`RegLin(A1:B4)` uten regneark), får ikke noe nummer, så
+/// neste rad får nummeret etter den siste som står. `flip` er radene som får ett klikk på
+/// svarformknappen etterpå; de gis tilbake to ganger, før og etter klikket.
 fn run_in(session: &mut Session, inputs: &[(&str, bool)]) -> Vec<(Ran, Option<Ran>)> {
-    let before = session.cas_rows().len();
     inputs
         .iter()
-        .enumerate()
-        .map(|(i, (input, flip))| {
-            let i = before + i;
-            let row = match session.cas_eval(i + 1, input, CasMode::Exact) {
+        .map(|(input, flip)| {
+            let n = session.cas_rows().len() + 1;
+            let row = match session.cas_eval(n, input, CasMode::Exact) {
                 CasResult::Ok { row } => serde_json::to_value(row).expect("rad"),
                 CasResult::Error { error, .. } => json!({ "error": error }),
             };
             let flipped = flip.then(|| {
-                session.cas_flip(i + 1);
-                Ran { row: serde_json::to_value(session.cas_rows().swap_remove(i)).expect("rad") }
+                session.cas_flip(n);
+                Ran {
+                    row: serde_json::to_value(session.cas_rows().swap_remove(n - 1)).expect("rad"),
+                }
             });
             (Ran { row }, flipped)
         })

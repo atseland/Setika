@@ -18,7 +18,12 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
 
    Skriv intervallet med `<`, `<=`, `>` og `>=`. Skrivemåten `x ∈ [0, 5]` gir en feilmelding. Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**; på tastaturet åpner `Shift+F10` den samme menyen. Da står malen sist i raden, og du fyller inn grensene.
 
-2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert, så `f(6)` gir feilmeldingen «Ikke definert for x = 6.».
+2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert:
+
+   ```cas
+   f(6)
+   Feil: Ikke definert for x = 6.
+   ```
 
 3. Nullpunktene og ekstremalpunktene gjelder bare i definisjonsmengden:
 

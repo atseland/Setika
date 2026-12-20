@@ -15207,6 +15207,17 @@
         [
           {
             "flipped": null,
+            "input": "f(6)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 6.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Nullpunkt(f)",
             "shown": {
               "answer": [
