@@ -13123,6 +13123,17 @@
         [
           {
             "flipped": null,
+            "input": "2 + * 3",
+            "shown": {
+              "answer": [],
+              "error": "Uventet «*».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Løs(x + 1 = 3)",
             "shown": {
               "answer": [
@@ -13144,12 +13155,13 @@
       "errors": [
         "parse.expected",
         "parse.unmatched",
-        "parse.incomplete"
+        "parse.incomplete",
+        "parse.unexpected"
       ],
       "file": "parenteser.md",
       "id": "parenteser",
-      "summary": "Feilene når en parentes mangler, er til overs, eller uttrykket slutter for tidlig.",
-      "title": "Parentesene går ikke opp",
+      "summary": "Feilene når en parentes mangler eller er til overs, et regnetegn står feil, eller uttrykket slutter for tidlig.",
+      "title": "Parentesene eller regnetegnene går ikke opp",
       "type": "feilsøking"
     },
     {
@@ -13348,6 +13360,15 @@
           },
           {
             "flipped": null,
+            "input": "A - (1, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor med startpunkt og sluttpunkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
             "input": "2A",
             "shown": {
               "answer": [],
@@ -13410,6 +13431,7 @@
       "errors": [
         "cas.pointSum",
         "cas.pointDifference",
+        "cas.pointDifferenceGeneral",
         "cas.pointProduct"
       ],
       "file": "regne-med-punkter.md",
@@ -13967,13 +13989,28 @@
         [
           {
             "flipped": null,
+            "input": "f(x) = x^2 - 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
             "input": "y = 2x + 1",
             "shown": {
               "answer": [
                 {
-                  "latex": "f: y = 2 x + 1",
+                  "latex": "g: y = 2 x + 1",
                   "sign": "→",
-                  "text": "f: y = 2*x + 1"
+                  "text": "g: y = 2*x + 1"
                 }
               ],
               "error": null,

@@ -6,7 +6,7 @@ summary: Skriv en rad i CAS, regn den ut, og bruk svaret videre i nye rader.
 commands: Løs, Faktoriser
 ---
 
-**CAS** regner med symboler: likninger, funksjoner, deriverte og integraler. Du finner det i arbeidsområdet **2D**. Velg det under **Arbeidsområde** hvis et annet er åpent.
+**CAS** regner med symboler: likninger, funksjoner, deriverte og integraler. Du finner det i fanen **2D** øverst.
 
 ## Regn ut en rad
 
@@ -20,7 +20,7 @@ Løs(x^2 = 4)
 → x = -2 ∨ x = 2
 ```
 
-Tegnet foran svaret sier hva slags svar det er: `=` er eksakt, `≈` er et desimaltall, og `→` står foran løsninger og definisjoner. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
+Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et desimaltall står uten tegn foran; knappen til høyre i raden viser da ≈. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
 
 ## Bruk et svar videre
 
@@ -44,7 +44,7 @@ Løs($1 = 0)
 | `Alt+Enter` | beholder inntastingen |
 | pil opp og ned | bytter rad |
 
-Hjelpeknappene over feltet setter inn de vanligste kommandoene: Løs, Faktoriser og Integral. Under **Flere** finner du flere.
+Når du har skrevet noe i feltet, står hjelpeknappene Løs, Faktoriser og Integral over det. Under **Flere** finner du flere kommandoer.
 
 ## Neste steg
 

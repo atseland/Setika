@@ -6,7 +6,7 @@ summary: Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desi
 commands: Løs
 ---
 
-CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et eksakt svar har tegnet `=`. Et tilnærmet svar er et avrundet desimaltall og har tegnet `≈`.
+CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et tilnærmet svar er et avrundet desimaltall. I hjelpen står `=` foran eksakte svar og `≈` foran tilnærmede. I CAS-raden viser knappen til høyre formen, og et desimaltall står uten tegn foran.
 
 ```cas
 sqrt(8)

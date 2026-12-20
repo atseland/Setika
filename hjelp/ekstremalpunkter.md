@@ -44,7 +44,7 @@ Vendepunkt(f)
 
 ## Når funksjonen har en definisjonsmengde
 
-Med en definisjonsmengde leter Setika numerisk og sier fra med en merknad. Endepunktene i intervallet er ikke med i svaret:
+Har funksjonen en definisjonsmengde, kan svaret være funnet numerisk. Da står det en merknad under. Endepunktene i intervallet er ikke med i svaret:
 
 ```cas
 f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5

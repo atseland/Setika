@@ -34,8 +34,6 @@ Forenkle((x^2 - 9)/(x + 3))
 = x - 3
 ```
 
-Svaret skriver alltid `*` for ganging.
-
 ## Faktorer med røtter
 
 Faktoriser bruker røtter når det trengs:

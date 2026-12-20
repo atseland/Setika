@@ -84,7 +84,7 @@ etter å ha sjekket at det er riktig. Er det feil, er det motoren som skal rette
 eksempel som gir en feil i CAS, kan ikke få `.gives`.
 
 Bare eksempler med CAS i feltene, som CAS gir et svar på, trenger lagret svar. Eksempler som bare
-gjelder **Regneark**, 3D-objekter og figurer uten svarlinje (40 nå) står i `hjelp/uten-svar.txt` som
+gjelder **Regneark**, 3D-objekter og figurer uten svarlinje står i `hjelp/uten-svar.txt` som
 `Navn | linje | grunn`. Testen kjører dem og feiler når et eksempel uten svar mangler på lista, når
 en linje mangler grunn, og når et eksempel på lista gir et svar i CAS (da skal det ha `.gives`).
 Kommandoer som grensesnittet utfører (`ZoomInn`, `ZoomUt`, `Vinduoppsett`), er merket `interface` i

@@ -81,6 +81,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E144 | `Tangent(2, x^2)` gir linjen navnet `f`, så en senere `f(x) = …` gir `cas.alreadyDefined`. `Deriver(f)` med udefinert `f` gir `= 1` i stedet for «Ukjent navn». | Hjelpesporet G1, 2026-12-20 | [kjørt] `rad_runner` |
 | E145 | `Tangent(P, k)` for en ellipse gir to linjer der den første har `→` og den andre `≈`, begge med ti desimaler i stedet for innstillingen (3). | Hjelpesporet G1, 2026-12-20 | [kjørt] `rad_runner` |
 | E146 | Med **Grader overalt** gir `asin(1/2)` `30` uten gradtegn, mens `Løs` viser `30°`. | Hjelpesporet G1, 2026-12-20 | [kjørt] `rad_runner` |
+| E147 | `f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5` og så `Ekstremalpunkt(f)` gir de eksakte punktene (1, 4) og (3, 0), men med merknaden «Funnet numerisk.» og `→`. Uten definisjonsmengde kommer ingen merknad. ARCHITECTURE sier at en lukket definisjonsmengde gir eksakt svar. | Hjelpesporet G1, 2026-12-20 | [kjørt] `rad_runner` |
 
 ## Senere (S)
 

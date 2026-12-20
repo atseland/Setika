@@ -4,7 +4,7 @@ type: feilsøking
 title: Punkter kan ikke legges sammen
 summary: Feilene når du regner med punkter som om de var vektorer.
 commands: Vektor
-errors: cas.pointSum, cas.pointDifference, cas.pointProduct
+errors: cas.pointSum, cas.pointDifference, cas.pointDifferenceGeneral, cas.pointProduct
 ---
 
 En av disse meldingene står i raden i stedet for et svar:
@@ -18,6 +18,8 @@ A + B
 Feil: To punkter kan ikke legges sammen.
 B - A
 Feil: Skriv Vektor(A, B).
+A - (1, 1)
+Feil: Bruk Vektor med startpunkt og sluttpunkt.
 2A
 Feil: Bruk Vektor(A) for å regne med posisjonsvektoren.
 ```
