@@ -48,6 +48,10 @@ describe("Brukerhjelpen", () => {
     await panel().getByRole("heading", { name: "Se også" }).waitFor();
     await panel().getByRole("link", { name: "Nullpunkt" }).click();
     await panel().getByRole("heading", { name: "Nullpunkt", exact: true }).waitFor();
+    // Et eksempel som bygger på en annen rad, viser den raden før inndataene.
+    const setup = panel().locator(".hjelp-rad").first();
+    assert.equal(await setup.locator("p").first().innerText(), "Lager først: f(x) = x^2 - 4");
+    assert.equal(await setup.locator(".hjelp-inndata code").innerText(), "Nullpunkt(f)");
     // Tilbake til innholdslista, og lukk.
     await panel().getByRole("button", { name: "Tilbake til Innhold" }).click();
     await panel().getByRole("heading", { name: "Kommandooppslag" }).waitFor();
