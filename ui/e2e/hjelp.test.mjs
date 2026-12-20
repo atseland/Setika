@@ -125,7 +125,7 @@ describe("Brukerhjelpen", () => {
     );
     // Fokus i arbeidsflaten: Escape avbryter verktøyet som før, og panelet står.
     await openPanel();
-    await t.page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+    await t.page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement).blur());
     await t.page.keyboard.press("Escape");
     await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
     assert.equal(await panel().isVisible(), true);
