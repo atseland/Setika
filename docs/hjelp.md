@@ -72,7 +72,9 @@ Hva svaret er: type og form. Påkrevd.
 ### Lagret svar
 
 `.gives("…")` på et eksempel i registeret er svaret i CAS (eksakt modus), én linje per resultatlinje
-med tegnet foran (`→`, `=`, `≈`, `≟`), slik motoren skriver det som tekst:
+med tegnet foran (`→`, `=`, `≈`, `≟`), slik motoren skriver det som tekst. Har svaret et vilkår, står det
+bak svaret slik appen viser det (`cas.condition` i `nb.json`): `= -1/(r - 1) gjelder når |r| < 1`
+(agentens forslag, G3 2026-12-20; før ble vilkåret borte i hjelpen):
 
 ```rust
 ex(SYM, "Løs(x^2 - 5x + 6 = 0)").gives("→ x = 2 ∨ x = 3"),
@@ -131,7 +133,7 @@ Lsø(x^2 = 4)
 Feil: Ukjent kommando «Lsø».
 ```
 
-- `→ `, `= `, `≈ `, `≟ ` er en svarlinje: tegnet og svaret som tekst, slik motoren skriver det.
+- `→ `, `= `, `≈ `, `≟ ` er en svarlinje: tegnet og svaret som tekst, slik motoren skriver det, med et vilkår bak («gjelder når …»).
 - `Merknad: ` og `Feil: ` er meldingen under raden, ordrett. En feil skal ha koden i `errors:`.
 - `⇄` er ett klikk på svarformknappen; svarlinjene etter den gjelder svaret etter klikket.
 - Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`. Andre
@@ -145,7 +147,8 @@ tekst og LaTeX for hvert svar. Blokken er fasiten testen sjekker motoren mot.
 
 ### Legge til en side
 
-1. Skriv `hjelp/<id>.md` med forsiden over og minst én `cas`-blokk, etter `docs/hjelp-stil.md`.
+1. Skriv `hjelp/<id>.md` med forsiden over, etter `docs/hjelp-stil.md`. Har siden svar å vise, står de i `cas`-blokker;
+   en side uten CAS (filer, eksamen, et panel) trenger ingen blokk (agentens forslag, G3 2026-12-20).
 2. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`. Feiler en rad, er det motoren eller
    teksten som er feil; rett det som er galt, ikke fasiten for å få testen grønn.
 3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Sidetypene `veiledning` og `feilsøking`
@@ -186,7 +189,7 @@ og fordi registeret ligger i samme crate. Feilmeldingene gir fil og linje.
 | Test | Vokter |
 |---|---|
 | `every_stored_answer_in_the_registry_is_what_the_engine_gives` | Hvert `.gives` er det motoren gir, og ingen gir en feil. |
-| `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), hver side har minst én `cas`-blokk, hver rad gir det blokken sier, og lenkene virker. |
+| `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), ingen `cas`-blokk er tom, hver rad gir det blokken sier, og lenkene virker. |
 | `every_command_file_belongs_to_an_entry_and_has_the_sections` | Hver fil i `hjelp/kommandoer/` (utenom `_mal.md`) hører til en oppføring og har riktig filnavn, overskriftene og «Se også» er på formen over, og lenkene virker. Ingen to oppføringer får samme filnavn. |
 | `the_blocklist_lists_exactly_what_is_missing` (T2) | Sperrelista er nøyaktig det som mangler, og `hjelp/uten-svar.txt` er nøyaktig eksemplene som ikke kan ha svar, hvert med grunn. |
 | `bold_text_is_a_name_in_the_app` (T3) | Tekst i fet skrift i `hjelp/**/*.md` er en verdi i `ui/src/i18n/nb.json`, et navn i registeret (også de andre navnene) eller et tegn på svarformknappen (`FORM_SIGN` i `ui/src/components/cas/CasRow.tsx`: `=`, `≈`, `✓`). Unntak står i `hjelp/fet-unntak.txt` med grunn, og et unntak som ikke brukes lenger, feiler. |

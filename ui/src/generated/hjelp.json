@@ -10696,7 +10696,7 @@
           }
         },
         {
-          "answer": "= -1/(r - 1)",
+          "answer": "= -1/(r - 1) gjelder når |r| < 1",
           "fields": [
             "cas",
             "calculator"
@@ -10707,9 +10707,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "-\\frac{1}{r - 1}",
+                "latex": "-\\frac{1}{r - 1} \\text{ gjelder når } |r| < 1",
                 "sign": "=",
-                "text": "-1/(r - 1)"
+                "text": "-1/(r - 1) gjelder når |r| < 1"
               }
             ],
             "error": null,
@@ -10931,7 +10931,7 @@
           }
         },
         {
-          "answer": "= (a*k^n - a)/(k - 1)",
+          "answer": "= (a*k^n - a)/(k - 1) gjelder når k ≠ 1",
           "fields": [
             "cas",
             "calculator"
@@ -10942,9 +10942,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\frac{a k^{n} - a}{k - 1}",
+                "latex": "\\frac{a k^{n} - a}{k - 1} \\text{ gjelder når } k \\neq 1",
                 "sign": "=",
-                "text": "(a*k^n - a)/(k - 1)"
+                "text": "(a*k^n - a)/(k - 1) gjelder når k ≠ 1"
               }
             ],
             "error": null,

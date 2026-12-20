@@ -167,7 +167,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summen av ei rekkje, òg uendeleg. Ei geometrisk rekkje med bokstav som kvotient får konvergensvilkåret med.",
             "The sum of a series, also infinite. A geometric series with a symbolic ratio states when it converges.",
         ],
-        &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)").gives("= 1"), ex(C | K, "Rekke(r^k; k, 0, ∞)").gives("= -1/(r - 1)")],
+        &[ex(SYM, "Rekke(1/2^k; k, 1, ∞)").gives("= 1"), ex(C | K, "Rekke(r^k; k, 0, ∞)").gives("= -1/(r - 1) gjelder når |r| < 1")],
     )
     .hidden(&["Rekkje"]),
     command(
@@ -213,7 +213,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Summen av dei n første ledda i ei geometrisk rekkje; med n = ∞ summen når |k| < 1.",
             "The sum of the first n terms of a geometric series; with n = ∞ the sum when |k| < 1.",
         ],
-        &[ex(SYM, "GeometriskSum(1, 2, 10)").gives("= 1023"), ex(SYM, "GeometriskSum(1, 1/2, ∞)").gives("= 2"), ex(C | K, "GeometriskSum(a, k, n)").gives("= (a*k^n - a)/(k - 1)")],
+        &[ex(SYM, "GeometriskSum(1, 2, 10)").gives("= 1023"), ex(SYM, "GeometriskSum(1, 1/2, ∞)").gives("= 2"), ex(C | K, "GeometriskSum(a, k, n)").gives("= (a*k^n - a)/(k - 1) gjelder når k ≠ 1")],
     )
     .terms(&["rente", "renter", "lån", "annuitet", "annuitetslån", "sparing", "interest", "loan", "savings"]),
     command(

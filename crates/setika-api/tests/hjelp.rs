@@ -149,6 +149,15 @@ fn read_line(file: &str, rows: &mut Vec<Expected>, line: &str) {
     }
 }
 
+/// Ordene foran et vilkår i svaret, slik appen skriver dem (`cas.condition` i `ui/src/i18n/nb.json`).
+fn condition_lead() -> String {
+    let nb: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("ui/src/i18n/nb.json")).expect("nb.json"),
+    )
+    .expect("json");
+    nb["cas.condition"].as_str().expect("cas.condition").to_owned()
+}
+
 /// En rad slik motoren ga den: resultatlinjene med LaTeX, merknaden og feilen.
 struct Ran {
     row: Value,
@@ -166,8 +175,17 @@ impl Ran {
             .map(|line| {
                 let sign =
                     SIGNS.iter().find(|(name, _)| line["sign"] == *name).map_or("?", |(_, s)| *s);
-                let text = line["value"]["text"].as_str().unwrap_or_default().to_owned();
-                let latex = line["value"]["latex"].as_str().unwrap_or_default().to_owned();
+                let mut text = line["value"]["text"].as_str().unwrap_or_default().to_owned();
+                let mut latex = line["value"]["latex"].as_str().unwrap_or_default().to_owned();
+                // Vilkåret står bak svaret, som i appen (`ResultLines.tsx`, `cas.condition` i nb.json):
+                // «-1/(r - 1) gjelder når |r| < 1».
+                if let Some(condition) = line["condition"]["text"].as_str() {
+                    let lead = condition_lead();
+                    let condition = condition.strip_prefix("når ").unwrap_or(condition);
+                    text = format!("{text} {lead} {condition}");
+                    let condition = line["condition"]["latex"].as_str().unwrap_or_default();
+                    latex = format!("{latex} \\text{{ {lead} }} {condition}");
+                }
                 (sign, text, latex)
             })
             .collect()
@@ -318,8 +336,9 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
         }
         let text = std::fs::read_to_string(root().join("hjelp").join(file)).expect("siden");
         wrong.extend(broken_links(file, &text, &entries));
-        if page.blocks.is_empty() || page.blocks.iter().any(Vec::is_empty) {
-            wrong.push(format!("{file}: hver side har minst én cas-blokk, og ingen er tom"));
+        // En side uten svar å vise (filer, eksamen, paneler uten CAS) trenger ingen blokk.
+        if page.blocks.iter().any(Vec::is_empty) {
+            wrong.push(format!("{file}: en cas-blokk er tom"));
         }
         wrong.extend(block_errors(page, &codes));
     }
