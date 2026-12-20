@@ -86,9 +86,12 @@ etter å ha sjekket at det er riktig. Er det feil, er det motoren som skal rette
 eksempel som gir en feil i CAS, kan ikke få `.gives`.
 
 Bare eksempler med CAS i feltene, som CAS gir et svar på, trenger lagret svar. Eksempler som bare
-gjelder **Regneark**, 3D-objekter og figurer uten svarlinje (40 nå) står i `hjelp/uten-svar.txt` som
+gjelder **Regneark**, 3D-objekter og figurer uten svarlinje står i `hjelp/uten-svar.txt` som
 `Navn | linje | grunn`. Testen kjører dem og feiler når et eksempel uten svar mangler på lista, når
 en linje mangler grunn, og når et eksempel på lista gir et svar i CAS (da skal det ha `.gives`).
+Kommandoer som grensesnittet utfører (`ZoomInn`, `ZoomUt`, `Vinduoppsett`), er merket `interface` i
+registeret: motoren svarer `= ZoomInn()`, men appen viser aldri en rad, så eksemplene står på lista
+med grunn og får ikke `.gives` (agentens forslag, G1 2026-12-20).
 
 ## Sidene i `hjelp/`
 
@@ -151,10 +154,11 @@ tekst og LaTeX for hvert svar. Blokken er fasiten testen sjekker motoren mot.
    en side uten CAS (filer, eksamen, et panel) trenger ingen blokk (agentens forslag, G3 2026-12-20).
 2. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`. Feiler en rad, er det motoren eller
    teksten som er feil; rett det som er galt, ikke fasiten for å få testen grønn.
-3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Innholdslista i appen viser alle fem
-   sidetypene i rekkefølgen i `KINDS` (`HelpPanel.tsx`), og kommandooppslagene gruppert per kategori
-   (agentens forslag, G3 2026-12-20). Portalens `data.ts` har sin egen `KINDS`; en type som mangler
-   der, står ikke i innholdslista på `/hjelp/`.
+3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Innholdslista viser sidetypene i
+   rekkefølgen `kom-i-gang`, `veiledning`, `verktøy`, `begrep`, `feilsøking` (`KINDS` i
+   `HelpPanel.tsx`, agentens forslag G1 2026-12-20). Portalens `data.ts` har sin egen `KINDS`; en ny
+   type må legges til begge steder. Kommandooppslagene står gruppert per kategori i registeret
+   (agentens forslag, G3 2026-12-20).
 
 ## Sperrelista
 

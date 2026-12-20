@@ -117,27 +117,49 @@
       "description": "Skriver et uttrykk på en enklere form.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x + 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Forenkle((x^2 - 1)/(x - 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x + 1",
+                "sign": "=",
+                "text": "x + 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 5*sqrt(2)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Forenkle(sqrt(50))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5 \\sqrt{2}",
+                "sign": "=",
+                "text": "5*sqrt(2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/forenkle.md",
       "id": "Forenkle",
       "name": "Forenkle",
       "signatures": [
@@ -159,27 +181,49 @@
       "description": "Ganger ut parenteser og samler like ledd.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^3 + 6*x^2 + 12*x + 8",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Utvid((x + 2)^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{3} + 6 x^{2} + 12 x + 8",
+                "sign": "=",
+                "text": "x^3 + 6*x^2 + 12*x + 8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= a^2 - b^2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Utvid((a - b)(a + b))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "a^{2} - b^{2}",
+                "sign": "=",
+                "text": "a^2 - b^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/utvid.md",
       "id": "Utvid",
       "name": "Utvid",
       "signatures": [
@@ -201,17 +245,28 @@
       "description": "Faktoriserer også med komplekse røtter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= (x - i)*(x + i)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "CFaktoriser(x^2 + 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "(x - i) (x + i)",
+                "sign": "=",
+                "text": "(x - i)*(x + i)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cfaktoriser.md",
       "id": "CFaktoriser",
       "name": "CFaktoriser",
       "signatures": [
@@ -233,27 +288,49 @@
       "description": "Faktoriserer med reelle røtter. Bruk CFaktoriser for komplekse røtter. Heltall deles i primfaktorer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= (x - 3)*(x + 3)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Faktoriser(x^2 - 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "(x - 3) (x + 3)",
+                "sign": "=",
+                "text": "(x - 3)*(x + 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2^3*3^2*5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Faktoriser(360)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2^{3} \\cdot 3^{2} \\cdot 5",
+                "sign": "=",
+                "text": "2^3*3^2*5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/faktoriser.md",
       "id": "Faktoriser",
       "name": "Faktoriser",
       "signatures": [
@@ -275,27 +352,49 @@
       "description": "Spalter en rasjonal funksjon i en sum av delbrøker.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -1/(2*(x + 1)) + 1/(2*(x - 1))",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Delbrøk(1/(x^2 - 1))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-\\frac{1}{2 (x + 1)} + \\frac{1}{2 (x - 1)}",
+                "sign": "=",
+                "text": "-1/(2*(x + 1)) + 1/(2*(x - 1))"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/(x + 2) + 2/(x + 1)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Delbrøk((3x + 5)/(x^2 + 3x + 2); x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{x + 2} + \\frac{2}{x + 1}",
+                "sign": "=",
+                "text": "1/(x + 2) + 2/(x + 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/delbrok.md",
       "id": "Delbrøk",
       "name": "Delbrøk",
       "signatures": [
@@ -324,27 +423,49 @@
       "description": "Setter en verdi eller et annet uttrykk inn for en variabel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 10",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Bytt(x^2 + 1; x = 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "10",
+                "sign": "=",
+                "text": "10"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 11",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Bytt(a*b + 1; a = 2, b = 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "11",
+                "sign": "=",
+                "text": "11"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/bytt.md",
       "id": "Bytt",
       "name": "Bytt",
       "signatures": [
@@ -368,27 +489,49 @@
       "description": "Høyresiden av likning nummer n, for eksempel løsning n fra Løs i en rad over ($3). Uten nummer gir én likning høyresiden sin og flere en liste av høyresidene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Høyreside(Løs(x^2 = 4), 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Høyreside(x + 1 = 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/hoyreside.md",
       "id": "Høyreside",
       "name": "Høyreside",
       "signatures": [
@@ -417,27 +560,49 @@
       "description": "Venstresiden av likning nummer n. Uten nummer gir én likning venstresiden sin og flere en liste av venstresidene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^2 + 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Venstreside(x^2 + 1 = 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{2} + 1",
+                "sign": "=",
+                "text": "x^2 + 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= x - y",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Venstreside({x + y = 3, x - y = 1}, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x - y",
+                "sign": "=",
+                "text": "x - y"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/venstreside.md",
       "id": "Venstreside",
       "name": "Venstreside",
       "signatures": [
@@ -466,7 +631,7 @@
       "description": "Tallet pi, forholdet mellom omkretsen og diameteren i en sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6*π",
           "fields": [
             "cas",
             "calculator",
@@ -474,10 +639,21 @@
           ],
           "index": 0,
           "line": "2*pi*3",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6 \\pi",
+                "sign": "=",
+                "text": "6*π"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/pi.md",
       "id": "pi",
       "name": "pi",
       "signatures": [
@@ -498,7 +674,7 @@
       "description": "Eulers tall, grunntallet i den naturlige logaritmen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= e^2",
           "fields": [
             "cas",
             "calculator",
@@ -506,10 +682,21 @@
           ],
           "index": 0,
           "line": "e^2",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{e}^{2}",
+                "sign": "=",
+                "text": "e^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/e.md",
       "id": "e",
       "name": "e",
       "signatures": [
@@ -530,17 +717,28 @@
       "description": "Den imaginære enheten, der i² er lik −1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2*i",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "(1 + i)^2",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2 i",
+                "sign": "=",
+                "text": "2*i"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/i.md",
       "id": "i",
       "name": "i",
       "signatures": [
@@ -564,17 +762,28 @@
       "description": "Uendelig, brukt blant annet i grenser og integraler.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 0",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Grense(1/x; x, uendelig)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0",
+                "sign": "=",
+                "text": "0"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/inf.md",
       "id": "inf",
       "name": "inf",
       "signatures": [
@@ -596,17 +805,28 @@
       "description": "Løser en likning over de komplekse tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ x = -2*i ∨ x = 2*i",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "KLøs(x^2 + 4 = 0)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-2 i} \\lor x = 2 i",
+                "sign": "→",
+                "text": "x = -2*i ∨ x = 2*i"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/klos.md",
       "id": "KLøs",
       "name": "KLøs",
       "signatures": [
@@ -636,27 +856,49 @@
       "description": "Regner ut et uttrykk som desimaltall med så mange gjeldende siffer du ønsker.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 3.14159265359",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Numerisk(pi; 12)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3.14159265359",
+                "sign": "≈",
+                "text": "3.14159265359"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1.414",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Numerisk(sqrt(2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.414",
+                "sign": "≈",
+                "text": "1.414"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/numerisk.md",
       "id": "Numerisk",
       "name": "Numerisk",
       "signatures": [
@@ -686,27 +928,49 @@
       "description": "Finner den deriverte av en funksjon eller et uttrykk, også av høyere orden.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3*x^2 - 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Deriver(x^3 - 2x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3 x^{2} - 2",
+                "sign": "=",
+                "text": "3*x^2 - 2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2*cos(t)^2 - 2*sin(t)^2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Deriver(sin(t)^2; t, 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2 \\cos^{2}(t) - 2 \\sin^{2}(t)",
+                "sign": "=",
+                "text": "2*cos(t)^2 - 2*sin(t)^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/deriver.md",
       "id": "Deriver",
       "name": "Deriver",
       "signatures": [
@@ -743,27 +1007,49 @@
       "description": "Finner en antiderivert eller et bestemt integral. For delt forskrift skjøtes delene med én konstant per sammenhengende intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= x^3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Integral(3x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x^{3}",
+                "sign": "=",
+                "text": "x^3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 9",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Integral(x^2; x, 0, 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "9",
+                "sign": "=",
+                "text": "9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/integral.md",
       "id": "Integral",
       "name": "Integral",
       "signatures": [
@@ -806,17 +1092,28 @@
       "description": "Nedre trappesum: arealet av n like brede rektangler under grafen mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 14",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "NedreTrappesum(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "14",
+                "sign": "=",
+                "text": "14"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 70",
           "fields": [
             "cas"
           ],
@@ -824,10 +1121,21 @@
           "line": "NedreTrappesum(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "70",
+                "sign": "=",
+                "text": "70"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nedretrappesum.md",
       "id": "NedreTrappesum",
       "name": "NedreTrappesum",
       "signatures": [
@@ -850,17 +1158,28 @@
       "description": "Øvre trappesum: arealet av n like brede rektangler over grafen mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 30",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "ØvreTrappesum(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "30",
+                "sign": "=",
+                "text": "30"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 110",
           "fields": [
             "cas"
           ],
@@ -868,10 +1187,21 @@
           "line": "ØvreTrappesum(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "110",
+                "sign": "=",
+                "text": "110"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ovretrappesum.md",
       "id": "ØvreTrappesum",
       "name": "ØvreTrappesum",
       "signatures": [
@@ -894,17 +1224,28 @@
       "description": "Trapesmetoden: tilnærmer arealet under grafen mellom a og b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 22",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Trapesmetoden(x^2; 0, 4, 4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "22",
+                "sign": "=",
+                "text": "22"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 90",
           "fields": [
             "cas"
           ],
@@ -912,10 +1253,21 @@
           "line": "Trapesmetoden(f; 3, 7, 4)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "90",
+                "sign": "=",
+                "text": "90"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/trapesmetoden.md",
       "id": "Trapesmetoden",
       "name": "Trapesmetoden",
       "signatures": [
@@ -938,37 +1290,70 @@
       "description": "Finner grenseverdien når variabelen nærmer seg en verdi. Fjerde argument er + for grensen ovenfra eller - for grensen nedenfra; utelat det for tosidig grense.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Grense(sin(x)/x; x, 0)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Grense((2x + 1)/(x - 3); x, uendelig)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "Grense(abs(x)/x; x, 0, +)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "≈",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/grense.md",
       "id": "Grense",
       "name": "Grense",
       "signatures": [
@@ -997,7 +1382,7 @@
       "description": "Finner nullpunktene til en funksjon.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)",
           "fields": [
             "cas"
           ],
@@ -1005,20 +1390,52 @@
           "line": "Nullpunkt(f)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-2} \\lor x = 2",
+                "sign": "→",
+                "text": "x = -2 ∨ x = 2"
+              },
+              {
+                "latex": "A = ({-2}, 0)",
+                "sign": "→",
+                "text": "A = (-2, 0)"
+              },
+              {
+                "latex": "B = (2, 0)",
+                "sign": "→",
+                "text": "B = (2, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ x = -sqrt(2) ∨ x = sqrt(2)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Nullpunkt(x^2 - 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-\\sqrt{2}} \\lor x = \\sqrt{2}",
+                "sign": "→",
+                "text": "x = -sqrt(2) ∨ x = sqrt(2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nullpunkt.md",
       "id": "Nullpunkt",
       "name": "Nullpunkt",
       "signatures": [
@@ -1047,7 +1464,7 @@
       "description": "Finner lokale topp- og bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ A = (-1, 2)\n→ B = (1, -2)",
           "fields": [
             "cas"
           ],
@@ -1055,20 +1472,52 @@
           "line": "Ekstremalpunkt(f)",
           "setup": [
             "f(x) = x^3 - 3x"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                "sign": "→",
+                "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+              },
+              {
+                "latex": "A = ({-1}, 2)",
+                "sign": "→",
+                "text": "A = (-1, 2)"
+              },
+              {
+                "latex": "B = (1, {-2})",
+                "sign": "→",
+                "text": "B = (1, -2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ {Bunnpunkt = (2, -3)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Ekstremalpunkt(x^2 - 4x + 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (2, {-3})\\}",
+                "sign": "→",
+                "text": "{Bunnpunkt = (2, -3)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ {Bunnpunkt = (0, 0)}\n→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -1076,10 +1525,26 @@
           "line": "Ekstremalpunkt(f)",
           "setup": [
             "f(x) := x^2, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\mathrm{Bunnpunkt} = (0, 0)\\}",
+                "sign": "→",
+                "text": "{Bunnpunkt = (0, 0)}"
+              },
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ekstremalpunkt.md",
       "id": "Ekstremalpunkt",
       "name": "Ekstremalpunkt",
       "signatures": [
@@ -1108,17 +1573,28 @@
       "description": "Finner lokale toppunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(-1, 2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Toppunkt(x^3 - 3x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{({-1}, 2)\\}",
+                "sign": "=",
+                "text": "{(-1, 2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {}",
           "fields": [
             "cas"
           ],
@@ -1126,10 +1602,21 @@
           "line": "Toppunkt(f)",
           "setup": [
             "f(x) := x^3, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\}",
+                "sign": "=",
+                "text": "{}"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/toppunkt.md",
       "id": "Toppunkt",
       "name": "Toppunkt",
       "signatures": [
@@ -1158,27 +1645,49 @@
       "description": "Finner lokale bunnpunkter i det indre av definisjonsmengden. Bruk Maks eller Min for å ta med lukkede endepunkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(1, -2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Bunnpunkt(x^3 - 3x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(1, {-2})\\}",
+                "sign": "=",
+                "text": "{(1, -2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {(0, 0)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Bunnpunkt(x^4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 0)\\}",
+                "sign": "=",
+                "text": "{(0, 0)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {}",
           "fields": [
             "cas"
           ],
@@ -1186,10 +1695,21 @@
           "line": "Bunnpunkt(f)",
           "setup": [
             "f(x) := x^3, -1 <= x <= 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{\\}",
+                "sign": "=",
+                "text": "{}"
+              }
+            ],
+            "error": null,
+            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/bunnpunkt.md",
       "id": "Bunnpunkt",
       "name": "Bunnpunkt",
       "signatures": [
@@ -1218,17 +1738,28 @@
       "description": "Finner terrassepunktene til en funksjon: der den deriverte er null uten å skifte fortegn, som x^3 i origo.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(0, 0)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Terrassepunkt(x^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(0, 0)\\}",
+                "sign": "=",
+                "text": "{(0, 0)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/terrassepunkt.md",
       "id": "Terrassepunkt",
       "name": "Terrassepunkt",
       "signatures": [
@@ -1257,17 +1788,28 @@
       "description": "Finner punktene der grafen skifter krumning.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {(1, -2)}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Vendepunkt(x^3 - 3x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{(1, {-2})\\}",
+                "sign": "=",
+                "text": "{(1, -2)}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/vendepunkt.md",
       "id": "Vendepunkt",
       "name": "Vendepunkt",
       "signatures": [
@@ -1294,17 +1836,28 @@
       "description": "Tangenten til en graf ved en x-verdi, eller tangentene fra eller i et punkt til en sirkel eller et kjeglesnitt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = 4*x - 4",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Tangent(2, x^2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 4 x - 4",
+                "sign": "→",
+                "text": "f: y = 4*x - 4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.5773502692x + 2.309401077\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.5773502692x - 2.309401077",
           "fields": [
             "cas"
           ],
@@ -1314,10 +1867,41 @@
             "M = (0, 0)",
             "c = Sirkel(M, 2)",
             "P = (4, 0)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3} \\lor y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "sign": "→",
+                "text": "y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+              },
+              {
+                "latex": "f: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "sign": "→",
+                "text": "f: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+              },
+              {
+                "latex": "f: y = -0.5773502692x + 2.309401077",
+                "sign": "≈",
+                "text": "f: y = -0.5773502692x + 2.309401077"
+              },
+              {
+                "latex": "g: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
+                "sign": "→",
+                "text": "g: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
+              },
+              {
+                "latex": "g: y = 0.5773502692x - 2.309401077",
+                "sign": "≈",
+                "text": "g: y = 0.5773502692x - 2.309401077"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ f: y = -0.2796730281x + 4.237384224\n≈ g: y = 1.100185849x - 6.801486789",
           "fields": [
             "cas"
           ],
@@ -1328,10 +1912,26 @@
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)",
             "P = (8, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = {-0.2796730281 x + 4.237384224}",
+                "sign": "→",
+                "text": "f: y = -0.2796730281x + 4.237384224"
+              },
+              {
+                "latex": "g: y = 1.100185849x - 6.801486789",
+                "sign": "≈",
+                "text": "g: y = 1.100185849x - 6.801486789"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tangent.md",
       "id": "Tangent",
       "name": "Tangent",
       "signatures": [
@@ -1371,7 +1971,7 @@
       "description": "Punktet der grafen skjærer y-aksen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ A = (0, -4)",
           "fields": [
             "cas"
           ],
@@ -1379,10 +1979,21 @@
           "line": "SkjæringYAkse(f)",
           "setup": [
             "f(x) = x^2 - 4"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, -4)",
+                "sign": "≈",
+                "text": "A = (0, -4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/skjaeringyakse.md",
       "id": "SkjæringYAkse",
       "name": "SkjæringYAkse",
       "signatures": [
@@ -1403,7 +2014,7 @@
       "description": "Skjæringspunkt nummer n mellom to grafer i et intervall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (-2, 0)",
           "fields": [
             "cas"
           ],
@@ -1412,10 +2023,21 @@
           "setup": [
             "f(x) = x^2 - 4",
             "g(x) = x + 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = ({-2}, 0)",
+                "sign": "→",
+                "text": "A = (-2, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/grafskjaering.md",
       "id": "GrafSkjæring",
       "name": "GrafSkjæring",
       "signatures": [
@@ -1436,13 +2058,24 @@
       "description": "En parameterkurve i planet eller i rommet. c(2) gir punktet og c'(t) den deriverte vektoren.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ kurve1 = Kurve(3*cos(t), 2*sin(t), t, 0, 2*π)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Kurve(3cos(t), 2sin(t), t, 0, 2pi)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{kurve1} = \\operatorname{Kurve}(3 \\cos(t), 2 \\sin(t), t, 0, 2 \\pi)",
+                "sign": "→",
+                "text": "kurve1 = Kurve(3*cos(t), 2*sin(t), t, 0, 2*π)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
           "answer": null,
@@ -1454,7 +2087,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/kurve.md",
       "id": "Kurve",
       "name": "Kurve",
       "signatures": [
@@ -1479,7 +2112,7 @@
       "description": "Sinus til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator",
@@ -1487,20 +2120,42 @@
           ],
           "index": 0,
           "line": "sin(pi/6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "sin(30°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sin.md",
       "id": "sin",
       "name": "sin",
       "signatures": [
@@ -1521,7 +2176,7 @@
       "description": "Cosinus til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator",
@@ -1529,20 +2184,42 @@
           ],
           "index": 0,
           "line": "cos(pi/3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "cos(60°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cos.md",
       "id": "cos",
       "name": "cos",
       "signatures": [
@@ -1563,7 +2240,7 @@
       "description": "Tangens til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator",
@@ -1571,20 +2248,42 @@
           ],
           "index": 0,
           "line": "tan(pi/4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "tan(45°)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tan.md",
       "id": "tan",
       "name": "tan",
       "signatures": [
@@ -1605,7 +2304,7 @@
       "description": "Cotangens til en vinkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1",
           "fields": [
             "cas",
             "calculator",
@@ -1613,10 +2312,21 @@
           ],
           "index": 0,
           "line": "cot(pi/4)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "=",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cot.md",
       "id": "cot",
       "name": "cot",
       "signatures": [
@@ -1637,7 +2347,7 @@
       "description": "Sekans, 1 delt på cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -1645,10 +2355,21 @@
           ],
           "index": 0,
           "line": "sec(pi/3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sec.md",
       "id": "sec",
       "name": "sec",
       "signatures": [
@@ -1669,7 +2390,7 @@
       "description": "Kosekans, 1 delt på sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -1677,10 +2398,21 @@
           ],
           "index": 0,
           "line": "csc(pi/6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/csc.md",
       "id": "csc",
       "name": "csc",
       "signatures": [
@@ -1703,7 +2435,7 @@
       "description": "Vinkelen som har den gitte sinusverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.524",
           "fields": [
             "cas",
             "calculator",
@@ -1711,10 +2443,21 @@
           ],
           "index": 0,
           "line": "asin(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.524",
+                "sign": "≈",
+                "text": "0.524"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/asin.md",
       "id": "asin",
       "name": "asin",
       "signatures": [
@@ -1737,7 +2480,7 @@
       "description": "Vinkelen som har den gitte cosinusverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 1.047",
           "fields": [
             "cas",
             "calculator",
@@ -1745,10 +2488,21 @@
           ],
           "index": 0,
           "line": "acos(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1.047",
+                "sign": "≈",
+                "text": "1.047"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acos.md",
       "id": "acos",
       "name": "acos",
       "signatures": [
@@ -1771,7 +2525,7 @@
       "description": "Vinkelen som har den gitte tangensverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= π/4",
           "fields": [
             "cas",
             "calculator",
@@ -1779,10 +2533,21 @@
           ],
           "index": 0,
           "line": "atan(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{\\pi}{4}",
+                "sign": "=",
+                "text": "π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atan.md",
       "id": "atan",
       "name": "atan",
       "signatures": [
@@ -1803,7 +2568,7 @@
       "description": "Vinkelen som har den gitte cotangensverdien.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= acot(1)\n≈ 0.785",
           "fields": [
             "cas",
             "calculator",
@@ -1811,10 +2576,26 @@
           ],
           "index": 0,
           "line": "acot(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{acot}(1)",
+                "sign": "=",
+                "text": "acot(1)"
+              },
+              {
+                "latex": "0.785",
+                "sign": "≈",
+                "text": "0.785"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acot.md",
       "id": "acot",
       "name": "acot",
       "signatures": [
@@ -1835,7 +2616,7 @@
       "description": "Retningsvinkelen til punktet (x, y), i riktig kvadrant.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3*π/4",
           "fields": [
             "cas",
             "calculator",
@@ -1843,10 +2624,21 @@
           ],
           "index": 0,
           "line": "atan2(1, -1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{3 \\pi}{4}",
+                "sign": "=",
+                "text": "3*π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atan2.md",
       "id": "atan2",
       "name": "atan2",
       "signatures": [
@@ -1867,7 +2659,7 @@
       "description": "Hyperbolsk sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= sinh(1)\n≈ 1.175",
           "fields": [
             "cas",
             "calculator",
@@ -1875,10 +2667,26 @@
           ],
           "index": 0,
           "line": "sinh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sinh(1)",
+                "sign": "=",
+                "text": "sinh(1)"
+              },
+              {
+                "latex": "1.175",
+                "sign": "≈",
+                "text": "1.175"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sinh.md",
       "id": "sinh",
       "name": "sinh",
       "signatures": [
@@ -1899,7 +2707,7 @@
       "description": "Hyperbolsk cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= cosh(1)\n≈ 1.543",
           "fields": [
             "cas",
             "calculator",
@@ -1907,10 +2715,26 @@
           ],
           "index": 0,
           "line": "cosh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\cosh(1)",
+                "sign": "=",
+                "text": "cosh(1)"
+              },
+              {
+                "latex": "1.543",
+                "sign": "≈",
+                "text": "1.543"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cosh.md",
       "id": "cosh",
       "name": "cosh",
       "signatures": [
@@ -1931,7 +2755,7 @@
       "description": "Hyperbolsk tangens.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= tanh(1)\n≈ 0.762",
           "fields": [
             "cas",
             "calculator",
@@ -1939,10 +2763,26 @@
           ],
           "index": 0,
           "line": "tanh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\tanh(1)",
+                "sign": "=",
+                "text": "tanh(1)"
+              },
+              {
+                "latex": "0.762",
+                "sign": "≈",
+                "text": "0.762"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tanh.md",
       "id": "tanh",
       "name": "tanh",
       "signatures": [
@@ -1963,7 +2803,7 @@
       "description": "Invers hyperbolsk sinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= asinh(1)\n≈ 0.881",
           "fields": [
             "cas",
             "calculator",
@@ -1971,10 +2811,26 @@
           ],
           "index": 0,
           "line": "asinh(1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{asinh}(1)",
+                "sign": "=",
+                "text": "asinh(1)"
+              },
+              {
+                "latex": "0.881",
+                "sign": "≈",
+                "text": "0.881"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/asinh.md",
       "id": "asinh",
       "name": "asinh",
       "signatures": [
@@ -1995,7 +2851,7 @@
       "description": "Invers hyperbolsk cosinus.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= acosh(2)\n≈ 1.317",
           "fields": [
             "cas",
             "calculator",
@@ -2003,10 +2859,26 @@
           ],
           "index": 0,
           "line": "acosh(2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{acosh}(2)",
+                "sign": "=",
+                "text": "acosh(2)"
+              },
+              {
+                "latex": "1.317",
+                "sign": "≈",
+                "text": "1.317"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/acosh.md",
       "id": "acosh",
       "name": "acosh",
       "signatures": [
@@ -2027,7 +2899,7 @@
       "description": "Invers hyperbolsk tangens.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.549",
           "fields": [
             "cas",
             "calculator",
@@ -2035,10 +2907,21 @@
           ],
           "index": 0,
           "line": "atanh(0.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.549",
+                "sign": "≈",
+                "text": "0.549"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/atanh.md",
       "id": "atanh",
       "name": "atanh",
       "signatures": [
@@ -2059,7 +2942,7 @@
       "description": "Kvadratroten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator",
@@ -2067,10 +2950,21 @@
           ],
           "index": 0,
           "line": "sqrt(144)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sqrt.md",
       "id": "sqrt",
       "name": "sqrt",
       "signatures": [
@@ -2091,7 +2985,7 @@
       "description": "Tredjeroten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2099,10 +2993,21 @@
           ],
           "index": 0,
           "line": "cbrt(27)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/cbrt.md",
       "id": "cbrt",
       "name": "cbrt",
       "signatures": [
@@ -2125,7 +3030,7 @@
       "description": "Den n-te roten av et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -2133,10 +3038,21 @@
           ],
           "index": 0,
           "line": "nroot(32, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/nroot.md",
       "id": "nroot",
       "name": "nroot",
       "signatures": [
@@ -2157,7 +3073,7 @@
       "description": "e opphøyd i et tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= e^2",
           "fields": [
             "cas",
             "calculator",
@@ -2165,10 +3081,21 @@
           ],
           "index": 0,
           "line": "exp(2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{e}^{2}",
+                "sign": "=",
+                "text": "e^2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/exp.md",
       "id": "exp",
       "name": "exp",
       "signatures": [
@@ -2189,7 +3116,7 @@
       "description": "Den naturlige logaritmen, med grunntall e.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2197,10 +3124,21 @@
           ],
           "index": 0,
           "line": "ln(e^3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ln.md",
       "id": "ln",
       "name": "ln",
       "signatures": [
@@ -2223,7 +3161,7 @@
       "description": "Briggs logaritme, med grunntall 10.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2231,10 +3169,21 @@
           ],
           "index": 0,
           "line": "lg(1000)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/lg.md",
       "id": "lg",
       "name": "lg",
       "signatures": [
@@ -2255,7 +3204,7 @@
       "description": "Logaritmen med et valgt grunntall. Med ett argument brukes grunntall 10.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2263,10 +3212,21 @@
           ],
           "index": 0,
           "line": "log(2, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/log.md",
       "id": "log",
       "name": "log",
       "signatures": [
@@ -2295,7 +3255,7 @@
       "description": "Logaritmen med grunntall 2.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator",
@@ -2303,10 +3263,21 @@
           ],
           "index": 0,
           "line": "log2(64)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/log2.md",
       "id": "log2",
       "name": "log2",
       "signatures": [
@@ -2327,7 +3298,7 @@
       "description": "Absoluttverdien, avstanden fra tallet til null.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 7",
           "fields": [
             "cas",
             "calculator",
@@ -2335,10 +3306,21 @@
           ],
           "index": 0,
           "line": "abs(-7)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "7",
+                "sign": "=",
+                "text": "7"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/abs.md",
       "id": "abs",
       "name": "abs",
       "signatures": [
@@ -2359,7 +3341,7 @@
       "description": "Runder ned til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2367,10 +3349,21 @@
           ],
           "index": 0,
           "line": "floor(3.7)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/floor.md",
       "id": "floor",
       "name": "floor",
       "signatures": [
@@ -2391,7 +3384,7 @@
       "description": "Runder opp til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 4",
           "fields": [
             "cas",
             "calculator",
@@ -2399,10 +3392,21 @@
           ],
           "index": 0,
           "line": "ceil(3.2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "4",
+                "sign": "=",
+                "text": "4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ceil.md",
       "id": "ceil",
       "name": "ceil",
       "signatures": [
@@ -2423,7 +3427,7 @@
       "description": "Runder av til nærmeste hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas",
             "calculator",
@@ -2431,10 +3435,21 @@
           ],
           "index": 0,
           "line": "round(2.5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/round.md",
       "id": "round",
       "name": "round",
       "signatures": [
@@ -2455,7 +3470,7 @@
       "description": "Fortegnet til et tall: −1, 0 eller 1.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= -1",
           "fields": [
             "cas",
             "calculator",
@@ -2463,10 +3478,21 @@
           ],
           "index": 0,
           "line": "sign(-12)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "-1",
+                "sign": "=",
+                "text": "-1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sign.md",
       "id": "sign",
       "name": "sign",
       "signatures": [
@@ -2487,7 +3513,7 @@
       "description": "Resten når et tall deles på et annet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -2495,10 +3521,21 @@
           ],
           "index": 0,
           "line": "mod(17, 5)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/mod.md",
       "id": "mod",
       "name": "mod",
       "signatures": [
@@ -2519,17 +3556,28 @@
       "description": "Største felles divisor av hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "gcd(84, 36)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/gcd.md",
       "id": "gcd",
       "name": "gcd",
       "signatures": [
@@ -2549,17 +3597,28 @@
       "description": "Minste felles multiplum av hele tall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 12",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "lcm(4, 6)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "12",
+                "sign": "=",
+                "text": "12"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/lcm.md",
       "id": "lcm",
       "name": "lcm",
       "signatures": [
@@ -4782,7 +5841,7 @@
       "description": "Gjennomsnittet av tallene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator",
@@ -4790,20 +5849,42 @@
           ],
           "index": 0,
           "line": "Snitt(3, 5, 10)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Snitt({3, 5, 10})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/snitt.md",
       "id": "Snitt",
       "name": "Snitt",
       "signatures": [
@@ -4837,7 +5918,7 @@
       "description": "Den midterste verdien når tallene sorteres.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 11/2",
           "fields": [
             "cas",
             "calculator",
@@ -4845,20 +5926,42 @@
           ],
           "index": 0,
           "line": "Median(7, 1, 4, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{11}{2}",
+                "sign": "=",
+                "text": "11/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 11/2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Median({7, 1, 4, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{11}{2}",
+                "sign": "=",
+                "text": "11/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/median.md",
       "id": "Median",
       "name": "Median",
       "signatures": [
@@ -4895,7 +5998,7 @@
       "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= sqrt(5)",
           "fields": [
             "cas",
             "calculator",
@@ -4903,20 +6006,42 @@
           ],
           "index": 0,
           "line": "Standardavvik(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sqrt{5}",
+                "sign": "=",
+                "text": "sqrt(5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= sqrt(5)",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Standardavvik({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\sqrt{5}",
+                "sign": "=",
+                "text": "sqrt(5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/standardavvik.md",
       "id": "Standardavvik",
       "name": "Standardavvik",
       "signatures": [
@@ -4952,7 +6077,7 @@
       "description": "Standardavviket til et utvalg (deler på n − 1).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2*sqrt(15)/3",
           "fields": [
             "cas",
             "calculator",
@@ -4960,20 +6085,42 @@
           ],
           "index": 0,
           "line": "UtvalgStandardavvik(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\sqrt{15}}{3}",
+                "sign": "=",
+                "text": "2*sqrt(15)/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2*sqrt(15)/3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "UtvalgStandardavvik({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\sqrt{15}}{3}",
+                "sign": "=",
+                "text": "2*sqrt(15)/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/utvalgstandardavvik.md",
       "id": "UtvalgStandardavvik",
       "name": "UtvalgStandardavvik",
       "signatures": [
@@ -5009,7 +6156,7 @@
       "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 5",
           "fields": [
             "cas",
             "calculator",
@@ -5017,20 +6164,42 @@
           ],
           "index": 0,
           "line": "Varians(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5",
+                "sign": "=",
+                "text": "5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 5",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Varians({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5",
+                "sign": "=",
+                "text": "5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/varians.md",
       "id": "Varians",
       "name": "Varians",
       "signatures": [
@@ -5066,7 +6235,7 @@
       "description": "Variansen til et utvalg (deler på n − 1).",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 20/3",
           "fields": [
             "cas",
             "calculator",
@@ -5074,20 +6243,42 @@
           ],
           "index": 0,
           "line": "VariansUtvalg(2, 4, 6, 8)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{20}{3}",
+                "sign": "=",
+                "text": "20/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 20/3",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "VariansUtvalg({2, 4, 6, 8})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{20}{3}",
+                "sign": "=",
+                "text": "20/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/variansutvalg.md",
       "id": "VariansUtvalg",
       "name": "VariansUtvalg",
       "signatures": [
@@ -5123,7 +6314,7 @@
       "description": "Den nedre kvartilen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator",
@@ -5131,20 +6322,42 @@
           ],
           "index": 0,
           "line": "Kvartil1(1, 3, 5, 7, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Kvartil1({1, 3, 5, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/kvartil1.md",
       "id": "Kvartil1",
       "name": "Kvartil1",
       "signatures": [
@@ -5180,7 +6393,7 @@
       "description": "Den øvre kvartilen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 8",
           "fields": [
             "cas",
             "calculator",
@@ -5188,20 +6401,42 @@
           ],
           "index": 0,
           "line": "Kvartil3(1, 3, 5, 7, 9)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "8",
+                "sign": "=",
+                "text": "8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= 8",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Kvartil3({1, 3, 5, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "8",
+                "sign": "=",
+                "text": "8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/kvartil3.md",
       "id": "Kvartil3",
       "name": "Kvartil3",
       "signatures": [
@@ -5237,27 +6472,49 @@
       "description": "Typetallet: verdien som forekommer oftest. Svaret er en liste, fordi flere verdier kan forekomme like ofte.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {2}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 0,
           "line": "Typetall({1, 2, 2, 3})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{2\\}",
+                "sign": "=",
+                "text": "{2}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "= {4, 7}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 1,
           "line": "Typetall({4, 4, 7, 7, 9})",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{4, 7\\}",
+                "sign": "=",
+                "text": "{4, 7}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/typetall.md",
       "id": "Typetall",
       "name": "Typetall",
       "signatures": [
@@ -9375,7 +10632,7 @@
         "ZoomIn"
       ],
       "category": "geometry",
-      "description": "Zoomer inn i grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+      "description": "Zoomer inn i grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
       "examples": [
         {
           "answer": null,
@@ -9396,7 +10653,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/zoominn.md",
       "id": "ZoomInn",
       "name": "ZoomInn",
       "signatures": [
@@ -9420,7 +10677,7 @@
         "ZoomOut"
       ],
       "category": "geometry",
-      "description": "Zoomer ut av grafikkfeltet, med faktor 1,4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
+      "description": "Zoomer ut av grafikkfeltet, med faktor 1.4 hvis ingen faktor er oppgitt. Skrevet på en ny rad endrer kommandoen utsnittet, og det kommer ingen ny rad.",
       "examples": [
         {
           "answer": null,
@@ -9441,7 +10698,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/zoomut.md",
       "id": "ZoomUt",
       "name": "ZoomUt",
       "signatures": [
@@ -9486,7 +10743,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/vinduoppsett.md",
       "id": "Vinduoppsett",
       "name": "Vinduoppsett",
       "signatures": [
@@ -11478,6 +12735,580 @@
       "type": "feilsøking"
     },
     {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(-1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(a + 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "a^{2} - a - 2",
+                  "sign": "=",
+                  "text": "a^2 - a - 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-1} \\lor x = 4",
+                  "sign": "→",
+                  "text": "x = -1 ∨ x = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 0 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 0 ∨ x = 3"
+                },
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := 2x + 1, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2 x + 1,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = 2*x + 1, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(7)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 7.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Nullpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "definer-funksjon.md",
+      "id": "definer-funksjon",
+      "summary": "Gi en funksjon et navn med := i CAS, og regn ut funksjonsverdier og løs likninger med den.",
+      "title": "Definer en funksjon og regn ut verdier",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2, -1 < x <= 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2},\\; -1 < x \\le 2",
+                  "sign": "→",
+                  "text": "f(x) = x^2, -1 < x <= 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := 2x + 1, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2 x + 1,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = 2*x + 1, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(7)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 7.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Maks(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20",
+                  "sign": "=",
+                  "text": "20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Min(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0",
+                  "sign": "=",
+                  "text": "0"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Maks",
+        "Min",
+        "Ekstremalpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "definisjonsmengde.md",
+      "id": "definisjonsmengde",
+      "summary": "Hvordan du gir en funksjon en definisjonsmengde, og hva den endrer i svarene.",
+      "title": "Definisjonsmengde",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f'(x) = 3 x^{2} - 12 x + 9",
+                  "sign": "→",
+                  "text": "f'(x) = 3*x^2 - 12*x + 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-3",
+                  "sign": "=",
+                  "text": "-3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f''(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f''(x) = 6 x - 12",
+                  "sign": "→",
+                  "text": "f''(x) = 6*x - 12"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f'(x) = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Deriver(x^3; x, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "6",
+                  "sign": "=",
+                  "text": "6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Deriver",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "derivert.md",
+      "id": "derivert",
+      "summary": "Deriver en funksjon med f'(x) eller Deriver, og regn ut stigningstallet i et punkt.",
+      "title": "Finn den deriverte i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "2,5 + 1",
+            "shown": {
+              "answer": [],
+              "error": "Bruk punktum som desimaltegn: 2.5",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2.5 + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3.5",
+                  "sign": "=",
+                  "text": "3.5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "decimalComma"
+      ],
+      "file": "desimalkomma.md",
+      "id": "desimalkomma",
+      "summary": "Feilen når et desimaltall er skrevet med komma.",
+      "title": "Bruk punktum som desimaltegn",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y' = 2y, y(0) = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = 3 \\mathrm{e}^{2 x}",
+                  "sign": "→",
+                  "text": "y = 3*e^(2*x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y' = 2y)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = C_{1} \\mathrm{e}^{2 x}",
+                  "sign": "→",
+                  "text": "y = C_1*e^(2*x)"
+                }
+              ],
+              "error": null,
+              "note": "Den generelle løsningen har konstanter (C_1, C_2) og ingen graf. Gi en startverdi for å tegne den, for eksempel LøsODE(y' = 2y, y(0) = 1)."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\sin(x)",
+                  "sign": "→",
+                  "text": "y = sin(x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "LøsODE"
+      ],
+      "errors": [],
+      "file": "differensiallikning.md",
+      "id": "differensiallikning",
+      "summary": "Løs en differensiallikning med LøsODE, med eller uten startverdier.",
+      "title": "Løs en differensiallikning i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": {
+              "answer": [
+                {
+                  "latex": "2.828",
+                  "sign": "≈",
+                  "text": "2.828"
+                }
+              ],
+              "error": null,
+              "note": null
+            },
+            "input": "sqrt(8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\sqrt{2}",
+                  "sign": "=",
+                  "text": "2*sqrt(2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2000*1.05^10",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3257.789",
+                  "sign": "≈",
+                  "text": "3257.789"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^x = 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2.129",
+                  "sign": "≈",
+                  "text": "x = 2.129"
+                }
+              ],
+              "error": null,
+              "note": "Numerisk løsning. Det kan finnes flere; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "eksakt-og-tilnaermet.md",
+      "id": "eksakt-og-tilnaermet",
+      "summary": "Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desimaltall og inntastingen.",
+      "title": "Eksakt og tilnærmet svar",
+      "type": "begrep"
+    },
+    {
       "blocks": [],
       "commands": [],
       "errors": [],
@@ -11485,6 +13316,367 @@
       "id": "eksamensprofil",
       "summary": "Hva eksamensprofilen og eksamensmodus stenger, hvordan du starter dem, og hvor kandidatnummeret står.",
       "title": "For lærere: eksamensprofilen og kandidatnummeret",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(3^x = 81)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 4",
+                  "sign": "→",
+                  "text": "x = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2^x = 10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\ln(10)}{\\ln(2)}",
+                  "sign": "→",
+                  "text": "x = ln(10)/ln(2)"
+                },
+                {
+                  "latex": "x = 3.322",
+                  "sign": "≈",
+                  "text": "x = 3.322"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2000*1.05^x = 3000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 8.31",
+                  "sign": "≈",
+                  "text": "x = 8.31"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-1000000, 1000000] (numerisk søk – beviser ikke at det ikke finnes løsninger). Prøv et intervall: Løs(likning, a <= x <= b).",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "cas.noSolutionTryInterval"
+      ],
+      "file": "eksponentiallikning.md",
+      "id": "eksponentiallikning",
+      "summary": "Løs en likning der den ukjente står i eksponenten, med Løs.",
+      "title": "Løs en eksponentiallikning i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = (1, 4), \\mathrm{Bunnpunkt} = (3, 0)\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (1, 4), Bunnpunkt = (3, 0)}"
+                },
+                {
+                  "latex": "A = (1, 4)",
+                  "sign": "→",
+                  "text": "A = (1, 4)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Toppunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(1, 4)\\}",
+                  "sign": "=",
+                  "text": "{(1, 4)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Bunnpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(3, 0)\\}",
+                  "sign": "=",
+                  "text": "{(3, 0)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vendepunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(2, 2)\\}",
+                  "sign": "=",
+                  "text": "{(2, 2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 6 x^{2} + 9 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 6*x^2 + 9*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = (1, 4), \\mathrm{Bunnpunkt} = (3, 0)\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (1, 4), Bunnpunkt = (3, 0)}"
+                },
+                {
+                  "latex": "A = (1, 4)",
+                  "sign": "→",
+                  "text": "A = (1, 4)"
+                },
+                {
+                  "latex": "B = (3, 0)",
+                  "sign": "→",
+                  "text": "B = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Ekstremalpunkt",
+        "Toppunkt",
+        "Bunnpunkt",
+        "Vendepunkt"
+      ],
+      "errors": [],
+      "file": "ekstremalpunkter.md",
+      "id": "ekstremalpunkter",
+      "summary": "Finn ekstremalpunktene og vendepunktene til en funksjon med Ekstremalpunkt og Vendepunkt.",
+      "title": "Finn topp-, bunn- og vendepunkter med CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Faktoriser(3x^2 - 12)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3 (x - 2) (x + 2)",
+                  "sign": "=",
+                  "text": "3*(x - 2)*(x + 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid((x - 3)^2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 6 x + 9",
+                  "sign": "=",
+                  "text": "x^2 - 6*x + 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Forenkle((x^2 - 9)/(x + 3))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x - 3",
+                  "sign": "=",
+                  "text": "x - 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Faktoriser(x^2 - 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x - \\sqrt{5}) (x + \\sqrt{5})",
+                  "sign": "=",
+                  "text": "(x - sqrt(5))*(x + sqrt(5))"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Forenkle(sqrt(12))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\sqrt{3}",
+                  "sign": "=",
+                  "text": "2*sqrt(3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Faktoriser",
+        "Utvid",
+        "Forenkle"
+      ],
+      "errors": [],
+      "file": "faktoriser-og-forenkle.md",
+      "id": "faktoriser-og-forenkle",
+      "summary": "Skriv om et uttrykk med Faktoriser, Utvid og Forenkle i CAS.",
+      "title": "Faktoriser, utvid og forenkle et uttrykk",
       "type": "veiledning"
     },
     {
@@ -11517,6 +13709,131 @@
       "summary": "Hva meldingen «Kunne ikke åpne» betyr når en Setika-fil er skadet eller laget med en nyere versjon.",
       "title": "Filen kan ikke åpnes",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Utvid(2(x + 1))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 x + 2",
+                  "sign": "=",
+                  "text": "2*x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid((x + 1)(x - 1))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 1",
+                  "sign": "=",
+                  "text": "x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(2πr)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\pi r",
+                  "sign": "=",
+                  "text": "2*π*r"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(xy)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x y",
+                  "sign": "=",
+                  "text": "x*y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid(p(1 - p))",
+            "shown": {
+              "answer": [],
+              "error": "p er ikke en funksjon. Mente du p*(1 - p)?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(p*(1 - p))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p - p^{2}",
+                  "sign": "=",
+                  "text": "p - p^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid(ab)",
+            "shown": {
+              "answer": [],
+              "error": "Ukjent navn ab. Mente du a*b?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(a b)",
+            "shown": {
+              "answer": [],
+              "error": "Mellomrom er ikke gangetegn i a b. Mente du a*b?",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Utvid"
+      ],
+      "errors": [
+        "parse.notAFunction",
+        "parse.spacedProduct",
+        "parse.product"
+      ],
+      "file": "gangetegn.md",
+      "id": "gangetegn",
+      "summary": "Hvor Setika leser ganging uten tegn, og hvor du må skrive * mellom faktorene.",
+      "title": "Gangetegn, og når du må skrive *",
+      "type": "begrep"
     },
     {
       "blocks": [
@@ -11743,6 +14060,143 @@
         [
           {
             "flipped": null,
+            "input": "Grense(1/x; x, 0)",
+            "shown": {
+              "answer": [],
+              "error": "Grenseverdien finnes ikke, eller kunne ikke bestemmes.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, +)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\infty",
+                  "sign": "=",
+                  "text": "∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, -)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-\\infty",
+                  "sign": "=",
+                  "text": "-∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Grense"
+      ],
+      "errors": [
+        "cas.noLimit"
+      ],
+      "file": "grense-feil.md",
+      "id": "grense-feil",
+      "summary": "Feilen når Grense ikke finner noen grenseverdi.",
+      "title": "Grenseverdien finnes ikke",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Grense((x^2 - 1)/(x - 1); x, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense((3x^2 + 1)/(x^2 - 2); x, inf)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, +)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\infty",
+                  "sign": "=",
+                  "text": "∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(1/x; x, 0, -)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-\\infty",
+                  "sign": "=",
+                  "text": "-∞"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Grense"
+      ],
+      "errors": [],
+      "file": "grenseverdi.md",
+      "id": "grenseverdi",
+      "summary": "Regn ut en grenseverdi med Grense, også fra én side og mot uendelig.",
+      "title": "Finn en grenseverdi i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Hypergeometrisk(30, 12, 5, 2)",
             "shown": {
               "answer": [
@@ -11849,6 +14303,328 @@
       "type": "veiledning"
     },
     {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Integral(e^(x^2))",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen antiderivert med de metodene som er støttet. Et bestemt integral, med tall som grenser, kan ofte regnes ut likevel.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(e^(x^2); x, 0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.463",
+                  "sign": "≈",
+                  "text": "1.463"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(1/x; x, 0, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Integralet er uegentlig eller divergerer i intervallet.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Integral"
+      ],
+      "errors": [
+        "cas.cannotIntegrate",
+        "cas.divergentIntegral"
+      ],
+      "file": "integral-feil.md",
+      "id": "integral-feil",
+      "summary": "Feilene når Integral ikke finner en antiderivert, eller integralet divergerer.",
+      "title": "Integralet kan ikke regnes ut",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2; x, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "=",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{3}}{3}",
+                  "sign": "=",
+                  "text": "x^3/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2 - 1; x, 0, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{2}{3}",
+                  "sign": "=",
+                  "text": "2/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(abs(x^2 - 1); x, 0, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2}",
+                  "sign": "→",
+                  "text": "f(x) = x^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := 2x + 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = 2 x + 3",
+                  "sign": "→",
+                  "text": "g(x) = 2*x + 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = g(x))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-1} \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = -1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(abs(f(x) - g(x)); x, -1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{32}{3}",
+                  "sign": "=",
+                  "text": "32/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(1/x^2; x, 1, inf)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Integral",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "integral-og-areal.md",
+      "id": "integral-og-areal",
+      "summary": "Regn ut et bestemt integral med Integral, og finn arealet mellom to grafer.",
+      "title": "Regn ut et bestemt integral og arealet mellom to grafer",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "x^2 - 4x + 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 4 x + 3",
+                  "sign": "=",
+                  "text": "x^2 - 4*x + 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Faktoriser($1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x - 3) (x - 1)",
+                  "sign": "=",
+                  "text": "(x - 3)*(x - 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs($1 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 1 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Faktoriser"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-cas.md",
+      "id": "kom-i-gang-cas",
+      "summary": "Skriv en rad i CAS, regn den ut, og bruk svaret videre i nye rader.",
+      "title": "Kom i gang med CAS",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 2 = 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 3",
+                  "sign": "→",
+                  "text": "x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "kom-i-gang-kalkulator.md",
+      "id": "kom-i-gang-kalkulator",
+      "summary": "Regn ut tall, brøker og røtter i Kalkulator, og bruk tidligere svar.",
+      "title": "Kom i gang med Kalkulator",
+      "type": "kom-i-gang"
+    },
+    {
       "blocks": [],
       "commands": [],
       "errors": [],
@@ -11909,6 +14685,104 @@
       "id": "lagre-og-gjenopprette",
       "summary": "Lagre arbeidet, åpne det igjen og få tilbake endringer etter et krasj, i appen og i webappen.",
       "title": "Lagre, åpne og gjenopprett et dokument",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2x + y = 7, x - y = 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 3, y = 1",
+                  "sign": "→",
+                  "text": "x = 3, y = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y + z = 6, x - y = 1, x + 2z = 8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2, y = 1, z = 3",
+                  "sign": "→",
+                  "text": "x = 2, y = 1, z = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + y = 5, x - y = 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "(x = {-3}, y = {-4}) \\lor (x = 2, y = 1)",
+                  "sign": "→",
+                  "text": "(x = -3, y = -4) ∨ (x = 2, y = 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y = 2, x + y = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + y = 2, 2x + 2y = 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2 - y",
+                  "sign": "→",
+                  "text": "x = 2 - y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "likningssett.md",
+      "id": "likningssett",
+      "summary": "Løs to eller flere likninger med flere ukjente samtidig med Løs.",
+      "title": "Løs et likningssett i CAS",
       "type": "veiledning"
     },
     {
@@ -12122,6 +14996,203 @@
         [
           {
             "flipped": null,
+            "input": "Løs(e^x = x)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-1000000, 1000000] (numerisk søk – beviser ikke at det ikke finnes løsninger). Prøv et intervall: Løs(likning, a <= x <= b).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x + 2, 0 <= x <= 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 1.146",
+                  "sign": "≈",
+                  "text": "x = 1.146"
+                }
+              ],
+              "error": null,
+              "note": "Numerisk løsning. Det kan finnes flere; sjekk med grafen."
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(e^x = x, -10 <= x <= 10)",
+            "shown": {
+              "answer": [],
+              "error": "Fant ingen løsning i intervallet [-10, 10] (numerisk søk – beviser ikke at det ikke finnes løsninger).",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "cas.noSolutionTryInterval",
+        "cas.noSolutionInInterval"
+      ],
+      "file": "los-feil.md",
+      "id": "los-feil",
+      "summary": "Feilene når Løs leter numerisk og ikke finner noen løsning.",
+      "title": "Løs finner ingen løsning",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 5x + 6 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2 \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = 2 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger. Komplekse løsninger (KLøs): x = -i ∨ x = i"
+            }
+          },
+          {
+            "flipped": null,
+            "input": "KLøs(x^2 = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-i} \\lor x = i",
+                  "sign": "→",
+                  "text": "x = -i ∨ x = i"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(sin(x) = 1/2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\pi}{6} + k \\cdot 2\\pi \\lor x = \\frac{5 \\pi}{6} + k \\cdot 2\\pi \\quad (k \\in \\mathbb{Z})",
+                  "sign": "→",
+                  "text": "x = π/6 + k·2π ∨ x = 5*π/6 + k·2π (k ∈ ℤ)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(sin(x) = 1/2, 0 <= x <= 2π)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{\\pi}{6} \\lor x = \\frac{5 \\pi}{6}",
+                  "sign": "→",
+                  "text": "x = π/6 ∨ x = 5*π/6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "KLøs"
+      ],
+      "errors": [],
+      "file": "losningsmengde.md",
+      "id": "losningsmengde",
+      "summary": "Hvordan du leser svarene fra Løs: ∨, tomme mengder, klammer og generelle løsninger.",
+      "title": "Løsningsmengde, ∨ og {}",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(k(k - 2) = 0; k)",
+            "shown": {
+              "answer": [],
+              "error": "k er ikke en funksjon. Mente du k*(k - 2)?",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(k*(k - 2) = 0; k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "k = 0 \\lor k = 2",
+                  "sign": "→",
+                  "text": "k = 0 ∨ k = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "parse.notAFunction",
+        "parse.spacedProduct",
+        "parse.product"
+      ],
+      "file": "mangler-gangetegn.md",
+      "id": "mangler-gangetegn",
+      "summary": "Feilen når Setika ikke vet om et navn foran en parentes eller to bokstaver betyr ganging.",
+      "title": "Mente du … med *?",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "RegEksp((0, 0), (1, 2), (2, 5))",
             "shown": {
               "answer": [],
@@ -12255,6 +15326,361 @@
       "summary": "Finn P(X ≤ x), P(X ≥ x), sannsynligheten for et intervall og en grense fra en sannsynlighet.",
       "title": "Regn ut sannsynligheter i en normalfordeling",
       "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs((x + 1 = 3)",
+            "shown": {
+              "answer": [],
+              "error": "Forventet «)», men fant slutten av uttrykket.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 1 = 3))",
+            "shown": {
+              "answer": [],
+              "error": "«)» har ingen tilhørende start.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2 +",
+            "shown": {
+              "answer": [],
+              "error": "Uttrykket er ikke fullført.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2 + * 3",
+            "shown": {
+              "answer": [],
+              "error": "Uventet «*».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x + 1 = 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 2",
+                  "sign": "→",
+                  "text": "x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "parse.expected",
+        "parse.unmatched",
+        "parse.incomplete",
+        "parse.unexpected"
+      ],
+      "file": "parenteser.md",
+      "id": "parenteser",
+      "summary": "Feilene når en parentes mangler eller er til overs, et regnetegn står feil, eller uttrykket slutter for tidlig.",
+      "title": "Parentesene eller regnetegnene går ikke opp",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Prosent(20, 500)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "100",
+                  "sign": "=",
+                  "text": "100"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vekstfaktor(-15)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.85",
+                  "sign": "=",
+                  "text": "0.85"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vekstfaktor(8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.08",
+                  "sign": "=",
+                  "text": "1.08"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "ProsentFraVekstfaktor(0.85)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-15",
+                  "sign": "=",
+                  "text": "-15"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Prosentendring(400, 500)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "25",
+                  "sign": "=",
+                  "text": "25"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Prosentendring(500, 400)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "-20",
+                  "sign": "=",
+                  "text": "-20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2000*1.05^10",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3257.789",
+                  "sign": "≈",
+                  "text": "3257.789"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2000*1.05^x = 3000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 8.31",
+                  "sign": "≈",
+                  "text": "x = 8.31"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Prosent",
+        "Vekstfaktor",
+        "ProsentFraVekstfaktor",
+        "Prosentendring",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "prosent-og-vekstfaktor.md",
+      "id": "prosent-og-vekstfaktor",
+      "summary": "Regn ut prosentdeler, vekstfaktorer og prosentvis endring med prosentkommandoene i CAS.",
+      "title": "Regn med prosent og vekstfaktor",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (3, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + B",
+            "shown": {
+              "answer": [],
+              "error": "To punkter kan ikke legges sammen.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B - A",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Vektor(A, B).",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A - (1, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor med startpunkt og sluttpunkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2A",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor(A) for å regne med posisjonsvektoren.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (3, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 3]",
+                  "sign": "→",
+                  "text": "u = [2, 3]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor"
+      ],
+      "errors": [
+        "cas.pointSum",
+        "cas.pointDifference",
+        "cas.pointDifferenceGeneral",
+        "cas.pointProduct"
+      ],
+      "file": "regne-med-punkter.md",
+      "id": "regne-med-punkter",
+      "summary": "Feilene når du regner med punkter som om de var vektorer.",
+      "title": "Punkter kan ikke legges sammen",
+      "type": "feilsøking"
     },
     {
       "blocks": [
@@ -12400,6 +15826,301 @@
         [
           {
             "flipped": null,
+            "input": "Integral(x^2, x, 0, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Valgene i «Integral» står etter semikolon. Skriv Integral(x^2; x, 0, 1).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4, x)",
+            "shown": {
+              "answer": [],
+              "error": "De ukjente skrives etter semikolon: «Løs(x^2 = 4; x)».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Integral(x^2; x, 0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{1}{3}",
+                  "sign": "=",
+                  "text": "1/3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(x^2 = 4; x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Deriver",
+        "Integral",
+        "Løs"
+      ],
+      "errors": [
+        "parse.optionsSemicolon",
+        "cas.solveUnknowns"
+      ],
+      "file": "semikolon.md",
+      "id": "semikolon",
+      "summary": "Feilen når variabelen eller grensene i en kommando er skilt med komma i stedet for semikolon.",
+      "title": "Valgene står etter semikolon",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Standardform(4500000)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4.5 \\cdot 10^{6}",
+                  "sign": "=",
+                  "text": "4.5*10^6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Standardform(0.000023)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2.3 \\cdot 10^{-5}",
+                  "sign": "=",
+                  "text": "2.3*10^-5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Standardform(123456; 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.23 \\cdot 10^{5}",
+                  "sign": "≈",
+                  "text": "1.23*10^5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "2.3e-5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2.3 \\cdot 10^{-5}",
+                  "sign": "=",
+                  "text": "2.3*10^-5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "3e8*2e3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "600000000000",
+                  "sign": "=",
+                  "text": "600000000000"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Standardform"
+      ],
+      "errors": [],
+      "file": "standardform.md",
+      "id": "standardform",
+      "summary": "Gjør om et tall til standardform med Standardform, og skriv tall på standardform med e.",
+      "title": "Skriv tall på standardform",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Sum(k^2; k, 1, 10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "385",
+                  "sign": "=",
+                  "text": "385"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Sum(2k - 1; k, 1, n)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "n^{2}",
+                  "sign": "=",
+                  "text": "n^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(1/2^k; k, 1, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(1/k; k, 1, ∞)",
+            "shown": {
+              "answer": [],
+              "error": "Rekken konvergerer ikke, eller kan ikke summeres.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "AritmetiskSum(3, 4, 20)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "820",
+                  "sign": "=",
+                  "text": "820"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "GeometriskSum(5, 2, 8)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1275",
+                  "sign": "=",
+                  "text": "1275"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "GeometriskSum(5, 0.5, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "10",
+                  "sign": "=",
+                  "text": "10"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Sum",
+        "Rekke",
+        "AritmetiskSum",
+        "GeometriskSum"
+      ],
+      "errors": [
+        "cas.seriesDiverges"
+      ],
+      "file": "summer-og-rekker.md",
+      "id": "summer-og-rekker",
+      "summary": "Regn ut en sum med Sum, en uendelig rekke med Rekke, og aritmetiske og geometriske summer.",
+      "title": "Regn ut summer og rekker",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "InversNormal(0, 1, 95)",
             "shown": {
               "answer": [],
@@ -12515,6 +16236,248 @@
       "summary": "Hva meldingen «Ukjent kommando» betyr, og hvordan du retter den.",
       "title": "Ukjent kommando",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(2x + 1 > 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x > 2\\}",
+                  "sign": "→",
+                  "text": "{x > 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 < 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{{-2 < x \\land x < 2}\\}",
+                  "sign": "=",
+                  "text": "{-2 < x and x < 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 >= 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x \\le {-2}, x \\ge 2\\}",
+                  "sign": "→",
+                  "text": "{x <= -2, x >= 2}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs((x - 1)/(x + 2) <= 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{{-2 < x \\land x \\le 1}\\}",
+                  "sign": "=",
+                  "text": "{-2 < x and x <= 1}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + 1 > 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{x \\in \\mathbb{R}\\}",
+                  "sign": "→",
+                  "text": "{x ∈ ℝ}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 + 1 < 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\}",
+                  "sign": "=",
+                  "text": "{}"
+                }
+              ],
+              "error": null,
+              "note": "Ingen reelle løsninger."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [],
+      "file": "ulikhet.md",
+      "id": "ulikhet",
+      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret som en mengde.",
+      "title": "Løs en ulikhet i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 4",
+                  "sign": "=",
+                  "text": "x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x^2 - 4 = 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(x^2 - 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 2",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) = x^2 - 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "8",
+                  "sign": "=",
+                  "text": "8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) = x^2 - 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "y = 2x + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g: y = 2 x + 1",
+                  "sign": "→",
+                  "text": "g: y = 2*x + 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Nullpunkt"
+      ],
+      "errors": [],
+      "file": "uttrykk-eller-funksjon.md",
+      "id": "uttrykk-eller-funksjon",
+      "summary": "Når en rad i CAS er et uttrykk du regner med, og når den definerer en funksjon med navn og graf.",
+      "title": "Uttrykk eller funksjon",
+      "type": "begrep"
     }
   ]
 }

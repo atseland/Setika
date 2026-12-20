@@ -8,7 +8,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Snitt", "Mean", "Gjennomsnitt", "Average"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Gjennomsnittet av tallene.", "Gjennomsnittet av tala.", "The mean of the numbers."],
-        &[ex(ALL, "Snitt(3, 5, 10)"), ex(SYM, "Snitt({3, 5, 10})")],
+        &[ex(ALL, "Snitt(3, 5, 10)").gives("= 6"), ex(SYM, "Snitt({3, 5, 10})").gives("= 6")],
     ),
     command(
         Category::Statistics,
@@ -19,7 +19,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Den midtarste verdien når tala blir sorterte.",
             "The middle value when the numbers are sorted.",
         ],
-        &[ex(ALL, "Median(7, 1, 4, 9)"), ex(SYM, "Median({7, 1, 4, 9})")],
+        &[ex(ALL, "Median(7, 1, 4, 9)").gives("= 11/2"), ex(SYM, "Median({7, 1, 4, 9})").gives("= 11/2")],
     ),
     command(
         Category::Statistics,
@@ -30,7 +30,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik.",
             "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD.",
         ],
-        &[ex(ALL, "Standardavvik(2, 4, 6, 8)"), ex(SYM, "Standardavvik({2, 4, 6, 8})")],
+        &[ex(ALL, "Standardavvik(2, 4, 6, 8)").gives("= sqrt(5)"), ex(SYM, "Standardavvik({2, 4, 6, 8})").gives("= sqrt(5)")],
     )
     .hidden(&["stddev"]),
     command(
@@ -43,8 +43,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The standard deviation of a sample (divides by n − 1).",
         ],
         &[
-            ex(ALL, "UtvalgStandardavvik(2, 4, 6, 8)"),
-            ex(SYM, "UtvalgStandardavvik({2, 4, 6, 8})"),
+            ex(ALL, "UtvalgStandardavvik(2, 4, 6, 8)").gives("= 2*sqrt(15)/3"),
+            ex(SYM, "UtvalgStandardavvik({2, 4, 6, 8})").gives("= 2*sqrt(15)/3"),
         ],
     )
     .hidden(&["stdavs"]),
@@ -57,7 +57,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Variansen til tala som ein heil populasjon (deler på n). For eit utval: VariansUtvalg.",
             "The variance of the numbers as a whole population (divides by n). For a sample, use SampleVariance.",
         ],
-        &[ex(ALL, "Varians(2, 4, 6, 8)"), ex(SYM, "Varians({2, 4, 6, 8})")],
+        &[ex(ALL, "Varians(2, 4, 6, 8)").gives("= 5"), ex(SYM, "Varians({2, 4, 6, 8})").gives("= 5")],
     )
     .hidden(&["var"]),
     command(
@@ -69,14 +69,14 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Variansen til eit utval (deler på n − 1).",
             "The variance of a sample (divides by n − 1).",
         ],
-        &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})")],
+        &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)").gives("= 20/3"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})").gives("= 20/3")],
     ),
     command(
         Category::Statistics,
         &["Kvartil1", "Quartile1"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Den nedre kvartilen.", "Den nedre kvartilen.", "The lower quartile."],
-        &[ex(ALL, "Kvartil1(1, 3, 5, 7, 9)"), ex(SYM, "Kvartil1({1, 3, 5, 7, 9})")],
+        &[ex(ALL, "Kvartil1(1, 3, 5, 7, 9)").gives("= 2"), ex(SYM, "Kvartil1({1, 3, 5, 7, 9})").gives("= 2")],
     )
     .hidden(&["Q1"]),
     command(
@@ -84,7 +84,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Kvartil3", "Quartile3"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         ["Den øvre kvartilen.", "Den øvre kvartilen.", "The upper quartile."],
-        &[ex(ALL, "Kvartil3(1, 3, 5, 7, 9)"), ex(SYM, "Kvartil3({1, 3, 5, 7, 9})")],
+        &[ex(ALL, "Kvartil3(1, 3, 5, 7, 9)").gives("= 8"), ex(SYM, "Kvartil3({1, 3, 5, 7, 9})").gives("= 8")],
     )
     .hidden(&["Q3"]),
     command(
@@ -96,7 +96,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Typetalet: verdien som førekjem oftast. Svaret er ei liste, fordi fleire verdiar kan førekomme like ofte.",
             "The mode: the value that occurs most often. The answer is a list, because several values can occur equally often.",
         ],
-        &[ex(SYM, "Typetall({1, 2, 2, 3})"), ex(SYM, "Typetall({4, 4, 7, 7, 9})")],
+        &[ex(SYM, "Typetall({1, 2, 2, 3})").gives("= {2}"), ex(SYM, "Typetall({4, 4, 7, 7, 9})").gives("= {4, 7}")],
     )
     .terms(&["oftest", "hyppigst", "frekvens", "most often", "frequent"]),
 ];
