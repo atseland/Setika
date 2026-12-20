@@ -11276,6 +11276,176 @@
         [
           {
             "flipped": null,
+            "input": "Utvid(2(x + 1))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 x + 2",
+                  "sign": "=",
+                  "text": "2*x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid((x + 1)(x - 1))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} - 1",
+                  "sign": "=",
+                  "text": "x^2 - 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(2πr)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2 \\pi r",
+                  "sign": "=",
+                  "text": "2*π*r"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(xy)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x y",
+                  "sign": "=",
+                  "text": "x*y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid(p(1 - p))",
+            "shown": {
+              "answer": [],
+              "error": "p er ikke en funksjon. Mente du p*(1 - p)?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(p*(1 - p))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p - p^{2}",
+                  "sign": "=",
+                  "text": "p - p^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Utvid(ab)",
+            "shown": {
+              "answer": [],
+              "error": "Ukjent navn ab. Mente du a*b?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Utvid(a b)",
+            "shown": {
+              "answer": [],
+              "error": "Mellomrom er ikke gangetegn i a b. Mente du a*b?",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Utvid"
+      ],
+      "errors": [
+        "parse.notAFunction",
+        "parse.spacedProduct",
+        "parse.product"
+      ],
+      "file": "gangetegn.md",
+      "id": "gangetegn",
+      "summary": "Hvor Setika leser ganging uten tegn, og hvor du må skrive * mellom faktorene.",
+      "title": "Gangetegn, og når du må skrive *",
+      "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(k(k - 2) = 0; k)",
+            "shown": {
+              "answer": [],
+              "error": "k er ikke en funksjon. Mente du k*(k - 2)?",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(k*(k - 2) = 0; k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "k = 0 \\lor k = 2",
+                  "sign": "→",
+                  "text": "k = 0 ∨ k = 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs"
+      ],
+      "errors": [
+        "parse.notAFunction",
+        "parse.spacedProduct",
+        "parse.product"
+      ],
+      "file": "mangler-gangetegn.md",
+      "id": "mangler-gangetegn",
+      "summary": "Feilen når Setika ikke vet om et navn foran en parentes eller to bokstaver betyr ganging.",
+      "title": "Mente du … med *?",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Lsø(x^2 = 4)",
             "shown": {
               "answer": [],
