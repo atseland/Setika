@@ -39,7 +39,10 @@ define(["qtiCustomInteractionContext"], function (qtiCustomInteractionContext) {
         } else if (m.setika === "tilstand" && typeof m.tilstand === "string") {
           tilstand = m.tilstand;
         } else if (m.setika === "svar" && m.svar && typeof m.svar.data === "string") {
-          svar = { data: m.svar.data, mime: String(m.svar.mime), name: String(m.svar.name) };
+          // Ingen mellomrom i filnavnet: TAO (qtism) lagrer fil-svaret som "id : navn" og leser det med
+          // sscanf("%s : %s"), så «Uten navn.pdf» blir «Uten», og neste steg i prøven feiler (docs/tao.md).
+          var name = String(m.svar.name).replace(/\s+/g, "-");
+          svar = { data: m.svar.data, mime: String(m.svar.mime), name: name };
         } else if (m.setika === "utdatert") {
           svar = null;
         }

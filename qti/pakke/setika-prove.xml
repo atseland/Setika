@@ -4,6 +4,10 @@
   xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqti_v2p2 http://www.imsglobal.org/xsd/qti/qtiv2p2/imsqti_v2p2.xsd"
   identifier="setika-prove" title="Setika-prøve">
   <testPart identifier="del-1" navigationMode="linear" submissionMode="individual">
+    <!-- Ubegrenset antall forsøk: TAO lagrer elementtilstanden på tjeneren mens eleven arbeider bare da
+         (localItemState.saveState), og arbeidet overlever en omlasting også før besvarelsen er levert
+         (docs/tao.md). -->
+    <itemSessionControl maxAttempts="0"/>
     <assessmentSection identifier="seksjon-1" title="Seksjon 1" visible="true">
       <assessmentItemRef identifier="setika-oppgave" href="setika-oppgave/qti.xml"/>
     </assessmentSection>

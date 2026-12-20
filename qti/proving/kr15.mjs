@@ -39,9 +39,19 @@ await page.evaluate(() => {
 });
 await f.evaluate(() => window.__setikaRpc("cas_eval", { row: 1, text: "Løs(x^2-5x+6=0)", mode: "exact", request: 1 }));
 await page.waitForTimeout(1500);
-await f.getByRole("button", { name: /^Eksporter PDF/ }).click();
-const levert = f.getByText(/levert som besvarelse/);
-ut1.levert = await levert.waitFor({ timeout: 60000 }).then(() => true, () => false);
+// MODUS: lever (standard) eksporterer før omlasting, uten-eksport lar være, endret eksporterer og endrer
+// dokumentet etterpå (da skal svaret være borte).
+const modus = process.env.MODUS ?? "lever";
+ut1.modus = modus;
+if (modus !== "uten-eksport") {
+  await f.getByRole("button", { name: /^Eksporter PDF/ }).click();
+  const levert = f.getByText(/levert som besvarelse/);
+  ut1.levert = await levert.waitFor({ timeout: 60000 }).then(() => true, () => false);
+}
+if (modus === "endret") {
+  await f.evaluate(() => window.__setikaRpc("cas_eval", { row: 2, text: "b:=7", mode: "exact", request: 2 }));
+  await page.waitForTimeout(1500);
+}
 await page.screenshot({ path: ut(`kr15-${navn}-levert.png`) });
 ut1.meldinger = await page.evaluate(() => window.__meldinger);
 ut1.raderFør = (await rows(f)).length;
@@ -58,6 +68,25 @@ const etter = await rows(f);
 ut1.raderEtterOmlasting = etter.length;
 ut1.svarEtterOmlasting = etter[0]?.output?.text ?? null;
 await page.screenshot({ path: ut(`kr15-${navn}-omlastet.png`) });
+
+// Lever: elevens svar går til TAO når hen går videre. Viser om forespørselen har PDF-en med.
+const sendt = [];
+page.on("request", (r) => {
+  const d = r.postData() ?? "";
+  if (r.method() === "POST" && /RESPONSE/.test(d)) sendt.push({ url: r.url().slice(0, 100), fil: /application\/pdf/.test(d), lengde: d.length, start: d.slice(0, 160) });
+});
+page.on("response", async (r) => {
+  if (r.request().method() === "POST" && /delivery-executions/.test(r.url()))
+    sendt.push({ status: r.status(), svar: (await r.text().catch(() => "")).slice(0, 600) });
+});
+await page.getByRole("button", { name: /attempt|submit|end test|finish|next|lever/i }).last().click();
+await page.waitForTimeout(2000);
+const ok = page.getByRole("button", { name: /^(ok|yes|submit|end test|finish|confirm)/i });
+if (await ok.count()) await ok.last().click().catch(() => {});
+await page.waitForTimeout(6000);
+ut1.sendt = sendt;
+ut1.etterInnlevering = page.url().slice(0, 100);
+await page.screenshot({ path: ut(`kr15-${navn}-innlevert.png`) });
 ut1.konsoll = logg.slice(0, 10);
 console.log(JSON.stringify(ut1, null, 1));
 await ctx.close();
