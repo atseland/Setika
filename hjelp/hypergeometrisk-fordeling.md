@@ -8,6 +8,13 @@ commands: Hypergeometrisk, InversHypergeometrisk
 
 En hypergeometrisk fordeling passer når du trekker uten å legge tilbake, for eksempel 5 elever fra en klasse på 30 der 12 har sykkel. X er antall med sykkel blant de 5.
 
+## I panelet Sannsynlighet
+
+1. Velg **Sannsynlighet** i toppfeltet.
+2. Velg **Fordeling** og så **Hypergeometrisk fordeling**.
+3. Skriv 30 i feltet `N`, 12 i feltet `M` og 5 i feltet `n`.
+4. Velg intervallet og skriv grensene, som i [Regn ut binomiske sannsynligheter](binomisk-fordeling.md).
+
 ## I CAS
 
 1. Skriv `Hypergeometrisk(N, M, n, k)` i en tom rad i **CAS**: N er hele gruppen, M er antall merkede i gruppen, n er antall trekk og k er antall merkede du spør om.

@@ -8,6 +8,15 @@ commands: Normalfordeling, InversNormal
 
 Eksemplene bruker en normalfordeling med forventning μ = 170 og standardavvik σ = 8, for eksempel høyder i centimeter.
 
+## I panelet Sannsynlighet
+
+1. Velg **Sannsynlighet** i toppfeltet.
+2. Velg **Fordeling** og så **Normalfordeling**.
+3. Skriv 170 i feltet `μ` og 8 i feltet `σ`.
+4. Velg `P(a ≤ X ≤ b)`, og skriv 160 i **Nedre grense a** og 180 i **Øvre grense b**.
+
+**Svar:** Sannsynligheten står i formelen, og arealet under kurven er markert. Skriver du 0.9 i feltet **Sannsynlighet** med `P(X ≤ b)` valgt, finner panelet grensen b. Kommandoen står etter **I CAS:**.
+
 ## I CAS
 
 1. Skriv `Normalfordeling(μ, σ, x)` med tallene i en tom rad i **CAS**.

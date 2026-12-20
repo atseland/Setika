@@ -11317,6 +11317,1094 @@
         [
           {
             "flipped": null,
+            "input": "Binomisk(20, 0.3, 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.13",
+                  "sign": "≈",
+                  "text": "0.13"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Binomisk(20, 0.3, 4, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.238",
+                  "sign": "≈",
+                  "text": "0.238"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "1 - Binomisk(20, 0.3, 3, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.893",
+                  "sign": "≈",
+                  "text": "0.893"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Binomisk(20, 0.3, 6, sann) - Binomisk(20, 0.3, 2, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.573",
+                  "sign": "≈",
+                  "text": "0.573"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "InversBinomisk(20, 0.3, 0.95)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "≈",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Binomisk(10, 1/2, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{15}{128}",
+                  "sign": "=",
+                  "text": "15/128"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Binomisk",
+        "InversBinomisk"
+      ],
+      "errors": [],
+      "file": "binomisk-fordeling.md",
+      "id": "binomisk-fordeling",
+      "summary": "Finn P(X = k), P(X ≤ k), P(X ≥ k) og sannsynligheten for et intervall i en binomisk fordeling.",
+      "title": "Regn ut binomiske sannsynligheter",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "RegLin(A1:B4)",
+            "shown": {
+              "answer": [],
+              "error": "Celleområdet A1:B4 hører til regnearket, og CAS-radene leser ikke celler. Marker cellene i regnearket og velg Regresjon …, eller skriv dataene som en liste: data := {(1, 2), (2, 4)}.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "RegLin((1, 2), (2, 4), (3, 5), (4, 8))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 1.9 x",
+                  "sign": "→",
+                  "text": "f(x) = 1.9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "RegLin"
+      ],
+      "errors": [
+        "cellRange"
+      ],
+      "file": "celleomrade-i-cas.md",
+      "id": "celleomrade-i-cas",
+      "summary": "Hvorfor CAS ikke leser celler som A1:B4, og hvordan du bruker dataene fra regnearket.",
+      "title": "Celleområdet hører til regnearket",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "eksamensprofil.md",
+      "id": "eksamensprofil",
+      "summary": "Hva eksamensprofilen og eksamensmodus stenger, hvordan du starter dem, og hvor kandidatnummeret står.",
+      "title": "For lærere: eksamensprofilen og kandidatnummeret",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [
+        "cell.cycle",
+        "cell.ref",
+        "cell.divZero",
+        "cell.num",
+        "cell.unknownFunction",
+        "cell.multiply"
+      ],
+      "file": "feil-i-en-celle.md",
+      "id": "feil-i-en-celle",
+      "summary": "Hva #SIRKEL, #REF, #DIV/0, #NAVN?, #VERDI, #TALL og #SYNTAKS i en celle betyr.",
+      "title": "En celle i regnearket viser en feilkode",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [
+        "file.archive",
+        "file.newer",
+        "file.formatTooOld"
+      ],
+      "file": "filen-kan-ikke-apnes.md",
+      "id": "filen-kan-ikke-apnes",
+      "summary": "Hva meldingen «Kunne ikke åpne» betyr når en Setika-fil er skadet eller laget med en nyere versjon.",
+      "title": "Filen kan ikke åpnes",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "data := {4, 7, 7, 9, 13}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{data} = \\{4, 7, 7, 9, 13\\}",
+                  "sign": "→",
+                  "text": "data := {4, 7, 7, 9, 13}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Snitt(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "8",
+                  "sign": "=",
+                  "text": "8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Median(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "7",
+                  "sign": "=",
+                  "text": "7"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Typetall(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{7\\}",
+                  "sign": "=",
+                  "text": "{7}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kvartil1(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{11}{2}",
+                  "sign": "=",
+                  "text": "11/2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kvartil3(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "11",
+                  "sign": "=",
+                  "text": "11"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "data := {4, 7, 7, 9, 13}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{data} = \\{4, 7, 7, 9, 13\\}",
+                  "sign": "→",
+                  "text": "data := {4, 7, 7, 9, 13}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Standardavvik(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{2 \\sqrt{55}}{5}",
+                  "sign": "=",
+                  "text": "2*sqrt(55)/5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "UtvalgStandardavvik(data)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\sqrt{11}",
+                  "sign": "=",
+                  "text": "sqrt(11)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "verdier := {1, 2, 3, 4}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{verdier} = \\{1, 2, 3, 4\\}",
+                  "sign": "→",
+                  "text": "verdier := {1, 2, 3, 4}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "frekvenser := {3, 5, 8, 4}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{frekvenser} = \\{3, 5, 8, 4\\}",
+                  "sign": "→",
+                  "text": "frekvenser := {3, 5, 8, 4}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Snitt(verdier, frekvenser)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{53}{20}",
+                  "sign": "=",
+                  "text": "53/20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Median(verdier, frekvenser)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Snitt",
+        "Median",
+        "Standardavvik",
+        "UtvalgStandardavvik",
+        "Kvartil1",
+        "Kvartil3",
+        "Typetall"
+      ],
+      "errors": [],
+      "file": "gjennomsnitt-median-standardavvik.md",
+      "id": "gjennomsnitt-median-standardavvik",
+      "summary": "Regn ut gjennomsnitt, median, kvartiler og standardavvik for et datasett i CAS.",
+      "title": "Finn gjennomsnitt, median og standardavvik",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Hypergeometrisk(30, 12, 5, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.378",
+                  "sign": "≈",
+                  "text": "0.378"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Hypergeometrisk(30, 12, 5, 2, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.696",
+                  "sign": "≈",
+                  "text": "0.696"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "1 - Hypergeometrisk(30, 12, 5, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.94",
+                  "sign": "≈",
+                  "text": "0.94"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Hypergeometrisk(20, 8, 5, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{385}{969}",
+                  "sign": "=",
+                  "text": "385/969"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Hypergeometrisk",
+        "InversHypergeometrisk"
+      ],
+      "errors": [],
+      "file": "hypergeometrisk-fordeling.md",
+      "id": "hypergeometrisk-fordeling",
+      "summary": "Finn sannsynligheter når du trekker uten tilbakelegging, i CAS.",
+      "title": "Regn ut hypergeometriske sannsynligheter",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "1 - Binomisk(25, 0.5, 16, sann)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.054",
+                  "sign": "≈",
+                  "text": "0.054"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Binomisk"
+      ],
+      "errors": [],
+      "file": "hypotesetest.md",
+      "id": "hypotesetest",
+      "summary": "Velg en test i panelet Sannsynlighet, fyll inn tallene og les p-verdien og konklusjonen.",
+      "title": "Gjør en hypotesetest",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "lagre-og-gjenopprette.md",
+      "id": "lagre-og-gjenopprette",
+      "summary": "Lagre arbeidet, åpne det igjen og få tilbake endringer etter et krasj, i appen og i webappen.",
+      "title": "Lagre, åpne og gjenopprett et dokument",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "l := {5, 2, 8, 2, 9}",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "l = \\{5, 2, 8, 2, 9\\}",
+                  "sign": "→",
+                  "text": "l = {5, 2, 8, 2, 9}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sorter(l)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{2, 2, 5, 8, 9\\}",
+                  "sign": "=",
+                  "text": "{2, 2, 5, 8, 9}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Element(l; 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "8",
+                  "sign": "=",
+                  "text": "8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Antall(l)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Filtrer(l; x > 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{5, 8, 9\\}",
+                  "sign": "=",
+                  "text": "{5, 8, 9}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "a(n) := Følge(3n - 1; n >= 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "a(n) = 3 n - 1,\\; n \\ge 1",
+                  "sign": "→",
+                  "text": "a(n) = 3*n - 1, n >= 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "a(10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "29",
+                  "sign": "=",
+                  "text": "29"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Følge(3n - 1; 1 <= n <= 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{2, 5, 8, 11, 14, 17\\}",
+                  "sign": "=",
+                  "text": "{2, 5, 8, 11, 14, 17}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sum(3n - 1; n, 1, 20)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "610",
+                  "sign": "=",
+                  "text": "610"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "b(n) := Følge(b(n - 1) + 2n, b(1) = 1; n >= 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "b(n) = b(n - 1) + 2 n",
+                  "sign": "≟",
+                  "text": "b(n) = b(n - 1) + 2*n"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "b(5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "29",
+                  "sign": "=",
+                  "text": "29"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Følge(b(n); 1 <= n <= 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{1, 5, 11, 19, 29\\}",
+                  "sign": "=",
+                  "text": "{1, 5, 11, 19, 29}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Følge",
+        "Sum",
+        "Sorter",
+        "Element",
+        "Antall",
+        "Filtrer"
+      ],
+      "errors": [],
+      "file": "lister-og-folger.md",
+      "id": "lister-og-folger",
+      "summary": "Lag en liste, en eksplisitt følge og en rekursiv følge, og regn med leddene.",
+      "title": "Lag lister og følger i CAS",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "RegEksp((0, 0), (1, 2), (2, 5))",
+            "shown": {
+              "answer": [],
+              "error": "Modellen krever positive verdier.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "RegPoly((0, 0), (1, 2), (2, 5); 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 0.5 x^{2} + 1.5 x",
+                  "sign": "→",
+                  "text": "f(x) = 0.5*x^2 + 1.5*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "RegOmvProp((0, 1), (1, 2))",
+            "shown": {
+              "answer": [],
+              "error": "Modellen har x i nevneren, så ingen x-verdi kan være 0.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "RegEksp",
+        "RegEkspE",
+        "RegPot",
+        "RegLog",
+        "RegOmvProp"
+      ],
+      "errors": [
+        "stats.notPositive",
+        "stats.zeroX"
+      ],
+      "file": "modellen-krever-positive-verdier.md",
+      "id": "modellen-krever-positive-verdier",
+      "summary": "Hvorfor en eksponential-, potens- eller logaritmeregresjon avviser dataene, og hva du kan gjøre.",
+      "title": "Modellen krever positive verdier",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Normalfordeling(170, 8, 180)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.894",
+                  "sign": "≈",
+                  "text": "0.894"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "1 - Normalfordeling(170, 8, 180)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.106",
+                  "sign": "≈",
+                  "text": "0.106"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Normalfordeling(170, 8, 180) - Normalfordeling(170, 8, 160)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.789",
+                  "sign": "≈",
+                  "text": "0.789"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "InversNormal(170, 8, 0.9)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "180.252",
+                  "sign": "≈",
+                  "text": "180.252"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Normalfordeling",
+        "InversNormal"
+      ],
+      "errors": [],
+      "file": "normalfordeling.md",
+      "id": "normalfordeling",
+      "summary": "Finn P(X ≤ x), P(X ≥ x), sannsynligheten for et intervall og en grense fra en sannsynlighet.",
+      "title": "Regn ut sannsynligheter i en normalfordeling",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "RegLin((1, 2), (2, 4), (3, 5), (4, 8))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 1.9 x",
+                  "sign": "→",
+                  "text": "f(x) = 1.9*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Forklaringsgrad(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0.963",
+                  "sign": "≈",
+                  "text": "0.963"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "RegLin",
+        "RegEksp",
+        "Forklaringsgrad"
+      ],
+      "errors": [],
+      "file": "regresjon-fra-regnearket.md",
+      "id": "regresjon-fra-regnearket",
+      "summary": "Skriv data i to kolonner, velg en modell og få funksjonen inn i CAS.",
+      "title": "Lag en regresjon fra data i regnearket",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(2^k; k, 0, ∞)",
+            "shown": {
+              "answer": [],
+              "error": "En uendelig geometrisk rekke konvergerer bare når kvotienten er et tall mellom -1 og 1.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "GeometriskSum(4, 1.5, ∞)",
+            "shown": {
+              "answer": [],
+              "error": "Den geometriske rekken konvergerer bare når |k| < 1.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "GeometriskSum(4, 0.5, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "8",
+                  "sign": "=",
+                  "text": "8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Rekke((1/2)^k; k, 0, ∞)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Rekke(1/k; k, 1, ∞)",
+            "shown": {
+              "answer": [],
+              "error": "Rekken konvergerer ikke, eller kan ikke summeres.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Rekke",
+        "GeometriskSum",
+        "Sum"
+      ],
+      "errors": [
+        "cas.geometricQuotient",
+        "cas.geometricOnlyBelowOne",
+        "cas.seriesDiverges"
+      ],
+      "file": "rekken-konvergerer-ikke.md",
+      "id": "rekken-konvergerer-ikke",
+      "summary": "Hvorfor en uendelig rekke ikke får en sum, og hvordan du sjekker kvotienten.",
+      "title": "Rekken konvergerer ikke",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "safe-exam-browser.md",
+      "id": "safe-exam-browser",
+      "summary": "Det du må vite før elevene bruker webappen i Safe Exam Browser: innstillinger, kontrollkode, lagring og PDF.",
+      "title": "For lærere: Safe Exam Browser",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "InversNormal(0, 1, 95)",
+            "shown": {
+              "answer": [],
+              "error": "InversNormal har ugyldige parametre: antall og trekk er ikke-negative heltall, sannsynligheten ligger mellom 0 og 1, standardavviket er større enn 0, og frihetsgradene er positive.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "InversNormal(0, 1, 0.95)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1.645",
+                  "sign": "≈",
+                  "text": "1.645"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Binomisk(10, 1.2, 3)",
+            "shown": {
+              "answer": [],
+              "error": "p må være et tall fra 0 til 1.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Binomisk(20, 0.3, 4, sann, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Binomisk har feil antall argumenter: parametrene til fordelingen, verdien, og eventuelt sann eller usann for kumulativ.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "InversNormal",
+        "Binomisk"
+      ],
+      "errors": [
+        "prob.commandParameters",
+        "prob.p",
+        "prob.commandArity"
+      ],
+      "file": "ugyldige-parametre-i-fordelingen.md",
+      "id": "ugyldige-parametre-i-fordelingen",
+      "summary": "Hva meldingene om parametre og antall argumenter i sannsynlighetskommandoene betyr.",
+      "title": "Ugyldige parametre i en fordeling",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Lsø(x^2 = 4)",
             "shown": {
               "answer": [],

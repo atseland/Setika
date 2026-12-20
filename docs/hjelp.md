@@ -151,9 +151,10 @@ tekst og LaTeX for hvert svar. Blokken er fasiten testen sjekker motoren mot.
    en side uten CAS (filer, eksamen, et panel) trenger ingen blokk (agentens forslag, G3 2026-12-20).
 2. Kjør `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp`. Feiler en rad, er det motoren eller
    teksten som er feil; rett det som er galt, ikke fasiten for å få testen grønn.
-3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Sidetypene `veiledning` og `feilsøking`
-   står i innholdslista (`KINDS` i `HelpPanel.tsx` og i portalens `data.ts`); en ny type må legges
-   til der.
+3. Bygg appen (`pnpm -C ui build`) og se siden i panelet. Innholdslista i appen viser alle fem
+   sidetypene i rekkefølgen i `KINDS` (`HelpPanel.tsx`), og kommandooppslagene gruppert per kategori
+   (agentens forslag, G3 2026-12-20). Portalens `data.ts` har sin egen `KINDS`; en type som mangler
+   der, står ikke i innholdslista på `/hjelp/`.
 
 ## Sperrelista
 
