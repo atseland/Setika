@@ -183,3 +183,10 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   Sendt til sporet, som velger veien. **PLs presisering av KR15:** TAO CE tar ikke QTI 3.0, så KR15 oppfylles med
   QTI 2.2 og IMS PCI i TAO CE; hva som mangler for 3.0, står i `docs/tao.md`. Står det fast etter O1–O3, blir KR15
   «tilrettelagt» med en egen PCI-vert. Claude-kvoten nullstilt 01:00 (0 %, neste 2026-12-27).
+- **PL, tao: KR15 virker i TAO (`96bc6567`):** Fables O1 holdt (navnerommene i `qti.xml`). To TAO-innstillinger
+  trengs for omlasting (`localItemState.triggerUpdate.interval`, `maxAttempts="0"`); filnavn uten mellomrom (TAOs
+  `sscanf`). Kjørt i Chromium med og uten headerne: omlasting, levering, utdatert PDF. Astra: F1 gammel PDF etter
+  omlasting, F2 enhver side kan bygge inn `?tao=1` og få besvarelsen, F3 advarselen ved lukking slås av før PCI-en
+  har endringene, F4 PDF-en knyttes til feil revisjon, F5 sent håndtrykk kan skrive over tilstanden (alle blokkere),
+  F6 kontrollproxyen sender CORP. Ingen regresjon uten `?tao=1`. Alle sendt i rettingsrunden; PLs valg for F2:
+  tillatte foreldresider bestemmes av verten, og uten oppsett nekter `?tao=1` å starte.
