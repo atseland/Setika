@@ -8,6 +8,7 @@ import { language, t } from "../../i18n";
 import Formula from "../common/Formula";
 import Panelhode from "../common/Panelhode";
 import { Glyph } from "../common/Icon";
+import address from "virtual:hjelp-adresse";
 
 /** Sidetypene i den rekkefølgen innholdslista viser dem. */
 const KINDS = ["veiledning", "feilsøking"] as const;
@@ -15,6 +16,9 @@ const KINDS = ["veiledning", "feilsøking"] as const;
 const [guide, setGuide] = createSignal<Guide>();
 const [failed, setFailed] = createSignal(false);
 let loading: Promise<void> | undefined;
+// Forsøkene som har feilet. Et nytt forsøk bruker en ny URL, for nettleseren kan huske at en
+// modulimport feilet og ellers gi samme feil uten å spørre serveren igjen.
+let attempts = 0;
 
 /** Innholdet ligger i appen. Det lastes når panelet åpnes, og ellers kort tid etter oppstart, så
     webappen (uten service worker) har det også når nettet forsvinner etterpå. */
@@ -23,9 +27,22 @@ export function preloadGuide() {
 }
 
 function load() {
-  loading ??= import("virtual:hjelp")
-    .then((module) => void setGuide(module.default))
-    .catch(() => void setFailed(true));
+  if (guide()) return;
+  loading ??= (
+    attempts > 0 && address
+      ? (import(/* @vite-ignore */ `${address}?forsok=${attempts}`) as Promise<{ default: Guide }>)
+      : import("virtual:hjelp")
+  ).then(
+    (module) => {
+      setFailed(false);
+      setGuide(module.default);
+    },
+    () => {
+      attempts += 1;
+      loading = undefined;
+      setFailed(true);
+    },
+  );
 }
 
 /** HTML fra hjelpen (en side eller en seksjon i en kommandofil). */
@@ -124,6 +141,10 @@ function Command(props: { command: GuideCommand }) {
         <For each={c().examples}>
           {(example) => (
             <li class="hjelp-rad">
+              {/* Radene eksempelet bygger på (som `f(x) = x^2 - 4` for `Nullpunkt(f)`), før inndataene. */}
+              <Show when={example.setup.length > 0}>
+                <p class="liten dempet">{t("help.setup", { lines: example.setup.join("; ") })}</p>
+              </Show>
               <div class="hjelp-inndata">
                 <span class="hjelp-etikett">{t("guide.input")}</span>
                 <code>{example.line}</code>
@@ -206,19 +227,37 @@ export default function HelpPanel() {
   const command = (view: GuideView) =>
     view.kind === "command" ? guide()?.commands.find((c) => c.id === view.id) : undefined;
 
-  /** Lenkene i sidene åpner en annen side i panelet. */
+  /** Lenkene i sidene åpner en annen side i panelet. Ingen lenke her navigerer bort fra appen,
+      heller ikke en med en adresse panelet ikke kjenner. */
   function follow(event: MouseEvent) {
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    const view = link && viewOfLink(link.getAttribute("href") ?? "");
-    if (!view) return;
+    if (!link) return;
     event.preventDefault();
-    openGuide(view);
+    const view = event.type === "click" && viewOfLink(link.getAttribute("href") ?? "");
+    if (view) openGuide(view);
+  }
+
+  /** Escape med fokus i panelet lukker panelet og gir fokus tilbake, og når ikke snarveiene i
+      App.tsx (der avbryter den verktøyet eller en ventende operasjon). Lytteren står på panelet
+      selv, så den kommer før `window`. */
+  function escape(event: KeyboardEvent) {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeGuide();
   }
 
   return (
     <Show when={guideView()}>
       {(view) => (
-        <aside ref={aside} class="hjelp-panel" aria-label={t("guide.title")}>
+        <aside
+          ref={(element) => {
+            aside = element;
+            element.addEventListener("keydown", escape);
+          }}
+          class="hjelp-panel"
+          aria-label={t("guide.title")}
+        >
           <Panelhode
             title={t("guide.title")}
             back={
@@ -237,7 +276,13 @@ export default function HelpPanel() {
               <Glyph d="M6 6l12 12M18 6 6 18" />
             </button>
           </Panelhode>
-          <div ref={body} class="hjelp-innhold scroll" tabindex="-1" onClick={follow}>
+          <div
+            ref={body}
+            class="hjelp-innhold scroll"
+            tabindex="-1"
+            onClick={follow}
+            onAuxClick={follow}
+          >
             <Show when={language() !== "nb"}>
               <p class="hint" lang={language()}>
                 {t("guide.onlyNb")}

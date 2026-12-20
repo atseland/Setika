@@ -18,6 +18,11 @@ export const closeGuide = () => {
 export function viewOfLink(href: string): GuideView | undefined {
   const found = href.match(/^#hjelp\/(side|kommando)\/(.+)$/);
   if (!found) return undefined;
-  const id = decodeURIComponent(found[2]);
+  let id: string;
+  try {
+    id = decodeURIComponent(found[2]);
+  } catch {
+    return undefined;
+  }
   return found[1] === "side" ? { kind: "page", id } : { kind: "command", id };
 }

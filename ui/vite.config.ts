@@ -62,10 +62,26 @@ function requirePyodideKey(command: string, mode: string): string {
 function userHelp(): Plugin {
   const id = "virtual:hjelp";
   const resolved = `\0${id}`;
+  // `virtual:hjelp-adresse` er adressen til chunken med hjelpen, så panelet kan prøve igjen med en
+  // ny URL når lastingen feilet (nettlesere kan huske en mislykket modulimport). I dev finnes den
+  // ikke (emitFile virker bare i bygget), og da prøver panelet `virtual:hjelp` på nytt.
+  const address = "virtual:hjelp-adresse";
+  const resolvedAddress = `\0${address}`;
+  let building = false;
+  let chunk: string | undefined;
   return {
     name: "setika-hjelp",
-    resolveId: (source) => (source === id ? resolved : undefined),
+    configResolved: (config) => void (building = config.command === "build"),
+    buildStart() {
+      if (building) chunk = this.emitFile({ type: "chunk", id });
+    },
+    resolveId: (source) =>
+      source === id ? resolved : source === address ? resolvedAddress : undefined,
     load(source) {
+      if (source === resolvedAddress)
+        return chunk
+          ? `export default import.meta.ROLLDOWN_FILE_URL_${chunk};`
+          : "export default undefined;";
       if (source !== resolved) return undefined;
       this.addWatchFile(generatedFile);
       for (const dir of [sourceDir, join(sourceDir, "kommandoer")])

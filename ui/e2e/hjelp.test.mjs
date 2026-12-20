@@ -106,6 +106,75 @@ describe("Brukerhjelpen", () => {
     await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
   });
 
+  it("Escape i panelet lukker panelet og lar verktøyet stå; i arbeidsflaten avbryter den verktøyet", async () => {
+    await t.show("Verktøy");
+    await t.tool("Linjestykke");
+    const segment = t.page.getByRole("button", { name: "Linjestykke", exact: true, pressed: true });
+    await segment.waitFor();
+    // Fokus i panelet: Escape lukker det, gir fokus tilbake, og når ikke snarveiene.
+    await openPanel();
+    assert.equal(await panel().evaluate((p) => p.contains(document.activeElement)), true);
+    await t.page.keyboard.press("Escape");
+    await panel().waitFor({ state: "detached" });
+    assert.equal(await panel().count(), 0);
+    assert.equal(await segment.count(), 1, "verktøyet står fortsatt");
+    assert.equal(
+      await t.page.evaluate(() => document.activeElement?.closest(".hjelp-panel") ?? null),
+      null,
+      "fokus er ute av panelet",
+    );
+    // Fokus i arbeidsflaten: Escape avbryter verktøyet som før, og panelet står.
+    await openPanel();
+    await t.page.evaluate(() => /** @type {HTMLElement} */ (document.activeElement)?.blur());
+    await t.page.keyboard.press("Escape");
+    await t.page.getByRole("button", { name: "Flytt", exact: true, pressed: true }).waitFor();
+    assert.equal(await panel().isVisible(), true);
+  });
+
+  it("lar ingen lenke i panelet navigere bort fra appen", async () => {
+    await openPanel();
+    await panel().getByRole("heading", { name: "Veiledninger" }).waitFor();
+    const before = t.page.url();
+    // Bygget avviser lenker ut av hjelpen; panelet stopper dem likevel, også en ukjent adresse.
+    for (const href of ["https://example.com/", "annen-side.html", "#hjelp/side/%E0%A4%A"]) {
+      await panel()
+        .locator(".hjelp-innhold")
+        .evaluate((body, href) => {
+          const link = Object.assign(document.createElement("a"), { href, textContent: "prøve" });
+          body.prepend(link);
+        }, href);
+      await panel().getByRole("link", { name: "prøve" }).click();
+      await panel()
+        .getByRole("link", { name: "prøve" })
+        .evaluate((a) => a.remove());
+      assert.equal(t.page.url(), before, href);
+    }
+    assert.equal(await panel().isVisible(), true);
+  });
+
+  it("prøver igjen når lastingen feilet, også med en ny adresse", async () => {
+    // Lastingen feiler (som uten nett), både bakgrunnslastingen og når panelet åpnes.
+    const blocked = (route) => route.abort("internetdisconnected");
+    await t.page.route(/_virtual_hjelp/, blocked);
+    await t.reload();
+    await openPanel();
+    await panel().getByText("Hjelpen kunne ikke lastes.").waitFor();
+    await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
+    await panel().waitFor({ state: "detached" });
+    // Nettet er tilbake: neste gang panelet åpnes, lastes hjelpen.
+    await t.page.unroute(/_virtual_hjelp/, blocked);
+    const loaded = t.page.waitForResponse((r) => /_virtual_hjelp/.test(r.url()) && r.ok());
+    await openPanel();
+    await loaded;
+    await panel().getByRole("heading", { name: "Veiledninger" }).waitFor();
+    assert.equal(await panel().getByText("Hjelpen kunne ikke lastes.").count(), 0);
+    // Meldingene i konsollen om forsøkene som ble stoppet.
+    const stopped = (e) =>
+      /ERR_INTERNET_DISCONNECTED|dynamically imported module|_virtual_hjelp/.test(e);
+    assert.ok(t.errors.some(stopped), "lastingen feilet først");
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped(e)));
+  });
+
   it("virker i eksamensmodus", { skip: EXAM_SKIP }, async () => {
     await t.rpc("exam_start", { blockPaste: true, candidate: "1001", utcOffsetMinutes: 0 });
     await t.reload();
