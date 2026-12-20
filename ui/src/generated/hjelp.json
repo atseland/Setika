@@ -9138,7 +9138,7 @@
             "calculator"
           ],
           "index": 2,
-          "line": "LøsODE(y' = 0.2 y (1 - y/100))",
+          "line": "LøsODE(y' = 0.2 y*(1 - y/100))",
           "setup": []
         }
       ],
@@ -9191,7 +9191,7 @@
             "cas"
           ],
           "index": 1,
-          "line": "NLøsODE(y' = y (1 - y/5); 0, 1, 10)",
+          "line": "NLøsODE(y' = y*(1 - y/5); 0, 1, 10)",
           "setup": []
         },
         {
