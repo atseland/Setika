@@ -359,10 +359,17 @@ fn name_row(
 ) {
     // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`); ellers står de
     // numeriske med ≈. Vises svaret med desimaler, er det desimalene som gjelder.
-    let exact = if decimal_first { Found::default() } else { points::solutions(c, main, shown) };
+    // Om lista er komplett, gjelder også i desimalform (E158).
+    let found = points::solutions(c, main, shown);
+    let exact = if decimal_first { found.marks_only() } else { found };
     // Punktene grafikken fant, er ikke vist å være alle (U1, E20a): raden sier fra som `Løs`.
-    if exact.searched && dto.note.is_none() && dto.error.is_none() {
-        dto.note = Some(setika_expr::msg!("cas.searchedPoints").into());
+    if dto.note.is_none() && dto.error.is_none() {
+        if exact.searched {
+            dto.note = Some(setika_expr::msg!("cas.searchedPoints").into());
+        } else if exact.periodic {
+            // Uendelig mange punkter, og raden viser dem i utsnittet (E158).
+            dto.note = Some(setika_expr::msg!("cas.periodicPoints").into());
+        }
     }
     // Likningene i motorens eksakte svar (`Tangent(A, c)` gir begge tangentene): en linje figuren
     // har regnet ut med flyttall, står med den av dem den ligger på (E100).

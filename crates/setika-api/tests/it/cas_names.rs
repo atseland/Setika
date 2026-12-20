@@ -438,7 +438,9 @@ fn f4_defines_is_the_first_visible_name_of_the_row() {
     assert!(names.contains(&first), "{names:?}");
 }
 
-/// F5: skrives `Nullpunkt(f)` to ganger, viser hver rad bare punktene den selv tegner.
+/// F5: skrives `Nullpunkt(f)` to ganger, viser hver rad bare punktene den selv tegner. Hver rad
+/// tegner sine egne (E157: ellers sto den andre raden uten punkter, og `Skjæring` som bare
+/// grafikken kan svare på, ble lest som «skjærer ikke»).
 #[test]
 fn f5_two_rows_with_the_same_call_do_not_show_each_others_points() {
     let mut s = session_on(Plane);
@@ -448,14 +450,13 @@ fn f5_two_rows_with_the_same_call_do_not_show_each_others_points() {
     let named = |row: &CasRowDto| -> Vec<String> {
         lines(row).into_iter().filter(|l| l.contains(" = (")).collect()
     };
-    // Bare én av radene tegner punktene om gangen; den andre sier ingenting om dem.
     let rows = s.cas_rows();
-    assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (2, 0), "{rows:?}");
+    assert_eq!(named(&rows[1]), ["A = (-1, 0)", "B = (1, 0)"], "{rows:?}");
+    assert_eq!(named(&rows[2]), ["C = (-1, 0)", "D = (1, 0)"], "{rows:?}");
     assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
-    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
     let rows = s.cas_rows();
     assert_eq!((named(&rows[1]).len(), named(&rows[2]).len()), (0, 2), "{rows:?}");
-    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("A")));
+    assert_eq!((rows[1].defines.as_deref(), rows[2].defines.as_deref()), (None, Some("C")));
 }
 
 /// F6: punkter uten verdi (f endret til `x^2 + 1`) kommer ikke med i raden.

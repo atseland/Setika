@@ -292,14 +292,16 @@ impl Construction {
     ) -> Result<Vec<ObjectId>, GeoError> {
         let (from, to) = WHOLE_LINE;
         let created = match (kind, ids) {
-            (GraphKind::Roots, [f]) => self.graph_points(*f, None, Suggestion::Roots, from, to)?,
+            (GraphKind::Roots, [f]) => {
+                self.graph_points(*f, None, Suggestion::Roots, (from, to), false)?
+            }
             (GraphKind::Extrema, [f]) => {
-                self.graph_points(*f, None, Suggestion::Extrema, from, to)?
+                self.graph_points(*f, None, Suggestion::Extrema, (from, to), false)?
             }
             (GraphKind::Intersections, [a, b]) => {
                 let (a, b) =
                     if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
-                self.graph_points(a, Some(b), Suggestion::Intersections, from, to)?
+                self.graph_points(a, Some(b), Suggestion::Intersections, (from, to), false)?
             }
             _ => Vec::new(),
         };

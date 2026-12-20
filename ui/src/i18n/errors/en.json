@@ -943,6 +943,7 @@
   "error.cas.slopeSpace": "A line in space has no slope. Use its direction vector, or Angle between the line and a plane.",
   "error.cas.searchedSolutions": "Numerical solution. There may be more; check with the graph.",
   "error.cas.searchedPoints": "Found numerically. There may be more points; check with the graph.",
+  "error.cas.periodicPoints": "There are infinitely many points. These are the ones in view; check with the graph.",
   "error.cas.onlyApproximate": "Builds on approximate values, so the answer is approximate.",
   "error.cas.noExactForm": "The answer exists only as a decimal number.",
   "error.cas.factorUnproven": "No further factorisation found within the search limit. The expression may still have more factors.",

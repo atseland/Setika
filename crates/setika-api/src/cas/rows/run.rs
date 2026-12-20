@@ -238,6 +238,10 @@ fn run_rounded(
             && !engine::calls(&expr, CasOp::StandardForm)
             && (approximate
                 || setika_cas::has_decimal(&expr)
+                // E148: motoren regnet selv ut et desimaltall av eksakte inndata (forklaringsgraden,
+                // en lang sum); en avrundet visning av det får `≈`. `Numerisk` har egne siffer.
+                || !engine::calls(&expr, CasOp::Numeric)
+                    && answer.as_ref().is_ok_and(setika_cas::has_decimal)
                 || used.iter().any(|n| {
                     definitions
                         .get(n)

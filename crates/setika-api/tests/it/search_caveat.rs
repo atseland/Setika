@@ -39,9 +39,15 @@ fn intersections_found_by_the_search_say_there_may_be_more() {
     // Eksakte og bevist komplette lister har ingen merknad.
     note(&mut s, "h(x) := x^3 - 2x");
     assert_eq!(note(&mut s, "Skjæring(h, y = 1)"), None);
-    // Periodiske skjæringer er en eksakt familie; punktene i utsnittet er alle.
+    // Periodiske skjæringer er en eksakt familie med uendelig mange punkter; raden viser dem i
+    // utsnittet og sier det (E158).
+    let periodic = Some("cas.periodicPoints".to_string());
     note(&mut s, "p(x) := sin(x)");
-    assert_eq!(note(&mut s, "Skjæring(p, y = 0)"), None);
+    assert_eq!(note(&mut s, "Skjæring(p, y = 0)"), periodic);
+    note(&mut s, "q(x) := 0");
+    assert_eq!(note(&mut s, "Skjæring(p, q)"), periodic);
+    // `Nullpunkt` skriver familien selv i svaret.
+    assert_eq!(note(&mut s, "Nullpunkt(p)"), None);
     note(&mut s, "c := Sirkel((0, 0), 2)");
     assert_eq!(note(&mut s, "Skjæring(c, Linje((0, 0), (1, 1)))"), None);
 }
@@ -62,4 +68,40 @@ fn a_factorisation_that_gave_up_says_so() {
     assert_eq!(note(&mut s, "Faktoriser(x^3 y^3 + 1)"), Some("cas.factorUnproven".to_string()));
     assert_eq!(note(&mut s, "Faktoriser(x^4 + 1)"), None);
     assert_eq!(note(&mut s, "Faktoriser(x^2 - 5x + 6)"), None);
+}
+
+/// E158: desimaltall i en av grafene endrer ikke at søket bare så utsnittet, heller ikke når
+/// svaret står med desimaler.
+#[test]
+fn decimals_keep_the_search_note() {
+    let points = Some("cas.searchedPoints".to_string());
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0.1x");
+    assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := x/10");
+    assert_eq!(note(&mut s, "Skjæring(f, g)"), points);
+}
+
+/// E157: `Skjæring(f, g)` etter `GrafSkjæring(f, g)` gir punktene (med merknaden), ikke «skjærer
+/// ikke», også når bare grafikken kan svare (`0.1x`).
+#[test]
+fn intersections_after_the_graph_search_are_not_lost() {
+    for g in ["0.1x", "x/10"] {
+        let mut s = Session::new();
+        note(&mut s, "f(x) := sin(x)");
+        note(&mut s, &format!("g(x) := {g}"));
+        note(&mut s, "GrafSkjæring(f, g)");
+        let CasResult::Ok { row } = s.cas_eval(4, "Skjæring(f, g)", CasMode::Exact) else {
+            panic!("{g}")
+        };
+        assert!(row.error.is_none(), "{g}: {:?}", row.error);
+        assert_eq!(row.result.len(), 7, "{g}: {:?}", row.result);
+        assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.searchedPoints"), "{g}");
+    }
 }

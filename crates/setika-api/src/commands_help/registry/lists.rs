@@ -273,9 +273,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The least-squares straight line through the points. Write the points as arguments, as a list, or as the x-values and y-values separated by a semicolon.",
         ],
         &[
-            ex(KF | C, "RegLin((0, 1), (1, 3), (2, 4))").gives("→ f(x) = 1.5*x + 1.167"),
-            ex(KF | C, "RegLin({(0, 1), (1, 3), (2, 4)})").gives("→ f(x) = 1.5*x + 1.167"),
-            ex(KF | C, "RegLin(0, 1, 2; 1, 3, 4)").gives("→ f(x) = 1.5*x + 1.167"),
+            ex(KF | C, "RegLin((0, 1), (1, 3), (2, 4))").gives("≈ f(x) = 1.5*x + 1.167"),
+            ex(KF | C, "RegLin({(0, 1), (1, 3), (2, 4)})").gives("≈ f(x) = 1.5*x + 1.167"),
+            ex(KF | C, "RegLin(0, 1, 2; 1, 3, 4)").gives("≈ f(x) = 1.5*x + 1.167"),
         ],
     ),
     command(
@@ -320,7 +320,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·b^x tilpassa punkta. y-verdiane må vere positive.",
             "The exponential a·b^x fitted to the points. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEksp((0, 2), (1, 5), (2, 13))").gives("→ f(x) = 1.987*2.55^x")],
+        &[ex(KF | C, "RegEksp((0, 2), (1, 5), (2, 13))").gives("≈ f(x) = 1.987*2.55^x")],
     ),
     command(
         Category::Statistics,
@@ -331,7 +331,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksponentialfunksjonen a·e^(kx) tilpassa punkta, same kurve som a·b^x. y-verdiane må vere positive.",
             "The exponential a·e^(kx) fitted to the points, the same curve as a·b^x. The y values must be positive.",
         ],
-        &[ex(KF | C, "RegEkspE((0, 2), (1, 5), (2, 13))").gives("→ f(x) = 1.987*e^(0.936*x)")],
+        &[ex(KF | C, "RegEkspE((0, 2), (1, 5), (2, 13))").gives("≈ f(x) = 1.987*e^(0.936*x)")],
     ),
     command(
         Category::Statistics,
@@ -342,7 +342,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Potensfunksjonen a·x^b tilpassa punkta. Alle verdiar må vere positive.",
             "The power function a·x^b fitted to the points. All values must be positive.",
         ],
-        &[ex(KF | C, "RegPot((1, 3), (2, 11), (3, 28))").gives("→ f(x) = 2.922*x^2.016")],
+        &[ex(KF | C, "RegPot((1, 3), (2, 11), (3, 28))").gives("≈ f(x) = 2.922*x^2.016")],
     ),
     command(
         Category::Statistics,
@@ -353,7 +353,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Logaritmefunksjonen a + b·ln x tilpassa punkta. x-verdiane må vere positive.",
             "The logarithmic function a + b·ln x fitted to the points. The x values must be positive.",
         ],
-        &[ex(KF | C, "RegLog((1, 1), (2, 2), (4, 3))").gives("→ f(x) = 1 + 1.443*ln(x)")],
+        &[ex(KF | C, "RegLog((1, 1), (2, 2), (4, 3))").gives("≈ f(x) = 1 + 1.443*ln(x)")],
     ),
     command(
         Category::Statistics,
@@ -399,9 +399,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The coefficient of determination R² of a fit, or of a function against data points.",
         ],
         &[
-            ex(KF | C, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))").gives("= 0.964"),
+            ex(KF | C, "Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))").gives("≈ 0.964"),
             with(&["l = {(0, 1), (1, 3), (2, 4)}", "f = RegLin(l)"], "Forklaringsgrad(f)").gives("≈ 0.964"),
-            with(&["f(x) = 2x + 1"], "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)").gives("= 0.786"),
+            with(&["f(x) = 2x + 1"], "Forklaringsgrad((0, 1), (1, 3), (2, 4); f)").gives("≈ 0.786"),
         ],
     ),
     command(

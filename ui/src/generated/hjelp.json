@@ -4819,7 +4819,7 @@
       "description": "Rett linje tilpasset punktene med minste kvadraters metode. Punktene skrives som argumenter, som en liste, eller som x-verdiene og y-verdiene skilt med semikolon.",
       "examples": [
         {
-          "answer": "→ f(x) = 1.5*x + 1.167",
+          "answer": "≈ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
@@ -4830,7 +4830,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1.5 x + 1.167",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1.5*x + 1.167"
               }
             ],
@@ -4839,7 +4839,7 @@
           }
         },
         {
-          "answer": "→ f(x) = 1.5*x + 1.167",
+          "answer": "≈ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
@@ -4850,7 +4850,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1.5 x + 1.167",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1.5*x + 1.167"
               }
             ],
@@ -4859,7 +4859,7 @@
           }
         },
         {
-          "answer": "→ f(x) = 1.5*x + 1.167",
+          "answer": "≈ f(x) = 1.5*x + 1.167",
           "fields": [
             "cas"
           ],
@@ -4870,7 +4870,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1.5 x + 1.167",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1.5*x + 1.167"
               }
             ],
@@ -5047,7 +5047,7 @@
       "description": "Eksponentialfunksjonen a·b^x tilpasset punktene. y-verdiene må være positive.",
       "examples": [
         {
-          "answer": "→ f(x) = 1.987*2.55^x",
+          "answer": "≈ f(x) = 1.987*2.55^x",
           "fields": [
             "cas"
           ],
@@ -5058,7 +5058,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1.987 \\cdot 2.55^{x}",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1.987*2.55^x"
               }
             ],
@@ -5094,7 +5094,7 @@
       "description": "Eksponentialfunksjonen a·e^(kx) tilpasset punktene, samme kurve som a·b^x. y-verdiene må være positive.",
       "examples": [
         {
-          "answer": "→ f(x) = 1.987*e^(0.936*x)",
+          "answer": "≈ f(x) = 1.987*e^(0.936*x)",
           "fields": [
             "cas"
           ],
@@ -5105,7 +5105,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1.987 \\mathrm{e}^{0.936 x}",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1.987*e^(0.936*x)"
               }
             ],
@@ -5141,7 +5141,7 @@
       "description": "Potensfunksjonen a·x^b tilpasset punktene. Alle verdier må være positive.",
       "examples": [
         {
-          "answer": "→ f(x) = 2.922*x^2.016",
+          "answer": "≈ f(x) = 2.922*x^2.016",
           "fields": [
             "cas"
           ],
@@ -5152,7 +5152,7 @@
             "answer": [
               {
                 "latex": "f(x) = 2.922 x^{2.016}",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 2.922*x^2.016"
               }
             ],
@@ -5188,7 +5188,7 @@
       "description": "Logaritmefunksjonen a + b·ln x tilpasset punktene. x-verdiene må være positive.",
       "examples": [
         {
-          "answer": "→ f(x) = 1 + 1.443*ln(x)",
+          "answer": "≈ f(x) = 1 + 1.443*ln(x)",
           "fields": [
             "cas"
           ],
@@ -5199,7 +5199,7 @@
             "answer": [
               {
                 "latex": "f(x) = 1 + 1.443 \\ln(x)",
-                "sign": "→",
+                "sign": "≈",
                 "text": "f(x) = 1 + 1.443*ln(x)"
               }
             ],
@@ -5371,7 +5371,7 @@
       "description": "Forklaringsgraden R² til en regresjon, eller til en funksjon mot datapunkter.",
       "examples": [
         {
-          "answer": "= 0.964",
+          "answer": "≈ 0.964",
           "fields": [
             "cas"
           ],
@@ -5382,7 +5382,7 @@
             "answer": [
               {
                 "latex": "0.964",
-                "sign": "=",
+                "sign": "≈",
                 "text": "0.964"
               }
             ],
@@ -5414,7 +5414,7 @@
           }
         },
         {
-          "answer": "= 0.786",
+          "answer": "≈ 0.786",
           "fields": [
             "cas"
           ],
@@ -5427,7 +5427,7 @@
             "answer": [
               {
                 "latex": "0.786",
-                "sign": "=",
+                "sign": "≈",
                 "text": "0.786"
               }
             ],

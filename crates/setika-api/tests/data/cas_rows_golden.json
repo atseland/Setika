@@ -16856,14 +16856,18 @@
           "next": null,
           "now": "decimal",
           "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
           }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
         "inputViewLatex": "\\text{Skjæring}(f, l)",
         "mode": "exact",
+        "note": {
+          "code": "cas.periodicPoints",
+          "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+        },
         "object": 10,
         "output": {
           "latex": "H = (21.99114858, 0)",
@@ -17258,14 +17262,18 @@
             "next": null,
             "now": "decimal",
             "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
             }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
           "inputViewLatex": "\\text{Skjæring}(f, l)",
           "mode": "exact",
+          "note": {
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+          },
           "object": 10,
           "output": {
             "latex": "H = ({-9.424777961, 0})",
@@ -19494,6 +19502,7 @@
         "status": "ok"
       },
       {
+        "defines": "I",
         "error": null,
         "form": {
           "next": "keep",
@@ -19503,10 +19512,15 @@
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
+        "object": 19,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
         },
+        "owns": [
+          19,
+          20
+        ],
         "result": [
           {
             "insert": "x = -1 ∨ x = 1",
@@ -19541,10 +19555,54 @@
               "latex": "x = {-1} \\lor x = 1",
               "text": "x = -1 ∨ x = 1"
             }
+          },
+          {
+            "insert": "I = (-1, 0)",
+            "parts": [
+              {
+                "latex": "I = "
+              },
+              {
+                "latex": "({-1}, 0)",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "(-1, 0)",
+                  "text": "(-1, 0)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "I = ({-1}, 0)",
+              "text": "I = (-1, 0)"
+            }
+          },
+          {
+            "insert": "J = (1, 0)",
+            "parts": [
+              {
+                "latex": "J = "
+              },
+              {
+                "latex": "(1, 0)",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "(1, 0)",
+                  "text": "(1, 0)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "J = (1, 0)",
+              "text": "J = (1, 0)"
+            }
           }
         ],
         "row": 14,
-        "shown": false,
+        "shown": true,
         "status": "ok"
       }
     ],
@@ -19900,6 +19958,7 @@
       },
       {
         "row": {
+          "defines": "I",
           "error": null,
           "form": {
             "next": "keep",
@@ -19909,10 +19968,15 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "object": 19,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"
           },
+          "owns": [
+            19,
+            20
+          ],
           "result": [
             {
               "insert": "x = -1 ∨ x = 1",
@@ -19947,10 +20011,54 @@
                 "latex": "x = {-1} \\lor x = 1",
                 "text": "x = -1 ∨ x = 1"
               }
+            },
+            {
+              "insert": "I = (-1, 0)",
+              "parts": [
+                {
+                  "latex": "I = "
+                },
+                {
+                  "latex": "({-1}, 0)",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "(-1, 0)",
+                    "text": "(-1, 0)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "I = ({-1}, 0)",
+                "text": "I = (-1, 0)"
+              }
+            },
+            {
+              "insert": "J = (1, 0)",
+              "parts": [
+                {
+                  "latex": "J = "
+                },
+                {
+                  "latex": "(1, 0)",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "(1, 0)",
+                    "text": "(1, 0)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "J = (1, 0)",
+                "text": "J = (1, 0)"
+              }
             }
           ],
           "row": 14,
-          "shown": false,
+          "shown": true,
           "status": "ok"
         },
         "status": "ok"
@@ -30188,7 +30296,7 @@
         "status": "ok"
       },
       {
-        "defines": "A",
+        "defines": "C",
         "error": null,
         "form": {
           "next": "keep",
@@ -30243,10 +30351,10 @@
             }
           },
           {
-            "insert": "A = (-1, 0)",
+            "insert": "C = (-1, 0)",
             "parts": [
               {
-                "latex": "A = "
+                "latex": "C = "
               },
               {
                 "latex": "({-1}, 0)",
@@ -30260,15 +30368,15 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "A = ({-1}, 0)",
-              "text": "A = (-1, 0)"
+              "latex": "C = ({-1}, 0)",
+              "text": "C = (-1, 0)"
             }
           },
           {
-            "insert": "B = (1, 0)",
+            "insert": "D = (1, 0)",
             "parts": [
               {
-                "latex": "B = "
+                "latex": "D = "
               },
               {
                 "latex": "(1, 0)",
@@ -30282,8 +30390,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "B = (1, 0)",
-              "text": "B = (1, 0)"
+              "latex": "D = (1, 0)",
+              "text": "D = (1, 0)"
             }
           }
         ],
@@ -30292,7 +30400,7 @@
         "status": "ok"
       },
       {
-        "defines": "C",
+        "defines": "A",
         "error": null,
         "form": {
           "next": "keep",
@@ -30337,10 +30445,10 @@
             }
           },
           {
-            "insert": "C = (0, -1)",
+            "insert": "A = (0, -1)",
             "parts": [
               {
-                "latex": "C = "
+                "latex": "A = "
               },
               {
                 "latex": "(0, {-1})",
@@ -30354,8 +30462,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "C = (0, {-1})",
-              "text": "C = (0, -1)"
+              "latex": "A = (0, {-1})",
+              "text": "A = (0, -1)"
             }
           }
         ],
@@ -30525,6 +30633,7 @@
       },
       {
         "row": {
+          "defines": "C",
           "error": null,
           "form": {
             "next": "keep",
@@ -30534,10 +30643,15 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "object": 4,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"
           },
+          "owns": [
+            4,
+            5
+          ],
           "result": [
             {
               "insert": "x = -1 ∨ x = 1",
@@ -30572,10 +30686,54 @@
                 "latex": "x = {-1} \\lor x = 1",
                 "text": "x = -1 ∨ x = 1"
               }
+            },
+            {
+              "insert": "C = (-1, 0)",
+              "parts": [
+                {
+                  "latex": "C = "
+                },
+                {
+                  "latex": "({-1}, 0)",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "(-1, 0)",
+                    "text": "(-1, 0)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "C = ({-1}, 0)",
+                "text": "C = (-1, 0)"
+              }
+            },
+            {
+              "insert": "D = (1, 0)",
+              "parts": [
+                {
+                  "latex": "D = "
+                },
+                {
+                  "latex": "(1, 0)",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "(1, 0)",
+                    "text": "(1, 0)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "D = (1, 0)",
+                "text": "D = (1, 0)"
+              }
             }
           ],
           "row": 3,
-          "shown": false,
+          "shown": true,
           "status": "ok"
         },
         "status": "ok"
@@ -30638,115 +30796,24 @@
         "status": "ok"
       },
       {
-        "row": {
-          "defines": "A",
-          "error": null,
-          "form": {
-            "next": "keep",
-            "now": "exact"
-          },
-          "input": "Nullpunkt(f)",
-          "inputLatex": "Nullpunkt(f)",
-          "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
-          "mode": "exact",
-          "object": 4,
-          "output": {
-            "latex": "x = {-1} \\lor x = 1",
-            "text": "x = -1 ∨ x = 1"
-          },
-          "owns": [
-            4,
-            5
-          ],
-          "result": [
-            {
-              "insert": "x = -1 ∨ x = 1",
-              "parts": [
-                {
-                  "latex": "x = "
-                },
-                {
-                  "latex": "{-1}",
-                  "pick": {
-                    "at": 4,
-                    "kind": "solution",
-                    "said": "x = -1",
-                    "text": "-1"
-                  }
-                },
-                {
-                  "latex": " \\lor x = "
-                },
-                {
-                  "latex": "1",
-                  "pick": {
-                    "at": 13,
-                    "kind": "solution",
-                    "said": "x = 1",
-                    "text": "1"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "x = {-1} \\lor x = 1",
-                "text": "x = -1 ∨ x = 1"
-              }
-            },
-            {
-              "insert": "A = (-1, 0)",
-              "parts": [
-                {
-                  "latex": "A = "
-                },
-                {
-                  "latex": "({-1}, 0)",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(-1, 0)",
-                    "text": "(-1, 0)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "A = ({-1}, 0)",
-                "text": "A = (-1, 0)"
-              }
-            },
-            {
-              "insert": "B = (1, 0)",
-              "parts": [
-                {
-                  "latex": "B = "
-                },
-                {
-                  "latex": "(1, 0)",
-                  "pick": {
-                    "at": 4,
-                    "kind": "value",
-                    "said": "(1, 0)",
-                    "text": "(1, 0)"
-                  }
-                }
-              ],
-              "sign": "gives",
-              "value": {
-                "latex": "B = (1, 0)",
-                "text": "B = (1, 0)"
-              }
+        "code": "geo.invalidExpression",
+        "end": 12,
+        "message": "Ugyldig uttrykk: kommandoen gir 2 løsninger; oppgi hvilken løsning du mener, for eksempel Nullpunkt(f, 1).",
+        "params": {
+          "reason": {
+            "code": "geo.severalSolutionsExample",
+            "params": {
+              "count": "2",
+              "example": "Nullpunkt(f, 1)"
             }
-          ],
-          "row": 3,
-          "shown": true,
-          "status": "ok"
+          }
         },
-        "status": "ok"
+        "start": 0,
+        "status": "error"
       },
       {
         "row": {
-          "defines": "C",
+          "defines": "A",
           "error": null,
           "form": {
             "next": "keep",
@@ -30791,10 +30858,10 @@
               }
             },
             {
-              "insert": "C = (0, -1)",
+              "insert": "A = (0, -1)",
               "parts": [
                 {
-                  "latex": "C = "
+                  "latex": "A = "
                 },
                 {
                   "latex": "(0, {-1})",
@@ -30808,8 +30875,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "C = (0, {-1})",
-                "text": "C = (0, -1)"
+                "latex": "A = (0, {-1})",
+                "text": "A = (0, -1)"
               }
             }
           ],
@@ -31103,14 +31170,18 @@
           "next": null,
           "now": "decimal",
           "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
           }
         },
         "input": "Skjæring(f, l)",
         "inputLatex": "Skjæring(f,l)",
         "inputViewLatex": "\\text{Skjæring}(f, l)",
         "mode": "exact",
+        "note": {
+          "code": "cas.periodicPoints",
+          "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+        },
         "object": 11,
         "output": {
           "latex": "H = (31.41592654, 0)",
@@ -31686,14 +31757,18 @@
             "next": null,
             "now": "decimal",
             "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
             }
           },
           "input": "Skjæring(f, l)",
           "inputLatex": "Skjæring(f,l)",
           "inputViewLatex": "\\text{Skjæring}(f, l)",
           "mode": "exact",
+          "note": {
+            "code": "cas.periodicPoints",
+            "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+          },
           "object": 11,
           "output": {
             "latex": "H = ({-9.424777961, 0})",
@@ -32382,14 +32457,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = (21.99114858, 0)",
@@ -32902,14 +32981,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = ({-9.424777961, 0})",
@@ -33438,14 +33521,18 @@
               "next": null,
               "now": "decimal",
               "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
+                "code": "cas.periodicPoints",
+                "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
               }
             },
             "input": "Skjæring(f, l)",
             "inputLatex": "Skjæring(f,l)",
             "inputViewLatex": "\\text{Skjæring}(f, l)",
             "mode": "exact",
+            "note": {
+              "code": "cas.periodicPoints",
+              "message": "Det finnes uendelig mange punkter. Her står de som er i utsnittet; sjekk med grafen."
+            },
             "object": 11,
             "output": {
               "latex": "H = (31.41592654, 0)",

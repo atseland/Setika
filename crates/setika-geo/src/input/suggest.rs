@@ -108,23 +108,27 @@ impl Construction {
         }
         self.transaction(|c| {
             if suggestion != Suggestion::Intersections {
-                return c.graph_points(id, None, suggestion, from, to);
+                return c.graph_points(id, None, suggestion, (from, to), true);
             }
             let mut created = Vec::new();
             for other in c.other_graphs(id) {
-                created.extend(c.graph_points(id, Some(other), suggestion, from, to)?);
+                created.extend(c.graph_points(id, Some(other), suggestion, (from, to), true)?);
             }
             Ok(created)
         })
     }
 
+    /// Punktene grafkommandoen `suggestion` finner; to punkter på samme sted blir ett. `others`:
+    /// et forslag lager heller ikke et punkt som finnes fra før. En skrevet kommando lager alle
+    /// sine; ellers sto `Skjæring(f, g)` etter `GrafSkjæring(f, g)` uten punkter og ble lest som
+    /// «skjærer ikke» (E157).
     pub(super) fn graph_points(
         &mut self,
         a: ObjectId,
         b: Option<ObjectId>,
         suggestion: Suggestion,
-        from: f64,
-        to: f64,
+        (from, to): (f64, f64),
+        others: bool,
     ) -> Result<Vec<ObjectId>, GeoError> {
         let state = &self.state;
         let found = match (suggestion, b) {
@@ -148,7 +152,8 @@ impl Construction {
             compute::analyze(&self.state, &definition)?;
             let kind = graph::graph_point(&definition);
             let exists = self.objects().any(|o| {
-                graph::graph_point(&o.definition) == kind
+                (others || created.contains(&o.id))
+                    && graph::graph_point(&o.definition) == kind
                     && o.definition.object_parents() == definition.object_parents()
                     && o.value.as_point().is_some_and(|p| p.distance(point) < 1e-7)
             });
