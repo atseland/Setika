@@ -1,6 +1,6 @@
 // KR15 (docs/tao.md): en demo-elev løser Setika-oppgaven i gjennomføringen, leverer PDF-en, laster siden
 // på nytt og ser at arbeidet er tilbake. Skriver resultatet som JSON.
-//   ELEV=demo01 node qti/proving/kr15.mjs   (Setika bak proxyen på localhost:8701, qti/proving/ramme.mjs)
+//   OKT="Økt 1" ELEV=demo01 node qti/proving/kr15.mjs   (Setika bak proxyen på localhost:8701, qti/proving/ramme.mjs)
 import { login, open, ut } from "./tao.mjs";
 
 const elev = process.env.ELEV ?? "demo01";
@@ -46,6 +46,8 @@ await page.screenshot({ path: ut(`kr15-${navn}-levert.png`) });
 ut1.meldinger = await page.evaluate(() => window.__meldinger);
 ut1.raderFør = (await rows(f)).length;
 
+// TAO henter tilstanden fra PCI-en bare med jevne mellomrom (localItemState.triggerUpdate, docs/tao.md).
+await page.waitForTimeout(Number(process.env.VENT ?? 8000));
 await page.reload();
 await page.waitForTimeout(3000);
 const igjen = page.getByRole("button", { name: /start|enter|begin|resume|continue/i }).first();

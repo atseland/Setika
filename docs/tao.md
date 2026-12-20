@@ -29,7 +29,8 @@ sender headerne. Vilkårene:
 
 Udir og HK-dir måtte gjøre vilkår 1 i EPS. Om EPS sender headerne, eller kan, er ukjent: EPS-versjonen
 er ikke kjent, og Udir er ikke spurt. COEP på hele TAO stopper også bilder, video og skript fra andre
-domener i oppgavene, med mindre de sender CORP. Det må Udir vurdere.
+domener i oppgavene, med mindre de sender CORP. Det må Udir vurdere. For KR15 må EPS i tillegg hente
+PCI-ens tilstand mens eleven arbeider, ellers mister en omlasting arbeidet (se «Setika i en QTI-oppgave»).
 
 ## Målt
 
@@ -142,11 +143,11 @@ opprinnelse. Uten `?tao=1` er webappen uendret (`ui/e2e/web-tao.test.mjs` **[kj�
 **Bygge og prøve:**
 
 ```sh
-SETIKA_URL=https://cas.lektorseland.no/app/ sh qti/bygg.sh   # qti/setika-qti.zip (oppgave og test)
+PROVE=Setika-1 SETIKA_URL=https://cas.lektorseland.no/app/ sh qti/bygg.sh   # setika-qti.zip og setika-pci.zip
 node qti/proving/registrer.mjs     # PCI-en i TAOs register (qti/setika-pci.zip)
-node qti/proving/importer.mjs --prove && node qti/proving/publiser.mjs
-node qti/proving/okt.mjs "navn"    # økt for gruppen Demo
-ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, se at arbeidet er tilbake
+node qti/proving/importer.mjs qti/setika-qti.zip --prove && PROVE=Setika-1 node qti/proving/publiser.mjs
+PROVE=Setika-1 node qti/proving/okt.mjs "Økt 1"    # økt for gruppen Demo
+OKT="Økt 1" ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, se at arbeidet er tilbake
 ```
 
 **Funn [kjørt]:**
@@ -158,12 +159,29 @@ ELEV=demo01 node qti/proving/kr15.mjs   # løs, lever, last på nytt, se at arbe
 - **Import uten forfatterdel virker.** Pakken importeres uten at PCI-en er registrert, og TAO registrerer
   en PCI med bare kjøredel (`runtimeOnly`). Forfatterdelen (`widget.js`, `states.js`) er fjernet (GPL),
   og med den feilen `unknown target state : sleep`.
-- **Gjennomføringen trenger PCI-en i TAOs register.** Uten registrering, og med bare kjøredel, stopper
-  runneren med `Cannot read properties of null (reading 'runtime')`: deliver-delen av TAO kompilerer
-  oppgaven med tom PCI-liste (`portableElements.json`). Se sporfila for diagnosen.
+- **Resultat 2026-12-20.** En demo-elev løste oppgaven i TAOs gjennomføring (Chromium), leverte PDF-en
+  og lastet siden på nytt; raden og svaret var tilbake. Med TAOs headere var rammen isolert
+  (`crossOriginIsolated` sant), uten dem ikke, og alt annet var likt. Skjermbilder:
+  `kjoring/skjermbilder/KR15/tao-{med,uten}-headere-{levert,omlastet}.png`.
+- **Navnerommet til PCI-en må stå på elementet.** Med `xmlns:pci` på roten og `pci:`-prefiks kompilerte
+  TAO oppgaven med tom PCI-liste (`portableElements.json` = `{"pci":[]}`), og runneren stoppet med
+  `Cannot read properties of null (reading 'runtime')`. Backoffice skriver PCI-noden om uten prefiks ved
+  import, men deliver-delen leter etter modulene med prefikset fra roten. Med standard-`xmlns` på
+  `portableCustomInteraction` og XHTML som standard-`xmlns` på `markup` kommer PCI-en med. PCI-en må
+  fortsatt være i TAOs register (`registrer.mjs`).
+- **Plattformen må hente tilstanden mens eleven arbeider (vilkår for KR15, ikke for isolering).** IMS PCI har ingen måte å si fra
+  om endringer på; plattformen kaller `getState()` når den selv vil. TAO CE gjør det med standardoppsettet
+  bare når eleven går videre eller leverer, så en omlasting midt i oppgaven mister arbeidet (prøvd: 0 rader
+  etter omlasting). Med `localItemState.triggerUpdate.interval` (3000 ms) i TAOs oppsett for
+  gjennomføringen henter TAO tilstanden jevnlig og legger den tilbake etter omlasting. `qti/tao/tao.sh`
+  setter det i prøve-TAO-en. Lagring på tjeneren (`saveState`) gjelder i TAO bare oppgaver med ubegrenset
+  antall forsøk; prøven her har ett, så det er nettleserens kopi i TAO som gir gjenopprettingen. Dette er
+  ikke prøvd: at arbeidet overlever en ny nettleser eller maskin.
 - **Lagring i rammen.** `localStorage` og IndexedDB virker i en ramme fra et annet nettsted, men brukes
   ikke med `?tao=1`.
 - **Andre nettlesere i TAO.** TAO er bare prøvd i Chromium (Playwrights WebKit når ikke
   `community.tao.internal` uten `/etc/hosts`, og Firefox er ikke installert).
 - **«Unable to post message»** i konsollen kommer ikke fra `tao.ts`; den sto der også i T7 uten
-  `?tao=1`. Årsaken er ikke funnet.
+  `?tao=1`. Årsaken er ikke funnet. I gjennomføringen kommer i tillegg noen «target origin does not match»
+  når PCI-en svarer på «klar». Antakelsen er at TAO flytter rammen mens den lastes, så svaret går til en
+  tom ramme; den er ikke sjekket. Tilstanden kom fram i alle forsøkene.

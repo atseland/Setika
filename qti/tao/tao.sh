@@ -32,9 +32,21 @@ caddyfile() {
   rm Caddyfile.tao
 }
 
+# KR15 (docs/tao.md): TAO henter tilstanden til en PCI bare når den ber om den (stateupdate), og med
+# standardoppsettet skjer det ikke før eleven går videre. localItemState.triggerUpdate.interval får TAO til å
+# hente den hvert tredje sekund, så arbeidet overlever en omlasting. Oppsettet lages fra en mal ved oppstart,
+# så malen endres i containeren og TAO startes på nytt.
+lagring() {
+  docker exec setika-tao-tao-1 sh -c '
+    f=/usr/local/libexec/tao-ce/setup/apps/files/tenant-data.libsonnet
+    grep -q triggerUpdate "$f" && exit 1
+    sed -i "s/^\( *\)localItemState: {\$/&\n\1  triggerUpdate: { interval: 3000 },/" "$f"' &&
+    docker restart setika-tao-tao-1 >/dev/null || true
+}
+
 case "${1:-}" in
-  start) caddyfile && dc -f compose.headere.yml up -d ;;
-  start-uten) dc up -d --force-recreate tao ;;
+  start) caddyfile && dc -f compose.headere.yml up -d && lagring ;;
+  start-uten) dc up -d --force-recreate tao && lagring ;;
   stopp) dc stop ;;
   fjern) dc down -v ;;
   *) echo "bruk: tao.sh start|start-uten|stopp|fjern" >&2; exit 2 ;;

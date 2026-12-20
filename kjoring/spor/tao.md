@@ -26,21 +26,18 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
 - `e2e:web` med `e2e/web-tao.test.mjs` bestått 2/2: uten `?tao=1` sendes ingenting til siden rundt, og med `?tao=1` kommer tilstanden tilbake etter omlasting uten gjenopprettingsdialog **[kjørt]**.
 - QTI: TAO CE avviser QTI 3.0, fordi skjemaet ikke kompilerer (logg i `<git-common-dir>/testkjor/tao-kr15/`). QTI 2.2-pakken (`qti/bygg.sh`, oppgave og test) importeres. `importer.mjs`, `publiser.mjs`, `okt.mjs`, `registrer.mjs` og `kr15.mjs` gjør hele oppsettet uten håndarbeid **[kjørt]**.
 
-## Pågår: blokkert i gjennomføringen
+## Ferdig: KR15 i TAOs gjennomføring (2026-12-20)
 
-Den importerte oppgaven lastes ikke i TAOs gjennomføring. Runneren stopper med `Cannot read properties of null (reading 'runtime')`, og deliver-delen kompilerer oppgaven med `portableElements.json` = `{"pci":[]}` og `modules: {}`. Det er prøvd:
-- PCI-en registrert før import (`runtimeOnly`): samme feil.
-- Kjøredelen i oppgavemappa i stedet for `../`: samme feil.
-- Registrert med en minimal forfatterdel (en tom modul, bare som diagnose, ikke committet): samme feil. Forfatterdelen er altså ikke årsaken.
-- Modul-id som i T7 (`setikaInteraction/setika/runtime/setika`), versjon 0.2.2: samme feil.
-
-I T7 virket den samme kjøredelen i en oppgave laget i TAOs forfatterverktøy. Forskjellen ligger derfor i hvordan TAO lagrer eller kompilerer en importert oppgave. Den lagrede XML-en har `data-version=""` selv om pakken har `0.2.2`. Neste spor å følge er deliver-kompilatoren (`/opt/tao-ce/deliver/backend/src/Qti/Compiler/QtiPackageCompiler.php`, der `itemData['portableElements']` kommer fra) og hvorfor versjonen forsvinner ved import.
-
-TAO er stoppet, og data ligger i volumene (`sh qti/tao/tao.sh start`, og etter en nullstilling ofte `stopp` og `start` én gang til før den blir «healthy»). Proxyen og webserveren er stoppet.
+- **O1 (Fable) holdt:** `xmlns:pci` på roten ga tom PCI-liste i deliver-kompileringen. Med navnerommene på elementene (`qti/pakke/setika-oppgave/qti.xml`) har `portableElements.json` PCI-en. Commit `8dc3eb4c`, som også får `bygg.sh` til å lage `setika-pci.zip` og gir hvert forsøk sitt eget navn (`PROVE`, `OKT`).
+- **Ny blokkering, løst i plattformoppsettet:** omlasting mistet arbeidet (0 rader). TAO kaller `getState()` bare ved `stateupdate` (når eleven går videre, eller med `localItemState.triggerUpdate.interval`), og IMS PCI har ingen måte å si fra om endringer på (ingen lytter for `qti-interaction-changed` i TAOs gjennomføringskode). Med `triggerUpdate.interval: 3000` (satt av `qti/tao/tao.sh` i prøve-TAO-en) er arbeidet tilbake. Står som vilkår for EPS i `docs/tao.md`.
+- **Kjørt i TAO, Chromium, `kr15.mjs`:** med headere: isolert, PDF levert, 1 rad (`x = 2 ∨ x = 3`) etter omlasting. Uten headere: ikke isolert, ellers likt **[kjørt]**. Skjermbilder i `kjoring/skjermbilder/KR15/`.
+- `smoke:web` bestått (11 ok, 0 feil) og `e2e:web` med `e2e/web-tao.test.mjs` bestått 2/2 etter fletting av `main` (logger i `<git-common-dir>/testkjor/91af69c3dc7d84bd/` og `1853e4b281f60ec5/`) **[kjørt]**.
+- Ikke verifisert: at PDF-svaret (ikke bare tilstanden) er med etter omlasting (følger av koden: `svar` ligger i samme tilstand), andre nettlesere i TAO, lagring på TAOs tjener (krever ubegrenset antall forsøk), og opphavet til «target origin does not match» i konsollen.
 
 ## Avtaler med PL
 
-Ingen ennå.
+- KR15 oppfylles med QTI 2.2 og IMS PCI i TAO CE; QTI 3.0 står som funn i `docs/tao.md` (PL).
+- `answers/delivery.ts` og `document/files.ts` er godtatt som sporets (PL).
 
 ## Egne valg
 
@@ -54,9 +51,9 @@ Ingen ennå.
 - **Eksempel-PCI fra TAO (likert):** GPL; brukt bare til å lese API-et. PCI-en er skrevet selv.
 - **Dra-og-slipp med `dragTo`:** jQuery UI tar ikke imot; skriptet flytter musa i små steg.
 - **TAOs Caddyfile i repoet:** TAO CE er AGPL; `tao.sh` lager fila fra imaget i stedet.
+- **KR15, før O1:** registrering før import, kjøredelen i oppgavemappa, en tom forfatterdel og modul-id som i T7 ga alle tom PCI-liste. Årsaken var prefikset på roten (O1).
+- **Lagringsoppsettet rett i `tenant-data.json`:** fila lages på nytt fra malen ved hver oppstart; `tao.sh` endrer malen.
 
 ## Neste handling
 
-Fase 2 (KR15) når PL sier det: inngang i Setika for TAO (`postMessage`), `getState`/`getResponse` i PCI-en, rette
-forfatterdelen (`unknown target state : sleep`), lisensspørsmålet for forfatterdelen, QTI-pakke prøvd med import i TAO. TAO er
-stoppet (`sh qti/tao/tao.sh start` starter den igjen med data).
+Rapport til PL med hash og statusforslag for KR15 («oppfylt» med vilkårene for EPS i `docs/tao.md`). TAO er stoppet (`sh qti/tao/tao.sh start` starter den igjen med data og lagringsoppsettet).
