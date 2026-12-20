@@ -19,7 +19,7 @@ mod text;
 mod triangle;
 mod view;
 
-use super::{CALCULATOR, CAS, CONSTRUCTION, Category, Entry, Example, Facts, Form, MORE, SHEET};
+use super::{CALCULATOR, CAS, CONSTRUCTION, Category, Entry, Example, Form, MORE, SHEET};
 // Parameternavnene CAS skriver i brukstekstene sine.
 use setika_expr::commands::signature;
 

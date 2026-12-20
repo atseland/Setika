@@ -1,4 +1,4 @@
-// Brukerhjelpen som HTML (docs/hjelp.md). Leser `hjelp/*.md` og `ui/src/generated/hjelp.json` og
+// Brukerhjelpen som HTML (docs/hjelp.md). Leser `hjelp/*.md`, `hjelp/kommandoer/*.md` og `ui/src/generated/hjelp.json` og
 // gjør markdown om til HTML når appen eller nettsidene bygges: appen gjennom Vite-pluginen i
 // `vite.config.ts` (modulen `virtual:hjelp`), nettsidene i portal/setika ved å importere denne fila.
 // Ingen markdown leses mens appen kjører.
@@ -39,10 +39,6 @@ const escape = (text) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
   );
 
-/** `kode` i baktikker som `<code>`; resten escapes. For fakta i registeret, som ikke er markdown. */
-export const inline = (text) =>
-  escape(text).replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
-
 /** Ett svar slik motoren ga det: tegnet og formelen per resultatlinje. */
 export const answerHtml = (shown) => {
   const lines = shown.answer.map(
@@ -73,29 +69,69 @@ const blockHtml = (rows) =>
     )
     .join("")}</ol>`;
 
-/** Sidene fra `hjelp.json`, med teksten fra `hjelp/` gjort om til HTML.
- *  `links.page(id)` og `links.command(id)` gir adressene for `side.md` og `kommando:Navn`.
+/** Sidene og kommandoene fra `hjelp.json`, med teksten fra `hjelp/` gjort om til HTML.
+ *  `links.page(id)` gir adressen for `side.md`. `links.command(command)` gir adressen for
+ *  `kommando:Navn` (oppføringen fra hjelp.json, med `slug` og `file`), eller `null` når lenken skal
+ *  stå som `kode` (nettsidene har bare oppslag for oppføringer med kommandofil).
  *  `headingOffset` flytter overskriftene i teksten ned (`##` blir h2 + offset).
- *  `from` er repoets rot når denne fila er bundlet et annet sted (Astro), ellers `root`. */
+ *  `from` er repoets rot når denne fila er bundlet et annet sted (Astro), ellers `root`.
+ *  Hver kommando med fil får `doc: { answer, limits, seeAlso }` (HTML, eller `null` for en
+ *  seksjon som mangler); de andre får `doc: null`. */
 export function loadHelp({ links, headingOffset = 0, from = root }) {
   const data = JSON.parse(readFileSync(join(from, "ui/src/generated/hjelp.json"), "utf8"));
-  const ids = new Set(data.pages.map((p) => p.id));
-  const commands = new Set(data.commands.map((c) => c.id));
+  const context = {
+    links,
+    headingOffset,
+    ids: new Set(data.pages.map((p) => p.id)),
+    commands: new Map(data.commands.map((c) => [c.id, c])),
+  };
   const pages = data.pages.map((page) => {
     const markdown = readFileSync(join(from, "hjelp", page.file), "utf8");
-    return { ...page, html: render(page, markdown, { links, headingOffset, ids, commands }) };
+    return { ...page, html: render(`hjelp/${page.file}`, markdown, page.blocks, context) };
   });
-  return { commands: data.commands, pages };
+  const commands = data.commands.map((command) => ({
+    ...command,
+    doc: command.file
+      ? sections(
+          `hjelp/${command.file}`,
+          readFileSync(join(from, "hjelp", command.file), "utf8"),
+          context,
+        )
+      : null,
+  }));
+  return { commands, pages };
 }
 
-function render(page, markdown, { links, headingOffset, ids, commands }) {
-  const where = `hjelp/${page.file}`;
+/** Seksjonene i en kommandofil (`## Svaret`, `## Begrensninger`, `## Se også`) hver for seg som
+ *  HTML, uten overskriften; appen og nettsidene setter registerdelene mellom dem. Formen sjekkes
+ *  av testen i Rust. */
+const SECTIONS = { Svaret: "answer", Begrensninger: "limits", "Se også": "seeAlso" };
+
+function sections(where, markdown, context) {
+  const body = markdown.replace(/\r\n/g, "\n").replace(/^---\n[\s\S]*?\n---\n/, "");
+  /** @type {{ answer: string | null, limits: string | null, seeAlso: string | null }} */
+  const doc = { answer: null, limits: null, seeAlso: null };
+  for (const part of body.split(/^## /m).slice(1)) {
+    const newline = part.indexOf("\n");
+    const heading = part.slice(0, newline).trim();
+    const key = SECTIONS[heading];
+    if (!key) throw new Error(`${where}: ukjent overskrift ${heading}`);
+    doc[key] = render(where, part.slice(newline + 1), [], context);
+  }
+  if (!doc.answer) throw new Error(`${where}: mangler ## Svaret`);
+  return doc;
+}
+
+/** Teksten i en node, uten formatering. */
+const text = (node) => node.value ?? (node.children ?? []).map(text).join("");
+
+function render(where, markdown, blocks, { links, headingOffset, ids, commands }) {
   let block = 0;
   const cas = () => (tree) => {
     visit(tree, (node, index, parent) => {
       if (node.type === "html") throw new Error(`${where}: rå HTML er ikke lov i hjelpen`);
       if (node.type === "code" && node.lang === "cas") {
-        const rows = page.blocks[block++];
+        const rows = blocks[block++];
         const written = node.value.split("\n").filter((l) => l.trim() !== "");
         if (!rows || rows.some((r) => !written.includes(r.input)))
           throw new Error(
@@ -105,19 +141,24 @@ function render(page, markdown, { links, headingOffset, ids, commands }) {
       } else if (node.type === "inlineMath" || node.type === "math") {
         parent.children[index] = { type: "html", value: mathml(node.value, node.type === "math") };
       } else if (node.type === "link") {
-        node.url = target(node.url);
+        const url = target(node.url);
+        if (url === null) {
+          // Oppslaget har ingen side her: navnet står som kode i stedet for en død lenke.
+          parent.children[index] = { type: "inlineCode", value: text(node) };
+        } else node.url = url;
       } else if (node.type === "heading") {
         node.depth = Math.min(6, node.depth + headingOffset);
       }
     });
-    if (block !== page.blocks.length)
-      throw new Error(`${where}: ${block} cas-blokker, hjelp.json har ${page.blocks.length}`);
+    if (block !== blocks.length)
+      throw new Error(`${where}: ${block} cas-blokker, hjelp.json har ${blocks.length}`);
   };
   const target = (url) => {
     const command = url.match(/^kommando:(.+)$/);
     if (command) {
-      if (!commands.has(command[1])) throw new Error(`${where}: ukjent kommando ${command[1]}`);
-      return links.command(command[1]);
+      const entry = commands.get(command[1]);
+      if (!entry) throw new Error(`${where}: ukjent kommando ${command[1]}`);
+      return links.command(entry);
     }
     const local = url.match(/^([a-z0-9-]+)\.md$/);
     if (local) {

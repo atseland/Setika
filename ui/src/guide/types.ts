@@ -27,10 +27,15 @@ export interface GuideCommand {
   description: string;
   signatures: { label: string; fields: Field[] }[];
   examples: GuideExample[];
-  facts: {
+  /** Adressedelen på nettet og filnavnet i `hjelp/kommandoer/` uten `.md`. */
+  slug: string;
+  /** `kommandoer/<slug>.md`, eller `null` når oppføringen ennå ikke har kommandofil. */
+  file: string | null;
+  /** Seksjonene i kommandofila som HTML, laget av ui/scripts/hjelp.mjs. */
+  doc: {
     answer: string;
-    limits: string[];
-    seeAlso: { id: string; why: string }[];
+    limits: string | null;
+    seeAlso: string | null;
   } | null;
 }
 

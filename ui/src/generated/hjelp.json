@@ -74,32 +74,7 @@
           }
         }
       ],
-      "facts": {
-        "answer": "Gir løsningene som likninger med ∨ («eller») mellom, for eksempel x = 2 ∨ x = 3. Et system gir én verdi per ukjent, og en ulikhet gir en mengde med intervaller. Inneholder likningen bokstaver, deles svaret i tilfeller med vilkåret etter «når». Uten reelle løsninger er svaret den tomme mengden {}, og en merknad viser de komplekse løsningene når de finnes. Løsninger funnet numerisk står med ≈.",
-        "limits": [
-          "Løs gir bare reelle løsninger. Bruk KLøs for de komplekse.",
-          "Et numerisk søk som ikke finner noe, beviser ikke at likningen mangler løsninger. Når svaret står med ≈, kan det finnes flere løsninger enn dem som vises; sjekk med grafen.",
-          "Har likningen flere bokstaver, skrives de ukjente etter semikolon: `Løs(a x + 2 = 8; x)`.",
-          "En antakelse må si noe om fortegnet til en bokstav, som `v > 0` eller `a != 0`. Andre antakelser kan ikke brukes.",
-          "Et intervall som `0 <= x <= 2π` avgrenser svaret. Da må alle løsningene i intervallet kunne telles opp; med over 1000 løsninger gir Løs en melding i stedet for en avkortet liste.",
-          "En matrise leses som totalmatrisen til et lineært system. Matriser med bokstaver eller irrasjonale tall kan ikke løses, og en matrise kan høyst være 20 × 20.",
-          "Løs virker i CAS og Kalkulator, ikke i Regneark."
-        ],
-        "seeAlso": [
-          {
-            "id": "KLøs",
-            "why": "Gir også de komplekse løsningene."
-          },
-          {
-            "id": "Nullpunkt",
-            "why": "Finner x-verdiene der en funksjon er null."
-          },
-          {
-            "id": "LøsODE",
-            "why": "Løser differensiallikninger."
-          }
-        ]
-      },
+      "file": "kommandoer/los.md",
       "id": "Løs",
       "name": "Løs",
       "signatures": [
@@ -131,7 +106,8 @@
           ],
           "label": "Løs( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "los"
     },
     {
       "aliases": [
@@ -161,7 +137,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Forenkle",
       "name": "Forenkle",
       "signatures": [
@@ -172,7 +148,8 @@
           ],
           "label": "Forenkle( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "forenkle"
     },
     {
       "aliases": [
@@ -202,7 +179,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Utvid",
       "name": "Utvid",
       "signatures": [
@@ -213,7 +190,8 @@
           ],
           "label": "Utvid( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "utvid"
     },
     {
       "aliases": [
@@ -233,7 +211,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "CFaktoriser",
       "name": "CFaktoriser",
       "signatures": [
@@ -244,7 +222,8 @@
           ],
           "label": "CFaktoriser( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "cfaktoriser"
     },
     {
       "aliases": [
@@ -274,7 +253,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Faktoriser",
       "name": "Faktoriser",
       "signatures": [
@@ -285,7 +264,8 @@
           ],
           "label": "Faktoriser( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "faktoriser"
     },
     {
       "aliases": [
@@ -315,7 +295,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Delbrøk",
       "name": "Delbrøk",
       "signatures": [
@@ -333,7 +313,8 @@
           ],
           "label": "Delbrøk( <Brøk>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "delbrok"
     },
     {
       "aliases": [
@@ -363,7 +344,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Bytt",
       "name": "Bytt",
       "signatures": [
@@ -374,7 +355,8 @@
           ],
           "label": "Bytt( <Uttrykk>; <Variabel = verdi> )"
         }
-      ]
+      ],
+      "slug": "bytt"
     },
     {
       "aliases": [
@@ -406,7 +388,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Høyreside",
       "name": "Høyreside",
       "signatures": [
@@ -424,7 +406,8 @@
           ],
           "label": "Høyreside( <Likning> )"
         }
-      ]
+      ],
+      "slug": "hoyreside"
     },
     {
       "aliases": [
@@ -454,7 +437,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Venstreside",
       "name": "Venstreside",
       "signatures": [
@@ -472,7 +455,8 @@
           ],
           "label": "Venstreside( <Likning> )"
         }
-      ]
+      ],
+      "slug": "venstreside"
     },
     {
       "aliases": [
@@ -493,7 +477,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "pi",
       "name": "pi",
       "signatures": [
@@ -505,7 +489,8 @@
           ],
           "label": "pi"
         }
-      ]
+      ],
+      "slug": "pi"
     },
     {
       "aliases": [],
@@ -524,7 +509,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "e",
       "name": "e",
       "signatures": [
@@ -536,7 +521,8 @@
           ],
           "label": "e"
         }
-      ]
+      ],
+      "slug": "e"
     },
     {
       "aliases": [],
@@ -554,7 +540,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "i",
       "name": "i",
       "signatures": [
@@ -565,7 +551,8 @@
           ],
           "label": "i"
         }
-      ]
+      ],
+      "slug": "i"
     },
     {
       "aliases": [
@@ -587,7 +574,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "inf",
       "name": "inf",
       "signatures": [
@@ -598,7 +585,8 @@
           ],
           "label": "inf"
         }
-      ]
+      ],
+      "slug": "inf"
     },
     {
       "aliases": [
@@ -618,7 +606,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "KLøs",
       "name": "KLøs",
       "signatures": [
@@ -636,7 +624,8 @@
           ],
           "label": "KLøs( <Likning>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "klos"
     },
     {
       "aliases": [
@@ -667,7 +656,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Numerisk",
       "name": "Numerisk",
       "signatures": [
@@ -685,7 +674,8 @@
           ],
           "label": "Numerisk( <Uttrykk>; <Antall siffer> )"
         }
-      ]
+      ],
+      "slug": "numerisk"
     },
     {
       "aliases": [
@@ -716,7 +706,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Deriver",
       "name": "Deriver",
       "signatures": [
@@ -741,7 +731,8 @@
           ],
           "label": "Deriver( <Funksjon>; <Variabel>, <Orden> )"
         }
-      ]
+      ],
+      "slug": "deriver"
     },
     {
       "aliases": [
@@ -772,7 +763,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Integral",
       "name": "Integral",
       "signatures": [
@@ -804,7 +795,8 @@
           ],
           "label": "Integral( <Funksjon>; <Variabel>, <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "integral"
     },
     {
       "aliases": [
@@ -835,7 +827,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "NedreTrappesum",
       "name": "NedreTrappesum",
       "signatures": [
@@ -846,7 +838,8 @@
           ],
           "label": "NedreTrappesum( <Funksjon>; <Fra>, <Til>, <Antall> )"
         }
-      ]
+      ],
+      "slug": "nedretrappesum"
     },
     {
       "aliases": [
@@ -878,7 +871,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ØvreTrappesum",
       "name": "ØvreTrappesum",
       "signatures": [
@@ -889,7 +882,8 @@
           ],
           "label": "ØvreTrappesum( <Funksjon>; <Fra>, <Til>, <Antall> )"
         }
-      ]
+      ],
+      "slug": "ovretrappesum"
     },
     {
       "aliases": [
@@ -921,7 +915,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Trapesmetoden",
       "name": "Trapesmetoden",
       "signatures": [
@@ -932,7 +926,8 @@
           ],
           "label": "Trapesmetoden( <Funksjon>; <Fra>, <Til>, <Antall> )"
         }
-      ]
+      ],
+      "slug": "trapesmetoden"
     },
     {
       "aliases": [
@@ -973,7 +968,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Grense",
       "name": "Grense",
       "signatures": [
@@ -991,7 +986,8 @@
           ],
           "label": "Grense( <Funksjon>; <Variabel>, <Verdi>, <Side> )"
         }
-      ]
+      ],
+      "slug": "grense"
     },
     {
       "aliases": [
@@ -1022,7 +1018,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Nullpunkt",
       "name": "Nullpunkt",
       "signatures": [
@@ -1040,7 +1036,8 @@
           ],
           "label": "Nullpunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "nullpunkt"
     },
     {
       "aliases": [
@@ -1082,7 +1079,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Ekstremalpunkt",
       "name": "Ekstremalpunkt",
       "signatures": [
@@ -1100,7 +1097,8 @@
           ],
           "label": "Ekstremalpunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "ekstremalpunkt"
     },
     {
       "aliases": [
@@ -1131,7 +1129,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Toppunkt",
       "name": "Toppunkt",
       "signatures": [
@@ -1149,7 +1147,8 @@
           ],
           "label": "Toppunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "toppunkt"
     },
     {
       "aliases": [
@@ -1190,7 +1189,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Bunnpunkt",
       "name": "Bunnpunkt",
       "signatures": [
@@ -1208,7 +1207,8 @@
           ],
           "label": "Bunnpunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "bunnpunkt"
     },
     {
       "aliases": [
@@ -1228,7 +1228,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Terrassepunkt",
       "name": "Terrassepunkt",
       "signatures": [
@@ -1246,7 +1246,8 @@
           ],
           "label": "Terrassepunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "terrassepunkt"
     },
     {
       "aliases": [
@@ -1266,7 +1267,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vendepunkt",
       "name": "Vendepunkt",
       "signatures": [
@@ -1284,7 +1285,8 @@
           ],
           "label": "Vendepunkt( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "vendepunkt"
     },
     {
       "aliases": [],
@@ -1329,7 +1331,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Tangent",
       "name": "Tangent",
       "signatures": [
@@ -1358,7 +1360,8 @@
           ],
           "label": "Tangent( <Punkt>, <Kjeglesnitt> )"
         }
-      ]
+      ],
+      "slug": "tangent"
     },
     {
       "aliases": [
@@ -1379,7 +1382,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "SkjæringYAkse",
       "name": "SkjæringYAkse",
       "signatures": [
@@ -1389,7 +1392,8 @@
           ],
           "label": "SkjæringYAkse( <Funksjon> )"
         }
-      ]
+      ],
+      "slug": "skjaeringyakse"
     },
     {
       "aliases": [
@@ -1411,7 +1415,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "GrafSkjæring",
       "name": "GrafSkjæring",
       "signatures": [
@@ -1421,7 +1425,8 @@
           ],
           "label": "GrafSkjæring( <Funksjon>, <Funksjon>, <Nummer>, <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "grafskjaering"
     },
     {
       "aliases": [
@@ -1449,7 +1454,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kurve",
       "name": "Kurve",
       "signatures": [
@@ -1465,7 +1470,8 @@
           ],
           "label": "Kurve( <x(t)>, <y(t)>, <z(t)>, <Parameter>, <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "kurve"
     },
     {
       "aliases": [],
@@ -1494,7 +1500,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "sin",
       "name": "sin",
       "signatures": [
@@ -1506,7 +1512,8 @@
           ],
           "label": "sin( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "sin"
     },
     {
       "aliases": [],
@@ -1535,7 +1542,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "cos",
       "name": "cos",
       "signatures": [
@@ -1547,7 +1554,8 @@
           ],
           "label": "cos( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "cos"
     },
     {
       "aliases": [],
@@ -1576,7 +1584,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "tan",
       "name": "tan",
       "signatures": [
@@ -1588,7 +1596,8 @@
           ],
           "label": "tan( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "tan"
     },
     {
       "aliases": [],
@@ -1607,7 +1616,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "cot",
       "name": "cot",
       "signatures": [
@@ -1619,7 +1628,8 @@
           ],
           "label": "cot( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "cot"
     },
     {
       "aliases": [],
@@ -1638,7 +1648,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "sec",
       "name": "sec",
       "signatures": [
@@ -1650,7 +1660,8 @@
           ],
           "label": "sec( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "sec"
     },
     {
       "aliases": [],
@@ -1669,7 +1680,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "csc",
       "name": "csc",
       "signatures": [
@@ -1681,7 +1692,8 @@
           ],
           "label": "csc( <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "csc"
     },
     {
       "aliases": [
@@ -1702,7 +1714,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "asin",
       "name": "asin",
       "signatures": [
@@ -1714,7 +1726,8 @@
           ],
           "label": "asin( <Tall> )"
         }
-      ]
+      ],
+      "slug": "asin"
     },
     {
       "aliases": [
@@ -1735,7 +1748,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "acos",
       "name": "acos",
       "signatures": [
@@ -1747,7 +1760,8 @@
           ],
           "label": "acos( <Tall> )"
         }
-      ]
+      ],
+      "slug": "acos"
     },
     {
       "aliases": [
@@ -1768,7 +1782,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "atan",
       "name": "atan",
       "signatures": [
@@ -1780,7 +1794,8 @@
           ],
           "label": "atan( <Tall> )"
         }
-      ]
+      ],
+      "slug": "atan"
     },
     {
       "aliases": [],
@@ -1799,7 +1814,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "acot",
       "name": "acot",
       "signatures": [
@@ -1811,7 +1826,8 @@
           ],
           "label": "acot( <Tall> )"
         }
-      ]
+      ],
+      "slug": "acot"
     },
     {
       "aliases": [],
@@ -1830,7 +1846,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "atan2",
       "name": "atan2",
       "signatures": [
@@ -1842,7 +1858,8 @@
           ],
           "label": "atan2( <y>, <x> )"
         }
-      ]
+      ],
+      "slug": "atan2"
     },
     {
       "aliases": [],
@@ -1861,7 +1878,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "sinh",
       "name": "sinh",
       "signatures": [
@@ -1873,7 +1890,8 @@
           ],
           "label": "sinh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "sinh"
     },
     {
       "aliases": [],
@@ -1892,7 +1910,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "cosh",
       "name": "cosh",
       "signatures": [
@@ -1904,7 +1922,8 @@
           ],
           "label": "cosh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "cosh"
     },
     {
       "aliases": [],
@@ -1923,7 +1942,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "tanh",
       "name": "tanh",
       "signatures": [
@@ -1935,7 +1954,8 @@
           ],
           "label": "tanh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "tanh"
     },
     {
       "aliases": [],
@@ -1954,7 +1974,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "asinh",
       "name": "asinh",
       "signatures": [
@@ -1966,7 +1986,8 @@
           ],
           "label": "asinh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "asinh"
     },
     {
       "aliases": [],
@@ -1985,7 +2006,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "acosh",
       "name": "acosh",
       "signatures": [
@@ -1997,7 +2018,8 @@
           ],
           "label": "acosh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "acosh"
     },
     {
       "aliases": [],
@@ -2016,7 +2038,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "atanh",
       "name": "atanh",
       "signatures": [
@@ -2028,7 +2050,8 @@
           ],
           "label": "atanh( <Tall> )"
         }
-      ]
+      ],
+      "slug": "atanh"
     },
     {
       "aliases": [],
@@ -2047,7 +2070,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "sqrt",
       "name": "sqrt",
       "signatures": [
@@ -2059,7 +2082,8 @@
           ],
           "label": "sqrt( <Tall> )"
         }
-      ]
+      ],
+      "slug": "sqrt"
     },
     {
       "aliases": [],
@@ -2078,7 +2102,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "cbrt",
       "name": "cbrt",
       "signatures": [
@@ -2090,7 +2114,8 @@
           ],
           "label": "cbrt( <Tall> )"
         }
-      ]
+      ],
+      "slug": "cbrt"
     },
     {
       "aliases": [
@@ -2111,7 +2136,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "nroot",
       "name": "nroot",
       "signatures": [
@@ -2123,7 +2148,8 @@
           ],
           "label": "nroot( <Tall>, <n> )"
         }
-      ]
+      ],
+      "slug": "nroot"
     },
     {
       "aliases": [],
@@ -2142,7 +2168,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "exp",
       "name": "exp",
       "signatures": [
@@ -2154,7 +2180,8 @@
           ],
           "label": "exp( <Tall> )"
         }
-      ]
+      ],
+      "slug": "exp"
     },
     {
       "aliases": [],
@@ -2173,7 +2200,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ln",
       "name": "ln",
       "signatures": [
@@ -2185,7 +2212,8 @@
           ],
           "label": "ln( <Tall> )"
         }
-      ]
+      ],
+      "slug": "ln"
     },
     {
       "aliases": [
@@ -2206,7 +2234,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "lg",
       "name": "lg",
       "signatures": [
@@ -2218,7 +2246,8 @@
           ],
           "label": "lg( <Tall> )"
         }
-      ]
+      ],
+      "slug": "lg"
     },
     {
       "aliases": [],
@@ -2237,7 +2266,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "log",
       "name": "log",
       "signatures": [
@@ -2257,7 +2286,8 @@
           ],
           "label": "log( <Tall> )"
         }
-      ]
+      ],
+      "slug": "log"
     },
     {
       "aliases": [],
@@ -2276,7 +2306,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "log2",
       "name": "log2",
       "signatures": [
@@ -2288,7 +2318,8 @@
           ],
           "label": "log2( <Tall> )"
         }
-      ]
+      ],
+      "slug": "log2"
     },
     {
       "aliases": [],
@@ -2307,7 +2338,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "abs",
       "name": "abs",
       "signatures": [
@@ -2319,7 +2350,8 @@
           ],
           "label": "abs( <Tall> )"
         }
-      ]
+      ],
+      "slug": "abs"
     },
     {
       "aliases": [],
@@ -2338,7 +2370,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "floor",
       "name": "floor",
       "signatures": [
@@ -2350,7 +2382,8 @@
           ],
           "label": "floor( <Tall> )"
         }
-      ]
+      ],
+      "slug": "floor"
     },
     {
       "aliases": [],
@@ -2369,7 +2402,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ceil",
       "name": "ceil",
       "signatures": [
@@ -2381,7 +2414,8 @@
           ],
           "label": "ceil( <Tall> )"
         }
-      ]
+      ],
+      "slug": "ceil"
     },
     {
       "aliases": [],
@@ -2400,7 +2434,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "round",
       "name": "round",
       "signatures": [
@@ -2412,7 +2446,8 @@
           ],
           "label": "round( <Tall> )"
         }
-      ]
+      ],
+      "slug": "round"
     },
     {
       "aliases": [],
@@ -2431,7 +2466,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "sign",
       "name": "sign",
       "signatures": [
@@ -2443,7 +2478,8 @@
           ],
           "label": "sign( <Tall> )"
         }
-      ]
+      ],
+      "slug": "sign"
     },
     {
       "aliases": [],
@@ -2462,7 +2498,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "mod",
       "name": "mod",
       "signatures": [
@@ -2474,7 +2510,8 @@
           ],
           "label": "mod( <Tall>, <Divisor> )"
         }
-      ]
+      ],
+      "slug": "mod"
     },
     {
       "aliases": [],
@@ -2492,7 +2529,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "gcd",
       "name": "gcd",
       "signatures": [
@@ -2503,7 +2540,8 @@
           ],
           "label": "gcd( <Heltall>, <Heltall> )"
         }
-      ]
+      ],
+      "slug": "gcd"
     },
     {
       "aliases": [],
@@ -2521,7 +2559,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "lcm",
       "name": "lcm",
       "signatures": [
@@ -2532,7 +2570,8 @@
           ],
           "label": "lcm( <Heltall>, <Heltall> )"
         }
-      ]
+      ],
+      "slug": "lcm"
     },
     {
       "aliases": [
@@ -2574,7 +2613,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sum",
       "name": "Sum",
       "signatures": [
@@ -2606,7 +2645,8 @@
           ],
           "label": "Sum( <Liste> )"
         }
-      ]
+      ],
+      "slug": "sum"
     },
     {
       "aliases": [
@@ -2648,7 +2688,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Produkt",
       "name": "Produkt",
       "signatures": [
@@ -2680,7 +2720,8 @@
           ],
           "label": "Produkt( <Liste> )"
         }
-      ]
+      ],
+      "slug": "produkt"
     },
     {
       "aliases": [
@@ -2699,7 +2740,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Liste",
       "name": "Liste",
       "signatures": [
@@ -2709,7 +2750,8 @@
           ],
           "label": "Liste( <Tall>, <Tall>, … )"
         }
-      ]
+      ],
+      "slug": "liste"
     },
     {
       "aliases": [
@@ -2729,7 +2771,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Matrise",
       "name": "Matrise",
       "signatures": [
@@ -2740,7 +2782,8 @@
           ],
           "label": "Matrise( <Tall>, <Tall>, … )"
         }
-      ]
+      ],
+      "slug": "matrise"
     },
     {
       "aliases": [
@@ -2770,7 +2813,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Følge",
       "name": "Følge",
       "signatures": [
@@ -2781,7 +2824,8 @@
           ],
           "label": "Følge( <Uttrykk>; <Betingelse> )"
         }
-      ]
+      ],
+      "slug": "folge"
     },
     {
       "aliases": [],
@@ -2807,7 +2851,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Element",
       "name": "Element",
       "signatures": [
@@ -2823,7 +2867,8 @@
           ],
           "label": "Element( <Matrise>; <Rad>, <Kolonne> )"
         }
-      ]
+      ],
+      "slug": "element"
     },
     {
       "aliases": [
@@ -2842,7 +2887,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sorter",
       "name": "Sorter",
       "signatures": [
@@ -2852,7 +2897,8 @@
           ],
           "label": "Sorter( <Liste> )"
         }
-      ]
+      ],
+      "slug": "sorter"
     },
     {
       "aliases": [
@@ -2871,7 +2917,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Snu",
       "name": "Snu",
       "signatures": [
@@ -2881,7 +2927,8 @@
           ],
           "label": "Snu( <Liste> )"
         }
-      ]
+      ],
+      "slug": "snu"
     },
     {
       "aliases": [
@@ -2900,7 +2947,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Unik",
       "name": "Unik",
       "signatures": [
@@ -2910,7 +2957,8 @@
           ],
           "label": "Unik( <Liste> )"
         }
-      ]
+      ],
+      "slug": "unik"
     },
     {
       "aliases": [
@@ -2938,7 +2986,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Filtrer",
       "name": "Filtrer",
       "signatures": [
@@ -2954,7 +3002,8 @@
           ],
           "label": "Filtrer( <Liste>; <Vilkår>, <Variabel> )"
         }
-      ]
+      ],
+      "slug": "filtrer"
     },
     {
       "aliases": [
@@ -2982,7 +3031,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Del",
       "name": "Del",
       "signatures": [
@@ -2998,7 +3047,8 @@
           ],
           "label": "Del( <Liste>; <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "del"
     },
     {
       "aliases": [],
@@ -3033,7 +3083,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Histogram",
       "name": "Histogram",
       "signatures": [
@@ -3061,7 +3111,8 @@
           ],
           "label": "Histogram( <Grenser>; <Frekvenser> )"
         }
-      ]
+      ],
+      "slug": "histogram"
     },
     {
       "aliases": [
@@ -3080,7 +3131,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Boksplott",
       "name": "Boksplott",
       "signatures": [
@@ -3090,7 +3141,8 @@
           ],
           "label": "Boksplott( <Liste> )"
         }
-      ]
+      ],
+      "slug": "boksplott"
     },
     {
       "aliases": [],
@@ -3107,7 +3159,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Zip",
       "name": "Zip",
       "signatures": [
@@ -3117,7 +3169,8 @@
           ],
           "label": "Zip( <Uttrykk>; <Variabel>, <Liste>, <Variabel>, <Liste> )"
         }
-      ]
+      ],
+      "slug": "zip"
     },
     {
       "aliases": [
@@ -3136,7 +3189,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kombiner",
       "name": "Kombiner",
       "signatures": [
@@ -3146,7 +3199,8 @@
           ],
           "label": "Kombiner( <Liste>, <Liste>, … )"
         }
-      ]
+      ],
+      "slug": "kombiner"
     },
     {
       "aliases": [
@@ -3176,7 +3230,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Punkter",
       "name": "Punkter",
       "signatures": [
@@ -3192,7 +3246,8 @@
           ],
           "label": "Punkter( <Sted> )"
         }
-      ]
+      ],
+      "slug": "punkter"
     },
     {
       "aliases": [
@@ -3223,7 +3278,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Polylinje",
       "name": "Polylinje",
       "signatures": [
@@ -3239,7 +3294,8 @@
           ],
           "label": "Polylinje( <Punktliste> )"
         }
-      ]
+      ],
+      "slug": "polylinje"
     },
     {
       "aliases": [
@@ -3272,7 +3328,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Verdi",
       "name": "Verdi",
       "signatures": [
@@ -3282,7 +3338,8 @@
           ],
           "label": "Verdi( <Sted>, <x-verdi> )"
         }
-      ]
+      ],
+      "slug": "verdi"
     },
     {
       "aliases": [],
@@ -3299,7 +3356,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Min",
       "name": "Min",
       "signatures": [
@@ -3315,7 +3372,8 @@
           ],
           "label": "Min( <Funksjon> )"
         }
-      ]
+      ],
+      "slug": "min"
     },
     {
       "aliases": [
@@ -3334,7 +3392,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Maks",
       "name": "Maks",
       "signatures": [
@@ -3350,7 +3408,8 @@
           ],
           "label": "Maks( <Funksjon> )"
         }
-      ]
+      ],
+      "slug": "maks"
     },
     {
       "aliases": [
@@ -3387,7 +3446,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegLin",
       "name": "RegLin",
       "signatures": [
@@ -3409,7 +3468,8 @@
           ],
           "label": "RegLin( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "reglin"
     },
     {
       "aliases": [
@@ -3428,7 +3488,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegProp",
       "name": "RegProp",
       "signatures": [
@@ -3444,7 +3504,8 @@
           ],
           "label": "RegProp( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regprop"
     },
     {
       "aliases": [
@@ -3463,7 +3524,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegOmvProp",
       "name": "RegOmvProp",
       "signatures": [
@@ -3479,7 +3540,8 @@
           ],
           "label": "RegOmvProp( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regomvprop"
     },
     {
       "aliases": [
@@ -3498,7 +3560,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegPoly",
       "name": "RegPoly",
       "signatures": [
@@ -3508,7 +3570,8 @@
           ],
           "label": "RegPoly( <Punktliste>; <Grad> )"
         }
-      ]
+      ],
+      "slug": "regpoly"
     },
     {
       "aliases": [
@@ -3527,7 +3590,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegEksp",
       "name": "RegEksp",
       "signatures": [
@@ -3543,7 +3606,8 @@
           ],
           "label": "RegEksp( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regeksp"
     },
     {
       "aliases": [
@@ -3562,7 +3626,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegEkspE",
       "name": "RegEkspE",
       "signatures": [
@@ -3578,7 +3642,8 @@
           ],
           "label": "RegEkspE( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regekspe"
     },
     {
       "aliases": [
@@ -3597,7 +3662,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegPot",
       "name": "RegPot",
       "signatures": [
@@ -3613,7 +3678,8 @@
           ],
           "label": "RegPot( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regpot"
     },
     {
       "aliases": [
@@ -3632,7 +3698,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegLog",
       "name": "RegLog",
       "signatures": [
@@ -3648,7 +3714,8 @@
           ],
           "label": "RegLog( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "reglog"
     },
     {
       "aliases": [
@@ -3667,7 +3734,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegLogistisk",
       "name": "RegLogistisk",
       "signatures": [
@@ -3683,7 +3750,8 @@
           ],
           "label": "RegLogistisk( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "reglogistisk"
     },
     {
       "aliases": [
@@ -3702,7 +3770,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegSin",
       "name": "RegSin",
       "signatures": [
@@ -3718,7 +3786,8 @@
           ],
           "label": "RegSin( <x-liste>; <y-liste> )"
         }
-      ]
+      ],
+      "slug": "regsin"
     },
     {
       "aliases": [
@@ -3737,7 +3806,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegModell",
       "name": "RegModell",
       "signatures": [
@@ -3747,7 +3816,8 @@
           ],
           "label": "RegModell( <Punktliste>; <Modell> )"
         }
-      ]
+      ],
+      "slug": "regmodell"
     },
     {
       "aliases": [
@@ -3790,7 +3860,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Forklaringsgrad",
       "name": "Forklaringsgrad",
       "signatures": [
@@ -3806,7 +3876,8 @@
           ],
           "label": "Forklaringsgrad( <Punktliste>; <Funksjon> )"
         }
-      ]
+      ],
+      "slug": "forklaringsgrad"
     },
     {
       "aliases": [
@@ -3837,7 +3908,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Skalarprodukt",
       "name": "Skalarprodukt",
       "signatures": [
@@ -3847,7 +3918,8 @@
           ],
           "label": "Skalarprodukt( <Vektor>, <Vektor> )"
         }
-      ]
+      ],
+      "slug": "skalarprodukt"
     },
     {
       "aliases": [
@@ -3866,7 +3938,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Projeksjon",
       "name": "Projeksjon",
       "signatures": [
@@ -3876,7 +3948,8 @@
           ],
           "label": "Projeksjon( <Vektor>, <Vektor> )"
         }
-      ]
+      ],
+      "slug": "projeksjon"
     },
     {
       "aliases": [
@@ -3895,7 +3968,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Enhetsvektor",
       "name": "Enhetsvektor",
       "signatures": [
@@ -3905,7 +3978,8 @@
           ],
           "label": "Enhetsvektor( <Vektor> )"
         }
-      ]
+      ],
+      "slug": "enhetsvektor"
     },
     {
       "aliases": [
@@ -3927,7 +4001,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ErParallell",
       "name": "ErParallell",
       "signatures": [
@@ -3937,7 +4011,8 @@
           ],
           "label": "ErParallell( <Vektor eller linje>, <Vektor eller linje> )"
         }
-      ]
+      ],
+      "slug": "erparallell"
     },
     {
       "aliases": [
@@ -3959,7 +4034,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ErVinkelrett",
       "name": "ErVinkelrett",
       "signatures": [
@@ -3969,7 +4044,8 @@
           ],
           "label": "ErVinkelrett( <Vektor eller linje>, <Vektor eller linje> )"
         }
-      ]
+      ],
+      "slug": "ervinkelrett"
     },
     {
       "aliases": [],
@@ -3998,7 +4074,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "min",
       "name": "min",
       "signatures": [
@@ -4017,7 +4093,8 @@
           ],
           "label": "min( <Liste> )"
         }
-      ]
+      ],
+      "slug": "min-funksjon"
     },
     {
       "aliases": [],
@@ -4046,7 +4123,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "max",
       "name": "max",
       "signatures": [
@@ -4065,7 +4142,8 @@
           ],
           "label": "max( <Liste> )"
         }
-      ]
+      ],
+      "slug": "max"
     },
     {
       "aliases": [
@@ -4098,7 +4176,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Snitt",
       "name": "Snitt",
       "signatures": [
@@ -4123,7 +4201,8 @@
           ],
           "label": "Snitt( <Liste> )"
         }
-      ]
+      ],
+      "slug": "snitt"
     },
     {
       "aliases": [],
@@ -4152,7 +4231,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Median",
       "name": "Median",
       "signatures": [
@@ -4177,7 +4256,8 @@
           ],
           "label": "Median( <Liste> )"
         }
-      ]
+      ],
+      "slug": "median"
     },
     {
       "aliases": [
@@ -4209,7 +4289,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Standardavvik",
       "name": "Standardavvik",
       "signatures": [
@@ -4234,7 +4314,8 @@
           ],
           "label": "Standardavvik( <Liste> )"
         }
-      ]
+      ],
+      "slug": "standardavvik"
     },
     {
       "aliases": [
@@ -4265,7 +4346,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "UtvalgStandardavvik",
       "name": "UtvalgStandardavvik",
       "signatures": [
@@ -4290,7 +4371,8 @@
           ],
           "label": "UtvalgStandardavvik( <Liste> )"
         }
-      ]
+      ],
+      "slug": "utvalgstandardavvik"
     },
     {
       "aliases": [
@@ -4321,7 +4403,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Varians",
       "name": "Varians",
       "signatures": [
@@ -4346,7 +4428,8 @@
           ],
           "label": "Varians( <Liste> )"
         }
-      ]
+      ],
+      "slug": "varians"
     },
     {
       "aliases": [
@@ -4377,7 +4460,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "VariansUtvalg",
       "name": "VariansUtvalg",
       "signatures": [
@@ -4402,7 +4485,8 @@
           ],
           "label": "VariansUtvalg( <Liste> )"
         }
-      ]
+      ],
+      "slug": "variansutvalg"
     },
     {
       "aliases": [
@@ -4433,7 +4517,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kvartil1",
       "name": "Kvartil1",
       "signatures": [
@@ -4458,7 +4542,8 @@
           ],
           "label": "Kvartil1( <Liste> )"
         }
-      ]
+      ],
+      "slug": "kvartil1"
     },
     {
       "aliases": [
@@ -4489,7 +4574,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kvartil3",
       "name": "Kvartil3",
       "signatures": [
@@ -4514,7 +4599,8 @@
           ],
           "label": "Kvartil3( <Liste> )"
         }
-      ]
+      ],
+      "slug": "kvartil3"
     },
     {
       "aliases": [
@@ -4544,7 +4630,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Typetall",
       "name": "Typetall",
       "signatures": [
@@ -4555,7 +4641,8 @@
           ],
           "label": "Typetall( <Liste> )"
         }
-      ]
+      ],
+      "slug": "typetall"
     },
     {
       "aliases": [
@@ -4574,7 +4661,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "OG",
       "name": "OG",
       "signatures": [
@@ -4584,7 +4671,8 @@
           ],
           "label": "OG( <Vilkår>, <Vilkår>, … )"
         }
-      ]
+      ],
+      "slug": "og"
     },
     {
       "aliases": [
@@ -4603,7 +4691,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ELLER",
       "name": "ELLER",
       "signatures": [
@@ -4613,7 +4701,8 @@
           ],
           "label": "ELLER( <Vilkår>, <Vilkår>, … )"
         }
-      ]
+      ],
+      "slug": "eller"
     },
     {
       "aliases": [],
@@ -4630,7 +4719,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Avrund",
       "name": "Avrund",
       "signatures": [
@@ -4640,7 +4729,8 @@
           ],
           "label": "Avrund( <Tall>, <Tall> )"
         }
-      ]
+      ],
+      "slug": "avrund"
     },
     {
       "aliases": [
@@ -4679,7 +4769,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Antall",
       "name": "Antall",
       "signatures": [
@@ -4709,7 +4799,8 @@
           ],
           "label": "Antall( <Tall>, <Tall>, … )"
         }
-      ]
+      ],
+      "slug": "antall"
     },
     {
       "aliases": [
@@ -4737,7 +4828,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "AntallHvis",
       "name": "AntallHvis",
       "signatures": [
@@ -4747,7 +4838,8 @@
           ],
           "label": "AntallHvis( <Område>, <Vilkår> )"
         }
-      ]
+      ],
+      "slug": "antallhvis"
     },
     {
       "aliases": [
@@ -4766,7 +4858,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "SummerProdukt",
       "name": "SummerProdukt",
       "signatures": [
@@ -4776,7 +4868,8 @@
           ],
           "label": "SummerProdukt( <Område>, <Område>, … )"
         }
-      ]
+      ],
+      "slug": "summerprodukt"
     },
     {
       "aliases": [
@@ -4797,7 +4890,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Hvis",
       "name": "Hvis",
       "signatures": [
@@ -4815,7 +4908,8 @@
           ],
           "label": "Hvis( <Vilkår>, <Hvis sant>, <Hvis usant> )"
         }
-      ]
+      ],
+      "slug": "hvis"
     },
     {
       "aliases": [
@@ -4835,7 +4929,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Fakultet",
       "name": "Fakultet",
       "signatures": [
@@ -4846,7 +4940,8 @@
           ],
           "label": "Fakultet( <Heltall> )"
         }
-      ]
+      ],
+      "slug": "fakultet"
     },
     {
       "aliases": [
@@ -4867,7 +4962,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "factorial",
       "name": "factorial",
       "signatures": [
@@ -4879,7 +4974,8 @@
           ],
           "label": "factorial( <Heltall> )"
         }
-      ]
+      ],
+      "slug": "factorial"
     },
     {
       "aliases": [
@@ -4900,7 +4996,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "nCr",
       "name": "nCr",
       "signatures": [
@@ -4912,7 +5008,8 @@
           ],
           "label": "nCr( <n>, <r> )"
         }
-      ]
+      ],
+      "slug": "ncr"
     },
     {
       "aliases": [],
@@ -4931,7 +5028,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "nPr",
       "name": "nPr",
       "signatures": [
@@ -4943,7 +5040,8 @@
           ],
           "label": "nPr( <n>, <r> )"
         }
-      ]
+      ],
+      "slug": "npr"
     },
     {
       "aliases": [
@@ -4973,7 +5071,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Binomisk",
       "name": "Binomisk",
       "signatures": [
@@ -4991,7 +5089,8 @@
           ],
           "label": "Binomisk( <Antall forsøk>, <Sannsynlighet>, <k>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "binomisk"
     },
     {
       "aliases": [
@@ -5011,7 +5110,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversBinomisk",
       "name": "InversBinomisk",
       "signatures": [
@@ -5022,7 +5121,8 @@
           ],
           "label": "InversBinomisk( <Antall forsøk>, <Sannsynlighet>, <p> )"
         }
-      ]
+      ],
+      "slug": "inversbinomisk"
     },
     {
       "aliases": [
@@ -5043,7 +5143,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Hypergeometrisk",
       "name": "Hypergeometrisk",
       "signatures": [
@@ -5061,7 +5161,8 @@
           ],
           "label": "Hypergeometrisk( <Populasjon>, <Antall merkede>, <Utvalg>, <k>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "hypergeometrisk"
     },
     {
       "aliases": [
@@ -5081,7 +5182,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversHypergeometrisk",
       "name": "InversHypergeometrisk",
       "signatures": [
@@ -5092,7 +5193,8 @@
           ],
           "label": "InversHypergeometrisk( <Populasjon>, <Antall merkede>, <Utvalg>, <p> )"
         }
-      ]
+      ],
+      "slug": "invershypergeometrisk"
     },
     {
       "aliases": [],
@@ -5120,7 +5222,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Poisson",
       "name": "Poisson",
       "signatures": [
@@ -5138,7 +5240,8 @@
           ],
           "label": "Poisson( <Forventning>, <k>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "poisson"
     },
     {
       "aliases": [
@@ -5158,7 +5261,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversPoisson",
       "name": "InversPoisson",
       "signatures": [
@@ -5169,7 +5272,8 @@
           ],
           "label": "InversPoisson( <Forventning>, <p> )"
         }
-      ]
+      ],
+      "slug": "inverspoisson"
     },
     {
       "aliases": [
@@ -5199,7 +5303,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Normalfordeling",
       "name": "Normalfordeling",
       "signatures": [
@@ -5217,7 +5321,8 @@
           ],
           "label": "Normalfordeling( <Forventning>, <Standardavvik>, <x>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "normalfordeling"
     },
     {
       "aliases": [
@@ -5237,7 +5342,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversNormal",
       "name": "InversNormal",
       "signatures": [
@@ -5248,7 +5353,8 @@
           ],
           "label": "InversNormal( <Forventning>, <Standardavvik>, <p> )"
         }
-      ]
+      ],
+      "slug": "inversnormal"
     },
     {
       "aliases": [],
@@ -5266,7 +5372,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Uniform",
       "name": "Uniform",
       "signatures": [
@@ -5284,7 +5390,8 @@
           ],
           "label": "Uniform( <Fra>, <Til>, <x>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "uniform"
     },
     {
       "aliases": [
@@ -5304,7 +5411,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversUniform",
       "name": "InversUniform",
       "signatures": [
@@ -5315,7 +5422,8 @@
           ],
           "label": "InversUniform( <Fra>, <Til>, <p> )"
         }
-      ]
+      ],
+      "slug": "inversuniform"
     },
     {
       "aliases": [
@@ -5335,7 +5443,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Eksponential",
       "name": "Eksponential",
       "signatures": [
@@ -5353,7 +5461,8 @@
           ],
           "label": "Eksponential( <Rate>, <x>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "eksponential"
     },
     {
       "aliases": [
@@ -5373,7 +5482,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversEksponential",
       "name": "InversEksponential",
       "signatures": [
@@ -5384,7 +5493,8 @@
           ],
           "label": "InversEksponential( <Rate>, <p> )"
         }
-      ]
+      ],
+      "slug": "inverseksponential"
     },
     {
       "aliases": [
@@ -5404,7 +5514,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "TFordeling",
       "name": "TFordeling",
       "signatures": [
@@ -5422,7 +5532,8 @@
           ],
           "label": "TFordeling( <Frihetsgrader>, <x>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "tfordeling"
     },
     {
       "aliases": [
@@ -5442,7 +5553,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversT",
       "name": "InversT",
       "signatures": [
@@ -5453,7 +5564,8 @@
           ],
           "label": "InversT( <Frihetsgrader>, <p> )"
         }
-      ]
+      ],
+      "slug": "inverst"
     },
     {
       "aliases": [
@@ -5473,7 +5585,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kjikvadrat",
       "name": "Kjikvadrat",
       "signatures": [
@@ -5491,7 +5603,8 @@
           ],
           "label": "Kjikvadrat( <Frihetsgrader>, <x>, <Kumulativ> )"
         }
-      ]
+      ],
+      "slug": "kjikvadrat"
     },
     {
       "aliases": [
@@ -5511,7 +5624,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InversKjikvadrat",
       "name": "InversKjikvadrat",
       "signatures": [
@@ -5522,7 +5635,8 @@
           ],
           "label": "InversKjikvadrat( <Frihetsgrader>, <p> )"
         }
-      ]
+      ],
+      "slug": "inverskjikvadrat"
     },
     {
       "aliases": [
@@ -5565,7 +5679,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Midtpunkt",
       "name": "Midtpunkt",
       "signatures": [
@@ -5581,7 +5695,8 @@
           ],
           "label": "Midtpunkt( <Objekt> )"
         }
-      ]
+      ],
+      "slug": "midtpunkt"
     },
     {
       "aliases": [
@@ -5616,7 +5731,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sentrum",
       "name": "Sentrum",
       "signatures": [
@@ -5632,7 +5747,8 @@
           ],
           "label": "Sentrum( <Kjeglesnitt> )"
         }
-      ]
+      ],
+      "slug": "sentrum"
     },
     {
       "aliases": [
@@ -5663,7 +5779,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Linje",
       "name": "Linje",
       "signatures": [
@@ -5679,7 +5795,8 @@
           ],
           "label": "Linje( <Punkt>, <Retning> )"
         }
-      ]
+      ],
+      "slug": "linje"
     },
     {
       "aliases": [
@@ -5701,7 +5818,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Linjestykke",
       "name": "Linjestykke",
       "signatures": [
@@ -5711,7 +5828,8 @@
           ],
           "label": "Linjestykke( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "linjestykke"
     },
     {
       "aliases": [
@@ -5733,7 +5851,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Stråle",
       "name": "Stråle",
       "signatures": [
@@ -5743,7 +5861,8 @@
           ],
           "label": "Stråle( <Startpunkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "strale"
     },
     {
       "aliases": [
@@ -5783,7 +5902,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vektor",
       "name": "Vektor",
       "signatures": [
@@ -5805,7 +5924,8 @@
           ],
           "label": "Vektor( <x>, <y>, <z> )"
         }
-      ]
+      ],
+      "slug": "vektor"
     },
     {
       "aliases": [
@@ -5846,7 +5966,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Punkt",
       "name": "Punkt",
       "signatures": [
@@ -5862,7 +5982,8 @@
           ],
           "label": "Punkt( <Funksjon> )"
         }
-      ]
+      ],
+      "slug": "punkt"
     },
     {
       "aliases": [
@@ -5895,7 +6016,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Tangentvektor",
       "name": "Tangentvektor",
       "signatures": [
@@ -5911,7 +6032,8 @@
           ],
           "label": "Tangentvektor( <Funksjon>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "tangentvektor"
     },
     {
       "aliases": [
@@ -5935,7 +6057,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Parallell",
       "name": "Parallell",
       "signatures": [
@@ -5945,7 +6067,8 @@
           ],
           "label": "Parallell( <Linje>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "parallell"
     },
     {
       "aliases": [
@@ -5970,7 +6093,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vinkelrett",
       "name": "Vinkelrett",
       "signatures": [
@@ -5986,7 +6109,8 @@
           ],
           "label": "Vinkelrett( <Punkt>, <Plan> )"
         }
-      ]
+      ],
+      "slug": "vinkelrett"
     },
     {
       "aliases": [
@@ -6008,7 +6132,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Midtnormal",
       "name": "Midtnormal",
       "signatures": [
@@ -6024,7 +6148,8 @@
           ],
           "label": "Midtnormal( <Linjestykke> )"
         }
-      ]
+      ],
+      "slug": "midtnormal"
     },
     {
       "aliases": [
@@ -6047,7 +6172,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Halveringslinje",
       "name": "Halveringslinje",
       "signatures": [
@@ -6063,7 +6188,8 @@
           ],
           "label": "Halveringslinje( <Linje>, <Linje> )"
         }
-      ]
+      ],
+      "slug": "halveringslinje"
     },
     {
       "aliases": [
@@ -6106,7 +6232,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sirkel",
       "name": "Sirkel",
       "signatures": [
@@ -6128,7 +6254,8 @@
           ],
           "label": "Sirkel( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "sirkel"
     },
     {
       "aliases": [
@@ -6151,7 +6278,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Mangekant",
       "name": "Mangekant",
       "signatures": [
@@ -6161,7 +6288,8 @@
           ],
           "label": "Mangekant( <Punkt>, <Punkt>, <Punkt>, … )"
         }
-      ]
+      ],
+      "slug": "mangekant"
     },
     {
       "aliases": [
@@ -6183,7 +6311,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "RegulærMangekant",
       "name": "RegulærMangekant",
       "signatures": [
@@ -6193,7 +6321,8 @@
           ],
           "label": "RegulærMangekant( <Punkt>, <Punkt>, <Antall hjørner> )"
         }
-      ]
+      ],
+      "slug": "regulaermangekant"
     },
     {
       "aliases": [
@@ -6217,7 +6346,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Hjørne",
       "name": "Hjørne",
       "signatures": [
@@ -6227,7 +6356,8 @@
           ],
           "label": "Hjørne( <Mangekant>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "hjorne"
     },
     {
       "aliases": [],
@@ -6261,7 +6391,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Ellipse",
       "name": "Ellipse",
       "signatures": [
@@ -6277,7 +6407,8 @@
           ],
           "label": "Ellipse( <Brennpunkt>, <Brennpunkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "ellipse"
     },
     {
       "aliases": [
@@ -6313,7 +6444,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Hyperbel",
       "name": "Hyperbel",
       "signatures": [
@@ -6329,7 +6460,8 @@
           ],
           "label": "Hyperbel( <Brennpunkt>, <Brennpunkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "hyperbel"
     },
     {
       "aliases": [
@@ -6362,7 +6494,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Parabel",
       "name": "Parabel",
       "signatures": [
@@ -6372,7 +6504,8 @@
           ],
           "label": "Parabel( <Brennpunkt>, <Styrelinje> )"
         }
-      ]
+      ],
+      "slug": "parabel"
     },
     {
       "aliases": [
@@ -6397,7 +6530,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kjeglesnitt",
       "name": "Kjeglesnitt",
       "signatures": [
@@ -6407,7 +6540,8 @@
           ],
           "label": "Kjeglesnitt( <Punkt>, <Punkt>, <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "kjeglesnitt"
     },
     {
       "aliases": [
@@ -6430,7 +6564,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Brennpunkt",
       "name": "Brennpunkt",
       "signatures": [
@@ -6446,7 +6580,8 @@
           ],
           "label": "Brennpunkt( <Kjeglesnitt>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "brennpunkt"
     },
     {
       "aliases": [
@@ -6469,7 +6604,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Aksepunkt",
       "name": "Aksepunkt",
       "signatures": [
@@ -6485,7 +6620,8 @@
           ],
           "label": "Aksepunkt( <Kjeglesnitt>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "aksepunkt"
     },
     {
       "aliases": [],
@@ -6527,7 +6663,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Asymptote",
       "name": "Asymptote",
       "signatures": [
@@ -6557,7 +6693,8 @@
           ],
           "label": "Asymptote( <Funksjon>; <Variabel> )"
         }
-      ]
+      ],
+      "slug": "asymptote"
     },
     {
       "aliases": [
@@ -6580,7 +6717,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Styrelinje",
       "name": "Styrelinje",
       "signatures": [
@@ -6596,7 +6733,8 @@
           ],
           "label": "Styrelinje( <Kjeglesnitt>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "styrelinje"
     },
     {
       "aliases": [
@@ -6620,7 +6758,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Akse",
       "name": "Akse",
       "signatures": [
@@ -6636,7 +6774,8 @@
           ],
           "label": "Akse( <Kjeglesnitt>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "akse"
     },
     {
       "aliases": [
@@ -6659,7 +6798,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Eksentrisitet",
       "name": "Eksentrisitet",
       "signatures": [
@@ -6669,7 +6808,8 @@
           ],
           "label": "Eksentrisitet( <Kjeglesnitt> )"
         }
-      ]
+      ],
+      "slug": "eksentrisitet"
     },
     {
       "aliases": [
@@ -6693,7 +6833,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Polarlinje",
       "name": "Polarlinje",
       "signatures": [
@@ -6703,7 +6843,8 @@
           ],
           "label": "Polarlinje( <Punkt>, <Kjeglesnitt> )"
         }
-      ]
+      ],
+      "slug": "polarlinje"
     },
     {
       "aliases": [
@@ -6725,7 +6866,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "PunktPå",
       "name": "PunktPå",
       "signatures": [
@@ -6735,7 +6876,8 @@
           ],
           "label": "PunktPå( <Objekt>, <Parameter> )"
         }
-      ]
+      ],
+      "slug": "punktpa"
     },
     {
       "aliases": [
@@ -6757,7 +6899,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "LinjestykkeMedLengde",
       "name": "LinjestykkeMedLengde",
       "signatures": [
@@ -6767,7 +6909,8 @@
           ],
           "label": "LinjestykkeMedLengde( <Punkt>, <Lengde> )"
         }
-      ]
+      ],
+      "slug": "linjestykkemedlengde"
     },
     {
       "aliases": [
@@ -6789,7 +6932,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "PunktIAvstand",
       "name": "PunktIAvstand",
       "signatures": [
@@ -6799,7 +6942,8 @@
           ],
           "label": "PunktIAvstand( <Punkt>, <Avstand>, <Retning i radianer> )"
         }
-      ]
+      ],
+      "slug": "punktiavstand"
     },
     {
       "aliases": [
@@ -6846,7 +6990,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Skjæring",
       "name": "Skjæring",
       "signatures": [
@@ -6862,7 +7006,8 @@
           ],
           "label": "Skjæring( <Objekt>, <Objekt>, <Nummer> )"
         }
-      ]
+      ],
+      "slug": "skjaering"
     },
     {
       "aliases": [
@@ -6886,7 +7031,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Speil",
       "name": "Speil",
       "signatures": [
@@ -6896,7 +7041,8 @@
           ],
           "label": "Speil( <Objekt>, <Speil> )"
         }
-      ]
+      ],
+      "slug": "speil"
     },
     {
       "aliases": [
@@ -6918,7 +7064,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Roter",
       "name": "Roter",
       "signatures": [
@@ -6928,7 +7074,8 @@
           ],
           "label": "Roter( <Objekt>, <Sentrum>, <Vinkel> )"
         }
-      ]
+      ],
+      "slug": "roter"
     },
     {
       "aliases": [
@@ -6952,7 +7099,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Forskyv",
       "name": "Forskyv",
       "signatures": [
@@ -6962,7 +7109,8 @@
           ],
           "label": "Forskyv( <Objekt>, <Vektor> )"
         }
-      ]
+      ],
+      "slug": "forskyv"
     },
     {
       "aliases": [
@@ -6984,7 +7132,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Skaler",
       "name": "Skaler",
       "signatures": [
@@ -6994,7 +7142,8 @@
           ],
           "label": "Skaler( <Objekt>, <Sentrum>, <Faktor> )"
         }
-      ]
+      ],
+      "slug": "skaler"
     },
     {
       "aliases": [
@@ -7017,7 +7166,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Avstand",
       "name": "Avstand",
       "signatures": [
@@ -7028,7 +7177,8 @@
           ],
           "label": "Avstand( <Objekt>, <Objekt> )"
         }
-      ]
+      ],
+      "slug": "avstand"
     },
     {
       "aliases": [
@@ -7064,7 +7214,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vinkel",
       "name": "Vinkel",
       "signatures": [
@@ -7081,7 +7231,8 @@
           ],
           "label": "Vinkel( <Vektor>, <Vektor> )"
         }
-      ]
+      ],
+      "slug": "vinkel"
     },
     {
       "aliases": [
@@ -7106,7 +7257,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Areal",
       "name": "Areal",
       "signatures": [
@@ -7117,7 +7268,8 @@
           ],
           "label": "Areal( <Figur> )"
         }
-      ]
+      ],
+      "slug": "areal"
     },
     {
       "aliases": [
@@ -7142,7 +7294,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Omkrets",
       "name": "Omkrets",
       "signatures": [
@@ -7153,7 +7305,8 @@
           ],
           "label": "Omkrets( <Figur> )"
         }
-      ]
+      ],
+      "slug": "omkrets"
     },
     {
       "aliases": [
@@ -7177,7 +7330,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Lengde",
       "name": "Lengde",
       "signatures": [
@@ -7188,7 +7341,8 @@
           ],
           "label": "Lengde( <Linjestykke> )"
         }
-      ]
+      ],
+      "slug": "lengde"
     },
     {
       "aliases": [],
@@ -7209,7 +7363,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Radius",
       "name": "Radius",
       "signatures": [
@@ -7220,7 +7374,8 @@
           ],
           "label": "Radius( <Sirkel> )"
         }
-      ]
+      ],
+      "slug": "radius"
     },
     {
       "aliases": [
@@ -7245,7 +7400,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Stigning",
       "name": "Stigning",
       "signatures": [
@@ -7256,7 +7411,8 @@
           ],
           "label": "Stigning( <Linje> )"
         }
-      ]
+      ],
+      "slug": "stigning"
     },
     {
       "aliases": [],
@@ -7277,7 +7433,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "x",
       "name": "x",
       "signatures": [
@@ -7288,7 +7444,8 @@
           ],
           "label": "x( <Punkt> )"
         }
-      ]
+      ],
+      "slug": "x"
     },
     {
       "aliases": [],
@@ -7309,7 +7466,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "y",
       "name": "y",
       "signatures": [
@@ -7320,7 +7477,8 @@
           ],
           "label": "y( <Punkt> )"
         }
-      ]
+      ],
+      "slug": "y"
     },
     {
       "aliases": [
@@ -7339,7 +7497,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Polynomdivisjon",
       "name": "Polynomdivisjon",
       "signatures": [
@@ -7349,7 +7507,8 @@
           ],
           "label": "Polynomdivisjon( <Polynom>, <Polynom> )"
         }
-      ]
+      ],
+      "slug": "polynomdivisjon"
     },
     {
       "aliases": [],
@@ -7366,7 +7525,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Re",
       "name": "Re",
       "signatures": [
@@ -7376,7 +7535,8 @@
           ],
           "label": "Re( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "re"
     },
     {
       "aliases": [],
@@ -7393,7 +7553,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Im",
       "name": "Im",
       "signatures": [
@@ -7403,7 +7563,8 @@
           ],
           "label": "Im( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "im"
     },
     {
       "aliases": [
@@ -7422,7 +7583,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Konjugert",
       "name": "Konjugert",
       "signatures": [
@@ -7432,7 +7593,8 @@
           ],
           "label": "Konjugert( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "konjugert"
     },
     {
       "aliases": [],
@@ -7449,7 +7611,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Arg",
       "name": "Arg",
       "signatures": [
@@ -7459,7 +7621,8 @@
           ],
           "label": "Arg( <Uttrykk> )"
         }
-      ]
+      ],
+      "slug": "arg"
     },
     {
       "aliases": [
@@ -7478,7 +7641,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kryssprodukt",
       "name": "Kryssprodukt",
       "signatures": [
@@ -7488,7 +7651,8 @@
           ],
           "label": "Kryssprodukt( <Vektor>, <Vektor> )"
         }
-      ]
+      ],
+      "slug": "kryssprodukt"
     },
     {
       "aliases": [],
@@ -7508,7 +7672,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "z",
       "name": "z",
       "signatures": [
@@ -7519,7 +7683,8 @@
           ],
           "label": "z( <Punkt> )"
         }
-      ]
+      ],
+      "slug": "z"
     },
     {
       "aliases": [
@@ -7552,7 +7717,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Plan",
       "name": "Plan",
       "signatures": [
@@ -7574,7 +7739,8 @@
           ],
           "label": "Plan( <Likning> )"
         }
-      ]
+      ],
+      "slug": "plan"
     },
     {
       "aliases": [
@@ -7595,7 +7761,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kule",
       "name": "Kule",
       "signatures": [
@@ -7611,7 +7777,8 @@
           ],
           "label": "Kule( <Sentrum>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "kule"
     },
     {
       "aliases": [
@@ -7635,7 +7802,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Prisme",
       "name": "Prisme",
       "signatures": [
@@ -7651,7 +7818,8 @@
           ],
           "label": "Prisme( <Grunnflate>, <Toppunkt> )"
         }
-      ]
+      ],
+      "slug": "prisme"
     },
     {
       "aliases": [
@@ -7675,7 +7843,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Pyramide",
       "name": "Pyramide",
       "signatures": [
@@ -7691,7 +7859,8 @@
           ],
           "label": "Pyramide( <Grunnflate>, <Toppunkt> )"
         }
-      ]
+      ],
+      "slug": "pyramide"
     },
     {
       "aliases": [
@@ -7712,7 +7881,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kube",
       "name": "Kube",
       "signatures": [
@@ -7728,7 +7897,8 @@
           ],
           "label": "Kube( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "kube"
     },
     {
       "aliases": [
@@ -7749,7 +7919,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Tetraeder",
       "name": "Tetraeder",
       "signatures": [
@@ -7765,7 +7935,8 @@
           ],
           "label": "Tetraeder( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "tetraeder"
     },
     {
       "aliases": [
@@ -7786,7 +7957,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Oktaeder",
       "name": "Oktaeder",
       "signatures": [
@@ -7802,7 +7973,8 @@
           ],
           "label": "Oktaeder( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "oktaeder"
     },
     {
       "aliases": [
@@ -7823,7 +7995,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Dodekaeder",
       "name": "Dodekaeder",
       "signatures": [
@@ -7839,7 +8011,8 @@
           ],
           "label": "Dodekaeder( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "dodekaeder"
     },
     {
       "aliases": [
@@ -7860,7 +8033,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Ikosaeder",
       "name": "Ikosaeder",
       "signatures": [
@@ -7876,7 +8049,8 @@
           ],
           "label": "Ikosaeder( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "ikosaeder"
     },
     {
       "aliases": [
@@ -7898,7 +8072,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sylinder",
       "name": "Sylinder",
       "signatures": [
@@ -7914,7 +8088,8 @@
           ],
           "label": "Sylinder( <Sirkel>, <Høyde> )"
         }
-      ]
+      ],
+      "slug": "sylinder"
     },
     {
       "aliases": [
@@ -7936,7 +8111,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Kjegle",
       "name": "Kjegle",
       "signatures": [
@@ -7952,7 +8127,8 @@
           ],
           "label": "Kjegle( <Sirkel>, <Høyde> )"
         }
-      ]
+      ],
+      "slug": "kjegle"
     },
     {
       "aliases": [
@@ -7971,7 +8147,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Flate",
       "name": "Flate",
       "signatures": [
@@ -7981,7 +8157,8 @@
           ],
           "label": "Flate( <x(u,v)>, <y(u,v)>, <z(u,v)>, <u>, <Fra>, <Til>, <v>, <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "flate"
     },
     {
       "aliases": [
@@ -8004,7 +8181,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Volum",
       "name": "Volum",
       "signatures": [
@@ -8015,7 +8192,8 @@
           ],
           "label": "Volum( <Legeme> )"
         }
-      ]
+      ],
+      "slug": "volum"
     },
     {
       "aliases": [
@@ -8038,7 +8216,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Overflate",
       "name": "Overflate",
       "signatures": [
@@ -8049,7 +8227,8 @@
           ],
           "label": "Overflate( <Legeme> )"
         }
-      ]
+      ],
+      "slug": "overflate"
     },
     {
       "aliases": [
@@ -8086,7 +8265,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "GeometriskSted",
       "name": "GeometriskSted",
       "signatures": [
@@ -8096,7 +8275,8 @@
           ],
           "label": "GeometriskSted( <Avhengig punkt>, <Punkt på objekt eller glider> )"
         }
-      ]
+      ],
+      "slug": "geometrisksted"
     },
     {
       "aliases": [
@@ -8130,7 +8310,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Farge",
       "name": "Farge",
       "signatures": [
@@ -8152,7 +8332,8 @@
           ],
           "label": "Farge( <Objekt>, <Rødt>, <Grønt>, <Blått> )"
         }
-      ]
+      ],
+      "slug": "farge"
     },
     {
       "aliases": [
@@ -8174,7 +8355,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vis",
       "name": "Vis",
       "signatures": [
@@ -8190,7 +8371,8 @@
           ],
           "label": "Vis( <Objekt>, <Objekt>, … )"
         }
-      ]
+      ],
+      "slug": "vis"
     },
     {
       "aliases": [
@@ -8212,7 +8394,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Skjul",
       "name": "Skjul",
       "signatures": [
@@ -8228,7 +8410,8 @@
           ],
           "label": "Skjul( <Objekt>, <Objekt>, … )"
         }
-      ]
+      ],
+      "slug": "skjul"
     },
     {
       "aliases": [
@@ -8261,7 +8444,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "SettVerdi",
       "name": "SettVerdi",
       "signatures": [
@@ -8271,7 +8454,8 @@
           ],
           "label": "SettVerdi( <Glider eller fritt punkt>, <Verdi> )"
         }
-      ]
+      ],
+      "slug": "settverdi"
     },
     {
       "aliases": [
@@ -8299,7 +8483,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ZoomInn",
       "name": "ZoomInn",
       "signatures": [
@@ -8315,7 +8499,8 @@
           ],
           "label": "ZoomInn( <Faktor> )"
         }
-      ]
+      ],
+      "slug": "zoominn"
     },
     {
       "aliases": [
@@ -8343,7 +8528,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ZoomUt",
       "name": "ZoomUt",
       "signatures": [
@@ -8359,7 +8544,8 @@
           ],
           "label": "ZoomUt( <Faktor> )"
         }
-      ]
+      ],
+      "slug": "zoomut"
     },
     {
       "aliases": [
@@ -8387,7 +8573,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vinduoppsett",
       "name": "Vinduoppsett",
       "signatures": [
@@ -8403,7 +8589,8 @@
           ],
           "label": "Vinduoppsett( <x-min>, <x-maks>, <y-min>, <y-maks> )"
         }
-      ]
+      ],
+      "slug": "vinduoppsett"
     },
     {
       "aliases": [
@@ -8440,7 +8627,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Tyngdepunkt",
       "name": "Tyngdepunkt",
       "signatures": [
@@ -8456,7 +8643,8 @@
           ],
           "label": "Tyngdepunkt( <Mangekant> )"
         }
-      ]
+      ],
+      "slug": "tyngdepunkt"
     },
     {
       "aliases": [
@@ -8479,7 +8667,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Medianlinje",
       "name": "Medianlinje",
       "signatures": [
@@ -8489,7 +8677,8 @@
           ],
           "label": "Medianlinje( <Hjørne>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "medianlinje"
     },
     {
       "aliases": [
@@ -8512,7 +8701,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Omsenter",
       "name": "Omsenter",
       "signatures": [
@@ -8522,7 +8711,8 @@
           ],
           "label": "Omsenter( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "omsenter"
     },
     {
       "aliases": [
@@ -8545,7 +8735,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Innsenter",
       "name": "Innsenter",
       "signatures": [
@@ -8555,7 +8745,8 @@
           ],
           "label": "Innsenter( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "innsenter"
     },
     {
       "aliases": [
@@ -8578,7 +8769,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "InnskrevetSirkel",
       "name": "InnskrevetSirkel",
       "signatures": [
@@ -8588,7 +8779,8 @@
           ],
           "label": "InnskrevetSirkel( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "innskrevetsirkel"
     },
     {
       "aliases": [
@@ -8611,7 +8803,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "OmskrevetSirkel",
       "name": "OmskrevetSirkel",
       "signatures": [
@@ -8621,7 +8813,8 @@
           ],
           "label": "OmskrevetSirkel( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "omskrevetsirkel"
     },
     {
       "aliases": [
@@ -8644,7 +8837,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sirkelbue",
       "name": "Sirkelbue",
       "signatures": [
@@ -8654,7 +8847,8 @@
           ],
           "label": "Sirkelbue( <Sentrum>, <Startpunkt>, <Retning> )"
         }
-      ]
+      ],
+      "slug": "sirkelbue"
     },
     {
       "aliases": [
@@ -8677,7 +8871,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Sektor",
       "name": "Sektor",
       "signatures": [
@@ -8687,7 +8881,8 @@
           ],
           "label": "Sektor( <Sentrum>, <Startpunkt>, <Retning> )"
         }
-      ]
+      ],
+      "slug": "sektor"
     },
     {
       "aliases": [
@@ -8710,7 +8905,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "BueGjennom",
       "name": "BueGjennom",
       "signatures": [
@@ -8720,7 +8915,8 @@
           ],
           "label": "BueGjennom( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "buegjennom"
     },
     {
       "aliases": [
@@ -8743,7 +8939,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "SektorGjennom",
       "name": "SektorGjennom",
       "signatures": [
@@ -8753,7 +8949,8 @@
           ],
           "label": "SektorGjennom( <Punkt>, <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "sektorgjennom"
     },
     {
       "aliases": [
@@ -8775,7 +8972,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Halvsirkel",
       "name": "Halvsirkel",
       "signatures": [
@@ -8785,7 +8982,8 @@
           ],
           "label": "Halvsirkel( <Punkt>, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "halvsirkel"
     },
     {
       "aliases": [
@@ -8822,7 +9020,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Passer",
       "name": "Passer",
       "signatures": [
@@ -8838,7 +9036,8 @@
           ],
           "label": "Passer( <Punkt>, <Punkt>, <Sentrum> )"
         }
-      ]
+      ],
+      "slug": "passer"
     },
     {
       "aliases": [
@@ -8871,7 +9070,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Tekst",
       "name": "Tekst",
       "signatures": [
@@ -8881,7 +9080,8 @@
           ],
           "label": "Tekst( <\"Tekst\">, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "tekst"
     },
     {
       "aliases": [],
@@ -8898,7 +9098,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "LaTeX",
       "name": "LaTeX",
       "signatures": [
@@ -8908,7 +9108,8 @@
           ],
           "label": "LaTeX( <\"Formel\">, <Punkt> )"
         }
-      ]
+      ],
+      "slug": "latex"
     },
     {
       "aliases": [],
@@ -8926,7 +9127,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Determinant",
       "name": "Determinant",
       "signatures": [
@@ -8937,7 +9138,8 @@
           ],
           "label": "Determinant( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "determinant"
     },
     {
       "aliases": [
@@ -8957,7 +9159,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Invers",
       "name": "Invers",
       "signatures": [
@@ -8968,7 +9170,8 @@
           ],
           "label": "Invers( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "invers"
     },
     {
       "aliases": [
@@ -8988,7 +9191,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Transponer",
       "name": "Transponer",
       "signatures": [
@@ -8999,7 +9202,8 @@
           ],
           "label": "Transponer( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "transponer"
     },
     {
       "aliases": [
@@ -9019,7 +9223,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Rang",
       "name": "Rang",
       "signatures": [
@@ -9030,7 +9234,8 @@
           ],
           "label": "Rang( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "rang"
     },
     {
       "aliases": [
@@ -9060,7 +9265,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Trappeform",
       "name": "Trappeform",
       "signatures": [
@@ -9071,7 +9276,8 @@
           ],
           "label": "Trappeform( <Matrise> )"
         }
-      ]
+      ],
+      "slug": "trappeform"
     },
     {
       "aliases": [
@@ -9091,7 +9297,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Identitet",
       "name": "Identitet",
       "signatures": [
@@ -9102,7 +9308,8 @@
           ],
           "label": "Identitet( <Tall> )"
         }
-      ]
+      ],
+      "slug": "identitet"
     },
     {
       "aliases": [
@@ -9142,7 +9349,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "LøsODE",
       "name": "LøsODE",
       "signatures": [
@@ -9167,7 +9374,8 @@
           ],
           "label": "LøsODE( <Differensiallikning>, <Betingelse>, <Betingelse> )"
         }
-      ]
+      ],
+      "slug": "losode"
     },
     {
       "aliases": [
@@ -9206,7 +9414,7 @@
           ]
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "NLøsODE",
       "name": "NLøsODE",
       "signatures": [
@@ -9228,7 +9436,8 @@
           ],
           "label": "NLøsODE( <f(x, y)>; <Punkt> )"
         }
-      ]
+      ],
+      "slug": "nlosode"
     },
     {
       "aliases": [
@@ -9256,7 +9465,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Retningsfelt",
       "name": "Retningsfelt",
       "signatures": [
@@ -9272,7 +9481,8 @@
           ],
           "label": "Retningsfelt( <f(x, y)>, <Antall> )"
         }
-      ]
+      ],
+      "slug": "retningsfelt"
     },
     {
       "aliases": [
@@ -9303,7 +9513,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Taylor",
       "name": "Taylor",
       "signatures": [
@@ -9321,7 +9531,8 @@
           ],
           "label": "Taylor( <Funksjon>; <Punkt>, <Orden> )"
         }
-      ]
+      ],
+      "slug": "taylor"
     },
     {
       "aliases": [
@@ -9351,7 +9562,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Rekke",
       "name": "Rekke",
       "signatures": [
@@ -9362,7 +9573,8 @@
           ],
           "label": "Rekke( <Uttrykk>; <Variabel>, <Fra>, <Til> )"
         }
-      ]
+      ],
+      "slug": "rekke"
     },
     {
       "aliases": [
@@ -9382,7 +9594,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "AritmetiskLedd",
       "name": "AritmetiskLedd",
       "signatures": [
@@ -9393,7 +9605,8 @@
           ],
           "label": "AritmetiskLedd( <a1>, <d>, <n> )"
         }
-      ]
+      ],
+      "slug": "aritmetiskledd"
     },
     {
       "aliases": [
@@ -9423,7 +9636,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "AritmetiskSum",
       "name": "AritmetiskSum",
       "signatures": [
@@ -9434,7 +9647,8 @@
           ],
           "label": "AritmetiskSum( <a1>, <d>, <n> )"
         }
-      ]
+      ],
+      "slug": "aritmetisksum"
     },
     {
       "aliases": [
@@ -9454,7 +9668,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "GeometriskLedd",
       "name": "GeometriskLedd",
       "signatures": [
@@ -9465,7 +9679,8 @@
           ],
           "label": "GeometriskLedd( <a1>, <k>, <n> )"
         }
-      ]
+      ],
+      "slug": "geometriskledd"
     },
     {
       "aliases": [
@@ -9505,7 +9720,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "GeometriskSum",
       "name": "GeometriskSum",
       "signatures": [
@@ -9516,7 +9731,8 @@
           ],
           "label": "GeometriskSum( <a1>, <k>, <n> )"
         }
-      ]
+      ],
+      "slug": "geometrisksum"
     },
     {
       "aliases": [
@@ -9546,7 +9762,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Standardform",
       "name": "Standardform",
       "signatures": [
@@ -9557,7 +9773,8 @@
           ],
           "label": "Standardform( <Tall>; <Antall siffer> )"
         }
-      ]
+      ],
+      "slug": "standardform"
     },
     {
       "aliases": [
@@ -9577,7 +9794,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Prosent",
       "name": "Prosent",
       "signatures": [
@@ -9588,7 +9805,8 @@
           ],
           "label": "Prosent( <Prosent>, <Helhet> )"
         }
-      ]
+      ],
+      "slug": "prosent"
     },
     {
       "aliases": [
@@ -9608,7 +9826,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Vekstfaktor",
       "name": "Vekstfaktor",
       "signatures": [
@@ -9619,7 +9837,8 @@
           ],
           "label": "Vekstfaktor( <Prosent> )"
         }
-      ]
+      ],
+      "slug": "vekstfaktor"
     },
     {
       "aliases": [
@@ -9639,7 +9858,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "ProsentFraVekstfaktor",
       "name": "ProsentFraVekstfaktor",
       "signatures": [
@@ -9650,7 +9869,8 @@
           ],
           "label": "ProsentFraVekstfaktor( <Vekstfaktor> )"
         }
-      ]
+      ],
+      "slug": "prosentfravekstfaktor"
     },
     {
       "aliases": [
@@ -9670,7 +9890,7 @@
           "setup": []
         }
       ],
-      "facts": null,
+      "file": null,
       "id": "Prosentendring",
       "name": "Prosentendring",
       "signatures": [
@@ -9681,7 +9901,8 @@
           ],
           "label": "Prosentendring( <Gammel>, <Ny> )"
         }
-      ]
+      ],
+      "slug": "prosentendring"
     }
   ],
   "pages": [

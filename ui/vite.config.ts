@@ -68,11 +68,13 @@ function userHelp(): Plugin {
     load(source) {
       if (source !== resolved) return undefined;
       this.addWatchFile(generatedFile);
-      for (const file of readdirSync(sourceDir)) this.addWatchFile(join(sourceDir, file));
+      for (const dir of [sourceDir, join(sourceDir, "kommandoer")])
+        for (const file of readdirSync(dir))
+          if (file.endsWith(".md")) this.addWatchFile(join(dir, file));
       const guide = loadHelp({
         links: {
           page: (page) => `#hjelp/side/${page}`,
-          command: (command) => `#hjelp/kommando/${encodeURIComponent(command)}`,
+          command: (command) => `#hjelp/kommando/${encodeURIComponent(command.id)}`,
         },
         // Panelet har h2 og sidetittelen h3; `##` i teksten blir h4.
         headingOffset: 2,

@@ -132,17 +132,6 @@ impl Example {
     }
 }
 
-/// Kort fakta til kommandooppslaget i brukerhjelpen (`docs/hjelp.md`), bare på bokmål (D356).
-/// Valgfritt: oppføringer uten fakta vises med beskrivelse, skrivemåter og eksempler.
-struct Facts {
-    /// Hva svaret er: type og form.
-    answer: &'static str,
-    /// Forutsetninger og grenser, én per linje. `kode` i baktikker vises som inndata.
-    limits: &'static [&'static str],
-    /// Beslektede oppføringer (navnet slik det står først i registeret) og hva som skiller dem.
-    see_also: &'static [(&'static str, &'static str)],
-}
-
 struct Entry {
     /// Det norske navnet først, så engelske og andre navn som foreslås og kan søkes på.
     names: &'static [&'static str],
@@ -160,8 +149,6 @@ struct Entry {
     /// Grensesnittet utfører kommandoen i planet (`Owner::View`); ingen motor kjenner den. Den
     /// foreslås derfor ikke i 3D, og testene kjører ikke eksemplene mot en motor.
     interface: bool,
-    /// Fakta til kommandooppslaget i brukerhjelpen.
-    facts: Option<&'static Facts>,
 }
 
 impl Entry {
@@ -183,13 +170,7 @@ impl Entry {
             examples,
             terms: &[],
             interface: false,
-            facts: None,
         }
-    }
-
-    const fn facts(mut self, facts: &'static Facts) -> Self {
-        self.facts = Some(facts);
-        self
     }
 
     const fn interface(mut self) -> Self {
@@ -442,24 +423,8 @@ pub struct ReferenceExample {
     pub answer: Option<String>,
 }
 
-/// En beslektet oppføring og hva som skiller den fra denne.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SeeAlso {
-    pub id: String,
-    pub why: String,
-}
-
-/// Fakta til kommandooppslaget, bare på bokmål (D356).
-#[derive(Debug, Clone, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReferenceFacts {
-    pub answer: String,
-    pub limits: Vec<String>,
-    pub see_also: Vec<SeeAlso>,
-}
-
-/// Én oppføring i kommandooppslaget i brukerhjelpen (`docs/hjelp.md`).
+/// Én oppføring i kommandooppslaget i brukerhjelpen (`docs/hjelp.md`). Teksten om svaret,
+/// begrensningene og «Se også» står i `hjelp/kommandoer/` og er ikke med i appens motor.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Reference {
@@ -470,10 +435,9 @@ pub struct Reference {
     pub description: String,
     pub signatures: Vec<SignatureDto>,
     pub examples: Vec<ReferenceExample>,
-    pub facts: Option<ReferenceFacts>,
 }
 
-/// Registeret på bokmål, med lagrede svar og fakta, til brukerhjelpen. `tests/hjelp.rs` skriver
+/// Registeret på bokmål, med lagrede svar, til brukerhjelpen. `tests/hjelp.rs` skriver
 /// det til `ui/src/generated/hjelp.json`.
 pub fn reference() -> Vec<Reference> {
     registry::entries()
@@ -495,15 +459,6 @@ pub fn reference() -> Vec<Reference> {
                         answer: source.answer.map(str::to_owned),
                     })
                     .collect(),
-                facts: entry.facts.map(|f| ReferenceFacts {
-                    answer: f.answer.to_owned(),
-                    limits: f.limits.iter().map(|l| (*l).to_owned()).collect(),
-                    see_also: f
-                        .see_also
-                        .iter()
-                        .map(|(id, why)| SeeAlso { id: (*id).to_owned(), why: (*why).to_owned() })
-                        .collect(),
-                }),
             }
         })
         .collect()

@@ -28,14 +28,14 @@ function load() {
     .catch(() => void setFailed(true));
 }
 
-/** Tekst der `kode` står i baktikker (fakta i registeret). */
-function Inline(props: { text: string }) {
-  const parts = () => props.text.split("`").map((text, i) => ({ text, code: i % 2 === 1 }));
-  return <For each={parts()}>{(part) => (part.code ? <code>{part.text}</code> : part.text)}</For>;
+/** HTML fra hjelpen (en side eller en seksjon i en kommandofil). */
+function Html(props: { html: string }) {
+  // oxlint-disable-next-line solid/no-innerhtml -- laget av ui/scripts/hjelp.mjs fra hjelp/ i repoet da appen ble bygget; rå HTML i markdown avvises der.
+  return <div lang="nb" innerHTML={props.html} />;
 }
 
 function Contents(props: { guide: Guide }) {
-  const commands = () => props.guide.commands.filter((c) => c.facts);
+  const commands = () => props.guide.commands.filter((c) => c.doc);
   return (
     <div class="hjelp-liste">
       <For each={KINDS}>
@@ -90,8 +90,7 @@ function Page(props: { page: GuidePage }) {
   return (
     <article class="hjelp-side">
       <h3 tabindex="-1">{props.page.title}</h3>
-      {/* oxlint-disable-next-line solid/no-innerhtml -- laget av ui/scripts/hjelp.mjs fra hjelp/ i repoet da appen ble bygget; rå HTML i markdown avvises der. */}
-      <div lang="nb" innerHTML={props.page.html} />
+      <Html html={props.page.html} />
     </article>
   );
 }
@@ -102,11 +101,11 @@ function Command(props: { command: GuideCommand }) {
     <article class="hjelp-side">
       <h3 tabindex="-1">{c().name}</h3>
       <p lang="nb">{c().description}</p>
-      <Show when={c().facts}>
-        {(facts) => (
+      <Show when={c().doc}>
+        {(doc) => (
           <>
             <h4>{t("guide.answer")}</h4>
-            <p lang="nb">{facts().answer}</p>
+            <Html html={doc().answer} />
           </>
         )}
       </Show>
@@ -155,36 +154,19 @@ function Command(props: { command: GuideCommand }) {
           )}
         </For>
       </ol>
-      <Show when={c().facts}>
-        {(facts) => (
+      <Show when={c().doc?.limits}>
+        {(limits) => (
           <>
             <h4>{t("guide.limits")}</h4>
-            <ul lang="nb">
-              <For each={facts().limits}>
-                {(limit) => (
-                  <li>
-                    <Inline text={limit} />
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Html html={limits()} />
+          </>
+        )}
+      </Show>
+      <Show when={c().doc?.seeAlso}>
+        {(seeAlso) => (
+          <>
             <h4>{t("guide.seeAlso")}</h4>
-            <ul lang="nb">
-              <For each={facts().seeAlso}>
-                {(other) => (
-                  <li>
-                    <button
-                      type="button"
-                      class="lenkeknapp"
-                      onClick={() => openGuide({ kind: "command", id: other.id })}
-                    >
-                      {other.id}
-                    </button>{" "}
-                    {other.why}
-                  </li>
-                )}
-              </For>
-            </ul>
+            <Html html={seeAlso()} />
           </>
         )}
       </Show>

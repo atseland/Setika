@@ -4,6 +4,10 @@
 //! Svarene kjøres som CAS-rader, slik appen og `examples/rad_runner.rs` gjør: én ny økt per
 //! eksempel i registeret og per `cas`-blokk i en side.
 //!
+//! Kommandofilene i `hjelp/kommandoer/` (svaret, begrensningene og «Se også» per oppføring),
+//! sperrelista `hjelp/sperreliste.txt` (det som ennå mangler, og som bare kan krympe), navnene i
+//! fet skrift og stilen sjekkes også her.
+//!
 //! UPDATE_HJELP=1 cargo test -p setika-api --test hjelp
 
 use std::collections::BTreeSet;
@@ -248,19 +252,6 @@ fn every_stored_answer_in_the_registry_is_what_the_engine_gives() {
 }
 
 #[test]
-fn see_also_names_entries_in_the_registry() {
-    let entries = reference();
-    let ids: BTreeSet<&str> = entries.iter().map(|e| e.id.as_str()).collect();
-    let missing: Vec<_> = entries
-        .iter()
-        .filter_map(|e| e.facts.as_ref().map(|f| (e, f)))
-        .flat_map(|(e, f)| f.see_also.iter().map(move |s| (e.id.as_str(), s.id.as_str())))
-        .filter(|(from, to)| !ids.contains(to) || from == to)
-        .collect();
-    assert!(missing.is_empty(), "{missing:?}");
-}
-
-#[test]
 fn every_answer_in_the_pages_is_what_the_engine_gives() {
     let pages = pages();
     assert!(!pages.is_empty(), "ingen sider i hjelp/");
@@ -300,19 +291,8 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
         if page.get("type") == Some("feilsøking") && codes.is_empty() {
             wrong.push(format!("{file}: en feilsøkingsside oppgir feilkodene den gjelder"));
         }
-        // Lenkene i teksten: `kommando:Navn` må ha fakta, for bare de har en side på nettet
-        // (portal/setika stopper ellers bygget), og `side.md` må finnes.
         let text = std::fs::read_to_string(root().join("hjelp").join(file)).expect("siden");
-        for target in text.split("](").skip(1).filter_map(|rest| rest.split_once(')')).map(|t| t.0)
-        {
-            if let Some(name) = target.strip_prefix("kommando:") {
-                if !entries.iter().any(|e| e.id == name && e.facts.is_some()) {
-                    wrong.push(format!("{file}: kommando:{name} har ikke fakta i registeret"));
-                }
-            } else if target.ends_with(".md") && !root().join("hjelp").join(target).is_file() {
-                wrong.push(format!("{file}: lenken til {target} peker ikke på en side"));
-            }
-        }
+        wrong.extend(broken_links(file, &text, &entries));
         if page.blocks.is_empty() || page.blocks.iter().any(Vec::is_empty) {
             wrong.push(format!("{file}: hver side har minst én cas-blokk, og ingen er tom"));
         }
@@ -332,14 +312,19 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
     assert!(wrong.is_empty(), "{} avvik:\n{}", wrong.len(), wrong.join("\n"));
 }
 
-/// `hjelp.json`: registeret på bokmål med svarene fra motoren, og sidene i `hjelp/` med
-/// forsiden og radene i hver `cas`-blokk. Markdown-teksten leses av `ui/scripts/hjelp.mjs`.
+/// `hjelp.json`: registeret på bokmål med svarene fra motoren og stien til kommandofila
+/// (`file`, eller `null`), og sidene i `hjelp/` med forsiden og radene i hver `cas`-blokk.
+/// Markdown-teksten leses av `ui/scripts/hjelp.mjs`.
 fn export() -> String {
     let entries = reference();
     let mut ran = registry_answers(&entries).into_iter();
     let mut commands = serde_json::to_value(&entries).expect("registeret");
     let mut next = ran.next();
+    let slugs = slugs(&entries);
     for (e, entry) in commands.as_array_mut().expect("liste").iter_mut().enumerate() {
+        let file = format!("kommandoer/{}.md", slugs[e]);
+        entry["slug"] = json!(slugs[e]);
+        entry["file"] = json!(root().join("hjelp").join(&file).is_file().then_some(file));
         for (x, example) in
             entry["examples"].as_array_mut().expect("eksempler").iter_mut().enumerate()
         {
@@ -406,4 +391,475 @@ fn generated_help_is_current() {
         "ui/src/generated/hjelp.json stemmer ikke med registeret og hjelp/. Kjør: UPDATE_HJELP=1 \
          cargo test -p setika-api --test hjelp"
     );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lenker og kommandofiler
+
+/// Lenkene i en side eller kommandofil: `kommando:Navn` må finnes i registeret, og `side.md`
+/// må være en side i `hjelp/`. Andre lenker avvises (også av `ui/scripts/hjelp.mjs`).
+fn broken_links(file: &str, text: &str, entries: &[Reference]) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (n, line) in text.lines().enumerate() {
+        for target in line.split("](").skip(1).filter_map(|rest| rest.split_once(')')).map(|t| t.0)
+        {
+            let at = format!("{file}:{}", n + 1);
+            if let Some(name) = target.strip_prefix("kommando:") {
+                if !entries.iter().any(|e| e.id == name) {
+                    wrong.push(format!("{at}: kommando:{name} finnes ikke i registeret"));
+                }
+            } else if let Some(id) = target.strip_suffix(".md") {
+                let page =
+                    id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+                if !page || !root().join("hjelp").join(target).is_file() {
+                    wrong.push(format!("{at}: lenken til {target} peker ikke på en side i hjelp/"));
+                }
+            } else {
+                wrong.push(format!("{at}: lenken {target} går ut av hjelpen"));
+            }
+        }
+    }
+    wrong
+}
+
+/// Filnavnet (uten `.md`) for hver oppføring: navnet med små bokstaver, æ ø å som ae o a, og
+/// andre tegn som `-`. Gir to navn samme filnavn (bare `Min` og `min`), får navnet med liten
+/// forbokstav `-funksjon` til slutt. Samme verdi er adressen på nettet (`slug` i hjelp.json).
+fn slugs(entries: &[Reference]) -> Vec<String> {
+    let base = |name: &str| {
+        let mut out = String::new();
+        for c in name.to_lowercase().chars() {
+            match c {
+                'æ' => out.push_str("ae"),
+                'ø' => out.push('o'),
+                'å' => out.push('a'),
+                c if c.is_ascii_alphanumeric() => out.push(c),
+                _ if out.ends_with('-') || out.is_empty() => {}
+                _ => out.push('-'),
+            }
+        }
+        out.trim_end_matches('-').to_owned()
+    };
+    entries
+        .iter()
+        .map(|e| {
+            let slug = base(&e.id);
+            let shared = entries.iter().filter(|o| base(&o.id) == slug).count() > 1;
+            if shared && e.id.starts_with(char::is_lowercase) {
+                format!("{slug}-funksjon")
+            } else {
+                slug
+            }
+        })
+        .collect()
+}
+
+/// Overskriftene i en kommandofil, i denne rekkefølgen; `Svaret` er påkrevd (type A i
+/// `docs/hjelp-stil.md`; beskrivelse, skrivemåter og eksempler kommer fra registeret).
+const SECTIONS: [&str; 3] = ["Svaret", "Begrensninger", "Se også"];
+
+/// Filene i `hjelp/kommandoer/`, uten malen (`_mal.md`).
+fn command_files() -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(root().join("hjelp/kommandoer"))
+        .expect("hjelp/kommandoer/")
+        .map(|e| e.expect("fil").path())
+        .filter(|p| !p.file_name().expect("navn").to_string_lossy().starts_with('_'))
+        .collect();
+    files.sort();
+    files
+}
+
+/// Avvikene i én kommandofil: forsiden, overskriftene, lenkene og at den hører til oppføringen.
+fn command_file_errors(path: &Path, entries: &[Reference], slugs: &[String]) -> Vec<String> {
+    let name = path.file_name().expect("navn").to_string_lossy().into_owned();
+    let file = format!("kommandoer/{name}");
+    let mut wrong = Vec::new();
+    let Some(stem) = name.strip_suffix(".md") else {
+        return vec![format!("{file}: bare .md-filer hører hjemme i hjelp/kommandoer/")];
+    };
+    let text = std::fs::read_to_string(path).expect("lese").replace("\r\n", "\n");
+    let lines: Vec<&str> = text.lines().collect();
+    let command = match lines.as_slice() {
+        ["---", front, "---", ..] => front.strip_prefix("kommando:").map(str::trim),
+        _ => None,
+    };
+    let Some(command) = command else {
+        return vec![format!("{file}: begynner ikke med forsiden ---, kommando: Navn, ---")];
+    };
+    match entries.iter().position(|e| e.id == command) {
+        None => wrong.push(format!("{file}: {command} er ikke en oppføring i registeret")),
+        Some(i) if slugs[i] != stem => {
+            wrong.push(format!("{file}: filen for {command} skal hete kommandoer/{}.md", slugs[i]));
+        }
+        Some(_) => {}
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    let mut section = "";
+    for (n, line) in lines.iter().enumerate().skip(3) {
+        let at = format!("{file}:{}", n + 1);
+        if line.starts_with("```") {
+            wrong.push(format!(
+                "{at}: kodeblokker hører ikke hjemme her; eksemplene står i registeret med .gives(…)"
+            ));
+        } else if let Some(heading) = line.strip_prefix("## ") {
+            let place = SECTIONS.iter().position(|s| *s == heading);
+            let last = seen.last().and_then(|l| SECTIONS.iter().position(|s| s == l));
+            match place {
+                Some(p) if last.is_none_or(|l| p > l) => seen.push(SECTIONS[p]),
+                Some(_) => {
+                    wrong.push(format!("{at}: overskriftene står i rekkefølgen {SECTIONS:?}"))
+                }
+                None => wrong.push(format!("{at}: overskriften må være en av {SECTIONS:?}")),
+            }
+            section = heading;
+        } else if line.starts_with('#') {
+            wrong.push(format!("{at}: bare overskriftene {SECTIONS:?} (med ##) er lov"));
+        } else if section == "Se også" && !line.trim().is_empty() {
+            let ok = line.starts_with("- [") && line.contains("](kommando:");
+            let own = line.contains(&format!("](kommando:{command})"));
+            if !ok || own {
+                wrong.push(format!(
+                    "{at}: hvert punkt under Se også er `- [Navn](kommando:Navn): hva som skiller dem`, til en annen oppføring"
+                ));
+            }
+        } else if section.is_empty() && !line.trim().is_empty() {
+            wrong.push(format!("{at}: tekst før første overskrift"));
+        }
+    }
+    if seen.first() != Some(&"Svaret") {
+        wrong.push(format!("{file}: mangler ## Svaret"));
+    }
+    wrong.extend(broken_links(&file, &text, entries));
+    wrong
+}
+
+#[test]
+fn every_command_file_belongs_to_an_entry_and_has_the_sections() {
+    let entries = reference();
+    let slugs = slugs(&entries);
+    let mut unique = BTreeSet::new();
+    for slug in &slugs {
+        assert!(unique.insert(slug.to_lowercase()), "to oppføringer får filnavnet {slug}.md");
+    }
+    let files = command_files();
+    assert!(!files.is_empty(), "ingen filer i hjelp/kommandoer/");
+    let wrong: Vec<String> =
+        files.iter().flat_map(|path| command_file_errors(path, &entries, &slugs)).collect();
+    assert!(wrong.is_empty(), "{} avvik:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// T2: dekning med sperreliste
+
+/// Det som mangler nå: oppføringer uten kommandofil, og eksempler (`Navn | linje`) uten lagret
+/// svar som CAS gir et svar på. Et eksempel som ikke kan ha et svar i CAS (feltet er ikke CAS,
+/// eller CAS-raden gir en feil eller ingen svarlinje, som 3D-objekter, regneark og figurer), telles
+/// ikke; `every_stored_answer…` nekter fortsatt `.gives` på en feil.
+fn missing(entries: &[Reference]) -> (Vec<String>, Vec<String>) {
+    let slugs = slugs(entries);
+    let files: Vec<String> = entries
+        .iter()
+        .zip(&slugs)
+        .filter(|(_, slug)| !root().join(format!("hjelp/kommandoer/{slug}.md")).is_file())
+        .map(|(e, _)| e.id.clone())
+        .collect();
+    let mut answers = Vec::new();
+    for entry in entries {
+        for example in &entry.examples {
+            let in_cas = example.example.fields.contains(&setika_api::commands_help::Field::Cas);
+            if example.answer.is_some() || !in_cas {
+                continue;
+            }
+            let setup = example.example.setup.iter().map(|s| (s.as_str(), false));
+            let rows: Vec<_> = setup.chain([(example.example.line.as_str(), false)]).collect();
+            let (last, _) = run(&rows).pop().expect("rad");
+            if last.message("error").is_none() && !last.lines().is_empty() {
+                answers.push(format!("{} | {}", entry.id, example.example.line));
+            }
+        }
+    }
+    (files, answers)
+}
+
+/// Sperrelista: linjene under `[kommandofil]` og `[lagret svar]`; `#` er kommentarer.
+fn blocklist() -> (Vec<String>, Vec<String>) {
+    let text = std::fs::read_to_string(root().join("hjelp/sperreliste.txt")).expect("sperreliste");
+    let (mut files, mut answers) = (Vec::new(), Vec::new());
+    let mut list: Option<&mut Vec<String>> = None;
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        match line {
+            "[kommandofil]" => list = Some(&mut files),
+            "[lagret svar]" => list = Some(&mut answers),
+            _ => list.as_mut().expect("en linje før [kommandofil]").push(line.to_owned()),
+        }
+    }
+    (files, answers)
+}
+
+/// Forskjellen mellom det som mangler og lista, i begge retninger. Lista er en multimengde, for
+/// to eksempler i samme oppføring kan ha samme linje med ulike setup-rader.
+fn ratchet(what: &str, mut missing: Vec<String>, mut listed: Vec<String>) -> Vec<String> {
+    missing.sort();
+    listed.sort();
+    let mut wrong = Vec::new();
+    let (mut m, mut l) = (missing.iter().peekable(), listed.iter().peekable());
+    loop {
+        match (m.peek(), l.peek()) {
+            (Some(a), Some(b)) if a == b => {
+                m.next();
+                l.next();
+            }
+            (Some(a), b) if b.is_none_or(|b| a < b) => {
+                wrong.push(format!("[{what}] mangler og står ikke på lista (lag den): {a}"));
+                m.next();
+            }
+            (_, Some(b)) => {
+                wrong.push(format!("[{what}] er ferdig eller finnes ikke (fjern linja): {b}"));
+                l.next();
+            }
+            (None, None) => break,
+            (Some(_), None) => unreachable!(),
+        }
+    }
+    wrong
+}
+
+#[test]
+fn the_blocklist_lists_exactly_what_is_missing() {
+    let entries = reference();
+    let (files, answers) = missing(&entries);
+    let (listed_files, listed_answers) = blocklist();
+    let mut wrong = ratchet("kommandofil", files, listed_files);
+    wrong.extend(ratchet("lagret svar", answers, listed_answers));
+    assert!(
+        wrong.is_empty(),
+        "hjelp/sperreliste.txt stemmer ikke (docs/hjelp.md, «Sperrelista»):\n{}",
+        wrong.join("\n")
+    );
+}
+
+// ---------------------------------------------------------------------------------------------
+// T3 og T4: navn i fet skrift og stil
+
+/// Alle markdown-filer i hjelpen: sidene, kommandofilene og malen.
+fn markdown_files() -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for dir in ["", "kommandoer/"] {
+        let mut files: Vec<PathBuf> = std::fs::read_dir(root().join("hjelp").join(dir))
+            .expect("hjelp/")
+            .map(|e| e.expect("fil").path())
+            .filter(|p| p.extension().is_some_and(|x| x == "md"))
+            .collect();
+        files.sort();
+        for path in files {
+            let name = format!("{dir}{}", path.file_name().expect("navn").to_string_lossy());
+            out.push((name, std::fs::read_to_string(&path).expect("lese").replace("\r\n", "\n")));
+        }
+    }
+    out
+}
+
+/// Teksten leseren ser som løpende tekst, linje for linje: kodeblokker, `kode`, `$…$` og
+/// `$$…$$` er byttet med mellomrom, forsiden er tom bortsett fra verdiene i `title:` og
+/// `summary:`. Linjenumrene er de samme som i fila.
+fn prose(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut front = text.starts_with("---\n");
+    let mut fence = false;
+    let mut display = false;
+    for (n, line) in text.lines().enumerate() {
+        if front {
+            if n > 0 && line == "---" {
+                front = false;
+                out.push(String::new());
+            } else {
+                let value = ["title:", "summary:"].iter().find_map(|k| line.strip_prefix(k));
+                out.push(value.map_or(String::new(), |v| format!("      {v}")));
+            }
+            continue;
+        }
+        if line.trim_start().starts_with("```") {
+            fence = !fence;
+            out.push(String::new());
+            continue;
+        }
+        if fence {
+            out.push(String::new());
+            continue;
+        }
+        let mut masked = String::new();
+        let mut chars = line.chars().peekable();
+        let mut code = false;
+        let mut math = false;
+        while let Some(c) = chars.next() {
+            if !code && c == '$' && chars.peek() == Some(&'$') {
+                chars.next();
+                display = !display;
+                masked.push_str("  ");
+            } else if !display && !math && c == '`' {
+                code = !code;
+                masked.push(' ');
+            } else if !display && !code && c == '$' {
+                math = !math;
+                masked.push(' ');
+            } else if display || code || math {
+                masked.push(' ');
+            } else {
+                masked.push(c);
+            }
+        }
+        out.push(masked);
+    }
+    out
+}
+
+/// Teksten i fet skrift (`**…**`) i løpende tekst, med linjenummer.
+fn bold(lines: &[String]) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    for (n, line) in lines.iter().enumerate() {
+        let parts: Vec<&str> = line.split("**").collect();
+        // Delene med oddetall er inni `**…**`, når det finnes en lukkende `**` etter dem.
+        for (i, inside) in parts.iter().enumerate().skip(1).step_by(2) {
+            if i + 1 < parts.len() {
+                out.push((n + 1, (*inside).to_owned()));
+            }
+        }
+    }
+    out
+}
+
+/// Navnene en fet tekst kan være: verdiene i `nb.json`, navnene i registeret og tegnene på
+/// svarformknappen (`FORM_SIGN` i `CasRow.tsx`).
+fn interface_names(entries: &[Reference]) -> BTreeSet<String> {
+    fn strings(value: &Value, out: &mut BTreeSet<String>) {
+        match value {
+            Value::String(s) => {
+                out.insert(s.clone());
+            }
+            Value::Object(map) => map.values().for_each(|v| strings(v, out)),
+            Value::Array(list) => list.iter().for_each(|v| strings(v, out)),
+            _ => {}
+        }
+    }
+    let mut names = BTreeSet::new();
+    let nb: Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("ui/src/i18n/nb.json")).expect("nb.json"),
+    )
+    .expect("json");
+    strings(&nb, &mut names);
+    for e in entries {
+        names.insert(e.id.clone());
+        names.extend(e.aliases.iter().cloned());
+    }
+    let row =
+        std::fs::read_to_string(root().join("ui/src/components/cas/CasRow.tsx")).expect("CasRow");
+    let signs =
+        row.lines().find(|l| l.starts_with("const FORM_SIGN")).expect("FORM_SIGN i CasRow.tsx");
+    names.extend(signs.split('"').skip(1).step_by(2).map(str::to_owned));
+    names
+}
+
+/// Unntakene for fet skrift: `tekst | grunn` per linje i `hjelp/fet-unntak.txt`.
+fn bold_exceptions() -> Vec<(String, String)> {
+    std::fs::read_to_string(root().join("hjelp/fet-unntak.txt"))
+        .expect("fet-unntak.txt")
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            let (text, why) = l.split_once(" | ").unwrap_or_else(|| panic!("uten grunn: {l}"));
+            (text.trim().to_owned(), why.trim().to_owned())
+        })
+        .collect()
+}
+
+#[test]
+fn bold_text_is_a_name_in_the_app() {
+    let entries = reference();
+    let names = interface_names(&entries);
+    let exceptions = bold_exceptions();
+    let mut used = BTreeSet::new();
+    let mut wrong = Vec::new();
+    for (file, text) in markdown_files() {
+        for (n, inside) in bold(&prose(&text)) {
+            if names.contains(&inside) {
+                continue;
+            }
+            if exceptions.iter().any(|(e, _)| *e == inside) {
+                used.insert(inside);
+                continue;
+            }
+            wrong.push(format!(
+                "hjelp/{file}:{n}: **{inside}** finnes ikke i nb.json, registeret eller på svarformknappen"
+            ));
+        }
+    }
+    for (text, why) in &exceptions {
+        assert!(!why.is_empty(), "fet-unntak.txt: {text} mangler grunn");
+        if !used.contains(text) {
+            wrong.push(format!("hjelp/fet-unntak.txt: {text} brukes ikke lenger (fjern linja)"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} avvik:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Ord og vendinger stilguiden forbyr (`docs/hjelp-stil.md` 3). `*` til slutt tar også bøyde
+/// former; uten `*` er det bare ordet selv («enkelte» er lov, «enkelt» ikke).
+const FORBIDDEN: [&str; 6] =
+    ["enkelt", "kraftig*", "intuitiv*", "sømløs*", "selvsagt", "det er bare å"];
+
+/// Om et forbudt ord står som eget ord i linja (som allerede har små bokstaver).
+fn forbidden_at(line: &str, word: &str) -> bool {
+    let (word, inflected) = word.strip_suffix('*').map_or((word, false), |w| (w, true));
+    line.match_indices(word).any(|(i, _)| {
+        let before = line[..i].chars().next_back();
+        let after = line[i + word.len()..].chars().next();
+        !before.is_some_and(char::is_alphanumeric)
+            && (inflected || !after.is_some_and(char::is_alphanumeric))
+    })
+}
+
+fn emoji(c: char) -> bool {
+    matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x26FF | 0xFE0F | 0x200D)
+}
+
+/// Desimalkomma: siffer, komma, siffer.
+fn decimal_comma(line: &str) -> bool {
+    let chars: Vec<char> = line.chars().collect();
+    chars.windows(3).any(|w| w[0].is_ascii_digit() && w[1] == ',' && w[2].is_ascii_digit())
+}
+
+/// Stilfeilene i én fil, med linjenummer.
+fn style_errors(file: &str, text: &str) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (n, line) in prose(text).iter().enumerate() {
+        let at = format!("hjelp/{file}:{}", n + 1);
+        let lower = line.to_lowercase();
+        for word in FORBIDDEN {
+            if forbidden_at(&lower, word) {
+                wrong
+                    .push(format!("{at}: «{}» (docs/hjelp-stil.md 3)", word.trim_end_matches('*')));
+            }
+        }
+        if line.contains('—') {
+            wrong.push(format!("{at}: tankestrek (—)"));
+        }
+        if line.contains('!') {
+            wrong.push(format!("{at}: utropstegn"));
+        }
+        if let Some(c) = line.chars().find(|c| emoji(*c)) {
+            wrong.push(format!("{at}: emoji {c:?}"));
+        }
+        if decimal_comma(line) {
+            wrong.push(format!("{at}: desimalkomma; desimaltegnet er punktum"));
+        }
+    }
+    wrong
+}
+
+#[test]
+fn the_help_follows_the_style_guide() {
+    let wrong: Vec<String> =
+        markdown_files().iter().flat_map(|(file, text)| style_errors(file, text)).collect();
+    assert!(wrong.is_empty(), "{} avvik:\n{}", wrong.len(), wrong.join("\n"));
 }

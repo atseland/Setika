@@ -1,0 +1,599 @@
+# Sperrelista for brukerhjelpen (docs/hjelp.md, «Sperrelista»). Den kan bare krympe.
+# [kommandofil]: oppføringer uten fil i hjelp/kommandoer/. [lagret svar]: eksempler (Navn | linje)
+# uten .gives(…) som CAS gir et svar på. Fjern linja når du har laget det som manglet; testen
+# the_blocklist_lists_exactly_what_is_missing feiler både når noe mangler som ikke står her, og når
+# noe står her som ikke mangler. Rekkefølgen er registerets, med kategorien som kommentar.
+
+[kommandofil]
+# algebra
+Forenkle
+Utvid
+CFaktoriser
+Faktoriser
+Delbrøk
+Bytt
+Høyreside
+Venstreside
+pi
+e
+i
+inf
+# cas
+KLøs
+Numerisk
+# functions
+Deriver
+Integral
+NedreTrappesum
+ØvreTrappesum
+Trapesmetoden
+Grense
+Nullpunkt
+Ekstremalpunkt
+Toppunkt
+Bunnpunkt
+Terrassepunkt
+Vendepunkt
+Tangent
+SkjæringYAkse
+GrafSkjæring
+Kurve
+sin
+cos
+tan
+cot
+sec
+csc
+asin
+acos
+atan
+acot
+atan2
+sinh
+cosh
+tanh
+asinh
+acosh
+atanh
+sqrt
+cbrt
+nroot
+exp
+ln
+lg
+log
+log2
+abs
+floor
+ceil
+round
+sign
+mod
+gcd
+lcm
+# lists
+Sum
+Produkt
+Liste
+Matrise
+Følge
+Element
+Sorter
+Snu
+Unik
+Filtrer
+Del
+Histogram
+Boksplott
+Zip
+Kombiner
+Punkter
+Polylinje
+Verdi
+Min
+Maks
+# statistics
+RegLin
+RegProp
+RegOmvProp
+RegPoly
+RegEksp
+RegEkspE
+RegPot
+RegLog
+RegLogistisk
+RegSin
+RegModell
+Forklaringsgrad
+# geometry
+Skalarprodukt
+Projeksjon
+Enhetsvektor
+ErParallell
+ErVinkelrett
+# lists
+min
+max
+# statistics
+Snitt
+Median
+Standardavvik
+UtvalgStandardavvik
+Varians
+VariansUtvalg
+Kvartil1
+Kvartil3
+Typetall
+# sheet
+OG
+ELLER
+Avrund
+Antall
+AntallHvis
+SummerProdukt
+Hvis
+# probability
+Fakultet
+factorial
+nCr
+nPr
+Binomisk
+InversBinomisk
+Hypergeometrisk
+InversHypergeometrisk
+Poisson
+InversPoisson
+Normalfordeling
+InversNormal
+Uniform
+InversUniform
+Eksponential
+InversEksponential
+TFordeling
+InversT
+Kjikvadrat
+InversKjikvadrat
+# geometry
+Midtpunkt
+Sentrum
+Linje
+Linjestykke
+Stråle
+Vektor
+Punkt
+Tangentvektor
+Parallell
+Vinkelrett
+Midtnormal
+Halveringslinje
+Sirkel
+Mangekant
+RegulærMangekant
+Hjørne
+Ellipse
+Hyperbel
+Parabel
+Kjeglesnitt
+Brennpunkt
+Aksepunkt
+Asymptote
+Styrelinje
+Akse
+Eksentrisitet
+Polarlinje
+PunktPå
+LinjestykkeMedLengde
+PunktIAvstand
+Skjæring
+Speil
+Roter
+Forskyv
+Skaler
+Avstand
+Vinkel
+Areal
+Omkrets
+Lengde
+Radius
+Stigning
+x
+y
+# algebra
+Polynomdivisjon
+Re
+Im
+Konjugert
+Arg
+# space
+Kryssprodukt
+z
+Plan
+Kule
+Prisme
+Pyramide
+Kube
+Tetraeder
+Oktaeder
+Dodekaeder
+Ikosaeder
+Sylinder
+Kjegle
+Flate
+Volum
+Overflate
+# geometry
+GeometriskSted
+Farge
+Vis
+Skjul
+SettVerdi
+ZoomInn
+ZoomUt
+Vinduoppsett
+Tyngdepunkt
+Medianlinje
+Omsenter
+Innsenter
+InnskrevetSirkel
+OmskrevetSirkel
+Sirkelbue
+Sektor
+BueGjennom
+SektorGjennom
+Halvsirkel
+Passer
+# text
+Tekst
+LaTeX
+# algebra
+Determinant
+Invers
+Transponer
+Rang
+Trappeform
+Identitet
+# functions
+LøsODE
+NLøsODE
+Retningsfelt
+Taylor
+# lists
+Rekke
+AritmetiskLedd
+AritmetiskSum
+GeometriskLedd
+GeometriskSum
+# algebra
+Standardform
+Prosent
+Vekstfaktor
+ProsentFraVekstfaktor
+Prosentendring
+
+[lagret svar]
+# algebra
+Forenkle | Forenkle((x^2 - 1)/(x - 1))
+Forenkle | Forenkle(sqrt(50))
+Utvid | Utvid((x + 2)^3)
+Utvid | Utvid((a - b)(a + b))
+CFaktoriser | CFaktoriser(x^2 + 1)
+Faktoriser | Faktoriser(x^2 - 9)
+Faktoriser | Faktoriser(360)
+Delbrøk | Delbrøk(1/(x^2 - 1))
+Delbrøk | Delbrøk((3x + 5)/(x^2 + 3x + 2); x)
+Bytt | Bytt(x^2 + 1; x = 3)
+Bytt | Bytt(a*b + 1; a = 2, b = 5)
+Høyreside | Høyreside(Løs(x^2 = 4), 2)
+Høyreside | Høyreside(x + 1 = 3)
+Venstreside | Venstreside(x^2 + 1 = 5)
+Venstreside | Venstreside({x + y = 3, x - y = 1}, 2)
+pi | 2*pi*3
+e | e^2
+i | (1 + i)^2
+inf | Grense(1/x; x, uendelig)
+# cas
+KLøs | KLøs(x^2 + 4 = 0)
+Numerisk | Numerisk(pi; 12)
+Numerisk | Numerisk(sqrt(2))
+# functions
+Deriver | Deriver(x^3 - 2x)
+Deriver | Deriver(sin(t)^2; t, 2)
+Integral | Integral(3x^2)
+Integral | Integral(x^2; x, 0, 3)
+NedreTrappesum | NedreTrappesum(x^2; 0, 4, 4)
+NedreTrappesum | NedreTrappesum(f; 3, 7, 4)
+ØvreTrappesum | ØvreTrappesum(x^2; 0, 4, 4)
+ØvreTrappesum | ØvreTrappesum(f; 3, 7, 4)
+Trapesmetoden | Trapesmetoden(x^2; 0, 4, 4)
+Trapesmetoden | Trapesmetoden(f; 3, 7, 4)
+Grense | Grense(sin(x)/x; x, 0)
+Grense | Grense((2x + 1)/(x - 3); x, uendelig)
+Grense | Grense(abs(x)/x; x, 0, +)
+Nullpunkt | Nullpunkt(f)
+Nullpunkt | Nullpunkt(x^2 - 2)
+Ekstremalpunkt | Ekstremalpunkt(f)
+Ekstremalpunkt | Ekstremalpunkt(x^2 - 4x + 1)
+Ekstremalpunkt | Ekstremalpunkt(f)
+Toppunkt | Toppunkt(x^3 - 3x)
+Toppunkt | Toppunkt(f)
+Bunnpunkt | Bunnpunkt(x^3 - 3x)
+Bunnpunkt | Bunnpunkt(x^4)
+Bunnpunkt | Bunnpunkt(f)
+Terrassepunkt | Terrassepunkt(x^3)
+Vendepunkt | Vendepunkt(x^3 - 3x^2)
+Tangent | Tangent(2, x^2)
+Tangent | Tangent(P, c)
+Tangent | Tangent(P, k)
+SkjæringYAkse | SkjæringYAkse(f)
+GrafSkjæring | GrafSkjæring(f, g, 1, -10, 10)
+Kurve | Kurve(3cos(t), 2sin(t), t, 0, 2pi)
+sin | sin(pi/6)
+sin | sin(30°)
+cos | cos(pi/3)
+cos | cos(60°)
+tan | tan(pi/4)
+tan | tan(45°)
+cot | cot(pi/4)
+sec | sec(pi/3)
+csc | csc(pi/6)
+asin | asin(0.5)
+acos | acos(0.5)
+atan | atan(1)
+acot | acot(1)
+atan2 | atan2(1, -1)
+sinh | sinh(1)
+cosh | cosh(1)
+tanh | tanh(1)
+asinh | asinh(1)
+acosh | acosh(2)
+atanh | atanh(0.5)
+sqrt | sqrt(144)
+cbrt | cbrt(27)
+nroot | nroot(32, 5)
+exp | exp(2)
+ln | ln(e^3)
+lg | lg(1000)
+log | log(2, 8)
+log2 | log2(64)
+abs | abs(-7)
+floor | floor(3.7)
+ceil | ceil(3.2)
+round | round(2.5)
+sign | sign(-12)
+mod | mod(17, 5)
+gcd | gcd(84, 36)
+lcm | lcm(4, 6)
+# lists
+Sum | Sum(k^2; k, 1, 10)
+Sum | Sum(k^2; k, 1, n)
+Sum | Sum(2, 4, 9)
+Produkt | Produkt(k; k, 1, 5)
+Produkt | Produkt(2, 3, 4)
+Produkt | Produkt({2, 3, 4})
+Liste | Liste(1, 2, 3)
+Matrise | Matrise(1, 2; 3, 4)
+Følge | Følge(2n + 1; 1 <= n <= 5)
+Følge | Følge(k^2; 0 <= k <= 10)
+Element | Element({4, 7, 9}; 2)
+Element | Element(Matrise(1, 2; 3, 4); 1, 2)
+Sorter | Sorter({3, 1, 2})
+Snu | Snu({1, 2, 3})
+Unik | Unik({2, 1, 2, 3, 1})
+Filtrer | Filtrer({1, 5, 2, 8}; x > 3)
+Filtrer | Filtrer({1, 5, 2, 8}; k < 3, k)
+Del | Del({4, 5, 6, 7}; 2)
+Del | Del({4, 5, 6, 7}; 2, 3)
+Histogram | Histogram({1, 2, 2, 3, 7}; {0, 4, 8})
+Histogram | Histogram({0, 10, 20, 50}; {5, 8, 3})
+Histogram | Histogram({1, 2, 3, 4}; {0, 2, 5}, data)
+Boksplott | Boksplott({1, 2, 3, 4})
+Zip | Zip(u + v; u, {1, 2}, v, {3, 4})
+Kombiner | Kombiner({1, 2}, {3, 4})
+Punkter | Punkter({1, 2, 3}; {2, 4, 8})
+Punkter | Punkter(s)
+Polylinje | Polylinje((1, 2), (3, 4), (5, 1))
+Polylinje | Polylinje(A, B, (4, 1))
+Min | Min({4, 2, 9})
+Maks | Maks({4, 2, 9})
+# statistics
+RegLin | RegLin((0, 1), (1, 3), (2, 4))
+RegLin | RegLin({(0, 1), (1, 3), (2, 4)})
+RegLin | RegLin(0, 1, 2; 1, 3, 4)
+RegProp | RegProp((1, 2.1), (2, 3.9), (3, 6.2))
+RegOmvProp | RegOmvProp((1, 12), (2, 6.1), (4, 2.9))
+RegPoly | RegPoly((0, 1), (1, 3), (2, 9), (3, 19); 2)
+RegEksp | RegEksp((0, 2), (1, 5), (2, 13))
+RegEkspE | RegEkspE((0, 2), (1, 5), (2, 13))
+RegPot | RegPot((1, 3), (2, 11), (3, 28))
+RegLog | RegLog((1, 1), (2, 2), (4, 3))
+RegLogistisk | RegLogistisk((0, 1), (1, 2.3), (2, 4.5), (3, 7), (4, 8.6), (5, 9.5))
+RegSin | RegSin((0, 3), (1, 5.5), (2, 4.8), (3, 1.9), (4, 0.6), (5, 2.4), (6, 5.1))
+RegModell | RegModell((1, 2.4), (2, 7.5), (3, 16.3), (4, 29.6); a x^2 + b*ln(x) + c)
+Forklaringsgrad | Forklaringsgrad(RegLin((0, 1), (1, 3), (2, 4)))
+Forklaringsgrad | Forklaringsgrad(f)
+Forklaringsgrad | Forklaringsgrad((0, 1), (1, 3), (2, 4); f)
+# geometry
+Skalarprodukt | Skalarprodukt((1, 2), (3, 4))
+Skalarprodukt | Skalarprodukt(u, v)
+Projeksjon | Projeksjon((3, 4), (1, 1))
+Enhetsvektor | Enhetsvektor((3, 4))
+ErParallell | ErParallell(u, v)
+ErVinkelrett | ErVinkelrett(u, v)
+# lists
+min | min(4, 2, 9)
+min | min({4, 2, 9})
+max | max(4, 2, 9)
+max | max({4, 2, 9})
+# statistics
+Snitt | Snitt(3, 5, 10)
+Snitt | Snitt({3, 5, 10})
+Median | Median(7, 1, 4, 9)
+Median | Median({7, 1, 4, 9})
+Standardavvik | Standardavvik(2, 4, 6, 8)
+Standardavvik | Standardavvik({2, 4, 6, 8})
+UtvalgStandardavvik | UtvalgStandardavvik(2, 4, 6, 8)
+UtvalgStandardavvik | UtvalgStandardavvik({2, 4, 6, 8})
+Varians | Varians(2, 4, 6, 8)
+Varians | Varians({2, 4, 6, 8})
+VariansUtvalg | VariansUtvalg(2, 4, 6, 8)
+VariansUtvalg | VariansUtvalg({2, 4, 6, 8})
+Kvartil1 | Kvartil1(1, 3, 5, 7, 9)
+Kvartil1 | Kvartil1({1, 3, 5, 7, 9})
+Kvartil3 | Kvartil3(1, 3, 5, 7, 9)
+Kvartil3 | Kvartil3({1, 3, 5, 7, 9})
+Typetall | Typetall({1, 2, 2, 3})
+Typetall | Typetall({4, 4, 7, 7, 9})
+# sheet
+Antall | Antall(3, 8, 12)
+Antall | Antall({3, 8, 12})
+Hvis | Hvis(3 > 2, 10, 20)
+# probability
+Fakultet | Fakultet(6)
+factorial | factorial(5)
+nCr | nCr(10, 3)
+nPr | nPr(10, 3)
+Binomisk | Binomisk(10, 0.5, 3)
+Binomisk | Binomisk(10, 0.5, 3, sann)
+InversBinomisk | InversBinomisk(10, 0.5, 0.9)
+Hypergeometrisk | Hypergeometrisk(20, 8, 5, 2)
+InversHypergeometrisk | InversHypergeometrisk(20, 8, 5, 0.5)
+Poisson | Poisson(3, 2)
+Poisson | Poisson(3, 2, sann)
+InversPoisson | InversPoisson(3, 0.95)
+Normalfordeling | Normalfordeling(0, 1, 1.96)
+Normalfordeling | Normalfordeling(100, 15, 120, usann)
+InversNormal | InversNormal(0, 1, 0.975)
+Uniform | Uniform(0, 10, 3)
+InversUniform | InversUniform(0, 10, 0.25)
+Eksponential | Eksponential(0.5, 2)
+InversEksponential | InversEksponential(0.5, 0.5)
+TFordeling | TFordeling(10, 2)
+InversT | InversT(10, 0.975)
+Kjikvadrat | Kjikvadrat(4, 9.49)
+InversKjikvadrat | InversKjikvadrat(4, 0.95)
+# geometry
+Midtpunkt | Midtpunkt(A, B)
+Midtpunkt | Midtpunkt(c)
+Midtpunkt | Midtpunkt((1, 1), (3, 5))
+Sentrum | Sentrum(c)
+Sentrum | Sentrum(k)
+Linje | Linje(A, B)
+Linje | Linje((0, 2), (1, 2))
+Linjestykke | Linjestykke(A, B)
+Stråle | Stråle(A, B)
+Vektor | Vektor(A, B)
+Punkt | Punkt([1, 2])
+Punkt | Punkt(r(3))
+Punkt | Punkt(r)
+Tangentvektor | Tangentvektor(r, 2)
+Tangentvektor | Tangentvektor(r, A)
+Parallell | Parallell(g, P)
+Vinkelrett | Vinkelrett(g, P)
+Midtnormal | Midtnormal(A, B)
+Halveringslinje | Halveringslinje(B, A, C)
+Sirkel | Sirkel(M, 2)
+Sirkel | Sirkel(A, B, C)
+Sirkel | Sirkel((0, 0), 3)
+RegulærMangekant | RegulærMangekant(A, B, 6)
+Hjørne | Hjørne(poly, 2)
+Ellipse | Ellipse(F, G, P)
+Ellipse | Ellipse(F, G, 5)
+Hyperbel | Hyperbel(F, G, P)
+Hyperbel | Hyperbel(F, G, 2)
+Parabel | Parabel(F, d)
+Parabel | Parabel((1, 4), y = 2)
+Kjeglesnitt | Kjeglesnitt(A, B, C, D, P)
+Brennpunkt | Brennpunkt(k)
+Aksepunkt | Aksepunkt(k)
+Asymptote | Asymptote(f)
+Asymptote | Asymptote((x^2 + 1)/x)
+Styrelinje | Styrelinje(k)
+Akse | Akse(k)
+Polarlinje | Polarlinje(P, k)
+PunktPå | PunktPå(c, 0.5)
+LinjestykkeMedLengde | LinjestykkeMedLengde(A, 3)
+PunktIAvstand | PunktIAvstand(A, 3, 1.57)
+Skjæring | Skjæring(f, g)
+Skjæring | Skjæring(k, Linje((0, 1), (2, 2)))
+Speil | Speil(P, g)
+Roter | Roter(B, A, 90°)
+Forskyv | Forskyv(P, u)
+Skaler | Skaler(B, A, 2)
+Avstand | Avstand(A, B)
+Vinkel | Vinkel(B, A, C)
+Vinkel | Vinkel(u, v)
+Areal | Areal(poly)
+Omkrets | Omkrets(poly)
+Lengde | Lengde(s)
+Radius | Radius(c)
+Stigning | Stigning(g)
+x | x(B)
+y | y(B)
+# algebra
+Polynomdivisjon | Polynomdivisjon(x^3 + 1, x + 1)
+Re | Re(3 + 2i)
+Im | Im(3 + 2i)
+Konjugert | Konjugert(3 + 2i)
+Arg | Arg(1 + i)
+# geometry
+GeometriskSted | GeometriskSted(M, A)
+ZoomInn | ZoomInn()
+ZoomInn | ZoomInn(2)
+ZoomUt | ZoomUt()
+ZoomUt | ZoomUt(2)
+Vinduoppsett | Vinduoppsett()
+Vinduoppsett | Vinduoppsett(-5, 5, -2, 8)
+Tyngdepunkt | Tyngdepunkt(A, B, C)
+Tyngdepunkt | Tyngdepunkt(poly)
+Medianlinje | Medianlinje(A, B, C)
+Omsenter | Omsenter(A, B, C)
+Innsenter | Innsenter(A, B, C)
+InnskrevetSirkel | InnskrevetSirkel(A, B, C)
+OmskrevetSirkel | OmskrevetSirkel(A, B, C)
+Sirkelbue | Sirkelbue(A, B, C)
+Sektor | Sektor(A, B, C)
+BueGjennom | BueGjennom(A, B, C)
+SektorGjennom | SektorGjennom(A, B, C)
+Halvsirkel | Halvsirkel(A, B)
+Passer | Passer(A, B, C)
+Passer | Passer(s, M)
+# text
+Tekst | Tekst("Toppunkt", (1, 2))
+Tekst | Tekst("Areal = %Areal(poly)", (1, 2))
+LaTeX | LaTeX("x^2 + y^2", (1, 2))
+# algebra
+Determinant | Determinant([[1, 2], [3, 4]])
+Invers | Invers([[1, 2], [3, 4]])
+Transponer | Transponer([[1, 2, 3], [4, 5, 6]])
+Rang | Rang([[1, 2], [2, 4]])
+Trappeform | Trappeform([[1, 1, 3], [1, -1, 1]])
+Trappeform | Løs([[1, 2], [3, 4]] x = [[5], [11]]; x)
+Identitet | Identitet(3)
+# functions
+LøsODE | LøsODE(y' = 2y, y(0) = 3)
+LøsODE | LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)
+LøsODE | LøsODE(y' = 0.2 y*(1 - y/100))
+NLøsODE | NLøsODE(y' = x - y; 0, 1)
+NLøsODE | NLøsODE(y' = y*(1 - y/5); 0, 1, 10)
+NLøsODE | NLøsODE(y' = x - y; A)
+Retningsfelt | Retningsfelt(y' = x - y)
+Retningsfelt | Retningsfelt(x/y, 15)
+Taylor | Taylor(sin(x); x, 0, 5)
+Taylor | Taylor(ln(x); 1, 3)
+# lists
+Rekke | Rekke(1/2^k; k, 1, ∞)
+Rekke | Rekke(r^k; k, 0, ∞)
+AritmetiskLedd | AritmetiskLedd(2, 3, 10)
+AritmetiskSum | AritmetiskSum(2, 3, 10)
+AritmetiskSum | AritmetiskSum(1, 1, n)
+GeometriskLedd | GeometriskLedd(3, 2, 5)
+GeometriskSum | GeometriskSum(1, 2, 10)
+GeometriskSum | GeometriskSum(1, 1/2, ∞)
+GeometriskSum | GeometriskSum(a, k, n)
+# algebra
+Standardform | Standardform(0.000023)
+Standardform | Standardform(123456; 3)
+Prosent | Prosent(20, 500)
+Vekstfaktor | Vekstfaktor(-15)
+ProsentFraVekstfaktor | ProsentFraVekstfaktor(0.85)
+Prosentendring | Prosentendring(80, 100)
