@@ -63,6 +63,20 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
       product,
     );
     expect(say("a(b+c)", locale)).not.toBe(say("a(b+c)", locale, ["a"]));
+    // Er motoren ikke sikker på kallet, leses produktet: `\left(…\right)` uten gangetegn fra
+    // MathLive, og en bokstav inni en kommando (variabelen det løses for).
+    expect(say("t\\left(3\\right)", locale)).toBe(say("t(3)", locale));
+    expect(say("t\\left(3\\right)", locale)).not.toBe(say("t(3)", locale, ["t"]));
+    expect(say("h\\left(2\\right)", locale)).toBe(call);
+    const solve = say("Løs(q(1-q)=0;q)", locale);
+    expect(solve).not.toBe(say("Løs(q(1-q)=0;q)", locale, ["q"]));
+    const solveMathml = forSpeech(convertLatexToMathMl("Løs(q(1-q)=0;q)"), {
+      commands,
+      functions: new Set(),
+      groupExponents: true,
+    });
+    expect(solveMathml).toContain("<mi>Løs</mi><mo>&#x2061;</mo>");
+    expect(solveMathml).not.toContain("<mi>q</mi><mo>&#x2061;</mo>");
   });
 });
 
