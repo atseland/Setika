@@ -2,7 +2,7 @@
 
 Denne siden er resultatsiden i KR12 (`docs/udir-krav.md`). Den viser bare tall per benk, fag og årgang. Oppgavetekstene, tallene i oppgavene og fasitene ligger utenfor repoet, fordi de tilhører NDLA, forlagene og Udir.
 
-Kjørt på commit `597f1c75` (2026-12-19).
+Kjørt på commit `5aef70ab` (2026-12-20, grenen `t3/require-explicit-implicit-products`). G4 (D357) krever `*` når et navn som ikke er en funksjon står foran en parentes. 70 saker fikk derfor `parse.notAFunction`: 55 i NDLA, 14 i gap og 1 i eksamen. Forslaget i feilen er satt inn i sakene med `rett_syntaks.py`, og da ga alle 70 samme svar som før. De andre sakene ga samme svar som på `0d5361c6`.
 
 ## Benkene
 
