@@ -819,8 +819,21 @@ fn forbidden_at(line: &str, word: &str) -> bool {
     })
 }
 
+/// Emojier og bildetegn. `✓` (U+2713) er tegnet på svarformknappen og er lov; `⇄` og
+/// matematiske tegn ligger utenfor områdene.
 fn emoji(c: char) -> bool {
-    matches!(c as u32, 0x1F000..=0x1FAFF | 0x2600..=0x26FF | 0xFE0F | 0x200D)
+    c != '✓'
+        && matches!(
+            c as u32,
+            0x1F000..=0x1FAFF
+                | 0x2600..=0x27BF
+                | 0x2B50
+                | 0x2B55
+                | 0x231A..=0x231B
+                | 0x23E9..=0x23FA
+                | 0xFE0F
+                | 0x200D
+        )
 }
 
 /// Desimalkomma: siffer, komma, siffer.

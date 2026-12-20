@@ -137,8 +137,15 @@ ol.hjelp-rader {
     flex-wrap: wrap;
   }
 
+  /* Uten dette krymper arbeidsflaten til bredden 0 ved siden av panelet. */
+  .body:has(> .hjelp-panel) > .content {
+    flex-basis: 100%;
+  }
+
+  /* Like høyt som vinduet, med egen rulling, så det fyller skjermen når det rulles inn. */
   .hjelp-panel {
     width: 100%;
+    height: 100vh;
     border-top: 1px solid var(--linje);
     border-left: 0;
   }

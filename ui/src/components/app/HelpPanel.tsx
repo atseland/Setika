@@ -176,6 +176,7 @@ function Command(props: { command: GuideCommand }) {
 
 export default function HelpPanel() {
   let body!: HTMLDivElement;
+  let aside: HTMLElement | undefined;
   // Fokus før panelet ble åpnet, så det kan gis tilbake når panelet lukkes.
   let before: Element | null = null;
 
@@ -190,6 +191,10 @@ export default function HelpPanel() {
       load();
       // En ny side begynner øverst, med fokus på tittelen.
       requestAnimationFrame(() => {
+        // I et smalt vindu står panelet under arbeidsflaten (guide.css); det rulles inn når det
+        // åpnes, ellers ser eleven ikke at noe skjedde.
+        if (!previous && matchMedia("(max-width: 760px)").matches)
+          aside?.scrollIntoView({ block: "start" });
         body.scrollTop = 0;
         (body.querySelector<HTMLElement>("h3[tabindex]") ?? body).focus({ preventScroll: true });
       });
@@ -213,7 +218,7 @@ export default function HelpPanel() {
   return (
     <Show when={guideView()}>
       {(view) => (
-        <aside class="hjelp-panel" aria-label={t("guide.title")}>
+        <aside ref={aside} class="hjelp-panel" aria-label={t("guide.title")}>
           <Panelhode
             title={t("guide.title")}
             back={

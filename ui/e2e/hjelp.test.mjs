@@ -60,6 +60,26 @@ describe("Brukerhjelpen", () => {
     await openPanel();
     const box = await panel().boundingBox();
     assert.ok(box && box.width >= 690, `panelet er ${box?.width} px bredt`);
+    console.log(
+      JSON.stringify(
+        await t.page.evaluate(() =>
+          [...document.querySelector(".body").children].map((e) => [
+            e.className,
+            Math.round(e.getBoundingClientRect().y),
+            Math.round(e.getBoundingClientRect().height),
+            Math.round(e.getBoundingClientRect().width),
+          ]),
+        ),
+      ),
+    );
+    // Panelet står under arbeidsflaten, som beholder hele bredden, og rulles inn når det åpnes.
+    const work = await t.page.locator(".body > .content").boundingBox();
+    assert.ok(work && work.width >= 690, `arbeidsflaten er ${work?.width} px bred`);
+    assert.ok(box.y >= work.y + work.height - 1, "panelet står under arbeidsflaten");
+    await t.until(
+      async () => Math.abs((await panel().boundingBox())?.y ?? 999) < 2,
+      "panelet rullet inn øverst i vinduet",
+    );
     assert.ok(
       (await t.page.evaluate(() => document.documentElement.scrollWidth)) <= 700,
       "siden ruller ikke sidelengs",
