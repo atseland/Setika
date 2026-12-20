@@ -72,6 +72,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | E134 | UU: farger eleven velger selv på objekter, kontrolleres ikke for kontrast (B9). | Sporet `uu`, PL 2026-12-19 (mindre) | [kode] sporet `uu`. |
 | E135 | UU-test: VoiceOver-flyten for Innstillinger tømmer taleloggen før klikket på menyvalget, så `heard(/Innstillinger/)` skiller ikke menyvalget fra dialogtittelen (`ui/e2e-app/skjermleser/voiceover.test.mjs`). | Astra-kontroll av `uu`, PL 2026-12-19 (mindre) | [kode] |
 | E137 | G4: kalkulatoren ser ikke figuren, så `f(2)` der `f` bare er definert i dokumentet gir «f er ikke en funksjon. Mente du f*(2)?». Det stemmer for kalkulatoren, men kan forvirre en elev som har `f` i CAS. | Grenen `t3/require-explicit-implicit-products` (G4, 2026-12-20) | [kjørt] `crates/setika-api/tests/it/calculator.rs`. |
+| E138 | Hjelpen: fem eksempler i kommandohjelpen gir ingen svarlinje eller feil i CAS i planet: `Asymptote(h)` (hyperbel), `Eksentrisitet(k)` (ellipse), `Verdi(s, 1)` og `Verdi(s, x(A))` (polylinje), `SettVerdi(a, 3)` (`geo.arguments`). Står som «mistenkt feil» i `hjelp/uten-svar.txt`. Ikke avgjort om feilen er i eksempelet eller i motoren. | Rettingsrunden for brukerhjelpen 2026-12-20 | [kode] `crates/setika-api/tests/hjelp.rs`. Tas av sporet som skriver geometrioppslagene (A2). |
 
 ## Senere (S)
 
