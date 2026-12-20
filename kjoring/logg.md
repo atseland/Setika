@@ -195,3 +195,6 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   tidsavbrudd, CORP fjernes i kontrollproxyen); web-tao 8/8, prøven i TAO bestått. Kontroll fra Astra: ingen
   regresjon i vanlig bruk; fire regresjoner fra grenen i TAO-inngangen (F3a/F3b/F3c advarselen ved lukking, F4
   gammel kopi når eksportkopien feiler). Sendt for bare dem; fletting uten ny kontroll etterpå.
+- **PL, tao flettet (`d0634cbb`):** F3a/F3b/F3c/F4 rettet med fire nye tester (web-tao 12/12). Flettet uten ny
+  kontroll. KR15: oppfylt i TAO CE med QTI 2.2 og vilkår for plattformen; T7 besvart i `udir-krav.md`. Alle spor er
+  flettet; sluttserien starter etter push.
