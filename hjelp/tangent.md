@@ -32,4 +32,4 @@ Stigningstallet til tangenten er $f'(3) = 4$.
 
 Verktøyet lager et punkt på grafen der du klikket og tangenten i punktet, i to nye rader: `A := PunktPå(f, 1)` og `g := Tangent(A, f)`. Tallet i `PunktPå` er x-verdien der du klikket.
 
-Verktøyet **Tangenter** under **Linje** gjør det samme, og kan også lage tangentene fra et punkt til en sirkel. Se [Verktøyene i Linje](verktoy-linje.md).
+Verktøyet **Tangenter** under **Linje** trenger både et punkt og grafen: klikk punktet og grafen. Det kan også lage tangentene fra et punkt til en sirkel. Se [Verktøyene i Linje](verktoy-linje.md).

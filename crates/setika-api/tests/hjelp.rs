@@ -44,6 +44,9 @@ struct Page {
     file: String,
     meta: Vec<(String, String)>,
     blocks: Vec<Vec<Expected>>,
+    /// Blokkene merket ```` ```cas nytt ````: de begynner i et tomt dokument, som når teksten ber eleven
+    /// starte på nytt. Ellers fortsetter en blokk i økten til blokken før, slik eleven følger siden.
+    fresh: Vec<bool>,
 }
 
 impl Page {
@@ -105,15 +108,17 @@ fn parse_text(file: String, text: &str) -> Page {
         meta.push((key.trim().to_owned(), value.trim().to_owned()));
     }
     let mut blocks = Vec::new();
+    let mut fresh = Vec::new();
     // Den åpne blokken: gjerdet og radene.
     let mut open: Option<((char, usize), Vec<Expected>)> = None;
     for line in lines {
         match (&mut open, fence(line)) {
             (None, Some((mark, len, info))) => {
                 assert!(
-                    info == "cas",
+                    info == "cas" || info == "cas nytt",
                     "{file}: ukjent markør «{info}» på en kodeblokk; eksempler skrives i ```cas"
                 );
+                fresh.push(info == "cas nytt");
                 open = Some(((mark, len), Vec::new()));
             }
             (Some(((mark, len), _)), Some((m, l, ""))) if m == *mark && l >= *len => {
@@ -124,7 +129,7 @@ fn parse_text(file: String, text: &str) -> Page {
         }
     }
     assert!(open.is_none(), "{file}: en kodeblokk er ikke lukket");
-    Page { file, meta, blocks }
+    Page { file, meta, blocks, fresh }
 }
 
 fn read_line(file: &str, rows: &mut Vec<Expected>, line: &str) {
@@ -215,31 +220,58 @@ impl Ran {
     }
 }
 
-/// Kjører radene i én ny økt. `flip` er radene som får ett klikk på svarformknappen etterpå; de
-/// gis tilbake to ganger, før og etter klikket.
+/// Kjører radene i én ny økt.
 fn run(inputs: &[(&str, bool)]) -> Vec<(Ran, Option<Ran>)> {
-    run_on(inputs, false)
+    run_in(&mut new_session(false), inputs)
 }
 
-/// Som [`run`], med 3D-flaten valgt når `space` er sann (`flate: 3d`, som `space` i `rad_runner`).
-fn run_on(inputs: &[(&str, bool)], space: bool) -> Vec<(Ran, Option<Ran>)> {
+/// En ny økt, med 3D-flaten valgt når `space` er sann (`flate: 3d`, som `space` i `rad_runner`).
+fn new_session(space: bool) -> Session {
     let mut session = Session::new();
     if space {
         session.set_surface(SurfaceKind::Space);
     }
+    session
+}
+
+/// Kjører radene som nye rader nederst i CAS, etter radene som alt står i økten. En rad med feil
+/// som motoren ikke tar inn i dokumentet (`RegLin(A1:B4)` uten regneark), får ikke noe nummer, så
+/// neste rad får nummeret etter den siste som står. `flip` er radene som får ett klikk på
+/// svarformknappen etterpå; de gis tilbake to ganger, før og etter klikket.
+fn run_in(session: &mut Session, inputs: &[(&str, bool)]) -> Vec<(Ran, Option<Ran>)> {
     inputs
         .iter()
-        .enumerate()
-        .map(|(i, (input, flip))| {
-            let row = match session.cas_eval(i + 1, input, CasMode::Exact) {
+        .map(|(input, flip)| {
+            let n = session.cas_rows().len() + 1;
+            let row = match session.cas_eval(n, input, CasMode::Exact) {
                 CasResult::Ok { row } => serde_json::to_value(row).expect("rad"),
                 CasResult::Error { error, .. } => json!({ "error": error }),
             };
             let flipped = flip.then(|| {
-                session.cas_flip(i + 1);
-                Ran { row: serde_json::to_value(session.cas_rows().swap_remove(i)).expect("rad") }
+                session.cas_flip(n);
+                Ran {
+                    row: serde_json::to_value(session.cas_rows().swap_remove(n - 1)).expect("rad"),
+                }
             });
             (Ran { row }, flipped)
+        })
+        .collect()
+}
+
+/// Kjører blokkene i en side etter hverandre i én økt, i rekkefølgen de står, slik eleven følger
+/// trinnene i samme dokument. En blokk merket `cas nytt` begynner i en ny økt.
+fn run_page(page: &Page) -> Vec<Vec<(Ran, Option<Ran>)>> {
+    let mut session = new_session(page.space());
+    page.blocks
+        .iter()
+        .zip(&page.fresh)
+        .map(|(block, fresh)| {
+            if *fresh {
+                session = new_session(page.space());
+            }
+            let inputs: Vec<_> =
+                block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
+            run_in(&mut session, &inputs)
         })
         .collect()
 }
@@ -365,10 +397,8 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
 /// Kjører `cas`-blokkene i en side og gir avvikene fra det siden skriver.
 fn block_errors(page: &Page, codes: &[String]) -> Vec<String> {
     let mut wrong = Vec::new();
-    for (b, block) in page.blocks.iter().enumerate() {
-        let inputs: Vec<_> =
-            block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
-        for (expected, (ran, flipped)) in block.iter().zip(run_on(&inputs, page.space())) {
+    for (b, (block, ran)) in page.blocks.iter().zip(run_page(page)).enumerate() {
+        for (expected, (ran, flipped)) in block.iter().zip(ran) {
             let place = format!("{}, blokk {}", page.file, b + 1);
             wrong.extend(compare(&place, expected, &ran, flipped.as_ref()));
             if let Some(code) = ran.code().filter(|c| !codes.contains(c)) {
@@ -389,6 +419,18 @@ fn an_indented_block_with_a_wrong_answer_is_caught() {
     assert_eq!(page.blocks.len(), 1, "blokken med innrykk ble ikke lest");
     let wrong = block_errors(&page, &[]);
     assert!(wrong.iter().any(|w| w.contains("x = 3")), "{wrong:?}");
+}
+
+/// Negativ prøve: blokkene på en side kjøres i samme økt, så en blokk som definerer et navn på nytt
+/// gir avvik. Med `cas nytt` begynner blokken i et tomt dokument og får svaret.
+#[test]
+fn the_blocks_on_a_page_share_one_session() {
+    let block = "```cas\nf(x) := x^2\n→ f(x) = x^2\n```\n";
+    let text = format!("---\nid: prove\n---\n\n{block}\n{block}");
+    let wrong = block_errors(&parse_text("prove.md".into(), &text), &[]);
+    assert!(wrong.iter().any(|w| w.contains("blokk 2")), "{wrong:?}");
+    let fresh = text.replacen("```cas\nf", "```cas nytt\nf", 2);
+    assert_eq!(block_errors(&parse_text("prove.md".into(), &fresh), &[]), Vec::<String>::new());
 }
 
 /// Negativ prøve: en kodeblokk med en annen markør enn `cas`, eller uten markør, gir feil.
@@ -438,12 +480,11 @@ fn export() -> String {
             let blocks: Vec<Value> = page
                 .blocks
                 .iter()
-                .map(|block| {
-                    let inputs: Vec<_> =
-                        block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
+                .zip(run_page(page))
+                .map(|(block, ran)| {
                     let rows: Vec<Value> = block
                         .iter()
-                        .zip(run_on(&inputs, page.space()))
+                        .zip(ran)
                         .map(|(expected, (ran, flipped))| {
                             json!({
                                 "input": expected.input,

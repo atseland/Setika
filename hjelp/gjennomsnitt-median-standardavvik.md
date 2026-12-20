@@ -35,8 +35,6 @@ Kvartilene regnes med skolemetoden: medianen av nedre og øvre halvdel av dataen
 Standardavvik deler på n og gjelder når dataene er hele populasjonen. UtvalgStandardavvik deler på n − 1 og gjelder når dataene er et utvalg:
 
 ```cas
-data := {4, 7, 7, 9, 13}
-→ data := {4, 7, 7, 9, 13}
 Standardavvik(data)
 = 2*sqrt(55)/5
 UtvalgStandardavvik(data)

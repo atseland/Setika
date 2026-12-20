@@ -4,7 +4,7 @@ kommando: UtvalgStandardavvik
 
 ## Svaret
 
-Gir standardavviket til tallene som et utvalg: kvadratroten av variansen, der summen av kvadratavvikene deles på $n - 1$. Svaret er eksakt.
+Gir standardavviket til tallene som et utvalg: kvadratroten av variansen, der summen av kvadratavvikene deles på $n - 1$. Med hele tall og brøker er svaret eksakt. Med desimaltall står det med ≈.
 
 ## Begrensninger
 

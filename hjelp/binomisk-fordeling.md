@@ -58,7 +58,7 @@ Svaret er et helt tall, selv om det står med ≈.
 
 ### Eksakte brøker
 
-Med p som brøk står svaret som en eksakt brøk når nevneren er liten:
+Med p som brøk står svaret som en eksakt brøk når nevneren i den forkortede brøken er høyst 1000 og tallene ikke er for store:
 
 ```cas
 Binomisk(10, 1/2, 3)

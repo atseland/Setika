@@ -38,10 +38,10 @@ Vendepunkt(f)
 **Tangent** lager et punkt på grafen der du klikket, og tangenten i punktet. Du kan også skrive tangenten i et gitt x i CAS:
 
 ```cas
-f(x) := x^2 - 2x
-→ f(x) = x^2 - 2*x
-Tangent(3, f)
+h(x) := x^2 - 2x
+→ h(x) = x^2 - 2*x
+Tangent(3, h)
 → g: y = 4*x - 9
 ```
 
-Veiledningene [Finn nullpunkter og ekstremalpunkter](nullpunkter-ekstremalpunkter.md) og [Finn skjæringspunktet mellom to grafer](skjaering-to-grafer.md) viser hele fremgangsmåten.
+Veiledningene [Finn nullpunkter og ekstremalpunkter med verktøyene i Graf](nullpunkter-ekstremalpunkter.md) og [Finn skjæringspunktet mellom to grafer](skjaering-to-grafer.md) viser hele fremgangsmåten.

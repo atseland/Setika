@@ -6,7 +6,7 @@ summary: Lag vektorer, enhetsvektorer og projeksjoner, og gjør om mellom punkt 
 commands: Vektor, Enhetsvektor, Projeksjon, Punkt
 ---
 
-Gruppa **Vektor** står i verktøylinja over **Grafikk**, med hurtigtasten `4`. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. Hvert verktøy legger til en rad i **CAS** med kommandoen eleven ellers ville skrevet.
+Gruppa **Vektor** står i verktøylinja over **Grafikk**, med hurtigtasten `4`. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, ligger den i **Konstruer**. Velg ▾ ved knappen for å se verktøyene. Hvert verktøy legger til en rad i **CAS** med kommandoen eleven ellers ville skrevet.
 
 - **Vektor**: Klikk start og slutt. Kommando: [Vektor](kommando:Vektor).
 - **Enhetsvektor**: Klikk en vektor. Kommando: [Enhetsvektor](kommando:Enhetsvektor).

@@ -131,7 +131,7 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
     visit(tree, (node, index, parent) => {
       if (node.type === "html") throw new Error(`${where}: rå HTML er ikke lov i hjelpen`);
       // Svar står bare i `cas`-blokker, som testen i Rust kjører; andre kodeblokker avvises.
-      if (node.type === "code" && (node.lang !== "cas" || node.meta))
+      if (node.type === "code" && (node.lang !== "cas" || (node.meta && node.meta !== "nytt")))
         throw new Error(
           `${where}: ukjent markør «${[node.lang, node.meta].filter(Boolean).join(" ")}» på en kodeblokk`,
         );

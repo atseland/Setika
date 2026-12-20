@@ -20,18 +20,18 @@ Løs(x^2 = 4)
 → x = -2 ∨ x = 2
 ```
 
-Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et desimaltall står uten tegn foran; knappen til høyre i raden viser da ≈. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
+Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et tilnærmet svar står uten tegn foran, og knappen til høyre i raden viser da ≈. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
 
 ## Bruk et svar videre
 
-Klikk på radnummeret til venstre for å sette inn `$1` for rad 1. `$1` følger svaret hvis du endrer rad 1. `Shift`-klikk setter inn `#1`, som kopierer svaret slik det er nå.
+Klikk på radnummeret til venstre for å sette inn `$2` for rad 2. `$2` følger svaret hvis du endrer rad 2. `Shift`-klikk setter inn `#2`, som kopierer svaret slik det er nå.
 
 ```cas
 x^2 - 4x + 3
 = x^2 - 4*x + 3
-Faktoriser($1)
+Faktoriser($2)
 = (x - 3)*(x - 1)
-Løs($1 = 0)
+Løs($2 = 0)
 → x = 1 ∨ x = 3
 ```
 

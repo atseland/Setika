@@ -4,11 +4,12 @@ kommando: Skjæring
 
 ## Svaret
 
-Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Er koordinatene irrasjonale, kommer hvert punkt eksakt og som desimaltall. I **3D-grafikk** kan svaret være et punkt eller en linje.
+Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for eksempel $A = (-2, 0)$ og $B = (3, 5)$. Finner Setika koordinatene eksakt og de er irrasjonale, kommer hvert punkt eksakt og som desimaltall. Kan skjæringen bare finnes ved et numerisk søk i utsnittet, står punktene bare med ≈ og en merknad om at det kan finnes flere. I **3D-grafikk** kan svaret være et punkt eller en linje.
 
 ## Begrensninger
 
-- Skjærer objektene ikke hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
+- Kan Setika vise at objektene ikke skjærer hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
+- Finner det numeriske søket ingen punkter i utsnittet, står det «Ingen svar: fant ingen skjæringspunkter i det synlige utsnittet (numerisk søk). Zoom ut.». Det beviser ikke at grafene ikke møtes.
 
 ## Se også
 

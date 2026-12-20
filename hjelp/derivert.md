@@ -27,8 +27,6 @@ f''(x)
 Hvis du vil finne hvor den deriverte er null, bruker du Løs:
 
 ```cas
-f(x) := x^3 - 6x^2 + 9x
-→ f(x) = x^3 - 6*x^2 + 9*x
 Løs(f'(x) = 0)
 → x = 1 ∨ x = 3
 ```

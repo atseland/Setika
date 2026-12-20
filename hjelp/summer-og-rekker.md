@@ -19,11 +19,13 @@ Sum(k^2; k, 1, 10)
 = 385
 ```
 
-Er slutten en bokstav, får du en formel for summen:
+Er slutten en bokstav, gir Sum en formel når Setika finner en. Ellers står summen uregnet:
 
 ```cas
 Sum(2k - 1; k, 1, n)
 = n^2
+Sum(sin(k); k, 1, n)
+= Sum(sin(k); k, 1, n)
 ```
 
 ## Uendelige rekker

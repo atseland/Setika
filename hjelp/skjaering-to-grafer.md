@@ -22,7 +22,7 @@ Skjæring(f, g)
 → B = (3, 5)
 ```
 
-**Svar:** Skjæring gir ett punkt per skjæringspunkt, med koordinatene. Punktene tegnes i **Grafikk** og følger med hvis du endrer en av funksjonene.
+**Svar:** Skjæring gir ett punkt per skjæringspunkt, med koordinatene. Punktene tegnes i **Grafikk** og følger med hvis du endrer en av funksjonene. Her finner Setika punktene eksakt. Kan de bare finnes ved et numerisk søk, leter Setika i utsnittet, og punktene står med ≈ og en merknad om at det kan finnes flere.
 
 ## Med verktøylinja
 
@@ -33,14 +33,10 @@ Velg **Skjæring** i gruppa **Graf**, klikk den ene grafen og så den andre. Set
 Sett funksjonsuttrykkene lik hverandre i Løs. Da får du x-verdiene, ikke punktene:
 
 ```cas
-f(x) := x^2 - 4
-→ f(x) = x^2 - 4
-g(x) := x + 2
-→ g(x) = x + 2
 Løs(f(x) = g(x))
 → x = -2 ∨ x = 3
 ```
 
 ## Når grafene ikke møtes
 
-Skjærer ikke grafene hverandre, står det en melding i raden i stedet for et svar. Se [Objektene skjærer ikke hverandre](skjaerer-ikke.md).
+Finner Skjæring ikke noe punkt, står det en melding i raden i stedet for et svar. Se [Objektene skjærer ikke hverandre](skjaerer-ikke.md).

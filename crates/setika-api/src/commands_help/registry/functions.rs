@@ -40,9 +40,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["NedreTrappesum", "LowerSum"],
         &[f(SYM, signature::STEP_SUM)],
         [
-            "Nedre trappesum: arealet av n like brede rektangler under grafen mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
-            "Nedre trappesum: arealet av n like breie rektanglar under grafen mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
-            "The lower step sum: the area of n equally wide rectangles under the graph between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
+            "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
+            "Nedre trappesum: summen av n like breie rektanglar mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
+            "The lower step sum: the sum of n equally wide rectangles between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
         ],
         &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)").gives("= 14"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)").gives("= 70")],
     )
@@ -52,9 +52,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["ØvreTrappesum", "OvreTrappesum", "UpperSum"],
         &[f(SYM, signature::STEP_SUM)],
         [
-            "Øvre trappesum: arealet av n like brede rektangler over grafen mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
-            "Øvre trappesum: arealet av n like breie rektanglar over grafen mellom a og b, med største verdi i kvar del som høgd. Skriv ØvreTrappesum(f; a, b, n).",
-            "The upper step sum: the area of n equally wide rectangles over the graph between a and b, with the largest value in each part as height. Write UpperSum(f; a, b, n).",
+            "Øvre trappesum: summen av n like brede rektangler mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
+            "Øvre trappesum: summen av n like breie rektanglar mellom a og b, med største verdi i kvar del som høgd. Skriv ØvreTrappesum(f; a, b, n).",
+            "The upper step sum: the sum of n equally wide rectangles between a and b, with the largest value in each part as height. Write UpperSum(f; a, b, n).",
         ],
         &[ex(SYM, "ØvreTrappesum(x^2; 0, 4, 4)").gives("= 30"), with(PARABOLA, "ØvreTrappesum(f; 3, 7, 4)").gives("= 110")],
     )
@@ -64,9 +64,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Trapesmetoden", "Trapessum", "TrapezoidalRule"],
         &[f(SYM, signature::STEP_SUM)],
         [
-            "Trapesmetoden: tilnærmer arealet under grafen mellom a og b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
-            "Trapesmetoden: tilnærmar arealet under grafen mellom a og b med n like breie trapesar. Skriv Trapesmetoden(f; a, b, n).",
-            "The trapezoidal rule: approximates the area under the graph between a and b with n equally wide trapezoids. Write TrapezoidalRule(f; a, b, n).",
+            "Trapesmetoden: tilnærmer integralet fra a til b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
+            "Trapesmetoden: tilnærmar integralet frå a til b med n like breie trapesar. Skriv Trapesmetoden(f; a, b, n).",
+            "The trapezoidal rule: approximates the integral from a to b with n equally wide trapezoids. Write TrapezoidalRule(f; a, b, n).",
         ],
         &[ex(SYM, "Trapesmetoden(x^2; 0, 4, 4)").gives("= 22"), with(PARABOLA, "Trapesmetoden(f; 3, 7, 4)").gives("= 90")],
     )

@@ -24,9 +24,9 @@ h = Hyperbel(F, G, 2)
 Tallet i `Ellipse` er den store halvaksen, og i `Hyperbel` den halve hovedaksen. En parabel lages fra brennpunktet og styrelinjen:
 
 ```cas
-F = (0, 1)
-→ F = (0, 1)
-Parabel(F, y = -1)
+P = (0, 1)
+→ P = (0, 1)
+Parabel(P, y = -1)
 → c: x^2 = 4y
 ```
 
@@ -35,25 +35,25 @@ Parabel(F, y = -1)
 Skriv likningen med et navn foran. Svaret står på standardform:
 
 ```cas
-c: x^2 + y^2 - 4x + 2y = 4
-→ c: (x - 2)^2 + (y + 1)^2 = 9
-Sentrum(c)
+s: x^2 + y^2 - 4x + 2y = 4
+→ s: (x - 2)^2 + (y + 1)^2 = 9
+Sentrum(s)
 → A = (2, -1)
-Radius(c)
+Radius(s)
 = 3
 ```
 
 ```cas
-k: x^2/9 + y^2/4 = 1
-→ k: x^2/9 + y^2/4 = 1
-Brennpunkt(k)
-≈ A = (-2.236067977, 0)
-≈ B = (2.236067977, 0)
-Aksepunkt(k)
-→ C = (-3, 0)
-≈ D = (3, 0)
-≈ E = (0, -2)
-≈ F = (0, 2)
+d: x^2/9 + y^2/4 = 1
+→ d: x^2/9 + y^2/4 = 1
+Brennpunkt(d)
+≈ B = (-2.236067977, 0)
+≈ C = (2.236067977, 0)
+Aksepunkt(d)
+→ D = (-3, 0)
+≈ E = (3, 0)
+≈ H = (0, -2)
+≈ I = (0, 2)
 ```
 
 `Aksepunkt` gir endepunktene på storaksen først.

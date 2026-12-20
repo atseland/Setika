@@ -4,7 +4,7 @@ kommando: Trapesmetoden
 
 ## Svaret
 
-Gir summen av arealene til $n$ like brede trapeser fra $a$ til $b$, med hjørnene på grafen. Svaret er eksakt; er det ikke et rasjonalt tall, står desimalverdien på linjen under.
+Gir summen for $n$ like brede trapeser fra $a$ til $b$, med hjørnene på grafen. Der grafen ligger under x-aksen, teller trapesene negativt, slik som i det bestemte integralet. Summen er da ikke et areal. Med hele tall og brøker som grenser er svaret eksakt; med desimaltall kan det stå med ≈.
 
 ## Begrensninger
 
