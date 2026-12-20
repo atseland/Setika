@@ -143,6 +143,7 @@ Endres CSP-en i `src-tauri/tauri.conf.json`, må `deploy/Caddyfile` i Math-RAG e
 - `cargo clippy --workspace --all-targets -- -D warnings`.
 - `cargo nextest run -p <crate>` og `cargo test --doc -p <crate>` for de berørte cratene (nextest kjører ikke doc-tester).
 - `pnpm -C ui build`, som også kjører lint (oxlint, `ui/.oxlintrc.json`) og `ui/scripts/check-design.mjs`. Lint-regler slås bare på som `error`.
+- **Hjelpen følger koden** (brukerens valg 2026-12-20). Koden er sannheten, og hjelpen skal beskrive det den gjør. Endrer du noe eleven ser eller kan gjøre (kommandoer, verktøy, menyer, feilmeldinger, svarform), oppdaterer du hjelpen i samme commit: registeret i `crates/setika-api/src/commands_help/registry/` og sidene i `hjelp/`, etter `docs/hjelp-stil.md`. Skriv bare det som endret seg, uten å utvide siden. `cargo test -p setika-api --test hjelp` kjører eksemplene mot motoren og sjekker navn og stil; `UPDATE_HJELP=1` skriver `ui/src/generated/hjelp.json` på nytt. Se `docs/hjelp.md`.
 - Endres kommandoer eller DTO-er: `UPDATE_TS=1 cargo test -p setika-api --test contract` skriver `ui/src/generated/` på nytt. Rediger aldri de filene for hånd.
 
 ## Tester
