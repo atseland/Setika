@@ -37,7 +37,7 @@ Du kan også velge form når du trykker på tastaturet:
 
 ## Desimaltall i inntastingen
 
-Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, står ≈ foran; er det eksakt, står `=`:
+Skriver du et desimaltall, er svaret et desimaltall. Er det avrundet, er det tilnærmet, og knappen viser ≈. Er det eksakt, viser knappen `=`:
 
 ```cas
 2000*1.05^10

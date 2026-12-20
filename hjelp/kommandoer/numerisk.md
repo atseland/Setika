@@ -4,7 +4,7 @@ kommando: Numerisk
 
 ## Svaret
 
-Gir uttrykket som desimaltall. Et avrundet desimaltall står med ≈ foran, og et eksakt, som `Numerisk(1/4)`, med `=`. Uten antall siffer brukes avrundingen som er valgt i **Innstillinger**, som standard 3 desimaler. Med antall siffer etter semikolon får svaret så mange gjeldende siffer, for eksempel `Numerisk(pi; 12)`. Bokstaver blir stående, og tallene rundt dem regnes ut.
+Gir uttrykket som desimaltall. Et avrundet desimaltall er tilnærmet, og knappen til høyre i raden viser ≈. Er desimaltallet eksakt, som `Numerisk(1/4)`, viser knappen `=`. Uten antall siffer brukes avrundingen som er valgt i **Innstillinger**, som standard 3 desimaler. Med antall siffer etter semikolon får svaret så mange gjeldende siffer, for eksempel `Numerisk(pi; 12)`. Bokstaver blir stående, og tallene rundt dem regnes ut.
 
 ## Begrensninger
 
