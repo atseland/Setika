@@ -21,8 +21,7 @@ fn root() -> PathBuf {
 const KINDS: [&str; 5] = ["verktøy", "veiledning", "kom-i-gang", "begrep", "feilsøking"];
 
 /// Tegnene foran en resultatlinje, som `ResultSign` i `dto.rs`.
-const SIGNS: [(&str, &str); 4] =
-    [("equals", "="), ("approx", "≈"), ("gives", "→"), ("check", "≟")];
+const SIGNS: [(&str, &str); 4] = [("equals", "="), ("approx", "≈"), ("gives", "→"), ("check", "≟")];
 
 /// Det eleven skal se i én rad, slik siden skriver det.
 #[derive(Debug, Default)]
@@ -136,10 +135,8 @@ impl Ran {
         lines
             .iter()
             .map(|line| {
-                let sign = SIGNS
-                    .iter()
-                    .find(|(name, _)| line["sign"] == *name)
-                    .map_or("?", |(_, s)| *s);
+                let sign =
+                    SIGNS.iter().find(|(name, _)| line["sign"] == *name).map_or("?", |(_, s)| *s);
                 let text = line["value"]["text"].as_str().unwrap_or_default().to_owned();
                 let latex = line["value"]["latex"].as_str().unwrap_or_default().to_owned();
                 (sign, text, latex)
@@ -192,7 +189,10 @@ fn compare(place: &str, expected: &Expected, ran: &Ran, flipped: Option<&Ran>) -
     let mut wrong = Vec::new();
     let mut differ = |what: &str, wanted: String, found: String| {
         if wanted != found {
-            wrong.push(format!("{place}: {}: {what}\n  skrevet: {wanted}\n  motoren: {found}", expected.input));
+            wrong.push(format!(
+                "{place}: {}: {what}\n  skrevet: {wanted}\n  motoren: {found}",
+                expected.input
+            ));
         }
     };
     differ("svar", expected.answer.join(" | "), ran.lines().join(" | "));
@@ -327,7 +327,8 @@ fn export() -> String {
     let mut commands = serde_json::to_value(&entries).expect("registeret");
     let mut next = ran.next();
     for (e, entry) in commands.as_array_mut().expect("liste").iter_mut().enumerate() {
-        for (x, example) in entry["examples"].as_array_mut().expect("eksempler").iter_mut().enumerate()
+        for (x, example) in
+            entry["examples"].as_array_mut().expect("eksempler").iter_mut().enumerate()
         {
             if let Some((_, _, got)) = next.take_if(|(a, b, _)| (*a, *b) == (e, x)) {
                 example["shown"] = got.shown();
