@@ -47,7 +47,7 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 |---|---|---|
 | 1.4.3 og 1.4.11 Kontrast | Farger eleven velger selv på objekter og bakgrunn kontrolleres ikke. Standardfargene har minst 4,5 : 1. | Bruk standardfargene, eller «Mer kontrast» i systemet. |
 | 1.4.10 Reflow | Regnearket, grafikkfeltet og 3D er todimensjonalt innhold og må rulles i begge retninger på smale skjermer (unntatt i kriteriet). | Objektlisten og CAS gir det samme som tekst. |
-| 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». I matematikkfeltet kan egne funksjoner med navn på flere bokstaver bli lest bokstav for bokstav. | CAS-raden og objektlisten har teksten. |
+| 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». | CAS-raden og objektlisten har teksten. |
 
 **Tilbakemelding:** [kontaktpunkt fylles inn av eieren: e-post eller skjema]. Vi svarer innen
 [frist, fylles inn av eieren].
