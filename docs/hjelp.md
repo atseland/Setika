@@ -136,7 +136,7 @@ Feil: Ukjent kommando «Lsø».
 - `⇄` er ett klikk på svarformknappen; svarlinjene etter den gjelder svaret etter klikket.
 - Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`. Andre
   kodeblokker (uten markør, `text`, `CAS`, `cas numerisk`) stopper testen og bygget, for svar som
-  ingen test kjører, hører ikke hjemme i hjelpen.
+  ingen test kjører, hører ikke hjemme i hjelpen (agentens forslag i rettingsrunden 2026-12-20).
 - Hver blokk er én ny økt, så radene i en blokk kan bygge på hverandre.
 - Svarene gjelder CAS (eksakt modus), ikke Kalkulator.
 
