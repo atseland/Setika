@@ -47,7 +47,7 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 |---|---|---|
 | 1.4.3 og 1.4.11 Kontrast | Farger eleven velger selv på objekter og bakgrunn kontrolleres ikke. Standardfargene har minst 4,5 : 1. | Bruk standardfargene, eller «Mer kontrast» i systemet. |
 | 1.4.10 Reflow | Regnearket, grafikkfeltet og 3D er todimensjonalt innhold og må rulles i begge retninger på smale skjermer (unntatt i kriteriet). | Objektlisten og CAS gir det samme som tekst. |
-| 3.1.2 Språk på deler | Matematikkfeltet (MathLive) leser formelen på engelsk («x squared») i feltnavnet og når markøren flyttes, uten å merke språket. MathLive har bare engelske taleregler. | Svaret på raden leses på norsk etter Enter. |
+| 3.1.2 Språk på deler | Formler i matematikkfeltet leses på appens språk (bokmål, nynorsk eller engelsk). Det er prøvd med VoiceOver, men ikke med NVDA på Windows. Navn på egne funksjoner med flere bokstaver kan bli lest bokstav for bokstav. | Svaret på raden leses på norsk etter Enter. |
 | 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». | CAS-raden og objektlisten har teksten. |
 
 **Tilbakemelding:** [kontaktpunkt fylles inn av eieren: e-post eller skjema]. Vi svarer innen

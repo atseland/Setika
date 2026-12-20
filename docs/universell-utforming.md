@@ -19,7 +19,7 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | # | Kriterium | Sted | Brudd | Status |
 |---|---|---|---|---|
 | B1 | 4.1.2 Navn, rolle, verdi | `CasRow.tsx`, rader som vises som tekst | Fokuserbart element med `aria-label`, men uten rolle (axe: «incomplete») | Rettet: `role="textbox"`. Test: `a11y` «gir hvert element med aria-label en rolle» |
-| B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: `textToSpeechMarkup = "ssml_step"` fjerner merkene. Test: samme som B1. Den engelske opplesningen står fortsatt, se B13 |
+| B2 | 4.1.2 / 1.3.1 | `ui/src/cas/mathlive.ts` (MathLive) | Navnet til CAS-feltet hadde SSML-merker (`<mark name="…"/>`), som NVDA fikk med | Rettet: Speech Rule Engine gir ren tekst (`markup: "none"`, `ui/src/cas/speech.ts`); lastes den ikke, gir `textToSpeechMarkup = "ssml_step"` det samme med MathLives regler. Test: samme som B1 og `a11y:voiceover` «leser navnet på CAS-feltet …» |
 | B3 | 2.4.3 Fokusrekkefølge | `ExamBanner.tsx`, «Lukk» på eksamensvarselet | Fokus falt til starten av siden | Rettet: fokus til inntastingen, ellers til banneret. Test: `a11y` «flytter fokus fra «Lukk» (ikke til body) …». I testen tar inntastingen ikke fokus etter et syntetisk fokustap (MathLive tror feltet har det), så banneret får det; om det samme skjer etter et ekte vindusbytte, er ikke prøvd |
 | B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: etter «Forkast …» får «Behold» fokus, ikke bekreftelsen, så et gjentatt Enter ikke forkaster (review F1); etter «Behold» får «Forkast …» fokus igjen, og «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og gjentatt Enter forkaster ikke …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
 | B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, også i gjenopprettingen og bekreftelsen av forkasting, og ingen vannrett rulling ved 320 px (`a11y-web`). Andre tilstander i dialogene er ikke dekket |
@@ -31,7 +31,7 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | B11 | 2.5.3 Etikett i navn | Formknappene i CAS (`=`, `≈`), aksenavnene i 2D | axe: «incomplete» | Ikke brudd: knappene viser symboler, og aksenavnets navn inneholder den synlige teksten |
 
 | B12 | 3.3.1 / 3.3.2 | Kandidatnummer (`ExamProfile.tsx`, `ExamDialogs.tsx`) | Enter i et tomt felt gjør ingenting og sier ingenting (knappen er av); feilmeldingen fra motoren er ikke knyttet til feltet med `aria-describedby` (den har `role="alert"`) | Rettet: feilen er knyttet til feltet med `aria-describedby` og `aria-invalid` (`ExamProfile.tsx`). Tomt felt: knappen er av og feltet er merket «påkrevd» og leses slik (NVDA). Test: `a11y-web` |
-| B13 | 3.1.2 Språk på deler | `math-field` (MathLive 0.111) | MathLive legger formelen på engelsk i feltnavnet («x squared») og i sin egen `aria-live`-tekst når markøren flyttes, uten `lang`. MathLive har bare engelske taleregler; norsk krever Speech Rule Engine (`textToSpeechRules = "sre"`), en ny og stor avhengighet som ikke er prøvd | Ikke oppfylt. Funnet av Astra (review F2) |
+| B13 | 3.1.2 Språk på deler | `math-field` (MathLive 0.111) | MathLive la formelen på engelsk i feltnavnet («x squared») og i sin egen `aria-live`-tekst når markøren flyttes, uten `lang`. MathLive har bare engelske taleregler | Rettet i koden 2026-12-20 (eierens ja til SRE): `ui/src/cas/speech.ts` laster Speech Rule Engine 4.1.6 (Apache-2.0) når nettleseren er ledig, med reglene for nb, nn og en fra eget bygg (ingen CDN). Formelen leses på appens språk og følger et språkbytte uten omlasting; `<html lang>` er samme språk. MathLives faste ord i `aria-live` («start of», «deleted:») byttes med appens ord (`liveSpeech.ts`), og kjente kommandonavn leses som ett ord («Løs av …», ikke «L ø s ganger …»). Til SRE er klar, heter feltet bare Setikas navn («CAS-inntasting for rad 1»). Bakgrunnslastingen (KR13) øker med 1,2 MB (186 kB gzip: skriptet 90, `base` 23, `en` 42, ett språk 30); `nn` hentes bare på nynorsk. Ny CAS-rad i `e2e:ytelse` (3 runder, 33 steg): median 30,1 ms mot 30,2 ms uten SRE, p95 42 mot 32 ms. **[kjørt]** `e2e/a11y.test.mjs` «leser formelen i CAS-feltet på appens språk» (nb, nn, en, aria-live, kommandonavn, ingen forespørsel ut av domenet) i Chromium og i webmodus; `e2e-app/opplesning.test.mjs` i WKWebView (macOS) og WebKitGTK (hermes); VoiceOver sa «CAS-inntasting for rad 1: kvadratroten av x pluss 1» (`a11y:voiceover` 14/14). **Ikke prøvd:** NVDA og WebView2 (Windows). Kjente rester i `gjenstar.md` (P23) |
 | B14 | 1.4.13 Innhold ved pekerfokus | Verktøytipsene (`ui/src/shared/tips.ts`) | Tipset forsvant når pekeren ble flyttet ned på det (`pointer-events: none`), og Escape lukket det bare når fokus var i samme flate | Rettet: `.tips::before` dekker mellomrommet, tipset blir stående når pekeren går over på det, og Escape lyttes på `document`. Test: `cas-tools` |
 
 ### Status per WCAG 2.1-kriterium (A og AA)
@@ -72,7 +72,7 @@ koden; «–» betyr ikke relevant for Setika. Agentens vurdering 2026-12-19.
 | 2.4.7 Synlig fokus | Oppfylt (test) |
 | 2.5.1–2.5.4 Pekerbevegelser, avbryt, etikett i navn, bevegelse | Oppfylt (kode: dra har knapper og tastatur som alternativ; B11) |
 | 3.1.1 Språk på siden | Oppfylt (kode: `lang` følger språkvalget, `App.tsx`) |
-| 3.1.2 Språk på deler | Ikke oppfylt (B13) |
+| 3.1.2 Språk på deler | Ikke oppfylt ennå: rettet i koden (B13) og prøvd med VoiceOver, i Chromium, WKWebView og WebKitGTK; står som ikke oppfylt til NVDA i Windows er prøvd |
 | 3.2.1–3.2.4 Forutsigbarhet | Oppfylt (kode) |
 | 3.3.1–3.3.4 Inndatahjelp | Oppfylt (B12 rettet) |
 | 4.1.1 Parsing | Oppfylt (axe: like id-er) |
@@ -220,7 +220,7 @@ Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. V
 Punktene krysset av under er kjørt automatisk, ikke av et menneske; et menneske må fortsatt gå gjennom
 hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skjermleser») ga 12 av 12
 2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
-omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. NVDA-prøven står under.
+omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). NVDA-prøven står under.
 
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (Delvis: NVDA i
       Edge 2026-12-19 leste lenken og Enter ga fokus i feltet, men siden starter med fokus i feltet, så
