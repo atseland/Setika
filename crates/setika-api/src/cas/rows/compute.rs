@@ -7,8 +7,8 @@ use super::figure_answer::{
     figure_row, in_degrees, parameter_line_answer,
 };
 use super::figure_notes::{
-    figure_message, figure_refusal, left_as_written, no_crossing, slider_of_curve_point,
-    used_sliders, wanted_sliders,
+    existing_points, figure_message, figure_refusal, left_as_written, no_crossing,
+    slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
@@ -385,12 +385,29 @@ pub(super) fn pass(
                             .is_some_and(|e| FIGURE_ERRORS.contains(&e.code.as_str()))
                             || (outcome.error.is_none()
                                 && left_as_written(outcome.result.as_ref(), full));
-                        let refused = match unanswered && saved.object(c).is_none() {
+                        let unbuilt = unanswered && saved.object(c).is_none();
+                        // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.
+                        let existing = match unbuilt {
+                            true => existing_points(c, rows, row, full),
+                            false => Vec::new(),
+                        };
+                        let refused = match unbuilt && existing.is_empty() {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };
                         if let Some(message) = refused {
                             Outcome::failed(message)
+                        } else if let Some((lines, note)) =
+                            crate::cas::names::existing_point_lines(c, cas, &existing)
+                        {
+                            Outcome {
+                                output: lines.first().map(|l| l.value.clone()),
+                                status: CasStatus::Ok,
+                                error: None,
+                                lines,
+                                note,
+                                ..outcome
+                            }
                         } else if builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);

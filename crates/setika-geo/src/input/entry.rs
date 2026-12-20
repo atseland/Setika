@@ -291,24 +291,55 @@ impl Construction {
         ids: &[ObjectId],
     ) -> Result<Vec<ObjectId>, GeoError> {
         let (from, to) = WHOLE_LINE;
-        let created = match (kind, ids) {
-            (GraphKind::Roots, [f]) => {
-                self.graph_points(*f, None, Suggestion::Roots, (from, to), false)?
-            }
-            (GraphKind::Extrema, [f]) => {
-                self.graph_points(*f, None, Suggestion::Extrema, (from, to), false)?
-            }
-            (GraphKind::Intersections, [a, b]) => {
-                let (a, b) =
-                    if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
-                self.graph_points(a, Some(b), Suggestion::Intersections, (from, to), false)?
-            }
-            _ => Vec::new(),
+        let created = match self.graph_search(kind, ids) {
+            Some((a, b, suggestion)) => self.graph_points(a, b, suggestion, from, to)?,
+            None => Vec::new(),
         };
         if created.is_empty() {
             return Err(self.nothing_in_range(kind, ids).unwrap_or_else(no_points));
         }
         Ok(created)
+    }
+
+    /// Grafen, den andre grafen og forslaget grafkommandoen søker med.
+    fn graph_search(
+        &self,
+        kind: GraphKind,
+        ids: &[ObjectId],
+    ) -> Option<(ObjectId, Option<ObjectId>, Suggestion)> {
+        match (kind, ids) {
+            (GraphKind::Roots, [f]) => Some((*f, None, Suggestion::Roots)),
+            (GraphKind::Extrema, [f]) => Some((*f, None, Suggestion::Extrema)),
+            (GraphKind::Intersections, [a, b]) => {
+                let (a, b) =
+                    if self.get(*a).is_some_and(graph::is_graph) { (*a, *b) } else { (*b, *a) };
+                Some((a, Some(b), Suggestion::Intersections))
+            }
+            _ => None,
+        }
+    }
+
+    /// Punktene en grafkommando uten navn (`Skjæring(f, g)`, `Nullpunkt(f)`) gir, når alle finnes
+    /// fra før: da lager kommandoen ingen nye, og en CAS-rad viser de som finnes (E157). Tom ellers.
+    pub fn existing_graph_points(&self, expr: &Expr) -> Vec<ObjectId> {
+        let Ok(Intent::Graph(kind, ids)) = self.classify(expr) else { return Vec::new() };
+        let Some((a, b, suggestion)) = self.graph_search(kind, &ids) else { return Vec::new() };
+        let (from, to) = WHOLE_LINE;
+        let Ok(found) = self.graph_found(a, b, suggestion, from, to) else { return Vec::new() };
+        let Some(mut existing) =
+            found.into_iter().map(|(_, _, existing)| existing).collect::<Option<Vec<_>>>()
+        else {
+            return Vec::new();
+        };
+        // Et tangeringspunkt kan være funnet to ganger.
+        let mut seen = Vec::new();
+        existing.retain(|id| {
+            !seen.contains(id) && {
+                seen.push(*id);
+                true
+            }
+        });
+        existing
     }
 
     /// Faller to grafer sammen? Sant når de har samme verdi (innenfor avrundingsfeil) i minst fem

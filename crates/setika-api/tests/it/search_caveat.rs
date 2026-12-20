@@ -105,3 +105,50 @@ fn intersections_after_the_graph_search_are_not_lost() {
         assert_eq!(row.note.map(|n| n.code).as_deref(), Some("cas.searchedPoints"), "{g}");
     }
 }
+
+/// R1: ett punkt med nummer, eller i et valgt intervall, er ikke uendelig mange.
+#[test]
+fn one_point_of_a_family_has_no_family_note() {
+    for (call, expected) in [
+        ("Skjæring(f, g)", Some("cas.periodicPoints")),
+        ("GrafSkjæring(f, g)", Some("cas.periodicPoints")),
+        ("Skjæring(f, g, 1)", None),
+        ("GrafSkjæring(f, g, 1)", None),
+        ("GrafSkjæring(f, g, 1, -1, 1)", None),
+        ("Skjæring(f, y = 0, 1)", None),
+    ] {
+        let mut s = Session::new();
+        note(&mut s, "f(x) := sin(x)");
+        note(&mut s, "g(x) := 0");
+        assert_eq!(note(&mut s, call).as_deref(), expected, "{call}");
+    }
+}
+
+/// R2: raden lager ikke nye punkter oppå de som finnes, og følger med når de endres eller går.
+#[test]
+fn intersections_after_the_graph_search_follow_the_figure() {
+    let mut s = Session::new();
+    note(&mut s, "f(x) := sin(x)");
+    note(&mut s, "g(x) := 0.1x");
+    note(&mut s, "GrafSkjæring(f, g)");
+    let before = s.construction().objects().count();
+    note(&mut s, "Skjæring(f, g)");
+    assert_eq!(s.construction().objects().count(), before, "ingen nye punkter");
+    let lines = |s: &Session| -> Vec<String> {
+        let row = &s.cas_rows()[3];
+        assert!(row.error.is_none(), "{:?}", row.error);
+        row.result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    assert_eq!(lines(&s).len(), 7);
+    assert!(lines(&s)[0].starts_with("A = "), "{:?}", lines(&s));
+    // Punktene følger g.
+    let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
+    assert_eq!(
+        lines(&s),
+        ["A = (-2.59573908, -0.5191478159)", "B = (0, 0)", "C = (2.59573908, 0.5191478159)"]
+    );
+    // Går punktene, kan raden tegne sine egne.
+    assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
+    assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
+    assert_eq!(lines(&s).len(), 3, "{:?}", lines(&s));
+}

@@ -140,6 +140,23 @@ pub(super) fn figure_refusal(
     }
 }
 
+/// E157: punktene `Skjæring(f, g)` (eller `Nullpunkt(f)`) uten navn gir, når alle finnes fra før,
+/// for eksempel fra `GrafSkjæring(f, g)`. Raden lager ingen nye, men viser dem som finnes. Tom ellers.
+pub(super) fn existing_points(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    full: &Expr,
+) -> Vec<setika_geo::ObjectId> {
+    if !matches!(full, Expr::Call { .. }) {
+        return Vec::new();
+    }
+    match graphics_source(rows, row, c) {
+        Ok(expr @ Expr::Call { .. }) => c.existing_graph_points(&expr),
+        _ => Vec::new(),
+    }
+}
+
 /// E105: `Tangentvektor(r, a)` der `a` er glideren til punktraden `A := Punkt(r)` (G1). Glideren
 /// gjelder bare den raden, så `a` er et ukjent tall her og pilen kan ikke tegnes; raden peker på
 /// punktet i stedet. Et tall `a` som er definert for alle radene, virker som før.

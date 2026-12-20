@@ -280,11 +280,27 @@ fn name_lines(
         dto.output = Some(value);
         return;
     }
-    name_row(dto, c, cas, main, shown, &named, decimal_first);
+    // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`). Uendelig mange
+    // bare når raden ber om alle (R1).
+    let mut found = points::solutions(c, main, shown);
+    found.periodic &= asks_for_all(&saved.input);
+    name_row(dto, c, cas, main, found, &named, decimal_first);
 }
 
 /// En linje skrevet som punkt pluss parameter ganger retning (`l := (1, 2, 3) + t*[1, 1, 1]`), som
 /// raden gjør om til `Linje(…)` (`rows/parse.rs`). Et `Linje(P, v)` eleven skrev selv, står som skrevet.
+/// Raden ber om alle punktene (`Skjæring(f, g)`), ikke ett med nummer eller i et valgt intervall
+/// (`GrafSkjæring(f, g, 1, -1, 1)`): bare da kan den vise uendelig mange i utsnittet (R1).
+fn asks_for_all(input: &str) -> bool {
+    setika_expr::parse(input).is_ok_and(|e| {
+        let value = match &e {
+            Expr::Assign { params: None, pieces, .. } if pieces.len() == 1 => &pieces[0].value,
+            other => other,
+        };
+        matches!(value, Expr::Call { args, .. } if args.len() == 2)
+    })
+}
+
 fn written_as_parameter_line(input: &str, main: &GeoObject) -> bool {
     fn calls(e: &Expr) -> bool {
         use setika_expr::commands::{self, Op, SpaceOp};
@@ -353,14 +369,12 @@ fn name_row(
     c: &Construction,
     cas: &SymbolicCas,
     main: &GeoObject,
-    shown: &[&GeoObject],
+    found: Found,
     named: &[&GeoObject],
     decimal_first: bool,
 ) {
-    // Punktene motoren kan gi eksakt (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`); ellers står de
-    // numeriske med ≈. Vises svaret med desimaler, er det desimalene som gjelder.
-    // Om lista er komplett, gjelder også i desimalform (E158).
-    let found = points::solutions(c, main, shown);
+    // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, er det desimalene
+    // som gjelder. Om lista er komplett, gjelder også i desimalform (E158).
     let exact = if decimal_first { found.marks_only() } else { found };
     // Punktene grafikken fant, er ikke vist å være alle (U1, E20a): raden sier fra som `Løs`.
     if dto.note.is_none() && dto.error.is_none() {
@@ -460,6 +474,26 @@ fn name_row(
 
 /// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
 /// først (`A = (-sqrt(2), 0)`), og ≈-linjen under når den er en annen enn den eksakte.
+/// E157: linjene og merknaden for punkter raden viser uten å eie dem (punktene finnes fra før, se
+/// `existing_points`): navn og verdi som i raden som eier dem, og samme merknad om søket.
+pub(crate) fn existing_point_lines(
+    c: &Construction,
+    cas: &SymbolicCas,
+    ids: &[ObjectId],
+) -> Option<(Vec<ResultLine>, Option<setika_expr::Message>)> {
+    let shown: Vec<&GeoObject> =
+        ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
+    let main = *shown.first()?;
+    let found = points::solutions(c, main, &shown);
+    let note = match (found.searched, found.periodic) {
+        (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
+        (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
+        _ => None,
+    };
+    let lines = shown.iter().flat_map(|o| point_lines(c, cas, o, false, &found)).collect();
+    Some((lines, note))
+}
+
 fn point_lines(
     c: &Construction,
     cas: &SymbolicCas,
