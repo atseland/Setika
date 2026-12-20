@@ -815,6 +815,21 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await dialog.getByRole("alert").getByText("Merk to kolonner").waitFor();
   });
 
+  it("legger grafikken rundt tallparene som sendes til regresjonsflaten (E130)", async () => {
+    await open();
+    await paste("A1", "1\t2.1\n2\t4.3\n3\t6.0\n4\t8.2\n5\t10.1\n6\t12.2");
+    await goTo("A1:B6");
+    await menu("A1", "Statistikk og regresjon");
+    const dialog = t.page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Regresjon …", exact: true }).click();
+    await t.page.locator(".regression-panel").waitFor();
+    const inside = (b) => b && b.xmin < 1 && b.xmax > 6 && b.ymin < 2.1 && b.ymax > 12.2;
+    await t.until(
+      async () => inside((await t.rpc("view_state")).graphics),
+      "alle punktene i utsnittet",
+    );
+  });
+
   it("viser statistikk for én variabel", async () => {
     await open();
     await paste("A1", "2\n4\n4\n4\n5\n5\n7\n9");

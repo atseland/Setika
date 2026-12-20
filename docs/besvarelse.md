@@ -141,7 +141,8 @@ sjekket i den ekte appen.
   - ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
     Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
     valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
-    som angre per flate ellers i appen).
+    som angre per flate ellers i appen). Ctrl+Z og Ctrl+Y virker også mens Besvarelse er åpen,
+    som Angre og Gjør om i toppfeltet (E122).
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
     (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
