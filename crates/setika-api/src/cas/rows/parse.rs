@@ -314,11 +314,9 @@ pub(crate) fn coordinate_correction(input: &str, error: &crate::ErrorDto) -> Opt
         if input[..at].chars().next_back().is_some_and(word) {
             return None;
         }
-        let after = &input[at + name.len()..];
-        let body = at + name.len() + (after.len() - after.trim_start().len()) + 1;
-        if !input[..body].ends_with('(') {
-            return None;
-        }
+        // Neste tegn kan ha flere byte (`x²`, `x−…`), så sjekk `(` før posisjonen regnes ut.
+        let rest = input[at + name.len()..].trim_start().strip_prefix('(')?;
+        let body = input.len() - rest.len();
         let mut depth = 1;
         let close = input[body..].char_indices().find_map(|(i, c)| {
             match c {

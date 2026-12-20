@@ -926,6 +926,13 @@ fn coordinate_of_a_computed_vector_or_point() {
     assert_eq!(next(&mut s, "Utvid(x*(g(x)))", CasMode::Exact), "x^3 + x");
     let row = eval(&mut s, line, "2 + Utvid(x ( g( x ) )) + 1", CasMode::Exact);
     assert_eq!(row.correction.as_deref(), Some("2 + Utvid(x*( g( x ) )) + 1"));
+    // Et tegn med flere byte etter en tidligere `x` (`x²`, `x−`) krasjet rett-knappen.
+    for (text, fixed) in
+        [("Utvid(x² + x(g(x)))", "Utvid(x² + x*(g(x)))"), ("Utvid(x−x(g(x)))", "Utvid(x−x*(g(x)))")]
+    {
+        let row = eval(&mut s, line, text, CasMode::Exact);
+        assert_eq!(row.correction.as_deref(), Some(fixed), "{text}");
+    }
     assert_eq!(eval(&mut s, line, "Utvid(x*(g(x)))", CasMode::Exact).correction, None);
     assert_eq!(next(&mut s, "x*r(2)", CasMode::Exact), "[2*x, 6*x]");
 }
