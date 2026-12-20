@@ -88,13 +88,18 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let lookup = symbolic::lookup(c);
     let cx = Ctx { c, lookup: &lookup };
     let Some(query) = query(&cx, kind, args) else { return Found::default() };
+    let decimal = query.equations.iter().any(setika_cas::has_decimal);
+    // Med desimaltall er oppslaget bare for merknaden om søket, som gjelder grafer.
+    if decimal && graphs_meet(&query).is_none() {
+        return Found::default();
+    }
     let Solved { branches, searched, periodic } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     // `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
     let periodic = periodic && matches!(kind, Kind::Intersection);
     // Med desimaltall står punktene som grafikken fant dem, men om lista er komplett, gjelder
     // like fullt (E158: `g(x) := 0.1x` hadde ingen merknad).
-    if query.equations.iter().any(setika_cas::has_decimal) {
+    if decimal {
         return Found { searched, periodic, ..Found::default() };
     }
     let mut points: Vec<Exact> = Vec::new();
