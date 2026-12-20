@@ -26,6 +26,7 @@ import type { Field } from "../../backend/helpApi";
 import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 import { Glyph } from "../common/Icon";
+import { openGuide } from "../../guide/state";
 
 /** Feltene en skrivemåte virker i. */
 const fieldNames = (fields: Field[]) => [...new Set(fields)].map((f) => t(`panel.${f}`)).join(", ");
@@ -262,6 +263,21 @@ function Contents(props: { request: HelpRequest }) {
                   </Show>
                 </p>
                 <p>{entry.description}</p>
+                <Show when={entry.category !== "python"}>
+                  <p>
+                    <button
+                      type="button"
+                      class="lenkeknapp"
+                      onClick={() => {
+                        // Dialogen er modal: den lukkes før panelet åpnes på oppslaget.
+                        setHelpRequest(undefined);
+                        openGuide({ kind: "command", id: entry.id });
+                      }}
+                    >
+                      {t("guide.readMore")}
+                    </button>
+                  </p>
+                </Show>
                 <h4 class="gruppetittel">{t("help.syntax")}</h4>
                 <ul class="help-syntax">
                   <For each={entry.signatures}>

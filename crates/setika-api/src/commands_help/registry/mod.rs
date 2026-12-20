@@ -43,17 +43,17 @@ const fn f(contexts: u8, params: &'static [&'static str]) -> Form {
 }
 
 const fn ex(contexts: u8, line: &'static str) -> Example {
-    Example { contexts, setup: &[], line }
+    Example { contexts, setup: &[], line, answer: None }
 }
 
 /// Et eksempel som trenger objekter laget på forhånd.
 const fn with(setup: &'static [&'static str], line: &'static str) -> Example {
-    Example { contexts: KF, setup, line }
+    Example { contexts: KF, setup, line, answer: None }
 }
 
 /// En måling av objekter laget på forhånd.
 const fn measure(setup: &'static [&'static str], line: &'static str) -> Example {
-    Example { contexts: M, setup, line }
+    Example { contexts: M, setup, line, answer: None }
 }
 
 const fn command(

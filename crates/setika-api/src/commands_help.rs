@@ -119,6 +119,17 @@ struct Example {
     /// Linjer som lager objektene eksempelet bruker, skrevet som rader i CAS.
     setup: &'static [&'static str],
     line: &'static str,
+    /// Svaret i CAS, slik `tests/hjelp.rs` sjekker det: én linje per resultatlinje, med tegnet
+    /// foran (`→`, `=`, `≈`, `≟`) og svaret som tekst. `None` når svaret ikke er lagret ennå.
+    answer: Option<&'static str>,
+}
+
+impl Example {
+    /// Eksempelet med lagret svar (se `answer`).
+    const fn gives(mut self, answer: &'static str) -> Self {
+        self.answer = Some(answer);
+        self
+    }
 }
 
 struct Entry {
@@ -400,6 +411,57 @@ fn help_of(entry: &'static Entry, language: Language) -> HelpDto {
             })
             .collect(),
     }
+}
+
+/// Et eksempel i kommandooppslaget i brukerhjelpen.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReferenceExample {
+    #[serde(flatten)]
+    pub example: ExampleDto,
+    /// Det lagrede svaret i CAS (se `Example::answer`); `tests/hjelp.rs` sjekker det mot motoren.
+    pub answer: Option<String>,
+}
+
+/// Én oppføring i kommandooppslaget i brukerhjelpen (`docs/hjelp.md`). Teksten om svaret,
+/// begrensningene og «Se også» står i `hjelp/kommandoer/` og er ikke med i appens motor.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Reference {
+    pub id: String,
+    pub name: String,
+    pub aliases: Vec<String>,
+    pub category: Category,
+    pub description: String,
+    pub signatures: Vec<SignatureDto>,
+    pub examples: Vec<ReferenceExample>,
+}
+
+/// Registeret på bokmål, med lagrede svar, til brukerhjelpen. `tests/hjelp.rs` skriver
+/// det til `ui/src/generated/hjelp.json`.
+pub fn reference() -> Vec<Reference> {
+    registry::entries()
+        .map(|entry| {
+            let help = help_of(entry, Language::Nb);
+            Reference {
+                id: help.id,
+                name: help.name,
+                aliases: help.aliases,
+                category: help.category,
+                description: help.description,
+                signatures: help.signatures,
+                examples: help
+                    .examples
+                    .into_iter()
+                    .zip(entry.examples)
+                    .map(|(example, source)| ReferenceExample {
+                        example,
+                        answer: source.answer.map(str::to_owned),
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
 }
 
 /// Full hjelp for et navn (norsk, engelsk eller en annen godtatt skrivemåte). Noen navn har flere

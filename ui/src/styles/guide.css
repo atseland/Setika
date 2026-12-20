@@ -1,0 +1,152 @@
+/* Brukerhjelpen (HelpPanel.tsx, D356): et panel til høyre for arbeidsflaten. Klassene `hjelp-*` i
+   sidene lages av ui/scripts/hjelp.mjs og brukes også av nettsidene under /hjelp/. */
+
+.hjelp-panel {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  width: min(400px, 40vw);
+  min-height: 0;
+  border-left: 1px solid var(--linje);
+  background: var(--flate);
+}
+
+.hjelp-innhold {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 20px 24px;
+  overflow-y: auto;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.hjelp-innhold:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: -2px;
+}
+
+.hjelp-innhold h3 {
+  margin: 16px 0 8px;
+  font: 700 19px/1.3 var(--font-display);
+}
+
+.hjelp-innhold h4 {
+  margin: 20px 0 6px;
+  font: 700 16px/1.3 var(--font-display);
+}
+
+.hjelp-innhold h3:focus {
+  outline: none;
+}
+
+.hjelp-innhold p,
+.hjelp-innhold ul,
+.hjelp-innhold ol {
+  margin: 0 0 10px;
+}
+
+.hjelp-innhold ul,
+.hjelp-innhold ol {
+  padding-left: 22px;
+}
+
+.hjelp-innhold code {
+  font-family: var(--font-mono);
+  font-size: 0.95em;
+}
+
+.hjelp-side a {
+  color: var(--blekk);
+  text-underline-offset: 3px;
+}
+
+.hjelp-side a:hover {
+  color: var(--matte);
+}
+
+.hjelp-liste ul {
+  padding: 0;
+  list-style: none;
+}
+
+.hjelp-liste li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+/* Én CAS-rad i et eksempel: inndata og svar hver for seg, så inndataen kan kopieres alene. */
+.hjelp-innhold ol.hjelp-rader,
+ol.hjelp-rader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.hjelp-rad {
+  display: grid;
+  gap: 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--linje);
+  border-radius: var(--radius-m);
+  background: var(--papir);
+}
+
+.hjelp-inndata,
+.hjelp-svar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.hjelp-etikett {
+  flex: 0 0 64px;
+  color: var(--blekk-dempet);
+  font-size: 14px;
+}
+
+.hjelp-svarlinje {
+  font-size: 18px;
+}
+
+.hjelp-tegn {
+  color: var(--blekk-dempet);
+}
+
+.hjelp-merknad,
+.hjelp-feil {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+}
+
+.hjelp-feil {
+  padding: 4px 8px;
+  border-left: 3px solid var(--penn);
+  background: var(--fysikk-flate);
+}
+
+/* Der hele siden ruller, står panelet under arbeidsflaten i full bredde. */
+@media (max-width: 760px) {
+  .body:has(> .hjelp-panel) {
+    flex-wrap: wrap;
+  }
+
+  /* Uten dette krymper arbeidsflaten til bredden 0 ved siden av panelet. */
+  .body:has(> .hjelp-panel) > .content {
+    flex-basis: 100%;
+  }
+
+  /* Like høyt som vinduet, med egen rulling, så det fyller skjermen når det rulles inn. */
+  .hjelp-panel {
+    width: 100%;
+    height: 100vh;
+    border-top: 1px solid var(--linje);
+    border-left: 0;
+  }
+}

@@ -1,0 +1,6 @@
+# Tekst i fet skrift i hjelp/**/*.md som ikke er et navn i appen (docs/hjelp.md, «Testene»).
+# Én per linje: teksten | grunnen. Testen bold_text_is_a_name_in_the_app feiler når en linje
+# ikke brukes lenger.
+Svar: | Etiketten foran det eleven skal se, i en oppgaveveiledning (type C i docs/hjelp-stil.md).
+Årsak: | Etiketten foran årsaken på en feilsøkingsside (type F i docs/hjelp-stil.md).
+Gjør dette: | Etiketten foran det eleven skal gjøre på en feilsøkingsside (type F i docs/hjelp-stil.md).

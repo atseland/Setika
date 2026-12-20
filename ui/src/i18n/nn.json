@@ -1499,5 +1499,20 @@
   "tao.noContact": "Setika får ikkje kontakt med prøva. Det du gjer her, blir ikkje lagra i prøva.",
   "tao.delivered": "PDF-en er levert som svar i prøva. Endrar du noko etterpå, må du eksportere PDF på nytt.",
   "tao.notDelivered": "PDF-en vart ikkje levert: Setika fekk ikkje teke ein kopi av dokumentet. Prøv å eksportere igjen, og sei frå til læraren viss det ikkje går.",
-  "tao.outdated": "Du har endra noko etter at PDF-en vart levert. Eksporter PDF på nytt, så svaret i prøva er oppdatert."
+  "tao.outdated": "Du har endra noko etter at PDF-en vart levert. Eksporter PDF på nytt, så svaret i prøva er oppdatert.",
+  "guide.title": "Brukarhjelp",
+  "guide.menu": "Brukarhjelp",
+  "guide.close": "Lukk brukarhjelpa",
+  "guide.contents": "Innhald",
+  "guide.kind.veiledning": "Rettleiingar",
+  "guide.kind.feilsøking": "Feilsøking",
+  "guide.commands": "Kommandooppslag",
+  "guide.answer": "Svaret",
+  "guide.limits": "Avgrensingar",
+  "guide.seeAlso": "Sjå òg",
+  "guide.input": "Inndata",
+  "guide.result": "Svar",
+  "guide.readMore": "Les meir i hjelpa",
+  "guide.onlyNb": "Hjelpa finst førebels berre på bokmål.",
+  "guide.loadFailed": "Hjelpa kunne ikkje lastast."
 }

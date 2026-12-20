@@ -9,6 +9,7 @@ import { examActive, offerPendingLog, refreshExam, watchExam } from "./state/exa
 import { startPreferences } from "./state/prefs";
 import "./styles/settings.css";
 import CommandHelpDialog from "./components/app/CommandHelpDialog";
+import HelpPanel, { preloadGuide } from "./components/app/HelpPanel";
 import CompletionLayer from "./components/math/CompletionLayer";
 import "./styles/dynamics.css";
 import AnimationExport from "./components/view/AnimationExportDialog";
@@ -54,6 +55,7 @@ import "./styles/layout-ux.css";
 import "./styles/input-menu.css";
 import "./styles/egenskaper.css";
 import "./styles/shell.css";
+import "./styles/guide.css";
 import "./styles/verktoy.css";
 import "./styles/dialog.css";
 
@@ -209,6 +211,7 @@ export default function App() {
     const unlaunch = onHost("open-file", openLaunched);
     // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
+    preloadGuide();
     const unexam = watchExam();
     void refreshExam()
       .then(() => (void offerPendingLog(), startPreferences()))
@@ -246,6 +249,8 @@ export default function App() {
         <Show when={deliveryMode() === "answers" && documentEpoch()} keyed>
           {(_) => <AnswerSheet />}
         </Show>
+        {/* Brukerhjelpen står ved siden av arbeidet, som et panel som kan være åpent (D356). */}
+        <HelpPanel />
       </div>
       <DeliveryPrint />
       <ToolValueDialog />

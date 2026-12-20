@@ -1499,5 +1499,20 @@
   "tao.noContact": "Setika cannot reach the test. Your work here is not saved in the test.",
   "tao.delivered": "The PDF has been submitted as your answer in the test. If you change anything afterwards, export the PDF again.",
   "tao.notDelivered": "The PDF was not submitted: Setika could not take a copy of the document. Try exporting again, and tell your teacher if it still fails.",
-  "tao.outdated": "You have changed something since the PDF was submitted. Export the PDF again so your answer in the test is up to date."
+  "tao.outdated": "You have changed something since the PDF was submitted. Export the PDF again so your answer in the test is up to date.",
+  "guide.title": "User guide",
+  "guide.menu": "User guide",
+  "guide.close": "Close the user guide",
+  "guide.contents": "Contents",
+  "guide.kind.veiledning": "Guides",
+  "guide.kind.feilsøking": "Troubleshooting",
+  "guide.commands": "Command reference",
+  "guide.answer": "The answer",
+  "guide.limits": "Limitations",
+  "guide.seeAlso": "See also",
+  "guide.input": "Input",
+  "guide.result": "Answer",
+  "guide.readMore": "Read more in the user guide",
+  "guide.onlyNb": "The user guide is only available in Norwegian Bokmål for now.",
+  "guide.loadFailed": "The user guide could not be loaded."
 }
