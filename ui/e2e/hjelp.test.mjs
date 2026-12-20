@@ -1,0 +1,112 @@
+// Brukerhjelpen (D356, docs/hjelp.md): panelet ved siden av arbeidet, veiledningen, lenkene mellom
+// sidene, «Les mer i hjelpen» fra kommandohjelpen, eksamensmodus, og i webappen eksamensprofilen og
+// at panelet virker etter at nettet er borte.
+import assert from "node:assert/strict";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import { EXAM_SKIP } from "./exam-off.mjs";
+import { start, WEB } from "./harness.mjs";
+
+let t;
+
+describe("Brukerhjelpen", () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  beforeEach(() => t.reset());
+  afterEach(async () => {
+    await t.idle();
+    assert.deepEqual(t.errors, [], "feil i konsollen");
+  });
+
+  const panel = () => t.page.getByRole("complementary", { name: "Brukerhjelp" });
+  const openPanel = async () => {
+    await t.menu("Brukerhjelp");
+    await panel().waitFor();
+  };
+
+  it("åpner veiledningen i et panel som står åpent mens eleven skriver i CAS", async () => {
+    await openPanel();
+    await panel().getByRole("heading", { name: "Veiledninger" }).waitFor();
+    await panel().getByRole("button", { name: "Løs en andregradslikning i CAS" }).click();
+    const title = panel().getByRole("heading", { name: "Løs en andregradslikning i CAS" });
+    await title.waitFor();
+    // Fokus flyttes til tittelen på den nye siden.
+    assert.equal(await title.evaluate((h) => h === document.activeElement), true);
+    // Inndata og svar står hver for seg; svaret er MathML fra motoren.
+    const first = panel().locator(".hjelp-rad").first();
+    assert.equal(await first.locator(".hjelp-inndata code").innerText(), "Løs(x^2 - 5x + 6 = 0)");
+    assert.equal(await first.locator(".hjelp-svar math").count(), 1);
+    assert.equal(await t.page.getByRole("dialog").count(), 0, "panelet er ingen dialog");
+    // Arbeidsflaten tar imot inndata mens panelet står åpent.
+    await t.casType("Løs(x^2 - 5x + 6 = 0)");
+    await t.page.locator('[data-cas-row="1"] math').first().waitFor();
+    assert.equal(await panel().isVisible(), true);
+    // Lenken til kommandooppslaget åpner det i samme panel.
+    await panel().getByRole("link", { name: "kommandooppslaget for Løs" }).click();
+    await panel().getByRole("heading", { name: "Løs", exact: true }).waitFor();
+    await panel().getByRole("heading", { name: "Begrensninger" }).waitFor();
+    // Tilbake til innholdslista, og lukk.
+    await panel().getByRole("button", { name: "Tilbake til Innhold" }).click();
+    await panel().getByRole("heading", { name: "Kommandooppslag" }).waitFor();
+    await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
+    await panel().waitFor({ state: "detached" });
+  });
+
+  it("går fra kommandohjelpen til oppslaget med «Les mer i hjelpen»", async () => {
+    await t.casOpen();
+    await t.page.keyboard.press("F1");
+    const help = t.page.getByRole("dialog", { name: "Kommandohjelp" });
+    await help.waitFor();
+    await help.getByRole("searchbox").fill("Løs");
+    await help.getByRole("button", { name: "Løs", exact: true }).click();
+    await help.getByRole("button", { name: "Les mer i hjelpen" }).click();
+    await help.waitFor({ state: "detached" });
+    await panel().getByRole("heading", { name: "Løs", exact: true }).waitFor();
+    await panel().getByRole("heading", { name: "Svaret" }).waitFor();
+    // Eksemplene har svaret fra motoren.
+    const answers = panel().locator(".hjelp-rad .hjelp-svar");
+    assert.equal(await answers.count(), 3);
+    assert.match(await answers.nth(2).innerText(), /≈/);
+    await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
+  });
+
+  it("virker i eksamensmodus", { skip: EXAM_SKIP }, async () => {
+    await t.rpc("exam_start", { blockPaste: true, candidate: "1001", utcOffsetMinutes: 0 });
+    await t.reload();
+    await t.page.locator(".exam-banner").waitFor();
+    await openPanel();
+    await panel().getByRole("button", { name: "Ukjent kommando" }).click();
+    await panel().getByText("Ukjent kommando «Lsø».").waitFor();
+    await t.rpc("exam_end");
+  });
+});
+
+describe("Brukerhjelpen i webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
+  before(async () => (t = await start()), { timeout: 600_000 });
+  after(() => t?.stop());
+  afterEach(() => assert.deepEqual(t.errors, [], "feil i konsollen"));
+
+  it("virker i eksamensprofilen og etter at nettet er borte", async () => {
+    const page = t.page;
+    // Hjelpen lastes like etter oppstart; deretter trengs ikke nettet.
+    const loaded = page.waitForResponse((r) => r.url().includes("_virtual_hjelp"), {
+      timeout: 30_000,
+    });
+    await page.goto(`${t.url.replace(/\/?$/, "/")}?profil=matematikk`);
+    const ask = page.getByRole("dialog", { name: "Kandidatnummer", exact: true });
+    await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1234");
+    await ask.getByRole("button", { name: "Fortsett" }).click();
+    await ask.waitFor({ state: "hidden" });
+    await page.getByRole("region", { name: "Eksamensprofil" }).waitFor();
+    await loaded;
+    await t.context.setOffline(true);
+    try {
+      await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
+      await page.getByRole("menuitem", { name: "Brukerhjelp", exact: true }).click();
+      const panel = page.getByRole("complementary", { name: "Brukerhjelp" });
+      await panel.getByRole("button", { name: "Løs en andregradslikning i CAS" }).click();
+      await panel.getByRole("heading", { name: "Når likningen har én løsning" }).waitFor();
+    } finally {
+      await t.context.setOffline(false);
+    }
+  });
+});

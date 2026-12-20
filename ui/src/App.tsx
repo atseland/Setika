@@ -9,7 +9,7 @@ import { examActive, offerPendingLog, refreshExam, watchExam } from "./state/exa
 import { startPreferences } from "./state/prefs";
 import "./styles/settings.css";
 import CommandHelpDialog from "./components/app/CommandHelpDialog";
-import HelpPanel from "./components/app/HelpPanel";
+import HelpPanel, { preloadGuide } from "./components/app/HelpPanel";
 import CompletionLayer from "./components/math/CompletionLayer";
 import "./styles/dynamics.css";
 import AnimationExport from "./components/view/AnimationExportDialog";
@@ -211,6 +211,7 @@ export default function App() {
     const unlaunch = onHost("open-file", openLaunched);
     // startPreferences laster dokumentet én gang etter at språk og utsnitt er klare.
     void showAppNotices();
+    preloadGuide();
     const unexam = watchExam();
     void refreshExam()
       .then(() => (void offerPendingLog(), startPreferences()))

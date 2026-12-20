@@ -16,7 +16,12 @@ const [guide, setGuide] = createSignal<Guide>();
 const [failed, setFailed] = createSignal(false);
 let loading: Promise<void> | undefined;
 
-/** Innholdet lastes første gang panelet åpnes; det ligger i appen, ikke på nettet. */
+/** Innholdet ligger i appen. Det lastes når panelet åpnes, og ellers kort tid etter oppstart, så
+    webappen (uten service worker) har det også når nettet forsvinner etterpå. */
+export function preloadGuide() {
+  setTimeout(load, 3000);
+}
+
 function load() {
   loading ??= import("virtual:hjelp")
     .then((module) => void setGuide(module.default))

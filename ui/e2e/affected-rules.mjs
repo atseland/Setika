@@ -86,6 +86,11 @@ export const rules = [
     /^ui\/src\/shared\/popup\.ts$|ContextMenu|ViewMenu|FileMenu/,
     "python-view python-files files a11y",
   ],
+  // Brukerhjelpen (docs/hjelp.md): sidene, eksporten, panelet og lenken fra kommandohjelpen.
+  [
+    /^hjelp\/|HelpPanel|CommandHelpDialog|^ui\/src\/guide\/|guide\.css|scripts\/hjelp\.mjs|generated\/hjelp\.json|commands_help/,
+    "hjelp",
+  ],
 ];
 
 /**
