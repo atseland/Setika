@@ -22,9 +22,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The midpoint of two points or of a segment, or the centre of a circle.",
         ],
         &[
-            with(AB, "Midtpunkt(A, B)"),
-            with(CIRCLE, "Midtpunkt(c)"),
-            with(&[], "Midtpunkt((1, 1), (3, 5))"),
+            with(AB, "Midtpunkt(A, B)").gives("→ C = (2, 1)"),
+            with(CIRCLE, "Midtpunkt(c)").gives("→ A = (0, 0)"),
+            with(&[], "Midtpunkt((1, 1), (3, 5))").gives("→ A = (2, 3)"),
         ],
     ),
     command(

@@ -5646,7 +5646,7 @@
       "description": "Midtpunktet mellom to punkter eller på et linjestykke, eller sentrum i en sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ C = (2, 1)",
           "fields": [
             "cas"
           ],
@@ -5655,10 +5655,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "C = (2, 1)",
+                "sign": "→",
+                "text": "C = (2, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -5667,19 +5678,41 @@
           "setup": [
             "M = (0, 0)",
             "c = Sirkel(M, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (2, 3)",
           "fields": [
             "cas"
           ],
           "index": 2,
           "line": "Midtpunkt((1, 1), (3, 5))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (2, 3)",
+                "sign": "→",
+                "text": "A = (2, 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/midtpunkt.md",
       "id": "Midtpunkt",
       "name": "Midtpunkt",
       "signatures": [
@@ -9911,6 +9944,83 @@
         [
           {
             "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (0, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (0, 0, 3)",
+                  "sign": "→",
+                  "text": "C = (0, 0, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Plan(A, B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "sign": "→",
+                  "text": "plan1: 6x + 3y + 2z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Plan",
+        "Vektor",
+        "Avstand"
+      ],
+      "errors": [],
+      "file": "3d-grafikk.md",
+      "id": "3d-grafikk",
+      "summary": "Lag punkter, en vektor og et plan i rommet, og regn med dem i CAS.",
+      "title": "Kom i gang med 3D-grafikk",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Løs(x^2 - 5x + 6 = 0)",
             "shown": {
               "answer": [
@@ -10019,6 +10129,175 @@
         [
           {
             "flipped": null,
+            "input": "f(x) := x^2 + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} + 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 + 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x - 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x - 3",
+                  "sign": "→",
+                  "text": "g(x) = x - 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [],
+              "error": "Objektene skjærer ikke hverandre.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring"
+      ],
+      "errors": [
+        "row.noCrossing"
+      ],
+      "file": "skjaerer-ikke.md",
+      "id": "skjaerer-ikke",
+      "summary": "Hva meldingen betyr når Skjæring ikke finner noe punkt, og hva du kan gjøre.",
+      "title": "Objektene skjærer ikke hverandre",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2}, 0)",
+                  "sign": "→",
+                  "text": "A = (-2, 0)"
+                },
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = g(x))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "skjaering-to-grafer.md",
+      "id": "skjaering-to-grafer",
+      "summary": "Definer to funksjoner, og finn punktene der grafene møtes med Skjæring.",
+      "title": "Finn skjæringspunktet mellom to grafer",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Lsø(x^2 = 4)",
             "shown": {
               "answer": [],
@@ -10066,6 +10345,138 @@
       "summary": "Hva meldingen «Ukjent kommando» betyr, og hvordan du retter den.",
       "title": "Ukjent kommando",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2}, 0)",
+                  "sign": "→",
+                  "text": "A = (-2, 0)"
+                },
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 1)",
+                  "sign": "→",
+                  "text": "C = (2, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring",
+        "Midtpunkt",
+        "Sentrum",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "verktoy-punkt.md",
+      "id": "verktoy-punkt",
+      "summary": "Lag punkter, skjæringspunkter, midtpunkter og punkter på et objekt med klikk i Grafikk.",
+      "title": "Verktøyene i Punkt",
+      "type": "verktøy"
     }
   ]
 }
