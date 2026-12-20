@@ -72,7 +72,23 @@ fn pages() -> Vec<Page> {
 /// Leser forsiden (`key: value` mellom to `---`) og `cas`-blokkene.
 fn parse(path: &Path) -> Page {
     let file = path.file_name().expect("navn").to_string_lossy().into_owned();
-    let text = std::fs::read_to_string(path).expect("lese").replace("\r\n", "\n");
+    parse_text(file, &std::fs::read_to_string(path).expect("lese"))
+}
+
+/// Et kodegjerde (```` ``` ```` eller `~~~`, også med innrykk som i en liste): tegnet, lengden og
+/// resten av linja (markøren).
+fn fence(line: &str) -> Option<(char, usize, &str)> {
+    let line = line.trim_start();
+    let mark = line.chars().next().filter(|c| *c == '`' || *c == '~')?;
+    let len = line.chars().take_while(|c| *c == mark).count();
+    (len >= 3).then(|| (mark, len, line[len..].trim()))
+}
+
+/// Som [`parse`], for teksten i en fil. Hver kodeblokk med markøren `cas` leses, også med innrykk;
+/// en markør som ligner (`CAS`, `cas numerisk`, `cas-…`) gir feil i stedet for å bli hoppet over,
+/// for `ui/scripts/hjelp.mjs` viser hver blokk med språket `cas` som svar fra motoren.
+fn parse_text(file: String, text: &str) -> Page {
+    let text = text.replace("\r\n", "\n");
     let mut lines = text.lines();
     assert_eq!(lines.next(), Some("---"), "{file}: begynner ikke med ---");
     let mut meta = Vec::new();
@@ -84,16 +100,29 @@ fn parse(path: &Path) -> Page {
         meta.push((key.trim().to_owned(), value.trim().to_owned()));
     }
     let mut blocks = Vec::new();
-    let mut block: Option<Vec<Expected>> = None;
+    // Den åpne blokken: gjerdet og radene, `None` for en blokk som ikke er `cas`.
+    let mut open: Option<((char, usize), Option<Vec<Expected>>)> = None;
     for line in lines {
-        match (&mut block, line.trim_end()) {
-            (None, "```cas") => block = Some(Vec::new()),
-            (Some(_), "```") => blocks.push(block.take().expect("blokk")),
-            (Some(rows), line) => read_line(&file, rows, line),
-            (None, _) => {}
+        match (&mut open, fence(line)) {
+            (None, Some((mark, len, info))) => {
+                let word = info.split_whitespace().next().unwrap_or_default();
+                let cas = info == "cas";
+                assert!(
+                    cas || !word.to_lowercase().starts_with("cas"),
+                    "{file}: ukjent markør «{info}» på en kodeblokk; eksempler skrives i ```cas"
+                );
+                open = Some(((mark, len), cas.then(Vec::new)));
+            }
+            (Some(((mark, len), _)), Some((m, l, ""))) if m == *mark && l >= *len => {
+                if let Some((_, Some(rows))) = open.take() {
+                    blocks.push(rows);
+                }
+            }
+            (Some((_, Some(rows))), _) => read_line(&file, rows, line.trim()),
+            _ => {}
         }
     }
-    assert!(block.is_none(), "{file}: en cas-blokk er ikke lukket");
+    assert!(open.is_none(), "{file}: en kodeblokk er ikke lukket");
     Page { file, meta, blocks }
 }
 
@@ -296,20 +325,52 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
         if page.blocks.is_empty() || page.blocks.iter().any(Vec::is_empty) {
             wrong.push(format!("{file}: hver side har minst én cas-blokk, og ingen er tom"));
         }
-        for (b, block) in page.blocks.iter().enumerate() {
-            let inputs: Vec<_> =
-                block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
-            for (expected, (ran, flipped)) in block.iter().zip(run(&inputs)) {
-                let place = format!("{file}, blokk {}", b + 1);
-                wrong.extend(compare(&place, expected, &ran, flipped.as_ref()));
-                if let Some(code) = ran.code().filter(|c| !codes.contains(c)) {
-                    wrong.push(format!("{place}: feilkoden {code} står ikke i errors:"));
-                }
-            }
-        }
+        wrong.extend(block_errors(page, &codes));
     }
     assert_eq!(ids.len(), pages.len(), "to sider har samme id");
     assert!(wrong.is_empty(), "{} avvik:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+/// Kjører `cas`-blokkene i en side og gir avvikene fra det siden skriver.
+fn block_errors(page: &Page, codes: &[String]) -> Vec<String> {
+    let mut wrong = Vec::new();
+    for (b, block) in page.blocks.iter().enumerate() {
+        let inputs: Vec<_> =
+            block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
+        for (expected, (ran, flipped)) in block.iter().zip(run(&inputs)) {
+            let place = format!("{}, blokk {}", page.file, b + 1);
+            wrong.extend(compare(&place, expected, &ran, flipped.as_ref()));
+            if let Some(code) = ran.code().filter(|c| !codes.contains(c)) {
+                wrong.push(format!("{place}: feilkoden {code} står ikke i errors:"));
+            }
+        }
+    }
+    wrong
+}
+
+/// Negativ prøve: en `cas`-blokk med innrykk (i en liste) leses og sjekkes, så et galt svar der
+/// gir avvik i stedet for å bli hoppet over.
+#[test]
+fn an_indented_block_with_a_wrong_answer_is_caught() {
+    let text =
+        "---\nid: prove\n---\n\n1. Skriv:\n\n   ```cas\n   Løs(x^2 = 4)\n   → x = 3\n   ```\n";
+    let page = parse_text("prove.md".into(), text);
+    assert_eq!(page.blocks.len(), 1, "blokken med innrykk ble ikke lest");
+    let wrong = block_errors(&page, &[]);
+    assert!(wrong.iter().any(|w| w.contains("x = 3")), "{wrong:?}");
+}
+
+/// Negativ prøve: en kodeblokk med en markør som ligner `cas`, gir feil.
+#[test]
+#[should_panic(expected = "ukjent markør")]
+fn a_block_with_an_unknown_marker_fails() {
+    parse_text("prove.md".into(), "---\nid: prove\n---\n\n```CAS\nLøs(x = 1)\n→ x = 3\n```\n");
+}
+
+#[test]
+#[should_panic(expected = "ukjent markør")]
+fn a_cas_block_with_extra_words_fails() {
+    parse_text("prove.md".into(), "---\nid: prove\n---\n\n~~~cas numerisk\nLøs(x = 1)\n~~~\n");
 }
 
 /// `hjelp.json`: registeret på bokmål med svarene fra motoren og stien til kommandofila
@@ -552,10 +613,10 @@ fn every_command_file_belongs_to_an_entry_and_has_the_sections() {
 // T2: dekning med sperreliste
 
 /// Det som mangler nå: oppføringer uten kommandofil, og eksempler (`Navn | linje`) uten lagret
-/// svar som CAS gir et svar på. Et eksempel som ikke kan ha et svar i CAS (feltet er ikke CAS,
-/// eller CAS-raden gir en feil eller ingen svarlinje, som 3D-objekter, regneark og figurer), telles
-/// ikke; `every_stored_answer…` nekter fortsatt `.gives` på en feil.
-fn missing(entries: &[Reference]) -> (Vec<String>, Vec<String>) {
+/// svar som CAS gir et svar på. Et eksempel uten CAS i feltene, eller som gir en feil eller ingen
+/// svarlinje i CAS (3D-objekter, figurer), kan ikke ha et svar; det kommer i den tredje lista, med
+/// det motoren ga, og må stå i `hjelp/uten-svar.txt`.
+fn missing(entries: &[Reference]) -> (Vec<String>, Vec<String>, Vec<(String, String)>) {
     let slugs = slugs(entries);
     let files: Vec<String> = entries
         .iter()
@@ -563,22 +624,44 @@ fn missing(entries: &[Reference]) -> (Vec<String>, Vec<String>) {
         .filter(|(_, slug)| !root().join(format!("hjelp/kommandoer/{slug}.md")).is_file())
         .map(|(e, _)| e.id.clone())
         .collect();
-    let mut answers = Vec::new();
+    let (mut answers, mut without) = (Vec::new(), Vec::new());
     for entry in entries {
         for example in &entry.examples {
             let in_cas = example.example.fields.contains(&setika_api::commands_help::Field::Cas);
-            if example.answer.is_some() || !in_cas {
+            if example.answer.is_some() {
+                continue;
+            }
+            let key = format!("{} | {}", entry.id, example.example.line);
+            if !in_cas {
+                without.push((key, "ikke CAS".to_owned()));
                 continue;
             }
             let setup = example.example.setup.iter().map(|s| (s.as_str(), false));
             let rows: Vec<_> = setup.chain([(example.example.line.as_str(), false)]).collect();
             let (last, _) = run(&rows).pop().expect("rad");
-            if last.message("error").is_none() && !last.lines().is_empty() {
-                answers.push(format!("{} | {}", entry.id, example.example.line));
+            match (last.code(), last.lines().is_empty()) {
+                (None, false) => answers.push(key),
+                (Some(code), _) => without.push((key, format!("feil {code}"))),
+                (None, true) => without.push((key, "ingen svarlinje".to_owned())),
             }
         }
     }
-    (files, answers)
+    (files, answers, without)
+}
+
+/// `hjelp/uten-svar.txt`: eksemplene som ikke kan ha lagret svar, `Navn | linje | grunn`.
+fn without_answer() -> Vec<(String, String)> {
+    let text = std::fs::read_to_string(root().join("hjelp/uten-svar.txt")).expect("uten-svar");
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|line| {
+            let mut parts = line.splitn(3, " | ");
+            let (name, example) =
+                (parts.next().unwrap_or_default(), parts.next().unwrap_or_default());
+            (format!("{name} | {example}"), parts.next().unwrap_or_default().trim().to_owned())
+        })
+        .collect()
 }
 
 /// Sperrelista: linjene under `[kommandofil]` og `[lagret svar]`; `#` er kommentarer.
@@ -627,13 +710,30 @@ fn ratchet(what: &str, mut missing: Vec<String>, mut listed: Vec<String>) -> Vec
 #[test]
 fn the_blocklist_lists_exactly_what_is_missing() {
     let entries = reference();
-    let (files, answers) = missing(&entries);
+    let (files, answers, without) = missing(&entries);
     let (listed_files, listed_answers) = blocklist();
     let mut wrong = ratchet("kommandofil", files, listed_files);
     wrong.extend(ratchet("lagret svar", answers, listed_answers));
     assert!(
         wrong.is_empty(),
         "hjelp/sperreliste.txt stemmer ikke (docs/hjelp.md, «Sperrelista»):\n{}",
+        wrong.join("\n")
+    );
+    let listed = without_answer();
+    let mut wrong: Vec<String> = listed
+        .iter()
+        .filter(|(_, reason)| reason.is_empty())
+        .map(|(key, _)| format!("mangler grunn: {key}"))
+        .collect();
+    let found = without.iter().map(|(key, _)| key.clone()).collect();
+    for line in ratchet("uten svar", found, listed.into_iter().map(|(key, _)| key).collect()) {
+        let key = line.rsplit_once(": ").map_or("", |(_, k)| k);
+        let ran = without.iter().find(|(k, _)| k == key).map_or("", |(_, r)| r.as_str());
+        wrong.push(format!("{line} (motoren: {ran})"));
+    }
+    assert!(
+        wrong.is_empty(),
+        "hjelp/uten-svar.txt stemmer ikke (docs/hjelp.md, «Lagret svar»):\n{}",
         wrong.join("\n")
     );
 }

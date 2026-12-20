@@ -1,0 +1,49 @@
+# CAS-eksempler i registeret som ikke kan ha lagret svar (.gives): `Navn | linje | grunn`.
+# Testen the_blocklist_lists_exactly_what_is_missing feiler når et slikt eksempel mangler her,
+# når en linje mangler grunn, og når et eksempel her har fått et svar (fjern linja). docs/hjelp.md.
+
+# Bare Regneark: eksempelet står ikke i CAS.
+Antall | Antall(3, 8, 12) | bare Regneark
+AntallHvis | AntallHvis({2, 5, 8}, ">=4") | bare Regneark
+AntallHvis | AntallHvis({2, 5, 8}, x > 4) | bare Regneark
+Avrund | Avrund(1.234, 2) | bare Regneark
+ELLER | ELLER(1 < 2, 2 > 3) | bare Regneark
+OG | OG(1 < 2, 2 < 3) | bare Regneark
+SummerProdukt | SummerProdukt(B2:B6; C2:C6) | bare Regneark
+
+# 3D-objekter: lages i 3D-grafikk; i CAS gir raden feilen plane.spaceValue eller plane.spaceVector.
+Dodekaeder | Dodekaeder(M, 2) | 3D-objekt
+Flate | Flate(u*cos(v), u*sin(v), u, u, 0, 2, v, 0, 2pi) | 3D-objekt
+Ikosaeder | Ikosaeder(M, 2) | 3D-objekt
+Kjegle | Kjegle(A, B, 1) | 3D-objekt
+Kryssprodukt | Kryssprodukt((1, 0, 0), (0, 1, 0)) | 3D-vektor
+Kube | Kube(M, 2) | 3D-objekt
+Kule | Kule(M, 2) | 3D-objekt
+Kurve | Kurve(cos(t), sin(t), t/4, t, 0, 4pi) | 3D-objekt
+Oktaeder | Oktaeder(M, 2) | 3D-objekt
+Overflate | Overflate(terning) | regner på et 3D-objekt
+Plan | Plan(3x - 2y + 6z = 5) | 3D-objekt
+Plan | Plan(B, C, D) | 3D-objekt
+Prisme | Prisme(grunnflate, 4) | 3D-objekt
+Pyramide | Pyramide(grunnflate, 4) | 3D-objekt
+Skjæring | Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1))) | skjæring mellom 3D-objekter
+Sylinder | Sylinder(A, B, 1) | 3D-objekt
+Tetraeder | Tetraeder(M, 2) | 3D-objekt
+Vektor | Vektor((1, 2, 3)) | 3D-vektor
+Vektor | Vektor(1, 2, 3) | 3D-vektor
+Volum | Volum(terning) | regner på et 3D-objekt
+z | z(P) | P er et rompunkt; i CAS gir raden feilen parse.notAFunction
+
+# Figurer og objekter i Grafikk: raden lager eller endrer et objekt og har ingen svarlinje.
+Asymptote | Asymptote(h) | lager asymptotene i Grafikk, ingen svarlinje
+Eksentrisitet | Eksentrisitet(k) | kjeglesnitt i Grafikk, ingen svarlinje
+Farge | Farge(A, "rød") | endrer fargen på et objekt, ingen svarlinje
+Farge | Farge(A, a, 0, 1 - a) | endrer fargen på et objekt, ingen svarlinje
+GeometriskSted | GeometriskSted(P, a) | lager en kurve i Grafikk, ingen svarlinje
+Mangekant | Mangekant(A, B, C) | lager en figur i Grafikk, ingen svarlinje
+SettVerdi | SettVerdi(A, (1, 1)) | flytter et punkt, ingen svarlinje
+SettVerdi | SettVerdi(a, 3) | endrer en glider i Grafikk; i CAS gir raden feilen geo.arguments
+Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje
+Verdi | Verdi(s, 1) | setter verdien til glideren, ingen svarlinje
+Verdi | Verdi(s, x(A)) | setter verdien til glideren, ingen svarlinje
+Vis | Vis(A, B) | viser objekter, ingen svarlinje

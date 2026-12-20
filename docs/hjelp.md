@@ -14,6 +14,7 @@ formatet for volum, 2026-12-20).
 | «Svaret», «Begrensninger», «Se også» i et kommandooppslag | `hjelp/kommandoer/<filnavn>.md`, én fil per oppføring | bare nb |
 | Veiledninger, feilsøking og andre sider | `hjelp/<id>.md` | bare nb |
 | Det som ennå mangler (kan bare krympe) | `hjelp/sperreliste.txt` | |
+| Eksempler som ikke kan ha lagret svar, med grunn | `hjelp/uten-svar.txt` | |
 | Tekst i fet skrift som ikke er et navn i appen | `hjelp/fet-unntak.txt` | |
 | Tekst i panelet (knapper, overskrifter) | `ui/src/i18n/{nb,nn,en}.json`, nøklene `guide.*` | nb, nn, en |
 
@@ -83,8 +84,9 @@ etter å ha sjekket at det er riktig. Er det feil, er det motoren som skal rette
 eksempel som gir en feil i CAS, kan ikke få `.gives`.
 
 Bare eksempler med CAS i feltene, som CAS gir et svar på, trenger lagret svar. Eksempler som bare
-gjelder **Regneark**, 3D-objekter og figurer uten svarlinje telles ikke (39 nå); testen finner dem
-selv ved å kjøre dem.
+gjelder **Regneark**, 3D-objekter og figurer uten svarlinje (40 nå) står i `hjelp/uten-svar.txt` som
+`Navn | linje | grunn`. Testen kjører dem og feiler når et eksempel uten svar mangler på lista, når
+en linje mangler grunn, og når et eksempel på lista gir et svar i CAS (da skal det ha `.gives`).
 
 ## Sidene i `hjelp/`
 
@@ -132,6 +134,8 @@ Feil: Ukjent kommando «Lsø».
 - `→ `, `= `, `≈ `, `≟ ` er en svarlinje: tegnet og svaret som tekst, slik motoren skriver det.
 - `Merknad: ` og `Feil: ` er meldingen under raden, ordrett. En feil skal ha koden i `errors:`.
 - `⇄` er ett klikk på svarformknappen; svarlinjene etter den gjelder svaret etter klikket.
+- Blokken kan ha innrykk, for eksempel i en nummerert liste. Markøren er nøyaktig `cas`; en
+  markør som ligner (`CAS`, `cas numerisk`), stopper testen og bygget.
 - Hver blokk er én ny økt, så radene i en blokk kan bygge på hverandre.
 - Svarene gjelder CAS (eksakt modus), ikke Kalkulator.
 
@@ -183,7 +187,7 @@ og fordi registeret ligger i samme crate. Feilmeldingene gir fil og linje.
 | `every_stored_answer_in_the_registry_is_what_the_engine_gives` | Hvert `.gives` er det motoren gir, og ingen gir en feil. |
 | `every_answer_in_the_pages_is_what_the_engine_gives` | Sidene: forsiden, kommandoene og feilkodene finnes (kodene i `ui/src/i18n/errors/nb.json`), hver side har minst én `cas`-blokk, hver rad gir det blokken sier, og lenkene virker. |
 | `every_command_file_belongs_to_an_entry_and_has_the_sections` | Hver fil i `hjelp/kommandoer/` (utenom `_mal.md`) hører til en oppføring og har riktig filnavn, overskriftene og «Se også» er på formen over, og lenkene virker. Ingen to oppføringer får samme filnavn. |
-| `the_blocklist_lists_exactly_what_is_missing` (T2) | Sperrelista er nøyaktig det som mangler. |
+| `the_blocklist_lists_exactly_what_is_missing` (T2) | Sperrelista er nøyaktig det som mangler, og `hjelp/uten-svar.txt` er nøyaktig eksemplene som ikke kan ha svar, hvert med grunn. |
 | `bold_text_is_a_name_in_the_app` (T3) | Tekst i fet skrift i `hjelp/**/*.md` er en verdi i `ui/src/i18n/nb.json`, et navn i registeret (også de andre navnene) eller et tegn på svarformknappen (`FORM_SIGN` i `ui/src/components/cas/CasRow.tsx`: `=`, `≈`, `✓`). Unntak står i `hjelp/fet-unntak.txt` med grunn, og et unntak som ikke brukes lenger, feiler. |
 | `the_help_follows_the_style_guide` (T4) | I løpende tekst i `hjelp/**/*.md` (også `title:` og `summary:`, ikke `kode`, `$…$` og kodeblokker): ordene «enkelt», «kraftig…», «intuitiv…», «sømløs…», «selvsagt» og «det er bare å»; tankestrek (—); utropstegn; emojier; desimalkomma (siffer, komma, siffer). «Enkelte» er lov. |
 | `generated_help_is_current` | `ui/src/generated/hjelp.json` er det eksporten ville skrevet. |

@@ -130,6 +130,12 @@ function render(where, markdown, blocks, { links, headingOffset, ids, commands }
   const cas = () => (tree) => {
     visit(tree, (node, index, parent) => {
       if (node.type === "html") throw new Error(`${where}: rå HTML er ikke lov i hjelpen`);
+      if (
+        node.type === "code" &&
+        node.lang?.toLowerCase().startsWith("cas") &&
+        (node.lang !== "cas" || node.meta)
+      )
+        throw new Error(`${where}: ukjent markør «${node.lang} ${node.meta ?? ""}» på en kodeblokk`);
       if (node.type === "code" && node.lang === "cas") {
         const rows = blocks[block++];
         const written = node.value.split("\n").filter((l) => l.trim() !== "");

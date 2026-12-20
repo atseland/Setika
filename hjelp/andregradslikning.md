@@ -47,7 +47,7 @@ Løs(x^2 = 7)
 
 ## Når likningen ikke har reelle løsninger
 
-Svaret $\{\}$ er den tomme mengden: ingen reelle tall passer i likningen. Merknaden i raden viser de komplekse løsningene.
+Svaret $\{\}$ er den tomme mengden: ingen reelle tall passer i likningen. Har likningen komplekse løsninger, viser merknaden i raden dem. Er de for lange til å stå i merknaden, ber den deg bruke KLøs i stedet.
 
 ```cas
 Løs(x^2 + 4 = 0)

@@ -15,7 +15,7 @@ Feil: Ukjent kommando «Lsø».
 
 **Årsak:** Setika kjenner ikke navnet foran parentesen som en kommando. Ofte er navnet skrevet feil, eller det er et navn fra et annet program.
 
-Er navnet én skrivefeil unna en kommando Setika kjenner, foreslår meldingen den:
+Finner Setika én kommando med et navn som ligner, kan meldingen foreslå den:
 
 ```cas
 Faktorisr(x^2 - 9)
