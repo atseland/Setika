@@ -456,8 +456,7 @@ fn name_row(
                 first.clone()
             }
             None => {
-                let line =
-                    result::line(ResultSign::Gives, object_value(c, cas, main, decimal_first));
+                let line = object_line(c, cas, main, decimal_first);
                 dto.result.push(line.clone());
                 line
             }
@@ -701,7 +700,13 @@ fn object_lines(
     if let Some(decimal) = &shown.decimal_value
         && !shown.exact_value.as_ref().is_some_and(|e| result::shows_exactly(e, decimal))
     {
+        // En linje står med svarrundingen, ikke med de ti sifrene Egenskaper viser (E145).
+        let rounded = object::rounded_line_value(o).filter(|r| r.text != decimal.text);
         for line in lines.iter_mut().filter(|l| l.value.text == decimal.text) {
+            if let Some(rounded) = &rounded {
+                result::set_value(line, rounded.clone());
+                line.sign = ResultSign::Approx;
+            }
             if line.sign == ResultSign::Gives {
                 line.sign = ResultSign::Approx;
             }
@@ -719,8 +724,27 @@ fn object_lines(
             }
             lines
         }
-        None => vec![result::line(ResultSign::Gives, object_value(c, cas, o, decimal_first))],
+        None => vec![object_line(c, cas, o, decimal_first)],
     }
+}
+
+/// Svarlinjen med [`object_value`]. En linje uten eksakt form står med svarrundingen, og med ≈
+/// når siffer er falt bort, som andre desimalsvar (E121, E145).
+fn object_line(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> ResultLine {
+    let value = object_value(c, cas, o, decimal_first);
+    if let Some(full) = object::decimal_value(o)
+        && value.text == prefixed(c, o, &full).text
+        && let Some(rounded) = object::rounded_line_value(o)
+        && rounded.text != full.text
+    {
+        return result::line(ResultSign::Approx, prefixed(c, o, &rounded));
+    }
+    result::line(ResultSign::Gives, value)
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.

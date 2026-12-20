@@ -4,7 +4,7 @@ kommando: Parallell
 
 ## Svaret
 
-Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = 0.5x + 2.5$. Stigningstallet kan stå som desimaltall.
+Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = x/2 + 5/2$. Er linjen eller punktet skrevet med desimaltall, står likningen med desimaltall.
 
 ## Se også
 

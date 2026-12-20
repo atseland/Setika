@@ -4,7 +4,7 @@ kommando: Halveringslinje
 
 ## Svaret
 
-Lager linjen i grafikken, og svarlinja viser likningen med desimaltall, for eksempel $f: y = 0.7207592201x$.
+Lager linjen i grafikken, og svarlinja viser likningen med desimaltall, for eksempel $f: y \approx 0.721x$.
 
 ## Se også
 

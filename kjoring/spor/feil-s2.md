@@ -12,6 +12,13 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   47 µs per drag mot 40 µs for et fritt punkt. Hjelpen: `hjelp/kommandoer/punktiavstand.md` (kommandofilene leses av
   `ui/scripts/hjelp.mjs`, ikke av `hjelp.json`).
 
+- **E145, E121**: linjer i CAS-svar uten eksakt form står med svarrundingen og ≈ (`object::rounded_line_value`,
+  `names.rs` `object_lines`/`object_line`); `Parallell`/`Vinkelrett` med hele tall og brøker er eksakte
+  (`setika_cas::plane_line_beside`, `beside_exact` i `rows/measure.rs`, fil utenfor lista, geometriveien).
+  Tok også `→` på avrundede linjer i E138 (d) (`Halveringslinje`, `Styrelinje`, første tangent i `Tangent(P, k)`).
+  Punkter og kjeglesnitt beholder ti siffer (kjeglesnitt bevisst, ARCHITECTURE «Avrunding av svar»).
+  Tester: `cargo nextest run -p setika-api -p setika-cas -E 'test(/line_rounding|plane_exact|beside_tests/)'`.
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).
@@ -28,7 +35,6 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
 - E161, E163, E164, E131: krever API-tester (rad regnes på nytt på plass med `cas_eval(n, …)`).
 
 ## Pågår
-- E145 og E121 (desimaler).
 
 ## Forkastet
 

@@ -104,3 +104,18 @@ fn numeric_mode_keeps_the_decimals_of_the_figure() {
     assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Exact), "A = (5/2, 9/2)");
     assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Exact), "f: y = x/3");
 }
+
+/// E121: en parallell eller normal gjennom et punkt til en linje med hele tall og brøker står
+/// eksakt, også når linjen er en likning og når den er loddrett.
+#[test]
+fn a_parallel_or_perpendicular_line_is_exact() {
+    let l = "l: y = 2/3 x + 1";
+    assert_eq!(last(&[l, "Parallell(l, (1, 1))"]), "f: y = 2*x/3 + 1/3");
+    assert_eq!(last(&[l, "Vinkelrett(l, (1, 1))"]), "f: y = 5/2 - 3*x/2");
+    assert_eq!(last(&[l, "A = (1, 1)", "h := Vinkelrett(l, A)"]), "y = 5/2 - 3*x/2");
+    assert_eq!(last(&["m := Linje((0, 2), (3, 0))", "Parallell(m, (0, 0))"]), "f: y = -2*x/3");
+    assert_eq!(last(&["n: x = 2", "Vinkelrett(n, (1, 1))"]), "f: y = 1");
+    assert_eq!(last(&["n: x = 2", "Parallell(n, (1, 1))"]), "f: x = 1");
+    // Desimaltall i linjen gir desimaler.
+    assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "f: y = 0.5x + 0.5");
+}

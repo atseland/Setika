@@ -606,6 +606,43 @@ pub fn plane_line(from: &Expr, to: &Expr) -> Result<Option<Expr>> {
     Ok(Some(Expr::equation(Expr::symbol("y"), right)))
 }
 
+/// Likningen til linjen gjennom punktet `point` som er parallell med (eller står vinkelrett på,
+/// `perpendicular`) linjen `line`: `Linje(A, B)` med to tallpar eller en lineær likning i `x` og
+/// `y`. `None` når linjen ikke har en retning motoren kan lese eksakt (E121).
+pub fn plane_line_beside(line: &Expr, point: &Expr, perpendicular: bool) -> Result<Option<Expr>> {
+    let Expr::Tuple(p) = point else { return Ok(None) };
+    if p.len() != 2 {
+        return Ok(None);
+    }
+    // Retningen langs linjen, som (dx, dy).
+    let along = match line {
+        Expr::Call { name, args } if is_op(name, Op::Space(SpaceOp::Line)) => match args.as_slice()
+        {
+            [Expr::Tuple(a), Expr::Tuple(b)] if a.len() == 2 && b.len() == 2 => {
+                (bin(BinaryOp::Sub, &b[0], &a[0]), bin(BinaryOp::Sub, &b[1], &a[1]))
+            }
+            _ => return Ok(None),
+        },
+        Expr::Equation { lhs, rhs } => {
+            let free = line.free_symbols();
+            if free.iter().any(|n| n != "x" && n != "y") {
+                return Ok(None);
+            }
+            let difference = crate::expand(&bin(BinaryOp::Sub, lhs, rhs))?;
+            let fx = exact(&crate::derivative(&difference, "x", 1)?)?;
+            let fy = exact(&crate::derivative(&difference, "y", 1)?)?;
+            if !(fx.free_symbols().is_empty() && fy.free_symbols().is_empty()) {
+                return Ok(None);
+            }
+            (Expr::negate(fy), fx)
+        }
+        _ => return Ok(None),
+    };
+    let (dx, dy) = if perpendicular { (Expr::negate(along.1), along.0) } else { along };
+    let to = Expr::Tuple(vec![bin(BinaryOp::Add, &p[0], &dx), bin(BinaryOp::Add, &p[1], &dy)]);
+    plane_line(point, &to)
+}
+
 /// Stigningstallet til en linje i planet skrevet rett ut: `Linje((1, 2), (3, 8))`,
 /// `Linje((1, 2), [2, 6])` eller en likning i `x` og `y` (`y = 3x - 1`, `2x + 4y = 8`).
 fn slope(arg: &Expr) -> Result<Option<Expr>> {
@@ -671,4 +708,25 @@ fn slope(arg: &Expr) -> Result<Option<Expr>> {
 
 fn center_command(name: &str) -> bool {
     commands::named(name).any(|c| matches!(c.op, Op::Construction { tag: "Center", .. }))
+}
+
+#[cfg(test)]
+mod beside_tests {
+    use super::*;
+
+    fn line(text: &str, point: &str, perpendicular: bool) -> String {
+        let (l, p) = (setika_expr::parse(text).unwrap(), setika_expr::parse(point).unwrap());
+        setika_expr::to_text(&plane_line_beside(&l, &p, perpendicular).unwrap().unwrap())
+    }
+
+    /// E121: parallell og normal gjennom et punkt, fra en likning eller to punkter.
+    #[test]
+    fn a_line_beside_another_is_exact() {
+        assert_eq!(line("y = 2/3*x + 1", "(1, 1)", false), "y = 2*x/3 + 1/3");
+        assert_eq!(line("y = 2/3*x + 1", "(1, 1)", true), "y = 5/2 - 3*x/2");
+        assert_eq!(line("Linje((0, 2), (3, 0))", "(0, 0)", false), "y = -2*x/3");
+        assert_eq!(line("x = 2", "(1, 1)", false), "x = 1");
+        assert_eq!(line("x = 2", "(1, 1)", true), "y = 1");
+        assert_eq!(line("2x + 4y = 8", "(0, 0)", true), "y = 2*x");
+    }
 }
