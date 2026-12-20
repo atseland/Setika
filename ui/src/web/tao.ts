@@ -11,7 +11,8 @@
 //   Setika -> PCI  {setika:"klar"}                         uten innhold, til alle: forelderens opprinnelse er ukjent ennå
 //   PCI -> Setika  {setika:"start", tilstand}              fra en godkjent opprinnelse; `null` første gang
 //   Setika -> PCI  {setika:"tilstand", tilstand, nr}       etter hver endring
-//   PCI -> Setika  {setika:"lagret", nr}                   plattformen har hentet tilstand `nr` (`getState`)
+//   PCI -> Setika  {setika:"lagret", nr}                   plattformen har hentet tilstand `nr` (`getState`);
+//                                                          nummereringen begynner på 1 etter hvert «klar»
 //   Setika -> PCI  {setika:"svar", svar:{data,mime,name}}  PDF-en (base64)
 //   Setika -> PCI  {setika:"utdatert"}                     dokumentet er endret etter PDF-en, så den gjelder ikke lenger
 // Bare meldinger fra `window.parent` leses, og alt med innhold sendes bare til opprinnelsen fra `start`.
@@ -35,12 +36,12 @@ let parentOrigin: string | null = null;
 let delivered: string | null = null;
 /** Siste kopi fra motoren og tilstanden den ble tatt i. */
 let latest: { copy: Snapshot; state: string } | null = null;
-/** Motorens tilstand (`state()`) etter siste kall, og den siste plattformen har hentet. */
+/** Motorens tilstand (`state()`) etter siste kall, og den i siste tilstand sendt til PCI-en (eller ved start). */
 let engineState: string | undefined;
-let savedState: string | undefined;
-/** Sendte tilstander som venter på «lagret»: nummer -> motorens tilstand. */
-const unsaved = new Map<number, string>();
+let postedState: string | undefined;
+/** Nummeret på siste melding med tilstand som er sendt, og det siste PCI-en har kvittert for («lagret»). */
 let sent = 0;
+let acked = 0;
 /** Meldingene til PCI-en går i rekkefølge, også når en hash må regnes ut først. */
 let queue: Promise<void> = Promise.resolve();
 
@@ -144,23 +145,25 @@ function saved(event: MessageEvent) {
   const message = event.data as { setika?: unknown; nr?: unknown } | null;
   if (event.source !== window.parent || event.origin !== parentOrigin) return;
   if (message?.setika !== "lagret" || typeof message.nr !== "number") return;
-  for (const [nr, state] of unsaved) {
-    if (nr > message.nr) break;
-    savedState = state;
-    unsaved.delete(nr);
-  }
+  if (message.nr <= sent) acked = Math.max(acked, message.nr);
 }
 
-/** Motorens tilstand etter et kall (`state()`); endret, er den ikke hos prøven før «lagret». */
+/** Motorens tilstand da den startet: det prøven alt har (eller ingenting), så ingenting er ulagret. */
+export function taoBaseline(state: string) {
+  engineState = postedState = state;
+}
+
+/** Motorens tilstand etter et kall (`state()`); endret, er den ikke hos prøven før den er sendt og kvittert. */
 export function taoEngineState(state: string) {
   engineState = state;
 }
 
 /**
- * Noe eleven har gjort, er ikke hentet av prøven ennå: endret siden siste «lagret», også når
- * kontakten mangler. Leses ved lukking (`document/files.ts`).
+ * Noe eleven har gjort, er ikke hentet av prøven ennå: endret siden siste tilstand som ble sendt
+ * (også når kontakten mangler), eller sendt uten «lagret» ennå, også besvarelsen. Leses ved
+ * lukking (`document/files.ts`).
  */
-export const taoUnsaved = () => engineState !== undefined && engineState !== savedState;
+export const taoUnsaved = () => engineState !== postedState || acked < sent;
 
 /** Tilstanden til PCI-en, med PDF-ens dokument (`levert`). Kalles bare i køen. */
 function post(copy: Snapshot, state: string) {
@@ -174,7 +177,7 @@ function post(copy: Snapshot, state: string) {
     levert: delivered,
   };
   sent++;
-  unsaved.set(sent, state);
+  postedState = state;
   send({ setika: "tilstand", tilstand: JSON.stringify(tilstand), nr: sent });
 }
 
@@ -199,11 +202,17 @@ export function taoSnapshot(copy: Snapshot, state: string) {
  * PDF-en fra eksporten er besvarelsen: den går til PCI-en i stedet for å lastes ned. Motoren sender
  * kopien av dokumentet før svaret på eksporten (`engine.worker.ts`), så `latest` er det PDF-en ble
  * laget fra. Tilstanden sendes på nytt med `levert`, så koblingen overlever en omlasting.
+ * Lot kopien seg ikke ta (`copied` usann), leveres ingenting: en eldre kopi hører ikke til PDF-en.
+ * `false` når Setika ikke har kontakt med prøven; da lastes PDF-en ned som ellers.
  */
-export function taoAnswer(file: WebFile): boolean {
+export function taoAnswer(file: WebFile, copied: boolean): boolean {
+  if (!parentOrigin) return false;
   // Uten kopi vet ikke Setika hvilket dokument PDF-en hører til, og kan ikke merke den utdatert.
   const from = latest;
-  if (!parentOrigin || !from) return false;
+  if (!copied || !from) {
+    warnUser(() => t("tao.notDelivered"));
+    return true;
+  }
   queue = queue.then(async () => {
     delivered = await digest(from.copy.document);
     send({

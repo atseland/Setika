@@ -4,7 +4,7 @@
 //   Setika -> PCI  {setika:"klar"}                       rammen er lastet og venter på tilstanden
 //   PCI -> Setika  {setika:"start", tilstand}            tilstanden fra forrige gang (eller null)
 //   Setika -> PCI  {setika:"tilstand", tilstand, nr}     etter hver endring
-//   PCI -> Setika  {setika:"lagret", nr}                 plattformen har hentet tilstand nr (getState)
+//   PCI -> Setika  {setika:"lagret", nr}                 plattformen har hentet tilstand nr (getState); fra 1 etter hvert «klar»
 //   Setika -> PCI  {setika:"svar", svar:{data,mime,name}} besvarelsen (PDF) eleven leverte
 //   Setika -> PCI  {setika:"utdatert"}                   dokumentet er endret etter at besvarelsen ble levert
 // getResponse og getState er synkrone, så de svarer med det siste Setika sendte.
@@ -39,6 +39,9 @@ define(["qtiCustomInteractionContext"], function (qtiCustomInteractionContext) {
         var m = event.data;
         if (!m || typeof m.setika !== "string") return;
         if (m.setika === "klar") {
+          // Rammen er lastet (på nytt): Setika nummererer fra 1 igjen, og kvitteringen følger med.
+          nr = 0;
+          hentet = 0;
           frame.contentWindow.postMessage({ setika: "start", tilstand: tilstand }, origin);
         } else if (m.setika === "tilstand" && typeof m.tilstand === "string") {
           tilstand = m.tilstand;

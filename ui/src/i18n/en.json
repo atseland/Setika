@@ -1477,5 +1477,6 @@
   "tao.insecure": "The browser does not give Setika what it needs to save your work in the test (a secure connection). Tell your teacher.",
   "tao.noContact": "Setika cannot reach the test. Your work here is not saved in the test.",
   "tao.delivered": "The PDF has been submitted as your answer in the test. If you change anything afterwards, export the PDF again.",
+  "tao.notDelivered": "The PDF was not submitted: Setika could not take a copy of the document. Try exporting again, and tell your teacher if it still fails.",
   "tao.outdated": "You have changed something since the PDF was submitted. Export the PDF again so your answer in the test is up to date."
 }

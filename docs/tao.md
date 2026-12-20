@@ -145,10 +145,12 @@ Uten `?tao=1` er webappen uendret. Vernet, alt prøvd i `ui/e2e/web-tao.test.mjs
 - **PDF-en hører til ett dokument.** Tilstanden har `levert`, SHA-256 av dokumentet PDF-en ble laget fra.
   Motoren sender kopien før svaret på eksporten, så `levert` er dokumentet som ble eksportert, også rett
   etter en endring. Etter eksporten sendes tilstanden på nytt med `levert`, så koblingen overlever en
-  omlasting: en endring etterpå gir «utdatert», også etter omlasting.
-- **Advarsel ved lukking.** Hver tilstand har et nummer, og PCI-en svarer «lagret» når plattformen har hentet
-  den med `getState()`. Til da, og når kontakten mangler, spør nettleseren før siden lukkes eller lastes på
-  nytt. Med TAO-oppsettet under hentes tilstanden hvert tredje sekund.
+  omlasting: en endring etterpå gir «utdatert», også etter omlasting. Lot kopien seg ikke ta ved
+  eksporten (for eksempel ved filgrensen), leveres ingenting, og eleven får beskjed.
+- **Advarsel ved lukking.** Hver tilstand har et nummer, også den som følger besvarelsen, og PCI-en svarer
+  «lagret» når plattformen har hentet den med `getState()`. Nummereringen begynner på nytt ved hvert «klar».
+  Til da, og når kontakten mangler, spør nettleseren før siden lukkes eller lastes på nytt. Det motoren
+  startet med, regnes som lagret. Med TAO-oppsettet under hentes tilstanden hvert tredje sekund.
 
 - `getInstance(dom, config, state)`: rammen, og tilstanden fra `state` gis til Setika ved «klar».
 - `getState()`: `{tilstand, svar}`. `tilstand` er JSON med dokumentet (`.setika`, base64), innstillingene,

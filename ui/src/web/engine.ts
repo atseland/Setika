@@ -44,7 +44,7 @@ import {
   type WebFile,
 } from "./protocol";
 import { sameCandidate, setProfileRefused, webProfile } from "./profile";
-import { inTao, taoAnswer, taoEngineState, taoSnapshot, taoStart } from "./tao";
+import { inTao, taoAnswer, taoBaseline, taoEngineState, taoSnapshot, taoStart } from "./tao";
 
 /** Mappen `pnpm build:web` legger motoren i, ved siden av `index.html`. */
 const ENGINE_URL = new URL("engine/", document.baseURI).href;
@@ -446,6 +446,7 @@ function receive(from: Worker, message: FromWorker) {
   if (message.type === "ready") {
     started.add(from);
     engineRan = true;
+    if (inTao) taoBaseline(message.state);
     if (notRestarted) {
       // Grensesnittet har ikke fulgt etter stoppet, for hentingen feilet: gjør det nå.
       notRestarted = false;
@@ -457,7 +458,14 @@ function receive(from: Worker, message: FromWorker) {
     pending.delete(message.id);
     if (!call?.ownFiles)
       for (const file of message.files)
-        if (!(inTao && call?.command === "export_pages_pdf" && taoAnswer(file))) download(file);
+        if (
+          !(
+            inTao &&
+            call?.command === "export_pages_pdf" &&
+            taoAnswer(file, message.copyFailed !== true)
+          )
+        )
+          download(file);
     dirty = message.dirty;
     downloaded = message.downloaded;
     if (inTao) taoEngineState(message.state);
