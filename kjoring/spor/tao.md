@@ -46,6 +46,14 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
 - TAO med headere, prøven Setika-prøve-o4, `kr15.mjs` MODUS=lever: isolert, levert, raden og svaret tilbake etter omlasting, innlevering godtatt (200, prøven lukket) **[kjørt]**. Commits `b473d9a0`, `fc450070`.
 - Ikke verifisert: at F4-testen alene fanger rekkefølgen i arbeideren (den feiler uten rettingen også fordi `levert` mangler); advarselen ved lukking fra en iframe på tvers av opprinnelser når TAO avslutter prøven; at `lagret` kommer fram i TAO; andre nettlesere enn Chromium. «target origin does not match» i konsollen fantes før runden.
 
+## Ferdig: regresjonene fra Astras kontroll (2026-12-20)
+
+- **F3a og F3b:** advarselen ved lukking står når motoren er endret siden siste sendte tilstand, eller når siste nummer (også det som følger besvarelsen) ikke er kvittert. Motorens tilstand ved start (`ready` har nå `state`) regnes som lagret (`ui/src/web/tao.ts`, `engine.ts`, `engine.worker.ts`, `protocol.ts`).
+- **F3c:** PCI-en nullstiller `nr` og `hentet` ved hvert «klar» (`qti/setika-pci/setika/runtime/setika.js`, versjon 0.2.5).
+- **F4:** feiler kopien ved eksporten, har svaret `copyFailed`, ingen PDF går til prøven, og eleven får `tao.notDelivered`. Utenfor en prøve lastes PDF-en ned som før.
+- Tester i `e2e/web-tao.test.mjs` (fire nye, F3c med den ekte PCI-en i siden rundt, F4 med lappet limkode): 12/12; med kildefilene fra `fc450070` feiler de fire nye **[kjørt]**. `unit` 213/213, `pnpm -C ui build`, web-profil 5/5 **[kjørt]**. Commit `09fb5a2e`.
+- Ikke kjørt: TAO og `kr15.mjs` på 0.2.5 (ikke bedt om i denne runden), `smoke:web`.
+
 ## Avtaler med PL
 
 - KR15 oppfylles med QTI 2.2 og IMS PCI i TAO CE; QTI 3.0 står som funn i `docs/tao.md` (PL).
@@ -68,4 +76,4 @@ Worktree: `t3/test-tao-iframe-isolation`. Brief fra PL 2026-12-19: fase 1 er T7;
 
 ## Neste handling
 
-Rapport til PL med hash for rettingsrunden. TAO er stoppet (`sh qti/tao/tao.sh start` starter den igjen).
+PL fletter. TAO er stoppet (`sh qti/tao/tao.sh start` starter den igjen).
