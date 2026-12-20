@@ -5,3 +5,7 @@ allowBuilds:
 # e2e-app/ snakker med WebDriver-serveren i selve appen.
   edgedriver: false
   geckodriver: false
+# remark-math (bare i bygget av brukerhjelpen) drar med seg en eldre KaTeX gjennom
+# micromark-extension-math; hjelpen setter matematikken med appens egen KaTeX (scripts/hjelp.mjs).
+overrides:
+  katex: "$katex"

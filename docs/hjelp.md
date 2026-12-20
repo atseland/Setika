@@ -22,18 +22,24 @@ Hver side har en forside mellom to `---`-linjer, én `nøkkel: verdi` per linje:
 
 ```
 ---
-id: andregradslikning          # lik filnavnet
-type: veiledning               # verktøy, veiledning, kom-i-gang, begrep eller feilsøking
+id: andregradslikning
+type: veiledning
 title: Løs en andregradslikning i CAS
 summary: Én setning til innholdslista.
-commands: Løs                  # kommandoene siden bruker, kommaseparert; må finnes i registeret
-errors: cas.unknownCommand     # feilkodene siden forklarer; påkrevd for feilsøking
+commands: Løs
+errors: cas.unknownCommand
 ---
 ```
 
+- `id` er lik filnavnet. `type` er `verktøy`, `veiledning`, `kom-i-gang`, `begrep` eller `feilsøking`.
+- `commands` er kommandoene siden bruker, kommaseparert; de må finnes i registeret.
+- `errors` er feilkodene siden forklarer, kommaseparert; påkrevd for feilsøking.
+- Verdien er resten av linja, uten kommentarer.
+
 Resten er markdown. Matematikk skrives `$…$` eller `$$…$$` og blir MathML med appens KaTeX.
 Lenker går bare til en annen side (`[tekst](ukjent-kommando.md)`) eller et oppslag
-(`[tekst](kommando:Løs)`); andre lenker og rå HTML avvises når hjelpen bygges.
+(`[tekst](kommando:Løs)`); andre lenker og rå HTML avvises når hjelpen bygges. Et oppslag må ha fakta i registeret, ellers
+feiler testen (bare oppslag med fakta har en side på nettet).
 
 **Eksempler** står i en kodeblokk med språket `cas`. Hver linje uten markør er inndata i en ny CAS-rad;
 linjene etter den sier hva raden skal vise:

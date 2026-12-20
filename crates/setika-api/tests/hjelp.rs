@@ -300,6 +300,19 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
         if page.get("type") == Some("feilsøking") && codes.is_empty() {
             wrong.push(format!("{file}: en feilsøkingsside oppgir feilkodene den gjelder"));
         }
+        // Lenkene i teksten: `kommando:Navn` må ha fakta, for bare de har en side på nettet
+        // (portal/setika stopper ellers bygget), og `side.md` må finnes.
+        let text = std::fs::read_to_string(root().join("hjelp").join(file)).expect("siden");
+        for target in text.split("](").skip(1).filter_map(|rest| rest.split_once(')')).map(|t| t.0)
+        {
+            if let Some(name) = target.strip_prefix("kommando:") {
+                if !entries.iter().any(|e| e.id == name && e.facts.is_some()) {
+                    wrong.push(format!("{file}: kommando:{name} har ikke fakta i registeret"));
+                }
+            } else if target.ends_with(".md") && !root().join("hjelp").join(target).is_file() {
+                wrong.push(format!("{file}: lenken til {target} peker ikke på en side"));
+            }
+        }
         if page.blocks.is_empty() || page.blocks.iter().any(Vec::is_empty) {
             wrong.push(format!("{file}: hver side har minst én cas-blokk, og ingen er tom"));
         }
