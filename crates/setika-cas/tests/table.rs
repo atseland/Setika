@@ -593,7 +593,7 @@ fn periodic_and_interval_display() {
         ("Løs(sin(x) >= 1, 0 <= x <= 2π; x)", "x = π/2"),
         ("Rekke(r^k; k, 0, inf)", "-1/(r - 1) når |r| < 1"),
         (
-            "Løs(K = K0 (1 + r/100)^n; r)",
+            "Løs(K = K0*(1 + r/100)^n; r)",
             "{r = 100*(K/K0)^(1/n) - 100 når K/K0 > 0 og n ≠ 0 og K0 ≠ 0}",
         ),
         ("Bytt(Løs(sin(x) = 1/2); k = 1)", "x = 13*π/6 ∨ x = 17*π/6"),

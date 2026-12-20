@@ -223,7 +223,7 @@ fn reads_as_symbol(name: &str) -> bool {
         lexer::lex(&text, &ParseContext::default()).as_deref(),
         Ok([first, end]) if end.tok == Tok::Eof && matches!(
             &first.tok,
-            Tok::Name { name: n, kind: NameKind::Callable | NameKind::Value } if n == name
+            Tok::Name { name: n, kind: NameKind::Callable | NameKind::Value | NameKind::Unknown } if n == name
         )
     )
 }

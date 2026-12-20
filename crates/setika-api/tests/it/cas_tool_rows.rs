@@ -539,9 +539,19 @@ fn fixed_length_segment_has_a_short_editable_row() {
 #[test]
 fn unknown_uppercase_call_and_symbolic_function_are_distinct() {
     let mut s = crate::common::ten_digits();
-    type_rows(&mut s, &["Q(3)", "f(x)"]);
-    assert_eq!(s.cas_rows()[0].error.as_ref().unwrap().code, "unknownFunction");
-    assert!(s.cas_rows()[1].error.is_none());
+    type_rows(&mut s, &["Q*(3)"]);
+    assert!(s.cas_rows()[0].error.is_none());
+    // `Q(3)` og `f(x)` uten en funksjon med navnet krever `*` (G4).
+    for text in ["Q(3)", "f(x)"] {
+        assert!(
+            matches!(
+                s.cas_eval(2, text, CasMode::Exact),
+                CasResult::Error { ref error, .. } if error.code == "parse.notAFunction"
+            ),
+            "{text}"
+        );
+    }
+    assert_eq!(s.cas_rows().len(), 1);
 }
 
 #[test]

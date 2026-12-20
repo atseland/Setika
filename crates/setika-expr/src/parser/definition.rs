@@ -608,7 +608,7 @@ mod tests {
             ("areal(r) = r^2", true, "areal(r) = r^2"),
             ("areal(r, r) = 1", false, "a*r*e*a*l(r, r) = 1"),
             ("f(2) = 4", false, "f(2) = 4"),
-            ("y(t) = 2", false, "y*t = 2"),
+            ("y(t) = 2", false, "y(t) = 2"),
             ("a == 3", false, "a == 3"),
             ("x := 3", true, "x := 3"),
             ("f(x, x) := 1", true, "f(x, x) := 1"),

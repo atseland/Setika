@@ -251,10 +251,10 @@ fn solve_unknowns_and_coordinates_are_not_offered_as_sliders() {
     assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("p")));
     // `a = 3` er en glider brukeren ber om selv.
     assert!(ok(&mut s, "a = 3").slider.is_some());
-    // Ukjente funksjonsnavn gir den vanlige feilen, ikke et tilbud.
+    // Ukjente funksjonsnavn gir den vanlige feilen (G4), ikke et tilbud.
     let refused = eval(&mut s, "g(x) = h(x) + c");
     assert!(
-        matches!(refused, InputResult::Error { ref error, .. } if error.code == "unknownFunction")
+        matches!(refused, InputResult::Error { ref error, .. } if error.code == "parse.notAFunction")
     );
 }
 
@@ -483,7 +483,7 @@ fn references_must_exist_and_deletion_cascades() {
     let mut s = Session::new();
     let result = eval(&mut s, "g(x) = h(x) + 1");
     assert!(
-        matches!(result, InputResult::Error { ref error, .. } if error.code == "unknownFunction")
+        matches!(result, InputResult::Error { ref error, .. } if error.code == "parse.notAFunction")
     );
     assert!(s.objects().is_empty());
     ok_sliders(&mut s, "h(x) = k x");

@@ -355,8 +355,6 @@ pub(crate) fn parse_context<'a>(
 ) -> ParseContext {
     // Kommandoene kjennes uansett store og små bokstaver.
     let mut ctx = crate::names::command_context();
-    // `K0 (1 + r)` er et produkt så lenge `K0` ikke er en funksjon.
-    ctx.read_numbered_names_as_factors();
     ctx.require_product_signs();
     crate::distributions::flag_names().for_each(|name| ctx.define_variable(name));
     // `Histogram(a; b, rådata)`: ordet som sier hvordan listene leses.

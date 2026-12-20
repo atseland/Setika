@@ -236,6 +236,7 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         expansions: 0,
         sequences: Tables::default(),
         restrictions: Vec::new(),
+        ode_names: Names::new(),
         graph: None,
     };
     match expr {
@@ -290,6 +291,7 @@ pub fn graph_points(
         expansions: 0,
         sequences: Tables::default(),
         restrictions: Vec::new(),
+        ode_names: Names::new(),
         graph: Some(evaluator::GraphQuery { at, answer: None }),
     };
     evaluator.walk(expr, &Names::new(), &Names::new(), 0)?;
@@ -370,6 +372,7 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         expansions: 0,
         sequences: Tables::default(),
         restrictions: Vec::new(),
+        ode_names: Names::new(),
         graph: None,
     };
     match expr {

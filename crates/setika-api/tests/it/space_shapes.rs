@@ -379,7 +379,7 @@ fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
 fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let inputs =
-        ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "m := (0, 0, 1) + t (1, 1, 0)"];
+        ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "m := (0, 0, 1) + t*(1, 1, 0)"];
     for (i, text) in inputs.into_iter().enumerate() {
         let row = put(&mut s, text);
         assert_eq!(code(&row), Some("space.pointTimesNumber"), "{text}");

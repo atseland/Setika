@@ -64,7 +64,7 @@ fn a_new_row_at_the_bottom_only_computes_itself() {
 /// En ny rad som lager et objekt med et navn radene over leser som fritt, gir dem noe nytt å lese.
 #[test]
 fn a_new_row_redoes_the_rows_that_read_its_name() {
-    let mut s = session(&["x(Q) + 1", "2 + 2"]);
+    let mut s = session(&["x*Q + 1", "2 + 2"]);
     add(&mut s, "Q := (1, 2)");
     assert_eq!(redone(&s), 2);
     assert_eq!(answers(&s)[..2], ["x*Q + 1", "4"]);
@@ -199,9 +199,9 @@ fn a_rewrite_in_the_middle_redefines_only_the_rows_that_read_it() {
     assert!(value.as_deref().is_some_and(|v| v.contains("5.0")), "{value:?}");
 }
 
-/// `w := Sum(…)` retter gjetningen om at `w` holder et uttrykk (`w(2)` er et produkt). En ny rad
-/// som ikke skriver `w(`, leses likt uansett og bruker det huskede om radene over (E10); `w(2)`
-/// leses med alle radene på nytt.
+/// `w := Sum(…)` retter gjetningen om at `w` holder et uttrykk (`w(2)` er ingen funksjon og gir
+/// feilen, G4). En ny rad som ikke skriver `w(`, leses likt uansett og bruker det huskede om
+/// radene over (E10); `w(2)` leses med alle radene på nytt.
 #[test]
 fn a_corrected_guess_keeps_what_is_known_about_the_rows_above() {
     use crate::cas::rows::above::FULL_READS;
@@ -211,7 +211,7 @@ fn a_corrected_guess_keeps_what_is_known_about_the_rows_above() {
     assert_eq!(FULL_READS.get(), 0);
     add(&mut s, "w(2)");
     assert!(FULL_READS.get() > 0);
-    assert_eq!(answers(&s)[3..], ["56", "110"]);
+    assert_eq!(answers(&s)[3..], ["56", "parse.notAFunction"]);
 }
 
 /// Å slette en rad midt i, og å angre det, regner bare ut radene som leste det raden ga, og

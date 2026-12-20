@@ -112,7 +112,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "LøsODE(y' = 2y, y(0) = 3)"),
             ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)"),
-            ex(C | K, "LøsODE(y' = 0.2 y (1 - y/100))"),
+            ex(C | K, "LøsODE(y' = 0.2 y*(1 - y/100))"),
         ],
     )
     .hidden(&["Losode", "LøysODE"]),
@@ -131,7 +131,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(KF, "NLøsODE(y' = x - y; 0, 1)"),
-            ex(KF, "NLøsODE(y' = y (1 - y/5); 0, 1, 10)"),
+            ex(KF, "NLøsODE(y' = y*(1 - y/5); 0, 1, 10)"),
             with(&["A = (0, 1)"], "NLøsODE(y' = x - y; A)"),
         ],
     )

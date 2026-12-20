@@ -267,10 +267,10 @@ fn m12_making_sliders_inserts_no_rows_so_references_and_dollar_signs_stay() {
     let mut s = Session::new();
     put_at(&mut s, 1, "g(x) := a*x");
     put_at(&mut s, 2, "\"Pris $1\"");
-    put_at(&mut s, 3, "$1(2)");
+    put_at(&mut s, 3, "$1*(2)");
     let result = s.cas_show_with(1, true, Sliders::Create);
     assert!(matches!(result, CasResult::Ok { .. }), "{result:?}");
-    assert_eq!(inputs(&s), ["g(x) := a*x", "\"Pris $1\"", "$1(2)"]);
+    assert_eq!(inputs(&s), ["g(x) := a*x", "\"Pris $1\"", "$1*(2)"]);
 }
 
 #[test]

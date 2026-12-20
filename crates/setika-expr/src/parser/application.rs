@@ -29,7 +29,9 @@ impl Parser {
             let more = match self.peek() {
                 Tok::Const(_) => true,
                 Tok::Name { kind: NameKind::Value, .. } => true,
-                Tok::Name { kind: NameKind::Callable, .. } => *self.peek_second() != Tok::LParen,
+                Tok::Name { kind: NameKind::Callable | NameKind::Unknown, .. } => {
+                    *self.peek_second() != Tok::LParen
+                }
                 _ => false,
             };
             if !more {

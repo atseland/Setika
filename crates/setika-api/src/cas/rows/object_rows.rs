@@ -78,12 +78,19 @@ fn rename_shown(expr: &Expr, old: &str, new: &str) -> Option<String> {
 /// samme navn (`g(a) := a^2`) er ikke objektet og står. Teksten eleven skrev, beholdes når det
 /// holder å bytte ordet; ellers skrives raden ut på nytt. `true` når en rad er endret.
 pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old: &str) -> bool {
-    let Some(new) = c.get(id).map(|o| o.name.clone()) else { return false };
+    let Some((new, kind)) = c.get(id).map(|o| (o.name.clone(), o.kind)) else { return false };
     let mut changed = false;
-    // Radene leses som CAS-raden leser dem, med `$n` (M8).
+    // Radene leses som CAS-raden leser dem, med `$n` (M8). Det gamle navnet er av samme slag som
+    // objektet, så `f(3)` er et kall og `x(A)` en koordinat (G4).
     let read = |text: &str| -> Option<Expr> {
         let (source, refs) = placeholders(text);
         let mut ctx: ParseContext = c.parse_context();
+        match kind {
+            ObjectKind::Function => ctx.define_function(old),
+            ObjectKind::Point => ctx.define_point(old),
+            ObjectKind::Vector => ctx.define_vector(old),
+            _ => ctx.define_variable(old),
+        }
         for n in refs {
             ctx.define_variable(format!("{PLACEHOLDER}_{n}"));
         }

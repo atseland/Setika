@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 
 use setika_cas as cas;
 use setika_expr::commands::{self, Op as Command, Owner, PathOp, SeriesOp};
-use setika_expr::{BinaryOp, EmptyEnv, Expr, eval_f64};
+use setika_expr::{EmptyEnv, Expr, eval_f64};
 use setika_num as num;
 
 use crate::construction::State;
@@ -595,14 +595,6 @@ fn applied(condition: &Expr, var: &str, item: &Expr, datum: Datum) -> Result<Exp
             match name.as_str() {
                 "x" => Some(x.clone()),
                 "y" => Some(y.clone()),
-                _ => None,
-            }
-        }
-        // `y(P)` leses som et produkt når `P` bare er variabelen i vilkåret.
-        (Expr::Binary { op: BinaryOp::Mul, lhs, rhs }, Some((x, y))) if matches!(&**rhs, Expr::Symbol(s) if s == var && var != "x" && var != "y") => {
-            match &**lhs {
-                Expr::Symbol(s) if s == "x" => Some(x.clone()),
-                Expr::Symbol(s) if s == "y" => Some(y.clone()),
                 _ => None,
             }
         }

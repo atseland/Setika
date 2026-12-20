@@ -63,8 +63,8 @@ const CASES: &[(&str, &str, &str)] = &[
     ("2x", "2*x", "2 x"),
     ("2(x+1)", "2*(x + 1)", r"2 (x + 1)"),
     ("(x+1)(x-1)", "(x + 1)*(x - 1)", r"(x + 1) (x - 1)"),
-    ("x(x+1)", "x*(x + 1)", r"x (x + 1)"),
-    ("a(b+c)", "a*(b + c)", r"a (b + c)"),
+    ("x*(x+1)", "x*(x + 1)", r"x \cdot (x + 1)"),
+    ("a*(b+c)", "a*(b + c)", r"a \cdot (b + c)"),
     ("xy", "x*y", "x y"),
     ("2xy^2", "2*x*y^2", "2 x y^{2}"),
     ("abc", "a*b*c", "a b c"),
@@ -503,12 +503,9 @@ fn differential_notation() {
         ("LøsODE(y' = 2y, y(0) = 3)", "LøsODE(y' = 2*y, y(0) = 3)"),
         ("LøsODE(y' = y(x), y(-1) = 2)", "LøsODE(y' = y(x), y(-1) = 2)"),
         ("LøsODE(y'' = -y, {y(0) = 0, y'(0) = 1})", "LøsODE(y'' = -y, {y(0) = 0, y'(0) = 1})"),
-        // Uten betingelsesform er `y (…)` fortsatt et produkt.
-        ("LøsODE(y' = k y (1 - y/M), y(0) = 10)", "LøsODE(y' = k*y*(1 - y/M), y(0) = 10)"),
-        ("LøsODE(y' = y (2 - y))", "LøsODE(y' = y*(2 - y))"),
-        ("y (0) = 1", "y*0 = 1"),
-        ("LøsODE(N'(t) = 0.2 N (1 - N/500)^2)", "LøsODE(N'(t) = 0.2*N*(1 - N/500)^2)"),
-        ("LøsODE(N' = k*N(500 - N), N(0) = 5)", "LøsODE(N' = k*N*(500 - N), N(0) = 5)"),
+        // Uten betingelsesform er `y (…)` ingen funksjon; med `*` er det et produkt (G4).
+        ("LøsODE(y' = k y*(1 - y/M), y(0) = 10)", "LøsODE(y' = k*y*(1 - y/M), y(0) = 10)"),
+        ("LøsODE(N' = k*N*(500 - N), N(0) = 5)", "LøsODE(N' = k*N*(500 - N), N(0) = 5)"),
     ];
     for (input, text) in CASES {
         let parsed = parse(input).unwrap_or_else(|e| panic!("{input}: {e}"));
@@ -534,16 +531,18 @@ fn constants_are_not_leibniz_notation() {
     }
 }
 
+/// G4 (brukerens valg 2026-12-20): et navn med tall foran en parentes er et kall bare når det er en
+/// funksjon. Ellers krever det `*`.
 #[test]
 fn numbered_names_before_a_bracket() {
     let mut ctx = ParseContext::new();
-    ctx.read_numbered_names_as_factors();
+    ctx.require_product_signs();
     ctx.define_function("f1");
+    ctx.define_function("f");
+    ctx.define_function("g");
     // (inntasting, kanonisk tekst)
     const CASES: &[(&str, &str)] = &[
-        ("K0 (1 + r/100)^n", "K0*(1 + r/100)^n"),
-        ("K_0(1 + r)", "K_0*(1 + r)"),
-        ("N0(t)", "N0*t"),
+        ("K0*(1 + r/100)^n", "K0*(1 + r/100)^n"),
         ("f1(2)", "f1(2)"),
         ("g2(x) = f1(x) + 1", "g2(x) = f1(x) + 1"),
         ("h1(t) := t", "h1(t) = t"),
@@ -557,6 +556,13 @@ fn numbered_names_before_a_bracket() {
         }
     }
     assert!(matches!(parse_with("g2(x) = x", &ctx).unwrap(), Expr::Assign { params: Some(_), .. }));
-    // Uten valget er det et kall, som før.
+    for (input, suggestion) in
+        [("K0 (1 + r/100)^n", "K0*(1 + r/100)"), ("K_0(1 + r)", "K_0*(1 + r)"), ("N0(t)", "N0*(t)")]
+    {
+        let error = parse_with(input, &ctx).expect_err(input);
+        assert_eq!(error.message.code, "parse.notAFunction", "{input}");
+        assert_eq!(error.message.text_param("suggestion"), Some(suggestion));
+    }
+    // Lagret tekst har alltid `*` i et produkt, så der er det et kall.
     assert!(matches!(parse("K0(1 + r)").unwrap(), Expr::Call { .. }));
 }

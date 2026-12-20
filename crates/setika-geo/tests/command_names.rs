@@ -67,7 +67,7 @@ fn objects_cannot_be_renamed_to_command_names() {
 fn own_lower_case_names_win_over_commands() {
     let mut c = typed(&["radius := 3", "areal(x) := x^2", "q = areal(radius)"]);
     assert_eq!(number(&c, "q"), 9.0);
-    input(&mut c, "s = radius (1 + 1)").unwrap();
+    input(&mut c, "s = radius*(1 + 1)").unwrap();
     assert_eq!(number(&c, "s"), 6.0);
 }
 
@@ -98,9 +98,9 @@ fn r2_cannot_name_objects() {
     let k = c.find("k").unwrap();
     assert_eq!(c.rename(k, "R2"), Err(GeoError::ReservedName("R2".to_owned())));
     assert!(setika_geo::is_reserved_command_name("R2"));
-    // Små bokstaver er brukerens egne navn, og `r2(…)` er et produkt med dem.
+    // Små bokstaver er brukerens egne navn, og `r2*(…)` er et produkt med dem.
     c.rename(k, "r2").expect("r2 er brukerens");
-    input(&mut c, "p = r2(1 + 1)").unwrap();
+    input(&mut c, "p = r2*(1 + 1)").unwrap();
     assert_eq!(number(&c, "p"), 6.0);
 }
 

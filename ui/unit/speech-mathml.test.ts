@@ -1,11 +1,10 @@
 // B13: opplesningen i CAS-feltet skal beskrive uttrykket CAS regner ut. Testene leser LaTeX gjennom
 // MathLives MathML og ekte Speech Rule Engine med appens oppsett, og to uttrykk CAS regner ulikt
 // skal ikke høres likt ut.
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { convertLatexToMathMl } from "mathlive/ssr";
 import { beforeAll, describe, expect, it } from "vitest";
-import { FACTOR_LETTERS, forSpeech, SRE_OPTIONS } from "../src/cas/speechMathml";
+import { forSpeech, SRE_OPTIONS } from "../src/cas/speechMathml";
 
 interface Sre {
   setupEngine(o: Record<string, unknown>): Promise<unknown>;
@@ -50,27 +49,23 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     expect(say("2\\frac{1}{3}", locale)).toBe(say("2\\cdot\\frac{1}{3}", locale));
   });
 
-  // F1: en funksjon i dokumentet, og en bokstav motoren kaller, leses som kall; bokstaver motoren
-  // ganger, står som produkt.
-  it("leser h(2) som kall og a(b+c) som produkt", () => {
+  // F1: en funksjon i dokumentet og en kommando leses som kall. Et annet navn foran `(` er ingen
+  // funksjon (G4): raden gir en feil, og opplesningen står som MathLive gir den.
+  it("leser h(2) som kall bare når h er en funksjon", () => {
     const call = say("h\\left(2\\right)", locale, ["h"]);
     expect(call).toBe(say("g\\left(2\\right)", locale, ["g"]).replace(/\bg\b/, "h"));
-    expect(say("h(2)", locale)).toBe(call);
+    expect(say("h(2)", locale, ["h"])).toBe(call);
+    expect(say("h(2)", locale)).not.toBe(call);
     expect(say("ab(2)", locale, ["ab"])).not.toBe(say("ab(2)", locale));
-    // `a` er ikke en funksjon: produkt, som motoren; er den det, et kall.
     const product = convertLatexToMathMl("a(b+c)");
     expect(forSpeech(product, { commands, functions: new Set(), groupExponents: true })).toBe(
       product,
     );
     expect(say("a(b+c)", locale)).not.toBe(say("a(b+c)", locale, ["a"]));
-    // Er motoren ikke sikker på kallet, leses produktet: `\left(…\right)` uten gangetegn fra
-    // MathLive, og en bokstav inni en kommando (variabelen det løses for).
+    // `\left(…\right)` uten gangetegn fra MathLive leses som uten `\left`.
     expect(say("t\\left(3\\right)", locale)).toBe(say("t(3)", locale));
     expect(say("t\\left(3\\right)", locale)).not.toBe(say("t(3)", locale, ["t"]));
-    expect(say("h\\left(2\\right)", locale)).toBe(call);
-    const solve = say("Løs(q(1-q)=0;q)", locale);
-    expect(solve).not.toBe(say("Løs(q(1-q)=0;q)", locale, ["q"]));
-    const solveMathml = forSpeech(convertLatexToMathMl("Løs(q(1-q)=0;q)"), {
+    const solveMathml = forSpeech(convertLatexToMathMl("Løs(q\\cdot(1-q)=0;q)"), {
       commands,
       functions: new Set(),
       groupExponents: true,
@@ -78,12 +73,4 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     expect(solveMathml).toContain("<mi>Løs</mi><mo>&#x2061;</mo>");
     expect(solveMathml).not.toContain("<mi>q</mi><mo>&#x2061;</mo>");
   });
-});
-
-it("bokstavene som ganges, er de samme som i motoren", () => {
-  const rust = readFileSync(
-    new URL("../../crates/setika-expr/src/builtins.rs", import.meta.url),
-    "utf8",
-  );
-  expect(rust).toContain(`FACTOR_LETTERS: &str = "${FACTOR_LETTERS}";`);
 });

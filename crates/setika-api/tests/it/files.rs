@@ -110,7 +110,7 @@ fn typed_lists_and_sequences_survive_save_and_open() {
 fn many_terms_with_implicit_multiplication_survive_save_and_open() {
     let dir = TempDir::new();
     let mut host = Host::new(None);
-    let terms: Vec<String> = (2..122).map(|k| format!("{k}x(x+0)")).collect();
+    let terms: Vec<String> = (2..122).map(|k| format!("{k}x*(x+0)")).collect();
     input(&mut host, &format!("f(x) = {}", terms.join("+")));
     reopen(&mut host, &dir);
 }

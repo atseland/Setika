@@ -113,10 +113,10 @@ fn zeta_values_and_telescoping_series() {
     assert_eq!(shown("Sum(1/n^2; n, 1, inf)"), "π^2/6");
     assert_eq!(shown("Sum(1/n^4; n, 1, inf)"), "π^4/90");
     assert_eq!(shown("Sum(1/(n+1)^2; n, 1, inf)"), "π^2/6 - 1");
-    assert_eq!(shown("Sum(1/(n (n+1)); n, 1, inf)"), "1");
+    assert_eq!(shown("Sum(1/(n*(n+1)); n, 1, inf)"), "1");
     assert_eq!(shown("Sum(1/(4 n^2 - 1); n, 1, inf)"), "1/2");
     assert_eq!(shown("Sum(1/(n^2 - 1); n, 2, inf)"), "3/4");
-    assert_eq!(shown("Sum(1/(n (n+1)); n, 1, N)"), "N/(N + 1)");
+    assert_eq!(shown("Sum(1/(n*(n+1)); n, 1, N)"), "N/(N + 1)");
 }
 
 #[test]
@@ -150,7 +150,7 @@ fn a_term_that_is_undefined_in_the_range_before_cancelling_is_undefined() {
 fn alternating_and_half_integer_series() {
     assert_eq!(shown("Sum((-1)^n / n^2; n, 1, inf)"), "-π^2/12");
     assert_eq!(shown("Sum(1/(2 n - 1)^2; n, 1, inf)"), "π^2/8");
-    assert_eq!(shown("Sum((-1)^n / (n (n+1)); n, 1, inf)"), "1 - 2*ln(2)");
+    assert_eq!(shown("Sum((-1)^n / (n*(n+1)); n, 1, inf)"), "1 - 2*ln(2)");
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn closed_forms_agree_with_partial_sums() {
     let close = |a: f64, b: f64| (a - b).abs() < 1e-4;
     assert!(close(sum(&|n| 1.0 / (n * n)), std::f64::consts::PI.powi(2) / 6.0));
     assert!(close(sum(&|n| (-1f64).powf(n) / (n * (n + 1.0))), 1.0 - 2.0 * 2f64.ln()));
-    let (text, _) = run("Numerisk(Sum((-1)^n / (n (n+1)); n, 1, inf))");
+    let (text, _) = run("Numerisk(Sum((-1)^n / (n*(n+1)); n, 1, inf))");
     assert!(text.starts_with("-0.386"), "{text}");
 }
 
