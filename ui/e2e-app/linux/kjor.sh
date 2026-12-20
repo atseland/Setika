@@ -31,7 +31,8 @@ echo "tester fra $(git -C "$root" rev-parse --short HEAD)$(git -C "$root" diff -
 log="$(git -C "$ui" rev-parse --path-format=absolute --git-common-dir)/linux-e2e"
 mkdir -p "$log"
 log="$log/$(date +%Y%m%d-%H%M%S).log"
-ssh "$host" "cd $dir/ui && E2E_LINUX_OPPLOSNING=$oppl E2E_LINUX_BYGG=${E2E_LINUX_BYGG:-1} E2E_LINUX_SKJERMBILDER=${E2E_LINUX_SKJERMBILDER:-0} sh e2e-app/linux/e2e.sh $files" 2>&1 | tee "$log" || true
+# mise.toml i repoet (KR6) må være godkjent i klonen, ellers stopper mise før testene.
+ssh "$host" "export MISE_TRUSTED_CONFIG_PATHS=\$HOME/$dir && cd $dir/ui && E2E_LINUX_OPPLOSNING=$oppl E2E_LINUX_BYGG=${E2E_LINUX_BYGG:-1} E2E_LINUX_SKJERMBILDER=${E2E_LINUX_SKJERMBILDER:-0} sh e2e-app/linux/e2e.sh $files" 2>&1 | tee "$log" || true
 if [ "${E2E_LINUX_SKJERMBILDER:-0}" = 1 ]; then
   rm -rf "$ui/e2e-app/skjermbilder/linux"
   mkdir -p "$ui/e2e-app/skjermbilder"
