@@ -507,7 +507,7 @@ fn command_file_errors(path: &Path, entries: &[Reference], slugs: &[String]) -> 
             match place {
                 Some(p) if last.is_none_or(|l| p > l) => seen.push(SECTIONS[p]),
                 Some(_) => {
-                    wrong.push(format!("{at}: overskriftene står i rekkefølgen {SECTIONS:?}"))
+                    wrong.push(format!("{at}: overskriftene står i rekkefølgen {SECTIONS:?}"));
                 }
                 None => wrong.push(format!("{at}: overskriften må være en av {SECTIONS:?}")),
             }
