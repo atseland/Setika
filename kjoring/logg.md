@@ -190,3 +190,8 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   har endringene, F4 PDF-en knyttes til feil revisjon, F5 sent håndtrykk kan skrive over tilstanden (alle blokkere),
   F6 kontrollproxyen sender CORP. Ingen regresjon uten `?tao=1`. Alle sendt i rettingsrunden; PLs valg for F2:
   tillatte foreldresider bestemmes av verten, og uten oppsett nekter `?tao=1` å starte.
+- **PL, tao rettingsrunde (`5d07115e`) og kontroll:** F1–F6 rettet (SHA-256 av eksportert dokument, `tao.json`
+  med tillatte foreldresider som verten eier og som er tom som standard, kvittering `lagret`, håndtrykk avsluttes ved
+  tidsavbrudd, CORP fjernes i kontrollproxyen); web-tao 8/8, prøven i TAO bestått. Kontroll fra Astra: ingen
+  regresjon i vanlig bruk; fire regresjoner fra grenen i TAO-inngangen (F3a/F3b/F3c advarselen ved lukking, F4
+  gammel kopi når eksportkopien feiler). Sendt for bare dem; fletting uten ny kontroll etterpå.
