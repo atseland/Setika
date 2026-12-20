@@ -71,49 +71,6 @@ sign
 mod
 gcd
 lcm
-# lists
-Sum
-Produkt
-Liste
-Matrise
-Følge
-Element
-Sorter
-Snu
-Unik
-Filtrer
-Del
-Histogram
-Boksplott
-Zip
-Kombiner
-Punkter
-Polylinje
-Verdi
-Min
-Maks
-# statistics
-RegLin
-RegProp
-RegOmvProp
-RegPoly
-RegEksp
-RegEkspE
-RegPot
-RegLog
-RegLogistisk
-RegSin
-RegModell
-Forklaringsgrad
-# geometry
-Skalarprodukt
-Projeksjon
-Enhetsvektor
-ErParallell
-ErVinkelrett
-# lists
-min
-max
 # statistics
 Snitt
 Median
@@ -124,35 +81,6 @@ VariansUtvalg
 Kvartil1
 Kvartil3
 Typetall
-# sheet
-OG
-ELLER
-Avrund
-Antall
-AntallHvis
-SummerProdukt
-Hvis
-# probability
-Fakultet
-factorial
-nCr
-nPr
-Binomisk
-InversBinomisk
-Hypergeometrisk
-InversHypergeometrisk
-Poisson
-InversPoisson
-Normalfordeling
-InversNormal
-Uniform
-InversUniform
-Eksponential
-InversEksponential
-TFordeling
-InversT
-Kjikvadrat
-InversKjikvadrat
 # geometry
 Midtpunkt
 Sentrum
@@ -242,33 +170,6 @@ BueGjennom
 SektorGjennom
 Halvsirkel
 Passer
-# text
-Tekst
-LaTeX
-# algebra
-Determinant
-Invers
-Transponer
-Rang
-Trappeform
-Identitet
-# functions
-LøsODE
-NLøsODE
-Retningsfelt
-Taylor
-# lists
-Rekke
-AritmetiskLedd
-AritmetiskSum
-GeometriskLedd
-GeometriskSum
-# algebra
-Standardform
-Prosent
-Vekstfaktor
-ProsentFraVekstfaktor
-Prosentendring
 
 [lagret svar]
 # algebra
