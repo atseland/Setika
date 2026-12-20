@@ -1,7 +1,7 @@
 // «Om Setika»: versjon, NOTICE, Apache-lisensen og lisensene til skriftene og Python-delen.
 // Apache 2.0 4(d) krever at NOTICE vises der appen viser tredjepartsmerknader; det er her.
 // Tekstene leses fra filene i repoet (eneste kilde) og bakes inn når appen bygges.
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { version } from "../../../package.json";
 import LICENSE from "../../../../LICENSE?raw";
 import NOTICE from "../../../../NOTICE?raw";
@@ -13,7 +13,12 @@ import pythonTable from "../../../../docs/lisenser-python.md?raw";
 import { examLocked } from "../../state/exam";
 import { t } from "../../i18n";
 import { fail } from "../../state";
-import { inApp, openNoticeLink } from "../../backend/transport";
+import {
+  inApp,
+  openNoticeLink,
+  updateSettings,
+  type UpdateSettings,
+} from "../../backend/transport";
 import Dialog from "../common/Dialog";
 
 /** Lisenstekstene i `docs/lisenser/`, etter filnavn. */
@@ -112,6 +117,8 @@ function LicenseText(props: { summary: string; text: string }) {
 
 export default function AboutDialog(props: { onClose: () => void }) {
   const lines = NOTICE.split("\n").filter((line) => line.trim() !== "");
+  const [updates, setUpdates] = createSignal<UpdateSettings>();
+  void updateSettings().then(setUpdates, fail);
   return (
     <Dialog
       title={t("about.title")}
@@ -133,6 +140,10 @@ export default function AboutDialog(props: { onClose: () => void }) {
           <p>{t("privacy.ai")}</p>
           <p>{t("privacy.server")}</p>
           <p>{t("privacy.local")}</p>
+          {/* KR16: bare i bygg med automatisk oppdatering (docs/personvern.md). */}
+          <Show when={updates()?.configured}>
+            <p>{t("privacy.update")}</p>
+          </Show>
         </section>
         <section class="about-notice" aria-label={t("about.notice")}>
           <For each={lines}>{(line) => <NoticeLine line={line} />}</For>

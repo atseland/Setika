@@ -92,6 +92,9 @@ export function loadMathlive() {
       mathlive.MathfieldElement.keypressSound = null;
       mathlive.MathfieldElement.plonkSound = null;
       mathlive.MathfieldElement.computeEngine = null;
+      // Uten markup lar MathLive SSML-merker (`<mark name="…"/>`) stå i feltets navn, og NVDA leser
+      // dem (KR7, prøvd 2026-12-19). Med en markup som ikke er «ssml» eller «mac», fjernes merkene.
+      mathlive.MathfieldElement.textToSpeechMarkup = "ssml_step";
       const style = document.createElement("style");
       style.dataset.mathlive = "";
       const updateFont = () => {

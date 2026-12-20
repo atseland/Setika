@@ -416,6 +416,14 @@ export function setZoom(factor: number) {
 export const openNoticeLink = (url: string): Promise<void> =>
   invoke<void>("open_notice_link", { url });
 
+/** Automatisk oppdatering i appen (KR16, `src-tauri/src/update.rs`). `configured` er usann i bygg
+ * uten oppdatering; `locked` betyr at skolen har bestemt. Webappen har ingen. */
+export type UpdateSettings = { configured: boolean; on: boolean; locked: boolean };
+export const updateSettings = (): Promise<UpdateSettings | undefined> =>
+  inApp ? invoke<UpdateSettings>("update_settings") : Promise.resolve(undefined);
+export const setAutoUpdate = (on: boolean): Promise<void> =>
+  invoke<void>("set_auto_update", { on });
+
 /**
  * Webappen: gi neste `open` dokumentet eleven slapp på siden i stedet for filvelgeren (`null`
  * tar tilbudet tilbake). Svarer når motoren har det, så `open` etterpå får det.

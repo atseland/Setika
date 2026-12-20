@@ -23,6 +23,8 @@ tauri-plugin-dialog = "2.9"
 tauri-plugin-single-instance = "=2.5.5"
 # Åpner lenkene i Om-visningen (`open_notice_link`) i nettleseren.
 tauri-plugin-opener = "2"
+# Automatisk oppdatering (`src/update.rs`, KR16). Registreres bare når konfigen har nøkkel og adresse.
+tauri-plugin-updater = "2.14"
 # Innebygd WebDriver-server for e2e mot den ekte appen (se `ui/e2e-app/`). Bare med featuren
 # `e2e-webdriver`; skal aldri være med i et bygg som sendes ut (eksamensmodus).
 tauri-plugin-wdio-webdriver = { version = "=2.0.0-next.1", optional = true }
@@ -39,12 +41,13 @@ dirs = "7"
 objc2 = "0.6"
 objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "WKWebView", "objc2-app-kit"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPrintInfo", "NSPrintOperation", "NSWindow", "NSView", "NSResponder"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSURL", "NSString", "NSDictionary", "NSGeometry", "NSUserDefaults"] }
 
 # PDF-utskriften i WebView2 (`src/pdf.rs`). Versjonene er de wry alt bruker.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+# Registeret: skolens valg for oppdatering (`src/update.rs`).
+windows = { version = "0.62", features = ["Win32_System_Registry"] }
 
 # PDF-utskriften i WebKitGTK (`src/pdf.rs`). Versjonene er de wry alt bruker.
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -268,10 +268,12 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           <Show
             when={editing()}
             fallback={
-              // Som feltet: samme navn og rad, så piltastene og skjermleseren finner raden.
+              // Som feltet: samme navn, rolle og rad, så piltastene og skjermleseren finner raden
+              // (et navn uten rolle leses ikke alltid, WCAG 4.1.2).
               // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- blir et felt ved fokus
               <div
                 class="inn cas-input cas-input-vist"
+                role="textbox"
                 tabindex="0"
                 data-cas-row={row}
                 data-text={slot().input}

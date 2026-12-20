@@ -27,6 +27,7 @@ import Dialog from "../common/Dialog";
 import { Check, RadioGroup } from "../common/Avkrysning";
 import { Segment, Switch } from "../view/ViewMenu";
 import { ariaBool } from "../../shared/aria";
+import { setAutoUpdate, updateSettings, type UpdateSettings } from "../../backend/transport";
 import { Glyph } from "../common/Icon";
 
 const FONT_SIZES = [12, 13, 14, 16, 18, 20, 22, 24, 28];
@@ -168,6 +169,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
         python: { ...current!.python, ...python },
         ...(asDefault() && { defaults: next }),
       });
+      const update = autoUpdate();
+      if (update !== undefined && update !== updates()?.on) await setAutoUpdate(update);
       if (docChanged) await applySettings(changed);
       setPatterns(chosenPatterns());
       props.onClose();
@@ -175,6 +178,11 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
       fail(reason);
     }
   }
+
+  // Automatisk oppdatering (KR16): bare i appbygg som har den. Skolens valg låser bryteren.
+  const [updates, setUpdates] = createSignal<UpdateSettings>();
+  const [autoUpdate, setAutoUpdateChoice] = createSignal<boolean>();
+  void updateSettings().then(setUpdates, fail);
 
   const toggleApp = (id: AppId, on: boolean) =>
     setHidden(on ? hidden().filter((h) => h !== id) : [...hidden(), id]);
@@ -205,6 +213,20 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
           </For>
         </div>
       </fieldset>
+      <Show when={updates()?.configured && updates()}>
+        {(u) => (
+          <fieldset class="inn-gruppe">
+            <legend>{t("update.title")}</legend>
+            <Check
+              label={t("update.auto")}
+              checked={autoUpdate() ?? u().on}
+              disabled={u().locked}
+              onChange={setAutoUpdateChoice}
+            />
+            <p class="hjelp">{t(u().locked ? "update.locked" : "update.help")}</p>
+          </fieldset>
+        )}
+      </Show>
     </>
   );
 

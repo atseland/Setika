@@ -3,6 +3,7 @@
 import { before, describe, it } from "node:test";
 import { EXAM_SKIP } from "./exam-off.mjs";
 import { SCENARIOS, suite, t } from "./a11y-scenarios.mjs";
+import { WEB } from "./harness.mjs";
 
 import assert from "node:assert/strict";
 const small = () =>
@@ -42,7 +43,11 @@ suite(() => {
     describe(`axe, ${theme}`, () => {
       before(() => t.emulateMedia({ colorScheme: theme, reducedMotion: null, contrast: null }));
       for (const [name, scenario] of Object.entries(SCENARIOS)) {
-        it(name, { skip: name === "Dialog eksamen" && EXAM_SKIP }, async () => {
+        // Webappen har ingen omstart i samme fane; gjenopprettingen der prøves i `a11y-web.test.mjs`.
+        const skip =
+          (name === "Dialog eksamen" && EXAM_SKIP) ||
+          (name === "Dialog gjenoppretting" && WEB && "webappen: se a11y-web.test.mjs");
+        it(name, { skip }, async () => {
           await scenario(`${theme}: ${name}`);
           if (theme === "light" && measure.has(name)) assert.deepEqual(await small(), []);
         });

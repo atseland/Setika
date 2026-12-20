@@ -132,3 +132,48 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   (e2e:web); ingen GPL-kode fra TAO i repoet, så forfatterdelen fjernes og oppgaven importeres som QTI-pakke;
   QTI 3.0 hvis TAO CE tar den, ellers det TAO tar og en notis; CORP i `deploy/Caddyfile` i repoet, ikke på
   serveren. Eskalert til stedfortrederen: CORP-headeren på cas.lektorseland.no (krever ja).
+- **PL, uu flettet:** rettingsrunden rettet F1–F4, B6, B10, B12, B14 (1.4.13, tips som forsvant ved hover) og
+  `affected.mjs`; lenken til erklæringen står i `NOTICE` (vises i «Om Setika»; skallet åpner bare adresser derfra,
+  sporets valg). 3.1.2 merket ikke oppfylt (B13, MathLive har bare engelsk tale). Kontroll fra Astra: CLEAN; ett
+  mindre testfunn ført som E135. Panikken i e2e-loggen (`guard.rs:89`) er testen som utløser en panic med vilje.
+  KR7: tilrettelagt.
+- **PL, uu pushet og ryddet:** G3 bestått, `75ff80d7` ute. En foreldreløs `sleep 480` fra uu-sporet holdt
+  worktreen; stoppet på PID, worktreen fjernet (803 MB).
+- **PL, utrulling (KR16) startet:** kvoten 96 %. PLs valg: signeringsnøkkel for oppdateringer er «krever ja», så
+  oppdatering er av til eieren legger inn nøkkel og adresse; oppdatering skal kunne slås av sentralt (policy) og er
+  av i eksamensmodus; personvern oppdateres for oppdateringssjekken. Windows-bygget går via PLs fletting og push av
+  `main`, deretter installasjonsprøven i VM-en.
+- **PL, riktighet rettingsrunde 2b mottatt (`57c67e99`):** hull NDLA 10→1, gap 5→0, eksamen 3→1; feilkode
+  52→51, 23→9, 32→26; ingen sak fra riktig til noe annet. Utelatt med grunn: `assumptionForm` (ny svarform),
+  integral med `sign(x)` (motoren nekter med vilje), `Plan` med `Kryssprodukt` inni og `Projeksjon(punkt, plan)`
+  (ny betydning av kommandoen); PL godtar dem. Synlig endring: `u × v` uten navn blir `w = …` som `Enhetsvektor`.
+  Kontroll fra Astra: blokker, regresjon fra grenen: `sin(90-acos(1.2))` gir `1.2` (arcus utenfor
+  definisjonsmengden forenkles). Sendt tilbake for bare den, i alle omskrivingene fra R2.1; fletting uten ny
+  kontroll etterpå.
+- **PL, riktighet 2b flettet:** blokkeren rettet i `116f77dc` (`arcus_defined` før kvartomdreining og samme
+  invers; tester i grad og radian; 524 trigonometrisaker uten endret klasse). Flettet uten ny kontroll.
+  `sin(asin(x))` → `x` for symbolsk `x` som på main, ikke endret. KR12: oppfylt; benkene kjøres igjen i sluttserien.
+- **PL:** `6fe78382` pushet (G3 bestått, webappen ute); riktighet-worktreen fjernet (15 GB). Igjen: `tao` (KR15) og `utrulling` (KR16); ingen flere spor å starte.
+- **PL, utrulling mottatt (`19303606`):** updater som er av uten nøkkel, policy (register/ADMX, mobileconfig,
+  `/etc/setika/policy.json`), bryter i Innstillinger, `pakking/` (Intune, MSIX, pkg, Flatpak), workflows,
+  `docs/utrulling.md`; App Store-sandkassen prøvd på macen. Astra: F1 nedlasting kan starte under eksamen (blokker),
+  F2 policy leses bare én gang (blokker), F3 Flatpak-manifestet bygger fra lokal `.deb` og oppfyller ikke en
+  Linux-butikks krav (blokker), F4 VM-prøven feiler ikke på manglende filtilknytning eller krasj, F5 bryteren viser
+  «på» der appen ikke kan oppdateres. Alle sendt i rettingsrunden, pluss skjermbilder i lyst tema. PLs valg for F3:
+  sporet velger Flathub fra kilden eller Snap Store, der kravene kan oppfylles fullt i repoet.
+- **Eieren 2026-12-19, ja til CORP:** PL la `header /app/* Cross-Origin-Resource-Policy cross-origin` i Math-RAG
+  `deploy/Caddyfile` (`c40d62d`, validert med caddy 2.11.9), pushet Math-RAG `main`; CI grønn, serverens CD rullet
+  ut. Sjekket: `/app/` sender headeren (og COOP, COEP, CSP som før), `/` uten den, Matteo `/api/health` ok,
+  `sjekk:web` 99/99 like [kjørt]. `tao` er orientert. Rulles tilbake ved å reverte commiten i Math-RAG.
+- **PL, utrulling flettet (`2d6a3a04`):** F1–F5 rettet (Snap Store i stedet for Flathub, sporets valg med grunn i
+  `docs/utrulling.md`). Kontroll fra Astra: CLEAN for elever og lærere; ett funn i `prove-uten-admin.ps1`
+  (anførselstegn i `-ArgumentList`), som ikke sendes ut og rettes når sporet kjører prøven i VM-en etter push.
+- **PL, utrulling ferdig (`4c2a3a4a`):** VM-prøven som standardbruker bestått (installasjon per bruker, `.setika`,
+  oppstart, `detect.ps1`, avinstallasjon), alle pakker bygget i CI på `21f85303` (snap fra kilden for første gang).
+  Prøveskriptet rettet (Astras funn og utskrift i returverdien). Flettet uten ny review (bare prøveskript og docs).
+  KR16: tilrettelagt. Brukeren `setikaprove` står i VM-en med vilje.
+- **PL, tao står fast (`e9a1caf3`):** Setika-siden av KR15 er bygget (`?tao=1`, PCI med `getState`/`getResponse`,
+  QTI 2.2 fordi TAO CE ikke tar 3.0, CORP i `deploy/Caddyfile`, `e2e:web` web-tao 2/2), men en importert oppgave
+  laster ikke i TAOs gjennomføring («reading 'runtime'», tom `portableElements.json`, tom `data-version`). Fire
+  forsøk uten fremgang. Etter mandatet («én time uten bedring») gis problemet til Astra (nå) og Fable (etter at
+  Claude-vinduet nullstilles 01:00; kvoten 97 %), hver for seg, effort high.

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { BROWSER } from "./harness.mjs";
+import { EXAM_SKIP } from "./exam-off.mjs";
 import { SCENARIOS, seed, submit, suite, t } from "./a11y-scenarios.mjs";
 
 suite(() => {
@@ -256,6 +257,67 @@ function keyboardTests() {
     });
   }
 
+  // WCAG 4.1.2: et navn (`aria-label`) på et element uten rolle leses ikke alltid (ARIA 1.2 forbyr det
+  // på generiske elementer). axe lar dette stå som «incomplete», så testen sjekker det selv.
+  it("gir hvert element med aria-label en rolle", async () => {
+    await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
+    await t.type("1 + 1");
+    // Radene som ikke redigeres, vises som tekst med navnet til feltet.
+    await t.page.locator(".cas-input-vist").first().waitFor();
+    const generic = await t.page.evaluate(() =>
+      [...document.querySelectorAll("div[aria-label], span[aria-label]")]
+        .filter((e) => !e.hasAttribute("role"))
+        .map((e) => e.outerHTML.slice(0, 100)),
+    );
+    assert.deepEqual(generic, []);
+    // NVDA leste `<mark name="…"/>` i navnet til CAS-feltet (KR7, 2026-12-19). MathLive setter navnet
+    // på tastemottakeren i skyggetreet, så det leses derfra, med en formel i feltet og etter fokus.
+    const field = t.field();
+    await field.focus();
+    await field.pressSequentially("x^2+1");
+    await t.page.keyboard.press("ArrowLeft");
+    await t.page.locator(".skip-link").focus();
+    await field.focus();
+    const labels = await t.page.evaluate(() =>
+      [document, ...[...document.querySelectorAll("math-field")].map((m) => m.shadowRoot)]
+        .filter(Boolean)
+        .flatMap((root) => [...root.querySelectorAll("[aria-label]")])
+        .map((e) => e.getAttribute("aria-label")),
+    );
+    assert.deepEqual(
+      labels.filter((label) => /<[a-z]/i.test(label)),
+      [],
+    );
+  });
+
+  it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
+    skip: EXAM_SKIP,
+  }, async () => {
+    await t.menu("Start eksamensmodus …");
+    const ask = t.dialog("Starte eksamensmodus?");
+    await ask.getByRole("textbox", { name: "Kandidatnummer" }).fill("1001");
+    await ask.getByRole("button", { name: "Start eksamensmodus" }).click();
+    await t.page.getByRole("region", { name: "Eksamensmodus" }).waitFor();
+    await t.idle();
+    await t.page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await t.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const close = t.page.locator(".exam-warning").getByRole("button", { name: "Lukk" });
+    await close.focus();
+    await press("Enter");
+    await t.page.locator(".exam-warning").waitFor({ state: "detached" });
+    assert.notEqual(
+      await t.page.evaluate(() => document.activeElement === document.body),
+      true,
+      "fokus falt til body",
+    );
+    await t.page.getByRole("region", { name: "Eksamensmodus" }).getByRole("button").click();
+    await t
+      .dialog("Avslutte eksamensmodus?")
+      .getByRole("button", { name: "Avslutt eksamensmodus" })
+      .click();
+    await t.dialog("Eksamensmodus er avsluttet").waitFor();
+  });
+
   it("gir formler og rader en opplest etikett fra motoren", async () => {
     await t.type("f(x) = x^2 - 1/2");
     await t.page
@@ -435,7 +497,9 @@ function visualTests() {
     it(`taper ikke innhold ved ${width} × ${height} (forstørret visning)`, async () => {
       await t.page.setViewportSize({ width, height });
       await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
-      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D"]) {
+      // Regnearkets rutenett og grafikken er todimensjonalt innhold (unntatt i WCAG 1.4.10); siden
+      // rundt skal likevel ikke rulle sidelengs.
+      for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D", "Regneark", "Python"]) {
         await t.app(name);
         const over = await t.page.evaluate(
           () => document.scrollingElement.scrollWidth - window.innerWidth,
@@ -459,6 +523,46 @@ function visualTests() {
       );
     });
   }
+
+  // WCAG 1.4.12 (B10): tekstavstanden fra kriteriet skal ikke kutte tekst i noen visning.
+  it("kutter ikke tekst med økt tekstavstand", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await seed(["f(x) = x^2 - 3", "A = (1, 2)"]);
+    await t.page.addStyleTag({
+      content: `* { line-height: 1.5 !important; letter-spacing: 0.12em !important;
+        word-spacing: 0.16em !important; } p { margin-bottom: 2em !important; }`,
+    });
+    const clipped = () =>
+      t.page.evaluate(() =>
+        [...document.querySelectorAll("button, a, label, h1, h2, h3, h4, p, li, span, b, strong")]
+          .filter((e) => {
+            if (
+              !e.offsetParent ||
+              ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+            )
+              return false;
+            const style = getComputedStyle(e);
+            const hides = /hidden|clip/.test(style.overflowX + style.overflowY);
+            return (
+              hides &&
+              // Visuelt skjult med vilje (1 px), for skjermlesere.
+              e.getBoundingClientRect().width > 1 &&
+              !e.closest(".tips") &&
+              (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+            );
+          })
+          .map(
+            (e) =>
+              `${e.tagName.toLowerCase()}.${e.className}: ${e.textContent.trim().slice(0, 30)}`,
+          ),
+      );
+    const found = [];
+    for (const name of ["2D", "Sannsynlighet", "Kalkulator", "3D", "Regneark", "Python"]) {
+      await t.app(name);
+      found.push(...(await clipped()).map((e) => `${name}: ${e}`));
+    }
+    assert.deepEqual([...new Set(found)], []);
+  });
 
   it("skiller objekter med mønster som standard, og kan slås av", async () => {
     const choice = async () => {

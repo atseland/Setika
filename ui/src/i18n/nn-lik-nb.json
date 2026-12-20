@@ -632,6 +632,8 @@
     "tools.use.named": "Bruk verktøyet {name}",
     "trace.clear": "Tøm spor",
     "trace.label": "Spor",
+    "update.auto": "Oppdater Setika automatisk",
+    "update.title": "Oppdatering",
     "value.angle": "Vinkel",
     "value.factor": "Faktor",
     "value.text": "Tekst",

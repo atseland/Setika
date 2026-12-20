@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": { "createUpdaterArtifacts": true },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://cas.lektorseland.no/desktop/latest.json"],
+      "windows": { "installMode": "quiet" }
+    }
+  }
+}

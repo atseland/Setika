@@ -244,11 +244,9 @@ function ExportDialog(props: { onClose: () => void }) {
             </label>
           )}
         </Show>
-        <Show when={status()}>
-          <p class="hint" role="status">
-            {status()}
-          </p>
-        </Show>
+        <p class="hint" role="status">
+          {status()}
+        </p>
         <Show when={problem()}>
           <p class="error" role="alert">
             {problem()}

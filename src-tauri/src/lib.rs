@@ -29,6 +29,7 @@ mod policy;
 #[cfg(target_os = "macos")]
 mod quit_macos;
 mod selftest;
+mod update;
 mod window_fit;
 
 use engine::{Answer, EngineReply, Message, Observed};
@@ -484,6 +485,8 @@ fn run_event(app: &AppHandle, event: RunEvent) {
         RunEvent::Exit => {
             last_backup(app);
             selftest::cleanup();
+            // Sist: på Windows avslutter installasjonsprogrammet prosessen.
+            update::install_on_exit(app);
         }
         _ => {}
     }
@@ -611,6 +614,8 @@ macro_rules! shell_handlers {
             print_page,
             set_zoom,
             open_notice_link,
+            update::update_settings,
+            update::set_auto_update,
             launched_file,
             open_launched,
             forget_launched,
@@ -633,6 +638,13 @@ pub fn run() {
         // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
         // eget skript som fanger lenkeklikk, er slått av.
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
+    // Automatisk oppdatering bare når eieren har lagt inn nøkkel og adresse (`src/update.rs`).
+    let updates = update::configured(context.config());
+    let builder = if updates {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
     // e2e mot den ekte appen (`ui/e2e-app/`): serveren starter bare når `TAURI_WEBDRIVER_PORT` er satt.
     #[cfg(feature = "e2e-webdriver")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
@@ -640,15 +652,17 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     let builder = builder.activate_ignoring_other_apps(!selftest::background());
     let builder = builder
-        .setup(|app| {
+        .setup(move |app| {
             create_main_window(app)?;
-            #[allow(unused_mut, reason = "`seed` endrer verten bare i debug-bygg")]
-            let mut host = Host::new(if selftest::temp_data() {
+            let data_dir = if selftest::temp_data() {
                 // Selvtesten rører aldri brukerens egne innstillinger, filer og sikkerhetskopi.
                 Some(selftest::data_dir())
             } else {
                 app.path().app_data_dir().ok()
-            });
+            };
+            app.manage(update::Updates::new(updates, data_dir.clone()));
+            #[allow(unused_mut, reason = "`seed` endrer verten bare i debug-bygg")]
+            let mut host = Host::new(data_dir);
             #[cfg(debug_assertions)]
             seed(&mut host);
             // Leses før motoren starter; etterpå venter hovedtråden aldri på verten.
@@ -678,6 +692,7 @@ pub fn run() {
                 window.open_devtools();
             }
             autosave_regularly(jobs);
+            update::start(app.handle());
             if selftest::enabled() {
                 selftest::watchdog(app.handle().clone());
             }

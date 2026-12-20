@@ -62,3 +62,17 @@ jobs:
           path: target/release/bundle/nsis/*-setup.exe
           retention-days: 14
           if-no-files-found: error
+
+      # KR16, etter NSIS-pakken så en feil her ikke stopper den: MSIX for Microsoft Store og Intune, usignert (pakking/windows/msix/, docs/utrulling.md).
+      - name: Build the MSIX
+        shell: pwsh
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          powershell -NoProfile -ExecutionPolicy Bypass -File pakking/windows/msix/lag-msix.ps1 -Exe target/release/setika-app.exe -Versjon $version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: setika-windows-msix
+          path: pakking/windows/msix/Setika.msix
+          retention-days: 14
+          if-no-files-found: error

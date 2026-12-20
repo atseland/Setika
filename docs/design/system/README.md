@@ -108,7 +108,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 
 ## Eksamensmodus
 
-Modusen er på (D351, `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs`). Banneret er `ui/src/components/app/ExamBanner.tsx`: oransje, med klokke, brukt tid, hendelser og kandidatnummeret. Eksamensprofilen (`ui/src/components/app/ExamProfile.tsx`, `.exam-profile` i `ui/src/styles/exam.css`) er en smal oransje stripe øverst med profilens navn, kandidatnummeret og eventuelt SEB-kontrollkoden (`.seb-key`, monospace), og en region med navnet «Eksamensprofil» for skjermlesere. Dialogene (kandidatnummer, ukjent profil) bruker `Dialog`.
+Modusen er på (D351, `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs`). Banneret er `ui/src/components/app/ExamBanner.tsx`: oransje, med klokke, brukt tid, hendelser og kandidatnummeret. Eksamensprofilen (`ui/src/components/app/ExamProfile.tsx`, `.exam-profile` i `ui/src/styles/exam.css`) er en smal oransje stripe øverst med profilens navn, kandidatnummeret og eventuelt SEB-kontrollkoden (`.seb-key`, monospace), og en region med navnet «Eksamensprofil» for skjermlesere. Dialogene (kandidatnummer, ukjent profil) bruker `Dialog`. «Lukk» på varselet om fokustap gir fokus til inntastingen, eller til banneret (`tabindex=-1`) hvis feltet ikke tar det (WCAG 2.4.3).
 
 ## Bruke systemet i kode
 

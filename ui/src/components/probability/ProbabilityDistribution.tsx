@@ -649,11 +649,9 @@ export default function ProbabilityDistribution() {
             )}
           </Show>
         </div>
-        <Show when={stale()}>
-          <p class="hjelp probability-stale" role="status">
-            {t("flow.stale")}
-          </p>
-        </Show>
+        <p class="hjelp probability-stale" role="status">
+          <Show when={stale()}>{t("flow.stale")}</Show>
+        </p>
         <Show when={shownView() === "chart"} fallback={<ProbabilityTable chart={drawn()?.chart} />}>
           <ProbabilityChart
             chart={drawn()?.chart}

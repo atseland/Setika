@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream-metadata for Snap Store og programvaresentrene i Linux (docs/utrulling.md). -->
+<component type="desktop-application">
+  <id>no.setika.desktop</id>
+  <name>Setika</name>
+  <summary xml:lang="nb">Matematikk for skolen</summary>
+  <summary>Mathematics for school</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <description>
+    <p>Setika er en norsk CAS- og matteapp for elever og lærere på 10. trinn og i videregående skole.</p>
+  </description>
+  <launchable type="desktop-id">no.setika.desktop.desktop</launchable>
+  <url type="homepage">https://cas.lektorseland.no/</url>
+  <url type="vcs-browser">https://github.com/atseland/Setika</url>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-19" />
+  </releases>
+</component>

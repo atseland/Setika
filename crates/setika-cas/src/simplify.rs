@@ -148,15 +148,37 @@ fn square_factor(term: &Node, name: &str) -> Vec<(Node, Node)> {
     for f in factors {
         if let Node::Pow(b, x) = f
             && let Node::Func(n, args) = &**b
-            && n == name
             && args.len() == 1
+            && let (n, arg) = square_angle(n, &args[0])
+            && n == name
             && x.as_num().is_some_and(|r| r.is_integer() && *r >= crate::arith::int(2))
         {
             let rest = node::mul(vec![term.clone(), node::pow((**b).clone(), node::n(-2))]);
-            out.push((rest, args[0].clone()));
+            out.push((rest, arg));
         }
     }
     out
+}
+
+/// Kvadratet `sin(k·π)²` eller `cos(k·π)²` skrevet med en vinkel i `[0, π/4]`: kvadratet har
+/// periode π, er symmetrisk om π/2, og `sin(π/2 − v)² = cos(v)²`. Da kjenner `pythagoras` igjen
+/// `sin(110°)² + cos(70°)²` og `sin(20°)² + sin(70°)²` (KR12). Andre argumenter står som de er.
+fn square_angle<'a>(name: &'a str, arg: &Node) -> (&'a str, Node) {
+    let Some(k) = (matches!(name, "sin" | "cos")).then(|| node::pi_multiple(arg)).flatten() else {
+        return (name, arg.clone());
+    };
+    let half = crate::arith::frac(1, 2);
+    let quarter = crate::arith::frac(1, 4);
+    let mut k = &k - k.floor();
+    if k > half {
+        k = crate::arith::int(1) - k;
+    }
+    let mut name = name;
+    if k > quarter {
+        k = half - k;
+        name = if name == "sin" { "cos" } else { "sin" };
+    }
+    (name, node::mul(vec![node::num(k), node::pi()]))
 }
 
 fn pythagoras(terms: &[Node]) -> Option<Node> {
