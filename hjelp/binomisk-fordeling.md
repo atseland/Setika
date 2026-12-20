@@ -13,7 +13,7 @@ En binomisk fordeling passer når et forsøk gjentas n ganger, hvert forsøk ent
 1. Velg **Sannsynlighet** i toppfeltet. Panelet åpner med binomisk fordeling.
 2. Skriv 20 i feltet `n` og 0.3 i feltet `p`. Trykk `Enter` etter hvert felt.
 3. Velg intervallet: `P(X ≤ b)`, `P(a ≤ X ≤ b)` eller `P(X ≥ a)`.
-4. Skriv grensene i feltene **Nedre grense a** og **Øvre grense b** inne i formelen.
+4. Skriv grensene a og b i feltene inne i formelen.
 
 **Svar:** Sannsynligheten står i formelen, som $P(X \le 4) \approx 0.238$, og grafen markerer stolpene i intervallet. Under grafen står kommandoen etter **I CAS:**, med knappen **Kopier kommandoen**, så du kan lime den inn i en CAS-rad.
 

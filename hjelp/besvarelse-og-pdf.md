@@ -11,7 +11,7 @@ Besvarelsen lages av CAS-loggen. Du deler loggen i deloppgaver, skriver tekstsva
 2. Regn deloppgaven i CAS. Start neste deloppgave på samme måte.
 3. Velg **Besvarelse** øverst til høyre. **Arbeid** tar deg tilbake.
 4. Skriv tekstsvaret under hver deloppgave. Knappen ● eller ○ ved en rad tar raden med i PDF-en eller ut av den. **Juster** flytter og zoomer figuren til deloppgaven.
-5. Fyll inn **Topptekst** i **Innstillinger for PDF** til venstre: **Kandidatnummer**, **Fag** og **Dato**. Hvis du vil ha med alle radene, velg **Legg ved CAS-loggen**.
+5. Fyll inn **Topptekst** til venstre: **Kandidatnummer**, **Fag** og **Dato**. Hvis du vil ha med alle radene, velg **Legg ved CAS-loggen**.
 6. Velg **Eksporter PDF …**.
 
 **Svar:** I appen velger du hvor PDF-en skal lagres. I webappen åpner Setika dialogen **Lagre som PDF**: velg **Åpne utskriftsdialogen**, velg «Lagre som PDF» som skriver, og lagre. PDF-en viser oppgavene slik **Besvarelse** viser dem, med kandidatnummeret på hver side.

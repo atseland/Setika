@@ -13,7 +13,7 @@ Eksemplene bruker en normalfordeling med forventning μ = 170 og standardavvik �
 1. Velg **Sannsynlighet** i toppfeltet.
 2. Velg **Fordeling** og så **Normalfordeling**.
 3. Skriv 170 i feltet `μ` og 8 i feltet `σ`.
-4. Velg `P(a ≤ X ≤ b)`, og skriv 160 i **Nedre grense a** og 180 i **Øvre grense b**.
+4. Velg `P(a ≤ X ≤ b)`, og skriv 160 i feltet for a og 180 i feltet for b inne i formelen.
 
 **Svar:** Sannsynligheten står i formelen, og arealet under kurven er markert. Skriver du 0.9 i feltet **Sannsynlighet** med `P(X ≤ b)` valgt, finner panelet grensen b. Kommandoen står etter **I CAS:**.
 

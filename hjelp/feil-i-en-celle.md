@@ -18,6 +18,6 @@ Når **Regneark** ikke kan regne ut en formel, står en kode i cellen i stedet f
 | `#TALL` | Svaret er ikke et reelt tall, som kvadratroten av et negativt tall. |
 | `#SYNTAKS` | Formelen kan ikke leses, som `=A1B1` uten gangetegn. |
 
-**Gjør dette:** Velg cellen og les formelen i **Formellinje**. Rett cellen formelen peker på, navnet eller tegnet som mangler. Ganging mellom to celler skrives med `*`: `=A1*B1`.
+**Gjør dette:** Velg cellen og les formelen i feltet over cellene. Rett cellen formelen peker på, navnet eller tegnet som mangler. Ganging mellom to celler skrives med `*`: `=A1*B1`.
 
 Funksjonene regnearket kjenner, står i kommandooppslaget under **Regneark**. Finnes ikke funksjonen du trenger, regn ut leddene i en hjelpekolonne og summer kolonnen med [Sum](kommando:Sum).

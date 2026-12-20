@@ -18,7 +18,7 @@ Målet er å finne sannsynligheten for å få minst 6 riktige på en prøve med 
 ## Velg intervallet
 
 1. Velg `P(X ≥ a)`.
-2. Skriv 6 i feltet **Nedre grense a** inne i formelen.
+2. Skriv 6 i feltet for a inne i formelen.
 
 **Svar:** Formelen viser $P(X \ge 6)$, omtrent 0.054, og grafen markerer stolpene fra 6 og oppover. Det er omtrent 5 % sjanse for minst 6 riktige.
 

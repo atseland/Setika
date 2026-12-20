@@ -9,24 +9,24 @@ Målet er et lite program som skriver ut kvadrattallene fra 1 til 5, og som stå
 
 ## Kjør et program
 
-1. Velg **Python** i toppfeltet. Panelet har feltet **Kode** og feltet **Resultat**.
+1. Velg **Python** i toppfeltet. Panelet har et felt for koden og et felt for resultatet.
 2. Slett koden som står der, og skriv `print(2**10)`.
 3. Velg **Kjør**. Hurtigtasten er `⌘↩` på Mac og `Ctrl+Enter` ellers.
 
-**Svar:** **Resultat** viser 1024. Under står hvor lang tid kjøringen tok.
+**Svar:** Resultatet er 1024. Under står hvor lang tid kjøringen tok.
 
 ## En løkke
 
 1. Bytt ut koden med `for n in range(1, 6): print(n, n**2)`.
 2. Velg **Kjør**.
 
-**Svar:** **Resultat** viser fem linjer, fra `1 1` til `5 25`. Hver linje er et tall og kvadratet av det.
+**Svar:** Resultatet er fem linjer, fra `1 1` til `5 25`. Hver linje er et tall og kvadratet av det.
 
 ## Stopp et program
 
-Et program som går i ring, stopper ikke av seg selv. Velg **Stopp** for å avbryte det. **Tøm** tømmer feltet **Resultat**.
+Et program som går i ring, stopper ikke av seg selv. Velg **Stopp** for å avbryte det. **Tøm** tømmer resultatet.
 
-Spør programmet med `input()`, dukker feltet **Svar til programmet** opp. Skriv svaret og velg **Send svaret**.
+Spør programmet med `input()`, dukker et svarfelt opp under utskriften. Skriv svaret og velg **Send svaret**.
 
 ## Gjør programmet til en deloppgave
 

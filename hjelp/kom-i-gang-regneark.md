@@ -21,7 +21,7 @@ En formel begynner med `=`. Den kan regne med andre celler.
 1. Skriv `1.25` i D1. Det er faktoren for 25 % avgift.
 2. Skriv `=A1*$D$1` i B1.
 
-**Svar:** B1 viser 150. **Formellinje** over cellene viser formelen når B1 er markert.
+**Svar:** B1 viser 150. Feltet over cellene viser formelen når B1 er markert.
 
 ## Kopier formelen nedover
 
