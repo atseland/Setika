@@ -222,4 +222,29 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await b.keys("Escape");
     await casSet(b, row, "");
   });
+
+  // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
+  // MathLives engelske («the square root of x plus 1»). Sist, for formelen blir stående i rad 1.
+  it("leser formelen i CAS-feltet på bokmål", async () => {
+    await casSet(b, 1, "sqrt(x) + 1");
+    for (let attempt = 1; ; attempt++) {
+      await b.execute(() => document.activeElement?.blur());
+      await focusRow(1);
+      try {
+        await sr.heard(/kvadratroten av x slutt rot pluss 1/, {
+          timeout: 8000,
+          what: "formelen på bokmål",
+        });
+        assert.deepEqual(
+          sr.log().filter((text) => /square root|plus 1/.test(text)),
+          [],
+        );
+        console.log(`# VoiceOver sa: ${sr.log().join(" | ")}`);
+        break;
+      } catch (error) {
+        if (attempt === 3) throw error;
+        console.log(`# forsøk ${attempt} ga ikke formelen:\n${error.message}`);
+      }
+    }
+  });
 });

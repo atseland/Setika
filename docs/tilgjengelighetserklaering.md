@@ -37,8 +37,8 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 - Tekstavstand (WCAG 1.4.12, verdiene i kriteriet) i alle seks visninger: ingen tekst kuttes.
 - Automatiske tester av tastatur, fokus, kontrast på fargene i lerretene, trykkflater, forstørret
   visning (640 og 320 piksler bredde), mønstre for fargeblinde og redusert bevegelse.
-- VoiceOver på macOS mot den ekte appen (13 automatiske flyter), og NVDA 2026.3 i Edge på Windows mot
-  webappen (startsiden, hopplenken, en utregning, eksamensprofilen).
+- VoiceOver på macOS mot den ekte appen (14 automatiske flyter), og NVDA 2026.3 i Edge på Windows mot
+  webappen (startsiden, hopplenken, en utregning, eksamensprofilen), og 2026-12-20 opplesningen av formler i Windows-appen).
 - Ikke gjort: en full manuell gjennomgang med skjermleser av et menneske, og JAWS.
 
 **Innhold som ikke er universelt utformet:**
@@ -47,7 +47,6 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 |---|---|---|
 | 1.4.3 og 1.4.11 Kontrast | Farger eleven velger selv på objekter og bakgrunn kontrolleres ikke. Standardfargene har minst 4,5 : 1. | Bruk standardfargene, eller «Mer kontrast» i systemet. |
 | 1.4.10 Reflow | Regnearket, grafikkfeltet og 3D er todimensjonalt innhold og må rulles i begge retninger på smale skjermer (unntatt i kriteriet). | Objektlisten og CAS gir det samme som tekst. |
-| 3.1.2 Språk på deler | Matematikkfeltet (MathLive) leser formelen på engelsk («x squared») i feltnavnet og når markøren flyttes, uten å merke språket. MathLive har bare engelske taleregler. | Svaret på raden leses på norsk etter Enter. |
 | 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». | CAS-raden og objektlisten har teksten. |
 
 **Tilbakemelding:** [kontaktpunkt fylles inn av eieren: e-post eller skjema]. Vi svarer innen

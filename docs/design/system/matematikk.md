@@ -32,6 +32,8 @@ Hver matematisk rad har et navn på norsk som leser hele innholdet:
 
 Selve formelen er `aria-hidden`, og navnet ligger på raden eller formelen (`role="img"` og `aria-label`).
 
+I inntastingsfeltet (`math-field`) leser Speech Rule Engine formelen på appens språk («CAS-inntasting for rad 1: kvadratroten av x slutt rot pluss 1»), slik CAS tolker uttrykket (`speechMathml.ts`: kall, produkt og slutt på rot, brøk, absoluttverdi og eksponent), og MathLives ord når markøren flyttes, er byttet med appens (`ui/src/cas/speech.ts`, `liveSpeech.ts`, B13 i `docs/universell-utforming.md`).
+
 ## Svar og ans
 
 - Eksakte svar vises først. Desimalverdien står under i `blekk-dempet`, med `≈` når siffer er falt bort (1/3 ≈ 0.333…) og `=` når den er nøyaktig lik (1/2 = 0.5). Kalkulatoren og CAS-radene bruker samme regel (`result::shows_exactly`, `decimal_lines`), og skjermleseren sier «er lik» / «er omtrent lik».

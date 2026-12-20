@@ -47,6 +47,11 @@ export const ALLOWED = [
     why: "Pyodides standard-CDN; workeren gir indexURL og lockFileURL i eget domene (src/python/worker.ts), og CSP-en stopper resten",
   },
   {
+    host: "cdn.jsdelivr.net",
+    file: /^assets\/sre-[\w-]+\.js$/,
+    why: "Speech Rule Engines standardmappe for språkfilene og XPath for gamle nettlesere; src/cas/speech.ts gir språkfilene fra eget bygg (SREfeature.custom), og WebKit, Chromium og WebView2 har XPath",
+  },
+  {
     host: "example.com",
     file: /^assets\/run-[\w-]+\.js$/,
     why: "selvtesten (src/selftest/run.ts) viser at et kall ut av domenet blir stoppet",
