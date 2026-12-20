@@ -5,6 +5,7 @@
 import lete from "../design/fonts/LeteSansMath.otf?url";
 import type { MathfieldElement } from "mathlive";
 import { track } from "../backend/transport";
+import { startSpeech } from "./speech";
 import textRegular from "@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2?url";
 import textItalic from "@fontsource/stix-two-text/files/stix-two-text-latin-400-italic.woff2?url";
 import textBold from "@fontsource/stix-two-text/files/stix-two-text-latin-700-normal.woff2?url";
@@ -92,9 +93,9 @@ export function loadMathlive() {
       mathlive.MathfieldElement.keypressSound = null;
       mathlive.MathfieldElement.plonkSound = null;
       mathlive.MathfieldElement.computeEngine = null;
-      // Uten markup lar MathLive SSML-merker (`<mark name="…"/>`) stå i feltets navn, og NVDA leser
-      // dem (KR7, prøvd 2026-12-19). Med en markup som ikke er «ssml» eller «mac», fjernes merkene.
-      mathlive.MathfieldElement.textToSpeechMarkup = "ssml_step";
+      // Formlene leses på appens språk av Speech Rule Engine, som lastes i bakgrunnen (B13,
+      // `speech.ts`). Den setter også markup (B2: ingen SSML-merker i feltets navn).
+      startSpeech(mathlive.MathfieldElement);
       const style = document.createElement("style");
       style.dataset.mathlive = "";
       const updateFont = () => {

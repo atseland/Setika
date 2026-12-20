@@ -290,6 +290,75 @@ function keyboardTests() {
     );
   });
 
+  // B13 (WCAG 3.1.2): formelen i CAS-feltets navn og i MathLives `aria-live` leses på appens språk
+  // (Speech Rule Engine, `src/cas/speech.ts`), også etter et språkbytte uten omlasting. Reglene
+  // kommer fra eget bygg, og bare for språket som brukes.
+  it("leser formelen i CAS-feltet på appens språk", async () => {
+    const field = t.field();
+    const sink = (what) =>
+      field.evaluate(
+        (m, what) =>
+          what === "label"
+            ? m.shadowRoot.querySelector(".ML__keyboard-sink").getAttribute("aria-label")
+            : m.shadowRoot.querySelector("[role=status]").textContent,
+        what,
+      );
+    // MathLive legger formelen i navnet når feltet får fokus fra programmet eller et klikk (ikke
+    // ved Tab, der navnet er Setikas alene), med formelen slik SRE leser den.
+    let last = "";
+    const named = (pattern, what) =>
+      t
+        .until(async () => {
+          await t.page.locator(".skip-link").focus();
+          await new Promise((done) => setTimeout(done, 100));
+          await field.click();
+          last = await sink("label");
+          return pattern.test(last);
+        }, what)
+        .catch((error) => {
+          throw new Error(`${error.message}; navnet var «${last}»`);
+        });
+    const loaded = () =>
+      t.page.evaluate(() =>
+        performance
+          .getEntriesByType("resource")
+          .map((e) => new URL(e.name))
+          .map((u) => (u.origin === location.origin ? u.pathname.split("/").at(-1) : u.href)),
+      );
+    await field.evaluate((m) => m.setText("sqrt(x) + 1"));
+    await named(/: kvadratroten av x pluss 1$/, "navnet på bokmål");
+    await t.page.keyboard.press("End");
+    // Inn i roten bakfra: «x; end of …» fra MathLive blir «x; slutt på …».
+    for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowLeft");
+    let live = "";
+    await t
+      .until(async () => {
+        live = await sink("live");
+        return /^x; slutt på /.test(live);
+      }, "aria-live på bokmål")
+      .catch((error) => {
+        throw new Error(`${error.message}; teksten var «${live}»`);
+      });
+    assert.doesNotMatch(await sink("live"), /\b(of|start|end|deleted|selected)\b/);
+    const files = await loaded();
+    assert.deepEqual(
+      files.filter((f) => /^https?:/.test(f)),
+      [],
+      "ingen forespørsel ut av domenet",
+    );
+    assert.ok(
+      files.some((f) => /^nb-[\w-]+\.js$/.test(f)),
+      `nb-reglene lastet: ${files.join(" ")}`,
+    );
+    assert.ok(!files.some((f) => /^nn-[\w-]+\.js$/.test(f)), "nn-reglene lastes ikke på bokmål");
+
+    await t.language("nn");
+    await named(/: kvadratrota av x pluss 1$/, "navnet på nynorsk");
+    await t.language("en");
+    await named(/: the square root of x plus 1$/, "navnet på engelsk");
+    await t.language("nb");
+    await named(/: kvadratroten av x pluss 1$/, "navnet på bokmål igjen");
+  });
   it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
     skip: EXAM_SKIP,
   }, async () => {

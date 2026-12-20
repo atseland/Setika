@@ -58,6 +58,7 @@
     "mathlive": "0.111.4",
     "modern-screenshot": "4.7.0",
     "solid-js": "^2.0.5",
+    "speech-rule-engine": "4.1.6",
     "three": "0.187.0"
   },
   "devDependencies": {
