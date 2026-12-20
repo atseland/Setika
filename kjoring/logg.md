@@ -177,3 +177,9 @@ Eier: PL. Vesentlige valg med opphav (`eier` eller `PL`) og begrunnelse. Nyeste 
   laster ikke i TAOs gjennomføring («reading 'runtime'», tom `portableElements.json`, tom `data-version`). Fire
   forsøk uten fremgang. Etter mandatet («én time uten bedring») gis problemet til Astra (nå) og Fable (etter at
   Claude-vinduet nullstilles 01:00; kvoten 97 %), hver for seg, effort high.
+- **PL, Fable og Astra på tao:** Fable (gjenskapt i TAOs deliver-parser på konstruert XML): prefikset `pci` på
+  rotelementet gjør at parseren ikke finner modulene etter importen; `data-version=""` er et blindspor. Astra:
+  sammenlign med eksport av T7-oppgaven, bygg registreringspakken fra samme kilde, unike navn på prøve og leveranse.
+  Sendt til sporet, som velger veien. **PLs presisering av KR15:** TAO CE tar ikke QTI 3.0, så KR15 oppfylles med
+  QTI 2.2 og IMS PCI i TAO CE; hva som mangler for 3.0, står i `docs/tao.md`. Står det fast etter O1–O3, blir KR15
+  «tilrettelagt» med en egen PCI-vert. Claude-kvoten nullstilt 01:00 (0 %, neste 2026-12-27).
