@@ -1,0 +1,47 @@
+---
+id: grafikk
+type: kom-i-gang
+title: Kom i gang med Grafikk
+summary: Tegn grafer og lag punkter og linjer i Grafikk, med CAS eller med verktøyene i verktøylinja.
+commands: Linje, Nullpunkt, Skjæring
+---
+
+Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk** til høyre. En funksjon, et punkt eller en linje du skriver i CAS, tegnes i Grafikk. Det du lager med verktøyene i Grafikk, får en rad i CAS.
+
+1. Definer en funksjon. Grafen tegnes.
+
+   ```cas
+   f(x) := x^2 - 4
+   → f(x) = x^2 - 4
+   ```
+
+2. Lag to punkter og linjen gjennom dem:
+
+   ```cas
+   A = (0, -2)
+   → A = (0, -2)
+   B = (2, 2)
+   → B = (2, 2)
+   Linje(A, B)
+   → f: y = 2*x - 2
+   ```
+
+   Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
+
+3. Velg **Flytt** (`1`) og dra et punkt. Linjen og radene som bygger på punktet, følger med.
+
+## Verktøylinja
+
+Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Får ikke verktøylinja plass, for eksempel når **Brukerhjelp** er åpen eller vinduet er smalt, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.
+
+Øverst i Grafikk står det hva verktøyet venter på. `Esc` eller **Avbryt** stopper det.
+
+- [Verktøyene i Punkt](verktoy-punkt.md)
+- [Verktøyene i Linje](verktoy-linje.md)
+- [Verktøyene i Vektor](verktoy-vektor.md)
+- [Verktøyene i Figur](verktoy-figur.md)
+- [Verktøyene i Mål](verktoy-mal.md)
+- [Verktøyene i Graf](verktoy-graf.md)
+- [Regresjon](verktoy-regresjon.md)
+- [Glider](verktoy-glider.md)
+- [Alle verktøy](alle-verktoy.md)

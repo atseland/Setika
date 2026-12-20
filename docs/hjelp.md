@@ -109,6 +109,8 @@ errors: cas.unknownCommand
 - `id` er lik filnavnet. `type` er `verktøy`, `veiledning`, `kom-i-gang`, `begrep` eller `feilsøking`.
 - `commands` er kommandoene siden bruker, kommaseparert; de må finnes i registeret.
 - `errors` er feilkodene siden forklarer, kommaseparert; påkrevd for feilsøking.
+- `flate: 3d` (valgfri) kjører blokkene med 3D-flaten valgt, som når eleven står i fanen **3D**. Uten
+  linja kjøres de i planet. Andre verdier avvises (agentens forslag, G2 2026-12-20).
 - Verdien er resten av linja, uten kommentarer.
 
 Resten er markdown. Matematikk skrives `$…$` eller `$$…$$` og blir MathML med appens KaTeX.

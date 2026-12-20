@@ -6903,7 +6903,7 @@
       "description": "Midtpunktet mellom to punkter eller på et linjestykke, eller sentrum i en sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ C = (2, 1)",
           "fields": [
             "cas"
           ],
@@ -6912,10 +6912,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "C = (2, 1)",
+                "sign": "→",
+                "text": "C = (2, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -6924,19 +6935,41 @@
           "setup": [
             "M = (0, 0)",
             "c = Sirkel(M, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (2, 3)",
           "fields": [
             "cas"
           ],
           "index": 2,
           "line": "Midtpunkt((1, 1), (3, 5))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (2, 3)",
+                "sign": "→",
+                "text": "A = (2, 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/midtpunkt.md",
       "id": "Midtpunkt",
       "name": "Midtpunkt",
       "signatures": [
@@ -6963,7 +6996,7 @@
       "description": "Sentrum i en sirkel, ellipse eller hyperbel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -6972,10 +7005,21 @@
           "setup": [
             "M = (0, 0)",
             "c = Sirkel(M, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (0, 0)",
           "fields": [
             "cas"
           ],
@@ -6985,10 +7029,21 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (0, 0)",
+                "sign": "→",
+                "text": "A = (0, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sentrum.md",
       "id": "Sentrum",
       "name": "Sentrum",
       "signatures": [
@@ -7015,7 +7070,7 @@
       "description": "Linjen gjennom to punkter. I rommet kan retningen være en vektor eller en linje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = x/2",
           "fields": [
             "cas"
           ],
@@ -7024,19 +7079,41 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = \\frac{x}{2}",
+                "sign": "→",
+                "text": "f: y = x/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ f: y = 2",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Linje((0, 2), (1, 2))",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 2",
+                "sign": "→",
+                "text": "f: y = 2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/linje.md",
       "id": "Linje",
       "name": "Linje",
       "signatures": [
@@ -7063,7 +7140,7 @@
       "description": "Linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ a = 4.472",
           "fields": [
             "cas"
           ],
@@ -7072,10 +7149,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "a = 4.472",
+                "sign": "→",
+                "text": "a = 4.472"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/linjestykke.md",
       "id": "Linjestykke",
       "name": "Linjestykke",
       "signatures": [
@@ -7096,7 +7184,7 @@
       "description": "Strålen fra et startpunkt gjennom et annet punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f = Stråle(A, B)",
           "fields": [
             "cas"
           ],
@@ -7105,10 +7193,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f = \\text{Stråle}(A, B)",
+                "sign": "→",
+                "text": "f = Stråle(A, B)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/strale.md",
       "id": "Stråle",
       "name": "Stråle",
       "signatures": [
@@ -7129,7 +7228,7 @@
       "description": "Vektoren fra ett punkt til et annet. I rommet gir ett punkt eller tre tall vektoren fra origo; (1, 2, 3) alene er et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ u = [4, 2]",
           "fields": [
             "cas"
           ],
@@ -7138,7 +7237,18 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "u = [4, 2]",
+                "sign": "→",
+                "text": "u = [4, 2]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
           "answer": null,
@@ -7159,7 +7269,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/vektor.md",
       "id": "Vektor",
       "name": "Vektor",
       "signatures": [
@@ -7192,16 +7302,27 @@
       "description": "Punktet en posisjonsvektor peker på, regnet fra origo: Punkt(r(3)) er O + r(3). Punkt(r) gir et punkt som kan flyttes langs kurven, med en glider for parameteren.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (1, 2)",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Punkt([1, 2])",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (1, 2)",
+                "sign": "→",
+                "text": "A = (1, 2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (9, 6)",
           "fields": [
             "cas"
           ],
@@ -7209,10 +7330,21 @@
           "line": "Punkt(r(3))",
           "setup": [
             "r(t) := [t^2, 2t]"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (9, 6)",
+                "sign": "→",
+                "text": "A = (9, 6)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (a^2, 2*a)",
           "fields": [
             "cas"
           ],
@@ -7220,10 +7352,21 @@
           "line": "Punkt(r)",
           "setup": [
             "r(t) := [t^2, 2t]"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (a^{2}, 2 a)",
+                "sign": "→",
+                "text": "A = (a^2, 2*a)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/punkt.md",
       "id": "Punkt",
       "name": "Punkt",
       "signatures": [
@@ -7250,7 +7393,7 @@
       "description": "Den deriverte av en punkt- eller vektorfunksjon, tegnet som en pil fra kurvepunktet. Med et punkt A fra Punkt(r) følger pilen punktet når du drar det. Vektoren selv er fri, så Lengde og Punkt regner fra origo.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ u = [4, 2]",
           "fields": [
             "cas"
           ],
@@ -7258,10 +7401,21 @@
           "line": "Tangentvektor(r, 2)",
           "setup": [
             "r(t) := [t^2, 2t]"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "u = [4, 2]",
+                "sign": "→",
+                "text": "u = [4, 2]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ u = [2*a, 2]",
           "fields": [
             "cas"
           ],
@@ -7270,10 +7424,21 @@
           "setup": [
             "r(t) := [t^2, 2t]",
             "A := Punkt(r)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "u = [2 a, 2]",
+                "sign": "→",
+                "text": "u = [2*a, 2]"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tangentvektor.md",
       "id": "Tangentvektor",
       "name": "Tangentvektor",
       "signatures": [
@@ -7300,7 +7465,7 @@
       "description": "Linjen gjennom et punkt som er parallell med en gitt linje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = 0.5x + 2.5",
           "fields": [
             "cas"
           ],
@@ -7311,10 +7476,21 @@
             "B = (4, 2)",
             "g = Linje(A, B)",
             "P = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 0.5 x + 2.5",
+                "sign": "→",
+                "text": "f: y = 0.5x + 2.5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/parallell.md",
       "id": "Parallell",
       "name": "Parallell",
       "signatures": [
@@ -7336,7 +7512,7 @@
       "description": "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan (normalen). Normal(g, P) betyr det samme; Normal med tall er normalfordelingen.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = -2x + 5",
           "fields": [
             "cas"
           ],
@@ -7347,10 +7523,21 @@
             "B = (4, 2)",
             "g = Linje(A, B)",
             "P = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = {-2 x + 5}",
+                "sign": "→",
+                "text": "f: y = -2x + 5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/vinkelrett.md",
       "id": "Vinkelrett",
       "name": "Vinkelrett",
       "signatures": [
@@ -7377,7 +7564,7 @@
       "description": "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = -2x + 5",
           "fields": [
             "cas"
           ],
@@ -7386,10 +7573,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = {-2 x + 5}",
+                "sign": "→",
+                "text": "f: y = -2x + 5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/midtnormal.md",
       "id": "Midtnormal",
       "name": "Midtnormal",
       "signatures": [
@@ -7416,7 +7614,7 @@
       "description": "Linjen som deler en vinkel i to like store deler.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = 0.7207592201x",
           "fields": [
             "cas"
           ],
@@ -7426,10 +7624,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 0.7207592201 x",
+                "sign": "→",
+                "text": "f: y = 0.7207592201x"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/halveringslinje.md",
       "id": "Halveringslinje",
       "name": "Halveringslinje",
       "signatures": [
@@ -7456,7 +7665,7 @@
       "description": "En sirkel gitt ved sentrum og radius, sentrum og et punkt, eller tre punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c: x^2 + y^2 = 4",
           "fields": [
             "cas"
           ],
@@ -7464,10 +7673,21 @@
           "line": "Sirkel(M, 2)",
           "setup": [
             "M = (0, 0)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: x^{2} + y^{2} = 4",
+                "sign": "→",
+                "text": "c: x^2 + y^2 = 4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ c: (x - 2)^2 + (y - 1)^2 = 5",
           "fields": [
             "cas"
           ],
@@ -7477,19 +7697,41 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 2)^{2} + (y - 1)^{2} = 5",
+                "sign": "≈",
+                "text": "c: (x - 2)^2 + (y - 1)^2 = 5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ c: x^2 + y^2 = 9",
           "fields": [
             "cas"
           ],
           "index": 2,
           "line": "Sirkel((0, 0), 3)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: x^{2} + y^{2} = 9",
+                "sign": "→",
+                "text": "c: x^2 + y^2 = 9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sirkel.md",
       "id": "Sirkel",
       "name": "Sirkel",
       "signatures": [
@@ -7535,7 +7777,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/mangekant.md",
       "id": "Mangekant",
       "name": "Mangekant",
       "signatures": [
@@ -7556,7 +7798,7 @@
       "description": "En regulær mangekant med en gitt side.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ C = (4.267949192, 6.464101615)\n≈ D = (0.5358983849, 8.92820323)\n≈ E = (-3.464101615, 6.92820323)\n≈ F = (-3.732050808, 2.464101615)",
           "fields": [
             "cas"
           ],
@@ -7565,10 +7807,36 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "C = (4.267949192, 6.464101615)",
+                "sign": "≈",
+                "text": "C = (4.267949192, 6.464101615)"
+              },
+              {
+                "latex": "D = (0.5358983849, 8.92820323)",
+                "sign": "≈",
+                "text": "D = (0.5358983849, 8.92820323)"
+              },
+              {
+                "latex": "E = ({-3.464101615, 6.92820323})",
+                "sign": "≈",
+                "text": "E = (-3.464101615, 6.92820323)"
+              },
+              {
+                "latex": "F = ({-3.732050808, 2.464101615})",
+                "sign": "≈",
+                "text": "F = (-3.732050808, 2.464101615)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/regulaermangekant.md",
       "id": "RegulærMangekant",
       "name": "RegulærMangekant",
       "signatures": [
@@ -7589,7 +7857,7 @@
       "description": "Hjørne nummer n i en mangekant. For endepunktene på aksene til et kjeglesnitt, se Aksepunkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ D = (4, 0)",
           "fields": [
             "cas"
           ],
@@ -7600,10 +7868,21 @@
             "B = (4, 0)",
             "C = (1, 3)",
             "poly := Mangekant(A, B, C)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "D = (4, 0)",
+                "sign": "→",
+                "text": "D = (4, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/hjorne.md",
       "id": "Hjørne",
       "name": "Hjørne",
       "signatures": [
@@ -7622,7 +7901,7 @@
       "description": "Ellipsen med to brennpunkter og en stor halvakse, eller gjennom et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c: x^2/25 + y^2/16 = 1",
           "fields": [
             "cas"
           ],
@@ -7632,10 +7911,21 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "P = (0, 4)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: \\frac{x^{2}}{25} + \\frac{y^{2}}{16} = 1",
+                "sign": "→",
+                "text": "c: x^2/25 + y^2/16 = 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ c: x^2/25 + y^2/16 = 1",
           "fields": [
             "cas"
           ],
@@ -7645,10 +7935,21 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "P = (0, 4)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: \\frac{x^{2}}{25} + \\frac{y^{2}}{16} = 1",
+                "sign": "→",
+                "text": "c: x^2/25 + y^2/16 = 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/ellipse.md",
       "id": "Ellipse",
       "name": "Ellipse",
       "signatures": [
@@ -7675,7 +7976,7 @@
       "description": "Hyperbelen med to brennpunkter og en halv hovedakse, eller gjennom et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c: x^2/4 - y^2/5 = 1",
           "fields": [
             "cas"
           ],
@@ -7684,11 +7985,22 @@
           "setup": [
             "F = (-3, 0)",
             "G = (3, 0)",
-            "P = (4, 3)"
-          ]
+            "P = (3, 2.5)"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: \\frac{x^{2}}{4} - \\frac{y^{2}}{5} = 1",
+                "sign": "→",
+                "text": "c: x^2/4 - y^2/5 = 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ c: x^2/4 - y^2/5 = 1",
           "fields": [
             "cas"
           ],
@@ -7698,10 +8010,21 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "P = (0, 4)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: \\frac{x^{2}}{4} - \\frac{y^{2}}{5} = 1",
+                "sign": "→",
+                "text": "c: x^2/4 - y^2/5 = 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/hyperbel.md",
       "id": "Hyperbel",
       "name": "Hyperbel",
       "signatures": [
@@ -7728,7 +8051,7 @@
       "description": "Parabelen med gitt brennpunkt og styrelinje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c: x^2 = 4y",
           "fields": [
             "cas"
           ],
@@ -7739,19 +8062,41 @@
             "A = (0, -1)",
             "B = (2, -1)",
             "d = Linje(A, B)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: x^{2} = 4 y",
+                "sign": "→",
+                "text": "c: x^2 = 4y"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ c: (x - 1)^2 = 4(y - 3)",
           "fields": [
             "cas"
           ],
           "index": 1,
           "line": "Parabel((1, 4), y = 2)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 1)^{2} = 4 (y - 3)",
+                "sign": "→",
+                "text": "c: (x - 1)^2 = 4(y - 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/parabel.md",
       "id": "Parabel",
       "name": "Parabel",
       "signatures": [
@@ -7772,7 +8117,7 @@
       "description": "Kjeglesnittet gjennom fem punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c: x^2/9 + y^2/4 = 1",
           "fields": [
             "cas"
           ],
@@ -7783,11 +8128,22 @@
             "B = (-3, 0)",
             "C = (0, 2)",
             "D = (0, -2)",
-            "P = (2, 1.5)"
-          ]
+            "P = (1.8, 1.6)"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: \\frac{x^{2}}{9} + \\frac{y^{2}}{4} = 1",
+                "sign": "→",
+                "text": "c: x^2/9 + y^2/4 = 1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/kjeglesnitt.md",
       "id": "Kjeglesnitt",
       "name": "Kjeglesnitt",
       "signatures": [
@@ -7808,7 +8164,7 @@
       "description": "Brennpunktene til et kjeglesnitt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (-3, 0)\n≈ B = (3, 0)",
           "fields": [
             "cas"
           ],
@@ -7818,10 +8174,26 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = ({-3, 0})",
+                "sign": "→",
+                "text": "A = (-3, 0)"
+              },
+              {
+                "latex": "B = (3, 0)",
+                "sign": "≈",
+                "text": "B = (3, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/brennpunkt.md",
       "id": "Brennpunkt",
       "name": "Brennpunkt",
       "signatures": [
@@ -7848,7 +8220,7 @@
       "description": "Endepunktene på aksene til et kjeglesnitt (ellipse: storaksen først). Toppunkt er bare maksimum for funksjoner.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)",
           "fields": [
             "cas"
           ],
@@ -7858,10 +8230,36 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = ({-5, 0})",
+                "sign": "→",
+                "text": "A = (-5, 0)"
+              },
+              {
+                "latex": "B = (5, 0)",
+                "sign": "≈",
+                "text": "B = (5, 0)"
+              },
+              {
+                "latex": "C = (0, -4)",
+                "sign": "≈",
+                "text": "C = (0, -4)"
+              },
+              {
+                "latex": "D = (0, 4)",
+                "sign": "≈",
+                "text": "D = (0, 4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/aksepunkt.md",
       "id": "Aksepunkt",
       "name": "Aksepunkt",
       "signatures": [
@@ -7899,7 +8297,7 @@
           ]
         },
         {
-          "answer": null,
+          "answer": "→ {x = 3, y = 2}",
           "fields": [
             "cas"
           ],
@@ -7907,20 +8305,42 @@
           "line": "Asymptote(f)",
           "setup": [
             "f(x) = (2x + 1)/(x - 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{x = 3, y = 2\\}",
+                "sign": "→",
+                "text": "{x = 3, y = 2}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ {x = 0, y = x}",
           "fields": [
             "cas",
             "calculator"
           ],
           "index": 2,
           "line": "Asymptote((x^2 + 1)/x)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{x = 0, y = x\\}",
+                "sign": "→",
+                "text": "{x = 0, y = x}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/asymptote.md",
       "id": "Asymptote",
       "name": "Asymptote",
       "signatures": [
@@ -7961,7 +8381,7 @@
       "description": "Styrelinjene til en ellipse, hyperbel eller parabel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: x = -8.333333333\n≈ g: x = 8.333333333",
           "fields": [
             "cas"
           ],
@@ -7971,10 +8391,26 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: x = {-8.333333333}",
+                "sign": "→",
+                "text": "f: x = -8.333333333"
+              },
+              {
+                "latex": "g: x = 8.333333333",
+                "sign": "≈",
+                "text": "g: x = 8.333333333"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/styrelinje.md",
       "id": "Styrelinje",
       "name": "Styrelinje",
       "signatures": [
@@ -8002,7 +8438,7 @@
       "description": "Symmetriaksene til et kjeglesnitt, hovedaksen først.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = 0\n≈ g: x = 0",
           "fields": [
             "cas"
           ],
@@ -8012,10 +8448,26 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = 0",
+                "sign": "→",
+                "text": "f: y = 0"
+              },
+              {
+                "latex": "g: x = 0",
+                "sign": "≈",
+                "text": "g: x = 0"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/akse.md",
       "id": "Akse",
       "name": "Akse",
       "signatures": [
@@ -8055,7 +8507,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/eksentrisitet.md",
       "id": "Eksentrisitet",
       "name": "Eksentrisitet",
       "signatures": [
@@ -8076,7 +8528,7 @@
       "description": "Polarlinjen til et punkt med hensyn på et kjeglesnitt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ f: y = -2.56x + 8",
           "fields": [
             "cas"
           ],
@@ -8087,10 +8539,21 @@
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)",
             "P = (8, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "f: y = {-2.56 x + 8}",
+                "sign": "→",
+                "text": "f: y = -2.56x + 8"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/polarlinje.md",
       "id": "Polarlinje",
       "name": "Polarlinje",
       "signatures": [
@@ -8111,7 +8574,7 @@
       "description": "Et punkt som ligger på en linje, sirkel eller graf og kan dras langs den.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ A = (1.755165124, 0.9588510772)",
           "fields": [
             "cas"
           ],
@@ -8120,10 +8583,21 @@
           "setup": [
             "M = (0, 0)",
             "c = Sirkel(M, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = (1.755165124, 0.9588510772)",
+                "sign": "≈",
+                "text": "A = (1.755165124, 0.9588510772)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/punktpa.md",
       "id": "PunktPå",
       "name": "PunktPå",
       "signatures": [
@@ -8144,7 +8618,7 @@
       "description": "Et vannrett linjestykke mot høyre fra punktet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ a = 3",
           "fields": [
             "cas"
           ],
@@ -8153,10 +8627,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "a = 3",
+                "sign": "→",
+                "text": "a = 3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/linjestykkemedlengde.md",
       "id": "LinjestykkeMedLengde",
       "name": "LinjestykkeMedLengde",
       "signatures": [
@@ -8177,19 +8662,30 @@
       "description": "Et punkt i en gitt avstand og retning fra et annet punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ C = (0, 3)",
           "fields": [
             "cas"
           ],
           "index": 0,
-          "line": "PunktIAvstand(A, 3, 1.57)",
+          "line": "PunktIAvstand(A, 3, π/2)",
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "C = (0, 3)",
+                "sign": "→",
+                "text": "C = (0, 3)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/punktiavstand.md",
       "id": "PunktIAvstand",
       "name": "PunktIAvstand",
       "signatures": [
@@ -8197,7 +8693,7 @@
           "fields": [
             "cas"
           ],
-          "label": "PunktIAvstand( <Punkt>, <Avstand>, <Retning i radianer> )"
+          "label": "PunktIAvstand( <Punkt>, <Avstand>, <Retning> )"
         }
       ],
       "slug": "punktiavstand"
@@ -8210,7 +8706,7 @@
       "description": "Skjæringspunktene eller skjæringslinjen mellom to objekter, i planet eller rommet. Argumentene kan skrives rett inn, som likninger eller andre kommandoer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ A = (-2, 0)\n→ B = (3, 5)",
           "fields": [
             "cas"
           ],
@@ -8219,10 +8715,26 @@
           "setup": [
             "f(x) = x^2 - 4",
             "g(x) = x + 2"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = ({-2}, 0)",
+                "sign": "→",
+                "text": "A = (-2, 0)"
+              },
+              {
+                "latex": "B = (3, 5)",
+                "sign": "→",
+                "text": "B = (3, 5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.645751311, -0.8228756555)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.645751311, 1.822875656)",
           "fields": [
             "cas"
           ],
@@ -8230,7 +8742,33 @@
           "line": "Skjæring(k, Linje((0, 1), (2, 2)))",
           "setup": [
             "k: x^2/16 + y^2/4 = 1"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "A = \\left({-1 - \\sqrt{7}}, \\frac{1}{2} - \\frac{\\sqrt{7}}{2}\\right)",
+                "sign": "→",
+                "text": "A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)"
+              },
+              {
+                "latex": "A = ({-3.645751311, -0.8228756555})",
+                "sign": "≈",
+                "text": "A = (-3.645751311, -0.8228756555)"
+              },
+              {
+                "latex": "B = \\left(\\sqrt{7} - 1, \\frac{1}{2} + \\frac{\\sqrt{7}}{2}\\right)",
+                "sign": "→",
+                "text": "B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)"
+              },
+              {
+                "latex": "B = (1.645751311, 1.822875656)",
+                "sign": "≈",
+                "text": "B = (1.645751311, 1.822875656)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
           "answer": null,
@@ -8247,7 +8785,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/skjaering.md",
       "id": "Skjæring",
       "name": "Skjæring",
       "signatures": [
@@ -8274,7 +8812,7 @@
       "description": "Speiler et objekt om en linje eller et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ P' = (3, -1)",
           "fields": [
             "cas"
           ],
@@ -8285,10 +8823,21 @@
             "B = (4, 2)",
             "g = Linje(A, B)",
             "P = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "P' = (3, -1)",
+                "sign": "→",
+                "text": "P' = (3, -1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/speil.md",
       "id": "Speil",
       "name": "Speil",
       "signatures": [
@@ -8309,7 +8858,7 @@
       "description": "Dreier et objekt en vinkel om et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ B' = (-2, 4)",
           "fields": [
             "cas"
           ],
@@ -8318,10 +8867,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "B' = ({-2, 4})",
+                "sign": "→",
+                "text": "B' = (-2, 4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/roter.md",
       "id": "Roter",
       "name": "Roter",
       "signatures": [
@@ -8342,7 +8902,7 @@
       "description": "Parallellforskyver et objekt med en vektor.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ P' = (3, 4)",
           "fields": [
             "cas"
           ],
@@ -8353,10 +8913,21 @@
             "B = (2, 1)",
             "u = Vektor(A, B)",
             "P = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "P' = (3, 4)",
+                "sign": "→",
+                "text": "P' = (3, 4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/forskyv.md",
       "id": "Forskyv",
       "name": "Forskyv",
       "signatures": [
@@ -8377,7 +8948,7 @@
       "description": "Forstørrer eller forminsker et objekt ut fra et punkt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ B' = (8, 4)",
           "fields": [
             "cas"
           ],
@@ -8386,10 +8957,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "B' = (8, 4)",
+                "sign": "→",
+                "text": "B' = (8, 4)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/skaler.md",
       "id": "Skaler",
       "name": "Skaler",
       "signatures": [
@@ -8410,7 +8992,7 @@
       "description": "Avstanden mellom to punkter, eller fra et punkt til en linje eller et plan.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2*sqrt(5)",
           "fields": [
             "cas",
             "sheet"
@@ -8420,10 +9002,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2 \\sqrt{5}",
+                "sign": "=",
+                "text": "2*sqrt(5)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/avstand.md",
       "id": "Avstand",
       "name": "Avstand",
       "signatures": [
@@ -8445,7 +9038,7 @@
       "description": "Vinkelen i hjørnet, det midterste punktet, fra 0° til 180°, eller vinkelen mellom to vektorer.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ α = 71.565°",
           "fields": [
             "cas",
             "sheet"
@@ -8456,10 +9049,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\alpha = 71.565^{\\circ}",
+                "sign": "≈",
+                "text": "α = 71.565°"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "→ α = π/4",
           "fields": [
             "cas"
           ],
@@ -8468,10 +9072,21 @@
           "setup": [
             "u = Vektor((1, 0))",
             "v = Vektor((1, 1))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\alpha = \\frac{\\pi}{4}",
+                "sign": "→",
+                "text": "α = π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/vinkel.md",
       "id": "Vinkel",
       "name": "Vinkel",
       "signatures": [
@@ -8499,7 +9114,7 @@
       "description": "Arealet til en mangekant eller sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 6",
           "fields": [
             "cas",
             "sheet"
@@ -8511,10 +9126,21 @@
             "B = (4, 0)",
             "C = (1, 3)",
             "poly := Mangekant(A, B, C)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "6",
+                "sign": "=",
+                "text": "6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/areal.md",
       "id": "Areal",
       "name": "Areal",
       "signatures": [
@@ -8536,7 +9162,7 @@
       "description": "Omkretsen til en mangekant eller sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 4 + sqrt(10) + 3*sqrt(2)",
           "fields": [
             "cas",
             "sheet"
@@ -8548,10 +9174,21 @@
             "B = (4, 0)",
             "C = (1, 3)",
             "poly := Mangekant(A, B, C)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "4 + \\sqrt{10} + 3 \\sqrt{2}",
+                "sign": "=",
+                "text": "4 + sqrt(10) + 3*sqrt(2)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/omkrets.md",
       "id": "Omkrets",
       "name": "Omkrets",
       "signatures": [
@@ -8573,7 +9210,7 @@
       "description": "Lengden av et linjestykke eller en vektor. Antall ledd i en liste heter Antall.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 5",
           "fields": [
             "cas",
             "sheet"
@@ -8584,10 +9221,21 @@
             "A = (0, 0)",
             "B = (3, 4)",
             "s = Linjestykke(A, B)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "5",
+                "sign": "=",
+                "text": "5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/lengde.md",
       "id": "Lengde",
       "name": "Lengde",
       "signatures": [
@@ -8607,7 +9255,7 @@
       "description": "Radien i en sirkel.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "sheet"
@@ -8617,10 +9265,21 @@
           "setup": [
             "M = (0, 0)",
             "c = Sirkel(M, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/radius.md",
       "id": "Radius",
       "name": "Radius",
       "signatures": [
@@ -8642,7 +9301,7 @@
       "description": "Stigningstallet til en linje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 1/2",
           "fields": [
             "cas",
             "sheet"
@@ -8654,10 +9313,21 @@
             "B = (4, 2)",
             "g = Linje(A, B)",
             "P = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{1}{2}",
+                "sign": "=",
+                "text": "1/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/stigning.md",
       "id": "Stigning",
       "name": "Stigning",
       "signatures": [
@@ -8677,7 +9347,7 @@
       "description": "x-koordinaten til et punkt eller en vektor.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 4",
           "fields": [
             "cas",
             "sheet"
@@ -8687,10 +9357,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "4",
+                "sign": "=",
+                "text": "4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/x.md",
       "id": "x",
       "name": "x",
       "signatures": [
@@ -8710,7 +9391,7 @@
       "description": "y-koordinaten til et punkt eller en vektor.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas",
             "sheet"
@@ -8720,10 +9401,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/y.md",
       "id": "y",
       "name": "y",
       "signatures": [
@@ -8745,16 +9437,27 @@
       "description": "Gir en liste med kvotient og rest.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= {x^2 - x + 1, 0}",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Polynomdivisjon(x^3 + 1, x + 1)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\{x^{2} - x + 1, 0\\}",
+                "sign": "=",
+                "text": "{x^2 - x + 1, 0}"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/polynomdivisjon.md",
       "id": "Polynomdivisjon",
       "name": "Polynomdivisjon",
       "signatures": [
@@ -8773,16 +9476,27 @@
       "description": "Realdelen av tallet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Re(3 + 2i)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3",
+                "sign": "=",
+                "text": "3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/re.md",
       "id": "Re",
       "name": "Re",
       "signatures": [
@@ -8801,16 +9515,27 @@
       "description": "Imaginærdelen av tallet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 2",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Im(3 + 2i)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "=",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/im.md",
       "id": "Im",
       "name": "Im",
       "signatures": [
@@ -8831,16 +9556,27 @@
       "description": "Det komplekskonjugerte tallet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= 3 - 2*i",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Konjugert(3 + 2i)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "3 - 2 i",
+                "sign": "=",
+                "text": "3 - 2*i"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/konjugert.md",
       "id": "Konjugert",
       "name": "Konjugert",
       "signatures": [
@@ -8859,16 +9595,27 @@
       "description": "Vinkelen fra positiv realakse.",
       "examples": [
         {
-          "answer": null,
+          "answer": "= π/4",
           "fields": [
             "cas"
           ],
           "index": 0,
           "line": "Arg(1 + i)",
-          "setup": []
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{\\pi}{4}",
+                "sign": "=",
+                "text": "π/4"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/arg.md",
       "id": "Arg",
       "name": "Arg",
       "signatures": [
@@ -8898,7 +9645,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/kryssprodukt.md",
       "id": "Kryssprodukt",
       "name": "Kryssprodukt",
       "signatures": [
@@ -8929,7 +9676,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/z.md",
       "id": "z",
       "name": "z",
       "signatures": [
@@ -8974,7 +9721,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/plan.md",
       "id": "Plan",
       "name": "Plan",
       "signatures": [
@@ -9018,7 +9765,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/kule.md",
       "id": "Kule",
       "name": "Kule",
       "signatures": [
@@ -9059,7 +9806,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/prisme.md",
       "id": "Prisme",
       "name": "Prisme",
       "signatures": [
@@ -9100,7 +9847,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/pyramide.md",
       "id": "Pyramide",
       "name": "Pyramide",
       "signatures": [
@@ -9138,7 +9885,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/kube.md",
       "id": "Kube",
       "name": "Kube",
       "signatures": [
@@ -9176,7 +9923,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/tetraeder.md",
       "id": "Tetraeder",
       "name": "Tetraeder",
       "signatures": [
@@ -9214,7 +9961,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/oktaeder.md",
       "id": "Oktaeder",
       "name": "Oktaeder",
       "signatures": [
@@ -9252,7 +9999,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/dodekaeder.md",
       "id": "Dodekaeder",
       "name": "Dodekaeder",
       "signatures": [
@@ -9290,7 +10037,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/ikosaeder.md",
       "id": "Ikosaeder",
       "name": "Ikosaeder",
       "signatures": [
@@ -9329,7 +10076,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/sylinder.md",
       "id": "Sylinder",
       "name": "Sylinder",
       "signatures": [
@@ -9368,7 +10115,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/kjegle.md",
       "id": "Kjegle",
       "name": "Kjegle",
       "signatures": [
@@ -9404,7 +10151,7 @@
           "setup": []
         }
       ],
-      "file": null,
+      "file": "kommandoer/flate.md",
       "id": "Flate",
       "name": "Flate",
       "signatures": [
@@ -9438,7 +10185,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/volum.md",
       "id": "Volum",
       "name": "Volum",
       "signatures": [
@@ -9473,7 +10220,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/overflate.md",
       "id": "Overflate",
       "name": "Overflate",
       "signatures": [
@@ -9495,7 +10242,7 @@
       "description": "Banen til et avhengig punkt mens et punkt på et objekt går langs objektet, eller en glider går mellom grensene.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ sted1 = GeometriskSted(M, A)",
           "fields": [
             "cas"
           ],
@@ -9507,22 +10254,21 @@
             "A = PunktPå(c, 1)",
             "B = (4, 0)",
             "M = Midtpunkt(A, B)"
-          ]
-        },
-        {
-          "answer": null,
-          "fields": [
-            "cas"
           ],
-          "index": 1,
-          "line": "GeometriskSted(P, a)",
-          "setup": [
-            "a = 1",
-            "P = (a, a^2)"
-          ]
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{sted1} = \\operatorname{GeometriskSted}(M, A)",
+                "sign": "→",
+                "text": "sted1 = GeometriskSted(M, A)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/geometrisksted.md",
       "id": "GeometriskSted",
       "name": "GeometriskSted",
       "signatures": [
@@ -9567,7 +10313,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/farge.md",
       "id": "Farge",
       "name": "Farge",
       "signatures": [
@@ -9612,7 +10358,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/vis.md",
       "id": "Vis",
       "name": "Vis",
       "signatures": [
@@ -9651,7 +10397,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/skjul.md",
       "id": "Skjul",
       "name": "Skjul",
       "signatures": [
@@ -9675,7 +10421,7 @@
         "SetValue"
       ],
       "category": "geometry",
-      "description": "Setter verdien til en glider, eller flytter et fritt punkt.",
+      "description": "Flytter et fritt punkt til et nytt sted.",
       "examples": [
         {
           "answer": null,
@@ -9683,17 +10429,6 @@
             "cas"
           ],
           "index": 0,
-          "line": "SettVerdi(a, 3)",
-          "setup": [
-            "a = 1"
-          ]
-        },
-        {
-          "answer": null,
-          "fields": [
-            "cas"
-          ],
-          "index": 1,
           "line": "SettVerdi(A, (1, 1))",
           "setup": [
             "A = (0, 0)",
@@ -9701,7 +10436,7 @@
           ]
         }
       ],
-      "file": null,
+      "file": "kommandoer/settverdi.md",
       "id": "SettVerdi",
       "name": "SettVerdi",
       "signatures": [
@@ -9709,7 +10444,7 @@
           "fields": [
             "cas"
           ],
-          "label": "SettVerdi( <Glider eller fritt punkt>, <Verdi> )"
+          "label": "SettVerdi( <Fritt punkt>, <Punkt> )"
         }
       ],
       "slug": "settverdi"
@@ -9857,7 +10592,7 @@
       "description": "Tyngdepunktet i en trekant eller mangekant.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ D = (1.666666667, 1)",
           "fields": [
             "cas"
           ],
@@ -9867,10 +10602,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "D = (1.666666667, 1)",
+                "sign": "≈",
+                "text": "D = (1.666666667, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ D = (1.666666667, 1)",
           "fields": [
             "cas"
           ],
@@ -9881,10 +10627,21 @@
             "B = (4, 0)",
             "C = (1, 3)",
             "poly := Mangekant(A, B, C)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "D = (1.666666667, 1)",
+                "sign": "≈",
+                "text": "D = (1.666666667, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/tyngdepunkt.md",
       "id": "Tyngdepunkt",
       "name": "Tyngdepunkt",
       "signatures": [
@@ -9911,7 +10668,7 @@
       "description": "Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ a = 2.915",
           "fields": [
             "cas"
           ],
@@ -9921,10 +10678,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "a = 2.915",
+                "sign": "→",
+                "text": "a = 2.915"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/medianlinje.md",
       "id": "Medianlinje",
       "name": "Medianlinje",
       "signatures": [
@@ -9945,7 +10713,7 @@
       "description": "Sentrum i den omskrevne sirkelen til trekanten.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ D = (2, 1)",
           "fields": [
             "cas"
           ],
@@ -9955,10 +10723,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "D = (2, 1)",
+                "sign": "→",
+                "text": "D = (2, 1)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/omsenter.md",
       "id": "Omsenter",
       "name": "Omsenter",
       "signatures": [
@@ -9979,7 +10758,7 @@
       "description": "Sentrum i den innskrevne sirkelen til trekanten.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ D = (1.459818487, 1.052177634)",
           "fields": [
             "cas"
           ],
@@ -9989,10 +10768,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "D = (1.459818487, 1.052177634)",
+                "sign": "≈",
+                "text": "D = (1.459818487, 1.052177634)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/innsenter.md",
       "id": "Innsenter",
       "name": "Innsenter",
       "signatures": [
@@ -10013,7 +10803,7 @@
       "description": "Den innskrevne sirkelen i trekanten.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ c: (x - 1.459818487)^2 + (y - 1.052177634)^2 = 1.107077773",
           "fields": [
             "cas"
           ],
@@ -10023,10 +10813,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 1.459818487)^{2} + (y - 1.052177634)^{2} = 1.107077773",
+                "sign": "≈",
+                "text": "c: (x - 1.459818487)^2 + (y - 1.052177634)^2 = 1.107077773"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/innskrevetsirkel.md",
       "id": "InnskrevetSirkel",
       "name": "InnskrevetSirkel",
       "signatures": [
@@ -10047,7 +10848,7 @@
       "description": "Den omskrevne sirkelen gjennom hjørnene i trekanten.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ c: (x - 2)^2 + (y - 1)^2 = 5",
           "fields": [
             "cas"
           ],
@@ -10057,10 +10858,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 2)^{2} + (y - 1)^{2} = 5",
+                "sign": "≈",
+                "text": "c: (x - 2)^2 + (y - 1)^2 = 5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/omskrevetsirkel.md",
       "id": "OmskrevetSirkel",
       "name": "OmskrevetSirkel",
       "signatures": [
@@ -10081,7 +10893,7 @@
       "description": "Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c = 4.99618309",
           "fields": [
             "cas"
           ],
@@ -10091,10 +10903,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c = 4.99618309",
+                "sign": "→",
+                "text": "c = 4.99618309"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sirkelbue.md",
       "id": "Sirkelbue",
       "name": "Sirkelbue",
       "signatures": [
@@ -10115,7 +10938,7 @@
       "description": "Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ sektor1 = 9.992366179",
           "fields": [
             "cas"
           ],
@@ -10125,10 +10948,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{sektor1} = 9.992366179",
+                "sign": "→",
+                "text": "sektor1 = 9.992366179"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sektor.md",
       "id": "Sektor",
       "name": "Sektor",
       "signatures": [
@@ -10149,7 +10983,7 @@
       "description": "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c = 10.5372221",
           "fields": [
             "cas"
           ],
@@ -10159,10 +10993,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c = 10.5372221",
+                "sign": "→",
+                "text": "c = 10.5372221"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/buegjennom.md",
       "id": "BueGjennom",
       "name": "BueGjennom",
       "signatures": [
@@ -10183,7 +11028,7 @@
       "description": "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ sektor1 = 11.78097245",
           "fields": [
             "cas"
           ],
@@ -10193,10 +11038,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\mathrm{sektor1} = 11.78097245",
+                "sign": "→",
+                "text": "sektor1 = 11.78097245"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/sektorgjennom.md",
       "id": "SektorGjennom",
       "name": "SektorGjennom",
       "signatures": [
@@ -10217,7 +11073,7 @@
       "description": "Halvsirkelen over linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": null,
+          "answer": "→ c = 7.024814731",
           "fields": [
             "cas"
           ],
@@ -10226,10 +11082,21 @@
           "setup": [
             "A = (0, 0)",
             "B = (4, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c = 7.024814731",
+                "sign": "→",
+                "text": "c = 7.024814731"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/halvsirkel.md",
       "id": "Halvsirkel",
       "name": "Halvsirkel",
       "signatures": [
@@ -10250,7 +11117,7 @@
       "description": "Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ c: (x - 1)^2 + (y - 3)^2 = 16",
           "fields": [
             "cas"
           ],
@@ -10260,10 +11127,21 @@
             "A = (0, 0)",
             "B = (4, 0)",
             "C = (1, 3)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 1)^{2} + (y - 3)^{2} = 16",
+                "sign": "≈",
+                "text": "c: (x - 1)^2 + (y - 3)^2 = 16"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ c: (x - 1)^2 + (y - 2)^2 = 9",
           "fields": [
             "cas"
           ],
@@ -10274,10 +11152,21 @@
             "B = (3, 0)",
             "s = Linjestykke(A, B)",
             "M = (1, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
+                "sign": "≈",
+                "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
-      "file": null,
+      "file": "kommandoer/passer.md",
       "id": "Passer",
       "name": "Passer",
       "signatures": [
@@ -11163,6 +12052,276 @@
     }
   ],
   "pages": [
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (0, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (0, 0, 3)",
+                  "sign": "→",
+                  "text": "C = (0, 0, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Plan(A, B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "sign": "→",
+                  "text": "plan1: 6x + 3y + 2z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [{-1}, 2, 0]",
+                  "sign": "→",
+                  "text": "u = [-1, 2, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\sqrt{5}",
+                  "sign": "=",
+                  "text": "sqrt(5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (0, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (0, 0, 0)",
+                  "sign": "→",
+                  "text": "M = (0, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kube(M, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{figur1} = 8",
+                  "sign": "→",
+                  "text": "figur1 = 8"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Plan",
+        "Vektor",
+        "Avstand"
+      ],
+      "errors": [],
+      "file": "3d-grafikk.md",
+      "id": "3d-grafikk",
+      "summary": "Lag punkter, en vektor og et plan i rommet, og regn med dem i CAS.",
+      "title": "Kom i gang med 3D-grafikk",
+      "type": "kom-i-gang"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Roter(B, A, 90°)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B' = ({-2, 4})",
+                  "sign": "→",
+                  "text": "B' = (-2, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (3, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (3, 1)",
+                  "sign": "→",
+                  "text": "P = (3, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Speil(P, (0, 0))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P' = ({-3, -1})",
+                  "sign": "→",
+                  "text": "P' = (-3, -1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Speil",
+        "Roter",
+        "Forskyv",
+        "Skaler",
+        "GeometriskSted",
+        "Tyngdepunkt",
+        "Omsenter",
+        "Innsenter",
+        "Sirkelbue",
+        "Halvsirkel"
+      ],
+      "errors": [],
+      "file": "alle-verktoy.md",
+      "id": "alle-verktoy",
+      "summary": "Finn alle verktøyene i Grafikk, også dem som ikke står i verktøylinja, og søk etter verktøy og kommandoer.",
+      "title": "Alle verktøy",
+      "type": "verktøy"
+    },
     {
       "blocks": [
         [
@@ -12211,6 +13370,99 @@
         [
           {
             "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(A)",
+            "shown": {
+              "answer": [],
+              "error": "«Sirkel» forventer et sentrum og et punkt, et sentrum og en radius, eller tre punkter, fikk ett argument.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A)",
+            "shown": {
+              "answer": [],
+              "error": "«Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk «A», som er et punkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Mangekant((0, 0), (1, 0))",
+            "shown": {
+              "answer": [],
+              "error": "«Mangekant» forventer minst tre punkter, fikk 2 argumenter.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(A, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Sirkel",
+        "Midtpunkt",
+        "Mangekant"
+      ],
+      "errors": [
+        "geo.arguments"
+      ],
+      "file": "feil-argumenter.md",
+      "id": "feil-argumenter",
+      "summary": "Feilmeldingen når en geometrikommando får feil antall eller feil slags argumenter.",
+      "title": "Kommandoen forventer andre argumenter",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Utvid(2(x + 1))",
             "shown": {
               "answer": [
@@ -12330,6 +13582,206 @@
       "summary": "Hvor Setika leser ganging uten tegn, og hvor du må skrive * mellom faktorene.",
       "title": "Gangetegn, og når du må skrive *",
       "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(6)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 6.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4x, 0 <= x <= 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4 x,\\; 0 \\le x \\le 5",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4*x, 0 <= x <= 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = 0 \\lor x = 4",
+                  "sign": "→",
+                  "text": "x = 0 ∨ x = 4"
+                },
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                },
+                {
+                  "latex": "B = (4, 0)",
+                  "sign": "→",
+                  "text": "B = (4, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Bunnpunkt} = (2, {-4})\\}",
+                  "sign": "→",
+                  "text": "{Bunnpunkt = (2, -4)}"
+                },
+                {
+                  "latex": "C = (2, {-4})",
+                  "sign": "→",
+                  "text": "C = (2, -4)"
+                }
+              ],
+              "error": null,
+              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt"
+      ],
+      "errors": [
+        "cas.undefinedAt"
+      ],
+      "file": "graf-definisjonsmengde.md",
+      "id": "graf-definisjonsmengde",
+      "summary": "Gi en funksjon en definisjonsmengde, så tegnes grafen bare der, og nullpunkter og ekstremalpunkter gjelder bare der.",
+      "title": "Tegn en graf med definisjonsmengde",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, -2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, {-2})",
+                  "sign": "→",
+                  "text": "A = (0, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (2, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (2, 2)",
+                  "sign": "→",
+                  "text": "B = (2, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = 2 x - 2",
+                  "sign": "→",
+                  "text": "f: y = 2*x - 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Nullpunkt",
+        "Skjæring"
+      ],
+      "errors": [],
+      "file": "grafikk.md",
+      "id": "grafikk",
+      "summary": "Tegn grafer og lag punkter og linjer i Grafikk, med CAS eller med verktøyene i verktøylinja.",
+      "title": "Kom i gang med Grafikk",
+      "type": "kom-i-gang"
     },
     {
       "blocks": [
@@ -12680,6 +14132,234 @@
       "id": "integral-og-areal",
       "summary": "Regn ut et bestemt integral med Integral, og finn arealet mellom to grafer.",
       "title": "Regn ut et bestemt integral og arealet mellom to grafer",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "F = (-3, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "F = ({-3}, 0)",
+                  "sign": "→",
+                  "text": "F = (-3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "G = (3, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "G = (3, 0)",
+                  "sign": "→",
+                  "text": "G = (3, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "k = Ellipse(F, G, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{2}}{25} + \\frac{y^{2}}{16} = 1",
+                  "sign": "→",
+                  "text": "x^2/25 + y^2/16 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h = Hyperbel(F, G, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{x^{2}}{4} - \\frac{y^{2}}{5} = 1",
+                  "sign": "→",
+                  "text": "x^2/4 - y^2/5 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "F = (0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "F = (0, 1)",
+                  "sign": "→",
+                  "text": "F = (0, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Parabel(F, y = -1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: x^{2} = 4 y",
+                  "sign": "→",
+                  "text": "c: x^2 = 4y"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "c: x^2 + y^2 - 4x + 2y = 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c\\colon\\ (x - 2)^{2} + (y + 1)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 2)^2 + (y + 1)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sentrum(c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (2, {-1})",
+                  "sign": "→",
+                  "text": "A = (2, -1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Radius(c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "k: x^2/9 + y^2/4 = 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "k\\colon\\ \\frac{x^{2}}{9} + \\frac{y^{2}}{4} = 1",
+                  "sign": "→",
+                  "text": "k: x^2/9 + y^2/4 = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Brennpunkt(k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2.236067977, 0})",
+                  "sign": "≈",
+                  "text": "A = (-2.236067977, 0)"
+                },
+                {
+                  "latex": "B = (2.236067977, 0)",
+                  "sign": "≈",
+                  "text": "B = (2.236067977, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Aksepunkt(k)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = ({-3, 0})",
+                  "sign": "→",
+                  "text": "C = (-3, 0)"
+                },
+                {
+                  "latex": "D = (3, 0)",
+                  "sign": "≈",
+                  "text": "D = (3, 0)"
+                },
+                {
+                  "latex": "E = (0, -2)",
+                  "sign": "≈",
+                  "text": "E = (0, -2)"
+                },
+                {
+                  "latex": "F = (0, 2)",
+                  "sign": "≈",
+                  "text": "F = (0, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Ellipse",
+        "Hyperbel",
+        "Parabel",
+        "Kjeglesnitt",
+        "Sentrum",
+        "Radius",
+        "Brennpunkt",
+        "Aksepunkt"
+      ],
+      "errors": [],
+      "file": "kjeglesnitt.md",
+      "id": "kjeglesnitt",
+      "summary": "Lag sirkler, ellipser, hyperbler og parabler fra brennpunkter eller likninger, og finn sentrum, brennpunkter og akser.",
+      "title": "Kjeglesnitt",
       "type": "veiledning"
     },
     {
@@ -13090,6 +14770,186 @@
         [
           {
             "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
+                  "sign": "→",
+                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
+                },
+                {
+                  "latex": "A = ({-\\sqrt{3}}, 0)",
+                  "sign": "→",
+                  "text": "A = (-sqrt(3), 0)"
+                },
+                {
+                  "latex": "A = ({-1.732050808, 0})",
+                  "sign": "≈",
+                  "text": "A = (-1.732050808, 0)"
+                },
+                {
+                  "latex": "B = (0, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 0)"
+                },
+                {
+                  "latex": "C = (\\sqrt{3}, 0)",
+                  "sign": "→",
+                  "text": "C = (sqrt(3), 0)"
+                },
+                {
+                  "latex": "C = (1.732050808, 0)",
+                  "sign": "≈",
+                  "text": "C = (1.732050808, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+                },
+                {
+                  "latex": "A = ({-1}, 2)",
+                  "sign": "→",
+                  "text": "A = (-1, 2)"
+                },
+                {
+                  "latex": "B = (1, {-2})",
+                  "sign": "→",
+                  "text": "B = (1, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Toppunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{({-1}, 2)\\}",
+                  "sign": "=",
+                  "text": "{(-1, 2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Bunnpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(1, {-2})\\}",
+                  "sign": "=",
+                  "text": "{(1, -2)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt",
+        "Toppunkt",
+        "Bunnpunkt",
+        "Vendepunkt"
+      ],
+      "errors": [],
+      "file": "nullpunkter-ekstremalpunkter.md",
+      "id": "nullpunkter-ekstremalpunkter",
+      "summary": "Finn nullpunktene, toppunktene og bunnpunktene til en funksjon, med verktøyene i Graf eller med kommandoer i CAS.",
+      "title": "Finn nullpunkter og ekstremalpunkter",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Løs((x + 1 = 3)",
             "shown": {
               "answer": [],
@@ -13312,6 +15172,264 @@
         [
           {
             "flipped": null,
+            "input": "2 (1, 2, 3)",
+            "shown": {
+              "answer": [],
+              "error": "Et tall ganger et punkt gir ikke mening. Skriv retningen som en vektor med klammer, for eksempel [2, 0, 1].",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2, 3)",
+                  "sign": "→",
+                  "text": "A = (1, 2, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 0, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (3, 2, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 2, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2 [1, 2, 3]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 4, 6]",
+                  "sign": "→",
+                  "text": "u = [2, 4, 6]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Vektor"
+      ],
+      "errors": [
+        "space.pointTimesNumber"
+      ],
+      "file": "punkt-ganger-tall.md",
+      "id": "punkt-ganger-tall",
+      "summary": "Feilmeldingen når en retning i rommet skrives med vanlige parenteser.",
+      "title": "Et tall ganger et punkt i rommet",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + B",
+            "shown": {
+              "answer": [],
+              "error": "To punkter kan ikke legges sammen.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B - A",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Vektor(A, B).",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "(4, 6) - (1, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor med startpunkt og sluttpunkt.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "3A",
+            "shown": {
+              "answer": [],
+              "error": "Bruk Vektor(A) for å regne med posisjonsvektoren.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 (1, 1)",
+            "shown": {
+              "answer": [],
+              "error": "Bruk posisjonsvektoren til punktet.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "(A + B)/2",
+            "shown": {
+              "answer": [],
+              "error": "Skriv Midtpunkt(A, B).",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "D = \\left(\\frac{5}{2}, 4\\right)",
+                  "sign": "→",
+                  "text": "D = (5/2, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Midtpunkt"
+      ],
+      "errors": [
+        "cas.pointSum",
+        "cas.pointDifference",
+        "cas.pointDifferenceGeneral",
+        "cas.pointProduct",
+        "cas.pointOperation",
+        "cas.pointMidpoint"
+      ],
+      "file": "punkt-og-vektor.md",
+      "id": "punkt-og-vektor",
+      "summary": "Feilmeldingene når et punkt brukes som et tall eller en vektor, og hva du skriver i stedet.",
+      "title": "Regn med punkter og vektorer",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "A = (1, 2)",
             "shown": {
               "answer": [
@@ -13445,6 +15563,40 @@
         [
           {
             "flipped": null,
+            "input": "P = (1, 2, 3)",
+            "shown": {
+              "answer": [],
+              "error": "Dette er et uttrykk i rommet.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u = [1, 2, 3]",
+            "shown": {
+              "answer": [],
+              "error": "En vektor med tre koordinater hører til 3D.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [],
+      "errors": [
+        "plane.spaceValue",
+        "plane.spaceVector"
+      ],
+      "file": "rommet-i-planet.md",
+      "id": "rommet-i-planet",
+      "summary": "Feilmeldingene når et punkt eller en vektor med tre koordinater skrives i 2D.",
+      "title": "Uttrykk i rommet i 2D",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
             "input": "Integral(x^2, x, 0, 1)",
             "shown": {
               "answer": [],
@@ -13511,6 +15663,175 @@
       "summary": "Feilen når variabelen eller grensene i en kommando er skilt med komma i stedet for semikolon.",
       "title": "Valgene står etter semikolon",
       "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 + 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} + 1",
+                  "sign": "→",
+                  "text": "f(x) = x^2 + 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x - 3",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x - 3",
+                  "sign": "→",
+                  "text": "g(x) = x - 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [],
+              "error": "Objektene skjærer ikke hverandre.",
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring"
+      ],
+      "errors": [
+        "row.noCrossing"
+      ],
+      "file": "skjaerer-ikke.md",
+      "id": "skjaerer-ikke",
+      "summary": "Hva meldingen betyr når Skjæring ikke finner noe punkt, og hva du kan gjøre.",
+      "title": "Objektene skjærer ikke hverandre",
+      "type": "feilsøking"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2}, 0)",
+                  "sign": "→",
+                  "text": "A = (-2, 0)"
+                },
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Løs(f(x) = g(x))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-2} \\lor x = 3",
+                  "sign": "→",
+                  "text": "x = -2 ∨ x = 3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring",
+        "Løs"
+      ],
+      "errors": [],
+      "file": "skjaering-to-grafer.md",
+      "id": "skjaering-to-grafer",
+      "summary": "Definer to funksjoner, og finn punktene der grafene møtes med Skjæring.",
+      "title": "Finn skjæringspunktet mellom to grafer",
+      "type": "veiledning"
     },
     {
       "blocks": [
@@ -13733,6 +16054,219 @@
       "id": "summer-og-rekker",
       "summary": "Regn ut en sum med Sum, en uendelig rekke med Rekke, og aritmetiske og geometriske summer.",
       "title": "Regn ut summer og rekker",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 2x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 2 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 2*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(3, f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g: y = 4 x - 9",
+                  "sign": "→",
+                  "text": "g: y = 4*x - 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f'(3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "4",
+                  "sign": "=",
+                  "text": "4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Tangent",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "tangent.md",
+      "id": "tangent",
+      "summary": "Tegn tangenten til en graf i et punkt, med verktøyet Tangent eller med kommandoen Tangent i CAS.",
+      "title": "Tegn en tangent",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Løs(x/sin(40°) = 7/sin(65°))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = \\frac{7 \\sin\\left(\\frac{2 \\pi}{9}\\right)}{\\sin\\left(\\frac{13 \\pi}{36}\\right)}",
+                  "sign": "→",
+                  "text": "x = 7*sin(2*π/9)/sin(13*π/36)"
+                },
+                {
+                  "latex": "x = 4.965",
+                  "sign": "≈",
+                  "text": "x = 4.965"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Løs(c^2 = 5^2 + 7^2 - 2*5*7*cos(50°), c > 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c = \\frac{\\sqrt{296 - 280 \\cos\\left(\\frac{5 \\pi}{18}\\right)}}{2}",
+                  "sign": "→",
+                  "text": "c = sqrt(296 - 280*cos(5*π/18))/2"
+                },
+                {
+                  "latex": "c = 5.386",
+                  "sign": "≈",
+                  "text": "c = 5.386"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (6, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (6, 0)",
+                  "sign": "→",
+                  "text": "B = (6, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (2, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 3)",
+                  "sign": "→",
+                  "text": "C = (2, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(B, A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = 56.31^{\\circ}",
+                  "sign": "≈",
+                  "text": "α = 56.31°"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Areal(Mangekant(A, B, C))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "9",
+                  "sign": "=",
+                  "text": "9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Løs",
+        "Avstand",
+        "Vinkel",
+        "Areal"
+      ],
+      "errors": [],
+      "file": "trekantberegning.md",
+      "id": "trekantberegning",
+      "summary": "Bruk sinussetningen og cosinussetningen med Løs, og kontroller med en konstruksjon i Grafikk.",
+      "title": "Regn ut sider og vinkler i en trekant",
       "type": "veiledning"
     },
     {
@@ -14029,6 +16563,1460 @@
       "summary": "Når en rad i CAS er et uttrykk du regner med, og når den definerer en funksjon med navn og graf.",
       "title": "Uttrykk eller funksjon",
       "type": "begrep"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "u = [3, 4]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "v = [2, -1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [2, {-1}]",
+                  "sign": "→",
+                  "text": "v = [2, -1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u + v",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "w = [5, 3]",
+                  "sign": "→",
+                  "text": "w = [5, 3]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "2u",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u_{1} = [6, 8]",
+                  "sign": "→",
+                  "text": "u_1 = [6, 8]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Lengde(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skalarprodukt(u, v)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u*v",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2",
+                  "sign": "=",
+                  "text": "2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(u, v)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = \\arctan\\left(\\frac{11}{2}\\right)",
+                  "sign": "→",
+                  "text": "α = atan(11/2)"
+                },
+                {
+                  "latex": "1.391",
+                  "sign": "≈",
+                  "text": "1.391"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 6)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 6)",
+                  "sign": "→",
+                  "text": "B = (4, 6)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "A + 2 [1, 1]",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Lengde",
+        "Skalarprodukt",
+        "Vinkel",
+        "Punkt"
+      ],
+      "errors": [],
+      "file": "vektorer-planet.md",
+      "id": "vektorer-planet",
+      "summary": "Lag vektorer, legg dem sammen, finn lengden, skalarproduktet og vinkelen, og regn mellom punkter og vektorer.",
+      "title": "Regn med vektorer i planet",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "Vektor((1, 1, 0), (3, 2, 2))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [2, 1, 2]",
+                  "sign": "→",
+                  "text": "u = [2, 1, 2]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Lengde([1, 2, 2])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skalarprodukt([1, 2, 3], [2, 0, 1])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Kryssprodukt([1, 0, 0], [0, 1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [0, 0, 1]",
+                  "sign": "→",
+                  "text": "v = [0, 0, 1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 0, 0)",
+                  "sign": "→",
+                  "text": "A = (1, 0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (0, 2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (0, 2, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (0, 0, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (0, 0, 3)",
+                  "sign": "→",
+                  "text": "C = (0, 0, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Plan(A, B, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{plan1}: 6x + 3y + 2z = 6",
+                  "sign": "→",
+                  "text": "plan1: 6x + 3y + 2z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "p: x + y + z = 6",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p\\colon\\ x + y + z = 6",
+                  "sign": "→",
+                  "text": "p: x + y + z = 6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(p, Linje((0, 0, 0), [1, 1, 1]))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (2, 2, 2)",
+                  "sign": "≈",
+                  "text": "A = (2, 2, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "p: z = 0",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "p\\colon\\ z = 0",
+                  "sign": "→",
+                  "text": "p: z = 0"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "q: x = 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "q\\colon\\ x = 1",
+                  "sign": "→",
+                  "text": "q: x = 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(p, q)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g = (1, 0, 0) + t [0, 1, 0]",
+                  "sign": "→",
+                  "text": "g = (1, 0, 0) + t·[0, 1, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "P = (0, 0, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (0, 0, 5)",
+                  "sign": "→",
+                  "text": "P = (0, 0, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(P, Linje((0, 0, 0), [1, 0, 0]))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "5",
+                  "sign": "=",
+                  "text": "5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel([1, 0, 0], [1, 1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\frac{\\pi}{4}",
+                  "sign": "=",
+                  "text": "π/4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Lengde",
+        "Kryssprodukt",
+        "Skalarprodukt",
+        "Plan",
+        "Linje",
+        "Skjæring",
+        "Avstand",
+        "Vinkel"
+      ],
+      "errors": [],
+      "file": "vektorer-rommet.md",
+      "id": "vektorer-rommet",
+      "summary": "Regn med vektorer i rommet, lag plan og linjer, og finn skjæringspunkter, avstander og vinkler i 3D-grafikk.",
+      "title": "Vektorer, linjer og plan i rommet",
+      "type": "veiledning"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (2, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (2, 0)",
+                  "sign": "→",
+                  "text": "B = (2, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "RegulærMangekant(A, B, 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 2)",
+                  "sign": "≈",
+                  "text": "C = (2, 2)"
+                },
+                {
+                  "latex": "D = (0, 2)",
+                  "sign": "≈",
+                  "text": "D = (0, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (1, 2)",
+                  "sign": "→",
+                  "text": "M = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Sirkel(M, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
+                  "sign": "→",
+                  "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Mangekant",
+        "RegulærMangekant",
+        "Sirkel",
+        "Passer",
+        "Ellipse",
+        "Hyperbel",
+        "Parabel",
+        "Kjeglesnitt"
+      ],
+      "errors": [],
+      "file": "verktoy-figur.md",
+      "id": "verktoy-figur",
+      "summary": "Lag mangekanter, sirkler og kjeglesnitt med klikk i Grafikk.",
+      "title": "Verktøyene i Figur",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := a x^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = a x^{2}",
+                  "sign": "→",
+                  "text": "f(x) = a*x^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "SettVerdi"
+      ],
+      "errors": [],
+      "file": "verktoy-glider.md",
+      "id": "verktoy-glider",
+      "summary": "Lag en glider for et tall og se hvordan grafen og konstruksjonen endrer seg når du drar.",
+      "title": "Glider",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^3 - 3x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{3} - 3 x",
+                  "sign": "→",
+                  "text": "f(x) = x^3 - 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Nullpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x = {-\\sqrt{3}} \\lor x = 0 \\lor x = \\sqrt{3}",
+                  "sign": "→",
+                  "text": "x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)"
+                },
+                {
+                  "latex": "A = ({-\\sqrt{3}}, 0)",
+                  "sign": "→",
+                  "text": "A = (-sqrt(3), 0)"
+                },
+                {
+                  "latex": "A = ({-1.732050808, 0})",
+                  "sign": "≈",
+                  "text": "A = (-1.732050808, 0)"
+                },
+                {
+                  "latex": "B = (0, 0)",
+                  "sign": "→",
+                  "text": "B = (0, 0)"
+                },
+                {
+                  "latex": "C = (\\sqrt{3}, 0)",
+                  "sign": "→",
+                  "text": "C = (sqrt(3), 0)"
+                },
+                {
+                  "latex": "C = (1.732050808, 0)",
+                  "sign": "≈",
+                  "text": "C = (1.732050808, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Ekstremalpunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{\\mathrm{Toppunkt} = ({-1}, 2), \\mathrm{Bunnpunkt} = (1, {-2})\\}",
+                  "sign": "→",
+                  "text": "{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}"
+                },
+                {
+                  "latex": "D = ({-1}, 2)",
+                  "sign": "→",
+                  "text": "D = (-1, 2)"
+                },
+                {
+                  "latex": "E = (1, {-2})",
+                  "sign": "→",
+                  "text": "E = (1, -2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vendepunkt(f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\{(0, 0)\\}",
+                  "sign": "=",
+                  "text": "{(0, 0)}"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 2x",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 2 x",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 2*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(3, f)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g: y = 4 x - 9",
+                  "sign": "→",
+                  "text": "g: y = 4*x - 9"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Nullpunkt",
+        "Ekstremalpunkt",
+        "Vendepunkt",
+        "Skjæring",
+        "SkjæringYAkse",
+        "Tangent",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "verktoy-graf.md",
+      "id": "verktoy-graf",
+      "summary": "Finn nullpunkter, ekstremalpunkter, vendepunkter, skjæringspunkter og tangenter til en graf, og lag en verditabell.",
+      "title": "Verktøyene i Graf",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = \\frac{x}{2}",
+                  "sign": "→",
+                  "text": "f: y = x/2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Linjestykke(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "a = 4.472",
+                  "sign": "→",
+                  "text": "a = 4.472"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g = Linje(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\frac{x}{2}",
+                  "sign": "→",
+                  "text": "y = x/2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (1, 3)",
+                  "sign": "→",
+                  "text": "P = (1, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkelrett(g, P)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f: y = {-2 x + 5}",
+                  "sign": "→",
+                  "text": "f: y = -2x + 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Parallell(g, P)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h: y = 0.5 x + 2.5",
+                  "sign": "→",
+                  "text": "h: y = 0.5x + 2.5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "M = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "M = (0, 0)",
+                  "sign": "→",
+                  "text": "M = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "c = Sirkel(M, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "x^{2} + y^{2} = 4",
+                  "sign": "→",
+                  "text": "x^2 + y^2 = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "P = (0, 4)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "P = (0, 4)",
+                  "sign": "→",
+                  "text": "P = (0, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Tangent(P, c)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = \\sqrt{3} x + 4 \\lor y = 4 - \\sqrt{3} x",
+                  "sign": "→",
+                  "text": "y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x"
+                },
+                {
+                  "latex": "f: y = \\sqrt{3} x + 4",
+                  "sign": "→",
+                  "text": "f: y = sqrt(3)*x + 4"
+                },
+                {
+                  "latex": "f: y = 1.732050808x + 4",
+                  "sign": "≈",
+                  "text": "f: y = 1.732050808x + 4"
+                },
+                {
+                  "latex": "g: y = 4 - \\sqrt{3} x",
+                  "sign": "→",
+                  "text": "g: y = 4 - sqrt(3)*x"
+                },
+                {
+                  "latex": "g: y = -1.732050808x + 4",
+                  "sign": "≈",
+                  "text": "g: y = -1.732050808x + 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Linje",
+        "Linjestykke",
+        "Stråle",
+        "LinjestykkeMedLengde",
+        "Vinkelrett",
+        "Parallell",
+        "Midtnormal",
+        "Halveringslinje",
+        "Tangent"
+      ],
+      "errors": [],
+      "file": "verktoy-linje.md",
+      "id": "verktoy-linje",
+      "summary": "Lag linjer, linjestykker, stråler, normaler, parallelle linjer, midtnormaler, halveringslinjer og tangenter med klikk i Grafikk.",
+      "title": "Verktøyene i Linje",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 0)",
+                  "sign": "→",
+                  "text": "B = (4, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "C = (1, 3)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (1, 3)",
+                  "sign": "→",
+                  "text": "C = (1, 3)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vinkel(B, A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\alpha = 71.565^{\\circ}",
+                  "sign": "≈",
+                  "text": "α = 71.565°"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Avstand(A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\sqrt{10}",
+                  "sign": "=",
+                  "text": "sqrt(10)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Areal(Mangekant(A, B, C))",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "6",
+                  "sign": "=",
+                  "text": "6"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g = Linje(A, C)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "y = 3 x",
+                  "sign": "→",
+                  "text": "y = 3*x"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Stigning(g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "3",
+                  "sign": "=",
+                  "text": "3"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vinkel",
+        "Avstand",
+        "Areal",
+        "Stigning"
+      ],
+      "errors": [],
+      "file": "verktoy-mal.md",
+      "id": "verktoy-mal",
+      "summary": "Mål vinkler, avstander, arealer og stigningstall med klikk i Grafikk.",
+      "title": "Verktøyene i Mål",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 2)",
+                  "sign": "→",
+                  "text": "A = (1, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := x^2 - 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = x^{2} - 4",
+                  "sign": "→",
+                  "text": "f(x) = x^2 - 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "g(x) := x + 2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "g(x) = x + 2",
+                  "sign": "→",
+                  "text": "g(x) = x + 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Skjæring(f, g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = ({-2}, 0)",
+                  "sign": "→",
+                  "text": "A = (-2, 0)"
+                },
+                {
+                  "latex": "B = (3, 5)",
+                  "sign": "→",
+                  "text": "B = (3, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "A = (0, 0)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (0, 0)",
+                  "sign": "→",
+                  "text": "A = (0, 0)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 2)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 2)",
+                  "sign": "→",
+                  "text": "B = (4, 2)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Midtpunkt(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (2, 1)",
+                  "sign": "→",
+                  "text": "C = (2, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Skjæring",
+        "Midtpunkt",
+        "Sentrum",
+        "PunktPå"
+      ],
+      "errors": [],
+      "file": "verktoy-punkt.md",
+      "id": "verktoy-punkt",
+      "summary": "Lag punkter, skjæringspunkter, midtpunkter og punkter på et objekt med klikk i Grafikk.",
+      "title": "Verktøyene i Punkt",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "f(x) := RegLin({(1, 2), (2, 4.1), (3, 5.9), (4, 8.2)})",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "f(x) = 2.04 x - 0.05",
+                  "sign": "→",
+                  "text": "f(x) = 2.04*x - 0.05"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "f(10)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20.35",
+                  "sign": "=",
+                  "text": "20.35"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "RegLin"
+      ],
+      "errors": [],
+      "file": "verktoy-regresjon.md",
+      "id": "verktoy-regresjon",
+      "summary": "Skriv inn måledata, velg en modell og få funksjonen i CAS.",
+      "title": "Regresjon",
+      "type": "verktøy"
+    },
+    {
+      "blocks": [
+        [
+          {
+            "flipped": null,
+            "input": "A = (1, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "A = (1, 1)",
+                  "sign": "→",
+                  "text": "A = (1, 1)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "B = (4, 5)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "B = (4, 5)",
+                  "sign": "→",
+                  "text": "B = (4, 5)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "u = Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u = [3, 4]",
+                  "sign": "→",
+                  "text": "u = [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Enhetsvektor(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v = [\\frac{3}{5}, \\frac{4}{5}]",
+                  "sign": "→",
+                  "text": "v = [3/5, 4/5]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Projeksjon(u, [1, 0])",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "w = [3, 0]",
+                  "sign": "→",
+                  "text": "w = [3, 0]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Vektor(A)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u_{1} = [1, 1]",
+                  "sign": "→",
+                  "text": "u_1 = [1, 1]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Punkt(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "C = (3, 4)",
+                  "sign": "→",
+                  "text": "C = (3, 4)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ]
+      ],
+      "commands": [
+        "Vektor",
+        "Enhetsvektor",
+        "Projeksjon",
+        "Punkt"
+      ],
+      "errors": [],
+      "file": "verktoy-vektor.md",
+      "id": "verktoy-vektor",
+      "summary": "Lag vektorer, enhetsvektorer og projeksjoner, og gjør om mellom punkt og vektor med klikk i Grafikk.",
+      "title": "Verktøyene i Vektor",
+      "type": "verktøy"
     }
   ]
 }

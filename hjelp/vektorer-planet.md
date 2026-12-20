@@ -1,0 +1,50 @@
+---
+id: vektorer-planet
+type: veiledning
+title: Regn med vektorer i planet
+summary: Lag vektorer, legg dem sammen, finn lengden, skalarproduktet og vinkelen, og regn mellom punkter og vektorer.
+commands: Vektor, Lengde, Skalarprodukt, Vinkel, Punkt
+---
+
+En vektor skrives med hakeparenteser, et punkt med vanlige parenteser.
+
+```cas
+u = [3, 4]
+→ u = [3, 4]
+v = [2, -1]
+→ v = [2, -1]
+u + v
+→ w = [5, 3]
+2u
+→ u_1 = [6, 8]
+Lengde(u)
+= 5
+Skalarprodukt(u, v)
+= 2
+u*v
+= 2
+Vinkel(u, v)
+→ α = atan(11/2)
+≈ 1.391
+```
+
+`u*v` mellom to vektorer er skalarproduktet. Vinkelen mellom to vektorer står i radianer med standardinnstillingen for vinkelmål.
+
+## Punkter og vektorer
+
+Vektoren fra $A$ til $B$ er `Vektor(A, B)`. Et punkt pluss en vektor gir et nytt punkt:
+
+```cas
+A = (1, 2)
+→ A = (1, 2)
+B = (4, 6)
+→ B = (4, 6)
+Vektor(A, B)
+→ u = [3, 4]
+A + 2 [1, 1]
+→ C = (3, 4)
+```
+
+Du kan ikke trekke et punkt fra et annet eller gange et punkt med et tall. Se [Regn med punkter og vektorer](punkt-og-vektor.md).
+
+Vektorene tegnes i **Grafikk**. Verktøyene står i [Verktøyene i Vektor](verktoy-vektor.md).

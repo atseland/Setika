@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
 use setika_api::commands_help::{Reference, reference};
-use setika_api::{CasMode, CasResult, Session};
+use setika_api::{CasMode, CasResult, Session, SurfaceKind};
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -49,6 +49,11 @@ struct Page {
 impl Page {
     fn get(&self, key: &str) -> Option<&str> {
         self.meta.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str())
+    }
+
+    /// `flate: 3d` i forsiden: blokkene kjøres med 3D-flaten valgt, slik eleven gjør i rommet.
+    fn space(&self) -> bool {
+        self.get("flate") == Some("3d")
     }
 
     fn list(&self, key: &str) -> Vec<String> {
@@ -195,7 +200,15 @@ impl Ran {
 /// Kjører radene i én ny økt. `flip` er radene som får ett klikk på svarformknappen etterpå; de
 /// gis tilbake to ganger, før og etter klikket.
 fn run(inputs: &[(&str, bool)]) -> Vec<(Ran, Option<Ran>)> {
+    run_on(inputs, false)
+}
+
+/// Som [`run`], med 3D-flaten valgt når `space` er sann (`flate: 3d`, som `space` i `rad_runner`).
+fn run_on(inputs: &[(&str, bool)], space: bool) -> Vec<(Ran, Option<Ran>)> {
     let mut session = Session::new();
+    if space {
+        session.set_surface(SurfaceKind::Space);
+    }
     inputs
         .iter()
         .enumerate()
@@ -313,6 +326,9 @@ fn every_answer_in_the_pages_is_what_the_engine_gives() {
                 wrong.push(format!("{file}: feilkoden {code} finnes ikke i errors/nb.json"));
             }
         }
+        if page.get("flate").is_some_and(|f| f != "3d") {
+            wrong.push(format!("{file}: flate kan bare være 3d"));
+        }
         if page.get("type") == Some("feilsøking") && codes.is_empty() {
             wrong.push(format!("{file}: en feilsøkingsside oppgir feilkodene den gjelder"));
         }
@@ -333,7 +349,7 @@ fn block_errors(page: &Page, codes: &[String]) -> Vec<String> {
     for (b, block) in page.blocks.iter().enumerate() {
         let inputs: Vec<_> =
             block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
-        for (expected, (ran, flipped)) in block.iter().zip(run(&inputs)) {
+        for (expected, (ran, flipped)) in block.iter().zip(run_on(&inputs, page.space())) {
             let place = format!("{}, blokk {}", page.file, b + 1);
             wrong.extend(compare(&place, expected, &ran, flipped.as_ref()));
             if let Some(code) = ran.code().filter(|c| !codes.contains(c)) {
@@ -408,7 +424,7 @@ fn export() -> String {
                         block.iter().map(|r| (r.input.as_str(), r.flipped.is_some())).collect();
                     let rows: Vec<Value> = block
                         .iter()
-                        .zip(run(&inputs))
+                        .zip(run_on(&inputs, page.space()))
                         .map(|(expected, (ran, flipped))| {
                             json!({
                                 "input": expected.input,
