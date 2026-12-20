@@ -91,11 +91,13 @@ export function startSpeech(mfe: typeof MathfieldElement) {
   mfe.textToSpeechMarkup = "";
   document.addEventListener("announce", localizeAnnouncement);
 
+  // `done` tåler å bli kalt igjen (et språkbytte som feiler etter start).
   const done = track();
   const fail = (error: unknown) => {
     console.warn("SRE kunne ikke lastes; MathLives engelske opplesning brukes", error);
     mfe.textToSpeechRules = "mathlive";
     mfe.textToSpeechMarkup = "ssml_step";
+    document.removeEventListener("announce", localizeAnnouncement);
     done();
   };
   const script = document.createElement("script");
@@ -125,11 +127,14 @@ export function startSpeech(mfe: typeof MathfieldElement) {
       ),
     );
   };
-  // Når nettleseren er ledig etter oppstarten, så første skjerm og første rad ikke venter
-  // (KR13). Safari (WKWebView) har ikke `requestIdleCallback`.
+  // Et sekund etter oppstarten og når nettleseren er ledig, så første skjerm og første rad
+  // ikke venter (KR13): `e2e:ytelse` viste at kommandonavnene ellers ble hentet før første
+  // skjerm. Safari (WKWebView) har ikke `requestIdleCallback`.
   const append = () => document.head.append(script);
-  if ("requestIdleCallback" in window) requestIdleCallback(append, { timeout: 3000 });
-  else setTimeout(append, 1000);
+  setTimeout(() => {
+    if ("requestIdleCallback" in window) requestIdleCallback(append, { timeout: 3000 });
+    else append();
+  }, 1000);
 }
 
 /**
