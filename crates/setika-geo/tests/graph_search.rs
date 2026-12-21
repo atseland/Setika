@@ -603,6 +603,16 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
         assert_points(&found, &[(0.0, top)]);
         assert_eq!(found[0].0, 0.0, "{setup:?}");
     }
+    // Et midtpunkt med korte koordinater mellom punkter som er regnet ut, brukes som tallet.
+    let found = crossing_points(&[
+        "A = Skjæring(y = x, x + y = 2/3)",
+        "B = Skjæring(y = x, x + y = 4/3)",
+        "M = Midtpunkt(A, B)",
+        "G = (0.5 - 2sqrt(2), 0.5)",
+        "k = Ellipse(G, M, 2)",
+        "f(x) = 0.5 + sqrt(2)",
+    ]);
+    assert_points(&found, &[(0.5 - top, 0.5 + top)]);
     let mut c = Construction::new();
     add(&mut c, "k = Hyperbel((-2, 0), (2, 0), sqrt(3))");
     add(&mut c, "f(x) = x/sqrt(3)");

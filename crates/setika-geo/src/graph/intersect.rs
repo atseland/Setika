@@ -513,17 +513,14 @@ fn exact_object(state: &State, id: ObjectId, roots: bool) -> Option<[Expr; 2]> {
     let object = state.objects.get(&id)?;
     let value = object.value.as_point()?;
     if roots {
+        let half = |a: Option<[Expr; 2]>, b: Option<[Expr; 2]>| midpoint(a?, b?, value);
         let found = match &object.definition {
             Definition::Expression(e) => written_point(state, e, value),
             Definition::Midpoint { a, b } => {
-                midpoint(exact_object(state, *a, roots)?, exact_object(state, *b, roots)?, value)
+                half(exact_object(state, *a, roots), exact_object(state, *b, roots))
             }
             Definition::Inline(d) if d.tool() == "Midpoint" => match d.arguments() {
-                [a, b] => midpoint(
-                    exact_argument(state, a, roots)?,
-                    exact_argument(state, b, roots)?,
-                    value,
-                ),
+                [a, b] => half(exact_argument(state, a, roots), exact_argument(state, b, roots)),
                 _ => None,
             },
             _ => None,

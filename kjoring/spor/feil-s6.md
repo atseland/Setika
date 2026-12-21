@@ -8,13 +8,12 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
 ## Ferdig
 - **E118**: `Construction::shown_definition_expr` (geo `command.rs`) gir definisjonen med vinkelen i `PunktPå` og
   `PunktIAvstand` slik raden som står for punktet skrev den (samme regel som `follow_angle_unit`, via `named_call`),
-  når den gir nøyaktig vinkelen. Brukes av `object.rs` (Egenskaper og protokollen, som tar `dto.text`), `a11y.rs`
-  (`definition`) og `props.rs` (lagring med vist eller lagret tekst endrer ingenting). `session/object_dtos.rs` bygger
+  når den gir nøyaktig vinkelen. Brukes av `object.rs` (Egenskaper og protokollen, som tar `dto.text`) og `props.rs` (lagring med vist eller lagret tekst endrer ingenting). `session/object_dtos.rs` bygger
   vinkelpunktene på nytt når radene endres. Fil og rader bruker fortsatt `definition_expr` (E114).
   Test: `cargo nextest run -p setika-api -E 'test(the_written_angle_is_shown)'`.
   Ytelse (debug, 30 vinkelpunkter, 100 rader, drag + `objects()`): 8,2–10,4 ms mot 8,4–9,0 ms uten; uten tekstfilteret
   før tolkingen var det 42 ms.
-  `render/labels.rs` har ikke feilen (punkter vises med koordinater). Rest i gjenstar: ny vinkel skrevet i Egenskaper
+  `render/labels.rs` og opplesningen (`a11y.rs`) har ikke feilen: begge beskriver punkter med koordinater. Rest i gjenstar: ny vinkel skrevet i Egenskaper
   skriver raden om med langt gradtall (`object_rows.rs`, S5).
 
 - **E110 (1) og (2)** for polynomkurver: `point_at_x` (geo `graph/implicit.rs`) tar det nærmeste eksakte nullpunktet
@@ -32,7 +31,8 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
 
 - **E112** (Midtpunkt-delen): `exact_object` (geo `graph/intersect.rs`) gir et `Midtpunkt` av punkter med eksakte
   koordinater formen `((x₁ + x₂)/2, (y₁ + y₂)/2)` når den gir verdien; `exact_argument` går gjennom kladden
-  (`inline::materialize`) og samme regel, så også `Ellipse(F, Midtpunkt(…), 2)` virker. Test:
+  (`inline::materialize`) og samme regel, så også `Ellipse(F, Midtpunkt(…), 2)` virker. Har en forelder ingen
+  eksakt form, brukes midtpunktet som tallet (`literal_point`) som før. Test:
   `cargo nextest run -p setika-geo --test graph_search -E 'test(a_conic_from_its_foci)'` (feiler uten rettingen).
   Asymptoten (67 579,73 mot 67 579,76) står i gjenstar: flyttallsbetingelse uten smal retting.
 
@@ -43,18 +43,23 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
 - `pnpm -C ui build`; `e2e:files` med filene fra `pnpm -C ui affected` (158/158); `smoke` (11 ok, 0 feil);
   `e2e:app` (53/53).
 - Skjermbilder (webappen, lyst tema) i `kjoring/skjermbilder/feil-s6/`: Egenskaper for `PunktPå` og
-  `PunktIAvstand`, protokollen (steg for steg), og åpne ringer for E119.
+  `PunktIAvstand`, protokollen (steg for steg; kolonnen kutter definisjonen, så beviset der er API-testen og
+  tilgjengelighetstreet, som leser «A er lik PunktPå av c og 0.5»), og åpne ringer for E119.
+- Etter rettingen i `exact_object` og at `a11y.rs` ble tatt tilbake: `cargo nextest run -p setika-geo -p setika-api`
+  (2091 bestått), clippy for de to.
 
 ## Pågår
 
 ## Ikke gjort
-- **E131**: rettingen krever `cas/rows/sync.rs` og `row.rs` (S5) og `storage/document.rs`; ingen annen gren rører dem
-  (sjekket 2026-12-21). Plan til PL: radens merke får et nytt tegn for «motoren skjulte objektet», satt i `withdraw`
+- **E131**: rettingen krever `cas/rows/sync.rs` og `row.rs` (S5) og `storage/document.rs`; ingen committet gren rører
+  dem (sjekket 2026-12-21; arbeid som ikke er committet, er ikke sett). Plan til PL: radens merke får et nytt tegn for «motoren skjulte objektet», satt i `withdraw`
   og `set_visible(false)` i `sync.rs`; ved retting vises objektet bare når motoren skjulte det. Feltet lagres i
   `CasRow` i `setika-doc` og i merkekodingen, med ny `FormatVersion::CURRENT`. Gjelder også E40 (7) med glidere.
 
 ## Forkastet
 - E118: 12 gjeldende siffer i `angle_literal` (PL 2026-12-17): lagring og åpning ble ikke eksakt.
+- E118 i `a11y.rs`: opplesningen leser aldri definisjonen til et punkt, så endringen hadde ingen virkning og ble tatt
+  tilbake.
 - E110: ta alle kandidatene (eksakt og numerisk) og velge minste |y|: et numerisk berøringspunkt (6 siffer) kunne
   slå det eksakte. Det eksakte vinner nå når lista er hel.
 
