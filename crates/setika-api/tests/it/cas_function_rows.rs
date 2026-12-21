@@ -254,4 +254,3 @@ fn a_reference_to_a_subtask_marker_says_so() {
     };
     assert_eq!(code.as_deref(), Some("cas.rowIsSubtaskMarker"));
 }
-

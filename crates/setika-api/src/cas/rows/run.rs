@@ -180,7 +180,22 @@ fn run_rounded(
     if wrong_list_arity(&expr, definitions) {
         return Outcome::failed(msg!("list.required"));
     }
+    if let Some(message) =
+        summary_on_interval(&expr, definitions).or_else(|| series_options(&expr, definitions))
+    {
+        return Outcome::failed(message);
+    }
     let predicate = is_predicate(&expr);
+    if predicate && let Some(message) = predicate_on_points(&expr) {
+        return Outcome::failed(message);
+    }
+    // `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren.
+    let expr = match predicate {
+        true => rewrite(&expr, &|e| {
+            written_vectors_truth(e, definitions).map(|t| Expr::int(i64::from(t)))
+        }),
+        false => expr,
+    };
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
     let expr = regression_asked(&expr, c, &measures);
@@ -646,6 +661,123 @@ fn is_predicate(expr: &Expr) -> bool {
     let Expr::Call { name, .. } = value else { return false };
     commands::named(name)
         .any(|r| matches!(r.op, Op::Measure(MeasureOp::IsParallel | MeasureOp::IsPerpendicular)))
+}
+
+/// `Min(x^2, -1 <= x <= 2)`: et intervall som ulikhet i kallet. Uten melding sto raden uregnet
+/// (E151); meldingen er den figuren gir for `Maks(x^2, -1, 3)`.
+fn summary_on_interval(expr: &Expr, definitions: &Definitions) -> Option<Message> {
+    use commands::ListOp;
+    let Expr::Call { name, args } = expr else { return None };
+    let extreme = !definitions.contains_key(name.as_str())
+        && commands::named(name).any(|r| matches!(r.op, Op::List(ListOp::Min | ListOp::Max)));
+    match args.as_slice() {
+        [
+            _,
+            Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. } | Expr::Interval { .. },
+        ] if extreme => Some(msg!("list.summaryInterval", name = name.clone())),
+        _ => None,
+    }
+}
+
+/// `Sum({1, 2, 3}; {1, 1, 2})` og `Sum(1; 2)`: etter semikolonet står løpevariabelen først
+/// (`Sum(k^2; k, 1, 10)`), ikke et tall eller en liste. Ellers sto raden uregnet, eller med `;`
+/// i svaret (E151).
+fn series_options(expr: &Expr, definitions: &Definitions) -> Option<Message> {
+    use commands::{CasOp, ListOp};
+    let Expr::Call { name, args } = expr else { return None };
+    let series = !definitions.contains_key(name.as_str())
+        && commands::named(name).any(|r| {
+            matches!(
+                r.op,
+                Op::Cas(CasOp::Sum | CasOp::Product)
+                    | Op::List(ListOp::Sum | ListOp::Product)
+                    | Op::Series(commands::SeriesOp::Sum | commands::SeriesOp::Product)
+            )
+        });
+    let options = args.last()?.as_options()?;
+    // Et tall eller en liste der løpevariabelen skal stå (`i` kan være den imaginære enheten).
+    let literal = matches!(options.first(), Some(Expr::Number(_) | Expr::List(_) | Expr::Tuple(_)));
+    (series && literal).then(|| msg!("list.seriesOptions", name = name.clone()))
+}
+
+/// `ErParallell((1, 2), (2, 4))`: et punkt skrevet rett inn har ingen retning, og raden sto uten
+/// svar og melding (E151).
+fn predicate_on_points(expr: &Expr) -> Option<Message> {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
+        other => other,
+    };
+    let Expr::Call { name, args } = value else { return None };
+    args.iter().any(|a| matches!(a, Expr::Tuple(_))).then(|| {
+        msg!(
+            "geo.arguments",
+            command = name.clone(),
+            expected = msg!("expect.vectorsOrLines"),
+            found = msg!("kind.point")
+        )
+    })
+}
+
+/// `ErParallell([1, 0], [2, 0])` med vektorene skrevet rett inn: motoren lar kallet stå, og
+/// figuren har ikke noe objekt å svare med (E151). Avgjøres eksakt: parallelle når alle
+/// 2×2-underdeterminantene er null, vinkelrette når skalarproduktet er null. `None` når svaret
+/// avhenger av ukjente.
+fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<bool> {
+    let Expr::Call { name, args } = value else { return None };
+    let op = commands::named(name).find_map(|r| match r.op {
+        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
+        _ => None,
+    })?;
+    let [a, b] = args.as_slice() else { return None };
+    // `[1, 0]`, eller `Vektor((1, 0))` slik raden står når den ikke regnes ut (figurraden).
+    let items = |e: &Expr| -> Option<Vec<Expr>> {
+        // Et navn på en vektor (`w := Vektor((0, 1))`) står for verdien sin.
+        let e = match e {
+            Expr::Symbol(s) => match definitions.get(s.as_str()) {
+                Some(d) if d.params.is_none() => &d.pieces.first()?.value,
+                _ => return None,
+            },
+            other => other,
+        };
+        match e {
+            Expr::Call { name, args }
+                if commands::named(name)
+                    .any(|r| r.op == Op::Vector(commands::VectorOp::Position)) =>
+            {
+                match args.as_slice() {
+                    [Expr::Tuple(v)] => Some(v.clone()),
+                    _ => None,
+                }
+            }
+            other => other.vector_items().map(<[Expr]>::to_vec),
+        }
+    };
+    let (a, b) = (items(a)?, items(b)?);
+    if a.len() != b.len() || !(2..=3).contains(&a.len()) {
+        return None;
+    }
+    let times = |x: &Expr, y: &Expr| Expr::binary(BinaryOp::Mul, x.clone(), y.clone());
+    let terms: Vec<Expr> = match op {
+        MeasureOp::IsParallel => (0..a.len())
+            .flat_map(|i| (i + 1..a.len()).map(move |j| (i, j)))
+            .map(|(i, j)| Expr::binary(BinaryOp::Sub, times(&a[i], &b[j]), times(&a[j], &b[i])))
+            .collect(),
+        _ => vec![
+            a.iter()
+                .zip(&b)
+                .map(|(x, y)| times(x, y))
+                .reduce(|s, t| Expr::binary(BinaryOp::Add, s, t))?,
+        ],
+    };
+    let mut zero = true;
+    for term in terms {
+        let value = setika_cas::simplify(&term).ok()?;
+        if !value.free_symbols().is_empty() {
+            return None;
+        }
+        zero &= value == Expr::int(0);
+    }
+    Some(zero)
 }
 
 /// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.

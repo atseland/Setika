@@ -407,3 +407,30 @@ fn the_derivative_button_on_an_unknown_name_is_an_unknown_name() {
         assert_eq!(error.as_deref(), code, "{text} {mode:?}");
     }
 }
+
+/// E151: rader som sto uten svar og uten melding.
+#[test]
+fn rows_without_answer_or_message_get_one() {
+    let mut host = Host::new(None);
+    for (line, text, error) in [
+        (1, "ErParallell((1, 2), (2, 4))", "geo.arguments"),
+        (2, "Tekst(\"hei\", 3)", "geo.invalidDefinition"),
+        (3, "Min(x^2, -1 <= x <= 2)", "list.summaryInterval"),
+        (4, "Sum({1, 2, 3}; {1, 1, 2})", "list.seriesOptions"),
+        (5, "Sum(1; 2)", "list.seriesOptions"),
+    ] {
+        assert_eq!(code(&mut host, line, text), error, "{text}");
+    }
+    let r = cas_row_value(&mut host, 6, "Sum(k^2; k, 1, 10)");
+    assert_eq!(r["output"]["text"], "385", "{r}");
+    cas_row_value(&mut host, 7, "w := Vektor((0, 1))");
+    for (line, text, truth) in [
+        (8, "ErParallell(Vektor((1, 0)), Vektor((2, 0)))", true),
+        (9, "ErVinkelrett([1, 0], [0, 3])", true),
+        (10, "ErParallell(w, Vektor((1, 0)))", false),
+        (11, "ErParallell(w, [0, 2])", true),
+    ] {
+        let r = cas_row_value(&mut host, line, text);
+        assert_eq!(r["boolean"].as_bool(), Some(truth), "{text}: {r}");
+    }
+}

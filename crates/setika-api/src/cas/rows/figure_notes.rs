@@ -133,8 +133,12 @@ pub(super) fn figure_refusal(
         }
         // `NLøsODE(y'' = y; 0, 1)`: skrivemåten kommandoen tar, med innledningen (E151).
         // `Skjæring(k, j)` for to kuler: rommet har ingen slik kommando, og raden sto stille (E151).
+        // `Tekst("hei", 3)`: teksten må stå i et punkt (E151).
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m)
-            if m.is("ode.solveForm") || m.is("ode.fieldForm") || m.is("space.commandMismatch") =>
+            if m.is("ode.solveForm")
+                || m.is("ode.fieldForm")
+                || m.is("space.commandMismatch")
+                || m.is("geo.textPosition") =>
         {
             Some(msg!("geo.invalidDefinition", reason = m))
         }
