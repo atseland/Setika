@@ -192,7 +192,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await wide("A1"), true, await cell("A1").innerText());
     assert.equal(await wide("A2"), false);
     // Tallet står i cellen for skjermleseren, og ### er det som vises.
-    assert.match(await cell("A1").innerText(), /1.234.567\.5/);
+    assert.match(await cell("A1").innerText(), /^1.?234.?567\.50*$/);
     const shown = await cell("A1").evaluate((e) => getComputedStyle(e, "::after").content);
     assert.match(shown, /###/);
   });
