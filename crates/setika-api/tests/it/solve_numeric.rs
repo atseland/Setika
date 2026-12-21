@@ -169,13 +169,13 @@ fn the_domain_belongs_to_solve_with_a_parameter_and_to_derived_functions() {
     assert_eq!(answer(&[f, "Løs(f(x) = y; x)"]), "x = sqrt(4*y + 4)/2 - 1");
     assert_eq!(answer(&[f, "Løs(f(x) = 3; x)"]), "x = 1");
     let g = "g(x) := x^3 + 3x^2, -1 <= x <= 4";
-    assert_eq!(answer(&[g, "Løs(g'(x) > 0; x)"]), "{0 < x and x <= 4}");
+    assert_eq!(answer(&[g, "Løs(g'(x) > 0; x)"]), "0 < x <= 4");
     assert_eq!(answer(&[g, "Løs(g'(x) = 0; x)"]), "x = 0");
     // Utenfor mengden er den deriverte ikke definert, som funksjonen selv.
     assert_eq!(answer(&[g, "g'(5)"]), "ERR cas.undefinedAt");
     assert_eq!(answer(&[g, "g'(2)"]), "24");
     // Uten mengde er alt som før.
-    assert_eq!(answer(&["h(x) := x^3 + 3x^2", "Løs(h'(x) > 0; x)"]), "{x < -2, x > 0}");
+    assert_eq!(answer(&["h(x) := x^3 + 3x^2", "Løs(h'(x) > 0; x)"]), "x < -2 ∨ x > 0");
     // Redigert og slettet etterpå.
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, f, CasMode::Exact);
@@ -212,13 +212,13 @@ fn derivative_of_a_call_is_taken_with_respect_to_its_argument() {
 fn inequalities_after_each_other_are_one_system() {
     // N5: som med mengdeklammer.
     for (comma, braces, want) in [
-        ("Løs(6/x <= 2, x > 0; x)", "Løs({6/x <= 2, x > 0}; x)", "{x >= 3}"),
-        ("Løs(x + 1 > 0, x - 3 > 0; x)", "Løs({x + 1 > 0, x - 3 > 0}; x)", "{x > 3}"),
+        ("Løs(6/x <= 2, x > 0; x)", "Løs({6/x <= 2, x > 0}; x)", "x >= 3"),
+        ("Løs(x + 1 > 0, x - 3 > 0; x)", "Løs({x + 1 > 0, x - 3 > 0}; x)", "x > 3"),
     ] {
         assert_eq!(answer(&[comma]), want, "{comma}");
         assert_eq!(answer(&[braces]), want, "{braces}");
     }
-    assert_eq!(answer(&["Løs(x^2 > 4, x > 0; x)"]), "{x > 2}");
+    assert_eq!(answer(&["Løs(x^2 > 4, x > 0; x)"]), "x > 2");
     // Fortegnsantakelser på en likning er uendret.
     assert_eq!(answer(&["Løs(x^2 = 4, x > 0; x)"]), "x = 2");
 }

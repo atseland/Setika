@@ -319,6 +319,13 @@ fn run_rounded(
             {
                 read = decimal;
             }
+            // `Løs` på en ulikhet: intervallene er alternativer og skrives med ∨, som løsningene av
+            // en likning, ikke med komma som kan leses som «og» (E140).
+            if matches!(solve, Some(CasOp::Solve))
+                && let Some(union) = interval_union(&read)
+            {
+                read = union;
+            }
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
             });
@@ -495,6 +502,21 @@ fn run_rounded(
         // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
         Err(message) => Outcome { used, ..Outcome::engine(unvalued_slider(message, c)) },
     }
+}
+
+/// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
+/// intervallene; `None` for alt annet.
+fn interval_union(read: &Expr) -> Option<Expr> {
+    let Expr::List(items) = read else { return None };
+    let relation = |e: &Expr| matches!(e, Expr::Relation { .. });
+    let interval = |e: &Expr| match e {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => relation(lhs) && relation(rhs),
+        other => relation(other),
+    };
+    if !items.iter().all(interval) {
+        return None;
+    }
+    items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Or, a, b))
 }
 
 /// D1: en kommando som trenger tallverdier (`Ekstremalpunkt(f)`) kan ikke regne med en radglider,

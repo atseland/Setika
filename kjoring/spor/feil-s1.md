@@ -19,6 +19,13 @@ endres der feilen ligger, og står i rapporten.
 - **E153:** lexeren leser bare `\"` og `\\` som unntakstegn; skriveren (`text.rs`) dobler en skråstrek bare foran
   `"`, `\` og slutten. `LaTeX("\frac{1}{2}", …)` beholder skråstreken. Test: `tests/text_literals.rs`. Hjelpen:
   `hjelp/kommandoer/latex.md`.
+- **E140:** `ast.rs::chain`, `text.rs` og `latex.rs` skriver `a < x ∧ x < b` som kjeden `a < x < b`; ∧, ∨ og ¬
+  i teksten i stedet for `and`, `or`, `not` (leses tilbake av parseren, `tests/table.rs`). `result.rs::is_statement`
+  ser ∧/∨ av påstander, så tegnet er →. `run.rs::interval_union`: Løs av en ulikhet gir intervallene med ∨ uten
+  klammer (`x <= -2 ∨ x >= 2`). Hjelpen: `hjelp/ulikhet.md`, `losningsmengde.md`.
+- **E155:** `compute.rs` (`kept_definition`, `as_definition`) og `form.rs` (`kept_by_engine`, bevart knapp i `of_row`):
+  en følge og en definisjon med Hvis vises med →, knappen viser fortsatt Keep. Test: `form_cycle`, gullfila,
+  `hjelp/lister-og-folger.md`.
 
 ## Pågår
 
@@ -30,4 +37,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E155, E140, E146, E149, E162, E151, E159, E126, E147, E139, E144.
+- E146, E149, E162, E151, E159, E126, E147, E139, E144.

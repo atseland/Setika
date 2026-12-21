@@ -282,6 +282,26 @@ fn binary(op: BinaryOp, lhs: &Expr, rhs: &Expr) -> String {
         }
         BinaryOp::Div => fraction(lhs, rhs),
         BinaryOp::Pow => power(lhs, rhs),
+        BinaryOp::And
+            if let Some((low, first, middle, op, end)) =
+                crate::ast::chain(&Expr::binary(op, lhs.clone(), rhs.clone())) =>
+        {
+            let sign = |o: RelOp| match o {
+                RelOp::Lt => "<",
+                RelOp::Le => r"\le",
+                RelOp::Gt => ">",
+                RelOp::Ge => r"\ge",
+                RelOp::Ne => r"\ne",
+            };
+            format!(
+                "{} {} {} {} {}",
+                to_latex(low),
+                sign(first),
+                to_latex(middle),
+                sign(op),
+                to_latex(end)
+            )
+        }
         BinaryOp::And | BinaryOp::Or => {
             let (sym, own) = if op == BinaryOp::And { (r"\land", 2) } else { (r"\lor", 1) };
             let left = paren_if(lhs, level(lhs) < own);

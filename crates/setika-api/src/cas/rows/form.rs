@@ -51,6 +51,11 @@ pub(crate) fn cycle(f: Facts, reason: Option<ErrorDto>) -> FormCycleDto {
     FormCycleDto { now, next, approximate: f.approximate, reason }
 }
 
+/// Knappen for en definisjon motoren lot stå som skrevet (`u(n) := u(n - 1) + 3`, en `Hvis`).
+pub(crate) fn kept_by_engine() -> FormCycleDto {
+    cycle(Facts { kept_by_engine: true, ..Facts::default() }, None)
+}
+
 /// Knappen for raden `dto`, regnet av det raden viser. `approximate`: svaret bygger på tilnærmede
 /// verdier (`compute`). Et svar som står bare med ≈ uten en eksakt form (`Normal(0, 1, 3, false)`,
 /// numeriske skjæringspunkter) er også tilnærmet; desimalvisningen eleven har valgt (Ctrl+Enter,
@@ -64,6 +69,12 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
         && (!dto.result.is_empty() || dto.boolean.is_some());
     if !answered {
         return None;
+    }
+    // Regnes knappen på nytt (navngivingen), står en definisjon motoren beholdt, fortsatt beholdt.
+    if dto.mode != CasMode::Keep
+        && let Some(kept) = dto.form.as_ref().filter(|f| f.now == RowForm::Keep && f.next.is_none())
+    {
+        return Some(kept.clone());
     }
     let only_approx =
         !dto.result.is_empty() && dto.result.iter().all(|l| l.sign == ResultSign::Approx);

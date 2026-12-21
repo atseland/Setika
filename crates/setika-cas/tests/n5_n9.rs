@@ -26,17 +26,17 @@ fn shown(input: &str) -> String {
 
 #[test]
 fn two_trig_sign_conditions_on_an_interval() {
-    assert_eq!(shown("Løs({sin(x) < 0, cos(x) > 0, 0 <= x < 2pi}; x)"), "{3*π/2 < x and x < 2*π}");
-    assert_eq!(shown("Løs(sin(x) < 0, cos(x) > 0, 0 <= x < 2pi; x)"), "{3*π/2 < x and x < 2*π}");
-    assert_eq!(shown("Løs(cos(x) < 0, sin(x) > 0, 0 <= x < 2pi; x)"), "{π/2 < x and x < π}");
-    assert_eq!(shown("Løs(tan(x) > 0, sin(x) < 0, 0 <= x < 2pi; x)"), "{π < x and x < 3*π/2}");
+    assert_eq!(shown("Løs({sin(x) < 0, cos(x) > 0, 0 <= x < 2pi}; x)"), "{3*π/2 < x < 2*π}");
+    assert_eq!(shown("Løs(sin(x) < 0, cos(x) > 0, 0 <= x < 2pi; x)"), "{3*π/2 < x < 2*π}");
+    assert_eq!(shown("Løs(cos(x) < 0, sin(x) > 0, 0 <= x < 2pi; x)"), "{π/2 < x < π}");
+    assert_eq!(shown("Løs(tan(x) > 0, sin(x) < 0, 0 <= x < 2pi; x)"), "{π < x < 3*π/2}");
 }
 
 #[test]
 fn trig_sign_conditions_without_a_window_use_the_period() {
     assert_eq!(
         shown("Løs({sin(x) >= 0, cos(x) <= 0}; x)"),
-        "{Når(2*π*k + π/2 <= x and x <= 2*π*k + π, Heltall(k))}"
+        "{Når(2*π*k + π/2 <= x <= 2*π*k + π, Heltall(k))}"
     );
 }
 

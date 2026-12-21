@@ -289,8 +289,9 @@ fn write(out: &mut String, e: &Expr) {
                 wrap(out, expr, LEVEL_NEG);
             }
             UnaryOp::Not => {
-                out.push_str("not ");
-                wrap(out, expr, LEVEL_NOT);
+                // ¬ binder tett: alt sammensatt etter tegnet står i parentes.
+                out.push('¬');
+                wrap(out, expr, LEVEL_NEG);
             }
             UnaryOp::Factorial | UnaryOp::Percent | UnaryOp::Degree => {
                 wrap(out, expr, LEVEL_POSTFIX);
@@ -301,6 +302,13 @@ fn write(out: &mut String, e: &Expr) {
                 });
             }
         },
+        Expr::Binary { .. } if let Some((low, first, middle, op, end)) = crate::ast::chain(e) => {
+            wrap(out, low, LEVEL_ADD);
+            out.push_str(relation(first));
+            wrap(out, middle, LEVEL_ADD);
+            out.push_str(relation(op));
+            wrap(out, end, LEVEL_ADD);
+        }
         Expr::Binary { op, lhs, rhs } => {
             let own = level(e);
             let (left, right) = match op {
@@ -324,8 +332,9 @@ fn write(out: &mut String, e: &Expr) {
                 BinaryOp::Cross => " × ",
                 BinaryOp::Div => "/",
                 BinaryOp::Pow => "^",
-                BinaryOp::And => " and ",
-                BinaryOp::Or => " or ",
+                // Som visningen (∧, ∨), så skjermleser og kopi sier det samme (E140).
+                BinaryOp::And => " ∧ ",
+                BinaryOp::Or => " ∨ ",
             });
             wrap(out, rhs, right);
         }

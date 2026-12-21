@@ -63,6 +63,10 @@ fn split_line(sign: ResultSign, value: ValueDto, expr: &Expr) -> ResultLine {
 pub(crate) fn is_statement(expr: &Expr) -> bool {
     match expr {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => true,
+        // `-2 < x < 2`, `x <= -2 ∨ x >= 2` (E140).
+        Expr::Binary { op: BinaryOp::And | BinaryOp::Or, lhs, rhs } => {
+            is_statement(lhs) && is_statement(rhs)
+        }
         Expr::List(items) => items.iter().any(is_statement),
         // Betingede løsninger: `Når(x = …, …)`.
         e @ Expr::Call { .. } if setika_cas::all_unknowns(e).is_some() => true,

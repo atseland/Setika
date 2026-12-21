@@ -440,6 +440,23 @@ impl Expr {
     }
 }
 
+/// `a < x ∧ x < b` med samme retning på begge ulikhetene: delene av kjeden `a < x < b`, slik den
+/// skrives (E140). Blandet retning (`a < x ∧ x > b`) er ingen kjede.
+pub(crate) fn chain(e: &Expr) -> Option<(&Expr, RelOp, &Expr, RelOp, &Expr)> {
+    let Expr::Binary { op: BinaryOp::And, lhs, rhs } = e else { return None };
+    let (
+        Expr::Relation { op: first, lhs: low, rhs: middle },
+        Expr::Relation { op, lhs: again, rhs: end },
+    ) = (&**lhs, &**rhs)
+    else {
+        return None;
+    };
+    let up = |o: &RelOp| matches!(o, RelOp::Lt | RelOp::Le);
+    let down = |o: &RelOp| matches!(o, RelOp::Gt | RelOp::Ge);
+    (middle == again && (up(first) && up(op) || down(first) && down(op)))
+        .then_some((&**low, *first, &**middle, *op, &**end))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -43,12 +43,12 @@ fn negative_ratio_term_count() {
 #[test]
 fn absolute_values_constant_on_an_interval() {
     table(&[
-        ("Løs(abs(x - 3) + abs(x + 1) = 4)", "{-1 <= x and x <= 3}"),
-        ("Løs(abs(x) + abs(x - 1) = 1)", "{0 <= x and x <= 1}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4)", "{-1 <= x <= 3}"),
+        ("Løs(abs(x) + abs(x - 1) = 1)", "{0 <= x <= 1}"),
         ("Løs(abs(x - 2) - abs(x + 2) = 4)", "{x <= -2}"),
-        ("Løs(abs(x - 3) + abs(x + 1) = 4, x > 0)", "{0 < x and x <= 3}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, x > 0)", "{0 < x <= 3}"),
         // Med søkeområde gir ulikhetene stykket innenfor grensene (E33, rettet 2026-12-17).
-        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "{0 <= x and x <= 5}"),
+        ("Løs(abs(x) = x, -5 <= x <= 5; x)", "{0 <= x <= 5}"),
     ]);
 }
 
@@ -142,8 +142,8 @@ fn linear_inequalities_with_a_parameter() {
 #[test]
 fn a_stretch_with_bounds_is_the_answer() {
     table(&[
-        ("Løs(abs(x - 3) + abs(x + 1) = 4, -5 <= x <= 5)", "{-1 <= x and x <= 3}"),
-        ("Løs(abs(x - 3) + abs(x + 1) = 4, 0 <= x <= 5)", "{0 <= x and x <= 3}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, -5 <= x <= 5)", "{-1 <= x <= 3}"),
+        ("Løs(abs(x - 3) + abs(x + 1) = 4, 0 <= x <= 5)", "{0 <= x <= 3}"),
     ]);
 }
 
@@ -191,7 +191,7 @@ fn cubics_with_three_irrational_roots_are_exact() {
 #[test]
 fn bounds_on_the_unknown_become_a_condition_on_the_parameter() {
     table(&[
-        ("Løs(5/2 x + 1 = y, 0 <= x <= 4; x)", "{Når(x = 2*y/5 - 2/5, 1 <= y and y <= 11)}"),
+        ("Løs(5/2 x + 1 = y, 0 <= x <= 4; x)", "{Når(x = 2*y/5 - 2/5, 1 <= y <= 11)}"),
         ("Løs(a x = 1, 0 <= x <= 3; x)", "{Når(x = 1/a, a >= 1/3)}"),
         ("Løs(x - a = 0, x > 2; x)", "{Når(x = a, a > 2)}"),
     ]);

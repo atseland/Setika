@@ -18,10 +18,10 @@ fn trigonometric_equations_on_an_interval_are_exact() {
 fn a_system_with_bounds_on_t_is_solved_on_the_interval_with_decimals_from_decimal_data() {
     assert_eq!(
         run_rows(&["Løs({63000 + 37000 sin(0.24t - 3) > 90000, t >= 0, t <= 24}; t)"]),
-        "{15.90802743 < t and t < 22.18194196}"
+        "15.90802743 < t < 22.18194196"
     );
     // Uten desimaltall i oppgaven er svaret eksakt.
-    assert_eq!(run_rows(&["Løs({sin(x) > 1/2, x >= 0, x <= 2π}; x)"]), "{π/6 < x and x < 5*π/6}");
+    assert_eq!(run_rows(&["Løs({sin(x) > 1/2, x >= 0, x <= 2π}; x)"]), "π/6 < x < 5*π/6");
 }
 
 #[test]

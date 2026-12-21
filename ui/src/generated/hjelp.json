@@ -16500,7 +16500,7 @@
               "answer": [
                 {
                   "latex": "b(n) = b(n - 1) + 2 n",
-                  "sign": "≟",
+                  "sign": "→",
                   "text": "b(n) = b(n - 1) + 2*n"
                 }
               ],
@@ -18552,9 +18552,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x > 2\\}",
+                  "latex": "x > 2",
                   "sign": "→",
-                  "text": "{x > 2}"
+                  "text": "x > 2"
                 }
               ],
               "error": null,
@@ -18569,9 +18569,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x < 2}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x < 2}"
+                  "latex": "-2 < x < 2",
+                  "sign": "→",
+                  "text": "-2 < x < 2"
                 }
               ],
               "error": null,
@@ -18586,9 +18586,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x \\le {-2}, x \\ge 2\\}",
+                  "latex": "x \\le {-2} \\lor x \\ge 2",
                   "sign": "→",
-                  "text": "{x <= -2, x >= 2}"
+                  "text": "x <= -2 ∨ x >= 2"
                 }
               ],
               "error": null,
@@ -18603,9 +18603,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x \\le 1}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x <= 1}"
+                  "latex": "-2 < x \\le 1",
+                  "sign": "→",
+                  "text": "-2 < x <= 1"
                 }
               ],
               "error": null,
@@ -18654,7 +18654,7 @@
       "errors": [],
       "file": "ulikhet.md",
       "id": "ulikhet",
-      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret som en mengde.",
+      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret.",
       "title": "Løs en ulikhet i CAS",
       "type": "veiledning"
     },
