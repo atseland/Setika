@@ -212,7 +212,7 @@
   "error.cas.geometricDiverges": "Den geometriske rekken konvergerer ikke: |k| ≥ 1.",
   "error.cas.geometricOnlyBelowOne": "Den geometriske rekken konvergerer bare når |k| < 1.",
   "error.cas.geometricUnknown": "Kan ikke avgjøre om |k| < 1.",
-  "error.cas.onlyGeometricInfinite": "Bare en geometrisk rekke kan ha uendelig mange ledd.",
+  "error.cas.onlyGeometricInfinite": "Antall ledd må være et endelig tall her. Bare GeometriskSum regner med uendelig mange ledd; andre uendelige rekker regnes med Sum.",
   "error.cas.seriesVariable": "Det andre argumentet må være løpevariabelen.",
   "error.cas.seriesBoundsSize": "Grensene kan høyst være 10^12 i tallverdi.",
   "error.cas.seriesBoundsInteger": "Grensene må være hele tall.",

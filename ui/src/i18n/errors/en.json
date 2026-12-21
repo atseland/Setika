@@ -212,7 +212,7 @@
   "error.cas.geometricDiverges": "The geometric series does not converge: |k| ≥ 1.",
   "error.cas.geometricOnlyBelowOne": "The geometric series converges only when |k| < 1.",
   "error.cas.geometricUnknown": "Cannot decide whether |k| < 1.",
-  "error.cas.onlyGeometricInfinite": "Only a geometric series can have infinitely many terms.",
+  "error.cas.onlyGeometricInfinite": "The number of terms must be finite here. Only GeometricSum works with infinitely many terms; other infinite series are found with Sum.",
   "error.cas.seriesVariable": "The second argument must be the summation variable.",
   "error.cas.seriesBoundsSize": "The bounds can be at most 10^12 in absolute value.",
   "error.cas.seriesBoundsInteger": "The bounds must be integers.",

@@ -31,6 +31,8 @@ endres der feilen ligger, og står i rapporten.
   Hjelpen: `registry/probability.rs`, `hjelp/binomisk-fordeling.md`.
 - **E162:** `run.rs` `decimal_row`: et tall avrundet av `Numerisk` som er blitt en brøk, skrives med desimaler
   (`Numerisk(1/3; 15) + 1` gir `≈ 1.333333333`). Test: `beta_r2_cas::numeric_keeps_what_was_asked`.
+- **E159:** teksten til `cas.onlyGeometricInfinite` (nb, nn, en) sier at grensen gjelder kommandoen og viser til
+  Sum for andre uendelige rekker. Bare tekst; ingen ny test.
 
 ## Pågår
 
@@ -42,4 +44,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E146, E151, E159, E126, E147, E139, E144.
+- E146, E151, E126, E147, E139, E144.
