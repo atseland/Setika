@@ -1,7 +1,7 @@
 //! Alle radene regnet ut i rekkefølge (`compute`, `pass`), med deloppgavemerker og poster fra
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
-use super::curve_points::tangent_at_point;
+use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
     figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
@@ -19,6 +19,7 @@ use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use super::sync::is_plain_expression;
@@ -272,7 +273,8 @@ pub(super) fn pass(
                 // Før svar fra tidligere rader settes inn; de er alt på radianform.
                 // `Tangentvektor(r, A)` i et punkt på kurven regnes med punktets parameter, som
                 // står fri i svaret (B27).
-                let at_point = tangent_at_point(&expr, rows, row, c, false);
+                let seen = Seen { locals: &locals, curve: &|name| curve_above(rows, row, c, name) };
+                let at_point = tangent_at_point(&expr, rows, row, c, false, &seen);
                 let written_as = at_point.as_ref().map_or(&expr, |(written, _)| written);
                 let without;
                 let definitions = match &at_point {

@@ -6,10 +6,9 @@
 
 use super::above::Above;
 use super::groups::companions;
-use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::row::{Row, RowSlider};
-use super::source::{Known, graphics_source_over, graphics_source_with};
+use super::source::{Known, Walk, graphics_source_over, graphics_source_with};
 use super::sync::{SLIDERS_ON_ENTER, drop_old_sides, set_shown, set_shown_with};
 use crate::storage::document;
 use crate::{CasRowDto, RowSliderDto, SliderDto, ValueDto};
@@ -108,8 +107,8 @@ pub(crate) fn drop_unused_sliders(
     if rows[row - 1].sliders.is_empty() {
         return Ok(());
     }
-    let figure = figure_context(rows, c);
-    let Ok(expr) = c.parse_over(&figure, &rows[row - 1].input) else { return Ok(()) };
+    // Raden leses slik CAS-raden leses: en skjult kurverad er fortsatt en funksjon (D357, E167).
+    let Ok(expr) = Walk::above(rows, row, c).parse(&rows[row - 1], row, c) else { return Ok(()) };
     let used = expr.free_symbols();
     let (keep, gone): (Vec<RowSlider>, Vec<RowSlider>) =
         rows[row - 1].sliders.iter().cloned().partition(|s| used.contains(&s.name));
@@ -175,8 +174,8 @@ pub(crate) fn use_values_text(
             Some(format!("{} = {}", s.name, number_text(value)))
         })
         .collect();
-    let figure = figure_context(rows, c);
-    let parsed = c.parse_over(&figure, &saved.input).map_err(|e| e.message)?;
+    // Raden leses slik CAS-raden leses: en skjult kurverad er fortsatt en funksjon (D357, P25).
+    let parsed = Walk::above(rows, row, c).parse(saved, row, c)?;
     let by = values.join(", ");
     Ok(match &parsed {
         Expr::Assign { name, params: Some(params), .. } => {
