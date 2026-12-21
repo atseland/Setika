@@ -930,7 +930,7 @@
   "error.cas.coordinateOfValue": "{name}(…) gir koordinaten til eit punkt eller ein vektor, og dette er ingen av delane. Meinte du {suggestion}?",
   "error.parse.spacedProduct": "Mellomrom er ikkje gangeteikn i {name}. Meinte du {suggestion}?",
   "error.parse.inequality": "Skriv 0 <= x <= 5.",
-  "error.parse.inequalityExample": "Skriv {example}.",
+  "error.parse.inequalityExample": "Skriv ulikskapen slik: {example}.",
   "error.parse.vectorSize": "Skriv to eller tre koordinatar i hakeparentesar.",
   "error.cas.pointDifference": "Skriv Vektor({rhs}, {lhs}).",
   "error.cas.pointProduct": "Bruk Vektor({name}) for å rekne med posisjonsvektoren.",

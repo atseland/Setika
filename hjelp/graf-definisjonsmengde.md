@@ -16,7 +16,7 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
    → f(x) = x^2 - 4*x, 0 <= x <= 5
    ```
 
-   Skriv intervallet med `<`, `<=`, `>` og `>=`. Skrivemåten `x ∈ [0, 5]` gir en feilmelding som viser ulikheten: «Skriv 0 <= x <= 5.». Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**; på tastaturet åpner `Shift+F10` den samme menyen. Da står malen sist i raden, og du fyller inn grensene.
+   Skriv intervallet med `<`, `<=`, `>` og `>=`. Skrivemåten `x ∈ [0, 5]` gir en feilmelding som viser ulikheten: «Skriv ulikheten slik: 0 <= x <= 5.». Du kan også høyreklikke en funksjonsrad og velge **Definisjonsmengde …**; på tastaturet åpner `Shift+F10` den samme menyen. Da står malen sist i raden, og du fyller inn grensene.
 
 2. Grafen tegnes bare mellom grensene. Utenfor er funksjonen ikke definert:
 
