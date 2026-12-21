@@ -20,21 +20,85 @@ fn reopened(s: &Session) -> Session {
 
 #[test]
 fn a_point_gives_way_to_the_name_the_pupil_writes() {
-    for text in ["A := (5, 5)", "A = (5, 5)"] {
+    let mut s = ten_digits();
+    put(&mut s, "(1, 2)");
+    let r = put(&mut s, "A := (5, 5)");
+    assert!(code(&r).is_none(), "{:?}", r.error);
+    assert_eq!(answer(&r), "A = (5, 5)");
+    let mut all = names(&s);
+    all.sort();
+    assert_eq!(all, ["A", "B"]);
+    assert!(point_value(&s, "A").contains("5.0"));
+    assert!(point_value(&s, "B").contains("2.0"));
+    // Raden uten navn står uten navn, og viser punktet med det nye navnet.
+    assert_eq!(inputs(&s), ["(1, 2)", "A := (5, 5)"]);
+    assert_eq!(answer(&s.cas_rows()[0]), "B = (1, 2)");
+}
+
+#[test]
+fn a_row_with_equals_over_the_automatic_name_is_read_as_before() {
+    // Q13: `A = (5, 5)` der `A` er definert over, er en påstand, ikke en definisjon.
+    let mut s = ten_digits();
+    put(&mut s, "(1, 2)");
+    let r = put(&mut s, "A = (5, 5)");
+    assert_eq!(code(&r), Some("cas.nameTaken"));
+    assert_eq!(names(&s), ["A"]);
+}
+
+#[test]
+fn a_check_takes_no_name() {
+    // `==` definerer aldri noe (D38).
+    let mut s = ten_digits();
+    put(&mut s, "(1, 2)");
+    let r = put(&mut s, "A == (1, 2)");
+    assert!(code(&r).is_none(), "{:?}", r.error);
+    assert_eq!(names(&s), ["A"]);
+    assert_eq!(answer(&s.cas_rows()[0]), "A = (1, 2)");
+}
+
+#[test]
+fn an_equation_with_the_automatic_function_stays_an_equation() {
+    // H2: `f(x) = 4` med grafen `f` over (`x^2 + 1` vist med øyet) er likningen med funksjonen, ikke
+    // en ny `f`.
+    for text in ["f(x) = 4", "f(x) = x^3"] {
         let mut s = ten_digits();
-        put(&mut s, "(1, 2)");
-        let r = put(&mut s, text);
-        assert!(code(&r).is_none(), "{text}: {:?}", r.error);
-        assert_eq!(answer(&r), "A = (5, 5)", "{text}");
-        let mut all = names(&s);
-        all.sort();
-        assert_eq!(all, ["A", "B"], "{text}");
-        assert!(point_value(&s, "A").contains("5.0"), "{text}");
-        assert!(point_value(&s, "B").contains("2.0"), "{text}");
-        // Raden uten navn står uten navn, og viser punktet med det nye navnet.
-        assert_eq!(inputs(&s), ["(1, 2)", text]);
-        assert_eq!(answer(&s.cas_rows()[0]), "B = (1, 2)");
+        put(&mut s, "x^2 + 1");
+        s.cas_show(1, true);
+        assert_eq!(names(&s), ["f"]);
+        let r = s.cas_eval(2, text, CasMode::Exact);
+        assert_eq!(names(&s), ["f"], "{text}: {r:?}");
+        assert_eq!(answer(&s.cas_rows()[0]), "f(x) = x^2 + 1", "{text}");
     }
+}
+
+#[test]
+fn a_row_with_a_reference_takes_the_name() {
+    let mut s = ten_digits();
+    put(&mut s, "5");
+    put(&mut s, "(1, 2)");
+    let r = put(&mut s, "A := ($1, 5)");
+    assert!(code(&r).is_none(), "{:?}", r.error);
+    assert!(point_value(&s, "A").contains("5.0"));
+    assert!(point_value(&s, "B").contains("2.0"));
+    // Og en rad skrevet om med navnet og en referanse er elevens.
+    let mut s = ten_digits();
+    put(&mut s, "5");
+    put(&mut s, "(1, 2)");
+    put_at(&mut s, 2, "A := ($1, 2)");
+    let r = put(&mut s, "A := (7, 7)");
+    assert_eq!(code(&r), Some("cas.alreadyDefined"));
+}
+
+#[test]
+fn a_row_entered_again_unchanged_keeps_the_name_automatic() {
+    // Enter på verktøyraden uten å endre teksten (som når ✓ bytter svarform med `write_row`) gjør
+    // ikke navnet til elevens.
+    let mut s = ten_digits();
+    tool_point(&mut s);
+    s.cas_eval(1, "A := (1, 1)", CasMode::Exact);
+    let r = put(&mut s, "A := (5, 5)");
+    assert!(code(&r).is_none(), "{:?}", r.error);
+    assert_eq!(inputs(&s)[1], "A := (5, 5)");
 }
 
 #[test]
@@ -134,6 +198,14 @@ fn a_name_given_with_rename_is_still_refused() {
 fn a_point_from_the_point_tool_gives_way_and_its_row_follows() {
     // Verktøyet skriver raden `A := (1, 1)`, men navnet er motorens.
     let mut s = ten_digits();
+    tool_point(&mut s);
+    assert_eq!(inputs(&s), ["A := (1, 1)"]);
+    let r = put(&mut s, "A := (5, 5)");
+    assert!(code(&r).is_none(), "{:?}", r.error);
+    assert_eq!(inputs(&s), ["B := (1, 1)", "A := (5, 5)"]);
+}
+
+fn tool_point(s: &mut Session) {
     let click = ToolClick {
         tool: "point".into(),
         view: "graphics".into(),
@@ -144,10 +216,6 @@ fn a_point_from_the_point_tool_gives_way_and_its_row_follows() {
         x_range: None,
     };
     assert_eq!(s.tool_click(&click).status, ToolStatus::Created);
-    assert_eq!(inputs(&s), ["A := (1, 1)"]);
-    let r = put(&mut s, "A := (5, 5)");
-    assert!(code(&r).is_none(), "{:?}", r.error);
-    assert_eq!(inputs(&s), ["B := (1, 1)", "A := (5, 5)"]);
 }
 
 #[test]

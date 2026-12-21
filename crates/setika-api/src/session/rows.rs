@@ -277,7 +277,7 @@ impl Session {
         let stored = self.change_rows(rows, |c, rows| {
             // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
             // som er husket om radene over, kjenner det gamle navnet.
-            if crate::cas::rows::give_way(c, rows, row)? {
+            if crate::cas::rows::give_way(c, rows, row, above.as_deref())? {
                 above = None;
             }
             if let Some(id) = rows[row - 1].graphics {
@@ -320,8 +320,11 @@ impl Session {
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
             crate::cas::rows::show_on_enter(c, rows, row, before.as_ref(), above.as_deref());
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
-            // det ikke lenger (D363).
-            crate::cas::rows::mark_written(c, rows, row)?;
+            // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)
+            // skriver raden med samme tekst, og verktøyets navn er fortsatt motorens.
+            if before.as_ref().is_none_or(|b| b.input != rows[row - 1].input) {
+                crate::cas::rows::mark_written(c, rows, row, above.as_deref())?;
+            }
             Ok(())
         });
         match stored {

@@ -173,23 +173,34 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     changed
 }
 
+/// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):
+/// med `$n`, og med navnene radene over gir. `A == (1, 2)` (en sjekk), `n = 5` med Løs og
+/// `A = (5, 5)` eller `f(x) = 4` der navnet alt er definert over (Q13, H2) definerer ingenting.
+fn row_defines(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    above: Option<&super::Above>,
+) -> Option<String> {
+    let saved = rows.get(row.wrapping_sub(1))?;
+    let locals = super::locals_for(above, rows, row, c, &saved.input);
+    let (expr, _) = super::parse_row(saved, row, c, &locals).ok()?;
+    super::locals::defines(&saved.input, saved.mode, &expr).map(|(name, _)| name.to_owned())
+}
+
 /// Et navn eleven skriver, går foran et automatisk navn (D363). Definerer rad `row` (fra 1) et navn
-/// et objekt har fått av motoren (`(1, 2)` ga `A`, og eleven skriver `A := (5, 5)` eller
-/// `A = (5, 5)`), får objektet neste ledige navn, og radene som viste til det, følger med
-/// ([`rename_rows`]). Raden som eier objektet, står uten navn som før, og en rad som selv definerer
-/// navnet, er ikke objektets. Et navn eleven har skrevet eller gitt, viker ikke. `true` når et
-/// objekt fikk nytt navn.
+/// et objekt har fått av motoren (`(1, 2)` ga `A`, og eleven skriver `A := (5, 5)`), får objektet
+/// neste ledige navn, og radene som viste til det, følger med ([`rename_rows`]). Raden som eier
+/// objektet, står uten navn som før, og en rad som selv definerer navnet, er ikke objektets. Et navn
+/// eleven har skrevet eller gitt, viker ikke. `above` er det som er husket om radene over. `true`
+/// når et objekt fikk nytt navn.
 pub(crate) fn give_way(
     c: &mut Construction,
     rows: &mut [Row],
     row: usize,
+    above: Option<&super::Above>,
 ) -> Result<bool, GeoError> {
-    // Som `locals::defines`: en rad med en kommandoknapp (`n = 5` med Løs) definerer ingenting.
-    let Some(name) = rows
-        .get(row.wrapping_sub(1))
-        .filter(|r| crate::cas::engine::command_of(r.mode).is_none())
-        .and_then(|r| defined_name(&r.input))
-    else {
+    let Some(name) = row_defines(c, rows, row, above) else {
         return Ok(false);
     };
     let Some((id, kind)) = c
@@ -222,10 +233,14 @@ pub(crate) fn give_way(
 
 /// Rad `row` (fra 1) er skrevet av eleven: definerer den navnet objektet den viser har, er navnet
 /// elevens og viker ikke lenger (D363).
-pub(crate) fn mark_written(c: &mut Construction, rows: &[Row], row: usize) -> Result<(), GeoError> {
-    let Some(saved) = rows.get(row.wrapping_sub(1)) else { return Ok(()) };
-    let Some(id) = saved.graphics else { return Ok(()) };
-    match (defined_name(&saved.input), c.get(id)) {
+pub(crate) fn mark_written(
+    c: &mut Construction,
+    rows: &[Row],
+    row: usize,
+    above: Option<&super::Above>,
+) -> Result<(), GeoError> {
+    let Some(id) = rows.get(row.wrapping_sub(1)).and_then(|r| r.graphics) else { return Ok(()) };
+    match (row_defines(c, rows, row, above), c.get(id)) {
         (Some(name), Some(object)) if object.name == name => c.mark_written(id),
         _ => Ok(()),
     }

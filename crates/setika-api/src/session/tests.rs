@@ -688,11 +688,9 @@ fn typed_input_never_takes_over_constructed_objects() {
     click(&mut s, "line", 2.0, 1.0);
     // Linjen heter `l` (D362), og etiketten er skjult.
     assert_eq!(named(&s, "l").kind, ObjectKind::Line);
-    // Navnet var motorens, så eleven får det (D363); linjen står som den var, med nytt navn.
     let result = eval(&mut s, "l(x) = x^2");
-    assert!(matches!(result, InputResult::Ok { .. }), "{result:?}");
-    assert_eq!(named(&s, "l").kind, ObjectKind::Function);
-    assert_eq!(named(&s, "m").text, "m = Linje(A, B)");
+    assert!(matches!(result, InputResult::Error { .. }), "{result:?}");
+    assert_eq!(named(&s, "l").text, "l = Linje(A, B)");
     assert_eq!(ok(&mut s, "x^2").name.as_deref(), Some("f"));
 }
 
