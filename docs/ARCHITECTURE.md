@@ -730,7 +730,7 @@ så lagring, angring og navnebytte følger med.
   eller dras (til punktet pekeren førte til), så punktet følger kurven når en glider endrer den og
   kommer tilbake når glideren gjør det; finner Newton ikke kurven, er punktet udefinert, og ved
   draing står det. Punktverktøyet og «Punkt på objekt» lager det; skrevet er det `PunktPå(k, a)`
-  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitNoPointAtX`) eller `PunktPå(k, x, y)`
+  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitPointNotFound`) eller `PunktPå(k, x, y)`
   med ankeret, som er formen det lagres og vises i. Punktet animeres ikke og driver ikke
   `GeometriskSted` (`geo.locusImplicit`): kurven har ingen parameter å følge. `Punkt(c)` i CAS for
   en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) skrives om til
@@ -1050,6 +1050,17 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `radians` viser også vinklene i radianer; `degrees` regner i grader. Den symbolske motoren
   regner alltid i radianer, og oversettingen ligger bare i `setika_geo::angles`
   (`radian_form` inn, `read_back` og `decimal` ut).
+  En vinkel i **Grader overalt** vises alltid med gradtegn (brukerens valg D360 Q2, E146): `asin(1/2)` gir
+  `30°`, også `30°` skrevet inn, `Vinkel(…)` og svar fra `Løs`. Om svaret er en vinkel, avgjøres av det
+  eleven skrev (`cas::degree_answer`; agentens forslag, presisert av PL i rettingsrunden): det ytterste
+  kallet avgjør om et kall er en vinkelfunksjon, alt med gradtegn er en vinkel, en sum er en vinkel bare
+  når alle ledd er vinkler (`asin(1/2) + 1` står uten gradtegn), en vinkel ganger eller delt på et tall er en vinkel,
+  og en vinkel delt på en vinkel er et tall. `$n` og navn er vinkler når raden de kommer fra, var det.
+  Bare visningen merkes (`Når(30, Grader())`, vist `30°`); radene under regner med tallet. Kalkulatoren
+  bruker samme regel og gir svaret videre som `30°`, og et tallobjekt fra algebrafeltet (`a = asin(1/2)`)
+  vises med gradtegn etter samme regel (`object.rs`). I **Standard** står vinkelen mellom vektorer, linjer
+  og plan i grader som andre målte vinkler (E138 (e)): eksakt når den er en brøkdel av π, ellers som
+  desimaltall med `≈`. En `Vinkel` uten objekt (`Vinkel([1, 2], [3, 1])`) svarer med tallet i radianer.
 - **Vinkelen i `PunktPå` og `PunktIAvstand`** (E114; stedfortrederens forslag 2026-12-17, ikke
   eierens valg): definisjonen lagrer vinkelen i radianer. Et tall uten enhet leses i gjeldende
   vinkelenhet, slik `sin(30)` gjør, og `30°` er alltid grader (`command::read_angle`). For

@@ -757,8 +757,10 @@ fn on_implicit(state: &State, name: &str, args: &[Expr]) -> Result<Option<Defini
     }
     let x = number(x)?;
     let id = object.id;
+    // Søket kan bomme, og en tom liste fra CAS kan også være en feil, så meldingen sier «fant
+    // ikke», ikke at punktet mangler (E110).
     let p = graph::implicit_point_at_x(state, id, x)
-        .ok_or_else(|| GeoError::InvalidDefinition(msg!("geo.implicitNoPointAtX", x = x)))?;
+        .ok_or_else(|| GeoError::InvalidDefinition(msg!("geo.implicitPointNotFound")))?;
     let definition = Definition::PointOnImplicit { object: id, x: p.x, y: p.y };
     analyze(state, &definition)?;
     Ok(Some(definition))

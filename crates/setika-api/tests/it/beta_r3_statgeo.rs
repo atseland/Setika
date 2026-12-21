@@ -129,6 +129,11 @@ fn angle_rows_read_in_degrees_in_standard() {
     assert_eq!(degrees[4..6], ["approx α = 56.30993247°", "gives β = 90°"]);
     let radians = rows(Some(AngleUnit::Radians), &texts);
     assert_eq!(radians[4], "approx α = 0.9827937232");
+    // E138 (e): vinkelen mellom to vektorer er også en målt vinkel og følger samme enhet.
+    let vectors = ["u := Vektor((1, 2))", "v := Vektor((3, 1))", "Vinkel(u, v)"];
+    assert_eq!(rows(None, &vectors)[2], "gives α = 45°");
+    assert_eq!(rows(Some(AngleUnit::Degrees), &vectors)[2], "gives α = 45°");
+    assert_eq!(rows(Some(AngleUnit::Radians), &vectors)[2], "gives α = π/4");
     // I rommet på samme måte.
     let mut s = crate::common::ten_digits();
     s.set_surface(setika_api::SurfaceKind::Space);

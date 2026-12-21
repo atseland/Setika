@@ -6,6 +6,8 @@ kommando: Linje
 
 Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = x/2$. Linjen følger med når punktene flyttes.
 
+Med et funksjonsnavn, `l(x) := Linje(A, B)`, gir Linje funksjonen som linjen er grafen til, for eksempel `l(x) = 2*x`. Funksjonen følger også punktene. En loddrett linje er ingen funksjon av x, og raden sier fra.
+
 ## Se også
 
 - [Linjestykke](kommando:Linjestykke): bare stykket mellom de to punktene.

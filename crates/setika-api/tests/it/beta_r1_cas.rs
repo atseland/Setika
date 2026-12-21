@@ -104,9 +104,9 @@ fn degree_bounds_in_a_list_keep_the_degree_sign() {
 fn arg_follows_the_angle_unit() {
     let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
     assert_eq!(degrees("Arg(1 + i)"), degrees("atan(1)"));
-    assert_eq!(degrees("Arg(1 + i)"), ["equals 45"]);
-    assert_eq!(degrees("Arg(-1 - i)"), ["equals -135"]);
-    assert_eq!(degrees("2 Arg(sqrt(3) + i)"), ["equals 60"]);
+    assert_eq!(degrees("Arg(1 + i)"), ["equals 45°"]);
+    assert_eq!(degrees("Arg(-1 - i)"), ["equals -135°"]);
+    assert_eq!(degrees("2 Arg(sqrt(3) + i)"), ["equals 60°"]);
     assert_eq!(lines(&[("Arg(1 + i)", CasMode::Exact)], false), ["equals π/4"]);
 }
 
@@ -115,10 +115,10 @@ fn arg_follows_the_angle_unit() {
 fn an_inverse_of_its_own_function_gives_the_principal_angle() {
     let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
     let radians = |row: &str| lines(&[(row, CasMode::Exact)], false);
-    assert_eq!(degrees("asin(sin(40))"), ["equals 40"]);
-    assert_eq!(degrees("asin(sin(140))"), ["equals 40"]);
-    assert_eq!(degrees("acos(cos(-40))"), ["equals 40"]);
-    assert_eq!(degrees("atan(tan(200))"), ["equals 20"]);
+    assert_eq!(degrees("asin(sin(40))"), ["equals 40°"]);
+    assert_eq!(degrees("asin(sin(140))"), ["equals 40°"]);
+    assert_eq!(degrees("acos(cos(-40))"), ["equals 40°"]);
+    assert_eq!(degrees("atan(tan(200))"), ["equals 20°"]);
     assert_eq!(radians("asin(sin(2))"), ["equals π - 2"]);
     assert_eq!(radians("acos(cos(5))"), ["equals 2*π - 5"]);
     assert_eq!(radians("atan(tan(3))"), ["equals 3 - π"]);

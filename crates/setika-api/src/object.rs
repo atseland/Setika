@@ -337,6 +337,22 @@ pub(crate) fn dto(c: &Construction, object: &GeoObject, cas: &SymbolicCas) -> Ob
     dto_with(c, object, cas, &Display::of(c))
 }
 
+/// Står navnet for en vinkel (`Some(true)`), et tall (`Some(false)`) eller noe annet (`None`)? Et
+/// tallobjekt er en vinkel når definisjonen er det, etter samme regel som CAS-raden (E146). `depth`
+/// stopper en lang kjede av navn.
+fn angle_name(c: &Construction, name: &str, depth: usize) -> Option<bool> {
+    let object = c.get(c.find(name)?)?;
+    match object.kind {
+        Kind::Angle => Some(true),
+        Kind::Number if object.slider.is_some() => Some(false),
+        Kind::Number if depth > 0 => {
+            let expr = c.shown_definition_expr(object.id).ok()?;
+            Some(crate::cas::degree_answer::is_angle(&expr, &|n| angle_name(c, n, depth - 1)))
+        }
+        _ => None,
+    }
+}
+
 /// Som [`dto`], med navnene eleven ser for gliderne radene eier (G1) gitt én gang for mange objekter.
 pub(crate) fn dto_with(
     c: &Construction,
@@ -389,6 +405,21 @@ pub(crate) fn dto_with(
             });
             (exact_expr.as_ref().map(engine::shown), decimal_value(object))
         }
+    };
+    // E146: i Grader overalt står en vinkel med gradtegn, som i CAS-raden.
+    let (exact_value, decimal) = if c.degrees()
+        && object.kind == Kind::Number
+        && object.slider.is_none()
+        && crate::cas::degree_answer::is_angle(&expr, &|name| angle_name(c, name, 8))
+    {
+        exact_expr = exact_expr.map(crate::cas::degree_answer::marked);
+        let degrees = |v: ValueDto| ValueDto {
+            text: format!("{}°", v.text),
+            latex: format!(r"{}^{{\circ}}", v.latex),
+        };
+        (exact_expr.as_ref().map(engine::shown).or(exact_value), decimal.map(degrees))
+    } else {
+        (exact_value, decimal)
     };
     let boolean = match object.value {
         GeoValue::Number(v) if object.is_predicate() => truth(v),

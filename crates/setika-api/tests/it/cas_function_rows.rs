@@ -159,6 +159,91 @@ fn a_written_line_equation_defines_the_function_on_its_right_side() {
     assert_eq!(eval(&mut s, 2, "g(1)").output.map(|o| o.text), Some("3".into()));
 }
 
+/// E120: `l(x) := Linje(A, B)`, `Parallell` og `Vinkelrett` er funksjonen linjen er grafen til,
+/// som `t(x) := Tangent(…)`: med graf og verdier, og funksjonen følger punktet når det dras.
+#[test]
+fn a_line_command_defines_the_function_whose_graph_it_is() {
+    let mut s = Session::new();
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    eval(&mut s, 1, "A := (1, 2)");
+    eval(&mut s, 2, "B := (3, 6)");
+    let row = eval(&mut s, 3, "l(x) := Linje(A, B)");
+    assert_eq!(text(&row).as_deref(), Some("l(x) = 2*x"));
+    assert!(row.shown, "{row:?}");
+    assert_eq!(text(&eval(&mut s, 4, "l(5)")).as_deref(), Some("10"));
+    eval(&mut s, 5, "g := Linje((0, 0), (1, 3))");
+    let row = eval(&mut s, 6, "p(x) := Parallell(g, A)");
+    assert_eq!(text(&row).as_deref(), Some("p(x) = 3*x - 1"));
+    let row = eval(&mut s, 7, "q(x) := Vinkelrett((0, 1), Linje(A, B))");
+    assert_eq!(text(&row).as_deref(), Some("q(x) = 1 - x/2"));
+    let a = s.cas_rows()[0].object.expect("raden eier A");
+    assert!(s.move_point(a, 1.0, 4.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[2]).as_deref(), Some("l(x) = x + 3"));
+    let l = s.construction().find("l").expect("l finnes");
+    assert_eq!(s.construction().eval_function(l, &[5.0]), Some(8.0));
+    assert_eq!(text(&s.cas_rows()[5]).as_deref(), Some("p(x) = 3*x + 1"));
+}
+
+/// E120: en loddrett linje er ingen funksjon av x, og to like punkter gir ingen linje.
+#[test]
+fn a_line_function_that_is_no_function_says_why() {
+    let mut s = Session::new();
+    eval(&mut s, 1, "A := (1, 2)");
+    eval(&mut s, 2, "C := (1, 5)");
+    let error = |row: setika_api::CasRowDto| row.error.map(|e| e.code);
+    assert_eq!(error(eval(&mut s, 3, "m(x) := Linje(A, C)")).as_deref(), Some("row.verticalLine"));
+    assert_eq!(error(eval(&mut s, 4, "n(x) := Linje(A, A)")).as_deref(), Some("space.linePoints"));
+    eval(&mut s, 5, "g := Linje((0, 2), (4, 2))");
+    assert_eq!(
+        error(eval(&mut s, 6, "v(x) := Vinkelrett(g, A)")).as_deref(),
+        Some("row.verticalLine")
+    );
+    assert_eq!(error(eval(&mut s, 7, "u(x) := Linje(Q, A)")).as_deref(), Some("unknownName"));
+}
+
+/// Vinkelrett på en loddrett linje er vannrett, også når linjen ikke har endelig stigning,
+/// og funksjonen følger punktene linjen går gjennom. Parallell med en loddrett linje er loddrett.
+#[test]
+fn a_line_perpendicular_to_a_vertical_line_is_horizontal() {
+    let mut s = Session::new();
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    let error = |row: setika_api::CasRowDto| row.error.map(|e| e.code);
+    eval(&mut s, 1, "g := Linje((1, 0), (1, 3))");
+    assert_eq!(
+        text(&eval(&mut s, 2, "p(x) := Vinkelrett(g, (2, 4))")).as_deref(),
+        Some("p(x) = 4")
+    );
+    eval(&mut s, 3, "A := (1, 0)");
+    eval(&mut s, 4, "B := (1, 3)");
+    eval(&mut s, 5, "h := Linje(A, B)");
+    assert_eq!(
+        text(&eval(&mut s, 6, "r(x) := Vinkelrett(h, (2, 4))")).as_deref(),
+        Some("r(x) = 4")
+    );
+    assert_eq!(
+        error(eval(&mut s, 7, "q(x) := Parallell(h, (2, 4))")).as_deref(),
+        Some("row.verticalLine")
+    );
+    let b = s.cas_rows()[3].object.expect("raden eier B");
+    assert!(s.move_point(b, 3.0, 2.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[5]).as_deref(), Some("r(x) = 6 - x"));
+    // En loddrett linje som ikke er laget av to punkter, har ingen stigning å regne med.
+    eval(&mut s, 8, "C := (0, 1)");
+    eval(&mut s, 9, "D := (2, 1)");
+    eval(&mut s, 10, "m := Midtnormal(C, D)");
+    assert_eq!(
+        text(&eval(&mut s, 11, "t(x) := Vinkelrett(m, (2, 4))")).as_deref(),
+        Some("t(x) = 4")
+    );
+    assert_eq!(
+        error(eval(&mut s, 12, "u(x) := Parallell(m, (2, 4))")).as_deref(),
+        Some("row.verticalLine")
+    );
+    let d = s.cas_rows()[8].object.expect("raden eier D");
+    assert!(s.move_point(d, 2.0, 3.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[10]).as_deref(), Some("t(x) = x + 2"));
+}
+
 /// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven
 /// velger generell form, med navnet foran når raden har et.
 #[test]

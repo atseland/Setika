@@ -1,6 +1,7 @@
 //! Egenskapsdialogen: les og endre utseendet til ett eller flere objekter.
 
 use serde::{Deserialize, Serialize};
+use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::msg;
 use setika_expr::to_text;
@@ -167,13 +168,29 @@ impl Session {
         // Radene som viser objektene, følger en ny definisjon, og glidere som lages får rader
         // (`with_rows`). En verdi som flyttes, for eksempel av en ny min, står også i raden (M9).
         self.with_rows(|s| {
-            let result = s.update_objects_inner(ids, patch);
+            let mut written = None;
+            let result = s.update_objects_inner(ids, patch, &mut written);
+            // Raden som viser objektet, får definisjonen slik eleven skrev den (E118).
+            if let Some((id, expr)) = written {
+                let mut rows = crate::storage::document::rows(&s.surface.construction);
+                if crate::cas::rows::write_definition(&s.surface.construction, &mut rows, id, &expr)
+                {
+                    let rows = rows.iter().map(crate::storage::document::text_row).collect();
+                    s.surface.construction.set_rows(rows);
+                }
+            }
             s.follow_points();
             result
         })
     }
 
-    fn update_objects_inner(&mut self, ids: &[u64], patch: &ObjectPatch) -> InputResult {
+    /// `written` får definisjonen eleven skrev, når den er tatt i bruk.
+    fn update_objects_inner(
+        &mut self,
+        ids: &[u64],
+        patch: &ObjectPatch,
+        written: &mut Option<(ObjectId, Expr)>,
+    ) -> InputResult {
         self.end_gesture();
         let first = ids.first().map(|&id| ObjectId(id));
         let known = |id: &u64| self.surface.construction.get(ObjectId(*id)).is_some();
@@ -206,7 +223,8 @@ impl Session {
             for &raw in ids {
                 let id = ObjectId(raw);
                 if let Some(expr) = definition.take() {
-                    c.edit_input_with(id, expr, Sliders::Reject)?;
+                    c.edit_input_with(id, expr.clone(), Sliders::Reject)?;
+                    *written = Some((id, expr));
                 }
                 if single && let Some(name) = &patch.name {
                     let old = c.get(id).map(|o| o.name.clone()).unwrap_or_default();
@@ -279,6 +297,10 @@ impl Session {
             }
             Ok(())
         });
+        // Rulles endringen tilbake, står raden som før.
+        if result.is_err() {
+            *written = None;
+        }
         // Et spor som slås av, fjernes; slås det på, begynner det her.
         if result.is_ok() && patch.trace == Some(false) {
             ids.iter().for_each(|id| {

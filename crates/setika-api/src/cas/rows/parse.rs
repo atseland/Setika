@@ -132,7 +132,8 @@ pub(super) fn parse_row_read(
     if let Some(hidden) = c.hidden_name_in(&expr) {
         return Err(RowError::whole(text, msg!("unknownName", name = hidden)));
     }
-    let (expr, written) = match parameter_line(&expr, c, locals) {
+    let (expr, written) = match parameter_line(&expr, c, locals).or_else(|| line_function(&expr, c))
+    {
         Some(line) => (line, Some(expr)),
         None => (expr, None),
     };
@@ -212,6 +213,144 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
         Some(name) => Expr::assign(name.clone(), None, line),
         None => line,
     })
+}
+
+/// `l(x) := Linje(A, B)`, `Parallell(g, P)` og `Vinkelrett(g, P)` i planet er funksjonen som
+/// linjen er grafen til (E120), slik `t(x) := Tangent(2, f)` er det: raden regnes som
+/// `y(P) + s·(x - x(P))`. Retningen `(dx, dy)` er `B - A` for en linje gjennom to punkter, også et
+/// linjeobjekt laget slik, `(0, 1)` for et annet loddrett linjeobjekt og ellers `(1, Stigning(g))`;
+/// `s` er `dy/dx`, og `-dx/dy` for `Vinkelrett`, så en loddrett grunnlinje gir en vannrett linje.
+/// Begge former regner både CAS-en og funksjonsobjektet i grafikken med (`Stigning(Linje(A, B))`
+/// kan ikke grafikken).
+/// Punktene og linjen står med navn i formen, så funksjonen regnes på nytt når de flyttes.
+/// Linjen kan være et linjeobjekt eller `Linje(…)` gjennom to punkter, før eller etter punktet.
+/// En loddrett linje er ingen funksjon (`row.verticalLine`, se `compute::vertical_line_function`).
+/// `None` for alt annet, også i rommet og når navnene ikke er punkter og linjer.
+fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Add, Div, Mul, Sub};
+    use setika_expr::commands::{MeasureOp, Op, norwegian};
+    use setika_geo::ObjectKind;
+    let (name, params, command, args) = line_call(expr, c)?;
+    let object_of = |e: &Expr, kind: ObjectKind| matches!(e, Expr::Symbol(s) if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == kind));
+    let point =
+        |e: &Expr| matches!(e, Expr::Tuple(v) if v.len() == 2) || object_of(e, ObjectKind::Point);
+    let coordinate = |p: &Expr, i: usize| match p {
+        Expr::Tuple(v) => v[i].clone(),
+        other => Expr::call(["x", "y"][i], vec![other.clone()]),
+    };
+    // Retningen `(dx, dy)` til linjen gjennom `a` og `b`.
+    let delta = |a: &Expr, b: &Expr| {
+        let d = |i| Expr::binary(Sub, coordinate(b, i), coordinate(a, i));
+        (d(0), d(1))
+    };
+    // Retningen til en linje: gjennom to punkter, også et linjeobjekt laget slik (punktene følges),
+    // ellers `(1, Stigning(g))`. Den vinkelrette regnes uten stigningen, så en loddrett grunnlinje
+    // gir en vannrett linje (B2).
+    let direction = |e: &Expr| -> Option<(Expr, Expr)> {
+        if let Some((a, b)) = line_points(e) {
+            return (point(a) && point(b)).then(|| delta(a, b));
+        }
+        if !object_of(e, ObjectKind::Line) {
+            return None;
+        }
+        let Expr::Symbol(name) = e else { return None };
+        let defined = c.find(name).and_then(|id| c.definition_expr(id).ok());
+        if let Some(defined) = &defined
+            && let Some((a, b)) = line_points(defined.assigned_value().unwrap_or(defined))
+            && point(a)
+            && point(b)
+        {
+            return Some(delta(a, b));
+        }
+        // En loddrett linje laget på annen måte (`Vinkelrett(k, P)`, `Midtnormal`) har ingen
+        // stigning; retningen er da `(0, 1)`. Raden regnes på nytt når linjen flyttes.
+        let vertical = c.find(name).and_then(|id| c.value(id)).is_some_and(|v| match v {
+            setika_geo::GeoValue::Line(l) => {
+                let d = l.linear().dir;
+                d.x.abs() <= 1e-12 * d.x.abs().max(d.y.abs())
+            }
+            _ => false,
+        });
+        if vertical {
+            return Some((Expr::int(0), Expr::int(1)));
+        }
+        let slope = Expr::call(norwegian(Op::Measure(MeasureOp::Slope)), vec![e.clone()]);
+        Some((Expr::int(1), slope))
+    };
+    let (at, rise) = match (command, args) {
+        ("LineThrough", [a, b]) if point(a) && point(b) => {
+            let (dx, dy) = delta(a, b);
+            (a, Expr::binary(Div, dy, dx))
+        }
+        (_, [a, b]) => {
+            let ((dx, dy), at) = match (direction(a), direction(b)) {
+                (Some(d), _) if point(b) => (d, b),
+                (_, Some(d)) if point(a) => (d, a),
+                _ => return None,
+            };
+            match command {
+                "Perpendicular" => (at, Expr::negate(Expr::binary(Div, dx, dy))),
+                _ => (at, Expr::binary(Div, dy, dx)),
+            }
+        }
+        _ => return None,
+    };
+    let run = Expr::binary(Sub, Expr::symbol(params[0].clone()), coordinate(at, 0));
+    let value = Expr::binary(Add, coordinate(at, 1), Expr::binary(Mul, rise, run));
+    Some(Expr::assign(name.to_owned(), Some(params.to_vec()), value))
+}
+
+/// `l(x) := Linje(…)`, `Parallell(…)` eller `Vinkelrett(…)` i planet: navnet, parameteren,
+/// kommandoens tag og argumentene. Se [`line_function`].
+fn line_call<'a>(
+    expr: &'a Expr,
+    c: &Construction,
+) -> Option<(&'a str, &'a [String], &'static str, &'a [Expr])> {
+    use setika_expr::commands::{Op, named};
+    if c.dimension() == setika_geo::Dimension::Space {
+        return None;
+    }
+    let Expr::Assign { name, params: Some(params), pieces } = expr else { return None };
+    let ([variable], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+    if piece.condition.is_some() || variable == "y" {
+        return None;
+    }
+    let Expr::Call { name: command, args } = &piece.value else { return None };
+    let tag = named(command).find_map(|r| match r.op {
+        Op::Construction { tag, .. }
+            if matches!(tag, "LineThrough" | "Parallel" | "Perpendicular") =>
+        {
+            Some(tag)
+        }
+        _ => None,
+    })?;
+    Some((name, params, tag, args))
+}
+
+/// Punktene i `Linje(A, B)`.
+fn line_points(e: &Expr) -> Option<(&Expr, &Expr)> {
+    use setika_expr::commands::{Op, named};
+    let Expr::Call { name, args } = e else { return None };
+    let through = named(name).any(|r| matches!(r.op, Op::Construction { tag: "LineThrough", .. }));
+    match args.as_slice() {
+        [a, b] if through => Some((a, b)),
+        _ => None,
+    }
+}
+
+/// Punktparene i en rad [`line_function`] har skrevet om: `Linje(A, B)` selv, eller linjen i
+/// `Parallell` og `Vinkelrett`. Faller de sammen, er det ingen linje (E120).
+pub(super) fn line_function_points<'a>(
+    written: &'a Expr,
+    c: &Construction,
+) -> Vec<(&'a Expr, &'a Expr)> {
+    let Some((_, _, command, args)) = line_call(written, c) else { return Vec::new() };
+    match command {
+        "LineThrough" => {
+            line_points(written.assigned_value().unwrap_or(written)).into_iter().collect()
+        }
+        _ => args.iter().filter_map(line_points).collect(),
+    }
 }
 
 /// `text` klar til tolking slik en CAS-rad leses: `$n` byttet med plassholderen `Zref_n`, og navnene

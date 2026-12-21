@@ -20,6 +20,7 @@ use setika_geo::angles;
 
 use setika_geo::Construction;
 
+use crate::cas::degree_answer;
 use crate::cas::engine::{self, Definition, Definitions, shown};
 use crate::format::{Value, rounded_expr};
 use crate::result;
@@ -50,7 +51,8 @@ fn written(input: &Expr, read: &Expr, decimal: &Decimal) -> CalcDto {
     let statement = result::is_statement(read);
     let decimal_result = vec![result::decimal(Some(&exact), decimal.clone(), statement)];
     let (note, translations) = (None, Vec::new());
-    let reuse = to_text(read);
+    // En vinkel merket med gradtegn brukes videre som `30°` (E146).
+    let reuse = to_text(&degree_answer::written(read));
     CalcDto {
         input_latex,
         exact,
@@ -251,6 +253,13 @@ impl Session {
         );
         let question = engine::with_functions(&asked, &definitions);
         let read = angles::read_back(degrees, &question, &exact);
+        // E146: en vinkel i Grader overalt står med gradtegn, også når den kom fra et svar.
+        let angle = degrees
+            && degree_answer::is_angle(&input, &|name| {
+                let (_, value) = previous.iter().find(|(n, _)| n == name)?;
+                Some(degree_answer::is_angle(value, &|_| None))
+            });
+        let read = if angle { degree_answer::marked(read) } else { read };
         if limited.is_some() && unrendered(&read, &setika_cas::display_text(&read)) {
             return failure(refusal(msg!("calc.conditionPlace")), text);
         }
@@ -259,8 +268,9 @@ impl Session {
         // Vinkelsvar på likninger har gradtegn.
         let solutions = setika_cas::degree_decimal(&read, engine::DIGITS).and_then(Result::ok);
         let decimal = match (number, solutions) {
-            (Some(v), _) => Decimal::Number(v),
-            (None, Some(solutions)) => Decimal::Written(rounded_expr(&solutions)),
+            // Et tall merket som vinkel står med gradtegn også som desimaltall.
+            (_, Some(solutions)) => Decimal::Written(rounded_expr(&solutions)),
+            (Some(v), None) => Decimal::Number(v),
             (None, None) => match cas.evaluate(CasMode::Numeric, &exact, &Default::default()) {
                 Ok(result) => {
                     Decimal::Written(rounded_expr(&angles::read_back(degrees, &question, &result)))

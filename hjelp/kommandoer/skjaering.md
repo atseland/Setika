@@ -9,6 +9,8 @@ Lager skjæringspunktene i grafikken og viser koordinatene, ett per linje, for e
 ## Begrensninger
 
 - Kan Setika vise at objektene ikke skjærer hverandre, står «Objektene skjærer ikke hverandre.» under raden: som feil for to funksjoner, som merknad for en sirkel og en linje.
+- Faller objektene sammen, som to like linjer eller plan, står «Objektene faller sammen, så de har felles punkter overalt.» som merknad.
+- Med et navn foran, `P := Skjæring(f, g)`, får det første punktet navnet, og de andre får egne navn.
 - Finner det numeriske søket ingen punkter i utsnittet, står det «Ingen svar: fant ingen skjæringspunkter i det synlige utsnittet (numerisk søk). Zoom ut.». Det beviser ikke at grafene ikke møtes.
 
 ## Se også

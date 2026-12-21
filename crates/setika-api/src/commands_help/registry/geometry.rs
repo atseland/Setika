@@ -484,7 +484,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             measure(ABC, "Vinkel(B, A, C)").gives("≈ α = 71.565°"),
-            with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)").gives("→ α = π/4"),
+            with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)").gives("→ α = 45°"),
         ],
     ),
     command(

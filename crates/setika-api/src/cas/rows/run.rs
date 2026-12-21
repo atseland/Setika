@@ -180,7 +180,31 @@ fn run_rounded(
     if wrong_list_arity(&expr, definitions) {
         return Outcome::failed(msg!("list.required"));
     }
+    if let Some(message) =
+        summary_on_interval(&expr, definitions).or_else(|| series_options(&expr, definitions))
+    {
+        return Outcome::failed(message);
+    }
     let predicate = is_predicate(&expr);
+    if predicate && let Some(message) = predicate_on_points(&expr) {
+        return Outcome::failed(message);
+    }
+    // `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Kan det
+    // ikke avgjøres eksakt, sier raden det.
+    let undecided = RefCell::new(None);
+    let expr = match predicate {
+        true => rewrite(&expr, &|e| match written_vectors_truth(e, definitions)? {
+            Ok(truth) => Some(Expr::int(i64::from(truth))),
+            Err(name) => {
+                undecided.replace(Some(name));
+                None
+            }
+        }),
+        false => expr,
+    };
+    if let Some(name) = undecided.take() {
+        return Outcome::failed(msg!("geo.predicateUndecided", name = name));
+    }
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
     let expr = regression_asked(&expr, c, &measures);
@@ -313,10 +337,11 @@ fn run_rounded(
                 .filter(|precise| agrees(precise, &result));
             let mut read =
                 angles::read_back(c.degrees(), &question, precise.as_ref().unwrap_or(&result));
-            // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
+            // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare. Også
+            // i en rad med desimaltall (`Løs(cos(x) = 0.3; x)`), der `180/π` ellers står som
+            // desimaltall i svaret (E146).
             if c.degrees()
-                && mode == CasMode::Numeric
-                && let Some(exact) = &carried
+                && let Some(exact) = degree_source
                 && let Some(angles) = setika_cas::degree_solutions(&question, exact)
                 && let Ok(decimal) = engine::decimal_of(true, &angles)
             {
@@ -423,6 +448,11 @@ fn run_rounded(
                     pieces: displayed.clone(),
                 };
             }
+            // E146: en vinkel i Grader overalt vises med gradtegn.
+            let read = match c.degrees() && crate::cas::degree_answer::asked() {
+                true => crate::cas::degree_answer::marked(read),
+                false => read,
+            };
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
@@ -640,6 +670,148 @@ fn is_predicate(expr: &Expr) -> bool {
     let Expr::Call { name, .. } = value else { return false };
     commands::named(name)
         .any(|r| matches!(r.op, Op::Measure(MeasureOp::IsParallel | MeasureOp::IsPerpendicular)))
+}
+
+/// `Min(x^2, -1 <= x <= 2)`: et intervall som ulikhet i kallet. Uten melding sto raden uregnet
+/// (E151); meldingen er den figuren gir for `Maks(x^2, -1, 3)`.
+fn summary_on_interval(expr: &Expr, definitions: &Definitions) -> Option<Message> {
+    use commands::ListOp;
+    let Expr::Call { name, args } = expr else { return None };
+    let extreme = !definitions.contains_key(name.as_str())
+        && commands::named(name).any(|r| matches!(r.op, Op::List(ListOp::Min | ListOp::Max)));
+    match args.as_slice() {
+        [
+            _,
+            Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. } | Expr::Interval { .. },
+        ] if extreme => Some(msg!("list.summaryInterval", name = name.clone())),
+        _ => None,
+    }
+}
+
+/// `Sum({1, 2, 3}; {1, 1, 2})` og `Sum(1; 2)`: etter semikolonet står løpevariabelen først
+/// (`Sum(k^2; k, 1, 10)`), ikke et tall eller en liste. Ellers sto raden uregnet, eller med `;`
+/// i svaret (E151).
+fn series_options(expr: &Expr, definitions: &Definitions) -> Option<Message> {
+    use commands::{CasOp, ListOp};
+    let Expr::Call { name, args } = expr else { return None };
+    let series = !definitions.contains_key(name.as_str())
+        && commands::named(name).any(|r| {
+            matches!(
+                r.op,
+                Op::Cas(CasOp::Sum | CasOp::Product)
+                    | Op::List(ListOp::Sum | ListOp::Product)
+                    | Op::Series(commands::SeriesOp::Sum | commands::SeriesOp::Product)
+            )
+        });
+    let options = args.last()?.as_options()?;
+    // Et tall eller en liste der løpevariabelen skal stå (`i` kan være den imaginære enheten).
+    let literal = matches!(options.first(), Some(Expr::Number(_) | Expr::List(_) | Expr::Tuple(_)));
+    (series && literal).then(|| msg!("list.seriesOptions", name = name.clone()))
+}
+
+/// `ErParallell((1, 2), (2, 4))`: et punkt skrevet rett inn har ingen retning, og raden sto uten
+/// svar og melding (E151).
+fn predicate_on_points(expr: &Expr) -> Option<Message> {
+    let value = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value()?,
+        other => other,
+    };
+    let Expr::Call { name, args } = value else { return None };
+    args.iter().any(|a| matches!(a, Expr::Tuple(_))).then(|| {
+        msg!(
+            "geo.arguments",
+            command = name.clone(),
+            expected = msg!("expect.vectorsOrLines"),
+            found = msg!("kind.point")
+        )
+    })
+}
+
+/// `ErParallell([1, 0], [2, 0])` med vektorene skrevet rett inn: motoren lar kallet stå, og
+/// figuren har ikke noe objekt å svare med (E151). Avgjøres eksakt: parallelle når alle
+/// 2×2-underdeterminantene er null, vinkelrette når skalarproduktet er null. `None` når svaret
+/// avhenger av ukjente, og `Err` med kommandonavnet når et ledd verken forenkles til 0 eller er
+/// klart ulik 0.
+fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Result<bool, String>> {
+    let Expr::Call { name, args } = value else { return None };
+    let op = commands::named(name).find_map(|r| match r.op {
+        Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
+        _ => None,
+    })?;
+    let [a, b] = args.as_slice() else { return None };
+    // `[1, 0]`, eller `Vektor((1, 0))` slik raden står når den ikke regnes ut (figurraden).
+    let items = |e: &Expr| -> Option<Vec<Expr>> {
+        // Et navn på en vektor (`w := Vektor((0, 1))`) står for verdien sin.
+        let e = match e {
+            Expr::Symbol(s) => match definitions.get(s.as_str()) {
+                Some(d) if d.params.is_none() => &d.pieces.first()?.value,
+                _ => return None,
+            },
+            other => other,
+        };
+        match e {
+            Expr::Call { name, args }
+                if commands::named(name)
+                    .any(|r| r.op == Op::Vector(commands::VectorOp::Position)) =>
+            {
+                match args.as_slice() {
+                    [Expr::Tuple(v)] => Some(v.clone()),
+                    _ => None,
+                }
+            }
+            other => other.vector_items().map(<[Expr]>::to_vec),
+        }
+    };
+    let (a, b) = (items(a)?, items(b)?);
+    if a.len() != b.len() || !(2..=3).contains(&a.len()) {
+        return None;
+    }
+    let times = |x: &Expr, y: &Expr| Expr::binary(BinaryOp::Mul, x.clone(), y.clone());
+    // Hvert ledd er en sum av produkter; produktene gir målestokken for avrundingsfeilen.
+    let products: Vec<Vec<Expr>> = match op {
+        MeasureOp::IsParallel => (0..a.len())
+            .flat_map(|i| (i + 1..a.len()).map(move |j| (i, j)))
+            .map(|(i, j)| vec![times(&a[i], &b[j]), times(&a[j], &b[i])])
+            .collect(),
+        _ => vec![a.iter().zip(&b).map(|(x, y)| times(x, y)).collect()],
+    };
+    let terms: Vec<(Expr, f64)> = products
+        .into_iter()
+        .map(|p| {
+            let scale = p
+                .iter()
+                .map(|e| {
+                    setika_expr::eval_f64(e, &setika_expr::EmptyEnv).map_or(f64::NAN, f64::abs)
+                })
+                .sum::<f64>();
+            let term = match op {
+                MeasureOp::IsParallel => Expr::binary(BinaryOp::Sub, p[0].clone(), p[1].clone()),
+                _ => p.into_iter().reduce(|s, t| Expr::binary(BinaryOp::Add, s, t))?,
+            };
+            Some((term, scale))
+        })
+        .collect::<Option<_>>()?;
+    // Et ledd er null når det forenkles til 0, og ulik null når det er et eksakt tall eller verdien
+    // er klart unna 0, også målt mot produktene (avrundingen vokser med tallene).
+    // `ln(2) + ln(3) - ln(6)` forenkles ikke, men er 0: uavgjort.
+    let mut zero = true;
+    for (term, scale) in terms {
+        let value = setika_cas::simplify(&term).ok()?;
+        if !value.free_symbols().is_empty() {
+            return None;
+        }
+        if value == Expr::int(0) {
+            continue;
+        }
+        let exact = matches!(value, Expr::Number(_));
+        let at = setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).ok();
+        let limit = 1e-6_f64.max(1e-9 * scale);
+        if !exact && !at.is_some_and(|v| v.is_finite() && limit.is_finite() && v.abs() > limit) {
+            return Some(Err(name.clone()));
+        }
+        zero = false;
+    }
+    Some(Ok(zero))
 }
 
 /// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.

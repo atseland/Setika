@@ -4,7 +4,7 @@ kommando: atan2
 
 ## Svaret
 
-Gir retningsvinkelen til punktet $(x, y)$, i riktig kvadrant, i radianer: `atan2(1, -1)` gir $\frac{3\pi}{4}$. Legg merke til rekkefølgen: $y$ først, så $x$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader.
+Gir retningsvinkelen til punktet $(x, y)$, i riktig kvadrant, i radianer: `atan2(1, -1)` gir $\frac{3\pi}{4}$. Legg merke til rekkefølgen: $y$ først, så $x$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader, med gradtegn.
 
 ## Begrensninger
 

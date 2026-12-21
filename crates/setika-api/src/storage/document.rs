@@ -57,6 +57,8 @@ const CHOICE: char = '~';
 const FLIP: char = '^';
 /// Etter modusen `keep`: kommandoen raden hadde før den ble beholdt (`Row::kept_from`).
 const KEPT: char = '<';
+/// Etter `FLIP`: motoren skjulte objektet til raden er rettet (`Row::hidden_by_engine`).
+const ENGINE_HIDDEN: char = '!';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
@@ -98,6 +100,9 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
     }
     if row.flipped {
         tag.push(FLIP);
+    }
+    if row.hidden_by_engine {
+        tag.push(ENGINE_HIDDEN);
     }
     if let Some(included) = row.included {
         tag.push(INCLUDE);
@@ -142,6 +147,10 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some((rest, "0")) => (rest, Some(false)),
                 _ => (tag, None),
             };
+            let (tag, hidden_by_engine) = match tag.strip_suffix(ENGINE_HIDDEN) {
+                Some(rest) => (rest, true),
+                None => (tag, false),
+            };
             let (flipped_tag, flipped) = match tag.strip_suffix(FLIP) {
                 Some(rest) => (rest, true),
                 None => (tag, false),
@@ -177,6 +186,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 kept_from,
                 included,
                 sliders,
+                hidden_by_engine,
             }
         })
         .collect()
@@ -367,6 +377,7 @@ pub(crate) fn write(
             flipped: row.flipped,
             kept_from: row.kept_from,
             included: row.included,
+            hidden_by_engine: row.hidden_by_engine,
             sliders: row
                 .sliders
                 .iter()
@@ -486,6 +497,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 kept_from: r.kept_from.filter(|_| r.mode == CasMode::Keep),
                 included: r.included,
                 sliders: Vec::new(),
+                hidden_by_engine: r.hidden_by_engine,
             };
             let sliders = r.sliders.iter().map(|s| (s.name.clone(), s.object.clone())).collect();
             tagged(&row, r.graphics.clone(), sliders)
@@ -535,16 +547,19 @@ mod tests {
             {
                 for flipped in [false, true] {
                     for included in [None, Some(true), Some(false)] {
-                        written.push(Row {
-                            input: "x".to_owned(),
-                            mode: CasMode::Numeric,
-                            graphics,
-                            interpretation,
-                            flipped,
-                            kept_from: None,
-                            included,
-                            sliders: Vec::new(),
-                        });
+                        for hidden_by_engine in [false, true] {
+                            written.push(Row {
+                                input: "x".to_owned(),
+                                mode: CasMode::Numeric,
+                                graphics,
+                                interpretation,
+                                flipped,
+                                kept_from: None,
+                                included,
+                                hidden_by_engine,
+                                sliders: Vec::new(),
+                            });
+                        }
                     }
                 }
             }
@@ -564,6 +579,7 @@ mod tests {
                         flipped: true,
                         kept_from: None,
                         included,
+                        hidden_by_engine: graphics.is_some(),
                         sliders: vec![
                             RowSlider { name: "a".to_owned(), id: a },
                             RowSlider { name: "k".to_owned(), id: k },
@@ -583,6 +599,7 @@ mod tests {
                     flipped: false,
                     kept_from,
                     included: Some(true),
+                    hidden_by_engine: false,
                     sliders: vec![RowSlider { name: "a".to_owned(), id: a }],
                 });
             }

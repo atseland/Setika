@@ -157,8 +157,13 @@ pub(crate) fn approximation(read: &Expr, degrees: bool) -> Option<ValueDto> {
     if degrees && setika_cas::degree_marked(read).is_some() {
         let decimal = engine::decimal_of(true, read).ok()?;
         let value = setika_cas::degree_marked(&decimal)?;
-        let Expr::Equation { rhs, .. } = value else { return None };
-        return rhs.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)));
+        // En løsning (`x = 19.471°`) eller et tallsvar (`19.471°`, E146).
+        let number = match value {
+            Expr::Equation { rhs, .. } => rhs,
+            Expr::Relation { .. } | Expr::Binary { op: BinaryOp::And, .. } => return None,
+            other => other,
+        };
+        return number.free_symbols().is_empty().then(|| shown(&rounded_expr(&decimal)));
     }
     if let Some(groups) = setika_cas::solution_groups(read) {
         let parts = groups

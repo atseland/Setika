@@ -7,15 +7,15 @@ use super::figure_answer::{
     figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
 };
 use super::figure_notes::{
-    existing_points, figure_message, figure_refusal, intersection_call, left_as_written,
-    no_crossing, slider_of_curve_point, used_sliders, wanted_sliders,
+    crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
+    left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
 use super::measure::bare_r_squared;
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
-use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
+use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
@@ -222,6 +222,7 @@ pub(super) fn pass(
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
+        let mut angle = false;
         // Raden slik den er skrevet, til kjeglesnittets svar (T36).
         let mut row_expr: Option<Expr> = None;
         let mut movable = false;
@@ -235,6 +236,9 @@ pub(super) fn pass(
             saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok(Read { expr, refs, choice, written }) => {
+                // `l(x) := Linje(A, B)` regnes som funksjonen linjen er grafen til (E120).
+                let line_function =
+                    written.clone().filter(|w| matches!(w, Expr::Assign { params: Some(_), .. }));
                 if let Expr::Call { name, .. } = &expr {
                     derivative |=
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
@@ -293,6 +297,11 @@ pub(super) fn pass(
                     let plain = d.params.is_none() && d.sequence.is_none();
                     plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
                 });
+                // E146: er det eleven skrev, en vinkel, får svaret gradtegn i Grader overalt.
+                angle = c.degrees()
+                    && crate::cas::degree_answer::is_angle(&written, &|name| {
+                        known_angle(name, &traces, definitions)
+                    });
                 let asked = if c.degrees() { angles::radian_form(&written) } else { written };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let full = substitute(&asked, |i| {
@@ -324,7 +333,7 @@ pub(super) fn pass(
                     .or_else(|| {
                         let own = passed.as_ref().map(|(name, ..)| name.as_str());
                         unknown_command(&expr, &locals, own)
-                            .or_else(|| unknown_function(&expr, c, &locals))
+                            .or_else(|| unknown_function(&expr, saved.mode, c, &locals))
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
@@ -376,14 +385,14 @@ pub(super) fn pass(
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
-                        let outcome = match unasked {
+                        let outcome = crate::cas::degree_answer::asking(angle, || match unasked {
                             Some(name) => {
                                 let mut without = definitions.clone();
                                 without.remove(name);
                                 run(saved.mode, full.clone(), c, cas, &without)
                             }
                             None => run(saved.mode, full.clone(), c, cas, definitions),
-                        };
+                        });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
                         // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og
                         // `k x = 0` med k = 0 gir alle x. Løsningen viser ikke selv hva som gjelder da.
@@ -406,6 +415,14 @@ pub(super) fn pass(
                             || (outcome.error.is_none()
                                 && left_as_written(outcome.result.as_ref(), full));
                         let unbuilt = unanswered && saved.object(c).is_none();
+                        // E165: motoren lot `P := Skjæring(f, g)` stå uregnet, men figuren har
+                        // punktet: raden svarer med figurens objekt, som når motoren nekter kallet.
+                        let named = matches!(full, Expr::Assign { params: None, .. })
+                            && intersection_call(full);
+                        let named_echo = named
+                            && outcome.error.is_none()
+                            && left_as_written(outcome.result.as_ref(), full)
+                            && saved.object(c).is_some();
                         // E161: raden eier punkter som ikke har noen verdi nå (grafen er endret, og
                         // de skjærer ikke lenger). Raden står uten feil, så punktene kommer tilbake
                         // når grafen endres igjen, men sier hvorfor, som en figurrad (E34 (4)).
@@ -435,7 +452,7 @@ pub(super) fn pass(
                         };
                         // E138 (c): figuren godtar kallet, men objektet har ingen verdi
                         // (`Hjørne(poly, 5)` i en trekant): raden sier det, ikke et stille ekko.
-                        // Skjæringene får sin merknad under (`no_crossing`).
+                        // Skjæringene får sin merknad under (`crossing_note`).
                         let empty_note = match emptied {
                             true => refused.clone().or_else(|| {
                                 (!intersection_call(full)).then(|| msg!("cas.undefined"))
@@ -466,14 +483,28 @@ pub(super) fn pass(
                                 note,
                                 ..outcome
                             }
-                        } else if filled || builds_figure(saved, full, &outcome, c, &locals) {
+                        } else if filled
+                            || builds_figure(saved, full, &outcome, c, &locals)
+                            || named_echo
+                        {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
                             let mut out =
                                 figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
                             // E132, E138 (g): motoren kunne ikke bruke kallet (`PunktPå(x^2, 1)`):
-                            // radene under regner med punktet i figuren (`Tangent(A, f)`).
-                            if filled
+                            // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
+                            // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).
+                            // Det eksakte punktet, bare når motoren har gitt hele lista: et punkt
+                            // fra søket i utsnittet flytter seg med visningen, mens raden huskes på
+                            // innholdet, så `P` under ville stått igjen med et gammelt punkt.
+                            let exact = saved.object(c).filter(|_| named).and_then(|o| {
+                                let found = crate::cas::points::solutions(c, o, &[o]);
+                                let complete = !found.searched && !found.periodic;
+                                Some(found.at(o).filter(|_| complete)?.value.clone())
+                            });
+                            if let Some(point) = exact {
+                                out.result = Some(named_value(full, point));
+                            } else if filled
                                 && let Some(point) =
                                     saved.object(c).and_then(|o| point_expr(&o.value))
                             {
@@ -490,6 +521,10 @@ pub(super) fn pass(
                         }
                     }
                     (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
+                };
+                let outcome = match &line_function {
+                    Some(written) => vertical_line_function(outcome, written, c),
+                    None => outcome,
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
                 let refused = match (is_figure, &sequence) {
@@ -573,12 +608,12 @@ pub(super) fn pass(
                 };
                 let outcome = match &full {
                     Some(full)
-                        if is_figure
-                            && outcome.error.is_none()
-                            && outcome.note.is_none()
-                            && no_crossing(c, full, &owns) =>
+                        if is_figure && outcome.error.is_none() && outcome.note.is_none() =>
                     {
-                        Outcome { note: Some(msg!("row.noCrossing")), ..outcome }
+                        match crossing_note(c, full, &owns) {
+                            Some(note) => Outcome { note: Some(note), ..outcome },
+                            None => outcome,
+                        }
                     }
                     _ => outcome,
                 };
@@ -750,6 +785,7 @@ pub(super) fn pass(
         }
         let trace = Trace {
             approximate,
+            angle,
             shows_decimal: saved.mode == CasMode::Numeric || showing_decimal,
             saved: saved.clone(),
             result,
@@ -894,7 +930,7 @@ pub(crate) fn decimal_form(
     form: AnswerForm,
     shown_in: impl Fn(usize) -> Option<bool>,
 ) -> bool {
-    match super::references::placeholder(marked.trim()).and_then(&shown_in) {
+    match placeholder(marked.trim()).and_then(&shown_in) {
         Some(source) => source,
         None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
     }
@@ -990,7 +1026,7 @@ fn solved_again(asked: &Expr, traces: &[Arc<Trace>]) -> Option<Expr> {
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    let n = super::references::placeholder(first)?;
+    let n = placeholder(first)?;
     let question = traces.get(n.checked_sub(1)?)?.question.as_ref()?;
     if ![CasOp::Solve, CasOp::ComplexSolve].into_iter().any(|op| engine::calls(question, op)) {
         return None;
@@ -1075,4 +1111,59 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
                 && o.value.is_defined()
                 && c.graph_point_siblings(o.id).is_empty()
         })
+}
+
+/// Står navnet eller `$n` for en vinkel eller et tall, ut fra radene over?
+fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> Option<bool> {
+    let constant = |e: &Expr| e.free_symbols().is_empty();
+    if let Some(n) = placeholder(name) {
+        let trace = traces.get(n.checked_sub(1)?)?;
+        let value = match trace.result.as_ref()? {
+            Expr::Assign { pieces, .. } => &pieces.first()?.value,
+            other => other,
+        };
+        return constant(value).then_some(trace.angle);
+    }
+    let definition = definitions.get(name)?;
+    let plain = definition.params.is_none()
+        && definition.sequence.is_none()
+        && definition.pieces.len() == 1
+        && constant(&definition.pieces[0].value);
+    if !plain {
+        return None;
+    }
+    let row = traces.iter().rev().find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name));
+    Some(row.is_some_and(|t| t.angle))
+}
+
+/// `l(x) := Linje(A, C)` med en loddrett linje, eller `Vinkelrett` på en vannrett linje: linjen
+/// er ingen funksjon av x. Formen fra `parse::line_function` gir da `cas.slopeVertical` (eller
+/// `cas.undefined` for en deling på null), som ikke sier hva eleven skrev (E120). Står de to
+/// punktene linjen går gjennom på samme sted, er det ingen linje (`space.linePoints`).
+fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) -> Outcome {
+    let failed = outcome
+        .error
+        .as_ref()
+        .is_some_and(|e| e.code == "cas.slopeVertical" || e.code == "cas.undefined");
+    if !failed {
+        return outcome;
+    }
+    let at = |e: &Expr| -> Option<(f64, f64)> {
+        let number = |e: &Expr| match setika_cas::numeric(e, 15).ok()? {
+            Expr::Number(n) => Some(n.to_f64()),
+            _ => None,
+        };
+        match e {
+            Expr::Tuple(v) if v.len() == 2 => Some((number(&v[0])?, number(&v[1])?)),
+            Expr::Symbol(s) => c.get(c.find(s)?)?.value.as_point().map(|p| (p.x, p.y)),
+            _ => None,
+        }
+    };
+    let same = super::parse::line_function_points(written, c)
+        .into_iter()
+        .any(|(a, b)| a == b || at(a).is_some_and(|p| at(b) == Some(p)));
+    Outcome::failed(match same {
+        true => msg!("space.linePoints"),
+        false => msg!("row.verticalLine"),
+    })
 }

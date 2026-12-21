@@ -13,7 +13,7 @@ use setika_expr::commands::{self, CasOp, Op};
 
 /// Gir kallet en vinkel? Vinkelen mellom tallpar skrevet rett ut regnes som de innebygde
 /// funksjonene som gir en vinkel.
-fn angle_valued(expr: &Expr) -> bool {
+pub fn angle_valued(expr: &Expr) -> bool {
     matches!(expr, Expr::Call { name, args }
         if gives_angle(name) || vectors::is_literal_angle(name, args) || argument(name, args))
 }

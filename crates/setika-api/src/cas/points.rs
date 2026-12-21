@@ -1,5 +1,5 @@
-//! Eksakte punkter for punktene en kommando lager: `Skjæring(a, b)`, `Nullpunkt(f)` og
-//! `Ekstremalpunkt(f)`.
+//! Eksakte punkter for punktene en kommando lager: `Skjæring(a, b)`, `Nullpunkt(f)`,
+//! `Ekstremalpunkt(f)` og `SkjæringYAkse(f)`.
 //!
 //! Grafikken finner punktene numerisk (`f64`) og endres ikke her. CAS-raden viser dem eksakt når
 //! motoren kan det: likningene til kurvene settes opp fra definisjonene, motoren løser systemet
@@ -193,6 +193,7 @@ enum Kind {
     Intersection,
     Roots,
     Extremum,
+    YIntercept,
 }
 
 fn command_kind(name: &str) -> Option<Kind> {
@@ -202,6 +203,7 @@ fn command_kind(name: &str) -> Option<Kind> {
         }
         Op::Cas(CasOp::Roots) | Op::Construction { tag: "Root", .. } => Some(Kind::Roots),
         Op::Cas(CasOp::Extremum) | Op::Construction { tag: "Extremum", .. } => Some(Kind::Extremum),
+        Op::Construction { tag: "YIntercept", .. } => Some(Kind::YIntercept),
         _ => None,
     })
 }
@@ -212,8 +214,9 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
             equations: vec![curve(cx, args.first()?)?, curve(cx, args.get(1)?)?],
             derive: None,
         }),
-        Kind::Roots | Kind::Extremum => {
-            // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0`.
+        Kind::Roots | Kind::Extremum | Kind::YIntercept => {
+            // Funksjonen som `y = f(x)`; rotene har `y = 0`, ekstremalpunktene `f'(x) = 0` og
+            // skjæringen med y-aksen `x = 0` (E139).
             let function = curve(cx, args.first()?)?;
             let Expr::Equation { lhs, rhs: body } = &function else { return None };
             if !matches!(&**lhs, Expr::Symbol(y) if y == "y")
@@ -226,6 +229,13 @@ fn query(cx: &Ctx, kind: Kind, args: &[Expr]) -> Option<Query> {
                     equations: vec![
                         function.clone(),
                         Expr::equation(Expr::symbol("y"), Expr::int(0)),
+                    ],
+                    derive: None,
+                },
+                Kind::YIntercept => Query {
+                    equations: vec![
+                        function.clone(),
+                        Expr::equation(Expr::symbol("x"), Expr::int(0)),
                     ],
                     derive: None,
                 },

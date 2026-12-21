@@ -762,3 +762,19 @@ fn r1_f8_inequalities_and_equations_are_named_on_the_existing_line() {
         assert_eq!(lines(&row), [format!("{name}: {text}")], "{row:?}");
     }
 }
+
+/// E165: `P` under `P := Skjæring(c, l)` er punktet, og følger det når en forelder dras.
+#[test]
+fn the_point_below_a_named_intersection_follows_a_drag() {
+    let mut s = session_on(Plane);
+    put(&mut s, "M := (0, 0)");
+    put(&mut s, "c := Sirkel(M, 2)");
+    put(&mut s, "l: y = 0");
+    put(&mut s, "P := Skjæring(c, l)");
+    put(&mut s, "P");
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-2, 0)"]);
+    let m = s.cas_rows()[0].object.unwrap();
+    assert!(s.move_point(m, 1.0, 0.0, 0.01, None));
+    assert_eq!(lines(&s.cas_rows()[3]), ["P = (-1, 0)", "A = (3, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-1, 0)"]);
+}

@@ -24,6 +24,10 @@ fn figures_without_intersections_say_so_and_keep_their_points() {
         (5, "S := Skjæring(c, l)", Some("row.noCrossing")),
         (6, "Skjæring(y = x, y = x + 1)", Some("row.noCrossing")),
         (7, "Skjæring(c, m)", None),
+        // Like linjer har felles punkter overalt (E160).
+        (8, "Skjæring(y = x, 2y = 2x)", Some("row.coincide")),
+        (9, "d := Sirkel((0,0), 1)", None),
+        (10, "Skjæring(c, d)", Some("row.coincide")),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert!(r["error"].is_null(), "{text}: {r}");
@@ -64,6 +68,15 @@ fn a_function_command_on_an_unknown_name_is_an_unknown_name() {
         (2, "Nullpunkt(g)"),
         (3, "Ekstremalpunkt(g)"),
         (4, "B := Asymptote(g)"),
+        // D360 Q3 (E144b): også uttrykkskommandoene, for et navn motoren ikke vet noe om.
+        (5, "Deriver(g)"),
+        (6, "Integral(g)"),
+        (7, "Grense(g)"),
+        (8, "Taylor(g)"),
+        // Konstruksjonskommandoene tar objekter: raden sto som et ekko med = (E138 (f), E141).
+        (9, "Linje(g, (1, 2))"),
+        (10, "SkjæringYAkse(g)"),
+        (11, "Stigning(g)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["error"]["code"], "unknownName", "{text}: {r}");
@@ -86,6 +99,8 @@ fn a_function_command_on_known_names_and_expressions_is_unchanged() {
         (8, "Deriver(g)"),
         (9, "Integral(k; x)"),
         (10, "Deriver(u; u)"),
+        (11, "Deriver(t)"),
+        (12, "Grense(u; u, 0)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert!(r["error"].is_null(), "{text}: {r}");
@@ -189,8 +204,37 @@ fn an_intersection_that_loses_its_points_says_why() {
     assert_eq!(note(&s, 3).as_deref(), Some("row.noPoints"));
 }
 
-/// E160: parallelle plan og en linje parallell med et plan skjærer ikke hverandre. Plan og linjer
-/// som faller sammen, har felles punkter og får ikke den meldingen.
+/// Like sirkler og like linjer avgjøres med en toleranse som ikke vokser med avstanden fra
+/// origo: to sirkler med samme sentrum langt ute og ulik radius, og to parallelle linjer en halv
+/// enhet fra hverandre langt ute, faller ikke sammen.
+#[test]
+fn objects_far_from_the_origin_coincide_only_when_equal() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "c := Sirkel((1000000000, 0), 1)");
+    cas_row_value(&mut host, 2, "d := Sirkel((1000000000, 0), 2)");
+    cas_row_value(&mut host, 3, "k := Sirkel((1000000000, 0), 1)");
+    cas_row_value(&mut host, 4, "l := Linje((1000000000, 0), (1000000001, 0))");
+    cas_row_value(&mut host, 5, "m := Linje((1000000000, 0.5), (1000000001, 0.5))");
+    cas_row_value(&mut host, 6, "n := Linje((1000000002, 0), (1000000003, 0))");
+    cas_row_value(&mut host, 7, "s := Linje((1000000000, 0), (1000000003, 1))");
+    cas_row_value(&mut host, 8, "t := Linje((1000000000, 0.5), (1000000003, 1.5))");
+    cas_row_value(&mut host, 9, "u := Linje((1000000006, 2), (1000000009, 3))");
+    for (line, text, note) in [
+        (10, "Skjæring(c, d)", "row.noCrossing"),
+        (11, "Skjæring(c, k)", "row.coincide"),
+        (12, "Skjæring(l, m)", "row.noCrossing"),
+        (13, "Skjæring(l, n)", "row.coincide"),
+        (14, "Skjæring(s, t)", "row.noCrossing"),
+        (15, "Skjæring(s, u)", "row.coincide"),
+    ] {
+        let r = cas_row_value(&mut host, line, text);
+        assert_eq!(r["note"]["code"].as_str(), Some(note), "{text}: {r}");
+    }
+}
+
+/// E160: parallelle plan, en linje parallell med et plan og en kule og et plan som ikke møtes,
+/// skjærer ikke hverandre. Plan og linjer som faller sammen, har felles punkter overalt og får en
+/// egen merknad.
 #[test]
 fn parallel_planes_say_they_do_not_cross() {
     use crate::common::session_on;
@@ -203,6 +247,8 @@ fn parallel_planes_say_they_do_not_cross() {
         "l := Linje((0, 0, 1), (1, 0, 1))",
         "m := Linje((0, 0, 0), (1, 0, 0))",
         "n := Linje((2, 0, 0), (3, 0, 0))",
+        "k := Kule((0, 0, 0), 1)",
+        "t: z = 5",
     ];
     for (i, text) in rows.iter().enumerate() {
         let _ = s.cas_eval(i + 1, text, CasMode::Exact);
@@ -210,9 +256,11 @@ fn parallel_planes_say_they_do_not_cross() {
     for (text, expected) in [
         ("Skjæring(p, q)", Some("row.noCrossing")),
         ("Skjæring(l, p)", Some("row.noCrossing")),
-        ("Skjæring(p, r)", None),
-        ("Skjæring(m, p)", None),
-        ("Skjæring(m, n)", None),
+        ("Skjæring(p, r)", Some("row.coincide")),
+        ("Skjæring(m, p)", Some("row.coincide")),
+        ("Skjæring(m, n)", Some("row.coincide")),
+        ("Skjæring(k, t)", Some("row.noCrossing")),
+        ("Skjæring(k, p)", None),
     ] {
         let row = s.cas_rows().len() + 1;
         let _ = s.cas_eval(row, text, CasMode::Exact);
@@ -300,4 +348,129 @@ fn a_figure_without_a_value_says_it_is_undefined() {
     assert_eq!(notes[5].as_deref(), Some("cas.undefined"));
     assert_eq!(notes[6], None);
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
+}
+
+/// E151: to kuler har ingen skjæringskommando i rommet. Raden sto uten svar og uten melding.
+#[test]
+fn two_spheres_say_the_command_does_not_fit() {
+    use crate::common::session_on;
+    use setika_api::SurfaceKind;
+    let mut s = session_on(SurfaceKind::Space);
+    let _ = s.cas_eval(1, "k := Kule((0, 0, 0), 1)", CasMode::Exact);
+    let _ = s.cas_eval(2, "j := Kule((1, 0, 0), 1)", CasMode::Exact);
+    let _ = s.cas_eval(3, "Skjæring(k, j)", CasMode::Exact);
+    let r = &s.cas_rows()[2];
+    let error = r.error.as_ref().map(|e| e.code.as_str());
+    assert_eq!(error, Some("geo.invalidDefinition"), "{:?}", r.error);
+}
+
+/// E141: en innebygd funksjon uten argument er ikke en graf. Radiusen i `Sirkel(M, r)` kan bli en
+/// glider og får ikke «Ukjent navn».
+#[test]
+fn a_construction_on_a_bare_function_name_is_an_unknown_name() {
+    let mut host = Host::new(None);
+    let r = cas_row_value(&mut host, 1, "SkjæringYAkse(ln)");
+    assert_eq!(r["error"]["code"], "unknownName", "{r}");
+    let r = cas_row_value(&mut host, 2, "Sirkel((0, 0), r)");
+    assert_ne!(r["error"]["code"], "unknownName", "{r}");
+}
+
+/// E139: skjæringen med y-aksen er eksakt og står med «gir», ikke ≈.
+#[test]
+fn the_y_intercept_is_exact() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "f(x) := x^2 - 4");
+    let r = cas_row_value(&mut host, 2, "SkjæringYAkse(f)");
+    assert_eq!(r["result"][0]["value"]["text"], "A = (0, -4)", "{r}");
+    assert_eq!(r["result"][0]["sign"], "gives", "{r}");
+    cas_row_value(&mut host, 3, "g(x) := x + sqrt(2)");
+    let r = cas_row_value(&mut host, 4, "SkjæringYAkse(g)");
+    assert_eq!(r["result"][0]["value"]["text"], "B = (0, sqrt(2))", "{r}");
+    assert_eq!(r["result"][0]["sign"], "gives", "{r}");
+}
+
+/// E165: `P := Skjæring(f, g)` med to punkter gir det første navnet `P` og det andre et eget navn,
+/// som `P := Skjæring(c, l)` for en sirkel og en linje. Motoren lot kallet stå, så raden viste
+/// ekkoet «P = Skjæring(x^2 - 4, 0)», og `P` under var kallet.
+#[test]
+fn a_named_intersection_of_graphs_names_the_first_point() {
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        s.cas_rows()[row - 1].result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let mut s = Session::new();
+    for (row, text) in [
+        (1, "f(x) := x^2 - 2"),
+        (2, "g(x) := 0"),
+        (3, "P := Skjæring(f, g)"),
+        (4, "P"),
+        (5, "c := Sirkel((0, 0), 2)"),
+        (6, "l := Linje((0, 0), (1, 0))"),
+        (7, "Q := Skjæring(c, l)"),
+        (8, "Q"),
+    ] {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(
+        lines(&s, 3),
+        ["P = (-sqrt(2), 0)", "P = (-1.414213562, 0)", "A = (sqrt(2), 0)", "A = (1.414213562, 0)"]
+    );
+    assert_eq!(lines(&s, 4), ["(-sqrt(2), 0)"]);
+    assert_eq!(lines(&s, 8), ["(-2, 0)"]);
+}
+
+/// D360 Q3 (E144b): knappene for derivasjon og integrasjon på raden `a` er `Deriver(a)` og
+/// `Integral(a)`, og gir «Ukjent navn». `x` er variabelen.
+#[test]
+fn the_derivative_button_on_an_unknown_name_is_an_unknown_name() {
+    let mut s = Session::new();
+    for (row, text, mode, code) in [
+        (1, "a", CasMode::Derivative, Some("unknownName")),
+        (2, "a", CasMode::Integral, Some("unknownName")),
+        (3, "x", CasMode::Derivative, None),
+    ] {
+        let error = match s.cas_eval(row, text, mode) {
+            CasResult::Ok { row } => row.error.map(|e| e.code),
+            CasResult::Error { error, .. } => Some(error.code),
+        };
+        assert_eq!(error.as_deref(), code, "{text} {mode:?}");
+    }
+}
+
+/// E151: rader som sto uten svar og uten melding.
+#[test]
+fn rows_without_answer_or_message_get_one() {
+    let mut host = Host::new(None);
+    for (line, text, error) in [
+        (1, "ErParallell((1, 2), (2, 4))", "geo.arguments"),
+        (2, "Tekst(\"hei\", 3)", "geo.invalidDefinition"),
+        (3, "Min(x^2, -1 <= x <= 2)", "list.summaryInterval"),
+        (4, "Sum({1, 2, 3}; {1, 1, 2})", "list.seriesOptions"),
+        (5, "Sum(1; 2)", "list.seriesOptions"),
+    ] {
+        assert_eq!(code(&mut host, line, text), error, "{text}");
+    }
+    let r = cas_row_value(&mut host, 6, "Sum(k^2; k, 1, 10)");
+    assert_eq!(r["output"]["text"], "385", "{r}");
+    cas_row_value(&mut host, 7, "w := Vektor((0, 1))");
+    for (line, text, truth) in [
+        (8, "ErParallell(Vektor((1, 0)), Vektor((2, 0)))", true),
+        (9, "ErVinkelrett([1, 0], [0, 3])", true),
+        (10, "ErParallell(w, Vektor((1, 0)))", false),
+        (11, "ErParallell(w, [0, 2])", true),
+    ] {
+        let r = cas_row_value(&mut host, line, text);
+        assert_eq!(r["boolean"].as_bool(), Some(truth), "{text}: {r}");
+    }
+    // Et ledd som ikke forenkles til 0, er ikke bevist ulik 0 (`ln(2) + ln(3) - ln(6)` er 0).
+    for (line, text) in [
+        (12, "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])"),
+        (13, "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])"),
+    ] {
+        assert_eq!(code(&mut host, line, text), "geo.predicateUndecided", "{text}");
+    }
+    let r = cas_row_value(&mut host, 14, "ErParallell([1, 2], [2, 5])");
+    assert_eq!(r["boolean"].as_bool(), Some(false), "{r}");
+    // Avrundingen vokser med tallene: en grense i absolutt verdi gir her «usann».
+    let text = "ErParallell([ln(2) + ln(5), ln(10)], [100000000000, 100000000000])";
+    assert_eq!(code(&mut host, 15, text), "geo.predicateUndecided", "{text}");
 }

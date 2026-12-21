@@ -394,11 +394,12 @@ fn angles_between_points_of_two_parameters() {
     let run_in = |surface, mode, degrees: bool, rows: &[&str]| {
         let mut session = crate::common::ten_digits();
         session.set_surface(surface);
-        if degrees {
-            let mut settings = session.settings();
-            settings.angle_unit = setika_doc::AngleUnit::Degrees;
-            session.set_settings(settings);
-        }
+        let mut settings = session.settings();
+        settings.angle_unit = match degrees {
+            true => setika_doc::AngleUnit::Degrees,
+            false => setika_doc::AngleUnit::Radians,
+        };
+        session.set_settings(settings);
         let mut last = String::new();
         for (i, text) in rows.iter().enumerate() {
             let CasResult::Ok { row } = session.cas_eval(i + 1, text, mode) else {
@@ -420,14 +421,14 @@ fn angles_between_points_of_two_parameters() {
             CasMode::Numeric,
             true,
             &[space, "Vinkel(P(1, 2), P(0, 0), P(2, -1))"],
-            "70.89339465",
+            "70.89339465°",
         ),
         (
             SurfaceKind::Space,
             CasMode::Numeric,
             true,
             &[space, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
-            "70.89339465",
+            "70.89339465°",
         ),
         (
             SurfaceKind::Space,
@@ -448,7 +449,7 @@ fn angles_between_points_of_two_parameters() {
             CasMode::Exact,
             true,
             &[plane, "Vinkel(P(1, 2) - P(0, 0), P(2, -1) - P(0, 0))"],
-            "90",
+            "90°",
         ),
         (
             SurfaceKind::Plane,

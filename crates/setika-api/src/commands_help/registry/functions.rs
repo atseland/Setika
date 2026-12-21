@@ -191,7 +191,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Punktet der grafen skjer y-aksen.",
             "The point where the graph crosses the y-axis.",
         ],
-        &[with(PARABOLA, "SkjæringYAkse(f)").gives("≈ A = (0, -4)")],
+        &[with(PARABOLA, "SkjæringYAkse(f)").gives("→ A = (0, -4)")],
     )
     .hidden(&["SkjeringYAkse"]),
     command(

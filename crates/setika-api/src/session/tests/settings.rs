@@ -113,8 +113,8 @@ fn degree_mode_with_the_symbolic_engine() {
     assert_eq!(named(&s, "a").exact_value.unwrap().text, "1/2");
     assert_eq!(cas(&mut s, "sin(30)", CasMode::Exact), "1/2");
     assert_eq!(cas(&mut s, "sin(30°)", CasMode::Exact), "1/2");
-    assert_eq!(cas(&mut s, "asin(1/2)", CasMode::Exact), "30");
-    assert_eq!(cas(&mut s, "$4*2", CasMode::Exact), "60");
+    assert_eq!(cas(&mut s, "asin(1/2)", CasMode::Exact), "30°");
+    assert_eq!(cas(&mut s, "$4*2", CasMode::Exact), "60°");
     assert_eq!(cas(&mut s, "sin(60)", CasMode::Numeric), "0.8660254038");
 
     // En symbolsk avledet funksjon regnes ut i grader: d/dx sin(x°) = π/180·cos(x°).
@@ -133,7 +133,7 @@ fn degree_mode_with_the_symbolic_engine() {
     // Kalkulatoren har samme vinkelenhet som resten av dokumentet, men ser ikke objektene.
     assert_eq!(calculate(&s, "sin(30)").0, "1/2");
     assert_eq!(calculate(&s, "sin(α)").0, "sin(α)");
-    assert_eq!(calculate(&s, "asin(1/2)").0, "30");
+    assert_eq!(calculate(&s, "asin(1/2)").0, "30°");
     assert!(matches!(s.calculate("f(30)", &[]), CalcResult::Error { .. }));
 
     let loaded = reload(&s);

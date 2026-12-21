@@ -9,10 +9,10 @@ use super::source::graphics_source;
 use super::sync::may_draw;
 use crate::ErrorDto;
 use crate::cas::engine::SymbolicCas;
-use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::commands::{self, Op, VectorOp};
 use setika_expr::msg;
+use setika_expr::{BinaryOp, Expr};
 use setika_geo::Sliders;
 use setika_geo::{Construction, GeoError, ObjectKind};
 use std::collections::BTreeSet;
@@ -132,8 +132,13 @@ pub(super) fn figure_refusal(
             Some(msg!("row.noPoints", reason = m))
         }
         // `NLøsODE(y'' = y; 0, 1)`: skrivemåten kommandoen tar, med innledningen (E151).
+        // `Skjæring(k, j)` for to kuler: rommet har ingen slik kommando, og raden sto stille (E151).
+        // `Tekst("hei", 3)`: teksten må stå i et punkt (E151).
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m)
-            if m.is("ode.solveForm") || m.is("ode.fieldForm") =>
+            if m.is("ode.solveForm")
+                || m.is("ode.fieldForm")
+                || m.is("space.commandMismatch")
+                || m.is("geo.textPosition") =>
         {
             Some(msg!("geo.invalidDefinition", reason = m))
         }
@@ -236,26 +241,79 @@ pub(super) fn slider_of_curve_point(
     })
 }
 
-/// `Skjæring(c, l)` der ingen av punktene raden eier, har verdi (sirkelen og linjen møtes ikke,
-/// linjene er parallelle): raden får «Objektene skjærer ikke hverandre» som merknad, og punktene
-/// står, så de får verdi når figuren dras (E34 (4); forslag fra sporet `cas`, 2026-12-16).
-pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
+/// `Skjæring(c, l)` der ingen av objektene raden eier, har verdi: raden får en merknad, og
+/// objektene står, så de får verdi når figuren dras. Møtes objektene ikke (sirkelen og linjen,
+/// parallelle linjer, kula og planet), er merknaden «Objektene skjærer ikke hverandre» (E34 (4);
+/// forslag fra sporet `cas`, 2026-12-16). Faller de sammen (like linjer, like plan, en linje i et
+/// plan), har de felles punkter overalt, og merknaden sier det (E160).
+pub(super) fn crossing_note(c: &Construction, full: &Expr, owns: &[u64]) -> Option<Message> {
     let value = match full {
         Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
         other => other,
     };
-    let Expr::Call { name, .. } = value else { return false };
-    commands::named(name).any(|r| is_intersection(&r.op))
-        && !owns.is_empty()
-        && owns.iter().all(|id| {
-            // Linjen to plan skjærer hverandre i, er også et svar uten verdi (E160); objekter
-            // som faller sammen, har felles punkter overalt.
-            c.get(setika_geo::ObjectId(*id)).is_some_and(|o| {
-                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3)
-                    && !o.value.is_defined()
-                    && !c.rests_on_coinciding(o.id)
-            })
+    let Expr::Call { name, args } = value else { return None };
+    if !commands::named(name).any(|r| is_intersection(&r.op)) || owns.is_empty() {
+        return None;
+    }
+    let objects: Vec<_> = owns.iter().map(|id| c.get(setika_geo::ObjectId(*id))).collect();
+    let empty = objects.iter().all(|o| {
+        o.is_some_and(|o| {
+            matches!(
+                o.kind,
+                ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3 | ObjectKind::Circle3
+            ) && !o.value.is_defined()
         })
+    });
+    if !empty {
+        return None;
+    }
+    let coinciding = objects
+        .iter()
+        .flatten()
+        .all(|o| c.rests_on_coinciding(o.id) || on_equal_objects(c, o.parents()))
+        || matches!(args.as_slice(), [a, b] if same_equation(a, b));
+    match coinciding {
+        true => Some(msg!("row.coincide")),
+        false => Some(msg!("row.noCrossing")),
+    }
+}
+
+/// Står skjæringen på to like sirkler eller to like romobjekter (kuler)?
+/// [`Construction::rests_on_coinciding`] dekker linjer og plan (E160).
+fn on_equal_objects(c: &Construction, parents: &[setika_geo::ObjectId]) -> bool {
+    use setika_geo::GeoValue as V;
+    let &[a, b] = parents else { return false };
+    match (c.value(a), c.value(b)) {
+        (Some(V::Circle { center: p, radius: r }), Some(V::Circle { center: q, radius: s })) => {
+            // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo. Sentrene
+            // tåler i tillegg avrundingen i koordinatene sine, som er langt under en enhet.
+            let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
+            let rounding =
+                16.0 * f64::EPSILON * p.x.abs().max(p.y.abs()).max(q.x.abs()).max(q.y.abs());
+            (r - s).abs() <= size && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding
+        }
+        (Some(V::Space(a)), Some(V::Space(b))) => a == b,
+        _ => false,
+    }
+}
+
+/// Er `a` og `b` likninger skrevet i raden som beskriver samme punktmengde, fordi den ene er den
+/// andre ganget med et tall (`y = x` og `2y = 2x`)? Objektene i figuren har da ingen foreldre å
+/// sammenligne (E160).
+fn same_equation(a: &Expr, b: &Expr) -> bool {
+    let (Expr::Equation { lhs: l1, rhs: r1 }, Expr::Equation { lhs: l2, rhs: r2 }) = (a, b) else {
+        return false;
+    };
+    let ratio = Expr::binary(
+        BinaryOp::Div,
+        Expr::binary(BinaryOp::Sub, (**l1).clone(), (**r1).clone()),
+        Expr::binary(BinaryOp::Sub, (**l2).clone(), (**r2).clone()),
+    );
+    setika_cas::simplify(&ratio).is_ok_and(|r| {
+        r.free_symbols().is_empty()
+            && setika_expr::eval_f64(&r, &setika_expr::EmptyEnv)
+                .is_ok_and(|v| v.is_finite() && v != 0.0)
+    })
 }
 
 /// Er raden et kall til `Skjæring` eller `GrafSkjæring`?

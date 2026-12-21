@@ -1971,7 +1971,7 @@
       "description": "Punktet der grafen skjærer y-aksen.",
       "examples": [
         {
-          "answer": "≈ A = (0, -4)",
+          "answer": "→ A = (0, -4)",
           "fields": [
             "cas"
           ],
@@ -1983,8 +1983,8 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = (0, -4)",
-                "sign": "≈",
+                "latex": "A = (0, {-4})",
+                "sign": "→",
                 "text": "A = (0, -4)"
               }
             ],
@@ -9968,7 +9968,7 @@
           }
         },
         {
-          "answer": "→ α = π/4",
+          "answer": "→ α = 45°",
           "fields": [
             "cas"
           ],
@@ -9981,9 +9981,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\alpha = \\frac{\\pi}{4}",
+                "latex": "\\alpha = 45^{\\circ}",
                 "sign": "→",
-                "text": "α = π/4"
+                "text": "α = 45°"
               }
             ],
             "error": null,
@@ -18876,14 +18876,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\alpha = \\arctan\\left(\\frac{11}{2}\\right)",
-                  "sign": "→",
-                  "text": "α = atan(11/2)"
-                },
-                {
-                  "latex": "1.391",
+                  "latex": "\\alpha = 79.695^{\\circ}",
                   "sign": "≈",
-                  "text": "1.391"
+                  "text": "α = 79.695°"
                 }
               ],
               "error": null,

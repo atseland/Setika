@@ -260,6 +260,8 @@ impl Session {
             kept_from,
             included,
             sliders,
+            // Merket følger raden; `sync_rewritten` setter og fjerner det etter omskrivingen.
+            hidden_by_engine: rows.get(row - 1).is_some_and(|r| r.hidden_by_engine),
         };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
@@ -296,7 +298,7 @@ impl Session {
                 }
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
-            crate::cas::rows::sync_rewritten(c, rows, row, &old_rows);
+            crate::cas::rows::sync_rewritten(c, rows, row);
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {
