@@ -47,6 +47,12 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   eksakt med kallet, `exact_measure`). Test: `the_rows_of_the_tangent_tool_answer_and_follow_the_point`.
   Funn for S1: `Tangent(0.1, f)` gir `y = x*0.2 - 0.01` (svarformen, fantes fra før).
 
+- **E110 (1)**: `nearest_zero` i `graph/implicit.rs` prøver et berøringspunkt mellom de to første probene når
+  sidene ikke fant noe (minimum ved t = 0 hadde ingen probe foran seg). Første forsøk (probe foran t = 0 på begge
+  sider) endret søket for bratte kurver (`a_point_on_a_steep_implicit_curve_lies_on_it`) og ble forkastet.
+  (2) og (3) står i gjenstar. Test: `touch_tests` i geo. Funn: `PunktPå(k, 0.5)` på en implisitt kurve uten navn
+  svarer uten navn foran punktet (ikke sjekket mot main).
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).

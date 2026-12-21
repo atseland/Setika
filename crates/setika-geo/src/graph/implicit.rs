@@ -157,6 +157,15 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
         if let Some(t) = found.min_by(|a, b| a.abs().total_cmp(&b.abs())) {
             return Some(t);
         }
+        // Et berøringspunkt nærmere 0 enn ett steg: sidene over ser bare minimum med en probe på
+        // hver side (E110: `x^4 + (y - 0.01)^2 = 1` i x = 1).
+        let (left, middle, right) = (g(-step), g(0.0), g(step));
+        if middle.abs() <= left.abs()
+            && middle.abs() <= right.abs()
+            && let Some(t) = touch(g, -step, step, left.abs().max(right.abs()))
+        {
+            return Some(t);
+        }
     }
     None
 }
@@ -189,4 +198,18 @@ fn bisect(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64) -> f64 {
         }
     }
     f64::midpoint(a, b)
+}
+
+#[cfg(test)]
+mod touch_tests {
+    use super::nearest_zero;
+
+    /// E110 (1): et berøringspunkt nærmere 0 enn første søkesteg (0.025) finnes.
+    #[test]
+    fn a_touching_zero_closer_than_one_step_is_found() {
+        for at in [0.01, -0.01, 0.0001] {
+            let t = nearest_zero(&|t: f64| (t - at).powi(2), 1.0).expect("berøringspunkt");
+            assert!((t - at).abs() < 1e-6, "{at}: {t}");
+        }
+    }
 }
