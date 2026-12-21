@@ -90,6 +90,11 @@ fn distributions_in_the_answer_keep_full_precision() {
     // Et svar som er nøyaktig, har `=`.
     assert_eq!(last(radians, &["Binomisk(2,0.5,1,false)"]), "equals 0.5");
     assert_eq!(last(radians, &["n:=2", "Binomisk(n,0.5,1,false)"]), "equals 0.5");
+    // E149: de inverse diskrete fordelingene gir et helt tall, som står med `=`.
+    assert_eq!(last(radians, &["InversBinomisk(10, 0.5, 0.9)"]), "equals 7");
+    assert_eq!(last(radians, &["InversPoisson(3, 0.95)"]), "equals 6");
+    assert_eq!(last(radians, &["InversHypergeometrisk(20, 8, 5, 0.5)"]), "equals 2");
+    assert!(last(radians, &["InversNormal(3, 1, 0.9)"]).starts_with("approx 4.28"));
 }
 
 /// T4-G-2: i gradmodus står motorens svar i radianer når fordelingen regnes ut; vinkelen regnes

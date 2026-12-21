@@ -51,10 +51,8 @@ Binomisk(20, 0.3, 6, sann) - Binomisk(20, 0.3, 2, sann)
 
 ```cas
 InversBinomisk(20, 0.3, 0.95)
-≈ 9
+= 9
 ```
-
-Svaret er et helt tall, selv om det står med ≈.
 
 ### Eksakte brøker
 

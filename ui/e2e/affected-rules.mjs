@@ -12,7 +12,8 @@ export const rules = [
   [/\/format\.rs$/, "cas numbers sheet probability"],
   [/space|3d|render\/camera\.rs/i, "space space-ticks conics to-flater"],
   [/settings|prefs|axisnames/i, "settings language error-language"],
-  [/probability/i, "probability"],
+  // Hypotesetest og de andre sannsynlighetsradene (E126).
+  [/probability|\/hypothesis\.rs$/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],
   [/exam|shell|aboutdialog/i, "shell"],
   [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],

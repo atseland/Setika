@@ -12,7 +12,6 @@ Løs gir alle løsningene den finner. Tegnene i svaret betyr dette:
 |---|---|
 | ∨ | «eller»: hver løsning for seg |
 | `{}` | den tomme mengden: ingen reelle løsninger |
-| `{x > 2}` | mengden av alle x som oppfyller ulikheten |
 | `k ∈ ℤ` | k er et helt tall: uendelig mange løsninger |
 
 ```cas

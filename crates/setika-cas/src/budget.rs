@@ -148,7 +148,7 @@ pub struct Caveat {
 }
 
 impl Caveat {
-    fn or(self, other: Caveat) -> Caveat {
+    pub(crate) fn or(self, other: Caveat) -> Caveat {
         Caveat {
             searched: self.searched || other.searched,
             factor_unproven: self.factor_unproven || other.factor_unproven,

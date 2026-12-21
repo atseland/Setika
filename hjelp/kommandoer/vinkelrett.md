@@ -4,7 +4,7 @@ kommando: Vinkelrett
 
 ## Svaret
 
-Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = -2x + 5$. I **3D-grafikk** gir et punkt og et plan normalen gjennom punktet som parameterframstilling.
+Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = 5 - 2x$. I **3D-grafikk** gir et punkt og et plan normalen gjennom punktet som parameterframstilling.
 
 ## Se også
 

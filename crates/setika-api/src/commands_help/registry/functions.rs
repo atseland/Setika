@@ -178,8 +178,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Tangent(2, x^2)").gives("→ f: y = 4*x - 4"),
-            with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)").gives("→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.5773502692x + 2.309401077\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.5773502692x - 2.309401077"),
-            with(POLE, "Tangent(P, k)").gives("→ f: y = -0.2796730281x + 4.237384224\n≈ g: y = 1.100185849x - 6.801486789"),
+            with(&["M = (0, 0)", "c = Sirkel(M, 2)", "P = (4, 0)"], "Tangent(P, c)").gives("→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.577x + 2.309\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.577x - 2.309"),
+            with(POLE, "Tangent(P, k)").gives("≈ f: y = -0.28x + 4.237\n≈ g: y = 1.1x - 6.801"),
         ],
     ),
     command(

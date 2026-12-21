@@ -8,7 +8,7 @@ Tegner løsningskurven gjennom startpunktet i **Grafikk** og gir den et navn. Ut
 
 ## Begrensninger
 
-- Likningen må være av første orden, `y' = f(x, y)`.
+- Likningen må være av første orden, `y' = f(x, y)`. En likning av andre orden gir en melding med skrivemåten.
 - Løsningen er numerisk, regnet med Runge–Kutta. Punktene på stedet ligger tettest der kurven krummer mest.
 
 ## Se også

@@ -123,7 +123,8 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let shown = shown_by(c, &companions[index], main);
+            let mut shown = shown_by(c, &companions[index], main);
+            all_graph_points(c, &rows[index], &mut shown);
             (!shown.is_empty()).then_some((main, shown))
         })
         .collect();
@@ -346,6 +347,29 @@ fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
 /// Objektene rad `index` viser: hovedobjektet og følgeobjektene den selv lager. De som raden ikke
 /// har navnet på fra før (`P := …` har det), får det satt på; alle kan få eksakte koordinater.
 /// Tom når objektet står igjen etter en omskriving grafikken avviste.
+/// E163: raden ber om alle punktene (`Skjæring(f, g)`, `Nullpunkt(f)`, uten nummer eller
+/// intervall), men noen fantes fra før og ble ikke laget på nytt. De står i raden med de nye,
+/// sortert etter x, så raden ikke ser ut til å ha færre punkter enn grafene har.
+fn all_graph_points<'c>(c: &'c Construction, saved: &Row, shown: &mut Vec<&'c GeoObject>) {
+    let Some(first) = shown.first() else { return };
+    let siblings = c.graph_point_siblings(first.id);
+    if siblings.len() <= shown.len() || !shown.iter().all(|o| siblings.contains(&o.id)) {
+        return;
+    }
+    let parents = c.get(first.id).map_or(0, |o| o.parents().len());
+    let all = setika_expr::parse(&saved.input).is_ok_and(|e| {
+        matches!(e.assigned_value().unwrap_or(&e), Expr::Call { args, .. } if args.len() == parents)
+    });
+    if !all {
+        return;
+    }
+    *shown = siblings
+        .iter()
+        .filter_map(|id| c.get(*id))
+        .filter(|o| o.style.visible && o.value.is_defined())
+        .collect();
+}
+
 fn shown_by<'c>(
     c: &'c Construction,
     companions: &[ObjectId],
@@ -413,6 +437,9 @@ fn name_row(
         return;
     }
     let mut others = named;
+    // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra
+    // før, står foran (E163); `CasTools` bruker det når en kommando brukes på raden.
+    let defined = if named.iter().any(|o| o.id == main.id) { main } else { named[0] };
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
     let answers = named[0].id == main.id
@@ -422,13 +449,13 @@ fn name_row(
         };
     // `Skjæring(f, g)` og `Vektor(A, B)` svarer med kallet selv når motoren ikke har regnet det ut;
     // da er objektene svaret.
-    if !answers && named[0].id == main.id && echoes_command(c, main, dto) {
+    // Punktene som fantes fra før, kan stå foran hovedobjektet (E163).
+    if !answers && named.iter().any(|o| o.id == main.id) && echoes_command(c, main, dto) {
         dto.result.remove(0);
-        let mut lines = lines_of(main);
+        let lines: Vec<ResultLine> = named.iter().flat_map(|o| lines_of(o)).collect();
         dto.output = lines.first().map(|l| l.value.clone());
-        lines.extend(named[1..].iter().flat_map(|o| lines_of(o)));
         dto.result.splice(0..0, lines);
-        dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+        dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
         return;
     }
     if answers {
@@ -456,8 +483,7 @@ fn name_row(
                 first.clone()
             }
             None => {
-                let line =
-                    result::line(ResultSign::Gives, object_value(c, cas, main, decimal_first));
+                let line = object_line(c, cas, main, decimal_first);
                 dto.result.push(line.clone());
                 line
             }
@@ -470,7 +496,7 @@ fn name_row(
     for o in others {
         dto.result.extend(lines_of(o));
     }
-    dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+    dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
 }
 
 /// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
@@ -701,7 +727,13 @@ fn object_lines(
     if let Some(decimal) = &shown.decimal_value
         && !shown.exact_value.as_ref().is_some_and(|e| result::shows_exactly(e, decimal))
     {
+        // En linje står med svarrundingen, ikke med de ti sifrene Egenskaper viser (E145).
+        let rounded = object::rounded_line_value(o).filter(|r| r.text != decimal.text);
         for line in lines.iter_mut().filter(|l| l.value.text == decimal.text) {
+            if let Some(rounded) = &rounded {
+                result::set_value(line, rounded.clone());
+                line.sign = ResultSign::Approx;
+            }
             if line.sign == ResultSign::Gives {
                 line.sign = ResultSign::Approx;
             }
@@ -719,8 +751,27 @@ fn object_lines(
             }
             lines
         }
-        None => vec![result::line(ResultSign::Gives, object_value(c, cas, o, decimal_first))],
+        None => vec![object_line(c, cas, o, decimal_first)],
     }
+}
+
+/// Svarlinjen med [`object_value`]. En linje uten eksakt form står med svarrundingen, og med ≈
+/// når siffer er falt bort, som andre desimalsvar (E121, E145).
+fn object_line(
+    c: &Construction,
+    cas: &SymbolicCas,
+    o: &GeoObject,
+    decimal_first: bool,
+) -> ResultLine {
+    let value = object_value(c, cas, o, decimal_first);
+    if let Some(full) = object::decimal_value(o)
+        && value.text == prefixed(c, o, &full).text
+        && let Some(rounded) = object::rounded_line_value(o)
+        && rounded.text != full.text
+    {
+        return result::line(ResultSign::Approx, prefixed(c, o, &rounded));
+    }
+    result::line(ResultSign::Gives, value)
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.

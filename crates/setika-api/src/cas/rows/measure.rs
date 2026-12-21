@@ -349,6 +349,42 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
     }
 }
 
+/// Linjen gjennom et punkt parallell med eller vinkelrett på en linje (`Parallell(l, A)`,
+/// `Vinkelrett(l, (1, 1))`), eksakt når linjen og punktet er skrevet med hele tall og brøker
+/// (E121). Linjen kan være en likning i `x` og `y` eller gå gjennom to slike punkter.
+fn beside_exact(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let (line, point, perpendicular) = match &object.definition {
+        Built::Parallel { line, point } => (*line, exact_form(c, *point)?, false),
+        Built::Perpendicular { line, point } => (*line, exact_form(c, *point)?, true),
+        Built::Inline(def) if matches!(def.tool(), "Parallel" | "Perpendicular") => {
+            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let Expr::Symbol(name) = args.first()? else { return None };
+            (c.find(name)?, plane_point(c, args.get(1)?)?, def.tool() == "Perpendicular")
+        }
+        _ => return None,
+    };
+    let line = plane_form(c, c.get(line)?)?;
+    let numbers_only =
+        |e: &Expr| e.free_symbols().iter().all(|n| n == "x" || n == "y") && whole_numbers_in(e);
+    if !(numbers_only(&line) && only_whole_numbers(&point)) {
+        return None;
+    }
+    setika_cas::plane_line_beside(&line, &point, perpendicular).ok().flatten()
+}
+
+/// Bare hele tall (og `x`, `y`) i uttrykket, også inne i kall og likninger.
+fn whole_numbers_in(e: &Expr) -> bool {
+    match e {
+        Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
+        Expr::Symbol(_) => true,
+        Expr::Call { args, .. } => args.iter().all(whole_numbers_in),
+        Expr::Tuple(_) | Expr::Unary { .. } | Expr::Binary { .. } | Expr::Equation { .. } => {
+            e.children().into_iter().all(whole_numbers_in)
+        }
+        _ => false,
+    }
+}
+
 /// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
 /// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
 fn only_whole_numbers(e: &Expr) -> bool {
@@ -494,6 +530,9 @@ pub(crate) fn plane_exact_value(
         && let Some(point) = sphere_crossing(c, object)
     {
         return cas.simplify(&point);
+    }
+    if let Some(exact) = beside_exact(c, object) {
+        return Some(exact);
     }
     let form = plane_form(c, object)?;
     // Et punkt som er dratt eller klikket står med tallene i figuren, ikke som brøker: bare hele
@@ -924,7 +963,8 @@ pub(crate) fn distribution_lines(
     degrees: bool,
 ) -> (ValueDto, Vec<ResultLine>) {
     let output = shown(&format::short_expr(&format::small_in_powers(read)));
-    let rounded = output.text != shown(read).text;
+    // Et helt tall som `7.0` er det samme som `7`: avrundet er bare et svar der siffer er falt bort (E149).
+    let rounded = output.text != shown(read).text && !result::same_value(read, &output.text);
     let mut lines = result::row(mode, read, output.clone(), degrees);
     if rounded && let Some(line) = lines.first_mut() {
         line.sign = ResultSign::Approx;

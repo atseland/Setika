@@ -174,6 +174,11 @@ pub(super) fn figure_outcome(
     {
         // Midtpunkt og sentrum av skrevne punkter står eksakt, men ikke når raden regnes numerisk.
         let value = shown(&exact);
+        // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
+        // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)).
+        if matches!(exact, Expr::Tuple(_)) {
+            outcome.result = Some(named_value(full, exact));
+        }
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
         outcome.output = Some(value);
     } else if let Some(o) = object.filter(|o| {
@@ -185,6 +190,7 @@ pub(super) fn figure_outcome(
         // er (2, 0).
         let sign =
             if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
     } else if object.is_none()
@@ -215,6 +221,20 @@ pub(super) fn figure_outcome(
         outcome.output = Some(value);
     }
     outcome
+}
+
+/// Verdien med navnet foran når raden har et (`A := …`), som svaret motoren ville gitt.
+pub(super) fn named_value(full: &Expr, value: Expr) -> Expr {
+    match full {
+        Expr::Assign { name, params: None, .. } => Expr::assign(name.clone(), None, value),
+        _ => value,
+    }
+}
+
+/// Punktet i planet som tallpar, med tallene slik de skrives.
+pub(super) fn point_expr(value: &setika_geo::GeoValue) -> Option<Expr> {
+    let p = value.as_point()?;
+    Some(Expr::Tuple(vec![written(p.x)?, written(p.y)?]))
 }
 
 /// Et mål som er et tall uten enhet (`Avstand`, `Areal`, `Stigning`). Vinkler har grader, og

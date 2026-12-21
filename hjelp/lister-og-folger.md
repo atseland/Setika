@@ -56,7 +56,7 @@ En rekursiv følge trenger startverdien etter formelen. Formelen gjelder fra n =
 
 ```cas
 b(n) := Følge(b(n - 1) + 2n, b(1) = 1; n >= 2)
-≟ b(n) = b(n - 1) + 2*n
+→ b(n) = b(n - 1) + 2*n
 b(5)
 = 29
 Følge(b(n); 1 <= n <= 5)

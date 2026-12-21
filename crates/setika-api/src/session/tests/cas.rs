@@ -962,7 +962,7 @@ fn a_derivative_keeps_the_domain_of_the_function() {
     let mut s = session();
     next(&mut s, "U(x) := x^3 - 27x, 0 <= x <= 4", CasMode::Exact);
     assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) = 0; x)", CasMode::Exact), "x = 3");
-    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "{3 < x and x <= 4}");
+    assert_eq!(next(&mut s, "Løs(Deriver(U(x); x) > 0; x)", CasMode::Exact), "3 < x <= 4");
 }
 
 /// Med `$n` i raden peker feilen på navnet foran parentesen, ikke på hele raden, så rett-knappen

@@ -30,7 +30,9 @@ impl Construction {
         let Ok(object) = self.state.get(id) else { return false };
         curve_point::slider_of(&self.state, object).is_none()
             && match &object.definition {
-                Definition::PointOnObject { .. } | Definition::PointOnImplicit { .. } => true,
+                Definition::PointOnObject { .. }
+                | Definition::PointOnImplicit { .. }
+                | Definition::PointAtDistance { .. } => true,
                 Definition::Inline(def) => def.has_number_parameter(),
                 _ => false,
             }
@@ -184,6 +186,19 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
                 Box::new(move |v| compute::point_on(state_ref, o, v[0] * unit)),
             )
         }
+        // Retningen i `PunktIAvstand` skrives i grader, som en vinkel på en sirkel (E117).
+        (Definition::PointAtDistance { from, angle, .. }, _) => {
+            let anchor = state_ref.get(*from).ok().and_then(|o| o.value.as_point());
+            let length =
+                object.definition.expr().and_then(|e| eval_f64(e, &GeoEnv::new(state_ref)).ok());
+            let (Some(anchor), Some(length)) = (anchor, length) else { return };
+            let unit = per_unit(true);
+            (
+                vec![*angle / unit],
+                unit,
+                Box::new(move |v| Some(anchor + Point2::polar(v[0] * unit) * length)),
+            )
+        }
         (Definition::PointOnImplicit { x, y, .. }, Some(o)) => (
             vec![*x, *y],
             1.0,
@@ -218,6 +233,7 @@ fn round_parameter(state: &mut State, id: ObjectId, tolerance: f64) {
     if let Ok(object) = state.get_mut(id) {
         match &mut object.definition {
             Definition::PointOnObject { param, .. } => *param = rounded[0] * unit,
+            Definition::PointAtDistance { angle, .. } => *angle = rounded[0] * unit,
             Definition::PointOnImplicit { x, y, .. } => (*x, *y) = (rounded[0], rounded[1]),
             Definition::Inline(def) => {
                 if let Some(moved) = written {

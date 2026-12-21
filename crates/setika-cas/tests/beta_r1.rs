@@ -145,12 +145,12 @@ fn abs_sums_equal_on_an_interval() {
     exact(&[
         ("Løs(abs(x - 1) + abs(x + 1) < 2)", "{}"),
         ("Løs(abs(x - 1) + abs(x + 1) >= 2)", "{Alle(x)}"),
-        ("Løs(abs(x - 1) + abs(x + 1) <= 2)", "{-1 <= x and x <= 1}"),
+        ("Løs(abs(x - 1) + abs(x + 1) <= 2)", "{-1 <= x <= 1}"),
         ("Løs(abs(x - 1) + abs(x + 1) > 2)", "{x < -1, x > 1}"),
         ("Løs(abs(x - 3) - abs(x + 1) < 4)", "{x > -1}"),
         ("Løs(abs(x - 1) + abs(x + 1) < 2, -5 <= x <= 5)", "{}"),
         // Uendret.
-        ("Løs(abs(x - 1) + abs(x + 1) <= 4)", "{-2 <= x and x <= 2}"),
+        ("Løs(abs(x - 1) + abs(x + 1) <= 4)", "{-2 <= x <= 2}"),
         ("Løs(abs(x) > x)", "{x < 0}"),
     ]);
 }
@@ -223,7 +223,7 @@ fn logarithm_needs_a_proper_base() {
         ("Løs(log(2, x) = 3; x)", "{x = 8}"),
         ("Løs(log(b, 8) = 3; b)", "{b = 2}"),
         ("Forenkle(log(1/2, 8))", "-3"),
-        ("Løs(log(b, 1) = 0; b)", "{0 < b and b < 1, b > 1}"),
+        ("Løs(log(b, 1) = 0; b)", "{0 < b < 1, b > 1}"),
     ];
     let failures: Vec<String> = table
         .iter()
@@ -255,12 +255,12 @@ fn abs_of_complex_numbers() {
 fn identity_keeps_the_domain() {
     exact(&[
         ("Løs(sqrt(x)^2 = x, x < 0; x)", "{}"),
-        ("Løs((x^2 - 1)/(x - 1) = x + 1, 0 <= x <= 2; x)", "{0 <= x and x < 1, 1 < x and x <= 2}"),
+        ("Løs((x^2 - 1)/(x - 1) = x + 1, 0 <= x <= 2; x)", "{0 <= x < 1, 1 < x <= 2}"),
         ("Løs(ln(x^2) = 2 ln(x), -2 <= x <= -1; x)", "{}"),
-        ("Løs(x/x = 1, 0 <= x <= 2; x)", "{0 < x and x <= 2}"),
-        ("Løs(tan(x) = sin(x)/cos(x), 0 <= x <= 2; x)", "{0 <= x and x < π/2, π/2 < x and x <= 2}"),
-        ("Løs(tan(x) = sin(x)/cos(x), 0 <= x <= 1; x)", "{0 <= x and x <= 1}"),
-        ("Løs(sin(x)^2 + cos(x)^2 = 1, 0 <= x <= 2; x)", "{0 <= x and x <= 2}"),
+        ("Løs(x/x = 1, 0 <= x <= 2; x)", "{0 < x <= 2}"),
+        ("Løs(tan(x) = sin(x)/cos(x), 0 <= x <= 2; x)", "{0 <= x < π/2, π/2 < x <= 2}"),
+        ("Løs(tan(x) = sin(x)/cos(x), 0 <= x <= 1; x)", "{0 <= x <= 1}"),
+        ("Løs(sin(x)^2 + cos(x)^2 = 1, 0 <= x <= 2; x)", "{0 <= x <= 2}"),
         // Uten grenser: definisjonsmengden når den er et endelig antall intervaller.
         ("Løs(x/x = 1; x)", "{x < 0, x > 0}"),
         ("Løs((x^2 - 1)/(x + 1) = x - 1)", "{x < -1, x > -1}"),
@@ -280,22 +280,16 @@ fn identity_keeps_the_domain() {
 fn abs_factor_keeps_other_zeros() {
     exact(&[
         ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0)", "{x > 100}"),
-        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x and x < 100}"),
-        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{-1 <= x and x <= 1, x >= 100}"),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x < 100}"),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{-1 <= x <= 1, x >= 100}"),
         ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) <= 0)", "{x <= 100}"),
-        (
-            "Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0, -5 <= x <= 200)",
-            "{100 < x and x <= 200}",
-        ),
-        (
-            "Løs((x^2 - 4)*(abs(x - 1) + abs(x + 1) - 2) >= 0)",
-            "{x <= -2, -1 <= x and x <= 1, x >= 2}",
-        ),
+        ("Løs((x - 100)*(abs(x - 1) + abs(x + 1) - 2) > 0, -5 <= x <= 200)", "{100 < x <= 200}"),
+        ("Løs((x^2 - 4)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{x <= -2, -1 <= x <= 1, x >= 2}"),
         ("Løs((x - 0.5)*(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{x >= -1}"),
         // Nullpunktet ligger mellom knekkpunktene uten å være en faktor (x ≈ 50,01).
         ("Løs(abs(x - 1) + abs(x + 1) - 2 > 1/(x - 50))", "{x < 50, x > 51/2 + 3*sqrt(267)/2}"),
         ("Løs(abs(abs(x) - 1) + abs(x) - 1 > 0)", "{x < -1, x > 1}"),
-        ("Løs(abs(1/x - 1) + abs(1/x + 1) - 2 > 0)", "{-1 < x and x < 0, 0 < x and x < 1}"),
+        ("Løs(abs(1/x - 1) + abs(1/x + 1) - 2 > 0)", "{-1 < x < 0, 0 < x < 1}"),
     ]);
 }
 
@@ -304,11 +298,8 @@ fn abs_factor_keeps_other_zeros() {
 fn abs_zero_interval_outside_the_domain() {
     exact(&[
         ("Løs(1/(abs(x - 1) + abs(x + 1) - 2) > 0)", "{x < -1, x > 1}"),
-        ("Løs((x - 100)/(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x and x < 100}"),
-        (
-            "Løs(ln(abs(x - 1) + abs(x + 1) - 2) < 5)",
-            "{-1 - e^5/2 < x and x < -1, 1 < x and x < 1 + e^5/2}",
-        ),
+        ("Løs((x - 100)/(abs(x - 1) + abs(x + 1) - 2) < 0)", "{x < -1, 1 < x < 100}"),
+        ("Løs(ln(abs(x - 1) + abs(x + 1) - 2) < 5)", "{-1 - e^5/2 < x < -1, 1 < x < 1 + e^5/2}"),
         ("Løs(sqrt(abs(x - 1) + abs(x + 1) - 2) >= 0)", "{Alle(x)}"),
     ]);
 }

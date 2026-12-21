@@ -236,3 +236,13 @@ fn examples_write_numbers_before_names_as_typed() {
     assert_eq!(typed("a_2*x"), "a_2*x");
     assert_eq!(typed("2e^x"), "2*e^x");
 }
+
+/// E152: en sum eller et produkt har ett ledd foran semikolonet; `Sum(1, 2; k, 1, 3)` summerte valgene.
+#[test]
+fn a_sum_has_one_term_before_the_semicolon() {
+    for input in ["Sum(1, 2; k, 1, 3)", "Produkt(1, 2; k, 1, 3)", "sum(k, 2; k, 1, 3)"] {
+        assert_eq!(error_code(input), "parse.optionsMain", "{input}");
+    }
+    round_trips("Sum(1, 2, 3)");
+    round_trips("Løs(x + y = 3, x - y = 1; x, y)");
+}

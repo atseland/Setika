@@ -130,7 +130,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som er parallell med ei gitt linje.",
             "The line through a point parallel to a given line.",
         ],
-        &[with(LINE_P, "Parallell(g, P)").gives("→ f: y = 0.5x + 2.5")],
+        &[with(LINE_P, "Parallell(g, P)").gives("→ f: y = x/2 + 5/2")],
     ),
     command(
         Category::Geometry,
@@ -141,7 +141,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan (normalen). Normal(g, P) tyder det same; Normal med tal er normalfordelinga.",
             "The line through a point perpendicular to a line or a plane. Normal(g, P) means the same; Normal with numbers is the normal distribution.",
         ],
-        &[with(LINE_P, "Vinkelrett(g, P)").gives("→ f: y = -2x + 5")],
+        &[with(LINE_P, "Vinkelrett(g, P)").gives("→ f: y = 5 - 2*x")],
     ),
     command(
         Category::Geometry,
@@ -163,7 +163,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som deler ein vinkel i to like store delar.",
             "The line that divides an angle into two equal parts.",
         ],
-        &[with(ABC, "Halveringslinje(B, A, C)").gives("→ f: y = 0.7207592201x")],
+        &[with(ABC, "Halveringslinje(B, A, C)").gives("≈ f: y = 0.721x")],
     ),
     command(
         Category::Geometry,
@@ -332,7 +332,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Styrelinjene til ein ellipse, hyperbel eller parabel.",
             "The directrices of an ellipse, hyperbola or parabola.",
         ],
-        &[with(ELLIPSE, "Styrelinje(k)").gives("→ f: x = -8.333333333\n≈ g: x = 8.333333333")],
+        &[with(ELLIPSE, "Styrelinje(k)").gives("≈ f: x = -8.333\n≈ g: x = 8.333")],
     ),
     command(
         Category::Geometry,

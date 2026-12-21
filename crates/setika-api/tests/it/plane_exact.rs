@@ -104,3 +104,59 @@ fn numeric_mode_keeps_the_decimals_of_the_figure() {
     assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Exact), "A = (5/2, 9/2)");
     assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Exact), "f: y = x/3");
 }
+
+/// E121: en parallell eller normal gjennom et punkt til en linje med hele tall og brøker står
+/// eksakt, også når linjen er en likning og når den er loddrett.
+#[test]
+fn a_parallel_or_perpendicular_line_is_exact() {
+    let l = "l: y = 2/3 x + 1";
+    assert_eq!(last(&[l, "Parallell(l, (1, 1))"]), "f: y = 2*x/3 + 1/3");
+    assert_eq!(last(&[l, "Vinkelrett(l, (1, 1))"]), "f: y = 5/2 - 3*x/2");
+    assert_eq!(last(&[l, "A = (1, 1)", "h := Vinkelrett(l, A)"]), "y = 5/2 - 3*x/2");
+    assert_eq!(last(&["m := Linje((0, 2), (3, 0))", "Parallell(m, (0, 0))"]), "f: y = -2*x/3");
+    assert_eq!(last(&["n: x = 2", "Vinkelrett(n, (1, 1))"]), "f: y = 1");
+    assert_eq!(last(&["n: x = 2", "Parallell(n, (1, 1))"]), "f: x = 1");
+    // Desimaltall i linjen gir desimaler.
+    assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "f: y = 0.5x + 0.5");
+}
+
+/// E132: et punkt på en side i en mangekant svarer med punktet, ikke med kallet der motoren har
+/// satt inn sidelengden for navnet (`PunktPå(4, 1)`).
+#[test]
+fn a_point_on_a_side_of_a_polygon_answers_with_the_point() {
+    let rows = ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "Mangekant(A, B, C)"];
+    let with = |last: &str| {
+        let mut all = rows.to_vec();
+        all.push(last);
+        crate::plane_exact::last(&all)
+    };
+    assert_eq!(with("D = PunktPå(c, 1)"), "(4, 0)");
+    assert_eq!(with("E := PunktPå(c, 0.5)"), "(2, 0)");
+    assert_eq!(with("PunktPå(a, 0.5)"), "D = (2, 1.5)");
+}
+
+/// E138 (g): radene **Tangent**-verktøyet i **Graf** skriver, svarer med punktet og tangenten, og
+/// tangenten følger punktet når det dras. Også et punkt fra en kommando motoren ikke regner ut
+/// (`Midtpunkt` av skrevne punkter), kan brukes i `Tangent`.
+#[test]
+fn the_rows_of_the_tangent_tool_answer_and_follow_the_point() {
+    let mut s = crate::common::ten_digits();
+    for text in ["f(x) := x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"] {
+        put(&mut s, text);
+    }
+    let answers = |s: &setika_api::Session| -> Vec<String> {
+        s.cas_rows()
+            .iter()
+            .map(|r| r.output.as_ref().map(|o| o.text.clone()).unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(answers(&s)[1..], ["(1, 1)", "g: y = 2*x - 1"]);
+    let id = s.construction().find("A").unwrap().0;
+    assert!(s.move_point(id, 2.0, 4.0, 0.01, None));
+    assert_eq!(s.cas_rows()[1].input, "A := PunktPå(f, 2)");
+    assert_eq!(answers(&s)[1..], ["(2, 4)", "g: y = 4*x - 4"]);
+    assert_eq!(
+        last(&["f(x) := x^2", "M := Midtpunkt((0, 0), (2, 2))", "Tangent(M, f)"]),
+        "g: y = 2*x - 1"
+    );
+}

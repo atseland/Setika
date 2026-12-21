@@ -42,9 +42,9 @@ Linjestykke(A, B)
 P = (1, 3)
 → P = (1, 3)
 Vinkelrett(f, P)
-→ g: y = -2x + 5
+→ g: y = 5 - 2*x
 Parallell(f, P)
-→ h: y = 0.5x + 2.5
+→ h: y = x/2 + 5/2
 ```
 
 Fra et punkt utenfor en sirkel går det to tangenter, og begge lages:
@@ -59,9 +59,9 @@ Q = (0, 4)
 Tangent(Q, c)
 → y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x
 → j: y = sqrt(3)*x + 4
-≈ j: y = 1.732050808x + 4
+≈ j: y = 1.732x + 4
 → k: y = 4 - sqrt(3)*x
-≈ k: y = -1.732050808x + 4
+≈ k: y = -1.732x + 4
 ```
 
 Tangenten til en graf står i veiledningen [Tegn en tangent](tangent.md).

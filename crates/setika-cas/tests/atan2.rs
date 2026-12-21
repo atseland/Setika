@@ -35,7 +35,9 @@ fn the_exact_value_agrees_with_the_evaluator() {
             let simple = simplify(&call).unwrap();
             let (a, b) =
                 (eval_f64(&call, &EmptyEnv).unwrap(), eval_f64(&simple, &EmptyEnv).unwrap());
-            assert!((a - b).abs() < 1e-12, "atan2({y}, {x}) = {}: {a} {b}", to_text(&simple));
+            // `atan2(0, 0)` har ingen verdi (E141): NaN i begge.
+            let same = (a - b).abs() < 1e-12 || a.is_nan() && b.is_nan();
+            assert!(same, "atan2({y}, {x}) = {}: {a} {b}", to_text(&simple));
         }
     }
 }

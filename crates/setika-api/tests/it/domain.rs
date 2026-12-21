@@ -149,7 +149,8 @@ fn comma_conditions_in_each_piece() {
     assert_eq!(run(&[f, "f(2)"]), "4");
     assert_eq!(run(&[f, "f(3)"]), "3");
     assert_eq!(run(&[f, "f(4)"]), "ERR cas.undefinedAt");
-    for text in ["x ∈ [0, 5]", "⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
+    assert_eq!(run(&["x ∈ [0, 5]"]), "ERR parse.inequalityExample");
+    for text in ["⟨0, 5⟩", "f(x) := x, D_f = [0, 5]"] {
         assert_eq!(run(&[text]), "ERR parse.inequality");
     }
 }
@@ -364,4 +365,74 @@ fn undefined_at_shows_a_true_minus() {
     assert_eq!(error["code"], "cas.undefinedAt", "{row}");
     assert_eq!(error["params"]["value"], "\u{2212}1", "{row}");
     assert_eq!(error["params"]["variable"], "x", "{row}");
+}
+
+/// D358 Q1 (E142, E141): et tall utenfor definisjonsmengden til en funksjon gir en feilmelding,
+/// ikke et komplekst eller uregnet svar. Rader som selv regner med komplekse tall, står som før.
+#[test]
+fn a_number_outside_the_domain_of_a_function_is_an_error() {
+    assert_eq!(run(&["f(x) := sqrt(x)", "f(-4)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["g(x) := ln(x)", "2*g(-1)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["h(x) := asin(x)", "h(2)"]), "ERR cas.undefinedAt");
+    for outside in [
+        "sqrt(-4)",
+        "(-4)^(1/2)",
+        "ln(-1)",
+        "log(-2)",
+        "asin(2)",
+        "acos(2)",
+        "atan2(0, 0)",
+        "gcd(2.5, 5)",
+        "a := sqrt(-4)",
+    ] {
+        assert_eq!(run(&[outside]), "ERR cas.outsideDomain", "{outside}");
+    }
+    for (row, answer) in [
+        ("(-8)^(1/3)", "-2"),
+        ("f(x) := sqrt(x)", "f(x) = sqrt(x)"),
+        ("sqrt(-4)*i", "-2"),
+        ("(2 + i)^2", "3 + 4*i"),
+        ("e^(i*pi)", "-1"),
+        ("Re(3 + 2i)", "3"),
+        ("Arg(1 + i)", "π/4"),
+        ("CFaktoriser(x^2 + 4)", "(x - 2*i)*(x + 2*i)"),
+        ("KLøs(x^2 + 1 = 0)", "x = -i ∨ x = i"),
+        ("Løs(x^3 - 3x + 1 = 0)", "x = 2*cos(10*π/9) ∨ x = 2*cos(4*π/9) ∨ x = 2*cos(2*π/9)"),
+    ] {
+        assert_eq!(run(&[row]), answer, "{row}");
+    }
+}
+
+/// Rettingsrunden for E142: en rad som bruker en kompleks definisjon, også gjennom en annen
+/// definisjon eller `$n`, regnes som før (F1). I `Hvis` sjekkes bare grenen som velges (F2). En
+/// avrundingsrest ved grensen er ikke et brudd, men et tall utenfor er det fortsatt (F3).
+#[test]
+fn only_the_value_that_is_computed_is_checked_against_the_domain() {
+    assert_eq!(run(&["z := 2 + i", "z + 1"]), "3 + i");
+    assert_eq!(run(&["z := 2 + i", "w := z^2", "w + 1"]), "4 + 4*i");
+    assert_eq!(run(&["z := 2 + i", "z*2", "$2 + 1"]), "5 + 2*i");
+    assert_eq!(run(&["z := 2 + i", "f(x) := x + z", "f(1)"]), "3 + i");
+    assert_eq!(run(&["Hvis(1 > 0, 2, sqrt(-1))"]), "2");
+    assert_eq!(run(&["Hvis(sin(pi) > 0, sqrt(-1), 2)"]), "2");
+    assert_eq!(run(&["g(x) := Hvis(x > 0, 1, sqrt(-1))", "g(1)"]), "1");
+    assert_eq!(run(&["Hvis(1 < 0, 2, sqrt(-1))"]), "ERR cas.outsideDomain");
+    assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 > 0, 2, f(-4))"]), "2");
+    assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 < 0, 2, f(-4))"]), "ERR cas.undefinedAt");
+    // Parameteren er ikke tallet med samme navn.
+    assert_eq!(run(&["x := 2 + i", "f(x) := sqrt(x)", "f(-4)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["p(x) := sqrt(-x), x < 0; sqrt(x), x >= 0", "p(-4)"]), "2");
+    for (row, answer) in [
+        ("sqrt(-sin(pi))", "0"),
+        ("(-sin(pi))^(1/2)", "0"),
+        ("sqrt(0.3 - 0.1 - 0.2)", "0"),
+        ("asin(sqrt(2)/2*sqrt(2))", "π/2"),
+        ("acos(-sqrt(2)*sqrt(2)/2)", "π"),
+        ("asin(sin(pi/2))", "π/2"),
+        ("acos(cos(0))", "0"),
+    ] {
+        assert_eq!(run(&[row]), answer, "{row}");
+    }
+    for outside in ["sqrt(-0.0000000000001)", "asin(1.0000000000001)", "ln(-0.0000000000001)"] {
+        assert_eq!(run(&[outside]), "ERR cas.outsideDomain", "{outside}");
+    }
 }

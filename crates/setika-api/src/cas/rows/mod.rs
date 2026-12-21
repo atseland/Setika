@@ -5,6 +5,7 @@
 pub(crate) mod above;
 pub(crate) mod compute;
 mod curve_points;
+mod domain;
 mod figure_answer;
 mod figure_notes;
 pub(crate) mod form;

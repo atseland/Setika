@@ -2180,7 +2180,7 @@
                 }
               }
             ],
-            "sign": "check",
+            "sign": "gives",
             "value": {
               "latex": "u(1) = 4",
               "text": "u(1) = 4"
@@ -2223,7 +2223,7 @@
                 }
               }
             ],
-            "sign": "check",
+            "sign": "gives",
             "value": {
               "latex": "u(n) = u(n - 1) + 3",
               "text": "u(n) = u(n - 1) + 3"
@@ -2398,7 +2398,7 @@
                   }
                 }
               ],
-              "sign": "check",
+              "sign": "gives",
               "value": {
                 "latex": "u(1) = 2",
                 "text": "u(1) = 2"
@@ -2444,7 +2444,7 @@
                   }
                 }
               ],
-              "sign": "check",
+              "sign": "gives",
               "value": {
                 "latex": "u(n) = u(n - 1) + 3",
                 "text": "u(n) = u(n - 1) + 3"
@@ -2633,7 +2633,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(1) = 2",
                   "text": "u(1) = 2"
@@ -2676,7 +2676,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(n) = u(n - 1) + 3",
                   "text": "u(n) = u(n - 1) + 3"
@@ -2751,7 +2751,7 @@
                   }
                 }
               ],
-              "sign": "check",
+              "sign": "gives",
               "value": {
                 "latex": "u(1) = 4",
                 "text": "u(1) = 4"
@@ -2908,7 +2908,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(1) = 4",
                   "text": "u(1) = 4"
@@ -2951,7 +2951,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(n) = u(n - 1) + 3",
                   "text": "u(n) = u(n - 1) + 3"
@@ -3137,7 +3137,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(1) = 4",
                   "text": "u(1) = 4"
@@ -3180,7 +3180,7 @@
                     }
                   }
                 ],
-                "sign": "check",
+                "sign": "gives",
                 "value": {
                   "latex": "u(n) = u(n - 1) + 3",
                   "text": "u(n) = u(n - 1) + 3"
@@ -19511,6 +19511,7 @@
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
@@ -19917,6 +19918,7 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"
@@ -30151,6 +30153,7 @@
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
@@ -30542,6 +30545,7 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"

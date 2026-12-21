@@ -242,6 +242,9 @@ fn run_rounded(
                 // en lang sum); en avrundet visning av det får `≈`. `Numerisk` har egne siffer.
                 || !engine::calls(&expr, CasOp::Numeric)
                     && answer.as_ref().is_ok_and(setika_cas::has_decimal)
+                // E162: et tall avrundet av `Numerisk` og regnet videre (`Numerisk(1/3; 15) + 1`)
+                // er blitt en brøk; den skrives med desimaler som tallet den kom fra.
+                || rounded_by_command && answer.as_ref().is_ok_and(|a| !setika_cas::has_decimal(a))
                 || used.iter().any(|n| {
                     definitions
                         .get(n)
@@ -279,6 +282,11 @@ fn run_rounded(
         Ok(result) => {
             // Motorens form (radianer) lagres og sammenlignes; gradformen bare til tilbakelesing.
             let inserted = engine::inserted(&asked, definitions);
+            if let Some(message) =
+                super::domain::outside_domain(&asked, &inserted, &result, definitions)
+            {
+                return Outcome::failed(message);
+            }
             let question = angles::degree_form(&inserted);
             // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
             // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
@@ -313,6 +321,13 @@ fn run_rounded(
                 && let Ok(decimal) = engine::decimal_of(true, &angles)
             {
                 read = decimal;
+            }
+            // `Løs` på en ulikhet: intervallene er alternativer og skrives med ∨, som løsningene av
+            // en likning, ikke med komma som kan leses som «og» (E140).
+            if matches!(solve, Some(CasOp::Solve))
+                && let Some(union) = interval_union(&read)
+            {
+                read = union;
             }
             let note = crate::solve_note::empty_solution(&asked, &result, |complex| {
                 cas.evaluate(CasMode::Exact, &complex, definitions).ok()
@@ -490,6 +505,21 @@ fn run_rounded(
         // Navnene motoren slo opp før den ga opp, følger med (Codex F1).
         Err(message) => Outcome { used, ..Outcome::engine(unvalued_slider(message, c)) },
     }
+}
+
+/// Løsningene av en ulikhet (`{x <= -2, x >= 2}`, `{-2 < x ∧ x < 2}`) som ett utsagn med ∨ mellom
+/// intervallene; `None` for alt annet.
+fn interval_union(read: &Expr) -> Option<Expr> {
+    let Expr::List(items) = read else { return None };
+    let relation = |e: &Expr| matches!(e, Expr::Relation { .. });
+    let interval = |e: &Expr| match e {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => relation(lhs) && relation(rhs),
+        other => relation(other),
+    };
+    if !items.iter().all(interval) {
+        return None;
+    }
+    items.iter().cloned().reduce(|a, b| Expr::binary(BinaryOp::Or, a, b))
 }
 
 /// D1: en kommando som trenger tallverdier (`Ekstremalpunkt(f)`) kan ikke regne med en radglider,

@@ -1540,7 +1540,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1612,7 +1612,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1705,7 +1705,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1857,7 +1857,7 @@
           }
         },
         {
-          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.5773502692x + 2.309401077\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.5773502692x - 2.309401077",
+          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.577x + 2.309\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.577x - 2.309",
           "fields": [
             "cas"
           ],
@@ -1881,9 +1881,9 @@
                 "text": "f: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
               },
               {
-                "latex": "f: y = -0.5773502692x + 2.309401077",
+                "latex": "f: y = -0.577x + 2.309",
                 "sign": "≈",
-                "text": "f: y = -0.5773502692x + 2.309401077"
+                "text": "f: y = -0.577x + 2.309"
               },
               {
                 "latex": "g: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
@@ -1891,9 +1891,9 @@
                 "text": "g: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
               },
               {
-                "latex": "g: y = 0.5773502692x - 2.309401077",
+                "latex": "g: y = 0.577x - 2.309",
                 "sign": "≈",
-                "text": "g: y = 0.5773502692x - 2.309401077"
+                "text": "g: y = 0.577x - 2.309"
               }
             ],
             "error": null,
@@ -1901,7 +1901,7 @@
           }
         },
         {
-          "answer": "→ f: y = -0.2796730281x + 4.237384224\n≈ g: y = 1.100185849x - 6.801486789",
+          "answer": "≈ f: y = -0.28x + 4.237\n≈ g: y = 1.1x - 6.801",
           "fields": [
             "cas"
           ],
@@ -1916,14 +1916,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = {-0.2796730281 x + 4.237384224}",
-                "sign": "→",
-                "text": "f: y = -0.2796730281x + 4.237384224"
+                "latex": "f: y = -0.28x + 4.237",
+                "sign": "≈",
+                "text": "f: y = -0.28x + 4.237"
               },
               {
-                "latex": "g: y = 1.100185849x - 6.801486789",
+                "latex": "g: y = 1.1x - 6.801",
                 "sign": "≈",
-                "text": "g: y = 1.100185849x - 6.801486789"
+                "text": "g: y = 1.1x - 6.801"
               }
             ],
             "error": null,
@@ -7075,7 +7075,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
       "examples": [
         {
-          "answer": "≈ 7",
+          "answer": "= 7",
           "fields": [
             "cas",
             "sheet"
@@ -7087,7 +7087,7 @@
             "answer": [
               {
                 "latex": "7",
-                "sign": "≈",
+                "sign": "=",
                 "text": "7"
               }
             ],
@@ -7169,7 +7169,7 @@
       "description": "Minste k der den kumulative sannsynligheten er minst p.",
       "examples": [
         {
-          "answer": "≈ 2",
+          "answer": "= 2",
           "fields": [
             "cas",
             "sheet"
@@ -7181,7 +7181,7 @@
             "answer": [
               {
                 "latex": "2",
-                "sign": "≈",
+                "sign": "=",
                 "text": "2"
               }
             ],
@@ -7281,7 +7281,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
       "examples": [
         {
-          "answer": "≈ 6",
+          "answer": "= 6",
           "fields": [
             "cas",
             "sheet"
@@ -7293,7 +7293,7 @@
             "answer": [
               {
                 "latex": "6",
-                "sign": "≈",
+                "sign": "=",
                 "text": "6"
               }
             ],
@@ -8370,7 +8370,7 @@
       "description": "Linjen gjennom et punkt som er parallell med en gitt linje.",
       "examples": [
         {
-          "answer": "→ f: y = 0.5x + 2.5",
+          "answer": "→ f: y = x/2 + 5/2",
           "fields": [
             "cas"
           ],
@@ -8385,9 +8385,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 0.5 x + 2.5",
+                "latex": "f: y = \\frac{x}{2} + \\frac{5}{2}",
                 "sign": "→",
-                "text": "f: y = 0.5x + 2.5"
+                "text": "f: y = x/2 + 5/2"
               }
             ],
             "error": null,
@@ -8417,7 +8417,7 @@
       "description": "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan (normalen). Normal(g, P) betyr det samme; Normal med tall er normalfordelingen.",
       "examples": [
         {
-          "answer": "→ f: y = -2x + 5",
+          "answer": "→ f: y = 5 - 2*x",
           "fields": [
             "cas"
           ],
@@ -8432,9 +8432,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = {-2 x + 5}",
+                "latex": "f: y = 5 - 2 x",
                 "sign": "→",
-                "text": "f: y = -2x + 5"
+                "text": "f: y = 5 - 2*x"
               }
             ],
             "error": null,
@@ -8519,7 +8519,7 @@
       "description": "Linjen som deler en vinkel i to like store deler.",
       "examples": [
         {
-          "answer": "→ f: y = 0.7207592201x",
+          "answer": "≈ f: y = 0.721x",
           "fields": [
             "cas"
           ],
@@ -8533,9 +8533,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 0.7207592201 x",
-                "sign": "→",
-                "text": "f: y = 0.7207592201x"
+                "latex": "f: y = 0.721x",
+                "sign": "≈",
+                "text": "f: y = 0.721x"
               }
             ],
             "error": null,
@@ -9286,7 +9286,7 @@
       "description": "Styrelinjene til en ellipse, hyperbel eller parabel.",
       "examples": [
         {
-          "answer": "→ f: x = -8.333333333\n≈ g: x = 8.333333333",
+          "answer": "≈ f: x = -8.333\n≈ g: x = 8.333",
           "fields": [
             "cas"
           ],
@@ -9300,14 +9300,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: x = {-8.333333333}",
-                "sign": "→",
-                "text": "f: x = -8.333333333"
+                "latex": "f: x = -8.333",
+                "sign": "≈",
+                "text": "f: x = -8.333"
               },
               {
-                "latex": "g: x = 8.333333333",
+                "latex": "g: x = 8.333",
                 "sign": "≈",
-                "text": "g: x = 8.333333333"
+                "text": "g: x = 8.333"
               }
             ],
             "error": null,
@@ -13774,7 +13774,7 @@
               "answer": [
                 {
                   "latex": "9",
-                  "sign": "≈",
+                  "sign": "=",
                   "text": "9"
                 }
               ],
@@ -14075,6 +14075,41 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "h(x) := sqrt(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h(x) = \\sqrt{x}",
+                  "sign": "→",
+                  "text": "h(x) = sqrt(x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h(-4)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = −4.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "ln(-1)",
+            "shown": {
+              "answer": [],
+              "error": "ln(−1) er ikke definert: tallet ligger utenfor definisjonsmengden.",
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -14083,7 +14118,8 @@
         "Ekstremalpunkt"
       ],
       "errors": [
-        "cas.undefinedAt"
+        "cas.undefinedAt",
+        "cas.outsideDomain"
       ],
       "file": "definisjonsmengde.md",
       "id": "definisjonsmengde",
@@ -14620,7 +14656,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]
@@ -15250,7 +15286,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]
@@ -16456,7 +16492,7 @@
               "answer": [
                 {
                   "latex": "b(n) = b(n - 1) + 2 n",
-                  "sign": "≟",
+                  "sign": "→",
                   "text": "b(n) = b(n - 1) + 2*n"
                 }
               ],
@@ -18508,9 +18544,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x > 2\\}",
+                  "latex": "x > 2",
                   "sign": "→",
-                  "text": "{x > 2}"
+                  "text": "x > 2"
                 }
               ],
               "error": null,
@@ -18525,9 +18561,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x < 2}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x < 2}"
+                  "latex": "-2 < x < 2",
+                  "sign": "→",
+                  "text": "-2 < x < 2"
                 }
               ],
               "error": null,
@@ -18542,9 +18578,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x \\le {-2}, x \\ge 2\\}",
+                  "latex": "x \\le {-2} \\lor x \\ge 2",
                   "sign": "→",
-                  "text": "{x <= -2, x >= 2}"
+                  "text": "x <= -2 ∨ x >= 2"
                 }
               ],
               "error": null,
@@ -18559,9 +18595,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x \\le 1}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x <= 1}"
+                  "latex": "-2 < x \\le 1",
+                  "sign": "→",
+                  "text": "-2 < x <= 1"
                 }
               ],
               "error": null,
@@ -18610,7 +18646,7 @@
       "errors": [],
       "file": "ulikhet.md",
       "id": "ulikhet",
-      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret som en mengde.",
+      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret.",
       "title": "Løs en ulikhet i CAS",
       "type": "veiledning"
     },
@@ -19571,9 +19607,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = {-2 x + 5}",
+                  "latex": "g: y = 5 - 2 x",
                   "sign": "→",
-                  "text": "g: y = -2x + 5"
+                  "text": "g: y = 5 - 2*x"
                 }
               ],
               "error": null,
@@ -19586,9 +19622,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "h: y = 0.5 x + 2.5",
+                  "latex": "h: y = \\frac{x}{2} + \\frac{5}{2}",
                   "sign": "→",
-                  "text": "h: y = 0.5x + 2.5"
+                  "text": "h: y = x/2 + 5/2"
                 }
               ],
               "error": null,
@@ -19658,9 +19694,9 @@
                   "text": "j: y = sqrt(3)*x + 4"
                 },
                 {
-                  "latex": "j: y = 1.732050808x + 4",
+                  "latex": "j: y = 1.732x + 4",
                   "sign": "≈",
-                  "text": "j: y = 1.732050808x + 4"
+                  "text": "j: y = 1.732x + 4"
                 },
                 {
                   "latex": "k: y = 4 - \\sqrt{3} x",
@@ -19668,9 +19704,9 @@
                   "text": "k: y = 4 - sqrt(3)*x"
                 },
                 {
-                  "latex": "k: y = -1.732050808x + 4",
+                  "latex": "k: y = -1.732x + 4",
                   "sign": "≈",
-                  "text": "k: y = -1.732050808x + 4"
+                  "text": "k: y = -1.732x + 4"
                 }
               ],
               "error": null,

@@ -73,7 +73,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Minste k der P(X ≤ k) er minst p i ei binomisk fordeling.",
             "The smallest k with P(X ≤ k) at least p in a binomial distribution.",
         ],
-        &[ex(M, "InversBinomisk(10, 0.5, 0.9)").gives("≈ 7")],
+        &[ex(M, "InversBinomisk(10, 0.5, 0.9)").gives("= 7")],
     ),
     command(
         Category::Probability,
@@ -98,7 +98,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Minste k der det kumulative sannsynet er minst p.",
             "The smallest k where the cumulative probability is at least p.",
         ],
-        &[ex(M, "InversHypergeometrisk(20, 8, 5, 0.5)").gives("≈ 2")],
+        &[ex(M, "InversHypergeometrisk(20, 8, 5, 0.5)").gives("= 2")],
     ),
     command(
         Category::Probability,
@@ -120,7 +120,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Minste k der P(X ≤ k) er minst p i ei poissonfordeling.",
             "The smallest k with P(X ≤ k) at least p in a Poisson distribution.",
         ],
-        &[ex(M, "InversPoisson(3, 0.95)").gives("≈ 6")],
+        &[ex(M, "InversPoisson(3, 0.95)").gives("= 6")],
     ),
     command(
         Category::Probability,

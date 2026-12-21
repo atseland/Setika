@@ -34,7 +34,7 @@ fn pole_with_irrational_coefficients_is_never_an_endpoint() {
         ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>0;x)", "{x < -3, x > 1}"),
         ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>=0;x)", "{x < -3, x > 1}"),
         ("Løs(Utvid(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))>0;x)", "{x < -3, x > 1}"),
-        ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))<0;x)", "{-3 < x and x < 1}"),
+        ("Løs(Forenkle(4/(x^2*ln(10)+2*x*ln(10)-3*ln(10)))<0;x)", "{-3 < x < 1}"),
         ("Løs(Forenkle(5/(x^2*ln(3)+3*x*ln(3)-4*ln(3)))>0;x)", "{x < -4, x > 1}"),
         ("Løs(Forenkle(6/(x^2*ln(7)+4*x*ln(7)-5*ln(7)))>0;x)", "{x < -5, x > 1}"),
     ]);
@@ -61,7 +61,7 @@ fn a_derivative_inside_solve_keeps_the_domain_of_its_function() {
         ("Løs(Deriver(ln(t);t)=-1;t)", "{}"),
         ("Løs(Deriver(ln(x);x,2)=-1;x)", "{x = 1}"),
         ("Løs(Deriver(lg((1-x)/(x+3)))>0;x)", "{}"),
-        ("Løs(Deriver(lg((1-x)/(x+3)))<0;x)", "{-3 < x and x < 1}"),
+        ("Løs(Deriver(lg((1-x)/(x+3)))<0;x)", "{-3 < x < 1}"),
         ("Løs(Deriver(x^3-3x;x)=0;x)", "{x = -1, x = 1}"),
         // Den deriverte er lik funksjonen: betingelsene leses én gang, uten å gå i ring.
         ("Løs(Deriver(e^x;x)=2;x)", "{x = ln(2)}"),
