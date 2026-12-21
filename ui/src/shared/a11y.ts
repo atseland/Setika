@@ -307,30 +307,53 @@ function shapeOf(id: number): PatternShape {
 }
 
 const marks = createRoot(() =>
-  createMemo(() => {
-    const found = new Map<number, PatternMark>();
-    if (!patterns()) return found;
-    const all = objects();
-    const present = new Set(all.map((o) => o.id));
-    for (const id of shapes.keys()) if (!present.has(id)) shapes.delete(id);
-    for (const o of all) {
-      if (o.kind === "point" || o.kind === "point3") {
-        const shape = shapeOf(o.id);
-        if (o.visible) found.set(o.id, { dash: null, shape, stroke: false });
-      } else if (o.visible && STROKED.has(o.kind)) {
-        const index = paletteIndex(o.color);
-        if (index !== undefined) {
-          found.set(o.id, {
-            dash: o.solidLine ? null : DASHES[index],
-            shape: "dot",
-            stroke: true,
-          });
+  createMemo(
+    () => {
+      const found = new Map<number, PatternMark>();
+      if (!patterns()) return found;
+      const all = objects();
+      const present = new Set(all.map((o) => o.id));
+      for (const id of shapes.keys()) if (!present.has(id)) shapes.delete(id);
+      for (const o of all) {
+        if (o.kind === "point" || o.kind === "point3") {
+          const shape = shapeOf(o.id);
+          if (o.visible) found.set(o.id, { dash: null, shape, stroke: false });
+        } else if (o.visible && STROKED.has(o.kind)) {
+          const index = paletteIndex(o.color);
+          if (index !== undefined) {
+            found.set(o.id, {
+              dash: o.solidLine ? null : DASHES[index],
+              shape: "dot",
+              stroke: true,
+            });
+          }
         }
       }
-    }
-    return found;
-  }),
+      return found;
+    },
+    { equals: sameMarks },
+  ),
 );
+
+/**
+ * Samme merker for de samme objektene. Under draing gir hvert øyeblikksbilde nye objekter, men
+ * sjelden nye merker; da står kartet, så tegningen og radene som leser det, ikke regnes om (E10).
+ */
+function sameMarks(a: ReadonlyMap<number, PatternMark>, b: ReadonlyMap<number, PatternMark>) {
+  if (a.size !== b.size) return false;
+  for (const [id, mark] of a) {
+    const other = b.get(id);
+    // `dash` er en av listene i `DASHES` eller `null`, så samme merke har samme liste.
+    if (
+      !other ||
+      other.shape !== mark.shape ||
+      other.stroke !== mark.stroke ||
+      other.dash !== mark.dash
+    )
+      return false;
+  }
+  return true;
+}
 
 /** Det som ble tegnet i 2D sist, per objekt: den endelige stilen, med det eleven selv har valgt. */
 const [drawn, setDrawn] = createRoot(() =>
