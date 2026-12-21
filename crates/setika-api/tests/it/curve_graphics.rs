@@ -569,6 +569,74 @@ fn a_tangent_vector_at_a_space_curve_point_follows_the_point() {
     assert_eq!((points[0], points[1]), ([2.0, 4.0, 6.0], [3.0, 8.0, 9.0]));
 }
 
+/// P25 (1): en skjult kurverad er fortsatt en funksjon i dokumentet (D357), så punktet på den har
+/// parameteren sin. Pilen fra `Tangentvektor(r, A)` står og følger `A` mens kurven er skjult, og
+/// når den vises igjen. Etter G4 leste punktraden `Punkt(r(a))` `r(a)` som ingen funksjon når `r`
+/// ikke var noe objekt, og pilen forsvant og «Bruk verdiene» ga «Mente du r*(a)?».
+#[test]
+fn a_tangent_vector_survives_a_hidden_curve() {
+    let cases = [
+        (Plane, "r(t) := [t^2, 2t]"),
+        (Plane, "P(t) := (t^2, 2t)"),
+        (Space, "r(t) := [t, t^2, 3t], 0 <= t <= 3"),
+        (Space, "P(t) := (t, t^2, 3t), 0 <= t <= 3"),
+    ];
+    for (surface, definition) in cases {
+        let f = &definition[..1];
+        let mut s = with(surface, definition);
+        put(&mut s, &format!("A := Punkt({f})"));
+        put(&mut s, &format!("v := Tangentvektor({f}, A)"));
+        // Fra og til i parameteren 1 og 2, i planet eller i rommet.
+        let arrow = |s: &Session| -> Vec<f64> {
+            match surface {
+                Plane => drawn(s, "v")[..2].iter().flatten().copied().collect(),
+                Space => drawn3(s, "v")[..2].iter().flatten().map(|&v| f64::from(v)).collect(),
+            }
+        };
+        let (one, two): (Vec<f64>, Vec<f64>) = match surface {
+            Plane => (vec![1., 2., 3., 4.], vec![4., 4., 8., 6.]),
+            Space => (vec![1., 1., 3., 2., 3., 6.], vec![2., 4., 6., 3., 8., 9.]),
+        };
+        let near = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6);
+        let tangent = |s: &Session| s.cas_rows()[2].clone();
+        assert!(near(&arrow(&s), &one), "{definition}: {:?}", arrow(&s));
+
+        s.cas_show(1, false);
+        let row = tangent(&s);
+        assert!(row.shown && code(&row).is_none(), "{definition}, skjult kurve: {row:?}");
+        assert!(near(&arrow(&s), &one), "{definition}, skjult kurve: {:?}", arrow(&s));
+        // «Bruk verdiene» leser punktraden på samme måte.
+        let used = s.cas_use_values(2);
+        assert!(used.as_ref().is_ok_and(|t| t.starts_with("Bytt(A; ")), "{definition}: {used:?}");
+        let a = id(&s, "A");
+        let moved = match surface {
+            Plane => s.move_point(a, 4.0, 4.0, 0.01, Some(1)),
+            Space => s.move_point3(a, [2.0, 4.0, 6.0], 0.01, Some(1)),
+        };
+        assert!(moved, "{definition}: A dras ikke med skjult kurve");
+        assert!(near(&arrow(&s), &two), "{definition}, dratt: {:?}", arrow(&s));
+
+        s.cas_show(1, true);
+        let row = tangent(&s);
+        assert!(row.shown && code(&row).is_none(), "{definition}, vist igjen: {row:?}");
+        assert!(near(&arrow(&s), &two), "{definition}, vist igjen: {:?}", arrow(&s));
+    }
+}
+
+/// E167: en punktrad som skrives om mens kurven er skjult, mister glideren den ikke lenger bruker,
+/// som når kurven vises.
+#[test]
+fn a_rewritten_curve_point_drops_its_slider_while_the_curve_is_hidden() {
+    let mut s = with(Plane, "r(t) := (cos(t), sin(t))");
+    put(&mut s, "A := Punkt(r)");
+    s.cas_show(1, false);
+    let row = s.cas_eval(2, "A := Punkt(r(2))", CasMode::Exact);
+    assert!(matches!(row, CasResult::Ok { .. }), "{row:?}");
+    let names: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+    assert_eq!(names, ["A"]);
+    assert!(s.cas_rows()[1].row_sliders.is_empty());
+}
+
 /// Bare et punkt på den samme kurven gir parameteren sin, og radglideren er ellers isolert.
 #[test]
 fn a_tangent_vector_needs_a_point_on_its_own_curve() {
