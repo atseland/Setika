@@ -24,12 +24,28 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
   ganget med et tall), ellers `row.noCrossing`; `Circle3` er med (kule mot plan). To kuler (`space.commandMismatch`)
   gir «Ugyldig definisjon: kommandoen passer ikke til argumentene.». Tester i `w17_silent_rows.rs`.
 
+- **E144b** (f478cb91, D360 Q3): `reading.rs::unknown_function` gjelder nå alle CAS-kommandoer med «Funksjon» først
+  (`Deriver`, `Integral`, `Grense`, `Taylor`, `Trappesum`): `Deriver(a)` gir «Ukjent navn», `Deriver(a; a)` = 1,
+  `Deriver(x)`/`Deriver(t)` = 1. Hjelpen: `hjelp/kommandoer/deriver.md`. Test: `w17_silent_rows`.
+- **E139** (50d550c1): `Kind::YIntercept` i `cas/points.rs` (`x = 0`); `SkjæringYAkse(f)` gir `A = (0, -4)`. Grensene
+  står igjen med grunn i gjenstar. Registeret for `SkjæringYAkse` er oppdatert.
+- **E141 og E138 (f)** (50d550c1): `reading.rs::unknown_object`: et udefinert navn på en plass der alle variantene
+  av en konstruksjonskommando tar et objekt, gir «Ukjent navn» (`Linje(A, B)`, `SkjæringYAkse(ln)`). Radiusen i
+  `Sirkel(M, r)` sjekkes ikke (kan bli glider); `Sirkel(A, B)` uten B står igjen i gjenstar.
+- **E165** (c13f88ff): `compute.rs` `named_echo`: `P := Skjæring(f, g)` som motoren lot stå, går figurveien; det
+  første punktet får navnet `P` (agentens forslag, som sirkel/linje fra før), og `P` under er punktet, eksakt fra
+  `points::solutions` når det finnes. Hjelpen: `skjaering.md`. Test: `a_named_intersection_of_graphs_names_the_first_point`.
+
 ## Pågår
 
-- Neste: E144b, E139, E165, E120, E144a, E151, E141, E166.
+- Neste: E120 (se advisor-råd: prøv registerveien, ellers `cas/rows`), E144a, E151, E166. Sjekk også: E165 med
+  forelder som flyttes, E165 i grader, E138 (f) mot glidertilbud, E144b med verktøyknappene.
+- Tillegg fra PL etter lista: E131 (plan i `git show t3/feil-s6:kjoring/spor/feil-s6.md`), E118 rest, E110
+  (`geo.implicitPointNotFound`), E119 (2).
 
 ## Forkastet
 
 ## Avtaler med PL
 
+- PL 2026-12-21: ingen VoiceOver eller tale (eieren sover); før det under «ikke verifisert».
 - PL 2026-12-21: S4 flettet som db98897e; S5 eier nå også `curve_points.rs`, `source.rs`, `row_sliders.rs` og E166.

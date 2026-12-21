@@ -85,9 +85,11 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
         && commands::named(name).all(|r| !matches!(r.op, commands::Op::Cas(_)));
     let object_at = move |i: usize| {
         only_constructions
-            && variants.iter().all(|params| match (params.get(i), params.last()) {
-                (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects)) => true,
-                _ => false,
+            && variants.iter().all(|params| {
+                matches!(
+                    (params.get(i), params.last()),
+                    (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects))
+                )
             })
     };
     args.iter().enumerate().filter_map(move |(i, arg)| match arg {
