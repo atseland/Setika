@@ -54,4 +54,4 @@ Løs(x^2 + 1 < 0)
 Merknad: Ingen reelle løsninger.
 ```
 
-Hvordan du leser mengdene, står i [Løsningsmengde](losningsmengde.md).
+Hvordan du leser ∨ og `{}`, står i [Løsningsmengde](losningsmengde.md).
