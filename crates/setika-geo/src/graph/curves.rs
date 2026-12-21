@@ -141,15 +141,25 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
     };
     let spans: Vec<Option<pieces::Span>> =
         pieces.iter().map(|p| pieces::span(p, var, &env)).collect();
-    let value = |piece: &Piece, x: f64| value_of(&piece.value, var, &env, x);
+    // Verdien i en ende, eller grensen der uttrykket ikke har verdi, men et hull (E119 (1)):
+    // `x/x` i 0. `false` sammen med grensen: funksjonen har ingen verdi der.
+    let value = |piece: &Piece, x: f64| -> Option<(f64, bool)> {
+        let y = value_of(&piece.value, var, &env, x);
+        if y.is_finite() {
+            return Some((y, true));
+        }
+        let near = |h: f64| (h - x).abs() <= 1e-9 * x.abs().max(1.0);
+        holes(&piece.value, var, &env).into_iter().find(|(h, _)| near(*h)).map(|(_, y)| (y, false))
+    };
     let mut out: Vec<GraphEnd> = Vec::new();
     for (i, piece) in pieces.iter().enumerate() {
         let Some(span) = spans[i].filter(|s| !s.is_empty()) else { continue };
         for (x, closed) in span.finite_ends() {
-            let y = value(piece, x);
-            if !y.is_finite() || x < view.xmin || x > view.xmax {
+            if x < view.xmin || x > view.xmax {
                 continue;
             }
+            let Some((y, defined)) = value(piece, x) else { continue };
+            let closed = closed && defined;
             // En åpen ende som en annen bit fyller, eller en lukket ende som en annen bit
             // starter fra, med samme verdi: sammenhengende overgang, ingen markering.
             let joined = pieces.iter().zip(&spans).enumerate().any(|(j, (other, s))| {
@@ -159,7 +169,9 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
                 } else {
                     s.contains(x)
                 };
-                meets && (value(other, x) - y).abs() <= 1e-9 * y.abs().max(1.0)
+                meets
+                    && value(other, x)
+                        .is_some_and(|(v, _)| (v - y).abs() <= 1e-9 * y.abs().max(1.0))
             });
             let end = GraphEnd { x, y, closed };
             if !joined && !out.iter().any(|e| same_end(e, &end)) {

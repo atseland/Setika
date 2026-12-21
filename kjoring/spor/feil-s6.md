@@ -25,6 +25,10 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   `a_thin_piece_between_the_probes_is_found`, Codex-tilfellene i `a_small_minimum_is_not_a_touch_point`). Begge de
   nye feiler uten den eksakte veien. Ytelse: kjøres bare når punktet skrives inn (ankeret lagres), ikke ved draing.
   Rest i gjenstar: kurver som ikke er polynom i `y`, (3) animasjon, meldingen.
+- **E119 (1)**: `ends` (geo `graph/curves.rs`) tar grensen der en ende ikke har verdi men et hull (`x/x` i 0), og
+  tegner åpen ring; sjekken for sammenhengende overgang bruker samme grense for den andre biten
+  (`x/x, x < 0; 1, x >= 0` gir ingen ring). Test: `cargo nextest run -p setika-geo --test piecewise_graph`
+  (`an_end_without_a_value_is_an_open_ring_at_the_limit`). (2) står i gjenstar: `setika-cas/src/constraint.rs` (S5).
 
 ## Pågår
 
@@ -36,4 +40,4 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   eksakte. Det eksakte vinner nå når lista er hel.
 
 ## Neste
-E119 (1), E112, så E131 (krever `cas/rows/sync.rs` og `row.rs`, som er S5 sine).
+E112, så E131 (krever `cas/rows/sync.rs` og `row.rs`, som er S5 sine).

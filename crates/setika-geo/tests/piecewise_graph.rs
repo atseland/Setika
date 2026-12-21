@@ -176,3 +176,17 @@ fn a_hole_follows_a_slider() {
     add(&mut c, "a = 1.5");
     same(&c.graph_ends(f, &view()), &[end(1.5, 1.5, false)]);
 }
+
+/// E119 (1): et felles åpent endepunkt der ingen av bitene har verdi, men grensen finnes, er en
+/// åpen ring; det samme er en lukket ende uten verdi. Fyller en annen bit punktet med grensen,
+/// er overgangen sammenhengende.
+#[test]
+fn an_end_without_a_value_is_an_open_ring_at_the_limit() {
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) := x/x, x < 0; x/x, x > 0");
+    same(&c.graph_ends(f, &view()), &[end(0.0, 1.0, false)]);
+    let g = add(&mut c, "g(x) := x/x, x <= 0; 2, x > 0");
+    same(&c.graph_ends(g, &view()), &[end(0.0, 1.0, false), end(0.0, 2.0, false)]);
+    let h = add(&mut c, "h(x) := x/x, x < 0; 1, x >= 0");
+    assert!(c.graph_ends(h, &view()).is_empty(), "{:?}", c.graph_ends(h, &view()));
+}
