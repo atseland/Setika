@@ -623,18 +623,16 @@ describe("PDF-sidene", () => {
     }
   });
 
-  it("i besvarelsen angrer ikke Ctrl+Z i det skjulte arbeidet, og sifrene velger ikke verktøy", async () => {
+  // Ctrl+Z i besvarelsen angrer som Angre-knappen (E122); det dekker besvarelse.test.mjs.
+  it("i besvarelsen velger sifrene ikke verktøy, og arbeidet bak tar ikke imot noe", async () => {
     await t.casTypeAll("1 + 1", "2 + 2");
     await t.idle();
     await openSheet();
     const before = (await t.rpc("cas_rows")).length;
-    // Ikke i et tekstfelt: der tar feltet selv Ctrl+Z.
     await t.page.evaluate(() => document.activeElement?.blur?.());
-    await t.page.keyboard.press("Control+z");
-    await t.page.keyboard.press("Meta+z");
     await t.page.keyboard.press("2");
     await t.idle();
-    assert.equal((await t.rpc("cas_rows")).length, before, "ingenting er angret");
+    assert.equal((await t.rpc("cas_rows")).length, before, "ingen rad er endret");
     assert.equal(
       await t.page.locator(".body > .content").getAttribute("inert"),
       "",
