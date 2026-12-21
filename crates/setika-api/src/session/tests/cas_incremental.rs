@@ -275,8 +275,30 @@ fn curve_points_and_row_sliders_walk_the_rows_once() {
     assert!(use_values_text(c, &rows, 4).is_ok());
     drop_unused_sliders(c, &mut rows, 3).unwrap();
     drop_unused_sliders(c, &mut rows, 4).unwrap();
-    assert_eq!(ABOVE_WALKS.get(), 2);
+    // «Bruk verdiene» og hver omskrevet rad: én gjennomgang hver.
+    assert_eq!(ABOVE_WALKS.get(), 4);
     assert_eq!(ROWS_READ.get(), 0);
+}
+
+/// Tangentene til punktene på en kurve leser punktraden med gjennomgangen som pågår, ikke med en
+/// ny: før startet hver `Tangentvektor(r, A)` en gjennomgang av radene over, som igjen startet en
+/// for hver tangent over seg, så gjennomgangene ble dobbelt så mange for hvert par (S4 F1).
+#[test]
+fn tangent_vectors_between_curve_points_walk_the_rows_once() {
+    use crate::cas::rows::slider_ranges;
+    use crate::cas::rows::source::ABOVE_WALKS;
+    let mut texts = vec!["r(t) := [t, t^2]".to_owned()];
+    for i in 1..=6 {
+        texts.push(format!("A_{i} := Punkt(r)"));
+        texts.push(format!("v_{i} := Tangentvektor(r, A_{i})"));
+    }
+    texts.push("B := Punkt(r)".to_owned());
+    let mut s = session(&texts.iter().map(String::as_str).collect::<Vec<_>>());
+    let rows = document::rows(&s.surface.construction);
+    let c = &mut s.surface.construction;
+    ABOVE_WALKS.set(0);
+    assert_eq!(slider_ranges(&rows, c).len(), 7);
+    assert_eq!(ABOVE_WALKS.get(), 1);
 }
 
 /// `$n` slår opp svaret på rad `n`. Før kopierte hver rad alle svarene over seg for å sette det

@@ -2,7 +2,7 @@
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
 use super::above::Above;
-use super::curve_points::tangent_at_point;
+use super::curve_points::{Seen, tangent_at_point};
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -465,6 +465,11 @@ impl Walk {
         parse_row(saved, row, c, &self.locals).map(|(expr, _)| expr).map_err(|e| e.error)
     }
 
+    /// Navnene radene gjennomgangen har tatt, gir.
+    pub(super) fn locals(&self) -> &Locals {
+        &self.locals
+    }
+
     /// Kurven radene over gir under navnet `name`, om de gir en.
     pub(super) fn curve(&self, name: &str) -> Option<Curve> {
         let function = self.sources.get(name)?.function.clone()?;
@@ -563,7 +568,8 @@ impl Walk {
         }
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
         // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
-        let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
+        let seen = Seen { locals: &self.locals, curve: &|name| self.curve(name) };
+        let at_point = tangent_at_point(&expr, rows, index + 1, c, true, &seen);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
         let full = substitute(asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {

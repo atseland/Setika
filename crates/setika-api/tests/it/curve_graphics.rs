@@ -623,6 +623,20 @@ fn a_tangent_vector_survives_a_hidden_curve() {
     }
 }
 
+/// E167: en punktrad som skrives om mens kurven er skjult, mister glideren den ikke lenger bruker,
+/// som når kurven vises.
+#[test]
+fn a_rewritten_curve_point_drops_its_slider_while_the_curve_is_hidden() {
+    let mut s = with(Plane, "r(t) := (cos(t), sin(t))");
+    put(&mut s, "A := Punkt(r)");
+    s.cas_show(1, false);
+    let row = s.cas_eval(2, "A := Punkt(r(2))", CasMode::Exact);
+    assert!(matches!(row, CasResult::Ok { .. }), "{row:?}");
+    let names: Vec<String> = s.construction().objects().map(|o| o.name.clone()).collect();
+    assert_eq!(names, ["A"]);
+    assert!(s.cas_rows()[1].row_sliders.is_empty());
+}
+
 /// Bare et punkt på den samme kurven gir parameteren sin, og radglideren er ellers isolert.
 #[test]
 fn a_tangent_vector_needs_a_point_on_its_own_curve() {

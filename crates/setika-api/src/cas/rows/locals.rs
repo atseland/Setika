@@ -301,12 +301,6 @@ pub(super) fn advance(
     redefined
 }
 
-/// Navnene i figuren slik radene ser den ([`Locals::figure`]). Uavhengig av radnummeret, så de
-/// som bare trenger den, slipper å tolke radene over ([`locals_before`]).
-pub(super) fn figure_context(rows: &[Row], c: &Construction) -> std::sync::Arc<ParseContext> {
-    Locals::start(rows, c).figure
-}
-
 /// Det rad `row` (fra 1) ser av radene over seg.
 pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Locals {
     #[cfg(test)]
@@ -319,8 +313,8 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
     locals
 }
 
-// Gangene [`locals_before`] tolket radene over, så en test kan se at det som bare trenger
-// figurnavnene ([`figure_context`]), ikke tolker radene (ytelse.md, post 4).
+// Gangene [`locals_before`] tolket radene over, så en test kan se at gliderne ikke tolker radene
+// over for hver rad (ytelse.md, post 4).
 #[cfg(test)]
 thread_local!(pub(crate) static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 

@@ -290,15 +290,18 @@ Postene, i den rekkefølgen de ble rettet:
 2. Parseren kopierer navnene i konteksten for hver tekst den tolker, og radene gir ett navn hver.
    Navnene ligger nå i delte bunker (`lexer/name_set.rs`).
 3. Verdien til et tall vandret gjennom alle forfedrene før den sjekket hvor dypt uttrykket var.
-4. Kurvepunktene og radgliderne tolket alle radene over for å få figurnavnene.
+4. Kurvepunktene og radgliderne tolket alle radene over for hver rad. Siden P25 leses punktraden
+   med navnene radene over gir (en skjult kurve er fortsatt en funksjon, D357), men gliderne går
+   gjennom radene én gang, og en tangent i et kurvepunkt bruker gjennomgangen som pågår (S4 F1).
 5. Prøvekjøringen av en konstruksjonsrad uten objekt tolket hele regnearket på nytt. Den bruker
    nå `Construction::try_out`, som ikke holder cellene i takt (ca. 60 ms av ny rad).
 
 Testene `a_long_chain_does_not_walk_all_ancestors_for_each_number` (teller besøk, ikke tid) og
 `behaves_like_a_set_across_sealed_piles_and_copies` vokter punkt 3 og 2. Punkt 1, 4 og 5 voktes
 av tellere i `session/tests/cas_incremental.rs`: `a_reference_looks_up_only_the_row_it_names`
-(svarene `$n` slår opp), `curve_points_and_row_sliders_read_no_rows_for_the_figure_names`
-(gangene `locals_before` tolker radene over) og `trying_out_a_row_does_not_settle_the_sheet`
+(svarene `$n` slår opp), `curve_points_and_row_sliders_walk_the_rows_once` og
+`tangent_vectors_between_curve_points_walk_the_rows_once` (gangene radene over gjennomgås,
+`ABOVE_WALKS`) og `trying_out_a_row_does_not_settle_the_sheet`
 (gangene regnearket holdes i takt, `setika_geo::sheet_settled`, bare i debug). Telleren for `$n`
 ser bare oppslagene; en kopi som bygges utenom oppslaget, fanger den ikke. Svarene fra motoren på den
 store fila og på kjeder med 2000 objekter er like før og etter (bare øktstemplene skiller).

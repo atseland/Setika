@@ -3,7 +3,9 @@
 //! gliderens grenser følger kurven, og `Tangentvektor(r, A)` i et slikt punkt. Hvilke grenser en
 //! kurve gir, hvilke punkter som kan dras og hvor de havner, eier geo (`curve_point`).
 
+use super::locals::Locals;
 use super::object_rows::defined_names;
+use super::parse::parse_row;
 use super::references::rewrite;
 use super::row::Row;
 use super::row_sliders::make_sliders;
@@ -148,22 +150,20 @@ pub(crate) fn place_slider(
     c.set_number(id, start)
 }
 
-/// `Punkt(f(x))`, eller `f(x)` når kurven `f` er skrevet på punktform (E88), eventuelt med navn:
-/// kurven `f` og argumentet `x`. `r(x)` for en vektorfunksjon er en posisjonsvektor (B27, G2).
-fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
-    point_call_in(&Walk::above(rows, row, c), rows, row, c)
+/// Det radene over en rad gir punktradene: navnene raden leses med og kurvene. Raden leses slik
+/// CAS-raden leses, ikke med figurnavnene alene: er kurveraden skjult, er `r` ikke noe objekt, men
+/// fortsatt en funksjon i dokumentet, så `r(a)` er et kall (D357, P25). Den som går gjennom
+/// radene, gir det den har, så et punkt ikke krever en ny gjennomgang: hver tangent startet før en
+/// gjennomgang som startet en for hver tangent over seg (S4 F1).
+pub(super) struct Seen<'a> {
+    pub locals: &'a Locals,
+    pub curve: &'a dyn Fn(&str) -> Option<Curve>,
 }
 
-/// Som [`point_call`], med gjennomgangen av radene over gjort fra før. Raden leses slik CAS-raden
-/// leses, ikke med figurnavnene alene: er kurveraden skjult, er `r` ikke noe objekt, men fortsatt
-/// en funksjon i dokumentet, så `r(a)` er et kall (D357, P25).
-fn point_call_in(
-    above: &Walk,
-    rows: &[Row],
-    row: usize,
-    c: &Construction,
-) -> Option<(String, Expr)> {
-    let parsed = above.parse(rows.get(row.checked_sub(1)?)?, row, c).ok()?;
+/// `Punkt(f(x))`, eller `f(x)` når kurven `f` er skrevet på punktform (E88), eventuelt med navn:
+/// kurven `f` og argumentet `x`. `r(x)` for en vektorfunksjon er en posisjonsvektor (B27, G2).
+fn point_call(seen: &Seen, rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
+    let (parsed, _) = parse_row(rows.get(row.checked_sub(1)?)?, row, c, seen.locals).ok()?;
     let call = match &parsed {
         Expr::Assign { params: None, .. } => parsed.assigned_value()?,
         other => other,
@@ -173,7 +173,7 @@ fn point_call_in(
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
     if !is_point {
         let [at] = args.as_slice() else { return None };
-        let curve = above.curve(name)?;
+        let curve = (seen.curve)(name)?;
         return matches!(curve.value, Expr::Tuple(_)).then(|| (name.clone(), at.clone()));
     }
     let [Expr::Call { name: curve, args: at }] = args.as_slice() else { return None };
@@ -191,7 +191,9 @@ pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, Sl
         let row = index + 1;
         let walk = above.get_or_insert_with(|| Walk::above(rows, row, c));
         walk.reach(rows, row, c);
-        let Some((f, Expr::Symbol(at))) = point_call_in(walk, rows, row, c) else { continue };
+        let walk = &*walk;
+        let seen = Seen { locals: walk.locals(), curve: &|name| walk.curve(name) };
+        let Some((f, Expr::Symbol(at))) = point_call(&seen, rows, row, c) else { continue };
         let Some(slider) = saved.sliders.iter().find(|s| s.name == at) else { continue };
         let Some(curve) = walk.curve(&f) else { continue };
         ranges.push((slider.id, c.curve_parameter_slider(curve.domain.as_ref(), &curve.param)));
@@ -238,6 +240,7 @@ pub(crate) fn follow_ranges(
 /// Parameteren til punktet `point` på kurven `curve`, sett fra rad `row` (fra 1): argumentet i
 /// raden over som setter det med `Punkt(curve(…))`, og den raden.
 fn point_parameter<'a>(
+    seen: &Seen,
     rows: &'a [Row],
     row: usize,
     c: &Construction,
@@ -251,12 +254,12 @@ fn point_parameter<'a>(
     };
     let above = row.saturating_sub(1).min(rows.len());
     let at = (1..=above).rev().find(|&r| named(&rows[r - 1]))?;
-    let (f, argument) = point_call(rows, at, c)?;
+    let (f, argument) = point_call(seen, rows, at, c)?;
     (f == curve).then(|| (argument, &rows[at - 1]))
 }
 
 /// `Tangentvektor(r, A)` i rad `row`, der `A` er et punkt en rad over satte på `r`, skrevet med
-/// punktets egen parameter (B27). Grafikken (`in_graphics`) får radglideren selv, så pilen følger
+/// punktets egen parameter (B27), lest med det `seen` gir. Grafikken (`in_graphics`) får radglideren selv, så pilen følger
 /// når `A` dras. Svaret får bokstaven, og gir navnene som da ikke skal slås opp: de er frie, som i
 /// punktets eget svar. `None` når raden ikke har noe slikt.
 pub(super) fn tangent_at_point(
@@ -265,6 +268,7 @@ pub(super) fn tangent_at_point(
     row: usize,
     c: &Construction,
     in_graphics: bool,
+    seen: &Seen,
 ) -> Option<(Expr, Vec<String>)> {
     let found = RefCell::new(None::<Vec<String>>);
     let written = rewrite(expr, &|e| {
@@ -273,7 +277,7 @@ pub(super) fn tangent_at_point(
         if !is_tangent(name) {
             return None;
         }
-        let (argument, saved) = point_parameter(rows, row, c, curve, point)?;
+        let (argument, saved) = point_parameter(seen, rows, row, c, curve, point)?;
         let free = saved.sliders.iter().map(|s| s.name.clone());
         found.borrow_mut().get_or_insert_default().extend(free);
         let argument = if in_graphics { with_own_sliders(&argument, saved, c) } else { argument };
