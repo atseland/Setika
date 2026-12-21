@@ -20,7 +20,7 @@ valgt.
   (`storage/document.rs`, `Record::auto_named`), fordi navn ellers blir elevens etter åpning. Ingen
   bakoverkompatibilitet: eldre filer åpnes med alle navn som elevens. [kode]
 - Valgene er ført i `docs/inntasting.md` (raden «Automatiske navn viker», merket som implementerens forslag): rader
-  som brukte det gamle navnet, følger objektet; `=`-formen tar også navnet; en verktøyrad (`A := (1, 1)`) følger
+  som brukte det gamle navnet, følger objektet; (etter rettingsrunden tar bare en rad som leses som definisjon, navnet); en verktøyrad (`A := (1, 1)`) følger
   objektet (`B := (1, 1)`), siden navnet var motorens; ett angresteg. `hjelp/grafikk.md` har fått én setning
   («Skriver du selv et navn Setika har valgt, som `l := 3`, får du navnet, og linjen får et nytt.»).
 - Tester: `setika-api::it auto_names` (11 tester: punktet med `:=` og `=`, linjene og `n := 5`, rader som viser til
@@ -51,6 +51,28 @@ valgt.
   Tre linjer, `n := 5`, `n^2`, `p` gir `n = 5`, `25`, `y = 4 - x`. `A := (1, 2)` eller `A = (1, 2)` fulgt av
   `A := (5, 5)` gir `cas.alreadyDefined`. [kjørt]
 
+- **Rettingsrunde** (d6b59619, Codex-funn F1–F4 fra PL). Raden avgjøres nå med samme tolkning som den får ellers:
+  `row_defines` i `object_rows.rs` leser raden med `locals_for` og `parse_row` (med `$n`) og spør `locals::defines`,
+  i stedet for en egen parse uten plassholdere (`defined_name`). Brukes av både `give_way` og `mark_written`. [kode]
+  - F1: `A == (1, 2)` er en sjekk (D38) og tar ikke navnet (`a_check_takes_no_name`).
+  - F2: `=` over et definert navn er påstand eller likning som på main (Q13, H2): `A = (5, 5)` gir `cas.nameTaken`
+    (`a_row_with_equals_over_the_automatic_name_is_read_as_before`), og `f(x) = 4` og `f(x) = x^3` over grafens `f`
+    er likninger (`an_equation_with_the_automatic_function_stays_an_equation`). Bare `:=` tar navnet.
+    `session::tests::typed_input_never_takes_over_constructed_objects` er tilbake til mains versjon (`l(x) = x^2`
+    over linjen `l` gir feil).
+  - F3: `5`, `(1, 2)`, `A := ($1, 5)` gir A = (5, 5) og B = (1, 2); `A := ($1, 2)` merker A som elevens
+    (`a_row_with_a_reference_takes_the_name`).
+  - F4: `write_row` kaller `mark_written` bare når teksten er endret, så en uendret rad (eller ✓ som bytter svarform)
+    gjør ikke verktøyets navn til elevens (`a_row_entered_again_unchanged_keeps_the_name_automatic`).
+  - Mot koden før rettingen feiler F1-, F2 (`=`)-, F3- og F4-testene. F2-testen for `f(x) = …` består også på den
+    gamle koden: `defined_name` ga ingen navn for en likning med `f(x)` til venstre, så den saken var aldri byttet.
+    Den er beholdt som vern. [kjørt]
+  - Kjørt på d6b59619: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo nextest
+    run -p setika-api -p setika-geo` (2130 ok, 3 hoppet over), `pnpm -C ui e2e:files` for de 10 filene (cas-review,
+    cas-row-sliders, cas-rows, cas, document-state, files, pupil-ux, tasks, geometry-dynamics, cas-tools: 145 ok, 0
+    feil, med `pnpm build`). `rad_runner`: F1 `(1, 2) = (1, 2)` uten feil, `A = (5, 5)` gir `cas.nameTaken`,
+    `A := (5, 5)` og `A := ($1, 5)` gir `A = (5, 5)`. `e2e:app` er ikke kjørt (PL tar den i G3). [kjørt]
+
 ## Funn og utelatt
 
 - [kode] Bare en CAS-rad tar navnet. «Gi nytt navn» eller Egenskaper til et navn et annet objekt har fått
@@ -63,9 +85,7 @@ valgt.
 - [kode] En eldre fil der en rad `A := (5, 5)` står med `cas.alreadyDefined` under `(1, 2)`, rettes først når eleven
   skriver raden på nytt (merket mangler i eldre filer uansett).
 - `docs/gjenstar.md` E144 eies av PL og er ikke endret: resten av E144 er bygget her.
-- Valg PL bør se: `A = (5, 5)` over et automatisk `A` ga før `cas.nameTaken` med tilbudet om sjekk (Q13); nå tar
-  raden navnet. Det gjelder også `a = 5` under en trekant med siden `a`. `session::tests::typed_input_never_takes_over_constructed_objects`
-  er endret til D363 (navnet beholdt: objektet tas fortsatt ikke over, det får nytt navn).
+- `=`-formen tar ikke navnet etter rettingsrunden (F2); se over.
 - [kode] Et valg «likning» på en rad nullstilles når teksten endres (`write_row`), så det er ikke sjekket i
   `give_way`. Velger eleven «likning» på `n = 5` etter byttet, står linjen med det nye navnet.
 
