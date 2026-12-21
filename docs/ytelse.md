@@ -4,14 +4,15 @@
 
 Sporet `feil-s7`. `e2e:ytelse --runder 4 --scenario drag --scenario glider --scenario stor`, main-UI
 (`--gammel`, bygget fra main 72ad9c1e) og grenen annenhver gang mot samme motor, last 2,3–4,1.
-Synlig median / p95 i ms; trege steg er steg over 22 ms (ett bilde for sent).
+Synlig median / p95 i ms. Steg over 22 ms (ett bilde for sent) i små filer: 3 av 96 før og 0 av 96
+etter i denne kjøringen, men 0 mot 3 i kjøringen før ved last 5–11 (motortiden i de trege stegene var
+5–7,6 ms mot vanlig 3,5). Til sammen er det ingen forskjell.
 
 | Måling | Før | Nå | Skript per steg |
 |---|---|---|---|
 | stor fil: flytte punkt | 104 / 112 | 74,1 / 84,7 | 27,0 → 8,1 |
 | dra punkt: steg | 18,4 / 19,9 | 17,7 / 19,1 | 2,7 → 1,4 |
 | glidertrekk: steg | 17,0 / 30,1 | 16,2 / 18,0 | 1,9 → 1,1 |
-| trege steg i små filer | 3 av 96 | 0 av 96 | |
 
 Hva som ble rettet [målt med CPU-profil og spor av hovedtråden]:
 
@@ -32,9 +33,11 @@ serial()` i `transport.ts`). Før rettingen ventet `draw_list` derfor på hovedt
 sender kallene uten å vente, så der var denne ventingen mindre.
 
 **Tauri-kanalen** [målt i den ekte appen, debug]: `draw_list` i den store fila (644 kB) tar 33 ms fra
-kall til svar i siden, og `bench_dokument --draing` i debug bruker 30,2 ms på samme kall med
-serialisering til tekst. Kanalen og tolkingen koster altså ca. 3 ms per steg, og `JSON.parse` av
-teksten tar 1 ms i WKWebView. En trinnvis tegneliste ville spart lite også i appen.
+kall til svar i siden. Motoren alene bruker like mye eller mer på samme kall i debug: 30,2 ms i
+`bench_dokument --draing` (med en flytting før hvert kall) og 36,9 ms i testserveren (samme kall og
+utsnitt, uten flytting, med serialisering). Kanalen og tolkingen kan derfor ikke skilles fra støyen
+og koster høyst noen få ms per steg; `JSON.parse` av teksten tar 1 ms i WKWebView. Kontrollen med et
+utsnitt langt unna ga like stort svar (645 kB), så den skilte ikke motor fra kanal.
 
 Det som står igjen per steg i den store fila (ca. 74 ms):
 
@@ -155,7 +158,7 @@ bare de endrede bitene per objekt (ced446c7, med differensialtest), ga 659 → 3
 ingen synlig gevinst: 104 / 107 → 103 / 105 ms. Kolonnen «transport» i måleskriptet summerer kall som
 overlapper, så ventetid i motorkøen telles dobbelt; den er ikke tiden det tar å sende bytene. I små
 filer kom flere steg ett bilde for sent (18 mot 4 av 88 steg over 22 ms), uten funnet årsak. Hva
-672 kB per steg koster over Tauri-kanalen i appen, er ikke målt.
+672 kB per steg koster over Tauri-kanalen i appen, var ikke målt da; se «Dra-steget i den store fila (E10)» øverst.
 
 To ting til fra målingen:
 

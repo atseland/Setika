@@ -3,10 +3,11 @@
 Oppdrag (PL): E10, et dra-steg i den store fila (5 000 objekter) fra ca. 105 ms mot ca. 50 ms i
 `e2e:ytelse`, uten at vanlige filer blir tregere. Gren `t3/feil-s7`.
 
-**Utenfor fillista i briefen (meldt til PL):** `ui/src/components/cas/CasController.ts`,
+**Utenfor fillista i briefen (meldes til PL i rapporten):** `ui/src/components/cas/CasController.ts`,
 `ui/src/components/cas/CasRowObject.ts` og `ui/unit/row-object.test.ts` (commit 06ecd699, egen
-commit så den kan tas ut). Ingen andre spor eier dem i bølgen. Grunn: Solid-oppdateringen av de
-5 000 radene var den største posten i hovedtråden (punkt 3 i E10).
+commit så den kan tas ut). Briefen gir dem ikke til S5 eller S6, og `kjoring/plan.md` dekker ikke
+feilrunden, så om et annet spor eier dem, er ukontrollert. Grunn: Solid-oppdateringen av de 5 000
+radene var den største posten i hovedtråden (punkt 3 i E10).
 
 ## Målt før [kjørt]
 `e2e:ytelse --runder 3 --scenario drag --scenario glider --scenario stor` på main db98897e, last
@@ -50,11 +51,18 @@ oppdrag. JSON-koding og sammenligning i `snapshot.rs` er liten.
   layout-ux, settings, space, ytelse, graph-search, to-flater 107 ok / 0 feil. `smoke` 11 ok.
   `e2e:app` 53 / 53 ok. `unit` 255 ok, `pnpm build` og clippy grønne.
 - Tauri-kanalen [kjørt, appen i debug, skript i scratchpad]: `draw_list` 644 kB tar 33 ms fra kall
-  til svar i siden; `bench_dokument --draing` i debug bruker 30,2 ms på samme kall med serialisering.
-  Kanal og tolking ca. 3 ms per steg; `JSON.parse` 1 ms i WKWebView.
+  til svar i siden. Motoren alene i debug: 30,2 ms (`bench_dokument --draing`, med flytting før) og
+  36,9 ms (testserveren, samme kall og utsnitt uten flytting). Kanal og tolking kan ikke skilles fra
+  støyen: høyst noen få ms. `JSON.parse` 1 ms i WKWebView. Kontrollen med utsnitt langt unna ga like
+  stort svar (645 kB) og skilte ikke motor fra kanal.
 - Sluttmåling (`--runder 4`, `--gammel` = main-UI 72ad9c1e, last 2,3–4,1): stor fil 104 / 112 →
   74,1 / 84,7 ms; dra punkt 18,4 / 19,9 → 17,7 / 19,1; glider 17,0 / 30,1 → 16,2 / 18,0; steg over
-  22 ms i små filer 3 / 96 → 0 / 96. Ført i `docs/ytelse.md` og E10.
+  22 ms i små filer 3 / 96 → 0 / 96. Kjøringen før (last 5–11) ga stor fil 118 / 137 → 87,2 / 124
+  (maks 320) og trege steg 0 / 96 → 3 / 96; de trege stegene hadde motortid 5–7,6 ms (vanlig 3,5) og
+  skript 1,3–1,7 ms, altså last. Den er ikke brukt i docs; til sammen er det ingen forskjell i trege
+  steg. Ført i `docs/ytelse.md` og E10.
+- Release-bygg: `e2e:ytelse` bygger testserveren og benken i release selv; benken ble også kjørt i
+  release for `sample`. Appen ble målt i debug (`e2e:app`-bygget).
 - Main 72ad9c1e flettet inn (bare docs).
 
 ## Pågår
@@ -66,6 +74,9 @@ oppdrag. JSON-koding og sammenligning i `snapshot.rs` er liten.
   101 ms, innenfor støyen og bildekvantiseringen. Krever også endring i designsystemet (delt fil) og
   sjekk i WKWebView. Ikke tatt inn.
 - Endringer i motoren: `ui_snapshot` er radgjennomgangen i `cas/rows/` (S5). Ikke rørt.
+
+## Utelatt
 - Be om `draw_list` før `ui_snapshot` (punktet synes tidligere, radene etter): ikke prøvd. Det endrer
-  rekkefølgen `state/snapshot.ts` bygger på (tegnelista gjelder samme innhold som bildet), og den
-  forrige trinnvise tegnelista ga steg ett bilde for sent i små filer.
+  rekkefølgen `state/snapshot.ts` bygger på (tegnelista gjelder samme innhold som bildet).
+  `e2e:ytelse` måler «synlig» etter alle kallene, så den ville ikke sett endringen.
+- Lagdelt canvas: ikke prøvd. Canvas-tegningen er ca. 5–6 ms per steg etter rettingen.
