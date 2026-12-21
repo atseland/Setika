@@ -770,6 +770,7 @@
   "error.row.noAnswer": "The row refers to a row without an answer.",
   "error.row.missing": "The row does not exist.",
   "error.row.noObject": "The row gave no object.",
+  "error.row.verticalLine": "The line is vertical, so it is not a function of x. Write the row without (x), like l := Line(A, B), to make the line.",
   "error.row.coincide": "The objects coincide, so they have points in common everywhere.",
   "error.row.noCrossing": "The objects do not intersect.",
   "error.row.noPoints": "No answer: {reason}.",

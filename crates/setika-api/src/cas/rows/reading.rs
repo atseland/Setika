@@ -58,9 +58,11 @@ pub(super) fn unknown_function(
     if let (CasMode::Derivative | CasMode::Integral, Expr::Symbol(arg)) = (mode, expr) {
         return unknown(arg);
     }
-    let call = match expr {
-        Expr::Assign { params: None, .. } => expr.assigned_value()?,
-        other => other,
+    // `l(x) := Linje(Q, B)` (E120): navnene i konstruksjonen må være definert, men ikke
+    // funksjonens egen variabel.
+    let (call, params) = match expr {
+        Expr::Assign { params, .. } => (expr.assigned_value()?, params.as_deref().unwrap_or(&[])),
+        other => (other, &[][..]),
     };
     let Expr::Call { name, args } = call else { return None };
     // Også `Deriver(a)`, `Integral(a)` og `Grense(a)`: et navn motoren ikke vet noe om, er ingen
@@ -68,7 +70,10 @@ pub(super) fn unknown_function(
     let takes_function = commands::named(name)
         .any(|r| matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon"));
     if !takes_function {
-        return unknown_object(name, args).find_map(unknown);
+        return unknown_object(name, args).filter(|n| !params.contains(n)).find_map(unknown);
+    }
+    if !params.is_empty() {
+        return None;
     }
     let Some(Expr::Symbol(arg)) = args.first() else { return None };
     // `Nullpunkt(g; x)`: variabelen er oppgitt.

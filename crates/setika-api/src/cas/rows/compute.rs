@@ -236,6 +236,9 @@ pub(super) fn pass(
             saved.object(c).is_none() && is_plain_expression(saved, row, c, &locals);
         let (latex, set, outcome) = match parse_row_read(saved, row, c, &locals) {
             Ok(Read { expr, refs, choice, written }) => {
+                // `l(x) := Linje(A, B)` regnes som funksjonen linjen er grafen til (E120).
+                let line_function =
+                    written.clone().filter(|w| matches!(w, Expr::Assign { params: Some(_), .. }));
                 if let Expr::Call { name, .. } = &expr {
                     derivative |=
                         commands::named(name).any(|r| matches!(r.op, Op::Cas(CasOp::Derivative)));
@@ -518,6 +521,10 @@ pub(super) fn pass(
                         }
                     }
                     (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
+                };
+                let outcome = match &line_function {
+                    Some(written) => vertical_line_function(outcome, written, c),
+                    None => outcome,
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
                 let refused = match (is_figure, &sequence) {
@@ -1127,4 +1134,36 @@ fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> 
     }
     let row = traces.iter().rev().find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name));
     Some(row.is_some_and(|t| t.angle))
+}
+
+/// `l(x) := Linje(A, C)` med en loddrett linje, eller `Vinkelrett` på en vannrett linje: linjen
+/// er ingen funksjon av x. Formen fra `parse::line_function` gir da `cas.slopeVertical` (eller
+/// `cas.undefined` for en deling på null), som ikke sier hva eleven skrev (E120). Står de to
+/// punktene linjen går gjennom på samme sted, er det ingen linje (`space.linePoints`).
+fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) -> Outcome {
+    let failed = outcome
+        .error
+        .as_ref()
+        .is_some_and(|e| e.code == "cas.slopeVertical" || e.code == "cas.undefined");
+    if !failed {
+        return outcome;
+    }
+    let at = |e: &Expr| -> Option<(f64, f64)> {
+        let number = |e: &Expr| match setika_cas::numeric(e, 15).ok()? {
+            Expr::Number(n) => Some(n.to_f64()),
+            _ => None,
+        };
+        match e {
+            Expr::Tuple(v) if v.len() == 2 => Some((number(&v[0])?, number(&v[1])?)),
+            Expr::Symbol(s) => c.get(c.find(s)?)?.value.as_point().map(|p| (p.x, p.y)),
+            _ => None,
+        }
+    };
+    let same = super::parse::line_function_points(written, c)
+        .into_iter()
+        .any(|(a, b)| a == b || at(a).is_some_and(|p| at(b) == Some(p)));
+    Outcome::failed(match same {
+        true => msg!("space.linePoints"),
+        false => msg!("row.verticalLine"),
+    })
 }
