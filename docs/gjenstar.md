@@ -30,7 +30,6 @@ rettingen er sjekket der brukeren så feilen.
 | Kode | Det brukeren reagerte på | Hvor (app, web, fil) | Status |
 |---|---|---|---|
 | T27 | Bibliotekene kan ikke lastes først når eleven trykker «Kjør» (kjøringen over tok 14,5 s). Eneste unntak er SciPy, som kan lastes akkurat da (brukerens valg 2026-12-17). Hvordan biblioteker lastes (når, hvilke, forhåndslasting), skal diskuteres med brukeren før det bygges. | Appen og webappen, Python (Pyodide) | Rettet (A7a–A7d). A7c er godkjent (D336) og bygget [kode]: `ui/src/web/pyodidePrefetch.ts`, kalt fra `ui/src/index.tsx`. Åpent: gamle nøkkelmapper under `/app/pyodide/` på tjeneren og i nettleserens hurtiglager ryddes ikke; ikke målt i den ekte appen. Måletallene står i [python-kjoring.md](python-kjoring.md) og i git (13f233db). |
-| T33 | Rest fra rettingen av T2, T32 og verktøylinja 2026-12-17 [kode]: (i) i forslagslisten er ikke en knapp (axe nekter en kontroll inne i et listevalg), så uten mus når eleven hjelpen bare med F1. Å gjøre den til en egen knapp krever ny tastaturflyt i forslagslisten, ikke en smal retting. (2) og (3) er rettet i feilrunden S3 (musepekerteksten i diagrammet som cellen, og menyen under «Flere» dekker ikke lenger knappen). | Appen, CAS-inntasting | Mindre funn, ikke rettet. |
 
 ## Bestemt av brukeren, ikke bygget (B)
 
