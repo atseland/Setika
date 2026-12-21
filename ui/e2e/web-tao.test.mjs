@@ -139,6 +139,13 @@ addEventListener("message", (e) => {
     const [row] = await again.rpc("cas_rows");
     assert.equal(row.output?.text, "a = 5");
     assert.equal(await again.frame.getByRole("dialog").count(), 0, "ingen gjenopprettingsdialog");
+    // Ingen lenke ut av prøven: «Send tilbakemelding» står ikke i Arkiv (FileMenu.tsx).
+    await again.frame.getByRole("button", { name: "Arkiv" }).click();
+    await again.frame.getByRole("menuitem", { name: "Om Setika" }).waitFor();
+    assert.equal(
+      await again.frame.getByRole("menuitem", { name: "Send tilbakemelding" }).count(),
+      0,
+    );
   });
 
   it("uten godkjent opprinnelse i tao.json starter ikke Setika i prøven, og ingenting sendes", async () => {

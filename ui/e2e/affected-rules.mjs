@@ -15,7 +15,7 @@ export const rules = [
   // Hypotesetest og de andre sannsynlighetsradene (E126).
   [/probability|\/hypothesis\.rs$/i, "probability"],
   [/document|history|session|files/i, "files document-state tasks"],
-  [/exam|shell|aboutdialog/i, "shell"],
+  [/exam|shell|aboutdialog|shared\/feedback/i, "shell"],
   [/a11y|aria|styles|design\/.*css/i, "a11y a11y-axe"],
   [
     /casrow|cas_row|\/cas\.|\/cas\/|caspanel|cascontroller/i,

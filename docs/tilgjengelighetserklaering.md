@@ -49,8 +49,8 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 | 1.4.10 Reflow | Regnearket, grafikkfeltet og 3D er todimensjonalt innhold og må rulles i begge retninger på smale skjermer (unntatt i kriteriet). | Objektlisten og CAS gir det samme som tekst. |
 | 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». | CAS-raden og objektlisten har teksten. |
 
-**Tilbakemelding:** [kontaktpunkt fylles inn av eieren: e-post eller skjema]. Vi svarer innen
-[frist, fylles inn av eieren].
+**Tilbakemelding:** skjemaet på https://cas.lektorseland.no/tilbakemelding/ («Send tilbakemelding» i
+Arkiv-menyen), eller e-post til setika@lektorseland.no. Vi svarer innen [frist, fylles inn av eieren].
 
 **Klage:** Er du ikke fornøyd med svaret, kan du melde fra til Tilsynet for universell utforming av ikt
 (uutilsynet.no).
@@ -59,9 +59,11 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 
 ## Hva eieren må gjøre
 
-1. Bestemme kontaktpunkt og svarfrist for tilbakemeldinger, og lenke erklæringen fra landingssiden.
+1. Bestemme svarfristen for tilbakemeldinger, og lenke erklæringen fra landingssiden. Kontaktpunktet er
+   skjemaet på https://cas.lektorseland.no/tilbakemelding/ og setika@lektorseland.no (2026-12-21); skjemaet
+   lagrer meldingene på VPS-en, og macen henter dem hver fjerde time (`deploy/README.md` i Math-RAG).
    «Om Setika» lenker alt til denne fila i det offentlige repoet (en linje i `NOTICE`, som vises rett
-   under personvernet; skallet åpner bare adresser derfra). Lenken virker når `main` er pushet. Flyttes
+   under personvernet; skallet åpner bare adresser derfra og skjemaet). Lenken virker når `main` er pushet. Flyttes
    erklæringen (for eksempel til uustatus.no), byttes adressen i `NOTICE`.
 2. Be Tilsynet om tilgang til leverandørportalen (organisasjonsnummer, ID-porten) og legge inn
    leverandørvurderingen.

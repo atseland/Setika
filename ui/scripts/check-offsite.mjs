@@ -52,6 +52,12 @@ export const ALLOWED = [
     why: "Speech Rule Engines standardmappe for språkfilene og XPath for gamle nettlesere; src/cas/speech.ts gir språkfilene fra eget bygg (SREfeature.custom), og WebKit, Chromium og WebView2 har XPath",
   },
   {
+    host: "cas.lektorseland.no",
+    url: /^https:\/\/cas\.lektorseland\.no\/tilbakemelding\/$/,
+    file: /^assets\/index-[\w-]+\.js$/,
+    why: "«Send tilbakemelding» i Arkiv (src/shared/feedback.ts): en lenke eleven velger, aldri hentet av appen",
+  },
+  {
     host: "example.com",
     file: /^assets\/run-[\w-]+\.js$/,
     why: "selvtesten (src/selftest/run.ts) viser at et kall ut av domenet blir stoppet",

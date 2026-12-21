@@ -13,12 +13,7 @@ import pythonTable from "../../../../docs/lisenser-python.md?raw";
 import { examLocked } from "../../state/exam";
 import { t } from "../../i18n";
 import { fail } from "../../state";
-import {
-  inApp,
-  openNoticeLink,
-  updateSettings,
-  type UpdateSettings,
-} from "../../backend/transport";
+import { inApp, openLink, updateSettings, type UpdateSettings } from "../../backend/transport";
 import Dialog from "../common/Dialog";
 
 /** Lisenstekstene i `docs/lisenser/`, etter filnavn. */
@@ -83,7 +78,7 @@ function Link(props: { href: string }) {
         onClick={(event) => {
           if (!inApp) return;
           event.preventDefault();
-          openNoticeLink(props.href).catch(fail);
+          openLink(props.href).catch(fail);
         }}
       >
         {props.href}

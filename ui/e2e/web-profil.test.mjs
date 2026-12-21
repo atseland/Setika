@@ -38,6 +38,7 @@ describe("Webappen uten ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)"
       0,
       "ingen eksamensmodus i menyen",
     );
+    await t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).waitFor();
     await t.page.keyboard.press("Escape");
     assert.equal(
       await t.page.locator(".exam-banner, .exam-profile").count(),
@@ -52,6 +53,24 @@ describe("Webappen uten ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)"
       { read: status.rules.readFiles, steps: status.rules.stepByStep ?? true },
       { read: true, steps: true },
     );
+  });
+  // «Send tilbakemelding» (`ui/src/shared/feedback.ts`); i profilen er det borte (testen under).
+  it("«Send tilbakemelding» åpner skjemaet i en ny fane", async () => {
+    const context = t.page.context();
+    // Skjemaet hentes ikke fra nettet i testen.
+    await context.route("https://cas.lektorseland.no/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>skjema</title>" }),
+    );
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    const [tab] = await Promise.all([
+      context.waitForEvent("page"),
+      t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).click(),
+    ]);
+    await tab.waitForURL("https://cas.lektorseland.no/**");
+    assert.equal(tab.url(), "https://cas.lektorseland.no/tilbakemelding/?fra=webapp");
+    await tab.close();
+    await context.unroute("https://cas.lektorseland.no/**");
+    assert.deepEqual(t.errors, []);
   });
 });
 
@@ -169,6 +188,9 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     await assert.rejects(call(page, "protocol"), /Steg for steg/);
     await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     assert.equal(await page.getByRole("menuitem", { name: "Åpne …", exact: true }).count(), 0);
+    // Ingen lenke ut av appen i profilen: «Send tilbakemelding» er borte.
+    await page.getByRole("menuitem", { name: "Om Setika" }).waitFor();
+    assert.equal(await page.getByRole("menuitem", { name: "Send tilbakemelding" }).count(), 0);
     await shot(page, "KR1", "profil-meny-uten-apne.png");
     // Ingen lenker ut av appen: adressene i «Om Setika» står bare som tekst.
     await page.getByRole("menuitem", { name: "Om Setika" }).click();

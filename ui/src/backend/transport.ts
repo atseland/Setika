@@ -411,10 +411,9 @@ export function setZoom(factor: number) {
   else document.documentElement.style.zoom = factor === 1 ? "" : String(factor);
 }
 
-/** Åpne en lenke fra Om-visningen i nettleseren. Skallet åpner bare adressene i NOTICE, og ingen
- * under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
-export const openNoticeLink = (url: string): Promise<void> =>
-  invoke<void>("open_notice_link", { url });
+/** Åpne en lenke i nettleseren. Skallet åpner bare adressene i NOTICE og tilbakemeldingsskjemaet,
+ * og ingen under eksamen. Utenfor appen er lenken en vanlig lenke, så dette kalles bare i appen. */
+export const openLink = (url: string): Promise<void> => invoke<void>("open_link", { url });
 
 /** Automatisk oppdatering i appen (KR16, `src-tauri/src/update.rs`). `configured` er usann i bygg
  * uten oppdatering; `locked` betyr at skolen har bestemt. Webappen har ingen. */

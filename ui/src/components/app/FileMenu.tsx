@@ -4,7 +4,7 @@ import type { AppDialog } from "../../state/commands";
 import type { MenuAction } from "../../generated/contract";
 import type { RecentFile } from "../../backend/api";
 import { CUSTOM_TOOLS_ENABLED, EXAM_MODE_ENABLED } from "../../state/flags";
-import { exam, examActive, examRules, showLastLog } from "../../state/exam";
+import { exam, examActive, examLocked, examRules, showLastLog } from "../../state/exam";
 import {
   confirmDownload,
   documentDirty,
@@ -17,12 +17,14 @@ import { openHelp } from "../../cas/help";
 import { openGuide } from "../../guide/state";
 import { t, type Key } from "../../i18n";
 import { shortcut, type ShortcutId } from "../../shared/shortcuts";
-import { documentState } from "../../state";
+import { documentState, fail } from "../../state";
 import { inWeb } from "../../backend/transport";
 import { fileAccess } from "../../web/files";
 import ContextMenu, { type MenuItem, type MenuSection } from "../common/ContextMenu";
 import { ariaBool } from "../../shared/aria";
 import { inSeb } from "../../shared/seb";
+import { openFeedback } from "../../shared/feedback";
+import { inTao } from "../../web/tao";
 import { Glyph } from "../common/Icon";
 
 /** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
@@ -133,6 +135,11 @@ export default function FileMenu() {
           shortcut: shortcut("help"),
         },
         { label: t("guide.menu"), run: () => openGuide() },
+        // Ingen lenke ut av appen under eksamen, i eksamensprofilen (KR1), i Safe Exam Browser eller
+        // i en TAO-prøve (KR15), som skal holde eleven inne i prøven.
+        ...(examLocked() || inSeb() || inTao
+          ? []
+          : [{ label: t("feedback.menu"), run: () => void openFeedback().catch(fail) }]),
         command("about", "about.menu"),
       ],
     },
