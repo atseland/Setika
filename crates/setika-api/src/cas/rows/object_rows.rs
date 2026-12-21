@@ -49,13 +49,42 @@ fn row_input(name: &str, params: Option<Vec<String>>, value: &Expr) -> String {
 
 /// Objektet skrevet som en rad som lager det igjen: `A := (1, 2)`, `c := Sirkel(A, B)`.
 pub(super) fn object_row_input(c: &Construction, id: ObjectId) -> Result<String, GeoError> {
+    written_row_input(c, id, &c.definition_expr(id)?)
+}
+
+/// Raden som viser objektet `id`, skrives med den nye definisjonen slik eleven skrev den i
+/// Egenskaper (`expr`): en vinkel står som skrevet, ikke som den lagrede gradverdien (E118).
+/// `true` når raden er endret.
+pub(crate) fn write_definition(
+    c: &Construction,
+    rows: &mut [Row],
+    id: ObjectId,
+    expr: &Expr,
+) -> bool {
+    let Some(row) = rows.iter_mut().find(|r| r.graphics == Some(id)) else { return false };
+    let Ok(text) = written_row_input(c, id, expr) else { return false };
+    // Raden beholder `=` når eleven skrev den slik (E115).
+    let name = c.get(id).map(|o| to_text(&Expr::symbol(o.name.clone()))).unwrap_or_default();
+    let equals = row
+        .input
+        .trim_start()
+        .strip_prefix(&name)
+        .is_some_and(|rest| rest.trim_start().starts_with('='));
+    row.input = match text.strip_prefix(&format!("{name} := ")) {
+        Some(rest) if equals => format!("{name} = {rest}"),
+        _ => text,
+    };
+    true
+}
+
+/// [`object_row_input`] med definisjonen slik den er skrevet (`expr`).
+fn written_row_input(c: &Construction, id: ObjectId, expr: &Expr) -> Result<String, GeoError> {
     let name = c.get(id).map(|o| o.name.clone()).ok_or(GeoError::UnknownObject(id))?;
-    let expr = c.definition_expr(id)?;
-    Ok(match &expr {
+    Ok(match expr {
         Expr::Assign { name: n, params, pieces } if *n == name && pieces.len() == 1 => {
             row_input(&name, params.clone(), &pieces[0].value)
         }
-        Expr::Assign { .. } => to_text(&expr),
+        Expr::Assign { .. } => to_text(expr),
         Expr::Equation { lhs, rhs } if matches!(&**lhs, Expr::Symbol(n) if *n == name) => {
             row_input(&name, None, rhs)
         }

@@ -338,3 +338,28 @@ fn the_written_angle_is_shown_in_properties_and_the_protocol() {
     let row = inputs(&s)[1].clone();
     assert_eq!(s.object_props(&[a])[0].definition, row.replace(":=", "="));
 }
+
+/// E118: en ny vinkel skrevet i Egenskaper står i raden og i Egenskaper slik eleven skrev den, ikke
+/// som et langt gradtall, og punktet står der vinkelen sier.
+#[test]
+fn an_angle_changed_in_properties_stands_as_written() {
+    let mut s = session(AngleUnit::Radians);
+    for text in [
+        "c = Sirkel((0, 0), 2)",
+        "A := PunktPå(c, 0.5)",
+        "P = (0, 0)",
+        "B = PunktIAvstand(P, 2, π/6)",
+    ] {
+        eval(&mut s, text);
+    }
+    let (a, b) = (id(&s, "A"), id(&s, "B"));
+    for (id, text) in [(a, "A = PunktPå(c, 0.6)"), (b, "B = PunktIAvstand(P, 2, π/4)")] {
+        let patch = ObjectPatch { definition: Some(text.into()), ..ObjectPatch::default() };
+        s.update_objects(&[id], &patch);
+    }
+    assert_eq!(inputs(&s)[1], "A := PunktPå(c, 0.6)");
+    assert_eq!(inputs(&s)[3], "B = PunktIAvstand(P, 2, π/4)");
+    assert_eq!(s.object_props(&[a])[0].definition, "A = PunktPå(c, 0.6)");
+    near(at(&s, "A"), polar(2.0, 0.6));
+    near(at(&s, "B"), polar(2.0, std::f64::consts::FRAC_PI_4));
+}
