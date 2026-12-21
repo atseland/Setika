@@ -209,6 +209,9 @@ pub(super) fn pass(
         let mut general_solution = false;
         let mut interpretation = None;
         let mut is_figure = false;
+        // En definisjon motoren lot stå som skrevet (en rekursiv følge, en `Hvis`): `→`, og knappen
+        // står på ✓ uten å kunne byttes (F3, E155).
+        let mut kept_definition = false;
         let mut figure = BTreeSet::new();
         let mut sliders = Vec::new();
         let mut redefined = None;
@@ -337,7 +340,10 @@ pub(super) fn pass(
                     (_, _, Some(full), None) if bare_r_squared(full, definitions) => {
                         Outcome::failed(msg!("fit.input"))
                     }
-                    (_, _, _, Some(row)) => run(CasMode::Keep, row.echo(), c, cas, definitions),
+                    (_, _, _, Some(row)) => {
+                        kept_definition = true;
+                        as_definition(run(CasMode::Keep, row.echo(), c, cas, definitions))
+                    }
                     (_, _, Some(full), None)
                         if figure_row(saved, &asked, full, c)
                             && !(answered_by_cas(saved, full, c)
@@ -475,7 +481,8 @@ pub(super) fn pass(
                             }
                             out
                         } else if defines_by_cases(full, &outcome) {
-                            run(CasMode::Keep, full.clone(), c, cas, definitions)
+                            kept_definition = true;
+                            as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
                         } else {
                             in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
                         }
@@ -853,7 +860,10 @@ pub(super) fn pass(
             offer,
             subtask: None,
         };
-        dto.form = super::form::of_row(&dto, approximate);
+        dto.form = match kept_definition && dto.error.is_none() {
+            true => Some(super::form::kept_by_engine()),
+            false => super::form::of_row(&dto, approximate),
+        };
         out.push(Arc::new(dto));
     }
     let owned = locals.owned.clone();
@@ -1014,6 +1024,16 @@ fn is_vector_name(name: &str, definitions: &Definitions, c: &Construction) -> bo
             .and_then(|id| c.get(id))
             .is_some_and(|o| matches!(o.kind, ObjectKind::Vector | ObjectKind::Vector3)),
     }
+}
+
+/// Linjene til en definisjon som står som skrevet: `→` som andre definisjoner, ikke `≟` (E155).
+fn as_definition(mut outcome: Outcome) -> Outcome {
+    for line in &mut outcome.lines {
+        if line.sign == ResultSign::Check {
+            line.sign = ResultSign::Gives;
+        }
+    }
+    outcome
 }
 
 /// Står en integrasjonskonstant fra `LøsODE` (`C_1`, `C_2`, …) i svaret?

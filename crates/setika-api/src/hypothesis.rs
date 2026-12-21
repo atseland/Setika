@@ -282,6 +282,7 @@ fn p_value_text(p: f64, alpha: f64) -> String {
 }
 
 /// Testobservatorens fordeling under H₀.
+#[derive(Clone, Copy)]
 enum Null {
     Binomial { n: u64, p0: f64 },
     Normal,
@@ -376,6 +377,41 @@ impl Null {
     }
 }
 
+/// Kommandoen med observatoren og frihetsgradene skrevet med færrest siffer som gir samme p-verdi
+/// med motorens ti siffer (E126): `2.645751311` i stedet for `2.6457513110645907`. `None` når
+/// ingen kortere tekst gir det samme; da står alle sifrene (K2).
+fn short_command(
+    null: Null,
+    statistic: f64,
+    side: Alternative,
+    areas: &[(f64, f64)],
+) -> Option<String> {
+    if matches!(null, Null::Binomial { .. }) {
+        return None;
+    }
+    let p = |null: &Null, areas: &[(f64, f64)]| -> Option<f64> {
+        let m = model(null.describe().distribution, &null.values()).ok()?;
+        Some(
+            areas
+                .iter()
+                .map(|&(low, high)| crate::probability::region_probability(&m, low, high))
+                .sum(),
+        )
+    };
+    let ten = |p: f64| setika_expr::format::round_significant(p, 10);
+    let want = ten(p(&null, areas)?);
+    (4..=15).find_map(|digits| {
+        let round = |v: f64| setika_expr::format::round_significant(v, digits);
+        let shorter = match null {
+            Null::StudentT(df) => Null::StudentT(round(df)),
+            Null::ChiSquared(df) => Null::ChiSquared(round(df)),
+            other => other,
+        };
+        let (areas, command) = shorter.tails(round(statistic), side);
+        p(&shorter, &areas).is_some_and(|q| ten(q).to_bits() == want.to_bits()).then_some(command)
+    })
+}
+
 /// Områdene med klammeteksten: `P(X ≥ 12) ≈ 0.044`, regnet i fordelingen under H₀.
 fn regions(null: &Null, symbol: &str, areas: &[(f64, f64)]) -> Vec<Region> {
     let Ok(m) = model(null.describe().distribution, &null.values()) else { return Vec::new() };
@@ -410,6 +446,7 @@ impl Level {
             other => other,
         };
         let (areas, command) = null.tails(statistic, side);
+        let command = short_command(null, statistic, side, &areas).unwrap_or(command);
         let regions = regions(&null, letter, &areas);
         let drawn = model(null.describe().distribution, &null.values())
             .map(|m| chart(&m, &regions, false))

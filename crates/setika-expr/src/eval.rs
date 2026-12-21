@@ -433,7 +433,8 @@ fn in_radians(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
         "ceil" => one(f64::ceil),
         "round" => one(f64::round),
         "sign" => one(|x| if x == 0.0 { 0.0 } else { x.signum() }),
-        "atan2" => two(f64::atan2),
+        // `atan2(0, 0)` er retningen til nullvektoren, som ikke finnes (E141).
+        "atan2" => two(|y, x| if y == 0.0 && x == 0.0 { f64::NAN } else { y.atan2(x) }),
         "nroot" => two(|x, n| {
             if x < 0.0 && n.rem_euclid(2.0) == 1.0 { -(-x).powf(1.0 / n) } else { pow(x, 1.0 / n) }
         }),

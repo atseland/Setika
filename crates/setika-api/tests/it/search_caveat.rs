@@ -25,6 +25,23 @@ fn rows_found_by_the_search_say_there_may_be_more() {
     assert_eq!(note(&mut s, "A := Nullpunkt(sin(x) - x/10)"), points);
 }
 
+/// E147: punktene søket fant i en definisjonsmengde, er byttet ut med eksakte, og da er lista
+/// ikke lenger fra søket. Finnes ikke eksakte punkter, eller ingen punkter, står merknaden.
+#[test]
+fn exact_points_in_a_domain_have_no_search_note() {
+    let mut s = Session::new();
+    note(&mut s, "f(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5");
+    assert_eq!(note(&mut s, "Ekstremalpunkt(f)"), None);
+    assert_eq!(note(&mut s, "Vendepunkt(f)"), None);
+    note(&mut s, "k(x) := sin(x) + x/3, 0 <= x <= 10");
+    assert_eq!(note(&mut s, "Ekstremalpunkt(k)"), None);
+    note(&mut s, "g(x) := sin(x) + x^2/50, -10 <= x <= 10");
+    assert_eq!(note(&mut s, "Ekstremalpunkt(g)"), Some("cas.searchedPoints".to_string()));
+    // Fant søket ingen punkter, er ingenting bekreftet eksakt, og merknaden står.
+    note(&mut s, "m(x) := sin(x) + 2x, 0 <= x <= 10");
+    assert_eq!(note(&mut s, "Ekstremalpunkt(m)"), Some("cas.searchedPoints".to_string()));
+}
+
 /// U1: `Skjæring` lager punktene i grafikken. Løser ikke motoren systemet uten søket, er lista
 /// ikke vist komplett, og raden sier det som `Nullpunkt`.
 #[test]

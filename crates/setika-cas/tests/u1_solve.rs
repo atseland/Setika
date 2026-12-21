@@ -48,6 +48,6 @@ fn nlos_is_los_and_takes_its_range_as_a_condition() {
 #[test]
 fn a_range_is_a_condition_even_when_it_is_empty_or_everything() {
     assert_eq!(shown("Løs(sin(x) = 1/2, 6 <= x <= 0; x)"), "{}");
-    assert_eq!(shown("Løs(x = x, 0 <= x <= 1; x)"), "{0 <= x and x <= 1}");
+    assert_eq!(shown("Løs(x = x, 0 <= x <= 1; x)"), "{0 <= x <= 1}");
     assert_eq!(shown("KLøs(x^2 = 1, 0 <= x <= 1; x)"), "{x = 1}");
 }

@@ -963,7 +963,8 @@ pub(crate) fn distribution_lines(
     degrees: bool,
 ) -> (ValueDto, Vec<ResultLine>) {
     let output = shown(&format::short_expr(&format::small_in_powers(read)));
-    let rounded = output.text != shown(read).text;
+    // Et helt tall som `7.0` er det samme som `7`: avrundet er bare et svar der siffer er falt bort (E149).
+    let rounded = output.text != shown(read).text && !result::same_value(read, &output.text);
     let mut lines = result::row(mode, read, output.clone(), degrees);
     if rounded && let Some(line) = lines.first_mut() {
         line.sign = ResultSign::Approx;

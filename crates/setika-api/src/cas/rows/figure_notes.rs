@@ -131,6 +131,12 @@ pub(super) fn figure_refusal(
         {
             Some(msg!("row.noPoints", reason = m))
         }
+        // `NLøsODE(y'' = y; 0, 1)`: skrivemåten kommandoen tar, med innledningen (E151).
+        GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m)
+            if m.is("ode.solveForm") || m.is("ode.fieldForm") =>
+        {
+            Some(msg!("geo.invalidDefinition", reason = m))
+        }
         // `Boksplott(3)`: uten melding sto kallet uregnet (A6).
         GeoError::InvalidExpression(m) if m.is("geo.listRequired") => Some(msg!("list.required")),
         // CAS-motoren nektet kallet inne i figuren (`Ekstremalpunkt(f, x, -20, 20)`): meldingen er

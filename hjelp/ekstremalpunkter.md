@@ -40,7 +40,7 @@ Vendepunkt(f)
 
 ## Når funksjonen har en definisjonsmengde
 
-Har funksjonen en definisjonsmengde, kan svaret være funnet numerisk. Da står det en merknad under. Endepunktene i intervallet er ikke med i svaret. Her heter funksjonen $g$, fordi $f$ alt er definert:
+Har funksjonen en definisjonsmengde, gjelder svaret bare i den. Endepunktene i intervallet er ikke med i svaret. Kan punktene bare finnes numerisk, står det en merknad under. Her heter funksjonen $g$, fordi $f$ alt er definert:
 
 ```cas
 g(x) := x^3 - 6x^2 + 9x, 0 <= x <= 5
@@ -49,7 +49,6 @@ Ekstremalpunkt(g)
 → {Toppunkt = (1, 4), Bunnpunkt = (3, 0)}
 → C = (1, 4)
 → D = (3, 0)
-Merknad: Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen.
 ```
 
 Med verktøyene i **Graf** finner du punktene med klikk på grafen, se [Finn nullpunkter og ekstremalpunkter med verktøyene i Graf](nullpunkter-ekstremalpunkter.md). Alle skrivemåtene står i kommandooppslagene for [Ekstremalpunkt](kommando:Ekstremalpunkt) og [Vendepunkt](kommando:Vendepunkt).

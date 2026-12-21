@@ -1540,7 +1540,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1612,7 +1612,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1705,7 +1705,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -7075,7 +7075,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
       "examples": [
         {
-          "answer": "≈ 7",
+          "answer": "= 7",
           "fields": [
             "cas",
             "sheet"
@@ -7087,7 +7087,7 @@
             "answer": [
               {
                 "latex": "7",
-                "sign": "≈",
+                "sign": "=",
                 "text": "7"
               }
             ],
@@ -7169,7 +7169,7 @@
       "description": "Minste k der den kumulative sannsynligheten er minst p.",
       "examples": [
         {
-          "answer": "≈ 2",
+          "answer": "= 2",
           "fields": [
             "cas",
             "sheet"
@@ -7181,7 +7181,7 @@
             "answer": [
               {
                 "latex": "2",
-                "sign": "≈",
+                "sign": "=",
                 "text": "2"
               }
             ],
@@ -7281,7 +7281,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
       "examples": [
         {
-          "answer": "≈ 6",
+          "answer": "= 6",
           "fields": [
             "cas",
             "sheet"
@@ -7293,7 +7293,7 @@
             "answer": [
               {
                 "latex": "6",
-                "sign": "≈",
+                "sign": "=",
                 "text": "6"
               }
             ],
@@ -13774,7 +13774,7 @@
               "answer": [
                 {
                   "latex": "9",
-                  "sign": "≈",
+                  "sign": "=",
                   "text": "9"
                 }
               ],
@@ -14075,6 +14075,41 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "h(x) := sqrt(x)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "h(x) = \\sqrt{x}",
+                  "sign": "→",
+                  "text": "h(x) = sqrt(x)"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "h(-4)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = −4.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "ln(-1)",
+            "shown": {
+              "answer": [],
+              "error": "ln(−1) er ikke definert: tallet ligger utenfor definisjonsmengden.",
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -14083,7 +14118,8 @@
         "Ekstremalpunkt"
       ],
       "errors": [
-        "cas.undefinedAt"
+        "cas.undefinedAt",
+        "cas.outsideDomain"
       ],
       "file": "definisjonsmengde.md",
       "id": "definisjonsmengde",
@@ -14620,7 +14656,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]
@@ -15250,7 +15286,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]
@@ -16456,7 +16492,7 @@
               "answer": [
                 {
                   "latex": "b(n) = b(n - 1) + 2 n",
-                  "sign": "≟",
+                  "sign": "→",
                   "text": "b(n) = b(n - 1) + 2*n"
                 }
               ],
@@ -18508,9 +18544,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x > 2\\}",
+                  "latex": "x > 2",
                   "sign": "→",
-                  "text": "{x > 2}"
+                  "text": "x > 2"
                 }
               ],
               "error": null,
@@ -18525,9 +18561,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x < 2}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x < 2}"
+                  "latex": "-2 < x < 2",
+                  "sign": "→",
+                  "text": "-2 < x < 2"
                 }
               ],
               "error": null,
@@ -18542,9 +18578,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{x \\le {-2}, x \\ge 2\\}",
+                  "latex": "x \\le {-2} \\lor x \\ge 2",
                   "sign": "→",
-                  "text": "{x <= -2, x >= 2}"
+                  "text": "x <= -2 ∨ x >= 2"
                 }
               ],
               "error": null,
@@ -18559,9 +18595,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\{{-2 < x \\land x \\le 1}\\}",
-                  "sign": "=",
-                  "text": "{-2 < x and x <= 1}"
+                  "latex": "-2 < x \\le 1",
+                  "sign": "→",
+                  "text": "-2 < x <= 1"
                 }
               ],
               "error": null,
@@ -18610,7 +18646,7 @@
       "errors": [],
       "file": "ulikhet.md",
       "id": "ulikhet",
-      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret som en mengde.",
+      "summary": "Finn hvilke x som oppfyller en ulikhet med Løs, og les svaret.",
       "title": "Løs en ulikhet i CAS",
       "type": "veiledning"
     },

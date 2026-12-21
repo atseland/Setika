@@ -343,3 +343,15 @@ fn the_slope_field_is_drawn_and_updates() {
         assert!(matches!(eval(&mut s, bad), InputResult::Error { .. }), "{bad}");
     }
 }
+
+/// E151: `NLøsODE` av andre orden står ikke uregnet uten melding; raden viser skrivemåten.
+#[test]
+fn a_second_order_equation_in_nsolveode_says_how_to_write_it() {
+    let mut s = session();
+    let CasResult::Ok { row } = s.cas_eval(1, "NLøsODE(y'' = y; 0, 1)", CasMode::Exact) else {
+        panic!("raden ble avvist")
+    };
+    let error = row.error.expect("en feilmelding");
+    assert_eq!(error.code, "geo.invalidDefinition");
+    assert!(error.message.contains("NLøsODE(y' = f(x, y); x0, y0)"), "{}", error.message);
+}

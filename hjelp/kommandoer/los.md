@@ -4,7 +4,7 @@ kommando: Løs
 
 ## Svaret
 
-Gir løsningene som likninger med ∨ («eller») mellom, for eksempel $x = 2 \lor x = 3$. Et system gir én verdi per ukjent, og en ulikhet gir en mengde med intervaller. Avhenger løsningen av et vilkår på bokstavene, for eksempel at en koeffisient ikke er null, deles svaret i tilfeller med vilkåret etter «når». Ellers står svaret uten tilfeller. Uten reelle løsninger er svaret den tomme mengden $\{\}$. Har likningen komplekse løsninger, viser merknaden dem; er de for lange til å stå der, viser merknaden til KLøs. Løsninger funnet numerisk står med ≈.
+Gir løsningene som likninger med ∨ («eller») mellom, for eksempel $x = 2 \lor x = 3$. Et system gir én verdi per ukjent, og en ulikhet gir intervallene med ∨ mellom, for eksempel $x \le -2 \lor x \ge 2$. Avhenger løsningen av et vilkår på bokstavene, for eksempel at en koeffisient ikke er null, deles svaret i tilfeller med vilkåret etter «når». Ellers står svaret uten tilfeller. Uten reelle løsninger er svaret den tomme mengden $\{\}$. Har likningen komplekse løsninger, viser merknaden dem; er de for lange til å stå der, viser merknaden til KLøs. Løsninger funnet numerisk står med ≈.
 
 ## Begrensninger
 
