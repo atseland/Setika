@@ -68,6 +68,44 @@ describe("skallet", () => {
     assert.equal((await t.rpc("exam_status")).active, false);
   });
 
+  // «Send tilbakemelding» åpner skjemaet på landingssiden (`ui/src/shared/feedback.ts`); under eksamen
+  // er det borte (KR1). Appen klikkes ikke her: skallet ville åpnet nettleseren (`allowed_link` i
+  // `src-tauri/src/lib.rs` har testen). Eksamensprofilen i webappen: `web-profil.test.mjs`.
+  it("«Send tilbakemelding» står i Arkiv, men ikke under eksamen", {
+    skip: WEB ? "webappen: neste test og web-profil.test.mjs" : EXAM_SKIP,
+  }, async () => {
+    const item = t.page.getByRole("menuitem", { name: "Send tilbakemelding" });
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await item.waitFor();
+    await t.page.keyboard.press("Escape");
+    await t.rpc("exam_start", { blockPaste: false, candidate: "1001", utcOffsetMinutes: 0 });
+    await t.reload();
+    await t.page.locator(".exam-banner").waitFor();
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    await t.page.getByRole("menuitem", { name: "Om Setika" }).waitFor();
+    assert.equal(await item.count(), 0);
+    await t.page.keyboard.press("Escape");
+    await t.rpc("exam_end");
+  });
+
+  it("«Send tilbakemelding» åpner skjemaet i en ny fane i webappen", { skip: !WEB }, async () => {
+    const context = t.page.context();
+    // Skjemaet hentes ikke fra nettet i testen.
+    await context.route("https://cas.lektorseland.no/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>skjema</title>" }),
+    );
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    const [tab] = await Promise.all([
+      context.waitForEvent("page"),
+      t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).click(),
+    ]);
+    await tab.waitForURL("https://cas.lektorseland.no/**");
+    assert.equal(tab.url(), "https://cas.lektorseland.no/tilbakemelding/?fra=webapp");
+    await tab.close();
+    await context.unroute("https://cas.lektorseland.no/**");
+    assert.deepEqual(t.errors, []);
+  });
+
   it("viser eksamensloggen igjen etter en omstart til den er lukket", {
     skip: EXAM_SKIP,
   }, async () => {

@@ -1207,6 +1207,7 @@
   "document.notSaved": "Not saved",
   "file.help": "Help and keyboard shortcuts …",
   "about.menu": "About Setika",
+  "feedback.menu": "Send feedback",
   "about.title": "About Setika",
   "about.close": "Close About Setika",
   "about.version": "version {version}",

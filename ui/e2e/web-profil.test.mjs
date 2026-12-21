@@ -38,6 +38,7 @@ describe("Webappen uten ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)"
       0,
       "ingen eksamensmodus i menyen",
     );
+    await t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).waitFor();
     await t.page.keyboard.press("Escape");
     assert.equal(
       await t.page.locator(".exam-banner, .exam-profile").count(),
@@ -169,6 +170,9 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
     await assert.rejects(call(page, "protocol"), /Steg for steg/);
     await page.getByRole("button", { name: /^(Arkiv|File):/ }).click();
     assert.equal(await page.getByRole("menuitem", { name: "Åpne …", exact: true }).count(), 0);
+    // Ingen lenke ut av appen i profilen: «Send tilbakemelding» er borte.
+    await page.getByRole("menuitem", { name: "Om Setika" }).waitFor();
+    assert.equal(await page.getByRole("menuitem", { name: "Send tilbakemelding" }).count(), 0);
     await shot(page, "KR1", "profil-meny-uten-apne.png");
     // Ingen lenker ut av appen: adressene i «Om Setika» står bare som tekst.
     await page.getByRole("menuitem", { name: "Om Setika" }).click();

@@ -64,7 +64,8 @@ En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene
 - **Webappen:** `?profil=` leses ved oppstart og festes i fanen (sessionStorage `setika.profil`), så en
   omlasting uten adressen beholder den. Profilen kan ikke byttes eller slås av i samme fane
   (`exam.profileLocked`). En ukjent profil gir en dialog, og appen åpnes ikke. Uten `?profil=` er
-  webappen uendret (`ui/e2e/web-profil.test.mjs`). Lenkene i «Om Setika» står bare som tekst.
+  webappen uendret (`ui/e2e/web-profil.test.mjs`). Lenkene i «Om Setika» står bare som tekst, og
+  «Send tilbakemelding» er borte fra Arkiv (også i appen under eksamen; `examLocked` i `FileMenu.tsx`).
   Prøvd i WKWebView med `window.SafeExamBrowser` (`ui/e2e-ekte/wkwebview/seb.sh`) **[kjørt]**: profilen,
   reglene, kandidatdialogen, isolering og SEBs omlasting.
 - **Nettverk og `pip`:** Python-proben (`ui/src/python/sandbox_probe.py`) prøver også å installere

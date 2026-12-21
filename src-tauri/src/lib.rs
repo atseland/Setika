@@ -340,29 +340,29 @@ fn set_zoom(window: tauri::WebviewWindow, factor: f64) -> Result<(), ErrorDto> {
     window.set_zoom(factor).map_err(foreign)
 }
 
-/// Opphavsteksten Om-visningen viser. Lenkene i den er de eneste appen åpner.
+/// Opphavsteksten Om-visningen viser. Lenkene i den og [`FEEDBACK_URL`] er de eneste appen åpner.
 const NOTICE: &str = include_str!("../../NOTICE");
 
-/// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`].
-fn notice_link(exam: bool, url: &str) -> Result<(), setika_api::Message> {
+/// Tilbakemeldingsskjemaet, fra «Send tilbakemelding» i Arkiv (`ui/src/shared/feedback.ts`).
+const FEEDBACK_URL: &str = "https://cas.lektorseland.no/tilbakemelding/?fra=app";
+
+/// Om adressen kan åpnes: aldri under eksamen, og bare adresser som står i [`NOTICE`], og
+/// [`FEEDBACK_URL`].
+fn allowed_link(exam: bool, url: &str) -> Result<(), setika_api::Message> {
     if exam {
         return Err(msg!("exam.noLinks"));
     }
-    let listed = NOTICE.split_whitespace().any(|word| word == url);
+    let listed = url == FEEDBACK_URL || NOTICE.split_whitespace().any(|word| word == url);
     if !(url.starts_with("https://") && listed) {
         return Err(msg!("app.badLink"));
     }
     Ok(())
 }
 
-/// Åpne en lenke fra Om-visningen i nettleseren.
+/// Åpne en lenke fra Om-visningen eller tilbakemeldingsskjemaet i nettleseren.
 #[tauri::command]
-fn open_notice_link(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    url: String,
-) -> Result<(), ErrorDto> {
-    notice_link(state.exam.load(Ordering::SeqCst), &url)?;
+fn open_link(app: AppHandle, state: State<'_, AppState>, url: String) -> Result<(), ErrorDto> {
+    allowed_link(state.exam.load(Ordering::SeqCst), &url)?;
     app.opener().open_url(url, None::<&str>).map_err(foreign)
 }
 
@@ -613,7 +613,7 @@ macro_rules! shell_handlers {
             check_before_closing,
             print_page,
             set_zoom,
-            open_notice_link,
+            open_link,
             update::update_settings,
             update::set_auto_update,
             launched_file,
@@ -635,7 +635,7 @@ pub fn run() {
     let builder = instance::single_instance(tauri::Builder::default(), &mut context)
         .manage(Launched::new(launch::from_args(std::env::args_os(), &cwd)))
         .plugin(tauri_plugin_dialog::init())
-        // Bare for `open_notice_link`; grensesnittet har ingen tillatelser i opener, og pluginens
+        // Bare for `open_link`; grensesnittet har ingen tillatelser i opener, og pluginens
         // eget skript som fanger lenkeklikk, er slått av.
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build());
     // Automatisk oppdatering bare når eieren har lagt inn nøkkel og adresse (`src/update.rs`).
@@ -839,13 +839,22 @@ mod tests {
     }
 
     #[test]
-    fn only_the_links_in_notice_open_and_never_during_an_exam() {
+    fn only_the_links_in_notice_and_the_feedback_form_open_and_never_during_an_exam() {
         let repo = "https://github.com/atseland/Setika";
         assert!(NOTICE.contains(repo), "NOTICE har lenken til repoet");
-        assert_eq!(notice_link(false, repo), Ok(()));
-        assert_eq!(notice_link(true, repo), Err(msg!("exam.noLinks")));
-        for other in ["https://example.com", "https://github.com", "file:///etc/passwd", ""] {
-            assert_eq!(notice_link(false, other), Err(msg!("app.badLink")), "{other}");
+        for url in [repo, FEEDBACK_URL] {
+            assert_eq!(allowed_link(false, url), Ok(()), "{url}");
+            assert_eq!(allowed_link(true, url), Err(msg!("exam.noLinks")), "{url}");
+        }
+        for other in [
+            "https://example.com",
+            "https://github.com",
+            "file:///etc/passwd",
+            "",
+            "https://cas.lektorseland.no/tilbakemelding/",
+            "https://cas.lektorseland.no/tilbakemelding/?fra=app&x=1",
+        ] {
+            assert_eq!(allowed_link(false, other), Err(msg!("app.badLink")), "{other}");
         }
     }
 

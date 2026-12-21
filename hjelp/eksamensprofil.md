@@ -12,7 +12,7 @@ En eksamensprofil sier hva Setika stenger under en prøve. I appen kommer eksame
 - **Matematikk** stenger filer som leses: **Åpne …**, nylige filer, import av CSV, verktøyfiler og Python-filer, og verktøybiblioteket. Tekst lagret før prøven, som aksetitler fra standardvalgene, holdes utenfor.
 - **Matematikk uten Steg for steg** stenger det samme, og i tillegg panelet **Steg for steg**.
 
-Eleven kan fortsatt lagre og eksportere arbeidet. Python kan ikke hente noe fra nettet, verken i eller utenfor profilen.
+Eleven kan fortsatt lagre og eksportere arbeidet. **Send tilbakemelding** vises ikke i **Arkiv**, og adressene i **Om Setika** står som tekst. Python kan ikke hente noe fra nettet, verken i eller utenfor profilen.
 
 ## Start profilen i appen
 

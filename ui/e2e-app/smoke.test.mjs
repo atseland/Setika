@@ -213,7 +213,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     );
   });
 
-  it("viser «Om Setika» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE", async () => {
+  it("viser «Om Setika» med NOTICE fra Arkiv, og skallet åpner bare lenkene i NOTICE og skjemaet", async () => {
     const notice = readFileSync(new URL("../../NOTICE", import.meta.url), "utf8");
     await (await b.$("button.filknapp")).click();
     await (await b.$('//*[@role="menuitem"][contains(normalize-space(), "Om Setika")]')).click();
@@ -227,7 +227,7 @@ describe("den ekte Tauri-appen (WKWebView)", () => {
     assert.ok(await (await box.$(`a[href="${repo}"]`)).isExisting(), "lenken til repoet");
     // Lenken klikkes ikke (den ville åpnet nettleseren); en annen adresse avvises av skallet.
     const refused = await b.execute(() =>
-      window.__TAURI_INTERNALS__.invoke("open_notice_link", { url: "https://example.com" }).then(
+      window.__TAURI_INTERNALS__.invoke("open_link", { url: "https://example.com" }).then(
         () => "åpnet",
         (e) => e?.code ?? String(e),
       ),
