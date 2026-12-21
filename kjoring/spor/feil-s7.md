@@ -64,6 +64,8 @@ oppdrag. JSON-koding og sammenligning i `snapshot.rs` er liten.
 - Release-bygg: `e2e:ytelse` bygger testserveren og benken i release selv; benken ble også kjørt i
   release for `sample`. Appen ble målt i debug (`e2e:app`-bygget).
 - Main 72ad9c1e flettet inn (bare docs).
+- Main 98a2d2c3 flettet inn (S6, Rust i `setika-geo` og `setika-api`, ingen `ui/`; konflikt bare i E10-raden):
+  berørte e2e 157 / 157 på 829d53f4 [kjørt].
 
 ## Pågår
 - Ingenting. Venter på PL.
