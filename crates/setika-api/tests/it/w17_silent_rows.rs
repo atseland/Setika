@@ -204,6 +204,29 @@ fn an_intersection_that_loses_its_points_says_why() {
     assert_eq!(note(&s, 3).as_deref(), Some("row.noPoints"));
 }
 
+/// Like sirkler og like linjer avgjøres med en toleranse som ikke vokser med avstanden fra
+/// origo: to sirkler med samme sentrum langt ute og ulik radius, og to parallelle linjer en halv
+/// enhet fra hverandre langt ute, faller ikke sammen.
+#[test]
+fn objects_far_from_the_origin_coincide_only_when_equal() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "c := Sirkel((1000000000, 0), 1)");
+    cas_row_value(&mut host, 2, "d := Sirkel((1000000000, 0), 2)");
+    cas_row_value(&mut host, 3, "k := Sirkel((1000000000, 0), 1)");
+    cas_row_value(&mut host, 4, "l := Linje((1000000000, 0), (1000000001, 0))");
+    cas_row_value(&mut host, 5, "m := Linje((1000000000, 0.5), (1000000001, 0.5))");
+    cas_row_value(&mut host, 6, "n := Linje((1000000002, 0), (1000000003, 0))");
+    for (line, text, note) in [
+        (7, "Skjæring(c, d)", "row.noCrossing"),
+        (8, "Skjæring(c, k)", "row.coincide"),
+        (9, "Skjæring(l, m)", "row.noCrossing"),
+        (10, "Skjæring(l, n)", "row.coincide"),
+    ] {
+        let r = cas_row_value(&mut host, line, text);
+        assert_eq!(r["note"]["code"].as_str(), Some(note), "{text}: {r}");
+    }
+}
+
 /// E160: parallelle plan, en linje parallell med et plan og en kule og et plan som ikke møtes,
 /// skjærer ikke hverandre. Plan og linjer som faller sammen, har felles punkter overalt og får en
 /// egen merknad.

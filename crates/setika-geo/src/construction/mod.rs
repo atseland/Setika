@@ -229,8 +229,10 @@ impl Construction {
             (GeoValue::Line(a), GeoValue::Line(b)) => {
                 let (a, b) = (a.linear(), b.linear());
                 let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return false };
-                let scale = 1.0 + a.origin.x.abs().max(a.origin.y.abs());
-                u.cross(v).abs() <= 1e-12 && u.cross(b.origin - a.origin).abs() <= 1e-9 * scale
+                // Avstanden mellom linjene tåler avrundingen i koordinatene, ikke en toleranse
+                // som vokser med avstanden fra origo.
+                let rounding = 16.0 * f64::EPSILON * a.origin.x.abs().max(a.origin.y.abs());
+                u.cross(v).abs() <= 1e-12 && u.cross(b.origin - a.origin).abs() <= 1e-9 + rounding
             }
             (GeoValue::Space(a), GeoValue::Space(b)) => match (a, b) {
                 (S::Plane(p), S::Plane(q)) => {

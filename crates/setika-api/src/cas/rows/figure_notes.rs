@@ -285,8 +285,11 @@ fn on_equal_objects(c: &Construction, parents: &[setika_geo::ObjectId]) -> bool 
     let &[a, b] = parents else { return false };
     match (c.value(a), c.value(b)) {
         (Some(V::Circle { center: p, radius: r }), Some(V::Circle { center: q, radius: s })) => {
-            let scale = 1.0 + r.abs().max(p.x.abs()).max(p.y.abs());
-            (p.x - q.x).abs().max((p.y - q.y).abs()).max((r - s).abs()) <= 1e-9 * scale
+            // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo. Sentrene
+            // tåler i tillegg avrundingen i koordinatene sine, som er langt under en enhet.
+            let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
+            let rounding = 16.0 * f64::EPSILON * p.x.abs().max(p.y.abs());
+            (r - s).abs() <= size && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding
         }
         (Some(V::Space(a)), Some(V::Space(b))) => a == b,
         _ => false,
