@@ -88,6 +88,12 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   `setika-expr/src/commands.rs`, S1), E131 (nytt felt i raden i fila), E112, E119, E110 (2)(3), E138 (a)(b)(d-rest)(e)(f),
   E160-resten (trenger feilkoden `row.coincide`).
 
+## Sjekker på siste kode (etter fletting av main 42a11e70)
+- fmt, clippy `--workspace --all-targets`, `cargo check --workspace --all-targets`, nextest for setika-api, -geo og -cas
+  (2453 bestått), doc-tester, hjelpetesten (ingen diff i `hjelp.json`) og `pnpm -C ui build`: grønne.
+- `e2e:files` med de 20 filene fra `pnpm -C ui affected`: 230/232. De to feilene i `space.test.mjs` (tangentpil) feiler
+  likt med motorkoden fra `main` (17/19, logg `testkjor/d895dc9b25320b86/9465cf14f448`), ført som P25.
+- `smoke` 11/11. `e2e:app` 52/53: `en-kopi.test.mjs` feiler med `spawnSync ps ENOBUFS` (maskinen), ført i P25.
+
 ## Neste
-- E138 a/c/g: se om de ender i ekko-fallet i `figure_outcome`.
-- E163/E164 (`existing_point_lines`, commit 03306267), E118, E120 (les `kjoring/2026-12-18/spor/motor.md` først).
+- Sluttrapport til PL.
