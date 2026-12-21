@@ -94,6 +94,7 @@ Alle er ikke rettet. «Ikke gjenskapt» betyr lest i koden eller beskrevet, ikke
 | S19 | Webappen: nylige filer og sikkerhetskopi på disk (tidligere V23). Lagring per fane er bygget. | Samtalen 2026-12-16 | Brukerens valg 2026-12-16: bygges etter betaen. |
 | S20 | `Above` (husket syn på radene over) koster rundt 100 ms per ny rad i en kjede av 1000 `:=`-rader; rett skrivesiden (`show_drawable` → `Above::walk`), ikke fjern `Above`. Ingen elevfil er så lang. Målingene ligger på grenen `t3/measure-cas-row-cache` (`forsok/cas-gjenbruk/README.md`). | F9–F10, 2026-12-19 | brukerens valg 2026-12-19 (Q9): ikke nå |
 | S21 | Kommandoer eksamensbenken savner: `IntegralMellom`, `SumUnder`, `Invers(f)` og `erf`. Nye funksjoner, så utenfor langkjøringen 2026-12-19 (mandatet). `Typetall` er den eneste statistikkommandoen som ikke tar flate argumenter. | `kjoring/spor/riktighet.md` (fase 1) | PL 2026-12-19: ikke nå; venter på eierens valg |
+| S22 | Ikonet (D359): (1) MSIX mangler `Square44x44Logo.targetsize-*_altform-unplated.png` og `_altform-lightunplated.png`, så Windows legger en plate bak ikonet på oppgavelinja og Start; filene må lages og `lag-msix.ps1` må kjøre `makepri` for at de brukes. (2) GNOME vil ha et symbolsk ikon (`setika-symbolic.svg`) for små størrelser; Tauri-pakkene installerer det ikke. | Retningslinjene for Windows og GNOME, lest 2026-12-21 | agentens forslag |
 
 ## Uprøvd (P)
 
