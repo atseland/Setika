@@ -44,6 +44,27 @@ endres der feilen ligger, og står i rapporten.
 - **E151 (del):** `figure_notes.rs::figure_refusal`: `NLøsODE` av andre orden gir `geo.invalidDefinition` med
   skrivemåten. Test: `ode::a_second_order_equation_in_nsolveode_says_how_to_write_it`. Resten står i gjenstar.
 
+## Rettingsrunden (2026-12-21, Codex F1–F4 fra PL)
+
+- **F1:** `domain.rs::uses_complex`: en rad som bruker en definisjon med `i` (også gjennom andre definisjoner,
+  funksjonskropper og `$n`) regnes som før. `z := 2 + i`, `z + 1` gir `3 + i`.
+- **F2:** `domain.rs::visited`: i `Hvis` sjekkes vilkårene som regnes ut og grenen som velges, avgjort eksakt med
+  `setika_cas::decide` som motoren. Ukjent vilkår: ingen gren sjekkes. Gjelder `outside`, `has_i` og `user_call`.
+  `Hvis` selv regnes ikke som et kall med tallverdi.
+- **F3:** `domain.rs::exact_arguments`: før et brudd meldes, regnes argumentene eksakt (`setika_cas::simplify`);
+  er de ikke rasjonale, settes et argument innen 1e-12 fra 0 eller ±1 lik grensen. `sqrt(-sin(π))` gir 0;
+  `sqrt(-0.0000000000001)` og `asin(1.0000000000001)` er fortsatt brudd.
+- **F4:** `analysis.rs::scan`: tom punktliste beholder søkemerknaden.
+- Tester: `domain::only_the_value_that_is_computed_is_checked_against_the_domain`,
+  `search_caveat::exact_points_in_a_domain_have_no_search_note` (feiler begge uten rettingen, sjekket).
+- `affected`: `hypothesis.rs` gir `e2e/probability` (`ui/e2e/affected-rules.mjs`, enhetstest i
+  `ui/unit/affected-rules.test.mjs`).
+- Hjelpen: `definisjonsmengde.md` (et navn med `i` i verdien gir komplekse tall).
+- Sjekket etter fletting av `main` (`de8dbfbf`): fmt, clippy, nextest `setika-api` og `setika-cas` (1954 bestått),
+  doc-tester, `cargo check --workspace --all-targets`, hjelpetesten, `pnpm -C ui build`, enhetstesten for
+  affected, `e2e:files` med de 7 filene (93 bestått), `smoke` (11 bestått). `e2e:app` nektet av
+  `agent-guard.sh` uten brukerens godkjenning; ikke kjørt i denne runden.
+
 ## Pågår
 
 - Ingenting. Sluttsjekk 2026-12-21 på `781d5bcd` (etter fletting av `main`): fmt, clippy,
