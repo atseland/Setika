@@ -401,8 +401,8 @@ fn the_derivative_button_on_an_unknown_name_is_an_unknown_name() {
         (3, "x", CasMode::Derivative, None),
     ] {
         let error = match s.cas_eval(row, text, mode) {
-            setika_api::CasResult::Ok { row } => row.error.map(|e| e.code),
-            setika_api::CasResult::Error { error, .. } => Some(error.code),
+            CasResult::Ok { row } => row.error.map(|e| e.code),
+            CasResult::Error { error, .. } => Some(error.code),
         };
         assert_eq!(error.as_deref(), code, "{text} {mode:?}");
     }
