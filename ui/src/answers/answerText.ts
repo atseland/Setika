@@ -86,3 +86,11 @@ export function answerLines(stored: string): Piece[][] {
   }
   return lines;
 }
+
+/** LaTeX for tegn som ble skrevet før MathLive var lastet (E123): tegnene med egen mening i LaTeX
+ * står som tegnene selv, så formelen alltid kan vises. `^` og `_` står, som når de skrives i feltet. */
+export function typedLatex(typed: string): string {
+  return typed.replace(/[\\{}#%&$~]/g, (c) =>
+    c === "\\" ? "\\backslash " : c === "~" ? "\\sim " : `\\${c}`,
+  );
+}

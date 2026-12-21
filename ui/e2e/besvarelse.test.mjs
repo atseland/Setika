@@ -342,17 +342,12 @@ describe("Besvarelsen", () => {
     await pressedAre(["true", "false"], "regelen");
     await toggles.nth(0).click();
     await pressedAre(["false", "false"], "rad 1 ute");
-    // Angringen virker i «Arbeid» (i Besvarelse står snarveiene for arbeidet av, se App.tsx).
-    const included = async () =>
-      JSON.stringify((await taskView()).sections[0].rows.map((r) => r.included));
-    await toWork();
-    await t.page.evaluate(() => document.activeElement?.blur?.());
+    // Ctrl+Z og Ctrl+Y angrer i Besvarelse også, med fokus på knappen (E122).
+    await toggles.nth(0).focus();
     await t.page.keyboard.press("Control+z");
-    await t.until(async () => (await included()) === "[true,false]", "angret");
+    await pressedAre(["true", "false"], "angret");
     await t.page.keyboard.press("Control+y");
-    await t.until(async () => (await included()) === "[false,false]", "gjort om");
-    await openSheet();
-    await pressedAre(["false", "false"], "flaten viser det");
+    await pressedAre(["false", "false"], "gjort om");
     // Med tastaturet står fokus på knappen etter trykket.
     await toggles.nth(1).focus();
     await t.page.keyboard.press("Enter");

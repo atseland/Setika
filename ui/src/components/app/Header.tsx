@@ -101,6 +101,8 @@ export default function Header() {
                   class="fane hovedfane"
                   role="tab"
                   aria-selected={ariaBool(app() === id)}
+                  // Ett tabstopp for hele fanelinja (E133); piltastene flytter mellom fanene.
+                  tabindex={app() === id ? 0 : -1}
                   onClick={() => setApp(id)}
                 >
                   {t(`app.${id}`)}

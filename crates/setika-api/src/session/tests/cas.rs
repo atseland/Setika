@@ -305,10 +305,10 @@ fn measurements_inside_definitions_reach_rows_but_not_the_calculator() {
     assert_eq!(next(&mut s, "f(2)", CasMode::Exact), "6");
     assert_eq!(next(&mut s, "f", CasMode::Derivative), "3");
     assert_eq!(next(&mut s, "k + f(1)", CasMode::Exact), "8");
-    // Kalkulatoren ser ikke figuren: `f` og `k` er navn uten verdi.
+    // Kalkulatoren ser ikke figuren: `f` og `k` er navn uten verdi, og meldingen sier det (E137).
     assert_eq!(calc(&s, "k + 1", &[]).exact.text, "k + 1");
     assert!(
-        matches!(s.calculate("f(2) + k", &[]), CalcResult::Error { ref error, .. } if error.code == "parse.notAFunction")
+        matches!(s.calculate("f(2) + k", &[]), CalcResult::Error { ref error, .. } if error.code == "calc.documentName")
     );
     let d = ok(&mut s, "Derivative(f)");
     assert_eq!(d.exact_value.unwrap().text, "3");

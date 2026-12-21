@@ -3,13 +3,14 @@
 // stiplet og punktet som er valgt i tabellen). Dataene og modellene er vanlige CAS-rader; her lagres
 // ingenting av dem.
 import { createEffect, createSignal } from "solid-js";
-import { onNewDocument, onSurfaceChange } from "../state/documentScope";
+import { documentEpoch, onNewDocument, onSurfaceChange } from "../state/documentScope";
 import type { DrawList } from "../backend/api";
 import type { ModelFit, RegressionModel, RegressionOptions } from "../generated/dto";
 import { drill, setDrill, showPanel } from "../state/layout";
 import type { Camera, Size } from "../canvas/render";
 import { coalescing } from "../backend/queue";
-import { change, fail, revision } from "../state";
+import { change, fail, objects, revision } from "../state";
+import { fitPoints } from "./dataView";
 import { EngineFailure, call } from "../backend/transport";
 import { viewportOf } from "../state/viewstate";
 export { REGRESSION_MODELS } from "../generated/dto";
@@ -61,6 +62,19 @@ export async function regressionFrom(rows: Point[], points: number[] = [], close
   }
   close?.();
   openRegression(reply.id);
+  // Utsnittet legges rundt tallparene, som når de skrives i tabellen (E130); punkter som alt står
+  // i figuren (`points`), er der eleven valgte dem.
+  const pairs = rows.map((p): [number, number] => [Number(p[0]), Number(p[1])]);
+  if (pairs.length > 0 && pairs.every((p) => p.every(Number.isFinite))) {
+    const epoch = documentEpoch();
+    const name = objects().find((o) => o.id === reply.id)?.name;
+    await fitPoints(
+      pairs,
+      () => documentEpoch() === epoch,
+      reply.shared,
+      name ? [name] : undefined,
+    );
+  }
 }
 
 export function openRegression(id: number | null = null) {

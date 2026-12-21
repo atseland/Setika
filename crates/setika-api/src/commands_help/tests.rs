@@ -1096,3 +1096,26 @@ fn every_documented_suggestion_opens_its_help() {
         }
     }
 }
+
+/// Hver kommando registeret gir en områdeform i regnearket (`Produkt( <Område> )`), virker der på
+/// et område med tall (E154: `Produkt(A1:A3)` ga `#NAVN?`).
+#[test]
+fn every_range_form_in_the_sheet_works_in_the_sheet() {
+    let mut s = session();
+    for (cell, value) in [("A1", "2"), ("A2", "3"), ("A3", "4")] {
+        s.sheet_set(cell, value).unwrap();
+    }
+    let mut broken = Vec::new();
+    for entry in entries() {
+        let ranged = entry.forms.iter().any(|f| f.contexts & SHEET != 0 && f.params == ["Område"]);
+        if !ranged {
+            continue;
+        }
+        s.sheet_set("B1", &format!("={}(A1:A3)", entry.name())).unwrap();
+        let cell = serde_json::to_value(s.sheet_cell("B1").unwrap()).unwrap();
+        if cell["kind"] == "error" {
+            broken.push(format!("{}: {}", entry.name(), cell["text"]));
+        }
+    }
+    assert!(broken.is_empty(), "lovet i regnearket, men gir feil: {broken:?}");
+}

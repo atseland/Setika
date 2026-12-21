@@ -248,9 +248,10 @@ pub struct Deleted {
     key: String,
     program: PythonProgram,
     generation: u64,
-    /// Id-ene til programmene som sto ved siden av da det ble slettet. Angre gir tilbake en
-    /// blanding (uten deloppgave ved siden av bokstaver, T28) bare når den fantes da.
-    beside: Vec<u32>,
+    /// Programmene som sto ved siden av da det ble slettet: id-en og om programmet hadde bokstav.
+    /// Angre gir tilbake en blanding (uten deloppgave ved siden av bokstaver, T28) bare når den
+    /// fantes da, med de samme programmene på samme side (E125).
+    beside: Vec<(u32, bool)>,
 }
 
 #[derive(Deserialize)]
@@ -461,7 +462,7 @@ impl Session {
         };
         self.frame_revision += 1;
         let generation = self.document_generation;
-        let beside = self.frame.python.values().map(|p| p.id.0).collect();
+        let beside = self.frame.python.iter().map(|(k, p)| (p.id.0, k.is_empty())).collect();
         self.python_deleted = Some(Deleted { key, program, generation, beside });
         Ok(PythonDeleted { deleted: true })
     }
@@ -480,7 +481,8 @@ impl Session {
             Some(msg!("python.letterInUse", letter = deleted.key.as_str()))
         } else if python.contains_key(&deleted.key)
             || python.iter().any(|(key, program)| {
-                key.is_empty() != deleted.key.is_empty() && !deleted.beside.contains(&program.id.0)
+                key.is_empty() != deleted.key.is_empty()
+                    && !deleted.beside.contains(&(program.id.0, key.is_empty()))
             })
         {
             Some(msg!("python.restoreBlocked"))

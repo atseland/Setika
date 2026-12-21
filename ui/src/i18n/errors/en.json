@@ -30,6 +30,7 @@
   "error.noAnswer": "There is no earlier answer.",
   "error.calc.conditionalAnswer": "“{name}” only holds under a condition and cannot be used in a calculation like this: {reason}",
   "error.calc.conditionPlace": "The condition can only stand with the answer itself or in a list.",
+  "error.calc.documentName": "\"{name}\" is defined in the document, but the Calculator does not see the document. Type the expression yourself, or calculate in CAS.",
   "error.calc.noSuchAnswer": "There is no answer “{name}”.",
   "error.calc.unreadAnswer": "The answer “{name}” cannot be read again: {reason}",
   "error.raw": "{text}",

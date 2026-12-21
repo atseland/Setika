@@ -662,6 +662,13 @@ fn d341_the_figure_has_room_around_every_point() {
                 room.iter().chain(&room_y).all(|&r| r >= 0.08),
                 "({x}, {y}) har for lite luft i {rows:?}: {f}"
             );
+            // E124: også i piksler, så navnet på grafen og aksenavnet ved et punkt nær kanten
+            // får plass (figuren er 300 × 200 px her).
+            let px = [room[0] * 300.0, room[1] * 300.0, room_y[0] * 200.0, room_y[1] * 200.0];
+            assert!(
+                px.iter().all(|&r| r >= 30.0),
+                "({x}, {y}) har under 30 px luft ({px:?}) i {rows:?}: {f}"
+            );
         }
     }
 }

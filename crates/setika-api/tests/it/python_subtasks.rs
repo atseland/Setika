@@ -529,3 +529,18 @@ fn undo_brings_back_a_mixed_state_that_existed_when_the_program_was_deleted() {
     assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
     assert_eq!(code(&mut host, Some("b")), "print('ny b')");
 }
+
+/// E125: et program som sto med bokstav ved slettingen, men er flyttet til «Ingen deloppgave»
+/// etterpå, gir ingen blanding ved Angre (den fantes ikke da programmet ble slettet).
+#[test]
+fn undo_does_not_mix_with_a_program_that_lost_its_letter_after_the_delete() {
+    let mut host = Host::new(None);
+    set_code(&mut host, Some("b"), "print('b')");
+    set_code(&mut host, Some("d"), "print('d')");
+    rpc(&mut host, "python_delete", json!({ "letter": "b" }));
+    moved(&mut host, Some("d"), None, true);
+    assert_eq!(code(&mut host, None), "print('d')");
+    assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
+    assert_eq!(code(&mut host, Some("b")), "");
+    assert_eq!(code(&mut host, None), "print('d')");
+}

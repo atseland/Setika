@@ -704,6 +704,33 @@ test("«Slett programmet» nederst i ⋯-menyen, med «Angre» i meldingen", asy
   assert.match(await editorText(), /print\('b'\)/);
 });
 
+// Angre som avvises, lukker ikke tilbudet: motoren beholder programmet, og når eleven har ryddet,
+// virker «Angre» i den nye meldingen (Codex-funn F1 i feilrunden S3).
+test("«Angre» som avvises, kan prøves igjen", async () => {
+  await app.subtask("b");
+  await app.setCode("print('b')");
+  await app.until(async () => (await stored("b")).text === "print('b')", "b lagret");
+  await app.subtask("d");
+  await app.setCode("print('d')");
+  await app.until(async () => (await stored("d")).text === "print('d')", "d lagret");
+  await app.tab("b").click();
+  await app.panel().and(page().locator('[data-subtask="b"]')).waitFor();
+  await page().locator(".python-menu .ikonknapp").click();
+  await page().locator(".python-menu-panel .menyvalg").last().click();
+  const deleted = page().locator(".toast").filter({ hasText: "Programmet i b) er slettet." });
+  await deleted.waitFor();
+  // Et program uten deloppgave ved siden av b) fantes ikke ved slettingen: angre avvises.
+  await app.rpc("python_set_code", { letter: null, text: "print('løs')" });
+  await deleted.getByRole("button", { name: "Angre" }).click();
+  const refused = page().locator(".toast").filter({ hasText: "kan ikke gis tilbake" });
+  await refused.waitFor();
+  assert.equal((await stored("b")).text, "");
+  // Tom kode fjerner programmet uten å bli «slettet» (det ville tatt plassen til b).
+  await app.rpc("python_set_code", { letter: null, text: "" });
+  await refused.getByRole("button", { name: "Angre" }).click();
+  await app.until(async () => (await stored("b")).text === "print('b')", "b tilbake");
+});
+
 // Angre mens et annet program venter på input(): programmet kommer tilbake, og kjøringen går videre.
 test("«Angre» mens et annet program kjører, gir programmet tilbake", async () => {
   await app.subtask("b");

@@ -141,7 +141,8 @@ sjekket i den ekte appen.
   - ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
     Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
     valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
-    som angre per flate ellers i appen).
+    som angre per flate ellers i appen). Ctrl+Z og Ctrl+Y virker også mens Besvarelse er åpen,
+    som Angre og Gjør om i toppfeltet (E122).
   - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
     (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
   - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
@@ -224,8 +225,8 @@ sjekket i den ekte appen.
     den midlertidige fila ved neste eksport. macOS før 11 får `export.pdfOldSystem`.
   - `delivery_*` og `export_pdf` godtar alle oppgavene i dokumentet (også en slettet som kan
     angres), men ikke id-er fra et dokument som er byttet ut (`rpc.rs`).
-  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for angre og verktøy virker
-    ikke i forhåndsvisningen, og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
+  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for verktøy virker ikke i
+    forhåndsvisningen (Ctrl+Z og Ctrl+Y gjør, E122), og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
     mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
     trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
     Figuren har navnet «Figur til a)».

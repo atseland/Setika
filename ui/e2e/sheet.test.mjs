@@ -172,6 +172,31 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await auto.isDisabled(), false);
   });
 
+  it("en feilcelle forklarer koden i verktøytipset og for skjermleseren (E154)", async () => {
+    await paste("B1", "=B1+1");
+    await shows("B1", "#SIRKEL");
+    const title = await cell("B1").getAttribute("title");
+    assert.match(title, /viser til seg selv/);
+    assert.match(title, /=B1\+1/);
+    assert.match(await cell("B1").getAttribute("aria-description"), /viser til seg selv/);
+  });
+
+  it("et tall som ikke får plass, vises som ###, ikke avkortet (E128)", async () => {
+    await paste("A1", "1234567.5");
+    await paste("A2", "0.5");
+    await goTo("A1");
+    const more = t.page.getByRole("button", { name: "Flere desimaler", exact: true });
+    for (let i = 0; i < 8; i++) await more.click();
+    await t.idle();
+    const wide = (name) => cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+    assert.equal(await wide("A1"), true, await cell("A1").innerText());
+    assert.equal(await wide("A2"), false);
+    // Tallet står i cellen for skjermleseren, og ### er det som vises.
+    assert.match(await cell("A1").innerText(), /^1.?234.?567\.50*$/);
+    const shown = await cell("A1").evaluate((e) => getComputedStyle(e, "::after").content);
+    assert.match(shown, /###/);
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
@@ -788,6 +813,21 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await menu("D1", "Statistikk og regresjon");
     await dialog.getByRole("button", { name: "Regresjon …", exact: true }).click();
     await dialog.getByRole("alert").getByText("Merk to kolonner").waitFor();
+  });
+
+  it("legger grafikken rundt tallparene som sendes til regresjonsflaten (E130)", async () => {
+    await open();
+    await paste("A1", "1\t2.1\n2\t4.3\n3\t6.0\n4\t8.2\n5\t10.1\n6\t12.2");
+    await goTo("A1:B6");
+    await menu("A1", "Statistikk og regresjon");
+    const dialog = t.page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Regresjon …", exact: true }).click();
+    await t.page.locator(".regression-panel").waitFor();
+    const inside = (b) => b && b.xmin < 1 && b.xmax > 6 && b.ymin < 2.1 && b.ymax > 12.2;
+    await t.until(
+      async () => inside((await t.rpc("view_state")).graphics),
+      "alle punktene i utsnittet",
+    );
   });
 
   it("viser statistikk for én variabel", async () => {
