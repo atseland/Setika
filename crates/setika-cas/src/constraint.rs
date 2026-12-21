@@ -318,8 +318,9 @@ pub fn lost_conditions(written: &Expr, answer: &Expr, domain: Option<&Expr>) -> 
 /// `≥ 0` kan brytes). Tom når likningen ikke kan løses eksakt.
 /// Hullene i grafen til `expr` i `var` (D345): stedene der en nevner slik uttrykket er skrevet er
 /// null, men grensen finnes og er endelig. `(x + 1)/(x^2 - 1)` har hullet `(-1, -1/2)`; polen i
-/// `x = 1` er ikke et hull. Bare eksakte nullpunkter og uttrykk uten andre navn enn `var`; gir
-/// `(x, y)` som tall.
+/// `x = 1` er ikke et hull. Et krav om positivt argument gir hull der argumentet er null og
+/// positivt på begge sider (`e^(ln(x^2))` i 0, E119), ikke i et endepunkt (`ln(x)` i 0). Bare
+/// eksakte nullpunkter og uttrykk uten andre navn enn `var`; gir `(x, y)` som tall.
 pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
     if expr.free_symbols().iter().any(|s| s != var) {
         return Vec::new();
@@ -329,7 +330,20 @@ pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
     let finite =
         |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
     let mut out: Vec<(f64, f64)> = Vec::new();
-    for c in required.iter().filter(|c| matches!(c, Constraint::NonZero(_))) {
+    // Argumentet til et `Positive`-krav er positivt rett på begge sider av `x`.
+    let both_sides = |argument: &Node, x: f64| {
+        let step = 1e-6 * x.abs().max(1.0);
+        [x - step, x + step].into_iter().all(|t| {
+            num_rational::BigRational::from_float(t)
+                .map(|t| argument.subs(var, &node::num(t)))
+                .and_then(|n| convert::to_expr(&n).ok())
+                .and_then(|e| finite(&e))
+                .is_some_and(|v| v > 0.0)
+        })
+    };
+    for c in
+        required.iter().filter(|c| matches!(c, Constraint::NonZero(_) | Constraint::Positive(_)))
+    {
         let Ok(argument) = convert::to_expr(c.argument()) else { continue };
         let roots = crate::budget::unmarked(|| {
             crate::solve::equation(&argument, var, crate::solve::Domain::Real)
@@ -338,6 +352,9 @@ pub fn holes(expr: &Expr, var: &str) -> Vec<(f64, f64)> {
         for root in roots.list.iter().filter(|r| r.exact) {
             let Ok(at) = convert::to_expr(&root.sample()) else { continue };
             let Some(x) = finite(&at) else { continue };
+            if matches!(c, Constraint::Positive(_)) && !both_sides(c.argument(), x) {
+                continue;
+            }
             let Some(y) = crate::limit(expr, var, &at).ok().as_ref().and_then(finite) else {
                 continue;
             };
@@ -579,5 +596,15 @@ mod hole_tests {
         assert!(at("1/(x-1)").is_empty());
         assert!(at("x^2").is_empty());
         assert!(at("a*x/x").is_empty());
+    }
+
+    /// E119: et krav om positivt argument gir hull bare der argumentet er positivt på begge sider.
+    #[test]
+    fn a_positive_argument_gives_a_hole_only_inside_the_domain() {
+        assert_eq!(at("e^(ln(x^2))"), vec![(0.0, 0.0)]);
+        assert_eq!(at("e^(ln((x-1)^2))"), vec![(1.0, 0.0)]);
+        assert!(at("e^(ln(x))").is_empty());
+        assert!(at("ln(x)").is_empty());
+        assert!(at("sqrt(x)").is_empty());
     }
 }
