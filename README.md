@@ -77,10 +77,9 @@ cargo run -p setika-app --features custom-protocol
 `setika-api/src/cas/engine.rs`. Tauri-appen og testserveren kaller samme kommandotolk
 (`crates/setika-api/src/rpc.rs`).
 
-Ikonet lages fra `src-tauri/app-icon.svg` (sirkel, Windows og resten) med
-`cargo tauri icon src-tauri/app-icon.svg -o src-tauri/icons` (mobilikonene kan slettes).
-macOS bruker en avrundet firkant: kjør `cargo tauri icon src-tauri/app-icon-macos.svg -o <tmp>`
-etterpå og kopier bare `icon.icns` inn i `src-tauri/icons/`.
+Ikonene (macOS, Windows, Linux) og faviconet lages av `python3 -I src-tauri/ikon/lag-ikoner.py`,
+som skriver SVG-kildene i `src-tauri/ikon/`, ikonpakken i `src-tauri/icons/` og faviconet i `ui/public/`.
+Endre tegningen i skriptet, ikke i filene det skriver (D359).
 
 ## Lisens
 
