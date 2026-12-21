@@ -119,3 +119,18 @@ fn a_parallel_or_perpendicular_line_is_exact() {
     // Desimaltall i linjen gir desimaler.
     assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "f: y = 0.5x + 0.5");
 }
+
+/// E132: et punkt på en side i en mangekant svarer med punktet, ikke med kallet der motoren har
+/// satt inn sidelengden for navnet (`PunktPå(4, 1)`).
+#[test]
+fn a_point_on_a_side_of_a_polygon_answers_with_the_point() {
+    let rows = ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "Mangekant(A, B, C)"];
+    let with = |last: &str| {
+        let mut all = rows.to_vec();
+        all.push(last);
+        crate::plane_exact::last(&all)
+    };
+    assert_eq!(with("D = PunktPå(c, 1)"), "(4, 0)");
+    assert_eq!(with("E := PunktPå(c, 0.5)"), "(2, 0)");
+    assert_eq!(with("PunktPå(a, 0.5)"), "D = (2, 1.5)");
+}

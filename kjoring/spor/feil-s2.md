@@ -35,6 +35,11 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   gjennomgangen av radene over bare skjer for dem). Fasiten `cas_rows_golden.json` fikk `noGraph` på to slike rader.
   Tester: `cargo nextest run -p setika-api -E 'test(/w17_silent_rows/)'`.
 
+- **E132**: motoren leser et linjestykke som lengden og lot `PunktPå(c, 1)` stå som `PunktPå(4, 1)`; raden går nå
+  figurveien og svarer med punktet (`filled_in` i `compute.rs`: samme kall, et linjestykke byttet med et tall, raden
+  lager et punkt). Smalt med vilje: `g(x) := 0` i `Skjæring(f, g)` er også et navn byttet med et tall, men har sin vei.
+  Test: `cargo nextest run -p setika-api -E 'test(a_point_on_a_side)'`.
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).

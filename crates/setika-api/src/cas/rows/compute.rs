@@ -435,7 +435,12 @@ pub(super) fn pass(
                                 note,
                                 ..outcome
                             }
-                        } else if builds_figure(saved, full, &outcome, c, &locals) {
+                        } else if builds_figure(saved, full, &outcome, c, &locals)
+                            || (outcome.error.is_none()
+                                && filled_in(saved, full, outcome.result.as_ref(), c))
+                        {
+                            // E132: motoren lot kallet stå med tall for navnene (`PunktPå(c, 1)`
+                            // med siden `c` gir `PunktPå(4, 1)`): punktet i figuren er svaret.
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
                             figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
@@ -987,4 +992,29 @@ fn has_integration_constant(result: &Expr) -> bool {
         name.strip_prefix("C_")
             .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
     })
+}
+
+/// E132: raden lager et punkt med verdi, og motoren lot kallet stå med lengden for et linjestykke
+/// (siden `c` i en mangekant, så `PunktPå(c, 1)` blir `PunktPå(4, 1)`).
+fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) -> bool {
+    let call = |e: &Expr| match e.assigned_value().unwrap_or(e) {
+        Expr::Call { name, args } => Some((name.clone(), args.clone())),
+        _ => None,
+    };
+    let (Some((written, before)), Some((answered, after))) = (call(full), result.and_then(call))
+    else {
+        return false;
+    };
+    let numbered = before.len() == after.len()
+        && before.iter().zip(&after).any(|(b, a)| match (b, a) {
+            (Expr::Symbol(name), Expr::Number(_)) => {
+                c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Segment)
+            }
+            _ => false,
+        });
+    written == answered
+        && numbered
+        && saved.object(c).is_some_and(|o| {
+            matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) && o.value.is_defined()
+        })
 }
