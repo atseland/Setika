@@ -177,7 +177,7 @@ pub(super) fn figure_outcome(
         // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
         // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)).
         if matches!(exact, Expr::Tuple(_)) {
-            outcome.result = Some(named_value(full, exact.clone()));
+            outcome.result = Some(named_value(full, exact));
         }
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
         outcome.output = Some(value);
