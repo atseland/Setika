@@ -46,6 +46,10 @@ export default function ContextMenu(props: {
   // oxlint-disable-next-line solid/reactivity -- med vilje: der fokus skulle tilbake da menyen åpnet
   // Der fokus var da menyen ble åpnet, og dit det går tilbake.
   const before = untrack(() => props.returnFocus) ?? document.activeElement;
+  // Knappen et nytt klikk lukker menyen med, og som menyen ikke skal dekke.
+  const opener = () =>
+    untrack(() => props.opener) ??
+    (before instanceof HTMLElement && before.hasAttribute("aria-haspopup") ? before : undefined);
   const close = () => {
     props.onClose();
     if (before instanceof HTMLElement && before.isConnected) before.focus();
@@ -59,7 +63,16 @@ export default function ContextMenu(props: {
     const [width, height] = [window.innerWidth / zoom, window.innerHeight / zoom];
     menu.style.maxHeight = `${height - 8}px`;
     menu.style.left = `${Math.max(4, Math.min(x / zoom, width - menu.offsetWidth - 4))}px`;
-    menu.style.top = `${Math.max(4, Math.min(y / zoom, height - menu.offsetHeight - 4))}px`;
+    // Er det ikke plass under knappen som åpnet menyen, står menyen over knappen, ikke oppå den,
+    // så et nytt klikk på knappen når fram og lukker menyen (T33).
+    const top = opener()?.getBoundingClientRect().top;
+    const fits = y / zoom + menu.offsetHeight + 4 <= height;
+    const above = top === undefined ? undefined : top / zoom - 4 - menu.offsetHeight;
+    menu.style.top = `${
+      !fits && above !== undefined && above >= 4
+        ? above
+        : Math.max(4, Math.min(y / zoom, height - menu.offsetHeight - 4))
+    }px`;
   }
   const buttons = () => [...menu.querySelectorAll<HTMLButtonElement>("button")];
   // Valget som hadde fokus, så fokus kan settes tilbake når valgene tegnes på nytt (forslagene til
@@ -82,11 +95,7 @@ export default function ContextMenu(props: {
       onOutside: () => props.onClose(),
       onEscape: escape,
       // Et nytt klikk på knappen som åpnet menyen, lukker den (T16).
-      opener:
-        untrack(() => props.opener) ??
-        (before instanceof HTMLElement && before.hasAttribute("aria-haspopup")
-          ? before
-          : undefined),
+      opener: opener(),
     });
   });
   const sections = () =>

@@ -24,8 +24,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Produkt", "Product", "product"],
         &[
             f(SYM, signature::SERIES),
-            f(S, &["Område"]),
-            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Tall", "Tall", "…"]),
             f(SYM, &["Liste"]),
         ],
         [
@@ -35,7 +34,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Produkt(k; k, 1, 5)").gives("= 120"),
-            ex(ALL, "Produkt(2, 3, 4)").gives("= 24"),
+            ex(SYM, "Produkt(2, 3, 4)").gives("= 24"),
             ex(SYM, "Produkt({2, 3, 4})").gives("= 24"),
         ],
     ),
@@ -450,7 +449,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sant når to vektorar eller linjer er parallelle.",
             "True when two vectors or lines are parallel.",
         ],
-        &[with(&["u = Vektor((1, 2))", "v = Vektor((2, 4))"], "ErParallell(u, v)").gives("→ true")],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((2, 4))"], "ErParallell(u, v)").gives("→ sann")],
     ),
     command(
         Category::Geometry,
@@ -461,7 +460,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sant når to vektorar eller linjer står vinkelrett på kvarandre.",
             "True when two vectors or lines are perpendicular.",
         ],
-        &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)").gives("→ true")],
+        &[with(&["u = Vektor((1, 2))", "v = Vektor((-2, 1))"], "ErVinkelrett(u, v)").gives("→ sann")],
     ),
     function(
         Category::Lists,

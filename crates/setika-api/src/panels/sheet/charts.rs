@@ -31,6 +31,7 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
         values: vec![],
         widths: vec![],
         value_labels: vec![],
+        value_texts: vec![],
         value_note: String::new(),
     };
     let range = CellRange::new(c.first, c.last);
@@ -84,14 +85,16 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
             break;
         }
         sources.push(row[0]);
+        // Frekvensen og verdiene skrives som cellen viser dem; tettheten er regnet ut her.
+        let texts: Vec<String> = if hist && !c.frequency {
+            values.iter().map(|v| decimal_text(*v)).collect()
+        } else {
+            row[1..].iter().map(|r| shown_text(s, *r)).collect()
+        };
         if c.show_values && c.kind != "pie" {
-            // Frekvensen og verdiene skrives som cellen viser dem; tettheten er regnet ut her.
-            out.value_labels.push(if hist && !c.frequency {
-                values.iter().map(|v| decimal_text(*v)).collect()
-            } else {
-                row[1..].iter().map(|r| shown_text(s, *r)).collect()
-            });
+            out.value_labels.push(texts.clone());
         }
+        out.value_texts.push(texts);
         out.labels.push(shown_text(s, row[0]));
         out.widths.push(width);
         out.values.push(values);
@@ -106,6 +109,7 @@ fn build(s: &Sheet, c: &SheetChart) -> (ChartView, Vec<CellRef>, Option<ChartUnf
         out.values.clear();
         out.labels.clear();
         out.widths.clear();
+        out.value_texts.clear();
         sources.clear();
     }
     if out.values.is_empty() {

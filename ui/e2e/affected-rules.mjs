@@ -35,6 +35,12 @@ export const rules = [
   [/i18n|language/i, "language error-language"],
   [/graph|curve|draw/i, "graph-search"],
   [/generated\/|harness\.mjs|contract\.rs|tests\/contract\//i, "autocomplete"],
+  // De felles DTO-ene (E109): tegnelista og utsnittet, CAS-rader og svar, objekter, verktøyklikk,
+  // dokumenttilstanden og kalkulatoren. `generated/dto.ts` skrives fra dem og følger med.
+  [
+    /^crates\/setika-api\/src\/dto\.rs$|^ui\/src\/generated\/dto\.ts$/,
+    "cas cas-rows klikk-svar graph-search cas-tools document-state numbers",
+  ],
   [/^crates\/setika-(cas|expr|num)\//, "cas numbers"],
   // Gruppemappene i setika-api (mod.rs er bare modullister).
   [/^crates\/setika-api\/src\/render\/mod\.rs$/, "graph-search conics space"],

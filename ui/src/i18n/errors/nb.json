@@ -30,6 +30,7 @@
   "error.noAnswer": "Det finnes ingen tidligere svar.",
   "error.calc.conditionalAnswer": "«{name}» gjelder bare med et vilkår og kan ikke regnes videre med slik: {reason}",
   "error.calc.conditionPlace": "Vilkåret kan bare stå ved svaret selv eller i en liste.",
+  "error.calc.documentName": "«{name}» er definert i dokumentet, men Kalkulatoren ser ikke dokumentet. Skriv uttrykket selv, eller regn i CAS.",
   "error.calc.noSuchAnswer": "Det finnes ikke noe svar «{name}».",
   "error.calc.unreadAnswer": "Svaret «{name}» kan ikke leses igjen: {reason}",
   "error.raw": "{text}",

@@ -251,6 +251,16 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal(await t.casAnswer(1), "2*x + 1");
   });
 
+  it("et nytt klikk på «Flere» lukker menyen (T33)", async () => {
+    await t.casField(1).fill("x+1");
+    const menu = await t.composerMore();
+    await t.page
+      .getByRole("group", { name: "Hjelpeknapper for inntastingen", exact: true })
+      .getByRole("button", { name: "Flere", exact: true })
+      .click();
+    await t.until(async () => (await menu.count()) === 0, "menyen er lukket");
+  });
+
   it("en figurrad har egenskaper og en meny med bare objektvalgene", async () => {
     const row = await t.casConstruct("Sirkel", [0, 0], [2, 0]);
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "sirkelen vises");

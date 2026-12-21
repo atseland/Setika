@@ -80,7 +80,7 @@ export function PythonRunButtons(props: {
 
 export default function PythonRunStrip(props: {
   phase: Phase;
-  /** Teksten i statuschipet, for eksempel «Ferdig på 0,6 s». */
+  /** Teksten i statuschipet, for eksempel «Ferdig på 0.6 s». */
   status: string;
   /** Et rolig hint ved siden av statusen, for eksempel etter 30 s kjøring. */
   hint: string | null;

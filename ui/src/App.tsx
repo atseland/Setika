@@ -189,8 +189,9 @@ export default function App() {
       if (!menuHandlesFiles) fileCommand(file);
       return;
     }
-    // Tekstfelt har sin egen angring.
-    if (previewing || writes(event.target)) return;
+    // Tekstfelt har sin egen angring. I Besvarelse angrer snarveiene som Angre-knappen i
+    // toppfeltet, også ●/○ (E122).
+    if (writes(event.target)) return;
     if (!surfaceReady() && (key === "z" || key === "y")) {
       event.preventDefault();
       return;

@@ -1405,6 +1405,11 @@ export interface ChartView {
   widths: number[];
   /** Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av. */
   valueLabels: string[][];
+  /**
+   * Tallene som cellene viser dem (tettheten i et histogram regnet ut), alltid med: teksten
+   * under musepekeren (T33, D331).
+   */
+  valueTexts: string[][];
   /** Sier hvilket tall histogrammet viser; tom ellers. */
   valueNote: string;
 }
@@ -1458,6 +1463,8 @@ export interface CellDto {
   decimals: number | null;
   /** `left`, `center`, `right` eller `auto`. */
   align: Align;
+  /** Forklaringen til en feilcelle; cellen selv viser bare koden, som `#SIRKEL` (E154). */
+  error?: EngineError;
 }
 
 /** En celle, 0-basert. */

@@ -177,16 +177,18 @@ fn the_calculator_does_not_read_names_from_the_figure() {
     let mut with = figure();
     let mut without = setika_api::Host::new(None);
     // Navn fra figuren er navn uten verdi, som når figuren er tom. Særlig gir ikke `a + b` 2.
-    for text in ["a + b", "f(2)", "q + 1", "a x^2 + b", "If(a > 0, a, -a)"] {
+    for text in ["a + b", "q + 1", "a x^2 + b", "If(a > 0, a, -a)"] {
         let (found, empty) = (reply(&mut with, text), reply(&mut without, text));
         assert_eq!(found, empty, "{text}");
         assert!(found != "2" && found != "5", "{text}: {found}");
     }
     assert_eq!(reply(&mut with, "a + b"), "a + b");
-    // `f` er ingen funksjon i kalkulatoren, så `f(2)` krever `*` (G4), uansett hvordan `f` er
-    // definert i figuren.
-    assert_eq!(reply(&mut with, "f(2)"), "feil: parse.notAFunction");
-    assert_eq!(reply(&mut with, "f(2) + 1"), "feil: parse.notAFunction");
+    // `f` er ingen funksjon i kalkulatoren. Finnes `f` i dokumentet, sier meldingen det (E137);
+    // ellers krever `f(2)` `*` (G4).
+    assert_eq!(reply(&mut with, "f(2)"), "feil: calc.documentName");
+    assert_eq!(reply(&mut with, "f(2) + 1"), "feil: calc.documentName");
+    assert_eq!(reply(&mut without, "f(2)"), "feil: parse.notAFunction");
+    assert_eq!(reply(&mut with, "g(2)"), "feil: parse.notAFunction");
 }
 
 #[test]

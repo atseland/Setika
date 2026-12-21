@@ -11,6 +11,7 @@ import { inform } from "../../state/toast";
 import { call, reasonText } from "../../backend/transport";
 import Dialog from "../common/Dialog";
 import { ariaBool } from "../../shared/aria";
+import { formatNumber } from "../../shared/number";
 
 /** Lengste navn motoren lager av en `label=` (se docs/python.md). */
 const MAX_NAME = 30;
@@ -31,8 +32,7 @@ export function listName(label: string): string | null {
 /** Antall med tusenskille for språket (12 000). */
 /** Punktene i en serie; `null` er et brudd og telles ikke. */
 const pointCount = (item: { points: unknown[] }) => item.points.filter((p) => p !== null).length;
-const amount = (n: number) =>
-  new Intl.NumberFormat(language() === "en" ? "en-GB" : "nb-NO").format(n);
+const amount = (n: number) => formatNumber(n, language());
 
 export default function PythonSendDialog(props: {
   n: number;

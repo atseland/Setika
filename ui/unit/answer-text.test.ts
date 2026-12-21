@@ -1,6 +1,12 @@
 // Tekstsvar med matte (src/answers/answerText.ts, D341): formlene lagres som `\(…\)` i teksten.
 import { describe, expect, it } from "vitest";
-import { answerLines, parseAnswer, serializeAnswer, type Piece } from "../src/answers/answerText";
+import {
+  answerLines,
+  parseAnswer,
+  serializeAnswer,
+  typedLatex,
+  type Piece,
+} from "../src/answers/answerText";
 
 const roundtrip = (pieces: Piece[]) => parseAnswer(serializeAnswer(pieces));
 
@@ -50,5 +56,14 @@ describe("linjene i et tekstsvar", () => {
       [],
       [{ kind: "text", text: "c" }],
     ]);
+  });
+});
+
+describe("tegn skrevet før MathLive er lastet (E123)", () => {
+  it("gir LaTeX som kan vises og lagres", () => {
+    expect(typedLatex("x^2+1")).toBe("x^2+1");
+    expect(typedLatex("a\\)b{c}%")).toBe("a\\backslash )b\\{c\\}\\%");
+    const pieces: Piece[] = [{ kind: "math", latex: typedLatex("a\\)b{") }];
+    expect(parseAnswer(serializeAnswer(pieces))).toEqual(pieces);
   });
 });
