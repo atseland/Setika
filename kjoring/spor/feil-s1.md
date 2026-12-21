@@ -46,7 +46,10 @@ endres der feilen ligger, og står i rapporten.
 
 ## Pågår
 
-- Resten av feilene.
+- Ingenting. Sluttsjekk 2026-12-21 på `ff4af3b6` (etter fletting av `main`): fmt, clippy, `cargo nextest run --workspace`
+  (2931 bestått), doc-tester, `cargo check --workspace --all-targets`, `pnpm -C ui build`, hjelpetesten,
+  `e2e:files` med de 17 filene fra `pnpm -C ui affected` (175 bestått) og `smoke` (bestått). `e2e:app` ikke kjørt:
+  verken `src-tauri` eller WKWebView er berørt.
 
 ## Forkastet
 
@@ -60,4 +63,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- Sluttsjekker, fletting av `main`, rapport.
+- Rapport til PL.
