@@ -83,7 +83,8 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
 
 ## Pågår
 
-- Flette main og melde ferdig til PL.
+- Ingenting. Main (df09dc53, D362) er flettet inn; rettingsrunden er meldt ferdig til PL. E144a er avgjort i D362,
+  men ikke bygget i S5 (ikke i rettingsbriefen).
 
 ## Forkastet
 
