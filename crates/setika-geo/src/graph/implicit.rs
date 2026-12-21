@@ -4,7 +4,7 @@ use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::{ObjectId, ObjectKind};
-use setika_expr::{BinaryOp, BindVar, Expr, eval_f64};
+use setika_expr::{BinaryOp, BindVar, Expr, UnaryOp, eval_f64};
 
 /// Steg før Newton gir opp.
 const STEPS: usize = 60;
@@ -113,14 +113,60 @@ fn settle(f: &Expr, env: &GeoEnv<'_>, p: Point2) -> Option<Point2> {
 
 /// Punktet på den implisitte kurven `id` med førstekoordinat `x` og andrekoordinat nærmest 0:
 /// fortegnsskift i `F(x, y)` og berøringspunkter (et minimum av `|F|` som er null) søkes i
-/// voksende intervaller rundt 0 (F2). `None` betyr at søket ikke fant noe, ikke at kurven
-/// mangler punktet.
+/// voksende intervaller rundt 0 (F2). Er `F(x, y)` et polynom i `y` med eksakte nullpunkter, er
+/// svaret det nærmeste av dem (E110): et berøringspunkt mellom to prøvepunkter og en kurvebit som
+/// ligger helt mellom dem, finnes da også, og eksakt. `None` betyr at søket ikke fant noe, ikke at
+/// kurven mangler punktet.
 pub(crate) fn point_at_x(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
     let at_y = |y: f64| at(&f, &env, x, y);
-    nearest_zero(&at_y, 1.0).map(|y| Point2::new(x, y))
+    exact_nearest(state, &f, x).or_else(|| nearest_zero(&at_y, 1.0)).map(|y| Point2::new(x, y))
+}
+
+/// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0 når `F(x, y)` er et polynom i `y`: CAS
+/// løser `F(x, y) = 0` med `x` satt inn som tallet eleven skrev (`0.06` er 6/100). Et
+/// berøringspunkt er en dobbeltrot og kan ikke skilles fra et lite minimum i flyttall (E110), men
+/// eksakt kan det. Bare en hel liste uten numerisk søk godtas. En tom liste er ikke et bevis (en
+/// feil i CAS gir også det), så da er svaret `None`, og fortegnssøket avgjør. Svaret huskes av
+/// [`crate::search::points`].
+fn exact_nearest(state: &State, f: &Expr, x: f64) -> Option<f64> {
+    if !polynomial_in_y(f) {
+        return None;
+    }
+    let at_x = crate::construction::literal(x).ok()?;
+    // Søket gjelder en funksjon av `x`, så `y` skrives som `x`.
+    let g = crate::symbolic::substitute(f, &[("x".into(), at_x), ("y".into(), Expr::symbol("x"))]);
+    let found = crate::search::points(state, setika_cas::Wanted::Roots, g, None)?;
+    let listed = found.complete
+        && !found.approximate
+        && !found.needs_view
+        && !found.everywhere
+        && found.stretch.is_none()
+        && found.families.is_empty();
+    listed
+        .then(|| found.points.iter().map(|p| p.x).filter(|y| y.is_finite()))?
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+}
+
+/// Er `F` et polynom i `y`, med heltallseksponenter? Navn og andre ledd uten `y` er konstanter.
+fn polynomial_in_y(f: &Expr) -> bool {
+    let free = |e: &Expr| !e.free_symbols().contains("y");
+    match f {
+        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul, lhs, rhs } => {
+            polynomial_in_y(lhs) && polynomial_in_y(rhs)
+        }
+        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => polynomial_in_y(lhs) && free(rhs),
+        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
+            free(f)
+                || (polynomial_in_y(lhs)
+                    && matches!(&**rhs, Expr::Number(n) if n.to_f64().fract() == 0.0 && n.to_f64() >= 0.0))
+        }
+        Expr::Unary { op: UnaryOp::Neg, expr } => polynomial_in_y(expr),
+        Expr::Symbol(_) => true,
+        other => free(other),
+    }
 }
 
 /// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift (halvert) eller et berøringspunkt.

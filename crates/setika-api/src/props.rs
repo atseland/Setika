@@ -186,8 +186,12 @@ impl Session {
         let mut source = "";
         let mut definition = None;
         if single && let Some(text) = &patch.definition {
-            let current = self.surface.construction.definition_expr(first).map(|e| to_text(&e));
-            if current.ok().as_ref() != Some(text) {
+            // Teksten Egenskaper viser (E118) og den lagrede formen er begge uendret.
+            let c = &self.surface.construction;
+            let unchanged = [c.shown_definition_expr(first), c.definition_expr(first)]
+                .into_iter()
+                .any(|e| e.is_ok_and(|e| to_text(&e) == *text));
+            if !unchanged {
                 source = text;
                 if let Some(result) = self.reject_custom(text) {
                     return result;

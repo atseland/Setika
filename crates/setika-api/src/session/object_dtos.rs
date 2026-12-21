@@ -5,7 +5,8 @@
 //! Et objekt bygges på nytt når det selv eller noe det bygger på (`parents`, i flere ledd) er
 //! endret, leser celler i regnearket eller leter i søkeutsnittet og utsnittet er et annet; når
 //! fargen regnes ut (fargeregelen leser objekter som ikke er foreldre); og når det venter på et
-//! symbolsk svar eller ventet sist. Alle bygges på
+//! symbolsk svar eller ventet sist. Et punkt med vinkel (`PunktPå`, `PunktIAvstand`) bygges på nytt
+//! når radene er endret, siden det viser vinkelen slik raden skrev den (E118). Alle bygges på
 //! nytt når et objekt er kommet til eller borte (et navn kan bety noe annet), og når valgene
 //! visningen skrives etter er andre ([`Key`]). Debug-bygg sammenligner hvert husket objekt
 //! med et nybygget ([`same_as_built`]), så e2e og testene fanger det som ikke er dekket.
@@ -14,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use setika_doc::{AngleUnit, AnswerForm, Language, Rounding};
-use setika_geo::{Construction, GeoObject, ObjectId};
+use setika_geo::{Construction, GeoObject, ObjectId, TextRow};
 
 use crate::ObjectDto;
 use crate::cas::engine::SymbolicCas;
@@ -40,6 +41,8 @@ pub(crate) struct ObjectDtos {
     built: HashMap<ObjectId, Arc<ObjectDto>>,
     /// Søkeutsnittet ([`Construction::search_view`]) sist.
     view: Option<(f64, f64)>,
+    /// Radene sist ([`Construction::rows`]).
+    rows: Vec<TextRow>,
     /// Ganger et objekt er bygget på nytt i siste henting; testene ser at det huskede brukes.
     #[cfg(test)]
     pub rebuilt: usize,
@@ -62,6 +65,10 @@ impl ObjectDtos {
         let mut changed = changed.unwrap_or_default();
         // Et nytt søkeutsnitt kan gi et annet søkt intervall (`searched`) med samme verdi.
         let new_view = std::mem::replace(&mut self.view, c.search_view()) != self.view;
+        let new_rows = self.rows.as_slice() != c.rows();
+        if new_rows {
+            self.rows = c.rows().to_vec();
+        }
         // Det som leser noe utenom foreldrene (celler, søkeutsnittet), kan vise noe annet uten å
         // være endret, og da også det som bygger på det (D1, som `Reuse::new`). Fargeregelen gir
         // bare objektet selv en annen farge, og ventestatusen følger foreldrene (`is_pending`).
@@ -85,7 +92,9 @@ impl ObjectDtos {
             let fresh = changed.contains(&o.id)
                 || c.is_pending(o.id)
                 // Fargeregelen leser objekter som ikke står blant foreldrene.
-                || o.style.look.color_rule.is_some();
+                || o.style.look.color_rule.is_some()
+                // Vinkelen står som raden skrev den (E118).
+                || (new_rows && writes_angle(o));
             let dto = match self.built.remove(&o.id) {
                 // Ventestatusen står i konstruksjonens bokføring, ikke i objektet: et svar som kom
                 // med samme verdi, endrer ikke objektet, men det venter ikke lenger (D2).
@@ -123,6 +132,12 @@ fn same_as_built(
     let json = |d: &ObjectDto| serde_json::to_string(d).unwrap_or_default();
     let fresh = crate::object::dto_with(c, o, cas, display);
     assert_eq!(json(dto), json(&fresh), "husket objekt {} er ikke det samme som nybygget", o.name);
+}
+
+/// Kan definisjonen vise en vinkel slik raden skrev den ([`Construction::shown_definition_expr`])?
+fn writes_angle(o: &GeoObject) -> bool {
+    use setika_geo::Definition as Built;
+    matches!(o.definition, Built::PointOnObject { .. } | Built::PointAtDistance { .. })
 }
 
 /// Kan objektet lete i søkeutsnittet? Bare punkter på grafer (som `uses_view` i setika-geo, uten

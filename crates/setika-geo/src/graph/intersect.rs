@@ -507,29 +507,76 @@ fn determinant(
 
 /// Koordinatene til punktet `id` som eksakte uttrykk: tallene når de kan være skrevet av eleven (se
 /// [`short`]), og med `roots` også slik de er skrevet (`A = (sqrt(3), 0)`). `None` for et punkt som
-/// er regnet ut i flyttall (`Midtpunkt` av punkter med rot), der likningen ikke kan bli eksakt.
+/// er regnet ut i flyttall, der likningen ikke kan bli eksakt. Et `Midtpunkt` av punkter med eksakte
+/// koordinater får `((x₁ + x₂)/2, (y₁ + y₂)/2)` (E112).
 fn exact_object(state: &State, id: ObjectId, roots: bool) -> Option<[Expr; 2]> {
-    let object = state.objects.get(&id)?;
-    let value = object.value.as_point()?;
-    if roots
-        && let Definition::Expression(e) = &object.definition
-        && let Some(found) = written_point(state, e, value)
-    {
-        return Some(found);
-    }
-    literal_point(value)
+    exact_object_within(state, id, roots, MIDPOINT_DEPTH)
 }
 
 /// Som [`exact_object`] for et argument skrevet inne i en kommando: `(sqrt(3), 0)` eller et navn.
 fn exact_argument(state: &State, e: &Expr, roots: bool) -> Option<[Expr; 2]> {
+    exact_argument_within(state, e, roots, MIDPOINT_DEPTH)
+}
+
+/// Hvor mange ledd med midtpunkter som utvides. Begge foreldrene utvides i hvert ledd, så en kjede
+/// der hvert punkt er midt mellom de to foregående, gir et uttrykk som vokser som Fibonacci-tallene;
+/// med grensen er det høyst 2⁸ punkter i uttrykket, og lenger kjeder regnes i flyttall som før.
+const MIDPOINT_DEPTH: u32 = 8;
+
+fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> Option<[Expr; 2]> {
+    let object = state.objects.get(&id)?;
+    let value = object.value.as_point()?;
+    if roots {
+        let half = |a: Option<[Expr; 2]>, b: Option<[Expr; 2]>| midpoint(a?, b?, value);
+        let inner = depth.checked_sub(1);
+        let found = match &object.definition {
+            Definition::Expression(e) => written_point(state, e, value),
+            Definition::Midpoint { a, b } => inner.and_then(|d| {
+                half(
+                    exact_object_within(state, *a, roots, d),
+                    exact_object_within(state, *b, roots, d),
+                )
+            }),
+            Definition::Inline(d) if d.tool() == "Midpoint" => match (d.arguments(), inner) {
+                ([a, b], Some(d)) => half(
+                    exact_argument_within(state, a, roots, d),
+                    exact_argument_within(state, b, roots, d),
+                ),
+                _ => None,
+            },
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
+    }
+    literal_point(value)
+}
+
+/// Midtpunktet mellom `a` og `b` som eksakte uttrykk, når det gir `value`.
+fn midpoint(a: [Expr; 2], b: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
+    let half = |p: Expr, q: Expr| {
+        Expr::binary(BinaryOp::Div, Expr::binary(BinaryOp::Add, p, q), Expr::int(2))
+    };
+    let [ax, ay] = a;
+    let [bx, by] = b;
+    let [x, y] = [half(ax, bx), half(ay, by)];
+    let matches = |c: &Expr, v: f64| {
+        eval_f64(c, &setika_expr::EmptyEnv).is_ok_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0))
+    };
+    (matches(&x, value.x) && matches(&y, value.y)).then_some([x, y])
+}
+
+fn exact_argument_within(state: &State, e: &Expr, roots: bool, depth: u32) -> Option<[Expr; 2]> {
     if let Expr::Symbol(name) = e
         && let Ok(object) = state.by_name(name)
     {
-        return exact_object(state, object.id, roots);
+        return exact_object_within(state, object.id, roots, depth);
     }
-    let value = crate::inline::argument_value(state, e)?.1.as_point()?;
-    let written = if roots { written_point(state, e, value) } else { None };
-    written.or_else(|| literal_point(value))
+    let mut scratch = state.draft();
+    let (name, _) = crate::inline::materialize(&mut scratch, e).ok()?;
+    let id = scratch.by_name(&name).ok()?.id;
+    exact_object_within(&scratch, id, roots, depth)
 }
 
 /// Tallparet `e` med navn satt inn, når begge koordinatene er tall uten ukjente og gir `value`.
