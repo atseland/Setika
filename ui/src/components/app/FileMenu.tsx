@@ -24,6 +24,7 @@ import ContextMenu, { type MenuItem, type MenuSection } from "../common/ContextM
 import { ariaBool } from "../../shared/aria";
 import { inSeb } from "../../shared/seb";
 import { openFeedback } from "../../shared/feedback";
+import { inTao } from "../../web/tao";
 import { Glyph } from "../common/Icon";
 
 /** Én meny for to knapper: filnavnet og menyknappen helt til høyre (brukerens valg 2026-12-08). */
@@ -134,9 +135,9 @@ export default function FileMenu() {
           shortcut: shortcut("help"),
         },
         { label: t("guide.menu"), run: () => openGuide() },
-        // Ingen lenke ut av appen under eksamen, i eksamensprofilen (KR1) eller i Safe Exam Browser,
-        // som skal holde eleven inne i prøven.
-        ...(examLocked() || inSeb()
+        // Ingen lenke ut av appen under eksamen, i eksamensprofilen (KR1), i Safe Exam Browser eller
+        // i en TAO-prøve (KR15), som skal holde eleven inne i prøven.
+        ...(examLocked() || inSeb() || inTao
           ? []
           : [{ label: t("feedback.menu"), run: () => void openFeedback().catch(fail) }]),
         command("about", "about.menu"),

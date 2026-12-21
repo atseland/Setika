@@ -17,7 +17,7 @@ Komponent: `Toppfelt`. Toppfeltet bruker `topp` i begge temaer og har tre deler 
 - Ny, Åpne …, Lagre, Lagre som …
 - Nylige filer
 - Eksporter …, Eksporter animasjon …, Skriv ut …
-- Innstillinger …, Hjelp og hurtigtaster …, Brukerhjelp, Send tilbakemelding, Om Setika. «Send tilbakemelding» åpner skjemaet på cas.lektorseland.no i nettleseren (en ny fane i webappen) og er borte under eksamen, i eksamensprofilen og i Safe Exam Browser.
+- Innstillinger …, Hjelp og hurtigtaster …, Brukerhjelp, Send tilbakemelding, Om Setika. «Send tilbakemelding» åpner skjemaet på cas.lektorseland.no i nettleseren (en ny fane i webappen) og er borte under eksamen, i eksamensprofilen, i Safe Exam Browser og i en TAO-prøve (`?tao=1`).
 
 «Egne verktøy» (Lag nytt verktøy, Administrer verktøy) er koblet ut (`CUSTOM_TOOLS_ENABLED` i `ui/src/state/flags.ts`) og står ikke i menyen.
 
