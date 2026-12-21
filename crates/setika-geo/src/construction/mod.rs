@@ -196,6 +196,38 @@ impl Construction {
         self.get(id).map(|o| &o.value)
     }
 
+    /// Står objektet `id` på to objekter som faller sammen (like linjer, like plan, en linje i et
+    /// plan)? Da har en skjæring av dem ingen verdi fordi de har felles punkter overalt, ikke
+    /// fordi de ikke møtes (E160).
+    pub fn rests_on_coinciding(&self, id: ObjectId) -> bool {
+        use crate::SpaceValue as S;
+        use setika_space::{LineLine, LinePlane, PlanePlane};
+        let Some(object) = self.get(id) else { return false };
+        let &[a, b] = object.parents() else { return false };
+        let (Some(a), Some(b)) = (self.value(a), self.value(b)) else { return false };
+        match (a, b) {
+            (GeoValue::Line(a), GeoValue::Line(b)) => {
+                let (a, b) = (a.linear(), b.linear());
+                let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return false };
+                let scale = 1.0 + a.origin.x.abs().max(a.origin.y.abs());
+                u.cross(v).abs() <= 1e-12 && u.cross(b.origin - a.origin).abs() <= 1e-9 * scale
+            }
+            (GeoValue::Space(a), GeoValue::Space(b)) => match (a, b) {
+                (S::Plane(p), S::Plane(q)) => {
+                    matches!(setika_space::plane_plane(p, q), PlanePlane::Coincident)
+                }
+                (S::Line(l), S::Plane(p)) | (S::Plane(p), S::Line(l)) => {
+                    matches!(setika_space::line_plane(l, p), LinePlane::Contained)
+                }
+                (S::Line(l), S::Line(m)) => {
+                    matches!(setika_space::line_line(l, m), LineLine::Coincident)
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     pub fn find(&self, name: &str) -> Option<ObjectId> {
         self.state.by_name(name).ok().map(|o| o.id)
     }

@@ -231,8 +231,12 @@ pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
     commands::named(name).any(|r| is_intersection(&r.op))
         && !owns.is_empty()
         && owns.iter().all(|id| {
+            // Linjen to plan skjærer hverandre i, er også et svar uten verdi (E160); objekter
+            // som faller sammen, har felles punkter overalt.
             c.get(setika_geo::ObjectId(*id)).is_some_and(|o| {
-                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) && !o.value.is_defined()
+                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3)
+                    && !o.value.is_defined()
+                    && !c.rests_on_coinciding(o.id)
             })
         })
 }

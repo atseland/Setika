@@ -386,16 +386,27 @@ pub(super) fn pass(
                             || (outcome.error.is_none()
                                 && left_as_written(outcome.result.as_ref(), full));
                         let unbuilt = unanswered && saved.object(c).is_none();
+                        // E161: raden eier punkter som ikke har noen verdi nå (grafen er endret, og
+                        // de skjærer ikke lenger). Raden står uten feil, så punktene kommer tilbake
+                        // når grafen endres igjen, men sier hvorfor, som en figurrad (E34 (4)).
+                        let emptied = unanswered
+                            && !owns.is_empty()
+                            && owns.iter().all(|id| {
+                                c.get(ObjectId(*id))
+                                    .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
+                            });
                         // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.
                         let existing = match unbuilt {
                             true => existing_points(c, rows, row, full),
                             false => Vec::new(),
                         };
-                        let refused = match unbuilt && existing.is_empty() {
+                        let refused = match (unbuilt && existing.is_empty()) || emptied {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };
-                        if let Some(message) = refused {
+                        if let Some(message) = refused.clone().filter(|_| emptied) {
+                            Outcome { note: Some(message), ..Outcome::echo(full.clone()) }
+                        } else if let Some(message) = refused {
                             Outcome::failed(message)
                         } else if let Some((lines, note)) = crate::cas::names::existing_point_lines(
                             c,

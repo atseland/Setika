@@ -19,6 +19,14 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   Punkter og kjeglesnitt beholder ti siffer (kjeglesnitt bevisst, ARCHITECTURE «Avrunding av svar»).
   Tester: `cargo nextest run -p setika-api -p setika-cas -E 'test(/line_rounding|plane_exact|beside_tests/)'`.
 
+- **E160, E161**: `Skjæring` som mister punktene sine når en graf endres, får merknaden (`row.noCrossing` eller
+  `row.noPoints`) i stedet for ekko (`compute.rs`, grenen `emptied`, som prøver kallet med `figure_refusal`). Parallelle
+  plan og en linje parallell med et plan gir `row.noCrossing` (`figure_notes.rs` `no_crossing` tar med Point3/Line3).
+  Objekter som faller sammen, gir ikke den meldingen (`Construction::rests_on_coinciding` i geo). En skjult rad har ingen
+  objekter og får feilen, som en ny rad; den forblir skjult. `compute.rs` og `figure_notes.rs` er S1-filer (geometriveien).
+  Rest i gjenstar E160: like objekter og kule mot plan står uten melding (trenger ny kode `row.coincide`).
+  Test: `cargo nextest run -p setika-api -E 'test(/w17_silent_rows/)'`.
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).
@@ -39,5 +47,5 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
 ## Forkastet
 
 ## Neste
-- Gruppe «rad uten svar og melding» (E160, E161, E138 a/c/g): se om alle ender i ekko-fallet i `figure_outcome`.
+- E138 a/c/g: se om de ender i ekko-fallet i `figure_outcome`.
 - E163/E164 (`existing_point_lines`, commit 03306267), E118, E120 (les `kjoring/2026-12-18/spor/motor.md` først).
