@@ -40,6 +40,13 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   lager et punkt). Smalt med vilje: `g(x) := 0` i `Skjæring(f, g)` er også et navn byttet med et tall, men har sin vei.
   Test: `cargo nextest run -p setika-api -E 'test(a_point_on_a_side)'`.
 
+- **E138 (g)**: `A := PunktPå(f, 1)` svarte `A = PunktPå(x^2, 1)` og `g := Tangent(A, f)` ekkoet. `filled_in` i
+  `compute.rs` tar nå også en funksjon byttet med uttrykket sitt (ikke grafpunkter), og raden gir punktet som verdi
+  til radene under. Det eksakte punktet fra `plane_exact_value` (`Midtpunkt` av skrevne punkter) gis også videre
+  (`figure_answer.rs`), så `Tangent(M, f)` virker. Desimalpunkter fra `Midtpunkt` gis ikke videre (motoren regner
+  eksakt med kallet, `exact_measure`). Test: `the_rows_of_the_tangent_tool_answer_and_follow_the_point`.
+  Funn for S1: `Tangent(0.1, f)` gir `y = x*0.2 - 0.01` (svarformen, fantes fra før).
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).

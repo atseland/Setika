@@ -4,7 +4,7 @@
 use super::curve_points::tangent_at_point;
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
-    figure_row, in_degrees, parameter_line_answer,
+    figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
 };
 use super::figure_notes::{
     existing_points, figure_message, figure_refusal, left_as_written, no_crossing,
@@ -395,6 +395,8 @@ pub(super) fn pass(
                                 c.get(ObjectId(*id))
                                     .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
                             });
+                        let filled = outcome.error.is_none()
+                            && filled_in(saved, full, outcome.result.as_ref(), c);
                         // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.
                         // E164: også når motoren svarte (`Nullpunkt(f)` to ganger), tegner raden
                         // som eier punktene, dem; et øye her kunne ikke lage noen.
@@ -435,15 +437,22 @@ pub(super) fn pass(
                                 note,
                                 ..outcome
                             }
-                        } else if builds_figure(saved, full, &outcome, c, &locals)
-                            || (outcome.error.is_none()
-                                && filled_in(saved, full, outcome.result.as_ref(), c))
-                        {
-                            // E132: motoren lot kallet stå med tall for navnene (`PunktPå(c, 1)`
-                            // med siden `c` gir `PunktPå(4, 1)`): punktet i figuren er svaret.
+                        } else if filled || builds_figure(saved, full, &outcome, c, &locals) {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
-                            figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
+                            let mut out =
+                                figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
+                            // E132, E138 (g): motoren kunne ikke bruke kallet (`PunktPå(x^2, 1)`):
+                            // radene under regner med punktet i figuren (`Tangent(A, f)`).
+                            if filled
+                                && let Some(point) =
+                                    saved.object(c).and_then(|o| point_expr(&o.value))
+                            {
+                                out.approximate |=
+                                    out.lines.iter().any(|l| l.sign == ResultSign::Approx);
+                                out.result = Some(named_value(full, point));
+                            }
+                            out
                         } else if defines_by_cases(full, &outcome) {
                             run(CasMode::Keep, full.clone(), c, cas, definitions)
                         } else {
@@ -994,8 +1003,11 @@ fn has_integration_constant(result: &Expr) -> bool {
     })
 }
 
-/// E132: raden lager et punkt med verdi, og motoren lot kallet stå med lengden for et linjestykke
-/// (siden `c` i en mangekant, så `PunktPå(c, 1)` blir `PunktPå(4, 1)`).
+/// E132, E138 (g): raden lager et punkt med verdi, og motoren lot kallet stå med verdien av et
+/// figurobjekt i stedet for navnet: lengden av et linjestykke (siden `c` i en mangekant, så
+/// `PunktPå(c, 1)` blir `PunktPå(4, 1)`) eller uttrykket til en funksjon (`PunktPå(f, 1)` blir
+/// `PunktPå(x^2, 1)`). Punktet i figuren er svaret. Grafpunktene (`Skjæring(f, g, 1)`) har sin
+/// egen vei i navngivingen.
 fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) -> bool {
     let call = |e: &Expr| match e.assigned_value().unwrap_or(e) {
         Expr::Call { name, args } => Some((name.clone(), args.clone())),
@@ -1005,16 +1017,19 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
     else {
         return false;
     };
-    let numbered = before.len() == after.len()
-        && before.iter().zip(&after).any(|(b, a)| match (b, a) {
-            (Expr::Symbol(name), Expr::Number(_)) => {
-                c.find(name).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Segment)
-            }
+    let replaced = before.len() == after.len()
+        && before.iter().zip(&after).any(|(b, a)| match b {
+            Expr::Symbol(name) if a != b => c
+                .find(name)
+                .and_then(|id| c.get(id))
+                .is_some_and(|o| matches!(o.kind, ObjectKind::Segment | ObjectKind::Function)),
             _ => false,
         });
     written == answered
-        && numbered
+        && replaced
         && saved.object(c).is_some_and(|o| {
-            matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) && o.value.is_defined()
+            matches!(o.kind, ObjectKind::Point | ObjectKind::Point3)
+                && o.value.is_defined()
+                && c.graph_point_siblings(o.id).is_empty()
         })
 }

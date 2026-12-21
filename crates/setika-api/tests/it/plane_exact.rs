@@ -134,3 +134,29 @@ fn a_point_on_a_side_of_a_polygon_answers_with_the_point() {
     assert_eq!(with("E := PunktPå(c, 0.5)"), "(2, 0)");
     assert_eq!(with("PunktPå(a, 0.5)"), "D = (2, 1.5)");
 }
+
+/// E138 (g): radene **Tangent**-verktøyet i **Graf** skriver, svarer med punktet og tangenten, og
+/// tangenten følger punktet når det dras. Også et punkt fra en kommando motoren ikke regner ut
+/// (`Midtpunkt` av skrevne punkter), kan brukes i `Tangent`.
+#[test]
+fn the_rows_of_the_tangent_tool_answer_and_follow_the_point() {
+    let mut s = crate::common::ten_digits();
+    for text in ["f(x) := x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"] {
+        put(&mut s, text);
+    }
+    let answers = |s: &setika_api::Session| -> Vec<String> {
+        s.cas_rows()
+            .iter()
+            .map(|r| r.output.as_ref().map(|o| o.text.clone()).unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(answers(&s)[1..], ["(1, 1)", "g: y = 2*x - 1"]);
+    let id = s.construction().find("A").unwrap().0;
+    assert!(s.move_point(id, 2.0, 4.0, 0.01, None));
+    assert_eq!(s.cas_rows()[1].input, "A := PunktPå(f, 2)");
+    assert_eq!(answers(&s)[1..], ["(2, 4)", "g: y = 4*x - 4"]);
+    assert_eq!(
+        last(&["f(x) := x^2", "M := Midtpunkt((0, 0), (2, 2))", "Tangent(M, f)"]),
+        "g: y = 2*x - 1"
+    );
+}
