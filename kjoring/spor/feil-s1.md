@@ -33,6 +33,10 @@ endres der feilen ligger, og står i rapporten.
   (`Numerisk(1/3; 15) + 1` gir `≈ 1.333333333`). Test: `beta_r2_cas::numeric_keeps_what_was_asked`.
 - **E159:** teksten til `cas.onlyGeometricInfinite` (nb, nn, en) sier at grensen gjelder kommandoen og viser til
   Sum for andre uendelige rekker. Bare tekst; ingen ny test.
+- **E126:** `hypothesis.rs::short_command`: kommandoen etter «I CAS:» skriver observatoren og frihetsgradene
+  med færrest siffer (fra fire) som gir samme p-verdi med motorens ti siffer (`TFordeling(3, 1.133893419, sann)`).
+  Valgt krav: ti siffer, ikke dokumentets avrunding, så CAS-raden aldri viser andre siffer enn testen også med
+  flere desimaler. Binomisk står uendret (heltall). Test: `probability::tests::the_command_writes_the_statistic_short`.
 
 ## Pågår
 
@@ -44,4 +48,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E146, E151, E126, E147, E139, E144.
+- E146, E151, E147, E139, E144.

@@ -354,6 +354,40 @@ fn hypothesis_tests() {
     assert_eq!(field("chiIndependence", json!({ "table": "1 2\n3" })), "table");
 }
 
+/// E126: kommandoen skriver observatoren og frihetsgradene med så få siffer at CAS gir samme
+/// p-verdi med ti siffer, ikke med alle sifrene i flyttallet.
+#[test]
+fn the_command_writes_the_statistic_short() {
+    let mut session = Session::new();
+    let mut settings = session.settings();
+    settings.rounding =
+        setika_doc::Rounding { mode: setika_doc::RoundingMode::Decimals, digits: 10 };
+    session.set_settings(settings);
+    for (kind, fields) in [
+        ("tMean", json!({ "data": "1 2 4 7", "mu0": "2" })),
+        ("zMean", json!({ "mean": "52.3", "sigma": "10", "n": "7", "mu0": "50" })),
+        ("welch", json!({ "data1": "1 2 3 5", "data2": "2 4 6 9" })),
+    ] {
+        let settings: TestSettings =
+            serde_json::from_value(json!({ "kind": kind, "fields": fields, "alternative": "two" }))
+                .unwrap();
+        let r = session.hypothesis_test(&settings).result.unwrap();
+        let longest = r
+            .command
+            .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .map(str::len)
+            .max()
+            .unwrap();
+        // Høyst tolv gjeldende siffer, ikke de 17 i flyttallet.
+        assert!(longest <= 14, "{kind}: {}", r.command);
+        let InputResult::Ok { object, .. } = eval(&mut session, &r.command) else {
+            panic!("{kind}: {} ble avvist", r.command);
+        };
+        let value: f64 = object.decimal_value.expect("en verdi").text.parse().unwrap();
+        near(value, r.p_value, 1e-9);
+    }
+}
+
 /// D346: grafen under H₀ farger nøyaktig de utfallene p-verdien teller, og «I CAS:» gir samme
 /// p-verdi, for alle testene og alle sidene.
 #[test]
