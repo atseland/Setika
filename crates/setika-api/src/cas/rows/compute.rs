@@ -412,6 +412,14 @@ pub(super) fn pass(
                             || (outcome.error.is_none()
                                 && left_as_written(outcome.result.as_ref(), full));
                         let unbuilt = unanswered && saved.object(c).is_none();
+                        // E165: motoren lot `P := Skjæring(f, g)` stå uregnet, men figuren har
+                        // punktet: raden svarer med figurens objekt, som når motoren nekter kallet.
+                        let named = matches!(full, Expr::Assign { params: None, .. })
+                            && intersection_call(full);
+                        let named_echo = named
+                            && outcome.error.is_none()
+                            && left_as_written(outcome.result.as_ref(), full)
+                            && saved.object(c).is_some();
                         // E161: raden eier punkter som ikke har noen verdi nå (grafen er endret, og
                         // de skjærer ikke lenger). Raden står uten feil, så punktene kommer tilbake
                         // når grafen endres igjen, men sier hvorfor, som en figurrad (E34 (4)).
@@ -472,14 +480,25 @@ pub(super) fn pass(
                                 note,
                                 ..outcome
                             }
-                        } else if filled || builds_figure(saved, full, &outcome, c, &locals) {
+                        } else if filled
+                            || builds_figure(saved, full, &outcome, c, &locals)
+                            || named_echo
+                        {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
                             let mut out =
                                 figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
                             // E132, E138 (g): motoren kunne ikke bruke kallet (`PunktPå(x^2, 1)`):
-                            // radene under regner med punktet i figuren (`Tangent(A, f)`).
-                            if filled
+                            // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
+                            // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).
+                            // Det eksakte punktet når motoren finner det (`(-sqrt(2), 0)`), ellers
+                            // figurens desimaltall med ≈.
+                            let exact = saved.object(c).filter(|_| named).and_then(|o| {
+                                Some(crate::cas::points::solutions(c, o, &[o]).at(o)?.value.clone())
+                            });
+                            if let Some(point) = exact {
+                                out.result = Some(named_value(full, point));
+                            } else if (filled || named_echo)
                                 && let Some(point) =
                                     saved.object(c).and_then(|o| point_expr(&o.value))
                             {
