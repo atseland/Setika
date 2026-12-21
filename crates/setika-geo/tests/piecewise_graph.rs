@@ -192,6 +192,10 @@ fn an_end_without_a_value_is_an_open_ring_at_the_limit() {
     // Et hull like ved enden er ikke enden: her er enden en pol, og hullet i 0 ligger utenfor.
     let p = add(&mut c, "p(x) := x/x + 1/(10000000000x - 1), x > 0.0000000001");
     assert!(c.graph_ends(p, &view()).is_empty(), "{:?}", c.graph_ends(p, &view()));
+    // Også når polen ligger innenfor nærhetsgrensen (2^-41 fra hullet): grafen nærmer seg ikke
+    // hullets verdi ved enden.
+    let s = add(&mut c, "s(x) := (x-1)/(x-1) + 1/(2199023255552*(x-1)-1), x > 1+1/2199023255552");
+    assert!(c.graph_ends(s, &view()).is_empty(), "{:?}", c.graph_ends(s, &view()));
     // Enden og hullet regnet hver sin vei er samme punkt.
     let q = add(&mut c, "q(x) := (3x - 1)/(3x - 1), x < 1/3");
     same(&c.graph_ends(q, &view()), &[end(1.0 / 3.0, 1.0, false)]);

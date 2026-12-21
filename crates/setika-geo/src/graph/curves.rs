@@ -148,9 +148,21 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
         if y.is_finite() {
             return Some((y, true));
         }
-        // Hullet må være selve enden: et hull like ved (1e-10 fra en pol) er et annet punkt.
+        // Hullet må være selve enden: et hull like ved (1e-10 fra en pol) er et annet punkt. Nærhet
+        // alene skiller ikke et hull fra en pol rett ved siden av, så funksjonen må også nærme seg
+        // grensen like ved enden, på en av sidene.
         let near = |h: f64| (h - x).abs() <= 1e-12 * h.abs().max(x.abs());
-        holes(&piece.value, var, &env).into_iter().find(|(h, _)| near(*h)).map(|(_, y)| (y, false))
+        let step = 1e-6 * x.abs().max(1.0);
+        let approaches = |limit: f64| {
+            [x - step, x + step].into_iter().any(|t| {
+                let v = value_of(&piece.value, var, &env, t);
+                v.is_finite() && (v - limit).abs() <= 1e-3 * limit.abs().max(1.0)
+            })
+        };
+        holes(&piece.value, var, &env)
+            .into_iter()
+            .find(|(h, y)| near(*h) && approaches(*y))
+            .map(|(_, y)| (y, false))
     };
     let mut out: Vec<GraphEnd> = Vec::new();
     for (i, piece) in pieces.iter().enumerate() {
