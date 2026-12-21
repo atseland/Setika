@@ -39,7 +39,9 @@ rettingen er sjekket der brukeren så feilen.
 
 ## Må tas stilling til (V)
 
-Ingen punkter nå.
+| Kode | Punkt | Kilde | Status |
+|---|---|---|---|
+| V1 | Tilbakemeldinger (2026-12-21): svarfristen i [tilgjengelighetserklæringen](tilgjengelighetserklaering.md) står som plassholder, og erklæringen er ikke lenket fra landingssiden. Siden og erklæringen viser til setika@lektorseland.no ved feil og for sletting; noen må lese den innboksen, og one.com viste lektorseland.no med «Unpaid invoices» 2026-12-21. Meldingene slettes på VPS-en for hånd (volumet `matteo_setika-tilbakemelding`). | `kjoring/spor/tilbakemelding.md`; Math-RAG `deploy/README.md` | Venter på eieren |
 
 ## Kjente feil elever eller lærere kan treffe (E)
 
@@ -92,6 +94,7 @@ Gjenstående kontroller og målinger.
 | P19 | Tiden `Løs` bruker i webappen (wasm) når eksakt vei og søk hver har opptil 4 s: målt bare nativt (release: 0 av 368 vanlige rader brukte opp budsjettet; debug: 3). | E58 (6), godtatt på målingen av stedfortrederen 2026-12-17 | Uprøvd. |
 | P20 | Windows på en fysisk maskin: berøring og penn, flere skjermer med ulik skalering, flytting av vinduet mellom skjermer, høy DPI på ekte skjermer og en ekte OneDrive-mappe (se også P17). VM-en har én virtuell skjerm og mus. | B5, kjøringen 2026-12-17 | Uprøvd. |
 | P23 | Opplesning av formler (B13, 3.1.2): NVDA er ikke prøvd i webappen etter rettingen. Rester sett 2026-12-20: (1) MathLive 0.111.4 legger formelen i feltnavnet bare ved fokus fra programmet eller et klikk, ikke ved Tab (`onFocus` setter bare navnet), på alle språk; (2) VoiceOver leste også verdien som LaTeX («\sqrt{x}+1 unselected»); (3) en sammensatt indeks eller nedre grense (`x_{n+1}`, `\sum_{k=1}`) får ikke parentes; `speechMathml.ts` grupperer bare eksponenten i `msup` og `msubsup`, så også øvre grense i integral og sum. Om SRE skiller `x_{n+1}` fra `x_{n}+1`, er ikke prøvd; (4) deler MathLive kaller «parent» heter «delen» i `aria-live`. | `ui/src/cas/speech.ts`, `liveSpeech.ts` | [kjørt] VoiceOver, NVDA i Windows-appen, Chromium, WKWebView, WebKitGTK og WebView2. Agentens forslag: kjør NVDA mot webappen når grenen er rullet ut. |
+| P25 | Tilbakemeldingene (2026-12-21), bygget og prøvd ute: skjemaet på `/tilbakemelding/` lagret en testmelding på VPS-en, og launchd-jobben på macen hentet den **[kjørt]**. Ikke prøvd: et ekte klikk på «Send tilbakemelding» i den ekte appen (åpner nettleseren; adressen er dekket av en Rust-test og en enhetstest), Linux og Windows, og om arbeidet i rammen på forsiden kommer tilbake med «Gjenopprette arbeid?» etter at eleven har gått til skjemaet. Panic-testen i `e2e/shell.test.mjs` feilet i webmodus på grenen; ikke kjørt på `main` i webmodus. | `kjoring/spor/tilbakemelding.md` | [kjørt] / uprøvd |
 | P24 | `e2e/web.test.mjs` «Avbryt-knappen stopper en lang utregning» feiler på macen 2026-12-20 også på `main` 3aa76731 (`e2e:web e2e/web.test.mjs`, 47/48), og fem ganger på B13-grenen, også med SRE slått av: knappen kommer ikke innen 3 s. Den besto 2026-12-19 kl. 20.35–23.11 i fire `e2e:web`-kjøringer fra andre worktrees. Testen avhenger av at faktoriseringen tar over 1 s, så noe på maskinen (Chromium-bygget eller farten) kan ha endret seg; årsaken er ikke funnet. | B13-grenen | Fantes på `main`, uavklart |
 
 ## Utsatt til SEB er på plass

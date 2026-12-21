@@ -32,6 +32,8 @@ feiler, siden de går gjennom Tauri).
 
 ## Sjekker før commit
 
+Vil du bidra, les [CONTRIBUTING.md](CONTRIBUTING.md): alle endringer går gjennom en pull request.
+
 ```sh
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
