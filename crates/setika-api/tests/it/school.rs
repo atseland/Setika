@@ -486,4 +486,18 @@ fn an_angle_object_has_the_degree_sign() {
         assert!(cas.0.ends_with(exact), "{line}: {cas:?}");
     }
     assert_eq!(everywhere(false, "a = asin(1/2)")[2].0, "π/6");
+    // Et navn for en vinkel er en vinkel, som i CAS-raden; desimaltallet, svarlinjen og LaTeX følger.
+    let mut s = session(true);
+    for line in ["v = asin(1/2)", "w = 2*v", "u = asin(1/3)", "q = v/v"] {
+        crate::common::make(&mut s, line);
+    }
+    let object =
+        |name: &str| s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name);
+    let w = object("w");
+    assert_eq!(w.exact_value.as_ref().map(|v| v.text.as_str()), Some("60°"));
+    assert_eq!(w.decimal_value.as_ref().map(|v| v.latex.as_str()), Some(r"60^{\circ}"));
+    assert!(w.result.iter().all(|l| l.value.text.contains('°')), "{:?}", w.result);
+    let u = object("u");
+    assert_eq!(u.decimal_value.as_ref().map(|v| v.text.as_str()), Some("19.47122063°"));
+    assert_eq!(object("q").decimal_value.map(|v| v.text), Some("1".to_owned()));
 }

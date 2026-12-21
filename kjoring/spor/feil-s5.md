@@ -49,9 +49,11 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
 - **E131** (b10d20e4): `Row::hidden_by_engine` (radmerket `!`, `CasRow.hidden_by_engine`, format 3.15). `sync_where`
   setter merket bare når motoren skjuler et synlig objekt (`hide_for_engine`); `sync_rewritten` viser objektet igjen
   bare med merket; øyet og «Lag glidere» fjerner det. Test:
-  `cas_consistency::a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden` (feiler uten).
-- **E166** (b10d20e4): 21 midlertidige feil prøvd (omskrevet rad og rad over: parse-feil, ukjent navn, glidernavn,
-  feil argumenter, annen type); alle får objektet og øyet tilbake. Ingen annen utløser funnet; raden er fjernet.
+  `cas_consistency::a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden` (feiler uten), med
+  det rapporterte tilfellet (`N` skjult i Egenskaper, `Nullpunkt(g)`, tilbake). Filer fra format 3.14 gir
+  `file.formatTooOld`.
+- **E166**: ikke rettet. Utløseren er funnet: en rad over som en stund definerer samme navn (`redefines` i
+  `sync_where` trekker objektet tilbake, og en omskrevet rad som mister navnet, beholder det). Ført i gjenstar med grunn.
 - **E118 rest** (554d23ee): `props.rs::update_objects` gir definisjonen eleven skrev til raden
   (`object_rows::write_definition`, beholder `=`). Andre Egenskaper-endringer (linje, funksjon, sirkel, punkt, tall,
   vektor) gir samme rad som før (sammenlignet). Test: `point_on_angle::an_angle_changed_in_properties_stands_as_written`.
@@ -59,8 +61,8 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
   «bevist at det ikke finnes» er ikke smalt (tom CAS-liste = feil); står i gjenstar.
 - **E119 (2)** (277125cb): `constraint.rs::holes` tar `Positive`-krav når argumentet er positivt på begge sider.
   Test: `hole_tests::a_positive_argument_gives_a_hole_only_inside_the_domain`.
-- **E146 rest** (ef86d7c7): `object.rs::dto_with` merker et tallobjekt som er en vinkel. Test:
-  `school::an_angle_object_has_the_degree_sign`.
+- **E146 rest** (ef86d7c7 + neste): `object.rs::dto_with` merker et tallobjekt som er en vinkel, med navn slått
+  opp i konstruksjonen (`angle_name`). Test: `school::an_angle_object_has_the_degree_sign`.
 
 ## Pågår
 
