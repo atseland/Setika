@@ -50,6 +50,15 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
 
 ## Pågår
 
+## Rettingsrunden (Codex, 2026-12-21)
+- **F1** (`graph/curves.rs`, `ends`): hullet tas bare som grense i enden når det er selve endepunktet (relativ
+  toleranse 1e-12, uten gulv på 1e-9). `x/x + 1/(10000000000x - 1), x > 0.0000000001` tegnet åpen ring i
+  (1e-10, 0); nå ingen ring, som på main. Test: `an_end_without_a_value_is_an_open_ring_at_the_limit` (også `1/3` og
+  `sqrt(2)` regnet hver sin vei).
+- **F2** (`graph/intersect.rs`, `exact_object`): midtpunkter utvides høyst `MIDPOINT_DEPTH` = 8 ledd; lenger kjeder
+  regnes i flyttall som før. En kjede på 30 ledd (hvert punkt midt mellom de to foregående) hang i over 4 minutter;
+  nå 25 ms. Test: `a_long_chain_of_midpoints_stays_quick`. Kjeder på 8–10 ledd: under 0,06 s.
+
 ## Ikke gjort
 - **E131**: rettingen krever `cas/rows/sync.rs` og `row.rs` (S5) og `storage/document.rs`; ingen committet gren rører
   dem (sjekket 2026-12-21; arbeid som ikke er committet, er ikke sett). Plan til PL: radens merke får et nytt tegn for «motoren skjulte objektet», satt i `withdraw`
@@ -64,4 +73,4 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   slå det eksakte. Det eksakte vinner nå når lista er hel.
 
 ## Neste
-Rapport til PL; E131 venter på PL (eierskap).
+Rapport til PL. E131, resten av E118, meldingen i E110 og E119 (2) er gitt til S5 (PL).

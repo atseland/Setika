@@ -148,7 +148,8 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
         if y.is_finite() {
             return Some((y, true));
         }
-        let near = |h: f64| (h - x).abs() <= 1e-9 * x.abs().max(1.0);
+        // Hullet må være selve enden: et hull like ved (1e-10 fra en pol) er et annet punkt.
+        let near = |h: f64| (h - x).abs() <= 1e-12 * h.abs().max(x.abs());
         holes(&piece.value, var, &env).into_iter().find(|(h, _)| near(*h)).map(|(_, y)| (y, false))
     };
     let mut out: Vec<GraphEnd> = Vec::new();

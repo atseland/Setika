@@ -630,6 +630,28 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
     assert_points(&found, &[(0.0, top)]);
 }
 
+/// En lang kjede av midtpunkter (hvert punkt midt mellom de to foregående) som brennpunkt: den
+/// eksakte formen utvides ikke uten grense (arbeidet ville vokst som Fibonacci-tallene), men
+/// skjæringen regnes i flyttall som før.
+#[test]
+fn a_long_chain_of_midpoints_stays_quick() {
+    let mut c = Construction::new();
+    add(&mut c, "P0 = (sqrt(2), 0)");
+    add(&mut c, "P1 = (0, 0)");
+    for i in 2..=30 {
+        add(&mut c, &format!("P{i} = Midtpunkt(P{}, P{})", i - 2, i - 1));
+    }
+    add(&mut c, "k = Ellipse((-1, 0), P30, 2)");
+    // Linjen bommer, så flyttallene finner ingenting, og den eksakte likningen prøves.
+    add(&mut c, "f(x) = 100");
+    let start = std::time::Instant::now();
+    let found = c.input(c.parse("Skjæring(f, k)").unwrap());
+    let took = start.elapsed();
+    assert!(took < std::time::Duration::from_secs(5), "{took:?}");
+    let Err(setika_geo::GeoError::InvalidDefinition(m)) = found else { panic!("{found:?}") };
+    assert_eq!(&*m.code, "geo.noPoints");
+}
+
 /// E34: en graf langs asymptoten til et kjeglesnitt i flyttall (brennpunkt eller punkt med rot i
 /// koordinatene, fem punkter, et punkt som er regnet ut) gir ikke falske skjæringspunkter langt
 /// ute, også med utsnittet satt. Ekte møtepunkter langt ute og nær asymptoten står.
