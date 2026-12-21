@@ -30,6 +30,6 @@ Stigningstallet til tangenten er $f'(3) = 4$.
 2. Velg **Tangent** i **Graf**.
 3. Klikk på grafen der tangenten skal gå.
 
-Verktøyet lager et punkt på grafen der du klikket og tangenten i punktet, i to nye rader: `A := PunktPå(f, 1)` og `g := Tangent(A, f)`. Tallet i `PunktPå` er x-verdien der du klikket.
+Verktøyet lager et punkt på grafen der du klikket og tangenten i punktet, i to nye rader: `A := PunktPå(f, 1)` og `l := Tangent(A, f)`. Tallet i `PunktPå` er x-verdien der du klikket.
 
 Verktøyet **Tangenter** under **Linje** trenger både et punkt og grafen: klikk punktet og grafen. Det kan også lage tangentene fra et punkt til en sirkel. Se [Verktøyene i Linje](verktoy-linje.md).

@@ -14,7 +14,7 @@ Har du klikket en graf først, brukes den med en gang. Ellers står det «Velg e
 - **Ekstremalpunkt**: Velg en funksjon. Raden: `Ekstremalpunkt(f)`.
 - **Vendepunkt**: Velg en funksjon. Raden: `Vendepunkt(f)`.
 - **Skjæring**: Velg en funksjon, så den andre grafen eller funksjonsraden. Klikk y-aksen i stedet for den andre grafen for å få skjæringen med y-aksen. Raden: `Skjæring(f, g)` eller `SkjæringYAkse(f)`.
-- **Tangent**: Klikk på grafen der tangenten skal gå. Raden: `A := PunktPå(f, 1)` og `g := Tangent(A, f)`.
+- **Tangent**: Klikk på grafen der tangenten skal gå. Raden: `A := PunktPå(f, 1)` og `l := Tangent(A, f)`.
 - **Verditabell**: Åpner **Verditabell** for funksjonene i CAS.
 
 ```cas
