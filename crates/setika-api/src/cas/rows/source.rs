@@ -241,6 +241,11 @@ fn full_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, GeoEr
 #[cfg(test)]
 thread_local!(pub(crate) static FULL_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
+// Gangene [`Walk::above`] startet en gjennomgang av radene over, så en test kan se at gliderne
+// går gjennom radene én gang, ikke én gang per rad (ytelse.md, post 4).
+#[cfg(test)]
+thread_local!(pub(crate) static ABOVE_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 /// Det radene over rad `row` gir, hentet fra [`Above`] mens det gjaldt: navnene og, når den er
 /// bygget, gjennomgangen av dem.
 #[derive(Clone, Copy)]
@@ -438,11 +443,19 @@ impl Walk {
 
     /// Gjennomgangen av radene over rad `row` (fra 1), uten svar: bare kildene og navnene.
     pub(super) fn above(rows: &[Row], row: usize, c: &Construction) -> Walk {
+        #[cfg(test)]
+        ABOVE_WALKS.set(ABOVE_WALKS.get() + 1);
         let mut walk = Walk::new(Locals::start(rows, c), 0);
-        while walk.built.len() < row.saturating_sub(1).min(rows.len()) {
-            walk.step(rows, c, false, &mut |_| {});
-        }
+        walk.reach(rows, row, c);
         walk
+    }
+
+    /// Gå videre til radene over rad `row` (fra 1) er gjennomgått. Radene tas i stigende rekkefølge,
+    /// så den som trenger flere rader etter hverandre, går gjennom radene én gang.
+    pub(super) fn reach(&mut self, rows: &[Row], row: usize, c: &Construction) {
+        while self.built.len() < row.saturating_sub(1).min(rows.len()) {
+            self.step(rows, c, false, &mut |_| {});
+        }
     }
 
     /// Raden `saved` (rad `row`, fra 1) tolket slik CAS-raden tolkes etter radene over. En

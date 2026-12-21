@@ -183,20 +183,20 @@ fn point_call_in(
 
 /// Grensene gliderne i radene som setter et punkt på en kurve, skal ha slik kurvene er nå.
 pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, SliderSpec)> {
-    rows.iter()
-        .enumerate()
-        .filter(|(_, saved)| !saved.sliders.is_empty())
-        .filter_map(|(index, saved)| {
-            let above = Walk::above(rows, index + 1, c);
-            let (f, Expr::Symbol(at)) = point_call_in(&above, rows, index + 1, c)? else {
-                return None;
-            };
-            let slider = saved.sliders.iter().find(|s| s.name == at)?;
-            let curve = above.curve(&f)?;
-            let spec = c.curve_parameter_slider(curve.domain.as_ref(), &curve.param);
-            Some((slider.id, spec))
-        })
-        .collect()
+    // Én gjennomgang av radene, ført videre fra rad til rad: dette kjøres for hvert steg en delt
+    // glider dras (ytelse.md, post 4).
+    let mut above: Option<Walk> = None;
+    let mut ranges = Vec::new();
+    for (index, saved) in rows.iter().enumerate().filter(|(_, saved)| !saved.sliders.is_empty()) {
+        let row = index + 1;
+        let walk = above.get_or_insert_with(|| Walk::above(rows, row, c));
+        walk.reach(rows, row, c);
+        let Some((f, Expr::Symbol(at))) = point_call_in(walk, rows, row, c) else { continue };
+        let Some(slider) = saved.sliders.iter().find(|s| s.name == at) else { continue };
+        let Some(curve) = walk.curve(&f) else { continue };
+        ranges.push((slider.id, c.curve_parameter_slider(curve.domain.as_ref(), &curve.param)));
+    }
+    ranges
 }
 
 /// Gi gliderne de nye grensene der kurven gir andre enn i `before`, og hold verdien innenfor.

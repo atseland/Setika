@@ -254,22 +254,28 @@ fn a_second_row_reading_a_number_above_walks_no_rows() {
     assert_eq!(answers(&s)[3..], ["p(x) = 4*x^2", "q(x) = 4*x^2 + 3"]);
 }
 
-/// Kurvepunktene og radgliderne trenger bare figurnavnene, ikke det radene over definerer. Før
-/// tolket de alle radene over for hver rad, så grensene til gliderne gikk i annen potens med
-/// antallet rader (ytelse.md, post 4).
+/// Grensene til gliderne leser radene én gang, ikke én gang per rad: før gikk de i annen potens
+/// med antallet rader (ytelse.md, post 4). Punktraden leses slik CAS-raden leses, så en skjult
+/// kurverad fortsatt er en funksjon (D357, P25), og da trengs radene over, men bare én
+/// gjennomgang. Tolkningen rad for rad (`locals_before`) brukes ikke.
 #[test]
-fn curve_points_and_row_sliders_read_no_rows_for_the_figure_names() {
+fn curve_points_and_row_sliders_walk_the_rows_once() {
     use crate::cas::rows::locals::ROWS_READ;
+    use crate::cas::rows::source::ABOVE_WALKS;
     use crate::cas::rows::{drop_unused_sliders, slider_ranges, use_values_text};
     let mut s = session(&["a := 3", "r(t) := (t, t^2)", "Punkt(r)", "h(x) := k x^2"]);
     assert!(matches!(s.cas_show_with(4, true, Sliders::Create), CasResult::Ok { .. }));
     let mut rows = document::rows(&s.surface.construction);
     let c = &mut s.surface.construction;
     ROWS_READ.set(0);
+    ABOVE_WALKS.set(0);
+    // Rad 3 og 4 har glidere: én gjennomgang for begge.
     assert_eq!(slider_ranges(&rows, c).len(), 1);
+    assert_eq!(ABOVE_WALKS.get(), 1);
     assert!(use_values_text(c, &rows, 4).is_ok());
     drop_unused_sliders(c, &mut rows, 3).unwrap();
     drop_unused_sliders(c, &mut rows, 4).unwrap();
+    assert_eq!(ABOVE_WALKS.get(), 2);
     assert_eq!(ROWS_READ.get(), 0);
 }
 
