@@ -213,6 +213,9 @@ fn numeric_keeps_what_was_asked() {
         (&["Numerisk(-3*10^12)"][..], "equals -3000000000000"),
         (&["Numerisk(9999999999.7)"][..], "approx 1*10^10"),
         (&["Numerisk(1/3; 15)", "3*$1"][..], "approx 1"),
+        // E162: regnet videre i samme rad blir tallet en brøk, som skrives med desimaler.
+        (&["Numerisk(1/3; 15) + 1"][..], "approx 1.333333333"),
+        (&["2*Numerisk(pi; 12)"][..], "approx 6.283185307"),
         (&["Numerisk(sqrt(2)*x)"][..], "approx 1.414213562*x"),
         (&["Numerisk(sqrt(2)*x)", "2*$1"][..], "approx 2.828427124*x"),
     ];

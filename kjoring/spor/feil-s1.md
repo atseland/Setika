@@ -26,6 +26,11 @@ endres der feilen ligger, og står i rapporten.
 - **E155:** `compute.rs` (`kept_definition`, `as_definition`) og `form.rs` (`kept_by_engine`, bevart knapp i `of_row`):
   en følge og en definisjon med Hvis vises med →, knappen viser fortsatt Keep. Test: `form_cycle`, gullfila,
   `hjelp/lister-og-folger.md`.
+- **E149:** `measure.rs::distribution_lines`: avrundet bare når verdien er en annen (`result::same_value`), så
+  `InversBinomisk(10, 0.5, 0.9)` gir `= 7`. Test: `beta_r3_statgeo::distributions_in_the_answer_keep_full_precision`.
+  Hjelpen: `registry/probability.rs`, `hjelp/binomisk-fordeling.md`.
+- **E162:** `run.rs` `decimal_row`: et tall avrundet av `Numerisk` som er blitt en brøk, skrives med desimaler
+  (`Numerisk(1/3; 15) + 1` gir `≈ 1.333333333`). Test: `beta_r2_cas::numeric_keeps_what_was_asked`.
 
 ## Pågår
 
@@ -37,4 +42,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E146, E149, E162, E151, E159, E126, E147, E139, E144.
+- E146, E151, E159, E126, E147, E139, E144.

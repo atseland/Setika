@@ -7083,7 +7083,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en binomisk fordeling.",
       "examples": [
         {
-          "answer": "≈ 7",
+          "answer": "= 7",
           "fields": [
             "cas",
             "sheet"
@@ -7095,7 +7095,7 @@
             "answer": [
               {
                 "latex": "7",
-                "sign": "≈",
+                "sign": "=",
                 "text": "7"
               }
             ],
@@ -7177,7 +7177,7 @@
       "description": "Minste k der den kumulative sannsynligheten er minst p.",
       "examples": [
         {
-          "answer": "≈ 2",
+          "answer": "= 2",
           "fields": [
             "cas",
             "sheet"
@@ -7189,7 +7189,7 @@
             "answer": [
               {
                 "latex": "2",
-                "sign": "≈",
+                "sign": "=",
                 "text": "2"
               }
             ],
@@ -7289,7 +7289,7 @@
       "description": "Minste k der P(X ≤ k) er minst p i en poissonfordeling.",
       "examples": [
         {
-          "answer": "≈ 6",
+          "answer": "= 6",
           "fields": [
             "cas",
             "sheet"
@@ -7301,7 +7301,7 @@
             "answer": [
               {
                 "latex": "6",
-                "sign": "≈",
+                "sign": "=",
                 "text": "6"
               }
             ],
@@ -13782,7 +13782,7 @@
               "answer": [
                 {
                   "latex": "9",
-                  "sign": "≈",
+                  "sign": "=",
                   "text": "9"
                 }
               ],

@@ -242,6 +242,9 @@ fn run_rounded(
                 // en lang sum); en avrundet visning av det får `≈`. `Numerisk` har egne siffer.
                 || !engine::calls(&expr, CasOp::Numeric)
                     && answer.as_ref().is_ok_and(setika_cas::has_decimal)
+                // E162: et tall avrundet av `Numerisk` og regnet videre (`Numerisk(1/3; 15) + 1`)
+                // er blitt en brøk; den skrives med desimaler som tallet den kom fra.
+                || rounded_by_command && answer.as_ref().is_ok_and(|a| !setika_cas::has_decimal(a))
                 || used.iter().any(|n| {
                     definitions
                         .get(n)
