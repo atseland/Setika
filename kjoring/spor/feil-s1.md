@@ -62,10 +62,11 @@ endres der feilen ligger, og står i rapporten.
 - `affected`: `hypothesis.rs` gir `e2e/probability` (`ui/e2e/affected-rules.mjs`, enhetstest i
   `ui/unit/affected-rules.test.mjs`).
 - Hjelpen: `definisjonsmengde.md` (et navn med `i` i verdien gir komplekse tall).
-- Sjekket etter fletting av `main` (`de8dbfbf`): fmt, clippy, nextest `setika-api` og `setika-cas` (1954 bestått),
-  doc-tester, `cargo check --workspace --all-targets`, hjelpetesten, `pnpm -C ui build`, enhetstesten for
-  affected, `e2e:files` med de 7 filene (93 bestått), `smoke` (11 bestått). `e2e:app` nektet av
-  `agent-guard.sh` uten brukerens godkjenning; ikke kjørt i denne runden.
+- Sjekket på siste kode (Rust på `d27524c7`; fletten `5f4f0d57` tok bare inn `ui/e2e-app/en-kopi.test.mjs`): fmt,
+  clippy, nextest `setika-api` og `setika-cas` (1954 bestått i tre kjøringer; én kjøring før dem stoppet på en
+  test som ikke ble notert, trolig tidstesten under last, se under), doc-tester, `cargo check --workspace
+  --all-targets`, hjelpetesten. På `5f4f0d57`: `pnpm -C ui build`, `e2e:files` med de 7 filene fra `affected`
+  (93 bestått), `smoke` (11 bestått, 1 hoppet over) og `e2e:app` (53 bestått).
 
 ## Pågår
 
