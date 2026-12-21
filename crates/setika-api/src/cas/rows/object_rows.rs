@@ -173,6 +173,59 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     changed
 }
 
+/// Et navn eleven skriver, går foran et automatisk navn (D363). Definerer rad `row` (fra 1) et navn
+/// et objekt har fått av motoren (`(1, 2)` ga `A`, og eleven skriver `A := (5, 5)` eller
+/// `A = (5, 5)`), får objektet neste ledige navn, og radene som viste til det, følger med
+/// ([`rename_rows`]). Raden som eier objektet, står uten navn som før, og en rad som selv definerer
+/// navnet, er ikke objektets. Et navn eleven har skrevet eller gitt, viker ikke. `true` når et
+/// objekt fikk nytt navn.
+pub(crate) fn give_way(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+) -> Result<bool, GeoError> {
+    let Some(name) = rows.get(row.wrapping_sub(1)).and_then(|r| defined_name(&r.input)) else {
+        return Ok(false);
+    };
+    let Some((id, kind)) = c
+        .find(&name)
+        .and_then(|id| c.get(id))
+        .filter(|o| o.auto_named() && rows[row - 1].graphics != Some(o.id))
+        .map(|o| (o.id, o.kind))
+    else {
+        return Ok(false);
+    };
+    let new = c.free_name(kind, &defined_names(rows));
+    c.rename_automatic(id, &new)?;
+    // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
+    // selv. Raden et verktøy skrev (`A := (1, 1)`), følger objektet som ved «Gi nytt navn».
+    let kept: Vec<(usize, String)> = rows
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| match defined_name(&r.input) {
+            None => r.graphics == Some(id),
+            Some(own) => own == name && r.graphics != Some(id),
+        })
+        .map(|(i, r)| (i, r.input.clone()))
+        .collect();
+    rename_rows(c, rows, id, &name);
+    for (i, input) in kept {
+        rows[i].input = input;
+    }
+    Ok(true)
+}
+
+/// Rad `row` (fra 1) er skrevet av eleven: definerer den navnet objektet den viser har, er navnet
+/// elevens og viker ikke lenger (D363).
+pub(crate) fn mark_written(c: &mut Construction, rows: &[Row], row: usize) -> Result<(), GeoError> {
+    let Some(saved) = rows.get(row.wrapping_sub(1)) else { return Ok(()) };
+    let Some(id) = saved.graphics else { return Ok(()) };
+    match (defined_name(&saved.input), c.get(id)) {
+        (Some(name), Some(object)) if object.name == name => c.mark_written(id),
+        _ => Ok(()),
+    }
+}
+
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
     c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))

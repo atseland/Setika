@@ -26,7 +26,7 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
    → l: y = 2*x - 2
    ```
 
-   Linjen heter $l$. Linjer får navn fra $l$, så $f$, $g$, … er ledige til funksjoner.
+   Linjen heter $l$. Linjer får navn fra $l$, så $f$, $g$, … er ledige til funksjoner. Skriver du selv et navn Setika har valgt, som `l := 3`, får du navnet, og linjen får et nytt.
 
    Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
 

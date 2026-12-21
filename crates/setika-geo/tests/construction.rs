@@ -49,6 +49,27 @@ fn circumcenter_via_perpendicular_bisectors() {
 }
 
 #[test]
+fn an_automatic_name_is_marked_until_the_pupil_names_the_object() {
+    // D363: bare navn motoren har valgt, kan vike for et navn eleven skriver.
+    let auto = |c: &Construction, id: ObjectId| c.get(id).unwrap().auto_named();
+    let mut c = Construction::new();
+    let a = free(&mut c, 1.0, 2.0);
+    let p = c.add_named("P", D::FreePoint { x: 3.0, y: 4.0 }).unwrap();
+    assert!(auto(&c, a) && !auto(&c, p));
+    c.rename_automatic(a, "B").unwrap();
+    assert!(auto(&c, a));
+    c.rename(a, "Q").unwrap();
+    assert!(!auto(&c, a));
+    c.undo();
+    assert!(auto(&c, a) && name(&c, a) == "B");
+    // Merket følger med i fila.
+    let copy = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
+    let flags: Vec<(String, bool)> =
+        copy.objects().map(|o| (o.name.clone(), o.auto_named())).collect();
+    assert_eq!(flags, [("B".to_owned(), true), ("P".to_owned(), false)]);
+}
+
+#[test]
 fn auto_names() {
     let (mut c, [a, b, p]) = triangle();
     assert_eq!([name(&c, a), name(&c, b), name(&c, p)], ["A", "B", "C"]);

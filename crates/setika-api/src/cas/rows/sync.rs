@@ -246,7 +246,7 @@ fn sync_where(
             {
                 let old = object.name.clone();
                 let name = c.free_name(object.kind, &super::object_rows::defined_names(rows));
-                if c.rename(id, &name).is_ok() {
+                if c.rename_automatic(id, &name).is_ok() {
                     // Radene som bruker navnet, følger, som når eleven gir nytt navn; raden selv
                     // står uten navn.
                     let own = rows[row - 1].input.clone();

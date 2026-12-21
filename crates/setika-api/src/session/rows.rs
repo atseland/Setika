@@ -269,12 +269,17 @@ impl Session {
         let before = rows.get(row - 1).cloned();
         let old_rows = rows.clone();
         let to_marker = saved.is_marker();
-        let above = self.above();
+        let mut above = self.above();
         match rows.get_mut(row - 1) {
             Some(existing) => *existing = saved,
             None => rows.push(saved),
         }
         let stored = self.change_rows(rows, |c, rows| {
+            // Et navn eleven skriver, går foran et automatisk navn (D363), i samme angresteg. Det
+            // som er husket om radene over, kjenner det gamle navnet.
+            if crate::cas::rows::give_way(c, rows, row)? {
+                above = None;
+            }
             if let Some(id) = rows[row - 1].graphics {
                 if to_marker {
                     // Objektet går med raden, men følgesvennene (de andre løsningene, sidene)
@@ -314,6 +319,9 @@ impl Session {
             }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
             crate::cas::rows::show_on_enter(c, rows, row, before.as_ref(), above.as_deref());
+            // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
+            // det ikke lenger (D363).
+            crate::cas::rows::mark_written(c, rows, row)?;
             Ok(())
         });
         match stored {

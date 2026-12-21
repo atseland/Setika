@@ -5,6 +5,7 @@
 mod answer_form;
 mod answer_parts;
 mod answers;
+mod auto_names;
 mod axes_origin;
 mod beta_r1_cas;
 mod beta_r2_cas;
