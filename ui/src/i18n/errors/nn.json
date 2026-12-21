@@ -534,6 +534,7 @@
   "error.geo.outsideSheet": "innhaldet får ikkje plass i reknearket",
   "error.geo.noValueDefined": "Verdien er ikkje definert.",
   "error.geo.implicitPointNotFound": "Fann ikkje noko punkt på kurva for denne x-verdien. Prøv ein annan x-verdi eller flytt punktet.",
+  "error.geo.predicateUndecided": "«{name}» kan ikkje avgjerast eksakt for desse vektorane. Forenkla koordinatane, eller rekn ut verdiane med Numerisk.",
   "error.fit.input": "Oppgi ein regresjon, eller datapunkta og ein funksjon.",
   "error.geo.noLongerOneFunction": "Løysinga er ikkje lenger éin funksjon.",
   "error.geo.matrixFunction": "ein funksjon kan ikkje gi ei matrise",

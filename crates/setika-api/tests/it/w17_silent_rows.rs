@@ -433,4 +433,13 @@ fn rows_without_answer_or_message_get_one() {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["boolean"].as_bool(), Some(truth), "{text}: {r}");
     }
+    // Et ledd som ikke forenkles til 0, er ikke bevist ulik 0 (`ln(2) + ln(3) - ln(6)` er 0).
+    for (line, text) in [
+        (12, "ErParallell([ln(2) + ln(3), 1], [ln(6), 1])"),
+        (13, "ErVinkelrett([ln(2) + ln(3), 1], [1, -ln(6)])"),
+    ] {
+        assert_eq!(code(&mut host, line, text), "geo.predicateUndecided", "{text}");
+    }
+    let r = cas_row_value(&mut host, 14, "ErParallell([1, 2], [2, 5])");
+    assert_eq!(r["boolean"].as_bool(), Some(false), "{r}");
 }

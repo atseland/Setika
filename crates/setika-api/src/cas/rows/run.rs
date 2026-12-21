@@ -189,13 +189,22 @@ fn run_rounded(
     if predicate && let Some(message) = predicate_on_points(&expr) {
         return Outcome::failed(message);
     }
-    // `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren.
+    // `ErParallell([1, 0], [2, 0])`: avgjort her, så svaret blir 1 eller 0 som fra figuren. Kan det
+    // ikke avgjøres eksakt, sier raden det.
+    let undecided = RefCell::new(None);
     let expr = match predicate {
-        true => rewrite(&expr, &|e| {
-            written_vectors_truth(e, definitions).map(|t| Expr::int(i64::from(t)))
+        true => rewrite(&expr, &|e| match written_vectors_truth(e, definitions)? {
+            Ok(truth) => Some(Expr::int(i64::from(truth))),
+            Err(name) => {
+                undecided.replace(Some(name));
+                None
+            }
         }),
         false => expr,
     };
+    if let Some(name) = undecided.take() {
+        return Outcome::failed(msg!("geo.predicateUndecided", name = name));
+    }
     let measures = RefCell::default();
     let expr = measured_from(&expr, c, definitions, &measures);
     let expr = regression_asked(&expr, c, &measures);
@@ -721,8 +730,9 @@ fn predicate_on_points(expr: &Expr) -> Option<Message> {
 /// `ErParallell([1, 0], [2, 0])` med vektorene skrevet rett inn: motoren lar kallet stå, og
 /// figuren har ikke noe objekt å svare med (E151). Avgjøres eksakt: parallelle når alle
 /// 2×2-underdeterminantene er null, vinkelrette når skalarproduktet er null. `None` når svaret
-/// avhenger av ukjente.
-fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<bool> {
+/// avhenger av ukjente, og `Err` med kommandonavnet når et ledd verken forenkles til 0 eller er
+/// klart ulik 0.
+fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Result<bool, String>> {
     let Expr::Call { name, args } = value else { return None };
     let op = commands::named(name).find_map(|r| match r.op {
         Op::Measure(op @ (MeasureOp::IsParallel | MeasureOp::IsPerpendicular)) => Some(op),
@@ -769,15 +779,25 @@ fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<bool
                 .reduce(|s, t| Expr::binary(BinaryOp::Add, s, t))?,
         ],
     };
+    // Et ledd er null når det forenkles til 0, og ulik null når det er et eksakt tall eller verdien
+    // er klart unna 0. `ln(2) + ln(3) - ln(6)` forenkles ikke, men er 0: uavgjort.
     let mut zero = true;
     for term in terms {
         let value = setika_cas::simplify(&term).ok()?;
         if !value.free_symbols().is_empty() {
             return None;
         }
-        zero &= value == Expr::int(0);
+        if value == Expr::int(0) {
+            continue;
+        }
+        let exact = matches!(value, Expr::Number(_));
+        let at = setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).ok();
+        if !exact && !at.is_some_and(|v| v.is_finite() && v.abs() > 1e-6) {
+            return Some(Err(name.clone()));
+        }
+        zero = false;
     }
-    Some(zero)
+    Some(Ok(zero))
 }
 
 /// Svaret 1 eller 0 (også `p = 0`) på et ja/nei-spørsmål som sann eller usann.
