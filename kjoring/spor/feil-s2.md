@@ -99,5 +99,16 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   104 ms, 40 ms motor; CAS ny rad 30,4 ms (på linje med `docs/ytelse.md`).
 - E132 i rommet: `PunktPå` gir `space.planeOnly`, så `point_expr` uten 3D gjør ingen forskjell.
 
+## Rettingsrunden (PL 2026-12-21)
+- F1 (fffea8f0): `touch` i `graph/implicit.rs` godtok et minimum av `|g|` som ikke er null når søkesteget var langt
+  (`x^4 + y^10 = 1`, `PunktPå(k, 2)` ga (1, 0)). Nullen måles nå mot `g(t ± h)` rett ved siden av. Test
+  `touch_tests::a_minimum_that_is_not_zero_is_no_touch` (fem kurver). rad_runner: x = 2 gir `geo.implicitNoPointAtX`;
+  E110-tilfellet, `(y - 300)^20` og `x^4 + (y - 0.01)^2 = 10000` finner fortsatt berøringspunktet.
+- F2 (fffea8f0): `name_row` satte `defines` til `named[0]` (A) når eldre punkter sto først. Nå hovedobjektet. Test i
+  `all_intersections_are_shown_also_those_that_existed`.
+- E165 ført i gjenstar: `P := Skjæring(f, g)` gir ekko, fantes på main.
+- Sjekker etter fletting av main 3faa3271: fmt, clippy, nextest (2457), doc, hjelp, build grønne; e2e-filene 231/233
+  (tangentpilen, S4), `smoke` 11/11, `e2e:app` bestått.
+
 ## Neste
-- Sluttrapport til PL.
+- Ingenting. Venter på PL.
