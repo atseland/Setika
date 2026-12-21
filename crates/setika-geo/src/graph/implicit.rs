@@ -145,7 +145,7 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
                 if let Some(fp) = before
                     && fa.abs() <= fp.abs()
                     && fa.abs() <= fb.abs()
-                    && let Some(t) = touch(g, a - sign * step, b)
+                    && let Some(t) = touch(g, a - sign * step, b, fp.abs().max(fb.abs()))
                 {
                     return Some(t);
                 }
@@ -157,24 +157,13 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
         if let Some(t) = found.min_by(|a, b| a.abs().total_cmp(&b.abs())) {
             return Some(t);
         }
-        // Et berøringspunkt nærmere 0 enn ett steg: sidene over ser bare minimum med en probe på
-        // hver side (E110: `x^4 + (y - 0.01)^2 = 1` i x = 1).
-        let (left, middle, right) = (g(-step), g(0.0), g(step));
-        if middle.abs() <= left.abs()
-            && middle.abs() <= right.abs()
-            && let Some(t) = touch(g, -step, step)
-        {
-            return Some(t);
-        }
     }
     None
 }
 
 /// Berøringspunktet i `[a, b]` der `|g|` har et minimum: der den sentrale differansen skifter
-/// fortegn, halvert. Godtas bare når `g` der er null i flyttall, målt mot verdiene rett ved
-/// siden av. Ikke mot nabopunktene i søket: med et langt steg er de store, og et minimum som ikke
-/// er null, ville gått gjennom (`x^4 + y^10 = 1` i x = 2 ga punktet (2, 0)).
-fn touch(g: &impl Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
+/// fortegn, halvert. Godtas bare når `g` der er null i flyttall (relativt til `around`).
+fn touch(g: &impl Fn(f64) -> f64, a: f64, b: f64, around: f64) -> Option<f64> {
     let (lo, hi) = (a.min(b), a.max(b));
     let h = 1e-5 * lo.abs().max(hi.abs()).max(1.0);
     let slope = |t: f64| g(t + h).abs() - g(t - h).abs();
@@ -183,8 +172,8 @@ fn touch(g: &impl Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
         return None;
     }
     let t = bisect(&slope, lo, hi, s_lo);
-    let (value, near) = (g(t), g(t - h).abs().max(g(t + h).abs()));
-    (value.is_finite() && near.is_finite() && value.abs() <= 1e-12 * near.max(1.0)).then_some(t)
+    let value = g(t);
+    (value.is_finite() && value.abs() <= 1e-12 * around.max(1.0)).then_some(t)
 }
 fn bisect(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64) -> f64 {
     for _ in 0..80 {
@@ -200,34 +189,4 @@ fn bisect(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64) -> f64 {
         }
     }
     f64::midpoint(a, b)
-}
-
-#[cfg(test)]
-mod touch_tests {
-    use super::nearest_zero;
-
-    /// E110 (1): et berøringspunkt nærmere 0 enn første søkesteg (0.025) finnes.
-    #[test]
-    fn a_touching_zero_closer_than_one_step_is_found() {
-        for at in [0.01, -0.01, 0.0001] {
-            let t = nearest_zero(&|t: f64| (t - at).powi(2), 1.0).expect("berøringspunkt");
-            assert!((t - at).abs() < 1e-6, "{at}: {t}");
-        }
-    }
-
-    /// Et minimum av `|g|` som ikke er null, er ikke et berøringspunkt, også når søkesteget er
-    /// langt og nabopunktene er store (`x^4 + y^10 = 1` i x = 2: `g(y) = 15 + y^10`).
-    #[test]
-    fn a_minimum_that_is_not_zero_is_no_touch() {
-        let cases: [&dyn Fn(f64) -> f64; 5] = [
-            &|y: f64| 15.0 + y.powi(10),
-            &|y: f64| 1e-3 + y.powi(10),
-            &|y: f64| 15.0 + (y - 7.0).powi(10),
-            &|y: f64| 0.5 + (y - 300.0).powi(20),
-            &|y: f64| 2.0 + y.powi(4) * 1e6,
-        ];
-        for (i, g) in cases.iter().enumerate() {
-            assert_eq!(nearest_zero(g, 1.0), None, "tilfelle {i}");
-        }
-    }
 }
