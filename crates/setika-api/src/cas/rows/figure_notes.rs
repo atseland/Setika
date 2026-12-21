@@ -252,6 +252,15 @@ pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
         })
 }
 
+/// Er raden et kall til `Skjæring` eller `GrafSkjæring`?
+pub(super) fn intersection_call(full: &Expr) -> bool {
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    matches!(value, Expr::Call { name, .. } if commands::named(name).any(|r| is_intersection(&r.op)))
+}
+
 fn is_intersection(op: &Op) -> bool {
     matches!(op, Op::Construction { tag: "Intersection" | "GraphIntersection", .. })
 }

@@ -8,7 +8,7 @@ Lager et punkt i hjørnet og viser koordinatene, for eksempel $D = (4, 0)$. Hjø
 
 ## Begrensninger
 
-- Et nummer høyere enn antall hjørner gir ingen svarlinje og ingen feil.
+- Et nummer høyere enn antall hjørner gir ingen svarlinje. Raden sier «Ikke definert.»
 
 ## Se også
 

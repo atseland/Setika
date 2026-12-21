@@ -8,7 +8,7 @@ Lager kjeglesnittet i grafikken, og svarlinja viser likningen, for eksempel $c: 
 
 ## Begrensninger
 
-- Fem punkter der fire ligger på samme linje, gir ingen svarlinje og ingen feil.
+- Fem punkter der fire ligger på samme linje, gir ingen svarlinje. Raden sier «Ikke definert.»
 
 ## Se også
 

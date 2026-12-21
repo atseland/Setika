@@ -7,8 +7,8 @@ use super::figure_answer::{
     figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
 };
 use super::figure_notes::{
-    existing_points, figure_message, figure_refusal, left_as_written, no_crossing,
-    slider_of_curve_point, used_sliders, wanted_sliders,
+    existing_points, figure_message, figure_refusal, intersection_call, left_as_written,
+    no_crossing, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
@@ -350,7 +350,19 @@ pub(super) fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        figure_outcome(saved, full, kept, c, cas, definitions, &mut circle)
+                        let mut out =
+                            figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
+                        // E138 (c): figuren laget objektet uten verdi (`Kjeglesnitt` gjennom fem
+                        // punkter der fire ligger på en linje): raden sier det.
+                        if out.error.is_none()
+                            && out.note.is_none()
+                            && saved
+                                .object(c)
+                                .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
+                        {
+                            out.note = Some(msg!("cas.undefined"));
+                        }
+                        out
                     }
                     (_, _, Some(full), None) => {
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
@@ -413,9 +425,18 @@ pub(super) fn pass(
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };
-                        if let Some(message) = refused.clone().filter(|_| emptied) {
+                        // E138 (c): figuren godtar kallet, men objektet har ingen verdi
+                        // (`Hjørne(poly, 5)` i en trekant): raden sier det, ikke et stille ekko.
+                        // Skjæringene får sin merknad under (`no_crossing`).
+                        let empty_note = match emptied {
+                            true => refused.clone().or_else(|| {
+                                (!intersection_call(full)).then(|| msg!("cas.undefined"))
+                            }),
+                            false => None,
+                        };
+                        if let Some(message) = empty_note {
                             Outcome { note: Some(message), ..Outcome::echo(full.clone()) }
-                        } else if let Some(message) = refused {
+                        } else if let Some(message) = refused.filter(|_| !emptied) {
                             Outcome::failed(message)
                         } else if let Some((lines, note)) = crate::cas::names::existing_point_lines(
                             c,

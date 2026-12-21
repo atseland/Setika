@@ -53,6 +53,12 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   (2) og (3) står i gjenstar. Test: `touch_tests` i geo. Funn: `PunktPå(k, 0.5)` på en implisitt kurve uten navn
   svarer uten navn foran punktet (ikke sjekket mot main).
 
+- **E138 (c)**: rad som eier et objekt uten verdi der figuren godtar kallet (`Hjørne(poly, 5)`, `Kjeglesnitt` med
+  fire punkter på en linje), får merknaden `cas.undefined` («Ikke definert.», finnes fra før) i stedet for et stille
+  ekko. Generell gren (`emptied`) og kjeglesnitt-/figurgrenen i `compute.rs`; skjæringer holdes utenfor
+  (`intersection_call`, de har `no_crossing`). Hjelpen: `hjelp/kommandoer/hjorne.md`, `kjeglesnitt.md`.
+  Test: `a_figure_without_a_value_says_it_is_undefined`.
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).

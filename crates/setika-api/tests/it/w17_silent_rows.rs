@@ -270,3 +270,28 @@ fn a_row_showing_points_another_row_owns_has_no_eye() {
     assert!(!s.cas_rows()[5].no_graph);
     assert!(matches!(s.cas_show(6, true), CasResult::Ok { .. }));
 }
+
+/// E138 (c): figuren godtar kallet, men objektet har ingen verdi: raden sier «Ikke definert.»
+/// i stedet for å stå som et stille ekko.
+#[test]
+fn a_figure_without_a_value_says_it_is_undefined() {
+    let mut s = Session::new();
+    let rows = [
+        "A = (0, 0)",
+        "B = (4, 0)",
+        "C = (0, 3)",
+        "poly := Mangekant(A, B, C)",
+        "Hjørne(poly, 5)",
+        "Kjeglesnitt((0, 0), (1, 0), (2, 0), (3, 0), (0, 1))",
+        "Hjørne(poly, 2)",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let notes: Vec<Option<String>> =
+        s.cas_rows().iter().map(|r| r.note.as_ref().map(|n| n.code.clone())).collect();
+    assert_eq!(notes[4].as_deref(), Some("cas.undefined"));
+    assert_eq!(notes[5].as_deref(), Some("cas.undefined"));
+    assert_eq!(notes[6], None);
+    assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
+}
