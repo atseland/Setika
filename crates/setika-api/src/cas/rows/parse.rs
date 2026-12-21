@@ -236,27 +236,47 @@ fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
         Expr::Tuple(v) => v[i].clone(),
         other => Expr::call(["x", "y"][i], vec![other.clone()]),
     };
-    let through = |a: &Expr, b: &Expr| {
+    // Retningen `(dx, dy)` til linjen gjennom `a` og `b`.
+    let delta = |a: &Expr, b: &Expr| {
         let d = |i| Expr::binary(Sub, coordinate(b, i), coordinate(a, i));
-        Expr::binary(Div, d(1), d(0))
+        (d(0), d(1))
     };
-    let slope = |e: &Expr| match line_points(e) {
-        Some((a, b)) if point(a) && point(b) => Some(through(a, b)),
-        Some(_) => None,
-        None => object_of(e, ObjectKind::Line)
-            .then(|| Expr::call(norwegian(Op::Measure(MeasureOp::Slope)), vec![e.clone()])),
+    // Retningen til en linje: gjennom to punkter, også et linjeobjekt laget slik (punktene følges),
+    // ellers `(1, Stigning(g))`. Den vinkelrette regnes uten stigningen, så en loddrett grunnlinje
+    // gir en vannrett linje (B2).
+    let direction = |e: &Expr| -> Option<(Expr, Expr)> {
+        if let Some((a, b)) = line_points(e) {
+            return (point(a) && point(b)).then(|| delta(a, b));
+        }
+        if !object_of(e, ObjectKind::Line) {
+            return None;
+        }
+        let Expr::Symbol(name) = e else { return None };
+        let defined = c.find(name).and_then(|id| c.definition_expr(id).ok());
+        if let Some(defined) = &defined
+            && let Some((a, b)) = line_points(defined.assigned_value().unwrap_or(defined))
+            && point(a)
+            && point(b)
+        {
+            return Some(delta(a, b));
+        }
+        let slope = Expr::call(norwegian(Op::Measure(MeasureOp::Slope)), vec![e.clone()]);
+        Some((Expr::int(1), slope))
     };
     let (at, rise) = match (command, args) {
-        ("LineThrough", [a, b]) if point(a) && point(b) => (a, through(a, b)),
+        ("LineThrough", [a, b]) if point(a) && point(b) => {
+            let (dx, dy) = delta(a, b);
+            (a, Expr::binary(Div, dy, dx))
+        }
         (_, [a, b]) => {
-            let (s, at) = match (slope(a), slope(b)) {
-                (Some(s), _) if point(b) => (s, b),
-                (_, Some(s)) if point(a) => (s, a),
+            let ((dx, dy), at) = match (direction(a), direction(b)) {
+                (Some(d), _) if point(b) => (d, b),
+                (_, Some(d)) if point(a) => (d, a),
                 _ => return None,
             };
             match command {
-                "Perpendicular" => (at, Expr::negate(Expr::binary(Div, Expr::int(1), s))),
-                _ => (at, s),
+                "Perpendicular" => (at, Expr::negate(Expr::binary(Div, dx, dy))),
+                _ => (at, Expr::binary(Div, dy, dx)),
             }
         }
         _ => return None,

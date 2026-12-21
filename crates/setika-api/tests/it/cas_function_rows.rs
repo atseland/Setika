@@ -201,6 +201,34 @@ fn a_line_function_that_is_no_function_says_why() {
     assert_eq!(error(eval(&mut s, 7, "u(x) := Linje(Q, A)")).as_deref(), Some("unknownName"));
 }
 
+/// Vinkelrett på en loddrett linje er vannrett, også når linjen ikke har endelig stigning,
+/// og funksjonen følger punktene linjen går gjennom. Parallell med en loddrett linje er loddrett.
+#[test]
+fn a_line_perpendicular_to_a_vertical_line_is_horizontal() {
+    let mut s = Session::new();
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    let error = |row: setika_api::CasRowDto| row.error.map(|e| e.code);
+    eval(&mut s, 1, "g := Linje((1, 0), (1, 3))");
+    assert_eq!(
+        text(&eval(&mut s, 2, "p(x) := Vinkelrett(g, (2, 4))")).as_deref(),
+        Some("p(x) = 4")
+    );
+    eval(&mut s, 3, "A := (1, 0)");
+    eval(&mut s, 4, "B := (1, 3)");
+    eval(&mut s, 5, "h := Linje(A, B)");
+    assert_eq!(
+        text(&eval(&mut s, 6, "r(x) := Vinkelrett(h, (2, 4))")).as_deref(),
+        Some("r(x) = 4")
+    );
+    assert_eq!(
+        error(eval(&mut s, 7, "q(x) := Parallell(h, (2, 4))")).as_deref(),
+        Some("row.verticalLine")
+    );
+    let b = s.cas_rows()[3].object.expect("raden eier B");
+    assert!(s.move_point(b, 3.0, 2.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[5]).as_deref(), Some("r(x) = 6 - x"));
+}
+
 /// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven
 /// velger generell form, med navnet foran når raden har et.
 #[test]
