@@ -7,8 +7,8 @@ use super::figure_answer::{
     figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
 };
 use super::figure_notes::{
-    existing_points, figure_message, figure_refusal, intersection_call, left_as_written,
-    no_crossing, slider_of_curve_point, used_sliders, wanted_sliders,
+    crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
+    left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
@@ -441,7 +441,7 @@ pub(super) fn pass(
                         };
                         // E138 (c): figuren godtar kallet, men objektet har ingen verdi
                         // (`Hjørne(poly, 5)` i en trekant): raden sier det, ikke et stille ekko.
-                        // Skjæringene får sin merknad under (`no_crossing`).
+                        // Skjæringene får sin merknad under (`crossing_note`).
                         let empty_note = match emptied {
                             true => refused.clone().or_else(|| {
                                 (!intersection_call(full)).then(|| msg!("cas.undefined"))
@@ -579,12 +579,12 @@ pub(super) fn pass(
                 };
                 let outcome = match &full {
                     Some(full)
-                        if is_figure
-                            && outcome.error.is_none()
-                            && outcome.note.is_none()
-                            && no_crossing(c, full, &owns) =>
+                        if is_figure && outcome.error.is_none() && outcome.note.is_none() =>
                     {
-                        Outcome { note: Some(msg!("row.noCrossing")), ..outcome }
+                        match crossing_note(c, full, &owns) {
+                            Some(note) => Outcome { note: Some(note), ..outcome },
+                            None => outcome,
+                        }
                     }
                     _ => outcome,
                 };

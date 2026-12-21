@@ -770,6 +770,7 @@
   "error.row.noAnswer": "The row refers to a row without an answer.",
   "error.row.missing": "The row does not exist.",
   "error.row.noObject": "The row gave no object.",
+  "error.row.coincide": "The objects coincide, so they have points in common everywhere.",
   "error.row.noCrossing": "The objects do not intersect.",
   "error.row.noPoints": "No answer: {reason}.",
   "error.prop.colorForm": "the colour must be written as #rrggbb or #rgb",

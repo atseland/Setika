@@ -24,6 +24,10 @@ fn figures_without_intersections_say_so_and_keep_their_points() {
         (5, "S := Skjæring(c, l)", Some("row.noCrossing")),
         (6, "Skjæring(y = x, y = x + 1)", Some("row.noCrossing")),
         (7, "Skjæring(c, m)", None),
+        // Like linjer har felles punkter overalt (E160).
+        (8, "Skjæring(y = x, 2y = 2x)", Some("row.coincide")),
+        (9, "d := Sirkel((0,0), 1)", None),
+        (10, "Skjæring(c, d)", Some("row.coincide")),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert!(r["error"].is_null(), "{text}: {r}");
@@ -189,8 +193,9 @@ fn an_intersection_that_loses_its_points_says_why() {
     assert_eq!(note(&s, 3).as_deref(), Some("row.noPoints"));
 }
 
-/// E160: parallelle plan og en linje parallell med et plan skjærer ikke hverandre. Plan og linjer
-/// som faller sammen, har felles punkter og får ikke den meldingen.
+/// E160: parallelle plan, en linje parallell med et plan og en kule og et plan som ikke møtes,
+/// skjærer ikke hverandre. Plan og linjer som faller sammen, har felles punkter overalt og får en
+/// egen merknad.
 #[test]
 fn parallel_planes_say_they_do_not_cross() {
     use crate::common::session_on;
@@ -203,6 +208,8 @@ fn parallel_planes_say_they_do_not_cross() {
         "l := Linje((0, 0, 1), (1, 0, 1))",
         "m := Linje((0, 0, 0), (1, 0, 0))",
         "n := Linje((2, 0, 0), (3, 0, 0))",
+        "k := Kule((0, 0, 0), 1)",
+        "t: z = 5",
     ];
     for (i, text) in rows.iter().enumerate() {
         let _ = s.cas_eval(i + 1, text, CasMode::Exact);
@@ -210,9 +217,11 @@ fn parallel_planes_say_they_do_not_cross() {
     for (text, expected) in [
         ("Skjæring(p, q)", Some("row.noCrossing")),
         ("Skjæring(l, p)", Some("row.noCrossing")),
-        ("Skjæring(p, r)", None),
-        ("Skjæring(m, p)", None),
-        ("Skjæring(m, n)", None),
+        ("Skjæring(p, r)", Some("row.coincide")),
+        ("Skjæring(m, p)", Some("row.coincide")),
+        ("Skjæring(m, n)", Some("row.coincide")),
+        ("Skjæring(k, t)", Some("row.noCrossing")),
+        ("Skjæring(k, p)", None),
     ] {
         let row = s.cas_rows().len() + 1;
         let _ = s.cas_eval(row, text, CasMode::Exact);
@@ -300,4 +309,18 @@ fn a_figure_without_a_value_says_it_is_undefined() {
     assert_eq!(notes[5].as_deref(), Some("cas.undefined"));
     assert_eq!(notes[6], None);
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
+}
+
+/// E151: to kuler har ingen skjæringskommando i rommet. Raden sto uten svar og uten melding.
+#[test]
+fn two_spheres_say_the_command_does_not_fit() {
+    use crate::common::session_on;
+    use setika_api::SurfaceKind;
+    let mut s = session_on(SurfaceKind::Space);
+    let _ = s.cas_eval(1, "k := Kule((0, 0, 0), 1)", CasMode::Exact);
+    let _ = s.cas_eval(2, "j := Kule((1, 0, 0), 1)", CasMode::Exact);
+    let _ = s.cas_eval(3, "Skjæring(k, j)", CasMode::Exact);
+    let r = &s.cas_rows()[2];
+    let error = r.error.as_ref().map(|e| e.code.as_str());
+    assert_eq!(error, Some("geo.invalidDefinition"), "{:?}", r.error);
 }

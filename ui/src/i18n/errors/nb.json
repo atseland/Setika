@@ -770,6 +770,7 @@
   "error.row.noAnswer": "Raden viser til en rad uten svar.",
   "error.row.missing": "Raden finnes ikke.",
   "error.row.noObject": "Raden ga ikke noe objekt.",
+  "error.row.coincide": "Objektene faller sammen, så de har felles punkter overalt.",
   "error.row.noCrossing": "Objektene skjærer ikke hverandre.",
   "error.row.noPoints": "Ingen svar: {reason}.",
   "error.prop.colorForm": "fargen må skrives som #rrggbb eller #rgb",
