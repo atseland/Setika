@@ -30,14 +30,25 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   (`x/x, x < 0; 1, x >= 0` gir ingen ring). Test: `cargo nextest run -p setika-geo --test piecewise_graph`
   (`an_end_without_a_value_is_an_open_ring_at_the_limit`). (2) står i gjenstar: `setika-cas/src/constraint.rs` (S5).
 
+- **E112** (Midtpunkt-delen): `exact_object` (geo `graph/intersect.rs`) gir et `Midtpunkt` av punkter med eksakte
+  koordinater formen `((x₁ + x₂)/2, (y₁ + y₂)/2)` når den gir verdien; `exact_argument` går gjennom kladden
+  (`inline::materialize`) og samme regel, så også `Ellipse(F, Midtpunkt(…), 2)` virker. Test:
+  `cargo nextest run -p setika-geo --test graph_search -E 'test(a_conic_from_its_foci)'` (feiler uten rettingen).
+  Asymptoten (67 579,73 mot 67 579,76) står i gjenstar: flyttallsbetingelse uten smal retting.
+
 ## Pågår
+- Sluttsjekker etter fletting av `main` (87f10822).
+
+## Ikke gjort
+- **E131**: rettingen krever `cas/rows/sync.rs` og `row.rs` (S5) og `storage/document.rs`; ingen annen gren rører dem
+  (sjekket 2026-12-21). Plan til PL: radens merke får et nytt tegn for «motoren skjulte objektet», satt i `withdraw`
+  og `set_visible(false)` i `sync.rs`; ved retting vises objektet bare når motoren skjulte det. Feltet lagres i
+  `CasRow` i `setika-doc` og i merkekodingen, med ny `FormatVersion::CURRENT`. Gjelder også E40 (7) med glidere.
 
 ## Forkastet
 - E118: 12 gjeldende siffer i `angle_literal` (PL 2026-12-17): lagring og åpning ble ikke eksakt.
-
-## Forkastet (E110)
-- Ta alle kandidatene (eksakt og numerisk) og velge minste |y|: et numerisk berøringspunkt (6 siffer) kunne slå det
-  eksakte. Det eksakte vinner nå når lista er hel.
+- E110: ta alle kandidatene (eksakt og numerisk) og velge minste |y|: et numerisk berøringspunkt (6 siffer) kunne
+  slå det eksakte. Det eksakte vinner nå når lista er hel.
 
 ## Neste
-E112, så E131 (krever `cas/rows/sync.rs` og `row.rs`, som er S5 sine).
+Sluttsjekker, skjermbilder av Egenskaper og protokollen i radianmodus, rapport til PL.
