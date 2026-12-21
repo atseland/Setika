@@ -46,10 +46,15 @@ endres der feilen ligger, og står i rapporten.
 
 ## Pågår
 
-- Ingenting. Sluttsjekk 2026-12-21 på `ff4af3b6` (etter fletting av `main`): fmt, clippy, `cargo nextest run --workspace`
-  (2931 bestått), doc-tester, `cargo check --workspace --all-targets`, `pnpm -C ui build`, hjelpetesten,
-  `e2e:files` med de 17 filene fra `pnpm -C ui affected` (175 bestått) og `smoke` (bestått). `e2e:app` ikke kjørt:
-  verken `src-tauri` eller WKWebView er berørt.
+- Ingenting. Sluttsjekk 2026-12-21 på `781d5bcd` (etter fletting av `main`): fmt, clippy,
+  `cargo nextest run --workspace` (2931 bestått), doc-tester, `cargo check --workspace --all-targets`,
+  `pnpm -C ui build`, hjelpetesten, `e2e:files` med de 17 filene fra `pnpm -C ui affected` (175 bestått, kjørt på
+  `ff4af3b6`; etterpå er bare hjelpetekst endret), `smoke` (11 bestått, 1 hoppet over: eksamensmenyen i webappen)
+  og `e2e:app` (53 bestått).
+- Til PL: `pnpm -C ui affected` mangler regel for `crates/setika-api/src/hypothesis.rs`; e2e-fila er
+  `e2e/probability.test.mjs` (kjørt, bestått).
+- `session::tests::a_doubling_chain_gets_its_value_quickly` feilet to ganger under full parallell last (grensen
+  er 5 s). Alene tar den 1,5–1,8 s, likt med og uten domenesjekken i `run.rs`: last, ikke grenen.
 
 ## Forkastet
 
