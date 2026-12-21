@@ -159,7 +159,15 @@ impl Session {
         let parsed = parse_with(text, &ctx);
         let expr = match parsed {
             Ok(expr) => expr,
-            Err(ParseError { message, span }) => {
+            Err(ParseError { mut message, span }) => {
+                // E137: et navn som bare finnes i dokumentet, er ingen funksjon her. Meldingen sier
+                // hvorfor, i stedet for å foreslå `*` (D358 Q2).
+                if message.code == "parse.notAFunction"
+                    && let Some(name) = message.text_param("name")
+                    && self.construction().name_taken(name)
+                {
+                    message = msg!("calc.documentName", name = name.to_owned());
+                }
                 let at = |byte: usize| text.get(..byte).map_or(0, |s| s.encode_utf16().count());
                 return CalcResult::Error {
                     error: message.into(),
