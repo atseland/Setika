@@ -41,6 +41,8 @@ endres der feilen ligger, og står i rapporten.
   (`exact_in_range`), settes forbeholdet `searched` tilbake til det det var før søket (`budget::Caveat::or` er nå
   `pub(crate)`). Test: `search_caveat::exact_points_in_a_domain_have_no_search_note`. Hjelpen:
   `ekstremalpunkter.md`, `graf-definisjonsmengde.md`.
+- **E151 (del):** `figure_notes.rs::figure_refusal`: `NLøsODE` av andre orden gir `geo.invalidDefinition` med
+  skrivemåten. Test: `ode::a_second_order_equation_in_nsolveode_says_how_to_write_it`. Resten står i gjenstar.
 
 ## Pågår
 
@@ -48,10 +50,12 @@ endres der feilen ligger, og står i rapporten.
 
 ## Forkastet
 
+- E151 felles reserve (`row.noObject` for figurrader uten svarlinje): traff skjulte rader, `Verdi`, `Tekst("Hei")` og `Asymptote`; `owns` er ikke oppdatert for nye rader. En generell arm for `InvalidExpression` i `figure_refusal` brøt `Tekst("Hei")` og `cas.notList`.
+
 - E146 i feilrunden: gradmerket er bygget for likninger; tallsvar med ° krever endringer i `result.rs`, `angle.rs`, tale og `$n`, og retningen (° overalt eller ingen steder i Grader overalt) er et valg. Står i gjenstar med spørsmål.
 
 - Rette i `setika-geo` evaluator (`undefined_at`): fila eies av S2. Sjekken i radene dekker også `sqrt(-4)` skrevet rett inn.
 
 ## Neste
 
-- E151, E139, E144.
+- E139, E144.
