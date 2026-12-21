@@ -21,7 +21,7 @@ pub(super) fn outside_domain(
     definitions: &Definitions,
 ) -> Option<Message> {
     let mut seen = BTreeSet::new();
-    if complex(asked) || uses_complex(inserted, definitions, &mut seen) {
+    if complex(asked) || uses_complex(inserted, bound(inserted), definitions, &mut seen) {
         return None;
     }
     // `f(-4)` med `f(x) := sqrt(x)`: meldingen sier hvor, som for et brudd (D345).
@@ -59,21 +59,38 @@ fn complex(expr: &Expr) -> bool {
 }
 
 /// Er uttrykket, eller en definisjon det bruker (også gjennom andre definisjoner og `$n`),
-/// komplekst? `inserted` har bare funksjonene satt inn; tallene står med navn.
-fn uses_complex(expr: &Expr, definitions: &Definitions, seen: &mut BTreeSet<String>) -> bool {
+/// komplekst? `inserted` har bare funksjonene satt inn; tallene står med navn. `bound` er
+/// parametrene til funksjonen uttrykket står i: `z` i `f(z) := sqrt(z)` er ikke tallet `z`.
+fn uses_complex(
+    expr: &Expr,
+    bound: &[String],
+    definitions: &Definitions,
+    seen: &mut BTreeSet<String>,
+) -> bool {
     if complex(expr) {
         return true;
     }
     let mut names = expr.free_symbols();
     names.extend(called(expr));
-    names.into_iter().any(|name| {
+    names.into_iter().filter(|name| !bound.contains(name)).any(|name| {
         let Some(definition) = definitions.get(&name) else { return false };
+        let params = definition.params.as_deref().unwrap_or_default();
         seen.insert(name)
             && definition.pieces.iter().any(|p| {
-                uses_complex(&p.value, definitions, seen)
-                    || p.condition.as_ref().is_some_and(|c| uses_complex(c, definitions, seen))
+                uses_complex(&p.value, params, definitions, seen)
+                    || p.condition
+                        .as_ref()
+                        .is_some_and(|c| uses_complex(c, params, definitions, seen))
             })
     })
+}
+
+/// Parametrene når raden selv er en funksjonsdefinisjon.
+fn bound(expr: &Expr) -> &[String] {
+    match expr {
+        Expr::Assign { params: Some(params), .. } => params,
+        _ => &[],
+    }
 }
 
 fn called(expr: &Expr) -> Vec<String> {
@@ -172,7 +189,7 @@ fn rational(expr: &Expr) -> bool {
 /// Det innerste kallet `f(a)` til en funksjon fra dokumentet med én variabel og et tall som
 /// argument, der funksjonen ikke har en reell verdi: «Ikke definert for x = -4.»
 fn user_call(expr: &Expr, definitions: &Definitions) -> Option<Message> {
-    if let Some(inner) = expr.children().into_iter().find_map(|c| user_call(c, definitions)) {
+    if let Some(inner) = visited(expr).into_iter().find_map(|c| user_call(c, definitions)) {
         return Some(inner);
     }
     let Expr::Call { name, args } = expr else { return None };

@@ -47,9 +47,11 @@ endres der feilen ligger, og står i rapporten.
 ## Rettingsrunden (2026-12-21, Codex F1–F4 fra PL)
 
 - **F1:** `domain.rs::uses_complex`: en rad som bruker en definisjon med `i` (også gjennom andre definisjoner,
-  funksjonskropper og `$n`) regnes som før. `z := 2 + i`, `z + 1` gir `3 + i`.
+  funksjonskropper og `$n`) regnes som før. `z := 2 + i`, `z + 1` gir `3 + i`. Parametrene til en funksjon
+  slås ikke opp som tall (`x := 2 + i`, `f(x) := sqrt(x)`, `f(-4)` gir fortsatt feil).
 - **F2:** `domain.rs::visited`: i `Hvis` sjekkes vilkårene som regnes ut og grenen som velges, avgjort eksakt med
-  `setika_cas::decide` som motoren. Ukjent vilkår: ingen gren sjekkes. Gjelder `outside`, `has_i` og `user_call`.
+  `setika_cas::decide` som motoren. Ukjent vilkår: ingen gren sjekkes. Gjelder `outside`, `has_i` og `user_call`
+  (`Hvis(1 > 0, 2, f(-4))` gir 2). Delte forskrifter (`p(x) := sqrt(-x), x < 0; sqrt(x), x >= 0`) var riktige fra før.
   `Hvis` selv regnes ikke som et kall med tallverdi.
 - **F3:** `domain.rs::exact_arguments`: før et brudd meldes, regnes argumentene eksakt (`setika_cas::simplify`);
   er de ikke rasjonale, settes et argument innen 1e-12 fra 0 eller ±1 lik grensen. `sqrt(-sin(π))` gir 0;

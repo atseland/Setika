@@ -416,6 +416,11 @@ fn only_the_value_that_is_computed_is_checked_against_the_domain() {
     assert_eq!(run(&["Hvis(sin(pi) > 0, sqrt(-1), 2)"]), "2");
     assert_eq!(run(&["g(x) := Hvis(x > 0, 1, sqrt(-1))", "g(1)"]), "1");
     assert_eq!(run(&["Hvis(1 < 0, 2, sqrt(-1))"]), "ERR cas.outsideDomain");
+    assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 > 0, 2, f(-4))"]), "2");
+    assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 < 0, 2, f(-4))"]), "ERR cas.undefinedAt");
+    // Parameteren er ikke tallet med samme navn.
+    assert_eq!(run(&["x := 2 + i", "f(x) := sqrt(x)", "f(-4)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["p(x) := sqrt(-x), x < 0; sqrt(x), x >= 0", "p(-4)"]), "2");
     for (row, answer) in [
         ("sqrt(-sin(pi))", "0"),
         ("(-sin(pi))^(1/2)", "0"),
