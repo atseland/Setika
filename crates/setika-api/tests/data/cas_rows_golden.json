@@ -19511,6 +19511,7 @@
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
@@ -19917,6 +19918,7 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"
@@ -30151,6 +30153,7 @@
         "inputLatex": "Nullpunkt(f)",
         "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
         "mode": "exact",
+        "noGraph": true,
         "output": {
           "latex": "x = {-1} \\lor x = 1",
           "text": "x = -1 ∨ x = 1"
@@ -30542,6 +30545,7 @@
           "inputLatex": "Nullpunkt(f)",
           "inputViewLatex": "\\operatorname{Nullpunkt}(f)",
           "mode": "exact",
+          "noGraph": true,
           "output": {
             "latex": "x = {-1} \\lor x = 1",
             "text": "x = -1 ∨ x = 1"

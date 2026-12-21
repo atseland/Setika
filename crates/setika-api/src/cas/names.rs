@@ -123,7 +123,8 @@ pub(crate) fn name_rows(
                 return None;
             }
             let main = rows.get(index).and_then(|r| r.object(c))?;
-            let shown = shown_by(c, &companions[index], main);
+            let mut shown = shown_by(c, &companions[index], main);
+            all_graph_points(c, &rows[index], &mut shown);
             (!shown.is_empty()).then_some((main, shown))
         })
         .collect();
@@ -346,6 +347,29 @@ fn with_parameter(value: ValueDto, input: &str, c: &Construction) -> ValueDto {
 /// Objektene rad `index` viser: hovedobjektet og følgeobjektene den selv lager. De som raden ikke
 /// har navnet på fra før (`P := …` har det), får det satt på; alle kan få eksakte koordinater.
 /// Tom når objektet står igjen etter en omskriving grafikken avviste.
+/// E163: raden ber om alle punktene (`Skjæring(f, g)`, `Nullpunkt(f)`, uten nummer eller
+/// intervall), men noen fantes fra før og ble ikke laget på nytt. De står i raden med de nye,
+/// sortert etter x, så raden ikke ser ut til å ha færre punkter enn grafene har.
+fn all_graph_points<'c>(c: &'c Construction, saved: &Row, shown: &mut Vec<&'c GeoObject>) {
+    let Some(first) = shown.first() else { return };
+    let siblings = c.graph_point_siblings(first.id);
+    if siblings.len() <= shown.len() || !shown.iter().all(|o| siblings.contains(&o.id)) {
+        return;
+    }
+    let parents = c.get(first.id).map_or(0, |o| o.parents().len());
+    let all = setika_expr::parse(&saved.input).is_ok_and(|e| {
+        matches!(e.assigned_value().unwrap_or(&e), Expr::Call { args, .. } if args.len() == parents)
+    });
+    if !all {
+        return;
+    }
+    *shown = siblings
+        .iter()
+        .filter_map(|id| c.get(*id))
+        .filter(|o| o.style.visible && o.value.is_defined())
+        .collect();
+}
+
 fn shown_by<'c>(
     c: &'c Construction,
     companions: &[ObjectId],
@@ -422,11 +446,11 @@ fn name_row(
         };
     // `Skjæring(f, g)` og `Vektor(A, B)` svarer med kallet selv når motoren ikke har regnet det ut;
     // da er objektene svaret.
-    if !answers && named[0].id == main.id && echoes_command(c, main, dto) {
+    // Punktene som fantes fra før, kan stå foran hovedobjektet (E163).
+    if !answers && named.iter().any(|o| o.id == main.id) && echoes_command(c, main, dto) {
         dto.result.remove(0);
-        let mut lines = lines_of(main);
+        let lines: Vec<ResultLine> = named.iter().flat_map(|o| lines_of(o)).collect();
         dto.output = lines.first().map(|l| l.value.clone());
-        lines.extend(named[1..].iter().flat_map(|o| lines_of(o)));
         dto.result.splice(0..0, lines);
         dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
         return;

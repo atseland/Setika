@@ -196,6 +196,26 @@ impl Construction {
         self.get(id).map(|o| &o.value)
     }
 
+    /// Punktene av samme slag på de samme grafene som grafpunktet `id` (`Skjæring(f, g)`,
+    /// `Nullpunkt(f)`, `Ekstremalpunkt(f)`), med `id` selv, sortert etter x. Tom for andre objekter.
+    /// En rad som ber om alle punktene, viser også dem som fantes fra før og derfor ikke ble laget
+    /// på nytt (E163).
+    pub fn graph_point_siblings(&self, id: ObjectId) -> Vec<ObjectId> {
+        let Some(object) = self.get(id) else { return Vec::new() };
+        let Some(kind) = graph::graph_point(&object.definition) else { return Vec::new() };
+        let parents = object.definition.object_parents();
+        let mut found: Vec<(f64, ObjectId)> = self
+            .objects()
+            .filter(|o| {
+                graph::graph_point(&o.definition) == Some(kind)
+                    && o.definition.object_parents() == parents
+            })
+            .filter_map(|o| Some((o.value.as_point()?.x, o.id)))
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.into_iter().map(|(_, id)| id).collect()
+    }
+
     /// Står objektet `id` på to objekter som faller sammen (like linjer, like plan, en linje i et
     /// plan)? Da har en skjæring av dem ingen verdi fordi de har felles punkter overalt, ikke
     /// fordi de ikke møtes (E160).

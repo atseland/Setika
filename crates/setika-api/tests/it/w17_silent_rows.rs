@@ -221,3 +221,52 @@ fn parallel_planes_say_they_do_not_cross() {
         assert_eq!(r.note.as_ref().map(|n| n.code.as_str()), expected, "{text}");
     }
 }
+
+/// E163: `Skjæring(f, g)` under `Skjæring(f, g, 1)` lager bare punktene som ikke fantes, men viser
+/// alle, også det som fantes fra før. Raden med nummer viser bare sitt eget.
+#[test]
+fn all_intersections_are_shown_also_those_that_existed() {
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        s.cas_rows()[row - 1].result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let mut s = Session::new();
+    for (row, text) in
+        [(1, "f(x) := x^2 - 4"), (2, "g(x) := 0"), (3, "Skjæring(f, g, 1)"), (4, "Skjæring(f, g)")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(lines(&s, 3), ["A = (-2, 0)"]);
+    assert_eq!(lines(&s, 4), ["A = (-2, 0)", "B = (2, 0)"]);
+    let mut s = Session::new();
+    for (row, text) in
+        [(1, "h(x) := x^3 - x"), (2, "l: y = 0"), (3, "Skjæring(h, l, 2)"), (4, "Skjæring(h, l)")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(lines(&s, 3), ["A = (0, 0)"]);
+    assert_eq!(lines(&s, 4), ["B = (-1, 0)", "A = (0, 0)", "C = (1, 0)"]);
+}
+
+/// E164: en rad som viser punkter en annen rad eier, har ikke øye. Raden som eier dem, tegner dem,
+/// og øyet her kunne ikke lage noen («fant ingen punkter»).
+#[test]
+fn a_row_showing_points_another_row_owns_has_no_eye() {
+    let mut s = Session::new();
+    let rows = [
+        "f(x) := x^2 - 4",
+        "g(x) := 0",
+        "GrafSkjæring(f, g)",
+        "Skjæring(f, g)",
+        "Nullpunkt(f)",
+        "Nullpunkt(f)",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let eyes: Vec<bool> = s.cas_rows().iter().map(|r| !r.no_graph).collect();
+    assert_eq!(eyes, [true, true, true, false, true, false]);
+    // Skjules raden som eier punktene, har ingen rad dem, og øyet kan tegne dem.
+    let _ = s.cas_show(5, false);
+    assert!(!s.cas_rows()[5].no_graph);
+    assert!(matches!(s.cas_show(6, true), CasResult::Ok { .. }));
+}

@@ -148,7 +148,18 @@ pub(super) fn existing_points(
     row: usize,
     full: &Expr,
 ) -> Vec<setika_geo::ObjectId> {
-    if !matches!(full, Expr::Call { .. }) {
+    // Bare grafkommandoene: kilden under er en gjennomgang av radene over.
+    let Expr::Call { name, .. } = full else { return Vec::new() };
+    let graph_command = commands::named(name).any(|r| {
+        matches!(
+            r.op,
+            Op::Construction {
+                tag: "Root" | "Extremum" | "Intersection" | "GraphIntersection",
+                ..
+            }
+        )
+    });
+    if !graph_command {
         return Vec::new();
     }
     match graphics_source(rows, row, c) {

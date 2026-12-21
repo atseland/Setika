@@ -27,6 +27,14 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   Rest i gjenstar E160: like objekter og kule mot plan står uten melding (trenger ny kode `row.coincide`).
   Test: `cargo nextest run -p setika-api -E 'test(/w17_silent_rows/)'`.
 
+- **E163**: rad som ber om alle punktene (`Skjæring(f, g)`, `Nullpunkt(f)` uten nummer eller intervall) viser også
+  dem som fantes fra før, sortert etter x (`Construction::graph_point_siblings` i geo, `all_graph_points` i `names.rs`;
+  ekko-grenen i `name_row` tåler at hovedobjektet ikke står først).
+- **E164**: rad som viser punkter en annen rad eier (E157, eller `Nullpunkt(f)` to ganger der motoren svarer), får
+  `noGraph` og dermed ikke øye (`compute.rs`; `existing_points` i `figure_notes.rs` sjekker nå bare grafkommandoer, så
+  gjennomgangen av radene over bare skjer for dem). Fasiten `cas_rows_golden.json` fikk `noGraph` på to slike rader.
+  Tester: `cargo nextest run -p setika-api -E 'test(/w17_silent_rows/)'`.
+
 ## Kartlegging 2026-12-21 (rad_runner)
 - E145: `Tangent((4,3), k)` på ellipse: desimallinjene `0.2228133559x + 2.108746577`. Kilde: `unrounded` i
   `object::decimal_value` (bevisst for Egenskaper); rettes i `object_lines` (`names.rs`).

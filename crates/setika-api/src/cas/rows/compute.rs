@@ -396,8 +396,15 @@ pub(super) fn pass(
                                     .is_some_and(|o| !o.value.is_defined() && !c.is_pending(o.id))
                             });
                         // E157: punktene finnes fra før (`GrafSkjæring(f, g)` over): raden viser dem.
-                        let existing = match unbuilt {
+                        // E164: også når motoren svarte (`Nullpunkt(f)` to ganger), tegner raden
+                        // som eier punktene, dem; et øye her kunne ikke lage noen.
+                        let existing = match saved.object(c).is_none() {
                             true => existing_points(c, rows, row, full),
+                            false => Vec::new(),
+                        };
+                        cannot_draw |= !existing.is_empty();
+                        let existing = match unbuilt {
+                            true => existing,
                             false => Vec::new(),
                         };
                         let refused = match (unbuilt && existing.is_empty()) || emptied {
