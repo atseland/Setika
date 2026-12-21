@@ -36,12 +36,35 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
   første punktet får navnet `P` (agentens forslag, som sirkel/linje fra før), og `P` under er punktet, eksakt fra
   `points::solutions` når det finnes. Hjelpen: `skjaering.md`. Test: `a_named_intersection_of_graphs_names_the_first_point`.
 
+- **E120** (6aebc21f): `cas/rows/parse.rs::line_function`: `l(x) := Linje(A, B)`, `Parallell(g, P)` og
+  `Vinkelrett(g, P)` skrives om til `l(x) := y(P) + s*(x - x(P))` før regningen, så raden er funksjonen og grafen
+  følger punktene. Loddrett linje gir `row.verticalLine`, sammenfallende punkter `space.linePoints`. Test:
+  `cas_function_rows::a_line_command_defines_the_function_whose_graph_it_is` og `…_that_is_no_function_says_why`.
+  Hjelpen: `linje.md`, `parallell.md`, `vinkelrett.md`.
+- **E151** (ec5afadf): `run.rs`: ErParallell/ErVinkelrett med vektorer skrevet rett inn avgjøres eksakt
+  (`written_vectors_truth`), med punkter gir `geo.arguments`; Min/Maks med intervall gir `list.summaryInterval`;
+  Sum/Produkt med tall etter semikolonet gir `list.seriesOptions`; `Tekst` uten punkt gir `geo.invalidDefinition`.
+  Test: `w17_silent_rows::rows_without_answer_or_message_get_one`.
+- **E144a**: produktvalg, ført i gjenstar (felles årsak `naming.rs::auto_name`).
+- **E131** (b10d20e4): `Row::hidden_by_engine` (radmerket `!`, `CasRow.hidden_by_engine`, format 3.15). `sync_where`
+  setter merket bare når motoren skjuler et synlig objekt (`hide_for_engine`); `sync_rewritten` viser objektet igjen
+  bare med merket; øyet og «Lag glidere» fjerner det. Test:
+  `cas_consistency::a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden` (feiler uten).
+- **E166** (b10d20e4): 21 midlertidige feil prøvd (omskrevet rad og rad over: parse-feil, ukjent navn, glidernavn,
+  feil argumenter, annen type); alle får objektet og øyet tilbake. Ingen annen utløser funnet; raden er fjernet.
+- **E118 rest** (554d23ee): `props.rs::update_objects` gir definisjonen eleven skrev til raden
+  (`object_rows::write_definition`, beholder `=`). Andre Egenskaper-endringer (linje, funksjon, sirkel, punkt, tall,
+  vektor) gir samme rad som før (sammenlignet). Test: `point_on_angle::an_angle_changed_in_properties_stands_as_written`.
+- **E110 melding** (22439465): `geo.implicitPointNotFound` erstatter `geo.implicitNoPointAtX` (`command.rs`). Å skille
+  «bevist at det ikke finnes» er ikke smalt (tom CAS-liste = feil); står i gjenstar.
+- **E119 (2)** (277125cb): `constraint.rs::holes` tar `Positive`-krav når argumentet er positivt på begge sider.
+  Test: `hole_tests::a_positive_argument_gives_a_hole_only_inside_the_domain`.
+- **E146 rest** (ef86d7c7): `object.rs::dto_with` merker et tallobjekt som er en vinkel. Test:
+  `school::an_angle_object_has_the_degree_sign`.
+
 ## Pågår
 
-- Neste: E120 (se advisor-råd: prøv registerveien, ellers `cas/rows`), E144a, E151, E166. Sjekk også: E165 med
-  forelder som flyttes, E165 i grader, E138 (f) mot glidertilbud, E144b med verktøyknappene.
-- Tillegg fra PL etter lista: E131 (plan i `git show t3/feil-s6:kjoring/spor/feil-s6.md`), E118 rest, E110
-  (`geo.implicitPointNotFound`), E119 (2).
+- Sluttsjekkene og rapporten. E138 (a) og (d) står i gjenstar (S2s vurdering: ikke smalt).
 
 ## Forkastet
 
