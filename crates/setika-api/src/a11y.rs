@@ -127,7 +127,7 @@ fn names(c: &Construction, ids: &[ObjectId], lang: Language) -> Option<String> {
 }
 
 fn definition(c: &Construction, o: &GeoObject, lang: Language) -> String {
-    c.definition_expr(o.id).map_or_else(|_| o.name.clone(), |e| speak(body(&e), lang))
+    c.shown_definition_expr(o.id).map_or_else(|_| o.name.clone(), |e| speak(body(&e), lang))
 }
 
 /// Nullpunkter, toppunkter og bunnpunkter i utsnittet.

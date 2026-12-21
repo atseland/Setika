@@ -504,6 +504,89 @@ impl crate::Construction {
         };
         if angle { read_angle(self.state.degrees, written) } else { number(written) }.ok()
     }
+
+    /// Definisjonen slik eleven ser den i Egenskaper, protokollen og opplesningen: som
+    /// [`Self::definition_expr`], men med vinkelen i `PunktPå` og `PunktIAvstand` slik raden som
+    /// står for punktet skrev den (`PunktPå(c, 0.5)`, ikke `PunktPå(c, 28.64788975654116°)`), når
+    /// den gir nøyaktig vinkelen punktet har (E118). Fila og radene bruker
+    /// [`Self::definition_expr`], som alltid skriver enheten (E114).
+    pub fn shown_definition_expr(&self, id: ObjectId) -> Result<Expr, GeoError> {
+        let mut expr = self.definition_expr(id)?;
+        if let Some((slot, written)) = written_angle_of(&self.state, id)
+            && let Expr::Assign { pieces, .. } = &mut expr
+            && let [piece] = pieces.as_mut_slice()
+            && let Expr::Call { args, .. } = &mut piece.value
+            && args.len() == slot + 1
+        {
+            args[slot] = written;
+        }
+        Ok(expr)
+    }
+}
+
+/// Navnet og kommandoen i en rad som `A := PunktPå(c, 30)` eller `A = PunktPå(c, 30)`.
+fn named_call(expr: &Expr) -> Option<(&str, &Expr)> {
+    match expr {
+        Expr::Assign { name, params, pieces } if params.is_none() && pieces.len() == 1 => {
+            Some((name.as_str(), &pieces[0].value))
+        }
+        Expr::Equation { lhs, rhs } => match &**lhs {
+            Expr::Symbol(name) => Some((name.as_str(), &**rhs)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Plassen og vinkelen slik raden som står for punktet `id` skrev den, når den lest i
+/// vinkelenheten gir nøyaktig vinkelen punktet har (E118). Raden som står for punktet, er den
+/// samme som i [`follow_angle_unit`]: den første med navnet der vinkelen gir punktet, eller en rad
+/// uten navn med nøyaktig definisjonen når ingen rad har navnet. En kurve skrevet rett inn
+/// beholder vinkelen slik den ble skrevet fra før ([`written_angle`]).
+fn written_angle_of(state: &State, id: ObjectId) -> Option<(usize, Expr)> {
+    let object = state.get(id).ok()?;
+    if matches!(object.definition, Definition::Inline(_)) {
+        return None;
+    }
+    let (tag, slot, current) = angle_of(state, &object.definition)?;
+    let written = |call: &Expr| -> Option<Expr> {
+        let Expr::Call { name, args } = call else { return None };
+        if tag_of(name)? != tag || args.len() != slot + 1 {
+            return None;
+        }
+        let read = read_angle(state.degrees, &args[slot]).ok()?;
+        ((read - current).abs() <= 1e-12 * current.abs().max(1.0)).then(|| args[slot].clone())
+    };
+    // Bare rader som kan være den som står for punktet, tolkes: navnet står først i en rad med
+    // navn, og en rad uten navn har ikke `=`. Visningen bygges på nytt hver gang radene endres.
+    let rows = |keep: fn(&str, &str) -> bool| {
+        state
+            .rows
+            .iter()
+            .filter(move |r| keep(r.input.trim_start(), &object.name))
+            .filter_map(|r| setika_expr::parse(&r.input).ok())
+    };
+    let mut named = false;
+    for expr in rows(|input, name| input.starts_with(name)) {
+        if let Some((name, call)) = named_call(&expr)
+            && name == object.name
+        {
+            named = true;
+            if let Some(found) = written(call) {
+                return Some((slot, found));
+            }
+        } else if matches!(&expr, Expr::Assign { name, .. } if *name == object.name) {
+            named = true;
+        }
+    }
+    if named {
+        return None;
+    }
+    rows(|input, _| !input.contains('=')).find_map(|call| {
+        let Expr::Call { name, args } = &call else { return None };
+        let found = written(&call)?;
+        interpret(state, name, args).ok()?.contains(&object.definition).then_some((slot, found))
+    })
 }
 
 /// Les vinklene uten enhet i radene på nytt før et bytte til vinkelenheten `degrees`: radene
@@ -548,16 +631,7 @@ pub(crate) fn follow_angle_unit(state: &mut State, degrees: bool) {
     }
     let mut owned = std::collections::BTreeSet::new();
     for expr in &parsed {
-        let (name, call) = match expr {
-            Expr::Assign { name, params, pieces } if params.is_none() && pieces.len() == 1 => {
-                (name.as_str(), &pieces[0].value)
-            }
-            Expr::Equation { lhs, rhs } => match &**lhs {
-                Expr::Symbol(name) => (name.as_str(), &**rhs),
-                _ => continue,
-            },
-            _ => continue,
-        };
+        let Some((name, call)) = named_call(expr) else { continue };
         if owned.contains(name) {
             continue;
         }

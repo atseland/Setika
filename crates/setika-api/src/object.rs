@@ -345,7 +345,9 @@ pub(crate) fn dto_with(
     display: &Display,
 ) -> ObjectDto {
     // Alle objekter i konstruksjonen kan skrives; en tom definisjon vil vise at noe er galt.
-    let expr = c.definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
+    // Vinkelen i `PunktPå` og `PunktIAvstand` står som raden skrev den (E118).
+    let expr =
+        c.shown_definition_expr(object.id).unwrap_or_else(|_| Expr::symbol(object.name.clone()));
     let expr = display.expr(&expr);
     let mut problem = None;
     // Det eksakte svaret som uttrykk; kjeglesnitt har bare teksten.
