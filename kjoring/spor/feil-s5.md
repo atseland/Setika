@@ -76,10 +76,17 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
   - B3 (c2c353e8): like sirkler (`figure_notes::on_equal_objects`) og like linjer
     (`Construction::rests_on_coinciding`) med toleranse som ikke vokser med avstanden fra origo. Test:
     `w17_silent_rows::objects_far_from_the_origin_coincide_only_when_equal`.
-  - Mindre funn ført som E169 i gjenstar. E144a står åpent som spørsmål til eieren.
+  - Etter kontroll (101f5827): et loddrett linjeobjekt som ikke er laget av to punkter (`Vinkelrett(k, P)`,
+    `Midtnormal`), får retningen `(0, 1)` fra verdien sin (før: `4 + -(1/Stigning(g))*(x - 2)`); B3 tar avrundingen
+    fra begge linjene/sirklene og har en skrå linje i testen; hjelpen for `ErParallell`/`ErVinkelrett` beskriver
+    vektorer skrevet rett inn, punkter (feilmelding) og `geo.predicateUndecided`.
+  - B1 avviker fra briefen med vilje: «den gamle veien» gir et stille ekko uten svar eller melding (selve
+    E151-feilen, prøvd med `rad_runner`), så uavgjort gir `geo.predicateUndecided`.
+  - Mindre funn ført som E169 i gjenstar. E144a er avgjort i D362 (kom med main), ikke bygget her.
   - Kjørt: fmt, clippy, `nextest --workspace` 2974/2974, doc-tester, hjelpetesten (`hjelp.json` uendret),
     `pnpm -C ui build`, `e2e:files` cas-rows, cas, numbers, settings, geometry-dynamics, error-language, cas-tools,
-    language 130/130.
+    language 130/130; etter kontrollen cas-rows, cas, geometry-dynamics, hjelp, cas-tools 94/94 og
+    `smoke` 11/11 (én hoppet over). `e2e:app` ikke kjørt på nytt (ingen endring i `src-tauri/` eller UI).
 
 ## Pågår
 
