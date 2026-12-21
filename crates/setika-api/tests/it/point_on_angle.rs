@@ -2,8 +2,8 @@
 //! parameteren skrevet med `°` og avrundet i grader, så et bytte av vinkelenhet ikke flytter det.
 //! Et tall uten enhet følger enheten, slik `sin(30)` gjør. E115: raden beholder `=`.
 
-use crate::common::{eval, inputs};
-use setika_api::{CasMode, CasResult, Session, ToolClick, ToolStatus};
+use crate::common::{eval, id, inputs};
+use setika_api::{CasMode, CasResult, ObjectPatch, Session, ToolClick, ToolStatus};
 use setika_doc::AngleUnit;
 
 fn session(unit: AngleUnit) -> Session {
@@ -294,4 +294,47 @@ fn a_row_without_a_name_follows_a_switch() {
     near(point(&s), polar(2.0, 30.0));
     set_unit(&mut s, AngleUnit::Degrees);
     near(point(&s), polar(2.0, 30f64.to_radians()));
+}
+
+/// E118: Egenskaper, protokollen og opplesningen viser vinkelen slik raden skrev den, ikke som et
+/// langt gradtall. Lagring i Egenskaper med teksten som vises, skriver ikke om raden og flytter
+/// ikke punktet.
+#[test]
+fn the_written_angle_is_shown_in_properties_and_the_protocol() {
+    let mut s = session(AngleUnit::Radians);
+    for text in [
+        "c = Sirkel((0, 0), 2)",
+        "A := PunktPå(c, 0.5)",
+        "P = (0, 0)",
+        "B := PunktIAvstand(P, 2, π/6)",
+    ] {
+        eval(&mut s, text);
+    }
+    let (a, b) = (id(&s, "A"), id(&s, "B"));
+    let props = s.object_props(&[a, b]);
+    assert_eq!(props[0].definition, "A = PunktPå(c, 0.5)");
+    assert_eq!(props[1].definition, "B = PunktIAvstand(P, 2, π/6)");
+    let steps = s.protocol().steps;
+    let step = |id: u64| steps.iter().find(|p| p.id == id).unwrap().definition.clone();
+    assert_eq!(step(a), "A = PunktPå(c, 0.5)");
+    assert!(!s.object(a).unwrap().latex.contains("28.6"), "{}", s.object(a).unwrap().latex);
+    // Lagring med den viste teksten endrer ingenting.
+    let parameter = |s: &Session, name: &str| {
+        s.construction().point_parameter(s.construction().find(name).unwrap()).unwrap()
+    };
+    let before = (parameter(&s, "A"), parameter(&s, "B"));
+    for (id, text) in [(a, &props[0].definition), (b, &props[1].definition)] {
+        let patch = ObjectPatch { definition: Some(text.clone()), ..ObjectPatch::default() };
+        s.update_objects(&[id], &patch);
+    }
+    assert_eq!(inputs(&s)[1], "A := PunktPå(c, 0.5)");
+    assert_eq!(inputs(&s)[3], "B := PunktIAvstand(P, 2, π/6)");
+    assert_eq!(
+        (parameter(&s, "A").to_bits(), parameter(&s, "B").to_bits()),
+        (before.0.to_bits(), before.1.to_bits())
+    );
+    // Et dratt punkt viser vinkelen raden har fått.
+    drag(&mut s, "A", polar(2.0, 61.2345f64.to_radians()));
+    let row = inputs(&s)[1].clone();
+    assert_eq!(s.object_props(&[a])[0].definition, row.replace(":=", "="));
 }
