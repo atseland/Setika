@@ -390,6 +390,21 @@ pub(crate) fn dto_with(
             (exact_expr.as_ref().map(engine::shown), decimal_value(object))
         }
     };
+    // E146: i Grader overalt står en vinkel med gradtegn, som i CAS-raden.
+    let (exact_value, decimal) = if c.degrees()
+        && object.kind == Kind::Number
+        && object.slider.is_none()
+        && crate::cas::degree_answer::is_angle(&expr, &|_| None)
+    {
+        exact_expr = exact_expr.map(crate::cas::degree_answer::marked);
+        let degrees = |v: ValueDto| ValueDto {
+            text: format!("{}°", v.text),
+            latex: format!(r"{}^{{\circ}}", v.latex),
+        };
+        (exact_expr.as_ref().map(engine::shown).or(exact_value), decimal.map(degrees))
+    } else {
+        (exact_value, decimal)
+    };
     let boolean = match object.value {
         GeoValue::Number(v) if object.is_predicate() => truth(v),
         _ => None,

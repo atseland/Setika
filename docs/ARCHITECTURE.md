@@ -1056,7 +1056,8 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   vinkler, en sum med en vinkel og tall er en vinkel, en vinkel ganger eller delt på et tall er en vinkel,
   og en vinkel delt på en vinkel er et tall. `$n` og navn er vinkler når raden de kommer fra, var det.
   Bare visningen merkes (`Når(30, Grader())`, vist `30°`); radene under regner med tallet. Kalkulatoren
-  bruker samme regel og gir svaret videre som `30°`. I **Standard** står vinkelen mellom vektorer, linjer
+  bruker samme regel og gir svaret videre som `30°`, og et tallobjekt fra algebrafeltet (`a = asin(1/2)`)
+  vises med gradtegn etter samme regel (`object.rs`). I **Standard** står vinkelen mellom vektorer, linjer
   og plan i grader som andre målte vinkler (E138 (e)): eksakt når den er en brøkdel av π, ellers som
   desimaltall med `≈`. En `Vinkel` uten objekt (`Vinkel([1, 2], [3, 1])`) svarer med tallet i radianer.
 - **Vinkelen i `PunktPå` og `PunktIAvstand`** (E114; stedfortrederens forslag 2026-12-17, ikke

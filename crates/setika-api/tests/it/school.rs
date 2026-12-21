@@ -472,3 +472,18 @@ fn an_angle_in_degrees_has_the_degree_sign() {
         Some("x = -72.54239688° + k·360° ∨ x = 72.54239688° + k·360° (k ∈ ℤ)")
     );
 }
+
+/// E146: et objekt fra algebrafeltet viser vinkelen med gradtegn i Grader overalt, som CAS-raden.
+#[test]
+fn an_angle_object_has_the_degree_sign() {
+    for (line, exact, decimal) in [
+        ("a = asin(1/2)", "30°", "30°"),
+        ("b = 2*acos(0)", "180°", "180°"),
+        ("d = sin(30°)", "1/2", "0.5"),
+    ] {
+        let [cas, _, algebra] = everywhere(true, line);
+        assert_eq!(algebra, (exact.to_owned(), decimal.to_owned()), "{line}");
+        assert!(cas.0.ends_with(exact), "{line}: {cas:?}");
+    }
+    assert_eq!(everywhere(false, "a = asin(1/2)")[2].0, "π/6");
+}
