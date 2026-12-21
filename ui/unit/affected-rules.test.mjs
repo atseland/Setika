@@ -32,6 +32,10 @@ describe("affected-rules", () => {
     for (const name of all) assert.ok(got.includes(name), name);
   });
 
+  it("Hypotesetest gir sannsynlighetstestene", () => {
+    assert.ok(testsFor("crates/setika-api/src/hypothesis.rs").includes("probability"));
+  });
+
   it("Python-stier gir de rette filene", () => {
     assert.ok(testsFor("ui/src/python/sandbox.ts").includes("python-sandbox"));
     assert.ok(testsFor("ui/src/python/store.ts").includes("python-save"));

@@ -384,7 +384,8 @@ fn scan(
         let searched = crate::budget::peek_caveat();
         crate::budget::set_caveat(before);
         exact_in_range(&mut roots, &d, var, range, &sharp, false)?;
-        if !roots.iter().all(|r| r.exact) {
+        // Fant søket ingenting, er ingenting bekreftet eksakt, og merknaden står.
+        if roots.is_empty() || !roots.iter().all(|r| r.exact) {
             crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
         }
     }

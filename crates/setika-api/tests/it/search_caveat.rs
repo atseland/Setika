@@ -26,7 +26,7 @@ fn rows_found_by_the_search_say_there_may_be_more() {
 }
 
 /// E147: punktene søket fant i en definisjonsmengde, er byttet ut med eksakte, og da er lista
-/// ikke lenger fra søket. Finnes ikke eksakte punkter, står merknaden.
+/// ikke lenger fra søket. Finnes ikke eksakte punkter, eller ingen punkter, står merknaden.
 #[test]
 fn exact_points_in_a_domain_have_no_search_note() {
     let mut s = Session::new();
@@ -37,6 +37,9 @@ fn exact_points_in_a_domain_have_no_search_note() {
     assert_eq!(note(&mut s, "Ekstremalpunkt(k)"), None);
     note(&mut s, "g(x) := sin(x) + x^2/50, -10 <= x <= 10");
     assert_eq!(note(&mut s, "Ekstremalpunkt(g)"), Some("cas.searchedPoints".to_string()));
+    // Fant søket ingen punkter, er ingenting bekreftet eksakt, og merknaden står.
+    note(&mut s, "m(x) := sin(x) + 2x, 0 <= x <= 10");
+    assert_eq!(note(&mut s, "Ekstremalpunkt(m)"), Some("cas.searchedPoints".to_string()));
 }
 
 /// U1: `Skjæring` lager punktene i grafikken. Løser ikke motoren systemet uten søket, er lista

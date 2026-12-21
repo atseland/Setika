@@ -402,3 +402,32 @@ fn a_number_outside_the_domain_of_a_function_is_an_error() {
         assert_eq!(run(&[row]), answer, "{row}");
     }
 }
+
+/// Rettingsrunden for E142: en rad som bruker en kompleks definisjon, også gjennom en annen
+/// definisjon eller `$n`, regnes som før (F1). I `Hvis` sjekkes bare grenen som velges (F2). En
+/// avrundingsrest ved grensen er ikke et brudd, men et tall utenfor er det fortsatt (F3).
+#[test]
+fn only_the_value_that_is_computed_is_checked_against_the_domain() {
+    assert_eq!(run(&["z := 2 + i", "z + 1"]), "3 + i");
+    assert_eq!(run(&["z := 2 + i", "w := z^2", "w + 1"]), "4 + 4*i");
+    assert_eq!(run(&["z := 2 + i", "z*2", "$2 + 1"]), "5 + 2*i");
+    assert_eq!(run(&["z := 2 + i", "f(x) := x + z", "f(1)"]), "3 + i");
+    assert_eq!(run(&["Hvis(1 > 0, 2, sqrt(-1))"]), "2");
+    assert_eq!(run(&["Hvis(sin(pi) > 0, sqrt(-1), 2)"]), "2");
+    assert_eq!(run(&["g(x) := Hvis(x > 0, 1, sqrt(-1))", "g(1)"]), "1");
+    assert_eq!(run(&["Hvis(1 < 0, 2, sqrt(-1))"]), "ERR cas.outsideDomain");
+    for (row, answer) in [
+        ("sqrt(-sin(pi))", "0"),
+        ("(-sin(pi))^(1/2)", "0"),
+        ("sqrt(0.3 - 0.1 - 0.2)", "0"),
+        ("asin(sqrt(2)/2*sqrt(2))", "π/2"),
+        ("acos(-sqrt(2)*sqrt(2)/2)", "π"),
+        ("asin(sin(pi/2))", "π/2"),
+        ("acos(cos(0))", "0"),
+    ] {
+        assert_eq!(run(&[row]), answer, "{row}");
+    }
+    for outside in ["sqrt(-0.0000000000001)", "asin(1.0000000000001)", "ln(-0.0000000000001)"] {
+        assert_eq!(run(&[outside]), "ERR cas.outsideDomain", "{outside}");
+    }
+}
