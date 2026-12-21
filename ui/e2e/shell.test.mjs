@@ -72,7 +72,7 @@ describe("skallet", () => {
   // er det borte (KR1). Appen klikkes ikke her: skallet ville åpnet nettleseren (`allowed_link` i
   // `src-tauri/src/lib.rs` har testen). Eksamensprofilen i webappen: `web-profil.test.mjs`.
   it("«Send tilbakemelding» står i Arkiv, men ikke under eksamen", {
-    skip: WEB ? "webappen: neste test og web-profil.test.mjs" : EXAM_SKIP,
+    skip: WEB ? "webappen: web-profil.test.mjs" : EXAM_SKIP,
   }, async () => {
     const item = t.page.getByRole("menuitem", { name: "Send tilbakemelding" });
     await t.page.getByRole("button", { name: "Arkiv" }).click();
@@ -86,24 +86,6 @@ describe("skallet", () => {
     assert.equal(await item.count(), 0);
     await t.page.keyboard.press("Escape");
     await t.rpc("exam_end");
-  });
-
-  it("«Send tilbakemelding» åpner skjemaet i en ny fane i webappen", { skip: !WEB }, async () => {
-    const context = t.page.context();
-    // Skjemaet hentes ikke fra nettet i testen.
-    await context.route("https://cas.lektorseland.no/**", (route) =>
-      route.fulfill({ contentType: "text/html", body: "<title>skjema</title>" }),
-    );
-    await t.page.getByRole("button", { name: "Arkiv" }).click();
-    const [tab] = await Promise.all([
-      context.waitForEvent("page"),
-      t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).click(),
-    ]);
-    await tab.waitForURL("https://cas.lektorseland.no/**");
-    assert.equal(tab.url(), "https://cas.lektorseland.no/tilbakemelding/?fra=webapp");
-    await tab.close();
-    await context.unroute("https://cas.lektorseland.no/**");
-    assert.deepEqual(t.errors, []);
   });
 
   it("viser eksamensloggen igjen etter en omstart til den er lukket", {

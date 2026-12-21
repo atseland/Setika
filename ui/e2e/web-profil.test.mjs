@@ -54,6 +54,24 @@ describe("Webappen uten ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)"
       { read: true, steps: true },
     );
   });
+  // «Send tilbakemelding» (`ui/src/shared/feedback.ts`); i profilen er det borte (testen under).
+  it("«Send tilbakemelding» åpner skjemaet i en ny fane", async () => {
+    const context = t.page.context();
+    // Skjemaet hentes ikke fra nettet i testen.
+    await context.route("https://cas.lektorseland.no/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "<title>skjema</title>" }),
+    );
+    await t.page.getByRole("button", { name: "Arkiv" }).click();
+    const [tab] = await Promise.all([
+      context.waitForEvent("page"),
+      t.page.getByRole("menuitem", { name: "Send tilbakemelding" }).click(),
+    ]);
+    await tab.waitForURL("https://cas.lektorseland.no/**");
+    assert.equal(tab.url(), "https://cas.lektorseland.no/tilbakemelding/?fra=webapp");
+    await tab.close();
+    await context.unroute("https://cas.lektorseland.no/**");
+    assert.deepEqual(t.errors, []);
+  });
 });
 
 describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
