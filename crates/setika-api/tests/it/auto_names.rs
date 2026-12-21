@@ -2,7 +2,7 @@
 //! nytt ledig navn, og radene som viste til det, følger med. Et navn eleven har skrevet eller
 //! gitt, nektes fortsatt med `cas.alreadyDefined`.
 
-use setika_api::{InputResult, ObjectPatch, Session, ToolClick, ToolStatus};
+use setika_api::{CasMode, InputResult, ObjectPatch, Session, ToolClick, ToolStatus};
 
 use crate::common::{answer, code, id, inputs, names, put, put_at, ten_digits};
 
@@ -70,11 +70,25 @@ fn undo_takes_back_the_whole_swap_in_one_step() {
     put(&mut s, "(1, 2)");
     put(&mut s, "x(A)");
     put(&mut s, "A := (5, 5)");
+    assert_eq!(inputs(&s), ["(1, 2)", "x(B)", "A := (5, 5)"]);
     assert!(s.undo());
     assert_eq!(names(&s), ["A"]);
     assert!(point_value(&s, "A").contains("2.0"));
     assert_eq!(inputs(&s), ["(1, 2)", "x(A)"]);
     assert_eq!(answer(&s.cas_rows()[0]), "A = (1, 2)");
+}
+
+#[test]
+fn a_row_that_defines_nothing_takes_no_name() {
+    // `n = 5` med Løs eller Forenkle er en kommando på likningen og definerer ikke `n`.
+    for mode in [CasMode::Solve, CasMode::Simplify] {
+        let mut s = ten_digits();
+        for line in ["y = 2x + 1", "y = 3x", "y = -x + 4"] {
+            put(&mut s, line);
+        }
+        s.cas_eval(4, "n = 5", mode);
+        assert_eq!(names(&s), ["l", "m", "n"], "{mode:?}");
+    }
 }
 
 #[test]

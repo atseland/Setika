@@ -184,7 +184,12 @@ pub(crate) fn give_way(
     rows: &mut [Row],
     row: usize,
 ) -> Result<bool, GeoError> {
-    let Some(name) = rows.get(row.wrapping_sub(1)).and_then(|r| defined_name(&r.input)) else {
+    // Som `locals::defines`: en rad med en kommandoknapp (`n = 5` med Løs) definerer ingenting.
+    let Some(name) = rows
+        .get(row.wrapping_sub(1))
+        .filter(|r| crate::cas::engine::command_of(r.mode).is_none())
+        .and_then(|r| defined_name(&r.input))
+    else {
         return Ok(false);
     };
     let Some((id, kind)) = c
