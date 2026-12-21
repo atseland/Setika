@@ -36,8 +36,16 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   `cargo nextest run -p setika-geo --test graph_search -E 'test(a_conic_from_its_foci)'` (feiler uten rettingen).
   Asymptoten (67 579,73 mot 67 579,76) står i gjenstar: flyttallsbetingelse uten smal retting.
 
+## Sjekker (etter fletting av `main`, 87f10822)
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo check --workspace
+  --all-targets`, `cargo nextest run -p setika-geo -p setika-api -p setika-doc` (2147 bestått), `cargo test --doc`
+  for de tre, `cargo test -p setika-api --test hjelp` (og `UPDATE_HJELP=1`, ingen endring): grønne.
+- `pnpm -C ui build`; `e2e:files` med filene fra `pnpm -C ui affected` (158/158); `smoke` (11 ok, 0 feil);
+  `e2e:app` (53/53).
+- Skjermbilder (webappen, lyst tema) i `kjoring/skjermbilder/feil-s6/`: Egenskaper for `PunktPå` og
+  `PunktIAvstand`, protokollen (steg for steg), og åpne ringer for E119.
+
 ## Pågår
-- Sluttsjekker etter fletting av `main` (87f10822).
 
 ## Ikke gjort
 - **E131**: rettingen krever `cas/rows/sync.rs` og `row.rs` (S5) og `storage/document.rs`; ingen annen gren rører dem
@@ -51,4 +59,4 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   slå det eksakte. Det eksakte vinner nå når lista er hel.
 
 ## Neste
-Sluttsjekker, skjermbilder av Egenskaper og protokollen i radianmodus, rapport til PL.
+Rapport til PL; E131 venter på PL (eierskap).
