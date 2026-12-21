@@ -225,8 +225,8 @@ sjekket i den ekte appen.
     den midlertidige fila ved neste eksport. macOS før 11 får `export.pdfOldSystem`.
   - `delivery_*` og `export_pdf` godtar alle oppgavene i dokumentet (også en slettet som kan
     angres), men ikke id-er fra et dokument som er byttet ut (`rpc.rs`).
-  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for angre og verktøy virker
-    ikke i forhåndsvisningen, og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
+  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for verktøy virker ikke i
+    forhåndsvisningen (Ctrl+Z og Ctrl+Y gjør, E122), og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
     mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
     trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
     Figuren har navnet «Figur til a)».
