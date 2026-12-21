@@ -35,9 +35,8 @@ Du tegner $f(x) = x^2 - 4x$ bare for $0 \le x \le 5$.
    Ekstremalpunkt(f)
    → {Bunnpunkt = (2, -4)}
    → C = (2, -4)
-   Merknad: Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen.
    ```
 
-Med en definisjonsmengde leter `Ekstremalpunkt` numerisk. Sjekk svaret mot grafen, slik merknaden sier. Endepunktene i definisjonsmengden regnes ikke som ekstremalpunkter her.
+Kan punktene bare finnes numerisk, står det en merknad under svaret om å sjekke mot grafen. Endepunktene i definisjonsmengden regnes ikke som ekstremalpunkter her.
 
 Hva definisjonsmengden endrer, også i Maks og Min, står i [Definisjonsmengde](definisjonsmengde.md).

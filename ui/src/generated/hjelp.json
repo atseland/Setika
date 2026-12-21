@@ -1540,7 +1540,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1612,7 +1612,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -1705,7 +1705,7 @@
               }
             ],
             "error": null,
-            "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+            "note": null
           }
         }
       ],
@@ -14664,7 +14664,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]
@@ -15294,7 +15294,7 @@
                 }
               ],
               "error": null,
-              "note": "Funnet numerisk. Det kan finnes flere punkter; sjekk med grafen."
+              "note": null
             }
           }
         ]

@@ -375,11 +375,18 @@ fn scan(
     // Tett ved et knekkpunkt er `d` skrevet ut ren støy (`e^(2x) − 2e^x` ved `ln 2`), og der er
     // det uansett ingen andre punkter å finne.
     let sharp: Vec<f64> = corners.iter().filter_map(|k| numeric::value(&k.root.value)).collect();
+    let before = crate::budget::peek_caveat();
     let mut roots = zeros_of(&d, var, range, &sharp)?;
     // Nullpunktene til den deriverte (topp, bunn, terrasse) og til den andre deriverte (vendepunkt)
-    // får eksakte svar i intervall.
+    // får eksakte svar i intervall. Byttes alle ut, er de ikke lenger funnet ved søk (E147); det
+    // eksakte søket setter sine egne forbehold.
     if let (1 | 2, Some(range)) = (order, range) {
+        let searched = crate::budget::peek_caveat();
+        crate::budget::set_caveat(before);
         exact_in_range(&mut roots, &d, var, range, &sharp, false)?;
+        if !roots.iter().all(|r| r.exact) {
+            crate::budget::set_caveat(crate::budget::peek_caveat().or(searched));
+        }
     }
     drop_noise(&mut roots, &corners, &d, var)?;
     roots.extend(corners.iter().map(|k| k.root.clone()));

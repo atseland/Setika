@@ -37,6 +37,10 @@ endres der feilen ligger, og står i rapporten.
   med færrest siffer (fra fire) som gir samme p-verdi med motorens ti siffer (`TFordeling(3, 1.133893419, sann)`).
   Valgt krav: ti siffer, ikke dokumentets avrunding, så CAS-raden aldri viser andre siffer enn testen også med
   flere desimaler. Binomisk står uendret (heltall). Test: `probability::tests::the_command_writes_the_statistic_short`.
+- **E147:** `setika-cas/analysis.rs::scan`: byttes alle røttene fra søket i en definisjonsmengde ut med eksakte
+  (`exact_in_range`), settes forbeholdet `searched` tilbake til det det var før søket (`budget::Caveat::or` er nå
+  `pub(crate)`). Test: `search_caveat::exact_points_in_a_domain_have_no_search_note`. Hjelpen:
+  `ekstremalpunkter.md`, `graf-definisjonsmengde.md`.
 
 ## Pågår
 
@@ -44,8 +48,10 @@ endres der feilen ligger, og står i rapporten.
 
 ## Forkastet
 
+- E146 i feilrunden: gradmerket er bygget for likninger; tallsvar med ° krever endringer i `result.rs`, `angle.rs`, tale og `$n`, og retningen (° overalt eller ingen steder i Grader overalt) er et valg. Står i gjenstar med spørsmål.
+
 - Rette i `setika-geo` evaluator (`undefined_at`): fila eies av S2. Sjekken i radene dekker også `sqrt(-4)` skrevet rett inn.
 
 ## Neste
 
-- E146, E151, E147, E139, E144.
+- E151, E139, E144.
