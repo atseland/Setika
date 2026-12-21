@@ -3,12 +3,11 @@
 //! gliderens grenser følger kurven, og `Tangentvektor(r, A)` i et slikt punkt. Hvilke grenser en
 //! kurve gir, hvilke punkter som kan dras og hvor de havner, eier geo (`curve_point`).
 
-use super::locals::figure_context;
 use super::object_rows::defined_names;
 use super::references::rewrite;
 use super::row::Row;
 use super::row_sliders::make_sliders;
-use super::source::{Curve, curve_above, is_tangent, with_own_sliders};
+use super::source::{Curve, Walk, curve_above, is_tangent, with_own_sliders};
 use crate::CasMode;
 use crate::cas::engine;
 use setika_expr::Expr;
@@ -152,7 +151,19 @@ pub(crate) fn place_slider(
 /// `Punkt(f(x))`, eller `f(x)` når kurven `f` er skrevet på punktform (E88), eventuelt med navn:
 /// kurven `f` og argumentet `x`. `r(x)` for en vektorfunksjon er en posisjonsvektor (B27, G2).
 fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Expr)> {
-    let parsed = c.parse_over(&figure_context(rows, c), &rows.get(row - 1)?.input).ok()?;
+    point_call_in(&Walk::above(rows, row, c), rows, row, c)
+}
+
+/// Som [`point_call`], med gjennomgangen av radene over gjort fra før. Raden leses slik CAS-raden
+/// leses, ikke med figurnavnene alene: er kurveraden skjult, er `r` ikke noe objekt, men fortsatt
+/// en funksjon i dokumentet, så `r(a)` er et kall (D357, P25).
+fn point_call_in(
+    above: &Walk,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<(String, Expr)> {
+    let parsed = above.parse(rows.get(row.checked_sub(1)?)?, row, c).ok()?;
     let call = match &parsed {
         Expr::Assign { params: None, .. } => parsed.assigned_value()?,
         other => other,
@@ -162,7 +173,7 @@ fn point_call(rows: &[Row], row: usize, c: &Construction) -> Option<(String, Exp
         .any(|c| matches!(c.op, Op::Vector(VectorOp::Point) | Op::Space(SpaceOp::Point)));
     if !is_point {
         let [at] = args.as_slice() else { return None };
-        let curve = curve_above(rows, row, c, name)?;
+        let curve = above.curve(name)?;
         return matches!(curve.value, Expr::Tuple(_)).then(|| (name.clone(), at.clone()));
     }
     let [Expr::Call { name: curve, args: at }] = args.as_slice() else { return None };
@@ -176,9 +187,12 @@ pub(crate) fn slider_ranges(rows: &[Row], c: &Construction) -> Vec<(ObjectId, Sl
         .enumerate()
         .filter(|(_, saved)| !saved.sliders.is_empty())
         .filter_map(|(index, saved)| {
-            let (f, Expr::Symbol(at)) = point_call(rows, index + 1, c)? else { return None };
+            let above = Walk::above(rows, index + 1, c);
+            let (f, Expr::Symbol(at)) = point_call_in(&above, rows, index + 1, c)? else {
+                return None;
+            };
             let slider = saved.sliders.iter().find(|s| s.name == at)?;
-            let curve = curve_above(rows, index + 1, c, &f)?;
+            let curve = above.curve(&f)?;
             let spec = c.curve_parameter_slider(curve.domain.as_ref(), &curve.param);
             Some((slider.id, spec))
         })

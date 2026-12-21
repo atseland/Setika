@@ -14,7 +14,7 @@ use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
-use setika_expr::{BinaryOp, Expr};
+use setika_expr::{BinaryOp, Expr, Message};
 use setika_geo::symbolic;
 use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
 use std::collections::{BTreeSet, HashMap};
@@ -370,16 +370,7 @@ pub(super) struct Curve {
 
 /// Kurven en rad over `row` (fra 1) gir radene under under navnet `name`, om den gir en.
 pub(super) fn curve_above(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
-    let last = row.checked_sub(1)?;
-    // Et tomt utvalg: bare kildene radene over gir, trengs.
-    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), 0, |_| {});
-    let function = sources.remove(name)?.function?;
-    let [param] = function.params.as_slice() else { return None };
-    matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
-        param: param.clone(),
-        value: function.value,
-        domain: function.domain,
-    })
+    Walk::above(rows, row, c).curve(name)
 }
 
 /// [`collect_sources`], med det radene gir radene under.
@@ -443,6 +434,33 @@ impl WalkState {
 impl Walk {
     pub(super) fn new(locals: Locals, first: usize) -> Walk {
         Walk { locals, sources: HashMap::new(), built: vec![None; first], answers: Vec::new() }
+    }
+
+    /// Gjennomgangen av radene over rad `row` (fra 1), uten svar: bare kildene og navnene.
+    pub(super) fn above(rows: &[Row], row: usize, c: &Construction) -> Walk {
+        let mut walk = Walk::new(Locals::start(rows, c), 0);
+        while walk.built.len() < row.saturating_sub(1).min(rows.len()) {
+            walk.step(rows, c, false, &mut |_| {});
+        }
+        walk
+    }
+
+    /// Raden `saved` (rad `row`, fra 1) tolket slik CAS-raden tolkes etter radene over. En
+    /// funksjon en rad over definerer, er en funksjon også når raden er skjult og ikke er noe
+    /// objekt (D357).
+    pub(super) fn parse(&self, saved: &Row, row: usize, c: &Construction) -> Result<Expr, Message> {
+        parse_row(saved, row, c, &self.locals).map(|(expr, _)| expr).map_err(|e| e.error)
+    }
+
+    /// Kurven radene over gir under navnet `name`, om de gir en.
+    pub(super) fn curve(&self, name: &str) -> Option<Curve> {
+        let function = self.sources.get(name)?.function.clone()?;
+        let [param] = function.params.as_slice() else { return None };
+        matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
+            param: param.clone(),
+            value: function.value,
+            domain: function.domain,
+        })
     }
 
     /// Gjennomgangen videre fra `state`, med navnene `locals` radene over ser.
