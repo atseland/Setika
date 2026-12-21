@@ -3773,8 +3773,7 @@
           "answer": "= 24",
           "fields": [
             "cas",
-            "calculator",
-            "sheet"
+            "calculator"
           ],
           "index": 1,
           "line": "Produkt(2, 3, 4)",
@@ -3827,8 +3826,7 @@
         {
           "fields": [
             "cas",
-            "calculator",
-            "sheet"
+            "calculator"
           ],
           "label": "Produkt( <Tall>, <Tall>, … )"
         },

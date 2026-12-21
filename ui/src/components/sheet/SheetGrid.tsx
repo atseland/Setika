@@ -172,7 +172,7 @@ export default function SheetGrid(props: {
                         ([text]) => {
                           box.toggleAttribute(
                             "data-for-bredt",
-                            !!text && box.scrollWidth > box.clientWidth + 1,
+                            !!text && box.scrollWidth > box.clientWidth,
                           );
                         },
                       );

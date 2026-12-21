@@ -667,8 +667,14 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
         ? () => t("python.deletedUnlettered")
         : () => t("python.deleted", { letter: gone });
     announcer.say(text());
-    inform(text, "info", {
-      action: { label: () => t("tasks.undoDelete"), run: () => void restoreDeleted() },
+    offerRestore(text, "info", task);
+  }
+
+  /** Meldingen med «Angre». Den vises igjen når angringen avvises, for motoren beholder det
+   * slettede programmet: når eleven har ryddet, kan angre prøves på nytt. */
+  function offerRestore(text: () => string, kind: "info" | "error", task: number) {
+    inform(text, kind, {
+      action: { label: () => t("tasks.undoDelete"), run: () => void restoreDeleted(task) },
       valid: () => !disposed && taskList().active === task,
     });
   }
@@ -676,7 +682,7 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
   /** «Angre» etter slettingen: programmet står under bokstaven igjen og vises. Meldingen er
    * lukket når dette kalles, så angre virker også mens et annet program kjører: da kommer fanen
    * tilbake uten at panelet bytter, og skjermleseren får beskjed. */
-  async function restoreDeleted() {
+  async function restoreDeleted(task: number) {
     if (!loaded()) return;
     // Et bytte eller en sletting som pågår, er ferdig om et øyeblikk; angre venter på det.
     while (switching) await new Promise((done) => setTimeout(done, 50));
@@ -688,7 +694,12 @@ export default function PythonPanel(props: { ref?: (commands: PanelCommands) => 
       back = await restorePython();
     } catch (reason) {
       logError(reason);
-      warnUser(() => reasonText(reason));
+      const refused =
+        reason instanceof EngineFailure &&
+        (reason.error.code === "python.restoreBlocked" ||
+          reason.error.code === "python.letterInUse");
+      if (refused) offerRestore(() => reasonText(reason), "error", task);
+      else warnUser(() => reasonText(reason));
       return;
     } finally {
       switching = false;

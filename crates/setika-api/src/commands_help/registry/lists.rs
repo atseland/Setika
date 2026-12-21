@@ -24,7 +24,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Produkt", "Product", "product"],
         &[
             f(SYM, signature::SERIES),
-            f(ALL, &["Tall", "Tall", "…"]),
+            f(SYM, &["Tall", "Tall", "…"]),
             f(SYM, &["Liste"]),
         ],
         [
@@ -34,7 +34,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             ex(SYM, "Produkt(k; k, 1, 5)").gives("= 120"),
-            ex(ALL, "Produkt(2, 3, 4)").gives("= 24"),
+            ex(SYM, "Produkt(2, 3, 4)").gives("= 24"),
             ex(SYM, "Produkt({2, 3, 4})").gives("= 24"),
         ],
     ),
