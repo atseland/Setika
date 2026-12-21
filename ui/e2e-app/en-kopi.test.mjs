@@ -50,7 +50,12 @@ function running() {
     return list.split("\n").filter((line) => line.startsWith(`"${image}"`)).length;
   }
   const args = process.platform === "linux" ? ["axeww"] : ["-A", "-ww", "-E"];
-  return execFileSync("ps", [...args, "-o", "pid=,command="], { encoding: "utf8" })
+  // Med miljøet til alle prosesser blir utskriften fort større enn standardbufferen på 1 MiB
+  // (ENOBUFS, P25).
+  return execFileSync("ps", [...args, "-o", "pid=,command="], {
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  })
     .split("\n")
     .filter((line) => line.trim().split(/\s+/)[1]?.endsWith(image) && line.includes(app.dir))
     .length;
