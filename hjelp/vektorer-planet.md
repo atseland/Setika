@@ -24,11 +24,10 @@ Skalarprodukt(u, v)
 u*v
 = 2
 Vinkel(u, v)
-→ α = atan(11/2)
-≈ 1.391
+≈ α = 79.695°
 ```
 
-`u*v` mellom to vektorer er skalarproduktet. Vinkelen mellom to vektorer står i radianer med standardinnstillingen for vinkelmål.
+`u*v` mellom to vektorer er skalarproduktet. Vinkelen mellom to vektorer står i grader med standardinnstillingen for vinkelmål, som andre målte vinkler.
 
 ## Punkter og vektorer
 

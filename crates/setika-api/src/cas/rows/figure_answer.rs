@@ -14,9 +14,9 @@ use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::format;
 use crate::result;
 use crate::{ResultSign, ValueDto};
-use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::commands::{self};
+use setika_expr::{BinaryOp, Constant, Expr, UnaryOp};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
 
@@ -86,8 +86,9 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
                 setika_expr::Number::decimal(rounded).map(Expr::Number)
             }),
         };
-        Some(Expr::Unary { op: setika_expr::UnaryOp::Degree, expr: Box::new(e) })
+        Some(Expr::Unary { op: UnaryOp::Degree, expr: Box::new(e) })
     };
+    let mut rounded = false;
     // Svaret er `α = 90` eller bare `90`.
     let read = match angles::degree_form(result) {
         Expr::Assign { name, params: None, pieces }
@@ -106,6 +107,25 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
             Some(value) => value,
             None => return outcome,
         },
+        // E138 (e): `Vinkel(u, v)` mellom vektorer og vinkler i rommet gir vinkelen eksakt i
+        // radianer (`π/4`, `acos(sqrt(5)/5)`). I Standard står den i grader som de andre målte
+        // vinklene: eksakt når den er en brøkdel av π, ellers som desimaltall med `≈`.
+        value if standard && value.free_symbols().is_empty() => {
+            // Desimallinjen under var radianene; gradene står alene, som for de andre vinklene.
+            outcome.lines.truncate(1);
+            let factor = Expr::binary(BinaryOp::Div, Expr::int(180), Expr::Constant(Constant::Pi));
+            let turned = Expr::binary(BinaryOp::Mul, value.clone(), factor);
+            match setika_cas::simplify(&turned).ok().filter(only_numbers) {
+                Some(exact) => Expr::Unary { op: UnaryOp::Degree, expr: Box::new(exact) },
+                None => {
+                    rounded = true;
+                    match degrees(&value) {
+                        Some(value) => value,
+                        None => return outcome,
+                    }
+                }
+            }
+        }
         _ => return outcome,
     };
     if outcome.error.is_some() {
@@ -114,9 +134,24 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     let value = shown(&read);
     if let Some(line) = outcome.lines.first_mut() {
         result::set_value(line, value.clone());
+        if rounded {
+            line.sign = ResultSign::Approx;
+        }
     }
     outcome.output = Some(value);
     outcome
+}
+
+/// Et tall skrevet med hele tall og brøker, uten π eller funksjoner.
+fn only_numbers(e: &Expr) -> bool {
+    match e {
+        Expr::Number(_) => true,
+        Expr::Unary { op: UnaryOp::Neg, expr } => only_numbers(expr),
+        Expr::Binary { op: BinaryOp::Div | BinaryOp::Mul, lhs, rhs } => {
+            only_numbers(lhs) && only_numbers(rhs)
+        }
+        _ => false,
+    }
 }
 
 /// En funksjon definert med `Hvis` (`h(x) := Hvis(x < 1, x, 2)`): vilkåret kan ikke avgjøres før

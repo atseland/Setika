@@ -1,5 +1,6 @@
 //! CAS-radene og motoren bak dem: motorkoblingen, navn, punkter, følger og de nummererte radene.
 
+pub(crate) mod degree_answer;
 pub(crate) mod engine;
 pub(crate) mod names;
 pub(crate) mod parts;

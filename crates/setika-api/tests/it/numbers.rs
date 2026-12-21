@@ -315,14 +315,14 @@ fn inverse_functions_leave_no_conversion_factors_in_degrees() {
     degrees(&mut h, "degrees");
     for (row, (text, value)) in [
         // atan2 med kjent retning regnes eksakt.
-        ("2*atan2(1, 1)", "= 90"),
-        ("atan2(1, 1)/2", "= 45/2"),
-        ("atan2(1, 1) + 1", "= 46"),
-        ("asin(0.3)*2", "≈ 34.91520625"),
-        ("acos(1/3) + 1", "≈ 71.52877937"),
+        ("2*atan2(1, 1)", "= 90°"),
+        ("atan2(1, 1)/2", "= (45/2)°"),
+        ("atan2(1, 1) + 1", "= 46°"),
+        ("asin(0.3)*2", "≈ 34.91520625°"),
+        ("acos(1/3) + 1", "≈ 71.52877937°"),
         ("{atan2(1, 2), 3}", "≈ {26.56505118, 3}"),
         // E33: eksakt nå.
-        ("asin(sin(40))", "= 40"),
+        ("asin(sin(40))", "= 40°"),
     ]
     .into_iter()
     .enumerate()
@@ -345,7 +345,7 @@ fn earlier_answers_keep_their_value_in_degrees() {
     let mut h = host();
     degrees(&mut h, "degrees");
     for (first, then, value) in [
-        ("atan2(1, 1)", "ans*2", "90"),
+        ("atan2(1, 1)", "ans*2", "90°"),
         ("asin(1/3)", "sin(ans)", "0.3333333333"),
         ("30", "sin(ans)", "0.5"),
     ] {

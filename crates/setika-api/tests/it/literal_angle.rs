@@ -25,7 +25,7 @@ fn row(host: &mut Host, at: usize, text: &str) -> String {
 #[test]
 fn angles_of_written_pairs_and_atan2_are_exact_in_both_units() {
     for (unit, right, half, three) in
-        [("radians", "π/2", "π/4", "3*π/4"), ("degrees", "90", "45", "135")]
+        [("radians", "π/2", "π/4", "3*π/4"), ("degrees", "90°", "45°", "135°")]
     {
         let mut host = crate::common::ten_digits_host();
         let mut settings = rpc(&mut host, "view_state", json!({}))["settings"].clone();
@@ -70,7 +70,9 @@ fn angles_outside_the_first_quadrant_are_read_back_in_degrees() {
             assert!(!exact.contains('π') && !exact.contains("180/"), "{text}: {lines}");
             let decimal = lines.as_array().unwrap().last().unwrap();
             assert_eq!(decimal["sign"], "approx", "{text}: {lines}");
-            let shown: f64 = decimal["value"]["text"].as_str().unwrap().parse().unwrap();
+            let shown = decimal["value"]["text"].as_str().unwrap();
+            // E146: vinkelen står med gradtegn.
+            let shown: f64 = shown.strip_suffix('°').unwrap().parse().unwrap();
             assert!((shown - value.to_degrees()).abs() < 1e-7, "{text}: {lines}");
         }
     }

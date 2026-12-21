@@ -313,10 +313,11 @@ fn run_rounded(
                 .filter(|precise| agrees(precise, &result));
             let mut read =
                 angles::read_back(c.degrees(), &question, precise.as_ref().unwrap_or(&result));
-            // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare.
+            // Desimaltall i gradmodus regnes av det eksakte svaret, så vinklene blir lesbare. Også
+            // i en rad med desimaltall (`Løs(cos(x) = 0.3; x)`), der `180/π` ellers står som
+            // desimaltall i svaret (E146).
             if c.degrees()
-                && mode == CasMode::Numeric
-                && let Some(exact) = &carried
+                && let Some(exact) = degree_source
                 && let Some(angles) = setika_cas::degree_solutions(&question, exact)
                 && let Ok(decimal) = engine::decimal_of(true, &angles)
             {
@@ -423,6 +424,11 @@ fn run_rounded(
                     pieces: displayed.clone(),
                 };
             }
+            // E146: en vinkel i Grader overalt vises med gradtegn.
+            let read = match c.degrees() && crate::cas::degree_answer::asked() {
+                true => crate::cas::degree_answer::marked(read),
+                false => read,
+            };
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),

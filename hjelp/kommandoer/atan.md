@@ -4,7 +4,7 @@ kommando: atan
 
 ## Svaret
 
-Svaret er en vinkel i radianer, eksakt når den er kjent, som $\arctan(1) = \frac{\pi}{4}$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader.
+Svaret er en vinkel i radianer, eksakt når den er kjent, som $\arctan(1) = \frac{\pi}{4}$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader, med gradtegn.
 
 ## Begrensninger
 

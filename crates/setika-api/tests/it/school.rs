@@ -425,3 +425,50 @@ fn words_in_object_definitions_stay_whole_in_latex() {
     let grouped = cas_row(&mut s, 2, "Histogram({0,2,5,6};{1,2,3},frekvenser)");
     assert!(grouped.output.unwrap().latex.ends_with(r"\mathrm{frekvenser})"));
 }
+
+/// E146 (D360 Q2): en vinkel i Grader overalt står med gradtegn i CAS-raden og kalkulatoren, også
+/// når eleven skrev `30°`. Et tall som ikke er en vinkel, får ikke gradtegn.
+#[test]
+fn an_angle_in_degrees_has_the_degree_sign() {
+    for (line, exact, decimal) in [
+        ("asin(1/2)", "30°", "30°"),
+        ("30°", "30°", "30°"),
+        ("asin(1/2) + 1", "31°", "31°"),
+        ("2*acos(0)", "180°", "180°"),
+        ("Vinkel([1, 2], [3, 1])", "45°", "45°"),
+        ("asin(1/3)", "asin(1/3)", "19.47122063°"),
+        ("sin(30°)", "1/2", "0.5"),
+        ("asin(1/2)/30°", "1", "1"),
+    ] {
+        let CasResult::Ok { row } = session(true).cas_eval(1, line, CasMode::Exact) else {
+            panic!("{line}")
+        };
+        assert_eq!(row.output.map(|o| o.text).as_deref(), Some(exact), "{line} i CAS");
+        let CalcResult::Ok { answer } = session(true).calculate(line, &[]) else {
+            panic!("{line}")
+        };
+        assert_eq!((answer.exact.text.as_str(), answer.decimal.text.as_str()), (exact, decimal));
+    }
+    // Uten Grader overalt er svaret radianer som før.
+    assert_eq!(everywhere(false, "asin(1/2)")[0].0, "π/6");
+    // Svaret regnes videre med som tall: `$1` og et navn er vinkler, og raden under får gradtegn.
+    let mut s = session(true);
+    for (line, shown) in
+        [("asin(1/2)", "30°"), ("$1 + 10°", "40°"), ("v := asin(1/2)", "v = 30°"), ("2v", "60°")]
+    {
+        let n = s.cas_rows().len() + 1;
+        let CasResult::Ok { row } = s.cas_eval(n, line, CasMode::Exact) else { panic!("{line}") };
+        assert_eq!(row.output.map(|o| o.text).as_deref(), Some(shown), "{line}");
+    }
+    let said = read_row(&mut s, "asin(1/2)", setika_api::Language::Nb);
+    assert!(said.ends_with("30 grader"), "{said}");
+    // En likning med desimaltall løses i grader, ikke med `180/π` som desimaltall i svaret.
+    let CasResult::Ok { row } = session(true).cas_eval(1, "Løs(cos(x) = 0.3; x)", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(
+        row.output.map(|o| o.text).as_deref(),
+        Some("x = -72.54239688° + k·360° ∨ x = 72.54239688° + k·360° (k ∈ ℤ)")
+    );
+}

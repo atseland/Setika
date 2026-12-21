@@ -288,7 +288,7 @@ fn calculator_is_exact_with_decimals_beside() {
     turned.set_settings(settings);
     assert_eq!(calc(&turned, "sin(30)", &[]).exact.text, "1/2");
     assert_eq!(calc(&turned, "sin(30°)", &[]).exact.text, "1/2");
-    assert_eq!(calc(&turned, "asin(1/2)", &[]).exact.text, "30");
+    assert_eq!(calc(&turned, "asin(1/2)", &[]).exact.text, "30°");
     assert_eq!(calc(&s, "2ans + ans1", &["7/12", "-1/2"]).exact.text, "-5/12");
     for text in ["1/0", "ans", "(1 +"] {
         assert!(matches!(s.calculate(text, &[]), CalcResult::Error { .. }), "{text}");

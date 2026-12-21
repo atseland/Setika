@@ -16,6 +16,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 #[derive(Clone)]
 pub(super) struct Trace {
     pub(super) approximate: bool,
+    /// Svaret er en vinkel i Grader overalt og vises med gradtegn (E146); `$n` og navnet raden
+    /// definerer, er da også vinkler.
+    pub(super) angle: bool,
     /// Raden viser svaret med desimaltall (numerisk modus eller byttet til desimalform). `$n` til
     /// raden viser da også desimaltall (T5).
     pub(super) shows_decimal: bool,
@@ -54,6 +57,7 @@ impl Trace {
     pub(super) fn marker(saved: &Row) -> Trace {
         Trace {
             approximate: false,
+            angle: false,
             shows_decimal: false,
             saved: saved.clone(),
             result: None,
@@ -78,6 +82,7 @@ impl Trace {
     /// leser det gamle eller det nye navnet, regnes ut på nytt.
     pub(super) fn same_for_others(&self, now: &Trace) -> bool {
         self.approximate == now.approximate
+            && self.angle == now.angle
             && self.shows_decimal == now.shows_decimal
             && self.listed == now.listed
             && (self.saved.input == now.saved.input

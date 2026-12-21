@@ -170,7 +170,7 @@ fn degree_functions_with_decimals_keep_their_argument() {
         (&[("f(x):=0.5*sin(x)", e), ("f(30)", e)][..], true, "equals 0.25"),
         (&[("0.5*sin(20)", e)][..], true, "approx 0.1710100717"),
         (&[("0.5*sin(x)*sin(40)", e)][..], true, "approx 0.3213938049*sin(x)"),
-        (&[("asin(0.5)", n)][..], true, "approx 30"),
+        (&[("asin(0.5)", n)][..], true, "approx 30°"),
         (&[("Løs(0.5*sin(x)=0.25, 0<=x<=360)", e)][..], true, "gives x = 30° ∨ x = 150°"),
         (&[("0.5*sin(x)", e)][..], false, "approx sin(x)*0.5"),
         (&[("0.5*sin(20)", e)][..], false, "approx 0.4564726254"),

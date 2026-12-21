@@ -15,7 +15,7 @@ use super::locals::{Locals, defines, holding, is_number_value, live, unknown_com
 use super::measure::bare_r_squared;
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
-use super::references::{MAX_NODES, only_sums, placeholders, size, substitute};
+use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, define, define_sequence, run, with_parameters};
@@ -221,6 +221,7 @@ pub(super) fn pass(
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
+        let mut angle = false;
         // Raden slik den er skrevet, til kjeglesnittets svar (T36).
         let mut row_expr: Option<Expr> = None;
         let mut movable = false;
@@ -291,6 +292,11 @@ pub(super) fn pass(
                     let plain = d.params.is_none() && d.sequence.is_none();
                     plain.then(|| d.pieces.first().map(|p| p.value.clone()))?
                 });
+                // E146: er det eleven skrev, en vinkel, får svaret gradtegn i Grader overalt.
+                angle = c.degrees()
+                    && crate::cas::degree_answer::is_angle(&written, &|name| {
+                        known_angle(name, &traces, definitions)
+                    });
                 let asked = if c.degrees() { angles::radian_form(&written) } else { written };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
                 let full = substitute(&asked, |i| {
@@ -374,14 +380,14 @@ pub(super) fn pass(
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
-                        let outcome = match unasked {
+                        let outcome = crate::cas::degree_answer::asking(angle, || match unasked {
                             Some(name) => {
                                 let mut without = definitions.clone();
                                 without.remove(name);
                                 run(saved.mode, full.clone(), c, cas, &without)
                             }
                             None => run(saved.mode, full.clone(), c, cas, definitions),
-                        };
+                        });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
                         // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og
                         // `k x = 0` med k = 0 gir alle x. Løsningen viser ikke selv hva som gjelder da.
@@ -748,6 +754,7 @@ pub(super) fn pass(
         }
         let trace = Trace {
             approximate,
+            angle,
             shows_decimal: saved.mode == CasMode::Numeric || showing_decimal,
             saved: saved.clone(),
             result,
@@ -892,7 +899,7 @@ pub(crate) fn decimal_form(
     form: AnswerForm,
     shown_in: impl Fn(usize) -> Option<bool>,
 ) -> bool {
-    match super::references::placeholder(marked.trim()).and_then(&shown_in) {
+    match placeholder(marked.trim()).and_then(&shown_in) {
         Some(source) => source,
         None => form == AnswerForm::Decimal || refs.iter().any(|&n| shown_in(n) == Some(true)),
     }
@@ -988,7 +995,7 @@ fn solved_again(asked: &Expr, traces: &[Arc<Trace>]) -> Option<Expr> {
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
-    let n = super::references::placeholder(first)?;
+    let n = placeholder(first)?;
     let question = traces.get(n.checked_sub(1)?)?.question.as_ref()?;
     if ![CasOp::Solve, CasOp::ComplexSolve].into_iter().any(|op| engine::calls(question, op)) {
         return None;
@@ -1073,4 +1080,27 @@ fn filled_in(saved: &Row, full: &Expr, result: Option<&Expr>, c: &Construction) 
                 && o.value.is_defined()
                 && c.graph_point_siblings(o.id).is_empty()
         })
+}
+
+/// Står navnet eller `$n` for en vinkel eller et tall, ut fra radene over?
+fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> Option<bool> {
+    let constant = |e: &Expr| e.free_symbols().is_empty();
+    if let Some(n) = placeholder(name) {
+        let trace = traces.get(n.checked_sub(1)?)?;
+        let value = match trace.result.as_ref()? {
+            Expr::Assign { pieces, .. } => &pieces.first()?.value,
+            other => other,
+        };
+        return constant(value).then_some(trace.angle);
+    }
+    let definition = definitions.get(name)?;
+    let plain = definition.params.is_none()
+        && definition.sequence.is_none()
+        && definition.pieces.len() == 1
+        && constant(&definition.pieces[0].value);
+    if !plain {
+        return None;
+    }
+    let row = traces.iter().rev().find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name));
+    Some(row.is_some_and(|t| t.angle))
 }

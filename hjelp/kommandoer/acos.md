@@ -4,7 +4,7 @@ kommando: acos
 
 ## Svaret
 
-Svaret er en vinkel i radianer, eksakt når den er kjent, som $\frac{\pi}{3}$. Et desimaltall inn gir et desimaltall ut: `acos(0.5)` gir $1.047$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader.
+Svaret er en vinkel i radianer, eksakt når den er kjent, som $\frac{\pi}{3}$. Et desimaltall inn gir et desimaltall ut: `acos(0.5)` gir $1.047$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader, med gradtegn.
 
 ## Begrensninger
 

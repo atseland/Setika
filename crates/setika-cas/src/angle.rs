@@ -261,6 +261,12 @@ pub fn degree_marked(e: &Expr) -> Option<&Expr> {
     }
 }
 
+/// Et tallsvar i gradmodus merket som vinkel, så det vises med gradtegn: `30°` (E146, D360).
+/// Ledd med `asin` o.l. er alt vinkler og står uten gradtegn, som i løsningene.
+pub fn degree_mark(value: Expr) -> Expr {
+    Expr::call(WHEN, vec![value, Expr::call(DEGREES, Vec::new())])
+}
+
 /// Desimalformen av et svar fra [`degree_solutions`]. `None` for svar uten gradmerke.
 pub fn degree_decimal(read: &Expr, digits: u8) -> Option<Result<Expr>> {
     has_degree_marker(read).then(|| inverses_in_degrees(read).and_then(|e| numeric(&e, digits)))

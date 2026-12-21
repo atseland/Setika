@@ -4,7 +4,7 @@ kommando: asin
 
 ## Svaret
 
-Svaret er en vinkel i radianer, eksakt når den er kjent, som $\frac{\pi}{6}$. Et desimaltall inn gir et desimaltall ut: `asin(0.5)` gir $0.524$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader.
+Svaret er en vinkel i radianer, eksakt når den er kjent, som $\frac{\pi}{6}$. Et desimaltall inn gir et desimaltall ut: `asin(0.5)` gir $0.524$. Med **Grader overalt** under **Vinkelenhet** er svaret i grader, med gradtegn.
 
 ## Begrensninger
 
