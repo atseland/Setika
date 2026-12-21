@@ -2,7 +2,7 @@
 //! lokale definisjoner satt inn, og sjekken av om objektet følger teksten. Eier ikke synkroniseringen (`sync`).
 
 use super::above::Above;
-use super::curve_points::tangent_at_point;
+use super::curve_points::{Seen, tangent_at_point};
 use super::locals::{Locals, advance, defines, is_number_value};
 use super::parse::parse_row;
 use super::reading::{name_taken, statement_of};
@@ -14,7 +14,7 @@ use crate::cas::engine::{self};
 use crate::cas::sequences;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
-use setika_expr::{BinaryOp, Expr};
+use setika_expr::{BinaryOp, Expr, Message};
 use setika_geo::symbolic;
 use setika_geo::{Construction, Dimension, GeoError, ObjectKind};
 use std::collections::{BTreeSet, HashMap};
@@ -241,6 +241,11 @@ fn full_source(rows: &[Row], row: usize, c: &Construction) -> Result<Expr, GeoEr
 #[cfg(test)]
 thread_local!(pub(crate) static FULL_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
 
+// Gangene [`Walk::above`] startet en gjennomgang av radene over, så en test kan se at gliderne
+// går gjennom radene én gang, ikke én gang per rad (ytelse.md, post 4).
+#[cfg(test)]
+thread_local!(pub(crate) static ABOVE_WALKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
 /// Det radene over rad `row` gir, hentet fra [`Above`] mens det gjaldt: navnene og, når den er
 /// bygget, gjennomgangen av dem.
 #[derive(Clone, Copy)]
@@ -370,16 +375,7 @@ pub(super) struct Curve {
 
 /// Kurven en rad over `row` (fra 1) gir radene under under navnet `name`, om den gir en.
 pub(super) fn curve_above(rows: &[Row], row: usize, c: &Construction, name: &str) -> Option<Curve> {
-    let last = row.checked_sub(1)?;
-    // Et tomt utvalg: bare kildene radene over gir, trengs.
-    let (_, mut sources) = collect(rows, row..=last, c, Locals::start(rows, c), 0, |_| {});
-    let function = sources.remove(name)?.function?;
-    let [param] = function.params.as_slice() else { return None };
-    matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
-        param: param.clone(),
-        value: function.value,
-        domain: function.domain,
-    })
+    Walk::above(rows, row, c).curve(name)
 }
 
 /// [`collect_sources`], med det radene gir radene under.
@@ -443,6 +439,46 @@ impl WalkState {
 impl Walk {
     pub(super) fn new(locals: Locals, first: usize) -> Walk {
         Walk { locals, sources: HashMap::new(), built: vec![None; first], answers: Vec::new() }
+    }
+
+    /// Gjennomgangen av radene over rad `row` (fra 1), uten svar: bare kildene og navnene.
+    pub(super) fn above(rows: &[Row], row: usize, c: &Construction) -> Walk {
+        #[cfg(test)]
+        ABOVE_WALKS.set(ABOVE_WALKS.get() + 1);
+        let mut walk = Walk::new(Locals::start(rows, c), 0);
+        walk.reach(rows, row, c);
+        walk
+    }
+
+    /// Gå videre til radene over rad `row` (fra 1) er gjennomgått. Radene tas i stigende rekkefølge,
+    /// så den som trenger flere rader etter hverandre, går gjennom radene én gang.
+    pub(super) fn reach(&mut self, rows: &[Row], row: usize, c: &Construction) {
+        while self.built.len() < row.saturating_sub(1).min(rows.len()) {
+            self.step(rows, c, false, &mut |_| {});
+        }
+    }
+
+    /// Raden `saved` (rad `row`, fra 1) tolket slik CAS-raden tolkes etter radene over. En
+    /// funksjon en rad over definerer, er en funksjon også når raden er skjult og ikke er noe
+    /// objekt (D357).
+    pub(super) fn parse(&self, saved: &Row, row: usize, c: &Construction) -> Result<Expr, Message> {
+        parse_row(saved, row, c, &self.locals).map(|(expr, _)| expr).map_err(|e| e.error)
+    }
+
+    /// Navnene radene gjennomgangen har tatt, gir.
+    pub(super) fn locals(&self) -> &Locals {
+        &self.locals
+    }
+
+    /// Kurven radene over gir under navnet `name`, om de gir en.
+    pub(super) fn curve(&self, name: &str) -> Option<Curve> {
+        let function = self.sources.get(name)?.function.clone()?;
+        let [param] = function.params.as_slice() else { return None };
+        matches!(function.value.coordinates().map(<[Expr]>::len), Some(2 | 3)).then(|| Curve {
+            param: param.clone(),
+            value: function.value,
+            domain: function.domain,
+        })
     }
 
     /// Gjennomgangen videre fra `state`, med navnene `locals` radene over ser.
@@ -532,7 +568,8 @@ impl Walk {
         }
         let definition = defines(&saved.input, saved.mode, &expr).map(|(n, _)| n.to_owned());
         // `Tangentvektor(r, A)` i et punkt på kurven bruker punktets parameter (B27).
-        let at_point = tangent_at_point(&expr, rows, index + 1, c, true);
+        let seen = Seen { locals: &self.locals, curve: &|name| self.curve(name) };
+        let at_point = tangent_at_point(&expr, rows, index + 1, c, true, &seen);
         let asked = at_point.as_ref().map_or(&expr, |(written, _)| written);
         let full = substitute(asked, |i| self.built.get(i)?.as_ref()).map(|full| match full {
             Expr::Assign { name, params, pieces } => {
