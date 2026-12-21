@@ -1,6 +1,16 @@
 // Objektet en CAS-rad eier: det raden viser i grafikken. Alle radfunksjonene (glider, egenskaper,
 // nytt navn, dupliser, analyse, verditabell) finner objektet her, og bare her.
-import { type Accessor, createMemo } from "solid-js";
+import {
+  type Accessor,
+  type Setter,
+  createEffect,
+  createMemo,
+  createRoot,
+  createSignal,
+  onCleanup,
+  runWithOwner,
+  untrack,
+} from "solid-js";
 import type { CasRow as CasRowDto, ObjectDto } from "../../backend/api";
 import { objects } from "../../state";
 
@@ -28,13 +38,55 @@ export function rowObject(slot: CasRowDto | undefined): ObjectDto | undefined {
 }
 
 /**
+ * Objektene radene som vises, eier, ett signal per id. Signalet settes når lista byttes, men
+ * varsler bare når objektet med den id-en er byttet ut: uendrede objekter beholder referansen
+ * gjennom øyeblikksbildet (`state/listChanges.ts`), og et endret objekt er alltid et nytt. Slik
+ * regnes bare radene med et endret objekt om i et steg av en draing, ikke alle (E10).
+ */
+interface Watched {
+  value: Accessor<ObjectDto | undefined>;
+  set: Setter<ObjectDto | undefined>;
+  readers: number;
+}
+const watched = new Map<number, Watched>();
+
+createRoot(() =>
+  createEffect(
+    () => index(objects()),
+    (now) => {
+      for (const [id, entry] of watched) entry.set(() => now.get(id));
+    },
+  ),
+);
+
+/** Objektet med `id`, som et signal som står til siste leser er borte. */
+function watch(id: number): Accessor<ObjectDto | undefined> {
+  let entry = watched.get(id);
+  if (!entry) {
+    const [value, set] = runWithOwner(null, () =>
+      createSignal<ObjectDto | undefined>(untrack(() => index(objects()).get(id))),
+    );
+    entry = { value, set, readers: 0 };
+    watched.set(id, entry);
+  }
+  const mine = entry;
+  mine.readers++;
+  onCleanup(() => {
+    if (--mine.readers === 0 && watched.get(id) === mine) watched.delete(id);
+  });
+  return mine.value;
+}
+
+/**
  * [`rowObject`] for en rad som vises, som et memo: det som leser det, regnes bare ut på nytt når
- * radens objekt er byttet ut. Uendrede objekter beholder referansen gjennom øyeblikksbildet
- * (`state/listChanges.ts`), og et endret objekt er alltid et nytt, så likhet på referanse holder.
- * Uten det ble alle radene regnet ut på nytt for hvert steg i en draing (docs/ytelse.md).
+ * radens objekt er byttet ut, og memoet selv bare når raden eller objektet er det (se `watched`).
  */
 export function rowObjectMemo(
   slot: Accessor<CasRowDto | undefined>,
 ): Accessor<ObjectDto | undefined> {
-  return createMemo(() => rowObject(slot()));
+  const id = createMemo(() => slot()?.object);
+  return createMemo(() => {
+    const own = id();
+    return own === undefined ? undefined : watch(own)();
+  });
 }

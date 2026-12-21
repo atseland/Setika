@@ -3,6 +3,7 @@
 // Rust; her styres bare hva som vises og sendes.
 import {
   createEffect,
+  createMemo,
   createRoot,
   createSignal,
   flush,
@@ -311,7 +312,9 @@ export function createCasController(): CasCtx {
     updateDrafts(homeTask(), home, update)) as Setter<Drafts>;
   const savedInput = (row: number) => (onScreen() ? casRows()[row - 1]?.input : undefined);
 
-  const count = () => casRows().length;
+  // Et memo, så det som leser antallet (alle radene, via `current` og `editing`), ikke regnes om når
+  // bare innholdet i en rad er endret, som i hvert steg av en draing (E10).
+  const count = createMemo(() => casRows().length);
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
   // Lesingen av en rad eleven har forlatt, skal ikke komme etterpå (B29).
   createEffect(current, () => unannounce("cas-row"));
