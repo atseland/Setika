@@ -1971,7 +1971,7 @@
       "description": "Punktet der grafen skjærer y-aksen.",
       "examples": [
         {
-          "answer": "≈ A = (0, -4)",
+          "answer": "→ A = (0, -4)",
           "fields": [
             "cas"
           ],
@@ -1983,8 +1983,8 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = (0, -4)",
-                "sign": "≈",
+                "latex": "A = (0, {-4})",
+                "sign": "→",
                 "text": "A = (0, -4)"
               }
             ],

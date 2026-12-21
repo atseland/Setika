@@ -73,6 +73,10 @@ fn a_function_command_on_an_unknown_name_is_an_unknown_name() {
         (6, "Integral(g)"),
         (7, "Grense(g)"),
         (8, "Taylor(g)"),
+        // Konstruksjonskommandoene tar objekter: raden sto som et ekko med = (E138 (f), E141).
+        (9, "Linje(g, (1, 2))"),
+        (10, "SkjæringYAkse(g)"),
+        (11, "Stigning(g)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["error"]["code"], "unknownName", "{text}: {r}");
@@ -330,4 +334,29 @@ fn two_spheres_say_the_command_does_not_fit() {
     let r = &s.cas_rows()[2];
     let error = r.error.as_ref().map(|e| e.code.as_str());
     assert_eq!(error, Some("geo.invalidDefinition"), "{:?}", r.error);
+}
+
+/// E141: en innebygd funksjon uten argument er ikke en graf. Radiusen i `Sirkel(M, r)` kan bli en
+/// glider og får ikke «Ukjent navn».
+#[test]
+fn a_construction_on_a_bare_function_name_is_an_unknown_name() {
+    let mut host = Host::new(None);
+    let r = cas_row_value(&mut host, 1, "SkjæringYAkse(ln)");
+    assert_eq!(r["error"]["code"], "unknownName", "{r}");
+    let r = cas_row_value(&mut host, 2, "Sirkel((0, 0), r)");
+    assert_ne!(r["error"]["code"], "unknownName", "{r}");
+}
+
+/// E139: skjæringen med y-aksen er eksakt og står med «gir», ikke ≈.
+#[test]
+fn the_y_intercept_is_exact() {
+    let mut host = Host::new(None);
+    cas_row_value(&mut host, 1, "f(x) := x^2 - 4");
+    let r = cas_row_value(&mut host, 2, "SkjæringYAkse(f)");
+    assert_eq!(r["result"][0]["value"]["text"], "A = (0, -4)", "{r}");
+    assert_eq!(r["result"][0]["sign"], "gives", "{r}");
+    cas_row_value(&mut host, 3, "g(x) := x + sqrt(2)");
+    let r = cas_row_value(&mut host, 4, "SkjæringYAkse(g)");
+    assert_eq!(r["result"][0]["value"]["text"], "B = (0, sqrt(2))", "{r}");
+    assert_eq!(r["result"][0]["sign"], "gives", "{r}");
 }

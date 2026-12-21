@@ -50,17 +50,50 @@ pub(super) fn unknown_function(expr: &Expr, c: &Construction, locals: &Locals) -
     let Expr::Call { name, args } = call else { return None };
     // Også `Deriver(a)`, `Integral(a)` og `Grense(a)`: et navn motoren ikke vet noe om, er ingen
     // funksjon å derivere (D360 Q3, E144b). Med variabelen oppgitt (`Deriver(a; a)`) regnes raden.
-    let takes_function = commands::named(name).any(|r| {
-        matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon")
-    });
-    let Some(Expr::Symbol(arg)) = args.first().filter(|_| takes_function) else { return None };
+    let takes_function = commands::named(name)
+        .any(|r| matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon"));
+    let unknown = |arg: &String| {
+        let variable =
+            (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
+        (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
+            .then(|| msg!("unknownName", name = arg.clone()))
+    };
+    if !takes_function {
+        return unknown_object(name, args).find_map(unknown);
+    }
+    let Some(Expr::Symbol(arg)) = args.first() else { return None };
     // `Nullpunkt(g; x)`: variabelen er oppgitt.
     if matches!(args.get(1), Some(Expr::Symbol(_))) {
         return None;
     }
-    let variable = (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
-    (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
-        .then(|| msg!("unknownName", name = arg.clone()))
+    unknown(arg)
+}
+
+/// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
+/// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
+/// raden som et ekko med = (E138 (f), E141). En plass der en variant tar et tall (radien i
+/// `Sirkel(M, r)`), kan bli en glider og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge.
+fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a String> {
+    use commands::Param;
+    let variants: Vec<&[Param]> = commands::named(name)
+        .filter_map(|r| match r.op {
+            commands::Op::Construction { params, .. } => Some(params),
+            _ => None,
+        })
+        .collect();
+    let only_constructions = !variants.is_empty()
+        && commands::named(name).all(|r| !matches!(r.op, commands::Op::Cas(_)));
+    let object_at = move |i: usize| {
+        only_constructions
+            && variants.iter().all(|params| match (params.get(i), params.last()) {
+                (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects)) => true,
+                _ => false,
+            })
+    };
+    args.iter().enumerate().filter_map(move |(i, arg)| match arg {
+        Expr::Symbol(name) if object_at(i) => Some(name),
+        _ => None,
+    })
 }
 
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
