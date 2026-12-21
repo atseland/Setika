@@ -57,6 +57,29 @@ fn a_check_takes_no_name() {
 }
 
 #[test]
+fn a_check_above_follows_the_point_when_the_name_is_taken() {
+    // Kontrollen av S9: sjekken `A == (1, 2)` viser til punktet og følger det til `B`.
+    let mut s = ten_digits();
+    put(&mut s, "(1, 2)");
+    put(&mut s, "A == (1, 2)");
+    put(&mut s, "A := (5, 5)");
+    assert_eq!(inputs(&s), ["(1, 2)", "B == (1, 2)", "A := (5, 5)"]);
+}
+
+#[test]
+fn a_name_defined_with_a_reference_is_not_given_to_the_point() {
+    // Kontrollen av S9: `B := $1` holder av `B`, så punktet får `C`.
+    let mut s = ten_digits();
+    put(&mut s, "5");
+    put(&mut s, "B := $1");
+    put(&mut s, "(1, 2)");
+    put(&mut s, "x(A)");
+    put(&mut s, "A := (5, 5)");
+    assert_eq!(inputs(&s), ["5", "B := $1", "(1, 2)", "x(C)", "A := (5, 5)"]);
+    assert_eq!(answer(&s.cas_rows()[2]), "C = (1, 2)");
+}
+
+#[test]
 fn an_equation_with_the_automatic_function_stays_an_equation() {
     // H2: `f(x) = 4` med grafen `f` over (`x^2 + 1` vist med øyet) er likningen med funksjonen, ikke
     // en ny `f`.

@@ -211,19 +211,36 @@ pub(crate) fn give_way(
     else {
         return Ok(false);
     };
-    let new = c.free_name(kind, &defined_names(rows));
-    c.rename_automatic(id, &new)?;
+    // Radene som nevner navnet eller har `$n`, leses slik de selv leses (`row_defines`), før byttet:
+    // en sjekk `A == (1, 2)` definerer ikke `A` og følger objektet, og `B := $1` holder av `B`. De
+    // andre leses bare som tekst, så en stor fil ikke tolkes rad for rad.
+    let defines: Vec<Option<String>> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| match i + 1 {
+            n if n == row => Some(name.clone()),
+            n if r.input.contains('$') || r.input.contains(name.as_str()) => {
+                row_defines(c, rows, n, None)
+            }
+            _ => defined_name(&r.input),
+        })
+        .collect();
+    let mut taken = defined_names(rows);
+    taken.extend(defines.iter().flatten().cloned());
+    let new = c.free_name(kind, &taken);
     // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
     // selv. Raden et verktøy skrev (`A := (1, 1)`), følger objektet som ved «Gi nytt navn».
     let kept: Vec<(usize, String)> = rows
         .iter()
+        .zip(&defines)
         .enumerate()
-        .filter(|(_, r)| match defined_name(&r.input) {
+        .filter(|(_, (r, own))| match own {
             None => r.graphics == Some(id),
-            Some(own) => own == name && r.graphics != Some(id),
+            Some(own) => *own == name && r.graphics != Some(id),
         })
-        .map(|(i, r)| (i, r.input.clone()))
+        .map(|(i, (r, _))| (i, r.input.clone()))
         .collect();
+    c.rename_automatic(id, &new)?;
     rename_rows(c, rows, id, &name);
     for (i, input) in kept {
         rows[i].input = input;
