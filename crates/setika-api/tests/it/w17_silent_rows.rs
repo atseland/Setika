@@ -237,6 +237,11 @@ fn all_intersections_are_shown_also_those_that_existed() {
     }
     assert_eq!(lines(&s, 3), ["A = (-2, 0)"]);
     assert_eq!(lines(&s, 4), ["A = (-2, 0)", "B = (2, 0)"]);
+    // Raden definerer punktet den eier (B), selv om A står først (F2 i rettingsrunden).
+    let defines = |s: &Session| -> Vec<Option<String>> {
+        s.cas_rows().iter().map(|r| r.defines.clone()).collect()
+    };
+    assert_eq!(defines(&s)[2..], [Some("A".to_owned()), Some("B".to_owned())]);
     let mut s = Session::new();
     for (row, text) in
         [(1, "h(x) := x^3 - x"), (2, "l: y = 0"), (3, "Skjæring(h, l, 2)"), (4, "Skjæring(h, l)")]
@@ -245,6 +250,7 @@ fn all_intersections_are_shown_also_those_that_existed() {
     }
     assert_eq!(lines(&s, 3), ["A = (0, 0)"]);
     assert_eq!(lines(&s, 4), ["B = (-1, 0)", "A = (0, 0)", "C = (1, 0)"]);
+    assert_eq!(defines(&s)[3], Some("B".to_owned()));
 }
 
 /// E164: en rad som viser punkter en annen rad eier, har ikke øye. Raden som eier dem, tegner dem,

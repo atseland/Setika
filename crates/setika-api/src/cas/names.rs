@@ -437,6 +437,9 @@ fn name_row(
         return;
     }
     let mut others = named;
+    // Navnet raden definerer: hovedobjektet når raden viser det, også når punkter som fantes fra
+    // før, står foran (E163); `CasTools` bruker det når en kommando brukes på raden.
+    let defined = if named.iter().any(|o| o.id == main.id) { main } else { named[0] };
     // Svaret er objektet når det har formen til objektet: `(1, 2)` for et punkt, en funksjon for
     // en funksjon. `Nullpunkt(f)` svarer med løsningene av likningen, så punktene står under.
     let answers = named[0].id == main.id
@@ -452,7 +455,7 @@ fn name_row(
         let lines: Vec<ResultLine> = named.iter().flat_map(|o| lines_of(o)).collect();
         dto.output = lines.first().map(|l| l.value.clone());
         dto.result.splice(0..0, lines);
-        dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+        dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
         return;
     }
     if answers {
@@ -493,7 +496,7 @@ fn name_row(
     for o in others {
         dto.result.extend(lines_of(o));
     }
-    dto.defines = dto.defines.take().or_else(|| Some(named[0].name.clone()));
+    dto.defines = dto.defines.take().or_else(|| Some(defined.name.clone()));
 }
 
 /// Svarlinjene for et objekt ved siden av svaret. Har motoren en eksakt verdi for punktet, står den
