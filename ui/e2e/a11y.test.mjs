@@ -342,12 +342,14 @@ function keyboardTests() {
       );
     await field.evaluate((m) => m.setText("sqrt(x) + 1"));
     await named(/: kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål");
-    await t.page.keyboard.press("End");
-    // Inn i roten bakfra: «x; end of …» fra MathLive blir «x; slutt på …».
-    for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowLeft");
+    // Inn i roten bakfra: «x; end of …» fra MathLive blir «x; slutt på …». Tastene sendes på nytt
+    // i hvert forsøk: under last kan de komme før MathLive har fokus i feltet, og da sier feltet
+    // ingenting (én gang i S3 2026-12-21). End setter markøren tilbake, så hvert forsøk er likt.
     let live = "";
     await t
       .until(async () => {
+        await t.page.keyboard.press("End");
+        for (let i = 0; i < 3; i++) await t.page.keyboard.press("ArrowLeft");
         live = await sink("live");
         return /^x; slutt på /.test(live);
       }, "aria-live på bokmål")
