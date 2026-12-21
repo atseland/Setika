@@ -206,6 +206,9 @@ const INSTRUMENT = `(() => {
       bytes: sum((c) => c.bytes),
       calls: calls.length,
       commands: all.map((c) => c.command + c.detail + ":" + c.bytes + ":" + (c.motor || 0).toFixed(2)),
+      // Når hvert kall ble sendt, fikk svarhodene, var lest og tolket (ms fra inndataen), for å
+      // se hva som står i serie (bare i maalinger.json).
+      timeline: all.map((c) => [c.command, ...[c.start, c.headers, c.body, c.parsed].map((x) => +(x - t0).toFixed(1))]),
       longtask: Y.longtasks.filter((l) => l.start >= t0).reduce((s, l) => s + l.duration, 0),
       unfinished: Y.calls.length - all.length,
     };
