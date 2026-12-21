@@ -8,9 +8,9 @@ launchd. Ingen push og ingen utrulling fra sporet.
 
 | Repo | Commit | Hva |
 |---|---|---|
-| Math-RAG (`main`, ikke pushet) | `b33a139` | `deploy/setika-tilbakemelding/` (Python stdlib, eget image), `compose.yml` (tjenesten `tilbakemelding` på `frontend`, volum `setika-tilbakemelding`), `deploy.sh` (bygges, startes, sjekkes utenfra, og i tilbakerullingen), `Caddyfile` (`/api/tilbakemelding` før `file_server`, 32 KB, `log_skip`), `deploy/README.md`, CI-steg for Python-testene |
-| maskin (`main`, ikke pushet) | `022b34d` | `bin/hent-setika-tilbakemeldinger.sh`, launchd-jobben i `installer.sh` (`StartInterval` 14400), README; jobben er installert på macen |
-| portal (`main`, ingen origin) | `f642a83`, `b781cb0` | `setika/src/pages/tilbakemelding.astro`, lenker fra forsiden (meny og innspillpanelet, utkastet følger med) og hjelpen |
+| Math-RAG (`main`, ikke pushet) | `b33a139`, `99609d1` | `deploy/setika-tilbakemelding/` (Python stdlib, eget image), `compose.yml` (tjenesten `tilbakemelding` på `frontend`, volum `setika-tilbakemelding`), `deploy.sh` (bygges, startes, sjekkes utenfra, og i tilbakerullingen), `Caddyfile` (`/api/tilbakemelding` før `file_server`, 32 KB, `log_skip`), `deploy/README.md`, CI-steg for Python-testene |
+| maskin (`main`, ikke pushet) | `022b34d`, `4be7d8a` | `bin/hent-setika-tilbakemeldinger.sh`, launchd-jobben i `installer.sh` (`StartInterval` 14400), README; jobben er installert på macen |
+| portal (`main`, ingen origin) | `f642a83`, `b781cb0`, `7f6b5ae` | `setika/src/pages/tilbakemelding.astro`, lenker fra forsiden (meny og innspillpanelet, utkastet følger med) og hjelpen |
 | SkoleCAS (denne grenen) | `13b4c78e`, `355cbe3f`, `4a4dff7e` + siste commit | «Send tilbakemelding» i Arkiv, skjult under eksamen, i profilen, i SEB og i TAO (`?tao=1`); `open_notice_link` → `open_link` med skjemaets ene adresse; tilgjengelighetserklæringen, personvern, eksamensmodus, hjelpen, designdokumentet |
 
 Kjørt: Python-testene (8), tjenesten i Docker bak en kopi av Caddyfile (helse, lagring som uid 10001 i volumet,
@@ -25,6 +25,22 @@ filene 102 ok og 1 feil («Avbryt-knappen …», kjent som P24 i `docs/gjenstar.
 TAO-endringen `e2e:web web web-tao web-profil` (samme P24, ellers grønt). `unit/feedback-url.test.mjs` binder
 adressen i `feedback.ts` til `FEEDBACK_URL` i `lib.rs`. Skjermbilder: `kjoring/skjermbilder/tilbakemelding/`
 (Arkiv i appen; forsiden bredt og smalt; axe 0 brudd på forsiden og skjemasiden, bredt og smalt).
+
+## Rettingsrunden (Codex-review, F1–F7)
+
+- F1 Math-RAG `99609d1`: `deploy.sh` bygger appen for seg; tilbakemeldingstjenesten bygges, startes og sjekkes etter at
+  Matteo er registrert (`finished=1`), og en feil gir bare en advarsel og `FEEDBACK-FAILED` i loggen.
+  `deploy/setika-tilbakemelding/test_deploy.py` kjører den ekte `deploy.sh` med stand-ins for docker og curl (5 tester;
+  4 feiler på den gamle `deploy.sh`).
+- F2 og F6 maskin `4be7d8a`: `timeout` rundt ssh-oppslaget og rundt rsync (macOS' openrsync melder sin egen
+  tidsgrense, men venter så på ssh; prøvd), `--timeout=120`, ServerAlive 15 × 4, `timeout 60` på VPS-en. Prøvd med en
+  ssh som aldri svarer: jobben slutter etter grensen og lar ingen prosess stå igjen. Jobben settes bare opp når
+  `system_profiler` sier «Mac mini» (prøvd med «MacBook Air» og «Mac mini»; den installerte jobben er uendret).
+- F3–F5 portal `7f6b5ae`: skjemaet tømmes bare ved 201 med `ok` og en gyldig id; feltene er låst mens det sendes;
+  `method="post"` og `action`, og en `<noscript>`-linje. Prøvd i agent-browser mot en etterligning av tjenesten
+  (200 uten id, 201 med feil id, svar som ikke er JSON, tregt svar, nettleserens egen innsending uten sidens skript).
+- F7 SkoleCAS: `privacy.server` (nb, nn, en) sier at det du sender med «Send tilbakemelding», lagres;
+  `unit/feedback-url.test.mjs` sjekker at teksten nevner menypunktet på hvert språk.
 
 ## Valg sporet tok
 

@@ -17,3 +17,14 @@ it("appen åpner adressen skallet godtar", () => {
   assert.ok(form && app !== undefined && rust, "fant adressene");
   assert.equal(`${form}${app}`, rust);
 });
+
+// Personvernteksten i «Om Setika» sier at tjeneren lagrer det som sendes med menypunktet, under dets navn.
+it("personvernteksten nevner «Send tilbakemelding» på hvert språk", () => {
+  for (const lang of ["nb", "nn", "en"]) {
+    const texts = JSON.parse(read(`../src/i18n/${lang}.json`));
+    assert.ok(
+      texts["privacy.server"].includes(texts["feedback.menu"]),
+      `${lang}: privacy.server nevner ikke «${texts["feedback.menu"]}»`,
+    );
+  }
+});

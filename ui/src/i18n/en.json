@@ -1215,7 +1215,7 @@
   "privacy.title": "Privacy",
   "privacy.cookies": "Setika uses no cookies.",
   "privacy.tracking": "Setika has no usage tracking and no ads, and loads nothing from other websites.",
-  "privacy.server": "In the web app, your browser does all the work; the server only sends the app's files and stores nothing you write. Like any website, it keeps a technical log of requests (IP address, time, file name and browser), without your content.",
+  "privacy.server": "In the web app, your browser does all the work; the server only sends the app's files and stores nothing you write, except what you send with “Send feedback”. Like any website, it keeps a technical log of requests (IP address, time, file name and browser), without your content.",
   "privacy.ai": "Setika uses no artificial intelligence (AI). The answers are worked out by the app's own maths engine.",
   "privacy.local": "What is stored stays on your computer: your documents where you save them, a backup copy of your work, and your choices (language and settings). In the web app they are kept in the browser's storage for this site.",
   "update.title": "Updates",
