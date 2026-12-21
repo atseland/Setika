@@ -24,9 +24,9 @@ i Windows-VM-en mot den utrullede webappen. Kriteriet står først. Agentens vur
 | B4 | 2.4.3 | `TabRecoveryDialog.tsx`, «Forkast …» og «Behold» (webappen) | Knappen byttes ut, og fokus falt til `body` (`autofocus` virker bare når dialogen åpnes) | Rettet: etter «Forkast …» får «Behold» fokus, ikke bekreftelsen, så et gjentatt Enter ikke forkaster (review F1); etter «Behold» får «Forkast …» fokus igjen, og «Ikke nå» når én av flere kopier forkastes. Tester: `a11y-web` «gjenopprettingen består axe, og gjentatt Enter forkaster ikke …» og «holder fokus i gjenopprettingen når én av to kopier forkastes» |
 | B5 | Alle (dekning) | Eksamensprofilen i webappen: kandidatnummer, toppfeltet, «profilen virker ikke», gjenoppretting med profil | Var ikke prøvd med axe | Ingen brudd i lyst og mørkt tema, også i gjenopprettingen og bekreftelsen av forkasting, og ingen vannrett rulling ved 320 px (`a11y-web`). Andre tilstander i dialogene er ikke dekket |
 | B6 | 4.1.3 Statusmeldinger | `role="status"` som monteres sammen med teksten: `ExamDialogs`, `TabRecoveryDialog`, `SettingsExport`, `CustomToolDialogs`, `AnimationExportDialog`, `AnswerSheet`, `Workspace`, `ProbabilityDistribution` | Rollen var der, men regionen ble satt inn med teksten, og da kunngjør ikke alle skjermlesere den | Rettet (review): regionen står fast og bare teksten kommer og går; `[role="status"]:empty` er visuelt skjult (`styles.css`). Gjelder alle unntatt `AnswerSheet` (lastemelding ved åpning) og CAS-raden (kunngjøres fra før). Test: `a11y-web` (statusområdet står før teksten). Ikke prøvd med skjermleser |
-| B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Åpen: tastaturet virker (2.1.1); ett stopp med piltaster er vanlig for faner |
+| B7 | ARIA-praksis (ikke et WCAG-brudd) | Fanene i arbeidsområdet | NVDA: hver fane er et eget tabstopp, «tab 1 of 6» | Rettet (E133): den valgte fanen er eneste tabstopp, piltastene, Home og End flytter mellom fanene (`Header.tsx`), som i `TaskTabs.tsx` |
 | B8 | 1.4.10 Reflow | Regnearkets rutenett, grafikk og 3D | Todimensjonalt innhold, unntatt i kriteriet | Siden ruller ikke sidelengs ved 320 px i 2D, Sannsynlighet, Kalkulator, 3D, Regneark og Python, og i Innstillinger og eksamensprofilen (`a11y`, `a11y-web`). Besvarelsen er ikke målt |
-| B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Kontrolleres ikke | Åpen (fra før, se «Kjente mangler») |
+| B9 | 1.4.3 / 1.4.11 | Egne objekt- og bakgrunnsfarger | Paletten holder 4.5:1 mot flaten og panelet i begge temaer (7:1 med høy kontrast), sjekket av `a11y.test.mjs`; fritt valgte farger kontrolleres ikke | Avklart (E134, brukerens valg D358 Q3): WCAG krever ikke kontrast på farger brukeren velger selv, så de får ingen advarsel |
 | B10 | 1.4.12 Tekstavstand | Hele appen | Prøvd med verdiene i kriteriet i alle seks visninger | Ingen brudd (`a11y`, «kutter ikke tekst med økt tekstavstand»). Dialogene er ikke prøvd |
 | B11 | 2.5.3 Etikett i navn | Formknappene i CAS (`=`, `≈`), aksenavnene i 2D | axe: «incomplete» | Ikke brudd: knappene viser symboler, og aksenavnets navn inneholder den synlige teksten |
 
@@ -50,11 +50,11 @@ koden; «–» betyr ikke relevant for Setika. Agentens vurdering 2026-12-19.
 | 1.3.5 Identifiser formål med inndata | – (ingen felt om brukeren selv; kandidatnummeret har `autocomplete="off"`) |
 | 1.4.1 Bruk av farge | Oppfylt (mønstre og merker, test) |
 | 1.4.2 Styring av lyd | – |
-| 1.4.3 Kontrast (minimum) | Oppfylt for appens farger (axe, test av fargevariablene); egne farger: B9 |
+| 1.4.3 Kontrast (minimum) | Oppfylt for appens farger (axe, test av fargevariablene); fritt valgte farger: B9 |
 | 1.4.4 Endring av tekststørrelse | Oppfylt (test ved 640 × 400 og tekst til 28 px) |
 | 1.4.5 Bilder av tekst | Oppfylt (kode) |
 | 1.4.10 Dynamisk tilpasning | Oppfylt med unntak for todimensjonalt innhold (B8) |
-| 1.4.11 Kontrast for ikke-tekstlig innhold | Oppfylt for fokusring og objektfarger (test); egne farger: B9 |
+| 1.4.11 Kontrast for ikke-tekstlig innhold | Oppfylt for fokusring og objektfarger (test); fritt valgte farger: B9 |
 | 1.4.12 Tekstavstand | Oppfylt i visningene (B10); dialogene ikke prøvd |
 | 1.4.13 Innhold ved pekerfokus | Oppfylt etter B14 (test: `cas-tools`) |
 | 2.1.1 Tastatur | Oppfylt (tastaturtestene, objektlisten, Ctrl+D/R i regnearket) |
@@ -185,7 +185,7 @@ verktøy finnes i språkfilene for bokmål, nynorsk og engelsk.
   eksporterte bilder.
 - Utskriftsvisningens bilde har bare
   en kort alternativ tekst, men objektene står som tekst under.
-- Egne objektfarger og bakgrunnsfarger brukeren velger, kontrolleres ikke for kontrast.
+- Egne objektfarger og bakgrunnsfarger brukeren velger fritt, kontrolleres ikke for kontrast (brukerens valg D358 Q3); fargene i paletten gjør det.
 - Rutenettlinjer er med vilje svake (bortsett fra med «mer kontrast»); akser og tall holder kravene.
 - Navnet på en CAS-rad er den skrevne formen; den opplest formen ligger som beskrivelse på raden og
   som etikett på formelen. Hva VoiceOver faktisk leser først, må sjekkes.
@@ -261,6 +261,6 @@ NVDA hadde bare engelsk stemme, så uttalen er ikke prøvd.
 - [x] `1+1` og Enter: «Rad 1: 2» leses.
 - [x] Kandidatnummerdialogen: tittel, forklaring og feltet («required») leses; etter nummeret leses
       toppfeltet «Eksamensprofil: Matematikk, Kandidatnr. 1001», og fokus går til CAS-feltet.
-- Funn: SSML-merker i feltnavnet (B2, rettet), fanene som egne tabstopp (B7, åpen).
+- Funn: SSML-merker i feltnavnet (B2, rettet), fanene som egne tabstopp (B7, rettet med E133).
 - [ ] Grafikk, objektlisten, regneark, sannsynlighet, Python og dialogene med NVDA.
 - [ ] NVDA mot Windows-appen (WebView2): krever et Windows-bygg fra en pushet gren.

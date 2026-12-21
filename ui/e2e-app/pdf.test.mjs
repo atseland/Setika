@@ -315,13 +315,11 @@ describe("besvarelsen som PDF i den ekte appen", () => {
         await b.execute(() => document.querySelectorAll(".answer-sheet .d-row").length >= 42),
       5000,
     );
-    // Ctrl+Z og sifrene i besvarelsen når ikke arbeidet under.
+    // Sifrene i besvarelsen velger ikke verktøy i arbeidet under. Ctrl+Z angrer som Angre i
+    // toppfeltet (E122) og prøves i e2e/besvarelse.test.mjs.
     const hidden = await b.execute(() => {
       const scroll = document.querySelector(".answer-scroll");
-      for (const key of ["z", "2"])
-        scroll.dispatchEvent(
-          new KeyboardEvent("keydown", { key, ctrlKey: key === "z", bubbles: true }),
-        );
+      scroll.dispatchEvent(new KeyboardEvent("keydown", { key: "2", bubbles: true }));
       return document.querySelector(".body > .content").hasAttribute("inert");
     });
     assert.equal(hidden, true, "arbeidet er inert under besvarelsen");

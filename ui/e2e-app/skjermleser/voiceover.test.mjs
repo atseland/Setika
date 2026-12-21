@@ -153,7 +153,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
         }),
       { timeout: 5000, timeoutMsg: "Innstillinger åpnet ikke med fokus i dialogen" },
     );
-    await sr.heard(/Innstillinger/, { what: "dialogtittelen" });
+    // Loggen ble tømt før klikket, så menyvalget kan stå i den. Det teller ikke (E135): setningen
+    // med «Innstillinger» må være en annen enn den VoiceOver leser for et menyvalg.
+    await sr.heard(/^(?!.*(menyvalg|menu item|⌘|kommando)).*Innstillinger/i, {
+      what: "dialogtittelen (ikke menyvalget)",
+    });
     await act(() => b.keys("Escape"));
     await b.waitUntil(() => b.execute(() => !document.querySelector("dialog[open]")), {
       timeout: 5000,

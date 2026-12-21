@@ -1,11 +1,11 @@
 // Alt-tekst for plott, laget av beskrivelsen fra matplotlib-backenden (skolepy_mpl.py):
-// «Figur 1: Kast med terning. Diagram med 6 søyler. x-aksen («Øyne») går fra 0,5 til 6,5, …»
+// «Figur 1: Kast med terning. Diagram med 6 søyler. x-aksen («Øyne») går fra 0.5 til 6.5, …»
 import { type Key, language, t } from "../i18n";
 import type { FigureDescription } from "./runner";
+import { formatNumber } from "../shared/number";
 
 const locale = () => (language() === "en" ? "en-GB" : language() === "nn" ? "nn-NO" : "nb-NO");
-const num = (n: number) =>
-  new Intl.NumberFormat(locale(), { maximumSignificantDigits: 3 }).format(n);
+const num = (n: number) => formatNumber(n, language(), { maximumSignificantDigits: 3 });
 const list = (items: string[]) =>
   new Intl.ListFormat(locale(), { type: "conjunction" }).format(items);
 const quoted = (text: string) => (language() === "en" ? `“${text}”` : `«${text}»`);

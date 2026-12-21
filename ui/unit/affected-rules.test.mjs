@@ -60,6 +60,14 @@ describe("affected-rules", () => {
     assert.deepEqual(appRun(["ui/e2e-app/linux/kjor.sh"]), ["sh ui/e2e-app/linux/kjor.sh"]);
   });
 
+  it("en endring i DTO-ene peker ut filene som bruker dem (E109)", () => {
+    for (const path of ["crates/setika-api/src/dto.rs", "ui/src/generated/dto.ts"]) {
+      const got = testsFor(path);
+      for (const name of ["cas", "cas-rows", "graph-search", "document-state"])
+        assert.ok(got.includes(name), `${path}: ${name}`);
+    }
+  });
+
   it("Løs-merknadene har e2e-regel, og Rust-tester trenger ingen", () => {
     assert.ok(testsFor("crates/setika-api/src/solve_note.rs").includes("cas"));
     assert.ok(RUST_ONLY.test("crates/setika-cas/tests/solve.rs"));

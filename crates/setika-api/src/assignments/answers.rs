@@ -317,7 +317,7 @@ impl Session {
             };
             fit.map_or_else(
                 || with_aspect(view.viewport, width_px, height_px, ratio),
-                |b| viewport_of(b, width_px, height_px),
+                |b| viewport_of(padded(b, width_px, height_px), width_px, height_px),
             )
         });
         let bounds = ViewportBounds { xmin: vp.xmin, xmax: vp.xmax, ymin: vp.ymin, ymax: vp.ymax };
@@ -379,6 +379,22 @@ impl Session {
 }
 
 /// `bounds` som utsnitt for et bilde på `width_px` × `height_px`, uten å endre grensene.
+/// Luften i piksler rammen får på hver side i tillegg til den relative (E124), så navnet på en
+/// graf og aksenavnet ved et punkt nær kanten får plass i figuren.
+const FIGURE_PAD_PX: f64 = 14.0;
+
+/// `b` utvidet om midten med minst [`FIGURE_PAD_PX`] på hver side, med samme sideforhold.
+fn padded(b: ViewportBounds, width_px: f64, height_px: f64) -> ViewportBounds {
+    let shortest = width_px.min(height_px);
+    if shortest <= 4.0 * FIGURE_PAD_PX {
+        return b;
+    }
+    let k = shortest / (shortest - 2.0 * FIGURE_PAD_PX);
+    let (cx, cy) = (f64::midpoint(b.xmin, b.xmax), f64::midpoint(b.ymin, b.ymax));
+    let (hw, hh) = ((b.xmax - b.xmin) * k / 2.0, (b.ymax - b.ymin) * k / 2.0);
+    ViewportBounds { xmin: cx - hw, xmax: cx + hw, ymin: cy - hh, ymax: cy + hh }
+}
+
 fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
     Viewport { xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax, width_px, height_px }
 }

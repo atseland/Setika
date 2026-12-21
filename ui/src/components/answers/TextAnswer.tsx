@@ -13,7 +13,7 @@ import { createEffect, createSignal, For, onCleanup, onSettled, Show } from "sol
 import { render } from "@solidjs/web";
 import type { MathfieldElement, MoveOutEvent } from "mathlive";
 import { confirmedOr, draftOf, failureOf, writeAnswer } from "../../answers/answers";
-import { answerLines, serializeAnswer, type Piece } from "../../answers/answerText";
+import { answerLines, serializeAnswer, typedLatex, type Piece } from "../../answers/answerText";
 import { harden, loadMathlive } from "../../cas/mathlive";
 import { leavingDocument } from "../../state/documentScope";
 import { reasonText } from "../../backend/transport";
@@ -281,7 +281,7 @@ export default function TextAnswer(props: {
       if (pending) {
         const { span, typed } = pending;
         pending = undefined;
-        const latex = (span.dataset.latex ?? "") + typed;
+        const latex = (span.dataset.latex ?? "") + typedLatex(typed);
         if (!latex.trim()) span.remove();
         else if (typed) {
           setFormula(span, latex);

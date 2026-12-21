@@ -59,6 +59,9 @@ pub struct CellDto {
     pub decimals: Option<u8>,
     /// `left`, `center`, `right` eller `auto`.
     pub align: Align,
+    /// Forklaringen til en feilcelle; cellen selv viser bare koden, som `#SIRKEL` (E154).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<ErrorDto>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -97,6 +100,9 @@ pub struct ChartView {
     pub widths: Vec<f64>,
     /// Tallet på hver søyle, hvert punkt og hver sektor, ferdig skrevet; tom når «Vis verdier» er av.
     pub value_labels: Vec<Vec<String>>,
+    /// Tallene som cellene viser dem (tettheten i et histogram regnet ut), alltid med: teksten
+    /// under musepekeren (T33, D331).
+    pub value_texts: Vec<Vec<String>>,
     /// Sier hvilket tall histogrammet viser; tom ellers.
     pub value_note: String,
 }
@@ -232,6 +238,10 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         thousands: format.thousands,
         decimals: format.decimals,
         align: format.align,
+        error: match sheet.value(c) {
+            CellValue::Error(e) => Some(e.message().into()),
+            _ => None,
+        },
     }
 }
 

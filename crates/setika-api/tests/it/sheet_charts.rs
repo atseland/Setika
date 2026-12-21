@@ -550,3 +550,16 @@ fn a_line_chart_reads_the_cells_even_when_an_object_has_the_same_name() {
     assert!(reply["error"].is_null(), "{reply}");
     assert_eq!(branches(&h, "data1Linje"), [[[1., 2.], [2., 3.]]]);
 }
+
+/// T33 (2): teksten under musepekeren viser tallet slik cellen viser det (D331), også når «Vis
+/// verdier» er av, ikke med fem gjeldende sifre.
+#[test]
+fn the_hover_text_shows_the_number_as_the_cell_does() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "a\t1.23456789\nb\t2").unwrap();
+    let reply = chart(&mut h, "A1:B2", "column", json!({}));
+    assert!(reply["error"].is_null(), "{reply}");
+    let view = &charts(&mut h)[0];
+    assert_eq!(view["valueLabels"], json!([]));
+    assert_eq!(view["valueTexts"], json!([["1.235"], ["2"]]));
+}
