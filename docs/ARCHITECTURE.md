@@ -1052,8 +1052,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   (`radian_form` inn, `read_back` og `decimal` ut).
   En vinkel i **Grader overalt** vises alltid med gradtegn (brukerens valg D360 Q2, E146): `asin(1/2)` gir
   `30°`, også `30°` skrevet inn, `Vinkel(…)` og svar fra `Løs`. Om svaret er en vinkel, avgjøres av det
-  eleven skrev (`cas::degree_answer`; agentens forslag): en vinkelfunksjon og et tall med gradtegn er
-  vinkler, en sum med en vinkel og tall er en vinkel, en vinkel ganger eller delt på et tall er en vinkel,
+  eleven skrev (`cas::degree_answer`; agentens forslag, presisert av PL i rettingsrunden): det ytterste
+  kallet avgjør om et kall er en vinkelfunksjon, alt med gradtegn er en vinkel, en sum er en vinkel bare
+  når alle ledd er vinkler (`asin(1/2) + 1` står uten gradtegn), en vinkel ganger eller delt på et tall er en vinkel,
   og en vinkel delt på en vinkel er et tall. `$n` og navn er vinkler når raden de kommer fra, var det.
   Bare visningen merkes (`Når(30, Grader())`, vist `30°`); radene under regner med tallet. Kalkulatoren
   bruker samme regel og gir svaret videre som `30°`, og et tallobjekt fra algebrafeltet (`a = asin(1/2)`)

@@ -433,7 +433,10 @@ fn an_angle_in_degrees_has_the_degree_sign() {
     for (line, exact, decimal) in [
         ("asin(1/2)", "30°", "30°"),
         ("30°", "30°", "30°"),
-        ("asin(1/2) + 1", "31°", "31°"),
+        // En sum av vinkel og tall står uten gradtegn, som før.
+        ("asin(1/2) + 1", "31", "31"),
+        ("asin(sin(asin(1/2)))", "30°", "30°"),
+        ("(sqrt(900))°", "30°", "30°"),
         ("2*acos(0)", "180°", "180°"),
         ("Vinkel([1, 2], [3, 1])", "45°", "45°"),
         ("asin(1/3)", "asin(1/3)", "19.47122063°"),

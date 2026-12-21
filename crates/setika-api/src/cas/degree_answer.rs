@@ -2,10 +2,11 @@
 //! vises svaret med `°`. Bare visningen merkes; svaret radene under regner med, er tallet.
 //!
 //! Regelen (agentens forslag): en vinkelfunksjon (`asin`, `Vinkel` av skrevne vektorer o.l.) og et
-//! tall med gradtegn er vinkler. En sum er en vinkel når et ledd er det og resten er tall eller
-//! vinkler (`asin(1/2) + 1` er 31°), et produkt når én faktor er det og resten er tall
-//! (`2*asin(1/2)`). En vinkel delt på en vinkel er et tall, og det samme er `sin(30°)`. Navn og
-//! andre kall avgjør ikke noe, så svaret står da uten gradtegn som før.
+//! uttrykk med gradtegn er vinkler, uansett hva som står inni (`(sqrt(900))°`, D360). Det ytterste
+//! kallet avgjør (`asin(sin(asin(1/2)))` er en vinkel). En sum er en vinkel når alle ledd er det; en
+//! sum av vinkel og tall (`asin(1/2) + 1`) står uten gradtegn. Et produkt er en vinkel når én faktor
+//! er det og resten er tall (`2*asin(1/2)`). En vinkel delt på en vinkel er et tall, og det samme er
+//! `sin(30°)`. Navn og andre kall avgjør ikke noe, så svaret står da uten gradtegn som før.
 
 use std::cell::Cell;
 
@@ -53,9 +54,8 @@ fn dimension(e: &Expr, named: &dyn Fn(&str) -> Option<bool>) -> Option<Dim> {
     match e {
         Expr::Symbol(name) => named(name).map(|angle| if angle { Angle } else { Number }),
         Expr::Number(_) | Expr::Constant(_) => Some(Number),
-        Expr::Unary { op: UnaryOp::Degree, expr } => {
-            (dimension(expr) == Some(Number)).then_some(Angle)
-        }
+        // Gradtegnet eleven skrev, gjør svaret til en vinkel (D360).
+        Expr::Unary { op: UnaryOp::Degree, .. } => Some(Angle),
         Expr::Unary { op: UnaryOp::Neg, expr } => dimension(expr),
         Expr::Call { name, args } if takes_angle(name) && args.len() == 1 => Some(Number),
         // `Numerisk(asin(1/3))` er vinkelen som desimaltall.
@@ -65,16 +65,14 @@ fn dimension(e: &Expr, named: &dyn Fn(&str) -> Option<bool>) -> Option<Dim> {
         {
             dimension(&args[0])
         }
-        // En vinkelfunksjon: kallet selv gir vinkelen, ikke et argument inni det.
-        Expr::Call { args, .. }
-            if angles::has_inverse(e) && !args.iter().any(angles::has_inverse) =>
-        {
-            Some(Angle)
-        }
+        // En vinkelfunksjon: det ytterste kallet gir vinkelen, uansett hva som står inni.
+        Expr::Call { .. } if angles::angle_valued(e) => Some(Angle),
+        // En sum av vinkel og tall er ingen av delene.
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
             match (dimension(lhs)?, dimension(rhs)?) {
                 (Number, Number) => Some(Number),
-                _ => Some(Angle),
+                (Angle, Angle) => Some(Angle),
+                _ => None,
             }
         }
         Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => match (dimension(lhs)?, dimension(rhs)?) {
@@ -147,7 +145,11 @@ mod tests {
         for (text, angle) in [
             ("asin(1/2)", true),
             ("30°", true),
-            ("asin(1/2) + 1", true),
+            ("asin(1/2) + 1", false),
+            ("asin(1/2) + 30°", true),
+            ("asin(sin(asin(1/2)))", true),
+            ("(sqrt(900))°", true),
+            ("sin(asin(1/2))", false),
             ("2*acos(0)", true),
             ("-30°", true),
             ("Numerisk(asin(1/3))", true),
@@ -159,8 +161,9 @@ mod tests {
             ("asin(1/2)^2", false),
             ("x(A)", false),
             ("b + 30°", false),
-            ("a + 30°", true),
-            ("v + 1", true),
+            ("a + 30°", false),
+            ("v + 1", false),
+            ("v + 30°", true),
             ("v/a", true),
             ("a*v/v", false),
             ("1 + 2", false),
