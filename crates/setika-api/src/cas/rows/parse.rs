@@ -217,9 +217,11 @@ fn parameter_line(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Expr
 
 /// `l(x) := Linje(A, B)`, `Parallell(g, P)` og `Vinkelrett(g, P)` i planet er funksjonen som
 /// linjen er grafen til (E120), slik `t(x) := Tangent(2, f)` er det: raden regnes som
-/// `y(P) + s·(x - x(P))`. Stigningen `s` er `(y(B) - y(A))/(x(B) - x(A))` for en linje gjennom to
-/// punkter og `Stigning(g)` for et linjeobjekt, og `-1/s` for `Vinkelrett`; begge former regner
-/// både CAS-en og funksjonsobjektet i grafikken med (`Stigning(Linje(A, B))` kan ikke grafikken).
+/// `y(P) + s·(x - x(P))`. Retningen `(dx, dy)` er `B - A` for en linje gjennom to punkter, også et
+/// linjeobjekt laget slik, `(0, 1)` for et annet loddrett linjeobjekt og ellers `(1, Stigning(g))`;
+/// `s` er `dy/dx`, og `-dx/dy` for `Vinkelrett`, så en loddrett grunnlinje gir en vannrett linje.
+/// Begge former regner både CAS-en og funksjonsobjektet i grafikken med (`Stigning(Linje(A, B))`
+/// kan ikke grafikken).
 /// Punktene og linjen står med navn i formen, så funksjonen regnes på nytt når de flyttes.
 /// Linjen kan være et linjeobjekt eller `Linje(…)` gjennom to punkter, før eller etter punktet.
 /// En loddrett linje er ingen funksjon (`row.verticalLine`, se `compute::vertical_line_function`).
@@ -259,6 +261,18 @@ fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
             && point(b)
         {
             return Some(delta(a, b));
+        }
+        // En loddrett linje laget på annen måte (`Vinkelrett(k, P)`, `Midtnormal`) har ingen
+        // stigning; retningen er da `(0, 1)`. Raden regnes på nytt når linjen flyttes.
+        let vertical = c.find(name).and_then(|id| c.value(id)).is_some_and(|v| match v {
+            setika_geo::GeoValue::Line(l) => {
+                let d = l.linear().dir;
+                d.x.abs() <= 1e-12 * d.x.abs().max(d.y.abs())
+            }
+            _ => false,
+        });
+        if vertical {
+            return Some((Expr::int(0), Expr::int(1)));
         }
         let slope = Expr::call(norwegian(Op::Measure(MeasureOp::Slope)), vec![e.clone()]);
         Some((Expr::int(1), slope))

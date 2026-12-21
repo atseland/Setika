@@ -227,6 +227,21 @@ fn a_line_perpendicular_to_a_vertical_line_is_horizontal() {
     let b = s.cas_rows()[3].object.expect("raden eier B");
     assert!(s.move_point(b, 3.0, 2.0, 0.01, None));
     assert_eq!(text(&s.cas_rows()[5]).as_deref(), Some("r(x) = 6 - x"));
+    // En loddrett linje som ikke er laget av to punkter, har ingen stigning å regne med.
+    eval(&mut s, 8, "C := (0, 1)");
+    eval(&mut s, 9, "D := (2, 1)");
+    eval(&mut s, 10, "m := Midtnormal(C, D)");
+    assert_eq!(
+        text(&eval(&mut s, 11, "t(x) := Vinkelrett(m, (2, 4))")).as_deref(),
+        Some("t(x) = 4")
+    );
+    assert_eq!(
+        error(eval(&mut s, 12, "u(x) := Parallell(m, (2, 4))")).as_deref(),
+        Some("row.verticalLine")
+    );
+    let d = s.cas_rows()[8].object.expect("raden eier D");
+    assert!(s.move_point(d, 2.0, 3.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[10]).as_deref(), Some("t(x) = x + 2"));
 }
 
 /// T36: en likningsrad for et kjeglesnitt svarer på standardform (sentrum og radius) til eleven

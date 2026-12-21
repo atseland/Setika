@@ -288,7 +288,8 @@ fn on_equal_objects(c: &Construction, parents: &[setika_geo::ObjectId]) -> bool 
             // Radiene sammenlignes i forhold til radiusen, aldri til avstanden fra origo. Sentrene
             // tåler i tillegg avrundingen i koordinatene sine, som er langt under en enhet.
             let size = 1e-9 * (1.0 + r.abs().max(s.abs()));
-            let rounding = 16.0 * f64::EPSILON * p.x.abs().max(p.y.abs());
+            let rounding =
+                16.0 * f64::EPSILON * p.x.abs().max(p.y.abs()).max(q.x.abs()).max(q.y.abs());
             (r - s).abs() <= size && (p.x - q.x).abs().max((p.y - q.y).abs()) <= size + rounding
         }
         (Some(V::Space(a)), Some(V::Space(b))) => a == b,

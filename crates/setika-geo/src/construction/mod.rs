@@ -231,7 +231,8 @@ impl Construction {
                 let (Some(u), Some(v)) = (a.dir.unit(), b.dir.unit()) else { return false };
                 // Avstanden mellom linjene tåler avrundingen i koordinatene, ikke en toleranse
                 // som vokser med avstanden fra origo.
-                let rounding = 16.0 * f64::EPSILON * a.origin.x.abs().max(a.origin.y.abs());
+                let size = |o: crate::geom::Point2| o.x.abs().max(o.y.abs());
+                let rounding = 16.0 * f64::EPSILON * size(a.origin).max(size(b.origin));
                 u.cross(v).abs() <= 1e-12 && u.cross(b.origin - a.origin).abs() <= 1e-9 + rounding
             }
             (GeoValue::Space(a), GeoValue::Space(b)) => match (a, b) {

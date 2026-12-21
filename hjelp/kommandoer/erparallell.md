@@ -8,7 +8,8 @@ Gir sann eller usann. To vektorer eller linjer er parallelle når den ene er et 
 
 ## Begrensninger
 
-- Argumentene må være vektorer eller linjer med navn, som `u = Vektor((1, 2))`. To punkter i parentes, som `ErParallell((1, 2), (2, 4))`, gir i dag ingen svarlinje.
+- Argumentene er vektorer eller linjer: med navn, som `u = Vektor((1, 2))`, eller vektorer skrevet rett inn, som `[1, 2]`. To punkter i parentes, som `ErParallell((1, 2), (2, 4))`, gir en feilmelding.
+- Kan svaret ikke avgjøres eksakt, som med koordinatene `ln(2) + ln(3)` og `ln(6)`, sier raden det. Forenkle koordinatene, eller regn ut verdiene med `Numerisk`.
 - Vektorer og linjer kan blandes: en linje sammenlignes med retningen sin.
 
 ## Se også

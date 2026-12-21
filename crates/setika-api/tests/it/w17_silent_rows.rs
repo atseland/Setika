@@ -216,11 +216,16 @@ fn objects_far_from_the_origin_coincide_only_when_equal() {
     cas_row_value(&mut host, 4, "l := Linje((1000000000, 0), (1000000001, 0))");
     cas_row_value(&mut host, 5, "m := Linje((1000000000, 0.5), (1000000001, 0.5))");
     cas_row_value(&mut host, 6, "n := Linje((1000000002, 0), (1000000003, 0))");
+    cas_row_value(&mut host, 7, "s := Linje((1000000000, 0), (1000000003, 1))");
+    cas_row_value(&mut host, 8, "t := Linje((1000000000, 0.5), (1000000003, 1.5))");
+    cas_row_value(&mut host, 9, "u := Linje((1000000006, 2), (1000000009, 3))");
     for (line, text, note) in [
-        (7, "Skjæring(c, d)", "row.noCrossing"),
-        (8, "Skjæring(c, k)", "row.coincide"),
-        (9, "Skjæring(l, m)", "row.noCrossing"),
-        (10, "Skjæring(l, n)", "row.coincide"),
+        (10, "Skjæring(c, d)", "row.noCrossing"),
+        (11, "Skjæring(c, k)", "row.coincide"),
+        (12, "Skjæring(l, m)", "row.noCrossing"),
+        (13, "Skjæring(l, n)", "row.coincide"),
+        (14, "Skjæring(s, t)", "row.noCrossing"),
+        (15, "Skjæring(s, u)", "row.coincide"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["note"]["code"].as_str(), Some(note), "{text}: {r}");
