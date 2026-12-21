@@ -93,7 +93,11 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
   (2456 bestått), doc-tester, hjelpetesten (ingen diff i `hjelp.json`) og `pnpm -C ui build`: grønne.
 - `e2e:files` med de 20 filene fra `pnpm -C ui affected`: 231/233 (logg `testkjor/4b2c2fb31dd8ef6a/5b4d3eac59c9`). De to feilene i `space.test.mjs` (tangentpil) feiler
   likt med motorkoden fra `main` (17/19, logg `testkjor/d895dc9b25320b86/9465cf14f448`), ført som P25.
-- `smoke` 11/11 etter flettingen. `e2e:app` 52/53 (før flettingen av 08c26a09): `en-kopi.test.mjs` feiler med `spawnSync ps ENOBUFS` (maskinen), ført i P25.
+- `smoke` 11/11 etter flettingen. `e2e:app` bestått på 703e6040 (før flettingen: 52/53, `en-kopi.test.mjs` med
+  `spawnSync ps ENOBUFS`, ført i P25).
+- `e2e:ytelse --runder 3 --scenario drag --scenario stor --scenario cas`: dra punkt, steg 18,9 ms synlig, 2,5 ms motor; stor fil
+  104 ms, 40 ms motor; CAS ny rad 30,4 ms (på linje med `docs/ytelse.md`).
+- E132 i rommet: `PunktPå` gir `space.planeOnly`, så `point_expr` uten 3D gjør ingen forskjell.
 
 ## Neste
 - Sluttrapport til PL.
