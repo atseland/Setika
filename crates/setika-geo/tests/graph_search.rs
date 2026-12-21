@@ -588,6 +588,16 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
         &["k = Ellipse((-sqrt(2), 0), (sqrt(2), 0), (2, 0))"][..],
         &["F = (-sqrt(2), 0)", "G = (sqrt(2), 0)", "k = Ellipse(F, G, 2)"],
         &["F = (-sqrt(2), 0)", "P = (0, sqrt(2))", "k = Ellipse(F, (sqrt(2), 0), P)"],
+        // E112: brennpunktet er et midtpunkt av punkter med rot.
+        &[
+            "F = (-sqrt(2), 0)",
+            "A = (0, 0)",
+            "B = (2sqrt(2), 0)",
+            "M = Midtpunkt(A, B)",
+            "k = Ellipse(F, M, 2)",
+        ],
+        &["F = (-sqrt(2), 0)", "M = Midtpunkt((0, 0), (2sqrt(2), 0))", "k = Ellipse(F, M, 2)"],
+        &["F = (-sqrt(2), 0)", "k = Ellipse(F, Midtpunkt((0, 0), (2sqrt(2), 0)), 2)"],
     ] {
         let found = crossing_points(&[setup, &["f(x) = sqrt(2)"]].concat());
         assert_points(&found, &[(0.0, top)]);

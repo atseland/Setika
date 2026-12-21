@@ -507,17 +507,46 @@ fn determinant(
 
 /// Koordinatene til punktet `id` som eksakte uttrykk: tallene når de kan være skrevet av eleven (se
 /// [`short`]), og med `roots` også slik de er skrevet (`A = (sqrt(3), 0)`). `None` for et punkt som
-/// er regnet ut i flyttall (`Midtpunkt` av punkter med rot), der likningen ikke kan bli eksakt.
+/// er regnet ut i flyttall, der likningen ikke kan bli eksakt. Et `Midtpunkt` av punkter med eksakte
+/// koordinater får `((x₁ + x₂)/2, (y₁ + y₂)/2)` (E112).
 fn exact_object(state: &State, id: ObjectId, roots: bool) -> Option<[Expr; 2]> {
     let object = state.objects.get(&id)?;
     let value = object.value.as_point()?;
-    if roots
-        && let Definition::Expression(e) = &object.definition
-        && let Some(found) = written_point(state, e, value)
-    {
-        return Some(found);
+    if roots {
+        let found = match &object.definition {
+            Definition::Expression(e) => written_point(state, e, value),
+            Definition::Midpoint { a, b } => {
+                midpoint(exact_object(state, *a, roots)?, exact_object(state, *b, roots)?, value)
+            }
+            Definition::Inline(d) if d.tool() == "Midpoint" => match d.arguments() {
+                [a, b] => midpoint(
+                    exact_argument(state, a, roots)?,
+                    exact_argument(state, b, roots)?,
+                    value,
+                ),
+                _ => None,
+            },
+            _ => None,
+        };
+        if found.is_some() {
+            return found;
+        }
     }
     literal_point(value)
+}
+
+/// Midtpunktet mellom `a` og `b` som eksakte uttrykk, når det gir `value`.
+fn midpoint(a: [Expr; 2], b: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
+    let half = |p: Expr, q: Expr| {
+        Expr::binary(BinaryOp::Div, Expr::binary(BinaryOp::Add, p, q), Expr::int(2))
+    };
+    let [ax, ay] = a;
+    let [bx, by] = b;
+    let [x, y] = [half(ax, bx), half(ay, by)];
+    let matches = |c: &Expr, v: f64| {
+        eval_f64(c, &setika_expr::EmptyEnv).is_ok_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0))
+    };
+    (matches(&x, value.x) && matches(&y, value.y)).then_some([x, y])
 }
 
 /// Som [`exact_object`] for et argument skrevet inne i en kommando: `(sqrt(3), 0)` eller et navn.
@@ -527,9 +556,10 @@ fn exact_argument(state: &State, e: &Expr, roots: bool) -> Option<[Expr; 2]> {
     {
         return exact_object(state, object.id, roots);
     }
-    let value = crate::inline::argument_value(state, e)?.1.as_point()?;
-    let written = if roots { written_point(state, e, value) } else { None };
-    written.or_else(|| literal_point(value))
+    let mut scratch = state.draft();
+    let (name, _) = crate::inline::materialize(&mut scratch, e).ok()?;
+    let id = scratch.by_name(&name).ok()?.id;
+    exact_object(&scratch, id, roots)
 }
 
 /// Tallparet `e` med navn satt inn, når begge koordinatene er tall uten ukjente og gir `value`.
