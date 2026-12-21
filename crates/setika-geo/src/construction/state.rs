@@ -36,6 +36,9 @@ pub struct GeoObject {
     pub(crate) incomplete: bool,
     /// Noen av punktene bak verdien er funnet numerisk, ikke eksakt.
     pub(crate) approximate: bool,
+    /// Navnet er valgt av motoren (`A` for `(1, 2)`), ikke skrevet eller gitt av eleven. Et slikt
+    /// navn viker for et navn eleven skriver (D363).
+    pub(crate) auto_named: bool,
 }
 
 impl GeoObject {
@@ -60,6 +63,11 @@ impl GeoObject {
     /// Verdien er funnet numerisk (et nullpunkt, et toppunkt eller en skjæring uten eksakt form).
     pub fn search_approximate(&self) -> bool {
         self.approximate
+    }
+
+    /// Har motoren valgt navnet selv? Da viker det for et navn eleven skriver (D363).
+    pub fn auto_named(&self) -> bool {
+        self.auto_named
     }
 
     /// Objektene verdien avhenger av direkte.

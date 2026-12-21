@@ -35,6 +35,9 @@ struct ToolDefinition {
     trace: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     breakpoint: bool,
+    /// Navnet er valgt av motoren og viker for et navn eleven skriver (D363).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    auto_name: bool,
     /// Uttrykkene bak en dynamisk farge.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     color_rule: Vec<String>,
@@ -290,6 +293,7 @@ fn object_record(record: Record) -> ObjectRecord {
         general_form: record.style.look.general_form,
         trace: record.style.look.trace,
         breakpoint: record.style.look.breakpoint,
+        auto_name: record.auto_named,
         color_rule: record
             .style
             .look
@@ -439,6 +443,7 @@ fn record(object: &ObjectRecord) -> Result<Record, Message> {
         },
         auxiliary: s.auxiliary,
         slider: tool.slider,
+        auto_named: tool.auto_name,
     })
 }
 

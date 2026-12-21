@@ -81,6 +81,7 @@ impl Construction {
         {
             return Err(GeoError::NameInUse(primed));
         }
+        let auto_named = name.is_none();
         let name = name.unwrap_or_else(|| {
             // Bildet av `A` under en avbildning heter `A'` når det er ledig.
             image_name(state, &definition).unwrap_or_else(|| {
@@ -119,6 +120,7 @@ impl Construction {
             named: false,
             incomplete: false,
             approximate: false,
+            auto_named,
         };
         Arc::make_mut(&mut state.names).insert(name, id);
         state.objects.insert(id, Arc::new(object));
@@ -266,6 +268,33 @@ impl Construction {
         })
     }
 
+    /// Gi objektet et nytt navn motoren har valgt (D363, E104): som [`Self::rename`], men navnet
+    /// er fortsatt automatisk og kan vike igjen, og en likning uten navn står fortsatt uten.
+    pub fn rename_automatic(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
+        self.transaction(|c| {
+            let named = c.state.get(id)?.named;
+            c.rename(id, new)?;
+            c.edit(|state| {
+                let object = state.get_mut(id)?;
+                object.auto_named = true;
+                object.named = named;
+                Ok(())
+            })
+        })
+    }
+
+    /// Eleven har skrevet navnet objektet har (`A := (3, 3)` i raden som viste `(1, 2)` som `A`):
+    /// det viker ikke lenger (D363).
+    pub fn mark_written(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        if !self.state.get(id)?.auto_named {
+            return Ok(());
+        }
+        self.edit(|state| {
+            state.get_mut(id)?.auto_named = false;
+            Ok(())
+        })
+    }
+
     fn rename_one(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
         // Navnet en skjult radglider har (`a_r1`), ser ikke eleven: objektet får det, og glideren et
         // nytt skjult navn, med definisjonene som bruker den (E51).
@@ -318,8 +347,9 @@ impl Construction {
             names.insert(new.to_owned(), id);
             let object = state.get_mut(id)?;
             object.name = new.to_owned();
-            // Et valgt navn vises også for likninger.
+            // Et valgt navn vises også for likninger, og det viker ikke (D363).
             object.named = true;
+            object.auto_named = false;
             set_function_name(object.definition.expr_mut(), new);
             for d in dependents {
                 state.reanalyze(d)?;

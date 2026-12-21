@@ -27,6 +27,8 @@ pub struct Record {
     pub style: Style,
     pub auxiliary: bool,
     pub slider: Option<SliderSpec>,
+    /// Navnet er valgt av motoren og viker for et navn eleven skriver (D363).
+    pub auto_named: bool,
 }
 
 fn broken(name: &str, reason: Message) -> LoadError {
@@ -126,6 +128,7 @@ impl Construction {
                     style: object.style.clone(),
                     auxiliary: object.auxiliary,
                     slider: object.slider,
+                    auto_named: object.auto_named,
                 })
             })
             .collect()
@@ -210,6 +213,7 @@ impl Construction {
                 object.style = record.style.clone();
                 object.auxiliary = record.auxiliary;
                 object.named = named;
+                object.auto_named = record.auto_named;
                 object.slider = record.slider.filter(SliderSpec::is_valid);
                 Ok(())
             })

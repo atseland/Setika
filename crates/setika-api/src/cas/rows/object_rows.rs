@@ -173,6 +173,96 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
     changed
 }
 
+/// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):
+/// med `$n`, og med navnene radene over gir. `A == (1, 2)` (en sjekk), `n = 5` med Løs og
+/// `A = (5, 5)` eller `f(x) = 4` der navnet alt er definert over (Q13, H2) definerer ingenting.
+fn row_defines(
+    c: &Construction,
+    rows: &[Row],
+    row: usize,
+    above: Option<&super::Above>,
+) -> Option<String> {
+    let saved = rows.get(row.wrapping_sub(1))?;
+    let locals = super::locals_for(above, rows, row, c, &saved.input);
+    let (expr, _) = super::parse_row(saved, row, c, &locals).ok()?;
+    super::locals::defines(&saved.input, saved.mode, &expr).map(|(name, _)| name.to_owned())
+}
+
+/// Et navn eleven skriver, går foran et automatisk navn (D363). Definerer rad `row` (fra 1) et navn
+/// et objekt har fått av motoren (`(1, 2)` ga `A`, og eleven skriver `A := (5, 5)`), får objektet
+/// neste ledige navn, og radene som viste til det, følger med ([`rename_rows`]). Raden som eier
+/// objektet, står uten navn som før, og en rad som selv definerer navnet, er ikke objektets. Et navn
+/// eleven har skrevet eller gitt, viker ikke. `above` er det som er husket om radene over. `true`
+/// når et objekt fikk nytt navn.
+pub(crate) fn give_way(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    above: Option<&super::Above>,
+) -> Result<bool, GeoError> {
+    let Some(name) = row_defines(c, rows, row, above) else {
+        return Ok(false);
+    };
+    let Some((id, kind)) = c
+        .find(&name)
+        .and_then(|id| c.get(id))
+        .filter(|o| o.auto_named() && rows[row - 1].graphics != Some(o.id))
+        .map(|o| (o.id, o.kind))
+    else {
+        return Ok(false);
+    };
+    // Radene som nevner navnet eller har `$n`, leses slik de selv leses (`row_defines`), før byttet:
+    // en sjekk `A == (1, 2)` definerer ikke `A` og følger objektet, og `B := $1` holder av `B`. De
+    // andre leses bare som tekst, så en stor fil ikke tolkes rad for rad.
+    let defines: Vec<Option<String>> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| match i + 1 {
+            n if n == row => Some(name.clone()),
+            n if r.input.contains('$') || r.input.contains(name.as_str()) => {
+                row_defines(c, rows, n, None)
+            }
+            _ => defined_name(&r.input),
+        })
+        .collect();
+    let mut taken = defined_names(rows);
+    taken.extend(defines.iter().flatten().cloned());
+    let new = c.free_name(kind, &taken);
+    // Teksten står i raden som eier objektet uten navn, og i de andre radene som definerer navnet
+    // selv. Raden et verktøy skrev (`A := (1, 1)`), følger objektet som ved «Gi nytt navn».
+    let kept: Vec<(usize, String)> = rows
+        .iter()
+        .zip(&defines)
+        .enumerate()
+        .filter(|(_, (r, own))| match own {
+            None => r.graphics == Some(id),
+            Some(own) => *own == name && r.graphics != Some(id),
+        })
+        .map(|(i, (r, _))| (i, r.input.clone()))
+        .collect();
+    c.rename_automatic(id, &new)?;
+    rename_rows(c, rows, id, &name);
+    for (i, input) in kept {
+        rows[i].input = input;
+    }
+    Ok(true)
+}
+
+/// Rad `row` (fra 1) er skrevet av eleven: definerer den navnet objektet den viser har, er navnet
+/// elevens og viker ikke lenger (D363).
+pub(crate) fn mark_written(
+    c: &mut Construction,
+    rows: &[Row],
+    row: usize,
+    above: Option<&super::Above>,
+) -> Result<(), GeoError> {
+    let Some(id) = rows.get(row.wrapping_sub(1)).and_then(|r| r.graphics) else { return Ok(()) };
+    match (row_defines(c, rows, row, above), c.get(id)) {
+        (Some(name), Some(object)) if object.name == name => c.mark_written(id),
+        _ => Ok(()),
+    }
+}
+
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
     c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))
