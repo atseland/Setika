@@ -1,5 +1,57 @@
 # Ytelse
 
+## Dra-steget i den store fila (E10) 2026-12-21
+
+Sporet `feil-s7`. `e2e:ytelse --runder 4 --scenario drag --scenario glider --scenario stor`, main-UI
+(`--gammel`, bygget fra main 72ad9c1e) og grenen annenhver gang mot samme motor, last 2,3–4,1.
+Synlig median / p95 i ms; trege steg er steg over 22 ms (ett bilde for sent).
+
+| Måling | Før | Nå | Skript per steg |
+|---|---|---|---|
+| stor fil: flytte punkt | 104 / 112 | 74,1 / 84,7 | 27,0 → 8,1 |
+| dra punkt: steg | 18,4 / 19,9 | 17,7 / 19,1 | 2,7 → 1,4 |
+| glidertrekk: steg | 17,0 / 30,1 | 16,2 / 18,0 | 1,9 → 1,1 |
+| trege steg i små filer | 3 av 96 | 0 av 96 | |
+
+Hva som ble rettet [målt med CPU-profil og spor av hovedtråden]:
+
+- **To canvas-tegninger per steg.** Mønstrene står på som standard, og `marks` i
+  `ui/src/shared/a11y.ts` ga et nytt kart for hvert nytt objekt-array. Tegneeffekten leser kartet, så
+  øyeblikksbildet tegnet den gamle tegnelista på nytt (ca. 14 ms) før den nye kom. Nå har memoet
+  likhet på innhold (`sameMarks`).
+- **Alle 5 000 radene regnet om per steg.** `rowObjectMemo` leste hele objektlista i hver rad, og
+  `editing()` i hver rad leste `casRows()` gjennom `current()`/`count()`. Nå har hvert objekt som en
+  rad viser, ett signal per id (`CasRowObject.ts`), som varsler bare når objektet med den id-en er
+  byttet ut, og `count` i `CasController.ts` er et memo. Testen er `ui/unit/row-object.test.ts`.
+- `e2e:ytelse` skriver tidslinjen per kall (`timeline` i `maalinger.json`: sendt, svarhoder, lest og
+  tolket, i ms fra inndataen).
+
+Tidslinjen viste også at testserveren sender neste kall først når det forrige er besvart (`posts =
+serial()` i `transport.ts`). Før rettingen ventet `draw_list` derfor på hovedtråden etter
+øyeblikksbildet: sendt ved ca. 36 ms og lest ved ca. 73, selv om motoren bruker 5,5 ms på den. Appen
+sender kallene uten å vente, så der var denne ventingen mindre.
+
+**Tauri-kanalen** [målt i den ekte appen, debug]: `draw_list` i den store fila (644 kB) tar 33 ms fra
+kall til svar i siden, og `bench_dokument --draing` i debug bruker 30,2 ms på samme kall med
+serialisering til tekst. Kanalen og tolkingen koster altså ca. 3 ms per steg, og `JSON.parse` av
+teksten tar 1 ms i WKWebView. En trinnvis tegneliste ville spart lite også i appen.
+
+Det som står igjen per steg i den store fila (ca. 74 ms):
+
+- Motoren ca. 39 ms i serie: `move_point` 5, `ui_snapshot` 28, `draw_list` 5,5. Over 90 % av
+  `ui_snapshot` er radgjennomgangen i `crates/setika-api/src/cas/rows/` (`Memo::get`,
+  `compute::pass`, `Start::new`) [målt med `sample`, `bench_dokument --draing`]. `Start::new` er ca.
+  en fjerdedel; huskingen av den ble fjernet 2026-12-19 (se under). JSON-kodingen og
+  sammenligningen i `snapshot.rs` er liten.
+- Tre rundturer over HTTP i serie i testserveren.
+- Hovedtråden: skript ca. 8 ms, layout over hele dokumentet (ca. 424 000 layout-objekter med CAS-
+  radene, 2,5–7,7 ms per bilde selv når få er endret), maling ca. 5,5 ms, canvas ca. 6 ms, og et bilde
+  mellom øyeblikksbildet og tegnelista.
+
+**Prøvd og forkastet:** `content-visibility: auto` på CAS-radene (injisert CSS, samme bygg med og
+uten): layout-cpu 4,7 → 2,7 ms, men median 81 → 76 og p95 87 → 101 ms, innenfor støyen. Det krevde
+også endring i designsystemet og sjekk i WKWebView, så det er ikke tatt inn.
+
 ## Øyeblikksbilder under draing (E10) 2026-12-17
 
 Mål (stedfortrederen): en hel runde under draing i den store fila (5 000 objekter, 10 000 celler),
