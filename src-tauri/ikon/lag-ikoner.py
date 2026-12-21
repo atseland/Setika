@@ -1,7 +1,8 @@
 """Lager Setika-ikonet for hvert OS og faviconet fra én tegning (N6, ny drakt D359).
 
 Kjør fra repoet:  python3 -I src-tauri/ikon/lag-ikoner.py
-Skriver SVG-kildene i src-tauri/ikon/, ikonpakken i src-tauri/icons/ og faviconet i ui/public/.
+Skriver SVG-kildene i src-tauri/ikon/ (web.svg kopieres for hånd til landingssiden,
+lektorseland_no/portal/setika/public/setika-logo.svg), ikonpakken i src-tauri/icons/ og faviconet i ui/public/.
 Krever cargo tauri (rasteriserer SVG med resvg) og iconutil (macOS).
 
 Formene følger plattformens retningslinjer (D359 i docs/beslutninger.md):
@@ -169,6 +170,7 @@ def main():
     windows = plate_med_merke("windows", "Windows: plate i 48-rutenettet med 2 px hjørner ved 48 px.", 43, 43, 938, 43, "full", False)
     windows_liten = plate_med_merke("windows-liten", "Windows 16-32 px: flat, fyller lerretet, samme hjørner som windows.svg.", 0, 0, 1024, 47, "liten", True)
     favicon = plate_med_merke("favicon", "Favicon: flat, avrundet firkant.", 0, 0, 1024, 184, "liten", True)
+    plate_med_merke("web", "Web: logoen på landingssiden (fra ca. 40 px), avrundet firkant som faviconet.", 0, 0, 1024, 184, "full", False)
     ios = plate_med_merke("ios", "apple-touch-icon: hel flate, systemet runder hjørnene.", 0, 0, 1024, 0, "full", False)
     lin = linux()
 
