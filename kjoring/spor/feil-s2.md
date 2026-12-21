@@ -77,6 +77,16 @@ geometriveien i CAS, egenskaper og protokoll (E118). S1 eier resten av `cas/rows
 ## Pågår
 
 ## Forkastet
+- E138 (a): `Eksentrisitet` som mål i `measures_a_number` og `cas.expectedFunction` i `FIGURE_ERRORS` ga fortsatt ekko
+  (radobjektene lages i synkroniseringen, ikke i radveien). Tilbakestilt, står i gjenstar.
+- E110 (1) første forsøk: probe foran t = 0 endret søket for bratte kurver.
+- E132 første forsøk: alle rader med ett punkt eller én linje som motoren lot stå, gikk figurveien; 11 tester endret
+  seg (navn, avrunding, verktøyrader). Smalnet til linjestykke eller funksjon byttet med verdien sin.
+
+## Står med grunn (gjenstar)
+- E118 (fire steder: `object.rs`, `flow.rs`, `a11y.rs`, `props.rs`), E120 (trenger CAS-kommandoer i
+  `setika-expr/src/commands.rs`, S1), E131 (nytt felt i raden i fila), E112, E119, E110 (2)(3), E138 (a)(b)(d-rest)(e)(f),
+  E160-resten (trenger feilkoden `row.coincide`).
 
 ## Neste
 - E138 a/c/g: se om de ender i ekko-fallet i `figure_outcome`.
