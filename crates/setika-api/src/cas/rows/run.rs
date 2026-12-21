@@ -767,22 +767,35 @@ fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Resu
         return None;
     }
     let times = |x: &Expr, y: &Expr| Expr::binary(BinaryOp::Mul, x.clone(), y.clone());
-    let terms: Vec<Expr> = match op {
+    // Hvert ledd er en sum av produkter; produktene gir målestokken for avrundingsfeilen.
+    let products: Vec<Vec<Expr>> = match op {
         MeasureOp::IsParallel => (0..a.len())
             .flat_map(|i| (i + 1..a.len()).map(move |j| (i, j)))
-            .map(|(i, j)| Expr::binary(BinaryOp::Sub, times(&a[i], &b[j]), times(&a[j], &b[i])))
+            .map(|(i, j)| vec![times(&a[i], &b[j]), times(&a[j], &b[i])])
             .collect(),
-        _ => vec![
-            a.iter()
-                .zip(&b)
-                .map(|(x, y)| times(x, y))
-                .reduce(|s, t| Expr::binary(BinaryOp::Add, s, t))?,
-        ],
+        _ => vec![a.iter().zip(&b).map(|(x, y)| times(x, y)).collect()],
     };
+    let terms: Vec<(Expr, f64)> = products
+        .into_iter()
+        .map(|p| {
+            let scale = p
+                .iter()
+                .map(|e| {
+                    setika_expr::eval_f64(e, &setika_expr::EmptyEnv).map_or(f64::NAN, f64::abs)
+                })
+                .sum::<f64>();
+            let term = match op {
+                MeasureOp::IsParallel => Expr::binary(BinaryOp::Sub, p[0].clone(), p[1].clone()),
+                _ => p.into_iter().reduce(|s, t| Expr::binary(BinaryOp::Add, s, t))?,
+            };
+            Some((term, scale))
+        })
+        .collect::<Option<_>>()?;
     // Et ledd er null når det forenkles til 0, og ulik null når det er et eksakt tall eller verdien
-    // er klart unna 0. `ln(2) + ln(3) - ln(6)` forenkles ikke, men er 0: uavgjort.
+    // er klart unna 0, også målt mot produktene (avrundingen vokser med tallene).
+    // `ln(2) + ln(3) - ln(6)` forenkles ikke, men er 0: uavgjort.
     let mut zero = true;
-    for term in terms {
+    for (term, scale) in terms {
         let value = setika_cas::simplify(&term).ok()?;
         if !value.free_symbols().is_empty() {
             return None;
@@ -792,7 +805,8 @@ fn written_vectors_truth(value: &Expr, definitions: &Definitions) -> Option<Resu
         }
         let exact = matches!(value, Expr::Number(_));
         let at = setika_expr::eval_f64(&value, &setika_expr::EmptyEnv).ok();
-        if !exact && !at.is_some_and(|v| v.is_finite() && v.abs() > 1e-6) {
+        let limit = 1e-6_f64.max(1e-9 * scale);
+        if !exact && !at.is_some_and(|v| v.is_finite() && limit.is_finite() && v.abs() > limit) {
             return Some(Err(name.clone()));
         }
         zero = false;

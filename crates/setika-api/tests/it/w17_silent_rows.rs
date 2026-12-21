@@ -470,4 +470,7 @@ fn rows_without_answer_or_message_get_one() {
     }
     let r = cas_row_value(&mut host, 14, "ErParallell([1, 2], [2, 5])");
     assert_eq!(r["boolean"].as_bool(), Some(false), "{r}");
+    // Avrundingen vokser med tallene: en grense i absolutt verdi gir her «usann».
+    let text = "ErParallell([ln(2) + ln(5), ln(10)], [100000000000, 100000000000])";
+    assert_eq!(code(&mut host, 15, text), "geo.predicateUndecided", "{text}");
 }
