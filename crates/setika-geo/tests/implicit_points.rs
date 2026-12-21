@@ -88,7 +88,7 @@ fn x_without_a_point_on_the_implicit_curve_says_what_to_do() {
     one(&mut c, "k: x^4 + y^4 = 1");
     let expr = c.parse("PunktPå(k, 2)").unwrap();
     match c.input(expr) {
-        Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitNoPointAtX"),
+        Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitPointNotFound"),
         other => panic!("{other:?}"),
     }
 }
@@ -174,7 +174,7 @@ fn a_small_minimum_is_not_a_touch_point() {
         one(&mut c, &format!("k: {curve}"));
         let expr = c.parse(&format!("PunktPå(k, {x})")).unwrap();
         match c.input(expr) {
-            Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitNoPointAtX"),
+            Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitPointNotFound"),
             other => panic!("{curve}: {other:?}"),
         }
     }

@@ -533,7 +533,7 @@
   "error.tool.arity": "feil antall argumenter til verktøyet",
   "error.geo.outsideSheet": "innholdet får ikke plass i regnearket",
   "error.geo.noValueDefined": "Verdien er ikke definert.",
-  "error.geo.implicitNoPointAtX": "Fant ikke noe punkt på kurven med x = {x}. Velg en annen x, skriv PunktPå med et punkt nær kurven (x, y), eller sett punktet på kurven med punktverktøyet.",
+  "error.geo.implicitPointNotFound": "Fant ikke noe punkt på kurven for denne x-verdien. Prøv en annen x-verdi eller flytt punktet.",
   "error.fit.input": "Oppgi en regresjon, eller datapunktene og en funksjon.",
   "error.geo.noLongerOneFunction": "Løsningen er ikke lenger én funksjon.",
   "error.geo.matrixFunction": "en funksjon kan ikke gi en matrise",
