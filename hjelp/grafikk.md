@@ -23,10 +23,10 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
    B = (2, 2)
    → B = (2, 2)
    Linje(A, B)
-   → g: y = 2*x - 2
+   → l: y = 2*x - 2
    ```
 
-   Linjen heter $g$, fordi funksjoner og linjer får navn fra samme rekke og $f$ er i bruk.
+   Linjen heter $l$. Linjer får navn fra $l$, så $f$, $g$, … er ledige til funksjoner.
 
    Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
 

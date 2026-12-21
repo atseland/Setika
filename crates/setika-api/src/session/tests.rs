@@ -686,12 +686,12 @@ fn typed_input_never_takes_over_constructed_objects() {
     let mut s = Session::new();
     click(&mut s, "line", 0.0, 0.0);
     click(&mut s, "line", 2.0, 1.0);
-    // Linjen heter `f`, og etiketten er skjult.
-    assert_eq!(named(&s, "f").kind, ObjectKind::Line);
-    let result = eval(&mut s, "f(x) = x^2");
+    // Linjen heter `l` (D362), og etiketten er skjult.
+    assert_eq!(named(&s, "l").kind, ObjectKind::Line);
+    let result = eval(&mut s, "l(x) = x^2");
     assert!(matches!(result, InputResult::Error { .. }), "{result:?}");
-    assert_eq!(named(&s, "f").text, "f = Linje(A, B)");
-    assert_eq!(ok(&mut s, "x^2").name.as_deref(), Some("g"));
+    assert_eq!(named(&s, "l").text, "l = Linje(A, B)");
+    assert_eq!(ok(&mut s, "x^2").name.as_deref(), Some("f"));
 }
 
 #[test]

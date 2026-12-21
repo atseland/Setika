@@ -259,13 +259,13 @@ fn a_parameter_line_in_the_plane_is_a_line() {
     assert_eq!(run(&mut s, "l := (1, 2) + t*[1, 1]"), "l: y = x + 1");
     assert_eq!(run(&mut s, "Stigning(l)"), "1");
     assert_eq!(run(&mut s, "Skjæring(l, y = 0)"), "A = (-1, 0)");
-    assert_eq!(run(&mut s, "(1/2, 2) + t*[1/3, 1]"), "f: y = 3*x + 1/2");
-    assert_eq!(run(&mut s, "(1, 2) + t*[0, 1]"), "g: x = 1");
+    assert_eq!(run(&mut s, "(1/2, 2) + t*[1/3, 1]"), "m: y = 3*x + 1/2");
+    assert_eq!(run(&mut s, "(1, 2) + t*[0, 1]"), "n: x = 1");
     put(&mut s, "B := (1, 2)");
     put(&mut s, "u := [1, 1]");
-    assert_eq!(run(&mut s, "m := B + r*u"), "m: y = x + 1");
+    assert_eq!(run(&mut s, "k := B + r*u"), "k: y = x + 1");
     // `Linje(B, …)` skrevet av eleven går veien den gikk før.
-    assert_eq!(run(&mut s, "n := Linje(B, (2, 4))"), "y = 2*x");
+    assert_eq!(run(&mut s, "h := Linje(B, (2, 4))"), "y = 2*x");
 }
 
 /// E61 (7): i rommet vises en navngitt parameterlinje med punkt og retning, som den uten navn,
@@ -380,7 +380,7 @@ fn angles_of_lines_in_the_plane_are_left_alone_in_degrees() {
 fn the_offered_rewrite_of_a_book_line_becomes_a_drawn_line() {
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     let inputs =
-        ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "m := (0, 0, 1) + t*(1, 1, 0)"];
+        ["l: (1, -2, 3) + t*(2, 0, 1)", "(1, -2, 3) + t*(2, 0, 1)", "k := (0, 0, 1) + t*(1, 1, 0)"];
     for (i, text) in inputs.into_iter().enumerate() {
         let row = put(&mut s, text);
         assert_eq!(code(&row), Some("space.pointTimesNumber"), "{text}");
@@ -458,10 +458,10 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     let row = put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
     assert_eq!(code(&row), None);
     assert_eq!(kinds(&s), [K::Line3]);
-    assert_eq!(text_of(&row), "g = (1, -2, 3) + t·[2, 0, 1]");
+    assert_eq!(text_of(&row), "l = (1, -2, 3) + t·[2, 0, 1]");
     // Linjen kan brukes med navnet, også sammen med et punkt skrevet som tall.
-    assert_eq!(run(&mut s, "Avstand((0, 0, 0), g)"), "3");
-    assert_eq!(run(&mut s, "Skjæring(g, Plan(z = 0))"), "A = (-5, -2, 0)");
+    assert_eq!(run(&mut s, "Avstand((0, 0, 0), l)"), "3");
+    assert_eq!(run(&mut s, "Skjæring(l, Plan(z = 0))"), "A = (-5, -2, 0)");
     // Redigert til noe annet er linjen borte, og slettet også (uten rader som bruker navnet).
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
@@ -695,7 +695,7 @@ fn a_line_row_rewritten_to_a_point_sum_drops_the_line() {
         panic!()
     };
     assert_eq!(code(&row), Some("space.planePoint"));
-    assert_eq!(kinds(&s), ["Line3 g = Linje((1, 1, 1), [1, 1, 1])"]);
+    assert_eq!(kinds(&s), ["Line3 l = Linje((1, 1, 1), [1, 1, 1])"]);
 }
 
 /// E104: får objektet et nytt navn når raden skrives om fra linje til punkt, følger radene som
@@ -706,9 +706,9 @@ fn rows_using_a_renamed_line_follow_the_new_name() {
     let names = |s: &Session| s.objects().iter().map(|o| o.text.clone()).collect::<Vec<_>>();
     let mut s = crate::common::ten_digits_on(SurfaceKind::Plane);
     put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
-    put_at(&mut s, 2, "B := f");
+    put_at(&mut s, 2, "B := l");
     let line = (inputs(&s), names(&s));
-    assert_eq!(line.0, ["(1, 1) + t*[1, 1]", "B := f"]);
+    assert_eq!(line.0, ["(1, 1) + t*[1, 1]", "B := l"]);
     put_at(&mut s, 1, "(1, 1) + [1, 1]");
     // Raden selv får ikke navn foran; raden under følger punktet.
     let point = (inputs(&s), names(&s));
@@ -720,7 +720,7 @@ fn rows_using_a_renamed_line_follow_the_new_name() {
     assert_eq!((inputs(&s), names(&s)), point);
     // Tilbake til linja: navnet blir et linjenavn igjen, og raden under følger.
     put_at(&mut s, 1, "(1, 1) + t*[1, 1]");
-    assert_eq!(inputs(&s), ["(1, 1) + t*[1, 1]", "B := f"], "{:?}", names(&s));
+    assert_eq!(inputs(&s), ["(1, 1) + t*[1, 1]", "B := l"], "{:?}", names(&s));
 }
 
 /// E21 (3): tangentene fra et punkt utenfor grafen tegnes som hver sin linje, nummerert som
@@ -734,7 +734,7 @@ fn tangents_through_a_point_are_one_line_each() {
     s.cas_show(3, true);
     let lines: Vec<String> =
         s.objects().iter().filter(|o| o.text.contains("Tangent")).map(|o| o.text.clone()).collect();
-    assert_eq!(lines, ["g = Tangent(B, f, 1)", "h = Tangent(B, f, 2)"]);
+    assert_eq!(lines, ["l = Tangent(B, f, 1)", "m = Tangent(B, f, 2)"]);
     let drawn =
         s.construction().objects().filter(|o| matches!(o.value, setika_geo::GeoValue::Line(_)));
     assert_eq!(drawn.count(), 2);

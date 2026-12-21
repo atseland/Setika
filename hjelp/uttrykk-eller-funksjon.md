@@ -33,11 +33,11 @@ f(3)
 = 8
 ```
 
-`f(x) := …` gjør det samme. En rad som begynner med `y =`, lager også en graf. Setika gir den et navn, her `g` fordi `f` er i bruk:
+`f(x) := …` gjør det samme. En rad som begynner med `y =`, lager også en graf. Setika gir den et navn. En rett linje får navn fra `l`, så `f`, `g`, … er ledige til funksjoner:
 
 ```cas
 y = 2x + 1
-→ g: y = 2*x + 1
+→ l: y = 2*x + 1
 ```
 
 Hvordan du bruker en funksjon, står i [Definer en funksjon](definer-funksjon.md).

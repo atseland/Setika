@@ -9,6 +9,9 @@ const UPPER: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const LOWER: &str = "abcdfghjklmnopqrstuvw";
 const GREEK: &str = "αβγδεζηθικλμνξρστφχψω";
 const VECTORS: &str = "uvw";
+/// Linjer (D362): `l`, `m`, `n`, `p`, `q`, så `l_1` osv. Uten `o`, som ligner `0`, og uten `r`, `s`,
+/// `t` (parametre i parameterlinjer) og `u`, `v`, `w` (vektorer). Implementerens valg.
+const LINES: &str = "lmnpq";
 
 /// Det første ledige navnet for en objekttype.
 #[expect(
@@ -18,7 +21,9 @@ const VECTORS: &str = "uvw";
 pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> String {
     let (letters, from) = match kind {
         ObjectKind::Point => (UPPER, 'A'),
-        ObjectKind::Line | ObjectKind::Ray | ObjectKind::Function => (LOWER, 'f'),
+        ObjectKind::Function => (LOWER, 'f'),
+        // En linje er ingen funksjon eleven har definert (D362), så `f` er ledig.
+        ObjectKind::Line | ObjectKind::Ray | ObjectKind::Line3 => (LINES, 'l'),
         ObjectKind::Segment => (LOWER, 'a'),
         ObjectKind::Circle => (LOWER, 'c'),
         ObjectKind::Conic => (LOWER, 'c'),
@@ -32,7 +37,6 @@ pub(crate) fn auto_name(kind: ObjectKind, taken: impl Fn(&str) -> bool) -> Strin
         ObjectKind::Matrix => return numbered("matrise", taken),
         ObjectKind::Text => return numbered("tekst", taken),
         ObjectKind::Point3 => (UPPER, 'A'),
-        ObjectKind::Line3 => (LOWER, 'g'),
         ObjectKind::Segment3 => (LOWER, 'a'),
         ObjectKind::Circle3 => (LOWER, 'c'),
         ObjectKind::Vector3 => (VECTORS, 'u'),
@@ -145,6 +149,20 @@ mod tests {
         assert_eq!(used[25], "Z");
         assert_eq!(used[26], "A_1");
         assert_eq!(used[27], "B_1");
+    }
+
+    #[test]
+    fn lines_start_at_l_and_functions_at_f() {
+        let none = |_: &str| false;
+        for kind in [ObjectKind::Line, ObjectKind::Ray, ObjectKind::Line3] {
+            assert_eq!(auto_name(kind, none), "l", "{kind:?}");
+        }
+        assert_eq!(auto_name(ObjectKind::Function, none), "f");
+        let mut used: Vec<String> = Vec::new();
+        for _ in 0..7 {
+            used.push(auto_name(ObjectKind::Line, |s| used.iter().any(|u| u == s)));
+        }
+        assert_eq!(used, ["l", "m", "n", "p", "q", "l_1", "m_1"]);
     }
 
     #[test]

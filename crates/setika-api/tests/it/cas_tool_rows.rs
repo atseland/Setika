@@ -588,9 +588,9 @@ fn the_graph_tangent_takes_one_click_on_a_function_row() {
     });
     assert_eq!(r.status, ToolStatus::Created, "{r:?} {:?}", inputs(&s));
     // Punktet får sin egen rad over tangenten, og begge regnes uten feil.
-    assert_eq!(inputs(&s), ["f(x):=x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"]);
+    assert_eq!(inputs(&s), ["f(x):=x^2", "A := PunktPå(f, 1)", "l := Tangent(A, f)"]);
     assert!(s.cas_rows().iter().all(|r| r.error.is_none()), "{:?}", s.cas_rows());
-    assert_eq!(names(&s), ["f", "A", "g"]);
+    assert_eq!(names(&s), ["f", "A", "l"]);
     // Ett angresteg tar bort begge radene og objektene.
     assert!(s.undo());
     assert_eq!(inputs(&s), ["f(x):=x^2"]);

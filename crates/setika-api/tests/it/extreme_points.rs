@@ -375,21 +375,21 @@ fn a_point_off_the_graph_without_tangents_is_an_error() {
         run_rows(&["f(x) := x^2", "B := (1, 5)", "Tangent(B, f)"]),
         "ERR cas.noTangentFromPoint"
     );
-    assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    assert_eq!(run_rows(&["f(x) := x^2", "A := (1, 1)", "Tangent(A, f)"]), "l: y = 2*x - 1");
     // Et punkt utenfor definisjonsmengden ligger ikke på grafen, selv om formelen passer.
     let domain = "f(x) := x^2, 0 <= x <= 2";
     assert_eq!(run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f)"]), "ERR cas.noTangentFromPoint");
-    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f)"]), "g: y = 2*x - 1");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f)"]), "l: y = 2*x - 1");
     // `f(x)` som argument er den samme funksjonen som `f`, med definisjonsmengden (E42).
     assert_eq!(
         run_rows(&[domain, "A := (-1, 1)", "Tangent(A, f(x))"]),
         "ERR cas.noTangentFromPoint"
     );
-    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f(x))"]), "g: y = 2*x - 1");
+    assert_eq!(run_rows(&[domain, "A := (1, 1)", "Tangent(A, f(x))"]), "l: y = 2*x - 1");
     // En konstant funksjon sendes inn som funksjon, ikke som tallet 5 (E42).
     for call in ["Tangent(A, f)", "Tangent(A, f(x))"] {
         assert_eq!(run_rows(&["f(x) := 5", "A := (-1, 1)", call]), "ERR cas.noTangentFromPoint");
-        assert_eq!(run_rows(&["f(x) := 5", "A := (1, 5)", call]), "g: y = 5");
+        assert_eq!(run_rows(&["f(x) := 5", "A := (1, 5)", call]), "l: y = 5");
     }
     // sqrt i origo ligger på grafen, men har ikke noe stigningstall: den opprinnelige feilen.
     assert_eq!(run_rows(&["f(x) := sqrt(x)", "A := (0, 0)", "Tangent(A, f)"]), "ERR cas.undefined");

@@ -12,7 +12,7 @@ fn the_tangent_uses_the_variable_of_the_function() {
     assert_eq!(run_rows(&[f, "Tangent(2, f)"]), "y = 4*t - 4");
     assert_eq!(run_rows(&["q(t) := a t^2", "Tangent(b, q)"]), "y = 2*a*b*t - a*b^2");
     // Bokstaven i kallet står også i forskriften: da er kallet uttrykket det gir.
-    assert_eq!(run_rows(&["r(t) := x t^2", "Tangent(1, r(x))"]), "f: y = 3*x - 2");
+    assert_eq!(run_rows(&["r(t) := x t^2", "Tangent(1, r(x))"]), "l: y = 3*x - 2");
 }
 
 #[test]

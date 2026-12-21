@@ -51,8 +51,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The line through two points. In space the direction may be a vector or a line.",
         ],
         &[
-            with(AB, "Linje(A, B)").gives("→ f: y = x/2"),
-            with(&[], "Linje((0, 2), (1, 2))").gives("→ f: y = 2"),
+            with(AB, "Linje(A, B)").gives("→ l: y = x/2"),
+            with(&[], "Linje((0, 2), (1, 2))").gives("→ l: y = 2"),
         ],
     ),
     command(
@@ -75,7 +75,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Strålen frå eit startpunkt gjennom eit anna punkt.",
             "The ray from a start point through another point.",
         ],
-        &[with(AB, "Stråle(A, B)").gives("→ f = Stråle(A, B)")],
+        &[with(AB, "Stråle(A, B)").gives("→ l = Stråle(A, B)")],
     ),
     command(
         Category::Geometry,
@@ -130,7 +130,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som er parallell med ei gitt linje.",
             "The line through a point parallel to a given line.",
         ],
-        &[with(LINE_P, "Parallell(g, P)").gives("→ f: y = x/2 + 5/2")],
+        &[with(LINE_P, "Parallell(g, P)").gives("→ l: y = x/2 + 5/2")],
     ),
     command(
         Category::Geometry,
@@ -141,7 +141,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja gjennom eit punkt som står vinkelrett på ei linje eller eit plan (normalen). Normal(g, P) tyder det same; Normal med tal er normalfordelinga.",
             "The line through a point perpendicular to a line or a plane. Normal(g, P) means the same; Normal with numbers is the normal distribution.",
         ],
-        &[with(LINE_P, "Vinkelrett(g, P)").gives("→ f: y = 5 - 2*x")],
+        &[with(LINE_P, "Vinkelrett(g, P)").gives("→ l: y = 5 - 2*x")],
     ),
     command(
         Category::Geometry,
@@ -152,7 +152,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som står midt på og vinkelrett på avstanden mellom to punkt.",
             "The line that cuts the distance between two points in half at a right angle.",
         ],
-        &[with(AB, "Midtnormal(A, B)").gives("→ f: y = -2x + 5")],
+        &[with(AB, "Midtnormal(A, B)").gives("→ l: y = -2x + 5")],
     ),
     command(
         Category::Geometry,
@@ -163,7 +163,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som deler ein vinkel i to like store delar.",
             "The line that divides an angle into two equal parts.",
         ],
-        &[with(ABC, "Halveringslinje(B, A, C)").gives("≈ f: y = 0.721x")],
+        &[with(ABC, "Halveringslinje(B, A, C)").gives("≈ l: y = 0.721x")],
     ),
     command(
         Category::Geometry,
@@ -332,7 +332,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Styrelinjene til ein ellipse, hyperbel eller parabel.",
             "The directrices of an ellipse, hyperbola or parabola.",
         ],
-        &[with(ELLIPSE, "Styrelinje(k)").gives("≈ f: x = -8.333\n≈ g: x = 8.333")],
+        &[with(ELLIPSE, "Styrelinje(k)").gives("≈ l: x = -8.333\n≈ m: x = 8.333")],
     ),
     command(
         Category::Geometry,
@@ -343,7 +343,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Symmetriaksane til eit kjeglesnitt, hovudaksen først.",
             "The axes of symmetry of a conic, the major axis first.",
         ],
-        &[with(ELLIPSE, "Akse(k)").gives("→ f: y = 0\n≈ g: x = 0")],
+        &[with(ELLIPSE, "Akse(k)").gives("→ l: y = 0\n≈ m: x = 0")],
     ),
     command(
         Category::Geometry,
@@ -365,7 +365,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Polarlinja til eit punkt med omsyn på eit kjeglesnitt.",
             "The polar line of a point with respect to a conic.",
         ],
-        &[with(POLE, "Polarlinje(P, k)").gives("→ f: y = -2.56x + 8")],
+        &[with(POLE, "Polarlinje(P, k)").gives("→ l: y = -2.56x + 8")],
     ),
     command(
         Category::Geometry,

@@ -333,14 +333,14 @@ fn builtin_functions_of_a_list_act_on_each_item() {
 fn tangents_to_implicit_curves() {
     let folium = "c: x^3 + y^3 = 3x y";
     all(&[
-        (&[folium, "Tangent((3/2, 3/2), c)"], "f: y = 3 - x"),
+        (&[folium, "Tangent((3/2, 3/2), c)"], "l: y = 3 - x"),
         (&[folium, "Tangent((0, 0), c)"], "ERR cas.tangentSingular"),
         (&[folium, "Tangent((1, 1), c)"], "ERR cas.tangentOffCurve"),
-        (&["Tangent((3, 4), x^2 + y^2 = 25)"], "f: y = 25/4 - 3*x/4"),
-        (&["Tangent((5, 0), x^2 + y^2 = 25)"], "f: x = 5"),
-        (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "f: y = 25/4 - 3*x/4"),
+        (&["Tangent((3, 4), x^2 + y^2 = 25)"], "l: y = 25/4 - 3*x/4"),
+        (&["Tangent((5, 0), x^2 + y^2 = 25)"], "l: x = 5"),
+        (&["k: x^2 + y^2 = 25", "Tangent((3, 4), k)"], "l: y = 25/4 - 3*x/4"),
         // F3: en svært liten, men eksakt ikke-null F_y gir ikke en loddrett linje.
-        (&["Tangent((0, 0), x + y/10000000000 = 0)"], "f: y = -10000000000*x"),
+        (&["Tangent((0, 0), x + y/10000000000 = 0)"], "l: y = -10000000000*x"),
     ]);
 }
 
@@ -377,16 +377,16 @@ fn tangents_through_a_point_off_the_graph() {
         (&["Tangent((0, -1), x^2)"], "y = -2*x - 1 ∨ y = 2*x - 1"),
         (&["Tangent((1, 0), x^2)"], "y = 0 ∨ y = 4*x - 4"),
         (&["Tangent((3, 2), sqrt(x))"], "y = x/2 + 1/2 ∨ y = x/6 + 3/2"),
-        (&["Tangent((0, 0), ln(x))"], "f: y = x/e"),
-        (&["f(x) := x^2", "Tangent((0, -1), f, 2)"], "g: y = 2*x - 1"),
+        (&["Tangent((0, 0), ln(x))"], "l: y = x/e"),
+        (&["f(x) := x^2", "Tangent((0, -1), f, 2)"], "l: y = 2*x - 1"),
         (&["f(x) := x^2", "Tangent((0, -1), f, 3)"], "ERR cas.tangentNumber"),
         (&["Tangent((0, 1), x^2)"], "ERR cas.noTangentFromPoint"),
         (&["Tangent((0, 2), sin(x))"], "ERR cas.tangentsFromPoint"),
         // F4: to røringspunkter med samme linje gir én tangent, og nummereringen følger den.
-        (&["Tangent((0, 0), (x^2 - 1)^2)"], "f: y = 0"),
+        (&["Tangent((0, 0), (x^2 - 1)^2)"], "l: y = 0"),
         (&["Tangent((0, 0), (x^2 - 1)^2, 2)"], "ERR cas.tangentNumber"),
         // På grafen er det tangenten i punktet, som før.
-        (&["Tangent((1, 1), x^2)"], "f: y = 2*x - 1"),
+        (&["Tangent((1, 1), x^2)"], "l: y = 2*x - 1"),
     ]);
 }
 
@@ -413,14 +413,14 @@ fn named_tangents_from_the_figure_are_exact() {
         lines[..3],
         [
             "Gives y = sqrt(3)*x/3 - 2*sqrt(3)/3 ∨ y = 2*sqrt(3)/3 - sqrt(3)*x/3",
-            "Gives f: y = 2*sqrt(3)/3 - sqrt(3)*x/3",
-            "Approx f: y = -0.5773502692x + 1.154700538",
+            "Gives l: y = 2*sqrt(3)/3 - sqrt(3)*x/3",
+            "Approx l: y = -0.5773502692x + 1.154700538",
         ],
         "{lines:?}"
     );
     assert!(lines.iter().all(|l| !(l.starts_with("Gives") && l.contains('.'))), "{lines:?}");
     let lines = result_lines(&["Tangent((5, 5), Sirkel((0, 0), 5))"]);
-    assert!(lines.iter().any(|l| l == "Gives f: y = 5" || l == "Gives g: y = 5"), "{lines:?}");
+    assert!(lines.iter().any(|l| l == "Gives l: y = 5" || l == "Gives m: y = 5"), "{lines:?}");
     assert!(lines.iter().all(|l| !(l.starts_with("Gives") && l.contains('.'))), "{lines:?}");
     // C6: langt ute får hver linje sin egen likning, aldri den andre tangentens.
     let lines = result_lines(&[

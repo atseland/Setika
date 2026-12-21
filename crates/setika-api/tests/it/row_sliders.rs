@@ -344,7 +344,7 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
     let objects = s.objects();
     assert_eq!(
         objects.iter().filter_map(|o| o.name.as_deref()).collect::<Vec<_>>(),
-        ["f", "g", "h"]
+        ["f", "g", "l"]
     );
     let json = serde_json::to_string(&objects).unwrap();
     assert!(!json.contains("_r1") && !json.contains("_{r1}"), "{json}");
@@ -485,12 +485,12 @@ fn a_tangent_below_f_with_sliders_is_collected_and_drawn_with_the_slider_values(
     set(&mut s, 1, "a", 2.0);
     set(&mut s, 1, "k", 0.0);
     let row = eval(&mut s, 2, "Tangent(1, f)");
-    assert_eq!(output(&s, 2), "g: y = a*e^-k*(1 - k)*x + a*k*e^-k");
+    assert_eq!(output(&s, 2), "l: y = a*e^-k*(1 - k)*x + a*k*e^-k");
     assert!(row.error.is_none(), "{row:?}");
     // Med a = 2 og k = 0 er f(x) = 2x, så tangenten er y = 2x.
     let objects = s.objects();
     let line =
-        objects.iter().find(|o| o.name.as_deref() == Some("g")).expect("tangenten i figuren");
+        objects.iter().find(|o| o.name.as_deref() == Some("l")).expect("tangenten i figuren");
     assert_eq!(
         line.exact_value.as_ref().map(|v| v.text.as_str()),
         Some("y = 2*x"),

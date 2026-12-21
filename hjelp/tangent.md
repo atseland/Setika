@@ -17,7 +17,7 @@ Du tegner tangenten til $f(x) = x^2 - 2x$ i $x = 3$ og finner likningen.
 f(x) := x^2 - 2x
 → f(x) = x^2 - 2*x
 Tangent(3, f)
-→ g: y = 4*x - 9
+→ l: y = 4*x - 9
 f'(3)
 = 4
 ```

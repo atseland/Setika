@@ -753,7 +753,7 @@ describe("verktøyene i CAS-flaten", () => {
     const rows = await t.casRows();
     assert.deepEqual(
       rows.map((r) => r.input),
-      ["f(x):=x^2", "A := PunktPå(f, 1)", "g := Tangent(A, f)"],
+      ["f(x):=x^2", "A := PunktPå(f, 1)", "l := Tangent(A, f)"],
     );
     assert.ok(
       rows.every((r) => !r.error),

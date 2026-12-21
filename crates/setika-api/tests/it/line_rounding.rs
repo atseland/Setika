@@ -21,8 +21,8 @@ fn a_tangent_to_an_ellipse_is_rounded_as_other_decimal_answers() {
     assert_eq!(
         decimal,
         [
-            &(ResultSign::Approx, "f: y = 0.223x + 2.109".to_owned()),
-            &(ResultSign::Approx, "g: y = 3.206x - 9.823".to_owned())
+            &(ResultSign::Approx, "l: y = 0.223x + 2.109".to_owned()),
+            &(ResultSign::Approx, "m: y = 3.206x - 9.823".to_owned())
         ],
         "{got:?}"
     );
@@ -33,11 +33,11 @@ fn a_line_without_an_exact_form_is_rounded_with_approx() {
     let w = "w: y = sqrt(2) x";
     assert_eq!(
         lines(&[w, "B = (1.5, 2)", "Vinkelrett(w, B)"]),
-        [(ResultSign::Approx, "f: y = -0.707x + 3.061".to_owned())]
+        [(ResultSign::Approx, "l: y = -0.707x + 3.061".to_owned())]
     );
     // Et desimaltall som vises helt, står med «gir».
     assert_eq!(
         lines(&["u: y = 0.5x", "Parallell(u, (1, 1))"]),
-        [(ResultSign::Gives, "f: y = 0.5x + 0.5".to_owned())]
+        [(ResultSign::Gives, "l: y = 0.5x + 0.5".to_owned())]
     );
 }

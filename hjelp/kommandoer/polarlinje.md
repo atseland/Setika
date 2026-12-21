@@ -4,7 +4,7 @@ kommando: Polarlinje
 
 ## Svaret
 
-Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = -2.56x + 8$.
+Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $l: y = -2.56x + 8$.
 
 ## Se også
 

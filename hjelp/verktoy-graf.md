@@ -41,7 +41,7 @@ Vendepunkt(f)
 h(x) := x^2 - 2x
 → h(x) = x^2 - 2*x
 Tangent(3, h)
-→ g: y = 4*x - 9
+→ l: y = 4*x - 9
 ```
 
 Veiledningene [Finn nullpunkter og ekstremalpunkter med verktøyene i Graf](nullpunkter-ekstremalpunkter.md) og [Finn skjæringspunktet mellom to grafer](skjaering-to-grafer.md) viser hele fremgangsmåten.

@@ -184,7 +184,7 @@ fn the_angle_tool_takes_two_lines() {
     assert_near(arc.start, 0.0);
     // Raden viser kommandoen slik eleven ville skrevet den.
     let text = setika_expr::to_text(&c.definition_expr(angle).unwrap());
-    assert_eq!(text, "α = Vinkel(f, g)");
+    assert_eq!(text, "α = Vinkel(l, m)");
 }
 
 /// D344: «Vinkel» under Mål tar to vektorer, i begge rekkefølger, og gir vinkelen mellom dem.
