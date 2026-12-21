@@ -65,6 +65,8 @@ pub(crate) fn set_shown_with(
         return Err(GeoError::Symbolic(msg!("row.missing")));
     };
     let current = saved.object(c).map(|o| o.id);
+    // Eleven har valgt selv: objektet er ikke lenger skjult av motoren (E131).
+    rows[row - 1].hidden_by_engine = false;
     match (on, current) {
         (true, Some(id)) => c.set_visible(id, true),
         (false, None) => {
@@ -114,23 +116,17 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
 /// kan holde, går objektet. Blir en linje uten eget navn et punkt (`(1, 1) + [1, 1]`, E61 (9)), eller
 /// tilbake, får den navnet en ny rad med samme tekst får (E104).
 ///
-/// `before` er radene før omskrivingen. Ventet raden på navn (objektet skjult fordi teksten manglet
-/// navn, E40 (7)), og har den nye teksten alle navnene, vises objektet igjen, som en ny rad ved
-/// Enter. Et objekt eleven selv har skjult, står skjult.
-pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize, before: &[Row]) {
+/// Skjulte motoren objektet fordi raden manglet navn (E40 (7)) eller ikke ga noe objekt (R2)
+/// ([`Row::hidden_by_engine`]), og gir den nye teksten objektet med alle navnene, vises det igjen,
+/// som en ny rad ved Enter. Et objekt eleven selv har skjult, står skjult (E131).
+pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize) {
     let hidden = |c: &Construction, rows: &[Row]| {
         rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
     };
-    // Raden ventet på navn, eller teksten før ga ikke noe objekt, så objektet ble skjult (R2).
-    let waiting = hidden(c, rows).is_some_and(|id| {
-        before.get(row - 1).is_some_and(|b| b.graphics == Some(id))
-            && (!super::row_sliders::undefined_in(&mut c.clone(), before, row, None).is_empty()
-                || !builds(c, before, row, id))
-    });
     sync_where(c, rows, row, Some(row), |_| true);
     // Vises igjen bare når den nye teksten gir objektet, ikke ved en ny feil (`Nullpunkt(g)`, så
     // `Nullpunkt(h)`).
-    if waiting
+    if rows[row - 1].hidden_by_engine
         && let Some(id) = hidden(c, rows)
         && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
         && builds(c, rows, row, id)
@@ -139,6 +135,7 @@ pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize,
         for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
             let _ = c.set_visible(id, true);
         }
+        rows[row - 1].hidden_by_engine = false;
     }
 }
 
@@ -214,6 +211,7 @@ fn sync_where(
             Some(Ok(expr)) => expr,
             // Den omskrevne raden gir ikke noe uttrykk: skjult til den er rettet, som under (R2).
             Some(Err(_)) if rewritten == Some(row) => {
+                hide_for_engine(c, rows, row, id);
                 let sides = companions(c, rows, id);
                 for id in std::iter::once(id).chain(other_solutions(c, id, &sides)) {
                     let _ = c.set_visible(id, false);
@@ -284,6 +282,7 @@ fn sync_where(
                     if rewritten == Some(row)
                         && (fits || matches!(e, GeoError::UndefinedNames(_))) =>
                 {
+                    hide_for_engine(c, rows, row, id);
                     for &id in &group {
                         let _ = c.set_visible(id, false);
                     }
@@ -291,6 +290,15 @@ fn sync_where(
                 _ => {}
             }
         }
+    }
+}
+
+/// Merk at motoren skjuler objektet til rad `row`, før det skjules. Var det alt skjult (av eleven,
+/// eller av motoren før), endres ikke merket: et objekt eleven har skjult, skal ikke vises igjen
+/// når raden er rettet (E131).
+fn hide_for_engine(c: &Construction, rows: &mut [Row], row: usize, id: ObjectId) {
+    if c.get(id).is_some_and(|o| o.style.visible) {
+        rows[row - 1].hidden_by_engine = true;
     }
 }
 

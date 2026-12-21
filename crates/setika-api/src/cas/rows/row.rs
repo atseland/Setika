@@ -29,6 +29,9 @@ pub(crate) struct Row {
     /// viser følger dem, og de går med raden. Navnene i raden (`a`) står for dem i grafen
     /// ([`super::source::graphics_source`]); i alle andre rader er `a` fortsatt et fritt navn.
     pub sliders: Vec<RowSlider>,
+    /// Motoren skjulte objektet fordi raden ble skrevet om til noe som ikke gir det (E131, E40 (7)):
+    /// når raden rettes, vises det igjen. Et objekt eleven selv har skjult, står skjult.
+    pub hidden_by_engine: bool,
 }
 
 /// En glider en rad eier: navnet slik raden skriver det, og tall-objektet (med et skjult navn)

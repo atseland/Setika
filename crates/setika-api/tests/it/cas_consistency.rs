@@ -27,6 +27,37 @@ fn repaired_function_appears_but_deliberately_hidden_one_stays_hidden() {
     s.cas_show(1, false);
     assert!(!put(&mut s, 1, "f(x) := 3*x").shown);
 }
+/// E131: et objekt eleven har skjult, står skjult når raden har feilet og er rettet; et objekt
+/// motoren skjulte mens raden feilet, vises igjen, også etter lagring og åpning.
+#[test]
+fn a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden() {
+    let shown_f = |s: &Session| {
+        s.objects().into_iter().find(|o| o.name.as_deref() == Some("f")).map(|o| o.visible)
+    };
+    // `g` bygger på `f`, så `f` står skjult (og raden beholder den) når eleven skjuler raden.
+    for failing in ["f(x) := a*x", "f(x) := h(x)"] {
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["f(x) := 2*x", "g(x) := f(x) + 1"]);
+        s.cas_show(1, false);
+        assert_eq!(shown_f(&s), Some(false));
+        let _ = s.cas_eval(1, failing, CasMode::Exact);
+        assert!(!put(&mut s, 1, "f(x) := 3*x").shown, "{failing}: eleven skjulte f");
+        assert_eq!(shown_f(&s), Some(false), "{failing}");
+    }
+
+    // Skjult av motoren: vises igjen når raden er rettet, også i en fil lagret mens raden feilet.
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, &["f(x) := 2*x", "g(x) := f(x) + 1"]);
+    put(&mut s, 1, "f(x) := a*x");
+    assert_eq!(shown_f(&s), Some(false));
+    let document = s.to_document().expect("lagres");
+    let mut s = crate::common::ten_digits();
+    s.load_document(&document).expect("lastes");
+    assert_eq!(shown_f(&s), Some(false));
+    assert!(put(&mut s, 1, "f(x) := 3*x").shown);
+    assert_eq!(shown_f(&s), Some(true));
+}
+
 #[test]
 fn inherited_slider_is_symbolic_only_in_the_display() {
     let mut s = crate::common::ten_digits();

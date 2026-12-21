@@ -413,6 +413,7 @@ pub(crate) fn adopt(
             flipped: false,
             kept_from: None,
             included: None,
+            hidden_by_engine: false,
             sliders: Vec::new(),
         });
     }
@@ -449,6 +450,7 @@ pub(crate) fn adopt(
         flipped: false,
         kept_from: None,
         included: None,
+        hidden_by_engine: false,
         sliders: Vec::new(),
     });
     Ok(kept)

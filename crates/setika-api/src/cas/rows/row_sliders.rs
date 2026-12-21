@@ -89,6 +89,7 @@ pub(crate) fn make_sliders(
             // «Lag glidere» viser raden; objektet kan stå skjult fra raden ventet på navnene
             // (E40 (7)).
             c.set_visible(id, true)?;
+            rows[row - 1].hidden_by_engine = false;
         }
         None => set_shown_with(c, rows, row, true, known)?,
     }
