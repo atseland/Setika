@@ -19,9 +19,14 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
   når vinkelen er en brøkdel av π, ellers desimaltall med `≈`. Test: `angle_rows_read_in_degrees_in_standard`.
   Hjelpen: `vektorer-planet.md`, registeret for `Vinkel`, `asin`/`acos`/`atan`/`atan2`.
 
+- **E160** (607dc8a0): `figure_notes::crossing_note` gir `row.coincide` når skjæringen står på objekter som faller
+  sammen (`rests_on_coinciding`, like sirkler og romobjekter, og likninger skrevet i raden der den ene er den andre
+  ganget med et tall), ellers `row.noCrossing`; `Circle3` er med (kule mot plan). To kuler (`space.commandMismatch`)
+  gir «Ugyldig definisjon: kommandoen passer ikke til argumentene.». Tester i `w17_silent_rows.rs`.
+
 ## Pågår
 
-- Neste: E160, E144b, E139, E165, E120, E144a, E151, E141, E166.
+- Neste: E144b, E139, E165, E120, E144a, E151, E141, E166.
 
 ## Forkastet
 
