@@ -25,7 +25,7 @@ A = (0, 0)
 B = (4, 2)
 → B = (4, 2)
 Linje(A, B)
-→ f: y = x/2
+→ l: y = x/2
 Linjestykke(A, B)
 → a = 4.472
 ```
@@ -41,10 +41,10 @@ Linjestykke(A, B)
 ```cas
 P = (1, 3)
 → P = (1, 3)
-Vinkelrett(f, P)
-→ g: y = 5 - 2*x
-Parallell(f, P)
-→ h: y = x/2 + 5/2
+Vinkelrett(l, P)
+→ m: y = 5 - 2*x
+Parallell(l, P)
+→ n: y = x/2 + 5/2
 ```
 
 Fra et punkt utenfor en sirkel går det to tangenter, og begge lages:
@@ -58,10 +58,10 @@ Q = (0, 4)
 → Q = (0, 4)
 Tangent(Q, c)
 → y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x
-→ j: y = sqrt(3)*x + 4
-≈ j: y = 1.732x + 4
-→ k: y = 4 - sqrt(3)*x
-≈ k: y = -1.732x + 4
+→ p: y = sqrt(3)*x + 4
+≈ p: y = 1.732x + 4
+→ q: y = 4 - sqrt(3)*x
+≈ q: y = -1.732x + 4
 ```
 
 Tangenten til en graf står i veiledningen [Tegn en tangent](tangent.md).

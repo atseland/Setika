@@ -1836,7 +1836,7 @@
       "description": "Tangenten til en graf ved en x-verdi, eller tangentene fra eller i et punkt til en sirkel eller et kjeglesnitt.",
       "examples": [
         {
-          "answer": "→ f: y = 4*x - 4",
+          "answer": "→ l: y = 4*x - 4",
           "fields": [
             "cas",
             "calculator"
@@ -1847,9 +1847,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 4 x - 4",
+                "latex": "l: y = 4 x - 4",
                 "sign": "→",
-                "text": "f: y = 4*x - 4"
+                "text": "l: y = 4*x - 4"
               }
             ],
             "error": null,
@@ -1857,7 +1857,7 @@
           }
         },
         {
-          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ f: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ f: y = -0.577x + 2.309\n→ g: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ g: y = 0.577x - 2.309",
+          "answer": "→ y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3\n→ l: y = 4*sqrt(3)/3 - sqrt(3)*x/3\n≈ l: y = -0.577x + 2.309\n→ m: y = sqrt(3)*x/3 - 4*sqrt(3)/3\n≈ m: y = 0.577x - 2.309",
           "fields": [
             "cas"
           ],
@@ -1876,24 +1876,24 @@
                 "text": "y = sqrt(3)*x/3 - 4*sqrt(3)/3 ∨ y = 4*sqrt(3)/3 - sqrt(3)*x/3"
               },
               {
-                "latex": "f: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
+                "latex": "l: y = \\frac{4 \\sqrt{3}}{3} - \\frac{\\sqrt{3} x}{3}",
                 "sign": "→",
-                "text": "f: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
+                "text": "l: y = 4*sqrt(3)/3 - sqrt(3)*x/3"
               },
               {
-                "latex": "f: y = -0.577x + 2.309",
+                "latex": "l: y = -0.577x + 2.309",
                 "sign": "≈",
-                "text": "f: y = -0.577x + 2.309"
+                "text": "l: y = -0.577x + 2.309"
               },
               {
-                "latex": "g: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
+                "latex": "m: y = \\frac{\\sqrt{3} x}{3} - \\frac{4 \\sqrt{3}}{3}",
                 "sign": "→",
-                "text": "g: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
+                "text": "m: y = sqrt(3)*x/3 - 4*sqrt(3)/3"
               },
               {
-                "latex": "g: y = 0.577x - 2.309",
+                "latex": "m: y = 0.577x - 2.309",
                 "sign": "≈",
-                "text": "g: y = 0.577x - 2.309"
+                "text": "m: y = 0.577x - 2.309"
               }
             ],
             "error": null,
@@ -1901,7 +1901,7 @@
           }
         },
         {
-          "answer": "≈ f: y = -0.28x + 4.237\n≈ g: y = 1.1x - 6.801",
+          "answer": "≈ l: y = -0.28x + 4.237\n≈ m: y = 1.1x - 6.801",
           "fields": [
             "cas"
           ],
@@ -1916,14 +1916,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = -0.28x + 4.237",
+                "latex": "l: y = -0.28x + 4.237",
                 "sign": "≈",
-                "text": "f: y = -0.28x + 4.237"
+                "text": "l: y = -0.28x + 4.237"
               },
               {
-                "latex": "g: y = 1.1x - 6.801",
+                "latex": "m: y = 1.1x - 6.801",
                 "sign": "≈",
-                "text": "g: y = 1.1x - 6.801"
+                "text": "m: y = 1.1x - 6.801"
               }
             ],
             "error": null,
@@ -7975,7 +7975,7 @@
       "description": "Linjen gjennom to punkter. I rommet kan retningen være en vektor eller en linje.",
       "examples": [
         {
-          "answer": "→ f: y = x/2",
+          "answer": "→ l: y = x/2",
           "fields": [
             "cas"
           ],
@@ -7988,9 +7988,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = \\frac{x}{2}",
+                "latex": "l: y = \\frac{x}{2}",
                 "sign": "→",
-                "text": "f: y = x/2"
+                "text": "l: y = x/2"
               }
             ],
             "error": null,
@@ -7998,7 +7998,7 @@
           }
         },
         {
-          "answer": "→ f: y = 2",
+          "answer": "→ l: y = 2",
           "fields": [
             "cas"
           ],
@@ -8008,9 +8008,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 2",
+                "latex": "l: y = 2",
                 "sign": "→",
-                "text": "f: y = 2"
+                "text": "l: y = 2"
               }
             ],
             "error": null,
@@ -8089,7 +8089,7 @@
       "description": "Strålen fra et startpunkt gjennom et annet punkt.",
       "examples": [
         {
-          "answer": "→ f = Stråle(A, B)",
+          "answer": "→ l = Stråle(A, B)",
           "fields": [
             "cas"
           ],
@@ -8102,9 +8102,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f = \\text{Stråle}(A, B)",
+                "latex": "l = \\text{Stråle}(A, B)",
                 "sign": "→",
-                "text": "f = Stråle(A, B)"
+                "text": "l = Stråle(A, B)"
               }
             ],
             "error": null,
@@ -8370,7 +8370,7 @@
       "description": "Linjen gjennom et punkt som er parallell med en gitt linje.",
       "examples": [
         {
-          "answer": "→ f: y = x/2 + 5/2",
+          "answer": "→ l: y = x/2 + 5/2",
           "fields": [
             "cas"
           ],
@@ -8385,9 +8385,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = \\frac{x}{2} + \\frac{5}{2}",
+                "latex": "l: y = \\frac{x}{2} + \\frac{5}{2}",
                 "sign": "→",
-                "text": "f: y = x/2 + 5/2"
+                "text": "l: y = x/2 + 5/2"
               }
             ],
             "error": null,
@@ -8417,7 +8417,7 @@
       "description": "Linjen gjennom et punkt som står vinkelrett på en linje eller et plan (normalen). Normal(g, P) betyr det samme; Normal med tall er normalfordelingen.",
       "examples": [
         {
-          "answer": "→ f: y = 5 - 2*x",
+          "answer": "→ l: y = 5 - 2*x",
           "fields": [
             "cas"
           ],
@@ -8432,9 +8432,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 5 - 2 x",
+                "latex": "l: y = 5 - 2 x",
                 "sign": "→",
-                "text": "f: y = 5 - 2*x"
+                "text": "l: y = 5 - 2*x"
               }
             ],
             "error": null,
@@ -8469,7 +8469,7 @@
       "description": "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
       "examples": [
         {
-          "answer": "→ f: y = -2x + 5",
+          "answer": "→ l: y = -2x + 5",
           "fields": [
             "cas"
           ],
@@ -8482,9 +8482,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = {-2 x + 5}",
+                "latex": "l: y = {-2 x + 5}",
                 "sign": "→",
-                "text": "f: y = -2x + 5"
+                "text": "l: y = -2x + 5"
               }
             ],
             "error": null,
@@ -8519,7 +8519,7 @@
       "description": "Linjen som deler en vinkel i to like store deler.",
       "examples": [
         {
-          "answer": "≈ f: y = 0.721x",
+          "answer": "≈ l: y = 0.721x",
           "fields": [
             "cas"
           ],
@@ -8533,9 +8533,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 0.721x",
+                "latex": "l: y = 0.721x",
                 "sign": "≈",
-                "text": "f: y = 0.721x"
+                "text": "l: y = 0.721x"
               }
             ],
             "error": null,
@@ -9286,7 +9286,7 @@
       "description": "Styrelinjene til en ellipse, hyperbel eller parabel.",
       "examples": [
         {
-          "answer": "≈ f: x = -8.333\n≈ g: x = 8.333",
+          "answer": "≈ l: x = -8.333\n≈ m: x = 8.333",
           "fields": [
             "cas"
           ],
@@ -9300,14 +9300,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: x = -8.333",
+                "latex": "l: x = -8.333",
                 "sign": "≈",
-                "text": "f: x = -8.333"
+                "text": "l: x = -8.333"
               },
               {
-                "latex": "g: x = 8.333",
+                "latex": "m: x = 8.333",
                 "sign": "≈",
-                "text": "g: x = 8.333"
+                "text": "m: x = 8.333"
               }
             ],
             "error": null,
@@ -9343,7 +9343,7 @@
       "description": "Symmetriaksene til et kjeglesnitt, hovedaksen først.",
       "examples": [
         {
-          "answer": "→ f: y = 0\n≈ g: x = 0",
+          "answer": "→ l: y = 0\n≈ m: x = 0",
           "fields": [
             "cas"
           ],
@@ -9357,14 +9357,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = 0",
+                "latex": "l: y = 0",
                 "sign": "→",
-                "text": "f: y = 0"
+                "text": "l: y = 0"
               },
               {
-                "latex": "g: x = 0",
+                "latex": "m: x = 0",
                 "sign": "≈",
-                "text": "g: x = 0"
+                "text": "m: x = 0"
               }
             ],
             "error": null,
@@ -9433,7 +9433,7 @@
       "description": "Polarlinjen til et punkt med hensyn på et kjeglesnitt.",
       "examples": [
         {
-          "answer": "→ f: y = -2.56x + 8",
+          "answer": "→ l: y = -2.56x + 8",
           "fields": [
             "cas"
           ],
@@ -9448,9 +9448,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "f: y = {-2.56 x + 8}",
+                "latex": "l: y = {-2.56 x + 8}",
                 "sign": "→",
-                "text": "f: y = -2.56x + 8"
+                "text": "l: y = -2.56x + 8"
               }
             ],
             "error": null,
@@ -15360,9 +15360,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = 2 x - 2",
+                  "latex": "l: y = 2 x - 2",
                   "sign": "→",
-                  "text": "g: y = 2*x - 2"
+                  "text": "l: y = 2*x - 2"
                 }
               ],
               "error": null,
@@ -18225,9 +18225,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = 4 x - 9",
+                  "latex": "l: y = 4 x - 9",
                   "sign": "→",
-                  "text": "g: y = 4*x - 9"
+                  "text": "l: y = 4*x - 9"
                 }
               ],
               "error": null,
@@ -18740,9 +18740,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = 2 x + 1",
+                  "latex": "l: y = 2 x + 1",
                   "sign": "→",
-                  "text": "g: y = 2*x + 1"
+                  "text": "l: y = 2*x + 1"
                 }
               ],
               "error": null,
@@ -19158,9 +19158,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g = (1, 0, 0) + t [0, 1, 0]",
+                  "latex": "l = (1, 0, 0) + t [0, 1, 0]",
                   "sign": "→",
-                  "text": "g = (1, 0, 0) + t·[0, 1, 0]"
+                  "text": "l = (1, 0, 0) + t·[0, 1, 0]"
                 }
               ],
               "error": null,
@@ -19489,9 +19489,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = 4 x - 9",
+                  "latex": "l: y = 4 x - 9",
                   "sign": "→",
-                  "text": "g: y = 4*x - 9"
+                  "text": "l: y = 4*x - 9"
                 }
               ],
               "error": null,
@@ -19555,9 +19555,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "f: y = \\frac{x}{2}",
+                  "latex": "l: y = \\frac{x}{2}",
                   "sign": "→",
-                  "text": "f: y = x/2"
+                  "text": "l: y = x/2"
                 }
               ],
               "error": null,
@@ -19598,13 +19598,13 @@
           },
           {
             "flipped": null,
-            "input": "Vinkelrett(f, P)",
+            "input": "Vinkelrett(l, P)",
             "shown": {
               "answer": [
                 {
-                  "latex": "g: y = 5 - 2 x",
+                  "latex": "m: y = 5 - 2 x",
                   "sign": "→",
-                  "text": "g: y = 5 - 2*x"
+                  "text": "m: y = 5 - 2*x"
                 }
               ],
               "error": null,
@@ -19613,13 +19613,13 @@
           },
           {
             "flipped": null,
-            "input": "Parallell(f, P)",
+            "input": "Parallell(l, P)",
             "shown": {
               "answer": [
                 {
-                  "latex": "h: y = \\frac{x}{2} + \\frac{5}{2}",
+                  "latex": "n: y = \\frac{x}{2} + \\frac{5}{2}",
                   "sign": "→",
-                  "text": "h: y = x/2 + 5/2"
+                  "text": "n: y = x/2 + 5/2"
                 }
               ],
               "error": null,
@@ -19684,24 +19684,24 @@
                   "text": "y = sqrt(3)*x + 4 ∨ y = 4 - sqrt(3)*x"
                 },
                 {
-                  "latex": "j: y = \\sqrt{3} x + 4",
+                  "latex": "p: y = \\sqrt{3} x + 4",
                   "sign": "→",
-                  "text": "j: y = sqrt(3)*x + 4"
+                  "text": "p: y = sqrt(3)*x + 4"
                 },
                 {
-                  "latex": "j: y = 1.732x + 4",
+                  "latex": "p: y = 1.732x + 4",
                   "sign": "≈",
-                  "text": "j: y = 1.732x + 4"
+                  "text": "p: y = 1.732x + 4"
                 },
                 {
-                  "latex": "k: y = 4 - \\sqrt{3} x",
+                  "latex": "q: y = 4 - \\sqrt{3} x",
                   "sign": "→",
-                  "text": "k: y = 4 - sqrt(3)*x"
+                  "text": "q: y = 4 - sqrt(3)*x"
                 },
                 {
-                  "latex": "k: y = -1.732x + 4",
+                  "latex": "q: y = -1.732x + 4",
                   "sign": "≈",
-                  "text": "k: y = -1.732x + 4"
+                  "text": "q: y = -1.732x + 4"
                 }
               ],
               "error": null,

@@ -56,7 +56,7 @@ q: z = 0
 r: x = 1
 → r: x = 1
 Skjæring(q, r)
-→ g = (1, 0, 0) + t·[0, 1, 0]
+→ l = (1, 0, 0) + t·[0, 1, 0]
 ```
 
 ## Avstand og vinkel

@@ -16,12 +16,12 @@ fn last(rows: &[&str]) -> String {
 
 #[test]
 fn a_line_through_two_written_points_is_given_by_its_exact_equation() {
-    assert_eq!(last(&["Linje((-2, 1), (4, -3))"]), "f: y = -2*x/3 - 1/3");
-    assert_eq!(last(&["Linje((2, 1), (2, 5))"]), "f: x = 2");
-    assert_eq!(last(&["Linje((0, 3), (4, 3))"]), "f: y = 3");
-    assert_eq!(last(&["A = (1, 2)", "B = (4, 6)", "Linje(A, B)"]), "f: y = 4*x/3 + 2/3");
+    assert_eq!(last(&["Linje((-2, 1), (4, -3))"]), "l: y = -2*x/3 - 1/3");
+    assert_eq!(last(&["Linje((2, 1), (2, 5))"]), "l: x = 2");
+    assert_eq!(last(&["Linje((0, 3), (4, 3))"]), "l: y = 3");
+    assert_eq!(last(&["A = (1, 2)", "B = (4, 6)", "Linje(A, B)"]), "l: y = 4*x/3 + 2/3");
     // Desimaltall i spørsmålet gir desimaler.
-    assert_eq!(last(&["Linje((0, 0.5), (2, 3))"]), "f: y = 1.25x + 0.5");
+    assert_eq!(last(&["Linje((0, 0.5), (2, 3))"]), "l: y = 1.25x + 0.5");
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
         let CasResult::Ok { row } = s.cas_eval(n, row, CasMode::Exact) else { panic!("{row}") };
         serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
     };
-    assert_eq!(text(1, "Linje((0, 0), (cos(90), 1))"), "f: x = 0");
+    assert_eq!(text(1, "Linje((0, 0), (cos(90), 1))"), "l: x = 0");
     assert_eq!(text(2, "Midtpunkt((0, 0), (cos(90), 2))"), "A = (0, 1)");
 }
 
@@ -100,9 +100,9 @@ fn numeric_mode_keeps_the_decimals_of_the_figure() {
         serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
     };
     assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Numeric), "A = (2.5, 4.5)");
-    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Numeric), "f: y = 0.3333333333x");
+    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Numeric), "l: y = 0.3333333333x");
     assert_eq!(text("Midtpunkt((1, 2), (4, 7))", CasMode::Exact), "A = (5/2, 9/2)");
-    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Exact), "f: y = x/3");
+    assert_eq!(text("Linje((0, 0), (3, 1))", CasMode::Exact), "l: y = x/3");
 }
 
 /// E121: en parallell eller normal gjennom et punkt til en linje med hele tall og brøker står
@@ -110,14 +110,14 @@ fn numeric_mode_keeps_the_decimals_of_the_figure() {
 #[test]
 fn a_parallel_or_perpendicular_line_is_exact() {
     let l = "l: y = 2/3 x + 1";
-    assert_eq!(last(&[l, "Parallell(l, (1, 1))"]), "f: y = 2*x/3 + 1/3");
-    assert_eq!(last(&[l, "Vinkelrett(l, (1, 1))"]), "f: y = 5/2 - 3*x/2");
+    assert_eq!(last(&[l, "Parallell(l, (1, 1))"]), "m: y = 2*x/3 + 1/3");
+    assert_eq!(last(&[l, "Vinkelrett(l, (1, 1))"]), "m: y = 5/2 - 3*x/2");
     assert_eq!(last(&[l, "A = (1, 1)", "h := Vinkelrett(l, A)"]), "y = 5/2 - 3*x/2");
-    assert_eq!(last(&["m := Linje((0, 2), (3, 0))", "Parallell(m, (0, 0))"]), "f: y = -2*x/3");
-    assert_eq!(last(&["n: x = 2", "Vinkelrett(n, (1, 1))"]), "f: y = 1");
-    assert_eq!(last(&["n: x = 2", "Parallell(n, (1, 1))"]), "f: x = 1");
+    assert_eq!(last(&["m := Linje((0, 2), (3, 0))", "Parallell(m, (0, 0))"]), "l: y = -2*x/3");
+    assert_eq!(last(&["n: x = 2", "Vinkelrett(n, (1, 1))"]), "l: y = 1");
+    assert_eq!(last(&["n: x = 2", "Parallell(n, (1, 1))"]), "l: x = 1");
     // Desimaltall i linjen gir desimaler.
-    assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "f: y = 0.5x + 0.5");
+    assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "l: y = 0.5x + 0.5");
 }
 
 /// E132: et punkt på en side i en mangekant svarer med punktet, ikke med kallet der motoren har
@@ -157,6 +157,6 @@ fn the_rows_of_the_tangent_tool_answer_and_follow_the_point() {
     assert_eq!(answers(&s)[1..], ["(2, 4)", "g: y = 4*x - 4"]);
     assert_eq!(
         last(&["f(x) := x^2", "M := Midtpunkt((0, 0), (2, 2))", "Tangent(M, f)"]),
-        "g: y = 2*x - 1"
+        "l: y = 2*x - 1"
     );
 }

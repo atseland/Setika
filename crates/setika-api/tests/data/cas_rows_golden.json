@@ -18666,7 +18666,7 @@
       },
       {
         "row": {
-          "defines": "g",
+          "defines": "l",
           "error": null,
           "form": {
             "next": "keep",
@@ -18678,18 +18678,18 @@
           "mode": "exact",
           "object": 14,
           "output": {
-            "latex": "g: y = 2 x - 3.5",
-            "text": "g: y = 2*x - 3.5"
+            "latex": "l: y = 2 x - 3.5",
+            "text": "l: y = 2*x - 3.5"
           },
           "owns": [
             14
           ],
           "result": [
             {
-              "insert": "g: y = 2*x - 3.5",
+              "insert": "l: y = 2*x - 3.5",
               "parts": [
                 {
-                  "latex": "g: y = "
+                  "latex": "l: y = "
                 },
                 {
                   "latex": "2 x - 3.5",
@@ -18703,8 +18703,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "g: y = 2 x - 3.5",
-                "text": "g: y = 2*x - 3.5"
+                "latex": "l: y = 2 x - 3.5",
+                "text": "l: y = 2*x - 3.5"
               }
             }
           ],
@@ -23043,7 +23043,7 @@
         "status": "ok"
       },
       {
-        "defines": "f",
+        "defines": "l",
         "equation": true,
         "error": null,
         "form": {
@@ -23056,18 +23056,18 @@
         "mode": "exact",
         "object": 7,
         "output": {
-          "latex": "f: x + y = 3",
-          "text": "f: x + y = 3"
+          "latex": "l: x + y = 3",
+          "text": "l: x + y = 3"
         },
         "owns": [
           7
         ],
         "result": [
           {
-            "insert": "f: x + y = 3",
+            "insert": "l: x + y = 3",
             "parts": [
               {
-                "latex": "f: x + y = "
+                "latex": "l: x + y = "
               },
               {
                 "latex": "3",
@@ -23081,8 +23081,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "f: x + y = 3",
-              "text": "f: x + y = 3"
+              "latex": "l: x + y = 3",
+              "text": "l: x + y = 3"
             }
           }
         ],
@@ -23589,7 +23589,7 @@
       },
       {
         "row": {
-          "defines": "f",
+          "defines": "l",
           "equation": true,
           "error": null,
           "form": {
@@ -23602,18 +23602,18 @@
           "mode": "exact",
           "object": 7,
           "output": {
-            "latex": "f: x + y = 3",
-            "text": "f: x + y = 3"
+            "latex": "l: x + y = 3",
+            "text": "l: x + y = 3"
           },
           "owns": [
             7
           ],
           "result": [
             {
-              "insert": "f: x + y = 3",
+              "insert": "l: x + y = 3",
               "parts": [
                 {
-                  "latex": "f: x + y = "
+                  "latex": "l: x + y = "
                 },
                 {
                   "latex": "3",
@@ -23627,8 +23627,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "f: x + y = 3",
-                "text": "f: x + y = 3"
+                "latex": "l: x + y = 3",
+                "text": "l: x + y = 3"
               }
             }
           ],
@@ -24056,7 +24056,7 @@
         "status": "ok"
       },
       {
-        "defines": "g",
+        "defines": "l",
         "error": null,
         "figure": true,
         "form": {
@@ -24069,18 +24069,18 @@
         "mode": "exact",
         "object": 1099511627782,
         "output": {
-          "latex": "g = (0, 0, 0) + t [1, 1, 1]",
-          "text": "g = (0, 0, 0) + t·[1, 1, 1]"
+          "latex": "l = (0, 0, 0) + t [1, 1, 1]",
+          "text": "l = (0, 0, 0) + t·[1, 1, 1]"
         },
         "owns": [
           1099511627782
         ],
         "result": [
           {
-            "insert": "g = (0, 0, 0) + t·[1, 1, 1]",
+            "insert": "l = (0, 0, 0) + t·[1, 1, 1]",
             "parts": [
               {
-                "latex": "g = "
+                "latex": "l = "
               },
               {
                 "latex": "(0, 0, 0) + t [1, 1, 1]",
@@ -24094,8 +24094,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "g = (0, 0, 0) + t [1, 1, 1]",
-              "text": "g = (0, 0, 0) + t·[1, 1, 1]"
+              "latex": "l = (0, 0, 0) + t [1, 1, 1]",
+              "text": "l = (0, 0, 0) + t·[1, 1, 1]"
             }
           }
         ],
@@ -24362,7 +24362,7 @@
       },
       {
         "row": {
-          "defines": "g",
+          "defines": "l",
           "error": null,
           "figure": true,
           "form": {
@@ -24375,18 +24375,18 @@
           "mode": "exact",
           "object": 1099511627782,
           "output": {
-            "latex": "g = (0, 0, 0) + t [1, 1, 1]",
-            "text": "g = (0, 0, 0) + t·[1, 1, 1]"
+            "latex": "l = (0, 0, 0) + t [1, 1, 1]",
+            "text": "l = (0, 0, 0) + t·[1, 1, 1]"
           },
           "owns": [
             1099511627782
           ],
           "result": [
             {
-              "insert": "g = (0, 0, 0) + t·[1, 1, 1]",
+              "insert": "l = (0, 0, 0) + t·[1, 1, 1]",
               "parts": [
                 {
-                  "latex": "g = "
+                  "latex": "l = "
                 },
                 {
                   "latex": "(0, 0, 0) + t [1, 1, 1]",
@@ -24400,8 +24400,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "g = (0, 0, 0) + t [1, 1, 1]",
-                "text": "g = (0, 0, 0) + t·[1, 1, 1]"
+                "latex": "l = (0, 0, 0) + t [1, 1, 1]",
+                "text": "l = (0, 0, 0) + t·[1, 1, 1]"
               }
             }
           ],

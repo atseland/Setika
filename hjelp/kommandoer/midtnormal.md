@@ -4,7 +4,7 @@ kommando: Midtnormal
 
 ## Svaret
 
-Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $f: y = -2x + 5$.
+Lager linjen i grafikken, og svarlinja viser likningen, for eksempel $l: y = -2x + 5$.
 
 ## Se også
 

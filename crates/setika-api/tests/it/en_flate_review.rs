@@ -122,7 +122,7 @@ fn m3_intersection_of_circle_and_secant_gives_one_row_with_both_points() {
     let before = names(&s).len();
     tool(&mut s, "intersect", &[(0.0, -4.0), (-2.0, 1.0)]);
     assert_eq!(names(&s).len(), before + 2, "begge punktene står");
-    assert_eq!(inputs(&s).last().unwrap(), "E := Skjæring(c, f)", "{:?}", inputs(&s));
+    assert_eq!(inputs(&s).last().unwrap(), "E := Skjæring(c, l)", "{:?}", inputs(&s));
     // Raden eier begge punktene: sletting tar dem med.
     assert!(s.cas_delete(3));
     assert_eq!(names(&s).len(), before);

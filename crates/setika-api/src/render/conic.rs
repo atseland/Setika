@@ -615,7 +615,7 @@ mod tests {
             "Asymptote(h)",
             "Styrelinje(p)",
             "Akse(h)",
-            "n = Eksentrisitet(k)",
+            "ε = Eksentrisitet(k)",
             "Polarlinje(P, h)",
             "Q = (2, 7)",
             "Kjeglesnitt(F, G, P, A, Q)",
