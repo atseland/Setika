@@ -68,6 +68,11 @@ fn a_function_command_on_an_unknown_name_is_an_unknown_name() {
         (2, "Nullpunkt(g)"),
         (3, "Ekstremalpunkt(g)"),
         (4, "B := Asymptote(g)"),
+        // D360 Q3 (E144b): også uttrykkskommandoene, for et navn motoren ikke vet noe om.
+        (5, "Deriver(g)"),
+        (6, "Integral(g)"),
+        (7, "Grense(g)"),
+        (8, "Taylor(g)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert_eq!(r["error"]["code"], "unknownName", "{text}: {r}");
@@ -90,6 +95,8 @@ fn a_function_command_on_known_names_and_expressions_is_unchanged() {
         (8, "Deriver(g)"),
         (9, "Integral(k; x)"),
         (10, "Deriver(u; u)"),
+        (11, "Deriver(t)"),
+        (12, "Grense(u; u, 0)"),
     ] {
         let r = cas_row_value(&mut host, line, text);
         assert!(r["error"].is_null(), "{text}: {r}");
