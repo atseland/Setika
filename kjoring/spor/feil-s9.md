@@ -5,9 +5,9 @@ valgt.
 
 ## Ferdig
 
-- **D363** (8fd09adb): `cas::rows::give_way` (`crates/setika-api/src/cas/rows/object_rows.rs`) kjøres først i
+- **D363** (8fd09adb, 550d6878): `cas::rows::give_way` (`crates/setika-api/src/cas/rows/object_rows.rs`) kjøres først i
   `write_row` (`session/rows.rs`), i samme `change_rows`-transaksjon (ett angresteg). Definerer raden et navn
-  (`defined_name`: `A := …`, `A = …`, `f(x) := …`) som et objekt med automatisk navn har, og raden eier ikke objektet,
+  (`defined_name`: `A := …`, `A = …`, `f(x) := …`, og ikke med en kommandoknapp som Løs, som i `locals::defines`) som et objekt med automatisk navn har, og raden eier ikke objektet,
   får objektet `free_name(kind, defined_names(rows))` med `Construction::rename_automatic`. Radene som brukte
   navnet, følger med (`rename_rows`). Raden som eier objektet uten navn, og andre rader som selv definerer navnet,
   beholder teksten sin. Det som er husket om radene over (`above`), kastes etter et bytte. [kode]
@@ -23,19 +23,30 @@ valgt.
   som brukte det gamle navnet, følger objektet; `=`-formen tar også navnet; en verktøyrad (`A := (1, 1)`) følger
   objektet (`B := (1, 1)`), siden navnet var motorens; ett angresteg. `hjelp/grafikk.md` har fått én setning
   («Skriver du selv et navn Setika har valgt, som `l := 3`, får du navnet, og linjen får et nytt.»).
-- Tester: `setika-api::it auto_names` (10 tester: punktet med `:=` og `=`, linjene og `n := 5`, rader som viser til
+- Tester: `setika-api::it auto_names` (11 tester: punktet med `:=` og `=`, linjene og `n := 5`, rader som viser til
   objektet (`x(A)`, `Linje(A, (3, 4))`), angring i ett steg, skrevet navn nektes (`:=` og `=`), omskrevet rad
   beholder navnet, «Gi nytt navn» nektes også etter åpning, omdøpt løsning i `Nullpunkt(f)` nektes, verktøyraden
-  følger, lagring og åpning i begge retninger) og `setika-geo::construction
-  an_automatic_name_is_marked_until_the_pupil_names_the_object`. Hver test er prøvd mot en ødelagt versjon (byttet
-  av, merket av, merket ikke lest fra fila) og feiler der. `session::tests::typed_input_never_takes_over_constructed_objects`
+  følger, lagring og åpning i begge retninger, `n = 5` med Løs eller Forenkle tar ikke navnet) og `setika-geo::construction
+  an_automatic_name_is_marked_until_the_pupil_names_the_object`. Testene er prøvd mot ødelagte versjoner: uten byttet feiler punkt-, linje-, rad-, angre- og
+  filtestene; uten merket (eller uten «skrevet»-merkingen) feiler de tre testene for navn eleven har gitt eller
+  skrevet om; uten merket i fila feiler filtesten; uten vernet for kommandoknapper feiler den testen. Testene
+  `a_name_the_pupil_wrote_is_still_refused` og `a_point_from_the_point_tool_gives_way_and_its_row_follows` er vern og
+  feiler ikke uten endringen. `session::tests::typed_input_never_takes_over_constructed_objects`
   er endret: `l(x) = x^2` etter linjeverktøyet gir nå funksjonen `l`, og linjen heter `m` (D363). [kjørt]
-- Kjørt på 8fd09adb: `cargo fmt --all`, `pnpm -C ui format`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo nextest run --workspace` (2989 ok, 5 hoppet over), `cargo test --doc` for `setika-geo` og `setika-api`,
+- Kjørt på 550d6878: `cargo fmt --all`, `pnpm -C ui format`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo nextest run --workspace` (2990 ok, 5 hoppet over), `cargo test --doc` for `setika-geo` og `setika-api`,
   `UPDATE_HJELP=1 cargo test -p setika-api --test hjelp` (ingen endring i `hjelp.json`), `cargo test -p setika-api
   --test contract` (ingen DTO-endring), `pnpm -C ui build`, `pnpm -C ui e2e:files` for de 11 filene
   `affected.mjs` ga (cas-review, cas-row-sliders, cas-rows, cas-tools, cas, document-state, files,
-  geometry-dynamics, hjelp, pupil-ux, tasks: 152 ok, 0 feil), `pnpm -C ui smoke` (bestått). [kjørt]
+  geometry-dynamics, hjelp, pupil-ux, tasks: 152 ok, 0 feil). `pnpm -C ui smoke` er bestått på 8fd09adb. [kjørt]
+- Sett i grensesnittet (en midlertidig e2e-fil mot testserveren, ikke beholdt): `(1, 2)`, `x(A)`, `A := (5, 5)` viser
+  rad 1 `(1, 2) → B = (1, 2)`, rad 2 `x(B) = 1`, rad 3 `A = (5, 5)`, og grafikken A og B; Ctrl+Z gir `(1, 2) → A =
+  (1, 2)` og `x(A) = 1` i ett steg. [kjørt]
+- `pnpm -C ui e2e:app` på 550d6878: 51 ok, 2 feil: `tekstsvar.test.mjs` «⌘M lager en formel» (ventet på formel) og
+  `vektorfunksjon-3d.test.mjs` (`requestAnimationFrame` tidsavbrudd). Ingen av de 11 forrige `e2e:app`-kjøringene i
+  køen hadde dem. Skjermen var ikke låst, men et annet program (Vivaldi) var foran mens kjøringen gikk, som passer
+  med fokus på ⌘M og strupet tegning. Ikke bevist; køen gir samme resultat uten `--på-nytt`. [kjørt, årsak
+  uverifisert]
 - `rad_runner`: `(1, 2)`, `A := (5, 5)`, `A`, `B` gir `A = (5, 5)`, `(5, 5)`, `(1, 2)`; det samme med `A = (5, 5)`.
   Tre linjer, `n := 5`, `n^2`, `p` gir `n = 5`, `25`, `y = 4 - x`. `A := (1, 2)` eller `A = (1, 2)` fulgt av
   `A := (5, 5)` gir `cas.alreadyDefined`. [kjørt]
@@ -52,7 +63,11 @@ valgt.
 - [kode] En eldre fil der en rad `A := (5, 5)` står med `cas.alreadyDefined` under `(1, 2)`, rettes først når eleven
   skriver raden på nytt (merket mangler i eldre filer uansett).
 - `docs/gjenstar.md` E144 eies av PL og er ikke endret: resten av E144 er bygget her.
-- `e2e:app` (som `affected.mjs` nevner) er ikke kjørt: endringen gjelder ikke `src-tauri/` eller WKWebView.
+- Valg PL bør se: `A = (5, 5)` over et automatisk `A` ga før `cas.nameTaken` med tilbudet om sjekk (Q13); nå tar
+  raden navnet. Det gjelder også `a = 5` under en trekant med siden `a`. `session::tests::typed_input_never_takes_over_constructed_objects`
+  er endret til D363 (navnet beholdt: objektet tas fortsatt ikke over, det får nytt navn).
+- [kode] Et valg «likning» på en rad nullstilles når teksten endres (`write_row`), så det er ikke sjekket i
+  `give_way`. Velger eleven «likning» på `n = 5` etter byttet, står linjen med det nye navnet.
 
 ## Neste
 
