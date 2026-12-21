@@ -17,10 +17,23 @@ feilkodene; S4 eier `cas/rows/curve_points.rs`, `source.rs`, `row_sliders.rs`.
   `render/labels.rs` har ikke feilen (punkter vises med koordinater). Rest i gjenstar: ny vinkel skrevet i Egenskaper
   skriver raden om med langt gradtall (`object_rows.rs`, S5).
 
+- **E110 (1) og (2)** for polynomkurver: `point_at_x` (geo `graph/implicit.rs`) tar det nærmeste eksakte nullpunktet
+  av `F(x₀, y)` når `F` er et polynom i `y` (`polynomial_in_y`) og `search::points` gir en hel liste uten numerisk
+  søk (`exact_nearest`); `x₀` settes inn som tallet eleven skrev (`construction::literal`). En tom liste er ikke et
+  bevis (`search::ask` gjør CAS-feil om til tomt svar), så da avgjør fortegnssøket. Tester:
+  `cargo nextest run -p setika-geo --test implicit_points` (`a_touch_point_before_the_first_probe_is_found`,
+  `a_thin_piece_between_the_probes_is_found`, Codex-tilfellene i `a_small_minimum_is_not_a_touch_point`). Begge de
+  nye feiler uten den eksakte veien. Ytelse: kjøres bare når punktet skrives inn (ankeret lagres), ikke ved draing.
+  Rest i gjenstar: kurver som ikke er polynom i `y`, (3) animasjon, meldingen.
+
 ## Pågår
 
 ## Forkastet
 - E118: 12 gjeldende siffer i `angle_literal` (PL 2026-12-17): lagring og åpning ble ikke eksakt.
 
+## Forkastet (E110)
+- Ta alle kandidatene (eksakt og numerisk) og velge minste |y|: et numerisk berøringspunkt (6 siffer) kunne slå det
+  eksakte. Det eksakte vinner nå når lista er hel.
+
 ## Neste
-E110 (1) med eksakte røtter fra `setika_cas::roots` for polynomer.
+E119 (1), E112, så E131 (krever `cas/rows/sync.rs` og `row.rs`, som er S5 sine).

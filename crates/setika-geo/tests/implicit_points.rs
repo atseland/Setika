@@ -144,3 +144,38 @@ fn a_touch_point_on_an_implicit_curve_is_found_at_x() {
     assert_near(at.x, 1.0);
     assert!((at.y - 1.0 / 3.0).abs() < 1e-9, "{at:?}");
 }
+
+/// E110 (1): et berøringspunkt nærmere x-aksen enn første prøvepunkt finnes, og eksakt.
+#[test]
+fn a_touch_point_before_the_first_probe_is_found() {
+    let mut c = Construction::new();
+    one(&mut c, "k: x^4 + (y - 0.01)^2 = 1");
+    let a = one(&mut c, "A = PunktPå(k, 1)");
+    let at = point(&c, a);
+    assert_eq!((at.x, at.y), (1.0, 0.01));
+}
+
+/// E110 (2): en kurvebit som ligger helt mellom to prøvepunkter, finnes også.
+#[test]
+fn a_thin_piece_between_the_probes_is_found() {
+    let mut c = Construction::new();
+    one(&mut c, "m: x^4 + (y - 5.01)^2 = 10^(-6)");
+    let b = one(&mut c, "B = PunktPå(m, 0)");
+    let at = point(&c, b);
+    assert!(at.x == 0.0 && (at.y - 5.009).abs() < 1e-12, "{at:?}");
+}
+
+/// E110: et lite minimum av `|F|` som ikke er null, er ikke et punkt på kurven (Codex-funnene
+/// mot S2).
+#[test]
+fn a_small_minimum_is_not_a_touch_point() {
+    for (curve, x) in [("x^4 + y^10 = 1", "2"), ("x^10 + y^2 = 0.05^10", "0.06")] {
+        let mut c = Construction::new();
+        one(&mut c, &format!("k: {curve}"));
+        let expr = c.parse(&format!("PunktPå(k, {x})")).unwrap();
+        match c.input(expr) {
+            Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitNoPointAtX"),
+            other => panic!("{curve}: {other:?}"),
+        }
+    }
+}
