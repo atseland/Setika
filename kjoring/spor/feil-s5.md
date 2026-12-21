@@ -64,9 +64,26 @@ E141, E144, E146, E151, E160, E165 og (tillegg fra PL) E166. Filer: `setika-expr
 - **E146 rest** (ef86d7c7 + neste): `object.rs::dto_with` merker et tallobjekt som er en vinkel, med navn slått
   opp i konstruksjonen (`angle_name`). Test: `school::an_angle_object_has_the_degree_sign`.
 
+- **Rettingsrunden fra PL** (Codex-review), én test per funn som feiler uten rettingen:
+  - A1–A3 (925e8236): `degree_answer::dimension` gir vinkel for en sum bare når begge ledd er vinkler
+    (`asin(1/2) + 1` gir `31`), et kall avgjøres av det ytterste kallet (`angles::angle_valued`, nå `pub`), og et
+    skrevet gradtegn gjør svaret til en vinkel (`(sqrt(900))°` gir `30°`). Tester i `school.rs`, `numbers.rs`.
+  - B1 (efc771ee): `written_vectors_truth` krever bevis for ulik 0 (eksakt tall, eller numerisk |v| > 1e-6);
+    ellers `geo.predicateUndecided`. Test: `w17_silent_rows::rows_without_answer_or_message_get_one`.
+  - B2 (97d0a7e0): `parse.rs::line_function` regner retningen fra linjepunktene (også for et linjeobjekt via
+    definisjonen), så `Vinkelrett` på en loddrett linje er vannrett og følger punktene. Test:
+    `cas_function_rows::a_line_perpendicular_to_a_vertical_line_is_horizontal`.
+  - B3 (c2c353e8): like sirkler (`figure_notes::on_equal_objects`) og like linjer
+    (`Construction::rests_on_coinciding`) med toleranse som ikke vokser med avstanden fra origo. Test:
+    `w17_silent_rows::objects_far_from_the_origin_coincide_only_when_equal`.
+  - Mindre funn ført som E169 i gjenstar. E144a står åpent som spørsmål til eieren.
+  - Kjørt: fmt, clippy, `nextest --workspace` 2974/2974, doc-tester, hjelpetesten (`hjelp.json` uendret),
+    `pnpm -C ui build`, `e2e:files` cas-rows, cas, numbers, settings, geometry-dynamics, error-language, cas-tools,
+    language 130/130.
+
 ## Pågår
 
-- Sluttsjekkene og rapporten. E138 (a) og (d) står i gjenstar (S2s vurdering: ikke smalt).
+- Flette main og melde ferdig til PL.
 
 ## Forkastet
 
