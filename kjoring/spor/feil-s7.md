@@ -45,8 +45,10 @@ oppdrag. JSON-koding og sammenligning i `snapshot.rs` er liten.
 - A/B mot main-bygget (`--gammel`, samme last, 3 runder): stor fil 117 / 130 → 75,5 / 91,3 ms,
   skript per steg 29,9 → 8,3 ms; dra punkt 18,1 → 17,3, glider 16,8 → 16,1 (median).
 
-- Berørte e2e på 06ecd699 (`pnpm -C ui affected` + `graphics`): 10 filer, 157 ok / 0 feil.
-  `e2e:app` 53 / 53 ok.
+- Berørte e2e (`pnpm -C ui affected`: a11y-axe, a11y, cas-review, cas-row-sliders, cas-rows, cas,
+  klikk-svar, oppstart-fokus, pupil-ux): 157 ok / 0 feil, også etter flettingen. Grafikk og mønstre:
+  layout-ux, settings, space, ytelse, graph-search, to-flater 107 ok / 0 feil. `smoke` 11 ok.
+  `e2e:app` 53 / 53 ok. `unit` 255 ok, `pnpm build` og clippy grønne.
 - Tauri-kanalen [kjørt, appen i debug, skript i scratchpad]: `draw_list` 644 kB tar 33 ms fra kall
   til svar i siden; `bench_dokument --draing` i debug bruker 30,2 ms på samme kall med serialisering.
   Kanal og tolking ca. 3 ms per steg; `JSON.parse` 1 ms i WKWebView.
