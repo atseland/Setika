@@ -50,6 +50,8 @@ endres der feilen ligger, og står i rapporten.
 
 ## Forkastet
 
+- E139b (Grense med abs og sin(x)/x mot ∞): krever ny regel i `calculus.rs`, ikke smalt. E139a, E141 (`SkjæringYAkse(ln(x))`) og E144a ligger i S2s filer. E144b er et valg om hvilke navn `Deriver` nekter. Alle står i gjenstar.
+
 - E151 felles reserve (`row.noObject` for figurrader uten svarlinje): traff skjulte rader, `Verdi`, `Tekst("Hei")` og `Asymptote`; `owns` er ikke oppdatert for nye rader. En generell arm for `InvalidExpression` i `figure_refusal` brøt `Tekst("Hei")` og `cas.notList`.
 
 - E146 i feilrunden: gradmerket er bygget for likninger; tallsvar med ° krever endringer i `result.rs`, `angle.rs`, tale og `$n`, og retningen (° overalt eller ingen steder i Grader overalt) er et valg. Står i gjenstar med spørsmål.
@@ -58,4 +60,4 @@ endres der feilen ligger, og står i rapporten.
 
 ## Neste
 
-- E139, E144.
+- Sluttsjekker, fletting av `main`, rapport.
