@@ -54,7 +54,10 @@ impl PointRow {
             // Et punkt på et objekt (`PunktPå(c, t)`, `PunktPå(k, x, y)`, `PunktPå(y = x + 1, t)`)
             // skriver parameteren, ikke koordinatene (E111).
             // I radianer for en vinkel, uansett vinkelenhet (E114).
-            Built::PointOnObject { .. } | Built::Inline(_) => vec![c.point_parameter(object.id)?],
+            // Retningen i `PunktIAvstand(P, r, v)` er punktets parameter (E117).
+            Built::PointOnObject { .. } | Built::PointAtDistance { .. } | Built::Inline(_) => {
+                vec![c.point_parameter(object.id)?]
+            }
             Built::PointOnImplicit { x, y, .. } => vec![x, y],
             _ => return None,
         };
@@ -70,7 +73,10 @@ impl PointRow {
         let at = |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok();
         let written = match (&object.definition, value) {
             (
-                Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_),
+                Built::PointOnObject { .. }
+                | Built::PointOnImplicit { .. }
+                | Built::PointAtDistance { .. }
+                | Built::Inline(_),
                 Expr::Call { args, .. },
             ) => {
                 // Bare tall følger punktet: en parameter fra en glider (`PunktPå(c, a)`) eller en
@@ -81,7 +87,13 @@ impl PointRow {
                     Built::PointOnImplicit { .. } => at(e),
                     _ => c.read_point_parameter(object.id, e),
                 };
-                let parameters = args.get(1..)?.iter().map(read).collect::<Option<Vec<f64>>>()?;
+                // `PunktIAvstand(P, r, v)` har parameteren sist; lengden står som eleven skrev den.
+                let from = match object.definition {
+                    Built::PointAtDistance { .. } => 2,
+                    _ => 1,
+                };
+                let parameters =
+                    args.get(from..)?.iter().map(read).collect::<Option<Vec<f64>>>()?;
                 match (&object.definition, parameters.as_slice()) {
                     // `PunktPå(k, 2)` på en implisitt kurve: raden står for ankeret `x = 2` gir.
                     // Er punktet dratt, skrives ankeret med begge koordinatene (S1).
@@ -95,9 +107,13 @@ impl PointRow {
                     _ => return None,
                 }
             }
-            (Built::PointOnObject { .. } | Built::PointOnImplicit { .. } | Built::Inline(_), _) => {
-                return None;
-            }
+            (
+                Built::PointOnObject { .. }
+                | Built::PointOnImplicit { .. }
+                | Built::PointAtDistance { .. }
+                | Built::Inline(_),
+                _,
+            ) => return None,
             (_, Expr::Tuple(items)) => items.iter().map(at).collect(),
             (_, other) => vec![at(other)],
         };
@@ -268,6 +284,53 @@ mod tests {
         drag(&mut s, "A", 0.5149, 0.0);
         let at = position(&s, "A");
         assert!((at.x - 0.5149).abs() < 0.005, "{at:?}");
+    }
+
+    /// Et punkt fra `PunktIAvstand(P, r, v)` som dras, skriver den nye vinkelen i raden, så raden
+    /// står for punktet; lengden og punktet det står fra, blir stående (E117).
+    #[test]
+    fn a_dragged_point_at_distance_writes_its_angle() {
+        for degrees in [false, true] {
+            let mut s = Session::new();
+            let mut settings = s.settings();
+            settings.angle_unit = if degrees {
+                setika_doc::AngleUnit::Degrees
+            } else {
+                setika_doc::AngleUnit::Radians
+            };
+            s.set_settings(settings);
+            for text in
+                ["P = (1, 1)", "A := PunktIAvstand(P, 2, 30°)", "x(A)", "PunktIAvstand(P, 1, 0°)"]
+            {
+                eval(&mut s, text);
+            }
+            let before = inputs(&s);
+            drag(&mut s, "A", 1.0, 3.0);
+            assert_eq!(inputs(&s)[1], "A := PunktIAvstand(P, 2, 90°)", "grader: {degrees}");
+            // En rad uten navn følger punktet og står fortsatt uten navn.
+            let unnamed = s.cas_rows()[3].object.unwrap();
+            assert!(s.move_point(unnamed, 0.0, 1.0, 0.01, None));
+            assert_eq!(inputs(&s)[3], "PunktIAvstand(P, 1, 180°)", "grader: {degrees}");
+            s.undo();
+            let mut fresh = Session::new();
+            fresh.set_settings(s.settings());
+            for text in inputs(&s) {
+                eval(&mut fresh, &text);
+            }
+            let (a, b) = (position(&s, "A"), position(&fresh, "A"));
+            assert!((a.x - b.x).hypot(a.y - b.y) < 1e-9, "{a:?} {b:?}");
+            // En vinkel som ikke er rund, får korte tall og står innenfor en halv piksel.
+            drag(&mut s, "A", 1.0 + 2.0 * 1f64.cos(), 1.0 + 2.0 * 1f64.sin());
+            let row = inputs(&s)[1].clone();
+            let angle =
+                row.strip_prefix("A := PunktIAvstand(P, 2, ").unwrap().trim_end_matches("°)");
+            assert!(angle.split('.').nth(1).is_none_or(|d| d.len() <= 3), "{row}");
+            let at = position(&s, "A");
+            assert!((at.x - 1.0 - 2.0 * 1f64.cos()).hypot(at.y - 1.0 - 2.0 * 1f64.sin()) < 0.005);
+            s.undo();
+            s.undo();
+            assert_eq!(inputs(&s), before);
+        }
     }
 
     fn eval_at(s: &mut Session, row: usize, text: &str) {

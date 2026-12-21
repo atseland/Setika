@@ -55,6 +55,7 @@ mod g5_decimals;
 mod g7_series;
 mod if_in_cas;
 mod language;
+mod line_rounding;
 mod list_semicolon;
 mod literal_angle;
 mod missing_commands;

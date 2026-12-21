@@ -481,10 +481,12 @@ fn reread_angle(
 
 impl crate::Construction {
     /// Parameteren til punktet `id` på et objekt (også på en kurve skrevet rett inn) slik den
-    /// regnes: en vinkel i radianer, ellers tallet. `None` for andre objekter.
+    /// regnes: en vinkel i radianer, ellers tallet. Retningen i `PunktIAvstand` er også en
+    /// parameter (E117). `None` for andre objekter.
     pub fn point_parameter(&self, id: ObjectId) -> Option<f64> {
         match &self.state.get(id).ok()?.definition {
             Definition::PointOnObject { param, .. } => Some(*param),
+            Definition::PointAtDistance { angle, .. } => Some(*angle),
             Definition::Inline(def) => inline::parameter(&self.state, def),
             _ => None,
         }
@@ -496,6 +498,7 @@ impl crate::Construction {
     pub fn read_point_parameter(&self, id: ObjectId, written: &Expr) -> Option<f64> {
         let angle = match &self.state.get(id).ok()?.definition {
             Definition::PointOnObject { object, .. } => angle_parameter(&self.state, *object),
+            Definition::PointAtDistance { .. } => true,
             Definition::Inline(def) => inline::angle_parameter(&self.state, def),
             _ => false,
         };

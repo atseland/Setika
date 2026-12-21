@@ -150,3 +150,154 @@ fn a_missing_solution_number_is_not_no_crossing() {
     cas_row_value(&mut host, 2, "g(x) := 0");
     assert_eq!(code(&mut host, 3, "Skjæring(f, g, 2)"), "geo.noSuchSolution");
 }
+
+/// E161: en skjæring som mister punktene sine når en graf endres, sier hvorfor. En vist rad
+/// beholder punktene uten verdi og får en merknad; en skjult rad har ingen punkter og får feilen,
+/// som en ny rad. Når grafen endres tilbake, kommer punktene igjen, og den skjulte raden er
+/// fortsatt skjult.
+#[test]
+fn an_intersection_that_loses_its_points_says_why() {
+    let note =
+        |s: &Session, row: usize| s.cas_rows()[row - 1].note.as_ref().map(|n| n.code.clone());
+    let error =
+        |s: &Session, row: usize| s.cas_rows()[row - 1].error.as_ref().map(|n| n.code.clone());
+    let mut s = Session::new();
+    for (row, text) in
+        [(1, "f(x) := 0"), (2, "g(x) := x^2 - 4"), (3, "Skjæring(f, g)"), (4, "Skjæring(f, g)")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    let _ = s.cas_show(4, false);
+    let _ = s.cas_eval(2, "g(x) := x^2 + 4", CasMode::Exact);
+    assert_eq!(error(&s, 3), None);
+    assert_eq!(note(&s, 3).as_deref(), Some("row.noCrossing"));
+    assert_eq!(error(&s, 4).as_deref(), Some("row.noCrossing"));
+    let _ = s.cas_eval(2, "g(x) := x^2 - 4", CasMode::Exact);
+    let rows = s.cas_rows();
+    let lines: Vec<_> = rows[2].result.iter().map(|l| l.value.text.as_str()).collect();
+    assert_eq!(lines, ["A = (-2, 0)", "B = (2, 0)"]);
+    assert_eq!(rows[2].note, None);
+    assert!(rows[3].error.is_none() && rows[3].output.is_some(), "{:?}", rows[3]);
+    assert!(rows[2].shown && !rows[3].shown, "raden eleven skjulte, ble vist igjen");
+
+    let mut s = Session::new();
+    for (row, text) in [(1, "f(x) := sin(x)"), (2, "g(x) := 0.1x"), (3, "Skjæring(f, g)")] {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    let _ = s.cas_eval(2, "g(x) := 0.1x + 100", CasMode::Exact);
+    assert_eq!(error(&s, 3), None);
+    assert_eq!(note(&s, 3).as_deref(), Some("row.noPoints"));
+}
+
+/// E160: parallelle plan og en linje parallell med et plan skjærer ikke hverandre. Plan og linjer
+/// som faller sammen, har felles punkter og får ikke den meldingen.
+#[test]
+fn parallel_planes_say_they_do_not_cross() {
+    use crate::common::session_on;
+    use setika_api::SurfaceKind;
+    let mut s = session_on(SurfaceKind::Space);
+    let rows = [
+        "p: z = 0",
+        "q: z = 1",
+        "r: 2z = 0",
+        "l := Linje((0, 0, 1), (1, 0, 1))",
+        "m := Linje((0, 0, 0), (1, 0, 0))",
+        "n := Linje((2, 0, 0), (3, 0, 0))",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    for (text, expected) in [
+        ("Skjæring(p, q)", Some("row.noCrossing")),
+        ("Skjæring(l, p)", Some("row.noCrossing")),
+        ("Skjæring(p, r)", None),
+        ("Skjæring(m, p)", None),
+        ("Skjæring(m, n)", None),
+    ] {
+        let row = s.cas_rows().len() + 1;
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+        let r = &s.cas_rows()[row - 1];
+        assert!(r.error.is_none(), "{text}: {:?}", r.error);
+        assert_eq!(r.note.as_ref().map(|n| n.code.as_str()), expected, "{text}");
+    }
+}
+
+/// E163: `Skjæring(f, g)` under `Skjæring(f, g, 1)` lager bare punktene som ikke fantes, men viser
+/// alle, også det som fantes fra før. Raden med nummer viser bare sitt eget.
+#[test]
+fn all_intersections_are_shown_also_those_that_existed() {
+    let lines = |s: &Session, row: usize| -> Vec<String> {
+        s.cas_rows()[row - 1].result.iter().map(|l| l.value.text.clone()).collect()
+    };
+    let mut s = Session::new();
+    for (row, text) in
+        [(1, "f(x) := x^2 - 4"), (2, "g(x) := 0"), (3, "Skjæring(f, g, 1)"), (4, "Skjæring(f, g)")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(lines(&s, 3), ["A = (-2, 0)"]);
+    assert_eq!(lines(&s, 4), ["A = (-2, 0)", "B = (2, 0)"]);
+    // Raden definerer punktet den eier (B), selv om A står først (F2 i rettingsrunden).
+    let defines = |s: &Session| -> Vec<Option<String>> {
+        s.cas_rows().iter().map(|r| r.defines.clone()).collect()
+    };
+    assert_eq!(defines(&s)[2..], [Some("A".to_owned()), Some("B".to_owned())]);
+    let mut s = Session::new();
+    for (row, text) in
+        [(1, "h(x) := x^3 - x"), (2, "l: y = 0"), (3, "Skjæring(h, l, 2)"), (4, "Skjæring(h, l)")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(lines(&s, 3), ["A = (0, 0)"]);
+    assert_eq!(lines(&s, 4), ["B = (-1, 0)", "A = (0, 0)", "C = (1, 0)"]);
+    assert_eq!(defines(&s)[3], Some("B".to_owned()));
+}
+
+/// E164: en rad som viser punkter en annen rad eier, har ikke øye. Raden som eier dem, tegner dem,
+/// og øyet her kunne ikke lage noen («fant ingen punkter»).
+#[test]
+fn a_row_showing_points_another_row_owns_has_no_eye() {
+    let mut s = Session::new();
+    let rows = [
+        "f(x) := x^2 - 4",
+        "g(x) := 0",
+        "GrafSkjæring(f, g)",
+        "Skjæring(f, g)",
+        "Nullpunkt(f)",
+        "Nullpunkt(f)",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let eyes: Vec<bool> = s.cas_rows().iter().map(|r| !r.no_graph).collect();
+    assert_eq!(eyes, [true, true, true, false, true, false]);
+    // Skjules raden som eier punktene, har ingen rad dem, og øyet kan tegne dem.
+    let _ = s.cas_show(5, false);
+    assert!(!s.cas_rows()[5].no_graph);
+    assert!(matches!(s.cas_show(6, true), CasResult::Ok { .. }));
+}
+
+/// E138 (c): figuren godtar kallet, men objektet har ingen verdi: raden sier «Ikke definert.»
+/// i stedet for å stå som et stille ekko.
+#[test]
+fn a_figure_without_a_value_says_it_is_undefined() {
+    let mut s = Session::new();
+    let rows = [
+        "A = (0, 0)",
+        "B = (4, 0)",
+        "C = (0, 3)",
+        "poly := Mangekant(A, B, C)",
+        "Hjørne(poly, 5)",
+        "Kjeglesnitt((0, 0), (1, 0), (2, 0), (3, 0), (0, 1))",
+        "Hjørne(poly, 2)",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        let _ = s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let notes: Vec<Option<String>> =
+        s.cas_rows().iter().map(|r| r.note.as_ref().map(|n| n.code.clone())).collect();
+    assert_eq!(notes[4].as_deref(), Some("cas.undefined"));
+    assert_eq!(notes[5].as_deref(), Some("cas.undefined"));
+    assert_eq!(notes[6], None);
+    assert!(s.cas_rows().iter().all(|r| r.error.is_none()));
+}

@@ -148,7 +148,18 @@ pub(super) fn existing_points(
     row: usize,
     full: &Expr,
 ) -> Vec<setika_geo::ObjectId> {
-    if !matches!(full, Expr::Call { .. }) {
+    // Bare grafkommandoene: kilden under er en gjennomgang av radene over.
+    let Expr::Call { name, .. } = full else { return Vec::new() };
+    let graph_command = commands::named(name).any(|r| {
+        matches!(
+            r.op,
+            Op::Construction {
+                tag: "Root" | "Extremum" | "Intersection" | "GraphIntersection",
+                ..
+            }
+        )
+    });
+    if !graph_command {
         return Vec::new();
     }
     match graphics_source(rows, row, c) {
@@ -231,10 +242,23 @@ pub(super) fn no_crossing(c: &Construction, full: &Expr, owns: &[u64]) -> bool {
     commands::named(name).any(|r| is_intersection(&r.op))
         && !owns.is_empty()
         && owns.iter().all(|id| {
+            // Linjen to plan skjærer hverandre i, er også et svar uten verdi (E160); objekter
+            // som faller sammen, har felles punkter overalt.
             c.get(setika_geo::ObjectId(*id)).is_some_and(|o| {
-                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3) && !o.value.is_defined()
+                matches!(o.kind, ObjectKind::Point | ObjectKind::Point3 | ObjectKind::Line3)
+                    && !o.value.is_defined()
+                    && !c.rests_on_coinciding(o.id)
             })
         })
+}
+
+/// Er raden et kall til `Skjæring` eller `GrafSkjæring`?
+pub(super) fn intersection_call(full: &Expr) -> bool {
+    let value = match full {
+        Expr::Assign { params: None, .. } => full.assigned_value().unwrap_or(full),
+        other => other,
+    };
+    matches!(value, Expr::Call { name, .. } if commands::named(name).any(|r| is_intersection(&r.op)))
 }
 
 fn is_intersection(op: &Op) -> bool {

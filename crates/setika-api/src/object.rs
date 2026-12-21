@@ -202,6 +202,13 @@ pub(crate) fn decimal_value(object: &GeoObject) -> Option<ValueDto> {
     }
 }
 
+/// Desimallikningen til en linje slik et CAS-svar viser den: med svarrundingen, som andre
+/// ≈-svar (E145). [`decimal_value`] har ti gjeldende siffer for Egenskaper. `None` for andre
+/// objekter.
+pub(crate) fn rounded_line_value(object: &GeoObject) -> Option<ValueDto> {
+    matches!(object.value, GeoValue::Line(_)).then(|| value_dto(object)).flatten()
+}
+
 fn value_dto(object: &GeoObject) -> Option<ValueDto> {
     let written_out = match &object.definition {
         Definition::FreePoint { .. } => true,
