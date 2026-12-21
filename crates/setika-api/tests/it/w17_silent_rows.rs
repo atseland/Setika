@@ -389,3 +389,21 @@ fn a_named_intersection_of_graphs_names_the_first_point() {
     assert_eq!(lines(&s, 4), ["(-sqrt(2), 0)"]);
     assert_eq!(lines(&s, 8), ["(-2, 0)"]);
 }
+
+/// D360 Q3 (E144b): knappene for derivasjon og integrasjon på raden `a` er `Deriver(a)` og
+/// `Integral(a)`, og gir «Ukjent navn». `x` er variabelen.
+#[test]
+fn the_derivative_button_on_an_unknown_name_is_an_unknown_name() {
+    let mut s = Session::new();
+    for (row, text, mode, code) in [
+        (1, "a", CasMode::Derivative, Some("unknownName")),
+        (2, "a", CasMode::Integral, Some("unknownName")),
+        (3, "x", CasMode::Derivative, None),
+    ] {
+        let error = match s.cas_eval(row, text, mode) {
+            setika_api::CasResult::Ok { row } => row.error.map(|e| e.code),
+            setika_api::CasResult::Error { error, .. } => Some(error.code),
+        };
+        assert_eq!(error.as_deref(), code, "{text} {mode:?}");
+    }
+}

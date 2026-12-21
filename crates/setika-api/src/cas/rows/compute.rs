@@ -330,7 +330,7 @@ pub(super) fn pass(
                     .or_else(|| {
                         let own = passed.as_ref().map(|(name, ..)| name.as_str());
                         unknown_command(&expr, &locals, own)
-                            .or_else(|| unknown_function(&expr, c, &locals))
+                            .or_else(|| unknown_function(&expr, saved.mode, c, &locals))
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).

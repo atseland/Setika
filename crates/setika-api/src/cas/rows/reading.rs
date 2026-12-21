@@ -42,7 +42,22 @@ pub(super) fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool 
 /// `Deriver`, `Integral`, `Grense`, …), og bare et nakent navn uten oppgitt variabel: `Deriver(a)`
 /// gir «Ukjent navn», `Deriver(a; a)` og `Integral(k; x)` regnes (D360 Q3). `x`, `y`, `z` og `t` er
 /// variabler uten å være definert, og `$n` er en rad som finnes. Kallet kan stå under et navn.
-pub(super) fn unknown_function(expr: &Expr, c: &Construction, locals: &Locals) -> Option<Message> {
+pub(super) fn unknown_function(
+    expr: &Expr,
+    mode: CasMode,
+    c: &Construction,
+    locals: &Locals,
+) -> Option<Message> {
+    let unknown = |arg: &String| {
+        let variable =
+            (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
+        (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
+            .then(|| msg!("unknownName", name = arg.clone()))
+    };
+    // Knappene for derivasjon og integrasjon på raden `a` er `Deriver(a)` og `Integral(a)`.
+    if let (CasMode::Derivative | CasMode::Integral, Expr::Symbol(arg)) = (mode, expr) {
+        return unknown(arg);
+    }
     let call = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value()?,
         other => other,
@@ -52,12 +67,6 @@ pub(super) fn unknown_function(expr: &Expr, c: &Construction, locals: &Locals) -
     // funksjon å derivere (D360 Q3, E144b). Med variabelen oppgitt (`Deriver(a; a)`) regnes raden.
     let takes_function = commands::named(name)
         .any(|r| matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon"));
-    let unknown = |arg: &String| {
-        let variable =
-            (UNKNOWNS.contains(&arg.as_str()) || arg == "t") || arg.starts_with(PLACEHOLDER);
-        (!variable && !known_name(arg, c, locals) && !locals.context().is_variable(arg))
-            .then(|| msg!("unknownName", name = arg.clone()))
-    };
     if !takes_function {
         return unknown_object(name, args).find_map(unknown);
     }
