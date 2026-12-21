@@ -6,6 +6,9 @@ bygges, er agentens forslag der ikke et D-nummer står. Hentet fra en kartleggin
 GeoGebras åpne repoer, se «Bakgrunn». Merker: **[kode]** er lest i koden, **[docs]** står i
 dokumentasjon, **ikke sjekket** er ikke undersøkt.
 
+Skjermbildene og sporfilene det vises til under `kjoring/`, er eierens lokale kjøringsfiler og ligger ikke lenger i
+repoet (fra 2026-12-21). De finnes i git-historikken før commiten som tok dem ut.
+
 ## Tre nivåer
 Hvert nivå bygger på det forrige. N1 krever ikke Udir.
 

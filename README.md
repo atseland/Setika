@@ -32,7 +32,8 @@ feiler, siden de går gjennom Tauri).
 
 ## Sjekker før commit
 
-Vil du bidra, les [CONTRIBUTING.md](CONTRIBUTING.md): alle endringer går gjennom en pull request.
+Vil du bidra, les [CONTRIBUTING.md](CONTRIBUTING.md) og [AGENTS.md](AGENTS.md): alle endringer går gjennom en pull
+request, og åpne punkter er [issues](https://github.com/atseland/Setika/issues).
 
 ```sh
 cargo fmt --all

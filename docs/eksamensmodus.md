@@ -1,6 +1,6 @@
 # Eksamensmodus
 
-Eksamensmodus er på i appen (brukerens valg D351, 2026-12-19, erstatter D327 og D329). Webappen har ingen
+Eksamensmodus er på i appen (brukerens valg D351, 2026-12-19). Webappen har ingen
 eksamensmodus, men en **eksamensprofil** (under). Flagget er `EXAM_MODE_ENABLED` i
 `crates/setika-api/src/contract.rs`.
 

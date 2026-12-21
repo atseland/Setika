@@ -1,1 +1,0 @@
-VERDICT: CLEAN. NEI, ingen påvist regresjon i vanlig bruk. R1–R4 og V2 er rettet i koden. Jeg fant ingen nye gale svar i de gjennomgåtte beregningene. Kontrollen er begrenset til kodegjennomgang, uten egen kjøring av appen eller testene.

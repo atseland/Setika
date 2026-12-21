@@ -1,9 +1,0 @@
-VERDICT: BLOCKERS (hull med kjent verdi, definisjoner i gradmodus). Begge kan gi elever en vist definisjon som ikke stemmer med videre beregning. Funnene bygger på kodegjennomgang, ikke kjørte tester.
-
-Full review comments:
-
-- [P1] Bevar hullet når nevneren inneholder en kjent verdi — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-api/src/cas/rows/run.rs:330-336
-  Regresjon fra grenen [kode], vanlig bruk: Med `a := 2`, `f(x) := (x-a)/(x-a)` og `f(2)` viser R4 brøken med 2 satt inn, men `lost` filtrerer bort kravet fordi det inneholder det definerte navnet `a`. Da sendes den forkortede konstanten 1 videre i stedet for den viste brøken. Selve tapet av kravet fantes på main, men grenen introduserer motstriden mellom vist definisjon og beregnet verdi. Sett inn kjente verdier før domenekontrollen. Påvist ved kodegjennomgang, ikke kjørt. [CLAUDE.md:7](CLAUDE.md#L7)
-
-- [P1] Konverter den gjenopprettede definisjonen tilbake til grader — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-9187fc0b-2311872c60f5e288/crates/setika-api/src/cas/rows/run.rs:376-383
-  Regresjon fra grenen [kode], vanlig bruk i gradmodus: `f(x) := atan(x) + x/x` utløser gjenoppretting av skrevet form. `inserted` er imidlertid motorens radianform, der `atan(x)` allerede er multiplisert med `180/π`. Når denne erstatter `read` uten tilbakekonvertering, vises den ekstra faktoren i en definisjon som eleven leser i grader. Dermed samsvarer ikke den viste formelen med beregningen av eksempelvis `f(1) = 46`. Bruk gradformen ved visning, men behold radianformen for videre beregning. Påvist ved kodegjennomgang, ikke kjørt. [CLAUDE.md:7](CLAUDE.md#L7)

@@ -1,6 +1,0 @@
-VERDICT: BLOCKERS (F1). VERDICT: JA (verre), F1. Rettingene av R1–R7 er synlige i koden, men innsetting kan fortsatt gå tapt ved fokusbytte. Jeg har ikke verifisert hele endringen, kjørt testene eller kontrollert PDF, lagring og åpning i appen.
-
-Review comment:
-
-- [P1] Vent på CAS-feltet før verdien settes inn — /Users/mainframe/.t3/worktrees/SkoleCAS/t3-46c23ce6-fe277f2971d19a0a/ui/src/components/cas/CasController.ts:669-672
-  [kode] Regresjon fra grenen, vanlig bruk. Klikk på et svar når CAS-feltet ikke er det siste aktive mattefeltet, for eksempel etter redigering av en formel i tekstsvaret. `focusRow` ber MathLive om fokus, men `insertValue` bruker straks det gamle globale feltet fra `keyboard.ts`. Fokus oppdateres først ved `focusin`, og `focusRow` dokumenterer selv forsinkelsen. Er det gamle feltet fjernet, går innsettingen tapt. Bruk det konkrete CAS-feltet som innsettingsmål, eller vent til det har fått fokus. Utledet fra koden, ikke verifisert i appen. Se [CLAUDE.md:35](CLAUDE.md#L35).

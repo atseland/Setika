@@ -21,3 +21,13 @@ ui/e2e-traces/
 
 # Navnearbeid før public beta (lokalt, ikke i repoet)
 branding/
+
+# Eierens eget oppsett og egne kjøringer (AGENTS.md «Beslutninger, åpne punkter og dokumentasjon»). Holdes utenfor
+# repoet så det ikke styrer andres agenter; scripts/oppsett-worktree.sh lenker det inn i eierens worktrees.
+CLAUDE.local.md
+AGENTS.override.md
+kjoring/
+.claude/agents/
+.claude/hooks/
+.claude/settings.local.json
+.claude/worktrees/
