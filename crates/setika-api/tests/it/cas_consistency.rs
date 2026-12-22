@@ -539,3 +539,76 @@ fn a_row_takes_back_its_object_held_while_the_row_above_defined_the_name_as_some
         );
     }
 }
+
+/// D366: når en rad ikke lenger gir objektet sitt, går objektene som bygger på det, slik det ville
+/// vært i et nytt dokument. De står aldri igjen med gammel verdi, og angre gir dem tilbake.
+#[test]
+fn objects_built_on_an_object_the_row_lets_go_of_are_deleted() {
+    // Et nytt dokument der en rad kan ha en feil (`g(x) := f(x) + 1` uten `f`).
+    let new = |lines: &[&str]| {
+        let mut s = crate::common::ten_digits();
+        for (i, line) in lines.iter().enumerate() {
+            let _ = s.cas_eval(i + 1, line, CasMode::Exact);
+        }
+        s
+    };
+    // En rad med parse-feil lagres ikke i et nytt dokument; i dokumentet står den uten objekt.
+    let same = |s: &Session, lines: &[&str], case: &str| {
+        let fresh = seen(&new(lines));
+        let now = seen(s);
+        assert_eq!(now[..fresh.len()], fresh[..], "{case}");
+        assert!(
+            now[fresh.len()..].iter().all(|(_, _, object)| object.is_none()),
+            "{case}: {now:?}"
+        );
+    };
+    // De synlige objektene. Venter raden på et navn (`A := b`), står objektet dens skjult med stilen
+    // sin til raden er rettet (E40 (7)); det som bygger på det, er borte.
+    let visible = |s: &Session| -> Vec<_> { figure(s).into_iter().filter(|o| o.2).collect() };
+    let fresh_figure = |lines: &[&str]| visible(&new(lines));
+    // Det siste feltet: om saken også prøves tilbake. `c := (1, 2)` tilbake til `c := 2` gjør punktet
+    // `c` til et vist tall, som før D366, mens et nytt dokument ikke viser `c := 2`.
+    let cases: [(&[&str], usize, &str, bool); 9] = [
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := 3", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := x^2", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := b", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))", "Parallell(l, (5, 5))"], 1, "A := 3", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))", "Parallell(l, (5, 5))"], 1, "5", true),
+        (&["f(x) := x^2", "g(x) := f(x) + 1"], 1, "5", true),
+        (&["c := 2", "f(x) := c*x"], 1, "c := (1, 2)", false),
+        (&["c := 2", "f(x) := c*x"], 1, "5", true),
+        (&["(1, 2)", "Linje(A, (0, 0))", "A + 1"], 1, "5", true),
+    ];
+    for (start, row, text, back) in cases {
+        let mut s = crate::common::ten_digits();
+        for (i, input) in start.iter().enumerate() {
+            put(&mut s, i + 1, input);
+        }
+        let original = (seen(&s), figure(&s));
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+        let mut now: Vec<&str> = start.to_vec();
+        now[row - 1] = text;
+        let case = format!("{start:?}, rad {row} til {text}");
+        same(&s, &now, &case);
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}");
+        assert_eq!(inputs(&s), now, "{case}: teksten står");
+        let mut reopened = crate::common::ten_digits();
+        reopened.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(visible(&reopened), fresh_figure(&now), "{case}: åpnet");
+        if !back {
+            assert!(s.undo());
+            assert_eq!((seen(&s), figure(&s)), original, "{case}: angret");
+            continue;
+        }
+        // Tilbake: objektene kommer igjen, som i et nytt dokument.
+        put(&mut s, row, start[row - 1]);
+        same(&s, start, &format!("{case}: tilbake"));
+        assert_eq!(visible(&s), fresh_figure(start), "{case}: tilbake");
+        assert!(s.undo());
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}: angret tilbake");
+        assert!(s.undo());
+        assert_eq!((seen(&s), figure(&s)), original, "{case}: angret");
+        assert!(s.redo());
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}: gjort om");
+    }
+}

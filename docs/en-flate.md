@@ -58,8 +58,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er
   `Reject`.
 - **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`, også et
-  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står for angre og for
-  det som bygger på det), raden er ikke vist og tilbyr «Lag glidere», som tegner den nye
+  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står med stilen sin
+  til raden er rettet, men det som bygger på det, går, D366), raden er ikke vist og tilbyr
+  «Lag glidere», som tegner den nye
   definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
   et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
   2026-12-17).
@@ -126,11 +127,20 @@ Orkestratorens valg:
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
-    påstand). Bygger andre objekter på objektet (`Linje(A, B)`), står det skjult i stedet for å gå,
-    og raden som nå definerer navnet og står over dem, tar det over, så det som bygger på det,
-    følger den raden. (#11; implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder
-    også når raden over en stund definerte navnet som noe annet (`A := 3`): raden under tar det
-    skjulte objektet tilbake (#44).
+    påstand). Bygger andre objekter på objektet (`Linje(A, B)`), og står en rad som nå definerer
+    navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;
+    implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder også når raden over en
+    stund definerte navnet som noe annet (`A := 3`): raden under tar det skjulte objektet tilbake
+    (#44).
+  - **D366: når en rad ikke lenger gir objektet sitt**, og ingen rad tar det over, går objektet og
+    alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
+    `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).
+    Det samme gjelder en rad under som ikke lenger kan gi objektet sitt (`f(x) := c*x` når `c`
+    blir et punkt). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
+    går tapt, og angre gir alt tilbake. Venter den omskrevne raden bare på et navn eller en retting
+    (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
+    kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
+    dokument (`sync.rs::drop_built_on`, `let_go`).
   - Når eleven skriver en rad, skriver motoren aldri om teksten i en annen rad. Et objekt som har
     fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Unntaket
     er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare

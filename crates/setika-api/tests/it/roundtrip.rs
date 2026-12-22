@@ -331,8 +331,11 @@ fn everything() -> Session {
     };
     let a = s_.objects().into_iter().find(|o| o.name.as_deref() == Some("w_1")).unwrap().id;
     assert!(matches!(s_.update_objects(&[a], &patch), InputResult::Ok { .. }));
-    s.cas_eval(1, "0.3 + 1", CasMode::Numeric);
-    s.cas_eval(2, "x^2 = $1", CasMode::Solve);
+    // Radene i andre moduser står nederst: å skrive om rad 1 ville slettet alt som bygger på punktet
+    // der (D366).
+    let n = s.cas_rows().len();
+    s.cas_eval(n + 1, "0.3 + 1", CasMode::Numeric);
+    s.cas_eval(n + 2, &format!("x^2 = ${}", n + 1), CasMode::Solve);
     conics(&mut s);
     space_everything(&mut s);
     written(&mut s);
