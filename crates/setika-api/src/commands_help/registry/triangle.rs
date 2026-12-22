@@ -48,7 +48,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sentrum i den innskrivne sirkelen til trekanten.",
             "The centre of the inscribed circle of the triangle.",
         ],
-        &[with(ABC, "Innsenter(A, B, C)").gives("≈ D = (1.459818487, 1.052177634)")],
+        &[with(ABC, "Innsenter(A, B, C)")
+            .gives("→ D = (2 - 3*sqrt(2)/2 + sqrt(10)/2, 1 - sqrt(5) + sqrt(2)/2 + sqrt(10)/2)")],
     ),
     command(
         Category::Geometry,

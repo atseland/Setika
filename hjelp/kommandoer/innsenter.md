@@ -4,7 +4,7 @@ kommando: Innsenter
 
 ## Svaret
 
-Lager et punkt og viser koordinatene med desimaltall, for eksempel $D \approx (1.459818487, 1.052177634)$.
+Lager et punkt og viser koordinatene. Er hjørnene skrevet med tall, står de eksakt, ofte med røtter, for eksempel $D = (2 - \sqrt{2}, 2 - \sqrt{2})$. Er et hjørne konstruert, står koordinatene med desimaltall og ≈.
 
 ## Se også
 

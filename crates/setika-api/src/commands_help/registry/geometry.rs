@@ -205,7 +205,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A regular polygon with a given side.",
         ],
         &[
-            with(AB, "RegulærMangekant(A, B, 6)").gives("≈ C = (4.267949192, 6.464101615)\n≈ D = (0.5358983849, 8.92820323)\n≈ E = (-3.464101615, 6.92820323)\n≈ F = (-3.732050808, 2.464101615)"),
+            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.267949192, 6.464101615)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.5358983849, 8.92820323)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464101615, 6.92820323)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732050808, 2.464101615)"),
         ],
     ),
     command(

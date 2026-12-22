@@ -19182,13 +19182,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "RegulærMangekant(A, M, 4)",
         "inputLatex": "RegulærMangekant(A,M,4)",
@@ -19206,6 +19201,28 @@
           1
         ],
         "result": [
+          {
+            "insert": "C = (5/2, 5/2)",
+            "parts": [
+              {
+                "latex": "C = "
+              },
+              {
+                "latex": "\\left(\\frac{5}{2}, \\frac{5}{2}\\right)",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "(5/2, 5/2)",
+                  "text": "(5/2, 5/2)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "C = \\left(\\frac{5}{2}, \\frac{5}{2}\\right)",
+              "text": "C = (5/2, 5/2)"
+            }
+          },
           {
             "insert": "C = (2.5, 2.5)",
             "parts": [
@@ -19226,6 +19243,28 @@
             "value": {
               "latex": "C = (2.5, 2.5)",
               "text": "C = (2.5, 2.5)"
+            }
+          },
+          {
+            "insert": "D = (3/2, 3)",
+            "parts": [
+              {
+                "latex": "D = "
+              },
+              {
+                "latex": "\\left(\\frac{3}{2}, 3\\right)",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "(3/2, 3)",
+                  "text": "(3/2, 3)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "D = \\left(\\frac{3}{2}, 3\\right)",
+              "text": "D = (3/2, 3)"
             }
           },
           {

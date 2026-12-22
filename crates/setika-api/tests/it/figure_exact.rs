@@ -87,6 +87,25 @@ fn moving_a_focus_updates_the_exact_answers() {
     assert!(!lines.iter().any(|l| l.contains('/')), "{lines:?}");
 }
 
+/// Et punkt dratt med musa får koordinater rundet til pikseldesimaler, og et svar regnet fra det,
+/// er eksakt i hver posisjon.
+#[test]
+fn a_dragged_point_keeps_exact_answers() {
+    let mut s = Session::new();
+    for (i, text) in ["A = (1, 2)", "B = (3, 0)", "Midtpunkt(A, B)"].iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    let a = s.cas_rows()[0].object.expect("raden eier A");
+    for units_per_px in [0.1, 0.02, 0.01, 0.001] {
+        for k in -40..40 {
+            let (x, y) = (f64::from(k) * 0.0107, 2.0 - f64::from(k) * 0.0031);
+            assert!(s.move_point(a, x, y, units_per_px, None));
+            let lines = shown(&s, 3);
+            assert!(lines.len() == 1 && lines[0].starts_with("→ C = ("), "{x}, {y}: {lines:?}");
+        }
+    }
+}
+
 #[test]
 fn a_centroid_and_a_circumcenter_of_written_points_are_exact() {
     let triangle = ["A = (0, 0)", "B = (4, 0)", "C = (0, 2)"];
@@ -295,6 +314,35 @@ fn the_vertices_of_a_conic_given_by_an_equation_are_exact() {
     }
     let turned = with(&["d: x^2 + x*y + y^2 = 3"], "Aksepunkt(d)");
     assert!(turned.iter().all(|l| l.starts_with('≈')), "{turned:?}");
+}
+
+/// Innsenter, hjørnene i en regulær mangekant, brennpunktet og toppunktet i en parabel, aksepunktene
+/// i et kjeglesnitt skrevet i kallet og medianen er eksakte, med punktene skrevet med navn eller i
+/// kallet.
+#[test]
+fn more_figure_points_of_written_points_are_exact() {
+    let abc = ["A = (0, 0)", "B = (2, 0)", "C = (0, 2)"];
+    let square = ["A = (1, 2)", "B = (3, 0)"];
+    let parabola = ["F = (1, 2)", "p = Parabel(F, y = 0)"];
+    let hexagon = ["A = (0, 0)", "B = (2, 0)", "m = RegulærMangekant(A, B, 6)"];
+    let cases: [(&[&str], &str, &[&str]); 10] = [
+        (&[], "Innsenter((0, 0), (4, 0), (0, 3))", &["→ A = (1, 1)"]),
+        (&hexagon, "Hjørne(m, 3)", &["→ G = (3, sqrt(3))"]),
+        (&abc, "Innsenter(A, B, C)", &["→ D = (2 - sqrt(2), 2 - sqrt(2))"]),
+        (&[], "Hjørne(RegulærMangekant((1.5, 2), (2.5, 0), 4), 3)", &["→ A = (4.5, 1)"]),
+        (&square, "RegulærMangekant(A, B, 4)", &["→ C = (5, 2)", "→ D = (3, 4)"]),
+        (&parabola, "Brennpunkt(p)", &["→ A = (1, 2)"]),
+        (&parabola, "Aksepunkt(p)", &["→ A = (1, 1)"]),
+        (&[], "Aksepunkt(Parabel((1.5, 2), y = 0))", &["→ A = (1.5, 1)"]),
+        (&[], "Medianlinje((0.5, 0), (1, 0), (0, 1))", &["→ a = 0.5"]),
+        (&[], "Medianlinje((0, 0), (4, 0), (0, 6))", &["→ a = sqrt(13)", "≈ a = 3.606"]),
+    ];
+    for (before, row, want) in cases {
+        assert_eq!(with(before, row), want, "{row}");
+    }
+    let ellipse = with(&[], "Aksepunkt(Ellipse((1.5, 2), (4.5, 6), 4))");
+    assert_eq!(ellipse[..2], ["→ A = (0.6, 0.8)", "→ B = (5.4, 7.2)"], "{ellipse:?}");
+    assert!(ellipse[2..].iter().all(|l| l.starts_with('≈')), "{ellipse:?}");
 }
 
 /// Speil, Roter, Forskyv, Skaler, Hjørne og Sentrum av punkter skrevet med hele tall og brøker gir

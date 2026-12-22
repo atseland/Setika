@@ -27,10 +27,16 @@ pub(super) fn exact_part(
 ) -> Option<Expr> {
     let is_point = matches!(object.value, GeoValue::Point(_));
     let candidates = match &object.definition {
-        Built::Conic(ConicDef::Focus { conic, .. }) => focal(c, *conic)?.foci(),
+        Built::Conic(ConicDef::Focus { conic, .. }) => match focal(c, *conic) {
+            Some(focal) => focal.foci(),
+            None => vec![parabola_of(c, *conic)?.focus()],
+        },
         Built::Conic(ConicDef::Vertex { conic, .. }) => match focal(c, *conic) {
             Some(focal) => focal.vertices(),
-            None => equation_vertices(c, *conic)?,
+            None => match parabola_of(c, *conic) {
+                Some(parabola) => vec![parabola.vertex()],
+                None => equation_vertices(c, *conic)?,
+            },
         },
         Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
@@ -40,6 +46,7 @@ pub(super) fn exact_part(
         Built::Shape(ShapeDef::Circumcenter { points }) => {
             vec![circumcenter(&forms(c, points)?)?]
         }
+        Built::Shape(ShapeDef::Incenter { points }) => vec![incenter(&forms(c, points)?)?],
         Built::Center { object } => {
             let ((x, y), _) = focal(c, *object)?.frame();
             vec![Expr::Tuple(vec![x, y])]
@@ -80,6 +87,15 @@ pub(super) fn exact_part(
                         Expr::Call { name, args } if is_tool(name, "Polygon") => {
                             args.iter().map(|a| written_point(c, a)).collect::<Option<Vec<_>>>()?
                         }
+                        Expr::Call { name, args } if is_tool(name, "RegularPolygon") => {
+                            let [a, b, n] = args.as_slice() else { return None };
+                            let a = coordinates(&written_point(c, a)?)?;
+                            regular_corners(
+                                a,
+                                coordinates(&written_point(c, b)?)?,
+                                c.eval(n).ok()?,
+                            )?
+                        }
                         _ => corners(c, arg(0)?.id(c)?)?,
                     };
                     let n = usize::try_from(c.eval(args.get(1)?).ok()? as i64).ok()?;
@@ -96,6 +112,19 @@ pub(super) fn exact_part(
                 "PointAtDistance" => vec![at_distance(c, args, cas)?],
                 "Centroid" => vec![centroid(&points?)],
                 "Circumcenter" => vec![circumcenter(&points?)?],
+                "Incenter" => vec![incenter(&points?)?],
+                // `Aksepunkt(Ellipse((1, 2), (4, 6), 4))`: kjeglesnittet står i kallet.
+                tool @ ("ConicFocus" | "ConicVertex") => {
+                    let Expr::Call { name, args } = args.first()? else { return None };
+                    let vertex = tool == "ConicVertex";
+                    if is_tool(name, "ParabolaFocus") {
+                        let parabola = written_parabola(c, args)?;
+                        vec![if vertex { parabola.vertex() } else { parabola.focus() }]
+                    } else {
+                        let focal = written_focal(c, name, args)?;
+                        if vertex { focal.vertices() } else { focal.foci() }
+                    }
+                }
                 // `Tyngdepunkt(Mangekant(A, B, C))`: mangekanten står i kallet.
                 "CentroidPolygon" => {
                     let corners = match args.first()? {
@@ -225,18 +254,25 @@ pub(crate) fn exact_number(
             (points[0].clone(), points[1].clone(), start.distance(*end))
         }
         (Built::Shape(ShapeDef::Median { points }), GeoValue::Segment { start, end }) => {
-            let points = forms(c, points)?;
-            let half = |i: usize| {
-                let (x, y) = (coordinates(&points[1])?, coordinates(&points[2])?);
-                let (u, v) = if i == 0 { (x.0, y.0) } else { (x.1, y.1) };
-                Some(bin(Div, bin(Add, u, v), Expr::int(2)))
-            };
-            (points[0].clone(), Expr::Tuple(vec![half(0)?, half(1)?]), start.distance(*end))
+            let (p, q) = median(&forms(c, points)?)?;
+            (p, q, start.distance(*end))
         }
-        (Built::Inline(def), GeoValue::Segment { start, end }) if def.tool() == "Segment" => {
+        // `Linjestykke((0, 0), (2.5, 0))`, `Medianlinje((0, 0), (4, 0), (0, 6))`,
+        // `Halvsirkel((0, 0), (2, 0))`: punktene står i kallet.
+        (Built::Inline(def), value) => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
             let point = |i: usize| end_point(c, args.get(i)?);
-            (point(0)?, point(1)?, start.distance(*end))
+            match (def.tool(), value) {
+                ("Segment", GeoValue::Segment { start, end }) => {
+                    (point(0)?, point(1)?, start.distance(*end))
+                }
+                ("TriangleMedian", GeoValue::Segment { start, end }) => {
+                    let (p, q) = median(&[point(0)?, point(1)?, point(2)?])?;
+                    (p, q, start.distance(*end))
+                }
+                ("Semicircle", GeoValue::Arc(arc)) => (point(0)?, point(1)?, arc.length()),
+                _ => return None,
+            }
         }
         (Built::Shape(ShapeDef::Semicircle { points }), GeoValue::Arc(arc)) => {
             let points = forms(c, points)?;
@@ -265,6 +301,14 @@ pub(crate) fn exact_number(
     }
     close(c, &length, figure).then_some(())?;
     in_written_form(&length, cas.simplify(&length)?)
+}
+
+/// Medianen fra det første hjørnet til midtpunktet av de to andre.
+fn median(points: &[Expr]) -> Option<(Expr, Expr)> {
+    let [p, b, c] = points else { return None };
+    let ((bx, by), (cx, cy)) = (coordinates(b)?, coordinates(c)?);
+    let half = |u, v| bin(Div, bin(Add, u, v), Expr::int(2));
+    Some((p.clone(), Expr::Tuple(vec![half(bx, cx), half(by, cy)])))
 }
 
 /// Punktene `ids` som tallpar skrevet med hele tall og brøker.
@@ -340,6 +384,16 @@ fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
         Built::Inline(def) if def.tool() == "Polygon" => {
             let Some(Expr::List(args)) = polygon.definition.expr() else { return None };
             args.iter().map(|a| written_point(c, a)).collect::<Option<Vec<_>>>()?
+        }
+        // Hjørnene kan ha røtter; punktene de regnes fra, er skrevet med tall.
+        Built::RegularPolygon { a, b, n } => {
+            return regular_corners(point_of(c, *a)?, point_of(c, *b)?, f64::from(*n));
+        }
+        Built::Inline(def) if def.tool() == "RegularPolygon" => {
+            let Some(Expr::List(args)) = polygon.definition.expr() else { return None };
+            let [a, b, n] = args.as_slice() else { return None };
+            let a = coordinates(&written_point(c, a)?)?;
+            return regular_corners(a, coordinates(&written_point(c, b)?)?, c.eval(n).ok()?);
         }
         _ => match exact_form(c, id)? {
             Expr::Call { args, .. } => args,
@@ -653,6 +707,60 @@ fn polygon_centroid(corners: &[Expr]) -> Option<Expr> {
 }
 
 /// Sentrum i sirkelen gjennom tre punkter. Punkter på en linje gir `None`.
+/// Sentrum i den innskrevne sirkelen: hjørnene veid med lengden av siden rett overfor.
+fn incenter(points: &[Expr]) -> Option<Expr> {
+    let [p, q, r] = points else { return None };
+    let side = |u: &Expr, v: &Expr| Some(Expr::call("sqrt", vec![distance_squared(u, v)?]));
+    let weights = [side(q, r)?, side(r, p)?, side(p, q)?];
+    let corners = [coordinates(p)?, coordinates(q)?, coordinates(r)?];
+    let total = weights.iter().cloned().reduce(|a, b| bin(Add, a, b))?;
+    let at = |pick: fn(&(Expr, Expr)) -> Expr| {
+        let sum = weights
+            .iter()
+            .zip(&corners)
+            .map(|(w, p)| bin(Mul, w.clone(), pick(p)))
+            .reduce(|a, b| bin(Add, a, b))?;
+        Some(bin(Div, sum, total.clone()))
+    };
+    Some(Expr::Tuple(vec![at(|p| p.0.clone())?, at(|p| p.1.clone())?]))
+}
+
+/// Hjørnene i den regulære `n`-kanten med `a→b` som første side, mot klokka: hjørne nr. `k` er
+/// `a` dreid `2πk/n` om sentrum `m = a + d/2 + cot(π/n)/2·(−dy, dx)`, med `d = b − a`. `None` når
+/// `cos` og `sin` av vinklene ikke forenkles til tall og røtter.
+fn regular_corners(a: (Expr, Expr), b: (Expr, Expr), n: f64) -> Option<Vec<Expr>> {
+    fn roots_only(e: &Expr) -> bool {
+        let call = matches!(e, Expr::Call { name, .. } if name != "sqrt");
+        !call && e.children().into_iter().all(roots_only)
+    }
+    if !(3.0..=100.0).contains(&n) || n.fract() != 0.0 {
+        return None;
+    }
+    let n = n as i64;
+    let pi = || Expr::Constant(setika_expr::Constant::Pi);
+    let exact = |e: Expr| setika_cas::simplify(&e).ok().filter(roots_only);
+    let trig = |name: &str, k: i64| {
+        let angle = bin(Div, bin(Mul, Expr::int(2 * k), pi()), Expr::int(n));
+        exact(Expr::call(name, vec![angle]))
+    };
+    let half = bin(Div, Expr::call("cos", vec![bin(Div, pi(), Expr::int(n))]), Expr::int(2));
+    let half = exact(bin(Div, half, Expr::call("sin", vec![bin(Div, pi(), Expr::int(n))])))?;
+    let (dx, dy) = (bin(Sub, b.0, a.0.clone()), bin(Sub, b.1, a.1.clone()));
+    let step = |p: Expr, d: Expr, e: Expr| {
+        bin(Add, bin(Add, p, bin(Div, d, Expr::int(2))), bin(Mul, half.clone(), e))
+    };
+    let m = (step(a.0.clone(), dx.clone(), Expr::negate(dy.clone())), step(a.1.clone(), dy, dx));
+    let (ux, uy) = (bin(Sub, a.0.clone(), m.0.clone()), bin(Sub, a.1.clone(), m.1.clone()));
+    let mut corners = vec![Expr::Tuple(vec![a.0, a.1])];
+    for k in 1..n {
+        let (cos, sin) = (trig("cos", k)?, trig("sin", k)?);
+        let x = bin(Sub, bin(Mul, cos.clone(), ux.clone()), bin(Mul, sin.clone(), uy.clone()));
+        let y = bin(Add, bin(Mul, sin, ux.clone()), bin(Mul, cos, uy.clone()));
+        corners.push(Expr::Tuple(vec![bin(Add, m.0.clone(), x), bin(Add, m.1.clone(), y)]));
+    }
+    Some(corners)
+}
+
 fn circumcenter(points: &[Expr]) -> Option<Expr> {
     let [a, b, c] = points else { return None };
     let ((ax, ay), (bx, by), (cx, cy)) = (coordinates(a)?, coordinates(b)?, coordinates(c)?);
@@ -756,28 +864,13 @@ struct Focal {
 /// skrevet med hele tall og brøker (en glider står med verdien sin).
 fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
     let conic = c.get(id)?;
-    let expanded = |a: &Expr| {
-        let a = setika_geo::symbolic::expand(a, &setika_geo::symbolic::lookup(c)).ok()?;
-        only_written_numbers(&a).then_some(a)
-    };
-    // Halvaksen fra et punkt på kurven: halve summen (ellipse) eller differansen (hyperbel) av
-    // avstandene til brennpunktene.
-    let through = |f1: &Expr, f2: &Expr, point: &Expr, ellipse: bool| {
-        let root = |q: &Expr| Some(Expr::call("sqrt", vec![distance_squared(point, q)?]));
-        let (d1, d2) = (root(f1)?, root(f2)?);
-        Some(if ellipse {
-            bin(Div, bin(Add, d1, d2), Expr::int(2))
-        } else {
-            bin(Div, Expr::call("abs", vec![bin(Sub, d1, d2)]), Expr::int(2))
-        })
-    };
     let one = |id: ObjectId| forms(c, &[id])?.pop();
     let (f1, f2, a, ellipse) = match &conic.definition {
         Built::Conic(ConicDef::EllipseRadius { f1, f2, a }) => {
-            (one(*f1)?, one(*f2)?, expanded(a)?, true)
+            (one(*f1)?, one(*f2)?, half_axis(c, a)?, true)
         }
         Built::Conic(ConicDef::HyperbolaRadius { f1, f2, a }) => {
-            (one(*f1)?, one(*f2)?, expanded(a)?, false)
+            (one(*f1)?, one(*f2)?, half_axis(c, a)?, false)
         }
         Built::Conic(ConicDef::EllipsePoint { f1, f2, point })
         | Built::Conic(ConicDef::HyperbolaPoint { f1, f2, point }) => {
@@ -789,35 +882,124 @@ fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
         // `Ellipse((-3, 0), (3, 0), 5)`: brennpunktene står i kallet.
         Built::Inline(def) => {
             let Some(Expr::List(args)) = conic.definition.expr() else { return None };
-            let [f1, f2, third] = args.as_slice() else { return None };
-            let point = |e: &Expr| written_point(c, e);
-            let (f1, f2) = (point(f1)?, point(f2)?);
-            match def.tool() {
-                "EllipseRadius" => (f1, f2, expanded(third)?, true),
-                "HyperbolaRadius" => (f1, f2, expanded(third)?, false),
-                "EllipsePoint" => {
-                    let a = through(&f1, &f2, &point(third)?, true)?;
-                    (f1, f2, a, true)
-                }
-                "HyperbolaPoint" => {
-                    let a = through(&f1, &f2, &point(third)?, false)?;
-                    (f1, f2, a, false)
-                }
-                _ => return None,
-            }
+            return focal_from(c, def.tool(), args);
         }
         _ => return None,
     };
-    let (f1, f2) = (coordinates(&f1)?, coordinates(&f2)?);
-    // To like brennpunkter (en sirkel) har ingen retning å regne aksene fra.
-    let gap = distance_squared(
-        &Focal::point(f1.0.clone(), f1.1.clone()),
-        &Focal::point(f2.0.clone(), f2.1.clone()),
-    )?;
-    if c.eval(&gap).ok()? <= 0.0 {
-        return None;
+    Focal::new(c, f1, f2, a, ellipse)
+}
+
+/// Den store halvaksen skrevet i kallet, med verdien til en glider.
+fn half_axis(c: &Construction, a: &Expr) -> Option<Expr> {
+    let a = setika_geo::symbolic::expand(a, &setika_geo::symbolic::lookup(c)).ok()?;
+    only_written_numbers(&a).then_some(a)
+}
+
+/// Halvaksen fra et punkt på kurven: halve summen (ellipse) eller differansen (hyperbel) av
+/// avstandene til brennpunktene.
+fn through(f1: &Expr, f2: &Expr, point: &Expr, ellipse: bool) -> Option<Expr> {
+    let root = |q: &Expr| Some(Expr::call("sqrt", vec![distance_squared(point, q)?]));
+    let (d1, d2) = (root(f1)?, root(f2)?);
+    Some(if ellipse {
+        bin(Div, bin(Add, d1, d2), Expr::int(2))
+    } else {
+        bin(Div, Expr::call("abs", vec![bin(Sub, d1, d2)]), Expr::int(2))
+    })
+}
+
+/// Ellipsen eller hyperbelen `tool` med brennpunktene og halvaksen eller punktet i `args`.
+fn focal_from(c: &Construction, tool: &str, args: &[Expr]) -> Option<Focal> {
+    let [f1, f2, third] = args else { return None };
+    let point = |e: &Expr| written_point(c, e);
+    let (f1, f2) = (point(f1)?, point(f2)?);
+    let (a, ellipse) = match tool {
+        "EllipseRadius" => (half_axis(c, third)?, true),
+        "HyperbolaRadius" => (half_axis(c, third)?, false),
+        "EllipsePoint" => (through(&f1, &f2, &point(third)?, true)?, true),
+        "HyperbolaPoint" => (through(&f1, &f2, &point(third)?, false)?, false),
+        _ => return None,
+    };
+    Focal::new(c, f1, f2, a, ellipse)
+}
+
+/// `Ellipse(…)` eller `Hyperbel(…)` skrevet i kallet: med et punkt som tredje argument går kurven
+/// gjennom punktet, ellers er det halvaksen.
+fn written_focal(c: &Construction, name: &str, args: &[Expr]) -> Option<Focal> {
+    let through = args.get(2).and_then(|e| written_point(c, e)).is_some();
+    let tool = match (is_tool(name, "EllipseRadius"), is_tool(name, "HyperbolaRadius"), through) {
+        (true, _, true) => "EllipsePoint",
+        (true, _, false) => "EllipseRadius",
+        (_, true, true) => "HyperbolaPoint",
+        (_, true, false) => "HyperbolaRadius",
+        _ => return None,
+    };
+    focal_from(c, tool, args)
+}
+
+/// En parabel gitt ved brennpunktet og styrelinjen `a·x + b·y = k`.
+struct Parabola {
+    focus: (Expr, Expr),
+    directrix: [Expr; 3],
+}
+
+/// Parabelen `id`, når brennpunktet og styrelinjen er skrevet med tall.
+fn parabola_of(c: &Construction, id: ObjectId) -> Option<Parabola> {
+    let conic = c.get(id)?;
+    match &conic.definition {
+        Built::Conic(ConicDef::Parabola { focus, directrix }) => Some(Parabola {
+            focus: point_of(c, *focus)?,
+            directrix: line_arg(c, Arg::Object(*directrix))?,
+        }),
+        Built::Inline(def) if def.tool() == "ParabolaFocus" => {
+            let Some(Expr::List(args)) = conic.definition.expr() else { return None };
+            written_parabola(c, args)
+        }
+        _ => None,
     }
-    Some(Focal { f1, f2, a, ellipse })
+}
+
+/// `Parabel(F, l)` med brennpunktet og styrelinjen skrevet i kallet eller med navn.
+fn written_parabola(c: &Construction, args: &[Expr]) -> Option<Parabola> {
+    let [focus, directrix] = args else { return None };
+    Some(Parabola {
+        focus: point_arg(c, Arg::Written(focus))?,
+        directrix: line_arg(c, Arg::Written(directrix))?,
+    })
+}
+
+impl Parabola {
+    fn focus(&self) -> Expr {
+        Expr::Tuple(vec![self.focus.0.clone(), self.focus.1.clone()])
+    }
+
+    /// Toppunktet: midt mellom brennpunktet og fotpunktet på styrelinjen,
+    /// `F − (a·fx + b·fy − k)/(2(a² + b²))·(a, b)`.
+    fn vertex(&self) -> Expr {
+        let [a, b, k] = self.directrix.clone();
+        let (fx, fy) = self.focus.clone();
+        let level =
+            bin(Sub, bin(Add, bin(Mul, a.clone(), fx.clone()), bin(Mul, b.clone(), fy.clone())), k);
+        let norm = bin(Add, bin(Pow, a.clone(), Expr::int(2)), bin(Pow, b.clone(), Expr::int(2)));
+        let t = bin(Div, level, bin(Mul, Expr::int(2), norm));
+        Expr::Tuple(vec![bin(Sub, fx, bin(Mul, t.clone(), a)), bin(Sub, fy, bin(Mul, t, b))])
+    }
+}
+
+impl Focal {
+    /// Kjeglesnittet med brennpunktene `f1` og `f2` (tallpar) og halvaksen `a`. `None` når
+    /// brennpunktene er like.
+    fn new(c: &Construction, f1: Expr, f2: Expr, a: Expr, ellipse: bool) -> Option<Focal> {
+        let (f1, f2) = (coordinates(&f1)?, coordinates(&f2)?);
+        // To like brennpunkter (en sirkel) har ingen retning å regne aksene fra.
+        let gap = distance_squared(
+            &Focal::point(f1.0.clone(), f1.1.clone()),
+            &Focal::point(f2.0.clone(), f2.1.clone()),
+        )?;
+        if c.eval(&gap).ok()? <= 0.0 {
+            return None;
+        }
+        Some(Focal { f1, f2, a, ellipse })
+    }
 }
 
 impl Focal {
