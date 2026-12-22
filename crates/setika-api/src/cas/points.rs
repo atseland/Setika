@@ -68,11 +68,6 @@ pub(crate) struct Found {
 }
 
 impl Found {
-    /// Bare merkene om lista, uten de eksakte punktene: svaret vises med desimaler.
-    pub(crate) fn marks_only(self) -> Found {
-        Found { searched: self.searched, periodic: self.periodic, ..Found::default() }
-    }
-
     /// `count` punkter står i raden. Er lista kuttet ved grensen grafikken lager punkter opp til,
     /// står ikke alle i utsnittet der: søkemerknaden i stedet for «uendelig mange» (K1).
     pub(crate) fn listed(self, count: usize) -> Found {

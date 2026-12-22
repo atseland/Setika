@@ -410,7 +410,7 @@ fn a_constructed_point_used_further_keeps_exact_answers() {
         then(&["M = Tyngdepunkt(A, B, C)"], "Linjestykke(M, A)"),
         ["→ a = 5/3", "≈ a = 1.667"]
     );
-    // Røtter i punktet: det står eksakt, men et svar som bygger videre på det, får ≈.
+    // Lengden har en rot: den står eksakt, med ≈ under.
     assert_eq!(
         then(&["M = Innsenter(A, B, C)"], "Linjestykke(M, A)"),
         ["→ a = sqrt(2)", "≈ a = 1.414"]
@@ -433,4 +433,39 @@ fn a_constructed_point_used_further_keeps_exact_answers() {
         "U = Speil(T, (1, 2))",
     ];
     assert_eq!(with(&chain, "Midtpunkt(U, (0, 0))"), ["→ A = (-3, 4)"]);
+    // Punkter med røtter bygger videre: midtpunktet mellom nullpunktene er eksakt.
+    let zeros = ["f(x) := x^2 - 2", "Nullpunkt(f)"];
+    assert_eq!(with(&zeros, "Midtpunkt(A, B)"), ["→ C = (0, 0)"]);
+}
+
+#[test]
+fn a_constructed_point_follows_when_a_point_it_builds_on_is_moved() {
+    let mut s = Session::new();
+    let rows =
+        ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "M = Speil(C, Linje(A, B))", "Midtpunkt(M, C)"];
+    for (i, text) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 5), ["→ D = (0, 0)"]);
+    put_at(&mut s, 3, "C = (2, 5)");
+    assert_eq!(shown(&s, 5), ["→ D = (2, 0)"]);
+    put_at(&mut s, 3, "C = (2.5, 5)");
+    assert_eq!(shown(&s, 5), ["→ D = (2.5, 0)"]);
+}
+
+/// Med desimalsvar står et eksakt skjæringspunkt med desimaler og →, og med ≈ når det er avrundet.
+#[test]
+fn an_exact_crossing_has_gives_with_decimal_answers() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    let rows =
+        ["f(x) := x^2 - 4", "g(x) := x + 2", "Skjæring(f, g)", "h(x) := x^2 - 2", "Nullpunkt(h)"];
+    for (i, text) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 3), ["→ A = (-2, 0)", "→ B = (3, 5)"]);
+    let zeros = shown(&s, 5);
+    assert!(zeros.contains(&"≈ D = (1.414213562, 0)".to_owned()), "{zeros:?}");
 }

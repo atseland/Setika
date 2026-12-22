@@ -398,9 +398,10 @@ fn name_row(
     named: &[&GeoObject],
     decimal_first: bool,
 ) {
-    // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, er det desimalene
-    // som gjelder. Om lista er komplett, gjelder også i desimalform (E158).
-    let exact = if decimal_first { found.marks_only() } else { found };
+    // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, står et eksakt punkt
+    // med desimaler og → når ingen siffer er avrundet bort ([`point_lines`]). Om lista er komplett,
+    // gjelder også i desimalform (E158).
+    let exact = found;
     // Punktene grafikken fant, er ikke vist å være alle (U1, E20a): raden sier fra som `Løs`.
     if dto.note.is_none() && dto.error.is_none() {
         if exact.searched {
@@ -513,8 +514,6 @@ pub(crate) fn existing_point_lines(
         ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
     let main = *shown.first()?;
     let found = points::solutions(c, main, &shown).listed(shown.len());
-    // Samme svarform som i raden som eier punktene (`name_row`).
-    let found = if decimal_first { found.marks_only() } else { found };
     let note = match (found.searched, found.periodic) {
         (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
         (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
@@ -531,13 +530,20 @@ fn point_lines(
     decimal_first: bool,
     exact: &Found,
 ) -> Vec<ResultLine> {
-    match exact.at(o) {
-        Some(found) => exact_first(c, cas, o, decimal_first, &found.value),
-        // Brennpunkt nr. 2 og de andre aksepunktene står eksakt som det første (#8 (d)).
-        None => match rows::plane_exact_value(c, o, cas).filter(|_| !decimal_first) {
-            Some(value) => exact_first(c, cas, o, decimal_first, &value),
+    // Brennpunkt nr. 2 og de andre aksepunktene står eksakt som det første (#8 (d)).
+    let value =
+        exact.at(o).map(|found| found.value.clone()).or_else(|| rows::plane_exact_value(c, o, cas));
+    match value {
+        // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
+        Some(value) if decimal_first => match rows::decimal_form(value) {
+            Some(decimal) => {
+                let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
+                vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+            }
             None => object_lines(c, cas, o, decimal_first),
         },
+        Some(value) => exact_first(c, cas, o, decimal_first, &value),
+        None => object_lines(c, cas, o, decimal_first),
     }
 }
 

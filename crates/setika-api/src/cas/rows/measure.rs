@@ -515,29 +515,42 @@ fn whole_numbers_in(e: &Expr) -> bool {
 /// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
 /// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
 pub(super) fn only_whole_numbers(e: &Expr) -> bool {
-    only_numbers(e, false)
+    only_numbers(e, false, false)
 }
 
 /// Som [`only_whole_numbers`], men desimaltall er også med: et innskrevet desimaltall er et
 /// eksakt tall. Svaret skrives da med desimaler ([`in_written_form`]).
 pub(super) fn only_written_numbers(e: &Expr) -> bool {
-    only_numbers(e, true)
+    only_numbers(e, true, false)
 }
 
-fn only_numbers(e: &Expr, decimals: bool) -> bool {
-    fn plain(e: &Expr, decimals: bool) -> bool {
-        match e {
-            Expr::Number(setika_expr::Number::Integer(_)) => true,
-            Expr::Number(setika_expr::Number::Decimal { .. }) => decimals,
-            Expr::Tuple(items) => items.iter().all(|e| plain(e, decimals)),
-            Expr::Unary { expr, .. } => plain(expr, decimals),
-            Expr::Binary { lhs, rhs, .. } => plain(lhs, decimals) && plain(rhs, decimals),
-            _ => false,
-        }
-    }
+/// Som [`only_written_numbers`], men røtter (`sqrt(2)`) er også med, for midtpunktet og linjen
+/// gjennom to punkter: et punkt som er regnet ut, kan ha dem (`Nullpunkt(f)` gir `(-sqrt(2), 0)`).
+/// Ikke for figurformlene i `figure_exact`, der røtter i hjørnene gir uttrykk motoren ikke
+/// forenkler.
+fn written_numbers_or_roots(e: &Expr) -> bool {
+    only_numbers(e, true, true)
+}
+
+fn only_numbers(e: &Expr, decimals: bool, roots: bool) -> bool {
+    let plain = |e: &Expr| plain_number(e, decimals, roots);
     match e {
-        Expr::Call { args, .. } => args.iter().all(|e| plain(e, decimals)),
-        other => plain(other, decimals),
+        Expr::Call { name, .. } if roots && name == "sqrt" => plain(e),
+        Expr::Call { args, .. } => args.iter().all(plain),
+        other => plain(other),
+    }
+}
+
+fn plain_number(e: &Expr, decimals: bool, roots: bool) -> bool {
+    let plain = |e: &Expr| plain_number(e, decimals, roots);
+    match e {
+        Expr::Number(setika_expr::Number::Integer(_)) => true,
+        Expr::Number(setika_expr::Number::Decimal { .. }) => decimals,
+        Expr::Tuple(items) => items.iter().all(plain),
+        Expr::Unary { expr, .. } => plain(expr),
+        Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
+        Expr::Call { name, args } if roots && name == "sqrt" => args.iter().all(plain),
+        _ => false,
     }
 }
 
@@ -699,8 +712,8 @@ pub(crate) fn plane_exact_value(
         return Some(exact);
     }
     let form = plane_form(c, object)?;
-    // Bare tall skrevet inn (hele tall, brøker skrevet som `a/b` og desimaltall) gir eksakt svar.
-    if !form.free_symbols().is_empty() || !only_written_numbers(&form) {
+    // Bare tall (hele tall, brøker skrevet som `a/b` og desimaltall) og røtter gir eksakt svar.
+    if !form.free_symbols().is_empty() || !written_numbers_or_roots(&form) {
         return None;
     }
     let exact = match &form {
