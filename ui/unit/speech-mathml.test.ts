@@ -48,13 +48,15 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     ["\\sum_{k=1}^{n}k", "\\sum_{k}^{n}=1k"],
     ["\\int_{0}^{x+1}t", "\\int_{0}^{x}t+1"],
     ["\\int_{a+1}^{b}t", "\\int_{a}^{b}1+t"],
+    ["\\sum_{k=1}k", "\\sum_{k}=1k"],
+    ["\\int_{a+1}t", "\\int_{a}1+t"],
   ])("%s og %s leses ulikt", (a, b) => {
     expect(say(a, locale)).not.toBe(say(b, locale));
   });
 
   // Et negativt tall, et tall og en bokstav som indeks får ingen parentes, og heller ikke den nedre
   // grensen under summetegnet, som SRE avslutter selv («fra … til»).
-  it.each(["x_{-1}", "a_{12}", "x_{n}", "\\sum_{k=1}^{n}k", "\\int_{0+1}^{2}t"])(
+  it.each(["x_{-1}", "a_{12}", "x_{n}", "\\sum_{k=1}^{n}k", "\\int_{0+1}^{2}t", "\\sum_{k=1}k"])(
     "%s står uten ny parentes i indeksen",
     (latex) => {
       const mathml = convertLatexToMathMl(latex);
