@@ -21,6 +21,13 @@ funksjoner. Trenger en retting ny UX som ikke er liten, spør eieren først.
 
 - **Riktighet.** Gi heller en feilmelding enn et svar du ikke er sikker på. Rett årsaken på laveste lag, også i
   nærliggende tilfeller, ikke bare eksempelet. En smal retting er bedre enn ny logikk; en feilkode er ofte best.
+- **Eleven eier matematikken (D368).** Appen tilrettelegger for det som er appens eget: syntaks, navn, kommandoer
+  og regler vi har laget. Der hjelper den gjerne, med fullføring, å lukke en parentes eleven har åpnet, rett-knapp
+  og beskjed når et navn er opptatt (D367). Den teoretiske kunnskapen eleven skal ha, fyller den aldri inn:
+  begreper, egenskaper, begrensninger og tolkning. Asymptoter tegnes ikke (D345), svarsetningen skriver eleven
+  (D189), og parentesen rundt et uttrykk eleven henter inn, setter eleven selv (D342). Test: ville
+  eleven trengt å vite dette uten appen? Ja: appen svarer på det eleven ba om, eller gir en feil, og lar eleven
+  tenke. Nei: appen viser veien.
 - **Clean room.** Kopier aldri kode, tekst, ikoner eller ressurser fra GeoGebra.
 - **Repoet er offentlig.** Oppgavetekster, tall og fasiter fra NDLA, lærebøker, eksamenssett.no og Udirs eksamener
   skrives aldri inn, heller ikke i tester. Bare antall og kommandonavn. Ingen hemmeligheter eller personopplysninger.
