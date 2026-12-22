@@ -480,6 +480,11 @@ fn a_point_built_from_decimals_gives_decimals_further() {
     assert_eq!(with(&twice, "Midtpunkt(N, (1, 0))"), ["→ C = (1.5, 7)"]);
     let crossing = ["f(x) = 0.5x + 1", "g(x) = -0.5x + 3", "S = Skjæring(f, g)"];
     assert_eq!(with(&crossing, "Midtpunkt(S, (1, 0))"), ["→ A = (1.5, 1)"]);
+    // Raden som lager punktet, gir det videre med desimaler, også til mål.
+    let measured = ["A = (0, 0)", "C = (0, 3)", "M = Speil(A, (0.5, 1.5))"];
+    assert_eq!(with(&measured, "x(M)/2"), ["= 0.5"]);
+    let area = with(&measured, "Areal(Mangekant(M, A, C))");
+    assert!(area.len() == 1 && area[0].ends_with(" 1.5"), "{area:?}");
     // Uten desimaltall står svaret med brøk.
     let whole = ["A = (0, 0)", "B = (1, 7)", "M = Speil(A, B)"];
     assert_eq!(with(&whole, "Midtpunkt(M, (1, 0))"), ["→ C = (3/2, 7)"]);

@@ -575,7 +575,8 @@ fn plain_number(e: &Expr, decimals: bool, roots: bool) -> bool {
 /// linje med desimaltall står med tallene i figuren, som før.
 pub(super) fn in_written_form(form: &Expr, exact: Expr) -> Option<Expr> {
     match setika_cas::has_decimal(form) {
-        true => decimal_form(exact),
+        // Hele tall merkes som desimaltall ([`from_decimals`]), så regelen følger svaret videre.
+        true => decimal_form(exact).map(|decimal| from_decimals(&decimal)),
         false => Some(exact),
     }
 }
