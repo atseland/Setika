@@ -85,12 +85,12 @@ function group(node: Node, exponents: boolean): Node {
   if (typeof node === "string") return node;
   const children = node.children.map((c) => group(c, exponents));
   const parts = children.filter((c) => typeof c !== "string");
-  const base = parts[0];
+  const base = parts.at(0);
   const operator = typeof base !== "string" && base?.name === "mo";
-  const grouped: Node[] = [];
-  if (exponents && node.name === "msup") grouped.push(parts[1]);
-  if (exponents && node.name === "msubsup") grouped.push(parts[2]);
-  if (!operator && (node.name === "msub" || node.name === "msubsup")) grouped.push(parts[1]);
+  const grouped: (Node | undefined)[] = [];
+  if (exponents && node.name === "msup") grouped.push(parts.at(1));
+  if (exponents && node.name === "msubsup") grouped.push(parts.at(2));
+  if (!operator && (node.name === "msub" || node.name === "msubsup")) grouped.push(parts.at(1));
   for (const script of grouped) {
     if (!script || !compound(script)) continue;
     children[children.indexOf(script)] = {
