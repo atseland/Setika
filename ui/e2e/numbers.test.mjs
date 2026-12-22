@@ -45,6 +45,20 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.until(async () => (await t.casAnswer(3)) === "6", "rettet produkt");
   });
 
+  it("skriver z(x, y) := … som flate med ett klikk i rommet, og bare der (D367)", async () => {
+    await t.app("2D");
+    await t.casType("z(x, y) := x^2 + y^2", { rejected: true });
+    await t.page.getByText(/^«z» er en koordinat/).waitFor();
+    assert.equal(await t.page.getByRole("button", { name: /^Skriv som flate/ }).count(), 0);
+    await t.app("3D");
+    await t.casType("z(x, y) := x^2 + y^2", { rejected: true });
+    await t.page.getByRole("button", { name: "Skriv som flate: z = x^2 + y^2" }).click();
+    await t.until(
+      async () => (await t.casAnswer(1))?.endsWith("z = x^2 + y^2"),
+      "flaten er tegnet",
+    );
+  });
+
   it("retter bare det markerte når raden har $n, og bare kallet i x(…) (G4)", async () => {
     await t.casTypeAll("a := 2", "b := 3", "5");
     await t.casType("ab$3", { rejected: true });

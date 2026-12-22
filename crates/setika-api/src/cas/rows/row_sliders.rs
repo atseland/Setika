@@ -35,6 +35,13 @@ pub(crate) fn undefined_in(
     });
     match tried {
         Some(GeoError::UndefinedNames(names)) => names,
+        // En konstruksjonskommando sier bare det første navnet den ikke kjenner. Står det der
+        // kommandoen tar et tall (radien i `Sirkel(M, r)`), kan navnene der bli glidere (D364).
+        Some(GeoError::UnknownName(name)) => graphics_source_over(above, &rows, row, c)
+            .map(|expr| super::reading::slider_places(&expr, |n| c.find(n).is_some()))
+            .ok()
+            .filter(|names| names.contains(&name))
+            .unwrap_or_default(),
         _ => Vec::new(),
     }
 }

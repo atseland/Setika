@@ -504,7 +504,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => ctx.rewrite(row, fix().source, slot().mode)}
                 >
-                  {t("input.correctDecimal", { number: fix().suggestion })}
+                  {slot().error?.code === "parse.coordinateName"
+                    ? t("input.writeAsSurface", { surface: fix().suggestion })
+                    : t("input.correctDecimal", { number: fix().suggestion })}
                 </button>
               </p>
             )}

@@ -442,20 +442,12 @@ fn df2_a_row_other_rows_depend_on_is_not_moved() {
     assert_eq!(s.cas_rows()[0].offer, Some(RowOfferDto::MoveToSpace));
 }
 
-/// DF3: et navn med verdi er ikke koordinaten, og en sjekk (`==`) er aldri en romlikning.
+/// DF3: z kan ikke få en verdi (D367), så en likning i z hører til 3D.
 #[test]
-fn df3_a_bound_name_and_a_check_are_not_space_coordinates() {
+fn df3_z_is_always_a_space_coordinate() {
     let mut s = session_on(Plane);
-    put(&mut s, "z := 2");
-    let line = put(&mut s, "y = z x");
-    assert_eq!(code(&line), None, "{line:?}");
-    assert!(line.shown, "{line:?}");
-    assert_eq!(kinds(&s), [K::Line]);
-    let yes = put(&mut s, "z == 2");
-    assert_eq!((code(&yes), yes.boolean), (None, Some(true)), "{yes:?}");
-    let no = put(&mut s, "z == 3");
-    assert_eq!((code(&no), no.boolean), (None, Some(false)), "{no:?}");
-    // Uten verdi er z fortsatt koordinaten: en likning i z hører til 3D.
+    let CasResult::Error { error, .. } = s.cas_eval(1, "z := 2", CasMode::Exact) else { panic!() };
+    assert_eq!(error.code, "parse.coordinateName");
     assert_eq!(code(&alone(Plane, "y = z x")), Some("plane.spaceValue"));
 }
 
@@ -490,4 +482,93 @@ fn df6_a_row_reading_a_2d_name_is_not_moved() {
     put(&mut s, "k := 2");
     let builtin = put(&mut s, "sin(pi) + [1, 2, 3]");
     assert_eq!(builtin.offer, Some(RowOfferDto::MoveToSpace), "{builtin:?}");
+}
+
+// D367: x, y og z kan ikke defineres som navn.
+
+fn coordinate_error(s: &mut Session, text: &str) -> setika_api::ErrorDto {
+    let line = s.cas_rows().len() + 1;
+    match s.cas_eval(line, text, CasMode::Exact) {
+        CasResult::Error { error, .. } => error,
+        CasResult::Ok { row } => panic!("{text}: {row:?}"),
+    }
+}
+
+fn suggestion(error: &setika_api::ErrorDto) -> Option<String> {
+    let params = serde_json::to_value(&error.params).unwrap();
+    params["suggestion"].as_str().map(str::to_owned)
+}
+
+#[test]
+fn a_coordinate_cannot_be_defined_and_in_space_the_row_can_be_written_as_a_surface() {
+    for (kind, text, surface) in [
+        (Space, "z(x, y) := x^2 + y^2", Some("z = x^2 + y^2")),
+        (Space, "z(x) := x^2", Some("z = x^2")),
+        (Space, "z(y) := 2y", Some("z = 2y")),
+        (Space, "z(t) := t", None),
+        (Space, "z(x, y) := sqrt(x^2 + y^2)", Some("z = sqrt(x^2 + y^2)")),
+        // Forslaget gis bare når `z = uttrykk` er en flate.
+        (Space, "z(x, y) := x + y, x > 0", None),
+        (Space, "z(x) := x, x < 0; -x, x >= 0", None),
+        (Space, "z(x, y) := (1, 2)", None),
+        (Space, "z(x, y) := {1, 2}", None),
+        (Space, "z(x) := Linje((0, 0, 0), (1, 1, 1))", None),
+        (Space, "z := 3", None),
+        (Space, "y(x) := 2x", None),
+        (Plane, "z(x, y) := x^2 + y^2", None),
+        (Plane, "z(x) := x^2", None),
+        (Plane, "y(x) := 2x", None),
+        (Plane, "x(t) := 3t", None),
+        (Plane, "z := 3", None),
+        (Plane, "z: x + y = 1", None),
+    ] {
+        let mut s = session_on(kind);
+        let error = coordinate_error(&mut s, text);
+        assert_eq!(error.code, "parse.coordinateName", "{text}");
+        assert_eq!(suggestion(&error).as_deref(), surface, "{text}");
+        assert_eq!(kinds(&s), [], "{text}");
+        // Forslaget er en flate som tegnes.
+        if let Some(surface) = surface {
+            let row = put(&mut s, surface);
+            assert_eq!(code(&row), None, "{surface}");
+            assert!(row.shown, "{surface}");
+        }
+    }
+}
+
+#[test]
+fn after_a_rejected_coordinate_name_the_coordinates_are_as_before() {
+    let mut s = session_on(Space);
+    coordinate_error(&mut s, "z(x, y) := x^2 + y^2");
+    let plane = put(&mut s, "x + y + z = 1");
+    assert_eq!(code(&plane), None, "{plane:?}");
+    assert_eq!(kinds(&s), [K::Plane]);
+    put(&mut s, "A := (1, 2, 3)");
+    assert_eq!(answer(&put(&mut s, "z(A)")), "3");
+    assert_eq!(answer(&put(&mut s, "x(A)")), "1");
+    let mut s = session_on(Plane);
+    coordinate_error(&mut s, "y(x) := 2x");
+    put(&mut s, "A := (1, 2)");
+    assert_eq!(answer(&put(&mut s, "y(A)")), "2");
+    put(&mut s, "y = 2x");
+    assert_eq!(kinds(&s), [K::Point, K::Line]);
+}
+
+#[test]
+fn a_file_with_a_coordinate_name_opens_with_the_error_in_the_row() {
+    let mut s = session_on(Space);
+    put(&mut s, "g := 3");
+    let mut document = s.to_document().unwrap();
+    document.tasks[0].space.cas_rows[0].input = "z(x, y) := x + y".to_owned();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    loaded.set_surface(Space);
+    let row = &loaded.cas_rows_of(Space)[0];
+    assert_eq!(row.input, "z(x, y) := x + y");
+    let error = row.error.as_ref().expect("feil i raden");
+    assert_eq!(error.code, "parse.coordinateName");
+    assert_eq!(suggestion(error).as_deref(), Some("z = x + y"));
+    // Rett-knappen i den lagrede raden bytter hele raden.
+    assert_eq!(row.correction.as_deref(), Some("z = x + y"));
+    assert_eq!(kinds(&loaded), []);
 }

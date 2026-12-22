@@ -75,7 +75,10 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   skrevet i 2D kan ikke flyttes. Brukerens valg 2026-12-10 (V12): slik skal det være, et sjeldent
   tilfelle når 2D ikke regner romuttrykk; eleven skriver radene i 3D.
 - Omskrivingen «Mente du (x, y, 0)?» gis bare når den er prøvd og virker; ikke med radlokale navn.
-- I 2D leses x, y og z med verdi (`z := 2`) som verdien, og `z == 2` er en sjekk, ikke et romuttrykk.
+- x, y og z kan ikke defineres som navn, i 2D eller 3D (D367): `z(x, y) := …`, `y(x) := …` og
+  `z := 2` gir `parse.coordinateName` når raden skrives, så koordinatene i radene under er alltid
+  koordinater. I rommet gir `z(x, y) := uttrykk` (og `z(x)`, `z(y)`) rett-knappen «Skriv som flate:
+  z = uttrykk», som bytter hele raden (`cas/rows/parse.rs::surface_form`).
 - I 3D tegnes en funksjon som gir en trippel (`r(t) := (t, t^2, 3t)`) som romkurve; skalare
   funksjoner tegnes ikke. `Tangent(1, x^2)` og `Nullpunkt(f)` nektes i 3D (2D-objekter).
 - Verditabell finnes bare i 2D.

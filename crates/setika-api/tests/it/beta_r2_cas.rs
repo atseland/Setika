@@ -133,8 +133,8 @@ fn small_answers_use_powers_of_ten() {
         (&[("1.6*10^-19", n)][..], "approx 1.6*10^-19"),
         (&[("1/3*10^-20", n)][..], "approx 3.333333333*10^-21"),
         (&[("-0.5*10^-8", e)][..], "equals -5*10^-9"),
-        (&[("x := 2.5*10^-9", e), ("3x", e)][..], "equals 7.5*10^-9"),
-        (&[("x := 2.5*10^-9", e), ("3x", e), ("$2*10^9", e)][..], "equals 7.5"),
+        (&[("a := 2.5*10^-9", e), ("3a", e)][..], "equals 7.5*10^-9"),
+        (&[("a := 2.5*10^-9", e), ("3a", e), ("$2*10^9", e)][..], "equals 7.5"),
         // Under det minste normale flyttallet er sifrene borte (fasit 2.822350730·10^-324).
         (&[("exp(-745)", n)][..], "ERR cas.decimalOutOfRange"),
         // Grensen og tall som ikke er små, er uendret.
@@ -187,12 +187,12 @@ fn error_examples_show_row_references() {
 #[test]
 fn rounded_answers_stay_approximate_after_an_edit() {
     let mut session = crate::common::ten_digits();
-    for (i, text) in ["N := 8*10^9*1.01^100", "x := 2", "N/8"].iter().enumerate() {
+    for (i, text) in ["N := 8*10^9*1.01^100", "a := 2", "N/8"].iter().enumerate() {
         let CasResult::Ok { .. } = session.cas_eval(i + 1, text, CasMode::Exact) else {
             panic!("{text}")
         };
     }
-    let CasResult::Ok { .. } = session.cas_eval(2, "x := 3", CasMode::Exact) else { panic!() };
+    let CasResult::Ok { .. } = session.cas_eval(2, "a := 3", CasMode::Exact) else { panic!() };
     let CasResult::Ok { row } = session.cas_eval(3, "N/8", CasMode::Exact) else { panic!() };
     let row = to_value(row).unwrap();
     assert_eq!(row["result"][0]["sign"], "approx", "{row}");

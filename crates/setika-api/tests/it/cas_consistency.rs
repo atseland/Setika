@@ -464,3 +464,151 @@ fn a_name_let_go_of_stays_when_only_a_claim_uses_it() {
     assert_eq!(seen(&s), fresh(&lines));
     assert_eq!(figure(&s), fresh_figure(&lines));
 }
+
+/// Teksten i radene, slik eleven skrev den.
+fn inputs(s: &Session) -> Vec<String> {
+    s.cas_rows().into_iter().map(|r| r.input).collect()
+}
+
+/// #44: motoren skriver aldri om teksten eleven skrev i en annen rad, heller ikke når objektet
+/// raden viser, bygger på et objekt en rad over har skrevet om. Radene står som i et nytt dokument
+/// med samme tekst, også etter angre, gjør om og lagre og åpne.
+#[test]
+fn a_rewritten_row_never_rewrites_the_text_of_another_row() {
+    let cases: &[(&[&str], &[&str])] = &[
+        (&["1", "A := (1, 2)", "Linje(A, (0, 0))"], &["A := 3", "1"]),
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], &["B := (1, 2)"]),
+        (&["A := (1, 2)", "Linje(A, (0, 0))", "A := (7, 7)"], &["5"]),
+    ];
+    for (lines, edits) in cases {
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, lines);
+        let mut states = vec![lines.to_vec()];
+        for edit in *edits {
+            let _ = s.cas_eval(1, edit, CasMode::Exact);
+            let mut now = lines.to_vec();
+            now[0] = edit;
+            assert_eq!(inputs(&s), now, "{lines:?}: {edit}");
+            let mut open = crate::common::ten_digits();
+            open.load_document(&s.to_document().unwrap()).unwrap();
+            assert_eq!(inputs(&open), now, "{lines:?}: {edit}, åpnet");
+            states.push(now);
+        }
+        for state in states.iter().rev().skip(1) {
+            assert!(s.undo());
+            assert_eq!(&inputs(&s), state, "{lines:?}: angre");
+        }
+        for state in states.iter().skip(1) {
+            assert!(s.redo());
+            assert_eq!(&inputs(&s), state, "{lines:?}: gjør om");
+        }
+    }
+}
+
+/// #44: definerer raden over en stund navnet som noe annet enn objektet kan være (et tall, en
+/// funksjon), står objektet skjult uten rad fordi noe bygger på det. Når raden over slipper navnet,
+/// tar raden under objektet tilbake, og radene og figuren er som i et nytt dokument, også etter
+/// angre, gjør om og lagre og åpne.
+#[test]
+fn a_row_takes_back_its_object_held_while_the_row_above_defined_the_name_as_something_else() {
+    let back = ["1", "A := (1, 2)", "Linje(A, (0, 0))"];
+    for above in ["A := 3", "A := x^2", "A := b", "A(x) := x"] {
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &back);
+        put(&mut s, 1, above);
+        put(&mut s, 1, "1");
+        assert_eq!(seen(&s), fresh(&back), "{above}");
+        assert_eq!(figure(&s), fresh_figure(&back), "{above}: figuren");
+        assert!(s.undo() && s.redo());
+        assert_eq!(seen(&s), fresh(&back), "{above}: gjør om");
+        assert_eq!(figure(&s), fresh_figure(&back), "{above}: figuren etter gjør om");
+        let mut open = crate::common::ten_digits();
+        open.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(seen(&open), fresh(&back), "{above}: åpnet");
+        assert_eq!(figure(&open), fresh_figure(&back), "{above}: figuren åpnet");
+        // Raden tar objektet også når filen er lagret mens raden over hadde navnet.
+        assert!(s.undo());
+        let mut open = crate::common::ten_digits();
+        open.load_document(&s.to_document().unwrap()).unwrap();
+        put(&mut open, 1, "1");
+        assert_eq!(seen(&open), fresh(&back), "{above}: lagret i mellomtilstanden");
+        assert_eq!(
+            figure(&open),
+            fresh_figure(&back),
+            "{above}: figuren lagret i mellomtilstanden"
+        );
+    }
+}
+
+/// D366: når en rad ikke lenger gir objektet sitt, går objektene som bygger på det, slik det ville
+/// vært i et nytt dokument. De står aldri igjen med gammel verdi, og angre gir dem tilbake.
+#[test]
+fn objects_built_on_an_object_the_row_lets_go_of_are_deleted() {
+    // Et nytt dokument der en rad kan ha en feil (`g(x) := f(x) + 1` uten `f`).
+    let new = |lines: &[&str]| {
+        let mut s = crate::common::ten_digits();
+        for (i, line) in lines.iter().enumerate() {
+            let _ = s.cas_eval(i + 1, line, CasMode::Exact);
+        }
+        s
+    };
+    // En rad med parse-feil lagres ikke i et nytt dokument; i dokumentet står den uten objekt.
+    let same = |s: &Session, lines: &[&str], case: &str| {
+        let fresh = seen(&new(lines));
+        let now = seen(s);
+        assert_eq!(now[..fresh.len()], fresh[..], "{case}");
+        assert!(
+            now[fresh.len()..].iter().all(|(_, _, object)| object.is_none()),
+            "{case}: {now:?}"
+        );
+    };
+    // De synlige objektene. Venter raden på et navn (`A := b`), står objektet dens skjult med stilen
+    // sin til raden er rettet (E40 (7)); det som bygger på det, er borte.
+    let visible = |s: &Session| -> Vec<_> { figure(s).into_iter().filter(|o| o.2).collect() };
+    let fresh_figure = |lines: &[&str]| visible(&new(lines));
+    // Det siste feltet: om saken også prøves tilbake. `c := (1, 2)` tilbake til `c := 2` gjør punktet
+    // `c` til et vist tall, som før D366, mens et nytt dokument ikke viser `c := 2`.
+    let cases: [(&[&str], usize, &str, bool); 9] = [
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := 3", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := x^2", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))"], 1, "A := b", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))", "Parallell(l, (5, 5))"], 1, "A := 3", true),
+        (&["A := (1, 2)", "Linje(A, (0, 0))", "Parallell(l, (5, 5))"], 1, "5", true),
+        (&["f(x) := x^2", "g(x) := f(x) + 1"], 1, "5", true),
+        (&["c := 2", "f(x) := c*x"], 1, "c := (1, 2)", false),
+        (&["c := 2", "f(x) := c*x"], 1, "5", true),
+        (&["(1, 2)", "Linje(A, (0, 0))", "A + 1"], 1, "5", true),
+    ];
+    for (start, row, text, back) in cases {
+        let mut s = crate::common::ten_digits();
+        for (i, input) in start.iter().enumerate() {
+            put(&mut s, i + 1, input);
+        }
+        let original = (seen(&s), figure(&s));
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+        let mut now: Vec<&str> = start.to_vec();
+        now[row - 1] = text;
+        let case = format!("{start:?}, rad {row} til {text}");
+        same(&s, &now, &case);
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}");
+        assert_eq!(inputs(&s), now, "{case}: teksten står");
+        let mut reopened = crate::common::ten_digits();
+        reopened.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(visible(&reopened), fresh_figure(&now), "{case}: åpnet");
+        if !back {
+            assert!(s.undo());
+            assert_eq!((seen(&s), figure(&s)), original, "{case}: angret");
+            continue;
+        }
+        // Tilbake: objektene kommer igjen, som i et nytt dokument.
+        put(&mut s, row, start[row - 1]);
+        same(&s, start, &format!("{case}: tilbake"));
+        assert_eq!(visible(&s), fresh_figure(start), "{case}: tilbake");
+        assert!(s.undo());
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}: angret tilbake");
+        assert!(s.undo());
+        assert_eq!((seen(&s), figure(&s)), original, "{case}: angret");
+        assert!(s.redo());
+        assert_eq!(visible(&s), fresh_figure(&now), "{case}: gjort om");
+    }
+}

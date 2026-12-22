@@ -54,7 +54,7 @@ fn large_whole_numbers_use_powers_of_ten() {
     assert_eq!(numeric(&["2^60"]), "approx 1.152921505*10^18");
     // Et tall i en liste, og et navn med verdien.
     assert_eq!(exact(&["{10^20, 7}"]), "equals {1*10^20, 7}");
-    assert_eq!(exact(&["x := 3*10^20"]), "gives x := 3*10^20");
+    assert_eq!(exact(&["a := 3*10^20"]), "gives a = 3*10^20");
 }
 
 /// E38 (17) og E37 (6): ingen `+ 0` eller `1*` i en tilpasset funksjon.

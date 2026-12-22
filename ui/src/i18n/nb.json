@@ -64,6 +64,7 @@
   "input.pairDecimal": "Tolket som et par. Mente du {number}? Bruk punktum.",
   "input.commaSeparates": "Komma skiller tall.",
   "input.correctDecimal": "Mente du {number}?",
+  "input.writeAsSurface": "Skriv som flate: {surface}",
   "algebra.makeSlidersKey": "eller trykk Skift+Enter i feltet",
   "algebra.list": "Objekter",
   "row.extremum.max": "Toppunkt",

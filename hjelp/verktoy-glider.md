@@ -19,6 +19,8 @@ f(x) := a x^2
 
 Under raden står knappen «Lag glider a». Velg knappen, eller trykk `Skift+Enter` i feltet. Glideren står under raden med verdien 1. Dra den, så endres grafen til $f$. Rader under bruker fortsatt $a$, ikke tallet. **Intervall og steg** ved glideren endrer **Minste verdi**, **Største verdi** og **Steg**.
 
+Det samme gjelder et tall i en konstruksjon, som radiusen i `Sirkel((0, 0), r)` eller `Kule((0, 0, 0), r)`, vinkelen i `Roter(A, (0, 0), v)` og faktoren i `Skaler(A, (0, 0), k)`. Raden har ingen svarlinje, og under raden står knappen «Lag glider r». Er `r` definert i en rad over (`r := 3`), bruker sirkelen det tallet og følger med når du endrer det. En rad under teller ikke.
+
 ## Med verktøyet
 
 1. Velg **Alle verktøy** (`Alt+V`).

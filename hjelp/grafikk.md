@@ -32,6 +32,8 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
 
 3. Velg **Flytt** (`1`) og dra et punkt. Linjen og radene som bygger på punktet, følger med.
 
+   Skriver du om raden til punktet så den ikke gir et punkt lenger, som `A := 3`, forsvinner linjen, og raden med linjen viser en feil. Skriv punktet tilbake, så kommer linjen igjen. **Angre** (`⌘Z` på Mac, `Ctrl+Z` ellers) gir også alt tilbake.
+
 ## Verktøylinja
 
 Over Grafikk står verktøygruppene: **Flytt**, **Punkt**, **Linje**, **Vektor**, **Figur** og **Mål** har hurtigtastene `1` til `6`. Så følger **Graf**, **Løs**, **Algebra**, **Kalkulus**, **Alle verktøy** og **Regresjon**. Klikk en gruppeknapp for å velge verktøyet den viser, eller ▾ for å se alle variantene. Er vinduet smalere enn 1024 px, eller får ikke hele verktøylinja plass på én rad, er gruppene mellom **Flytt** og **Mål** samlet i **Konstruer**, med hver gruppe som en overskrift i menyen. Hurtigtastene virker likt.

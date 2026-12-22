@@ -45,9 +45,9 @@ fn complex_domains() {
 
 #[test]
 fn complex_results() {
-    for (text, x, y) in [("Konjugert(3+4i)", 3., -4.), ("sqrt(-4)", 0., 2.), ("z^2", -7., 24.)] {
+    for (text, x, y) in [("Konjugert(3+4i)", 3., -4.), ("sqrt(-4)", 0., 2.), ("w^2", -7., 24.)] {
         let mut s = crate::common::ten_digits();
-        s.cas_eval(1, "z:=3+4i", CasMode::Exact);
+        s.cas_eval(1, "w:=3+4i", CasMode::Exact);
         let CasResult::Ok { row } = s.cas_eval(2, text, CasMode::Exact) else { panic!() };
         let r = to_value(row).unwrap();
         assert_eq!(r["shown"], false, "{text} {r}");
@@ -59,13 +59,13 @@ fn complex_results() {
 #[test]
 fn complex_eye() {
     let mut s = crate::common::ten_digits();
-    let CasResult::Ok { row } = s.cas_eval(1, "z:=3+4*i", CasMode::Exact) else { panic!() };
+    let CasResult::Ok { row } = s.cas_eval(1, "w:=3+4*i", CasMode::Exact) else { panic!() };
     assert_eq!(to_value(row).unwrap()["shown"], false);
     let CasResult::Ok { row } = s.cas_show(1, true) else { panic!() };
     let r = to_value(row).unwrap();
     assert_eq!(r["shown"], true, "{r}");
     assert!(s.construction().objects().any(|o|matches!(&o.value,setika_geo::GeoValue::Point(p) if (p.x-3.).abs()<1e-10 && (p.y-4.).abs()<1e-10)));
-    let CasResult::Ok { row } = s.cas_eval(2, "Im(z)", CasMode::Exact) else { panic!() };
+    let CasResult::Ok { row } = s.cas_eval(2, "Im(w)", CasMode::Exact) else { panic!() };
     let r = to_value(row).unwrap();
     assert_eq!(r["output"]["text"], "4", "{r}");
 }
