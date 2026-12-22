@@ -452,6 +452,13 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
                 ("ln" | "lg", Some(1)) => node::inf(),
                 ("atan", Some(s)) => node::mul(vec![node::ratio(i64::from(s), 2), node::pi()]),
                 ("abs", Some(_)) => node::inf(),
+                ("floor" | "ceil", Some(s)) => {
+                    if s > 0 {
+                        node::inf()
+                    } else {
+                        minus_infinity()
+                    }
+                }
                 (_, Some(_)) => return None,
                 ("ln" | "lg", None) if simplify::sign(&inner) != Some(1) => return None,
                 (n, None) if funcs::has_jumps(n) => return None,
@@ -476,10 +483,17 @@ fn bounded(g: &Node) -> bool {
 
 /// Skviseregelen (#9): en begrenset faktor ([`bounded`]) ganger noe som går mot `0` mot `±∞`, går
 /// mot `0` (`sin(x)/x`, `cos(3x)/x²`). Resten må ha den eksakte grensen `0`; ellers sier regelen
-/// ingenting. Definisjonsmengden sjekkes av kalleren.
+/// ingenting. Regelen gjelder bare når produktet er definert overalt langt ute
+/// ([`surely_defined_towards`]): `sin(1/floor(1/x))/x` er ikke definert for `x > 1`.
 fn squeezed(factors: &[Node], x: &str, positive: bool) -> bool {
     let oscillates = |g: &Node| g.depends_on(x) && bounded(g);
     if !factors.iter().any(oscillates) {
+        return false;
+    }
+    let mut conditions = Vec::new();
+    if constraint::domain(&node::mul(factors.to_vec()), &mut conditions).is_err()
+        || !surely_defined_towards(&conditions, x, positive)
+    {
         return false;
     }
     let rest: Vec<Node> = factors.iter().filter(|g| !oscillates(g)).cloned().collect();
@@ -680,6 +694,19 @@ fn defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> Option
         }
     }
     known.then_some(true)
+}
+
+/// Er hver betingelse bevist oppfylt langt ute mot `±∞`, med fortegnet argumentet til slutt får?
+/// Strengere enn [`defined_towards`]: også `NonZero` må bevises, og uten bevis er svaret `false`.
+fn surely_defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> bool {
+    conditions.iter().filter(|c| c.argument().depends_on(x)).all(|c| {
+        let sign = sign_towards(c.argument(), x, positive);
+        match c {
+            Constraint::NonZero(_) => matches!(sign, Some(1 | -1)),
+            Constraint::Positive(_) => sign == Some(1),
+            Constraint::NonNegative(_) => matches!(sign, Some(0 | 1)),
+        }
+    })
 }
 
 fn nowhere<T>() -> Result<T> {

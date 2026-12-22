@@ -187,3 +187,18 @@ fn limits_the_rules_do_not_cover_stay_as_before() {
         assert!(!exactly(input).1, "{input}");
     }
 }
+
+/// Skviseregelen gjelder bare når funksjonen er definert langt ute: `sin(1/floor(1/x))/x` er ikke
+/// definert for `x > 1` (nevneren inne i sinus er 0). `floor(x)` går mot `∞`, så
+/// `sin(1/floor(x))/x` er definert der og går mot 0.
+#[test]
+fn the_squeeze_rule_needs_the_function_defined_towards_the_point() {
+    for input in [
+        "Grense(sin(1/floor(1/x))/x; x, inf)",
+        "Grense(sin(1/floor(1/x))/x; x, -inf)",
+        "Grense(sin(1/(x - floor(x)))/x; x, inf)",
+    ] {
+        assert_eq!(shown(input), "noLimit", "{input}");
+    }
+    assert_eq!(exactly("Grense(sin(1/floor(x))/x; x, inf)"), ("0".to_owned(), true));
+}
