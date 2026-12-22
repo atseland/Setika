@@ -176,7 +176,7 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
 /// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):
 /// med `$n`, og med navnene radene over gir. `A == (1, 2)` (en sjekk), `n = 5` med Løs og
 /// `A = (5, 5)` eller `f(x) = 4` der navnet alt er definert over (Q13, H2) definerer ingenting.
-fn row_defines(
+pub(super) fn row_defines(
     c: &Construction,
     rows: &[Row],
     row: usize,
@@ -263,6 +263,76 @@ pub(crate) fn mark_written(
     }
 }
 
+/// Rad `row` (fra 1) er skrevet om fra `before` og nevner ikke navnet objektet har: raden gir fra
+/// seg navnet (#11). Kan objektet ikke tegnes nå (`A := (3, 3)` eller `(1, 2)` skrevet om til `1`),
+/// går det, som om raden var ny; ellers ville radene under regnet med et navn ingen rad definerer.
+/// Var navnet skrevet av eleven i raden (`A := (3, 3)` til `(3, 3)`), er det motorens igjen og viker
+/// (D363); definerer en annen rad navnet, får objektet et nytt ledig navn med en gang, så den raden
+/// får objektet sitt igjen. Teksten i radene står: de som nevner navnet, viser til raden som
+/// definerer det. Står objektet igjen fordi noe bygger på det, er det skjult. `true` når noe er
+/// endret.
+pub(crate) fn give_up_name(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    before: &[Row],
+) -> Result<bool, GeoError> {
+    if before.get(row - 1).is_none_or(|b| b.is_marker() || b.input == rows[row - 1].input) {
+        return Ok(false);
+    }
+    let Some((id, name, kind)) = rows[row - 1].object(c).map(|o| (o.id, o.name.clone(), o.kind))
+    else {
+        return Ok(false);
+    };
+    if row_defines(c, rows, row, None).as_ref() == Some(&name) {
+        return Ok(false);
+    }
+    // Raden gir ikke objektet lenger: et tall, eller et svar objektet ikke kan få fordi noe bygger
+    // på det (et punkt som blir `1`). Det siste er motsatt av når `sync_rewritten` viser objektet
+    // igjen: motoren har skjult det, raden mangler ingen navn, og teksten gir ikke objektet. En
+    // rad som venter på et navn eller gir en feil, beholder objektet til den er rettet.
+    let unusable = || {
+        rows[row - 1].hidden_by_engine
+            && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
+            && !super::sync::builds(c, rows, row, id)
+    };
+    let hidden = !c.get(id).is_some_and(super::sync::drawable) || unusable();
+    if hidden {
+        super::sync::withdraw(c, rows, id)?;
+        if c.get(id).is_none() {
+            rows[row - 1].graphics = None;
+            return Ok(true);
+        }
+        // Bygger noe på objektet, står det skjult. Raden som definerer navnet, tar det over;
+        // ellers holder raden det skjult, så det står der det stod når fila åpnes igjen.
+        rows[row - 1].graphics = None;
+        super::sync::rehome(c, rows, id, None);
+        if rows.iter().any(|r| r.graphics == Some(id)) {
+            rows[row - 1].hidden_by_engine = false;
+            return Ok(true);
+        }
+        rows[row - 1].graphics = Some(id);
+    }
+    if c.get(id).is_some_and(setika_geo::GeoObject::auto_named)
+        || row_defines(c, before, row, None).as_ref() != Some(&name)
+    {
+        return Ok(hidden);
+    }
+    c.mark_automatic(id)?;
+    // Bare en rad som definerer navnet slik den tolkes, tar det: `A = (5, 5)` under `A` er en
+    // påstand, og `x(A)` viser fortsatt til objektet.
+    let claimed = (1..=rows.len()).any(|k| {
+        k != row
+            && defined_name(&rows[k - 1].input).as_ref() == Some(&name)
+            && row_defines(c, rows, k, None).as_ref() == Some(&name)
+    });
+    if claimed {
+        let taken = defined_names(rows);
+        c.rename_automatic(id, &c.free_name(kind, &taken))?;
+    }
+    Ok(true)
+}
+
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
     c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))
@@ -291,7 +361,7 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver
 /// forespørsel spør for alle radene, og en stor fil tolket ellers tusenvis av rader hver gang
 /// (E10).
-fn defined_name(input: &str) -> Option<String> {
+pub(super) fn defined_name(input: &str) -> Option<String> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {

@@ -43,7 +43,8 @@ pub(crate) use measure::{measured, plane_exact_value, space_circle_exact};
 pub(crate) use memo::evaluate;
 pub(crate) use memo::{Memo, Stamp};
 pub(crate) use object_rows::{
-    adopt, defined_names, give_way, mark_written, rename_rows, value_of, write_definition,
+    adopt, defined_names, give_up_name, give_way, mark_written, rename_rows, value_of,
+    write_definition,
 };
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;

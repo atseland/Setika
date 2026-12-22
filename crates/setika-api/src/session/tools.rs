@@ -132,6 +132,11 @@ impl Session {
                 CasResult::Error { error, .. } => Err(error),
                 CasResult::Ok { row } => {
                     let Some(id) = row.object.map(ObjectId) else { return Ok(Vec::new()) };
+                    // Navnet står i raden, men det er motorens og viker for et navn eleven
+                    // skriver (D363, #10).
+                    if let Err(e) = s.surface.construction.mark_automatic(id) {
+                        return Err(geo_error(&e, None).into());
+                    }
                     if let Some(at) = at
                         && s.surface.construction.is_draggable_point(id)
                     {

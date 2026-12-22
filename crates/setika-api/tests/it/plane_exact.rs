@@ -120,6 +120,22 @@ fn a_parallel_or_perpendicular_line_is_exact() {
     assert_eq!(last(&["u: y = 0.5x", "Parallell(u, (1, 1))"]), "l: y = 0.5x + 0.5");
 }
 
+/// #12 (c): linjen kan stå rett i kallet (`Vinkelrett(Linje(…), P)`), og midtnormalen til to
+/// punkter er eksakt, også med navn og som linjen i `Vinkelrett`. Desimaltall gir desimaler.
+#[test]
+fn a_line_written_in_the_call_and_a_bisector_are_exact() {
+    assert_eq!(last(&["Vinkelrett(Linje((0, 0), (1, 2)), (0, 1))"]), "l: y = 1 - x/2");
+    assert_eq!(last(&["Parallell(Linje((0, 0), (3, 1)), (0, 1))"]), "l: y = x/3 + 1");
+    assert_eq!(last(&["g := Vinkelrett(Linje((0, 0), (3, 1)), (0, 1))"]), "y = 1 - 3*x");
+    assert_eq!(last(&["A = (1, 1)", "Parallell(Linje(A, (4, 2)), (0, 1))"]), "l: y = x/3 + 1");
+    assert_eq!(last(&["Vinkelrett(y = 2x + 1, (0, 1))"]), "l: y = 1 - x/2");
+    assert_eq!(last(&["Vinkelrett(Linje((0, 0), (0.5, 1)), (0, 1))"]), "l: y = -0.5x + 1");
+    assert_eq!(last(&["h := Midtnormal((0, 0), (3, 1))"]), "y = 5 - 3*x");
+    assert_eq!(last(&["A = (1, 1)", "B = (2, 5)", "Midtnormal(A, B)"]), "l: y = 27/8 - x/4");
+    assert_eq!(last(&["k := Midtnormal((1, 1), (2, 5))", "Vinkelrett(k, (0, 0))"]), "l: y = 4*x");
+    assert_eq!(last(&["Midtnormal((0, 0), (2, 0))"]), "l: x = 1");
+}
+
 /// E132: et punkt på en side i en mangekant svarer med punktet, ikke med kallet der motoren har
 /// satt inn sidelengden for navnet (`PunktPå(4, 1)`).
 #[test]

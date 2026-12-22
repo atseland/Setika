@@ -336,11 +336,23 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
 }
 
 /// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
-/// høyresiden er et tall. `e = 2x` er en ekte likning i x og leses som før.
+/// høyresiden er et tall eller et kall til en konstruksjon i figuren (`e = Eksentrisitet(k)`, E138
+/// (a)): den gir en verdi, ikke en ukjent å løse for. Alle radene med navnet må være konstruksjoner
+/// (`Avstand` er også et mål), og de frie navnene må stå alene som argumenter, slik objekter gjør.
+/// `e = 2x`, `e = Deriver(x^3)`, `e = Gjennomsnitt({x, 2})`, `e = Normal(0, 1, x)` og
+/// `e = Avstand((0, 0), (x, 0))` er ekte likninger i x og leses som før.
 fn reserved_head(lhs: &Expr, rhs: &Expr) -> Option<String> {
+    use crate::commands::{self, Owner};
+    let construction = |owner| matches!(owner, Owner::Construction | Owner::Space);
+    let command = matches!(rhs, Expr::Call { name, args }
+        if !builtins::is_builtin_function(name)
+            && commands::named(name).any(|r| construction(r.owner()))
+            && commands::named(name)
+                .all(|r| construction(r.owner()) || r.owner() == Owner::Measure)
+            && args.iter().all(|a| matches!(a, Expr::Symbol(_)) || a.free_symbols().is_empty()));
     match lhs {
         Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
-        Expr::Constant(c) if rhs.free_symbols().is_empty() => Some(
+        Expr::Constant(c) if rhs.free_symbols().is_empty() || command => Some(
             match c {
                 Constant::Pi => "π",
                 Constant::E => "e",
@@ -660,6 +672,26 @@ mod tests {
         assert!(parse("sqrt == 4").is_ok());
         // En konstant mot et uttrykk i x er en likning.
         assert!(parse("e = 2x").is_ok() && parse("pi = x/2").is_ok());
+        // Et kall til en kommando er en verdi, også med navn i (E138 (a)).
+        for src in ["e = Eksentrisitet(k)", "pi = Avstand(A, B)"] {
+            assert_eq!(parse(src).unwrap_err().message.code, "parse.reservedName", "{src}");
+        }
+        assert!(parse("e = sqrt(x)").is_ok() && parse("e = Deriver(x^3)").is_ok());
+        let integral = parse("e = Integral(1/t; t, 1, x)");
+        assert!(integral.is_ok(), "{integral:?}");
+        // Kommandoer utenfor figuren gir likninger i x som før: lister, sannsynlighet og vektorer.
+        for src in [
+            "e = Gjennomsnitt({x, 2})",
+            "e = Normal(0, 1, x)",
+            "e = Binomisk(10, 0.5, x)",
+            "e = Skalarprodukt((x, 1), (1, 2))",
+            // En ukjent i et argument gjør raden til en likning, også i en konstruksjon.
+            "e = Avstand((0, 0), (x, 0))",
+            "pi = Avstand(A, (x, 1))",
+            "e = Areal(Polygon((0, 0), (x, 0), (0, 1)))",
+        ] {
+            assert!(parse(src).is_ok(), "{src}: {:?}", parse(src));
+        }
     }
 
     #[test]

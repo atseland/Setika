@@ -272,6 +272,21 @@ fn midpoint_form(a: &Expr, b: &Expr) -> Option<Expr> {
     (a.len() == b.len()).then(|| Expr::Tuple(a.iter().zip(b).map(half).collect()))
 }
 
+/// Midtnormalen til `a` og `b` i planet som `Linje(M, M + (-dy, dx))`, der `M` er midtpunktet og
+/// `(dx, dy) = b - a`.
+fn bisector_form(a: &Expr, b: &Expr) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Add, Sub};
+    let (Expr::Tuple(p), Expr::Tuple(q)) = (a, b) else { return None };
+    let ([ax, ay], [bx, by]) = (p.as_slice(), q.as_slice()) else { return None };
+    let Some(Expr::Tuple(m)) = midpoint_form(a, b) else { return None };
+    let d = |u: &Expr, v: &Expr| Expr::binary(Sub, v.clone(), u.clone());
+    let other = Expr::Tuple(vec![
+        Expr::binary(Sub, m[0].clone(), d(ay, by)),
+        Expr::binary(Add, m[1].clone(), d(ax, bx)),
+    ]);
+    Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![Expr::Tuple(m), other]))
+}
+
 /// Sentrum i sirkelen eller midtpunktet på linjestykket `id`, som uttrykk.
 fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     let object = c.get(id)?;
@@ -312,6 +327,9 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
         Built::Midpoint { a, b } => midpoint_form(&exact_form(c, *a)?, &exact_form(c, *b)?),
         Built::Center { object } => center_form(c, *object),
         Built::LineThrough { a, b } => line(&exact_form(c, *a)?, &exact_form(c, *b)?),
+        Built::PerpendicularBisector { a, b } => {
+            bisector_form(&exact_form(c, *a)?, &exact_form(c, *b)?)
+        }
         Built::Inline(def) => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
             let point = |i: usize| plane_point(c, args.get(i)?);
@@ -322,6 +340,7 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
                     _ => None,
                 },
                 "LineThrough" => line(&point(0)?, &point(1)?),
+                "PerpendicularBisector" => bisector_form(&point(0)?, &point(1)?),
                 _ => None,
             }
         }
@@ -353,23 +372,46 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
 /// `Vinkelrett(l, (1, 1))`), eksakt når linjen og punktet er skrevet med hele tall og brøker
 /// (E121). Linjen kan være en likning i `x` og `y` eller gå gjennom to slike punkter.
 fn beside_exact(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let of = |line: ObjectId| plane_form(c, c.get(line)?);
     let (line, point, perpendicular) = match &object.definition {
-        Built::Parallel { line, point } => (*line, exact_form(c, *point)?, false),
-        Built::Perpendicular { line, point } => (*line, exact_form(c, *point)?, true),
+        Built::Parallel { line, point } => (of(*line)?, exact_form(c, *point)?, false),
+        Built::Perpendicular { line, point } => (of(*line)?, exact_form(c, *point)?, true),
         Built::Inline(def) if matches!(def.tool(), "Parallel" | "Perpendicular") => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            let Expr::Symbol(name) = args.first()? else { return None };
-            (c.find(name)?, plane_point(c, args.get(1)?)?, def.tool() == "Perpendicular")
+            let line = match args.first()? {
+                Expr::Symbol(name) => of(c.find(name)?)?,
+                // `Vinkelrett(Linje((0, 0), (1, 2)), (0, 1))`: linjen står i kallet (#12 (c)).
+                inline => inline_line(c, inline)?,
+            };
+            (line, plane_point(c, args.get(1)?)?, def.tool() == "Perpendicular")
         }
         _ => return None,
     };
-    let line = plane_form(c, c.get(line)?)?;
     let numbers_only =
         |e: &Expr| e.free_symbols().iter().all(|n| n == "x" || n == "y") && whole_numbers_in(e);
     if !(numbers_only(&line) && only_whole_numbers(&point)) {
         return None;
     }
     setika_cas::plane_line_beside(&line, &point, perpendicular).ok().flatten()
+}
+
+/// En linje skrevet rett inn i et kall: `Linje(A, B)` gjennom to punkter i planet, eller en
+/// likning i `x` og `y`, som uttrykk motoren regner eksakt med.
+fn inline_line(c: &Construction, e: &Expr) -> Option<Expr> {
+    match e {
+        Expr::Call { name, args }
+            if args.len() == 2
+                && commands::named(name)
+                    .any(|r| matches!(r.op, Op::Construction { tag: "LineThrough", .. })) =>
+        {
+            let (a, b) = (plane_point(c, &args[0])?, plane_point(c, &args[1])?);
+            Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![a, b]))
+        }
+        Expr::Equation { .. } if e.free_symbols().iter().all(|n| n == "x" || n == "y") => {
+            Some(e.clone())
+        }
+        _ => None,
+    }
 }
 
 /// Bare hele tall (og `x`, `y`) i uttrykket, også inne i kall og likninger.

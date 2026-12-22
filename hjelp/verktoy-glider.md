@@ -29,4 +29,4 @@ Glideren starter på 1, går fra -5 til 5 og har steg 0.1.
 
 Et tall definert i CAS, som `a = 2`, er ikke en glider. Det gir et fast tall i resten av radene.
 
-[SettVerdi](kommando:SettVerdi) kan ikke sette en glider fra CAS i dag.
+[SettVerdi](kommando:SettVerdi) gir glideren en ny verdi fra CAS: `SettVerdi(α, 3)`. Raden har ingen svarlinje. Et tall definert i CAS må vises i **Grafikk** (øyet) før det er en glider som kan settes.

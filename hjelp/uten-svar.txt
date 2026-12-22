@@ -35,17 +35,12 @@ Vektor | Vektor(1, 2, 3) | svar bare med 3D-flaten valgt
 Volum | Volum(terning) | svar bare med 3D-flaten valgt
 z | z(P) | svar bare med 3D-flaten valgt
 
-# Grafikk: raden lager eller endrer et objekt og har ingen svarlinje. «Motorfeil» og «mistenkt feil»
-# er eksempler som burde gitt et svar; de står i issue #8 til de er rettet.
-Asymptote | Asymptote(h) | ingen svarlinje og intet objekt i CAS for en hyperbel (motorfeil, E138)
-Eksentrisitet | Eksentrisitet(k) | ingen svarlinje i CAS for en ellipse (motorfeil, E138)
+# Grafikk: raden lager eller endrer et objekt og har ingen svarlinje.
 Farge | Farge(A, "rød") | endrer fargen på et objekt, ingen svarlinje
 Farge | Farge(A, a, 0, 1 - a) | endrer fargen på et objekt, ingen svarlinje
 Mangekant | Mangekant(A, B, C) | lager en figur i Grafikk, ingen svarlinje
 SettVerdi | SettVerdi(A, (1, 1)) | flytter et punkt, ingen svarlinje
 Skjul | Skjul(A) | skjuler et objekt, ingen svarlinje
-Verdi | Verdi(s, 1) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
-Verdi | Verdi(s, x(A)) | ingen svarlinje i CAS; skulle gitt y-verdien til polylinja (mistenkt feil, meldt 2026-12-20)
 Vis | Vis(A, B) | viser objekter, ingen svarlinje
 
 # Utsnittet: grensesnittet utfører kommandoen i grafikkfeltet, og det kommer ingen rad i CAS.

@@ -73,11 +73,13 @@ const UNITS: u64 = 20_000_000;
 /// Sikkerhetsnett i tid, for arbeid som koster mer enn enhetene tilsier.
 const TIME: Duration = Duration::from_secs(4);
 
-/// Klokka [`TIME`] og [`with_time_limit`] måles med. Eleven venter på veggklokka, så appen,
+/// Klokka [`TIME`] og [`with_time_limit`] måles med, også nødbremsen for geometriske steder
+/// (`setika-geo`). Eleven venter på veggklokka, så appen,
 /// webappen og e2e-serveren bruker den. Under nextest (`NEXTEST=1`, debug-bygg på Unix) måles i
-/// stedet CPU-tiden motortråden har brukt: på veggklokka gikk grensen ut for svar som tar 2 s
+/// stedet CPU-tiden tråden har brukt: på veggklokka gikk grensen ut for svar som tar 2 s
 /// alene når maskinen var under last (pre-push mens agenter bygger, 7 s), og testene ble ustabile.
-fn clock() -> Duration {
+/// CPU-tiden gjelder tråden som spør, så start og slutt må leses på samme tråd.
+pub fn clock() -> Duration {
     #[cfg(all(debug_assertions, unix))]
     {
         static UNDER_NEXTEST: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

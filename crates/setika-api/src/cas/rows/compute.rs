@@ -446,7 +446,10 @@ pub(super) fn pass(
                             true => existing,
                             false => Vec::new(),
                         };
-                        let refused = match (unbuilt && existing.is_empty()) || emptied {
+                        // En handling prøves alltid i figuren: motoren kan ha regnet kallet ut som et
+                        // ekko (`SettVerdi(α, (1, 2))` på en glider), så figurens nei må med (E138 (b)).
+                        let action = super::sync::is_action(full);
+                        let refused = match (unbuilt && existing.is_empty()) || emptied || action {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };
@@ -524,6 +527,11 @@ pub(super) fn pass(
                 };
                 let outcome = match &line_function {
                     Some(written) => vertical_line_function(outcome, written, c),
+                    None => outcome,
+                };
+                // #12: `m(x) := x = 3`, en linje i rommet og `Parallell(f, P)` er ingen funksjon av x.
+                let outcome = match super::parse::not_a_function(&expr, &saved.input, c) {
+                    Some(message) => Outcome::failed(message),
                     None => outcome,
                 };
                 // `=` svarer aldri sann eller usann (Q13): raden nektes, og eleven kan sjekke i stedet.
