@@ -1282,4 +1282,210 @@ mod tests {
         assert_eq!(ranged_length("GraphIntersection"), Some(5));
         assert_eq!(ranged_length("Midpoint"), None);
     }
+
+    /// Variantnavnene serde kjenner for enumen `T`: `deserialize_enum` får hele listen.
+    fn variants<T: serde::de::DeserializeOwned>() -> &'static [&'static str] {
+        use serde::de::{Error as _, Visitor, value::Error};
+        struct Probe<'a>(&'a mut &'static [&'static str]);
+        impl<'de> serde::Deserializer<'de> for Probe<'_> {
+            type Error = Error;
+            fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Error> {
+                Err(Error::custom("ikke en enum"))
+            }
+            fn deserialize_enum<V: Visitor<'de>>(
+                self,
+                _: &'static str,
+                variants: &'static [&'static str],
+                _: V,
+            ) -> Result<V::Value, Error> {
+                *self.0 = variants;
+                Err(Error::custom("fant variantene"))
+            }
+            serde::forward_to_deserialize_any! {
+                bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes
+                byte_buf option unit unit_struct newtype_struct seq tuple tuple_struct map struct
+                identifier ignored_any
+            }
+        }
+        let mut found: &'static [&'static str] = &[];
+        let _ = T::deserialize(Probe(&mut found));
+        assert!(!found.is_empty(), "{} er ikke en enum", std::any::type_name::<T>());
+        found
+    }
+
+    /// Variantnavnet i `Debug`-teksten: `Conic(Focus { .. })` er `Conic`, med `inner` `Focus`.
+    fn variant_of(debug: &str) -> &str {
+        debug.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("")
+    }
+
+    /// Én definisjon av hver variant i `Definition`, `ConicDef` og `ShapeDef`, med objektene `o`.
+    fn samples(o: &[ObjectId]) -> Vec<Definition> {
+        use crate::{ConicDef as C, ShapeDef as S};
+        use Definition as D;
+        let (a, b, c, d, e, f) = (o[0], o[1], o[2], o[3], o[4], o[5]);
+        let three = [a, b, c];
+        let x = || Expr::int(3);
+        let mut all = vec![
+            D::FreePoint { x: 1.5, y: -2.0 },
+            D::PointOnObject { object: a, param: 0.25 },
+            D::PointOnImplicit { object: a, x: 0.5, y: 2.0 },
+            D::Intersection { a, b, index: 1 },
+            D::GraphIntersection { a, b, index: 0, from: -1.0, to: 2.0 },
+            D::GraphIntersection {
+                a,
+                b,
+                index: 0,
+                from: search::WHOLE_LINE.0,
+                to: search::WHOLE_LINE.1,
+            },
+            D::Midpoint { a, b },
+            D::Center { object: a },
+            D::PointAtDistance { from: a, length: x(), angle: 0.0 },
+            D::LineThrough { a, b },
+            D::Segment { a, b },
+            D::Ray { start: a, through: b },
+            D::Vector { from: a, to: b },
+            D::Parallel { line: a, point: b },
+            D::Perpendicular { line: a, point: b },
+            D::PerpendicularBisector { a, b },
+            D::SegmentBisector { segment: a },
+            D::AngleBisector { a, vertex: b, c },
+            D::LineBisector { a, b, index: 1 },
+            D::CircleCenterPoint { center: a, through: b },
+            D::CircleCenterRadius { center: a, radius: x() },
+            D::CircleThreePoints { a, b, c },
+            D::Polygon { points: vec![a, b, c, d] },
+            D::RegularPolygon { a, b, n: 5 },
+            D::PolygonVertex { polygon: a, index: 2 },
+            D::Tangent { point: a, circle: b, index: 1 },
+            D::Reflect { object: a, mirror: b },
+            D::Rotate { object: a, center: b, angle: x() },
+            D::Translate { object: a, vector: b },
+            D::Dilate { object: a, center: b, factor: x() },
+            D::Distance { a, b },
+            D::Angle { a, vertex: b, c },
+            D::Area { object: a },
+            D::Slope { line: a },
+            D::Root { object: a, index: 1, from: -1.0, to: 2.0 },
+            D::Root { object: a, index: 0, from: search::WHOLE_LINE.0, to: search::WHOLE_LINE.1 },
+            D::Extremum { object: a, index: 0, from: -1.0, to: 2.0 },
+            D::YIntercept { object: a },
+            D::Expression(Expr::int(7)),
+            D::Locus { point: a, driver: b },
+            // En kommando med et skrevet argument der det skal stå et objekt.
+            D::Inline(InlineDef::new("Midpoint", vec![Expr::int(1), Expr::symbol("B")])),
+        ];
+        all.extend(
+            [
+                C::EllipsePoint { f1: a, f2: b, point: c },
+                C::EllipseRadius { f1: a, f2: b, a: x() },
+                C::HyperbolaPoint { f1: a, f2: b, point: c },
+                C::HyperbolaRadius { f1: a, f2: b, a: x() },
+                C::Parabola { focus: a, directrix: b },
+                C::FivePoints { points: [a, b, c, d, e] },
+                C::Focus { conic: a, index: 1 },
+                C::Vertex { conic: a, index: 3 },
+                C::Asymptote { conic: a, index: 1 },
+                C::Directrix { conic: a, index: 1 },
+                C::Axis { conic: a, index: 1 },
+                C::Eccentricity { conic: a },
+                C::Polar { point: a, conic: b },
+            ]
+            .map(D::Conic),
+        );
+        all.extend(
+            [
+                S::Centroid { points: three },
+                S::CentroidPolygon { polygon: a },
+                S::Median { points: three },
+                S::Circumcenter { points: three },
+                S::Incenter { points: three },
+                S::Incircle { points: three },
+                S::Arc { points: three },
+                S::Sector { points: three },
+                S::ArcThrough { points: three },
+                S::SectorThrough { points: three },
+                S::Semicircle { points: [a, b] },
+                S::Compass { points: [d, e, f] },
+                S::CompassSegment { segment: a, center: b },
+            ]
+            .map(D::Shape),
+        );
+        all
+    }
+
+    /// Hver variant av `Definition` (og av `ConicDef` og `ShapeDef` inni) kommer tilbake som den
+    /// var gjennom `parts` og `assemble`, og gjennom `encode` og `decode` slik den lagres. Et
+    /// variantnavn som ikke stemmer mellom `parts` og `assemble` (eller mangler i `SHAPE_TAGS`),
+    /// feller testen her i stedet for å gi en fil som ikke kan leses. `object_parents`, `expr` og
+    /// `expr_mut` sier det samme som delene. Listen over varianter leses av serde, så en ny variant
+    /// uten eksempel feller testen.
+    #[test]
+    fn every_definition_survives_its_tag_and_parts() {
+        let mut construction = crate::Construction::new();
+        let names = ["A", "B", "C", "D", "E", "F"];
+        for (i, name) in names.iter().enumerate() {
+            let point = construction.parse(&format!("{name} = ({i}, 1)")).unwrap();
+            construction.input(point).unwrap();
+        }
+        let state = &construction.state;
+        let ids: Vec<ObjectId> = names.iter().map(|n| state.by_name(n).unwrap().id).collect();
+        let all = samples(&ids);
+
+        // Hver variant har et eksempel.
+        let debug: Vec<String> = all.iter().map(|d| format!("{d:?}")).collect();
+        let outer: Vec<&str> = debug.iter().map(|d| variant_of(d)).collect();
+        let inner = |wrapper: &str| -> Vec<&str> {
+            debug
+                .iter()
+                .filter_map(|d| d.strip_prefix(wrapper)?.strip_prefix('('))
+                .map(variant_of)
+                .collect()
+        };
+        for (name, wanted, found) in [
+            ("Definition", variants::<Definition>(), outer.clone()),
+            ("ConicDef", variants::<crate::ConicDef>(), inner("Conic")),
+            ("ShapeDef", variants::<crate::ShapeDef>(), inner("Shape")),
+        ] {
+            let missing: Vec<_> = wanted.iter().filter(|v| !found.contains(v)).collect();
+            assert!(missing.is_empty(), "{name} uten eksempel i testen: {missing:?}");
+        }
+
+        for def in &all {
+            let (tag, parts) = parts(def);
+            let objects: Vec<ObjectId> = parts
+                .iter()
+                .filter_map(|p| match p {
+                    Part::Object(id) => Some(*id),
+                    _ => None,
+                })
+                .collect();
+            let exprs: Vec<&Expr> = parts
+                .iter()
+                .filter_map(|p| match p {
+                    Part::Expr(e) => Some(e),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(def.object_parents(), objects, "object_parents for {def:?}");
+            let mut changed = def.clone();
+            assert_eq!(changed.expr_mut().map(|e| e.clone()), def.expr().cloned(), "{def:?}");
+            if let Definition::Inline(inline) = def {
+                // Delene er argumentene som skrevet; `decode` gjør dem til samme definisjon.
+                assert_eq!(def.expr(), Some(&inline.args));
+                let args: Vec<Expr> = exprs.into_iter().cloned().collect();
+                assert_eq!(decode(state, tag, &args).as_ref(), Ok(def), "{def:?}");
+                continue;
+            }
+            assert_eq!(def.expr(), exprs.first().copied(), "expr for {def:?}");
+            assert_eq!(assemble(tag, parts).as_ref(), Some(def), "parts og assemble for {tag}");
+            // Et uttrykk lagres som definisjonsteksten, ikke med variantnavn og argumenter.
+            if tag == EXPRESSION {
+                continue;
+            }
+            let (written, args) = encode(state, def).unwrap();
+            assert_eq!(written, tag);
+            assert_eq!(decode(state, tag, &args).as_ref(), Ok(def), "encode og decode for {tag}");
+        }
+    }
 }
