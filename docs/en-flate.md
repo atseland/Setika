@@ -120,7 +120,12 @@ Orkestratorens valg:
   - R-a: en rad som definerer et navn som alt er definert i en rad over (`:=`, og `f(x) = …` når
     den leses som definisjon; ikke følger som `a(1) := …`), gir feilen «f er alt definert i rad n» (`cas.alreadyDefined`) med
     en knapp som går til rad n. Feilen og `CasRowDto::defined_in` utledes hver gang og lagres ikke;
-    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen.
+    en fil med to definisjoner av samme navn åpnes, og den senere raden viser feilen. Objektet
+    den senere raden viste, går mens raden over definerer navnet; skrives raden over om eller
+    slettes, får den senere raden objektet igjen, som om radene var skrevet på nytt. En rad eleven
+    har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
+    eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
+    (#11; implementerens forslag 2026-12-22, ikke eierens valg.)
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).

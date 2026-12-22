@@ -263,6 +263,51 @@ pub(crate) fn mark_written(
     }
 }
 
+/// Rad `row` (fra 1) er skrevet om fra `before` og nevner ikke navnet objektet har: raden gir fra
+/// seg navnet (#11). Kan objektet ikke tegnes nå (`A := (3, 3)` eller `(1, 2)` skrevet om til `1`),
+/// går det, som om raden var ny; ellers ville radene under regnet med et navn ingen rad definerer.
+/// Var navnet skrevet av eleven i raden (`A := (3, 3)` til `(3, 3)`), er det motorens igjen og viker
+/// (D363); definerer en annen rad navnet, får objektet et nytt ledig navn med en gang, så den raden
+/// får objektet sitt igjen. Teksten i radene står: de som nevner navnet, viser til raden som
+/// definerer det. Står objektet igjen fordi noe bygger på det, er det skjult. `true` når noe er
+/// endret.
+pub(crate) fn give_up_name(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    before: &[Row],
+) -> Result<bool, GeoError> {
+    if before.get(row - 1).is_none_or(|b| b.is_marker() || b.input == rows[row - 1].input) {
+        return Ok(false);
+    }
+    let Some((id, name, kind)) = rows[row - 1].object(c).map(|o| (o.id, o.name.clone(), o.kind))
+    else {
+        return Ok(false);
+    };
+    if row_defines(c, rows, row, None).as_ref() == Some(&name) {
+        return Ok(false);
+    }
+    let hidden = !c.get(id).is_some_and(super::sync::drawable);
+    if hidden {
+        super::sync::withdraw(c, rows, id)?;
+        if c.get(id).is_none() {
+            rows[row - 1].graphics = None;
+            return Ok(true);
+        }
+    }
+    if c.get(id).is_some_and(setika_geo::GeoObject::auto_named)
+        || row_defines(c, before, row, None).as_ref() != Some(&name)
+    {
+        return Ok(hidden);
+    }
+    c.mark_automatic(id)?;
+    let taken = defined_names(rows);
+    if taken.contains(&name) {
+        c.rename_automatic(id, &c.free_name(kind, &taken))?;
+    }
+    Ok(true)
+}
+
 /// Et fritt punkt i planet eller i rommet (`(1, 2, 3)`, laget med punktverktøyet i 3D).
 fn is_free_point(c: &Construction, id: ObjectId) -> bool {
     c.get(id).is_some_and(|o| matches!(o.definition, Built::FreePoint { .. }))

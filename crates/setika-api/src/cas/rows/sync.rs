@@ -170,7 +170,26 @@ fn sync_where(
         if !only(&rows[row - 1]) {
             continue;
         }
-        let Some(id) = rows[row - 1].graphics else { continue };
+        let Some(id) = rows[row - 1].graphics else {
+            // Motoren tok objektet fordi en rad over definerte navnet (#11). Definerer ingen rad over
+            // det lenger, vises raden igjen, som en ny rad.
+            if rows[row - 1].hidden_by_engine {
+                let walk = match walked.take().filter(|(revision, _)| *revision == c.revision()) {
+                    Some(found) => found,
+                    None => (c.revision(), Walk::new(Locals::start(rows, c), 0)),
+                };
+                let walk = &mut walked.insert(walk).1;
+                let (source, redefines) = walk.source(rows, row, c);
+                if !redefines && matches!(source, Some(Ok(_))) && show_drawable(c, rows, row, None)
+                {
+                    walked = None;
+                } else {
+                    // `set_shown` tar bort merket; raden venter fortsatt på navnet.
+                    rows[row - 1].hidden_by_engine = true;
+                }
+            }
+            continue;
+        };
         if c.get(id).is_none() {
             // Objektet er slettet utenfor raden.
             rows[row - 1].graphics = None;
@@ -202,6 +221,8 @@ fn sync_where(
             "den gjenbrukte gjennomgangen avviker i rad {row}"
         );
         if redefines {
+            // Var objektet vist, får raden det igjen når navnet er ledig (#11).
+            hide_for_engine(c, rows, row, id);
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
             walked = None;

@@ -818,7 +818,8 @@ fn statistics_of_lists_work_with_lower_case_names_outside_the_sheet() {
     let mut s = session();
     assert!(matches!(eval(&mut s, "L = {1, 2, 3, 10}"), InputResult::Ok { .. }));
     for (name, want) in [("median", "5/2"), ("mean", "4"), ("gjennomsnitt", "4")] {
-        let CasResult::Ok { row } = s.cas_eval(1, &format!("{name}({{1,2,3,10}})"), CasMode::Exact)
+        // Rad 1 er `L` sin rad; den skrives ikke over.
+        let CasResult::Ok { row } = s.cas_eval(2, &format!("{name}({{1,2,3,10}})"), CasMode::Exact)
         else {
             panic!("raden {name}")
         };

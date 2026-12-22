@@ -290,6 +290,45 @@ fn the_point_tool_on_a_space_curve_writes_a_curve_point() {
     assert_eq!(s.cas_rows().len(), 1);
 }
 
+/// #10, D363: navnet verktøyet skriver inn i raden (`A := Punkt(r(a))`), er motorens og viker for et
+/// navn eleven skriver. Raden følger punktet, som fortsatt kan dras, i ett angresteg, også etter
+/// lagring og åpning. Skriver eleven raden selv, er navnet elevens.
+#[test]
+fn the_name_of_a_clicked_curve_point_gives_way_to_the_pupil() {
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    assert_eq!(click(&mut s, 4.0, 4.0).status, ToolStatus::Created);
+    let mut loaded = reopened(&mut s, Plane);
+    for s in [&mut s, &mut loaded] {
+        let r = put(s, "A := (5, 5)");
+        assert_eq!(code(&r), None, "{r:?}");
+        let inputs: Vec<String> = s.cas_rows().into_iter().map(|r| r.input).collect();
+        assert_eq!(inputs, ["r(t) := [t^2, 2t]", "B := Punkt(r(a))", "A := (5, 5)"]);
+        let row = s.cas_rows().swap_remove(1);
+        let (point, _) = point_of(s, &row);
+        assert!(s.move_point(point, 1.0, 2.0, 0.01, Some(2)));
+        assert!(close(point_of(s, &s.cas_rows()[1]).1, [1.0, 2.0]));
+        assert!(s.undo() && s.undo());
+        let inputs: Vec<String> = s.cas_rows().into_iter().map(|r| r.input).collect();
+        assert_eq!(inputs, ["r(t) := [t^2, 2t]", "A := Punkt(r(a))"]);
+    }
+    // Rommet: samme verktøy, samme regel.
+    let mut s = with(Space, "r(t) := [t, 2t, t], 0 <= t <= 3");
+    let clicked = s.space_tool_click(&SpaceToolClick {
+        tool: "point".into(),
+        object: Some(id(&s, "r")),
+        ground: Some([5.0, 5.0]),
+        units_per_px: 0.03,
+    });
+    assert_eq!(clicked.status, ToolStatus::Created, "{clicked:?}");
+    let r = put(&mut s, "A := (5, 5, 5)");
+    assert_eq!(code(&r), None, "{r:?}");
+    assert_eq!(s.cas_rows()[1].input, "B := Punkt(r(a))");
+    // Skrevet av eleven: navnet er elevens og nektes.
+    let mut s = with(Plane, "r(t) := [t^2, 2t]");
+    put(&mut s, "A := Punkt(r)");
+    assert_eq!(code(&put(&mut s, "A := (5, 5)")), Some("cas.alreadyDefined"));
+}
+
 /// En plankurve har ikke noe punkt i rommet: raden blir stående som skrevet, og feilen nevner
 /// ikke noen skjult glider.
 #[test]

@@ -270,3 +270,116 @@ fn integral_constant_avoids_existing_names() {
     fill(&mut s, &["C := 42", "f(x) := x, x < 1; 2*x-1, x >= 1", "F(x) := Integral(f)", "F(2)"]);
     assert_eq!(answer(&s, 4), "C1 + 5/2");
 }
+
+/// Det eleven ser av radene: inndata, svar eller feilkode, og om raden er vist med objektet sitt
+/// (navn og verdi).
+fn seen(s: &Session) -> Vec<(String, String, Option<String>)> {
+    s.cas_rows()
+        .into_iter()
+        .map(|r| {
+            let out = match (&r.output, &r.error) {
+                (Some(o), _) => o.text.clone(),
+                (None, Some(e)) => e.code.clone(),
+                (None, None) => String::new(),
+            };
+            let object = r.object.filter(|_| r.shown).and_then(|id| {
+                s.construction()
+                    .objects()
+                    .find(|o| o.id.0 == id)
+                    .map(|o| format!("{} = {:?}", o.name, o.value))
+            });
+            (r.input, out, object)
+        })
+        .collect()
+}
+
+fn fresh(lines: &[&str]) -> Vec<(String, String, Option<String>)> {
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, lines);
+    seen(&s)
+}
+
+/// #11: en rad over som en stund definerer samme navn, tar objektet fra raden under. Når raden over
+/// ikke definerer navnet lenger (skrevet om eller slettet), får raden under objektet sitt igjen,
+/// som om radene var skrevet på nytt, og raden over gir fra seg navnet.
+#[test]
+fn a_row_gets_its_object_back_when_the_row_above_lets_go_of_the_name() {
+    for (above, own) in [("A := (3, 3)", "A := (1, 2)"), ("f(x) := x^2", "f(x) := x^3")] {
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["1", own]);
+        put(&mut s, 1, above);
+        assert_eq!(
+            s.cas_rows()[1].error.as_ref().map(|e| e.code.as_str()),
+            Some("cas.alreadyDefined")
+        );
+        put(&mut s, 1, "1");
+        assert_eq!(seen(&s), fresh(&["1", own]), "{own}");
+        // Angre gir mellomtilstanden, gjør om gir raden tilbake.
+        assert!(s.undo());
+        assert_eq!(seen(&s), fresh(&[above, own]), "{own}: angre");
+        assert!(s.redo());
+        assert_eq!(seen(&s), fresh(&["1", own]), "{own}: gjør om");
+        // Sletting av raden over.
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["1", own]);
+        put(&mut s, 1, above);
+        assert!(s.cas_delete(1));
+        assert_eq!(seen(&s), fresh(&[own]), "{own}: slettet");
+        // Lagret og åpnet i mellomtilstanden.
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["1", own]);
+        put(&mut s, 1, above);
+        let document = s.to_document().unwrap();
+        let mut s = crate::common::ten_digits();
+        s.load_document(&document).unwrap();
+        put(&mut s, 1, "1");
+        assert_eq!(seen(&s), fresh(&["1", own]), "{own}: åpnet");
+    }
+}
+
+/// #11: en rad eleven har skjult, står skjult når raden over slipper navnet.
+#[test]
+fn a_row_the_pupil_hid_stays_hidden_when_the_row_above_lets_go_of_the_name() {
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, &["1", "A := (1, 2)"]);
+    s.cas_show(2, false);
+    put(&mut s, 1, "A := (3, 3)");
+    put(&mut s, 1, "1");
+    assert!(!s.cas_rows()[1].shown, "{:?}", s.cas_rows()[1]);
+    assert_eq!(answer(&s, 2), "A = (1, 2)");
+}
+
+/// #11, D363: en rad som er skrevet om og ikke nevner navnet lenger, gir det fra seg: navnet er
+/// motorens og viker for en rad som definerer det.
+#[test]
+fn a_rewritten_row_without_the_name_lets_go_of_it() {
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, &["A := (3, 3)", "x(A)"]);
+    put(&mut s, 1, "(3, 3)");
+    assert_eq!(answer(&s, 1), "A = (3, 3)");
+    let r = put(&mut s, 3, "A := (5, 5)");
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(answer(&s, 1), "B = (3, 3)");
+    assert_eq!(s.cas_rows()[1].input, "x(B)");
+}
+
+/// #11: en rad som skrives om til noe som ikke tegnes (et tall), har ikke noe objekt, som en ny rad.
+/// Radene under regner ikke med navnet objektet hadde: ingen rad definerer det.
+#[test]
+fn a_row_rewritten_to_a_number_leaves_no_name_behind() {
+    let mut s = crate::common::ten_digits();
+    put(&mut s, 1, "(1, 2)");
+    put(&mut s, 1, "5");
+    assert_eq!(answer(&s, 1), "5");
+    assert_eq!(crate::common::answer(&put(&mut s, 2, "A + 1")), "A + 1");
+    assert_eq!(seen(&s), fresh(&["5", "A + 1"]));
+    // Glideren fra «a = 2» utenfor CAS går med raden når raden ikke definerer den lenger.
+    let mut s = crate::common::ten_digits();
+    crate::common::make(&mut s, "a = 2");
+    put(&mut s, 1, "5");
+    assert_eq!(crate::common::answer(&put(&mut s, 2, "a + 1")), "a + 1");
+    assert!(s.construction().objects().next().is_none());
+    // Angre gir glideren tilbake.
+    assert!(s.undo() && s.undo());
+    assert_eq!(s.construction().objects().map(|o| o.name.clone()).collect::<Vec<_>>(), ["a"]);
+}
