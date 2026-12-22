@@ -1471,10 +1471,16 @@ mod tests {
             let mut changed = def.clone();
             assert_eq!(changed.expr_mut().map(|e| e.clone()), def.expr().cloned(), "{def:?}");
             if let Definition::Inline(inline) = def {
-                // Delene er argumentene som skrevet; `decode` gjør dem til samme definisjon.
+                // Delene er argumentene som skrevet, og `assemble` gjelder ikke; det som lagres
+                // (`encode`), må likevel gi samme definisjon tilbake gjennom `decode`.
                 assert_eq!(def.expr(), Some(&inline.args));
-                let args: Vec<Expr> = exprs.into_iter().cloned().collect();
-                assert_eq!(decode(state, tag, &args).as_ref(), Ok(def), "{def:?}");
+                let (written, args) = encode(state, def).unwrap();
+                assert_eq!(written, tag);
+                assert_eq!(
+                    decode(state, tag, &args).as_ref(),
+                    Ok(def),
+                    "encode og decode for {def:?}"
+                );
                 continue;
             }
             assert_eq!(def.expr(), exprs.first().copied(), "expr for {def:?}");
