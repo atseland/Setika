@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D367. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D368. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -100,6 +100,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D362 | 2026-12-21 | Linjer uten navn får ikke funksjonsbokstaven. (Q1, E144a) En linje som lages uten navn (`Tangent(2, x^2)`, `Linje(A, B)`, `y = 2x + 3`, `Parallell`, `Vinkelrett` o.l.), får automatisk navn fra `l` i stedet for `f`, så en senere `f(x) := …` virker. Følger D344 K1: det eleven ikke har definert som funksjon, får ikke funksjonsnavn. | samtalen 2026-12-21 |  |
 | D363 | 2026-12-21 | Et navn eleven skriver, går foran et automatisk navn (Q2, E144, alternativ a): når eleven definerer et navn som et objekt uten navn har fått automatisk (`(1, 2)` gir `A`, så `A := (5, 5)`; tre linjer uten navn gir `l`, `m`, `n`, så `n := 5`), får eleven navnet, og det automatiske objektet får et nytt ledig navn i motoren; radene som viste til det, følger med. Et navn eleven selv har skrevet, nektes fortsatt med `cas.alreadyDefined`. | samtalen 2026-12-21 |  |
 | D364 | 2026-12-22 | (Q2 og Q8, #8 f) Et udefinert tall i en konstruksjon tilbyr «Lag glider» (som D31) i stedet for en feilmelding: `Sirkel((0, 0), r)`, Ellipse, Hyperbel, Roter, Skaler, PunktIAvstand, LinjestykkeMedLengde, Kule og andre kommandoer som tar et tall. En graf eller utregning følger tallet når det endres, enten tallet er en glider eller et tall definert i CAS (`r := 3`). | samtalen 2026-12-22 |  |
+| D367 | 2026-12-22 | (Q9, #12 d) Prøver eleven å vise et objekt med navnet x, y eller z, sier meldingen at navnet er en koordinat og ber om et annet navn. Gjelder i 2D og 3D, fordi et dokument har begge flatene. | samtalen 2026-12-22 |  |
 | D366 | 2026-12-22 | (Q7, O1, #44) Når en rad ikke lenger gir objektet sitt (eleven skriver `A := (1, 2)` om til `A := 3`), slettes objektene som bygger på det, slik det ville vært i et nytt dokument. Angre gir dem tilbake. De skal aldri stå igjen med gammel verdi. | samtalen 2026-12-22 |  |
 
 ### Inntasting
