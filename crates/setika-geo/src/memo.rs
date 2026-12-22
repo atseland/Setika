@@ -5,7 +5,9 @@
 //! Hukommelsen er tråd-lokal og deles av alle dokumentene og kladdene på tråden. To ting er ikke i
 //! nøkkelen og kan gi en feil der motoren ellers hadde svart: en kortere tidsgrense
 //! ([`setika_cas::with_time_limit`]) og en jobb som er avbrutt. En feil under en kortere grense
-//! huskes derfor bare for samme grense, og ingenting fra en avbrutt jobb huskes.
+//! huskes derfor bare for samme grense, og ingenting fra en avbrutt jobb huskes. Et vellykket svar
+//! under en kortere grense deles med den vanlige; det forutsetter at motoren ikke svelger et
+//! tidsavbrudd og svarer noe annet.
 
 use setika_expr::Message;
 use std::cell::RefCell;
