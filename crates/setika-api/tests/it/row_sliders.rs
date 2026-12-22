@@ -851,4 +851,7 @@ fn a_circle_with_an_undefined_radius_offers_a_slider() {
     // Et navn som mangler der kommandoen tar et objekt, er fortsatt «Ukjent navn».
     let r = eval(&mut s, 3, "Linje((0, 0), Q)");
     assert_eq!(r.error.map(|e| e.code), Some("unknownName".to_string()));
+    // D364 gjelder kjeglesnittene. En vinkel i `Roter` blir ikke en glider uten eierens valg.
+    let r = eval(&mut s, 4, "Roter((1, 1), (0, 0), v)");
+    assert!(r.undefined_names.is_empty() && r.error.is_some(), "{r:?}");
 }
