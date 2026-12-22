@@ -9,10 +9,11 @@
 //! (svaret skrives da med desimaler, som i andre CAS-rader), finnes ingen eksakt verdi.
 //!
 //! Kurver som får en likning: funksjoner (navngitte eller skrevet inn), likninger i `x` og `y`
-//! (`y = 2x + 1`, `x^2 + y^2 = 4`), og `Sirkel(M, r)`, `Sirkel(M, P)` og `Linje(P, Q)`. Punktene i
-//! de to siste leses fra definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt
-//! uten skrevet par av koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel
-//! gjennom tre punkter, en tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
+//! (`y = 2x + 1`, `x^2 + y^2 = 4`), `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`, og ellipser og
+//! hyperbler fra brennpunktene (`Hyperbel(F, G, a)`, `Ellipse(F, G, P)`). Punktene leses fra
+//! definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt uten skrevet par av
+//! koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel gjennom tre punkter, en
+//! tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
 //! er skrevet (likninger, koordinater, radius) i grader, slik funksjonsoppslaget gjør.
 //!
 //! Koblingen mellom løsning og punkt er forsiktig ([`link`]): to løsninger som ikke kan skilles som
@@ -371,8 +372,68 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
             let lhs = mul(sub(y, y1.clone()), sub(x2, x1.clone()));
             Some(Expr::equation(lhs, mul(sub(x, x1), sub(y2, y1))))
         }
+        (
+            "EllipseRadius" | "HyperbolaRadius" | "EllipsePoint" | "HyperbolaPoint",
+            [f1, f2, third],
+        ) => focal_curve(cx, tag.starts_with("Ellipse"), tag.ends_with("Point"), [f1, f2, third]),
         _ => None,
     }
+}
+
+/// Ellipsen eller hyperbelen fra brennpunktene `F₁` og `F₂` og `a` (skrevet, eller fra et punkt
+/// på kurven) som `(D₁ − D₂)² − 8a²(D₁ + D₂) + 16a⁴ = 0`, der `Dᵢ` er kvadratet av avstanden til
+/// `Fᵢ` (#7). Likningen er produktet av `±d₁ ± d₂ = 2a`, og bare `d₁ + d₂ = 2a` (ellipsen) eller
+/// `|d₁ − d₂| = 2a` (hyperbelen) har løsninger når `0 < a` og `a` er større enn (ellipsen) eller
+/// mindre enn (hyperbelen) halve avstanden mellom brennpunktene. Ellers er kjeglesnittet ikke
+/// definert, og det gis ingen likning. Samme likning bygger grafikken
+/// (`setika_geo::graph::intersect`).
+fn focal_curve(
+    cx: &Ctx,
+    ellipse: bool,
+    through: bool,
+    [f1, f2, third]: [&Expr; 3],
+) -> Option<Expr> {
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let square = |a: Expr| Expr::binary(BinaryOp::Pow, a, Expr::int(2));
+    let apart = |(px, py): (Expr, Expr), (qx, qy): &(Expr, Expr)| {
+        add(square(sub(px, qx.clone())), square(sub(py, qy.clone())))
+    };
+    let (f1, f2) = (point(cx, f1)?, point(cx, f2)?);
+    let a_squared = if through {
+        let p = point(cx, third)?;
+        let distance = |f| Expr::call("sqrt", vec![apart(p.clone(), f)]);
+        let (d1, d2) = (distance(&f1), distance(&f2));
+        let both = if ellipse { add(d1, d2) } else { sub(d1, d2) };
+        Expr::binary(BinaryOp::Div, square(both), Expr::int(4))
+    } else {
+        let a = read(cx, third)?;
+        if !a.free_symbols().is_empty()
+            || setika_expr::eval_f64(&a, &setika_expr::EmptyEnv).ok()? <= 0.0
+        {
+            return None;
+        }
+        square(a)
+    };
+    let number =
+        |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
+    let (a2, c2) = (number(&a_squared)?, number(&apart(f1.clone(), &f2))? / 4.0);
+    let margin = 1e-9 * c2.max(a2);
+    let defined = if ellipse { a2 > c2 + margin } else { a2 > margin && a2 < c2 - margin };
+    if !defined {
+        return None;
+    }
+    let (d1, d2) = (apart((x.clone(), y.clone()), &f1), apart((x, y), &f2));
+    let terms = [
+        square(sub(d1.clone(), d2.clone())),
+        Expr::negate(mul(mul(Expr::int(8), a_squared.clone()), add(d1, d2))),
+        mul(Expr::int(16), square(a_squared)),
+    ];
+    Some(Expr::equation(terms.into_iter().reduce(add)?, Expr::int(0)))
 }
 
 /// Det som er husket om et oppslag.

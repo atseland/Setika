@@ -1,4 +1,4 @@
-//! #8 (d): figurkommandoer av punkter skrevet med hele tall og brøker gir eksakte svar, og et tall
+//! #8 (d) og #7: figurkommandoer av punkter skrevet med hele tall og brøker gir eksakte svar, og et tall
 //! figuren har målt og rundet av, står med ≈, ikke med →. Tallene er laget til testen.
 
 use crate::common::put_at;
@@ -152,4 +152,38 @@ fn a_vector_written_with_three_numbers_is_exact_in_space() {
     let space = |rows: &[&str]| lines_on(SurfaceKind::Space, rows);
     assert_eq!(space(&["Vektor(1, 2, 3)"]), ["→ u = [1, 2, 3]"]);
     assert_eq!(space(&["u = Vektor(1, 2, 3)", "2u"]), ["→ v = [2, 4, 6]"]);
+}
+
+/// #7: skjæringer med en ellipse eller hyperbel gitt ved brennpunktene er eksakte når dataene er
+/// det, som for samme kurve skrevet som likning.
+#[test]
+fn crossings_with_a_conic_given_by_its_foci_are_exact() {
+    let hyperbola = ["F = (-5, 0)", "G = (5, 0)", "h = Hyperbel(F, G, 3)"];
+    let crossing = with(&hyperbola, "Skjæring(h, y = x)");
+    assert_eq!(crossing[0], "→ A = (-12*sqrt(7)/7, -12*sqrt(7)/7)", "{crossing:?}");
+    assert!(crossing.contains(&"→ B = (12*sqrt(7)/7, 12*sqrt(7)/7)".to_owned()), "{crossing:?}");
+    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.53557")), "{crossing:?}");
+    let inline = lines(&["Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 2)"]);
+    assert_eq!(inline[0], "→ A = (-3*sqrt(5)/2, 2)", "{inline:?}");
+    let ellipse = lines(&["k = Ellipse((-1, 0), (1, 0), (0, sqrt(3)))", "Skjæring(k, x = 1)"]);
+    assert_eq!(ellipse[0], "→ A = (1, -3/2)", "{ellipse:?}");
+    // Med desimaltall står punktene som grafikken fant dem.
+    let decimal = lines(&["h = Hyperbel((-5, 0), (5, 0), 3.5)", "Skjæring(h, y = 1)"]);
+    assert!(decimal.iter().all(|l| l.starts_with('≈')), "{decimal:?}");
+}
+
+/// #7: glideren `a` endres, og svaret følger. Et `a` som ikke gir noe kjeglesnitt, gir ingen punkter.
+#[test]
+fn a_crossing_with_a_conic_follows_the_slider() {
+    let mut s = Session::new();
+    for (i, text) in
+        ["a = 3", "h = Hyperbel((-5, 0), (5, 0), a)", "Skjæring(h, y = 1)"].iter().enumerate()
+    {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 3)[0], "→ A = (-3*sqrt(17)/4, 1)");
+    put_at(&mut s, 1, "a = 4");
+    assert_eq!(shown(&s, 3)[0], "→ A = (-4*sqrt(10)/3, 1)");
+    put_at(&mut s, 1, "a = 6");
+    assert!(shown(&s, 3).iter().all(|l| !l.starts_with('→')), "{:?}", shown(&s, 3));
 }

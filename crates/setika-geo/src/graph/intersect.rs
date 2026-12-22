@@ -508,7 +508,8 @@ fn determinant(
 /// Koordinatene til punktet `id` som eksakte uttrykk: tallene når de kan være skrevet av eleven (se
 /// [`short`]), og med `roots` også slik de er skrevet (`A = (sqrt(3), 0)`). `None` for et punkt som
 /// er regnet ut i flyttall, der likningen ikke kan bli eksakt. Et `Midtpunkt` av punkter med eksakte
-/// koordinater får `((x₁ + x₂)/2, (y₁ + y₂)/2)` (E112).
+/// koordinater får `((x₁ + x₂)/2, (y₁ + y₂)/2)` (E112), og et punkt speilet i et punkt eller en
+/// linje, eller skjæringen mellom to linjer, med eksakte data får formelen sin (#7).
 fn exact_object(state: &State, id: ObjectId, roots: bool) -> Option<[Expr; 2]> {
     exact_object_within(state, id, roots, MIDPOINT_DEPTH)
 }
@@ -544,6 +545,27 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                 ),
                 _ => None,
             },
+            Definition::Reflect { object, mirror } => inner.and_then(|d| {
+                let point = exact_object_within(state, *object, roots, d)?;
+                reflected(point, exact_mirror(state, *mirror, roots, d)?, value)
+            }),
+            Definition::Intersection { a, b, .. } => inner.and_then(|d| {
+                let line = |id| exact_line_within(state, id, roots, d);
+                crossing(line(*a)?, line(*b)?, value)
+            }),
+            Definition::Inline(t) if matches!(t.tool(), "Reflect" | "Intersection") => {
+                let (Some(d), [first, second, ..]) = (inner, t.arguments()) else { return None };
+                let mut scratch = state.draft();
+                let mut id = |e: &Expr| argument_id(&mut scratch, e);
+                let (first, second) = (id(first)?, id(second)?);
+                if t.tool() == "Reflect" {
+                    let point = exact_object_within(&scratch, first, roots, d)?;
+                    reflected(point, exact_mirror(&scratch, second, roots, d)?, value)
+                } else {
+                    let line = |id| exact_line_within(&scratch, id, roots, d);
+                    crossing(line(first)?, line(second)?, value)
+                }
+            }
             _ => None,
         };
         if found.is_some() {
@@ -560,11 +582,132 @@ fn midpoint(a: [Expr; 2], b: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
     };
     let [ax, ay] = a;
     let [bx, by] = b;
-    let [x, y] = [half(ax, bx), half(ay, by)];
+    same_point([half(ax, bx), half(ay, by)], value)
+}
+
+/// Speilet i et punkt eller en rett linje, med eksakte data (#7).
+enum Mirror {
+    Point([Expr; 2]),
+    Line([Expr; 3]),
+}
+
+fn exact_mirror(state: &State, id: ObjectId, roots: bool, depth: u32) -> Option<Mirror> {
+    match &state.objects.get(&id)?.value {
+        GeoValue::Point(_) => exact_object_within(state, id, roots, depth).map(Mirror::Point),
+        _ => exact_line_within(state, id, roots, depth).map(Mirror::Line),
+    }
+}
+
+/// `a·x + b·y = c` for linjen, strålen eller linjestykket `id` som eksakte uttrykk: gjennom to
+/// eksakte punkter, skrevet som likning, eller fra tallene når de kan være skrevet av eleven.
+/// `None` for alt annet, også vektorer.
+fn exact_line_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> Option<[Expr; 3]> {
+    let object = state.objects.get(&id)?;
+    let line = match &object.value {
+        GeoValue::Line(_) | GeoValue::Segment { .. } | GeoValue::Ray { .. } => {
+            object.value.as_linear()?
+        }
+        _ => return None,
+    };
+    let (sub, mul) =
+        (|a, b| Expr::binary(BinaryOp::Sub, a, b), |a, b| Expr::binary(BinaryOp::Mul, a, b));
+    let through = |[x1, y1]: [Expr; 2], [x2, y2]: [Expr; 2]| {
+        let (a, b) = (sub(y2, y1.clone()), sub(x1.clone(), x2));
+        let c = Expr::binary(BinaryOp::Add, mul(a.clone(), x1), mul(b.clone(), y1));
+        [a, b, c]
+    };
+    let found = match &object.definition {
+        Definition::LineThrough { a, b } if roots => depth.checked_sub(1).and_then(|d| {
+            let point = |id| exact_object_within(state, id, roots, d);
+            Some(through(point(*a)?, point(*b)?))
+        }),
+        Definition::Expression(Expr::Equation { lhs, rhs }) => {
+            let lookup = crate::symbolic::StateLookup(state);
+            let side = |e: &Expr| crate::symbolic::expand(e, &lookup).ok();
+            let left = sub(side(lhs)?, side(rhs)?);
+            let plain = left.free_symbols().iter().all(|s| s == "x" || s == "y");
+            plain.then(|| {
+                let at = |x: i64, y: i64| {
+                    replace_symbol(&replace_symbol(&left, "x", &Expr::int(x)), "y", &Expr::int(y))
+                };
+                let c = Expr::negate(at(0, 0));
+                [sub(at(1, 0), at(0, 0)), sub(at(0, 1), at(0, 0)), c]
+            })
+        }
+        _ => None,
+    };
+    let fits = |[a, b, c]: &[Expr; 3]| {
+        let n = |e: &Expr| eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
+        let (Some(a), Some(b), Some(c)) = (n(a), n(b), n(c)) else { return false };
+        let size = a.abs() + b.abs();
+        let (o, u) = (line.origin, line.dir);
+        let tolerance = 1e-12 * (size * (1.0 + o.x.abs() + o.y.abs()) + c.abs());
+        size > 0.0
+            && (a * o.x + b * o.y - c).abs() <= tolerance
+            && (a * u.x + b * u.y).abs() <= 1e-12 * size * (u.x.abs() + u.y.abs())
+    };
+    if let Some(found) = found.filter(fits) {
+        return Some(found);
+    }
+    let (o, u) = (line.origin, line.dir);
+    let ends = [literal_point(o)?, literal_point(Point2::new(o.x + u.x, o.y + u.y))?];
+    let [p, q] = ends;
+    Some(through(p, q)).filter(fits)
+}
+
+/// `point` speilet i `mirror`, når det gir `value`.
+fn reflected(point: [Expr; 2], mirror: Mirror, value: Point2) -> Option<[Expr; 2]> {
+    let (add, sub, mul, div) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+        |a, b| Expr::binary(BinaryOp::Div, a, b),
+    );
+    let [px, py] = point;
+    let found = match mirror {
+        Mirror::Point([mx, my]) => [sub(mul(Expr::int(2), mx), px), sub(mul(Expr::int(2), my), py)],
+        Mirror::Line([a, b, c]) => {
+            // P − 2·(a·px + b·py − c)/(a² + b²)·(a, b)
+            let level = sub(add(mul(a.clone(), px.clone()), mul(b.clone(), py.clone())), c);
+            let norm = add(square(a.clone()), square(b.clone()));
+            let t = div(mul(Expr::int(2), level), norm);
+            [sub(px, mul(t.clone(), a)), sub(py, mul(t, b))]
+        }
+    };
+    same_point(found, value)
+}
+
+/// Skjæringen mellom linjene `a₁x + b₁y = c₁` og `a₂x + b₂y = c₂` (Cramers regel), når den gir
+/// `value`.
+fn crossing([a1, b1, c1]: [Expr; 3], [a2, b2, c2]: [Expr; 3], value: Point2) -> Option<[Expr; 2]> {
+    let (sub, mul, div) = (
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a: &Expr, b: &Expr| Expr::binary(BinaryOp::Mul, a.clone(), b.clone()),
+        |a, b| Expr::binary(BinaryOp::Div, a, b),
+    );
+    let whole = sub(mul(&a1, &b2), mul(&a2, &b1));
+    let x = div(sub(mul(&c1, &b2), mul(&c2, &b1)), whole.clone());
+    let y = div(sub(mul(&a1, &c2), mul(&a2, &c1)), whole);
+    same_point([x, y], value)
+}
+
+/// `found` når begge koordinatene gir `value`.
+fn same_point(found: [Expr; 2], value: Point2) -> Option<[Expr; 2]> {
     let matches = |c: &Expr, v: f64| {
         eval_f64(c, &setika_expr::EmptyEnv).is_ok_and(|w| (w - v).abs() <= 1e-12 * v.abs().max(1.0))
     };
-    (matches(&x, value.x) && matches(&y, value.y)).then_some([x, y])
+    (matches(&found[0], value.x) && matches(&found[1], value.y)).then_some(found)
+}
+
+/// Objektet `e` står for: navnet, eller et argument skrevet inne i en kommando, laget i `scratch`.
+fn argument_id(scratch: &mut State, e: &Expr) -> Option<ObjectId> {
+    if let Expr::Symbol(name) = e
+        && let Ok(object) = scratch.by_name(name)
+    {
+        return Some(object.id);
+    }
+    let (name, _) = crate::inline::materialize(scratch, e).ok()?;
+    Some(scratch.by_name(&name).ok()?.id)
 }
 
 fn exact_argument_within(state: &State, e: &Expr, roots: bool, depth: u32) -> Option<[Expr; 2]> {
