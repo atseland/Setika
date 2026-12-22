@@ -1,7 +1,7 @@
 //! #8 (d) og #7: figurkommandoer av punkter skrevet med hele tall og brøker gir eksakte svar, og et tall
 //! figuren har målt og rundet av, står med ≈, ikke med →. Tallene er laget til testen.
 
-use crate::common::put_at;
+use crate::common::{id, put_at};
 use setika_api::{CasMode, ResultSign, Session, SurfaceKind};
 
 /// Svarlinjene til den siste raden etter `rows`, med tegnet foran: `→ A = (-3, 0)`.
@@ -483,6 +483,78 @@ fn a_point_built_from_decimals_gives_decimals_further() {
     // Uten desimaltall står svaret med brøk.
     let whole = ["A = (0, 0)", "B = (1, 7)", "M = Speil(A, B)"];
     assert_eq!(with(&whole, "Midtpunkt(M, (1, 0))"), ["→ C = (3/2, 7)"]);
+}
+
+/// Rader med en kjede av konstruerte punkter, der svaret i rad 5 er `2B`.
+const CHAIN: [&str; 5] =
+    ["A = (0, 0)", "B = (1, 3)", "M = Speil(A, B)", "N = Speil(A, M)", "Midtpunkt(N, A)"];
+
+fn chain(s: &mut Session, b: &str) {
+    for (i, text) in CHAIN.iter().enumerate() {
+        put_at(s, i + 1, if i == 1 { b } else { text });
+    }
+}
+
+/// Svarene for konstruerte punkter huskes bare mens én verdi regnes ut, så de følger alt som
+/// endrer figuren: et punkt som flyttes, en glider, en redigert rad, et slettet objekt og et nytt
+/// dokument.
+#[test]
+fn a_constructed_point_is_never_stale() {
+    let mut s = Session::new();
+    chain(&mut s, "B = (1, 3)");
+    assert_eq!(shown(&s, 5), ["→ C = (2, 6)"]);
+    assert!(s.move_point(id(&s, "B"), 2.0, 1.0, 0.01, None));
+    assert_eq!(shown(&s, 5), ["→ C = (4, 2)"]);
+    put_at(&mut s, 2, "B = (0.5, 3.5)");
+    assert_eq!(shown(&s, 5), ["→ C = (1, 7)"]);
+    put_at(&mut s, 2, "B = (1/3, 1)");
+    assert_eq!(shown(&s, 5), ["→ C = (2/3, 2)"]);
+
+    // En glider.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "a := 2");
+    assert!(matches!(s.cas_show(1, true), setika_api::CasResult::Ok { .. }));
+    for (i, text) in
+        ["A = (0, 0)", "B = (a, 1)", "M = Speil(A, B)", "Midtpunkt(M, (0, 1))"].iter().enumerate()
+    {
+        put_at(&mut s, i + 2, text);
+    }
+    // Gliderverdien er et tall figuren har, så svaret står med ≈.
+    assert_eq!(shown(&s, 5), ["≈ C = (2, 1.5)"]);
+    assert!(s.set_slider(id(&s, "a"), 3.0, None));
+    assert_eq!(shown(&s, 5), ["≈ C = (3, 1.5)"]);
+
+    // Et slettet objekt (raden etter, som bygger på det, går med), og et nytt med samme navn.
+    let mut s = Session::new();
+    chain(&mut s, "B = (1, 3)");
+    assert!(s.cas_delete(4));
+    assert_eq!(s.cas_rows().len(), 3);
+    put_at(&mut s, 4, "N = Speil(A, (5, 5))");
+    put_at(&mut s, 5, "Midtpunkt(N, A)");
+    assert_eq!(shown(&s, 5), ["→ C = (5, 5)"]);
+
+    // Et nytt dokument.
+    let mut s = Session::new();
+    chain(&mut s, "B = (1, 3)");
+    s.new_document();
+    chain(&mut s, "B = (3, 1)");
+    assert_eq!(shown(&s, 5), ["→ C = (6, 2)"]);
+}
+
+/// I webappen kan flere dokumenter dele tråd. To økter med de samme objektene og ulike tall gir
+/// hver sine svar, også når de regnes vekselvis.
+#[test]
+fn two_documents_on_one_thread_keep_their_own_answers() {
+    let (mut s, mut t) = (Session::new(), Session::new());
+    chain(&mut s, "B = (1, 3)");
+    chain(&mut t, "B = (3, 1)");
+    for k in 1..=4 {
+        let x = f64::from(k);
+        assert!(s.move_point(id(&s, "B"), x, 3.0, 0.01, None));
+        assert!(t.move_point(id(&t, "B"), 3.0, x, 0.01, None));
+        assert_eq!(shown(&s, 5), [format!("→ C = ({}, 6)", 2 * k)]);
+        assert_eq!(shown(&t, 5), [format!("→ C = (6, {})", 2 * k)]);
+    }
 }
 
 /// Med desimalsvar i dokumentet står et eksakt figursvar med desimaler: med → når ingen siffer er
