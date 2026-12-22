@@ -506,6 +506,13 @@ fn a_coordinate_cannot_be_defined_and_in_space_the_row_can_be_written_as_a_surfa
         (Space, "z(x) := x^2", Some("z = x^2")),
         (Space, "z(y) := 2y", Some("z = 2y")),
         (Space, "z(t) := t", None),
+        (Space, "z(x, y) := sqrt(x^2 + y^2)", Some("z = sqrt(x^2 + y^2)")),
+        // Forslaget gis bare når `z = uttrykk` er en flate.
+        (Space, "z(x, y) := x + y, x > 0", None),
+        (Space, "z(x) := x, x < 0; -x, x >= 0", None),
+        (Space, "z(x, y) := (1, 2)", None),
+        (Space, "z(x, y) := {1, 2}", None),
+        (Space, "z(x) := Linje((0, 0, 0), (1, 1, 1))", None),
         (Space, "z := 3", None),
         (Space, "y(x) := 2x", None),
         (Plane, "z(x, y) := x^2 + y^2", None),
@@ -561,5 +568,7 @@ fn a_file_with_a_coordinate_name_opens_with_the_error_in_the_row() {
     let error = row.error.as_ref().expect("feil i raden");
     assert_eq!(error.code, "parse.coordinateName");
     assert_eq!(suggestion(error).as_deref(), Some("z = x + y"));
+    // Rett-knappen i den lagrede raden bytter hele raden.
+    assert_eq!(row.correction.as_deref(), Some("z = x + y"));
     assert_eq!(kinds(&loaded), []);
 }

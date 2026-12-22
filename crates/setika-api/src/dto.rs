@@ -492,8 +492,9 @@ pub struct CasRowDto {
     /// Desimaltallet eleven kan ha ment da uttrykket ble tolket som et par.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pair_decimal: Option<String>,
-    /// Hele inndataen med `x(…)` skrevet som `x*(…)` når feilen er `cas.coordinateOfValue` (G4).
-    /// Grensesnittet viser forslaget i feilen som en knapp. Brukes bare etter et klikk.
+    /// Hele inndataen med `x(…)` skrevet som `x*(…)` når feilen er `cas.coordinateOfValue` (G4),
+    /// eller flaten `z = …` når feilen er `parse.coordinateName` i rommet (D367). Grensesnittet
+    /// viser forslaget i feilen som en knapp. Brukes bare etter et klikk.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub correction: Option<String>,
     /// «2e-1 er lest som 2*10^(-1)»: e-notasjon i inndataen er en tierpotens, ikke Eulers tall
