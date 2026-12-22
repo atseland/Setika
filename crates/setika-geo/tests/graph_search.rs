@@ -619,6 +619,14 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
         assert_points(&found, &[(0.0, top)]);
         assert_eq!(found[0].0, 0.0, "{setup:?}");
     }
+    // Et speilet punkt eller en skjæring uten eksakt form brukes som tallet når det er kort.
+    let found = crossing_points(&[
+        "F = (1 - 2sqrt(2), 0)",
+        "G = Skjæring(x^2 + y^2 = 1, y = 0, 2)",
+        "k = Ellipse(F, G, 2)",
+        "f(x) = sqrt(2)",
+    ]);
+    assert_points(&found, &[(1.0 - top, top)]);
     // Et midtpunkt med korte koordinater mellom punkter som er regnet ut, brukes som tallet.
     let found = crossing_points(&[
         "A = Skjæring(y = x, x + y = 2/3)",

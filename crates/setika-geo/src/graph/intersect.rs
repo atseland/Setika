@@ -553,19 +553,21 @@ fn exact_object_within(state: &State, id: ObjectId, roots: bool, depth: u32) -> 
                 let line = |id| exact_line_within(state, id, roots, d);
                 crossing(line(*a)?, line(*b)?, value)
             }),
-            Definition::Inline(t) if matches!(t.tool(), "Reflect" | "Intersection") => {
-                let (Some(d), [first, second, ..]) = (inner, t.arguments()) else { return None };
-                let mut scratch = state.draft();
-                let mut id = |e: &Expr| argument_id(&mut scratch, e);
-                let (first, second) = (id(first)?, id(second)?);
-                if t.tool() == "Reflect" {
-                    let point = exact_object_within(&scratch, first, roots, d)?;
-                    reflected(point, exact_mirror(&scratch, second, roots, d)?, value)
-                } else {
-                    let line = |id| exact_line_within(&scratch, id, roots, d);
-                    crossing(line(first)?, line(second)?, value)
-                }
-            }
+            // Uten eksakt form går det videre til tallene nederst, som for de andre.
+            Definition::Inline(t) if matches!(t.tool(), "Reflect" | "Intersection") => inner
+                .and_then(|d| {
+                    let [first, second, ..] = t.arguments() else { return None };
+                    let mut scratch = state.draft();
+                    let mut id = |e: &Expr| argument_id(&mut scratch, e);
+                    let (first, second) = (id(first)?, id(second)?);
+                    if t.tool() == "Reflect" {
+                        let point = exact_object_within(&scratch, first, roots, d)?;
+                        reflected(point, exact_mirror(&scratch, second, roots, d)?, value)
+                    } else {
+                        let line = |id| exact_line_within(&scratch, id, roots, d);
+                        crossing(line(first)?, line(second)?, value)
+                    }
+                }),
             _ => None,
         };
         if found.is_some() {
