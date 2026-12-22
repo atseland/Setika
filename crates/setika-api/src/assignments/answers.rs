@@ -102,6 +102,10 @@ pub struct FigureDto {
 fn figure_key(letter: Option<&str>) -> &str {
     letter.unwrap_or("")
 }
+use crate::TaskList;
+use crate::panels::python::PythonImageData;
+use crate::render::space::SceneDto;
+use crate::wire::Empty;
 use figure_key as answer_key;
 
 /// Er `letter` en bokstav et merke kan ha (`a`–`z`, liten)?
@@ -477,7 +481,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 s.frame.attach_python = python;
                 s.frame_revision += 1;
             }
-            reply(())
+            reply::<()>(())
         }
         "answer_scene" => {
             #[derive(Deserialize)]
@@ -490,7 +494,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             let s = host.session_by_id(Some(a.source))?;
             let _format = s.format_scope();
             let ids = s.figure_objects(&s.section_rows(a.letter.as_deref()), SurfaceKind::Space);
-            reply(s.answer_scene(a.view, &ids))
+            reply::<SceneDto>(s.answer_scene(a.view, &ids))
         }
         "answer_python_image" => {
             #[derive(Deserialize)]
@@ -501,17 +505,17 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             }
             let a: PythonImage = arguments(args)?;
             let s = host.session_by_id(Some(a.source))?;
-            reply(s.python_image(a.letter.as_deref(), &a.id)?)
+            reply::<PythonImageData>(s.python_image(a.letter.as_deref(), &a.id)?)
         }
         "answer_set" => {
             let a: SetAnswer = arguments(args)?;
             host.session_by_id_mut(a.source)?.answer_set(a.letter.as_deref(), a.text)?;
-            reply(host.task_list())
+            reply::<TaskList>(host.task_list())
         }
         "answer_figure" => {
             let a: Figure = arguments(args)?;
             let s = host.session_by_id(a.source)?;
-            reply(s.answer_figure(
+            reply::<FigureDto>(s.answer_figure(
                 a.letter.as_deref(),
                 a.bounds,
                 a.fitted,
@@ -522,7 +526,7 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "answer_set_figure" => {
             let a: SetFigure = arguments(args)?;
             host.session_by_id_mut(a.source)?.answer_set_figure(a.letter.as_deref(), a.bounds)?;
-            reply(serde_json::Map::new())
+            reply::<Empty>(Empty {})
         }
         other => super::answer_images::rpc(host, other, args),
     }

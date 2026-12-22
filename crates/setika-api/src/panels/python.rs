@@ -14,10 +14,12 @@ use setika_doc::{
 };
 use setika_expr::{Message, msg};
 
+use crate::PythonSent;
 use crate::errors::Reason;
 use crate::panels::python_graphics::PythonSeries;
 use crate::render::base64;
 use crate::rpc::FileChooser;
+use crate::storage::files::Done;
 use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use crate::{Host, Session};
@@ -511,24 +513,32 @@ impl Session {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "python_code" => {
-            reply(host.session.python_code(arguments::<PythonCode>(args)?.letter.as_deref())?)
-        }
+        "python_code" => reply::<PythonProgramDto>(
+            host.session.python_code(arguments::<PythonCode>(args)?.letter.as_deref())?,
+        ),
         "python_set_code" => {
             let a: PythonCode = arguments(args)?;
-            reply(host.session.python_set_code(a.letter.as_deref(), a.text)?)
+            reply::<PythonRunState>(host.session.python_set_code(a.letter.as_deref(), a.text)?)
         }
-        "python_set_run" => reply(host.session.python_set_run(arguments::<PythonRunInput>(args)?)?),
+        "python_set_run" => {
+            reply::<PythonRunSaved>(
+                host.session.python_set_run(arguments::<PythonRunInput>(args)?)?,
+            )
+        }
         "python_move" => {
             let a: PythonMove = arguments(args)?;
-            reply(host.session.python_move(a.from.as_deref(), a.to.as_deref(), a.confirmed)?)
+            reply::<PythonMoved>(host.session.python_move(
+                a.from.as_deref(),
+                a.to.as_deref(),
+                a.confirmed,
+            )?)
         }
-        "python_delete" => {
-            reply(host.session.python_delete(arguments::<PythonLetter>(args)?.letter.as_deref())?)
-        }
-        "python_restore" => reply(host.session.python_restore()?),
+        "python_delete" => reply::<PythonDeleted>(
+            host.session.python_delete(arguments::<PythonLetter>(args)?.letter.as_deref())?,
+        ),
+        "python_restore" => reply::<PythonRestored>(host.session.python_restore()?),
         "python_to_graphics" => {
-            reply(host.session.python_to_graphics(arguments::<PythonSeries>(args)?)?)
+            reply::<PythonSent>(host.session.python_to_graphics(arguments::<PythonSeries>(args)?)?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
@@ -557,13 +567,13 @@ pub(crate) fn open_file(
     _: &str,
     _: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<PythonOpened, Message> {
     let Some(path) = chooser.open_python_path() else {
-        return reply(PythonOpened { cancelled: true, name: String::new(), text: String::new() });
+        return Ok(PythonOpened { cancelled: true, name: String::new(), text: String::new() });
     };
     let name = file_name(&path);
     let text = read_text(&path, &name)?;
-    reply(PythonOpened { cancelled: false, name, text })
+    Ok(PythonOpened { cancelled: false, name, text })
 }
 
 /// Et filnavn som er trygt å foreslå i en lagredialog: ett navn, ingen mappe.
@@ -580,7 +590,7 @@ pub(crate) fn export_file(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: Export = arguments(args)?;
     if !valid_python_file_name(&a.name) {
         return Err(msg!("file.pythonBadName", name = a.name));
@@ -598,7 +608,7 @@ pub(crate) fn save_bytes(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: SaveBytes = arguments(args)?;
     if !safe_name(&a.name) {
         return Err(msg!("file.pythonBadName", name = a.name));

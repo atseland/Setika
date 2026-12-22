@@ -42,7 +42,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "vector_form" => {
             let a: Form = arguments(args)?;
-            reply(session.set_vector_form(a.id, a.vector))
+            reply::<InputResult>(session.set_vector_form(a.id, a.vector))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

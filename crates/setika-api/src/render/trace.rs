@@ -279,11 +279,11 @@ struct Keep {
 
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "trace_info" => reply(session.trace_info()),
-        "trace_clear" => reply(session.trace_clear(arguments::<Clear>(args)?.id)),
+        "trace_info" => reply::<TraceInfo>(session.trace_info()),
+        "trace_clear" => reply::<bool>(session.trace_clear(arguments::<Clear>(args)?.id)),
         "trace_keep" => {
             session.trace_keep(arguments::<Keep>(args)?.keep);
-            reply(session.trace_info())
+            reply::<TraceInfo>(session.trace_info())
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

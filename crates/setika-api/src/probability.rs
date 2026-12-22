@@ -42,6 +42,7 @@ use setika_num::{
 
 use crate::Session;
 use crate::format::{field_text, field_value};
+use crate::hypothesis::TestReply;
 use crate::hypothesis::TestSettings;
 
 /// Nøkkelen panelet har i konstruksjonen.
@@ -639,22 +640,22 @@ struct Run {
 /// Panelets kommandoer, se [`crate::rpc`].
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "probability_settings" => reply(session.probability_panel()),
+        "probability_settings" => reply::<Panel>(session.probability_panel()),
         "probability_save" => {
             let a: Save = arguments(args)?;
-            reply(session.set_probability_panel(&a.panel)?)
+            reply::<bool>(session.set_probability_panel(&a.panel)?)
         }
         "probability_compute" => {
             let a: Compute = arguments(args)?;
-            reply(session.probability(&a.settings, a.target.as_deref()))
+            reply::<Computed>(session.probability(&a.settings, a.target.as_deref()))
         }
         "probability_nudge" => {
             let a: Nudge = arguments(args)?;
-            reply(session.probability_nudge(&a.settings, a.bound, a.up))
+            reply::<Option<Settings>>(session.probability_nudge(&a.settings, a.bound, a.up))
         }
         "probability_test" => {
             let a: Run = arguments(args)?;
-            reply(session.hypothesis_test(&a.test))
+            reply::<TestReply>(session.hypothesis_test(&a.test))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

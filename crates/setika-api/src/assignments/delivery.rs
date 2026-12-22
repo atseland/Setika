@@ -15,6 +15,7 @@ use setika_expr::{Message, msg};
 use crate::assignments::answers::{AnswerRow, OrphanAnswer};
 use crate::panels::python::OutputClip;
 use crate::panels::sheet::ChartView;
+use crate::wire::Empty;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, Host, OrbitState, Session, SurfaceKind};
 
@@ -390,18 +391,18 @@ struct SetUnansweredHidden {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "delivery_view" => reply(host.delivery_view()?),
+        "delivery_view" => reply::<DeliveryView>(host.delivery_view()?),
         "delivery_set_header" => {
             host.delivery_set_header(&arguments::<HeaderDto>(args)?)?;
-            reply(serde_json::Map::new())
+            reply::<Empty>(Empty {})
         }
         "delivery_set_log" => {
             host.delivery_set_log(arguments::<SetLog>(args)?.attached);
-            reply(serde_json::Map::new())
+            reply::<Empty>(Empty {})
         }
         "delivery_set_unanswered_hidden" => {
             host.delivery_set_unanswered_hidden(arguments::<SetUnansweredHidden>(args)?.hidden);
-            reply(serde_json::Map::new())
+            reply::<Empty>(Empty {})
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

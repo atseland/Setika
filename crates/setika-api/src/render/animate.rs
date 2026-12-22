@@ -14,6 +14,7 @@ use serde_json::Value;
 use setika_expr::{Message, msg};
 
 use crate::rpc::{FileChooser, lock};
+use crate::storage::files::Done;
 use crate::storage::files::done;
 use crate::wire::{arguments, reply};
 use crate::{Host, Session, Viewport};
@@ -141,20 +142,20 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     match command {
         "anim_objects" => {
             let a: Look = arguments(args)?;
-            reply(host.session.animatable(&a.viewport))
+            reply::<Vec<Animatable>>(host.session.animatable(&a.viewport))
         }
         "anim_start" => {
             let a: Start = arguments(args)?;
-            reply(host.animation.start(&mut host.session, a.request)?)
+            reply::<Progress>(host.animation.start(&mut host.session, a.request)?)
         }
-        "anim_step" => reply(host.animation.step(&host.session)?),
-        "anim_cancel" => reply(host.animation.cancel()),
+        "anim_step" => reply::<Progress>(host.animation.step(&host.session)?),
+        "anim_cancel" => reply::<bool>(host.animation.cancel()),
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }
 
 /// Skriv den ferdige animasjonen. Jobben beholdes når brukeren avbryter filvelgeren.
-pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Value, Message> {
+pub(crate) fn save(host: &Mutex<Host>, chooser: &dyn FileChooser) -> Result<Done, Message> {
     let (name, extension) = {
         let host = lock(host);
         let extension = match host.animation.finished()? {
