@@ -9621,7 +9621,7 @@
       "description": "Et punkt i en gitt avstand og retning fra et annet punkt.",
       "examples": [
         {
-          "answer": "≈ C = (0, 3)",
+          "answer": "→ C = (0, 3)",
           "fields": [
             "cas"
           ],
@@ -9635,7 +9635,7 @@
             "answer": [
               {
                 "latex": "C = (0, 3)",
-                "sign": "≈",
+                "sign": "→",
                 "text": "C = (0, 3)"
               }
             ],

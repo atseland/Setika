@@ -398,7 +398,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit punkt i ein gitt avstand og retning frå eit anna punkt.",
             "A point at a given distance and direction from another point.",
         ],
-        &[with(AB, "PunktIAvstand(A, 3, π/2)").gives("≈ C = (0, 3)")],
+        &[with(AB, "PunktIAvstand(A, 3, π/2)").gives("→ C = (0, 3)")],
     ),
     command(
         Category::Geometry,

@@ -209,14 +209,24 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
     } else if let Some(exact) = object
-        .filter(|_| saved.mode != CasMode::Numeric)
-        .and_then(|o| super::measure::plane_exact_value(c, o, cas))
+        .and_then(|o| {
+            super::measure::plane_exact_value(c, o, cas).or_else(|| {
+                let call = full.assigned_value().unwrap_or(full);
+                super::figure_exact::exact_at_distance(c, o, call, cas)
+            })
+        })
+        .and_then(|exact| match saved.mode {
+            CasMode::Numeric => super::measure::decimal_form(exact),
+            _ => Some(exact),
+        })
     {
-        // Midtpunkt og sentrum av skrevne punkter står eksakt, men ikke når raden regnes numerisk.
+        // Midtpunkt og sentrum av skrevne punkter står eksakt. Når raden regnes numerisk, står
+        // tallet med desimaler, med → bare når ingen siffer er avrundet bort.
         let value = shown(&exact);
         // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
-        // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)).
-        if matches!(exact, Expr::Tuple(_)) {
+        // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)). Et punkt med desimaler står i
+        // figuren som før: radene under regner med figurens punkt.
+        if matches!(exact, Expr::Tuple(_)) && !setika_cas::has_decimal(&exact) {
             outcome.result = Some(named_value(full, exact));
         }
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];

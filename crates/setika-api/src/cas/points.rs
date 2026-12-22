@@ -5,8 +5,9 @@
 //! motoren kan det: likningene til kurvene settes opp fra definisjonene, motoren løser systemet
 //! (`setika_cas::solve`), og de eksakte løsningene (uttrykk, ikke tekst) kobles til objektene ved
 //! at koordinatene stemmer numerisk. Hver løsning vurderes for seg: en som ikke er eksakt, mangler
-//! bare i svaret og punktet får ≈. Faller motoren ut, eller står det desimaltall i likningene
-//! (svaret skrives da med desimaler, som i andre CAS-rader), finnes ingen eksakt verdi.
+//! bare i svaret og punktet får ≈. Faller motoren ut, finnes ingen eksakt verdi. Står det
+//! desimaltall i likningene, regner motoren dem som eksakte tall, og punktet skrives med desimaler,
+//! som i andre CAS-rader: det er eksakt bare når desimalene ikke er avrundet.
 //!
 //! Kurver som får en likning: funksjoner (navngitte eller skrevet inn), likninger i `x` og `y`
 //! (`y = 2x + 1`, `x^2 + y^2 = 4`), `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`, og ellipser og
@@ -99,26 +100,30 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let cx = Ctx { c, lookup: &lookup };
     let Some(query) = query(&cx, kind, args) else { return Found::default() };
     let decimal = query.equations.iter().any(setika_cas::has_decimal);
-    // Med desimaltall er oppslaget bare for merknaden om søket, som gjelder grafer.
-    if decimal && graphs_meet(&query).is_none() {
-        return Found::default();
-    }
     let Solved { branches, searched, periodic } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
-    // `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
+    // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    let marks = !decimal || graphs_meet(&query).is_some();
+    let (searched, periodic) = (searched && marks, periodic && marks);
     let periodic = periodic && matches!(kind, Kind::Intersection);
-    // Med desimaltall står punktene som grafikken fant dem, men om lista er komplett, gjelder
-    // like fullt (E158: `g(x) := 0.1x` hadde ingen merknad).
-    if decimal {
-        return Found { searched, periodic, ..Found::default() };
-    }
     let mut points: Vec<Exact> = Vec::new();
     let mut others = Vec::new();
     for b in branches {
-        if !b.exact {
-            others.push(b.at);
-        } else if !points.iter().any(|p| p.value == Expr::Tuple(vec![b.x.clone(), b.y.clone()])) {
-            points.push(Exact { value: Expr::Tuple(vec![b.x, b.y]), at: b.at });
+        let value = Expr::Tuple(vec![b.x, b.y]);
+        // Et desimaltall er et eksakt tall, men punktet skrives med desimaler, som i andre
+        // CAS-rader, og står eksakt bare når desimalene ikke er avrundet.
+        let value = match (b.exact, decimal) {
+            (false, _) => None,
+            (true, false) => Some(value),
+            (true, true) => rows::decimal_form(value),
+        };
+        match value {
+            None => others.push(b.at),
+            Some(value) if !points.iter().any(|p| p.value == value) => {
+                points.push(Exact { value, at: b.at });
+            }
+            Some(_) => {}
         }
     }
     let located: Vec<(ObjectId, (f64, f64))> =

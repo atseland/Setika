@@ -232,7 +232,15 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
     match &object.definition {
         Built::FreePoint { x, y } => {
-            Some(Expr::Tuple(vec![symbolic::number(*x).ok()?, symbolic::number(*y).ok()?]))
+            // Tallet står bare for koordinaten når det er det samme flyttallet: et punkt skrevet
+            // `(2.4999999999996, 1)` er ikke `(2.5, 1)`, selv om tallet rundes til 12 siffer.
+            #[expect(clippy::float_cmp, reason = "tallet skal være nøyaktig det samme flyttallet")]
+            let number = |v: f64| {
+                let n = symbolic::number(v).ok()?;
+                let same = setika_expr::eval_f64(&n, &setika_expr::EmptyEnv).is_ok_and(|e| e == v);
+                same.then_some(n)
+            };
+            Some(Expr::Tuple(vec![number(*x)?, number(*y)?]))
         }
         Built::Expression(pair @ Expr::Tuple(items))
             if items.len() == 2 && engine::written_all_the_way(c, object) =>
@@ -366,6 +374,13 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
             let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
             Some(Expr::Tuple(vec![x, y.clone()]))
         }
+        // `B := A`: punktet er et annet punkt i planet.
+        Built::Expression(Expr::Symbol(name)) if object.kind == ObjectKind::Point => {
+            match exact_form(c, c.find(name)?)? {
+                point @ Expr::Tuple(_) => Some(point),
+                _ => None,
+            }
+        }
         // En linje eller et kjeglesnitt skrevet som likning i `x` og `y`.
         Built::Expression(equation @ Expr::Equation { .. })
             if matches!(object.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
@@ -439,19 +454,52 @@ fn whole_numbers_in(e: &Expr) -> bool {
 /// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
 /// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
 pub(super) fn only_whole_numbers(e: &Expr) -> bool {
-    fn plain(e: &Expr) -> bool {
+    only_numbers(e, false)
+}
+
+/// Som [`only_whole_numbers`], men desimaltall er også med: et innskrevet desimaltall er et
+/// eksakt tall. Svaret skrives da med desimaler ([`in_written_form`]).
+pub(super) fn only_written_numbers(e: &Expr) -> bool {
+    only_numbers(e, true)
+}
+
+fn only_numbers(e: &Expr, decimals: bool) -> bool {
+    fn plain(e: &Expr, decimals: bool) -> bool {
         match e {
-            Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
-            Expr::Tuple(items) => items.iter().all(plain),
-            Expr::Unary { expr, .. } => plain(expr),
-            Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
+            Expr::Number(setika_expr::Number::Integer(_)) => true,
+            Expr::Number(setika_expr::Number::Decimal { .. }) => decimals,
+            Expr::Tuple(items) => items.iter().all(|e| plain(e, decimals)),
+            Expr::Unary { expr, .. } => plain(expr, decimals),
+            Expr::Binary { lhs, rhs, .. } => plain(lhs, decimals) && plain(rhs, decimals),
             _ => false,
         }
     }
     match e {
-        Expr::Call { args, .. } => args.iter().all(plain),
-        other => plain(other),
+        Expr::Call { args, .. } => args.iter().all(|e| plain(e, decimals)),
+        other => plain(other, decimals),
     }
+}
+
+/// Det eksakte svaret `exact` på formen `form` slik raden viser det. Står et desimaltall i
+/// formen, er det et eksakt tall, men svaret skrives med desimaler, som i en vanlig rad
+/// (`docs/ARCHITECTURE.md`, «Desimaltall i en CAS-rad gir desimalsvar»): et punkt eller et tall
+/// står eksakt bare når desimalene ikke er avrundet. Ellers `None`, og svaret står med ≈. En
+/// linje med desimaltall står med tallene i figuren, som før.
+pub(super) fn in_written_form(form: &Expr, exact: Expr) -> Option<Expr> {
+    match setika_cas::has_decimal(form) {
+        true => decimal_form(exact),
+        false => Some(exact),
+    }
+}
+
+/// Det eksakte punktet eller tallet `exact` skrevet med desimaler, når ingen siffer er avrundet
+/// bort. `None` for en linje, og når desimalene er avrundet.
+pub(crate) fn decimal_form(exact: Expr) -> Option<Expr> {
+    if matches!(exact, Expr::Equation { .. } | Expr::Call { .. }) {
+        return None;
+    }
+    let decimal = setika_cas::decimalize(&exact, engine::DIGITS).ok()?;
+    setika_cas::same_value(&exact, &decimal).then_some(decimal)
 }
 
 /// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
@@ -567,8 +615,9 @@ pub(crate) fn space_circle_exact(
 }
 
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
-/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe er desimaltall (da står
-/// tallene i figuren) eller bygger på det som er konstruert.
+/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe bygger på det som er
+/// konstruert, eller når desimaltall gir et avrundet svar eller en linje (da står tallene i
+/// figuren).
 pub(crate) fn plane_exact_value(
     c: &Construction,
     object: &setika_geo::GeoObject,
@@ -589,9 +638,8 @@ pub(crate) fn plane_exact_value(
         return Some(exact);
     }
     let form = plane_form(c, object)?;
-    // Et punkt som er dratt eller klikket står med tallene i figuren, ikke som brøker: bare hele
-    // tall og brøker skrevet som `a/b` gir eksakt svar.
-    if !form.free_symbols().is_empty() || !only_whole_numbers(&form) {
+    // Bare tall skrevet inn (hele tall, brøker skrevet som `a/b` og desimaltall) gir eksakt svar.
+    if !form.free_symbols().is_empty() || !only_written_numbers(&form) {
         return None;
     }
     let exact = match &form {
@@ -601,7 +649,7 @@ pub(crate) fn plane_exact_value(
         },
         point => cas.simplify(point)?,
     };
-    Some(exact)
+    in_written_form(&form, exact)
 }
 
 /// Et skjæringspunkt mellom en linje og en kule som er skrevet inn med hele tall og brøker, som
@@ -706,7 +754,7 @@ fn written_shape(arg: &Expr) -> bool {
 /// Argumentet som uttrykk i rommet, der navn på objekter er byttet ut med det de er skrevet som:
 /// `l = Linje((1, 0, 1), (3, 1, 0))` gir den linjen, og et punkt gir tallene. `None` når noe
 /// er konstruert eller et navn ikke er et romobjekt; da måles tallene i figuren i stedet.
-fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
+pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
     let depth = depth.checked_sub(1)?;
     let failed = std::cell::Cell::new(false);
     let form = rewrite(arg, &|node| {

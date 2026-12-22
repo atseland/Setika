@@ -40,7 +40,7 @@ pub(crate) use give_rows::{
 };
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::Locals;
-pub(crate) use measure::{measured, plane_exact_value, space_circle_exact};
+pub(crate) use measure::{decimal_form, measured, plane_exact_value, space_circle_exact};
 #[cfg(test)]
 pub(crate) use memo::evaluate;
 pub(crate) use memo::{Memo, Stamp};

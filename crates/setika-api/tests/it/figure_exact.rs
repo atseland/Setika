@@ -2,7 +2,7 @@
 //! figuren har målt og rundet av, står med ≈, ikke med →. Tallene er laget til testen.
 
 use crate::common::put_at;
-use setika_api::{ResultSign, Session, SurfaceKind};
+use setika_api::{CasMode, ResultSign, Session, SurfaceKind};
 
 /// Svarlinjene til den siste raden etter `rows`, med tegnet foran: `→ A = (-3, 0)`.
 fn lines_on(kind: SurfaceKind, rows: &[&str]) -> Vec<String> {
@@ -64,11 +64,13 @@ fn every_focus_vertex_and_axis_of_a_conic_given_by_its_foci_is_exact() {
     assert_eq!(with(&hyperbola, "Aksepunkt(h)"), ["→ A = (-3, 0)", "→ B = (3, 0)"]);
 }
 
+/// Et desimaltall er et eksakt tall: aksepunktene står eksakt der ingen siffer er avrundet bort.
 #[test]
-fn a_conic_with_decimal_foci_keeps_the_decimals_with_approx() {
+fn a_conic_with_decimal_foci_is_exact_where_no_digit_is_rounded() {
     let rows = ["F = (-3.3, 0)", "G = (3.3, 0)", "k = Ellipse(F, G, 5)", "Aksepunkt(k)"];
     let shown = lines(&rows);
-    assert!(shown[1..].iter().all(|l| l.starts_with("≈ ")), "{shown:?}");
+    assert_eq!(shown[..2], ["→ A = (-5, 0)", "→ B = (5, 0)"], "{shown:?}");
+    assert!(shown[2..].iter().all(|l| l.starts_with("≈ ")), "{shown:?}");
 }
 
 #[test]
@@ -217,18 +219,56 @@ fn a_measure_is_exact_only_when_it_is_the_exact_form() {
     assert_eq!(space(&["M = (0, 0, 0)", "Kube(M, 2)"]), ["→ figur1 = 8"]);
 }
 
-/// Et punkt regnet ut med flyttall uten eksakt form står med ≈, også når tallene ser runde ut.
+/// Et punkt regnet ut med flyttall uten eksakt form står med ≈, også når tallene ser runde ut:
+/// et punkt skrevet med flere siffer enn de tolv figuren regner tallet til, er ikke det runde
+/// tallet.
 #[test]
 fn a_computed_point_without_exact_form_has_approx() {
-    let rows = ["f(x) := x^2 - 1", "g(x) := 0.5x + 0.5", "Skjæring(f, g)"];
-    let shown = lines(&rows);
-    assert_eq!(shown[0], "≈ A = (-1, 0)", "{shown:?}");
-    assert_eq!(with(&["A = (2, 1)", "B = (4.5, 1)"], "Roter(B, A, 90°)"), ["≈ B' = (2, 3.5)"]);
-    assert_eq!(with(&["B = (4, 1)"], "Speil(B, y = 0.5x)"), ["≈ B' = (3.2, 2.6)"]);
-    // En vektor mellom et skrevet punkt og et utregnet punkt er også regnet med flyttall.
-    let points = ["A = (2, 1)", "C = (0.5, 1)", "M = Midtpunkt(A, C)"];
-    assert_eq!(with(&points, "Vektor(A, M)"), ["≈ u = [-0.75, 0]"]);
+    let near = |a: &str, row: &str| with(&[a], row);
+    assert_eq!(near("A = (2.4999999999996, 1)", "Midtpunkt(A, (0.5, 0))"), ["≈ B = (1.5, 0.5)"]);
+    assert_eq!(near("A = (1.9999999999996, 1)", "Midtpunkt(A, (0, 0))"), ["≈ B = (1, 0.5)"]);
+    let rounded = lines(&["Tyngdepunkt((0.5, 0), (1, 0), (0, 1))"]);
+    assert_eq!(rounded, ["≈ A = (0.5, 0.3333333333)"]);
     assert_eq!(lines(&["Vektor((0, 0), (1, 2))"]), ["→ u = [1, 2]"]);
+}
+
+/// Et innskrevet desimaltall er et eksakt tall (`docs/ARCHITECTURE.md`, «Desimaltall i en CAS-rad
+/// gir desimalsvar»): svaret skrives med desimaler og står med → når ingen siffer er avrundet bort.
+#[test]
+fn a_written_decimal_is_an_exact_number() {
+    let cases: [(&[&str], &str, &[&str]); 12] = [
+        (&[], "Midtpunkt((2.5, 1), (3, 2))", &["→ A = (2.75, 1.5)"]),
+        (&[], "Speil((2.5, 1), (0, 0))", &["→ A = (-2.5, -1)"]),
+        (&[], "Skjæring(Linje((2.5, 0), (2.5, 2)), Linje((0, 1), (4, 1)))", &["→ A = (2.5, 1)"]),
+        (&["f(x) := 0.5x + 1"], "Skjæring(f, y = 2)", &["→ A = (2, 2)"]),
+        (&["f(x) := x^2 - 1", "g(x) := 0.5x + 0.5"], "Skjæring(f, g)", &[
+            "→ A = (-1, 0)",
+            "→ B = (1.5, 1.25)",
+        ]),
+        (&["A = (2, 1)", "B = (4.5, 1)"], "Roter(B, A, 90°)", &["→ B' = (2, 3.5)"]),
+        (&["B = (4, 1)"], "Speil(B, y = 0.5x)", &["→ B' = (3.2, 2.6)"]),
+        (&["A = (2, 1)", "C = (0.5, 1)", "M = Midtpunkt(A, C)"], "Vektor(A, M)", &[
+            "→ u = [-0.75, 0]",
+        ]),
+        (&[], "Linjestykke((0, 0), (2.5, 0))", &["→ a = 2.5"]),
+        (&["A = (2.5, 1)", "B = (3, 2)"], "Linjestykke(A, B)", &["≈ a = 1.118"]),
+        (&["A = (0, 0)"], "PunktIAvstand(A, 3, π/2)", &["→ B = (0, 3)"]),
+        (&[], "Sentrum(Ellipse((0, 0), (4, 0), 3))", &["→ A = (2, 0)"]),
+    ];
+    for (before, row, want) in cases {
+        assert_eq!(with(before, row), want, "{row}");
+    }
+    let space = |rows: &[&str]| lines_on(SurfaceKind::Space, rows);
+    assert_eq!(space(&["Linjestykke((0, 0, 0), (3, 4, 0))"]), ["→ a = 5"]);
+    assert_eq!(space(&["Linjestykke((0, 0, 0), (2.5, 0, 0))"]), ["→ a = 2.5"]);
+    let root = space(&["Linjestykke((0, 0, 0), (1, 1, 1))"]);
+    assert_eq!(root, ["→ a = sqrt(3)", "≈ a = 1.732050808"]);
+    // Også når raden regnes numerisk.
+    let mut s = Session::new();
+    s.cas_eval(1, "Midtpunkt((0, 0), (3, 0))", CasMode::Numeric);
+    s.cas_eval(2, "Tyngdepunkt((0, 0), (1, 0), (0, 1))", CasMode::Numeric);
+    assert_eq!(shown(&s, 1), ["→ A = (1.5, 0)"]);
+    assert!(shown(&s, 2)[0].starts_with("≈ B = (0.33"), "{:?}", shown(&s, 2));
 }
 
 /// Speil, Roter, Forskyv, Skaler, Hjørne og Sentrum av punkter skrevet med hele tall og brøker gir
