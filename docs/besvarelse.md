@@ -341,6 +341,8 @@ prosenten selv, med dokumentets antall desimaler, så den stemmer etter at datae
 i histogrammet som faste etiketter over søylene med «Tall på søylene: …» som tittel under x-aksen,
 og tegnet inn i bildet. Bildet har ingen tallskala, så søylene der har alltid frekvenstettheten,
 eller frekvensen når den er valgt med «Vis verdier».
+Diagrammer med samme festepunkt (to diagrammer av samme område) står i stabel i Excel-fila, hvert
+nytt 24 px ned og til høyre; ellers beholdt Excel bare det siste (#26, agentens forslag).
 
 Agentens forslag for import er innholdet på første ark fra den aktive cellen. Formler som
 ikke kan tolkes, beholdes som tekst med varsel. Diagrammer og formatering importeres ikke.

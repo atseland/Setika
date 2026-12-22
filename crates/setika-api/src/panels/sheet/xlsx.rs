@@ -248,6 +248,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
     let mut helper = Worksheet::new();
     helper.set_name("Histogramdata")?;
     let mut used = false;
+    let mut places = Places::default();
     for (i, chart) in c.sheet_extras().charts.iter().enumerate() {
         let (data, sources) = charts::view(s, chart);
         if data.values.is_empty() {
@@ -255,7 +256,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
         }
         if data.kind == "histogram" {
             used = true;
-            histogram(ws, &mut helper, s, &sources, &data, i as u16 * 4)?;
+            histogram(ws, &mut helper, s, &sources, &data, i as u16 * 4, &mut places)?;
             continue;
         }
         let mut graph = Chart::new(match data.kind.as_str() {
@@ -278,7 +279,7 @@ pub(super) fn export(c: &Construction) -> Result<(Vec<u8>, Option<ErrorDto>), Xl
                 value_labels(series, &data, &sources, chart);
             }
         }
-        insert(ws, &data, &mut graph)?;
+        insert(ws, &data, &mut graph, &mut places)?;
     }
     if used {
         book.push_worksheet(helper);
@@ -344,7 +345,26 @@ fn percent_format(d: &ChartView) -> String {
     if places == 0 { "0%".to_owned() } else { format!("0.{}%", "0".repeat(places)) }
 }
 
-fn insert(ws: &mut Worksheet, d: &ChartView, graph: &mut Chart) -> Result<(), XlsxError> {
+/// Festepunktene som er brukt. Excel-biblioteket lagrer diagrammer og bilder etter celle og
+/// forskyvning, så to diagrammer av samme område (samme festepunkt) ville gitt bare det siste
+/// (#26). Hvert nytt i samme celle forskyves 24 px ned og til høyre, som en stabel.
+#[derive(Default)]
+struct Places(std::collections::HashMap<(u16, u16), u32>);
+
+impl Places {
+    fn offset(&mut self, d: &ChartView) -> u32 {
+        let used = self.0.entry((d.row, d.col)).or_insert(0);
+        *used += 1;
+        (*used - 1) * 24
+    }
+}
+
+fn insert(
+    ws: &mut Worksheet,
+    d: &ChartView,
+    graph: &mut Chart,
+    places: &mut Places,
+) -> Result<(), XlsxError> {
     if !d.title.is_empty() {
         graph.title().set_name(d.title.as_str());
     }
@@ -362,7 +382,8 @@ fn insert(ws: &mut Worksheet, d: &ChartView, graph: &mut Chart) -> Result<(), Xl
     if d.series.len() == 1 && d.kind != "pie" {
         graph.legend().set_hidden();
     }
-    ws.insert_chart(d.row.into(), d.col, graph)?;
+    let offset = places.offset(d);
+    ws.insert_chart_with_offset(d.row.into(), d.col, graph, offset, offset)?;
     Ok(())
 }
 
@@ -373,6 +394,7 @@ fn histogram(
     sources: &[CellRef],
     d: &ChartView,
     col: u16,
+    places: &mut Places,
 ) -> Result<(), XlsxError> {
     let mut labels = Vec::new();
     let mut values = Vec::new();
@@ -383,7 +405,9 @@ fn histogram(
         if *a < 0. || a.fract() != 0. || b.fract() != 0. || *b > 2958465. {
             let bytes = crate::render::raster::histogram(d)
                 .ok_or_else(|| XlsxError::ParameterError("png".into()))?;
-            ws.insert_image(d.row.into(), d.col, &Image::new_from_buffer(&bytes)?)?;
+            let offset = places.offset(d);
+            let image = Image::new_from_buffer(&bytes)?;
+            ws.insert_image_with_offset(d.row.into(), d.col, &image, offset, offset)?;
             return Ok(());
         }
         for (k, (x, y)) in [(*a, 0.), (*a, row[0]), ((a + b) / 2., row[0]), (*b, row[0]), (*b, 0.)]
@@ -456,7 +480,7 @@ fn histogram(
         .set_label_layout(&ChartLayout::new().set_offset(0.01, 0.35));
     area.plot_area()
         .set_layout(&ChartLayout::new().set_offset(0.16, 0.17).set_dimensions(0.79, 0.66));
-    insert(ws, d, &mut area)
+    insert(ws, d, &mut area, places)
 }
 
 #[cfg(test)]
@@ -538,7 +562,7 @@ mod tests {
             frequency: Some(true),
             ..ChartArgs::default()
         };
-        // Hvert sitt festepunkt: to diagrammer i samme celle overskriver hverandre i eksporten.
+        // Hvert sitt festepunkt, så nummereringen under er fast (samme celle: se testen under).
         for (range, kind) in [("A1:B3", "column"), ("A5:B6", "pie"), ("D1:E2", "histogram")] {
             s.add_chart(chart(range, kind, true)).unwrap();
         }
@@ -569,6 +593,42 @@ mod tests {
         assert_eq!(histogram.matches("<c:ser>").count(), 3, "{histogram}");
         let plain = xml(3);
         assert!(!plain.contains("showVal val=\"1\""), "{plain}");
+    }
+
+    /// #26: to diagrammer av samme område har samme festepunkt (stolpe og sektor av samme tall).
+    /// Begge kommer med i Excel, også histogrammet som bilde, forskjøvet så de ikke dekker hverandre.
+    #[test]
+    fn charts_on_the_same_cell_are_all_exported() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "a\t1\nb\t2").unwrap();
+        s.sheet_paste("D1", "[-1, 5>\t10\n[5, 15>\t10").unwrap();
+        let chart = |range: &str, kind: &str| ChartArgs {
+            range: Some(range.into()),
+            kind: Some(kind.into()),
+            ..ChartArgs::default()
+        };
+        for (range, kind) in [
+            ("A1:B2", "column"),
+            ("A1:B2", "pie"),
+            ("A1:B2", "line"),
+            ("D1:E2", "histogram"),
+            ("D1:E2", "histogram"),
+        ] {
+            s.add_chart(chart(range, kind)).unwrap();
+        }
+        assert_eq!(charts::views(s.construction()).len(), 5);
+        let mut zip =
+            zip::ZipArchive::new(Cursor::new(export(s.construction()).unwrap().0)).unwrap();
+        let names = (0..zip.len())
+            .map(|i| zip.by_index(i).unwrap().name().unwrap().to_string())
+            .collect::<Vec<_>>();
+        let count = |prefix: &str| names.iter().filter(|n| n.starts_with(prefix)).count();
+        assert_eq!(count("xl/charts/chart"), 3, "{names:?}");
+        // Like bilder lagres én gang og vises fra to festepunkter.
+        assert_eq!(count("xl/media/image"), 1, "{names:?}");
+        let mut drawing = String::new();
+        zip.by_name("xl/drawings/drawing1.xml").unwrap().read_to_string(&mut drawing).unwrap();
+        assert_eq!(drawing.matches("<xdr:twoCellAnchor").count(), 5, "{drawing}");
     }
 
     /// Excel regner sektorprosenten selv; formatet har dokumentets desimaler, og med gjeldende
