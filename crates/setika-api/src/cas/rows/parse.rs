@@ -108,6 +108,13 @@ pub(super) fn parse_row_read(
         if let Some(letter) = crate::assignments::subtasks::marker_with_text(text) {
             return RowError::whole(text, msg!("markerWithText", letter = letter));
         }
+        // D367: i rommet er `z(x, y) := uttrykk` en flate; rett-knappen skriver `z = uttrykk`.
+        if message.is("parse.coordinateName")
+            && c.dimension() == setika_geo::Dimension::Space
+            && let Some(surface) = surface_form(text)
+        {
+            return RowError::whole(text, message.with("suggestion", surface));
+        }
         // `RegEksp(A2:B5)`: CAS-radene leser ikke regnearkets celler (E38 (8)).
         if refs.is_empty()
             && message.is("parse.expected")
@@ -529,10 +536,29 @@ pub(super) fn input_latex(text: &str, expr: &Expr, refs: &[usize]) -> String {
     latex
 }
 
+/// `z(x, y) := uttrykk` (også `z(x) := …` og `z(y) := …`) skrevet som flaten `z = uttrykk`, for
+/// rett-knappen i rommet (D367). Uttrykket står slik eleven skrev det. `None` for andre hoder.
+pub(crate) fn surface_form(text: &str) -> Option<String> {
+    let (head, value) = text.split_once(":=")?;
+    let inner = head.trim().strip_prefix('z')?.trim_start().strip_prefix('(')?.strip_suffix(')')?;
+    let params: Vec<&str> = inner.split(',').map(str::trim).collect();
+    let distinct = params.iter().collect::<std::collections::BTreeSet<_>>().len() == params.len();
+    let value = value.trim();
+    (distinct && params.iter().all(|p| matches!(*p, "x" | "y")) && !value.is_empty())
+        .then(|| format!("z = {value}"))
+}
+
 /// Hele inndataen med kallet `x(…)` fra `cas.coordinateOfValue` skrevet som forslaget i feilen
-/// (`x*(…)`), for rett-knappen (G4). Bare kallet byttes; resten står slik eleven skrev det.
+/// (`x*(…)`), for rett-knappen (G4), eller flaten fra `parse.coordinateName` (D367). Bare kallet byttes; resten står slik eleven skrev det.
 /// `None` når feilen er en annen, eller kallet ikke finnes i teksten slik motoren leste det.
 pub(crate) fn coordinate_correction(input: &str, error: &crate::ErrorDto) -> Option<String> {
+    // D367: `z(x, y) := uttrykk` i rommet blir flaten, hele raden.
+    if error.code == "parse.coordinateName" {
+        return match error.params.get("suggestion") {
+            Some(Param::Text(surface)) => Some(surface.clone()),
+            _ => None,
+        };
+    }
     if error.code != "cas.coordinateOfValue" {
         return None;
     }

@@ -51,4 +51,13 @@ Kube(M, 2)
 → figur1 = 8
 ```
 
+En flate skrives som en likning i $z$:
+
+```cas
+z = x^2 + y^2
+→ flate1: z = x^2 + y^2
+```
+
+Skriver du `z(x, y) := x^2 + y^2`, viser raden en feil, fordi $z$ er en koordinat og ikke kan være et navn. Under feilen står en knapp med flaten, `z = x^2 + y^2`. Velg den, så skrives raden om.
+
 Veiledningen [Vektorer, linjer og plan i rommet](vektorer-rommet.md) viser mer.

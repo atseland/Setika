@@ -38,6 +38,7 @@
   "error.parse.tooDeep": "The expression has too many levels.",
   "error.parse.empty": "Enter an expression.",
   "error.parse.walrusLeft": "There must be a name to the left of “:=”, for example “a” or “f(x)”.",
+  "error.parse.coordinateName": "“{name}” is a coordinate (x, y and z) and cannot be defined as a name. Choose another name, for example g.",
   "error.parse.reservedName": "“{name}” is a built-in name and cannot be given a value. Choose another name.",
   "error.parse.ambiguousNotEqual": "“!=” right after a number or name can be read in two ways. Write “n! = …” for factorial, or “n ≠ …” for not equal.",
   "error.parse.severalRelations": "You cannot chain several equals signs or mix them with inequalities.",

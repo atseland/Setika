@@ -953,8 +953,13 @@ fn a_coordinate_of_a_number_is_an_error_also_in_solve() {
     }
     assert_eq!(next(&mut s, "Løs(x*(h(2))^2 = 48; x)", CasMode::Exact), "x = 3");
     assert_eq!(next(&mut s, "Løs(x*(h(2))/2 = 6; x)", CasMode::Exact), "x = 3");
-    next(&mut s, "x(t) := 3t", CasMode::Exact);
-    assert_eq!(next(&mut s, "x([1, 2])", CasMode::Exact), "u = [3, 6]");
+    // D367: x kan ikke defineres som en funksjon.
+    let CasResult::Error { error, .. } =
+        s.cas_eval(s.cas_rows().len() + 1, "x(t) := 3t", CasMode::Exact)
+    else {
+        panic!()
+    };
+    assert_eq!(error.code, "parse.coordinateName");
 }
 
 /// KR12, G3: `Deriver` av en funksjon på et intervall beholder intervallet i `Løs` (ga også

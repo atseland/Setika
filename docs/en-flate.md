@@ -166,12 +166,13 @@ Orkestratorens valg:
     raden også, og regnes som definisjon til eleven velger; velges «Definer», får den senere
     definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
   - Q11 (brukerens valg 2026-12-09): `a = 5` med et nytt navn spør «Mente du: Definer a = 5 /
-    Likning i a», slik `x = 5`, `y = 5` og `z = 5` alltid har gjort.
+    Likning i a». `x = 5`, `y = 5` og `z = 5` spør ikke: x, y og z kan ikke defineres (D367), så
+    raden er en likning, også når en fil har valget «Definisjon» lagret.
   - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
     den venter på elevens valg. Et lagret valg vinner alltid.
   - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i
     `cas/rows/reading.rs`): for et nytt navn er reserven definisjon; raden får bare
-    «Mente du» i tillegg. For x, y, z og navn som finnes fra før, er reserven likning. Raden spør
+    «Mente du» i tillegg. For navn som finnes fra før, er reserven likning. Raden spør
     bare når verdien er et tall eller et uttrykk i tall (tall, konstanter, navn som ikke er
     funksjoner, regneoperasjoner og innebygde funksjoner som `sqrt(4)`). `A = (1, 2)`, vektorer,
     lister, tekst, kommandoer (`c = Sirkel(A, 2)`) og `f(x) = …` er definisjoner uten spørsmål.

@@ -408,10 +408,10 @@ fn a_number_outside_the_domain_of_a_function_is_an_error() {
 /// avrundingsrest ved grensen er ikke et brudd, men et tall utenfor er det fortsatt (F3).
 #[test]
 fn only_the_value_that_is_computed_is_checked_against_the_domain() {
-    assert_eq!(run(&["z := 2 + i", "z + 1"]), "3 + i");
-    assert_eq!(run(&["z := 2 + i", "w := z^2", "w + 1"]), "4 + 4*i");
-    assert_eq!(run(&["z := 2 + i", "z*2", "$2 + 1"]), "5 + 2*i");
-    assert_eq!(run(&["z := 2 + i", "f(x) := x + z", "f(1)"]), "3 + i");
+    assert_eq!(run(&["c := 2 + i", "c + 1"]), "3 + i");
+    assert_eq!(run(&["c := 2 + i", "w := c^2", "w + 1"]), "4 + 4*i");
+    assert_eq!(run(&["c := 2 + i", "c*2", "$2 + 1"]), "5 + 2*i");
+    assert_eq!(run(&["c := 2 + i", "f(x) := x + c", "f(1)"]), "3 + i");
     assert_eq!(run(&["Hvis(1 > 0, 2, sqrt(-1))"]), "2");
     assert_eq!(run(&["Hvis(sin(pi) > 0, sqrt(-1), 2)"]), "2");
     assert_eq!(run(&["g(x) := Hvis(x > 0, 1, sqrt(-1))", "g(1)"]), "1");
@@ -419,7 +419,7 @@ fn only_the_value_that_is_computed_is_checked_against_the_domain() {
     assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 > 0, 2, f(-4))"]), "2");
     assert_eq!(run(&["f(x) := sqrt(x)", "Hvis(1 < 0, 2, f(-4))"]), "ERR cas.undefinedAt");
     // Parameteren er ikke tallet med samme navn.
-    assert_eq!(run(&["x := 2 + i", "f(x) := sqrt(x)", "f(-4)"]), "ERR cas.undefinedAt");
+    assert_eq!(run(&["a := 2 + i", "f(a) := sqrt(a)", "f(-4)"]), "ERR cas.undefinedAt");
     assert_eq!(run(&["p(x) := sqrt(-x), x < 0; sqrt(x), x >= 0", "p(-4)"]), "2");
     for (row, answer) in [
         ("sqrt(-sin(pi))", "0"),

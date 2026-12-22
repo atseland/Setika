@@ -211,6 +211,7 @@
     "hint.dilate": "Klikk objektet og sentrum, og oppgi faktoren.",
     "hint.rotate": "Klikk objektet og sentrum, og oppgi vinkelen.",
     "hint.vector": "Klikk start og slutt.",
+    "input.writeAsSurface": "Skriv som flate: {surface}",
     "key.abs": "Absoluttverdi",
     "key.enter": "Utfør",
     "key.left": "Markør til venstre",

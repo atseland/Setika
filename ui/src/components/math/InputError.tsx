@@ -18,6 +18,17 @@ export default function InputError(props: {
 }) {
   const correction = () => {
     const { code, params, source, start, end } = props.error;
+    // D367: `z(x, y) := uttrykk` i rommet skrives som flaten `z = uttrykk`, hele raden.
+    if (
+      props.onCorrect &&
+      code === "parse.coordinateName" &&
+      typeof params?.suggestion === "string"
+    ) {
+      return {
+        label: t("input.writeAsSurface", { surface: params.suggestion }),
+        source: params.suggestion,
+      };
+    }
     if (
       props.onCorrect &&
       (code === "parse.product" ||
@@ -26,14 +37,17 @@ export default function InputError(props: {
       typeof params?.suggestion === "string"
     ) {
       return {
-        number: params.suggestion,
+        label: t("input.correctDecimal", { number: params.suggestion }),
         source: source.slice(0, start) + params.suggestion + source.slice(end),
       };
     }
     const number = params?.name;
     if (!props.onCorrect || code !== "decimalComma" || typeof number !== "string") return;
     if (source.slice(start, end) !== number.replace(".", ",")) return;
-    return { number, source: source.slice(0, start) + number + source.slice(end) };
+    return {
+      label: t("input.correctDecimal", { number }),
+      source: source.slice(0, start) + number + source.slice(end),
+    };
   };
   const names = () => (props.onCreateSliders ? undefinedNames(props.error) : []);
   return (
@@ -57,7 +71,7 @@ export default function InputError(props: {
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => props.onCorrect?.(fix().source)}
             >
-              {t("input.correctDecimal", { number: fix().number })}
+              {fix().label}
             </button>
           )}
         </Show>

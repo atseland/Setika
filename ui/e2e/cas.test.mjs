@@ -120,7 +120,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await tag(3).count(), 0, "et uttrykk får ingen lapp");
   });
 
-  it("spør «Mente du:» for x, y og z, og husker valget gjennom lagring", async () => {
+  it("spør «Mente du:» for et nytt navn, og husker valget gjennom lagring", async () => {
     await t.app("2D");
     const ask = (row) => line(row).getByRole("group", { name: "Mente du:" });
     await enter(1, "a = 3");
@@ -152,11 +152,12 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(await ask(1).count(), 0, "spørsmålet er besvart");
     await expect(["a = 3", "4", "false"], "valget endrer ikke svarene");
 
-    await enter(4, "x = 5");
+    // D367: x, y og z er koordinater og spør aldri; et nytt navn med et tall gjør det.
+    await enter(4, "b = 5");
     await ask(4).waitFor();
     assert.equal((await line(4).locator(".cas-tag").innerText()).trim(), "Uklart");
     assert.equal(await line(4).getByText("usann").count(), 0, "uklar rad viser ikke «usann»");
-    await ask(4).getByRole("button", { name: "Likning i x", exact: true }).click();
+    await ask(4).getByRole("button", { name: "Likning i b", exact: true }).click();
     await t.until(async () => (await rows())[3].interpretation?.reading === "equation", "likning");
     await line(4)
       .getByRole("button", { name: /^Likning/ })
@@ -164,9 +165,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.page.getByRole("menuitemradio", { name: "Definisjon", exact: true }).click();
     await t.until(async () => (await rows())[3].interpretation?.reading === "definition", "valget");
     assert.equal(await ask(4).count(), 0, "spørsmålet er besvart");
-    assert.equal((await rows())[3].input, "x = 5", "inntastingen er uendret");
-    await enter(5, "x + 1");
-    await t.until(async () => (await outputs())[4] === "6", "x er definert");
+    assert.equal((await rows())[3].input, "b = 5", "inntastingen er uendret");
+    await enter(5, "b + 1");
+    await t.until(async () => (await outputs())[4] === "6", "b er definert");
 
     await t.rpc("test_set_dialog_path", { name: "tolkning.setika" });
     await t.rpc("save", { saveAs: true });
@@ -174,7 +175,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     await t.rpc("open", {});
     await t.until(async () => (await rows()).length === 5, "filen er åpnet");
     assert.equal((await rows())[3].interpretation?.reading, "definition");
-    assert.deepEqual((await outputs()).slice(3), ["x := 5", "6"]);
+    assert.deepEqual((await outputs()).slice(3), ["b = 5", "6"]);
   });
 
   // Q13 (2026-12-09): `==` skrevet for hånd er sjekken; `=` på en lukket likning er nektet.

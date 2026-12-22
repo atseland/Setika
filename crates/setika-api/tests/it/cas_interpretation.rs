@@ -59,11 +59,26 @@ fn a_saved_choice_wins_over_the_question_for_a_new_name() {
     assert_eq!(plain.cas_rows()[0].defines.as_deref(), Some("a"));
 }
 
+/// D367: x, y og z er koordinater og kan ikke defineres, så raden er en likning uten valg, også
+/// når en fil har valget «Definisjon» lagret.
 #[test]
-fn an_unknown_like_x_still_falls_back_to_an_equation() {
-    let row = after(&[], "x = 5");
-    assert_eq!(reading(&row), Some(CasReading::Ask));
-    assert!(row.defines.is_none());
+fn a_coordinate_is_always_an_equation() {
+    for typed in ["x = 5", "y = 2x + 1"] {
+        let row = after(&[], typed);
+        assert_eq!(reading(&row), None, "{typed}");
+        // `y = 2x + 1` er linjen `l`, ikke en definisjon av y.
+        assert!(!matches!(row.defines.as_deref(), Some("x" | "y")), "{typed}");
+    }
+    let mut s = Session::new();
+    put_at(&mut s, 1, "b = 3");
+    s.cas_interpret(1, Some(Interpretation::Definition));
+    let mut document = s.to_document().unwrap();
+    document.tasks[0].plane.cas_rows[0].input = "x = 3".to_owned();
+    let mut loaded = Session::new();
+    loaded.load_document(&document).unwrap();
+    assert_eq!(reading(&loaded.cas_rows()[0]), None);
+    assert!(loaded.cas_rows()[0].defines.is_none());
+    assert_eq!(text(&put_at(&mut loaded, 2, "x + 1")), "x + 1");
 }
 
 #[test]
@@ -85,10 +100,7 @@ fn a_left_side_that_is_no_name_or_a_right_side_with_the_name_is_an_equation() {
 }
 
 #[test]
-fn the_app_asks_for_x_y_z_and_for_names_defined_only_below() {
-    for typed in ["x = 3", "y = 2x + 1"] {
-        assert_eq!(reading(&after(&[], typed)), Some(CasReading::Ask), "{typed}");
-    }
+fn the_app_asks_for_names_defined_only_below() {
     // z er en koordinat i rommet: i 2D er `z = 1` et romuttrykk, ikke et valg (to flater).
     let row = after(&[], "z = 1");
     assert_eq!(reading(&row), None);
@@ -102,8 +114,8 @@ fn the_app_asks_for_x_y_z_and_for_names_defined_only_below() {
     }
     // Et navn som bare er definert lenger ned, spør som før.
     let mut s = Session::new();
-    put_at(&mut s, 1, "x = 5");
-    put_at(&mut s, 2, "x := 3");
+    put_at(&mut s, 1, "b = 5");
+    put_at(&mut s, 2, "b := 3");
     assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
 }
 
@@ -126,25 +138,24 @@ fn walrus_always_defines_and_never_asks() {
     let row = after(&[], "a := 5");
     assert!(row.interpretation.is_none());
     assert_eq!(row.defines.as_deref(), Some("a"));
-    assert!(after(&[], "x := 3").interpretation.is_none());
 }
 
 #[test]
 fn the_choice_decides_and_is_a_single_undo_step() {
     let mut s = Session::new();
-    put_at(&mut s, 1, "x = 3");
-    put_at(&mut s, 2, "x + 1");
+    put_at(&mut s, 1, "b = 3");
+    put_at(&mut s, 2, "b + 1");
     assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Ask));
     let CasResult::Ok { row } = s.cas_interpret(1, Some(Interpretation::Definition)) else {
         panic!("valget feilet")
     };
     assert_eq!(reading(&row), Some(CasReading::Definition));
-    assert_eq!(row.defines.as_deref(), Some("x"));
-    assert_eq!(row.input, "x = 3", "inntastingen er uendret");
+    assert_eq!(row.defines.as_deref(), Some("b"));
+    assert_eq!(row.input, "b = 3", "inntastingen er uendret");
     assert_eq!(text(&s.cas_rows()[1]), "4");
     s.cas_interpret(1, Some(Interpretation::Equation));
-    // `x + 1` er nå et uttrykk i x: ingen funksjon og ikke noe navn (D344 K1).
-    assert_eq!(text(&s.cas_rows()[1]), "x + 1");
+    // `b + 1` er nå et uttrykk i b: ingen funksjon og ikke noe navn (D344 K1).
+    assert_eq!(text(&s.cas_rows()[1]), "b + 1");
     assert!(s.undo());
     assert_eq!(reading(&s.cas_rows()[0]), Some(CasReading::Definition));
     assert_eq!(text(&s.cas_rows()[1]), "4");
@@ -177,16 +188,16 @@ fn a_decided_row_can_be_switched_to_an_equation() {
 #[test]
 fn editing_the_text_drops_the_choice() {
     let mut s = Session::new();
-    put_at(&mut s, 1, "x = 3");
+    put_at(&mut s, 1, "b = 3");
     s.cas_interpret(1, Some(Interpretation::Definition));
-    assert_eq!(reading(&put_at(&mut s, 1, "x = 3")), Some(CasReading::Definition));
-    assert_eq!(reading(&put_at(&mut s, 1, "x = 4")), Some(CasReading::Ask));
+    assert_eq!(reading(&put_at(&mut s, 1, "b = 3")), Some(CasReading::Definition));
+    assert_eq!(reading(&put_at(&mut s, 1, "b = 4")), Some(CasReading::Ask));
 }
 
 #[test]
 fn the_choice_is_saved_and_a_file_without_it_opens_as_before() {
     let mut s = Session::new();
-    put_at(&mut s, 1, "x = 3");
+    put_at(&mut s, 1, "b = 3");
     s.cas_interpret(1, Some(Interpretation::Definition));
     let document = s.to_document().unwrap();
     assert_eq!(
@@ -197,7 +208,7 @@ fn the_choice_is_saved_and_a_file_without_it_opens_as_before() {
     let mut loaded = Session::new();
     loaded.load_document(&reopened).unwrap();
     assert_eq!(reading(&loaded.cas_rows()[0]), Some(CasReading::Definition));
-    assert_eq!(text(&put_at(&mut loaded, 2, "x + 1")), "4");
+    assert_eq!(text(&put_at(&mut loaded, 2, "b + 1")), "4");
 
     let mut old = document;
     old.tasks[0].plane.cas_rows[0].interpretation = None;
