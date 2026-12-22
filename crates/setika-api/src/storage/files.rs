@@ -11,9 +11,12 @@ use setika_expr::{Message, msg};
 
 use crate::Host;
 use crate::custom_tools;
+use crate::custom_tools::ToolImport;
 use crate::exam_policy::Access::{self, Reads, Writes};
 use crate::panels::python;
+use crate::panels::python::PythonOpened;
 use crate::panels::sheet;
+use crate::panels::sheet::files::CsvImport;
 use crate::render::animate;
 use crate::render::export;
 use crate::rpc::{FileChooser, lock};
@@ -27,33 +30,43 @@ struct FileSpec {
     run: Run,
 }
 
-const fn file(name: &'static str, access: Access, run: Run) -> FileSpec {
-    FileSpec { name, access, run }
+/// En rad i [`FILES`]: `run` gir svaret som `$reply`, så kompilatoren sjekker typen, og
+/// kontrakttesten at den er typen `tests/contract/signatures.rs` oppgir for grensesnittet.
+macro_rules! file {
+    ($name:literal, $access:expr, $run:expr => $reply:ty) => {
+        FileSpec {
+            name: $name,
+            access: $access,
+            run: |host, command, args, chooser| {
+                reply::<$reply>(($run)(host, command, args, chooser)?)
+            },
+        }
+    };
 }
 
 const FILES: [FileSpec; 20] = [
-    file("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser)),
-    file("customtool_export", Writes, custom_tools::export_file),
-    file("customtool_import", Reads, custom_tools::import_file),
-    file("save", Writes, save),
-    file("open", Reads, open),
-    file("export_svg", Writes, export::call_file),
-    file("export_graphic_pdf", Writes, export::call_file),
-    file("export_png", Writes, export::call_file),
-    file("export_markdown", Writes, export::call_file),
-    file("export_csv", Writes, export::call_file),
-    file("exam_save_log", Writes, export::call_file),
-    file("export_protocol", Writes, export::call_file),
+    file!("anim_save", Writes, |host, _, _, chooser| animate::save(host, chooser) => Done),
+    file!("customtool_export", Writes, custom_tools::export_file => Done),
+    file!("customtool_import", Reads, custom_tools::import_file => ToolImport),
+    file!("save", Writes, save => Done),
+    file!("open", Reads, open => Done),
+    file!("export_svg", Writes, export::call_file => Done),
+    file!("export_graphic_pdf", Writes, export::call_file => Done),
+    file!("export_png", Writes, export::call_file => Done),
+    file!("export_markdown", Writes, export::call_file => Done),
+    file!("export_csv", Writes, export::call_file => Done),
+    file!("exam_save_log", Writes, export::call_file => Done),
+    file!("export_protocol", Writes, export::call_file => Done),
     // Utskriften gjør skallet (`FileChooser::print_pdf`); her er reglene og skrivingen.
-    file("export_pdf", Writes, export_pdf),
+    file!("export_pdf", Writes, export_pdf => Done),
     // Uten utskrift (Safe Exam Browser): grensesnittet sender sidene som bilder.
-    file("export_pages_pdf", Writes, export_pages_pdf),
-    file("sheet_import_csv", Reads, sheet::files::import_file),
-    file("sheet_export_xlsx", Writes, sheet::files::export_file),
-    file("sheet_export_csv", Writes, sheet::files::export_file),
-    file("python_open_file", Reads, python::open_file),
-    file("python_export_file", Writes, python::export_file),
-    file("python_save_bytes", Writes, python::save_bytes),
+    file!("export_pages_pdf", Writes, export_pages_pdf => Done),
+    file!("sheet_import_csv", Reads, sheet::files::import_file => CsvImport),
+    file!("sheet_export_xlsx", Writes, sheet::files::export_xlsx => CsvImport),
+    file!("sheet_export_csv", Writes, sheet::files::export_csv => Done),
+    file!("python_open_file", Reads, python::open_file => PythonOpened),
+    file!("python_export_file", Writes, python::export_file => Done),
+    file!("python_save_bytes", Writes, python::save_bytes => Done),
 ];
 
 /// Kommandoene som kan vise en filvelger og derfor må kjøres med [`crate::rpc::call_file`].
@@ -100,8 +113,8 @@ pub struct Done {
     pub done: bool,
 }
 
-pub(crate) fn done(done: bool) -> Result<Value, Message> {
-    reply(Done { done })
+pub(crate) fn done(done: bool) -> Result<Done, Message> {
+    Ok(Done { done })
 }
 
 #[derive(Deserialize, Default)]
@@ -116,7 +129,7 @@ fn save(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: Save = arguments(args)?;
     let (known, folder, suggested, document) = {
         let host = lock(host);
@@ -148,7 +161,7 @@ fn open(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: Open = arguments(args)?;
     let path = match a.path {
         Some(path) => lock(host).recent_path(&path).ok_or_else(|| msg!("file.notRecent"))?,
@@ -188,7 +201,7 @@ fn export_pdf(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: Pdf = arguments(args)?;
     same_delivery(host, &a.revision)?;
     let Some(path) = choose_pdf(host, chooser)? else {
@@ -245,7 +258,7 @@ fn export_pages_pdf(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: PagesPdf = arguments(args)?;
     same_delivery(host, &a.revision)?;
     let bytes = export::pages_pdf(&a.images)?;

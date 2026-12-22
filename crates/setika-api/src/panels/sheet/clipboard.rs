@@ -5,7 +5,7 @@
 use crate::wire::{arguments, reply};
 use serde::Deserialize;
 use serde_json::Value;
-use setika_expr::Message;
+use setika_expr::{Message, msg};
 use setika_geo::spreadsheet::{CellRange, Clip};
 
 use super::{TOO_LARGE, block, parse_range};
@@ -89,11 +89,14 @@ pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, 
     match command {
         "sheet_clip" => {
             let a: Copy = arguments(args)?;
-            reply(s.sheet_clip(&a.range, a.cut)?)
+            reply::<String>(s.sheet_clip(&a.range, a.cut)?)
         }
-        _ => {
+        "sheet_paste_clip" => {
             let a: Paste = arguments(args)?;
-            reply(SheetReply { error: s.sheet_paste_clip(&a.destination, &a.text).err() })
+            reply::<SheetReply>(SheetReply {
+                error: s.sheet_paste_clip(&a.destination, &a.text).err(),
+            })
         }
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

@@ -648,23 +648,29 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "help_complete" => {
             let a: CompleteArgs = arguments(args)?;
-            reply(session.complete(&a.text, a.caret, &a.context))
+            reply::<Completion>(session.complete(&a.text, a.caret, &a.context))
         }
         "help_command" => {
             let a: Named = arguments(args)?;
-            reply(command_help(&a.name, a.language))
+            reply::<Vec<HelpDto>>(command_help(&a.name, a.language))
         }
         "help_list" => {
             let a: ListArgs = arguments(args)?;
-            reply(command_list(&a.query, a.category, a.language))
+            reply::<Vec<HelpItem>>(command_list(&a.query, a.category, a.language))
         }
         "help_command_at" => {
             let a: AtArgs = arguments(args)?;
-            reply(complete::command_at(&a.text, a.caret))
+            reply::<Option<CommandAt>>(complete::command_at(&a.text, a.caret))
         }
         "help_example" => {
             let a: ExampleArgs = arguments(args)?;
-            reply(session.prepare_example(&a.id, a.index, a.field, a.language, a.from_last_row)?)
+            reply::<PreparedExample>(session.prepare_example(
+                &a.id,
+                a.index,
+                a.field,
+                a.language,
+                a.from_last_row,
+            )?)
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

@@ -317,10 +317,10 @@ struct Show {
 
 pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "protocol" => reply(session.protocol()),
+        "protocol" => reply::<Protocol>(session.protocol()),
         "protocol_step" => {
             let a: Show = arguments(args)?;
-            reply(session.set_protocol_step(a.step))
+            reply::<Option<usize>>(session.set_protocol_step(a.step))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

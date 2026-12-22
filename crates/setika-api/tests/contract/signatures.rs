@@ -6,7 +6,9 @@
 //! en Rust-type fra listen over typer i `main.rs`, eller `ts:` foran TypeScript når Rust bare
 //! bygger en `json!` eller et tomt objekt. Testene under krever at tabellen dekker nøyaktig
 //! kommandolistene i kontrakten, og at structen står i grenen til kommandoen i modulen sin.
-//! Det testene ikke kan se, er at svaret handleren faktisk gir, er typen oppgitt her.
+//! Svaret sjekkes ved bygging: grenen skriver typen (`reply::<CasResult>(…)`), og filkommandoene
+//! har den i raden sin i `FILES` (`file!("save", Writes, save => Done)`), så kompilatoren krever at
+//! handleren svarer med den. Testen krever at typen der er typen tabellen oppgir.
 
 use crate::typescript::{Args, Signature};
 
@@ -264,6 +266,11 @@ fn every_command_has_one_signature() {
 /// Teksten i grenen `"navn" => …` til neste gren, i alle kildefilene til setika-api (registeret
 /// i `commands.rs` har samme form og hoppes over).
 fn arm_of(command: &str, prefer: Option<&str>) -> Option<String> {
+    arm_in(command, prefer).map(|(_, arm)| arm)
+}
+
+/// Som [`arm_of`], med filen grenen står i.
+fn arm_in(command: &str, prefer: Option<&str>) -> Option<(std::path::PathBuf, String)> {
     fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("mappe").flatten() {
             let path = entry.path();
@@ -300,7 +307,7 @@ fn arm_of(command: &str, prefer: Option<&str>) -> Option<String> {
             }
             at += line.len() + 1;
         }
-        return Some(rest[..end].to_owned());
+        return Some((path, rest[..end].to_owned()));
     }
     None
 }
@@ -340,4 +347,219 @@ fn the_declared_arguments_are_what_the_handler_reads() {
         }
     }
     assert!(checked >= 120, "bare {checked} grener ble sjekket");
+}
+
+/// Kommandoene som ikke har en gren i setika-api, med grunnen.
+const UNCHECKED_REPLIES: &[(&str, &str)] = &[
+    ("check_before_closing", "skallet svarer (src-tauri, setika-web og e2e-serveren)"),
+    ("close_window", "skallet svarer (src-tauri, setika-web og e2e-serveren)"),
+];
+
+/// Kommandoer der hele funksjonen er grenen: ruten kaller den uten å se på navnet.
+const WHOLE_FUNCTIONS: &[(&str, &str, &str)] =
+    &[("ui_snapshot", "setika-api/src/snapshot.rs", "pub(crate) fn rpc(")];
+
+/// Svartypen i Rust for et svar som bare er skrevet i TypeScript.
+const TS_REPLIES: &[(&str, &str)] = &[("ts:Record<string, never>", "Empty")];
+
+/// Typene i `reply::<T>(` i `text`.
+fn replied_types(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("reply::<") {
+        let after = &rest[start + "reply::<".len()..];
+        let mut depth = 1;
+        let end = after
+            .char_indices()
+            .find(|(_, c)| {
+                match c {
+                    '<' => depth += 1,
+                    '>' => depth -= 1,
+                    _ => {}
+                }
+                depth == 0
+            })
+            .map(|(i, _)| i)
+            .expect("lukket <>");
+        found.push(after[..end].split_whitespace().collect::<String>());
+        rest = &after[end..];
+    }
+    found
+}
+
+/// Filen og raden i `FILES` (`storage/files.rs`) for en filkommando, og typen etter `=>`.
+fn file_row(command: &str) -> (std::path::PathBuf, String) {
+    let path = super::root().join("crates/setika-api/src/storage/files.rs");
+    let text = std::fs::read_to_string(&path).expect("files.rs");
+    let needle = format!("file!(\"{command}\",");
+    let start = text.find(&needle).unwrap_or_else(|| panic!("{command}: ingen rad i FILES"));
+    let row = &text[start..start + text[start..].find("),").expect("slutten på raden")];
+    let reply = row.rsplit("=>").next().expect("=> type").split_whitespace().collect();
+    (path, reply)
+}
+
+/// Navnene `file` importerer, med stien foran (`use dto::{Panel, Settings}` gir `["dto"]`
+/// for `Panel`).
+fn imports(file: &std::path::Path) -> Vec<(Vec<String>, String)> {
+    fn walk(tree: &syn::UseTree, path: &mut Vec<String>, out: &mut Vec<(Vec<String>, String)>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                path.push(p.ident.to_string());
+                walk(&p.tree, path, out);
+                path.pop();
+            }
+            syn::UseTree::Name(n) => out.push((path.clone(), n.ident.to_string())),
+            syn::UseTree::Rename(r) => out.push((path.clone(), r.rename.to_string())),
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| walk(t, path, out)),
+            syn::UseTree::Glob(_) => {}
+        }
+    }
+    let text = std::fs::read_to_string(file).expect("kilde");
+    let parsed = syn::parse_file(&text).expect("rust");
+    let mut out = Vec::new();
+    for item in &parsed.items {
+        if let syn::Item::Use(u) = item {
+            walk(&u.tree, &mut Vec::new(), &mut out);
+        }
+    }
+    out
+}
+
+/// Definerer `file` en type med navnet `name` selv?
+fn defines(file: &std::path::Path, name: &str) -> bool {
+    let text = std::fs::read_to_string(file).expect("kilde");
+    let parsed = syn::parse_file(&text).expect("rust");
+    let mut items = Vec::new();
+    crate::typescript::flatten(parsed.items, &mut items);
+    items.iter().any(|item| match item {
+        syn::Item::Struct(s) => s.ident == name,
+        syn::Item::Enum(e) => e.ident == name,
+        syn::Item::Type(t) => t.ident == name,
+        _ => false,
+    })
+}
+
+/// Hvor mange kildefiler i `crates/*/src` som definerer hvert typenavn.
+fn definers(crates: &std::path::Path) -> std::collections::HashMap<String, usize> {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).expect("mappe").flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(&path, out);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                out.push(path);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    for krate in std::fs::read_dir(crates).expect("crates").flatten() {
+        let src = krate.path().join("src");
+        if src.is_dir() {
+            walk(&src, &mut files);
+        }
+    }
+    let mut count = std::collections::HashMap::new();
+    for file in files {
+        let text = std::fs::read_to_string(&file).expect("kilde");
+        let parsed = syn::parse_file(&text).expect("rust");
+        let mut items = Vec::new();
+        crate::typescript::flatten(parsed.items, &mut items);
+        let mut names: Vec<String> = items
+            .iter()
+            .filter_map(|item| match item {
+                syn::Item::Struct(s) => Some(s.ident.to_string()),
+                syn::Item::Enum(e) => Some(e.ident.to_string()),
+                syn::Item::Type(t) => Some(t.ident.to_string()),
+                _ => None,
+            })
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        for name in names {
+            *count.entry(name).or_insert(0) += 1;
+        }
+    }
+    count
+}
+
+/// Modulnavnet til en kildefil: `probability/dto.rs` er `dto`, `sheet/mod.rs` er `sheet`.
+fn module_of(file: &str) -> &str {
+    let mut parts = file.trim_end_matches(".rs").rsplit('/');
+    match parts.next() {
+        Some("mod" | "lib") => parts.next().unwrap_or(""),
+        Some(name) => name,
+        None => "",
+    }
+}
+
+/// Typen grenen (eller raden i `FILES`) svarer med, er typen tabellen oppgir, og navnene i den er
+/// typene listen i `main.rs` peker på. Kompilatoren har alt sjekket at handleren svarer med typen
+/// i grenen; et navn som finnes flere steder (`Settings`, `Panel`, `Snapshot`), må handleren ha
+/// fra filen listen oppgir: definert der, eller importert fra modulen med det navnet.
+#[test]
+fn the_declared_reply_is_what_the_handler_sends() {
+    let crates = super::root().join("crates");
+    let definers = definers(&crates);
+    let mut checked = 0;
+    for s in SIGNATURES {
+        if UNCHECKED_REPLIES.iter().any(|(c, _)| *c == s.command) {
+            continue;
+        }
+        let wanted = TS_REPLIES
+            .iter()
+            .find(|(ts, _)| *ts == s.reply)
+            .map_or(s.reply, |(_, rust)| rust)
+            .split_whitespace()
+            .collect::<String>();
+        assert!(!wanted.starts_with("ts:"), "{}: {} har ingen Rust-type", s.command, s.reply);
+        let (file, sent) = if setika_api::rpc::FILE_COMMANDS.contains(&s.command) {
+            let (file, reply) = file_row(s.command);
+            (file, vec![reply])
+        } else if let Some((_, file, start)) = WHOLE_FUNCTIONS.iter().find(|w| w.0 == s.command) {
+            let path = crates.join(file);
+            let text = std::fs::read_to_string(&path).expect("kilde");
+            let from = text.find(start).expect("funksjonen");
+            let body = &text[from..from + text[from..].find("\n}\n").expect("slutten")];
+            (path, replied_types(body))
+        } else {
+            let prefer = match s.args {
+                Args::Rust(file, _) => Some(file),
+                _ => None,
+            };
+            let (file, arm) = arm_in(s.command, prefer)
+                .unwrap_or_else(|| panic!("{}: fant ingen gren i setika-api", s.command));
+            let bare = arm.matches("reply(").count() + arm.matches("json!(").count();
+            assert_eq!(bare, 0, "{}: grenen svarer uten typen (`reply::<T>(…)`)", s.command);
+            (file, replied_types(&arm))
+        };
+        assert!(!sent.is_empty(), "{}: grenen svarer ikke med `reply::<T>(…)`", s.command);
+        for ty in &sent {
+            assert_eq!(
+                ty, &wanted,
+                "{}: handleren svarer med {ty}, tabellen sier {wanted}",
+                s.command
+            );
+        }
+        let here =
+            file.strip_prefix(&crates).expect("under crates/").to_string_lossy().into_owned();
+        let names = wanted.split(|c: char| !c.is_alphanumeric() && c != '_');
+        for name in names.filter(|n| !n.is_empty()) {
+            let Some(entry) = super::TYPES.iter().find(|e| e.rust == name) else { continue };
+            if entry.file == here || definers.get(name).copied().unwrap_or(0) < 2 {
+                continue;
+            }
+            let module = module_of(entry.file);
+            let imported = imports(&file)
+                .into_iter()
+                .any(|(path, n)| n == name && path.last().is_some_and(|m| m == module));
+            assert!(
+                imported && !defines(&file, name),
+                "{}: {name} finnes flere steder, og {here} har den ikke fra {}",
+                s.command,
+                entry.file
+            );
+        }
+        checked += 1;
+    }
+    assert!(checked + UNCHECKED_REPLIES.len() == SIGNATURES.len(), "bare {checked} sjekket");
 }

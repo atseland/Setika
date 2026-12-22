@@ -1094,11 +1094,13 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   med `UPDATE_TS=1 cargo test -p setika-api --test contract`; testen feiler ved drift.
   **Argumenter og svar per kommando** står i `tests/contract/signatures.rs` (én rad per kommando i
   `Command`; en test krever at tabellen dekker nøyaktig kommandolistene). Argumentene er structen
-  handleren leser (kildefil og navn, feltene skrives ut), svaret er Rust-typen i `reply(…)`. Det gir
+  handleren leser (kildefil og navn, feltene skrives ut), svaret er Rust-typen. Det gir
   `ui/src/generated/commands.ts` (`Commands`), og `call(command, args)` i `backend/transport.ts` er typet etter
   det: `tsc` feiler når ui sender noe annet enn Rust leser, eller leser svaret som noe annet. En ny
-  kommando må ha en rad der. Det ingen test kan se, er at svaret handleren gir, er typen oppgitt i
-  raden; det er skrevet for hånd, og filkommandoene (funksjonspekere) har ingen gren å sjekke
+  kommando må ha en rad der. Grenen skriver svartypen (`reply::<CasResult>(…)`), og filkommandoene har
+  den i raden sin i `FILES` (`file!("save", Writes, save => Done)`): kompilatoren sjekker at handleren
+  svarer med typen, og kontrakttesten at det er typen i tabellen. Skallkommandoene
+  (`SHELL_COMMANDS`) svares av skallet og sjekkes ikke slik. Filkommandoene har ingen gren å sjekke
   argumentene mot.
 - **Én henting per endring.** `ui_snapshot` gir objektene, dokumenttilstanden og listene som er
   endret (CAS-rader, egne verktøy). Tilstand som alle paneler trenger, legges der framfor som en ny

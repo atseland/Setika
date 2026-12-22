@@ -347,7 +347,7 @@ pub(crate) fn rpc(session: &Session, command: &str, args: Value) -> Result<Value
             if !sizes.iter().all(|v| v.is_finite() && *v > 0.0) {
                 return Err(msg!("export.badSize"));
             }
-            reply(session.view_fit(a.width_px, a.height_px, a.ratio))
+            reply::<Option<Fitted>>(session.view_fit(a.width_px, a.height_px, a.ratio))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

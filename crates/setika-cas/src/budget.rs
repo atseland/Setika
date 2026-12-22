@@ -261,6 +261,18 @@ pub fn with_time_limit<T>(limit: Duration, job: impl FnOnce() -> T) -> T {
     job()
 }
 
+/// Grensen [`with_time_limit`] har satt for kallene som kjører nå. Med kortere tid kan motoren gi
+/// opp der den ellers hadde svart, så en feil som huskes, gjelder bare for samme grense.
+pub fn time_limit() -> Option<Duration> {
+    LIMIT.with(Cell::get)
+}
+
+/// Er jobben som kjører nå, avbrutt ([`cancel_calculation`])? Da svarer motoren
+/// [`CasError::TooLarge`] på det den ellers hadde regnet ut, så ingenting fra jobben skal huskes.
+pub fn calculation_cancelled() -> bool {
+    cancelled()
+}
+
 /// Kjør `job` utenfor budsjettet som gjelder nå, så et kall inn i motoren i den får et eget (og
 /// kanskje kortere, se [`with_time_limit`]). Det ytre budsjettet er urørt når `job` er ferdig, og
 /// tiden `job` brukte teller ikke mot det.

@@ -21,6 +21,7 @@ use crate::errors::geo_error;
 use crate::object::type_of;
 use crate::rpc::{FileChooser, lock};
 use crate::storage::appdata::AppData;
+use crate::storage::files::Done;
 use crate::{Host, InputResult, ObjectKind, Session};
 
 pub(crate) use crate::contract::CUSTOM_TOOL_PREFIX as PREFIX;
@@ -641,7 +642,7 @@ struct Import {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "customtool_list" => {}
+        "customtool_list" => reply::<ToolShelves>(host.custom_tools()),
         "customtool_candidates" => {
             let a: Outputs = arguments(args)?;
             let c = host.session.construction();
@@ -658,25 +659,35 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                     proposed: proposed.contains(&o.id),
                 })
                 .collect();
-            return reply(found);
+            reply::<Vec<Candidate>>(found)
         }
         "customtool_create" => {
             host.session.end_gesture();
             host.create(arguments(args)?)?;
+            reply::<ToolShelves>(host.custom_tools())
         }
-        "customtool_update" => host.update(arguments(args)?)?,
-        "customtool_move" => host.reorder(arguments(args)?)?,
-        "customtool_copy" => host.copy(arguments(args)?)?,
+        "customtool_update" => {
+            host.update(arguments(args)?)?;
+            reply::<ToolShelves>(host.custom_tools())
+        }
+        "customtool_move" => {
+            host.reorder(arguments(args)?)?;
+            reply::<ToolShelves>(host.custom_tools())
+        }
+        "customtool_copy" => {
+            host.copy(arguments(args)?)?;
+            reply::<ToolShelves>(host.custom_tools())
+        }
         "customtool_delete" => {
             let a: Named = arguments(args)?;
             host.change(a.scope, |s| {
                 s.tools.retain(|t| t.name != a.name);
                 Ok(())
             })?;
+            reply::<ToolShelves>(host.custom_tools())
         }
-        other => return Err(msg!("rpc.unknownCommand", name = other)),
+        other => Err(msg!("rpc.unknownCommand", name = other)),
     }
-    reply(host.custom_tools())
 }
 
 pub(crate) fn export_file(
@@ -684,7 +695,7 @@ pub(crate) fn export_file(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let a: Export = arguments(args)?;
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
     let (bytes, several) = {
@@ -708,17 +719,19 @@ pub(crate) fn import_file(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<ToolImport, Message> {
     let a: Import = arguments(args)?;
     let document = lock(host).document();
-    let Some(path) = chooser.open_tools_path() else { return done(false) };
+    let Some(path) = chooser.open_tools_path() else {
+        return Ok(ToolImport { done: false, added: None, skipped: None });
+    };
     let bytes = setika_doc::read_up_to(&path, MAX_TOOL_BYTES).map_err(Reason::reason)?;
     let imported = {
         let mut host = lock(host);
         host.same_document(document)?;
         host.import_tools(a.scope, &bytes)?
     };
-    reply(ToolImport { done: true, added: Some(imported.added), skipped: Some(imported.skipped) })
+    Ok(ToolImport { done: true, added: Some(imported.added), skipped: Some(imported.skipped) })
 }
 
 #[cfg(test)]

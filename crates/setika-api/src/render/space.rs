@@ -6,7 +6,7 @@
 use crate::render::base64;
 use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value as Json, json};
+use serde_json::Value as Json;
 use setika_expr::Message;
 use setika_expr::msg;
 use setika_geo::{GeoValue, ObjectId, SpaceClick, SpaceToolSession, SpaceValue, ToolOutcome};
@@ -295,14 +295,14 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Json) -> Result<Js
         "scene3" => arguments::<SceneArgs>(args).and_then(|a| {
             // Etikettene følger dokumentets avrunding.
             let _format = session.format_scope();
-            reply(encode(session.scene3(a.view, a.quality)))
+            reply::<SceneDto>(encode(session.scene3(a.view, a.quality)))
         }),
-        "space_fit" => reply(session.space_fit()),
-        "space_move_point" => arguments::<MoveArgs>(args)
-            .map(|a| json!(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))),
-        "space_tool_click" => {
-            arguments::<ClickArgs>(args).and_then(|a| reply(session.space_tool_click(&a.click)))
-        }
+        "space_fit" => reply::<Option<SpaceFit>>(session.space_fit()),
+        "space_move_point" => arguments::<MoveArgs>(args).and_then(|a| {
+            reply::<bool>(session.move_point3(a.id, a.pos, a.units_per_px, a.gesture))
+        }),
+        "space_tool_click" => arguments::<ClickArgs>(args)
+            .and_then(|a| reply::<ToolResult>(session.space_tool_click(&a.click))),
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

@@ -6,6 +6,11 @@ use serde_json::Value;
 use setika_expr::Message;
 use setika_expr::msg;
 
+use crate::ExamStatus;
+use crate::ExamSummary;
+use crate::PropsDto;
+use crate::ViewAck;
+use crate::ViewState;
 use crate::render::export::ImageRequest;
 use crate::{AppSettings, DocSettings, ExamEventKind, Host, ViewUpdate};
 
@@ -58,41 +63,47 @@ struct Event {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "app_settings" => reply(host.app_settings()),
-        "set_app_settings" => {
-            reply(host.set_app_settings(arguments::<NewAppSettings>(args)?.settings)?)
-        }
+        "app_settings" => reply::<AppSettings>(host.app_settings()),
+        "set_app_settings" => reply::<AppSettings>(
+            host.set_app_settings(arguments::<NewAppSettings>(args)?.settings)?,
+        ),
         "set_settings" => {
             // Dokumentets valg gjelder alle oppgavene, visningsvalgene bare denne.
             let settings = arguments::<NewSettings>(args)?.settings;
             host.session.set_settings(settings);
             host.sync_document_settings();
-            reply(host.session.settings())
+            reply::<DocSettings>(host.session.settings())
         }
-        "view_state" => reply(host.session.view_state()),
-        "set_view_state" => reply(host.session.set_view_state(arguments::<Update>(args)?.update)),
-        "object_props" => reply(host.session.object_props(&arguments::<Ids>(args)?.ids)),
+        "view_state" => reply::<ViewState>(host.session.view_state()),
+        "set_view_state" => {
+            reply::<ViewAck>(host.session.set_view_state(arguments::<Update>(args)?.update))
+        }
+        "object_props" => {
+            reply::<Vec<PropsDto>>(host.session.object_props(&arguments::<Ids>(args)?.ids))
+        }
         "move_slider" => {
             let a: MoveSlider = arguments(args)?;
-            reply(host.session.move_slider(a.id, a.x, a.y, a.gesture))
+            reply::<bool>(host.session.move_slider(a.id, a.x, a.y, a.gesture))
         }
-        "render_svg" => reply(host.session.export_svg(&arguments::<ImageRequest>(args)?)?),
+        "render_svg" => {
+            reply::<String>(host.session.export_svg(&arguments::<ImageRequest>(args)?)?)
+        }
         "exam_start" => {
             let a: Start = arguments(args)?;
-            reply(host.start_exam_as(
+            reply::<ExamStatus>(host.start_exam_as(
                 a.block_paste,
                 a.profile,
                 &a.candidate,
                 a.utc_offset_minutes,
             )?)
         }
-        "exam_status" => reply(host.exam_status()),
-        "exam_event" => reply(host.exam_event(arguments::<Event>(args)?.kind)),
-        "exam_end" => reply(host.end_exam()?),
-        "exam_summary" => reply(host.exam_summary()),
+        "exam_status" => reply::<ExamStatus>(host.exam_status()),
+        "exam_event" => reply::<ExamStatus>(host.exam_event(arguments::<Event>(args)?.kind)),
+        "exam_end" => reply::<ExamSummary>(host.end_exam()?),
+        "exam_summary" => reply::<Option<ExamSummary>>(host.exam_summary()),
         "exam_log_seen" => {
             host.exam_log_seen();
-            reply(host.exam_status())
+            reply::<ExamStatus>(host.exam_status())
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

@@ -552,7 +552,7 @@ enum ModelsReply {
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &mut host.session;
     match command {
-        "regression_datasets" => reply(s.regression_datasets()),
+        "regression_datasets" => reply::<Vec<ManualTable>>(s.regression_datasets()),
         "regression_data_set" => {
             let mut a: DataSet = arguments(args)?;
             for id in a.points {
@@ -573,14 +573,14 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
                 .construction_of(crate::SurfaceKind::Plane)
                 .objects()
                 .any(|o| !own(o) && crate::cas::rows::drawable(o));
-            reply(match s.regression_data_set(a.id, &a.rows) {
+            reply::<DataReply>(match s.regression_data_set(a.id, &a.rows) {
                 Ok(id) => DataReply { id, error: None, shared },
                 Err(error) => DataReply { id: a.id, error: Some(error), shared },
             })
         }
         "regression_models" => {
             let a: Models = arguments(args)?;
-            reply(match s.regression_models(a.id, &a.options) {
+            reply::<ModelsReply>(match s.regression_models(a.id, &a.options) {
                 Ok(models) => ModelsReply::Ok { models },
                 Err(error) => ModelsReply::Error { error },
             })
@@ -588,11 +588,11 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
         "regression_overlay" => {
             let a: Overlay = arguments(args)?;
             let model = a.model.map(|kind| (kind, &a.options));
-            reply(s.regression_overlay(a.id, model, a.selected, &a.viewport))
+            reply::<DrawList>(s.regression_overlay(a.id, model, a.selected, &a.viewport))
         }
         "regression_apply" => {
             let a: Apply = arguments(args)?;
-            reply(s.regression_apply(a.id, a.model, &a.options))
+            reply::<CasResult>(s.regression_apply(a.id, a.model, &a.options))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

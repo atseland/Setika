@@ -13,6 +13,7 @@ use setika_doc::{export_cas_rows_markdown, export_objects_csv};
 use crate::render::svg;
 use crate::rpc::{FileChooser, lock};
 use crate::storage::deep;
+use crate::storage::files::Done;
 use crate::storage::files::done;
 use crate::wire::arguments;
 use crate::{Host, Session, Viewport};
@@ -263,7 +264,7 @@ pub(crate) fn call_file(
     command: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     let extension = match command {
         "export_svg" => "svg",
         "export_graphic_pdf" => "pdf",
@@ -283,7 +284,7 @@ fn save(
     args: Value,
     extension: &str,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<Done, Message> {
     // Innholdet lages før filvelgeren vises, og låsen holdes ikke mens den er framme.
     let (content, name) = deep::run(&mut *lock(host), |host| {
         let name = host.document_state().name.unwrap_or_else(|| host.untitled());

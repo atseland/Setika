@@ -415,5 +415,5 @@ struct Arguments {
 
 pub(crate) fn rpc(host: &mut Host, args: Value) -> Result<Value, Message> {
     let a: Arguments = arguments(args)?;
-    reply(host.snapshot(&a.known)?)
+    reply::<Snapshot>(host.snapshot(&a.known)?)
 }

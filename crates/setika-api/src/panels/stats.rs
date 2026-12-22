@@ -134,8 +134,12 @@ struct Range {
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     let s = &host.session;
     match command {
-        "stats_one" => reply(StatsReply::from(s.stats_one(&arguments::<Range>(args)?.range))),
-        "stats_pairs" => reply(StatsReply::from(s.stats_pairs(&arguments::<Range>(args)?.range))),
+        "stats_one" => reply::<StatsReply<OneVariable>>(StatsReply::from(
+            s.stats_one(&arguments::<Range>(args)?.range),
+        )),
+        "stats_pairs" => reply::<StatsReply<Vec<[f64; 2]>>>(StatsReply::from(
+            s.stats_pairs(&arguments::<Range>(args)?.range),
+        )),
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

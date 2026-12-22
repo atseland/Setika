@@ -10,8 +10,9 @@ use setika_expr::{Message, msg};
 use super::Cell;
 use crate::rpc::{FileChooser, lock};
 use crate::storage::deep;
+use crate::storage::files::Done;
 use crate::storage::files::done;
-use crate::wire::{arguments, reply};
+use crate::wire::arguments;
 use crate::{ErrorDto, Host};
 
 /// Svaret på import eller eksport av et regneark.
@@ -130,10 +131,12 @@ pub(crate) fn import_file(
     _: &str,
     args: Value,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
+) -> Result<CsvImport, Message> {
     let a: Cell = arguments(args)?;
     let document = lock(host).document();
-    let Some(path) = chooser.open_csv_path() else { return done(false) };
+    let Some(path) = chooser.open_csv_path() else {
+        return Ok(CsvImport { done: false, notice: None });
+    };
     if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx")) {
         let bytes = setika_doc::read_up_to(&path, setika_doc::MAX_FILE_BYTES)
             .map_err(|_| msg!("sheet.xlsxRead"))?;
@@ -146,41 +149,59 @@ pub(crate) fn import_file(
         let notice = deep::run(&mut host.session, |s| {
             s.on_plane(|p| super::xlsx::import(p, bytes, &a.cell))
         })??;
-        return reply(CsvImport { done: true, notice });
+        return Ok(CsvImport { done: true, notice });
     }
     let text = read_csv(&path)?;
     let notice = lock(host).import_csv(&a.cell, &text, document)?;
-    reply(CsvImport { done: true, notice })
+    Ok(CsvImport { done: true, notice })
 }
 
-pub(crate) fn export_file(
+/// Filen regnearket skal skrives til, med navnet på dokumentet og `extension`, og dokumentet
+/// den gjelder. `None` når brukeren avbrøt filvelgeren.
+fn export_path(
     host: &Mutex<Host>,
-    command: &str,
-    _: Value,
+    extension: &str,
     chooser: &dyn FileChooser,
-) -> Result<Value, Message> {
-    let xlsx = command == "sheet_export_xlsx";
+) -> Option<(PathBuf, u64)> {
     let (suggested, document) = {
         let host = lock(host);
         let name = host.document_state().name;
         let name = name.unwrap_or_else(|| host.untitled());
-        (format!("{name}.{}", if xlsx { "xlsx" } else { "csv" }), host.document())
+        (format!("{name}.{extension}"), host.document())
     };
-    let Some(path): Option<PathBuf> = chooser.save_csv_path(&suggested) else {
+    chooser.save_csv_path(&suggested).map(|path| (path, document))
+}
+
+pub(crate) fn export_xlsx(
+    host: &Mutex<Host>,
+    _: &str,
+    _: Value,
+    chooser: &dyn FileChooser,
+) -> Result<CsvImport, Message> {
+    let Some((path, document)) = export_path(host, "xlsx", chooser) else {
+        return Ok(CsvImport { done: false, notice: None });
+    };
+    let (bytes, notice) = {
+        let host = lock(host);
+        host.same_document(document)?;
+        // Tallene diagrammene regner ut (tetthet, prosent), skrives som på skjermen.
+        let _format = host.session.format_scope();
+        super::xlsx::export(host.session.construction_of(crate::SurfaceKind::Plane))
+            .map_err(|_| msg!("sheet.xlsxWrite"))?
+    };
+    crate::storage::appdata::write(&path, &bytes)?;
+    Ok(CsvImport { done: true, notice })
+}
+
+pub(crate) fn export_csv(
+    host: &Mutex<Host>,
+    _: &str,
+    _: Value,
+    chooser: &dyn FileChooser,
+) -> Result<Done, Message> {
+    let Some((path, document)) = export_path(host, "csv", chooser) else {
         return done(false);
     };
-    if xlsx {
-        let (bytes, notice) = {
-            let host = lock(host);
-            host.same_document(document)?;
-            // Tallene diagrammene regner ut (tetthet, prosent), skrives som på skjermen.
-            let _format = host.session.format_scope();
-            super::xlsx::export(host.session.construction_of(crate::SurfaceKind::Plane))
-                .map_err(|_| msg!("sheet.xlsxWrite"))?
-        };
-        crate::storage::appdata::write(&path, &bytes)?;
-        return reply(CsvImport { done: true, notice });
-    }
     // Merket først i filen gjør at regneark leser den som UTF-8.
     let text = {
         let mut host = lock(host);

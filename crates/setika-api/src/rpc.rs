@@ -11,6 +11,18 @@ use std::sync::Mutex;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::AppNotice;
+use crate::CalcEntry;
+use crate::CalcRun;
+use crate::CasResult;
+use crate::CasRowDto;
+use crate::DeleteReport;
+use crate::DocumentState;
+use crate::DrawList;
+use crate::InputResult;
+use crate::PickDto;
+use crate::RecentDto;
+use crate::ToolResult;
 use crate::commands::Route;
 use crate::exam_policy::{FileCommand, Watched};
 use crate::wire::{arguments, reply};
@@ -379,99 +391,115 @@ fn dispatch(host: &mut Host, command: &str, args: Value) -> Result<Value, Messag
     match command {
         "update_object" => {
             let a: Update = arguments(args)?;
-            reply(host.session.update_objects(&a.ids, &a.patch))
+            reply::<InputResult>(host.session.update_objects(&a.ids, &a.patch))
         }
         "set_slider" => {
             let a: Slide = arguments(args)?;
-            reply(host.session.set_slider(a.id, a.value, a.gesture))
+            reply::<bool>(host.session.set_slider(a.id, a.value, a.gesture))
         }
         "drag_slider" => {
             let a: DragKnob = arguments(args)?;
-            reply(host.session.drag_slider(a.id, a.offset_px, a.gesture))
+            reply::<bool>(host.session.drag_slider(a.id, a.offset_px, a.gesture))
         }
         "sweep_slider" => {
             let a: Sweep = arguments(args)?;
-            reply(host.session.sweep_slider(a.id, a.from, &a.frames, a.gesture))
+            reply::<Option<SweepPhase>>(
+                host.session.sweep_slider(a.id, a.from, &a.frames, a.gesture),
+            )
         }
         "move_point" => {
             let a: Move = arguments(args)?;
-            reply(host.session.move_point(a.id, a.x, a.y, a.units_per_px, a.gesture))
+            reply::<bool>(host.session.move_point(a.id, a.x, a.y, a.units_per_px, a.gesture))
         }
         "drag_object" => {
             let a: Drag = arguments(args)?;
-            reply(host.session.drag_object(a.id, a.dx, a.dy, a.gesture))
+            reply::<bool>(host.session.drag_object(a.id, a.dx, a.dy, a.gesture))
         }
-        "end_gesture" => reply(host.session.release_gesture(arguments::<Release>(args)?.gesture)),
-        "refresh_pending" => reply(host.session.refresh_pending()),
+        "end_gesture" => {
+            reply::<bool>(host.session.release_gesture(arguments::<Release>(args)?.gesture))
+        }
+        "refresh_pending" => reply::<bool>(host.session.refresh_pending()),
         "pick" => {
             let a: At = arguments(args)?;
-            reply(host.session.pick(a.x, a.y, a.units_per_px))
+            reply::<Option<PickDto>>(host.session.pick(a.x, a.y, a.units_per_px))
         }
         "draw_list" => {
             let a: View = arguments(args)?;
             let mut list = host.session.draw_list(&a.view, &a.viewport);
             crate::render::draw::slim(&mut list, &a.viewport);
-            reply(GraphicsFrame::new(list, &a.viewport))
+            reply::<GraphicsFrame>(GraphicsFrame::new(list, &a.viewport))
         }
         "set_surface" => {
             host.session.set_surface(arguments::<Surface>(args)?.surface);
-            reply(host.document_state())
+            reply::<DocumentState>(host.document_state())
         }
-        "undo" => reply(host.history_step(false)),
-        "redo" => reply(host.history_step(true)),
-        "tool_click" => reply(host.session.tool_click(&arguments::<Click>(args)?.click)),
-        "tool_value" => reply(host.session.tool_value(&arguments::<Text>(args)?.text)),
-        "tool_cancel" => reply(host.session.tool_cancel()),
+        "undo" => reply::<bool>(host.history_step(false)),
+        "redo" => reply::<bool>(host.history_step(true)),
+        "tool_click" => {
+            reply::<ToolResult>(host.session.tool_click(&arguments::<Click>(args)?.click))
+        }
+        "tool_value" => {
+            reply::<ToolResult>(host.session.tool_value(&arguments::<Text>(args)?.text))
+        }
+        "tool_cancel" => reply::<bool>(host.session.tool_cancel()),
         "tool_preview" => {
             let a: Preview = arguments(args)?;
-            reply(host.session.tool_preview(&a.tool, &a.viewport, a.x, a.y))
+            reply::<DrawList>(host.session.tool_preview(&a.tool, &a.viewport, a.x, a.y))
         }
-        "cas_rows" => reply(host.session.cas_rows()),
+        "cas_rows" => reply::<Vec<CasRowDto>>(host.session.cas_rows()),
         "cas_eval" => {
             let a: CasInput = arguments(args)?;
-            reply(host.session.cas_request(a.request, a.row, &a.text, a.mode))
+            reply::<CasResult>(host.session.cas_request(a.request, a.row, &a.text, a.mode))
         }
         "cas_add_subtask" => {
             let a: SubtaskLetter = arguments(args)?;
             if !a.letter.is_ascii_lowercase() {
                 return Err(msg!("rpc.arguments", reason = format!("deloppgave {:?}", a.letter)));
             }
-            reply(host.session.cas_add_subtask(a.letter))
+            reply::<CasResult>(host.session.cas_add_subtask(a.letter))
         }
-        "cas_delete" => reply(host.session.cas_delete_reporting(arguments::<Row>(args)?.row)),
+        "cas_delete" => reply::<Option<DeleteReport>>(
+            host.session.cas_delete_reporting(arguments::<Row>(args)?.row),
+        ),
         "cas_show" => {
             let a: Show = arguments(args)?;
-            reply(host.session.cas_show_with(a.row, a.shown, sliders(a.create_sliders)))
+            reply::<CasResult>(host.session.cas_show_with(
+                a.row,
+                a.shown,
+                sliders(a.create_sliders),
+            ))
         }
-        "cas_cycle" => reply(host.session.cas_cycle(arguments::<Row>(args)?.row)),
-        "cas_use_values" => reply(host.session.cas_use_values(arguments::<Row>(args)?.row)?),
+        "cas_cycle" => reply::<CasResult>(host.session.cas_cycle(arguments::<Row>(args)?.row)),
+        "cas_use_values" => {
+            reply::<String>(host.session.cas_use_values(arguments::<Row>(args)?.row)?)
+        }
         "cas_move_to_space" => {
             host.session.cas_move_to_space(arguments::<Row>(args)?.row)?;
-            reply(host.document_state())
+            reply::<DocumentState>(host.document_state())
         }
         "cas_include" => {
             let Include { row, input, included } = arguments::<Include>(args)?;
-            reply(host.session.cas_include(row, &input, included))
+            reply::<CasResult>(host.session.cas_include(row, &input, included))
         }
         "cas_check" => {
             let Check { row, input } = arguments::<Check>(args)?;
-            reply(host.session.cas_check(row, &input))
+            reply::<CasResult>(host.session.cas_check(row, &input))
         }
         "cas_interpret" => {
             let a: Interpret = arguments(args)?;
-            reply(host.session.cas_interpret(a.row, a.choice))
+            reply::<CasResult>(host.session.cas_interpret(a.row, a.choice))
         }
-        "calc_run" => reply(host.calc_run(&arguments::<Text>(args)?.text)),
-        "calc_history" => reply(host.calc_history()),
-        "calc_clear" => reply(host.calc_clear()),
-        "calc_restore" => reply(host.calc_restore()),
-        "document_state" => reply(host.document_state()),
-        "new_document" => reply(host.new_document()?),
-        "recent_files" => reply(host.recent_files()),
-        "recoverable" => reply(host.recoverable()),
-        "recover" => reply(host.recover(arguments::<Accept>(args)?.accept)?),
+        "calc_run" => reply::<CalcRun>(host.calc_run(&arguments::<Text>(args)?.text)),
+        "calc_history" => reply::<Vec<CalcEntry>>(host.calc_history()),
+        "calc_clear" => reply::<bool>(host.calc_clear()),
+        "calc_restore" => reply::<Vec<CalcEntry>>(host.calc_restore()),
+        "document_state" => reply::<DocumentState>(host.document_state()),
+        "new_document" => reply::<()>(host.new_document()?),
+        "recent_files" => reply::<Vec<RecentDto>>(host.recent_files()),
+        "recoverable" => reply::<Option<String>>(host.recoverable()),
+        "recover" => reply::<()>(host.recover(arguments::<Accept>(args)?.accept)?),
         "autosave" => reply(host.autosave()?),
-        "app_notices" => reply(host.take_notices()),
+        "app_notices" => reply::<Vec<AppNotice>>(host.take_notices()),
         #[cfg(debug_assertions)]
         "test_panic" => crate::guard::test_panic(host, args),
         other => Err(msg!("rpc.unknownCommand", name = other)),

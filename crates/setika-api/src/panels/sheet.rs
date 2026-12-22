@@ -8,7 +8,9 @@ use setika_expr::{Message, msg};
 use setika_geo::GeoError;
 use setika_geo::spreadsheet::{Align, CellRange, CellRef, Sheet, Value as CellValue};
 
+use crate::InputResult;
 use crate::errors::geo_error;
+use crate::panels::sheet::graphics::ChartFigure;
 use crate::wire::{arguments, reply};
 use crate::{DocSettings, ErrorDto, Host};
 
@@ -370,65 +372,75 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
     match command {
         "sheet_view" => {
             let a: Window = arguments(args)?;
-            reply(s.sheet_view(a.row, a.rows, a.col, a.cols))
+            reply::<SheetView>(s.sheet_view(a.row, a.rows, a.col, a.cols))
         }
-        "sheet_address" => reply(typed_selection(&arguments::<Typed>(args)?.text)),
+        "sheet_address" => {
+            reply::<Option<SheetSelection>>(typed_selection(&arguments::<Typed>(args)?.text))
+        }
         "sheet_cell" => reply(s.sheet_cell(&arguments::<Cell>(args)?.cell)?),
         "sheet_set" => {
             let a: Set = arguments(args)?;
-            reply(outcome(s.sheet_set(&a.cell, &a.text)))
+            reply::<SheetReply>(outcome(s.sheet_set(&a.cell, &a.text)))
         }
-        "sheet_clear" => reply(outcome(s.sheet_clear(&arguments::<Range>(args)?.range))),
-        "sheet_use_points" => reply(outcome(s.sheet_use_points(&arguments::<Range>(args)?.range))),
-        "sheet_comma_as_decimal" => reply(outcome(host.reread_csv_with_decimal_comma())),
+        "sheet_clear" => {
+            reply::<SheetReply>(outcome(s.sheet_clear(&arguments::<Range>(args)?.range)))
+        }
+        "sheet_use_points" => {
+            reply::<SheetReply>(outcome(s.sheet_use_points(&arguments::<Range>(args)?.range)))
+        }
+        "sheet_comma_as_decimal" => {
+            reply::<SheetReply>(outcome(host.reread_csv_with_decimal_comma()))
+        }
         "sheet_copy" => {
             let a: Copy = arguments(args)?;
-            reply(s.sheet_copy(&a.range, a.inputs)?)
+            reply::<String>(s.sheet_copy(&a.range, a.inputs)?)
         }
         "sheet_paste" => {
             let a: Set = arguments(args)?;
-            reply(outcome(s.sheet_paste(&a.cell, &a.text)))
+            reply::<SheetReply>(outcome(s.sheet_paste(&a.cell, &a.text)))
         }
         "sheet_copy_paste" => {
             let a: CopyPaste = arguments(args)?;
-            reply(outcome(s.sheet_copy_paste(&a.source, &a.destination)))
+            reply::<SheetReply>(outcome(s.sheet_copy_paste(&a.source, &a.destination)))
         }
         "sheet_fill" => {
             let a: Fill = arguments(args)?;
-            reply(outcome(s.sheet_fill(&a.source, a.down, a.count)))
+            reply::<SheetReply>(outcome(s.sheet_fill(&a.source, a.down, a.count)))
         }
         "sheet_structure" => {
             let a: Structure = arguments(args)?;
-            reply(outcome(s.sheet_structure(a.rows, a.delete, a.at, a.count)))
+            reply::<SheetReply>(outcome(s.sheet_structure(a.rows, a.delete, a.at, a.count)))
         }
         "sheet_column_width" => {
             let a: Width = arguments(args)?;
-            reply(outcome(s.sheet_column_width(a.col, a.width)))
+            reply::<SheetReply>(outcome(s.sheet_column_width(a.col, a.width)))
         }
         "sheet_style" => {
             let a: Style = arguments(args)?;
-            reply(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
+            reply::<SheetReply>(outcome(s.sheet_style(&a.range, &a.property, &a.value)))
         }
-        "sheet_chart_gallery" => reply(s.sheet_chart_gallery(&arguments::<Range>(args)?.range)),
+        "sheet_chart_gallery" => {
+            reply::<ChartGallery>(s.sheet_chart_gallery(&arguments::<Range>(args)?.range))
+        }
         "sheet_chart" => {
             let a: ChartArgs = arguments(args)?;
-            reply(outcome(s.add_chart(a)))
+            reply::<SheetReply>(outcome(s.add_chart(a)))
         }
         "sheet_chart_figure" => {
             let a: Figure = arguments(args)?;
-            reply(s.sheet_chart_figure(a.index, a.relative))
+            reply::<ChartFigure>(s.sheet_chart_figure(a.index, a.relative))
         }
         "sheet_chart_to_graphics" => {
             let a: SendChart = arguments(args)?;
-            reply(outcome(s.sheet_chart_to_graphics(a.index, a.relative, a.settings)))
+            reply::<SheetReply>(outcome(s.sheet_chart_to_graphics(a.index, a.relative, a.settings)))
         }
         "sheet_bold" => {
             let a: Bold = arguments(args)?;
-            reply(outcome(s.sheet_bold(&a.range, a.bold)))
+            reply::<SheetReply>(outcome(s.sheet_bold(&a.range, a.bold)))
         }
         "sheet_make_list" => {
             let a: List = arguments(args)?;
-            reply(s.sheet_make_list(&a.range, a.points))
+            reply::<InputResult>(s.sheet_make_list(&a.range, a.points))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

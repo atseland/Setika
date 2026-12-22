@@ -16,6 +16,7 @@ use setika_doc::{
 use setika_expr::{Message, msg};
 
 use super::delivery::DeliveryImage;
+use crate::TaskList;
 use crate::panels::python::PythonImageData;
 use crate::render::base64;
 use crate::wire::{arguments, reply};
@@ -154,16 +155,18 @@ pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, 
             }
             let session = host.session_by_id_mut(a.source)?;
             let id = session.answer_add_image(a.letter.as_deref(), &a.base64, &a.alt)?;
-            reply(AddedImage { id })
+            reply::<AddedImage>(AddedImage { id })
         }
         "answer_delete_image" => {
             let a: ImageRef = arguments(args)?;
             host.session_by_id_mut(a.source)?.answer_delete_image(a.letter.as_deref(), &a.id)?;
-            reply(host.task_list())
+            reply::<TaskList>(host.task_list())
         }
         "answer_image" => {
             let a: ImageRef = arguments(args)?;
-            reply(host.session_by_id(a.source)?.answer_image(a.letter.as_deref(), &a.id)?)
+            reply::<PythonImageData>(
+                host.session_by_id(a.source)?.answer_image(a.letter.as_deref(), &a.id)?,
+            )
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
