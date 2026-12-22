@@ -389,3 +389,48 @@ fn a_rotation_reads_the_angle_in_the_angle_unit() {
     assert_eq!(shown(&s, 3), ["→ B' = (2, 3)"]);
     assert_eq!(shown(&s, 4), ["→ C = (2*sqrt(3) - 1/2, 2 + sqrt(3)/2)"]);
 }
+
+#[test]
+fn a_constructed_point_used_further_keeps_exact_answers() {
+    let abc = ["A = (0, 0)", "B = (4, 0)", "C = (0, 3)"];
+    let then = |source: &[&str], row: &str| {
+        let mut rows = abc.to_vec();
+        rows.extend_from_slice(source);
+        with(&rows, row)
+    };
+    let mirrored = ["M = Speil(C, Linje(A, B))"];
+    assert_eq!(then(&mirrored, "Midtpunkt(M, C)"), ["→ D = (0, 0)"]);
+    assert_eq!(then(&mirrored, "Linjestykke(M, A)"), ["→ a = 3"]);
+    assert_eq!(then(&["M = Roter(B, A, 90°)"], "Midtpunkt(M, C)"), ["→ D = (0, 7/2)"]);
+    let crossing = ["M = Skjæring(Linje(A, C), Linje(B, (0, 0)))"];
+    assert_eq!(then(&crossing, "Speil(M, (1, 1))"), ["→ M' = (2, 2)"]);
+    let square = ["q = RegulærMangekant(A, B, 4)", "M = Hjørne(q, 3)"];
+    assert_eq!(then(&square, "Midtpunkt(M, C)"), ["→ F = (2, 7/2)"]);
+    assert_eq!(
+        then(&["M = Tyngdepunkt(A, B, C)"], "Linjestykke(M, A)"),
+        ["→ a = 5/3", "≈ a = 1.667"]
+    );
+    // Røtter i punktet: det står eksakt, men et svar som bygger videre på det, får ≈.
+    assert_eq!(
+        then(&["M = Innsenter(A, B, C)"], "Linjestykke(M, A)"),
+        ["→ a = sqrt(2)", "≈ a = 1.414"]
+    );
+    let conic = ["d: x^2/9 + y^2/4 = 1", "Aksepunkt(d)"];
+    assert_eq!(with(&conic, "Midtpunkt(A, C)"), ["→ E = (-3/2, -1)"]);
+    // Desimaltall: svaret står med desimaler, eksakt bare når ingenting er avrundet.
+    let decimal =
+        |source: &str, row: &str| with(&["A = (0, 0)", "B = (2.5, 0)", "C = (0, 6)", source], row);
+    assert_eq!(decimal("M = Roter(B, A, 90°)", "Midtpunkt(M, C)"), ["→ D = (0, 4.25)"]);
+    assert_eq!(decimal("M = Omsenter(A, B, C)", "Linjestykke(M, A)"), ["→ a = 3.25"]);
+    assert_eq!(decimal("M = Tyngdepunkt(A, B, C)", "Linjestykke(M, A)"), ["≈ a = 2.167"]);
+    // En kjede av konstruerte punkter.
+    let chain = [
+        "B = (4, 0)",
+        "P = Speil(B, (1, 1))",
+        "Q = Speil(P, (2, 3))",
+        "R = Speil(Q, (0, 5))",
+        "T = Speil(R, (1, 1))",
+        "U = Speil(T, (1, 2))",
+    ];
+    assert_eq!(with(&chain, "Midtpunkt(U, (0, 0))"), ["→ A = (-3, 4)"]);
+}

@@ -1,10 +1,11 @@
-//! Eksakt form for punktene, linjene og sirklene figurkommandoene lager av punkter skrevet med hele
-//! tall og brøker: brennpunkt, aksepunkt og akse til en ellipse eller hyperbel gitt ved
-//! brennpunktene, tyngdepunkt, sentrum i den omskrevne sirkelen, sirkelen gjennom tre punkter,
-//! passeren, hjørner, speiling, rotasjon, forskyvning og forstørring av punkter, og lengder, areal
-//! og volum (#8 (d)). Formelen gir et uttrykk motoren forenkler; svaret gjelder bare når det
-//! stemmer med objektet i figuren, så en formel som ikke passer gir `None` (og desimaltall med ≈),
-//! aldri et galt `=`. Eier ikke visningen av svaret.
+//! Eksakt form for punktene, linjene og sirklene figurkommandoene lager av punkter skrevet med
+//! tall (hele tall, brøker og desimaltall, ikke røtter): brennpunkt, aksepunkt og akse til en
+//! ellipse eller hyperbel gitt ved brennpunktene, tyngdepunkt, sentrum i den omskrevne sirkelen,
+//! sirkelen gjennom tre punkter, passeren, hjørner, speiling, rotasjon, forskyvning og forstørring
+//! av punkter, og lengder, areal og volum (#8 (d)). Et konstruert punkt med slike koordinater
+//! regnes som skrevet ([`super::measure::exact_form`]). Formelen gir et uttrykk motoren forenkler;
+//! svaret gjelder bare når det stemmer med objektet i figuren, så en formel som ikke passer gir
+//! `None` (og desimaltall med ≈), aldri et galt `=`. Eier ikke visningen av svaret.
 
 use super::measure::{
     exact_form, in_written_form, only_whole_numbers, only_written_numbers, plane_point, space_form,
@@ -19,7 +20,7 @@ use setika_geo::{
 };
 
 /// Det eksakte punktet eller den eksakte linjen for `object`, når kommandoen er en av dem modulen
-/// kjenner og alt den bygger på er skrevet med hele tall og brøker.
+/// kjenner og alt den bygger på er skrevet med tall.
 pub(super) fn exact_part(
     c: &Construction,
     object: &GeoObject,
@@ -239,7 +240,7 @@ pub(super) fn exact_circle(c: &Construction, object: &GeoObject) -> Option<(Vec<
 
 /// Det eksakte tallet figuren måler for `object` (#8 (d)): lengden av et linjestykke
 /// (`Linjestykke(A, B)`, `Medianlinje(A, B, C)`) og en halvsirkel, og volumet av en kule, sylinder
-/// eller kjegle. Bare når alt er skrevet med hele tall og brøker, og kontrollert mot figuren.
+/// eller kjegle. Bare når alt er skrevet med tall, og kontrollert mot figuren.
 pub(crate) fn exact_number(
     c: &Construction,
     object: &GeoObject,
@@ -311,7 +312,7 @@ fn median(points: &[Expr]) -> Option<(Expr, Expr)> {
     Some((p.clone(), Expr::Tuple(vec![half(bx, cx), half(by, cy)])))
 }
 
-/// Punktene `ids` som tallpar skrevet med hele tall og brøker.
+/// Punktene `ids` som tallpar skrevet med tall.
 fn forms(c: &Construction, ids: &[ObjectId]) -> Option<Vec<Expr>> {
     let points = ids.iter().map(|id| exact_form(c, *id)).collect::<Option<Vec<_>>>()?;
     points.iter().all(|p| matches!(p, Expr::Tuple(items) if items.len() == 2)).then_some(())?;
@@ -376,7 +377,7 @@ fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
     p.iter().zip(q).map(square).reduce(|a, b| bin(Add, a, b))
 }
 
-/// Hjørnene i mangekanten `id`, skrevet med hele tall og brøker: punkter i figuren eller tallpar
+/// Hjørnene i mangekanten `id`, skrevet med tall: punkter i figuren eller tallpar
 /// skrevet i kallet (`q := Mangekant((0, 0), (4, 0), (0, 3))`).
 fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
     let polygon = c.get(id)?;
@@ -421,12 +422,12 @@ impl Arg<'_> {
     }
 }
 
-/// Punktet `id` skrevet med hele tall og brøker, som koordinater.
+/// Punktet `id` skrevet med tall, som koordinater.
 fn point_of(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
     coordinates(&forms(c, &[id])?.pop()?)
 }
 
-/// Et tallpar skrevet i kallet, eller et punkt med navn, med hele tall og brøker.
+/// Et tallpar skrevet i kallet, eller et punkt med navn, med tall.
 fn written_point(c: &Construction, e: &Expr) -> Option<Expr> {
     plane_point(c, e).filter(|p| coordinates(p).is_some() && only_written_numbers(p))
 }
@@ -460,7 +461,7 @@ fn is_tool(name: &str, tag: &str) -> bool {
     commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: t, .. } if t == tag))
 }
 
-/// Vektoren `id` med hele tall og brøker: fra to slike punkter, eller skrevet som tallpar.
+/// Vektoren `id` med tall: fra to slike punkter, eller skrevet som tallpar.
 pub(super) fn vector_of(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
     let object = c.get(id)?;
     match &object.definition {
@@ -510,7 +511,7 @@ fn vector_arg(c: &Construction, arg: Arg) -> Option<(Expr, Expr)> {
     }
 }
 
-/// Et tall skrevet med hele tall og brøker, med gliderne satt inn.
+/// Et tall skrevet med tall, med gliderne satt inn.
 fn written_number(c: &Construction, e: &Expr) -> Option<Expr> {
     let e = setika_geo::symbolic::expand(e, &setika_geo::symbolic::lookup(c)).ok()?;
     (e.free_symbols().is_empty() && only_written_numbers(&e)).then_some(e)
@@ -524,7 +525,7 @@ fn line_through(p: &Expr, q: &Expr) -> Option<[Expr; 3]> {
     Some([a, b, k])
 }
 
-/// `a·x + b·y = k` for en likning i `x` og `y` skrevet med hele tall og brøker. Likningen er lineær
+/// `a·x + b·y = k` for en likning i `x` og `y` skrevet med tall. Likningen er lineær
 /// når linjen i figuren er den; [`fitted`] sjekker svaret mot figuren.
 fn equation_line(e: &Expr) -> Option<[Expr; 3]> {
     let Expr::Equation { lhs, rhs } = e else { return None };
@@ -546,7 +547,7 @@ fn equation_line(e: &Expr) -> Option<[Expr; 3]> {
     Some([bin(Sub, one_x, zero.clone()), bin(Sub, one_y, zero.clone()), Expr::negate(zero)])
 }
 
-/// Linjen `id` som `a·x + b·y = k`: gjennom to punkter skrevet med hele tall og brøker, eller en
+/// Linjen `id` som `a·x + b·y = k`: gjennom to punkter skrevet med tall, eller en
 /// skrevet likning med slike tall.
 fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
     let object = c.get(id)?;
@@ -861,7 +862,7 @@ struct Focal {
 }
 
 /// Brennpunktene og halvaksen til kjeglesnittet `id`, når det er gitt ved brennpunktene og alt er
-/// skrevet med hele tall og brøker (en glider står med verdien sin).
+/// skrevet med tall (en glider står med verdien sin).
 fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
     let conic = c.get(id)?;
     let one = |id: ObjectId| forms(c, &[id])?.pop();

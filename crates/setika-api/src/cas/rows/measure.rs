@@ -224,7 +224,8 @@ pub(super) fn measured_from(
 
 /// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
 /// `Mangekant(hjørner)`. Et fritt punkt står med koordinatene sine; et punkt skrevet som tallpar
-/// beholder navnene (glidere) det er skrevet med. `None` når noe av det bygger på er konstruert.
+/// beholder navnene (glidere) det er skrevet med, og et konstruert punkt står med formelen
+/// ([`constructed_point`]). `None` når noe av det bygger på ikke har eksakt form.
 pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     let object = c.get(id)?;
     if object.kind.is_space() {
@@ -251,8 +252,68 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
             let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
             Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
         }
-        _ => plane_form(c, object),
+        _ => plane_form(c, object).or_else(|| constructed_point(c, object)),
     }
+}
+
+/// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
+/// punkt regnes bare én gang per oppslag ([`Constructed`]), så en kjede som deler seg, blir ikke dyr.
+const CONSTRUCTED_DEPTH: usize = 32;
+
+/// Punktene [`constructed_point`] har regnet ut i det oppslaget som pågår, og hvor dypt det er.
+#[derive(Default)]
+struct Constructed {
+    depth: usize,
+    found: std::collections::HashMap<ObjectId, Option<Expr>>,
+}
+
+thread_local! {
+    static CONSTRUCTED: RefCell<Constructed> = RefCell::default();
+}
+
+/// Et konstruert punkt i planet (speilet, rotert, tyngdepunkt, skjæringspunkt) som tallpar, når
+/// det bygger på punkter skrevet med tall og formelen stemmer med punktet i figuren
+/// ([`super::figure_exact::exact_part`], [`crate::cas::points::solutions`]). Et punkt eleven
+/// konstruerer, kan da brukes videre med eksakt svar (`Midtpunkt(M, C)`).
+fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    /// Går ut av et ledd; det ytterste glemmer punktene, så neste oppslag regner med figuren slik
+    /// den er da.
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            CONSTRUCTED.with_borrow_mut(|state| {
+                state.depth -= 1;
+                if state.depth == 0 {
+                    state.found.clear();
+                }
+            });
+        }
+    }
+    if object.kind != ObjectKind::Point {
+        return None;
+    }
+    let known = CONSTRUCTED.with_borrow_mut(|state| {
+        if let Some(found) = state.found.get(&object.id) {
+            return Some(found.clone());
+        }
+        if state.depth >= CONSTRUCTED_DEPTH {
+            return Some(None);
+        }
+        state.depth += 1;
+        None
+    });
+    if let Some(found) = known {
+        return found;
+    }
+    let _leave = Leave;
+    let point = super::figure_exact::exact_part(c, object, &engine::SymbolicCas::default())
+        .or_else(|| {
+            let found = crate::cas::points::solutions(c, object, &[object]);
+            found.at(object).map(|exact| exact.value.clone())
+        })
+        .filter(|point| matches!(point, Expr::Tuple(items) if items.len() == 2));
+    CONSTRUCTED.with_borrow_mut(|state| state.found.insert(object.id, point.clone()));
+    point
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
@@ -325,8 +386,8 @@ fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
 }
 
 /// Punktet og linjen i planet som uttrykk motoren regner eksakt med: midtpunktet og sentrum som
-/// tallpar, og en linje gjennom to punkter som `Linje(A, B)`. `None` når noe av det bygger på er
-/// konstruert, eller objektet ikke er en av disse.
+/// tallpar, og en linje gjennom to punkter som `Linje(A, B)`. `None` når noe av det bygger på ikke
+/// har eksakt form, eller objektet ikke er en av disse.
 fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
     let line = |a: &Expr, b: &Expr| {
         Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![a.clone(), b.clone()]))
@@ -615,8 +676,8 @@ pub(crate) fn space_circle_exact(
 }
 
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
-/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe bygger på det som er
-/// konstruert, eller når desimaltall gir et avrundet svar eller en linje (da står tallene i
+/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe det bygger på, ikke har
+/// eksakt form, eller når desimaltall gir et avrundet svar eller en linje (da står tallene i
 /// figuren).
 pub(crate) fn plane_exact_value(
     c: &Construction,

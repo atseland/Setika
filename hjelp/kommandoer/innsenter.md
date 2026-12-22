@@ -4,7 +4,7 @@ kommando: Innsenter
 
 ## Svaret
 
-Lager et punkt og viser koordinatene. Er hjørnene skrevet med tall, står de eksakt, ofte med røtter, for eksempel $D = (2 - \sqrt{2}, 2 - \sqrt{2})$. Er et hjørne konstruert, står koordinatene med desimaltall og ≈.
+Lager et punkt og viser koordinatene. Har hjørnene hele tall eller brøker som koordinater, står de eksakt, ofte med røtter, for eksempel $D = (2 - \sqrt{2}, 2 - \sqrt{2})$. Med desimaltall står koordinatene med desimaltall, med ≈ når de er avrundet. Har et hjørne røtter i koordinatene, står de med desimaltall og ≈.
 
 ## Se også
 
