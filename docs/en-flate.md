@@ -58,8 +58,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   over raden gjør det ikke udefinert, og da er det ingen knapp. `SLIDERS_ON_ENTER` er
   `Reject`.
 - **En vist rad som skrives om med et navn som mangler** (`f(x) = a x^2` over en vist `f`, også et
-  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står for angre og for
-  det som bygger på det), raden er ikke vist og tilbyr «Lag glidere», som tegner den nye
+  punkt eller en sirkel) oppfører seg som en ny rad: objektet skjules (det står med stilen sin
+  til raden er rettet, men det som bygger på det, går, D366), raden er ikke vist og tilbyr
+  «Lag glidere», som tegner den nye
   definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
   et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
   2026-12-17).
@@ -126,9 +127,25 @@ Orkestratorens valg:
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
-    påstand). Bygger andre objekter på objektet (`Linje(A, B)`), står det skjult i stedet for å gå,
-    og raden som nå definerer navnet og står over dem, tar det over, så det som bygger på det,
-    følger den raden. (#11; implementerens forslag 2026-12-22, ikke eierens valg.)
+    påstand). Bygger andre objekter på objektet (`Linje(A, B)`), og står en rad som nå definerer
+    navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;
+    implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder også når raden over en
+    stund definerte navnet som noe annet (`A := 3`): raden under tar det skjulte objektet tilbake
+    (#44).
+  - **D366: når en rad ikke lenger gir objektet sitt**, og ingen rad tar det over, går objektet og
+    alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
+    `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).
+    Det samme gjelder en rad under som ikke lenger kan gi objektet sitt (`f(x) := c*x` når `c`
+    blir et punkt). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
+    går tapt, og angre gir alt tilbake. Venter den omskrevne raden bare på et navn eller en retting
+    (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
+    kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
+    dokument (`sync.rs::drop_built_on`, `let_go`).
+  - Når eleven skriver en rad, skriver motoren aldri om teksten i en annen rad. Et objekt som har
+    fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Unntaket
+    er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare
+    endringer utenfor CAS (Python, regnearket, Egenskaper, vektorformen) skriver raden som viser
+    objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.)
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).
@@ -149,12 +166,13 @@ Orkestratorens valg:
     raden også, og regnes som definisjon til eleven velger; velges «Definer», får den senere
     definisjonen feilen. `f(x) = …` med f definert over spør fortsatt.
   - Q11 (brukerens valg 2026-12-09): `a = 5` med et nytt navn spør «Mente du: Definer a = 5 /
-    Likning i a», slik `x = 5`, `y = 5` og `z = 5` alltid har gjort.
+    Likning i a». `x = 5`, `y = 5` og `z = 5` spør ikke: x, y og z kan ikke defineres (D367), så
+    raden er en likning, også når en fil har valget «Definisjon» lagret.
   - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
     den venter på elevens valg. Et lagret valg vinner alltid.
   - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i
     `cas/rows/reading.rs`): for et nytt navn er reserven definisjon; raden får bare
-    «Mente du» i tillegg. For x, y, z og navn som finnes fra før, er reserven likning. Raden spør
+    «Mente du» i tillegg. For navn som finnes fra før, er reserven likning. Raden spør
     bare når verdien er et tall eller et uttrykk i tall (tall, konstanter, navn som ikke er
     funksjoner, regneoperasjoner og innebygde funksjoner som `sqrt(4)`). `A = (1, 2)`, vektorer,
     lister, tekst, kommandoer (`c = Sirkel(A, 2)`) og `f(x) = …` er definisjoner uten spørsmål.

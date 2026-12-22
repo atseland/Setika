@@ -49,6 +49,9 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
     let mut left = tokens[..at].to_vec();
     left.push(Token { tok: Tok::Eof, span: walrus });
     let lhs = Parser::new(left, limits).complete()?;
+    if let Some((name, _)) = assign_head(&lhs) {
+        coordinate_name(&name, Span::new(tokens[0].span.start, walrus.end))?;
+    }
     let right = &tokens[at + 1..];
     // `f(x) := a, x < 0; b, x >= 0`: delt forskrift.
     if let Some((name, Some(params))) = assign_head(&lhs)
@@ -377,8 +380,21 @@ fn named(tokens: &[Token], limits: &'static Limits) -> Option<Result<Expr, Parse
             return Some(Err(ParseError::new(msg!("parse.misplacedColon"), tokens[1].span)));
         }
     };
+    if let Err(e) = coordinate_name(&name, Span::new(tokens[0].span.start, tokens[1].span.end)) {
+        return Some(Err(e));
+    }
     let rest = tokens[2..].to_vec();
     Some(Parser::new(rest, limits).complete().map(|value| Expr::assign(name, None, value)))
+}
+
+/// D367: x, y og z er koordinatene og kan ikke defineres som navn (`z(x, y) := …`, `z := 3`,
+/// `z: x + y = 1`), verken i planet eller i rommet. Et definert navn ville erstattet koordinaten i
+/// senere rader (`x + y + z = 1` ble en paraboloide). `span` er hodet med `:=` eller kolonet.
+fn coordinate_name(name: &str, span: Span) -> Result<(), ParseError> {
+    if COORDINATES.contains(&name) {
+        return Err(ParseError::new(msg!("parse.coordinateName", name = name), span));
+    }
+    Ok(())
 }
 
 /// Navnet i `k = …`, når det ikke er en koordinat.
@@ -622,7 +638,6 @@ mod tests {
             ("f(2) = 4", false, "f(2) = 4"),
             ("y(t) = 2", false, "y(t) = 2"),
             ("a == 3", false, "a == 3"),
-            ("x := 3", true, "x := 3"),
             ("f(x, x) := 1", true, "f(x, x) := 1"),
             ("k: y = 2x", true, "k: y = 2*x"),
         ];
@@ -659,6 +674,30 @@ mod tests {
         assert_eq!(code("f(1, 2) := 3"), "parse.walrusLeft");
         assert_eq!(code("k = x^2 = 4"), "parse.severalRelationsNamed");
         assert_eq!(code("x = x^2 = 4"), "parse.severalRelations");
+    }
+
+    #[test]
+    fn a_coordinate_cannot_be_defined_as_a_name() {
+        // D367: x, y og z er koordinater, i 2D og i rommet.
+        for src in [
+            "z(x, y) := x^2 + y^2",
+            "z(x) := x^2",
+            "z(y) := y^2",
+            "y(x) := 2x",
+            "x(t) := 3t",
+            "z := 3",
+            "x := 5",
+            "z: x + y = 1",
+            "y: 2x",
+        ] {
+            let err = parse(src).unwrap_err();
+            assert_eq!(err.message.code, "parse.coordinateName", "{src}");
+            assert_eq!(err.span.start, 0, "{src}");
+        }
+        // Koordinatene som kommandoer og i likninger er som før.
+        for src in ["x(A)", "z(A)", "x + y + z = 1", "y = 2x", "z = x^2 + y^2", "f(x, y) := x*y"] {
+            assert!(parse(src).is_ok(), "{src}");
+        }
     }
 
     #[test]

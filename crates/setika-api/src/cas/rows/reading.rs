@@ -13,7 +13,7 @@ use setika_expr::TopEquality;
 use setika_expr::commands;
 use setika_expr::msg;
 use setika_expr::{Expr, is_builtin_function};
-use setika_geo::{Construction, Dimension, ObjectKind};
+use setika_geo::{Construction, ObjectKind};
 
 /// Navn som oftest er ukjente i en likning, så `x = 3` ikke uten videre er en definisjon.
 pub(super) const UNKNOWNS: [&str; 3] = ["x", "y", "z"];
@@ -128,6 +128,57 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
         Expr::Symbol(name) if object_at(i) => Some(name),
         _ => None,
     })
+}
+
+/// D364: et udefinert tall i en konstruksjon tilbyr «Lag glider», som en funksjon (D31). Navnene
+/// som mangler i et argument på en plass der en variant av kommandoen tar et tall (radien i
+/// `Sirkel(M, r)` og `Kule(M, r)`, vinkelen i `Roter(A, B, v)`): de kan bli glidere. Regelen følger
+/// plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler. En
+/// plass for et objekt gir fortsatt «Ukjent navn». `known` sier om et navn er definert. Kallet kan
+/// stå under et navn (`c := Sirkel(M, r)`).
+pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<String> {
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return Vec::new() };
+    let places: Vec<usize> = commands::named(name)
+        .filter(|r| r.arity.accepts(args.len()))
+        .flat_map(|r| number_places(r.op, args.len()))
+        .collect();
+    let mut names = Vec::new();
+    for (i, arg) in args.iter().enumerate() {
+        if !places.contains(&i) {
+            continue;
+        }
+        for n in arg.free_symbols() {
+            if !UNKNOWNS.contains(&n.as_str()) && !known(&n) && !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    names
+}
+
+/// Plassene (fra 0) der kommandoen `op` med `len` argumenter tar et tall. Konstruksjonene i planet
+/// sier det i registeret; romkommandoene leser typene av argumentene selv
+/// (`setika_geo::space`), så plassene står her.
+fn number_places(op: commands::Op, len: usize) -> Vec<usize> {
+    use commands::{Op, Param, SpaceOp as S};
+    match op {
+        Op::Construction { params, .. } => (0..len)
+            .filter(|&i| matches!(params.get(i), Some(Param::Number | Param::Expr | Param::Count)))
+            .collect(),
+        // `Kule(M, r)`, `Kube(A, a)`: det andre argumentet er et punkt eller et tall.
+        Op::Space(
+            S::Sphere | S::Cube | S::Tetrahedron | S::Octahedron | S::Dodecahedron | S::Icosahedron,
+        ) if len == 2 => vec![1],
+        // `Prisme(A, B, C, h)`, `Sylinder(A, B, r)`, `Kjegle(c, h)`: det siste er høyden eller radien.
+        Op::Space(S::Prism | S::Pyramid | S::Cylinder | S::Cone) if len >= 2 => vec![len - 1],
+        // `Kurve((t, t^2), t, 0, s)`: de to siste er endene av intervallet.
+        Op::Curve if len >= 4 => vec![len - 2, len - 1],
+        _ => Vec::new(),
+    }
 }
 
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
@@ -282,8 +333,9 @@ fn is_scalar(value: &Expr, c: &Construction, locals: &Locals) -> bool {
 /// - Definisjon: navnet er nytt, høyresiden bruker det ikke, og verdien er ikke et tall
 ///   (`A = (1, 2)`, `L = {1, 2}`, `f(x) = 2x + 1`).
 /// - Likning: høyresiden bruker navnet (`x = 2x - 3`).
-/// - Uklart: navnet er x, y eller z, eller finnes fra før (`a = 5` etter `a = 3`), og reserven er
-///   likning; eller navnet er nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
+/// - Likning også: navnet er x, y eller z (D367).
+/// - Uklart: navnet finnes fra før (`a = 5` etter `a = 3`), og reserven er likning; eller navnet er
+///   nytt og verdien er et tall (`a = 5`), og reserven er definisjon.
 pub(super) fn readable(
     saved: &Row,
     expr: &Expr,
@@ -313,11 +365,11 @@ pub(super) fn readable(
         let (reading, fallback) =
             if value.free_symbols().contains(name) || statement_of(saved, expr, locals).is_some() {
                 (CasReading::Equation, Interpretation::Equation)
-            } else if is_coordinate_equation(name, c) {
-                // `z = x^2 + y^2` i 3D er en flate og `y = 2x` et plan: koordinatene er ikke navn
-                // å definere, så det er ingenting å spørre om (to flater).
+            } else if UNKNOWNS.contains(&name.as_str()) {
+                // `x = 5`, `y = 2x` og `z = x^2 + y^2` er likninger: koordinatene er ikke navn å
+                // definere (D367), så det er ingenting å spørre om.
                 (CasReading::Equation, Interpretation::Equation)
-            } else if UNKNOWNS.contains(&name.as_str()) || known_name(name, c, locals) {
+            } else if known_name(name, c, locals) {
                 (CasReading::Ask, Interpretation::Equation)
             } else if is_scalar(value, c, locals) {
                 // Q11 (brukerens valg 2026-12-09): `a = 5` med nytt a kan også være en likning.
@@ -349,12 +401,6 @@ pub(super) fn readable(
         (CasReading::Ask, Interpretation::Definition)
     };
     Some(Readable { variable, reading, fallback })
-}
-
-/// Står `name` for en koordinat i rommet konstruksjonen tolker i? I 3D er `x`, `y` og `z` alltid
-/// koordinatene til et plan eller en flate; i 2D kan eleven mene en definisjon, så der spør raden.
-fn is_coordinate_equation(name: &str, c: &Construction) -> bool {
-    c.dimension() == Dimension::Space && UNKNOWNS.contains(&name)
 }
 
 fn known_function(name: &str, c: &Construction, locals: &Locals) -> bool {

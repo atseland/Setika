@@ -48,4 +48,4 @@ ln(-1)
 Feil: ln(−1) er ikke definert: tallet ligger utenfor definisjonsmengden.
 ```
 
-Skriver du `i` selv, eller bruker raden et navn med `i` i verdien (som `z := 2 + i`), regner raden med komplekse tall.
+Skriver du `i` selv, eller bruker raden et navn med `i` i verdien (som `w := 2 + i`), regner raden med komplekse tall.

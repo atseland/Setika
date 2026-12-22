@@ -27,13 +27,24 @@ impl Session {
     /// Start en handling som kan lage objekter: ett angresteg, og nye objekter får ikke navn som
     /// en CAS-rad alt gir en verdi.
     pub(crate) fn begin_rows(&mut self) -> Before {
+        let mut before = self.begin_row_write();
+        let rows = document::rows(&self.surface.construction);
+        before.definitions = crate::cas::rows::shown_definitions(&self.surface.construction, &rows);
+        before
+    }
+
+    /// Som [`Self::begin_rows`] for en handling der eleven skriver eller viser en CAS-rad (også med
+    /// «Lag glider»): radene er kilden, så
+    /// ingen rad skrives om etter objektet sitt (`follow_definitions`). Et objekt som har fått en
+    /// annen definisjon fordi en rad over er skrevet om, følger raden, ikke omvendt (#44).
+    pub(crate) fn begin_row_write(&mut self) -> Before {
         self.end_gesture();
         self.surface.construction.begin_group();
         let rows = document::rows(&self.surface.construction);
         self.surface.construction.reserve_names(crate::cas::rows::defined_names(&rows));
         Before {
             ids: self.surface.construction.objects().map(|o| o.id).collect(),
-            definitions: crate::cas::rows::shown_definitions(&self.surface.construction, &rows),
+            definitions: BTreeMap::new(),
         }
     }
 
@@ -61,6 +72,14 @@ impl Session {
     /// Gjør `act` som én handling der alt den lager, får en rad.
     pub(crate) fn with_rows<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
         let before = self.begin_rows();
+        let out = act(self);
+        self.end_rows(before);
+        out
+    }
+
+    /// [`Self::with_rows`] for en handling som skriver en CAS-rad ([`Self::begin_row_write`]).
+    pub(crate) fn with_row_write<T>(&mut self, act: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.begin_row_write();
         let out = act(self);
         self.end_rows(before);
         out
