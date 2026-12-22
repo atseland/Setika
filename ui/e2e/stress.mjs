@@ -9,13 +9,21 @@
 // --throttle  hvor mange ganger siden bremses (1 slår det av)
 // --load      antall prosesser som holder hver sin kjerne opptatt mens testene går
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  constants,
+  copyFileSync,
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative } from "node:path";
 import { run } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { buildServer } from "./harness.mjs";
+import { buildServer, WEB } from "./harness.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 /** Lengste tid for én testfil; universell utforming bruker flere minutter på en bremset side. */
@@ -52,6 +60,12 @@ const logs = mkdtempSync(join(tmpdir(), "setika-stress-"));
 const built = buildServer();
 process.env.E2E_SERVER_BIN = join(logs, basename(built));
 copyFileSync(built, process.env.E2E_SERVER_BIN);
+// Bygget siden lastes fra, kopieres unna av samme grunn: `pnpm build` og `pnpm build:web` tømmer
+// mappen først, og en side som åpnes mens bygget pågår, får 404 på motoren (#45). På APFS er
+// kopien en klon og tar ikke plass.
+const served = process.env.E2E_DIST ?? join(here, "..", WEB ? "dist-web" : "dist");
+process.env.E2E_DIST = join(logs, "dist");
+cpSync(served, process.env.E2E_DIST, { recursive: true, mode: constants.COPYFILE_FICLONE });
 process.env.E2E_CPU_THROTTLE = String(throttle);
 // Bremsingen finnes bare i Chromium.
 process.env.E2E_BROWSER = "chromium";
@@ -66,10 +80,12 @@ const burners = Array.from({ length: load }, () =>
 );
 const quiet = () => burners.forEach((b) => b.kill("SIGKILL"));
 const flakes = new Map();
-// Kopien av serveren fjernes alltid; mappen blir bare liggende når den har feilmeldinger.
+// Kopiene av serveren og bygget fjernes alltid; mappen blir bare liggende når den har feilmeldinger.
 process.on("exit", () => {
   quiet();
-  rmSync(flakes.size ? process.env.E2E_SERVER_BIN : logs, { recursive: true, force: true });
+  for (const path of flakes.size ? [process.env.E2E_SERVER_BIN, process.env.E2E_DIST] : [logs]) {
+    rmSync(path, { recursive: true, force: true });
+  }
 });
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
