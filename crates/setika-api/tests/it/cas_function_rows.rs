@@ -215,7 +215,7 @@ fn a_vertical_line_written_as_a_function_says_so() {
     };
     assert_eq!(
         vertical(&mut s, 1, "m(x) := x = 3"),
-        "«x = 3» er en loddrett linje, så den er ikke en funksjon av x. Skriv raden uten (x), som m: x = 3, for å lage linjen."
+        "«x = 3» er en loddrett linje, så den er ikke en funksjon av x. Skriv raden uten (x), som m: x = 3, og vis den i Grafikk (øyet)."
     );
     vertical(&mut s, 2, "k(x) := 3 = x");
     eval(&mut s, 3, "a := 2");
@@ -230,6 +230,14 @@ fn a_vertical_line_written_as_a_function_says_so() {
     assert_eq!(error(eval(&mut s, 6, "p(x) := x^2 = 4")), None);
     assert_eq!(error(eval(&mut s, 7, "q(x) := x = 2x - 1")), None);
     assert_eq!(error(eval(&mut s, 8, "w(t) := t = 3")), None);
+    // Rådet i meldingen virker: raden uten (x), vist med øyet, er linjen.
+    eval(&mut s, 9, "l: x = 3");
+    assert!(matches!(s.cas_show(9, true), CasResult::Ok { .. }));
+    assert!(s.cas_rows()[8].shown && s.cas_rows()[8].object.is_some());
+    // I rommet er x = 3 et plan, ingen loddrett linje: raden står som før.
+    let mut space = Session::new();
+    space.set_surface(setika_api::SurfaceKind::Space);
+    assert_eq!(error(eval(&mut space, 1, "m(x) := x = 3")), None);
 }
 
 /// #12 (b): `Midtnormal(A, B)` er en linjefunksjon som `Linje(A, B)`, eksakt og fulgt når punktene

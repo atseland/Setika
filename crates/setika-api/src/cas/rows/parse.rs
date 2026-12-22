@@ -148,7 +148,8 @@ pub(super) fn parse_row_read(
 pub(super) fn not_a_function(expr: &Expr, text: &str, c: &Construction) -> Option<Message> {
     use setika_expr::commands::{Op, SpaceOp, named};
     use setika_geo::{Dimension, ObjectKind};
-    if let Some(name) = vertical_line_equation(expr) {
+    // I rommet er `x = 3` et plan; raden står som før.
+    if let Some(name) = vertical_line_equation(expr).filter(|_| c.dimension() != Dimension::Space) {
         let line = text.split_once(":=").map_or(text, |(_, rhs)| rhs).trim();
         return Some(msg!("row.verticalLineEquation", name = name, line = line));
     }
