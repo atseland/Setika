@@ -26,6 +26,31 @@ pub(super) fn exact_part(
     object: &GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
+    exact_part_written(c, object, cas).map(|(exact, _)| exact)
+}
+
+/// Som [`exact_part`], og om formelen bygger på desimaltall: da står svaret med desimaler, og et
+/// punkt som blir hele tall (`(1, 7)`), skal fortsatt gi desimaler videre.
+pub(super) fn exact_part_written(
+    c: &Construction,
+    object: &GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<(Expr, bool)> {
+    let candidates = candidates(c, object, cas)?;
+    let decimal = candidates.iter().any(setika_cas::has_decimal);
+    // Treffet må være entydig: ligger to kandidater innenfor toleransen (to aksepunkter tett i
+    // forhold til størrelsen på koordinatene), vet vi ikke hvilken figuren har, og svaret får ≈.
+    let exact =
+        only_one(candidates.into_iter().filter_map(|candidate| fitted(c, object, candidate, cas)))?;
+    Some((exact, decimal))
+}
+
+/// Formlene for `object` som kan være punktet eller linjen i figuren.
+fn candidates(
+    c: &Construction,
+    object: &GeoObject,
+    cas: &engine::SymbolicCas,
+) -> Option<Vec<Expr>> {
     let is_point = matches!(object.value, GeoValue::Point(_));
     let candidates = match &object.definition {
         Built::Conic(ConicDef::Focus { conic, .. }) => match focal(c, *conic) {
@@ -145,9 +170,7 @@ pub(super) fn exact_part(
         }
         _ => return None,
     };
-    // Treffet må være entydig: ligger to kandidater innenfor toleransen (to aksepunkter tett i
-    // forhold til størrelsen på koordinatene), vet vi ikke hvilken figuren har, og svaret får ≈.
-    only_one(candidates.into_iter().filter_map(|candidate| fitted(c, object, candidate, cas)))
+    Some(candidates)
 }
 
 /// Det eksakte punktet for `PunktIAvstand(A, 3, π/2)` med et punkt i figuren: vinkelen er lagret

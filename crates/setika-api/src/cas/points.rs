@@ -50,6 +50,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 /// Et eksakt punkt fra motoren, og hvor det ligger.
 pub(crate) struct Exact {
     pub value: Expr,
+    /// Likningene har desimaltall, så `value` står med desimaler.
+    pub decimal: bool,
     at: (f64, f64),
 }
 
@@ -116,7 +118,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         match value {
             None => others.push(b.at),
             Some(value) if !points.iter().any(|p| p.value == value) => {
-                points.push(Exact { value, at: b.at });
+                points.push(Exact { value, decimal, at: b.at });
             }
             Some(_) => {}
         }
@@ -595,7 +597,7 @@ mod tests {
     use super::*;
 
     fn exact(x: f64, y: f64) -> Exact {
-        Exact { value: Expr::Tuple(vec![Expr::int(0), Expr::int(0)]), at: (x, y) }
+        Exact { value: Expr::Tuple(vec![Expr::int(0), Expr::int(0)]), decimal: false, at: (x, y) }
     }
 
     /// F2: løsninger som ikke kan skilles som `f64` gir ingen kobling.

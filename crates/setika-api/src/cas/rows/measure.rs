@@ -306,14 +306,28 @@ fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option
         return found;
     }
     let _leave = Leave;
-    let point = super::figure_exact::exact_part(c, object, &engine::SymbolicCas::default())
+    let point = super::figure_exact::exact_part_written(c, object, &engine::SymbolicCas::default())
         .or_else(|| {
             let found = crate::cas::points::solutions(c, object, &[object]);
-            found.at(object).map(|exact| exact.value.clone())
+            found.at(object).map(|exact| (exact.value.clone(), exact.decimal))
         })
-        .filter(|point| matches!(point, Expr::Tuple(items) if items.len() == 2));
+        .filter(|(point, _)| matches!(point, Expr::Tuple(items) if items.len() == 2))
+        .map(|(point, decimal)| if decimal { from_decimals(&point) } else { point });
     CONSTRUCTED.with_borrow_mut(|state| state.found.insert(object.id, point.clone()));
     point
+}
+
+/// Punktet `point`, regnet ut fra desimaltall, med hele tall skrevet som desimaltall med samme
+/// tekst (`7`): det står likt, men regelen om desimalsvar ([`in_written_form`]) følger det videre
+/// i kjeden, så `Midtpunkt(M, A)` gir `(0.5, 3.5)` og ikke `(1/2, 7/2)`.
+fn from_decimals(point: &Expr) -> Expr {
+    match point {
+        Expr::Number(setika_expr::Number::Integer(text)) => match text.parse::<f64>() {
+            Ok(value) => Expr::Number(setika_expr::Number::Decimal { value, text: text.clone() }),
+            Err(_) => point.clone(),
+        },
+        other => other.map_children(from_decimals),
+    }
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.

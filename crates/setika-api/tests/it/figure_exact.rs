@@ -469,3 +469,18 @@ fn an_exact_crossing_has_gives_with_decimal_answers() {
     let zeros = shown(&s, 5);
     assert!(zeros.contains(&"≈ D = (1.414213562, 0)".to_owned()), "{zeros:?}");
 }
+
+/// Et punkt regnet ut fra desimaltall står med desimaler videre i kjeden, også når koordinatene
+/// blir hele tall underveis (`M = (1, 7)`).
+#[test]
+fn a_point_built_from_decimals_gives_decimals_further() {
+    let mirrored = ["A = (0, 0)", "B = (0.5, 3.5)", "M = Speil(A, B)"];
+    assert_eq!(with(&mirrored, "Midtpunkt(M, A)"), ["→ C = (0.5, 3.5)"]);
+    let twice = ["A = (0, 0)", "B = (0.5, 3.5)", "M = Speil(A, B)", "N = Speil(A, M)"];
+    assert_eq!(with(&twice, "Midtpunkt(N, (1, 0))"), ["→ C = (1.5, 7)"]);
+    let crossing = ["f(x) = 0.5x + 1", "g(x) = -0.5x + 3", "S = Skjæring(f, g)"];
+    assert_eq!(with(&crossing, "Midtpunkt(S, (1, 0))"), ["→ A = (1.5, 1)"]);
+    // Uten desimaltall står svaret med brøk.
+    let whole = ["A = (0, 0)", "B = (1, 7)", "M = Speil(A, B)"];
+    assert_eq!(with(&whole, "Midtpunkt(M, (1, 0))"), ["→ C = (3/2, 7)"]);
+}
