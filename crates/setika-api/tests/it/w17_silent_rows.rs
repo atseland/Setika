@@ -364,29 +364,15 @@ fn two_spheres_say_the_command_does_not_fit() {
     assert_eq!(error, Some("geo.invalidDefinition"), "{:?}", r.error);
 }
 
-/// E141: en innebygd funksjon uten argument er ikke en graf. #8 (f): radiusen i `Sirkel(M, r)`,
-/// halvaksen i `Ellipse` og punktet i `Sirkel(A, B)` gir også «Ukjent navn», ikke `cas.notPoint`;
-/// definert som tall eller punkt i en rad over tegnes de som før.
+/// E141: en innebygd funksjon uten argument er ikke en graf. Radiusen i `Sirkel(M, r)` kan bli en
+/// glider og får ikke «Ukjent navn».
 #[test]
 fn a_construction_on_a_bare_function_name_is_an_unknown_name() {
     let mut host = Host::new(None);
     let r = cas_row_value(&mut host, 1, "SkjæringYAkse(ln)");
     assert_eq!(r["error"]["code"], "unknownName", "{r}");
-    for (line, text, name) in [
-        (2, "Sirkel((0, 0), r)", "r"),
-        (3, "Sirkel((0, 0), B)", "B"),
-        (4, "Ellipse((0, 0), (4, 0), a)", "a"),
-    ] {
-        let r = cas_row_value(&mut host, line, text);
-        assert_eq!(r["error"]["code"], "unknownName", "{text}: {r}");
-        assert_eq!(r["error"]["params"]["name"], name, "{text}: {r}");
-    }
-    cas_row_value(&mut host, 5, "r := 2");
-    cas_row_value(&mut host, 6, "B := (1, 1)");
-    for (line, text) in [(7, "Sirkel((0, 0), r)"), (8, "Sirkel((0, 0), B)")] {
-        let r = cas_row_value(&mut host, line, text);
-        assert!(r["error"].is_null(), "{text}: {r}");
-    }
+    let r = cas_row_value(&mut host, 2, "Sirkel((0, 0), r)");
+    assert_ne!(r["error"]["code"], "unknownName", "{r}");
 }
 
 /// E139: skjæringen med y-aksen er eksakt og står med «gir», ikke ≈.

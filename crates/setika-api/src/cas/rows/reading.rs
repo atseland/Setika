@@ -93,10 +93,8 @@ pub(super) fn unknown_function(
 
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
-/// raden som et ekko med = (E138 (f), E141). En plass der en variant tar et objekt og en annen et
-/// tall (radien i `Sirkel(M, r)`, halvaksen i `Ellipse(F, G, a)`), tar heller ingen variabel, så et
-/// nakent navn der må også være definert; ellers ga raden `cas.notPoint` (#8 (f)). Navnene som
-/// skal sjekkes, i rekkefølge.
+/// raden som et ekko med = (E138 (f), E141). En plass der en variant tar et tall (radien i
+/// `Sirkel(M, r)`), kan bli en glider og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge.
 fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a String> {
     use commands::Param;
     let variants: Vec<&[Param]> = commands::named(name)
@@ -118,18 +116,13 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
         if let Some(op) = action {
             return i == 0 || matches!(op, A::Show | A::Hide);
         }
-        let object = |params: &&[Param]| {
-            matches!(
-                (params.get(i), params.last()),
-                (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects))
-            )
-        };
-        let number = |params: &&[Param]| {
-            matches!(params.get(i), Some(Param::Number | Param::Expr | Param::Index))
-        };
         only_constructions
-            && variants.iter().any(object)
-            && variants.iter().all(|params| object(params) || number(params))
+            && variants.iter().all(|params| {
+                matches!(
+                    (params.get(i), params.last()),
+                    (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects))
+                )
+            })
     };
     args.iter().enumerate().filter_map(move |(i, arg)| match arg {
         Expr::Symbol(name) if object_at(i) => Some(name),
