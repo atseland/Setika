@@ -19,15 +19,17 @@ interface Context {
   commands: ReadonlySet<string>;
   /** Funksjonene i dokumentet (`h(x) := x^2`). */
   functions: ReadonlySet<string>;
-  /** Sammensatte eksponenter i parentes. Trengs på nb og nn, der potensen ikke har et slutt. */
+  /**
+   * Sammensatte eksponenter og øvre grenser i parentes. Trengs på nb og nn, der potensen ikke har et
+   * slutt; på engelsk sier SRE «squared» og «end exponent». Sammensatte indekser får parentes på alle
+   * språk.
+   */
   groupExponents: boolean;
 }
 
 /** MathML-en fra MathLive, rettet til opplesning. */
 export function forSpeech(mathml: string, context: Context): string {
-  let out = callNames(products(mathml), context);
-  if (context.groupExponents) out = groupExponents(out);
-  return out;
+  return groupScripts(callNames(products(mathml), context), context.groupExponents);
 }
 
 // `2\frac{1}{3}` får usynlig pluss (U+2064), og SRE leser det som blandet tall («2 og en tredje»).
@@ -67,27 +69,34 @@ function callNames(source: string, { commands, functions }: Context): string {
   });
 }
 
-// SRE leser `e^{2x+1}` og `e^{2x}+1` likt på nb og nn («e hevet til 2 x pluss 1»). En sammensatt
-// eksponent (en `mrow` med flere deler) får parentes: «e hevet til venstre parentes 2 x pluss 1
-// høyre parentes». Et negativt tall eller en bokstav (`x^{-1}`) står som før.
+// SRE leser `e^{2x+1}` og `e^{2x}+1` likt på nb og nn («e hevet til 2 x pluss 1»), og `x_{n+1}` og
+// `x_{n}+1` likt på alle språk («x indeks n pluss 1», «x sub n plus 1»). En sammensatt eksponent eller
+// indeks (en `mrow` med flere deler) får parentes: «e hevet til venstre parentes 2 x pluss 1 høyre
+// parentes». Et negativt tall eller en bokstav (`x^{-1}`, `x_{-1}`) står som før. Grensene i sum og
+// integral (`\sum_{k=1}^{n}`) har allerede et hørbart slutt («fra k er lik 1 til n over»), så den
+// nedre grensen under et operatortegn står som SRE leser den; den øvre er en eksponent i MathML-en.
 type Node = string | { open: string; name: string; children: Node[]; close: string };
 
-function groupExponents(mathml: string): string {
-  return serialize(parse(mathml).map(group));
+function groupScripts(mathml: string, exponents: boolean): string {
+  return serialize(parse(mathml).map((node) => group(node, exponents)));
 }
 
-function group(node: Node): Node {
+function group(node: Node, exponents: boolean): Node {
   if (typeof node === "string") return node;
-  const children = node.children.map(group);
-  const at = node.name === "msup" ? 1 : node.name === "msubsup" ? 2 : undefined;
-  const exponent =
-    at === undefined ? undefined : children.filter((c) => typeof c !== "string").at(at);
-  if (exponent && compound(exponent)) {
-    const index = children.indexOf(exponent);
-    children[index] = {
+  const children = node.children.map((c) => group(c, exponents));
+  const parts = children.filter((c) => typeof c !== "string");
+  const base = parts[0];
+  const operator = typeof base !== "string" && base?.name === "mo";
+  const grouped: Node[] = [];
+  if (exponents && node.name === "msup") grouped.push(parts[1]);
+  if (exponents && node.name === "msubsup") grouped.push(parts[2]);
+  if (!operator && (node.name === "msub" || node.name === "msubsup")) grouped.push(parts[1]);
+  for (const script of grouped) {
+    if (!script || !compound(script)) continue;
+    children[children.indexOf(script)] = {
       open: "<mrow>",
       name: "mrow",
-      children: ["<mo>(</mo>", exponent, "<mo>)</mo>"],
+      children: ["<mo>(</mo>", script, "<mo>)</mo>"],
       close: "</mrow>",
     };
   }
