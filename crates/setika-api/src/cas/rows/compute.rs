@@ -446,7 +446,10 @@ pub(super) fn pass(
                             true => existing,
                             false => Vec::new(),
                         };
-                        let refused = match (unbuilt && existing.is_empty()) || emptied {
+                        // En handling prøves alltid i figuren: motoren kan ha regnet kallet ut som et
+                        // ekko (`SettVerdi(α, (1, 2))` på en glider), så figurens nei må med (E138 (b)).
+                        let action = super::sync::is_action(full);
+                        let refused = match (unbuilt && existing.is_empty()) || emptied || action {
                             true => figure_refusal(c, rows, row, full, &mut trial),
                             false => None,
                         };

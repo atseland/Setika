@@ -239,11 +239,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Geometry,
         &["SettVerdi", "SetValue"],
-        &[f(KF, &["Fritt punkt", "Punkt"])],
+        &[f(KF, &["Fritt punkt", "Punkt"]), f(KF, &["Glider", "Tall"])],
         [
-            "Flytter et fritt punkt til et nytt sted.",
-            "Flyttar eit fritt punkt til ein ny stad.",
-            "Moves a free point to a new place.",
+            "Flytter et fritt punkt til et nytt sted, eller gir en glider en ny verdi. Et tall som bare står i CAS, blir en glider når raden vises i Grafikk.",
+            "Flyttar eit fritt punkt til ein ny stad, eller gir ein glidar ein ny verdi. Eit tal som berre står i CAS, blir ein glidar når rada blir vist i Grafikk.",
+            "Moves a free point to a new place, or gives a slider a new value. A number that is only in CAS becomes a slider when its row is shown in Graphics.",
         ],
         &[with(AB, "SettVerdi(A, (1, 1))")],
     ),

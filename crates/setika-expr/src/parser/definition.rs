@@ -336,11 +336,18 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
 }
 
 /// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
-/// høyresiden er et tall. `e = 2x` er en ekte likning i x og leses som før.
+/// høyresiden er et tall eller et kall til en kommando figuren eier (`e = Eksentrisitet(k)`, E138
+/// (a)): den gir en verdi, ikke en ukjent å løse for. `e = 2x` og `e = Deriver(x^3)` er ekte
+/// likninger i x og leses som før.
 fn reserved_head(lhs: &Expr, rhs: &Expr) -> Option<String> {
+    use crate::commands::{self, Owner};
+    let command = matches!(rhs, Expr::Call { name, .. }
+        if !builtins::is_builtin_function(name)
+            && commands::named(name).next().is_some()
+            && commands::named(name).all(|r| r.owner() != Owner::Cas));
     match lhs {
         Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
-        Expr::Constant(c) if rhs.free_symbols().is_empty() => Some(
+        Expr::Constant(c) if rhs.free_symbols().is_empty() || command => Some(
             match c {
                 Constant::Pi => "π",
                 Constant::E => "e",
@@ -660,6 +667,13 @@ mod tests {
         assert!(parse("sqrt == 4").is_ok());
         // En konstant mot et uttrykk i x er en likning.
         assert!(parse("e = 2x").is_ok() && parse("pi = x/2").is_ok());
+        // Et kall til en kommando er en verdi, også med navn i (E138 (a)).
+        for src in ["e = Eksentrisitet(k)", "pi = Avstand(A, B)"] {
+            assert_eq!(parse(src).unwrap_err().message.code, "parse.reservedName", "{src}");
+        }
+        assert!(parse("e = sqrt(x)").is_ok() && parse("e = Deriver(x^3)").is_ok());
+        let integral = parse("e = Integral(1/t; t, 1, x)");
+        assert!(integral.is_ok(), "{integral:?}");
     }
 
     #[test]

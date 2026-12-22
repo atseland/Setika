@@ -232,8 +232,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The y value of a locus at x, with straight lines between neighbouring points. The locus must be a graph: x keeps increasing (or decreasing) in every branch, with no vertical parts, and branches do not overlap in x. Outside the x range of the points the value is undefined. x can be x(A), and the value follows the point.",
         ],
         &[
-            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))"], "Verdi(s, 1)"),
-            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))", "A = (5, 0)"], "Verdi(s, x(A))"),
+            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))"], "Verdi(s, 1)").gives("≈ 2"),
+            with(&["s = Polylinje((0, 0), (2, 4), (6, 0))", "A = (5, 0)"], "Verdi(s, x(A))").gives("≈ 1"),
         ],
     ),
     command(

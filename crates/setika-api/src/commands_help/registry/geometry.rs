@@ -317,7 +317,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The asymptotes of a hyperbola, or the vertical, horizontal and oblique asymptotes of a function as equations. The domain of the function is respected. Tangent and similar periodic functions need a bounded domain.",
         ],
         &[
-            with(HYPERBOLA, "Asymptote(h)"),
+            with(HYPERBOLA, "Asymptote(h)").gives("≈ l: y = -1.118x\n≈ m: y = 1.118x"),
             with(&["f(x) = (2x + 1)/(x - 3)"], "Asymptote(f)").gives("→ {x = 3, y = 2}"),
             ex(C | K, "Asymptote((x^2 + 1)/x)").gives("→ {x = 0, y = x}"),
         ],
@@ -354,7 +354,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksentrisiteten til eit kjeglesnitt.",
             "The eccentricity of a conic.",
         ],
-        &[with(ELLIPSE, "Eksentrisitet(k)")],
+        &[with(ELLIPSE, "Eksentrisitet(k)").gives("≈ 0.6")],
     ),
     command(
         Category::Geometry,

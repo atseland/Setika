@@ -70,7 +70,15 @@ pub(super) fn unknown_function(
     let takes_function = commands::named(name)
         .any(|r| matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon"));
     if !takes_function {
-        return unknown_object(name, args).filter(|n| !params.contains(n)).find_map(unknown);
+        // `SettVerdi(a, 3)` med `a := 1` i CAS: `a` blir en glider først når raden vises (E138 (b)).
+        let action = commands::named(name).any(|r| r.owner() == commands::Owner::Action);
+        let hidden = |n: &String| {
+            (action && locals.defined_at(n).is_some() && c.find(n).is_none())
+                .then(|| msg!("cas.notShown", name = n.clone()))
+        };
+        return unknown_object(name, args)
+            .filter(|n| !params.contains(n))
+            .find_map(|n| unknown(n).or_else(|| hidden(n)));
     }
     if !params.is_empty() {
         return None;
@@ -97,7 +105,17 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
         .collect();
     let only_constructions = !variants.is_empty()
         && commands::named(name).all(|r| !matches!(r.op, commands::Op::Cas(_)));
+    // En handling virker på objekter: `Vis(A, B)` og `Skjul(A)` på alle plassene, `Farge(A, …)`
+    // og `SettVerdi(A, …)` på den første. Uten navnet sto raden som et ekko (E138 (b)).
+    let action = commands::named(name).find_map(|r| match r.op {
+        commands::Op::Action(op) => Some(op),
+        _ => None,
+    });
     let object_at = move |i: usize| {
+        use commands::ActionOp as A;
+        if let Some(op) = action {
+            return i == 0 || matches!(op, A::Show | A::Hide);
+        }
         only_constructions
             && variants.iter().all(|params| {
                 matches!(
