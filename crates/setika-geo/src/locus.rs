@@ -41,11 +41,12 @@ struct Quality {
     flatness: f64,
     /// Lengste korde, som andel av utstrekningen.
     chord: f64,
-    /// Tiden samplingen får bruke.
+    /// Tiden samplingen får bruke, målt med [`setika_cas::clock`].
     time: Duration,
     /// Godtas en kurve som bare rakk å bli delvis forfinet innen tiden? Bare under en bevegelse:
     /// ellers skal kurven bare avhenge av innholdet, så antall utregninger er grensen, og tiden en
-    /// nødbrems som forkaster hele kurven.
+    /// nødbrems som forkaster hele kurven. Nødbremsen har god margin (#1): en kjede med dyre punkter
+    /// bruker omkring 1 s i et debug-bygg, og en treg maskin under last skal ikke miste kurven.
     partial: bool,
 }
 
@@ -55,7 +56,7 @@ const FINE: Quality = Quality {
     passes: 10,
     flatness: 0.001,
     chord: 0.02,
-    time: Duration::from_secs(5),
+    time: Duration::from_secs(20),
     partial: false,
 };
 
@@ -395,7 +396,6 @@ impl Plan {
         &self,
         state: &State,
         quality: &Quality,
-        started: Instant,
     ) -> Option<std::thread::JoinHandle<Vec<Option<Point2>>>> {
         if quality.partial
             || quality.max < 2 * quality.start + 1
@@ -419,9 +419,11 @@ impl Plan {
             .stack_size(8 << 20)
             .spawn(move || {
                 let _own = graph::Unshared::begin();
+                // Klokka måles i tråden selv: under nextest er den trådens CPU-tid.
+                let started = setika_cas::clock();
                 let mut points = Vec::with_capacity(n);
                 for i in 0..n {
-                    if started.elapsed() > limit {
+                    if setika_cas::clock().saturating_sub(started) > limit {
                         break;
                     }
                     let u = (i as f64 / n as f64).midpoint((i + 1) as f64 / n as f64);
@@ -434,15 +436,16 @@ impl Plan {
 
     /// Kurven, eller `None` når den ikke ble ferdig innen tiden.
     fn sample(&self, state: &State, quality: &Quality) -> Option<Vec<Vec<Point2>>> {
-        let started = Instant::now();
+        let started = setika_cas::clock();
+        let late = || setika_cas::clock().saturating_sub(started) > time_limit(quality);
         // Grafsøk huskes per objekt gjennom en omregning, men i kladden endres grafene hele tiden.
         let _own = graph::Unshared::begin();
         let mut scratch = self.scratch(state);
         let mut at = |u: f64| self.point_at(&mut scratch, self.key.domain.at(u));
-        let worker = self.initial_midpoints(state, quality, started);
+        let worker = self.initial_midpoints(state, quality);
         let mut samples = Vec::with_capacity(quality.start + 1);
         for i in 0..=quality.start {
-            if i % 8 == 0 && i > 0 && started.elapsed() > time_limit(quality) {
+            if i % 8 == 0 && i > 0 && late() {
                 break;
             }
             let u = i as f64 / quality.start as f64;
@@ -464,7 +467,7 @@ impl Plan {
             next.push(samples[0]);
             for (pair, wanted) in samples.windows(2).zip(&open) {
                 let ((u, a), (v, b)) = (pair[0], pair[1]);
-                if *wanted && count < quality.max && started.elapsed() <= time_limit(quality) {
+                if *wanted && count < quality.max && !late() {
                     let middle = f64::midpoint(u, v);
                     let m = midpoints.next().unwrap_or_else(|| at(middle));
                     count += 1;
@@ -487,7 +490,7 @@ impl Plan {
             samples = next;
             open = next_open;
         }
-        if !quality.partial && started.elapsed() > time_limit(quality) {
+        if !quality.partial && late() {
             return None;
         }
         // Et langt sprang mellom naboer som er delt helt ned, er et brudd i kurven.
