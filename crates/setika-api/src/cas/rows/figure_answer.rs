@@ -54,11 +54,12 @@ pub(super) fn builds_figure(
         other => other,
     };
     let Expr::Call { name, args } = value else { return false };
+    // Et navn som mangler der kommandoen tar et tall, kan bli en glider (D364).
+    let sliders = super::reading::slider_places(value, |n| known_name(n, c, locals));
     commands::named(name).any(|r| r.owner() != commands::Owner::Cas && r.arity.accepts(args.len()))
-        && value
-            .free_symbols()
-            .iter()
-            .all(|n| UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals))
+        && value.free_symbols().iter().all(|n| {
+            UNKNOWNS.contains(&n.as_str()) || known_name(n, c, locals) || sliders.contains(n)
+        })
 }
 
 /// En rad som viser en vinkel (`α := Vinkel(A, B, C)` fra vinkelverktøyet), svarer med gradtegn:

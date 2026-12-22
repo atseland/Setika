@@ -130,6 +130,41 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
     })
 }
 
+/// D364: `Sirkel((0, 0), r)` med en udefinert `r` tilbyr «Lag glidere r», som en funksjon (D31).
+/// Navnene som mangler i et argument på en plass der en variant av konstruksjonskommandoen tar et
+/// tall (radien i `Sirkel(M, r)`, halvaksen i `Ellipse(F, G, a)`): de kan bli glidere. Regelen
+/// følger plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler.
+/// `known` sier om et navn er definert. Kallet kan stå under et navn (`c := Sirkel(M, r)`).
+pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<String> {
+    use commands::Param;
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return Vec::new() };
+    let variants: Vec<&[Param]> = commands::named(name)
+        .filter_map(|r| match r.op {
+            commands::Op::Construction { params, .. } if r.arity.accepts(args.len()) => {
+                Some(params)
+            }
+            _ => None,
+        })
+        .collect();
+    let mut names = Vec::new();
+    for (i, arg) in args.iter().enumerate() {
+        if !variants.iter().any(|params| matches!(params.get(i), Some(Param::Number | Param::Expr)))
+        {
+            continue;
+        }
+        for n in arg.free_symbols() {
+            if !UNKNOWNS.contains(&n.as_str()) && !known(&n) && !names.contains(&n) {
+                names.push(n);
+            }
+        }
+    }
+    names
+}
+
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).
 /// `None` for en rad med `:=` og for knappene som utfører en kommando; der er `=` det den alltid var.
 fn top_equality(saved: &Row) -> Option<TopEquality> {

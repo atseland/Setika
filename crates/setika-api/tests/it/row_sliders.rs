@@ -790,3 +790,65 @@ fn a_row_waiting_for_names_is_shown_again_once_fixed() {
     assert!(!eval(&mut s, 1, "f(x) = 2x^2").shown);
     assert!(!visible(&s, "f"));
 }
+
+/// Radiusen til objektet raden viser, som en sirkel i figuren har den.
+fn radius(s: &Session, row: usize) -> f64 {
+    let id = s.cas_rows()[row - 1].object.expect("raden viser et objekt");
+    let o = s.construction().objects().find(|o| o.id.0 == id).unwrap();
+    match &o.value {
+        setika_geo::GeoValue::Circle { radius, .. } => *radius,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// D364: `Sirkel((0, 0), r)` med en udefinert `r` tilbyr «Lag glidere r», som en funksjon (D31),
+/// i stedet for `cas.notPoint`. Regelen følger plassen (radien, halvaksen), ikke bokstaven (D357).
+#[test]
+fn a_circle_with_an_undefined_radius_offers_a_slider() {
+    for (text, names) in [
+        ("Sirkel((0, 0), r)", vec!["r"]),
+        ("Sirkel((0, 0), 2r)", vec!["r"]),
+        ("c := Sirkel((1, 1), r)", vec!["r"]),
+        ("Sirkel((0, 0), B)", vec!["B"]),
+        ("Ellipse((0, 0), (4, 0), a)", vec!["a"]),
+        ("Hyperbel((0, 0), (4, 0), a)", vec!["a"]),
+    ] {
+        let mut s = crate::common::ten_digits();
+        let r = eval(&mut s, 1, text);
+        assert!(r.error.is_none(), "{text}: {r:?}");
+        assert_eq!(r.undefined_names, names, "{text}");
+        assert!(!r.shown, "{text}");
+        let r = make_sliders(&mut s, 1);
+        assert!(r.shown && r.error.is_none(), "{text}: {r:?}");
+        assert_eq!(values(&s, 1), [(names[0].to_string(), 1.0)], "{text}");
+    }
+    // Glideren følger sirkelen: dra, skriv om, lagre og åpne, slett og angre.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "Sirkel((0, 0), r)");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "r", 3.0);
+    assert!((radius(&s, 1) - 3.0).abs() < 1e-9);
+    let loaded = new_session_from(&s);
+    assert_eq!(values(&loaded, 1), [("r".to_string(), 3.0)]);
+    assert!((radius(&loaded, 1) - 3.0).abs() < 1e-9);
+    assert_eq!(loaded.cas_rows().len(), 1);
+    eval(&mut s, 1, "Sirkel((0, 0), 2r)");
+    assert!((radius(&s, 1) - 6.0).abs() < 1e-9);
+    eval(&mut s, 1, "Sirkel((0, 0), 2)");
+    assert!(values(&s, 1).is_empty());
+    assert_eq!(s.construction().objects().count(), 1);
+    assert!(s.undo());
+    assert_eq!(values(&s, 1), [("r".to_string(), 3.0)]);
+    assert!(s.cas_delete(1));
+    assert_eq!(s.construction().objects().count(), 0);
+    assert!(s.undo());
+    assert!((radius(&s, 1) - 6.0).abs() < 1e-9);
+    // Definert i en rad over tegnes sirkelen som før, uten knapp.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "r := 2");
+    let r = eval(&mut s, 2, "Sirkel((0, 0), r)");
+    assert!(r.shown && r.undefined_names.is_empty(), "{r:?}");
+    // Et navn som mangler der kommandoen tar et objekt, er fortsatt «Ukjent navn».
+    let r = eval(&mut s, 3, "Linje((0, 0), Q)");
+    assert_eq!(r.error.map(|e| e.code), Some("unknownName".to_string()));
+}

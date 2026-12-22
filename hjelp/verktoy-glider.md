@@ -19,6 +19,8 @@ f(x) := a x^2
 
 Under raden står knappen «Lag glider a». Velg knappen, eller trykk `Skift+Enter` i feltet. Glideren står under raden med verdien 1. Dra den, så endres grafen til $f$. Rader under bruker fortsatt $a$, ikke tallet. **Intervall og steg** ved glideren endrer **Minste verdi**, **Største verdi** og **Steg**.
 
+Det samme gjelder radiusen i en sirkel og halvaksen i en ellipse eller hyperbel. `Sirkel((0, 0), r)` har ingen svarlinje, og under raden står knappen «Lag glider r».
+
 ## Med verktøyet
 
 1. Velg **Alle verktøy** (`Alt+V`).
