@@ -103,10 +103,12 @@ describe("Filer uten File System Access, i ekte nettleser", () => {
     );
   });
 
-  it("uten svar er dokumentet fortsatt ulagret", async () => {
+  it("lukkes beskjeden uten svar, er dokumentet fortsatt ulagret", async () => {
     await t.rpc("cas_eval", { row: 1, text: "k = 4", mode: "exact" });
-    await save();
+    const asked = await save();
     await downloaded();
+    await h.press(await asked.$('.//button[normalize-space(@aria-label)="Lukk"]'));
+    await asked.waitForExist({ reverse: true });
     await t.idle();
     assert.equal(await status(), "Ikke lagret");
   });
