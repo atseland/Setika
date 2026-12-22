@@ -500,47 +500,69 @@ fn chain(s: &mut Session, b: &str) {
     }
 }
 
-/// Svarene for konstruerte punkter huskes bare mens én verdi regnes ut, så de følger alt som
-/// endrer figuren: et punkt som flyttes, en glider, en redigert rad, et slettet objekt og et nytt
-/// dokument.
+// Svarene for konstruerte punkter huskes bare mens én verdi regnes ut, så de følger alt som endrer
+// figuren. Hver test regner svaret først, så minnet ville hatt det gamle punktet.
+
 #[test]
-fn a_constructed_point_is_never_stale() {
+fn a_constructed_point_follows_a_dragged_point() {
     let mut s = Session::new();
     chain(&mut s, "B = (1, 3)");
     assert_eq!(shown(&s, 5), ["→ C = (2, 6)"]);
     assert!(s.move_point(id(&s, "B"), 2.0, 1.0, 0.01, None));
     assert_eq!(shown(&s, 5), ["→ C = (4, 2)"]);
+}
+
+#[test]
+fn a_constructed_point_follows_an_edited_row() {
+    let mut s = Session::new();
+    chain(&mut s, "B = (1, 3)");
+    assert_eq!(shown(&s, 5), ["→ C = (2, 6)"]);
     put_at(&mut s, 2, "B = (0.5, 3.5)");
     assert_eq!(shown(&s, 5), ["→ C = (1, 7)"]);
     put_at(&mut s, 2, "B = (1/3, 1)");
     assert_eq!(shown(&s, 5), ["→ C = (2/3, 2)"]);
+}
 
-    // En glider.
+#[test]
+fn a_constructed_point_follows_a_slider() {
     let mut s = Session::new();
-    put_at(&mut s, 1, "a := 2");
-    assert!(matches!(s.cas_show(1, true), setika_api::CasResult::Ok { .. }));
-    for (i, text) in
-        ["A = (0, 0)", "B = (a, 1)", "M = Speil(A, B)", "Midtpunkt(M, (0, 1))"].iter().enumerate()
-    {
-        put_at(&mut s, i + 2, text);
+    let rows = [
+        "a = 3",
+        "h = Hyperbel((-5, 0), (5, 0), a)",
+        "S = Skjæring(h, y = 1)",
+        "Midtpunkt(S, (0, 1))",
+    ];
+    for (i, text) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, text);
     }
-    // Gliderverdien er et tall figuren har, så svaret står med ≈.
-    assert_eq!(shown(&s, 5), ["≈ C = (2, 1.5)"]);
-    assert!(s.set_slider(id(&s, "a"), 3.0, None));
-    assert_eq!(shown(&s, 5), ["≈ C = (3, 1.5)"]);
+    assert!(matches!(s.cas_show(1, true), setika_api::CasResult::Ok { .. }));
+    assert_eq!(shown(&s, 4), ["→ B = (-3*sqrt(17)/8, 1)"]);
+    assert!(s.set_slider(id(&s, "a"), 4.0, None));
+    assert_eq!(shown(&s, 4), ["→ B = (-2*sqrt(10)/3, 1)"]);
+}
 
-    // Et slettet objekt (raden etter, som bygger på det, går med), og et nytt med samme navn.
+#[test]
+fn a_constructed_point_follows_a_deleted_object() {
+    // Raden etter, som bygger på objektet, går med. Et nytt objekt får samme navn, men en ny id:
+    // id-er brukes aldri om igjen i et dokument, så minnet (etter id) kan ikke gi det slettede
+    // punktet. Et annet dokument kan ha samme id-er; det dekker testene for nytt dokument og to økter.
     let mut s = Session::new();
     chain(&mut s, "B = (1, 3)");
+    assert_eq!(shown(&s, 5), ["→ C = (2, 6)"]);
+    let old = id(&s, "N");
     assert!(s.cas_delete(4));
     assert_eq!(s.cas_rows().len(), 3);
     put_at(&mut s, 4, "N = Speil(A, (5, 5))");
     put_at(&mut s, 5, "Midtpunkt(N, A)");
+    assert_ne!(id(&s, "N"), old);
     assert_eq!(shown(&s, 5), ["→ C = (5, 5)"]);
+}
 
-    // Et nytt dokument.
+#[test]
+fn a_constructed_point_follows_a_new_document() {
     let mut s = Session::new();
     chain(&mut s, "B = (1, 3)");
+    assert_eq!(shown(&s, 5), ["→ C = (2, 6)"]);
     s.new_document();
     chain(&mut s, "B = (3, 1)");
     assert_eq!(shown(&s, 5), ["→ C = (6, 2)"]);
