@@ -383,3 +383,84 @@ fn a_row_rewritten_to_a_number_leaves_no_name_behind() {
     assert!(s.undo() && s.undo());
     assert_eq!(s.construction().objects().map(|o| o.name.clone()).collect::<Vec<_>>(), ["a"]);
 }
+
+/// Alle objektene i figuren, også de skjulte, med navn, verdi og om de vises.
+fn figure(s: &Session) -> Vec<(String, String, bool)> {
+    let mut all: Vec<_> = s
+        .construction()
+        .objects()
+        .map(|o| (o.name.clone(), format!("{:?}", o.value), o.style.visible))
+        .collect();
+    all.sort();
+    all
+}
+
+fn fresh_figure(lines: &[&str]) -> Vec<(String, String, bool)> {
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, lines);
+    figure(&s)
+}
+
+/// #11: bygger en annen rad på objektet, får raden det likevel tilbake når raden over slipper
+/// navnet, og det som bygger på det, følger raden som definerer navnet. Ingen skjult definisjon står
+/// igjen i figuren.
+#[test]
+fn a_row_with_dependents_gets_its_object_back_when_the_row_above_lets_go_of_the_name() {
+    for (above, own, other, on, moved) in [
+        (
+            "A := (5, 5)",
+            "A := (1, 2)",
+            "B := (3, 4)",
+            "Linje(A, B)",
+            ("A := (6, 5)", "A := (0, 1)"),
+        ),
+        ("f(x) := x^2", "f(x) := x^3", "c := 2", "g(x) := f(x) + c", ("f(x) := x", "f(x) := x^4")),
+    ] {
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["1", own, other, on]);
+        put(&mut s, 1, above);
+        let middle = [above, own, other, on];
+        assert_eq!(seen(&s), fresh(&middle), "{own}: mellomtilstanden");
+        assert_eq!(figure(&s), fresh_figure(&middle), "{own}: figuren i mellomtilstanden");
+        put(&mut s, 1, "1");
+        let back = ["1", own, other, on];
+        assert_eq!(seen(&s), fresh(&back), "{own}");
+        assert_eq!(figure(&s), fresh_figure(&back), "{own}: figuren");
+        // Angre og gjør om.
+        assert!(s.undo());
+        assert_eq!(seen(&s), fresh(&middle), "{own}: angre");
+        assert!(s.redo());
+        assert_eq!(seen(&s), fresh(&back), "{own}: gjør om");
+        assert_eq!(figure(&s), fresh_figure(&back), "{own}: figuren etter gjør om");
+        // Det som bygger på objektet, følger raden som definerer navnet.
+        put(&mut s, 2, moved.1);
+        let after = ["1", moved.1, other, on];
+        assert_eq!(seen(&s), fresh(&after), "{own}: endret etterpå");
+        assert_eq!(figure(&s), fresh_figure(&after), "{own}: figuren endret etterpå");
+        assert!(s.undo() && s.undo());
+        put(&mut s, 1, moved.0);
+        let after = [moved.0, own, other, on];
+        assert_eq!(seen(&s), fresh(&after), "{own}: endret i mellomtilstanden");
+        assert_eq!(figure(&s), fresh_figure(&after), "{own}: figuren i mellomtilstanden, endret");
+        // Sletting av raden over i mellomtilstanden: det som bygger på objektet raden over viser,
+        // går med (C5), og raden under får objektet sitt igjen.
+        let mut s = crate::common::ten_digits();
+        fill(&mut s, &["1", own, other, on]);
+        put(&mut s, 1, above);
+        assert!(s.cas_delete(1));
+        assert_eq!(seen(&s), fresh(&[own, other]), "{own}: slettet");
+        assert_eq!(figure(&s), fresh_figure(&[own, other]), "{own}: figuren etter sletting");
+    }
+}
+
+/// #11, D363: navnet en omskrevet rad gir fra seg, går bare til en rad som definerer det slik raden
+/// tolkes (`A = (5, 5)` under en definert `A` er en påstand), og radene som bruker det, står.
+#[test]
+fn a_name_let_go_of_stays_when_only_a_claim_uses_it() {
+    let mut s = crate::common::ten_digits();
+    fill(&mut s, &["A := (3, 3)", "x(A)", "A = (5, 5)"]);
+    put(&mut s, 1, "(3, 3)");
+    let lines = ["(3, 3)", "x(A)", "A = (5, 5)"];
+    assert_eq!(seen(&s), fresh(&lines));
+    assert_eq!(figure(&s), fresh_figure(&lines));
+}

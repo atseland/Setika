@@ -176,7 +176,7 @@ pub(crate) fn rename_rows(c: &Construction, rows: &mut [Row], id: ObjectId, old:
 /// Navnet rad `row` (fra 1) definerer, lest slik raden selv leses (`parse_row`, `locals::defines`):
 /// med `$n`, og med navnene radene over gir. `A == (1, 2)` (en sjekk), `n = 5` med Løs og
 /// `A = (5, 5)` eller `f(x) = 4` der navnet alt er definert over (Q13, H2) definerer ingenting.
-fn row_defines(
+pub(super) fn row_defines(
     c: &Construction,
     rows: &[Row],
     row: usize,
@@ -287,13 +287,31 @@ pub(crate) fn give_up_name(
     if row_defines(c, rows, row, None).as_ref() == Some(&name) {
         return Ok(false);
     }
-    let hidden = !c.get(id).is_some_and(super::sync::drawable);
+    // Raden gir ikke objektet lenger: et tall, eller et svar objektet ikke kan få fordi noe bygger
+    // på det (et punkt som blir `1`). Det siste er motsatt av når `sync_rewritten` viser objektet
+    // igjen: motoren har skjult det, raden mangler ingen navn, og teksten gir ikke objektet. En
+    // rad som venter på et navn eller gir en feil, beholder objektet til den er rettet.
+    let unusable = || {
+        rows[row - 1].hidden_by_engine
+            && super::row_sliders::undefined_in(&mut c.clone(), rows, row, None).is_empty()
+            && !super::sync::builds(c, rows, row, id)
+    };
+    let hidden = !c.get(id).is_some_and(super::sync::drawable) || unusable();
     if hidden {
         super::sync::withdraw(c, rows, id)?;
         if c.get(id).is_none() {
             rows[row - 1].graphics = None;
             return Ok(true);
         }
+        // Bygger noe på objektet, står det skjult. Raden som definerer navnet, tar det over;
+        // ellers holder raden det skjult, så det står der det stod når fila åpnes igjen.
+        rows[row - 1].graphics = None;
+        super::sync::rehome(c, rows, id, None);
+        if rows.iter().any(|r| r.graphics == Some(id)) {
+            rows[row - 1].hidden_by_engine = false;
+            return Ok(true);
+        }
+        rows[row - 1].graphics = Some(id);
     }
     if c.get(id).is_some_and(setika_geo::GeoObject::auto_named)
         || row_defines(c, before, row, None).as_ref() != Some(&name)
@@ -301,8 +319,15 @@ pub(crate) fn give_up_name(
         return Ok(hidden);
     }
     c.mark_automatic(id)?;
-    let taken = defined_names(rows);
-    if taken.contains(&name) {
+    // Bare en rad som definerer navnet slik den tolkes, tar det: `A = (5, 5)` under `A` er en
+    // påstand, og `x(A)` viser fortsatt til objektet.
+    let claimed = (1..=rows.len()).any(|k| {
+        k != row
+            && defined_name(&rows[k - 1].input).as_ref() == Some(&name)
+            && row_defines(c, rows, k, None).as_ref() == Some(&name)
+    });
+    if claimed {
+        let taken = defined_names(rows);
         c.rename_automatic(id, &c.free_name(kind, &taken))?;
     }
     Ok(true)
@@ -336,7 +361,7 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver
 /// forespørsel spør for alle radene, og en stor fil tolket ellers tusenvis av rader hver gang
 /// (E10).
-fn defined_name(input: &str) -> Option<String> {
+pub(super) fn defined_name(input: &str) -> Option<String> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {

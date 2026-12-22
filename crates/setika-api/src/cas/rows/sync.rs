@@ -29,6 +29,46 @@ pub(crate) fn withdraw(c: &mut Construction, rows: &[Row], id: ObjectId) -> Resu
     group.into_iter().try_for_each(|id| c.set_visible(id, false))
 }
 
+/// Objektet `id` står igjen skjult uten rad fordi noe bygger på det, og holder navnet (#11).
+/// Definerer en rad uten objekt navnet slik raden tolkes, og står den over radene som bygger på
+/// objektet (R-b), tar den over objektet: det som bygger på det, følger raden som nå definerer
+/// navnet. Raden vises når den er `shown` (raden eleven skrev) eller ventet på navnet. Ellers står
+/// objektet skjult som før.
+pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown: Option<usize>) {
+    let Some(name) = c.get(id).map(|o| o.name.clone()) else { return };
+    if rows.iter().any(|r| r.graphics == Some(id)) {
+        return;
+    }
+    let built_on = c.deletion_set(&[id]);
+    let first_user = rows
+        .iter()
+        .position(|r| r.graphics.is_some_and(|own| own != id && built_on.contains(&own)))
+        .map_or(rows.len() + 1, |i| i + 1);
+    let Some(heir) = (1..first_user).find(|&k| {
+        let r = &rows[k - 1];
+        r.graphics.is_none()
+            && !r.is_marker()
+            && super::object_rows::defined_name(&r.input).as_ref() == Some(&name)
+            && super::object_rows::row_defines(c, rows, k, None).as_ref() == Some(&name)
+    }) else {
+        return;
+    };
+    let taken = c.transaction(|c| {
+        let expr = graphics_source_over(None, rows, heir, c)?;
+        c.edit_input(id, expr)
+    });
+    if taken.is_ok() {
+        let show = shown == Some(heir) || rows[heir - 1].hidden_by_engine;
+        rows[heir - 1].graphics = Some(id);
+        rows[heir - 1].hidden_by_engine = false;
+        if show {
+            for o in std::iter::once(id).chain(companions(c, rows, id)) {
+                let _ = c.set_visible(o, true);
+            }
+        }
+    }
+}
+
 /// Et kall til en handling i registeret, som virker på objekter som finnes, i stedet for å lage
 /// et.
 fn is_action(expr: &Expr) -> bool {
@@ -140,7 +180,7 @@ pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize)
 }
 
 /// Gir rad `row` objektet `id` (med de andre løsningene av samme kall)? Prøves på en kopi.
-fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -> bool {
+pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -> bool {
     let sides = companions(c, rows, id);
     let group: Vec<ObjectId> = std::iter::once(id).chain(other_solutions(c, id, &sides)).collect();
     graphics_source_over(None, rows, row, c).is_ok_and(|expr| {
@@ -225,6 +265,7 @@ fn sync_where(
             hide_for_engine(c, rows, row, id);
             let _ = withdraw(c, rows, id);
             rows[row - 1].graphics = None;
+            rehome(c, rows, id, rewritten);
             walked = None;
             continue;
         }
@@ -291,6 +332,7 @@ fn sync_where(
                 Err(e) if dropped || no_object(&e) => {
                     let _ = withdraw(c, rows, id);
                     rows[row - 1].graphics = None;
+                    rehome(c, rows, id, None);
                     walked = None;
                 }
                 // Den omskrevne raden mangler navn (`f(x) = a x^2` over en vist `f`, E40 (7)) eller
