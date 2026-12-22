@@ -1,6 +1,11 @@
 //! Hukommelse for symbolske svar. Svaret er bestemt av definisjonen, vinkelenheten og det motoren
 //! kan slå opp, så nøkkelen er nettopp det: definisjonen og alle navnene den kan nå, med hva de
 //! står for nå. Da trengs ingen ugyldiggjøring ved angring, lasting eller omdøping.
+//!
+//! Hukommelsen er tråd-lokal og deles av alle dokumentene og kladdene på tråden. To ting er ikke i
+//! nøkkelen og kan gi en feil der motoren ellers hadde svart: en kortere tidsgrense
+//! ([`setika_cas::with_time_limit`]) og en jobb som er avbrutt. En feil under en kortere grense
+//! huskes derfor bare for samme grense, og ingenting fra en avbrutt jobb huskes.
 
 use setika_expr::Message;
 use std::cell::RefCell;
@@ -106,36 +111,58 @@ pub(crate) fn key(expr: &Expr, lookup: &dyn Lookup, degrees: bool) -> String {
     out
 }
 
+/// Nøkkelen en feil huskes under mens en kortere tidsgrense gjelder.
+fn limited(key: &str) -> Option<String> {
+    setika_cas::time_limit().map(|limit| format!("{limit:?}|{key}"))
+}
+
+/// Svaret som er husket for `key`: det vanlige, eller en feil fra samme tidsgrense som nå.
+fn find<T: Clone>(memory: &HashMap<String, T>, key: &str) -> Option<T> {
+    memory.get(key).or_else(|| memory.get(&limited(key)?)).cloned()
+}
+
+/// Nøkkelen svaret skal huskes under, eller `None` når det ikke er verdt det eller ikke kan stoles
+/// på neste gang.
+fn keep<T>(key: String, answer: &Result<T, Message>, cost: Duration) -> Option<String> {
+    if cost < WORTH_KEEPING
+        || (answer.is_err() && cost > SLOW_FAILURE)
+        || setika_cas::calculation_cancelled()
+    {
+        return None;
+    }
+    if answer.is_err()
+        && let Some(limited) = limited(&key)
+    {
+        return Some(limited);
+    }
+    Some(key)
+}
+
+fn remember<T: Clone>(memory: &mut HashMap<String, T>, key: String, answer: &T) {
+    if memory.len() >= ENTRIES {
+        memory.clear();
+    }
+    memory.insert(key, answer.clone());
+}
+
 pub(crate) fn get(key: &str) -> Option<Answer> {
-    ANSWERS.with_borrow(|a| a.get(key).cloned())
+    ANSWERS.with_borrow(|a| find(a, key))
 }
 
 pub(crate) fn put(key: String, answer: &Answer, cost: Duration) {
-    if cost < WORTH_KEEPING || (answer.is_err() && cost > SLOW_FAILURE) {
-        return;
+    if let Some(key) = keep(key, answer, cost) {
+        ANSWERS.with_borrow_mut(|a| remember(a, key, answer));
     }
-    ANSWERS.with_borrow_mut(|a| {
-        if a.len() >= ENTRIES {
-            a.clear();
-        }
-        a.insert(key, answer.clone());
-    });
 }
 
 pub(crate) fn get_points(key: &str) -> Option<Points> {
-    POINTS.with_borrow(|a| a.get(key).cloned())
+    POINTS.with_borrow(|a| find(a, key))
 }
 
 pub(crate) fn put_points(key: String, answer: &Points, cost: Duration) {
-    if cost < WORTH_KEEPING || (answer.is_err() && cost > SLOW_FAILURE) {
-        return;
+    if let Some(key) = keep(key, answer, cost) {
+        POINTS.with_borrow_mut(|a| remember(a, key, answer));
     }
-    POINTS.with_borrow_mut(|a| {
-        if a.len() >= ENTRIES {
-            a.clear();
-        }
-        a.insert(key, answer.clone());
-    });
 }
 
 #[cfg(test)]
@@ -183,5 +210,46 @@ mod tests {
         assert_ne!(first, key(&ask, &symbolic::lookup(&c), false));
         c.set_number(d, 2.0).expect("tall");
         assert_eq!(first, key(&ask, &symbolic::lookup(&c), false));
+    }
+
+    /// En likning motoren må løse numerisk: tregere enn [`WORTH_KEEPING`], men raskt nok til at
+    /// svaret huskes.
+    const EQUATION: &str = "h = Løs(x^5 - 3x + 1 = 0)";
+
+    /// En feil fra en utregning med kortere tidsgrense gjelder ikke for den vanlige grensen.
+    #[test]
+    fn an_answer_under_a_shorter_time_limit_is_not_given_without_it() {
+        let mut c = Construction::new();
+        let expr = c.parse(EQUATION).expect("tolkes");
+        let cut = setika_cas::with_time_limit(Duration::ZERO, || c.input(expr));
+        assert!(cut.is_err(), "{cut:?}");
+        let mut d = Construction::new();
+        add(&mut d, EQUATION);
+    }
+
+    /// Et svar regnet med den vanlige grensen gjelder også under en kortere.
+    #[test]
+    fn an_answer_without_a_time_limit_is_given_under_one() {
+        let mut c = Construction::new();
+        add(&mut c, EQUATION);
+        let mut d = Construction::new();
+        let expr = d.parse(EQUATION).expect("tolkes");
+        let known = setika_cas::with_time_limit(Duration::ZERO, || d.input(expr));
+        assert!(known.is_ok(), "{known:?}");
+    }
+
+    /// En avbrutt jobb gir «for stor» underveis; det huskes ikke for neste gang.
+    #[test]
+    fn an_answer_from_a_cancelled_job_is_not_remembered() {
+        let mut c = Construction::new();
+        let expr = c.parse(EQUATION).expect("tolkes");
+        let request = 7_000_001;
+        let cut = setika_cas::cancellable(request, || {
+            setika_cas::cancel_calculation(request);
+            c.input(expr)
+        });
+        assert!(cut.is_none());
+        let mut d = Construction::new();
+        add(&mut d, EQUATION);
     }
 }

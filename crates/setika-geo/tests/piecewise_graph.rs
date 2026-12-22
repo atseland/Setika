@@ -202,3 +202,18 @@ fn an_end_without_a_value_is_an_open_ring_at_the_limit() {
     let r = add(&mut c, "r(x) := (x^2 - 2)/(x - sqrt(2)), x > sqrt(2)");
     same(&c.graph_ends(r, &view()), &[end(2f64.sqrt(), 2.0 * 2f64.sqrt(), false)]);
 }
+
+/// Hullene huskes på tråden. Regnes de i en jobb som avbrytes, gir motoren opp underveis, og det
+/// den da fant, huskes ikke.
+#[test]
+fn holes_found_in_a_cancelled_job_are_not_remembered() {
+    let mut c = Construction::new();
+    let f = add(&mut c, "f(x) = (x^2 - 1)/(x - 1)");
+    let request = 7_000_002;
+    let cut = setika_cas::cancellable(request, || {
+        setika_cas::cancel_calculation(request);
+        c.graph_ends(f, &view())
+    });
+    assert!(cut.is_none());
+    same(&c.graph_ends(f, &view()), &[end(1.0, 2.0, false)]);
+}

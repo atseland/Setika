@@ -206,6 +206,8 @@ pub(crate) fn ends(state: &State, id: ObjectId, view: &Viewport) -> Vec<GraphEnd
 }
 
 type Holes = Vec<(f64, f64)>;
+/// Uttrykket med verdiene satt inn, variabelen og tidsgrensen motoren har fått.
+type HoleKey = (String, String, Option<std::time::Duration>);
 
 /// Hullene i grafen til `body` i `var`, med verdiene til gliderne og de andre navnene satt inn.
 /// Regnes symbolsk én gang per uttrykk og huskes, så panorering ikke regner dem på nytt.
@@ -213,7 +215,9 @@ fn holes(body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {
-        static HOLES: RefCell<HashMap<(String, String), Holes>> =
+        /// Delt av alle dokumentene på tråden. Svaret avhenger bare av uttrykket med verdiene satt
+        /// inn og av tidsgrensen motoren har fått, og begge står i nøkkelen.
+        static HOLES: RefCell<HashMap<HoleKey, Holes>> =
             RefCell::new(HashMap::new());
     }
     let mut values = Vec::new();
@@ -223,11 +227,15 @@ fn holes(body: &Expr, var: &str, env: &GeoEnv<'_>) -> Vec<(f64, f64)> {
         values.push((name, Expr::Number(number)));
     }
     let known = crate::symbolic::substitute(body, &values);
-    let key = (setika_expr::to_text(&known), var.to_owned());
+    let key = (setika_expr::to_text(&known), var.to_owned(), setika_cas::time_limit());
     if let Some(found) = HOLES.with(|h| h.borrow().get(&key).cloned()) {
         return found;
     }
     let found = setika_cas::holes(&known, var);
+    // En avbrutt jobb gir opp underveis og kan ha mistet hull.
+    if setika_cas::calculation_cancelled() {
+        return found;
+    }
     HOLES.with(|h| {
         let mut h = h.borrow_mut();
         // Et lite minne: gliderne gir nye uttrykk hele tiden.
