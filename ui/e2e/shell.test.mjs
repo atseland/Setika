@@ -29,7 +29,9 @@ describe("skallet", () => {
     });
   }
 
-  it("melder fra om en panic i motoren og arbeider videre", async () => {
+  // Bare mot testserveren: webappen har ingen `/rpc` å fange, og wasm-bygget har ikke `test_panic`.
+  // Webappens panic prøves i `web.test.mjs` («starter motoren på nytt fra kopien …»).
+  it("melder fra om en panic i motoren og arbeider videre", { skip: WEB }, async () => {
     // I CAS blir rene tall ikke objekter, så testen bruker punkter.
     await t.type("A = (1, 1)");
     for (const during of ["transaction", "gesture"]) {
