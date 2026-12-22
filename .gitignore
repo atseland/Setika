@@ -26,8 +26,8 @@ branding/
 # repoet så det ikke styrer andres agenter; scripts/oppsett-worktree.sh lenker det inn i eierens worktrees.
 CLAUDE.local.md
 AGENTS.override.md
-kjoring/
-.claude/agents/
-.claude/hooks/
+kjoring
+.claude/agents
+.claude/hooks
 .claude/settings.local.json
 .claude/worktrees/
