@@ -793,11 +793,16 @@ fn object_line(
     {
         return vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))];
     }
-    if let Some(v) = measured_number(o) {
-        let rounded = !shows_number(&value.text, &o.name, v);
-        let sign = if rounded { ResultSign::Approx } else { ResultSign::Gives };
+    if measured_number(o).is_some() {
+        // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
+        // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
+        // innenfor en toleranse, står med ≈ (#8 (d)).
+        let exact = rows::exact_number(c, o, cas);
+        let shown = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
+        let proved = exact.as_ref().is_some_and(|e| result::same_value(e, shown));
+        let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
         let line = result::line(sign, value);
-        if let Some(exact) = rows::exact_number(c, o, cas).filter(|_| !decimal_first) {
+        if let Some(exact) = exact.filter(|_| !decimal_first) {
             let exact = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
             let exact = result::line(ResultSign::Gives, prefixed(c, o, &exact));
             return if exact.value.text == line.value.text {
@@ -827,15 +832,6 @@ fn measured_number(o: &GeoObject) -> Option<f64> {
         V::Space(S::Solid(s)) => Some(s.volume()),
         _ => None,
     }
-}
-
-/// Viser `text` (`a = 4.472`) tallet `v` uten at siffer er falt bort?
-fn shows_number(text: &str, name: &str, v: f64) -> bool {
-    let shown = text.strip_prefix(&format!("{name} = ")).unwrap_or(text);
-    setika_expr::parse(shown)
-        .ok()
-        .and_then(|e| setika_expr::eval_f64(&e, &setika_expr::EmptyEnv).ok())
-        .is_some_and(|shown| (shown - v).abs() <= 1e-12 * v.abs().max(1.0))
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.

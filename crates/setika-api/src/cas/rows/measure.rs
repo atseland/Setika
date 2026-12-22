@@ -357,6 +357,15 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
             };
             midpoint_form(&point(&args[0])?, &point(&args[1])?)
         }
+        // `LinjestykkeMedLengde(A, 3)`: endepunktet ligger vannrett ut fra `A`. Vinkelen er lagret
+        // som flyttall, så bare vinkelen 0 er eksakt; andre retninger står med tallene.
+        Built::PointAtDistance { from, length, angle } if *angle == 0.0 => {
+            let Expr::Tuple(start) = exact_form(c, *from)? else { return None };
+            let [x, y] = start.as_slice() else { return None };
+            let length = symbolic::expand(length, &symbolic::lookup(c)).ok()?;
+            let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
+            Some(Expr::Tuple(vec![x, y.clone()]))
+        }
         // En linje eller et kjeglesnitt skrevet som likning i `x` og `y`.
         Built::Expression(equation @ Expr::Equation { .. })
             if matches!(object.kind, ObjectKind::Line | ObjectKind::Circle | ObjectKind::Conic)
@@ -994,6 +1003,17 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
             }
         } else {
             let Expr::Call { name: solid, args } = &form else { return None };
+            // `Kube(M, 2)`: siden er skrevet inn.
+            if commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cube))
+                && let [Expr::Tuple(_), side] = args.as_slice()
+            {
+                let candidate =
+                    if volume { power(side, 3) } else { times(Expr::int(6), power(side, 2)) };
+                return c
+                    .eval(&candidate)
+                    .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+                    .then_some(candidate);
+            }
             let [Expr::Tuple(a), Expr::Tuple(b), r] = args.as_slice() else { return None };
             if a.len() != 3 || b.len() != 3 {
                 return None;

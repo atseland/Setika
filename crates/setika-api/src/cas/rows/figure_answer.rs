@@ -225,10 +225,14 @@ pub(super) fn figure_outcome(
             && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
-        // `≈` bare når siffer er falt bort, som for andre svar: midtpunktet av (0, 0) og (4, 0)
-        // er (2, 0).
-        let sign =
-            if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+        // Et punkt uten eksakt form er regnet ut med flyttall: `≈`, også når ingen siffer er falt
+        // bort, for et rundt flyttall er ikke vist å være eksakt (#8 (d)). En vektor står med `→`
+        // når motoren har vist at tallene er vektoren mellom punkter skrevet med hele tall og brøker.
+        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value) {
+            ResultSign::Gives
+        } else {
+            ResultSign::Approx
+        };
 
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
@@ -380,25 +384,19 @@ fn same_numbers(a: &ValueDto, b: &ValueDto) -> bool {
     }
 }
 
-/// `true` når tallene `value` viser, er koordinatene i figuren, uten avrunding.
-fn shows_exactly(value: &ValueDto, figure: &setika_geo::GeoValue) -> bool {
-    use setika_geo::GeoValue as V;
-    let coordinates = match figure {
-        V::Point(p) => [p.x, p.y],
-        V::Vector { start, end } => [end.x - start.x, end.y - start.y],
-        _ => return false,
-    };
+/// `true` når tallene `value` viser, er den eksakte vektoren `o`, avgjort av motoren.
+fn shows_exact_vector(c: &Construction, o: &setika_geo::GeoObject, value: &ValueDto) -> bool {
+    let Some((x, y)) = super::figure_exact::vector_of(c, o.id) else { return false };
     let Ok(expr) = setika_expr::parse(&value.text) else { return false };
     let items = match &expr {
         Expr::Tuple(items) => items.as_slice(),
         _ => expr.vector_items().unwrap_or_default(),
     };
-    let env = setika_expr::EmptyEnv;
-    items.len() == 2
-        && items.iter().zip(coordinates).all(|(item, exact)| {
-            setika_expr::eval_f64(item, &env)
-                .is_ok_and(|shown| (shown - exact).abs() <= 1e-12 * exact.abs().max(1.0))
-        })
+    let equal = |exact: Expr, item: &Expr| {
+        let equation = Expr::Equation { lhs: Box::new(exact), rhs: Box::new(item.clone()) };
+        setika_cas::decide(&equation) == Some(true)
+    };
+    matches!(items, [a, b] if equal(x, a) && equal(y, b))
 }
 
 /// Tallet slik det skrives: heltall som heltall, ellers som desimaltall.

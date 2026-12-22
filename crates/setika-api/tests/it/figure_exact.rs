@@ -187,3 +187,85 @@ fn a_crossing_with_a_conic_follows_the_slider() {
     put_at(&mut s, 1, "a = 6");
     assert!(shown(&s, 3).iter().all(|l| !l.starts_with('→')), "{:?}", shown(&s, 3));
 }
+
+/// To aksepunkter så tett i forhold til koordinatene at begge kandidatene passer med tallene: vi vet
+/// ikke hvilken figuren har, så svaret står med ≈, aldri med en eksakt form som kan være feil.
+#[test]
+fn candidates_too_close_to_tell_apart_give_approx() {
+    let far = ["F = (1000000000, 0)", "G = (1000000001, 0)", "h = Hyperbel(F, G, 1/4)"];
+    for row in ["Aksepunkt(h)", "Brennpunkt(h)"] {
+        let shown = with(&far, row);
+        assert!(shown.iter().all(|l| l.starts_with('≈')), "{row}: {shown:?}");
+    }
+}
+
+/// Et mål regnet med flyttall står med → bare når motoren har vist at det er den eksakte formen;
+/// et tall innenfor en toleranse er ikke nok.
+#[test]
+fn a_measure_is_exact_only_when_it_is_the_exact_form() {
+    let points = ["A = (0, 0)", "B = (1000000, 1)"];
+    assert_eq!(with(&points, "Linjestykke(A, B)"), ["→ a = sqrt(1000000000001)", "≈ a = 1·10^6"]);
+    assert_eq!(with(&["A = (1, 2)"], "LinjestykkeMedLengde(A, 3)"), ["→ a = 3"]);
+    assert_eq!(with(&["A = (1, 2)"], "LinjestykkeMedLengde(A, 1/3)")[0], "→ a = 1/3");
+    let space = |rows: &[&str]| lines_on(SurfaceKind::Space, rows);
+    assert_eq!(space(&["M = (0, 0, 0)", "Kube(M, 2)"]), ["→ figur1 = 8"]);
+}
+
+/// Et punkt regnet ut med flyttall uten eksakt form står med ≈, også når tallene ser runde ut.
+#[test]
+fn a_computed_point_without_exact_form_has_approx() {
+    let rows = ["f(x) := x^2 - 1", "g(x) := 0.5x + 0.5", "Skjæring(f, g)"];
+    let shown = lines(&rows);
+    assert_eq!(shown[0], "≈ A = (-1, 0)", "{shown:?}");
+    assert_eq!(with(&["A = (2, 1)", "B = (4.5, 1)"], "Roter(B, A, 90°)"), ["≈ B' = (2, 3.5)"]);
+    assert_eq!(with(&["B = (4, 1)"], "Speil(B, y = 0.5x)"), ["≈ B' = (3.2, 2.6)"]);
+    // En vektor mellom et skrevet punkt og et utregnet punkt er også regnet med flyttall.
+    let points = ["A = (2, 1)", "C = (0.5, 1)", "M = Midtpunkt(A, C)"];
+    assert_eq!(with(&points, "Vektor(A, M)"), ["≈ u = [-0.75, 0]"]);
+    assert_eq!(lines(&["Vektor((0, 0), (1, 2))"]), ["→ u = [1, 2]"]);
+}
+
+/// Speil, Roter, Forskyv, Skaler, Hjørne og Sentrum av punkter skrevet med hele tall og brøker gir
+/// eksakte svar, også når speilet, sentrumet eller vektoren står i kallet.
+#[test]
+fn transformations_of_written_points_are_exact() {
+    let ab = ["A = (2, 1)", "B = (4, 1)", "P = (1, 3)"];
+    let cases = [
+        ("g: y = x - 1", "Speil(P, g)", "(4, 0)"),
+        ("h: 2x + 3y = 6", "Speil(B, h)", "(32/13, -17/13)"),
+        ("Q = (0, 0)", "Speil(P, (0, 0))", "(-1, -3)"),
+        ("Q = (0, 0)", "Speil(P, Linje((0, 0), (1, 2)))", "(9/5, 13/5)"),
+        ("Q = (0, 0)", "Roter(B, A, 30°)", "(2 + sqrt(3), 2)"),
+        ("Q = (0, 0)", "Roter(B, A, π/3)", "(3, 1 + sqrt(3))"),
+        ("Q = (0, 0)", "Skaler(B, A, 1/3)", "(8/3, 1)"),
+        ("u = Vektor(A, B)", "Forskyv(P, u)", "(3, 3)"),
+        ("Q = (0, 0)", "Forskyv(P, Vektor((1, 1)))", "(2, 4)"),
+        ("q := Mangekant((0, 0), (4, 0), (0, 3))", "Hjørne(q, 3)", "(0, 3)"),
+        ("Q = (0, 0)", "Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)", "(5, 5)"),
+        ("k = Ellipse((-3, 0), (3, 0), 5)", "Sentrum(k)", "(0, 0)"),
+    ];
+    for (before, row, want) in cases {
+        let mut rows = ab.to_vec();
+        rows.push(before);
+        // Navnet på punktet avhenger av raden; tegnet og verdien er det testen gjelder.
+        let shown = with(&rows, row);
+        let exact = shown.len() == 1 && shown[0].starts_with("→ ");
+        assert!(exact && shown[0].ends_with(&format!(" = {want}")), "{row}: {shown:?}");
+    }
+}
+
+/// I grader er en vinkel uten ° grader, som i figuren.
+#[test]
+fn a_rotation_reads_the_angle_in_the_angle_unit() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    for (i, text) in
+        ["A = (2, 1)", "B = (4, 1)", "Roter(B, A, 90)", "Roter(B, (0, 0), 30)"].iter().enumerate()
+    {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 3), ["→ B' = (2, 3)"]);
+    assert_eq!(shown(&s, 4), ["→ C = (2*sqrt(3) - 1/2, 2 + sqrt(3)/2)"]);
+}

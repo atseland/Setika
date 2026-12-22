@@ -267,9 +267,10 @@ fn a_row_with_undefined_names_asks_for_sliders() {
     assert!(first.shown && first.undefined_names.is_empty(), "{first:?}");
 }
 
-/// R7: et punkt fra figuren får `≈` bare når siffer er falt bort, som andre svar.
+/// R7: et punkt fra figuren får `→` bare når den eksakte formen er vist; ellers er tallene regnet
+/// med flyttall og står med `≈`, også når de ser runde ut (#8 (d)).
 #[test]
-fn a_figure_point_is_approximate_only_when_rounded() {
+fn a_figure_point_is_exact_only_when_proved() {
     use setika_api::ResultSign;
     let mut host = Host::new(None);
     for text in ["A := (0, 0)", "B := (4, 1)", "C := (1, 0)"] {
@@ -279,8 +280,9 @@ fn a_figure_point_is_approximate_only_when_rounded() {
     let exact = eval(&mut host, "M := Midtpunkt(A, B)");
     assert_eq!(exact.result[0].value.text, "(2, 1/2)");
     assert_eq!(sign(&exact), Some(ResultSign::Gives));
-    let rounded = eval(&mut host, "N := Midtpunkt(B, [0, 0.2] + C)");
-    assert_eq!(sign(&rounded), Some(ResultSign::Gives), "{rounded:?}");
+    let computed = eval(&mut host, "N := Midtpunkt(B, [0, 0.2] + C)");
+    assert_eq!(computed.result[0].value.text, "(2.5, 0.6)");
+    assert_eq!(sign(&computed), Some(ResultSign::Approx), "{computed:?}");
     // Tyngdepunktet av skrevne punkter er eksakt (#8 (d)).
     let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
     assert_eq!(third.result[0].value.text, "(5/3, 1/3)");

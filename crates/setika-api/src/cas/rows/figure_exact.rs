@@ -1,7 +1,8 @@
 //! Eksakt form for punktene, linjene og sirklene figurkommandoene lager av punkter skrevet med hele
 //! tall og brøker: brennpunkt, aksepunkt og akse til en ellipse eller hyperbel gitt ved
-//! brennpunktene, tyngdepunkt, sentrum i den omskrevne sirkelen, sirkelen gjennom tre punkter og
-//! passeren (#8 (d)). Formelen gir et uttrykk motoren forenkler; svaret gjelder bare når det
+//! brennpunktene, tyngdepunkt, sentrum i den omskrevne sirkelen, sirkelen gjennom tre punkter,
+//! passeren, hjørner, speiling, rotasjon, forskyvning og forstørring av punkter, og lengder, areal
+//! og volum (#8 (d)). Formelen gir et uttrykk motoren forenkler; svaret gjelder bare når det
 //! stemmer med objektet i figuren, så en formel som ikke passer gir `None` (og desimaltall med ≈),
 //! aldri et galt `=`. Eier ikke visningen av svaret.
 
@@ -9,8 +10,10 @@ use super::measure::{exact_form, only_whole_numbers, plane_point};
 use crate::cas::engine;
 use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
 use setika_expr::Expr;
+use setika_expr::commands::{self, Op};
 use setika_geo::{
-    ConicDef, Construction, Definition as Built, GeoObject, GeoValue, ObjectId, ShapeDef,
+    ConicDef, Construction, Definition as Built, GeoObject, GeoValue, ObjectId, ObjectKind,
+    ShapeDef,
 };
 
 /// Det eksakte punktet eller den eksakte linjen for `object`, når kommandoen er en av dem modulen
@@ -20,17 +23,34 @@ pub(super) fn exact_part(
     object: &GeoObject,
     cas: &engine::SymbolicCas,
 ) -> Option<Expr> {
+    let is_point = matches!(object.value, GeoValue::Point(_));
     let candidates = match &object.definition {
         Built::Conic(ConicDef::Focus { conic, .. }) => focal(c, *conic)?.foci(),
         Built::Conic(ConicDef::Vertex { conic, .. }) => focal(c, *conic)?.vertices(),
         Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
-            let Expr::Call { args, .. } = exact_form(c, *polygon)? else { return None };
-            vec![polygon_centroid(&args)?]
+            vec![polygon_centroid(&corners(c, *polygon)?)?]
         }
         Built::Shape(ShapeDef::Circumcenter { points }) => {
             vec![circumcenter(&forms(c, points)?)?]
+        }
+        Built::Center { object } => {
+            let ((x, y), _) = focal(c, *object)?.frame();
+            vec![Expr::Tuple(vec![x, y])]
+        }
+        Built::PolygonVertex { polygon, index } => vec![corners(c, *polygon)?.get(*index)?.clone()],
+        Built::Reflect { object: of, mirror } if is_point => {
+            vec![reflected(c, point_of(c, *of)?, Arg::Object(*mirror))?]
+        }
+        Built::Rotate { object: of, center, angle } if is_point => {
+            vec![rotated(c, point_of(c, *of)?, point_of(c, *center)?, angle, cas)?]
+        }
+        Built::Translate { object: of, vector } if is_point => {
+            vec![translated(point_of(c, *of)?, vector_of(c, *vector)?)]
+        }
+        Built::Dilate { object: of, center, factor } if is_point => {
+            vec![dilated(point_of(c, *of)?, point_of(c, *center)?, written_number(c, factor)?)]
         }
         Built::Inline(def) => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
@@ -38,16 +58,38 @@ pub(super) fn exact_part(
                 .iter()
                 .map(|a| plane_point(c, a).filter(only_whole_numbers))
                 .collect::<Option<Vec<_>>>();
+            let arg = |i: usize| Some(Arg::Written(args.get(i)?));
+            let point = |i: usize| point_arg(c, arg(i)?);
             match def.tool() {
+                // `Speil(P, (0, 0))`, `Forskyv(P, Vektor((1, 1)))`: speilet, sentrum eller vektoren
+                // står i kallet.
+                "Reflect" if is_point => vec![reflected(c, point(0)?, arg(1)?)?],
+                "Rotate" if is_point => vec![rotated(c, point(0)?, point(1)?, args.get(2)?, cas)?],
+                "Translate" if is_point => vec![translated(point(0)?, vector_arg(c, arg(1)?)?)],
+                "Dilate" if is_point => {
+                    vec![dilated(point(0)?, point(1)?, written_number(c, args.get(2)?)?)]
+                }
+                // `Hjørne(Mangekant((5, 5), (6, 5), (5, 6)), 1)`: hjørnene telles fra 1.
+                "PolygonVertex" => {
+                    let corners = match args.first()? {
+                        Expr::Call { name, args } if is_tool(name, "Polygon") => {
+                            args.iter().map(|a| written_point(c, a)).collect::<Option<Vec<_>>>()?
+                        }
+                        _ => corners(c, arg(0)?.id(c)?)?,
+                    };
+                    let n = usize::try_from(c.eval(args.get(1)?).ok()? as i64).ok()?;
+                    vec![corners.get(n.checked_sub(1)?)?.clone()]
+                }
+                "Center" => {
+                    let ((x, y), _) = focal(c, arg(0)?.id(c)?)?.frame();
+                    vec![Expr::Tuple(vec![x, y])]
+                }
                 "Centroid" => vec![centroid(&points?)],
                 "Circumcenter" => vec![circumcenter(&points?)?],
                 // `Tyngdepunkt(Mangekant(A, B, C))`: mangekanten står i kallet.
                 "CentroidPolygon" => {
                     let corners = match args.first()? {
-                        Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
-                            Expr::Call { args, .. } => args,
-                            _ => return None,
-                        },
+                        Expr::Symbol(s) => corners(c, c.find(s)?)?,
                         Expr::Call { args, .. } => {
                             args.iter().map(|a| plane_point(c, a)).collect::<Option<Vec<_>>>()?
                         }
@@ -63,7 +105,12 @@ pub(super) fn exact_part(
         }
         _ => return None,
     };
-    candidates.into_iter().find_map(|candidate| fitted(c, object, candidate, cas))
+    // Treffet må være entydig: ligger to kandidater innenfor toleransen (to aksepunkter tett i
+    // forhold til størrelsen på koordinatene), vet vi ikke hvilken figuren har, og svaret får ≈.
+    let found: Vec<Expr> =
+        candidates.into_iter().filter_map(|candidate| fitted(c, object, candidate, cas)).collect();
+    let first = found.first()?;
+    found.iter().all(|other| other == first).then(|| first.clone())
 }
 
 /// Sentrum og kvadratet av radien til sirkelen `object` gjennom tre punkter (`Sirkel(A, B, C)`,
@@ -119,6 +166,19 @@ pub(crate) fn exact_number(
     if let GeoValue::Space(setika_geo::SpaceValue::Solid(_)) = &object.value {
         return cas.simplify(&super::measure::exact_volume(c, object)?);
     }
+    if let GeoValue::Polygon(points) = &object.value {
+        // Skolissformelen: halve absoluttverdien av summen av x_i·y_(i+1) − x_(i+1)·y_i.
+        let corners = corners(c, object.id)?;
+        let pairs = corners.iter().map(coordinates).collect::<Option<Vec<_>>>()?;
+        let terms = (0..pairs.len()).map(|i| {
+            let ((x1, y1), (x2, y2)) = (&pairs[i], &pairs[(i + 1) % pairs.len()]);
+            bin(Sub, bin(Mul, x1.clone(), y2.clone()), bin(Mul, x2.clone(), y1.clone()))
+        });
+        let sum = terms.reduce(|a, b| bin(Add, a, b))?;
+        let area = bin(Div, Expr::call("abs", vec![sum]), Expr::int(2));
+        close(c, &area, setika_geo::geom::polygon_area(points)?).then_some(())?;
+        return cas.simplify(&area);
+    }
     let (p, q, figure) = match (&object.definition, &object.value) {
         (Built::Segment { a, b }, GeoValue::Segment { start, end }) => {
             let points = forms(c, &[*a, *b])?;
@@ -135,7 +195,7 @@ pub(crate) fn exact_number(
         }
         (Built::Inline(def), GeoValue::Segment { start, end }) if def.tool() == "Segment" => {
             let Some(Expr::List(args)) = object.definition.expr() else { return None };
-            let point = |i: usize| plane_point(c, args.get(i)?).filter(only_whole_numbers);
+            let point = |i: usize| end_point(c, args.get(i)?);
             (point(0)?, point(1)?, start.distance(*end))
         }
         (Built::Shape(ShapeDef::Semicircle { points }), GeoValue::Arc(arc)) => {
@@ -212,6 +272,256 @@ fn distance_squared(p: &Expr, q: &Expr) -> Option<Expr> {
     let ((px, py), (qx, qy)) = (coordinates(p)?, coordinates(q)?);
     let square = |e: Expr| bin(Pow, e, Expr::int(2));
     Some(bin(Add, square(bin(Sub, qx, px)), square(bin(Sub, qy, py))))
+}
+
+/// Hjørnene i mangekanten `id`, skrevet med hele tall og brøker: punkter i figuren eller tallpar
+/// skrevet i kallet (`q := Mangekant((0, 0), (4, 0), (0, 3))`).
+fn corners(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
+    let polygon = c.get(id)?;
+    let corners = match &polygon.definition {
+        Built::Inline(def) if def.tool() == "Polygon" => {
+            let Some(Expr::List(args)) = polygon.definition.expr() else { return None };
+            args.iter().map(|a| written_point(c, a)).collect::<Option<Vec<_>>>()?
+        }
+        _ => match exact_form(c, id)? {
+            Expr::Call { args, .. } => args,
+            _ => return None,
+        },
+    };
+    corners.iter().all(|p| coordinates(p).is_some() && only_whole_numbers(p)).then_some(corners)
+}
+
+/// Et argument til en transformasjon: et objekt i figuren, eller et uttrykk skrevet i kallet.
+#[derive(Clone, Copy)]
+enum Arg<'a> {
+    Object(ObjectId),
+    Written(&'a Expr),
+}
+
+impl Arg<'_> {
+    /// Objektet argumentet viser til, også når det er skrevet med navnet.
+    fn id(self, c: &Construction) -> Option<ObjectId> {
+        match self {
+            Arg::Object(id) => Some(id),
+            Arg::Written(Expr::Symbol(name)) => c.find(name),
+            Arg::Written(_) => None,
+        }
+    }
+}
+
+/// Punktet `id` skrevet med hele tall og brøker, som koordinater.
+fn point_of(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
+    coordinates(&forms(c, &[id])?.pop()?)
+}
+
+/// Et tallpar skrevet i kallet, eller et punkt med navn, med hele tall og brøker.
+fn written_point(c: &Construction, e: &Expr) -> Option<Expr> {
+    plane_point(c, e).filter(|p| coordinates(p).is_some() && only_whole_numbers(p))
+}
+
+/// Et endepunkt i et linjestykke skrevet i kallet: et punkt, eller `PunktIAvstand(A, 3, 0°)`, som
+/// `LinjestykkeMedLengde(A, 3)` skriver. Bare vinkelen 0 gir et eksakt punkt.
+fn end_point(c: &Construction, e: &Expr) -> Option<Expr> {
+    if let Expr::Call { name, args } = e
+        && is_tool(name, "PointAtDistance")
+    {
+        let [from, length, angle] = args.as_slice() else { return None };
+        let zero = Expr::int(0);
+        if *angle != zero && *angle != Expr::unary(setika_expr::UnaryOp::Degree, zero) {
+            return None;
+        }
+        let (x, y) = coordinates(&written_point(c, from)?)?;
+        return Some(Expr::Tuple(vec![bin(Add, x, written_number(c, length)?), y]));
+    }
+    written_point(c, e)
+}
+
+fn point_arg(c: &Construction, arg: Arg) -> Option<(Expr, Expr)> {
+    match arg {
+        Arg::Object(id) => point_of(c, id),
+        Arg::Written(e) => coordinates(&written_point(c, e)?),
+    }
+}
+
+/// Er `name` en av kommandoene som lager `tag` i figuren?
+fn is_tool(name: &str, tag: &str) -> bool {
+    commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: t, .. } if t == tag))
+}
+
+/// Vektoren `id` med hele tall og brøker: fra to slike punkter, eller skrevet som tallpar.
+pub(super) fn vector_of(c: &Construction, id: ObjectId) -> Option<(Expr, Expr)> {
+    let object = c.get(id)?;
+    match &object.definition {
+        Built::Vector { from, to } => {
+            let ((ax, ay), (bx, by)) = (point_of(c, *from)?, point_of(c, *to)?);
+            Some((bin(Sub, bx, ax), bin(Sub, by, ay)))
+        }
+        Built::Expression(e) => {
+            let e = setika_geo::symbolic::expand(e, &setika_geo::symbolic::lookup(c)).ok()?;
+            let items = match &e {
+                Expr::Tuple(items) => items.clone(),
+                other => other.vector_items()?.to_vec(),
+            };
+            let [x, y] = <[Expr; 2]>::try_from(items).ok()?;
+            let pair = Expr::Tuple(vec![x.clone(), y.clone()]);
+            only_whole_numbers(&pair).then_some((x, y))
+        }
+        // `Vektor((0, 0), (1, 2))`: punktene står i kallet.
+        Built::Inline(def) if def.tool() == "Vector" => {
+            let Some(Expr::List(args)) = object.definition.expr() else { return None };
+            let [a, b] = args.as_slice() else { return None };
+            let ((ax, ay), (bx, by)) =
+                (point_arg(c, Arg::Written(a))?, point_arg(c, Arg::Written(b))?);
+            Some((bin(Sub, bx, ax), bin(Sub, by, ay)))
+        }
+        _ => None,
+    }
+}
+
+/// Vektoren i et argument: et objekt, eller `Vektor((1, 1))` og `Vektor(A, B)` skrevet i kallet.
+fn vector_arg(c: &Construction, arg: Arg) -> Option<(Expr, Expr)> {
+    if let Some(id) = arg.id(c) {
+        return vector_of(c, id);
+    }
+    let Arg::Written(Expr::Call { name, args }) = arg else { return None };
+    if !is_tool(name, "Vector") {
+        return None;
+    }
+    match args.as_slice() {
+        [p] => coordinates(&written_point(c, p)?),
+        [a, b] => {
+            let ((ax, ay), (bx, by)) =
+                (coordinates(&written_point(c, a)?)?, coordinates(&written_point(c, b)?)?);
+            Some((bin(Sub, bx, ax), bin(Sub, by, ay)))
+        }
+        _ => None,
+    }
+}
+
+/// Et tall skrevet med hele tall og brøker, med gliderne satt inn.
+fn written_number(c: &Construction, e: &Expr) -> Option<Expr> {
+    let e = setika_geo::symbolic::expand(e, &setika_geo::symbolic::lookup(c)).ok()?;
+    (e.free_symbols().is_empty() && only_whole_numbers(&e)).then_some(e)
+}
+
+/// `a·x + b·y = k` for linjen gjennom to punkter.
+fn line_through(p: &Expr, q: &Expr) -> Option<[Expr; 3]> {
+    let ((x1, y1), (x2, y2)) = (coordinates(p)?, coordinates(q)?);
+    let (a, b) = (bin(Sub, y2, y1.clone()), bin(Sub, x1.clone(), x2));
+    let k = bin(Add, bin(Mul, a.clone(), x1), bin(Mul, b.clone(), y1));
+    Some([a, b, k])
+}
+
+/// `a·x + b·y = k` for en likning i `x` og `y` skrevet med hele tall og brøker. Likningen er lineær
+/// når linjen i figuren er den; [`fitted`] sjekker svaret mot figuren.
+fn equation_line(e: &Expr) -> Option<[Expr; 3]> {
+    let Expr::Equation { lhs, rhs } = e else { return None };
+    let left = bin(Sub, (**lhs).clone(), (**rhs).clone());
+    if !left.free_symbols().iter().all(|n| n == "x" || n == "y") {
+        return None;
+    }
+    fn put(e: &Expr, name: &str, value: i64) -> Expr {
+        match e {
+            Expr::Symbol(s) if s == name => Expr::int(value),
+            other => other.map_children(|e| put(e, name, value)),
+        }
+    }
+    let at = |x: i64, y: i64| put(&put(&left, "x", x), "y", y);
+    let (zero, one_x, one_y) = (at(0, 0), at(1, 0), at(0, 1));
+    if ![&zero, &one_x, &one_y].into_iter().all(only_whole_numbers) {
+        return None;
+    }
+    Some([bin(Sub, one_x, zero.clone()), bin(Sub, one_y, zero.clone()), Expr::negate(zero)])
+}
+
+/// Linjen `id` som `a·x + b·y = k`: gjennom to punkter skrevet med hele tall og brøker, eller en
+/// skrevet likning med slike tall.
+fn line_of(c: &Construction, id: ObjectId) -> Option<[Expr; 3]> {
+    let object = c.get(id)?;
+    if object.kind != ObjectKind::Line {
+        return None;
+    }
+    match &object.definition {
+        Built::Expression(e @ Expr::Equation { .. }) if engine::written_all_the_way(c, object) => {
+            equation_line(e)
+        }
+        _ => match exact_form(c, id)? {
+            Expr::Call { args, .. } => match args.as_slice() {
+                [p, q] => line_through(p, q),
+                _ => None,
+            },
+            _ => None,
+        },
+    }
+}
+
+/// Linjen i et argument: et objekt, en likning eller `Linje(P, Q)` skrevet i kallet.
+fn line_arg(c: &Construction, arg: Arg) -> Option<[Expr; 3]> {
+    if let Some(id) = arg.id(c) {
+        return line_of(c, id);
+    }
+    match arg {
+        Arg::Written(e @ Expr::Equation { .. }) => equation_line(e),
+        Arg::Written(Expr::Call { name, args }) if is_tool(name, "LineThrough") => {
+            match args.as_slice() {
+                [p, q] => line_through(&written_point(c, p)?, &written_point(c, q)?),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `(px, py)` speilet i punktet eller linjen `mirror`.
+fn reflected(c: &Construction, (px, py): (Expr, Expr), mirror: Arg) -> Option<Expr> {
+    if let Some((mx, my)) = point_arg(c, mirror) {
+        let twice = |m: Expr, p: Expr| bin(Sub, bin(Mul, Expr::int(2), m), p);
+        return Some(Expr::Tuple(vec![twice(mx, px), twice(my, py)]));
+    }
+    let [a, b, k] = line_arg(c, mirror)?;
+    // P − 2·(a·px + b·py − k)/(a² + b²)·(a, b)
+    let level =
+        bin(Sub, bin(Add, bin(Mul, a.clone(), px.clone()), bin(Mul, b.clone(), py.clone())), k);
+    let norm = bin(Add, bin(Pow, a.clone(), Expr::int(2)), bin(Pow, b.clone(), Expr::int(2)));
+    let t = bin(Div, bin(Mul, Expr::int(2), level), norm);
+    Some(Expr::Tuple(vec![bin(Sub, px, bin(Mul, t.clone(), a)), bin(Sub, py, bin(Mul, t, b))]))
+}
+
+fn translated((px, py): (Expr, Expr), (vx, vy): (Expr, Expr)) -> Expr {
+    Expr::Tuple(vec![bin(Add, px, vx), bin(Add, py, vy)])
+}
+
+/// `(px, py)` forstørret med faktoren `k` om `(mx, my)`.
+fn dilated((px, py): (Expr, Expr), (mx, my): (Expr, Expr), k: Expr) -> Expr {
+    let scale = |p: Expr, m: Expr| bin(Add, m.clone(), bin(Mul, k.clone(), bin(Sub, p, m)));
+    Expr::Tuple(vec![scale(px, mx), scale(py, my)])
+}
+
+/// `(px, py)` dreid vinkelen `angle` om `(mx, my)`, med `cos` og `sin` forenklet av motoren. Som i
+/// figuren er et tall uten ° grader når vinkler regnes i grader, ellers radianer.
+fn rotated(
+    c: &Construction,
+    (px, py): (Expr, Expr),
+    (mx, my): (Expr, Expr),
+    angle: &Expr,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let angle = setika_geo::symbolic::expand(angle, &setika_geo::symbolic::lookup(c)).ok()?;
+    if !angle.free_symbols().is_empty() {
+        return None;
+    }
+    let degree = |e: &Expr| matches!(e, Expr::Unary { op: setika_expr::UnaryOp::Degree, .. });
+    let theta = if c.degrees() && !degree(&angle) {
+        Expr::unary(setika_expr::UnaryOp::Degree, angle)
+    } else {
+        angle
+    };
+    let cos = cas.simplify(&Expr::call("cos", vec![theta.clone()]))?;
+    let sin = cas.simplify(&Expr::call("sin", vec![theta]))?;
+    let (dx, dy) = (bin(Sub, px, mx.clone()), bin(Sub, py, my.clone()));
+    let x = bin(Sub, bin(Mul, cos.clone(), dx.clone()), bin(Mul, sin.clone(), dy.clone()));
+    let y = bin(Add, bin(Mul, sin, dx), bin(Mul, cos, dy));
+    Some(Expr::Tuple(vec![bin(Add, mx, x), bin(Add, my, y)]))
 }
 
 /// Snittet av hjørnene i trekanten.
@@ -304,29 +614,55 @@ fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
         let a = setika_geo::symbolic::expand(a, &setika_geo::symbolic::lookup(c)).ok()?;
         only_whole_numbers(&a).then_some(a)
     };
+    // Halvaksen fra et punkt på kurven: halve summen (ellipse) eller differansen (hyperbel) av
+    // avstandene til brennpunktene.
+    let through = |f1: &Expr, f2: &Expr, point: &Expr, ellipse: bool| {
+        let root = |q: &Expr| Some(Expr::call("sqrt", vec![distance_squared(point, q)?]));
+        let (d1, d2) = (root(f1)?, root(f2)?);
+        Some(if ellipse {
+            bin(Div, bin(Add, d1, d2), Expr::int(2))
+        } else {
+            bin(Div, Expr::call("abs", vec![bin(Sub, d1, d2)]), Expr::int(2))
+        })
+    };
+    let one = |id: ObjectId| forms(c, &[id])?.pop();
     let (f1, f2, a, ellipse) = match &conic.definition {
         Built::Conic(ConicDef::EllipseRadius { f1, f2, a }) => {
-            (forms(c, &[*f1])?, forms(c, &[*f2])?, expanded(a)?, true)
+            (one(*f1)?, one(*f2)?, expanded(a)?, true)
         }
         Built::Conic(ConicDef::HyperbolaRadius { f1, f2, a }) => {
-            (forms(c, &[*f1])?, forms(c, &[*f2])?, expanded(a)?, false)
+            (one(*f1)?, one(*f2)?, expanded(a)?, false)
         }
         Built::Conic(ConicDef::EllipsePoint { f1, f2, point })
         | Built::Conic(ConicDef::HyperbolaPoint { f1, f2, point }) => {
             let ellipse = matches!(conic.definition, Built::Conic(ConicDef::EllipsePoint { .. }));
-            let points = forms(c, &[*f1, *f2, *point])?;
-            let root = |q: &Expr| Some(Expr::call("sqrt", vec![distance_squared(&points[2], q)?]));
-            let (d1, d2) = (root(&points[0])?, root(&points[1])?);
-            let a = if ellipse {
-                bin(Div, bin(Add, d1, d2), Expr::int(2))
-            } else {
-                bin(Div, Expr::call("abs", vec![bin(Sub, d1, d2)]), Expr::int(2))
-            };
-            (vec![points[0].clone()], vec![points[1].clone()], a, ellipse)
+            let (f1, f2) = (one(*f1)?, one(*f2)?);
+            let a = through(&f1, &f2, &one(*point)?, ellipse)?;
+            (f1, f2, a, ellipse)
+        }
+        // `Ellipse((-3, 0), (3, 0), 5)`: brennpunktene står i kallet.
+        Built::Inline(def) => {
+            let Some(Expr::List(args)) = conic.definition.expr() else { return None };
+            let [f1, f2, third] = args.as_slice() else { return None };
+            let point = |e: &Expr| written_point(c, e);
+            let (f1, f2) = (point(f1)?, point(f2)?);
+            match def.tool() {
+                "EllipseRadius" => (f1, f2, expanded(third)?, true),
+                "HyperbolaRadius" => (f1, f2, expanded(third)?, false),
+                "EllipsePoint" => {
+                    let a = through(&f1, &f2, &point(third)?, true)?;
+                    (f1, f2, a, true)
+                }
+                "HyperbolaPoint" => {
+                    let a = through(&f1, &f2, &point(third)?, false)?;
+                    (f1, f2, a, false)
+                }
+                _ => return None,
+            }
         }
         _ => return None,
     };
-    let (f1, f2) = (coordinates(&f1[0])?, coordinates(&f2[0])?);
+    let (f1, f2) = (coordinates(&f1)?, coordinates(&f2)?);
     // To like brennpunkter (en sirkel) har ingen retning å regne aksene fra.
     let gap = distance_squared(
         &Focal::point(f1.0.clone(), f1.1.clone()),
@@ -397,9 +733,7 @@ impl Focal {
         let line = |v: (Expr, Expr)| {
             let to = Self::point(bin(Add, m.0.clone(), v.0), bin(Add, m.1.clone(), v.1));
             Expr::call(
-                setika_expr::commands::norwegian(setika_expr::commands::Op::Space(
-                    setika_expr::commands::SpaceOp::Line,
-                )),
+                commands::norwegian(Op::Space(commands::SpaceOp::Line)),
                 vec![Self::point(m.0.clone(), m.1.clone()), to],
             )
         };

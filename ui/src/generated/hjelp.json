@@ -9621,7 +9621,7 @@
       "description": "Et punkt i en gitt avstand og retning fra et annet punkt.",
       "examples": [
         {
-          "answer": "→ C = (0, 3)",
+          "answer": "≈ C = (0, 3)",
           "fields": [
             "cas"
           ],
@@ -9635,7 +9635,7 @@
             "answer": [
               {
                 "latex": "C = (0, 3)",
-                "sign": "→",
+                "sign": "≈",
                 "text": "C = (0, 3)"
               }
             ],
@@ -9786,7 +9786,7 @@
           "shown": {
             "answer": [
               {
-                "latex": "P' = (3, -1)",
+                "latex": "P' = (3, {-1})",
                 "sign": "→",
                 "text": "P' = (3, -1)"
               }
@@ -9830,7 +9830,7 @@
           "shown": {
             "answer": [
               {
-                "latex": "B' = ({-2, 4})",
+                "latex": "B' = ({-2}, 4)",
                 "sign": "→",
                 "text": "B' = (-2, 4)"
               }
@@ -13592,7 +13592,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "B' = ({-2, 4})",
+                  "latex": "B' = ({-2}, 4)",
                   "sign": "→",
                   "text": "B' = (-2, 4)"
                 }
@@ -13622,7 +13622,7 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "P' = ({-3, -1})",
+                  "latex": "P' = ({-3}, {-1})",
                   "sign": "→",
                   "text": "P' = (-3, -1)"
                 }
@@ -16100,7 +16100,7 @@
               "answer": [
                 {
                   "latex": "D = ({-3, 0})",
-                  "sign": "→",
+                  "sign": "≈",
                   "text": "D = (-3, 0)"
                 },
                 {
