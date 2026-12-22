@@ -42,11 +42,11 @@ pub(crate) fn rpc(session: &Session, command: &str, args: Value) -> Result<Value
         "latex_to_input" => {
             let Latex { latex } = arguments(args)?;
             let text = setika_expr::latex_to_input(&latex).map_err(|e| e.message)?;
-            reply(LatexInputDto { text })
+            reply::<LatexInputDto>(LatexInputDto { text })
         }
         "input_to_latex" => {
             let Text { text } = arguments(args)?;
-            reply(InputLatexDto { latex: session.edit_latex(&text) })
+            reply::<InputLatexDto>(InputLatexDto { latex: session.edit_latex(&text) })
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

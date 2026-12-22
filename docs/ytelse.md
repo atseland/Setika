@@ -276,7 +276,10 @@ Formler med områder i hver av 9999 rader (`CARGO_PROFILE_DEV_OPT_LEVEL=2`, 2026
   hver tolkning og hver formel (`ParseContext::over`). Parseren holder navnene i delte bunker
   (`crates/setika-expr/src/lexer/name_set.rs`), så en tolkning ikke kopierer alle navnene.
 - **Symbolske svar** huskes med nøkkel av definisjonen og alt motoren kan slå opp
-  (`setika-geo/src/memo.rs`).
+  (`setika-geo/src/memo.rs`). Hukommelsen er tråd-lokal og deles av dokumentene. En feil under en
+  kortere tidsgrense huskes bare for samme grense, og ingenting fra en avbrutt jobb huskes: begge
+  kan gi «for stor» der motoren ellers hadde svart. Hullene i grafene (`graph/curves.rs`) har
+  tidsgrensen i nøkkelen og husker heller ikke noe fra en avbrutt jobb.
 - **Utsettelse**: under en interaktiv bevegelse får symbolske utregninger 4 ms per steg. Det som
   ikke får plass, beholder forrige svar, merkes `pending` (dempet i CAS-raden) og regnes ut når
   grensesnittet sender `end_gesture`. En animasjon slippes ikke av seg selv, så den sender

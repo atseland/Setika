@@ -142,7 +142,7 @@ fn is_unknown_fields(ty: &Type) -> bool {
 /// Alle elementene i filen, også dem i moduler. Typer deklarert inne i funksjoner (argumentene til
 /// en kommando som står i grenen sin) kommer til slutt, så en type på øverste nivå med samme navn
 /// går foran.
-fn flatten(items: Vec<Item>, into: &mut Vec<Item>) {
+pub fn flatten(items: Vec<Item>, into: &mut Vec<Item>) {
     let mut local = Vec::new();
     flatten_into(items, into, &mut local);
     into.extend(local);

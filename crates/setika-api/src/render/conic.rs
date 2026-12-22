@@ -387,7 +387,7 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "conic_form" => {
             let a: Form = arguments(args)?;
-            reply(session.conic_form(a.id, a.general))
+            reply::<bool>(session.conic_form(a.id, a.general))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

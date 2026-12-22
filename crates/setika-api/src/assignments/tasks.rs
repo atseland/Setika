@@ -634,19 +634,19 @@ struct Move {
 
 pub(crate) fn rpc(host: &mut Host, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "task_list" => reply(host.task_list()),
-        "task_select" => reply(host.task_select(arguments::<Id>(args)?.id)?),
-        "task_add" => reply(host.task_add(arguments::<Add>(args)?.name.as_deref())?),
+        "task_list" => reply::<TaskList>(host.task_list()),
+        "task_select" => reply::<TaskList>(host.task_select(arguments::<Id>(args)?.id)?),
+        "task_add" => reply::<TaskList>(host.task_add(arguments::<Add>(args)?.name.as_deref())?),
         "task_rename" => {
             let a: Rename = arguments(args)?;
-            reply(host.task_rename(a.id, &a.name)?)
+            reply::<TaskList>(host.task_rename(a.id, &a.name)?)
         }
         "task_move" => {
             let a: Move = arguments(args)?;
-            reply(host.task_move(a.id, a.to)?)
+            reply::<TaskList>(host.task_move(a.id, a.to)?)
         }
-        "task_delete" => reply(host.task_delete(arguments::<Id>(args)?.id)?),
-        "task_restore" => reply(host.task_restore()?),
+        "task_delete" => reply::<TaskList>(host.task_delete(arguments::<Id>(args)?.id)?),
+        "task_restore" => reply::<TaskList>(host.task_restore()?),
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

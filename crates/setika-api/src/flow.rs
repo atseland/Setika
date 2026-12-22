@@ -4,7 +4,7 @@
 
 use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use setika_expr::Expr;
 use setika_expr::Message;
 use setika_expr::msg;
@@ -186,16 +186,16 @@ struct Substitute {
 
 pub(crate) fn rpc(s: &mut Session, command: &str, args: Value) -> Result<Value, Message> {
     match command {
-        "undo_at" => Ok(json!(s.undo_at(arguments::<At>(args)?.revision))),
+        "undo_at" => reply::<bool>(s.undo_at(arguments::<At>(args)?.revision)),
         "nudge_point" => {
             let a: Nudge = arguments(args)?;
-            Ok(json!(s.nudge_point(a.id, a.delta, a.units_per_px)))
+            reply::<bool>(s.nudge_point(a.id, a.delta, a.units_per_px))
         }
         "cas_substitution" => {
             let a: Substitute = arguments(args)?;
-            reply(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
+            reply::<Option<Substitution>>(s.cas_substitution(a.row, &a.text, &a.variable, &a.value))
         }
-        "stats_columns" => reply(s.stats_columns(&arguments::<Range>(args)?.range)?),
+        "stats_columns" => reply::<Vec<u16>>(s.stats_columns(&arguments::<Range>(args)?.range)?),
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }
 }

@@ -73,7 +73,8 @@ pub use angle::{
 #[cfg(target_arch = "wasm32")]
 pub use budget::set_cancel_probe;
 pub use budget::{
-    cancel_calculation, cancellable, clock, independent_calculations_allowed, with_time_limit,
+    calculation_cancelled, cancel_calculation, cancellable, clock,
+    independent_calculations_allowed, time_limit, with_time_limit,
 };
 pub use command::command_names;
 pub use command::{

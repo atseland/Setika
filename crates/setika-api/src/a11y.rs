@@ -655,23 +655,23 @@ pub(crate) fn rpc(session: &mut Session, command: &str, args: Value) -> Result<V
     match command {
         "a11y_speech" => {
             let a: Speech = arguments(args)?;
-            reply(session.a11y_speech_as(&a.texts, &a.approximate, a.language))
+            reply::<Vec<String>>(session.a11y_speech_as(&a.texts, &a.approximate, a.language))
         }
         "a11y_row" => {
             let a: Reading = arguments(args)?;
-            reply(session.a11y_row(a.row, &a.input, &a.texts, &a.signs, a.language))
+            reply::<String>(session.a11y_row(a.row, &a.input, &a.texts, &a.signs, a.language))
         }
         "a11y_describe" => {
             let a: Describe = arguments(args)?;
-            reply(session.a11y_describe(&a.ids, a.language))
+            reply::<Vec<String>>(session.a11y_describe(&a.ids, a.language))
         }
         "a11y_view" => {
             let a: Look = arguments(args)?;
-            reply(session.a11y_view(&a.view, &a.viewport, a.language))
+            reply::<A11yView>(session.a11y_view(&a.view, &a.viewport, a.language))
         }
         "a11y_tool_pick" => {
             let a: Pick = arguments(args)?;
-            reply(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
+            reply::<ToolResult>(session.a11y_tool_pick(&a.tool, a.id, &a.viewport))
         }
         other => Err(msg!("rpc.unknownCommand", name = other)),
     }

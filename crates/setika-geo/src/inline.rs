@@ -101,7 +101,8 @@ pub(crate) fn is_temporary(id: ObjectId) -> bool {
     id.0 >= TEMPORARY
 }
 
-/// Id-er gjenbrukes aldri, så søk som huskes på tvers av kladder ikke blandes.
+/// Id-er gjenbrukes aldri, så søk som huskes på tvers av kladder ikke blandes. Telleren er
+/// tråd-lokal og deles av dokumentene på tråden; den gir bare nye id-er og påvirker ingen svar.
 fn next_id() -> ObjectId {
     thread_local! {
         static NEXT: Cell<u64> = const { Cell::new(TEMPORARY) };
