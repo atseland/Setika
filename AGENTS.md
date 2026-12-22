@@ -126,7 +126,7 @@ Mer i [docs/TESTING.md](docs/TESTING.md).
   der, er tatt. Bare eieren kan endre et valg. Endres det, skrives raden om i samme commit, og historikken står i git.
 - **Åpne punkter** (kjente feil, uprøvde kontroller, ting som venter) er issues på GitHub:
   https://github.com/atseland/Setika/issues. Etikettene `feil`, `galt svar`, `uprøvd`, `senere` og `venter på eier`
-  sier hva slags punkt det er. En PR som retter et punkt, skriver «Lukker #n».
+  sier hva slags punkt det er. En PR eller commit som retter et punkt, skriver `Closes #n`; GitHub lukker issuen bare med de engelske ordene.
 - **`docs/`** er for regler og grunnene til dem, avveininger på tvers av deler, og feller som er vanskelige å se i
   koden. Leser du koden og får svaret, hører det ikke hjemme i docs. Når en regel endres, skrives teksten om; legg
   ikke til en ny beretning ved siden av den gamle.

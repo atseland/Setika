@@ -27,7 +27,7 @@ Antigravity og andre) og for menneskene som styrer dem. Følg den hele, også n�
 
 Skriv på norsk (bokmål), kort og konkret:
 
-- **Hva og hvorfor:** feilen og årsaken du fant. Skriv «Lukker #n» for issuen PR-en retter.
+- **Hva og hvorfor:** feilen og årsaken du fant. Skriv `Closes #n` for issuen PR-en retter (GitHub forstår bare de engelske ordene).
 - **Endringen:** hva du endret, og valg du tok som ikke er åpenbare fra diffen.
 - **Testet:** sjekkene i AGENTS.md med resultat, og testen som feiler uten rettingen. «Testene består» alene er
   ikke nok. Endrer du noe eleven ser, legg ved et skjermbilde i lyst tema (last det opp i PR-en; ikke commit det).

@@ -4,7 +4,7 @@ Les CONTRIBUTING.md og AGENTS.md før du åpner PR-en. Én sammenhengende endrin
 
 ## Problemet
 
-<!-- Feilen i en setning eller to, med hvordan den gjenskapes. «Lukker #n» hvis det finnes en issue. -->
+<!-- Feilen i en setning eller to, med hvordan den gjenskapes. `Closes #n` hvis det finnes en issue (GitHub lukker den bare med de engelske ordene). -->
 
 ## Endringen
 
