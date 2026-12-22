@@ -128,7 +128,13 @@ Orkestratorens valg:
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
     påstand). Bygger andre objekter på objektet (`Linje(A, B)`), står det skjult i stedet for å gå,
     og raden som nå definerer navnet og står over dem, tar det over, så det som bygger på det,
-    følger den raden. (#11; implementerens forslag 2026-12-22, ikke eierens valg.)
+    følger den raden. (#11; implementerens forslag 2026-12-22, ikke eierens valg.) Det gjelder
+    også når raden over en stund definerte navnet som noe annet (`A := 3`): raden under tar det
+    skjulte objektet tilbake (#44).
+  - Når eleven skriver en rad, skriver motoren aldri om teksten i en annen rad. Et objekt som har
+    fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Bare
+    endringer utenfor CAS (Python, regnearket, Egenskaper, vektorformen) skriver raden som viser
+    objektet, på nytt (`follow_definitions`). (#44; orkestratorens regel 2026-12-22.)
   - R-b: en rad ser bare oppover. Et navn som bare er definert lenger ned, er et fritt symbol
     (`Løs(f(1) = 3, f(2) = 9; a, b)` med frie a og b virker), og grafen følger samme regel som
     svaret (`Locals` i `cas/rows/locals.rs`, som både `compute` og `graphics_source` spør).

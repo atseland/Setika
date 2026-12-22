@@ -69,6 +69,14 @@ pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown
     }
 }
 
+/// Objektet uten rad som har navnet rad `row` (fra 1) definerer: det står igjen skjult fordi noe
+/// bygger på det ([`withdraw`]).
+fn held_name(c: &Construction, rows: &[Row], row: usize) -> Option<ObjectId> {
+    let name = super::object_rows::defined_name(&rows[row - 1].input)?;
+    let id = c.find(&name)?;
+    rows.iter().all(|r| r.graphics != Some(id)).then_some(id)
+}
+
 /// Et kall til en handling i registeret, som virker på objekter som finnes, i stedet for å lage
 /// et.
 pub(super) fn is_action(expr: &Expr) -> bool {
@@ -220,6 +228,19 @@ fn sync_where(
                 };
                 let walk = &mut walked.insert(walk).1;
                 let (source, redefines) = walk.source(rows, row, c);
+                // Står objektet raden hadde, igjen skjult uten rad fordi noe bygger på det, og
+                // holder navnet raden definerer, tar raden det tilbake, og det som bygger på det,
+                // følger raden (#44).
+                if !redefines
+                    && matches!(source, Some(Ok(_)))
+                    && let Some(id) = held_name(c, rows, row)
+                {
+                    rehome(c, rows, id, Some(row));
+                    walked = None;
+                    if rows[row - 1].graphics == Some(id) {
+                        continue;
+                    }
+                }
                 if !redefines && matches!(source, Some(Ok(_))) && show_drawable(c, rows, row, None)
                 {
                     walked = None;

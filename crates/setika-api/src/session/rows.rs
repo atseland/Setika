@@ -169,7 +169,7 @@ impl Session {
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
-        let result = self.with_rows(|s| {
+        let result = self.with_row_write(|s| {
             let custom = s.eval_custom_at(text, Some(row));
             match custom {
                 Some(InputResult::Ok { object }) => {
@@ -485,7 +485,7 @@ impl Session {
             _ => return self.cas_flip(row),
         };
         let text = saved.input;
-        self.with_rows(|s| s.write_row(row, &text, mode, None, Some(form)))
+        self.with_row_write(|s| s.write_row(row, &text, mode, None, Some(form)))
     }
 
     /// Ta rad `row` (fra 1) på den valgte flaten med i besvarelsen (●) eller ut av den (○). Er
