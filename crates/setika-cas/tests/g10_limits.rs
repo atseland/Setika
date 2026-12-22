@@ -129,3 +129,61 @@ fn limits_at_infinity_through_the_reciprocal_and_the_conjugate() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// Svaret og om det er eksakt (ikke et numerisk anslag).
+fn exactly(input: &str) -> (String, bool) {
+    setika_cas::clear_approximation();
+    let answer = shown(input);
+    (answer, !setika_cas::was_approximated())
+}
+
+/// #9: absoluttverdier skrevet om etter fortegnet nær punktet, og skviseregelen (begrenset ganger
+/// noe som går mot 0), gir eksakte grenser i stedet for numeriske anslag.
+#[test]
+fn limits_with_abs_and_bounded_factors_are_exact() {
+    let table = [
+        ("Grense(abs(x)/x; x, 0, +)", "1"),
+        ("Grense(abs(x)/x; x, 0, -)", "-1"),
+        ("Grense(abs(x - 2)/(x - 2); x, 2, +)", "1"),
+        ("Grense(abs(x^2 - 1)/(x - 1); x, 1, +)", "2"),
+        ("Grense((x^2 - 4)/abs(x - 2); x, 2, -)", "-4"),
+        ("Grense(abs(abs(x) - 1)/(x - 1); x, 1, +)", "1"),
+        ("Grense(abs(x - 3)/(2x); x, -inf)", "-1/2"),
+        ("Grense(sin(x)/x; x, inf)", "0"),
+        ("Grense(sin(x)/x; x, -inf)", "0"),
+        ("Grense(cos(x)/x^2; x, -inf)", "0"),
+        ("Grense(sin(x)^2/x; x, inf)", "0"),
+        ("Grense(sin(x)/sqrt(x); x, inf)", "0"),
+        ("Grense(e^(-x)*sin(x); x, inf)", "0"),
+        ("Grense(sin(x)/ln(x); x, inf)", "0"),
+        ("Grense(1 + cos(3x)/x; x, inf)", "1"),
+        ("Grense((x + sin(x))/x; x, inf)", "1"),
+        ("Grense(x*sin(1/x); x, 0)", "0"),
+        ("Grense(x^2*sin(1/x); x, 0)", "0"),
+        ("Grense((x - 1)*cos(1/(x - 1)); x, 1)", "0"),
+        ("Grense(sqrt(x)*sin(1/x); x, 0, +)", "0"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(exactly(input), (expected.to_owned(), true), "{input}");
+    }
+}
+
+/// #9: regelen gjelder ikke der den ikke er bevist. Ingen grense, eller ikke noe eksakt svar.
+#[test]
+fn limits_the_rules_do_not_cover_stay_as_before() {
+    let table = [
+        ("Grense(abs(x)/x; x, 0)", "noLimit"),
+        ("Grense(abs(x^2 - 4)/(x - 2); x, 2)", "noLimit"),
+        ("Grense(sin(x); x, inf)", "noLimit"),
+        ("Grense(x*sin(x); x, inf)", "noLimit"),
+        ("Grense(sin(1/x); x, 0, +)", "noLimit"),
+        ("Grense(abs(x*sin(1/x))/x; x, 0, +)", "noLimit"),
+    ];
+    for (input, expected) in table {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+    // `tan` er ikke begrenset, og fortegnet til `sin(x)` nær 0 bevises ikke: svaret er ikke eksakt.
+    for input in ["Grense(tan(x)/x; x, inf)", "Grense(abs(sin(x))/x; x, 0, +)"] {
+        assert!(!exactly(input).1, "{input}");
+    }
+}

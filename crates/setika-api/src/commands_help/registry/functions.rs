@@ -83,7 +83,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "Grense(sin(x)/x; x, 0)").gives("= 1"),
             ex(SYM, "Grense((2x + 1)/(x - 3); x, uendelig)").gives("= 2"),
-            ex(SYM, "Grense(abs(x)/x; x, 0, +)").gives("≈ 1"),
+            ex(SYM, "Grense(abs(x)/x; x, 0, +)").gives("= 1"),
         ],
     ),
     command(
