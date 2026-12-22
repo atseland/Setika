@@ -67,6 +67,8 @@ fn new_session_from(s: &Session) -> Session {
     let mut loaded = crate::common::ten_digits();
     loaded.load_document(&setika_doc::load(&path).unwrap()).unwrap();
     std::fs::remove_dir_all(dir).unwrap();
+    // Et åpnet dokument starter i planet; eleven velger rommet igjen.
+    loaded.set_surface(s.selected_surface());
     loaded
 }
 
@@ -851,7 +853,135 @@ fn a_circle_with_an_undefined_radius_offers_a_slider() {
     // Et navn som mangler der kommandoen tar et objekt, er fortsatt «Ukjent navn».
     let r = eval(&mut s, 3, "Linje((0, 0), Q)");
     assert_eq!(r.error.map(|e| e.code), Some("unknownName".to_string()));
-    // D364 gjelder kjeglesnittene. En vinkel i `Roter` blir ikke en glider uten eierens valg.
-    let r = eval(&mut s, 4, "Roter((1, 1), (0, 0), v)");
-    assert!(r.undefined_names.is_empty() && r.error.is_some(), "{r:?}");
+    let r = eval(&mut s, 4, "Kule((0, 0, 0), Q, 2)");
+    assert!(r.undefined_names.is_empty(), "{r:?}");
+}
+
+/// Verdien til objektet raden viser, som tekst.
+fn shown_value(s: &Session, row: usize) -> String {
+    let id = s.cas_rows()[row - 1].object.expect("raden viser et objekt");
+    let o = s.construction().objects().find(|o| o.id.0 == id).unwrap();
+    format!("{:?}", o.value)
+}
+
+fn session_in(space: bool) -> Session {
+    let mut s = crate::common::ten_digits();
+    if space {
+        s.set_surface(setika_api::SurfaceKind::Space);
+    }
+    s
+}
+
+fn texts(s: &Session) -> Vec<String> {
+    s.cas_rows().iter().map(|r| r.input.clone()).collect()
+}
+
+/// Kommandoene med et tall (D364): om vi er i rommet, radene over, raden og navnet som mangler.
+const NUMBER_PLACES: [(bool, &str, &str, &str); 9] = [
+    (false, "A := (1, 1)", "Sirkel(A, r)", "r"),
+    (false, "A := (1, 1)", "Roter(A, (0, 0), v)", "v"),
+    (false, "A := (1, 1)", "Skaler(A, (0, 0), k)", "k"),
+    (false, "A := (1, 1)", "PunktIAvstand(A, d, 0)", "d"),
+    (false, "A := (1, 1)", "LinjestykkeMedLengde(A, d)", "d"),
+    (false, "A := (1, 1)", "Kurve(t, t^2, t, 0, s)", "s"),
+    (true, "A := (1, 1, 1)", "Kule(A, r)", "r"),
+    (true, "A := (1, 1, 1)", "Sylinder(A, (0, 0, 2), r)", "r"),
+    (true, "A := (1, 1, 1)", "Kube(A, a)", "a"),
+];
+
+/// D364: et udefinert tall i en konstruksjon tilbyr «Lag glider», og figuren følger tallet, enten
+/// det er en glider eller et tall definert i en rad over (`r := 3`, så `r := 5`).
+#[test]
+fn an_undefined_number_in_a_construction_offers_a_slider_and_the_figure_follows_the_number() {
+    for (space, above, text, name) in NUMBER_PLACES {
+        let mut s = session_in(space);
+        eval(&mut s, 1, above);
+        let r = eval(&mut s, 2, text);
+        assert!(r.error.is_none(), "{text}: {r:?}");
+        assert_eq!(r.undefined_names, [name], "{text}");
+        let r = make_sliders(&mut s, 2);
+        assert!(r.shown && r.error.is_none(), "{text}: {r:?}");
+        assert_eq!(values(&s, 2), [(name.to_string(), 1.0)], "{text}");
+        assert_eq!(texts(&s), [above, text], "{text}");
+        let one = shown_value(&s, 2);
+        set(&mut s, 2, name, 2.0);
+        assert_ne!(shown_value(&s, 2), one, "{text}: glideren flyttes");
+        let loaded = new_session_from(&s);
+        assert_eq!(values(&loaded, 2), [(name.to_string(), 2.0)], "{text}: åpnet");
+        assert_eq!(shown_value(&loaded, 2), shown_value(&s, 2), "{text}: åpnet");
+
+        // Et tall fra en rad over: figuren følger når raden skrives om, som i et nytt dokument.
+        let fresh = |value: &str| {
+            let mut s = session_in(space);
+            eval(&mut s, 1, above);
+            eval(&mut s, 2, &format!("{name} := {value}"));
+            let r = eval(&mut s, 3, text);
+            assert!(r.shown && r.undefined_names.is_empty(), "{text}: {r:?}");
+            shown_value(&s, 3)
+        };
+        let mut s = session_in(space);
+        eval(&mut s, 1, above);
+        eval(&mut s, 2, &format!("{name} := 3"));
+        eval(&mut s, 3, text);
+        eval(&mut s, 2, &format!("{name} := 5"));
+        assert_eq!(shown_value(&s, 3), fresh("5"), "{text}: {name} := 5");
+        assert_ne!(fresh("5"), fresh("3"), "{text}");
+        assert!(s.undo());
+        assert_eq!(shown_value(&s, 3), fresh("3"), "{text}: angret");
+    }
+}
+
+/// En rad som skrives om til et udefinert tall og så får glidere, beholder teksten eleven skrev:
+/// gliderens indre navn (`r_r1`) og objektets automatiske navn når aldri raden (#44, D364).
+#[test]
+fn making_sliders_on_a_rewritten_row_keeps_the_text_of_the_row() {
+    for (space, above, after, name) in NUMBER_PLACES {
+        let before = after.replace(&format!(", {name})"), ", 2)");
+        let mut s = session_in(space);
+        eval(&mut s, 1, above);
+        eval(&mut s, 2, &before);
+        let r = eval(&mut s, 2, after);
+        assert_eq!(r.undefined_names, [name], "{after}");
+        let r = make_sliders(&mut s, 2);
+        assert!(r.shown && r.error.is_none(), "{after}: {r:?}");
+        assert_eq!(texts(&s), [above, after], "{after}");
+        assert_eq!(values(&s, 2), [(name.to_string(), 1.0)], "{after}");
+        assert_eq!(texts(&new_session_from(&s)), [above, after], "{after}: åpnet");
+        assert!(s.undo());
+        assert_eq!(texts(&s), [above, after], "{after}: angret");
+        assert!(values(&s, 2).is_empty(), "{after}: angret");
+        assert!(s.redo());
+        assert_eq!(texts(&s), [above, after], "{after}: gjort om");
+        assert_eq!(values(&s, 2), [(name.to_string(), 1.0)], "{after}: gjort om");
+    }
+}
+
+/// R-b: en rad ser bare oppover. `r := 3` under sirkelen styrer den ikke; der er `r` udefinert for
+/// sirkelen, som tilbyr «Lag glider r», og glideren eies av raden (D14). Over styrer den (R-c).
+#[test]
+fn a_number_defined_below_the_construction_does_not_reach_it() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "Sirkel((0, 0), r)");
+    let r = eval(&mut s, 2, "r := 3");
+    assert!(r.error.is_none(), "{r:?}");
+    assert_eq!(s.cas_rows()[0].undefined_names, ["r"]);
+    assert!(!s.cas_rows()[0].shown);
+    make_sliders(&mut s, 1);
+    assert_eq!(values(&s, 1), [("r".to_string(), 1.0)]);
+    assert!((radius(&s, 1) - 1.0).abs() < 1e-9);
+    eval(&mut s, 2, "r := 5");
+    assert!((radius(&s, 1) - 1.0).abs() < 1e-9, "raden under styrer ikke sirkelen");
+    assert_eq!(texts(&s), ["Sirkel((0, 0), r)", "r := 5"]);
+    let loaded = new_session_from(&s);
+    assert!((radius(&loaded, 1) - 1.0).abs() < 1e-9);
+    assert_eq!(values(&loaded, 1), [("r".to_string(), 1.0)]);
+    // Over sirkelen styrer tallet den, og sirkelen følger når raden skrives om.
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "r := 3");
+    let r = eval(&mut s, 2, "Sirkel((0, 0), r)");
+    assert!(r.shown && r.undefined_names.is_empty(), "{r:?}");
+    assert!((radius(&s, 2) - 3.0).abs() < 1e-9);
+    eval(&mut s, 1, "r := 5");
+    assert!((radius(&s, 2) - 5.0).abs() < 1e-9);
+    assert_eq!(texts(&s), ["r := 5", "Sirkel((0, 0), r)"]);
 }

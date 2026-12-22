@@ -130,37 +130,25 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
     })
 }
 
-/// Konstruksjonene der et udefinert tall blir en glider (D364).
-const SLIDER_CONSTRUCTIONS: [&str; 3] = ["CircleCenterRadius", "EllipseRadius", "HyperbolaRadius"];
-
-/// D364: `Sirkel((0, 0), r)` med en udefinert `r` tilbyr «Lag glidere r», som en funksjon (D31).
-/// Navnene som mangler i et argument på en plass der en variant av konstruksjonskommandoen tar et
-/// tall (radien i `Sirkel(M, r)`, halvaksen i `Ellipse(F, G, a)`): de kan bli glidere. Regelen
-/// følger plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler.
-/// `known` sier om et navn er definert. Kallet kan stå under et navn (`c := Sirkel(M, r)`).
-/// Bare kjeglesnittene i [`SLIDER_CONSTRUCTIONS`] er med (D364); andre konstruksjoner med et tall
-/// (`Roter`, `Skaler`, `PunktIAvstand`, `LinjestykkeMedLengde`) venter på eierens valg.
+/// D364: et udefinert tall i en konstruksjon tilbyr «Lag glider», som en funksjon (D31). Navnene
+/// som mangler i et argument på en plass der en variant av kommandoen tar et tall (radien i
+/// `Sirkel(M, r)` og `Kule(M, r)`, vinkelen i `Roter(A, B, v)`): de kan bli glidere. Regelen følger
+/// plassen, ikke bokstaven (D357), så `B` i `Sirkel(A, B)` er også en radius når `B` mangler. En
+/// plass for et objekt gir fortsatt «Ukjent navn». `known` sier om et navn er definert. Kallet kan
+/// stå under et navn (`c := Sirkel(M, r)`).
 pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<String> {
-    use commands::Param;
     let call = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,
     };
     let Expr::Call { name, args } = call else { return Vec::new() };
-    let variants: Vec<&[Param]> = commands::named(name)
-        .filter_map(|r| match r.op {
-            commands::Op::Construction { tag, params }
-                if SLIDER_CONSTRUCTIONS.contains(&tag) && r.arity.accepts(args.len()) =>
-            {
-                Some(params)
-            }
-            _ => None,
-        })
+    let places: Vec<usize> = commands::named(name)
+        .filter(|r| r.arity.accepts(args.len()))
+        .flat_map(|r| number_places(r.op, args.len()))
         .collect();
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
-        if !variants.iter().any(|params| matches!(params.get(i), Some(Param::Number | Param::Expr)))
-        {
+        if !places.contains(&i) {
             continue;
         }
         for n in arg.free_symbols() {
@@ -170,6 +158,27 @@ pub(crate) fn slider_places(expr: &Expr, known: impl Fn(&str) -> bool) -> Vec<St
         }
     }
     names
+}
+
+/// Plassene (fra 0) der kommandoen `op` med `len` argumenter tar et tall. Konstruksjonene i planet
+/// sier det i registeret; romkommandoene leser typene av argumentene selv
+/// (`setika_geo::space`), så plassene står her.
+fn number_places(op: commands::Op, len: usize) -> Vec<usize> {
+    use commands::{Op, Param, SpaceOp as S};
+    match op {
+        Op::Construction { params, .. } => (0..len)
+            .filter(|&i| matches!(params.get(i), Some(Param::Number | Param::Expr | Param::Count)))
+            .collect(),
+        // `Kule(M, r)`, `Kube(A, a)`: det andre argumentet er et punkt eller et tall.
+        Op::Space(
+            S::Sphere | S::Cube | S::Tetrahedron | S::Octahedron | S::Dodecahedron | S::Icosahedron,
+        ) if len == 2 => vec![1],
+        // `Prisme(A, B, C, h)`, `Sylinder(A, B, r)`, `Kjegle(c, h)`: det siste er høyden eller radien.
+        Op::Space(S::Prism | S::Pyramid | S::Cylinder | S::Cone) if len >= 2 => vec![len - 1],
+        // `Kurve((t, t^2), t, 0, s)`: de to siste er endene av intervallet.
+        Op::Curve if len >= 4 => vec![len - 2, len - 1],
+        _ => Vec::new(),
+    }
 }
 
 /// Likhetstegnet raden har på øverste nivå: `=` (definisjon eller likning) eller `==` (sjekken).

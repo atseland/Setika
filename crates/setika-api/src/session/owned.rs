@@ -33,7 +33,8 @@ impl Session {
         before
     }
 
-    /// Som [`Self::begin_rows`] for en handling der eleven skriver en CAS-rad: radene er kilden, så
+    /// Som [`Self::begin_rows`] for en handling der eleven skriver eller viser en CAS-rad (også med
+    /// «Lag glider»): radene er kilden, så
     /// ingen rad skrives om etter objektet sitt (`follow_definitions`). Et objekt som har fått en
     /// annen definisjon fordi en rad over er skrevet om, følger raden, ikke omvendt (#44).
     pub(crate) fn begin_row_write(&mut self) -> Before {

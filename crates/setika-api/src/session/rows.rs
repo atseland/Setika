@@ -348,8 +348,9 @@ impl Session {
     /// Som [`Self::cas_show`], men navn som ikke er definert, blir glidere hvis `sliders` sier
     /// det.
     pub fn cas_show_with(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
-        // Gliderne som lages, får egne rader.
-        self.with_rows(|s| s.show_row(row, shown, sliders))
+        // Raden er kilden: gliderne som lages, får egne rader, men ingen rad skrives om etter
+        // objektet sitt, som har gliderens indre navn (`r_r1`) i definisjonen (#44, D364).
+        self.with_row_write(|s| s.show_row(row, shown, sliders))
     }
 
     fn show_row(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
