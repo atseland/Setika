@@ -484,3 +484,29 @@ fn a_point_built_from_decimals_gives_decimals_further() {
     let whole = ["A = (0, 0)", "B = (1, 7)", "M = Speil(A, B)"];
     assert_eq!(with(&whole, "Midtpunkt(M, (1, 0))"), ["→ C = (3/2, 7)"]);
 }
+
+/// Med desimalsvar i dokumentet står et eksakt figursvar med desimaler: med → når ingen siffer er
+/// avrundet bort, ellers med ≈. En linje står eksakt, som før.
+#[test]
+fn exact_figure_answers_follow_the_decimal_answer_form() {
+    let shown_decimal = |row: &str| {
+        let mut s = Session::new();
+        let mut settings = s.settings();
+        settings.answer_form = setika_doc::AnswerForm::Decimal;
+        s.set_settings(settings);
+        put_at(&mut s, 1, row);
+        shown(&s, 1)
+    };
+    assert_eq!(shown_decimal("Omsenter((0, 0), (4, 0), (0, 3))"), ["→ A = (2, 1.5)"]);
+    assert_eq!(shown_decimal("Midtpunkt((0, 0), (3, 1))"), ["→ A = (1.5, 0.5)"]);
+    assert_eq!(
+        shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"),
+        ["≈ A = (1.333333333, 0.6666666667)"]
+    );
+    assert_eq!(
+        shown_decimal("Sirkel((0, 0), (4, 0), (0, 3))"),
+        ["→ c: (x - 2)^2 + (y - 1.5)^2 = 6.25"]
+    );
+    assert_eq!(shown_decimal("Sirkel((0, 0), (1, 0), (1/2, 3/10))")[0].chars().next(), Some('≈'));
+    assert_eq!(shown_decimal("Linje((1, 2), (4, 6))"), ["→ l: y = 4*x/3 + 2/3"]);
+}

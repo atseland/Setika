@@ -171,7 +171,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
 /// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
 /// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
-/// feil.
+/// feil. `decimal`: raden viser desimaltall (regnet numerisk, eller dokumentet har desimalsvar).
+#[expect(clippy::too_many_arguments, reason = "raden, figuren, motoren og svarformen")]
 pub(super) fn figure_outcome(
     saved: &Row,
     full: &Expr,
@@ -180,6 +181,7 @@ pub(super) fn figure_outcome(
     cas: &SymbolicCas,
     definitions: &Definitions,
     circle: &mut Option<Expr>,
+    decimal: bool,
 ) -> Outcome {
     let object = saved.object(c);
     // Figuren kunne ikke lage objektet (`Tangent((0, 0), x^2 + y^2 = 1)`: ingen tangent gjennom et
@@ -195,7 +197,7 @@ pub(super) fn figure_outcome(
     }
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
     if let Some((equation, exact, expr)) =
-        object.and_then(|o| circle_answer(c, o.id, cas, definitions))
+        object.and_then(|o| circle_answer(c, o.id, cas, definitions, decimal))
     {
         *circle = Some(expr);
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
@@ -215,13 +217,18 @@ pub(super) fn figure_outcome(
                 super::figure_exact::exact_at_distance(c, o, call, cas)
             })
         })
-        .and_then(|exact| match saved.mode {
-            CasMode::Numeric => super::measure::decimal_form(exact),
+        .and_then(|exact| match (saved.mode, decimal) {
+            (CasMode::Numeric, _) => super::measure::decimal_form(exact),
+            // Med desimalsvar i dokumentet står en linje eksakt, som en linje figuren har regnet ut.
+            (_, true) if !matches!(exact, Expr::Equation { .. }) => {
+                super::measure::decimal_form(exact)
+            }
             _ => Some(exact),
         })
     {
-        // Midtpunkt og sentrum av skrevne punkter står eksakt. Når raden regnes numerisk, står
-        // tallet med desimaler, med → bare når ingen siffer er avrundet bort.
+        // Midtpunkt og sentrum av skrevne punkter står eksakt. Når raden viser desimaltall
+        // (regnet numerisk, eller desimalsvar i dokumentet), står et punkt med desimaler, med →
+        // bare når ingen siffer er avrundet bort; ellers med ≈ under.
         let value = shown(&exact);
         // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
         // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)). Et punkt med desimaler står i
@@ -426,6 +433,7 @@ fn circle_answer(
     id: ObjectId,
     cas: &SymbolicCas,
     definitions: &Definitions,
+    decimal: bool,
 ) -> Option<(ValueDto, bool, Expr)> {
     use setika_expr::BinaryOp::{Add, Pow, Sub};
     let object = c.get(id)?;
@@ -477,13 +485,19 @@ fn circle_answer(
             _ => super::figure_exact::exact_circle(c, object)?,
         };
         let [cx, cy] = <[Expr; 2]>::try_from(center).ok()?;
-        // Som i en vanlig rad: står det desimaltall i spørsmålet, skrives svaret med desimaler.
+        // Som i en vanlig rad: står det desimaltall i spørsmålet, eller viser raden desimaltall,
+        // skrives svaret med desimaler, og med ≈ når et siffer er avrundet bort.
+        let rounded = std::cell::Cell::new(false);
         let simple = |e: Expr| {
             let e = measured(&e, c, definitions);
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
             // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
-            let display = if setika_cas::has_decimal(&e) {
-                setika_cas::decimalize(&answer, engine::DIGITS).ok()
+            let display = if decimal || setika_cas::has_decimal(&e) {
+                let display = setika_cas::decimalize(&answer, engine::DIGITS).ok();
+                if display.as_ref().is_some_and(|d| !setika_cas::same_value(&answer, d)) {
+                    rounded.set(true);
+                }
+                display
             } else {
                 None
             };
@@ -498,10 +512,11 @@ fn circle_answer(
         let (x, dx) = inner("x", cx)?;
         let (y, dy) = inner("y", cy)?;
         let display = crate::object::circle_form(x, y, radius_display);
-        Some((display, Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius)))
+        let equation = Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius);
+        Some((display, !rounded.get(), equation))
     };
-    if let Some((equation, expr)) = exact() {
-        return Some((equation, true, expr));
+    if let Some((equation, exact, expr)) = exact() {
+        return Some((equation, exact, expr));
     }
     match &object.value {
         setika_geo::GeoValue::Circle { center, radius } => {
