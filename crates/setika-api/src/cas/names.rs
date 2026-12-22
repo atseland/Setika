@@ -776,9 +776,9 @@ fn object_lines(
 }
 
 /// Svarlinjen med [`object_value`]. En linje uten eksakt form står med svarrundingen, og med ≈
-/// når siffer er falt bort, som andre desimalsvar (E121, E145). Det samme gjelder et tall figuren
-/// måler (lengden av et linjestykke, en bue, et volum); har det en eksakt form, står den først
-/// (#8 (d)). Aldri tom.
+/// når siffer er falt bort, som andre desimalsvar (E121, E145). Et tall figuren måler (lengden av
+/// et linjestykke, en bue, et volum) står med → bare når motoren har vist at det er den eksakte
+/// formen, og den eksakte formen står først (#8 (d)). Aldri tom.
 fn object_line(
     c: &Construction,
     cas: &SymbolicCas,

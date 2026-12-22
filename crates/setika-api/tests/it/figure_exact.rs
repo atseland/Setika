@@ -197,6 +197,12 @@ fn candidates_too_close_to_tell_apart_give_approx() {
         let shown = with(&far, row);
         assert!(shown.iter().all(|l| l.starts_with('≈')), "{row}: {shown:?}");
     }
+    // Begge røttene der linjen går gjennom kula, passer med tallene ved 10^10.
+    let sphere = ["k := Kule((10000000000, 0, 0), 1)", "l := Linje((0, 0, 0), (1, 0, 0))"];
+    let mut rows = sphere.to_vec();
+    rows.push("Skjæring(k, l)");
+    let shown = lines_on(SurfaceKind::Space, &rows);
+    assert!(shown.iter().all(|l| l.starts_with('≈')), "{shown:?}");
 }
 
 /// Et mål regnet med flyttall står med → bare når motoren har vist at det er den eksakte formen;

@@ -662,18 +662,24 @@ fn sphere_crossing(c: &Construction, object: &setika_geo::GeoObject) -> Option<E
     let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(target)) = &object.value else {
         return None;
     };
-    [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().find_map(|top| {
-        let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
-        let point: Vec<Expr> = p
-            .iter()
-            .zip(&v)
-            .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
-            .collect();
-        let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
-            c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
-        });
-        near.then_some(Expr::Tuple(point))
-    })
+    // Begge røttene kan passe med tallene når punktene ligger tett i forhold til koordinatene; da
+    // må de være samme punkt.
+    super::figure_exact::only_one(
+        [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().filter_map(
+            |top| {
+                let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
+                let point: Vec<Expr> = p
+                    .iter()
+                    .zip(&v)
+                    .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
+                    .collect();
+                let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
+                    c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
+                });
+                near.then_some(Expr::Tuple(point))
+            },
+        ),
+    )
 }
 
 fn written_space_point(arg: &Expr) -> bool {
@@ -864,7 +870,7 @@ fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
             candidates.into_iter().find(|e| matching(e) && positive(e)).unwrap_or(Expr::int(0)),
         );
     }
-    candidates.into_iter().find(matching)
+    super::figure_exact::only_one(candidates.into_iter().filter(matching))
 }
 
 /// `Avstand(P, k)` fra et punkt til en sirkel: `|PM - r|` (E64 (6)).
@@ -1004,11 +1010,11 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
         } else {
             let Expr::Call { name: solid, args } = &form else { return None };
             // `Kube(M, 2)`: siden er skrevet inn.
-            if commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cube))
+            if volume
+                && commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cube))
                 && let [Expr::Tuple(_), side] = args.as_slice()
             {
-                let candidate =
-                    if volume { power(side, 3) } else { times(Expr::int(6), power(side, 2)) };
+                let candidate = power(side, 3);
                 return c
                     .eval(&candidate)
                     .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))

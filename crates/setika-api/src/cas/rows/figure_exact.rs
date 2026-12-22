@@ -107,10 +107,22 @@ pub(super) fn exact_part(
     };
     // Treffet må være entydig: ligger to kandidater innenfor toleransen (to aksepunkter tett i
     // forhold til størrelsen på koordinatene), vet vi ikke hvilken figuren har, og svaret får ≈.
-    let found: Vec<Expr> =
-        candidates.into_iter().filter_map(|candidate| fitted(c, object, candidate, cas)).collect();
-    let first = found.first()?;
-    found.iter().all(|other| other == first).then(|| first.clone())
+    only_one(candidates.into_iter().filter_map(|candidate| fitted(c, object, candidate, cas)))
+}
+
+/// Kandidaten som passer med figuren, når den er entydig: passer flere, må de være samme verdi
+/// (en dobbeltrot), ellers vet vi ikke hvilken figuren har.
+pub(super) fn only_one(found: impl IntoIterator<Item = Expr>) -> Option<Expr> {
+    let mut found = found.into_iter();
+    let first = found.next()?;
+    let same = |other: &Expr| {
+        *other == first || {
+            let equal =
+                Expr::Equation { lhs: Box::new(first.clone()), rhs: Box::new(other.clone()) };
+            setika_cas::decide(&equal) == Some(true)
+        }
+    };
+    found.all(|other| same(&other)).then_some(first)
 }
 
 /// Sentrum og kvadratet av radien til sirkelen `object` gjennom tre punkter (`Sirkel(A, B, C)`,
@@ -165,19 +177,6 @@ pub(crate) fn exact_number(
 ) -> Option<Expr> {
     if let GeoValue::Space(setika_geo::SpaceValue::Solid(_)) = &object.value {
         return cas.simplify(&super::measure::exact_volume(c, object)?);
-    }
-    if let GeoValue::Polygon(points) = &object.value {
-        // Skolissformelen: halve absoluttverdien av summen av x_i·y_(i+1) − x_(i+1)·y_i.
-        let corners = corners(c, object.id)?;
-        let pairs = corners.iter().map(coordinates).collect::<Option<Vec<_>>>()?;
-        let terms = (0..pairs.len()).map(|i| {
-            let ((x1, y1), (x2, y2)) = (&pairs[i], &pairs[(i + 1) % pairs.len()]);
-            bin(Sub, bin(Mul, x1.clone(), y2.clone()), bin(Mul, x2.clone(), y1.clone()))
-        });
-        let sum = terms.reduce(|a, b| bin(Add, a, b))?;
-        let area = bin(Div, Expr::call("abs", vec![sum]), Expr::int(2));
-        close(c, &area, setika_geo::geom::polygon_area(points)?).then_some(())?;
-        return cas.simplify(&area);
     }
     let (p, q, figure) = match (&object.definition, &object.value) {
         (Built::Segment { a, b }, GeoValue::Segment { start, end }) => {
