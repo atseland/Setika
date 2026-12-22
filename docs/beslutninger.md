@@ -2,7 +2,7 @@
 
 Fila sier hva eieren har bestemt om hvordan Setika skal oppføre seg. Et valg som står her, er tatt, og bare eieren kan endre det. Søk her før du spør.
 Endres et valg, skrives raden om i samme commit som endringen. Det legges ingen ny rad med «ERSTATTER», og historikken står i git.
-Et nytt valg får neste ledige D-nummer, nå D364. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
+Et nytt valg får neste ledige D-nummer, nå D366. Numrene brukes ikke på nytt, fordi kode og docs viser til dem.
 Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begynner med `e6019582:`, er en fil eller linje slik den var på den commiten (`git show e6019582:docs/…`); fila er slettet eller skrevet om siden. Sier kildene forskjellige ting om et valg, tas motstriden med eieren.
 
 ## Produkt og teknikk
@@ -99,6 +99,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D360 | 2026-12-21 | (Q2, E146) En vinkel i grader merkes alltid med gradtegn, også `asin(1/2)`, `30°` skrevet inn og `Vinkel(…)` i **Grader overalt**; motoren kan lese gradtegnet som π/180 og regne i radianer (hvordan er agentens valg). (Q3, E144b) `Deriver(a)` og tilsvarende for et navn motoren ikke vet noe om (verken tall, funksjon eller variabel), gir «Ukjent navn»; skal svaret være 1, skriver eleven hva det deriveres med hensyn på (`Deriver(a, a)`). | samtalen 2026-12-21 |  |
 | D362 | 2026-12-21 | Linjer uten navn får ikke funksjonsbokstaven. (Q1, E144a) En linje som lages uten navn (`Tangent(2, x^2)`, `Linje(A, B)`, `y = 2x + 3`, `Parallell`, `Vinkelrett` o.l.), får automatisk navn fra `l` i stedet for `f`, så en senere `f(x) := …` virker. Følger D344 K1: det eleven ikke har definert som funksjon, får ikke funksjonsnavn. | samtalen 2026-12-21 |  |
 | D363 | 2026-12-21 | Et navn eleven skriver, går foran et automatisk navn (Q2, E144, alternativ a): når eleven definerer et navn som et objekt uten navn har fått automatisk (`(1, 2)` gir `A`, så `A := (5, 5)`; tre linjer uten navn gir `l`, `m`, `n`, så `n := 5`), får eleven navnet, og det automatiske objektet får et nytt ledig navn i motoren; radene som viste til det, følger med. Et navn eleven selv har skrevet, nektes fortsatt med `cas.alreadyDefined`. | samtalen 2026-12-21 |  |
+| D364 | 2026-12-22 | (Q2, #8 f) `Sirkel((0, 0), r)` med en udefinert `r` tilbyr «Lag glidere r» (som D31) i stedet for den villedende `cas.notPoint`. | samtalen 2026-12-22 |  |
 
 ### Inntasting
 
@@ -186,6 +187,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D150 | 2026-12-10 | Tall i regresjonstabellen skrives med punktum som desimaltegn. | docs/design/system/components/Regresjonstabell/README.md:9 | Samme valg som D148. |
 | D151 | 2026-12-08 | A35: regnearkets valgramme er `blekk`-kant på `matte-flate`; Statistikk med SVG-histogram og -boksplott. | e6019582:docs/design/AVVIK.md:48 |  |
 | D153 | ? | Redigerbare Excel-diagrammer, med bilde som reserve for histogram med negative eller ikke-heltallige grenser. | e6019582:docs/besvarelse.md:368-370 |  |
+| D365 | 2026-12-22 | (Q3, #41) To diagrammer av samme område kan ligge oppå hverandre i arket. Det er et kanttilfelle som ikke rettes; eleven flytter diagrammet selv. Excel-eksporten stabler dem fortsatt. | samtalen 2026-12-22 |  |
 
 ### Sannsynlighet
 
