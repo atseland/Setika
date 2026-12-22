@@ -152,7 +152,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linja som står midt på og vinkelrett på avstanden mellom to punkt.",
             "The line that cuts the distance between two points in half at a right angle.",
         ],
-        &[with(AB, "Midtnormal(A, B)").gives("→ l: y = -2x + 5")],
+        &[with(AB, "Midtnormal(A, B)").gives("→ l: y = 5 - 2*x")],
     ),
     command(
         Category::Geometry,

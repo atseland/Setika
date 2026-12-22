@@ -201,6 +201,108 @@ fn a_line_function_that_is_no_function_says_why() {
     assert_eq!(error(eval(&mut s, 7, "u(x) := Linje(Q, A)")).as_deref(), Some("unknownName"));
 }
 
+/// #12 (a): `m(x) := x = 3` er en loddrett linje og ingen funksjon av x. Raden sier det i stedet for
+/// å lage en likningsfunksjon (`m(1)` ga «1 = 3»). Andre likningsfunksjoner står som før.
+#[test]
+fn a_vertical_line_written_as_a_function_says_so() {
+    let mut s = Session::new();
+    let error = |row: setika_api::CasRowDto| row.error.map(|e| e.code);
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    let vertical = |s: &mut Session, row: usize, input: &str| {
+        let error = eval(s, row, input).error.expect(input);
+        assert_eq!(error.code, "row.verticalLineEquation", "{input}");
+        error.message
+    };
+    assert_eq!(
+        vertical(&mut s, 1, "m(x) := x = 3"),
+        "«x = 3» er en loddrett linje, så den er ikke en funksjon av x. Skriv raden uten (x), som m: x = 3, for å lage linjen."
+    );
+    vertical(&mut s, 2, "k(x) := 3 = x");
+    eval(&mut s, 3, "a := 2");
+    vertical(&mut s, 4, "r(x) := x = a");
+    // Omskrevet til en funksjon regner raden som vanlig, og tilbake gir den meldingen igjen.
+    assert_eq!(text(&eval(&mut s, 1, "m(x) := 3x")).as_deref(), Some("m(x) = 3*x"));
+    assert!(s.cas_rows()[0].shown);
+    vertical(&mut s, 1, "m(x) := x = 3");
+    assert!(names(&s).iter().all(|n| n != "m"), "{:?}", names(&s));
+    // Likninger i x og y og likninger der x står på begge sider, er ikke loddrette linjer.
+    assert_eq!(text(&eval(&mut s, 5, "n(x) := y = 2x + 1")).as_deref(), Some("n(x) = 2*x + 1"));
+    assert_eq!(error(eval(&mut s, 6, "p(x) := x^2 = 4")), None);
+    assert_eq!(error(eval(&mut s, 7, "q(x) := x = 2x - 1")), None);
+    assert_eq!(error(eval(&mut s, 8, "w(t) := t = 3")), None);
+}
+
+/// #12 (b): `Midtnormal(A, B)` er en linjefunksjon som `Linje(A, B)`, eksakt og fulgt når punktene
+/// flyttes. `Parallell` og `Vinkelrett` med en funksjon, og en linje i rommet, sier hva som er galt
+/// i stedet for `cas.notPoint`.
+#[test]
+fn a_perpendicular_bisector_is_a_line_function() {
+    let mut s = Session::new();
+    let error = |row: setika_api::CasRowDto| row.error.map(|e| e.code);
+    let text = |row: &setika_api::CasRowDto| row.output.as_ref().map(|o| o.text.clone());
+    eval(&mut s, 1, "A := (1, 2)");
+    eval(&mut s, 2, "B := (3, 6)");
+    eval(&mut s, 3, "D := (0, 4)");
+    assert_eq!(
+        text(&eval(&mut s, 4, "h(x) := Midtnormal(A, B)")).as_deref(),
+        Some("h(x) = 5 - x/2")
+    );
+    assert_eq!(text(&eval(&mut s, 5, "h(1)")).as_deref(), Some("9/2"));
+    let function = eval(&mut s, 6, "w(x) := Parallell(h, D)").error.expect("w er ingen linje");
+    assert_eq!(function.code, "row.lineOfFunction");
+    assert_eq!(
+        function.message,
+        "«h» er en funksjon, ikke en linje. Parallell trenger en linje, som l := Linje(A, B)."
+    );
+    assert_eq!(
+        error(eval(&mut s, 7, "u(x) := Vinkelrett(h, D)")).as_deref(),
+        Some("row.lineOfFunction")
+    );
+    // Et linjeobjekt laget som midtnormal gir eksakt stigning.
+    eval(&mut s, 8, "g := Midtnormal(A, B)");
+    assert_eq!(
+        text(&eval(&mut s, 9, "v(x) := Parallell(g, D)")).as_deref(),
+        Some("v(x) = 4 - x/2")
+    );
+    assert_eq!(
+        text(&eval(&mut s, 10, "t(x) := Vinkelrett(g, D)")).as_deref(),
+        Some("t(x) = 2*x + 4")
+    );
+    // Funksjonene følger punktene.
+    let b = s.cas_rows()[1].object.expect("raden eier B");
+    assert!(s.move_point(b, 1.0, 6.0, 0.01, None));
+    assert_eq!(text(&s.cas_rows()[3]).as_deref(), Some("h(x) = 4"));
+    assert_eq!(text(&s.cas_rows()[8]).as_deref(), Some("v(x) = 4"));
+    // Vannrett AB gir en loddrett midtnormal, og like punkter ingen linje.
+    assert_eq!(
+        error(eval(&mut s, 11, "k(x) := Midtnormal((0, 0), (2, 0))")).as_deref(),
+        Some("row.verticalLine")
+    );
+    assert_eq!(
+        error(eval(&mut s, 12, "n(x) := Midtnormal(A, A)")).as_deref(),
+        Some("space.linePoints")
+    );
+    // Omskrevet til en linje svarer w, og slettet h gir w som ukjent navn.
+    assert_eq!(text(&eval(&mut s, 6, "w(x) := Parallell(g, D)")).as_deref(), Some("w(x) = 4"));
+    assert!(s.cas_delete(4));
+    let u = s.cas_rows()[5].clone();
+    assert_eq!(u.input, "u(x) := Vinkelrett(h, D)");
+    assert_eq!(error(u).as_deref(), Some("unknownName"));
+}
+
+/// #12 (b): en linje i rommet er ingen funksjon av x.
+#[test]
+fn a_line_in_space_is_no_function() {
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    eval(&mut s, 1, "A := (1, 2, 3)");
+    eval(&mut s, 2, "B := (3, 6, 1)");
+    let error = eval(&mut s, 3, "l(x) := Linje(A, B)").error.expect("ingen funksjon");
+    assert_eq!(error.code, "row.spaceLineFunction");
+    assert!(error.message.contains("l := Linje(A, B)"), "{}", error.message);
+    assert!(eval(&mut s, 3, "l := Linje(A, B)").error.is_none());
+}
+
 /// Vinkelrett på en loddrett linje er vannrett, også når linjen ikke har endelig stigning,
 /// og funksjonen følger punktene linjen går gjennom. Parallell med en loddrett linje er loddrett.
 #[test]

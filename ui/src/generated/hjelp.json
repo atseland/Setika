@@ -8491,7 +8491,7 @@
       "description": "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
       "examples": [
         {
-          "answer": "→ l: y = -2x + 5",
+          "answer": "→ l: y = 5 - 2*x",
           "fields": [
             "cas"
           ],
@@ -8504,9 +8504,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: y = {-2 x + 5}",
+                "latex": "l: y = 5 - 2 x",
                 "sign": "→",
-                "text": "l: y = -2x + 5"
+                "text": "l: y = 5 - 2*x"
               }
             ],
             "error": null,

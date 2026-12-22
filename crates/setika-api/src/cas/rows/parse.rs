@@ -141,6 +141,59 @@ pub(super) fn parse_row_read(
     Ok(Read { expr, refs, choice, written })
 }
 
+/// Raden har funksjonsform, men det som står etter `:=`, er ingen funksjon av x (#12): en
+/// loddrett linje skrevet som likning, en linje i rommet, eller `Parallell` og `Vinkelrett` med en
+/// funksjon der kommandoen trenger en linje. Ellers ga raden en likningsfunksjon eller
+/// `cas.notPoint`, som ikke sier hva som er galt. `text` er raden slik eleven skrev den.
+pub(super) fn not_a_function(expr: &Expr, text: &str, c: &Construction) -> Option<Message> {
+    use setika_expr::commands::{Op, SpaceOp, named};
+    use setika_geo::{Dimension, ObjectKind};
+    if let Some(name) = vertical_line_equation(expr) {
+        let line = text.split_once(":=").map_or(text, |(_, rhs)| rhs).trim();
+        return Some(msg!("row.verticalLineEquation", name = name, line = line));
+    }
+    let Expr::Assign { name, params: Some(params), pieces } = expr else { return None };
+    let ([variable], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+    let Expr::Call { name: command, args } = &piece.value else { return None };
+    if piece.condition.is_some() || variable == "y" {
+        return None;
+    }
+    if c.dimension() == Dimension::Space {
+        let line = named(command).any(|r| {
+            matches!(r.op, Op::Space(SpaceOp::Line) | Op::Construction { tag: "LineThrough", .. })
+        });
+        return line.then(|| msg!("row.spaceLineFunction", name = name.as_str()));
+    }
+    let (_, _, tag, _) = line_call(expr, c)?;
+    if !matches!(tag, "Parallel" | "Perpendicular") {
+        return None;
+    }
+    let function = args.iter().find_map(|a| match a {
+        Expr::Symbol(s) => c
+            .find(s)
+            .and_then(|id| c.get(id))
+            .filter(|o| o.kind == ObjectKind::Function)
+            .map(|_| s.as_str()),
+        _ => None,
+    })?;
+    Some(msg!("row.lineOfFunction", function = function, command = command.as_str()))
+}
+
+/// `m(x) := x = 3` (også `3 = x` og `x = a`): likningen sier bare hvor x er, så den er en loddrett
+/// linje og ingen funksjon av x (#12 (a)). Navnet på funksjonen, ellers `None`. Andre
+/// likningsfunksjoner (`p(x) := x^2 = 4`, `n(x) := y = 2x + 1`) står som før.
+fn vertical_line_equation(expr: &Expr) -> Option<&str> {
+    let Expr::Assign { name, params: Some(params), pieces } = expr else { return None };
+    let ([x], [piece]) = (params.as_slice(), pieces.as_slice()) else { return None };
+    let Expr::Equation { lhs, rhs } = &piece.value else { return None };
+    let other = match (&**lhs, &**rhs) {
+        (Expr::Symbol(s), other) | (other, Expr::Symbol(s)) if s == x => other,
+        _ => return None,
+    };
+    (x == "x" && piece.condition.is_none() && !other.mentions("x") && !other.mentions("y"))
+        .then_some(name.as_str())
+}
+
 /// `l: (1, -2, 3) + t*[2, 0, 1]` i rommet (og `(1, 2) + t*[1, 1]` i planet) er linjen gjennom punktet med retningen, så den lages
 /// som `Linje((1, -2, 3), [2, 0, 1])` og kan tegnes og brukes i skjæring, avstand og vinkel.
 /// Uten navn (`(1, -2, 3) + t*[2, 0, 1]`) blir raden linjen alene, og linjen får et automatisk
@@ -262,6 +315,16 @@ fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
         {
             return Some(delta(a, b));
         }
+        // `m := Midtnormal(C, D)` står vinkelrett på `D - C`, så retningen er `(-dy, dx)` og
+        // stigningen eksakt.
+        if let Some(defined) = &defined
+            && let Some((a, b)) = bisector_points(defined.assigned_value().unwrap_or(defined))
+            && point(a)
+            && point(b)
+        {
+            let (dx, dy) = delta(a, b);
+            return Some((Expr::negate(dy), dx));
+        }
         // En loddrett linje laget på annen måte (`Vinkelrett(k, P)`, `Midtnormal`) har ingen
         // stigning; retningen er da `(0, 1)`. Raden regnes på nytt når linjen flyttes.
         let vertical = c.find(name).and_then(|id| c.value(id)).is_some_and(|v| match v {
@@ -280,7 +343,16 @@ fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
     let (at, rise) = match (command, args) {
         ("LineThrough", [a, b]) if point(a) && point(b) => {
             let (dx, dy) = delta(a, b);
-            (a, Expr::binary(Div, dy, dx))
+            (a.clone(), Expr::binary(Div, dy, dx))
+        }
+        // Midtnormalen går gjennom midtpunktet og står vinkelrett på `B - A` (#12 (b)).
+        ("PerpendicularBisector", [a, b]) if point(a) && point(b) => {
+            let (dx, dy) = delta(a, b);
+            let half = |i| {
+                let sum = Expr::binary(Add, coordinate(a, i), coordinate(b, i));
+                Expr::binary(Div, sum, Expr::int(2))
+            };
+            (Expr::Tuple(vec![half(0), half(1)]), Expr::negate(Expr::binary(Div, dx, dy)))
         }
         (_, [a, b]) => {
             let ((dx, dy), at) = match (direction(a), direction(b)) {
@@ -289,18 +361,19 @@ fn line_function(expr: &Expr, c: &Construction) -> Option<Expr> {
                 _ => return None,
             };
             match command {
-                "Perpendicular" => (at, Expr::negate(Expr::binary(Div, dx, dy))),
-                _ => (at, Expr::binary(Div, dy, dx)),
+                "Perpendicular" => (at.clone(), Expr::negate(Expr::binary(Div, dx, dy))),
+                "Parallel" => (at.clone(), Expr::binary(Div, dy, dx)),
+                _ => return None,
             }
         }
         _ => return None,
     };
-    let run = Expr::binary(Sub, Expr::symbol(params[0].clone()), coordinate(at, 0));
-    let value = Expr::binary(Add, coordinate(at, 1), Expr::binary(Mul, rise, run));
+    let run = Expr::binary(Sub, Expr::symbol(params[0].clone()), coordinate(&at, 0));
+    let value = Expr::binary(Add, coordinate(&at, 1), Expr::binary(Mul, rise, run));
     Some(Expr::assign(name.to_owned(), Some(params.to_vec()), value))
 }
 
-/// `l(x) := Linje(…)`, `Parallell(…)` eller `Vinkelrett(…)` i planet: navnet, parameteren,
+/// `l(x) := Linje(…)`, `Parallell(…)`, `Vinkelrett(…)` eller `Midtnormal(A, B)` i planet: navnet, parameteren,
 /// kommandoens tag og argumentene. Se [`line_function`].
 fn line_call<'a>(
     expr: &'a Expr,
@@ -318,7 +391,10 @@ fn line_call<'a>(
     let Expr::Call { name: command, args } = &piece.value else { return None };
     let tag = named(command).find_map(|r| match r.op {
         Op::Construction { tag, .. }
-            if matches!(tag, "LineThrough" | "Parallel" | "Perpendicular") =>
+            if matches!(
+                tag,
+                "LineThrough" | "Parallel" | "Perpendicular" | "PerpendicularBisector"
+            ) =>
         {
             Some(tag)
         }
@@ -338,6 +414,18 @@ fn line_points(e: &Expr) -> Option<(&Expr, &Expr)> {
     }
 }
 
+/// Punktene i `Midtnormal(A, B)`.
+fn bisector_points(e: &Expr) -> Option<(&Expr, &Expr)> {
+    use setika_expr::commands::{Op, named};
+    let Expr::Call { name, args } = e else { return None };
+    let bisector =
+        named(name).any(|r| matches!(r.op, Op::Construction { tag: "PerpendicularBisector", .. }));
+    match args.as_slice() {
+        [a, b] if bisector => Some((a, b)),
+        _ => None,
+    }
+}
+
 /// Punktparene i en rad [`line_function`] har skrevet om: `Linje(A, B)` selv, eller linjen i
 /// `Parallell` og `Vinkelrett`. Faller de sammen, er det ingen linje (E120).
 pub(super) fn line_function_points<'a>(
@@ -349,6 +437,10 @@ pub(super) fn line_function_points<'a>(
         "LineThrough" => {
             line_points(written.assigned_value().unwrap_or(written)).into_iter().collect()
         }
+        "PerpendicularBisector" => match args {
+            [a, b] => vec![(a, b)],
+            _ => Vec::new(),
+        },
         _ => args.iter().filter_map(line_points).collect(),
     }
 }
