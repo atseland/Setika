@@ -241,15 +241,18 @@ fn a_written_decimal_is_an_exact_number() {
         (&[], "Speil((2.5, 1), (0, 0))", &["→ A = (-2.5, -1)"]),
         (&[], "Skjæring(Linje((2.5, 0), (2.5, 2)), Linje((0, 1), (4, 1)))", &["→ A = (2.5, 1)"]),
         (&["f(x) := 0.5x + 1"], "Skjæring(f, y = 2)", &["→ A = (2, 2)"]),
-        (&["f(x) := x^2 - 1", "g(x) := 0.5x + 0.5"], "Skjæring(f, g)", &[
-            "→ A = (-1, 0)",
-            "→ B = (1.5, 1.25)",
-        ]),
+        (
+            &["f(x) := x^2 - 1", "g(x) := 0.5x + 0.5"],
+            "Skjæring(f, g)",
+            &["→ A = (-1, 0)", "→ B = (1.5, 1.25)"],
+        ),
         (&["A = (2, 1)", "B = (4.5, 1)"], "Roter(B, A, 90°)", &["→ B' = (2, 3.5)"]),
         (&["B = (4, 1)"], "Speil(B, y = 0.5x)", &["→ B' = (3.2, 2.6)"]),
-        (&["A = (2, 1)", "C = (0.5, 1)", "M = Midtpunkt(A, C)"], "Vektor(A, M)", &[
-            "→ u = [-0.75, 0]",
-        ]),
+        (
+            &["A = (2, 1)", "C = (0.5, 1)", "M = Midtpunkt(A, C)"],
+            "Vektor(A, M)",
+            &["→ u = [-0.75, 0]"],
+        ),
         (&[], "Linjestykke((0, 0), (2.5, 0))", &["→ a = 2.5"]),
         (&["A = (2.5, 1)", "B = (3, 2)"], "Linjestykke(A, B)", &["≈ a = 1.118"]),
         (&["A = (0, 0)"], "PunktIAvstand(A, 3, π/2)", &["→ B = (0, 3)"]),
@@ -269,6 +272,29 @@ fn a_written_decimal_is_an_exact_number() {
     s.cas_eval(2, "Tyngdepunkt((0, 0), (1, 0), (0, 1))", CasMode::Numeric);
     assert_eq!(shown(&s, 1), ["→ A = (1.5, 0)"]);
     assert!(shown(&s, 2)[0].starts_with("≈ B = (0.33"), "{:?}", shown(&s, 2));
+}
+
+/// Aksepunktene til et kjeglesnitt skrevet som likning uten `xy`-ledd er eksakte, også for en
+/// parabel og med desimaltall. Et dreid kjeglesnitt har ingen eksakt form og gir ≈.
+#[test]
+fn the_vertices_of_a_conic_given_by_an_equation_are_exact() {
+    let cases: [(&str, &[&str]); 4] = [
+        (
+            "d: x^2/9 + y^2/4 = 1",
+            &["→ A = (-3, 0)", "→ B = (3, 0)", "→ C = (0, -2)", "→ D = (0, 2)"],
+        ),
+        (
+            "d: 0.25x^2 + y^2 = 0.25",
+            &["→ A = (-1, 0)", "→ B = (1, 0)", "→ C = (0, -0.5)", "→ D = (0, 0.5)"],
+        ),
+        ("d: y = 2x^2 - 4x + 1", &["→ A = (1, -1)"]),
+        ("d: x = (y - 1)^2 + 2", &["→ A = (2, 1)"]),
+    ];
+    for (conic, want) in cases {
+        assert_eq!(with(&[conic], "Aksepunkt(d)"), want, "{conic}");
+    }
+    let turned = with(&["d: x^2 + x*y + y^2 = 3"], "Aksepunkt(d)");
+    assert!(turned.iter().all(|l| l.starts_with('≈')), "{turned:?}");
 }
 
 /// Speil, Roter, Forskyv, Skaler, Hjørne og Sentrum av punkter skrevet med hele tall og brøker gir

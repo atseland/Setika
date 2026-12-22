@@ -28,7 +28,10 @@ pub(super) fn exact_part(
     let is_point = matches!(object.value, GeoValue::Point(_));
     let candidates = match &object.definition {
         Built::Conic(ConicDef::Focus { conic, .. }) => focal(c, *conic)?.foci(),
-        Built::Conic(ConicDef::Vertex { conic, .. }) => focal(c, *conic)?.vertices(),
+        Built::Conic(ConicDef::Vertex { conic, .. }) => match focal(c, *conic) {
+            Some(focal) => focal.vertices(),
+            None => equation_vertices(c, *conic)?,
+        },
         Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
@@ -295,7 +298,8 @@ fn fitted(
             };
             let [p, q] = args.as_slice() else { return None };
             (on_line(p) && on_line(q)).then_some(())?;
-            let line = setika_cas::plane_line(&cas.simplify(p)?, &cas.simplify(q)?).ok().flatten()?;
+            let line =
+                setika_cas::plane_line(&cas.simplify(p)?, &cas.simplify(q)?).ok().flatten()?;
             in_written_form(&candidate, line)
         }
         _ => None,
@@ -677,6 +681,66 @@ fn circumcenter(points: &[Expr]) -> Option<Expr> {
     let uy =
         bin(Add, bin(Add, mul(na, sub(&cx, &bx)), mul(nb, sub(&ax, &cx))), mul(nc, sub(&bx, &ax)));
     Some(Expr::Tuple(vec![bin(Div, ux, d.clone()), bin(Div, uy, d)]))
+}
+
+/// Aksepunktene til et kjeglesnitt skrevet som likning uten `xy`-ledd (`x^2/9 + y^2/4 = 1`,
+/// `y = x^2`): aksene er da vannrette og loddrette, og aksepunktene er skjæringene med dem, løst
+/// eksakt av motoren. [`fitted`] kontrollerer hvert
+/// punkt mot figuren.
+fn equation_vertices(c: &Construction, id: ObjectId) -> Option<Vec<Expr>> {
+    let conic = c.get(id)?;
+    let Built::Expression(equation @ Expr::Equation { lhs, rhs }) = &conic.definition else {
+        return None;
+    };
+    let names = equation.free_symbols();
+    if !engine::written_all_the_way(c, conic) || !names.iter().all(|n| n == "x" || n == "y") {
+        return None;
+    }
+    let left = bin(Sub, (**lhs).clone(), (**rhs).clone());
+    let mixed =
+        setika_cas::derivative(&setika_cas::derivative(&left, "x", 1).ok()?, "y", 1).ok()?;
+    if setika_cas::simplify(&mixed).ok()? != Expr::int(0) {
+        return None;
+    }
+    // Aksene: der en av de deriverte er null. Uten `xy`-ledd har hver bare sin egen ukjent; en
+    // parabel har bare én akse.
+    let root = |name: &str| {
+        let slope = setika_cas::derivative(&left, name, 1).ok()?;
+        let found = setika_cas::solve(&Expr::equation(slope, Expr::int(0)), &[name.to_owned()]);
+        match found.ok()?.as_slice() {
+            [setika_cas::Solution::Values { values, exact: true, conditions }]
+                if conditions.is_empty() =>
+            {
+                values.iter().find(|(v, _)| v == name).map(|(_, e)| e.clone())
+            }
+            _ => None,
+        }
+    };
+    let axes = [("y", root("y")), ("x", root("x"))];
+    let vars = ["x".to_owned(), "y".to_owned()];
+    let mut vertices = Vec::new();
+    for (name, at) in axes {
+        let Some(at) = at else { continue };
+        let axis = Expr::equation(Expr::symbol(name), at);
+        let system = Expr::List(vec![equation.clone(), axis]);
+        for solution in setika_cas::solve(&system, &vars).ok()? {
+            let setika_cas::Solution::Values { values, exact: true, conditions } = solution else {
+                continue;
+            };
+            let find = |name: &str| values.iter().find(|(v, _)| v == name).map(|(_, e)| e.clone());
+            let Some(point) = find("x").zip(find("y")).filter(|_| conditions.is_empty()) else {
+                continue;
+            };
+            // Løsningen har brøker; med desimaltall i likningen skrives punktet med desimaler.
+            let point = Expr::Tuple(vec![point.0, point.1]);
+            let point = match setika_cas::has_decimal(equation) {
+                true => super::measure::decimal_form(point),
+                false => Some(point),
+            };
+            vertices.extend(point);
+        }
+    }
+    Some(vertices)
 }
 
 /// En ellipse eller hyperbel gitt ved brennpunktene `f1` og `f2` og halvaksen `a`: den store

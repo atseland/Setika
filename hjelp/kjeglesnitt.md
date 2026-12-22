@@ -50,10 +50,10 @@ Brennpunkt(d)
 ≈ B = (-2.236067977, 0)
 ≈ C = (2.236067977, 0)
 Aksepunkt(d)
-≈ D = (-3, 0)
-≈ E = (3, 0)
-≈ H = (0, -2)
-≈ I = (0, 2)
+→ D = (-3, 0)
+→ E = (3, 0)
+→ H = (0, -2)
+→ I = (0, 2)
 ```
 
 `Aksepunkt` gir endepunktene på storaksen først.
