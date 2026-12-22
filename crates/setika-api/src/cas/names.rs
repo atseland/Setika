@@ -398,9 +398,10 @@ fn name_row(
     named: &[&GeoObject],
     decimal_first: bool,
 ) {
-    // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, er det desimalene
-    // som gjelder. Om lista er komplett, gjelder også i desimalform (E158).
-    let exact = if decimal_first { found.marks_only() } else { found };
+    // Punktene som ikke finnes eksakt, står med ≈. Vises svaret med desimaler, står et eksakt punkt
+    // med desimaler og → når ingen siffer er avrundet bort ([`point_lines`]). Om lista er komplett,
+    // gjelder også i desimalform (E158).
+    let exact = found;
     // Punktene grafikken fant, er ikke vist å være alle (U1, E20a): raden sier fra som `Løs`.
     if dto.note.is_none() && dto.error.is_none() {
         if exact.searched {
@@ -483,9 +484,9 @@ fn name_row(
                 first.clone()
             }
             None => {
-                let line = object_line(c, cas, main, decimal_first);
-                dto.result.push(line.clone());
-                line
+                let lines = object_line(c, cas, main, decimal_first);
+                dto.result.extend(lines.iter().cloned());
+                lines[0].clone()
             }
         };
         dto.output = Some(line.value);
@@ -513,8 +514,6 @@ pub(crate) fn existing_point_lines(
         ids.iter().filter_map(|id| c.get(*id)).filter(|o| o.value.is_defined()).collect();
     let main = *shown.first()?;
     let found = points::solutions(c, main, &shown).listed(shown.len());
-    // Samme svarform som i raden som eier punktene (`name_row`).
-    let found = if decimal_first { found.marks_only() } else { found };
     let note = match (found.searched, found.periodic) {
         (true, _) => Some(setika_expr::msg!("cas.searchedPoints")),
         (false, true) => Some(setika_expr::msg!("cas.periodicPoints")),
@@ -531,8 +530,19 @@ fn point_lines(
     decimal_first: bool,
     exact: &Found,
 ) -> Vec<ResultLine> {
-    match exact.at(o) {
-        Some(found) => exact_first(c, cas, o, decimal_first, &found.value),
+    // Brennpunkt nr. 2 og de andre aksepunktene står eksakt som det første (#8 (d)).
+    let value =
+        exact.at(o).map(|found| found.value.clone()).or_else(|| rows::plane_exact_value(c, o, cas));
+    match value {
+        // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
+        Some(value) if decimal_first => match rows::decimal_form(value) {
+            Some(decimal) => {
+                let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
+                vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+            }
+            None => object_lines(c, cas, o, decimal_first),
+        },
+        Some(value) => exact_first(c, cas, o, decimal_first, &value),
         None => object_lines(c, cas, o, decimal_first),
     }
 }
@@ -546,13 +556,29 @@ fn exact_first(
     value: &Expr,
 ) -> Vec<ResultLine> {
     let mut lines = object_lines(c, cas, o, decimal_first);
+    let exact = value;
     let value = ValueDto { text: to_text(value), latex: to_latex(value) };
     let line = result::line(ResultSign::Gives, prefixed(c, o, &value));
     // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
     // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
     lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
+    // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
+    if let Expr::Equation { lhs, rhs } = exact {
+        let prefix = format!("{}: ", o.name);
+        lines.retain(|l| {
+            let text = l.value.text.strip_prefix(&prefix).unwrap_or(&l.value.text);
+            !matches!(setika_expr::parse(text), Ok(Expr::Equation { lhs: l2, rhs: r2 })
+                if l2 == *lhs && same_side(rhs, &r2))
+        });
+    }
     lines.insert(0, line);
     lines
+}
+
+/// Er `a` og `b` samme uttrykk (`2 - x` og `-x + 2`)? Avgjort av motoren, ikke med flyttall.
+fn same_side(a: &Expr, b: &Expr) -> bool {
+    let difference = Expr::binary(setika_expr::BinaryOp::Sub, a.clone(), b.clone());
+    setika_cas::simplify(&difference).is_ok_and(|d| d == Expr::int(0))
 }
 
 /// Likningene i radens første svar: én likning, en liste av dem eller `a ∨ b`. Tom ellers.
@@ -751,27 +777,67 @@ fn object_lines(
             }
             lines
         }
-        None => vec![object_line(c, cas, o, decimal_first)],
+        None => object_line(c, cas, o, decimal_first),
     }
 }
 
 /// Svarlinjen med [`object_value`]. En linje uten eksakt form står med svarrundingen, og med ≈
-/// når siffer er falt bort, som andre desimalsvar (E121, E145).
+/// når siffer er falt bort, som andre desimalsvar (E121, E145). Et tall figuren måler (lengden av
+/// et linjestykke, en bue, et volum) står med → bare når motoren har vist at det er den eksakte
+/// formen, og den eksakte formen står først (#8 (d)). Aldri tom.
 fn object_line(
     c: &Construction,
     cas: &SymbolicCas,
     o: &GeoObject,
     decimal_first: bool,
-) -> ResultLine {
+) -> Vec<ResultLine> {
     let value = object_value(c, cas, o, decimal_first);
     if let Some(full) = object::decimal_value(o)
         && value.text == prefixed(c, o, &full).text
         && let Some(rounded) = object::rounded_line_value(o)
         && rounded.text != full.text
     {
-        return result::line(ResultSign::Approx, prefixed(c, o, &rounded));
+        return vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))];
     }
-    result::line(ResultSign::Gives, value)
+    if measured_number(o).is_some() {
+        // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
+        // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
+        // innenfor en toleranse, står med ≈ (#8 (d)).
+        let exact = rows::exact_number(c, o, cas);
+        let shown = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
+        let proved = exact.as_ref().is_some_and(|e| result::same_value(e, shown));
+        let sign = if proved { ResultSign::Gives } else { ResultSign::Approx };
+        let line = result::line(sign, value);
+        if let Some(exact) = exact.filter(|_| !decimal_first) {
+            let exact = ValueDto { text: to_text(&exact), latex: to_latex(&exact) };
+            let exact = result::line(ResultSign::Gives, prefixed(c, o, &exact));
+            return if exact.value.text == line.value.text {
+                vec![exact]
+            } else {
+                vec![exact, line]
+            };
+        }
+        return vec![line];
+    }
+    vec![result::line(ResultSign::Gives, value)]
+}
+
+/// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,
+/// arealet av en sektor eller en mangekant, volumet av et legeme.
+fn measured_number(o: &GeoObject) -> Option<f64> {
+    use setika_geo::GeoValue as V;
+    use setika_geo::SpaceValue as S;
+    match &o.value {
+        V::Segment { start, end } => Some(start.distance(*end)),
+        V::Arc(a) => Some(if a.sector { a.area() } else { a.length() }),
+        V::Polygon(points) => setika_geo::geom::polygon_area(points),
+        V::Space(S::Segment { a, b }) => Some(a.distance(*b)),
+        V::Space(S::Polygon(points)) => {
+            setika_space::Polygon3::new(points.clone()).ok().map(|p| p.area())
+        }
+        V::Space(S::Solid(s)) => Some(s.volume()),
+        _ => None,
+    }
 }
 
 /// Objektet slik navnelappen viser det: `A = (1, 2)`, og `c: x^2 + y^2 = 4` for en likning.

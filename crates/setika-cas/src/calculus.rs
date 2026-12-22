@@ -400,6 +400,9 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
             if factors.iter().any(decaying) && factors.iter().all(|g| decaying(g) || tame(g)) {
                 return Some(node::n(0));
             }
+            if squeezed(factors, x, positive) {
+                return Some(node::n(0));
+            }
             let parts: Vec<Node> = factors.iter().map(go).collect::<Option<_>>()?;
             if parts.iter().any(is_infinite) {
                 let mut sign = 1;
@@ -449,6 +452,13 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
                 ("ln" | "lg", Some(1)) => node::inf(),
                 ("atan", Some(s)) => node::mul(vec![node::ratio(i64::from(s), 2), node::pi()]),
                 ("abs", Some(_)) => node::inf(),
+                ("floor" | "ceil", Some(s)) => {
+                    if s > 0 {
+                        node::inf()
+                    } else {
+                        minus_infinity()
+                    }
+                }
                 (_, Some(_)) => return None,
                 ("ln" | "lg", None) if simplify::sign(&inner) != Some(1) => return None,
                 (n, None) if funcs::has_jumps(n) => return None,
@@ -457,6 +467,115 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
         }
         _ => return None,
     })
+}
+
+/// Er `g` begrenset overalt der den er definert: `sin(u)`, `cos(u)` og hele, positive potenser av
+/// dem. Ikke `tan`, og ikke negative eller ikke-hele eksponenter.
+fn bounded(g: &Node) -> bool {
+    match g {
+        Node::Func(name, args) => matches!(name.as_str(), "sin" | "cos") && args.len() == 1,
+        Node::Pow(b, e) => {
+            bounded(b) && e.as_num().is_some_and(|r| r.is_integer() && r.is_positive())
+        }
+        _ => false,
+    }
+}
+
+/// Skviseregelen (#9): en begrenset faktor ([`bounded`]) ganger noe som går mot `0` mot `±∞`, går
+/// mot `0` (`sin(x)/x`, `cos(3x)/x²`). Resten må ha den eksakte grensen `0`; ellers sier regelen
+/// ingenting. Regelen gjelder bare når produktet er definert overalt langt ute
+/// ([`surely_defined_towards`]): `sin(1/floor(1/x))/x` er ikke definert for `x > 1`.
+fn squeezed(factors: &[Node], x: &str, positive: bool) -> bool {
+    let oscillates = |g: &Node| g.depends_on(x) && bounded(g);
+    if !factors.iter().any(oscillates) {
+        return false;
+    }
+    let mut conditions = Vec::new();
+    if constraint::domain(&node::mul(factors.to_vec()), &mut conditions).is_err()
+        || !surely_defined_towards(&conditions, x, positive)
+    {
+        return false;
+    }
+    let rest: Vec<Node> = factors.iter().filter(|g| !oscillates(g)).cloned().collect();
+    at_infinity(&node::mul(rest), x, positive).is_some_and(|l| simplify::is_zero(&l))
+}
+
+/// Skviseregelen ved et endelig punkt fra én side (`x·sin(1/x)` mot 0): med `x = a ± 1/t` er det
+/// regelen mot `+∞` i `t`. `None` når regelen ikke gjelder, eller funksjonen ikke er definert på
+/// den siden.
+fn squeezed_side(f: &Node, x: &str, a: &Node, above: bool) -> Option<Node> {
+    let direction = if above { 1 } else { -1 };
+    let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
+    let g = simplify(&f.subs(x, &node::add(vec![a.clone(), step]))).ok()?;
+    let mut conditions = Vec::new();
+    constraint::domain(&g, &mut conditions).ok()?;
+    if defined_towards(&conditions, x, true) != Some(true) {
+        return None;
+    }
+    let Node::Mul(factors) = &g else { return None };
+    squeezed(factors, x, true).then(|| node::n(0))
+}
+
+/// Hver `abs(u)` i `f` (som avhenger av `x`) byttet ut med `u` eller `−u` etter fortegnet `sign(u)`
+/// sier at `u` får nær punktet grensen tas mot (#9): `abs(x)/x` mot 0 ovenfra er `x/x`. Bare et
+/// bevist fortegn (±1) bytter; `None` når ingen ble byttet.
+fn without_abs(f: &Node, x: &str, sign: &dyn Fn(&Node) -> Option<i8>) -> Option<Node> {
+    fn collect(f: &Node, x: &str, out: &mut Vec<Node>) {
+        if let Node::Func(name, args) = f
+            && name == "abs"
+            && args.len() == 1
+            && f.depends_on(x)
+            && !out.contains(f)
+        {
+            out.push(f.clone());
+        }
+        for c in f.children() {
+            collect(c, x, out);
+        }
+    }
+    let mut found = Vec::new();
+    collect(f, x, &mut found);
+    let mut g = f.clone();
+    let mut changed = false;
+    for term in found {
+        let Node::Func(_, args) = &term else { continue };
+        let u = &args[0];
+        let replacement = match sign(u) {
+            Some(1) => u.clone(),
+            Some(-1) => node::neg(u.clone()),
+            _ => continue,
+        };
+        let next = g.replace(&term, &replacement);
+        changed |= next != g;
+        g = next;
+    }
+    changed.then(|| simplify(&g).ok()).flatten()
+}
+
+/// Fortegnet `u` får nær `a` fra den ene siden: fortegnet mot `+∞` av `u(a ± 1/t)`.
+fn sign_beside(u: &Node, x: &str, a: &Node, above: bool) -> Option<i8> {
+    let direction = if above { 1 } else { -1 };
+    let step = node::mul(vec![node::n(direction), node::pow(node::sym(x), node::n(-1))]);
+    let g = simplify(&u.subs(x, &node::add(vec![a.clone(), step]))).ok()?;
+    sign_towards(&g, x, true).filter(|s| *s != 0)
+}
+
+/// Grensen av `f` uten absoluttverdiene ([`without_abs`]), når den er eksakt. Et numerisk anslag
+/// teller ikke: da står merket om tilnærming som før, og kalleren regner videre med `f`.
+fn exact_without_abs(
+    f: Option<Node>,
+    limit: impl FnOnce(&Node) -> Result<(Node, bool)>,
+) -> Result<Option<Node>> {
+    let Some(g) = f else { return Ok(None) };
+    let saved = crate::budget::peek_approximated();
+    match limit(&g) {
+        Ok((v, true)) => Ok(Some(v)),
+        Err(CasError::TooLarge) => Err(CasError::TooLarge),
+        _ => {
+            crate::budget::set_approximated(saved);
+            Ok(None)
+        }
+    }
 }
 
 /// Har uttrykket ledd som endrer seg så sakte at de vanlige stikkprøvene kan lure oss:
@@ -577,6 +696,19 @@ fn defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> Option
     known.then_some(true)
 }
 
+/// Er hver betingelse bevist oppfylt langt ute mot `±∞`, med fortegnet argumentet til slutt får?
+/// Strengere enn [`defined_towards`]: også `NonZero` må bevises, og uten bevis er svaret `false`.
+fn surely_defined_towards(conditions: &[Constraint], x: &str, positive: bool) -> bool {
+    conditions.iter().filter(|c| c.argument().depends_on(x)).all(|c| {
+        let sign = sign_towards(c.argument(), x, positive);
+        match c {
+            Constraint::NonZero(_) => matches!(sign, Some(1 | -1)),
+            Constraint::Positive(_) => sign == Some(1),
+            Constraint::NonNegative(_) => matches!(sign, Some(0 | 1)),
+        }
+    })
+}
+
 fn nowhere<T>() -> Result<T> {
     unsupported(msg!("cas.limitNoDomain"))
 }
@@ -688,6 +820,13 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     if let Some(v) = through_logarithm(&f, x, a, Some(above))? {
         return Ok((v, true));
     }
+    let side = |u: &Node| sign_beside(u, x, a, above);
+    if let Some(v) = exact_without_abs(without_abs(&f, x, &side), |g| limit_from(g, x, a, above))? {
+        return Ok((v, true));
+    }
+    if let Some(v) = squeezed_side(&f, x, a, above) {
+        return Ok((v, true));
+    }
     let at = numeric::value(a).ok_or(CasError::NoLimit)?;
     numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
 }
@@ -745,6 +884,15 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
                 if let Some(v) = growth::limit(&f, x, positive) {
                     return Ok((simplify(&v)?, true));
                 }
+                // Brøken delt opp i ledd, så skviseregelen ser hvert av dem: `(x + sin(x))/x` er
+                // `1 + sin(x)/x` (#9).
+                if f.any(&|n| bounded(n) && n.depends_on(x))
+                    && let Ok(g) = simplify::expand(&f)
+                    && g != f
+                    && let Some(v) = at_infinity(&g, x, positive)
+                {
+                    return Ok((simplify(&v)?, true));
+                }
             }
             // Uavklart definisjonsmengde: bare stikkprøvene får svare.
             None => {}
@@ -768,6 +916,10 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         if let Some(g) = conjugate(&f, x)
             && let Ok((v, true)) = limit(&g, x, a)
         {
+            return Ok((v, true));
+        }
+        let towards = |u: &Node| sign_towards(u, x, positive).filter(|s| *s != 0);
+        if let Some(v) = exact_without_abs(without_abs(&f, x, &towards), |g| limit(g, x, a))? {
             return Ok((v, true));
         }
         let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
@@ -826,5 +978,25 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     if let Some(v) = through_logarithm(&f, x, a, None)? {
         return Ok((v, true));
     }
+    if let Some(v) = two_sided_without_abs(&f, x, a)? {
+        return v.map(|v| (v, true));
+    }
+    if let (Some(below), Some(over)) =
+        (squeezed_side(&f, x, a, false), squeezed_side(&f, x, a, true))
+        && below == over
+    {
+        return Ok((below, true));
+    }
     numeric_limit(&f, x, at).map(|v| (v, false))
+}
+
+/// Den tosidige grensen fra de to ensidige uten absoluttverdiene ([`without_abs`]), når begge er
+/// eksakte: like gir verdien, ulike gir [`CasError::NoLimit`] (bevist). `None` ellers.
+fn two_sided_without_abs(f: &Node, x: &str, a: &Node) -> Result<Option<Result<Node>>> {
+    let side = |above: bool| -> Result<Option<Node>> {
+        let sign = |u: &Node| sign_beside(u, x, a, above);
+        exact_without_abs(without_abs(f, x, &sign), |g| limit_from(g, x, a, above))
+    };
+    let (Some(below), Some(over)) = (side(false)?, side(true)?) else { return Ok(None) };
+    Ok(Some(if below == over { Ok(below) } else { Err(CasError::NoLimit) }))
 }

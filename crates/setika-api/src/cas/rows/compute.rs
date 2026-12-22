@@ -367,8 +367,17 @@ pub(super) fn pass(
                             true => Outcome::echo(full.clone()),
                             false => run(CasMode::Keep, full.clone(), c, cas, definitions),
                         };
-                        let mut out =
-                            figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
+                        let mut out = figure_outcome(
+                            saved,
+                            full,
+                            kept,
+                            c,
+                            cas,
+                            definitions,
+                            &mut circle,
+                            saved.mode == CasMode::Numeric
+                                || (form == AnswerForm::Decimal) != saved.flipped,
+                        );
                         // E138 (c): figuren laget objektet uten verdi (`Kjeglesnitt` gjennom fem
                         // punkter der fire ligger på en linje): raden sier det.
                         if out.error.is_none()
@@ -492,8 +501,17 @@ pub(super) fn pass(
                         {
                             is_figure = true;
                             let kept = run(CasMode::Keep, full.clone(), c, cas, definitions);
-                            let mut out =
-                                figure_outcome(saved, full, kept, c, cas, definitions, &mut circle);
+                            let mut out = figure_outcome(
+                                saved,
+                                full,
+                                kept,
+                                c,
+                                cas,
+                                definitions,
+                                &mut circle,
+                                saved.mode == CasMode::Numeric
+                                    || (form == AnswerForm::Decimal) != saved.flipped,
+                            );
                             // E132, E138 (g): motoren kunne ikke bruke kallet (`PunktPå(x^2, 1)`):
                             // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
                             // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).

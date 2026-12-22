@@ -224,7 +224,8 @@ pub(super) fn measured_from(
 
 /// Objektet som uttrykk motoren kan regne eksakt med: et punkt som tallpar og en mangekant som
 /// `Mangekant(hjørner)`. Et fritt punkt står med koordinatene sine; et punkt skrevet som tallpar
-/// beholder navnene (glidere) det er skrevet med. `None` når noe av det bygger på er konstruert.
+/// beholder navnene (glidere) det er skrevet med, og et konstruert punkt står med formelen
+/// ([`constructed_point`]). `None` når noe av det bygger på ikke har eksakt form.
 pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     let object = c.get(id)?;
     if object.kind.is_space() {
@@ -232,7 +233,15 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
     match &object.definition {
         Built::FreePoint { x, y } => {
-            Some(Expr::Tuple(vec![symbolic::number(*x).ok()?, symbolic::number(*y).ok()?]))
+            // Tallet står bare for koordinaten når det er det samme flyttallet: et punkt skrevet
+            // `(2.4999999999996, 1)` er ikke `(2.5, 1)`, selv om tallet rundes til 12 siffer.
+            #[expect(clippy::float_cmp, reason = "tallet skal være nøyaktig det samme flyttallet")]
+            let number = |v: f64| {
+                let n = symbolic::number(v).ok()?;
+                let same = setika_expr::eval_f64(&n, &setika_expr::EmptyEnv).is_ok_and(|e| e == v);
+                same.then_some(n)
+            };
+            Some(Expr::Tuple(vec![number(*x)?, number(*y)?]))
         }
         Built::Expression(pair @ Expr::Tuple(items))
             if items.len() == 2 && engine::written_all_the_way(c, object) =>
@@ -243,12 +252,86 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
             let corners = points.iter().map(|p| exact_form(c, *p)).collect::<Option<Vec<_>>>()?;
             Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Polygon)), corners))
         }
-        _ => plane_form(c, object),
+        _ => plane_form(c, object).or_else(|| constructed_point(c, object)),
+    }
+}
+
+/// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
+/// punkt regnes bare én gang per oppslag ([`Constructed`]), så en kjede som deler seg, blir ikke dyr.
+const CONSTRUCTED_DEPTH: usize = 32;
+
+/// Punktene [`constructed_point`] har regnet ut i det oppslaget som pågår, og hvor dypt det er.
+#[derive(Default)]
+struct Constructed {
+    depth: usize,
+    found: std::collections::HashMap<ObjectId, Option<Expr>>,
+}
+
+thread_local! {
+    static CONSTRUCTED: RefCell<Constructed> = RefCell::default();
+}
+
+/// Et konstruert punkt i planet (speilet, rotert, tyngdepunkt, skjæringspunkt) som tallpar, når
+/// det bygger på punkter skrevet med tall og formelen stemmer med punktet i figuren
+/// ([`super::figure_exact::exact_part`], [`crate::cas::points::solutions`]). Et punkt eleven
+/// konstruerer, kan da brukes videre med eksakt svar (`Midtpunkt(M, C)`).
+fn constructed_point(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    /// Går ut av et ledd; det ytterste glemmer punktene, så neste oppslag regner med figuren slik
+    /// den er da.
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            CONSTRUCTED.with_borrow_mut(|state| {
+                state.depth -= 1;
+                if state.depth == 0 {
+                    state.found.clear();
+                }
+            });
+        }
+    }
+    if object.kind != ObjectKind::Point {
+        return None;
+    }
+    let known = CONSTRUCTED.with_borrow_mut(|state| {
+        if let Some(found) = state.found.get(&object.id) {
+            return Some(found.clone());
+        }
+        if state.depth >= CONSTRUCTED_DEPTH {
+            return Some(None);
+        }
+        state.depth += 1;
+        None
+    });
+    if let Some(found) = known {
+        return found;
+    }
+    let _leave = Leave;
+    let point = super::figure_exact::exact_part_written(c, object, &engine::SymbolicCas::default())
+        .or_else(|| {
+            let found = crate::cas::points::solutions(c, object, &[object]);
+            found.at(object).map(|exact| (exact.value.clone(), exact.decimal))
+        })
+        .filter(|(point, _)| matches!(point, Expr::Tuple(items) if items.len() == 2))
+        .map(|(point, decimal)| if decimal { from_decimals(&point) } else { point });
+    CONSTRUCTED.with_borrow_mut(|state| state.found.insert(object.id, point.clone()));
+    point
+}
+
+/// Punktet `point`, regnet ut fra desimaltall, med hele tall skrevet som desimaltall med samme
+/// tekst (`7`): det står likt, men regelen om desimalsvar ([`in_written_form`]) følger det videre
+/// i kjeden, så `Midtpunkt(M, A)` gir `(0.5, 3.5)` og ikke `(1/2, 7/2)`.
+fn from_decimals(point: &Expr) -> Expr {
+    match point {
+        Expr::Number(setika_expr::Number::Integer(text)) => match text.parse::<f64>() {
+            Ok(value) => Expr::Number(setika_expr::Number::Decimal { value, text: text.clone() }),
+            Err(_) => point.clone(),
+        },
+        other => other.map_children(from_decimals),
     }
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
-fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
+pub(super) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     match e {
         Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
         Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
@@ -317,8 +400,8 @@ fn center_form(c: &Construction, id: ObjectId) -> Option<Expr> {
 }
 
 /// Punktet og linjen i planet som uttrykk motoren regner eksakt med: midtpunktet og sentrum som
-/// tallpar, og en linje gjennom to punkter som `Linje(A, B)`. `None` når noe av det bygger på er
-/// konstruert, eller objektet ikke er en av disse.
+/// tallpar, og en linje gjennom to punkter som `Linje(A, B)`. `None` når noe av det bygger på ikke
+/// har eksakt form, eller objektet ikke er en av disse.
 fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
     let line = |a: &Expr, b: &Expr| {
         Some(Expr::call(commands::norwegian(Op::Space(SpaceOp::Line)), vec![a.clone(), b.clone()]))
@@ -356,6 +439,22 @@ fn plane_form(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> 
                 _ => None,
             };
             midpoint_form(&point(&args[0])?, &point(&args[1])?)
+        }
+        // `LinjestykkeMedLengde(A, 3)`: endepunktet ligger vannrett ut fra `A`. Vinkelen er lagret
+        // som flyttall, så bare vinkelen 0 er eksakt; andre retninger står med tallene.
+        Built::PointAtDistance { from, length, angle } if *angle == 0.0 => {
+            let Expr::Tuple(start) = exact_form(c, *from)? else { return None };
+            let [x, y] = start.as_slice() else { return None };
+            let length = symbolic::expand(length, &symbolic::lookup(c)).ok()?;
+            let x = Expr::binary(setika_expr::BinaryOp::Add, x.clone(), length);
+            Some(Expr::Tuple(vec![x, y.clone()]))
+        }
+        // `B := A`: punktet er et annet punkt i planet.
+        Built::Expression(Expr::Symbol(name)) if object.kind == ObjectKind::Point => {
+            match exact_form(c, c.find(name)?)? {
+                point @ Expr::Tuple(_) => Some(point),
+                _ => None,
+            }
         }
         // En linje eller et kjeglesnitt skrevet som likning i `x` og `y`.
         Built::Expression(equation @ Expr::Equation { .. })
@@ -429,20 +528,67 @@ fn whole_numbers_in(e: &Expr) -> bool {
 
 /// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
 /// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
-fn only_whole_numbers(e: &Expr) -> bool {
-    fn plain(e: &Expr) -> bool {
-        match e {
-            Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
-            Expr::Tuple(items) => items.iter().all(plain),
-            Expr::Unary { expr, .. } => plain(expr),
-            Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
-            _ => false,
-        }
-    }
+pub(super) fn only_whole_numbers(e: &Expr) -> bool {
+    only_numbers(e, false, false)
+}
+
+/// Som [`only_whole_numbers`], men desimaltall er også med: et innskrevet desimaltall er et
+/// eksakt tall. Svaret skrives da med desimaler ([`in_written_form`]).
+pub(super) fn only_written_numbers(e: &Expr) -> bool {
+    only_numbers(e, true, false)
+}
+
+/// Som [`only_written_numbers`], men røtter (`sqrt(2)`) er også med, for midtpunktet og linjen
+/// gjennom to punkter: et punkt som er regnet ut, kan ha dem (`Nullpunkt(f)` gir `(-sqrt(2), 0)`).
+/// Ikke for figurformlene i `figure_exact`, der røtter i hjørnene gir uttrykk motoren ikke
+/// forenkler.
+fn written_numbers_or_roots(e: &Expr) -> bool {
+    only_numbers(e, true, true)
+}
+
+fn only_numbers(e: &Expr, decimals: bool, roots: bool) -> bool {
+    let plain = |e: &Expr| plain_number(e, decimals, roots);
     match e {
+        Expr::Call { name, .. } if roots && name == "sqrt" => plain(e),
         Expr::Call { args, .. } => args.iter().all(plain),
         other => plain(other),
     }
+}
+
+fn plain_number(e: &Expr, decimals: bool, roots: bool) -> bool {
+    let plain = |e: &Expr| plain_number(e, decimals, roots);
+    match e {
+        Expr::Number(setika_expr::Number::Integer(_)) => true,
+        Expr::Number(setika_expr::Number::Decimal { .. }) => decimals,
+        Expr::Tuple(items) => items.iter().all(plain),
+        Expr::Unary { expr, .. } => plain(expr),
+        Expr::Binary { lhs, rhs, .. } => plain(lhs) && plain(rhs),
+        Expr::Call { name, args } if roots && name == "sqrt" => args.iter().all(plain),
+        _ => false,
+    }
+}
+
+/// Det eksakte svaret `exact` på formen `form` slik raden viser det. Står et desimaltall i
+/// formen, er det et eksakt tall, men svaret skrives med desimaler, som i en vanlig rad
+/// (`docs/ARCHITECTURE.md`, «Desimaltall i en CAS-rad gir desimalsvar»): et punkt eller et tall
+/// står eksakt bare når desimalene ikke er avrundet. Ellers `None`, og svaret står med ≈. En
+/// linje med desimaltall står med tallene i figuren, som før.
+pub(super) fn in_written_form(form: &Expr, exact: Expr) -> Option<Expr> {
+    match setika_cas::has_decimal(form) {
+        // Hele tall merkes som desimaltall ([`from_decimals`]), så regelen følger svaret videre.
+        true => decimal_form(exact).map(|decimal| from_decimals(&decimal)),
+        false => Some(exact),
+    }
+}
+
+/// Det eksakte punktet eller tallet `exact` skrevet med desimaler, når ingen siffer er avrundet
+/// bort. `None` for en linje, og når desimalene er avrundet.
+pub(crate) fn decimal_form(exact: Expr) -> Option<Expr> {
+    if matches!(exact, Expr::Equation { .. } | Expr::Call { .. }) {
+        return None;
+    }
+    let decimal = setika_cas::decimalize(&exact, engine::DIGITS).ok()?;
+    setika_cas::same_value(&exact, &decimal).then_some(decimal)
 }
 
 /// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
@@ -558,8 +704,9 @@ pub(crate) fn space_circle_exact(
 }
 
 /// Det eksakte svaret for et punkt i planet (midtpunkt, sentrum) eller en linje gjennom to
-/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe er desimaltall (da står
-/// tallene i figuren) eller bygger på det som er konstruert.
+/// punkter: tallparet, eller likningen `y = ax + b`. `None` når noe det bygger på, ikke har
+/// eksakt form, eller når desimaltall gir et avrundet svar eller en linje (da står tallene i
+/// figuren).
 pub(crate) fn plane_exact_value(
     c: &Construction,
     object: &setika_geo::GeoObject,
@@ -576,10 +723,12 @@ pub(crate) fn plane_exact_value(
     if let Some(exact) = beside_exact(c, object) {
         return Some(exact);
     }
+    if let Some(exact) = super::figure_exact::exact_part(c, object, cas) {
+        return Some(exact);
+    }
     let form = plane_form(c, object)?;
-    // Et punkt som er dratt eller klikket står med tallene i figuren, ikke som brøker: bare hele
-    // tall og brøker skrevet som `a/b` gir eksakt svar.
-    if !form.free_symbols().is_empty() || !only_whole_numbers(&form) {
+    // Bare tall (hele tall, brøker skrevet som `a/b` og desimaltall) og røtter gir eksakt svar.
+    if !form.free_symbols().is_empty() || !written_numbers_or_roots(&form) {
         return None;
     }
     let exact = match &form {
@@ -589,7 +738,7 @@ pub(crate) fn plane_exact_value(
         },
         point => cas.simplify(point)?,
     };
-    Some(exact)
+    in_written_form(&form, exact)
 }
 
 /// Et skjæringspunkt mellom en linje og en kule som er skrevet inn med hele tall og brøker, som
@@ -650,18 +799,24 @@ fn sphere_crossing(c: &Construction, object: &setika_geo::GeoObject) -> Option<E
     let setika_geo::GeoValue::Space(setika_geo::SpaceValue::Point(target)) = &object.value else {
         return None;
     };
-    [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().find_map(|top| {
-        let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
-        let point: Vec<Expr> = p
-            .iter()
-            .zip(&v)
-            .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
-            .collect();
-        let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
-            c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
-        });
-        near.then_some(Expr::Tuple(point))
-    })
+    // Begge røttene kan passe med tallene når punktene ligger tett i forhold til koordinatene; da
+    // må de være samme punkt.
+    super::figure_exact::only_one(
+        [bin(Sub, neg_b.clone(), root.clone()), bin(Add, neg_b, root)].into_iter().filter_map(
+            |top| {
+                let t = bin(Div, top, bin(Mul, Expr::int(2), qa.clone()));
+                let point: Vec<Expr> = p
+                    .iter()
+                    .zip(&v)
+                    .map(|(p, v)| bin(Add, p.clone(), bin(Mul, t.clone(), v.clone())))
+                    .collect();
+                let near = point.iter().zip([target.x, target.y, target.z]).all(|(e, want)| {
+                    c.eval(e).is_ok_and(|got| (got - want).abs() <= 1e-9 * (1.0 + want.abs()))
+                });
+                near.then_some(Expr::Tuple(point))
+            },
+        ),
+    )
 }
 
 fn written_space_point(arg: &Expr) -> bool {
@@ -688,7 +843,7 @@ fn written_shape(arg: &Expr) -> bool {
 /// Argumentet som uttrykk i rommet, der navn på objekter er byttet ut med det de er skrevet som:
 /// `l = Linje((1, 0, 1), (3, 1, 0))` gir den linjen, og et punkt gir tallene. `None` når noe
 /// er konstruert eller et navn ikke er et romobjekt; da måles tallene i figuren i stedet.
-fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
+pub(super) fn space_form(c: &Construction, arg: &Expr, depth: u8) -> Option<Expr> {
     let depth = depth.checked_sub(1)?;
     let failed = std::cell::Cell::new(false);
     let form = rewrite(arg, &|node| {
@@ -852,7 +1007,7 @@ fn sphere_gap(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
             candidates.into_iter().find(|e| matching(e) && positive(e)).unwrap_or(Expr::int(0)),
         );
     }
-    candidates.into_iter().find(matching)
+    super::figure_exact::only_one(candidates.into_iter().filter(matching))
 }
 
 /// `Avstand(P, k)` fra et punkt til en sirkel: `|PM - r|` (E64 (6)).
@@ -887,6 +1042,21 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         && let Ok(Some(exact)) = setika_cas::space_measure(name, &forms)
     {
         return Some(exact);
+    }
+    if let [arg] = args
+        && let Some(exact) = round_measure(name, arg, c)
+    {
+        return Some(exact);
+    }
+    // `Lengde(s)` av et linjestykke mellom to skrevne punkter er avstanden mellom dem (#8 (d)).
+    if is(MeasureOp::Length)
+        && let [Expr::Symbol(s)] = args
+        && let Some(Built::Segment { a, b }) =
+            c.find(s).and_then(|id| c.get(id)).map(|o| &o.definition)
+    {
+        let (a, b) = (exact_form(c, *a)?, exact_form(c, *b)?);
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        return Some(Expr::call(distance, vec![a, b]));
     }
     let forms = args
         .iter()
@@ -926,6 +1096,97 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         }
         _ => None,
     }
+}
+
+/// Volumet av legemet `object` med π, som `Volum(object)` gir det (#8 (d)). `None` for andre
+/// objekter og legemer uten en slik form.
+pub(super) fn exact_volume(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let volume = commands::norwegian(Op::Measure(MeasureOp::Volume));
+    round_measure(volume, &Expr::symbol(object.name.clone()), c)
+}
+
+/// Areal og omkrets av en sirkel, og volum og overflate av en kule, sylinder eller kjegle, eksakt
+/// med π (#8 (d)): `π·r²`, `2π·r`, `4/3·π·r³` og så videre. Svaret gjelder bare når det stemmer med
+/// tallet figuren måler, så et legeme formelen ikke passer for, står med tallet og ≈.
+fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let target = c.eval(&Expr::call(name, vec![arg.clone()])).ok().filter(|v| v.is_finite())?;
+    let bin = |op, a: Expr, b: Expr| Expr::binary(op, a, b);
+    let pi = || Expr::Constant(setika_expr::Constant::Pi);
+    let power = |e: &Expr, n: i64| bin(Pow, e.clone(), Expr::int(n));
+    let times = |k: Expr, e: Expr| bin(Mul, k, e);
+    let candidate = if is(MeasureOp::Area) || is(MeasureOp::Perimeter) {
+        let id = match arg {
+            Expr::Symbol(s) => c.find(s),
+            _ => None,
+        };
+        let circle = id.and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Circle);
+        if !(circle || written_circle(arg)) {
+            return None;
+        }
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        let (_, r) = circle_parts(c, arg, distance)?;
+        if is(MeasureOp::Area) {
+            times(pi(), power(&r, 2))
+        } else {
+            times(times(Expr::int(2), pi()), r)
+        }
+    } else if is(MeasureOp::Volume) || is(MeasureOp::SurfaceArea) {
+        let form = space_form(c, arg, 8)?;
+        if !only_exact_numbers(&form) {
+            return None;
+        }
+        let volume = is(MeasureOp::Volume);
+        if let Some((_, r)) = sphere_parts(&form) {
+            if volume {
+                times(bin(Div, times(Expr::int(4), pi()), Expr::int(3)), power(&r, 3))
+            } else {
+                times(times(Expr::int(4), pi()), power(&r, 2))
+            }
+        } else {
+            let Expr::Call { name: solid, args } = &form else { return None };
+            // `Kube(M, 2)`: siden er skrevet inn.
+            if volume
+                && commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cube))
+                && let [Expr::Tuple(_), side] = args.as_slice()
+            {
+                let candidate = power(side, 3);
+                return c
+                    .eval(&candidate)
+                    .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+                    .then_some(candidate);
+            }
+            let [Expr::Tuple(a), Expr::Tuple(b), r] = args.as_slice() else { return None };
+            if a.len() != 3 || b.len() != 3 {
+                return None;
+            }
+            let cylinder = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cylinder));
+            let cone = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cone));
+            let squares = a.iter().zip(b).map(|(p, q)| power(&bin(Sub, q.clone(), p.clone()), 2));
+            let h = Expr::call("sqrt", vec![squares.reduce(|x, y| bin(Add, x, y))?]);
+            let base = times(pi(), power(r, 2));
+            match (cylinder, cone, volume) {
+                (true, _, true) => times(base, h),
+                (true, _, false) => bin(
+                    Add,
+                    times(Expr::int(2), base),
+                    times(times(times(Expr::int(2), pi()), r.clone()), h),
+                ),
+                (_, true, true) => bin(Div, times(base, h), Expr::int(3)),
+                (_, true, false) => {
+                    let side = Expr::call("sqrt", vec![bin(Add, power(r, 2), power(&h, 2))]);
+                    bin(Add, base, times(times(pi(), r.clone()), side))
+                }
+                _ => return None,
+            }
+        }
+    } else {
+        return None;
+    };
+    c.eval(&candidate)
+        .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+        .then_some(candidate)
 }
 
 /// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot

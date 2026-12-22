@@ -7,6 +7,7 @@ pub(crate) mod compute;
 mod curve_points;
 mod domain;
 mod figure_answer;
+mod figure_exact;
 mod figure_notes;
 pub(crate) mod form;
 mod give_rows;
@@ -33,12 +34,13 @@ pub(crate) use above::{Above, graphics_source_seen, locals_for};
 pub(crate) use curve_points::{
     curve_point, follow_ranges, is_curve_function, place_slider, slider_ranges,
 };
+pub(crate) use figure_exact::exact_number;
 pub(crate) use give_rows::{
     follow_definitions, give_rows, give_rows_above, give_rows_replacing, shown_definitions,
 };
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::Locals;
-pub(crate) use measure::{measured, plane_exact_value, space_circle_exact};
+pub(crate) use measure::{decimal_form, measured, plane_exact_value, space_circle_exact};
 #[cfg(test)]
 pub(crate) use memo::evaluate;
 pub(crate) use memo::{Memo, Stamp};

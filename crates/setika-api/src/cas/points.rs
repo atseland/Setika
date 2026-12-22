@@ -5,14 +5,16 @@
 //! motoren kan det: likningene til kurvene settes opp fra definisjonene, motoren løser systemet
 //! (`setika_cas::solve`), og de eksakte løsningene (uttrykk, ikke tekst) kobles til objektene ved
 //! at koordinatene stemmer numerisk. Hver løsning vurderes for seg: en som ikke er eksakt, mangler
-//! bare i svaret og punktet får ≈. Faller motoren ut, eller står det desimaltall i likningene
-//! (svaret skrives da med desimaler, som i andre CAS-rader), finnes ingen eksakt verdi.
+//! bare i svaret og punktet får ≈. Faller motoren ut, finnes ingen eksakt verdi. Står det
+//! desimaltall i likningene, regner motoren dem som eksakte tall, og punktet skrives med desimaler,
+//! som i andre CAS-rader: det er eksakt bare når desimalene ikke er avrundet.
 //!
 //! Kurver som får en likning: funksjoner (navngitte eller skrevet inn), likninger i `x` og `y`
-//! (`y = 2x + 1`, `x^2 + y^2 = 4`), og `Sirkel(M, r)`, `Sirkel(M, P)` og `Linje(P, Q)`. Punktene i
-//! de to siste leses fra definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt
-//! uten skrevet par av koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel
-//! gjennom tre punkter, en tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
+//! (`y = 2x + 1`, `x^2 + y^2 = 4`), `Sirkel(M, r)`, `Sirkel(M, P)`, `Linje(P, Q)`, og ellipser og
+//! hyperbler fra brennpunktene (`Hyperbel(F, G, a)`, `Ellipse(F, G, P)`). Punktene leses fra
+//! definisjonene (`A := (1/3, 1)`), ikke fra flyttallene på objektet; et punkt uten skrevet par av
+//! koordinater (`Midtpunkt(A, B)`) gir ingen likning. Alt annet (en sirkel gjennom tre punkter, en
+//! tangent) har ingen eksakt likning her og gir ≈. I gradmodus leses alt som
 //! er skrevet (likninger, koordinater, radius) i grader, slik funksjonsoppslaget gjør.
 //!
 //! Koblingen mellom løsning og punkt er forsiktig ([`link`]): to løsninger som ikke kan skilles som
@@ -48,6 +50,8 @@ const RETRY_AFTER: Duration = Duration::from_secs(10);
 /// Et eksakt punkt fra motoren, og hvor det ligger.
 pub(crate) struct Exact {
     pub value: Expr,
+    /// Likningene har desimaltall, så `value` står med desimaler.
+    pub decimal: bool,
     at: (f64, f64),
 }
 
@@ -66,11 +70,6 @@ pub(crate) struct Found {
 }
 
 impl Found {
-    /// Bare merkene om lista, uten de eksakte punktene: svaret vises med desimaler.
-    pub(crate) fn marks_only(self) -> Found {
-        Found { searched: self.searched, periodic: self.periodic, ..Found::default() }
-    }
-
     /// `count` punkter står i raden. Er lista kuttet ved grensen grafikken lager punkter opp til,
     /// står ikke alle i utsnittet der: søkemerknaden i stedet for «uendelig mange» (K1).
     pub(crate) fn listed(self, count: usize) -> Found {
@@ -98,26 +97,30 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let cx = Ctx { c, lookup: &lookup };
     let Some(query) = query(&cx, kind, args) else { return Found::default() };
     let decimal = query.equations.iter().any(setika_cas::has_decimal);
-    // Med desimaltall er oppslaget bare for merknaden om søket, som gjelder grafer.
-    if decimal && graphs_meet(&query).is_none() {
-        return Found::default();
-    }
     let Solved { branches, searched, periodic } =
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
-    // `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
+    // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    let marks = !decimal || graphs_meet(&query).is_some();
+    let (searched, periodic) = (searched && marks, periodic && marks);
     let periodic = periodic && matches!(kind, Kind::Intersection);
-    // Med desimaltall står punktene som grafikken fant dem, men om lista er komplett, gjelder
-    // like fullt (E158: `g(x) := 0.1x` hadde ingen merknad).
-    if decimal {
-        return Found { searched, periodic, ..Found::default() };
-    }
     let mut points: Vec<Exact> = Vec::new();
     let mut others = Vec::new();
     for b in branches {
-        if !b.exact {
-            others.push(b.at);
-        } else if !points.iter().any(|p| p.value == Expr::Tuple(vec![b.x.clone(), b.y.clone()])) {
-            points.push(Exact { value: Expr::Tuple(vec![b.x, b.y]), at: b.at });
+        let value = Expr::Tuple(vec![b.x, b.y]);
+        // Et desimaltall er et eksakt tall, men punktet skrives med desimaler, som i andre
+        // CAS-rader, og står eksakt bare når desimalene ikke er avrundet.
+        let value = match (b.exact, decimal) {
+            (false, _) => None,
+            (true, false) => Some(value),
+            (true, true) => rows::decimal_form(value),
+        };
+        match value {
+            None => others.push(b.at),
+            Some(value) if !points.iter().any(|p| p.value == value) => {
+                points.push(Exact { value, decimal, at: b.at });
+            }
+            Some(_) => {}
         }
     }
     let located: Vec<(ObjectId, (f64, f64))> =
@@ -371,8 +374,68 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
             let lhs = mul(sub(y, y1.clone()), sub(x2, x1.clone()));
             Some(Expr::equation(lhs, mul(sub(x, x1), sub(y2, y1))))
         }
+        (
+            "EllipseRadius" | "HyperbolaRadius" | "EllipsePoint" | "HyperbolaPoint",
+            [f1, f2, third],
+        ) => focal_curve(cx, tag.starts_with("Ellipse"), tag.ends_with("Point"), [f1, f2, third]),
         _ => None,
     }
+}
+
+/// Ellipsen eller hyperbelen fra brennpunktene `F₁` og `F₂` og `a` (skrevet, eller fra et punkt
+/// på kurven) som `(D₁ − D₂)² − 8a²(D₁ + D₂) + 16a⁴ = 0`, der `Dᵢ` er kvadratet av avstanden til
+/// `Fᵢ` (#7). Likningen er produktet av `±d₁ ± d₂ = 2a`, og bare `d₁ + d₂ = 2a` (ellipsen) eller
+/// `|d₁ − d₂| = 2a` (hyperbelen) har løsninger når `0 < a` og `a` er større enn (ellipsen) eller
+/// mindre enn (hyperbelen) halve avstanden mellom brennpunktene. Ellers er kjeglesnittet ikke
+/// definert, og det gis ingen likning. Samme likning bygger grafikken
+/// (`setika_geo::graph::intersect`).
+fn focal_curve(
+    cx: &Ctx,
+    ellipse: bool,
+    through: bool,
+    [f1, f2, third]: [&Expr; 3],
+) -> Option<Expr> {
+    let (x, y) = (Expr::symbol("x"), Expr::symbol("y"));
+    let (add, sub, mul) = (
+        |a, b| Expr::binary(BinaryOp::Add, a, b),
+        |a, b| Expr::binary(BinaryOp::Sub, a, b),
+        |a, b| Expr::binary(BinaryOp::Mul, a, b),
+    );
+    let square = |a: Expr| Expr::binary(BinaryOp::Pow, a, Expr::int(2));
+    let apart = |(px, py): (Expr, Expr), (qx, qy): &(Expr, Expr)| {
+        add(square(sub(px, qx.clone())), square(sub(py, qy.clone())))
+    };
+    let (f1, f2) = (point(cx, f1)?, point(cx, f2)?);
+    let a_squared = if through {
+        let p = point(cx, third)?;
+        let distance = |f| Expr::call("sqrt", vec![apart(p.clone(), f)]);
+        let (d1, d2) = (distance(&f1), distance(&f2));
+        let both = if ellipse { add(d1, d2) } else { sub(d1, d2) };
+        Expr::binary(BinaryOp::Div, square(both), Expr::int(4))
+    } else {
+        let a = read(cx, third)?;
+        if !a.free_symbols().is_empty()
+            || setika_expr::eval_f64(&a, &setika_expr::EmptyEnv).ok()? <= 0.0
+        {
+            return None;
+        }
+        square(a)
+    };
+    let number =
+        |e: &Expr| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok().filter(|v| v.is_finite());
+    let (a2, c2) = (number(&a_squared)?, number(&apart(f1.clone(), &f2))? / 4.0);
+    let margin = 1e-9 * c2.max(a2);
+    let defined = if ellipse { a2 > c2 + margin } else { a2 > margin && a2 < c2 - margin };
+    if !defined {
+        return None;
+    }
+    let (d1, d2) = (apart((x.clone(), y.clone()), &f1), apart((x, y), &f2));
+    let terms = [
+        square(sub(d1.clone(), d2.clone())),
+        Expr::negate(mul(mul(Expr::int(8), a_squared.clone()), add(d1, d2))),
+        mul(Expr::int(16), square(a_squared)),
+    ];
+    Some(Expr::equation(terms.into_iter().reduce(add)?, Expr::int(0)))
 }
 
 /// Det som er husket om et oppslag.
@@ -534,7 +597,7 @@ mod tests {
     use super::*;
 
     fn exact(x: f64, y: f64) -> Exact {
-        Exact { value: Expr::Tuple(vec![Expr::int(0), Expr::int(0)]), at: (x, y) }
+        Exact { value: Expr::Tuple(vec![Expr::int(0), Expr::int(0)]), decimal: false, at: (x, y) }
     }
 
     /// F2: løsninger som ikke kan skilles som `f64` gir ingen kobling.

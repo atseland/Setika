@@ -603,6 +603,30 @@ fn a_conic_from_its_foci_keeps_the_touch_points() {
         assert_points(&found, &[(0.0, top)]);
         assert_eq!(found[0].0, 0.0, "{setup:?}");
     }
+    // #7: brennpunktet er speilet eller en skjæring av linjer med rot i dataene.
+    for setup in [
+        &["F = (-sqrt(2), 0)", "G = Speil(F, (0, 0))", "k = Ellipse(F, G, 2)"][..],
+        &["F = (-sqrt(2), 0)", "G = Speil(F, x = 0)", "k = Ellipse(F, G, 2)"],
+        &["F = (-sqrt(2), 0)", "l = Linje((0, 1), (0, 2))", "k = Ellipse(F, Speil(F, l), 2)"],
+        &["F = (-sqrt(2), 0)", "G = Skjæring(y = 0, x = sqrt(2))", "k = Ellipse(F, G, 2)"],
+        &[
+            "F = (-sqrt(2), 0)",
+            "G = Skjæring(Linje(F, (0, 0)), x = sqrt(2))",
+            "k = Ellipse(F, G, 2)",
+        ],
+    ] {
+        let found = crossing_points(&[setup, &["f(x) = sqrt(2)"]].concat());
+        assert_points(&found, &[(0.0, top)]);
+        assert_eq!(found[0].0, 0.0, "{setup:?}");
+    }
+    // Et speilet punkt eller en skjæring uten eksakt form brukes som tallet når det er kort.
+    let found = crossing_points(&[
+        "F = (1 - 2sqrt(2), 0)",
+        "G = Skjæring(x^2 + y^2 = 1, y = 0, 2)",
+        "k = Ellipse(F, G, 2)",
+        "f(x) = sqrt(2)",
+    ]);
+    assert_points(&found, &[(1.0 - top, top)]);
     // Et midtpunkt med korte koordinater mellom punkter som er regnet ut, brukes som tallet.
     let found = crossing_points(&[
         "A = Skjæring(y = x, x + y = 2/3)",

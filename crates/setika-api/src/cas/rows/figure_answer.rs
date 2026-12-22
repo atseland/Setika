@@ -171,7 +171,8 @@ pub(super) fn defines_by_cases(full: &Expr, outcome: &Outcome) -> bool {
 /// sirkel, et plan og en kule, som svarer med likningen sin, og et punkt eller en vektor, som
 /// svarer med verdien i figuren. Et mål uten eget objekt (`Avstand(Midtpunkt(A, B), O)`) svarer
 /// med tallet konstruksjonen regner ut (E64 (3)). Et objekt figuren ikke kunne lage, viser motorens
-/// feil.
+/// feil. `decimal`: raden viser desimaltall (regnet numerisk, eller dokumentet har desimalsvar).
+#[expect(clippy::too_many_arguments, reason = "raden, figuren, motoren og svarformen")]
 pub(super) fn figure_outcome(
     saved: &Row,
     full: &Expr,
@@ -180,6 +181,7 @@ pub(super) fn figure_outcome(
     cas: &SymbolicCas,
     definitions: &Definitions,
     circle: &mut Option<Expr>,
+    decimal: bool,
 ) -> Outcome {
     let object = saved.object(c);
     // Figuren kunne ikke lage objektet (`Tangent((0, 0), x^2 + y^2 = 1)`: ingen tangent gjennom et
@@ -195,7 +197,7 @@ pub(super) fn figure_outcome(
     }
     let mut outcome = Outcome { lines: Vec::new(), ..kept };
     if let Some((equation, exact, expr)) =
-        object.and_then(|o| circle_answer(c, o.id, cas, definitions))
+        object.and_then(|o| circle_answer(c, o.id, cas, definitions, decimal))
     {
         *circle = Some(expr);
         let sign = if exact { ResultSign::Gives } else { ResultSign::Approx };
@@ -209,14 +211,29 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(sign, equation.clone())];
         outcome.output = Some(equation);
     } else if let Some(exact) = object
-        .filter(|_| saved.mode != CasMode::Numeric)
-        .and_then(|o| super::measure::plane_exact_value(c, o, cas))
+        .and_then(|o| {
+            super::measure::plane_exact_value(c, o, cas).or_else(|| {
+                let call = full.assigned_value().unwrap_or(full);
+                super::figure_exact::exact_at_distance(c, o, call, cas)
+            })
+        })
+        .and_then(|exact| match (saved.mode, decimal) {
+            (CasMode::Numeric, _) => super::measure::decimal_form(exact),
+            // Med desimalsvar i dokumentet står en linje eksakt, som en linje figuren har regnet ut.
+            (_, true) if !matches!(exact, Expr::Equation { .. }) => {
+                super::measure::decimal_form(exact)
+            }
+            _ => Some(exact),
+        })
     {
-        // Midtpunkt og sentrum av skrevne punkter står eksakt, men ikke når raden regnes numerisk.
+        // Midtpunkt og sentrum av skrevne punkter står eksakt. Når raden viser desimaltall
+        // (regnet numerisk, eller desimalsvar i dokumentet), står et punkt med desimaler, med →
+        // bare når ingen siffer er avrundet bort; ellers med ≈ under.
         let value = shown(&exact);
         // Radene under regner med punktet, ikke med kallet motoren ikke kunne regne ut
-        // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)).
-        if matches!(exact, Expr::Tuple(_)) {
+        // (`Tangent(A, f)` med `A := Midtpunkt(…)`, E138 (g)). Et punkt med desimaler står i
+        // figuren som før: radene under regner med figurens punkt.
+        if matches!(exact, Expr::Tuple(_)) && !setika_cas::has_decimal(&exact) {
             outcome.result = Some(named_value(full, exact));
         }
         outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
@@ -226,10 +243,14 @@ pub(super) fn figure_outcome(
             && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
-        // `≈` bare når siffer er falt bort, som for andre svar: midtpunktet av (0, 0) og (4, 0)
-        // er (2, 0).
-        let sign =
-            if shows_exactly(&value, &o.value) { ResultSign::Gives } else { ResultSign::Approx };
+        // Et punkt uten eksakt form er regnet ut med flyttall: `≈`, også når ingen siffer er falt
+        // bort, for et rundt flyttall er ikke vist å være eksakt (#8 (d)). En vektor står med `→`
+        // når motoren har vist at tallene er vektoren mellom punkter skrevet med hele tall og brøker.
+        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value) {
+            ResultSign::Gives
+        } else {
+            ResultSign::Approx
+        };
 
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
@@ -381,25 +402,19 @@ fn same_numbers(a: &ValueDto, b: &ValueDto) -> bool {
     }
 }
 
-/// `true` når tallene `value` viser, er koordinatene i figuren, uten avrunding.
-fn shows_exactly(value: &ValueDto, figure: &setika_geo::GeoValue) -> bool {
-    use setika_geo::GeoValue as V;
-    let coordinates = match figure {
-        V::Point(p) => [p.x, p.y],
-        V::Vector { start, end } => [end.x - start.x, end.y - start.y],
-        _ => return false,
-    };
+/// `true` når tallene `value` viser, er den eksakte vektoren `o`, avgjort av motoren.
+fn shows_exact_vector(c: &Construction, o: &setika_geo::GeoObject, value: &ValueDto) -> bool {
+    let Some((x, y)) = super::figure_exact::vector_of(c, o.id) else { return false };
     let Ok(expr) = setika_expr::parse(&value.text) else { return false };
     let items = match &expr {
         Expr::Tuple(items) => items.as_slice(),
         _ => expr.vector_items().unwrap_or_default(),
     };
-    let env = setika_expr::EmptyEnv;
-    items.len() == 2
-        && items.iter().zip(coordinates).all(|(item, exact)| {
-            setika_expr::eval_f64(item, &env)
-                .is_ok_and(|shown| (shown - exact).abs() <= 1e-12 * exact.abs().max(1.0))
-        })
+    let equal = |exact: Expr, item: &Expr| {
+        let equation = Expr::Equation { lhs: Box::new(exact), rhs: Box::new(item.clone()) };
+        setika_cas::decide(&equation) == Some(true)
+    };
+    matches!(items, [a, b] if equal(x, a) && equal(y, b))
 }
 
 /// Tallet slik det skrives: heltall som heltall, ellers som desimaltall.
@@ -418,6 +433,7 @@ fn circle_answer(
     id: ObjectId,
     cas: &SymbolicCas,
     definitions: &Definitions,
+    decimal: bool,
 ) -> Option<(ValueDto, bool, Expr)> {
     use setika_expr::BinaryOp::{Add, Pow, Sub};
     let object = c.get(id)?;
@@ -443,40 +459,45 @@ fn circle_answer(
                 _ => point(&Expr::Symbol(object.name.clone())),
             }
         };
-        let (center, second, through) = match &object.definition {
-            Built::CircleCenterPoint { center, through } => {
-                (object_point(center)?, None, Some(object_point(through)?))
+        let through = |center: Vec<Expr>, b: Vec<Expr>| {
+            let side = |i: usize| square(Expr::binary(Sub, b[i].clone(), center[i].clone()));
+            let squared = Expr::binary(Add, side(0), side(1));
+            (center, squared)
+        };
+        let (center, square_of_radius) = match &object.definition {
+            Built::CircleCenterPoint { center, through: b } => {
+                through(object_point(center)?, object_point(b)?)
             }
             Built::CircleCenterRadius { center, radius } => {
-                (object_point(center)?, Some(radius.clone()), None)
+                (object_point(center)?, square(radius.clone()))
             }
-            Built::Inline(def) => {
+            Built::Inline(def)
+                if matches!(def.tool(), "CircleCenterPoint" | "CircleCenterRadius") =>
+            {
                 let Some(Expr::List(args)) = object.definition.expr() else { return None };
                 let center = point(args.first()?)?;
                 match def.tool() {
-                    "CircleCenterPoint" => (center, None, Some(point(args.get(1)?)?)),
-                    "CircleCenterRadius" => (center, Some(args.get(1)?.clone()), None),
-                    _ => return None,
+                    "CircleCenterPoint" => through(center, point(args.get(1)?)?),
+                    _ => (center, square(args.get(1)?.clone())),
                 }
             }
-            _ => return None,
-        };
-        let square_of_radius = match (through, second) {
-            (Some(b), _) => {
-                let side = |i: usize| square(Expr::binary(Sub, b[i].clone(), center[i].clone()));
-                Expr::binary(Add, side(0), side(1))
-            }
-            (None, Some(radius)) => square(radius),
-            _ => return None,
+            // Sirkelen gjennom tre punkter og passeren (#8 (d)).
+            _ => super::figure_exact::exact_circle(c, object)?,
         };
         let [cx, cy] = <[Expr; 2]>::try_from(center).ok()?;
-        // Som i en vanlig rad: står det desimaltall i spørsmålet, skrives svaret med desimaler.
+        // Som i en vanlig rad: står det desimaltall i spørsmålet, eller viser raden desimaltall,
+        // skrives svaret med desimaler, og med ≈ når et siffer er avrundet bort.
+        let rounded = std::cell::Cell::new(false);
         let simple = |e: Expr| {
             let e = measured(&e, c, definitions);
             let answer = cas.evaluate(CasMode::Exact, &e, definitions)?;
             // Avrundingen gjelder bare det eleven ser. Referanser bruker hele svaret.
-            let display = if setika_cas::has_decimal(&e) {
-                setika_cas::decimalize(&answer, engine::DIGITS).ok()
+            let display = if decimal || setika_cas::has_decimal(&e) {
+                let display = setika_cas::decimalize(&answer, engine::DIGITS).ok();
+                if display.as_ref().is_some_and(|d| !setika_cas::same_value(&answer, d)) {
+                    rounded.set(true);
+                }
+                display
             } else {
                 None
             };
@@ -491,10 +512,11 @@ fn circle_answer(
         let (x, dx) = inner("x", cx)?;
         let (y, dy) = inner("y", cy)?;
         let display = crate::object::circle_form(x, y, radius_display);
-        Some((display, Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius)))
+        let equation = Expr::equation(Expr::binary(Add, square(dx), square(dy)), radius);
+        Some((display, !rounded.get(), equation))
     };
-    if let Some((equation, expr)) = exact() {
-        return Some((equation, true, expr));
+    if let Some((equation, exact, expr)) = exact() {
+        return Some((equation, exact, expr));
     }
     match &object.value {
         setika_geo::GeoValue::Circle { center, radius } => {

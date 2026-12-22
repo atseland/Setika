@@ -319,15 +319,11 @@ describe("gjennomgang i den ekte appen (WKWebView)", () => {
     await shot("A2-mente-du-a");
   });
 
-  it("A2c: x = 5 er uklart og spør «Mente du: Definer / Likning»", async () => {
+  it("A2c: x = 5 er en likning og spør ikke «Mente du» (D367)", async () => {
+    // x, y og z kan ikke defineres som navn, så raden er alltid en likning i x.
     await type("x = 5");
-    const ask = await b.$(".cas-row .cas-ask");
-    await ask.waitForDisplayed();
-    const text = await ask.getText();
-    assert.match(text, /Mente du:/);
-    assert.match(text, /Definer x = 5/);
-    assert.match(text, /Likning i x/);
-    await shot("A2-mente-du-x");
+    await until("svaret x = 5", async () => /x=5/.test(await answer(1)));
+    assert.equal(await (await b.$(".cas-row .cas-ask")).isExisting(), false);
   });
 
   it("A3: sletting av punktet viser meldingen med angre, og angre gir alt tilbake", async () => {
