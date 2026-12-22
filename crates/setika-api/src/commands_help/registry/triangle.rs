@@ -13,8 +13,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The centroid of a triangle or polygon.",
         ],
         &[
-            with(ABC, "Tyngdepunkt(A, B, C)").gives("≈ D = (1.666666667, 1)"),
-            with(TRIANGLE, "Tyngdepunkt(poly)").gives("≈ D = (1.666666667, 1)"),
+            with(ABC, "Tyngdepunkt(A, B, C)").gives("→ D = (5/3, 1)"),
+            with(TRIANGLE, "Tyngdepunkt(poly)").gives("→ D = (5/3, 1)"),
         ],
     ),
     command(
@@ -26,7 +26,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Medianen i ein trekant: linjestykket frå det første hjørnet til midten av motståande side.",
             "The median of a triangle: the segment from the first corner to the middle of the opposite side.",
         ],
-        &[with(ABC, "Medianlinje(A, B, C)").gives("→ a = 2.915")],
+        &[with(ABC, "Medianlinje(A, B, C)").gives("→ a = sqrt(34)/2\n≈ a = 2.915")],
     ),
     command(
         Category::Geometry,
@@ -72,7 +72,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Den omskrivne sirkelen gjennom hjørna i trekanten.",
             "The circle through the corners of the triangle.",
         ],
-        &[with(ABC, "OmskrevetSirkel(A, B, C)").gives("≈ c: (x - 2)^2 + (y - 1)^2 = 5")],
+        &[with(ABC, "OmskrevetSirkel(A, B, C)").gives("→ c: (x - 2)^2 + (y - 1)^2 = 5")],
     )
     .hidden(&["OmskrivenSirkel"]),
     command(
@@ -84,7 +84,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Bogen med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.",
             "The arc centred at the first point, from the second counterclockwise to the direction of the third.",
         ],
-        &[with(ABC, "Sirkelbue(A, B, C)").gives("→ c = 4.99618309")],
+        &[with(ABC, "Sirkelbue(A, B, C)").gives("≈ c = 4.99618309")],
     ),
     command(
         Category::Geometry,
@@ -95,7 +95,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sirkelsektoren med sentrum i det første punktet, frå det andre mot klokka til retninga mot det tredje.",
             "The circular sector centred at the first point, from the second counterclockwise to the direction of the third.",
         ],
-        &[with(ABC, "Sektor(A, B, C)").gives("→ sektor1 = 9.992366179")],
+        &[with(ABC, "Sektor(A, B, C)").gives("≈ sektor1 = 9.992366179")],
     ),
     command(
         Category::Geometry,
@@ -106,7 +106,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sirkelbogen frå det første punktet gjennom det andre til det tredje.",
             "The circular arc from the first point through the second to the third.",
         ],
-        &[with(ABC, "BueGjennom(A, B, C)").gives("→ c = 10.5372221")],
+        &[with(ABC, "BueGjennom(A, B, C)").gives("≈ c = 10.5372221")],
     ),
     command(
         Category::Geometry,
@@ -117,7 +117,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Sektoren med bogen frå det første punktet gjennom det andre til det tredje.",
             "The sector whose arc runs from the first point through the second to the third.",
         ],
-        &[with(ABC, "SektorGjennom(A, B, C)").gives("→ sektor1 = 11.78097245")],
+        &[with(ABC, "SektorGjennom(A, B, C)").gives("≈ sektor1 = 11.78097245")],
     ),
     command(
         Category::Geometry,
@@ -128,7 +128,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Halvsirkelen over linjestykket mellom to punkt.",
             "The semicircle on the segment between two points.",
         ],
-        &[with(AB, "Halvsirkel(A, B)").gives("→ c = 7.024814731")],
+        &[with(AB, "Halvsirkel(A, B)").gives("→ c = sqrt(5)*π\n≈ c = 7.024814731")],
     ),
     command(
         Category::Geometry,
@@ -140,12 +140,12 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The circle about a centre whose radius is the length of a segment, or the distance between two points.",
         ],
         &[
-            with(ABC, "Passer(A, B, C)").gives("≈ c: (x - 1)^2 + (y - 3)^2 = 16"),
+            with(ABC, "Passer(A, B, C)").gives("→ c: (x - 1)^2 + (y - 3)^2 = 16"),
             with(
                 &["A = (0, 0)", "B = (3, 0)", "s = Linjestykke(A, B)", "M = (1, 2)"],
                 "Passer(s, M)",
             )
-            .gives("≈ c: (x - 1)^2 + (y - 2)^2 = 9"),
+            .gives("→ c: (x - 1)^2 + (y - 2)^2 = 9"),
         ],
     ),
 ];

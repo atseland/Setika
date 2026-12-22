@@ -64,7 +64,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linjestykket mellom to punkt.",
             "The segment between two points.",
         ],
-        &[with(AB, "Linjestykke(A, B)").gives("→ a = 4.472")],
+        &[with(AB, "Linjestykke(A, B)").gives("→ a = 2*sqrt(5)\n≈ a = 4.472")],
     ),
     command(
         Category::Geometry,
@@ -180,7 +180,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(&["M = (0, 0)"], "Sirkel(M, 2)").gives("→ c: x^2 + y^2 = 4"),
-            with(ABC, "Sirkel(A, B, C)").gives("≈ c: (x - 2)^2 + (y - 1)^2 = 5"),
+            with(ABC, "Sirkel(A, B, C)").gives("→ c: (x - 2)^2 + (y - 1)^2 = 5"),
             with(&[], "Sirkel((0, 0), 3)").gives("→ c: x^2 + y^2 = 9"),
         ],
     ),
@@ -287,7 +287,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Brennpunkta til eit kjeglesnitt.",
             "The foci of a conic.",
         ],
-        &[with(ELLIPSE, "Brennpunkt(k)").gives("→ A = (-3, 0)\n≈ B = (3, 0)")],
+        &[with(ELLIPSE, "Brennpunkt(k)").gives("→ A = (-3, 0)\n→ B = (3, 0)")],
     ),
     command(
         Category::Geometry,
@@ -299,7 +299,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The endpoints of the axes of a conic (ellipse: the major axis first). Use LocalMaximum for the maximum of a function.",
         ],
         &[
-            with(ELLIPSE, "Aksepunkt(k)").gives("→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)"),
+            with(ELLIPSE, "Aksepunkt(k)").gives("→ A = (-5, 0)\n→ B = (5, 0)\n→ C = (0, -4)\n→ D = (0, 4)"),
         ],
     ),
     command(
@@ -343,7 +343,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Symmetriaksane til eit kjeglesnitt, hovudaksen først.",
             "The axes of symmetry of a conic, the major axis first.",
         ],
-        &[with(ELLIPSE, "Akse(k)").gives("→ l: y = 0\n≈ m: x = 0")],
+        &[with(ELLIPSE, "Akse(k)").gives("→ l: y = 0\n→ m: x = 0")],
     ),
     command(
         Category::Geometry,

@@ -356,6 +356,10 @@ fn is_op(name: &str, op: Op) -> bool {
 }
 
 fn call(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
+    // `Vektor(1, 2, 3)`: komponentene står i kallet, som `Vektor((1, 2, 3))` (#8 (d)).
+    if is_op(name, Op::Space(SpaceOp::Vector)) && args.len() == 3 && args.iter().all(is_scalar) {
+        return Ok(Some(Expr::vector(args.to_vec())));
+    }
     let tuples: Option<Vec<&[Expr]>> = args.iter().map(operand).collect();
     // Linjer, plan og kuler skrevet rett ut, og punkter og vektorer blant dem.
     if tuples.is_none()

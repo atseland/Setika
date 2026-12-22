@@ -248,7 +248,7 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
 }
 
 /// Et punkt i planet som tallpar: et skrevet tallpar, eller et objekt som kan skrives slik.
-fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
+pub(super) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
     match e {
         Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
         Expr::Symbol(s) => match exact_form(c, c.find(s)?)? {
@@ -429,7 +429,7 @@ fn whole_numbers_in(e: &Expr) -> bool {
 
 /// Bare hele tall, regneartene og tupler, med kallet til `Linje` ytterst: ingen funksjoner av
 /// tallene (`cos(90)`), som i gradmodus ville regnes som radianer av motoren.
-fn only_whole_numbers(e: &Expr) -> bool {
+pub(super) fn only_whole_numbers(e: &Expr) -> bool {
     fn plain(e: &Expr) -> bool {
         match e {
             Expr::Number(n) => matches!(n, setika_expr::Number::Integer(_)),
@@ -574,6 +574,9 @@ pub(crate) fn plane_exact_value(
         return cas.simplify(&point);
     }
     if let Some(exact) = beside_exact(c, object) {
+        return Some(exact);
+    }
+    if let Some(exact) = super::figure_exact::exact_part(c, object, cas) {
         return Some(exact);
     }
     let form = plane_form(c, object)?;
@@ -888,6 +891,21 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     {
         return Some(exact);
     }
+    if let [arg] = args
+        && let Some(exact) = round_measure(name, arg, c)
+    {
+        return Some(exact);
+    }
+    // `Lengde(s)` av et linjestykke mellom to skrevne punkter er avstanden mellom dem (#8 (d)).
+    if is(MeasureOp::Length)
+        && let [Expr::Symbol(s)] = args
+        && let Some(Built::Segment { a, b }) =
+            c.find(s).and_then(|id| c.get(id)).map(|o| &o.definition)
+    {
+        let (a, b) = (exact_form(c, *a)?, exact_form(c, *b)?);
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        return Some(Expr::call(distance, vec![a, b]));
+    }
     let forms = args
         .iter()
         .map(|a| match a {
@@ -926,6 +944,86 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
         }
         _ => None,
     }
+}
+
+/// Volumet av legemet `object` med π, som `Volum(object)` gir det (#8 (d)). `None` for andre
+/// objekter og legemer uten en slik form.
+pub(super) fn exact_volume(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    let volume = commands::norwegian(Op::Measure(MeasureOp::Volume));
+    round_measure(volume, &Expr::symbol(object.name.clone()), c)
+}
+
+/// Areal og omkrets av en sirkel, og volum og overflate av en kule, sylinder eller kjegle, eksakt
+/// med π (#8 (d)): `π·r²`, `2π·r`, `4/3·π·r³` og så videre. Svaret gjelder bare når det stemmer med
+/// tallet figuren måler, så et legeme formelen ikke passer for, står med tallet og ≈.
+fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
+    use setika_expr::BinaryOp::{Add, Div, Mul, Pow, Sub};
+    let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    let target = c.eval(&Expr::call(name, vec![arg.clone()])).ok().filter(|v| v.is_finite())?;
+    let bin = |op, a: Expr, b: Expr| Expr::binary(op, a, b);
+    let pi = || Expr::Constant(setika_expr::Constant::Pi);
+    let power = |e: &Expr, n: i64| bin(Pow, e.clone(), Expr::int(n));
+    let times = |k: Expr, e: Expr| bin(Mul, k, e);
+    let candidate = if is(MeasureOp::Area) || is(MeasureOp::Perimeter) {
+        let id = match arg {
+            Expr::Symbol(s) => c.find(s),
+            _ => None,
+        };
+        let circle = id.and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Circle);
+        if !(circle || written_circle(arg)) {
+            return None;
+        }
+        let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
+        let (_, r) = circle_parts(c, arg, distance)?;
+        if is(MeasureOp::Area) {
+            times(pi(), power(&r, 2))
+        } else {
+            times(times(Expr::int(2), pi()), r)
+        }
+    } else if is(MeasureOp::Volume) || is(MeasureOp::SurfaceArea) {
+        let form = space_form(c, arg, 8)?;
+        if !only_exact_numbers(&form) {
+            return None;
+        }
+        let volume = is(MeasureOp::Volume);
+        if let Some((_, r)) = sphere_parts(&form) {
+            if volume {
+                times(bin(Div, times(Expr::int(4), pi()), Expr::int(3)), power(&r, 3))
+            } else {
+                times(times(Expr::int(4), pi()), power(&r, 2))
+            }
+        } else {
+            let Expr::Call { name: solid, args } = &form else { return None };
+            let [Expr::Tuple(a), Expr::Tuple(b), r] = args.as_slice() else { return None };
+            if a.len() != 3 || b.len() != 3 {
+                return None;
+            }
+            let cylinder = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cylinder));
+            let cone = commands::named(solid).any(|r| r.op == Op::Space(SpaceOp::Cone));
+            let squares = a.iter().zip(b).map(|(p, q)| power(&bin(Sub, q.clone(), p.clone()), 2));
+            let h = Expr::call("sqrt", vec![squares.reduce(|x, y| bin(Add, x, y))?]);
+            let base = times(pi(), power(r, 2));
+            match (cylinder, cone, volume) {
+                (true, _, true) => times(base, h),
+                (true, _, false) => bin(
+                    Add,
+                    times(Expr::int(2), base),
+                    times(times(times(Expr::int(2), pi()), r.clone()), h),
+                ),
+                (_, true, true) => bin(Div, times(base, h), Expr::int(3)),
+                (_, true, false) => {
+                    let side = Expr::call("sqrt", vec![bin(Add, power(r, 2), power(&h, 2))]);
+                    bin(Add, base, times(times(pi(), r.clone()), side))
+                }
+                _ => return None,
+            }
+        }
+    } else {
+        return None;
+    };
+    c.eval(&candidate)
+        .is_ok_and(|v| (v - target).abs() <= 1e-9 * (1.0 + target.abs()))
+        .then_some(candidate)
 }
 
 /// `Forklaringsgrad(f)` med `f` en regresjon i figuren (`f := RegLin(l)`): forklaringsgraden mot

@@ -24611,8 +24611,8 @@
         "mode": "exact",
         "object": 5,
         "output": {
-          "latex": "a = 3.605551275",
-          "text": "a = 3.605551275"
+          "latex": "a = \\sqrt{13}",
+          "text": "a = sqrt(13)"
         },
         "owns": [
           5,
@@ -24620,6 +24620,28 @@
           2
         ],
         "result": [
+          {
+            "insert": "a = sqrt(13)",
+            "parts": [
+              {
+                "latex": "a = "
+              },
+              {
+                "latex": "\\sqrt{13}",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "sqrt(13)",
+                  "text": "sqrt(13)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "a = \\sqrt{13}",
+              "text": "a = sqrt(13)"
+            }
+          },
           {
             "insert": "a = 3.605551275",
             "parts": [
@@ -24636,7 +24658,7 @@
                 }
               }
             ],
-            "sign": "gives",
+            "sign": "approx",
             "value": {
               "latex": "a = 3.605551275",
               "text": "a = 3.605551275"
@@ -24661,13 +24683,35 @@
         "mode": "exact",
         "object": 6,
         "output": {
-          "latex": "b = 1.414213562",
-          "text": "b = 1.414213562"
+          "latex": "b = \\sqrt{2}",
+          "text": "b = sqrt(2)"
         },
         "owns": [
           6
         ],
         "result": [
+          {
+            "insert": "b = sqrt(2)",
+            "parts": [
+              {
+                "latex": "b = "
+              },
+              {
+                "latex": "\\sqrt{2}",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "sqrt(2)",
+                  "text": "sqrt(2)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
+            }
+          },
           {
             "insert": "b = 1.414213562",
             "parts": [
@@ -24684,7 +24728,7 @@
                 }
               }
             ],
-            "sign": "gives",
+            "sign": "approx",
             "value": {
               "latex": "b = 1.414213562",
               "text": "b = 1.414213562"
@@ -24857,8 +24901,8 @@
           "mode": "exact",
           "object": 5,
           "output": {
-            "latex": "a = 2.236067977",
-            "text": "a = 2.236067977"
+            "latex": "a = \\sqrt{5}",
+            "text": "a = sqrt(5)"
           },
           "owns": [
             5,
@@ -24866,6 +24910,28 @@
             2
           ],
           "result": [
+            {
+              "insert": "a = sqrt(5)",
+              "parts": [
+                {
+                  "latex": "a = "
+                },
+                {
+                  "latex": "\\sqrt{5}",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "sqrt(5)",
+                    "text": "sqrt(5)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "a = \\sqrt{5}",
+                "text": "a = sqrt(5)"
+              }
+            },
             {
               "insert": "a = 2.236067977",
               "parts": [
@@ -24882,7 +24948,7 @@
                   }
                 }
               ],
-              "sign": "gives",
+              "sign": "approx",
               "value": {
                 "latex": "a = 2.236067977",
                 "text": "a = 2.236067977"
@@ -24910,13 +24976,35 @@
           "mode": "exact",
           "object": 6,
           "output": {
-            "latex": "b = 1.414213562",
-            "text": "b = 1.414213562"
+            "latex": "b = \\sqrt{2}",
+            "text": "b = sqrt(2)"
           },
           "owns": [
             6
           ],
           "result": [
+            {
+              "insert": "b = sqrt(2)",
+              "parts": [
+                {
+                  "latex": "b = "
+                },
+                {
+                  "latex": "\\sqrt{2}",
+                  "pick": {
+                    "at": 4,
+                    "kind": "value",
+                    "said": "sqrt(2)",
+                    "text": "sqrt(2)"
+                  }
+                }
+              ],
+              "sign": "gives",
+              "value": {
+                "latex": "b = \\sqrt{2}",
+                "text": "b = sqrt(2)"
+              }
+            },
             {
               "insert": "b = 1.414213562",
               "parts": [
@@ -24933,7 +25021,7 @@
                   }
                 }
               ],
-              "sign": "gives",
+              "sign": "approx",
               "value": {
                 "latex": "b = 1.414213562",
                 "text": "b = 1.414213562"
@@ -25167,8 +25255,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 2.236067977",
-              "text": "a = 2.236067977"
+              "latex": "a = \\sqrt{5}",
+              "text": "a = sqrt(5)"
             },
             "owns": [
               5,
@@ -25176,6 +25264,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(5)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{5}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(5)",
+                      "text": "sqrt(5)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{5}",
+                  "text": "a = sqrt(5)"
+                }
+              },
               {
                 "insert": "a = 2.236067977",
                 "parts": [
@@ -25192,7 +25302,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 2.236067977",
                   "text": "a = 2.236067977"
@@ -25217,13 +25327,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -25240,7 +25372,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -25490,8 +25622,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 2.236067977",
-              "text": "a = 2.236067977"
+              "latex": "a = \\sqrt{5}",
+              "text": "a = sqrt(5)"
             },
             "owns": [
               5,
@@ -25499,6 +25631,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(5)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{5}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(5)",
+                      "text": "sqrt(5)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{5}",
+                  "text": "a = sqrt(5)"
+                }
+              },
               {
                 "insert": "a = 2.236067977",
                 "parts": [
@@ -25515,7 +25669,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 2.236067977",
                   "text": "a = 2.236067977"
@@ -25540,13 +25694,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -25563,7 +25739,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -25814,8 +25990,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 3.16227766",
-              "text": "a = 3.16227766"
+              "latex": "a = \\sqrt{10}",
+              "text": "a = sqrt(10)"
             },
             "owns": [
               5,
@@ -25823,6 +25999,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(10)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{10}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(10)",
+                      "text": "sqrt(10)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{10}",
+                  "text": "a = sqrt(10)"
+                }
+              },
               {
                 "insert": "a = 3.16227766",
                 "parts": [
@@ -25839,7 +26037,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 3.16227766",
                   "text": "a = 3.16227766"
@@ -25864,13 +26062,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -25887,7 +26107,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -26118,8 +26338,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 3.16227766",
-              "text": "a = 3.16227766"
+              "latex": "a = \\sqrt{10}",
+              "text": "a = sqrt(10)"
             },
             "owns": [
               5,
@@ -26127,6 +26347,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(10)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{10}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(10)",
+                      "text": "sqrt(10)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{10}",
+                  "text": "a = sqrt(10)"
+                }
+              },
               {
                 "insert": "a = 3.16227766",
                 "parts": [
@@ -26143,7 +26385,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 3.16227766",
                   "text": "a = 3.16227766"
@@ -26168,13 +26410,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -26191,7 +26455,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -26442,8 +26706,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 1.414213562",
-              "text": "a = 1.414213562"
+              "latex": "a = \\sqrt{2}",
+              "text": "a = sqrt(2)"
             },
             "owns": [
               5,
@@ -26451,6 +26715,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{2}",
+                  "text": "a = sqrt(2)"
+                }
+              },
               {
                 "insert": "a = 1.414213562",
                 "parts": [
@@ -26467,7 +26753,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 1.414213562",
                   "text": "a = 1.414213562"
@@ -26492,13 +26778,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -26515,7 +26823,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -26747,8 +27055,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 3.16227766",
-              "text": "a = 3.16227766"
+              "latex": "a = \\sqrt{10}",
+              "text": "a = sqrt(10)"
             },
             "owns": [
               5,
@@ -26756,6 +27064,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(10)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{10}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(10)",
+                      "text": "sqrt(10)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{10}",
+                  "text": "a = sqrt(10)"
+                }
+              },
               {
                 "insert": "a = 3.16227766",
                 "parts": [
@@ -26772,7 +27102,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 3.16227766",
                   "text": "a = 3.16227766"
@@ -26797,13 +27127,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -26820,7 +27172,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -27052,8 +27404,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 3.16227766",
-              "text": "a = 3.16227766"
+              "latex": "a = \\sqrt{10}",
+              "text": "a = sqrt(10)"
             },
             "owns": [
               5,
@@ -27061,6 +27413,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(10)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{10}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(10)",
+                      "text": "sqrt(10)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{10}",
+                  "text": "a = sqrt(10)"
+                }
+              },
               {
                 "insert": "a = 3.16227766",
                 "parts": [
@@ -27077,7 +27451,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 3.16227766",
                   "text": "a = 3.16227766"
@@ -27102,13 +27476,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -27125,7 +27521,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"
@@ -27357,8 +27753,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "a = 3.605551275",
-              "text": "a = 3.605551275"
+              "latex": "a = \\sqrt{13}",
+              "text": "a = sqrt(13)"
             },
             "owns": [
               5,
@@ -27366,6 +27762,28 @@
               2
             ],
             "result": [
+              {
+                "insert": "a = sqrt(13)",
+                "parts": [
+                  {
+                    "latex": "a = "
+                  },
+                  {
+                    "latex": "\\sqrt{13}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(13)",
+                      "text": "sqrt(13)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "a = \\sqrt{13}",
+                  "text": "a = sqrt(13)"
+                }
+              },
               {
                 "insert": "a = 3.605551275",
                 "parts": [
@@ -27382,7 +27800,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "a = 3.605551275",
                   "text": "a = 3.605551275"
@@ -27407,13 +27825,35 @@
             "mode": "exact",
             "object": 6,
             "output": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b = \\sqrt{2}",
+              "text": "b = sqrt(2)"
             },
             "owns": [
               6
             ],
             "result": [
+              {
+                "insert": "b = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "b = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "b = \\sqrt{2}",
+                  "text": "b = sqrt(2)"
+                }
+              },
               {
                 "insert": "b = 1.414213562",
                 "parts": [
@@ -27430,7 +27870,7 @@
                     }
                   }
                 ],
-                "sign": "gives",
+                "sign": "approx",
                 "value": {
                   "latex": "b = 1.414213562",
                   "text": "b = 1.414213562"

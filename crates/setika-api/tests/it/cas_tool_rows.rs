@@ -395,13 +395,19 @@ fn the_equation_is_exact_when_the_points_are() {
     assert_eq!(answer(row).as_deref(), Some("(x - 1/3)^2 + (y + 2)^2 = 1/4"), "{row:?}");
 }
 
+/// Sirkelen gjennom tre skrevne punkter er eksakt (#8 (d)); med et desimaltall blant punktene
+/// står tallene i figuren.
 #[test]
-fn a_circle_through_a_construction_answers_with_decimals() {
+fn a_circle_through_three_points_is_exact_when_the_points_are() {
     let mut s = crate::common::ten_digits();
     typed(&mut s, &["A = (0, 0)", "B = (4, 0)", "C = (0, 3)", "c = Sirkel(A, B, C)"]);
     let row = &s.cas_rows()[3];
-    assert_eq!(answer(row).as_deref(), Some("(x - 2)^2 + (y - 1.5)^2 = 6.25"), "{row:?}");
-    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx);
+    assert_eq!(answer(row).as_deref(), Some("(x - 2)^2 + (y - 3/2)^2 = 25/4"), "{row:?}");
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Gives);
+    let mut s = crate::common::ten_digits();
+    typed(&mut s, &["A = (0, 0)", "B = (4, 0)", "C = (0, 3.1)", "c = Sirkel(A, B, C)"]);
+    let row = &s.cas_rows()[3];
+    assert_eq!(row.result[0].sign, setika_api::ResultSign::Approx, "{row:?}");
 }
 
 #[test]

@@ -4,7 +4,7 @@ kommando: Tyngdepunkt
 
 ## Svaret
 
-Lager et punkt og viser koordinatene med desimaltall, for eksempel $D \approx (1.666666667, 1)$.
+Lager et punkt og viser koordinatene, for eksempel $D = (\frac{5}{3}, 1)$. Er et hjørne skrevet med desimaltall eller konstruert, står koordinatene med desimaltall og ≈.
 
 ## Se også
 

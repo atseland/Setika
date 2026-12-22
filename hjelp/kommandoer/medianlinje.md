@@ -4,7 +4,7 @@ kommando: Medianlinje
 
 ## Svaret
 
-Lager linjestykket i grafikken, og svarlinja viser lengden avrundet, for eksempel $a = 2.915$.
+Lager linjestykket i grafikken, og svarlinja viser lengden. Er hjørnene skrevet med hele tall og brøker, står lengden eksakt, for eksempel $a = \frac{\sqrt{34}}{2}$, med den avrundede lengden under, $a \approx 2.915$.
 
 ## Se også
 

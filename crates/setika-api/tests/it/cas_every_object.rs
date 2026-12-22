@@ -281,8 +281,12 @@ fn a_figure_point_is_approximate_only_when_rounded() {
     assert_eq!(sign(&exact), Some(ResultSign::Gives));
     let rounded = eval(&mut host, "N := Midtpunkt(B, [0, 0.2] + C)");
     assert_eq!(sign(&rounded), Some(ResultSign::Gives), "{rounded:?}");
+    // Tyngdepunktet av skrevne punkter er eksakt (#8 (d)).
     let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
-    assert_eq!(sign(&third), Some(ResultSign::Approx), "{third:?}");
+    assert_eq!(third.result[0].value.text, "(5/3, 1/3)");
+    assert_eq!(sign(&third), Some(ResultSign::Gives), "{third:?}");
+    let decimal = eval(&mut host, "S := Tyngdepunkt(Mangekant(A, B, (0.3, 1)))");
+    assert_eq!(sign(&decimal), Some(ResultSign::Approx), "{decimal:?}");
 }
 
 /// R4: en rad uten navn får navnet foran når objektet den viser, får nytt navn.

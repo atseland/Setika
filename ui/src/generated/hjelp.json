@@ -8067,7 +8067,7 @@
       "description": "Linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": "→ a = 4.472",
+          "answer": "→ a = 2*sqrt(5)\n≈ a = 4.472",
           "fields": [
             "cas"
           ],
@@ -8080,8 +8080,13 @@
           "shown": {
             "answer": [
               {
-                "latex": "a = 4.472",
+                "latex": "a = 2 \\sqrt{5}",
                 "sign": "→",
+                "text": "a = 2*sqrt(5)"
+              },
+              {
+                "latex": "a = 4.472",
+                "sign": "≈",
                 "text": "a = 4.472"
               }
             ],
@@ -8614,7 +8619,7 @@
           }
         },
         {
-          "answer": "≈ c: (x - 2)^2 + (y - 1)^2 = 5",
+          "answer": "→ c: (x - 2)^2 + (y - 1)^2 = 5",
           "fields": [
             "cas"
           ],
@@ -8629,7 +8634,7 @@
             "answer": [
               {
                 "latex": "c: (x - 2)^{2} + (y - 1)^{2} = 5",
-                "sign": "≈",
+                "sign": "→",
                 "text": "c: (x - 2)^2 + (y - 1)^2 = 5"
               }
             ],
@@ -9091,7 +9096,7 @@
       "description": "Brennpunktene til et kjeglesnitt.",
       "examples": [
         {
-          "answer": "→ A = (-3, 0)\n≈ B = (3, 0)",
+          "answer": "→ A = (-3, 0)\n→ B = (3, 0)",
           "fields": [
             "cas"
           ],
@@ -9105,13 +9110,13 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = ({-3, 0})",
+                "latex": "A = ({-3}, 0)",
                 "sign": "→",
                 "text": "A = (-3, 0)"
               },
               {
                 "latex": "B = (3, 0)",
-                "sign": "≈",
+                "sign": "→",
                 "text": "B = (3, 0)"
               }
             ],
@@ -9147,7 +9152,7 @@
       "description": "Endepunktene på aksene til et kjeglesnitt (ellipse: storaksen først). Toppunkt er bare maksimum for funksjoner.",
       "examples": [
         {
-          "answer": "→ A = (-5, 0)\n≈ B = (5, 0)\n≈ C = (0, -4)\n≈ D = (0, 4)",
+          "answer": "→ A = (-5, 0)\n→ B = (5, 0)\n→ C = (0, -4)\n→ D = (0, 4)",
           "fields": [
             "cas"
           ],
@@ -9161,23 +9166,23 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = ({-5, 0})",
+                "latex": "A = ({-5}, 0)",
                 "sign": "→",
                 "text": "A = (-5, 0)"
               },
               {
                 "latex": "B = (5, 0)",
-                "sign": "≈",
+                "sign": "→",
                 "text": "B = (5, 0)"
               },
               {
-                "latex": "C = (0, -4)",
-                "sign": "≈",
+                "latex": "C = (0, {-4})",
+                "sign": "→",
                 "text": "C = (0, -4)"
               },
               {
                 "latex": "D = (0, 4)",
-                "sign": "≈",
+                "sign": "→",
                 "text": "D = (0, 4)"
               }
             ],
@@ -9381,7 +9386,7 @@
       "description": "Symmetriaksene til et kjeglesnitt, hovedaksen først.",
       "examples": [
         {
-          "answer": "→ l: y = 0\n≈ m: x = 0",
+          "answer": "→ l: y = 0\n→ m: x = 0",
           "fields": [
             "cas"
           ],
@@ -9401,7 +9406,7 @@
               },
               {
                 "latex": "m: x = 0",
-                "sign": "≈",
+                "sign": "→",
                 "text": "m: x = 0"
               }
             ],
@@ -11552,7 +11557,7 @@
       "description": "Tyngdepunktet i en trekant eller mangekant.",
       "examples": [
         {
-          "answer": "≈ D = (1.666666667, 1)",
+          "answer": "→ D = (5/3, 1)",
           "fields": [
             "cas"
           ],
@@ -11566,9 +11571,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "D = (1.666666667, 1)",
-                "sign": "≈",
-                "text": "D = (1.666666667, 1)"
+                "latex": "D = \\left(\\frac{5}{3}, 1\\right)",
+                "sign": "→",
+                "text": "D = (5/3, 1)"
               }
             ],
             "error": null,
@@ -11576,7 +11581,7 @@
           }
         },
         {
-          "answer": "≈ D = (1.666666667, 1)",
+          "answer": "→ D = (5/3, 1)",
           "fields": [
             "cas"
           ],
@@ -11591,9 +11596,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "D = (1.666666667, 1)",
-                "sign": "≈",
-                "text": "D = (1.666666667, 1)"
+                "latex": "D = \\left(\\frac{5}{3}, 1\\right)",
+                "sign": "→",
+                "text": "D = (5/3, 1)"
               }
             ],
             "error": null,
@@ -11628,7 +11633,7 @@
       "description": "Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side.",
       "examples": [
         {
-          "answer": "→ a = 2.915",
+          "answer": "→ a = sqrt(34)/2\n≈ a = 2.915",
           "fields": [
             "cas"
           ],
@@ -11642,8 +11647,13 @@
           "shown": {
             "answer": [
               {
-                "latex": "a = 2.915",
+                "latex": "a = \\frac{\\sqrt{34}}{2}",
                 "sign": "→",
+                "text": "a = sqrt(34)/2"
+              },
+              {
+                "latex": "a = 2.915",
+                "sign": "≈",
                 "text": "a = 2.915"
               }
             ],
@@ -11808,7 +11818,7 @@
       "description": "Den omskrevne sirkelen gjennom hjørnene i trekanten.",
       "examples": [
         {
-          "answer": "≈ c: (x - 2)^2 + (y - 1)^2 = 5",
+          "answer": "→ c: (x - 2)^2 + (y - 1)^2 = 5",
           "fields": [
             "cas"
           ],
@@ -11823,7 +11833,7 @@
             "answer": [
               {
                 "latex": "c: (x - 2)^{2} + (y - 1)^{2} = 5",
-                "sign": "≈",
+                "sign": "→",
                 "text": "c: (x - 2)^2 + (y - 1)^2 = 5"
               }
             ],
@@ -11853,7 +11863,7 @@
       "description": "Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "→ c = 4.99618309",
+          "answer": "≈ c = 4.99618309",
           "fields": [
             "cas"
           ],
@@ -11868,7 +11878,7 @@
             "answer": [
               {
                 "latex": "c = 4.99618309",
-                "sign": "→",
+                "sign": "≈",
                 "text": "c = 4.99618309"
               }
             ],
@@ -11898,7 +11908,7 @@
       "description": "Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "→ sektor1 = 9.992366179",
+          "answer": "≈ sektor1 = 9.992366179",
           "fields": [
             "cas"
           ],
@@ -11913,7 +11923,7 @@
             "answer": [
               {
                 "latex": "\\mathrm{sektor1} = 9.992366179",
-                "sign": "→",
+                "sign": "≈",
                 "text": "sektor1 = 9.992366179"
               }
             ],
@@ -11943,7 +11953,7 @@
       "description": "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ c = 10.5372221",
+          "answer": "≈ c = 10.5372221",
           "fields": [
             "cas"
           ],
@@ -11958,7 +11968,7 @@
             "answer": [
               {
                 "latex": "c = 10.5372221",
-                "sign": "→",
+                "sign": "≈",
                 "text": "c = 10.5372221"
               }
             ],
@@ -11988,7 +11998,7 @@
       "description": "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "→ sektor1 = 11.78097245",
+          "answer": "≈ sektor1 = 11.78097245",
           "fields": [
             "cas"
           ],
@@ -12003,7 +12013,7 @@
             "answer": [
               {
                 "latex": "\\mathrm{sektor1} = 11.78097245",
-                "sign": "→",
+                "sign": "≈",
                 "text": "sektor1 = 11.78097245"
               }
             ],
@@ -12033,7 +12043,7 @@
       "description": "Halvsirkelen over linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": "→ c = 7.024814731",
+          "answer": "→ c = sqrt(5)*π\n≈ c = 7.024814731",
           "fields": [
             "cas"
           ],
@@ -12046,8 +12056,13 @@
           "shown": {
             "answer": [
               {
-                "latex": "c = 7.024814731",
+                "latex": "c = \\sqrt{5} \\pi",
                 "sign": "→",
+                "text": "c = sqrt(5)*π"
+              },
+              {
+                "latex": "c = 7.024814731",
+                "sign": "≈",
                 "text": "c = 7.024814731"
               }
             ],
@@ -12077,7 +12092,7 @@
       "description": "Sirkelen om et sentrum med lengden til et linjestykke, eller avstanden mellom to punkter, som radius.",
       "examples": [
         {
-          "answer": "≈ c: (x - 1)^2 + (y - 3)^2 = 16",
+          "answer": "→ c: (x - 1)^2 + (y - 3)^2 = 16",
           "fields": [
             "cas"
           ],
@@ -12092,7 +12107,7 @@
             "answer": [
               {
                 "latex": "c: (x - 1)^{2} + (y - 3)^{2} = 16",
-                "sign": "≈",
+                "sign": "→",
                 "text": "c: (x - 1)^2 + (y - 3)^2 = 16"
               }
             ],
@@ -12101,7 +12116,7 @@
           }
         },
         {
-          "answer": "≈ c: (x - 1)^2 + (y - 2)^2 = 9",
+          "answer": "→ c: (x - 1)^2 + (y - 2)^2 = 9",
           "fields": [
             "cas"
           ],
@@ -12117,7 +12132,7 @@
             "answer": [
               {
                 "latex": "c: (x - 1)^{2} + (y - 2)^{2} = 9",
-                "sign": "≈",
+                "sign": "→",
                 "text": "c: (x - 1)^2 + (y - 2)^2 = 9"
               }
             ],
@@ -19625,8 +19640,13 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "a = 4.472",
+                  "latex": "a = 2 \\sqrt{5}",
                   "sign": "→",
+                  "text": "a = 2*sqrt(5)"
+                },
+                {
+                  "latex": "a = 4.472",
+                  "sign": "≈",
                   "text": "a = 4.472"
                 }
               ],

@@ -4,7 +4,7 @@ kommando: Linjestykke
 
 ## Svaret
 
-Lager linjestykket i grafikken, og svarlinja viser lengden avrundet, for eksempel $a = 4.472$.
+Lager linjestykket i grafikken, og svarlinja viser lengden. Er endepunktene skrevet med hele tall og brøker, står lengden eksakt, for eksempel $a = 2\sqrt{5}$, med den avrundede lengden under, $a \approx 4.472$.
 
 ## Se også
 
