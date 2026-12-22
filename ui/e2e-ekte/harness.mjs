@@ -82,8 +82,12 @@ async function startDriver() {
   if (BROWSER === "safari") assertSafariNotRunning();
   const port = await freePort();
   const command = BROWSER === "safari" ? "safaridriver" : "geckodriver";
+  // geckodriver gir Firefox port 9222 til WebDriver BiDi som standard. Lytter en annen nettleser
+  // der (fjernfeilsøking i Chromium-baserte nettlesere), starter Firefox uten den og økta faller bort.
   const args =
-    BROWSER === "safari" ? ["-p", String(port)] : ["--port", String(port), "--log", "error"];
+    BROWSER === "safari"
+      ? ["-p", String(port)]
+      : ["--port", String(port), "--websocket-port", String(await freePort()), "--log", "error"];
   const driver = spawn(command, args, { stdio: ["ignore", "inherit", "inherit"] });
   try {
     await driverReady(port, driver);
@@ -312,8 +316,15 @@ export async function start({ downloads: wantsDownloads = false } = {}) {
     }
   }
 
-  /** En ny, tom motor: siden lastes på nytt (nettleserens spørsmål ved lukking godtas av økten). */
+  /**
+   * En ny, tom motor: siden lastes på nytt (nettleserens spørsmål ved lukking godtas av økten).
+   * Dokumentet tømmes først: i Firefox teller ikke `about:blank` i historikken, så `about:blank` og
+   * adressen på nytt er «samme adresse på nytt» (docs/webapp.md), og kopien hentes fram igjen.
+   */
   async function reset() {
+    await rpc("new_document");
+    // Kopien tas 300 ms etter siste endring.
+    await b.pause(600);
     await b.execute(() => {
       try {
         localStorage.clear();

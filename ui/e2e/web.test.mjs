@@ -18,7 +18,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
     assert.deepEqual(t.errors, [], "feil i konsollen");
   });
 
-  /** Et polynom av grad 59 som tar rundt ett sekund å faktorisere; `k` gir et nytt hver gang. */
+  /** Faktorisering av et polynom av grad 59 (0,13 s i wasm 2026-12-22); `k` gir et nytt hver gang. */
   const slow = (k, terms = 60) =>
     `Faktoriser(${Array.from({ length: terms }, (_, i) => `${((i * 7919 + k) % 23) + 1}*x^${i}`).join("+")})`;
 
@@ -35,14 +35,28 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
       [text, request, after],
     );
 
+  /**
+   * Åtte faktoriseringer av grad 98 med kort inndata: 4,8 s i wasm 2026-12-22, så knappen kommer
+   * før svaret. Én `slow(7, 99)` tok bare 0,4 s etter at motoren ble raskere, og svaret kom før
+   * knappen (#37). Inndata må også være korte: med åtte `slow(k, 99)` (rundt 800 ledd) avbrøt motoren
+   * på 30 ms, men mattefeltet brukte 4 s på å tegne raden igjen med 4× brems.
+   */
+  const heavy = `{${[1, 2, 3, 4, 5, 6, 7, 8].map((k) => `Faktoriser(Utvid((x^2+x+10^9+${k})^49+x+1))`).join(", ")}}`;
+
   // Avbryt-knappen med jobbnumrene grensesnittet selv lager: før gikk de ikke gjennom `Int32Array`.
-  // Knappen kommer etter ett sekund. Faktoriseringen her (grad 98, under grensen på 100) nådde
-  // tidsgrensen på 4 s målt i Node 2026-12-13; uten avbrudd får raden den feilen.
+  // Knappen kommer etter ett sekund.
   it("Avbryt-knappen stopper en lang utregning", async () => {
     await t.show("CAS");
-    await t.casEnter(1, slow(7, 99));
+    const started = Date.now();
+    await t.casEnter(1, heavy);
     const cancel = t.page.getByRole("button", { name: "Avbryt", exact: true });
-    await cancel.waitFor({ timeout: 3000 });
+    await cancel.waitFor({ timeout: 3000 }).catch(async (error) => {
+      // Kom svaret før knappen, er utregningen blitt for rask for testen, ikke knappen borte.
+      const saved = (await t.casRows()).length;
+      if (saved)
+        assert.fail(`utregningen ble ferdig på ${Date.now() - started} ms; velg en tyngre`);
+      throw error;
+    });
     const clicked = Date.now();
     await cancel.click();
     await t.page.getByText("Beregningen ble avbrutt.").first().waitFor({ timeout: 2000 });

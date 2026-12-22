@@ -40,9 +40,30 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     ["\\frac{x+1}{2+1}", "\\frac{x+1}{2}+1"],
     ["e^{2x+1}", "e^{2x}+1"],
     ["x^{n+1}+1", "x^{n+2}"],
+    // #36 (3): sammensatte indekser og grensene i sum og integral.
+    ["x_{n+1}", "x_{n}+1"],
+    ["x_{n+1}^{2}", "x_{n}+1^{2}"],
+    ["a_{2k}", "a_{2}k"],
+    ["\\sum_{k=1}^{n+1}k", "\\sum_{k=1}^{n}1+k"],
+    ["\\sum_{k=1}^{n}k", "\\sum_{k}^{n}=1k"],
+    ["\\int_{0}^{x+1}t", "\\int_{0}^{x}t+1"],
+    ["\\int_{a+1}^{b}t", "\\int_{a}^{b}1+t"],
+    ["\\sum_{k=1}k", "\\sum_{k}=1k"],
+    ["\\int_{a+1}t", "\\int_{a}1+t"],
   ])("%s og %s leses ulikt", (a, b) => {
     expect(say(a, locale)).not.toBe(say(b, locale));
   });
+
+  // Et negativt tall, et tall og en bokstav som indeks får ingen parentes, og heller ikke den nedre
+  // grensen under summetegnet, som SRE avslutter selv («fra … til»).
+  it.each(["x_{-1}", "a_{12}", "x_{n}", "\\sum_{k=1}^{n}k", "\\int_{0+1}^{2}t", "\\sum_{k=1}k"])(
+    "%s står uten ny parentes i indeksen",
+    (latex) => {
+      const mathml = convertLatexToMathMl(latex);
+      const out = forSpeech(mathml, { commands, functions: new Set(), groupExponents: false });
+      expect(out).toBe(mathml);
+    },
+  );
 
   // F2: motoren regner `2\frac{1}{3}` som 2·(1/3), ikke som blandet tall.
   it("leser 2\\frac{1}{3} som et produkt", () => {

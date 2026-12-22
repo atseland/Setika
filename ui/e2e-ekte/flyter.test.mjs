@@ -181,7 +181,7 @@ describe("Elevflytene i ekte nettleser", () => {
       await t.b.keys("Enter");
     }
     const runs = Number(await (await t.b.$(".python-panel")).getAttribute("data-runs"));
-    await h.press(await h.button("Kjør main.py"));
+    await h.press(await h.button("Kjør"));
     await (await t.b.$(`.python-panel[data-runs="${runs + 1}"]`)).waitForExist({ timeout: 60_000 });
     const text = await (await t.b.$(".python-console")).getText();
     assert.match(text, /linje 0\s+linje 1\s+ferdig/);
