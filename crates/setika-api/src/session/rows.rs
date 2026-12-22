@@ -304,6 +304,12 @@ impl Session {
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
             crate::cas::rows::sync_rewritten(c, rows, row);
+            // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
+            // regnes ut med navnet ledig (#11).
+            if !to_marker && crate::cas::rows::give_up_name(c, rows, row, &old_rows)? {
+                above = None;
+                crate::cas::rows::sync(c, rows, row + 1);
+            }
             // Gliderne raden ikke bruker lenger, går med (G1).
             crate::cas::rows::drop_unused_sliders(c, rows, row)?;
             if let Some(point) = &on_curve {

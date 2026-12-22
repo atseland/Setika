@@ -177,16 +177,16 @@ fn space_objects_get_ids_from_two_to_the_fortieth() {
 fn both_surfaces_are_saved_in_one_file_and_come_back() {
     let mut s = Session::new();
     let a = input(&mut s, "A = (1, 2)");
-    s.cas_eval(1, "1 + 1", CasMode::Exact);
+    s.cas_eval(2, "1 + 1", CasMode::Exact);
     on(&mut s, SurfaceKind::Space);
     let b = input(&mut s, "B = (1, 2, 3)");
-    s.cas_eval(1, "2 + 3", CasMode::Exact);
-    s.cas_eval(2, "4 + 5", CasMode::Exact);
+    s.cas_eval(2, "2 + 3", CasMode::Exact);
+    s.cas_eval(3, "4 + 5", CasMode::Exact);
     let document = s.to_document().unwrap();
     assert_eq!(document.tasks[0].plane.objects.len(), 1);
     assert_eq!(document.tasks[0].space.objects.len(), 1);
-    assert_eq!(document.tasks[0].plane.cas_rows.len(), 1);
-    assert_eq!(document.tasks[0].space.cas_rows.len(), 2);
+    assert_eq!(document.tasks[0].plane.cas_rows.len(), 2);
+    assert_eq!(document.tasks[0].space.cas_rows.len(), 3);
     assert_eq!(document.format.major, 3);
 
     let bytes = setika_doc::to_bytes(&document).unwrap();
@@ -198,14 +198,13 @@ fn both_surfaces_are_saved_in_one_file_and_come_back() {
     assert_eq!(loaded.selected_surface(), SurfaceKind::Plane);
     assert_eq!(names(&loaded), ["A"]);
     assert_eq!(loaded.objects()[0].id, a);
-    // Åpning gir objekter uten rad en rad, så radene fra filen står først.
-    assert_eq!(inputs(&loaded)[0], "1 + 1");
+    assert_eq!(inputs(&loaded)[1], "1 + 1");
     assert!(!inputs(&loaded).contains(&"2 + 3".to_owned()));
     on(&mut loaded, SurfaceKind::Space);
     assert_eq!(names(&loaded), ["B"]);
     assert_eq!(loaded.objects()[0].id, b);
     assert!(b >= SPACE_FIRST_ID);
-    assert_eq!(inputs(&loaded)[..2], ["2 + 3", "4 + 5"]);
+    assert_eq!(inputs(&loaded)[1..3], ["2 + 3", "4 + 5"]);
     // Nye 3D-objekter etter åpning fortsetter over de gamle.
     assert!(input(&mut loaded, "C = (3, 2, 1)") > b);
     // Åpnet fil er uendret til noe røres, på begge flater.

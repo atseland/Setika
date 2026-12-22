@@ -295,6 +295,19 @@ impl Construction {
         })
     }
 
+    /// Navnet objektet har, er motorens og kan vike (D363): motoren skrev det selv inn i raden
+    /// (punktet fra et klikk på en kurve, `A := Punkt(r(a))`), eller raden eleven skrev det i,
+    /// nevner det ikke lenger (`A := (3, 3)` skrevet om til `(3, 3)`).
+    pub fn mark_automatic(&mut self, id: ObjectId) -> Result<(), GeoError> {
+        if self.state.get(id)?.auto_named {
+            return Ok(());
+        }
+        self.edit(|state| {
+            state.get_mut(id)?.auto_named = true;
+            Ok(())
+        })
+    }
+
     fn rename_one(&mut self, id: ObjectId, new: &str) -> Result<(), GeoError> {
         // Navnet en skjult radglider har (`a_r1`), ser ikke eleven: objektet får det, og glideren et
         // nytt skjult navn, med definisjonene som bruker den (E51).

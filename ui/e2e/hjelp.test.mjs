@@ -29,8 +29,8 @@ describe("Brukerhjelpen", () => {
     await panel().getByRole("button", { name: "Løs en andregradslikning i CAS" }).click();
     const title = panel().getByRole("heading", { name: "Løs en andregradslikning i CAS" });
     await title.waitFor();
-    // Fokus flyttes til tittelen på den nye siden.
-    assert.equal(await title.evaluate((h) => h === document.activeElement), true);
+    // Fokus flyttes til tittelen på den nye siden, i bildet etter at siden er tegnet.
+    await t.until(() => title.evaluate((h) => h === document.activeElement), "fokus på tittelen");
     // Inndata og svar står hver for seg; svaret er MathML fra motoren.
     const first = panel().locator(".hjelp-rad").first();
     assert.equal(await first.locator(".hjelp-inndata code").innerText(), "Løs(x^2 - 5x + 6 = 0)");

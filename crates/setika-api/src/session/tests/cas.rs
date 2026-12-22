@@ -535,11 +535,13 @@ fn remembered_rows_follow_every_change() {
         assert_eq!(remembered, fresh);
         remembered
     }
+    // Radene kommer under dem som finnes, så raden til glideren `a` står.
     fn fill(s: &mut Session) {
+        let start = s.cas_rows().len();
         for (line, text) in ["a + 1/3", "sin(30)", "Løs(x^2 = -a)", "1/0 + a"].iter().enumerate() {
-            s.cas_eval(line + 1, text, CasMode::Exact);
+            s.cas_eval(start + line + 1, text, CasMode::Exact);
         }
-        s.cas_eval(5, "Løs(x^2 = 2)", CasMode::Numeric);
+        s.cas_eval(start + 5, "Løs(x^2 = 2)", CasMode::Numeric);
     }
     fn change(s: &mut Session, f: impl FnOnce(&mut DocSettings)) {
         let mut settings = s.settings();
@@ -572,7 +574,7 @@ fn remembered_rows_follow_every_change() {
     check(&s);
     s.set_language(setika_doc::Language::En);
     check(&s);
-    s.cas_delete(1);
+    s.cas_delete(2);
     check(&s);
     // Et nytt og et åpnet dokument kan få de samme innholdsnumrene.
     let saved = s.to_document().unwrap();
@@ -581,7 +583,7 @@ fn remembered_rows_follow_every_change() {
     fill(&mut s);
     check(&s);
     s.load_document(&saved).unwrap();
-    assert_eq!(check(&s).len(), 4);
+    assert_eq!(check(&s).len(), 5);
     // Vinkelenheten byttes i et urørt dokument uten at innholdet får nytt nummer.
     let mut s = session();
     let before = s.revision();

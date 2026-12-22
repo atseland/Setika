@@ -44,7 +44,12 @@ fn area_of_a_written_polygon_is_exact() {
 /// å vise 0 eller et tall fra trekantene som kansellerer hverandre.
 #[test]
 fn area_of_a_self_crossing_polygon_is_refused_with_a_message() {
-    let code = |s: &mut Session, text: &str| match s.cas_eval(below(s) + 1, text, CasMode::Exact) {
+    // Under alle radene, så raden til glideren `t` ikke skrives over.
+    let code = |s: &mut Session, text: &str| match s.cas_eval(
+        s.cas_rows().len() + 1,
+        text,
+        CasMode::Exact,
+    ) {
         CasResult::Error { error, .. } => error.code,
         CasResult::Ok { row } => {
             row.error.map(|e| e.code).unwrap_or_else(|| panic!("{text}: {:?}", row.output))

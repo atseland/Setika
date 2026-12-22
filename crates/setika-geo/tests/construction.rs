@@ -70,6 +70,21 @@ fn an_automatic_name_is_marked_until_the_pupil_names_the_object() {
 }
 
 #[test]
+fn a_name_the_engine_wrote_is_marked_automatic_and_undo_takes_it_back() {
+    // D363: et navn motoren skrev inn i raden selv, eller et navn raden ikke nevner lenger, viker.
+    let mut c = Construction::new();
+    let p = c.add_named("P", D::FreePoint { x: 3.0, y: 4.0 }).unwrap();
+    c.mark_automatic(p).unwrap();
+    assert!(c.get(p).unwrap().auto_named());
+    c.undo();
+    assert!(!c.get(p).unwrap().auto_named());
+    c.mark_written(p).unwrap();
+    c.mark_automatic(p).unwrap();
+    c.mark_written(p).unwrap();
+    assert!(!c.get(p).unwrap().auto_named());
+}
+
+#[test]
 fn auto_names() {
     let (mut c, [a, b, p]) = triangle();
     assert_eq!([name(&c, a), name(&c, b), name(&c, p)], ["A", "B", "C"]);
