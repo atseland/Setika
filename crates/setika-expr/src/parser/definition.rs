@@ -336,15 +336,18 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
 }
 
 /// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
-/// høyresiden er et tall eller et kall til en kommando figuren eier (`e = Eksentrisitet(k)`, E138
-/// (a)): den gir en verdi, ikke en ukjent å løse for. `e = 2x` og `e = Deriver(x^3)` er ekte
-/// likninger i x og leses som før.
+/// høyresiden er et tall eller et kall til en konstruksjon i figuren (`e = Eksentrisitet(k)`, E138
+/// (a)): den gir en verdi, ikke en ukjent å løse for. Alle radene med navnet må være konstruksjoner
+/// (`Avstand` er også et mål), så `e = 2x`, `e = Deriver(x^3)`, `e = Gjennomsnitt({x, 2})` og
+/// `e = Normal(0, 1, x)` er ekte likninger i x og leses som før.
 fn reserved_head(lhs: &Expr, rhs: &Expr) -> Option<String> {
     use crate::commands::{self, Owner};
+    let construction = |owner| matches!(owner, Owner::Construction | Owner::Space);
     let command = matches!(rhs, Expr::Call { name, .. }
         if !builtins::is_builtin_function(name)
-            && commands::named(name).next().is_some()
-            && commands::named(name).all(|r| r.owner() != Owner::Cas));
+            && commands::named(name).any(|r| construction(r.owner()))
+            && commands::named(name)
+                .all(|r| construction(r.owner()) || r.owner() == Owner::Measure));
     match lhs {
         Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
         Expr::Constant(c) if rhs.free_symbols().is_empty() || command => Some(
@@ -674,6 +677,15 @@ mod tests {
         assert!(parse("e = sqrt(x)").is_ok() && parse("e = Deriver(x^3)").is_ok());
         let integral = parse("e = Integral(1/t; t, 1, x)");
         assert!(integral.is_ok(), "{integral:?}");
+        // Kommandoer utenfor figuren gir likninger i x som før: lister, sannsynlighet og vektorer.
+        for src in [
+            "e = Gjennomsnitt({x, 2})",
+            "e = Normal(0, 1, x)",
+            "e = Binomisk(10, 0.5, x)",
+            "e = Skalarprodukt((x, 1), (1, 2))",
+        ] {
+            assert!(parse(src).is_ok(), "{src}: {:?}", parse(src));
+        }
     }
 
     #[test]
