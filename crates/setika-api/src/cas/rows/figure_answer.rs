@@ -37,9 +37,13 @@ pub(super) fn builds_figure(
     c: &Construction,
     locals: &Locals,
 ) -> bool {
-    let Some(error) = &outcome.error else { return false };
-    if !FIGURE_ERRORS.contains(&error.code.as_str()) {
-        return false;
+    // En handling (`SettVerdi(α, 3)` på en glider) virker på figuren, også når motoren kunne
+    // regne kallet ut som et ekko med tallene satt inn (E138 (b)).
+    let action = super::sync::is_action(full);
+    match &outcome.error {
+        Some(error) if FIGURE_ERRORS.contains(&error.code.as_str()) => {}
+        _ if action => {}
+        _ => return false,
     }
     // Raden viser et objekt (`w = u + v` med vektorer): figuren har det motoren ikke kunne regne.
     if saved.object(c).is_some() {
@@ -229,8 +233,7 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
     } else if object.is_none()
-        && measures_a_number(full.assigned_value().unwrap_or(full))
-        && let Ok(v) = c.eval(full.assigned_value().unwrap_or(full))
+        && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
         && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
@@ -258,6 +261,24 @@ pub(super) fn figure_outcome(
     outcome
 }
 
+/// Tallet figuren regner ut for målet `e`: et mål ([`measures_a_number`]), eller en konstruksjon
+/// som gir ett tall og ikke noe å tegne (`Eksentrisitet(k)`, E138 (a)), regnet ut på en kopi. En
+/// vinkel er ikke et tall her; den har grader.
+fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
+    if measures_a_number(e) {
+        return c.eval(e).ok();
+    }
+    let Expr::Call { name, .. } = e else { return None };
+    if !commands::named(name).any(|r| matches!(r.op, commands::Op::Construction { .. })) {
+        return None;
+    }
+    let mut trial = c.clone();
+    let ids = trial.input_with(e.clone(), setika_geo::Sliders::Reject).ok()?;
+    let [id] = ids.as_slice() else { return None };
+    let object = trial.get(*id).filter(|o| o.kind == ObjectKind::Number)?;
+    object.value.as_number()
+}
+
 /// Verdien med navnet foran når raden har et (`A := …`), som svaret motoren ville gitt.
 pub(super) fn named_value(full: &Expr, value: Expr) -> Expr {
     match full {
@@ -272,10 +293,11 @@ pub(super) fn point_expr(value: &setika_geo::GeoValue) -> Option<Expr> {
     Some(Expr::Tuple(vec![written(p.x)?, written(p.y)?]))
 }
 
-/// Et mål som er et tall uten enhet (`Avstand`, `Areal`, `Stigning`). Vinkler har grader, og
-/// `ErParallell` svarer sann/usann, så de står utenfor.
+/// Et mål som er et tall uten enhet (`Avstand`, `Areal`, `Stigning`), og y-verdien til et sted
+/// (`Verdi(s, 1)`, E138 (a)). Vinkler har grader, og `ErParallell` svarer sann/usann, så de står
+/// utenfor.
 fn measures_a_number(e: &Expr) -> bool {
-    use setika_expr::commands::{MeasureOp as M, Op};
+    use setika_expr::commands::{MeasureOp as M, Op, PathOp};
     let Expr::Call { name, .. } = e else { return false };
     commands::named(name).any(|r| {
         matches!(
@@ -289,7 +311,7 @@ fn measures_a_number(e: &Expr) -> bool {
                     | M::Radius
                     | M::Volume
                     | M::SurfaceArea
-            )
+            ) | Op::Path(PathOp::ValueAt)
         )
     })
 }

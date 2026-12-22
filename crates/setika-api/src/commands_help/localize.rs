@@ -73,6 +73,7 @@ pub(super) const WORDS: &[[&str; 3]] = &[
     ["Prosent", "Prosent", "Percentage"],
     ["Punkt", "Punkt", "Point"],
     ["Fritt punkt", "Fritt punkt", "Free point"],
+    ["Glider", "Glidar", "Slider"],
     ["Punkt på objekt eller glider", "Punkt på objekt eller glidar", "Point on object or slider"],
     ["Punktliste", "Punktliste", "List of points"],
     ["Radius", "Radius", "Radius"],

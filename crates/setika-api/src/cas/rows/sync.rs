@@ -71,7 +71,7 @@ pub(super) fn rehome(c: &mut Construction, rows: &mut [Row], id: ObjectId, shown
 
 /// Et kall til en handling i registeret, som virker på objekter som finnes, i stedet for å lage
 /// et.
-fn is_action(expr: &Expr) -> bool {
+pub(super) fn is_action(expr: &Expr) -> bool {
     let value = match expr {
         Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
         other => other,
@@ -565,12 +565,24 @@ pub(super) fn may_draw(
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,
-        Expr::Call { name, .. } => {
+        Expr::Call { name, args } => {
             drawn_by_cas(name)
                 || !commands::named(name).any(|r| r.op.owner() == commands::Owner::Cas)
+                || of_a_conic(name, args, c)
         }
         _ => true,
     }
+}
+
+/// Et kall til en konstruksjon på et kjeglesnitt i figuren, med et navn motoren også bruker om
+/// en funksjon: `Asymptote(h)` for en hyperbel tegnes som `Akse(h)` (E138 (a)); `Asymptote(f)`
+/// for en funksjon er motorens.
+fn of_a_conic(name: &str, args: &[Expr], c: &Construction) -> bool {
+    let conic = matches!(args.first(), Some(Expr::Symbol(s))
+        if c.find(s).and_then(|id| c.get(id)).is_some_and(|o| o.kind == ObjectKind::Conic));
+    conic
+        && commands::named(name)
+            .any(|r| matches!(r.op, Op::Construction { .. }) && r.arity.accepts(args.len()))
 }
 
 /// Er `value` et regneuttrykk (ikke et punkt, en vektor, en liste, en likning eller en
@@ -725,8 +737,12 @@ pub(crate) fn show_on_enter(
     if saved.object(c).is_some() {
         return;
     }
+    // En handling (`SettVerdi(α, 4)`) har ikke noe objekt å skjule: den gjøres hver gang raden
+    // skrives om (E138 (b)).
+    let action = || graphics_source_over(above, rows, row, c).is_ok_and(|e| is_action(&e));
     if let Some(old) = before
         && old.object(c).is_none()
+        && !action()
     {
         // Prøv den gamle raden og rull tilbake: kunne den vises, har eleven skjult den.
         let mut trial = rows.to_vec();

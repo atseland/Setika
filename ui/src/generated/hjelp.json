@@ -4675,7 +4675,7 @@
       "description": "y-verdien til et sted ved x, med rett linje mellom nabopunktene. Stedet må være en graf: x vokser (eller avtar) hele veien i hver gren, uten loddrette stykker, og grenene overlapper ikke i x. Utenfor punktenes x-område er verdien udefinert. x kan være x(A), og verdien følger punktet.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 2",
           "fields": [
             "cas"
           ],
@@ -4683,10 +4683,21 @@
           "line": "Verdi(s, 1)",
           "setup": [
             "s = Polylinje((0, 0), (2, 4), (6, 0))"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "2",
+                "sign": "≈",
+                "text": "2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
-          "answer": null,
+          "answer": "≈ 1",
           "fields": [
             "cas"
           ],
@@ -4695,7 +4706,18 @@
           "setup": [
             "s = Polylinje((0, 0), (2, 4), (6, 0))",
             "A = (5, 0)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "1",
+                "sign": "≈",
+                "text": "1"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/verdi.md",
@@ -8469,7 +8491,7 @@
       "description": "Linjen som står midt på og vinkelrett på avstanden mellom to punkter.",
       "examples": [
         {
-          "answer": "→ l: y = -2x + 5",
+          "answer": "→ l: y = 5 - 2*x",
           "fields": [
             "cas"
           ],
@@ -8482,9 +8504,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: y = {-2 x + 5}",
+                "latex": "l: y = 5 - 2 x",
                 "sign": "→",
-                "text": "l: y = -2x + 5"
+                "text": "l: y = 5 - 2*x"
               }
             ],
             "error": null,
@@ -9189,7 +9211,7 @@
       "description": "Asymptotene til en hyperbel, eller de loddrette, vannrette og skrå asymptotene til en funksjon som likninger. Funksjonens definisjonsmengde respekteres. Tangens og lignende periodiske funksjoner trenger avgrenset definisjonsmengde.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ l: y = -1.118x\n≈ m: y = 1.118x",
           "fields": [
             "cas"
           ],
@@ -9199,7 +9221,23 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "h = Hyperbel(F, G, 2)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "l: y = -1.118x",
+                "sign": "≈",
+                "text": "l: y = -1.118x"
+              },
+              {
+                "latex": "m: y = 1.118x",
+                "sign": "≈",
+                "text": "m: y = 1.118x"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         },
         {
           "answer": "→ {x = 3, y = 2}",
@@ -9399,7 +9437,7 @@
       "description": "Eksentrisiteten til et kjeglesnitt.",
       "examples": [
         {
-          "answer": null,
+          "answer": "≈ 0.6",
           "fields": [
             "cas"
           ],
@@ -9409,7 +9447,18 @@
             "F = (-3, 0)",
             "G = (3, 0)",
             "k = Ellipse(F, G, 5)"
-          ]
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "0.6",
+                "sign": "≈",
+                "text": "0.6"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/eksentrisitet.md",
@@ -11326,7 +11375,7 @@
         "SetValue"
       ],
       "category": "geometry",
-      "description": "Flytter et fritt punkt til et nytt sted.",
+      "description": "Flytter et fritt punkt til et nytt sted, eller gir en glider en ny verdi. Et tall som bare står i CAS, blir en glider når raden vises i Grafikk.",
       "examples": [
         {
           "answer": null,
@@ -11350,6 +11399,12 @@
             "cas"
           ],
           "label": "SettVerdi( <Fritt punkt>, <Punkt> )"
+        },
+        {
+          "fields": [
+            "cas"
+          ],
+          "label": "SettVerdi( <Glider>, <Tall> )"
         }
       ],
       "slug": "settverdi"

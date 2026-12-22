@@ -110,7 +110,11 @@ pub(super) fn figure_refusal(
     }
     let expr = graphics_source(rows, row, c).ok()?;
     let copy = trial.get_or_insert_with(|| c.clone());
+    // En handling som ikke lar seg gjøre (`SettVerdi(b, 3)` på et avhengig tall), sier hvorfor:
+    // ellers sto raden uten svar, og ingenting skjedde (E138 (b)).
+    let action = commands::named(call).all(|r| r.owner() == commands::Owner::Action);
     match copy.try_out(|copy| copy.input_with(expr, Sliders::Reject))? {
+        e if action => Some(e.message()),
         e @ (GeoError::Arguments { .. } | GeoError::WrongType { .. }) => Some(e.message()),
         GeoError::InvalidDefinition(m) | GeoError::InvalidExpression(m) if m.is_sentence() => {
             Some(m)
@@ -124,10 +128,12 @@ pub(super) fn figure_refusal(
         }
         // Det numeriske søket fant ingenting i utsnittet: forklaringen står som den er, med radens
         // egen innledning.
+        // `Asymptote(k)` for en ellipse: kjeglesnittet har ingen (E138 (a)).
         GeoError::InvalidDefinition(m)
             if m.is("geo.noGraphIntersections")
                 || m.is("geo.incompleteSearch")
-                || m.is("geo.noPointsInSearch") =>
+                || m.is("geo.noPointsInSearch")
+                || m.is("geo.noSolutionsNow") =>
         {
             Some(msg!("row.noPoints", reason = m))
         }

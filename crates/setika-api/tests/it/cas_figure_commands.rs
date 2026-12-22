@@ -2,8 +2,8 @@
 //! men raden står uten feil som figurrad, også når den er skjult. Handlinger (`Farge`, `Skjul`)
 //! gjøres uten at raden eier objektet de virker på. En funksjon definert med `Hvis` står (Å6).
 
-use crate::common::put_at;
-use setika_api::{CasResult, Session, SurfaceKind};
+use crate::common::{code, put, put_at};
+use setika_api::{CasMode, CasResult, ResultSign, Session, SurfaceKind, ToolClick};
 
 fn setup() -> Session {
     let mut s = Session::new();
@@ -122,4 +122,145 @@ fn a_function_defined_by_cases_stands_and_chooses_its_branch_when_used() {
     assert!(row.error.is_none() && row.shown, "{row:?}");
     let row = put_at(&mut s, 2, "h(0) + h(5)");
     assert_eq!(row.output.map(|o| o.text).as_deref(), Some("2"));
+}
+
+/// Svaret på raden og tegnet foran det.
+fn signed(row: &setika_api::CasRowDto) -> Vec<(ResultSign, String)> {
+    row.result.iter().map(|l| (l.sign, l.value.text.clone())).collect()
+}
+
+const CONICS: [&str; 4] =
+    ["F := (-3, 0)", "G := (3, 0)", "k := Ellipse(F, G, 5)", "h := Hyperbel(F, G, 2)"];
+
+fn conics() -> Session {
+    let mut s = Session::new();
+    for (i, text) in CONICS.iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    s
+}
+
+/// E138 (a): et tall figuren regner ut for et kjeglesnitt eller et sted, svarer med tallet (≈,
+/// målt med flyttall), og radene under regner med det.
+#[test]
+fn a_number_the_figure_measures_answers_with_the_number() {
+    let mut s = conics();
+    let row = put_at(&mut s, 5, "Eksentrisitet(k)");
+    assert_eq!(signed(&row), [(ResultSign::Approx, "0.6".to_owned())], "{row:?}");
+    let row = put_at(&mut s, 6, "ε := Eksentrisitet(h)");
+    assert_eq!(signed(&row), [(ResultSign::Approx, "ε = 1.5".to_owned())], "{row:?}");
+    assert_eq!(signed(&put_at(&mut s, 7, "2ε")), [(ResultSign::Approx, "3".to_owned())]);
+    // Kjeglesnittet endres: tallet følger med.
+    put_at(&mut s, 3, "k := Ellipse(F, G, 6)");
+    assert_eq!(signed(&s.cas_rows()[4]), [(ResultSign::Approx, "0.5".to_owned())]);
+    // Et punkt har ingen eksentrisitet, og `e` er konstanten, ikke et navn.
+    assert!(put_at(&mut s, 8, "Eksentrisitet(F)").error.is_some());
+    let CasResult::Error { error, .. } = s.cas_eval(9, "e = Eksentrisitet(k)", CasMode::Exact)
+    else {
+        panic!("e = … ble lest");
+    };
+    assert_eq!(error.code, "parse.reservedName");
+
+    let mut s = Session::new();
+    put_at(&mut s, 1, "s := Polylinje((0, 0), (2, 4), (6, 0))");
+    put_at(&mut s, 2, "A := (5, 0)");
+    assert_eq!(signed(&put_at(&mut s, 3, "Verdi(s, 1)")), [(ResultSign::Approx, "2".to_owned())]);
+    assert_eq!(
+        signed(&put_at(&mut s, 4, "Verdi(s, x(A))")),
+        [(ResultSign::Approx, "1".to_owned())]
+    );
+    put_at(&mut s, 2, "A := (4, 0)");
+    assert_eq!(signed(&s.cas_rows()[3]), [(ResultSign::Approx, "2".to_owned())]);
+}
+
+/// E138 (a): `Asymptote(h)` for en hyperbel tegner linjene og svarer med dem, som `Akse(h)`;
+/// en ellipse har ingen, og raden sier det. `Asymptote(f)` for en funksjon er motorens.
+#[test]
+fn the_asymptotes_of_a_hyperbola_are_drawn_and_answered() {
+    let mut s = conics();
+    let before = s.construction().objects().count();
+    let row = put_at(&mut s, 5, "Asymptote(h)");
+    assert!(row.shown && row.error.is_none(), "{row:?}");
+    assert_eq!(row.result.len(), 2, "{row:?}");
+    assert!(row.result.iter().all(|l| l.value.text.contains("1.118")), "{row:?}");
+    assert_eq!(s.construction().objects().count(), before + 2);
+    // Skjult og vist igjen.
+    assert!(matches!(s.cas_show(5, false), CasResult::Ok { .. }));
+    assert_eq!(s.construction().objects().count(), before);
+    assert!(matches!(s.cas_show(5, true), CasResult::Ok { .. }));
+    assert_eq!(s.construction().objects().count(), before + 2);
+    // Hyperbelen endres: linjene og svaret følger med.
+    put_at(&mut s, 4, "h := Hyperbel(F, G, 1)");
+    let row = &s.cas_rows()[4];
+    assert!(row.result.iter().all(|l| l.value.text.contains("2.828")), "{row:?}");
+    assert!(s.cas_delete(5));
+    assert_eq!(s.construction().objects().count(), before);
+    // En ellipse har ingen asymptoter.
+    let row = put_at(&mut s, 5, "Asymptote(k)");
+    assert_eq!(code(&row), Some("row.noPoints"), "{row:?}");
+    put_at(&mut s, 6, "f(x) := 1/x + 2");
+    assert_eq!(
+        put_at(&mut s, 7, "Asymptote(f)").output.map(|o| o.text).as_deref(),
+        Some("{x = 0, y = 2}")
+    );
+}
+
+fn slider(s: &mut Session) -> u64 {
+    let click = ToolClick {
+        tool: "slider".to_owned(),
+        view: "graphics".to_owned(),
+        x: 1.0,
+        y: 1.0,
+        units_per_px: 0.01,
+        object: None,
+        x_range: Some([-5.0, 5.0]),
+    };
+    s.tool_click(&click);
+    s.construction().find("α").expect("glideren heter α").0
+}
+
+fn number(s: &Session, name: &str) -> f64 {
+    let c = s.construction();
+    c.get(c.find(name).unwrap()).unwrap().value.as_number().unwrap()
+}
+
+/// E138 (b): `SettVerdi` setter en glider fra Glider-verktøyet uten å svare med et ekko, og sier
+/// fra når verdien ikke kan settes.
+#[test]
+fn set_value_moves_a_slider_from_the_tool() {
+    let mut s = Session::new();
+    let id = slider(&mut s);
+    let at = s.cas_rows().len() + 1;
+    let row = put_at(&mut s, at, "SettVerdi(α, 3)");
+    assert!(row.error.is_none() && row.result.is_empty(), "{row:?}");
+    assert_eq!(number(&s, "α"), 3.0);
+    // Glideren kan dras etterpå, og raden setter den ikke tilbake.
+    assert!(s.set_slider(id, 2.0, None));
+    put_at(&mut s, at + 1, "α + 1");
+    assert_eq!(number(&s, "α"), 2.0);
+    // Raden skrives om og slettes; glideren står.
+    put_at(&mut s, at, "SettVerdi(α, 4)");
+    assert_eq!(number(&s, "α"), 4.0);
+    assert!(s.cas_delete(at));
+    assert_eq!(number(&s, "α"), 4.0);
+
+    // Det som ikke kan settes, gir en feil i stedet for en stille rad.
+    let b = put(&mut s, "b := 2α").row;
+    assert!(matches!(s.cas_show(b, true), CasResult::Ok { .. }));
+    let at = b + 1;
+    for (text, wanted) in [
+        ("SettVerdi(b, 3)", "geo.notFreeNumber"),
+        ("SettVerdi(α, (1, 2))", "geo.invalidExpression"),
+        ("SettVerdi(Q, 3)", "unknownName"),
+        ("Skjul(Q)", "unknownName"),
+    ] {
+        assert_eq!(code(&put_at(&mut s, at, text)), Some(wanted), "{text}");
+        assert_eq!(number(&s, "α"), 4.0, "{text}");
+    }
+    // Et tall som bare står i CAS, er ingen glider før raden vises.
+    let a = put(&mut s, "a := 1").row;
+    assert_eq!(code(&put(&mut s, "SettVerdi(a, 3)")), Some("cas.notShown"));
+    assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
+    assert_eq!(put_at(&mut s, a + 1, "SettVerdi(a, 3)").error, None);
+    assert_eq!(number(&s, "a"), 3.0);
 }

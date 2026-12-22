@@ -285,7 +285,7 @@ Formler med områder i hver av 9999 rader (`CARGO_PROFILE_DEV_OPT_LEVEL=2`, 2026
 - **Grafsøk**: punktene `Nullpunkt`/`Ekstremalpunkt`/skjæring på samme graf deler ett numerisk søk
   per omregning.
 - **Geometriske steder**: under en bevegelse samples stedet grovt med et tak på 6 ms; rekker ikke
-  første runde det, står forrige kurve til slippet. Den fine samplingen har et tak på 5 s. Ved ferdig
+  første runde det, står forrige kurve til slippet. Den fine samplingen begrenses av antall punkter; taket på 20 s er en nødbrems med god margin, så en treg maskin under last ikke mister kurven (#1). Tiden måles med `setika_cas::clock`, som under nextest er trådens CPU-tid. Ved ferdig
   tegning av et sted fra en glider via en funksjon til et ekstremalpunkt eller nullpunkt kan første
   runde regne midtpunktene på en egen tråd; avbrytbare jobber beholder én tråd
   (`parallel_midpoints_match_serial_search` sammenligner alle punktene).
