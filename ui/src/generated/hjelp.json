@@ -13539,6 +13539,23 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "z = x^2 + y^2",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{flate1}: z = x^{2} + y^{2}",
+                  "sign": "→",
+                  "text": "flate1: z = x^2 + y^2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -14034,6 +14051,17 @@
         [
           {
             "flipped": null,
+            "input": "y(x) := 2x + 1",
+            "shown": {
+              "answer": [],
+              "error": "«y» er en koordinat (x, y og z) og kan ikke defineres som et navn. Velg et annet navn, for eksempel g.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "g(x) := 2x + 1, 0 <= x <= 5",
             "shown": {
               "answer": [
@@ -14063,7 +14091,8 @@
         "Nullpunkt"
       ],
       "errors": [
-        "cas.undefinedAt"
+        "cas.undefinedAt",
+        "parse.coordinateName"
       ],
       "file": "definer-funksjon.md",
       "id": "definer-funksjon",

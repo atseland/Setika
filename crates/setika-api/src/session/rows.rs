@@ -169,7 +169,7 @@ impl Session {
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
-        let result = self.with_rows(|s| {
+        let result = self.with_row_write(|s| {
             let custom = s.eval_custom_at(text, Some(row));
             match custom {
                 Some(InputResult::Ok { object }) => {
@@ -348,8 +348,9 @@ impl Session {
     /// Som [`Self::cas_show`], men navn som ikke er definert, blir glidere hvis `sliders` sier
     /// det.
     pub fn cas_show_with(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
-        // Gliderne som lages, får egne rader.
-        self.with_rows(|s| s.show_row(row, shown, sliders))
+        // Raden er kilden: gliderne som lages, får egne rader, men ingen rad skrives om etter
+        // objektet sitt, som har gliderens indre navn (`r_r1`) i definisjonen (#44, D364).
+        self.with_row_write(|s| s.show_row(row, shown, sliders))
     }
 
     fn show_row(&mut self, row: usize, shown: bool, sliders: Sliders) -> CasResult {
@@ -485,7 +486,7 @@ impl Session {
             _ => return self.cas_flip(row),
         };
         let text = saved.input;
-        self.with_rows(|s| s.write_row(row, &text, mode, None, Some(form)))
+        self.with_row_write(|s| s.write_row(row, &text, mode, None, Some(form)))
     }
 
     /// Ta rad `row` (fra 1) på den valgte flaten med i besvarelsen (●) eller ut av den (○). Er

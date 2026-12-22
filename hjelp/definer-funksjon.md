@@ -4,7 +4,7 @@ type: veiledning
 title: Definer en funksjon og regn ut verdier
 summary: Gi en funksjon et navn med := i CAS, og regn ut funksjonsverdier og løs likninger med den.
 commands: Løs, Nullpunkt
-errors: cas.undefinedAt
+errors: cas.undefinedAt, parse.coordinateName
 ---
 
 Du trenger en oppgave der **CAS** er åpent.
@@ -37,6 +37,13 @@ Nullpunkt(f)
 ```
 
 Står det «Ukjent navn» i en rad, er funksjonen ikke definert i en rad over, eller navnet er skrevet annerledes.
+
+$x$, $y$ og $z$ er koordinater, så de kan ikke være navn på en funksjon eller et tall. Velg et annet navn:
+
+```cas
+y(x) := 2x + 1
+Feil: «y» er en koordinat (x, y og z) og kan ikke defineres som et navn. Velg et annet navn, for eksempel g.
+```
 
 ## Når funksjonen bare gjelder for noen x
 

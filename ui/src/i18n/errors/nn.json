@@ -38,6 +38,7 @@
   "error.parse.tooDeep": "Uttrykket har for mange nivå.",
   "error.parse.empty": "Skriv inn eit uttrykk.",
   "error.parse.walrusLeft": "Til venstre for «:=» må det stå eit namn, til dømes «a» eller «f(x)».",
+  "error.parse.coordinateName": "«{name}» er ein koordinat (x, y og z) og kan ikkje definerast som eit namn. Vel eit anna namn, til dømes g.",
   "error.parse.reservedName": "«{name}» er eit innebygd namn og kan ikkje få ein verdi. Vel eit anna namn.",
   "error.parse.ambiguousNotEqual": "«!=» rett etter eit tal eller namn kan lesast på to måtar. Skriv «n! = …» for fakultet, eller «n ≠ …» for ulik.",
   "error.parse.severalRelations": "Kan ikkje setje fleire likskapsteikn eller blande det med ulikskapar.",

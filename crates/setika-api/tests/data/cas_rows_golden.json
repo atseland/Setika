@@ -3450,12 +3450,12 @@
         "defines": "A",
         "error": null,
         "form": {
-          "next": null,
+          "next": "keep",
           "now": "exact"
         },
-        "input": "A := (h(1) + 1, 5)",
-        "inputLatex": "A:=(h(1)+1,\\,5)",
-        "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
+        "input": "(k, b)",
+        "inputLatex": "(k,b)",
+        "inputViewLatex": "(k, b)",
         "mode": "exact",
         "object": 6,
         "output": {
@@ -4231,12 +4231,12 @@
             "defines": "A",
             "error": null,
             "form": {
-              "next": null,
+              "next": "keep",
               "now": "exact"
             },
-            "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,\\,5)",
-            "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
+            "input": "(k, b)",
+            "inputLatex": "(k,b)",
+            "inputViewLatex": "(k, b)",
             "mode": "exact",
             "object": 6,
             "output": {
@@ -4503,12 +4503,12 @@
             "defines": "A",
             "error": null,
             "form": {
-              "next": null,
+              "next": "keep",
               "now": "exact"
             },
-            "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,\\,5)",
-            "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
+            "input": "(k, b)",
+            "inputLatex": "(k,b)",
+            "inputViewLatex": "(k, b)",
             "mode": "exact",
             "object": 6,
             "output": {
@@ -4775,12 +4775,12 @@
             "defines": "A",
             "error": null,
             "form": {
-              "next": null,
+              "next": "keep",
               "now": "exact"
             },
-            "input": "A := (h(1) + 1, 5)",
-            "inputLatex": "A:=(h(1)+1,\\,5)",
-            "inputViewLatex": "A \\coloneqq (h(1) + 1, 5)",
+            "input": "(k, b)",
+            "inputLatex": "(k,b)",
+            "inputViewLatex": "(k, b)",
             "mode": "exact",
             "object": 6,
             "output": {
