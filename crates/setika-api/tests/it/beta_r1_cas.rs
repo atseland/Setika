@@ -1,4 +1,4 @@
-//! Beta-review runde 1, gruppen R-CAS (docs/review/2026-12-13/beta/runde1/funn.md): det som
+//! Beta-review runde 1, gruppen R-CAS (e6019582:docs/review/2026-12-13/beta/runde1/funn.md): det som
 //! skjer i CAS-radene, ikke i motoren alene (tilleggslinjen med desimaltall, `Bytt` på en rad,
 //! gradmodus).
 

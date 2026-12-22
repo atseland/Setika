@@ -1,1 +1,0 @@
-VERDICT: CLEAN. V9 er rettet i 394a311d. Koden velger nærmeste eksakte kandidat innenfor søkeintervallet. Begge fortegn er dekket av regresjonstester. Kontrollert i koden, ikke kjørt lokalt.

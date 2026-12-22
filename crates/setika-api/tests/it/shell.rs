@@ -1,4 +1,4 @@
-//! Regresjonstester for skallet og eksamensmodus (docs/review/2026-12-03/api.md): filkommandoer
+//! Regresjonstester for skallet og eksamensmodus (e6019582:docs/review/2026-12-03/api.md): filkommandoer
 //! som krysser eksamensstart eller et dokumentbytte, fritekst og logg rundt eksamen, og jobber som
 //! overlever dokumentet.
 

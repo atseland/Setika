@@ -1,4 +1,4 @@
-//! Regresjonstester for kodegjennomgangen 3. desember 2026 (docs/review/2026-12-03/cas.md).
+//! Regresjonstester for kodegjennomgangen 3. desember 2026 (e6019582:docs/review/2026-12-03/cas.md).
 //!
 //! Et galt svar er aldri lov. Der motoren ikke trenger å klare oppgaven, godtas en feilmelding.
 

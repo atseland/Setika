@@ -1,4 +1,4 @@
-//! Beta-review runde 3, gruppen R3-STATGEO (docs/review/2026-12-13/beta/runde3/funn.md):
+//! Beta-review runde 3, gruppen R3-STATGEO (e6019582:docs/review/2026-12-13/beta/runde3/funn.md):
 //! fordelinger regnet ut i CAS-svaret, og vinkelrader i vinkelenheten Standard.
 
 use serde_json::{Value, to_value};

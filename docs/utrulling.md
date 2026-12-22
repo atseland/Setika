@@ -130,7 +130,7 @@ GitHub.
 ## Prøvd og ikke prøvd
 | Hva | Status |
 |---|---|
-| NSIS stille installasjon og avinstallering i Windows-VM-en, tilknytning i HKCU | [kjørt] 2026-12-14 (P5 i [gjenstar.md](gjenstar.md)), som `elev`, som er administrator |
+| NSIS stille installasjon og avinstallering i Windows-VM-en, tilknytning i HKCU | [kjørt] 2026-12-14 ([#25](https://github.com/atseland/Setika/issues/25)), som `elev`, som er administrator |
 | Installasjon som vanlig bruker uten administratorrettigheter: Intune-kommandoene `install.cmd` og `uninstall.cmd` og `detect.ps1` som standardbrukeren `setikaprove` (bare `BUILTIN\Users`, Medium-nivå); programfila i `%LOCALAPPDATA%\Setika`, nøkkelen i HKCU, ingen HKLM-nøkkel og ingenting i Program Files; `.setika` registrert; appen lever etter 15 s; borte etter avinstallering | [kjørt] 2026-12-20 i Windows-VM-en, NSIS-pakken fra `windows-installer.yml` på `21f85303` (kjøring 50552266962), `prove-uten-admin.ps1`: `RESULTAT: OK` |
 | Skolens valg, elevens valg og eksamen i `may_update`; Linux-policyfila; at bygget som sendes ut ikke har oppdatering | [kode] tester i `src-tauri/src/update.rs` |
 | Registeret (Windows) og managed preferences (macOS) | [kode], ikke prøvd med en ekte policy eller profil |

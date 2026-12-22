@@ -1,5 +1,5 @@
 //! Beta runde 2, gruppe R2-GEO: geometri i CAS-radene, slik appen kjører dem
-//! (`docs/review/2026-12-13/beta/runde2/funn.md`).
+//! (`e6019582:docs/review/2026-12-13/beta/runde2/funn.md`).
 
 use setika_api::{CasMode, CasResult, CasRowDto, Session};
 

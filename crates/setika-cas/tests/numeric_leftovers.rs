@@ -1,4 +1,4 @@
-//! Kjente numeriske rester etter kodegjennomgangen 3. desember 2026 (docs/review/2026-12-03,
+//! Kjente numeriske rester etter kodegjennomgangen 3. desember 2026 (e6019582:docs/review/2026-12-03,
 //! STATUS.md «Kjente rester», CAS-3 og CAS-6).
 
 mod common;

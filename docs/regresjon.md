@@ -1,9 +1,5 @@
 # Regresjon i CAS-flaten
 
-Status: bestemt av brukeren 2026-12-10, bygget 2026-12-10 (se «Bygget»). Erstatter det åpne punktet V6 i gjenstar.md
-(F5 i review/2026-12-08/laererinnspill-backlog.md). Drøftet i T3-tråden «Avklaring om regresjon» og
-i orkestratortråden samme dag.
-
 ## Målet
 Regresjon brukes i mange fag på vgs (P-matte, fysikk, R, S). Eleven skal kunne skrive inn måledata,
 se punktene i grafikkfeltet som finnes, prøve modeller og få en funksjon å regne videre med, uten en
@@ -15,14 +11,14 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   (rader). Modellen blir en vanlig rad som bygger på datalisten. Ingen egen lagring i visningen.
 - **U1 Egen visning i CAS-panelet**, som Verditabell og Steg for steg (`drill` i `ui/src/state/layout.ts`):
   den tar plassen til loggen, grafikkfeltet blir stående og viser punkter og modeller.
-- **Flyten (hovedveien, inngang A):** «Regresjon» i CAS-hodet åpner visningen med tom x/y-tabell.
+- **Flyten (hovedveien):** «Regresjon» i verktøylinja (D344) åpner visningen med tom x/y-tabell.
   Første verdi lager raden `data := {(x, y)}`, nye punkter legges i samme rad og tegnes med en gang.
   To kolonner kan limes inn. Grafen zoomer til dataene. Markert rad i tabellen markerer punktet, og
   omvendt. Modellen eleven peker på, vises stiplet over punktene (forhåndsvisning, ikke et objekt).
   «Velg denne modellen» skriver `g(x) := …` som bygger på `data`, så modellen følger med når et tall rettes.
 - **Q7** Måledata er låst i grafikken; de rettes i tabellen (ikke ved å dra punkter).
-- **Q8** Innganger i første versjon: A (knapp i CAS-hodet) og B («Regresjon …» i «Neste steg» under
-  en listerad). C er lagt til 2026-12-12. B er fjernet med D344 K2.
+- **Q8** Innganger: «Regresjon» i verktøylinja, og fra statistikkdialogen og merkede punkter (Q6 og Q8
+  under «Kommandoer og visning»). «Regresjon …» i «Neste steg» under en listerad er fjernet med D344 K2.
 - **Q9** Navn: `data`, `data_2` … for data; modellen får neste ledige funksjonsnavn (`f`, `g`, `h`)
   slik CAS navngir i dag. Eleven kan gi nytt navn som vanlig.
 - **Q10 og Q12** Alle modellene i én versjon, også harmonisk:
@@ -45,11 +41,11 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
 - Harmonisk får et automatisk startestimat (frekvens fra dataene, så et lineært steg, så iterasjon)
   og en tydelig melding når den ikke finner en løsning. Krever minst 4 punkter.
 
-## Bygget (2026-12-10)
+## Kommandoer og visning
 - **Kommandoene** (registeret `crates/setika-expr/src/commands.rs`): `RegProp`/`FitProp` (y = kx),
   `RegOmvProp`/`FitInvProp` (y = k/x), `RegEkspE`/`FitExpE` (a·e^(kx)), `RegSin`/`FitSin` (harmonisk)
-  og `RegModell`/`FitModel` (egen modell, `RegModell(data; a x^2 + b ln(x) + c)`), i tillegg til de som
-  fantes. Modellene regnes i `crates/setika-num/src/regression/` og kobles til CAS i
+  og `RegModell`/`FitModel` (egen modell, `RegModell(data; a x^2 + b ln(x) + c)`), i tillegg til de
+  andre regresjonskommandoene. Modellene regnes i `crates/setika-num/src/regression/` og kobles til CAS i
   `crates/setika-geo/src/fit.rs`. R² er sentrert for alle modeller (`Forklaringsgrad`/`R2`).
 - **Egen modell:** alle navn utenom x er konstanter, også navn som finnes i dokumentet (konstanten
   skygger). Modellen må være lineær i konstantene; ellers feilen `fit.notLinear`.
@@ -57,7 +53,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   steg per frekvens, de fire beste videre til Levenberg–Marquardt. Minst 4 punkter; ellers, og når
   ingen sinus passer, en feilmelding.
 - **Q6 og Q8** Brukerens valg 2026-12-12. «Regresjon …» i statistikkdialogen kopierer tallpar til den felles tabellen. Med minst to merkede punkter i grafikken kopierer «Regresjon» koordinatene. Tabellen er et øyeblikksbilde.
-- **D348** Brukerens valg 2026-12-19: regresjon skjer ikke lenger fra regnearket. Statistikkdialogen har ingen egen regresjon (modellvalg, spredningsplott, formel, R² og «Kopier til grafikk» er borte). Med to kolonner merket viser den y-kolonnen for seg og har knappen «Regresjon …», som henter tallparene med `stats_pairs` (`crates/setika-api/src/panels/stats.rs`; rader uten tall i begge cellene hoppes over) og åpner regresjonsvisningen med dem. Koblingen til cellene forsvinner. Agentens valg: knappen vises bare når merkingen er nøyaktig to kolonner, og radmenyen heter fortsatt «Statistikk og regresjon».
+- **D348** Brukerens valg 2026-12-19: regresjon skjer ikke fra regnearket. Statistikkdialogen har ingen egen regresjon (ingen modellvalg, spredningsplott, formel, R² eller «Kopier til grafikk»). Med to kolonner merket viser den y-kolonnen for seg og har knappen «Regresjon …», som henter tallparene med `stats_pairs` (`crates/setika-api/src/panels/stats.rs`; rader uten tall i begge cellene hoppes over) og åpner regresjonsvisningen med dem. Regresjonen er ikke koblet til cellene. Agentens valg: knappen vises bare når merkingen er nøyaktig to kolonner, og radmenyen heter fortsatt «Statistikk og regresjon».
 - **Visningen:** `ui/src/components/sheet/RegressionPanel.tsx` og `ui/src/sheet/regression.ts`; motorsiden er
   `crates/setika-api/src/panels/regression.rs` (`regression_*`). Forsøkene med modellene regnes i en kopi av
   konstruksjonen, så R² og den stiplede grafen er de samme som etter «Velg denne modellen».
@@ -70,7 +66,7 @@ på at y = kx og y = k/x krever kommandoer eller en potensmodell med negativ eks
   borte ved oppgavebytte og lukking; tømmes tabellen, blir raden `data := {}` stående, så modellene som
   bygger på den, ikke slettes; «Velg denne modellen» gir en kort beskjed med raden, siden loggen er skjult
   mens visningen er åpen.
-- **Etter review (rettingsrunde 1, agentens forslag, ikke vedtatt av brukeren):** flere enn 1000
+- **Grenser og kanttilfeller (agentens forslag, ikke vedtatt av brukeren):** flere enn 1000
   punkter avvises hele med en feilmelding, og utkastet står; konstanter i egen modell settes aldri inn
   fra radene over (`a := 100`); lineariteten sjekkes med spredte prøveverdier og i løsningen selv;
   `RegEkspE` bygges fra helningen; når alle y-verdiene er like, kan modellen brukes og R² vises som
@@ -86,13 +82,13 @@ eller velge «Forkast utkast» (brukerens valg 2026-12-10). Da vises de siste go
 punktene igjen. For et nytt datasett uten godkjente punkter blir tabellen tom.
 
 ## Åpent
-- Agentens forslag som brukeren tar i polish-runden (2026-12-10): kommandonavnene (`RegProp`,
+- Agentens forslag som brukeren ikke har tatt stilling til: kommandonavnene (`RegProp`,
   `RegOmvProp`, `RegEkspE`, `RegSin`, `RegModell`), tekstene «gjennom origo» / «uten konstantledd» /
-  «Lagt til i CAS: …», zoom ved hver lagring, og markering fra punkt i grafikken til rad i tabellen.
-- Markering fra punktet i grafikken til raden i tabellen. Tabell → graf er bygget (ringen rundt punktet);
-  den andre veien krever at punktene i en liste kan velges hver for seg, et nytt mønster.
+  «Lagt til i CAS: …», og zoom ved hver lagring.
+- Markering går bare fra tabellen til grafen (ringen rundt punktet). Den andre veien, fra punktet i
+  grafikken til raden i tabellen, krever at punktene i en liste kan velges hver for seg, et nytt mønster.
 
-## Tre steg (D338, bygget 2026-12-18)
+## Tre steg (D338)
 Beslutningen D338 erstatter listen med alle modellene under hverandre. Visningen har tre steg:
 1) datatabellen med x og y tett sammen, 2) modellvalget, 3) modellen med uttrykk, formvalg, R² og
 «Velg denne modellen». Ingen tolkning av konstantene i ord og ingen «Regn ut» (brukerens valg).
@@ -110,11 +106,10 @@ Beslutningen D338 erstatter listen med alle modellene under hverandre. Visningen
 - **Uttrykket i steg 3** er svaret fra samme forsøk som R², avrundet som CAS-raden
   (`ModelFit.expression`), så det er det samme eleven får etter «Velg denne modellen».
 - **Formvalgene** bruker designsystemets Segment (Form, Tilpasning) og nedtrekksliste (Grad).
-- **T37** (første rad under kolonneoverskriftene): tabellen hadde eget rullefelt med klebende
-  overskrift; når fokus gikk til nederste rad, rullet feltet, og rad 1 havnet under overskriften.
-  Tabellen ruller nå med panelet.
-- **Kjent rest:** `Forklaringsgrad(f)` skrevet i CAS gir fortsatt 1 for en modell som går gjennom
-  alle punktene (`crates/setika-geo/src/fit.rs`, ikke en del av D338).
+- **Tabellen ruller med panelet** (T37), ikke i et eget rullefelt med klebende overskrift: med eget
+  rullefelt rullet feltet når fokus gikk til nederste rad, og rad 1 havnet under overskriften.
+- **Kjent rest:** `Forklaringsgrad(f)` skrevet i CAS gir 1 for en modell som går gjennom
+  alle punktene (`crates/setika-geo/src/fit.rs`), ikke «–» som i visningen.
 
 ## Clean room
 GeoGebras offentlige manual er lest for atferd (hvilke modeller, datakrav, R²), ikke kildekode.

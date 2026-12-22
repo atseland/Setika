@@ -46,7 +46,7 @@ pnpm -C ui e2e:app     # den ekte appen (WKWebView) med WebDriver, bare debug-by
 
 E2e-skriptene bygger grensesnittet og testserveren (`crates/setika-api/examples/e2e_server.rs`)
 og kjører filene i `ui/e2e/` i en hodeløs Chromium, fem om gangen, gjennom en kø for hele maskinen
-(`pnpm -C ui e2e` kjører alle). Hvilke tester som kjøres når: [CLAUDE.md](CLAUDE.md) og
+(`pnpm -C ui e2e` kjører alle). Hvilke tester som kjøres når: [AGENTS.md](AGENTS.md) og
 [docs/TESTING.md](docs/TESTING.md). Nettleseren installeres én gang med
 `pnpm -C ui exec playwright-core install chromium` (eller pek `CHROME_PATH` på en). Testene sender
 aldri inndata til skrivebordet. `node ui/e2e/screenshot.mjs` lager et nytt skjermbilde til samme fil

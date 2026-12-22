@@ -97,7 +97,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
-      # Samme debug-app med WebDriver-pluginen, for `ui/e2e-app` i VM-en (se docs/gjenstar.md B5).
+      # Samme debug-app med WebDriver-pluginen, for `ui/e2e-app` i VM-en (se docs/windows-test.md).
       # Bare debug (lib.rs nekter featuren i --release) og bare som artefakt, aldri et bygg som sendes ut.
       - name: Build the e2e app
         if: always() && matrix.os == 'windows-latest'

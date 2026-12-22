@@ -1,4 +1,4 @@
-//! Beta-review runde 2, gruppen R2-STAT (docs/review/2026-12-13/beta/runde2/funn.md): regresjon,
+//! Beta-review runde 2, gruppen R2-STAT (e6019582:docs/review/2026-12-13/beta/runde2/funn.md): regresjon,
 //! fordelinger og statistikk i CAS-radene.
 
 use crate::common::eval;

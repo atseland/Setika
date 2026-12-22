@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kjører ui/e2e-app mot Windows-appen (WebView2) i Windows 11-VM-en på hermes (docs/gjenstar.md B5).
+# Kjører ui/e2e-app mot Windows-appen (WebView2) i Windows 11-VM-en på hermes (docs/windows-test.md).
 #
 #   [E2E_WINDOWS_SKALA=125] [E2E_WINDOWS_SKJERMBILDER=1] sh ui/e2e-app/windows/kjor.sh <run-id> [testfiler relativt til ui/ ...]
 #

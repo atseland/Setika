@@ -123,4 +123,3 @@ Modusen er på (D351, `EXAM_MODE_ENABLED` i `crates/setika-api/src/contract.rs`)
 - **Én UI-endring, én dokumentendring.** Endrer du en komponent, oppdaterer du `components/<Navn>/README.md` i samme commit. Første linje er `Kode: <sti>, <sti>`.
 - **Sjekken** `ui/scripts/check-design.mjs` (kjører i `pnpm -C ui build`) fanger bare navn og stier som forsvinner, ikke at teksten fortsatt stemmer.
 - **Skjermbilder** av appen tas fra den ekte appen med `pnpm -C ui skjermbilder:app` (`ui/e2e-app/ui-review.mjs`).
-- `docs/design/AVVIK.md` er loggen fra første implementasjon.

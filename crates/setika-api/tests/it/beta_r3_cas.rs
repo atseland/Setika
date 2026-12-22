@@ -1,4 +1,4 @@
-//! Beta-review runde 3, gruppen R3-CAS (docs/review/2026-12-13/beta/runde3/funn.md): det som
+//! Beta-review runde 3, gruppen R3-CAS (e6019582:docs/review/2026-12-13/beta/runde3/funn.md): det som
 //! skjer i CAS-radene.
 
 use crate::common::eval;

@@ -1,8 +1,8 @@
-# Webappen (W1, fase 1)
+# Webappen
 
 Setika i nettleseren for lærere i åpen beta: samme grensesnitt, motoren som WebAssembly i en Web
-Worker. Siden er statisk og trenger ingen server, og dokumentene blir på maskinen. Fase 1 viser at
-hele appen virker fra et statisk bygg i Chromium, lokalt. Hosting og domene er ikke bestemt.
+Worker. Siden er statisk og trenger ingen server, og dokumentene blir på maskinen. Den ligger på
+https://cas.lektorseland.no/app/.
 Hvordan den er bygget: «Webappen» i [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Bygge og kjøre
@@ -56,20 +56,7 @@ pnpm -C ui serve:web    # http://127.0.0.1:4173 (--port, --dist)
   filnavnet nedlastingen ikke gir tilbake, og to i `sheet.test.mjs`. Lagring og ny åpning av bildetekst,
   utsnitt og paneler gjennom en fil er derfor ikke prøvd i webappen.
 
-`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres nå også i webmodus.
-
-Kjørt 2026-12-15 med lagring per fane: `web-lagring.test.mjs` og `web.test.mjs` 59 av 59 i Chromium, 58 og
-1 hoppet over (CDP) i WebKit; `smoke:web` 11 av 11. Etter F11 (2026-12-16): 60 av 60 i Chromium; WebKit
-og `smoke:web` er ikke kjørt på nytt.
-
-Kjørt 2026-12-16 med PDF av sidebilder: `web.test.mjs` og `web-lagring.test.mjs` 68 av 68,
-`smoke:web` 11 av 11.
-
-Kjørt 2026-12-15 etter W20: nye tester i `web.test.mjs` for `startIn` og forklaringen før PDF.
-
-Kjørt 2026-12-13 (Mac mini M5 Pro, headless Chromium): `smoke:web` 11 av 11 på 20 s;
-`e2e:web e2e/web.test.mjs e2e/files.test.mjs e2e/settings.test.mjs` 29 bestått, 6 hoppet over
-(de fem over og eksamensmodus, som er slått av også i appen), 0 feil, etter andre rettingsrunde.
+`e2e/layout-ux.test.mjs` og `e2e/sheet.test.mjs` består i webmodus (E36 (6)). I `layout-ux` er tre ting tilpasset: tittelen etter lagring kommer av at den nedlastede filen åpnes igjen (topplinjen), kvitteringen «Lagret «…».» godtar navnet nedlastingen gir, og arkivmenyen sjekker ikke «Nylige filer» (finnes ikke i webappen). Testen av panelbredden etter omlasting kjøres også i webmodus.
 
 ## Virker
 
@@ -199,7 +186,7 @@ id, eller når en annen side holder låsen (duplisert fane), lages ny id.
 
 **Samme adresse på nytt (`sameAddressAgain`, forslag):** Safe Exam Browsers omlasting er `load(url)`,
 og det Enter i adressefeltet gjør, er det samme: nettleseren melder `navigate`, ikke `reload`, og før
-ble kopien da slettet. Den tas nå tilbake når markøren er fersk (under 60 s), stien er den samme, og
+ville kopien da blitt slettet. Den tas tilbake når markøren er fersk (under 60 s), stien er den samme, og
 historikken har høyst fått ett innslag til siden siden ble forlatt (`sessionStorage` `setika.left`,
 skrevet i `pagehide`). Går eleven til en annen side og tilbake, har den fått to. En lukket fane som
 åpnes igjen innen 60 s *og* melder `navigate` (ikke `back_forward`), får arbeidet tilbake; det er ikke
@@ -282,26 +269,25 @@ og anbefalingene under. Virket **[SEB]**: appen starter i SEB-vinduet; CAS med b
 klikk på svar inn i inntastingen (D342); besvarelsen med tekstsvar og formel; «Eksporter PDF …» gir
 PDF-en av sidebilder og lastes ned til `~/Downloads`; regnearket (D339); Sannsynlighet og Hypotesetest;
 SEBs omlasting beholder arbeidet; Lagre laster ned `.setika`, og Åpne går gjennom SEBs filpanel.
-Funn som er rettet: «Skriv ut …» sto i Arkiv (F1), α-feltet i Hypotesetest ble presset inn i
-utregningen i et lavt vindu (F3), og to feil i PDF-en av sidebilder (F2, se under). Ikke prøvd i SEB:
+Ikke prøvd i SEB:
 AAC-modus, låst appbytte, iOS, 3D, Python og diagram i regnearket.
 
 **WKWebView-prøven** (`sh ui/e2e-ekte/wkwebview/seb.sh [url] [--seb]`, 2026-12-16, macOS 27.2, standard
 `WKWebViewConfiguration`, `serve:web`; med og uten `window.SafeExamBrowser`, med samme resultat).
 Dette er ikke SEB. **[kjørt]**
 
-| | Før rettingene | Etter |
-|---|---|---|
-| `crossOriginIsolated` | `true` | `true` |
-| `typeof SharedArrayBuffer` | `function` | `function` |
-| Appen kommer opp og regner `1+1` | ja | ja |
-| Radene etter `load(url)` (SEBs omlasting: `navigate`, `history.length` 1 før og etter) | **borte** | står |
-| `window.print()` | returnerer, kaster ikke, ingen `beforeprint`, ingen dialog | uendret |
+| | Resultat |
+|---|---|
+| `crossOriginIsolated` | `true` |
+| `typeof SharedArrayBuffer` | `function` |
+| Appen kommer opp og regner `1+1` | ja |
+| Radene etter `load(url)` (SEBs omlasting: `navigate`, `history.length` 1 før og etter) | står (se «Samme adresse på nytt») |
+| `window.print()` | returnerer, kaster ikke, ingen `beforeprint`, ingen dialog |
 
 `window.print()` uten dialog gjelder en WKWebView uten egen utskriftshåndtering, som SEB (under).
-En WKWebView uten global `SharedArrayBuffer` (som i Tauri, [python-spike-tauri.md](python-spike-tauri.md))
-ble ikke sett her. Det er prøvd i Chromium med `SharedArrayBuffer` slettet: før rettingen lot motoren
-seg ikke laste, nå brukes delt WebAssembly-minne, og avbryt virker (`web.test.mjs`).
+En WKWebView uten global `SharedArrayBuffer` (som i Tauri, [python-spike-tauri.md](https://github.com/atseland/Setika/blob/e60195824393c612020bab6903b85bbc5fa56c4f/docs/python-spike-tauri.md))
+ble ikke sett her. Det er prøvd i Chromium med `SharedArrayBuffer` slettet: motoren bruker da delt
+WebAssembly-minne, og avbryt virker (`web.test.mjs`).
 Det gjelder bare en side som fortsatt er isolert (`crossOriginIsolated`). Uten isolering, for eksempel
 i en ramme i en side uten COOP og COEP, virker ikke avbryt: jobben stopper først ved tidsgrensen, og
 `input()` gir Setikas melding om at programmet ikke kan spørre om svar ([tao.md](tao.md), [kjørt]).
@@ -326,8 +312,8 @@ WebView-en setter (`SEBAbstractModernWebView.swift`), eller på `SEB/` i user ag
   `window.print()`. Se «PDF av sidebilder» under.
 - **Ingen «Skriv ut» på papir:** «Skriv ut …» vises ikke i Arkiv, ⌘P/Ctrl+P gjør ingenting, og
   «Skriv ut forklaringen» vises ikke i Steg for steg (Markdown og HTML lastes ned som ellers). SEB har
-  ingen utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**. Før 2026-12-19
-  sto valgene der og ga en melding; det forvirret i ekte SEB (F1).
+  ingen utskriftshåndtering, og `allowPrint` leses bare i innstillingene **[kode]**. Valg som bare
+  ga en melding, forvirret i ekte SEB (F1).
 
 **PDF av sidebilder.** Mekanismen, oppløsningen og grensene er forslag fra implementereren. Hver
 A4-side i den skjulte utskriftskopien tegnes til et JPEG-bilde (`ui/src/web/pageImages.ts`:
@@ -360,18 +346,18 @@ JPEG-bytene lagres slik de er.
   testbryteren; koden har ingen egen.
 - **Sidebildet er tro mot siden (F2, 2026-12-19):** i ekte SEB 3.7.2 sto nevneren i inntastingen
   nesten oppå telleren i svaret, og variablene i tekstsvar sto rett. Ingen av delene kom fra
-  `modern-screenshot`. **[kjørt]** i WKWebView: `.d-in` og `.d-out` var like høye på
+  `modern-screenshot`; begge var feil i selve siden. **[kjørt]** i WKWebView: `.d-in` og `.d-out` var like høye på
   besvarelsesflaten og i utskriftskopien (37,0 og 41,9 px), og flaten hadde samme kollisjon.
   Årsaken **[kode]** er at MathML-boksen i WebKit slutter der blekket slutter, og at en formel som
-  er høyere enn linja, selv bestemmer linjehøyden: inntasting og svar sto kant i kant. Nå har
+  er høyere enn linja, selv bestemmer linjehøyden: inntasting og svar sto kant i kant. Derfor har
   formlene i rader og tekstsvar 0.2 em luft over og under (`padding-block` i `delivery.css`,
   forslag fra implementereren). Linja blir høyere bare der formelen med luften er høyere enn linja:
   **[kjørt]** i WKWebView ble en rad med `Løs(x^2 = 2; x)` 3 til 4 px høyere i inntasting og svar,
   og et tekstsvar på fem linjer med `x^2` og `x_1^2` 0,7 px høyere. Sidene får derfor litt færre rader.
   Kursiven manglet fordi regelen for `mi.d-variable` bare gjaldt `.d-math`, mens `fitWidth` også
-  setter klassen i `.ta-math`. **[kjørt]** i WKWebView-sidebildet (192 dpi): mellom «4» og «11» i
+  setter klassen i `.ta-math`; regelen må dekke begge. **[kjørt]** i WKWebView-sidebildet (192 dpi): mellom «4» og «11» i
   `2/3+1/4` var det før 0 blanke pikselrader og etter 14, og mellom «3» og «4√2» i
-  `sqrt(2)/3 + 2^(1/2)` før 3 og etter 17. Bildene ligger i `kjoring/skjermbilder/F2/`.
+  `sqrt(2)/3 + 2^(1/2)` før 3 og etter 17.
   `e2e/besvarelse-pdf.test.mjs` måler avstanden og kursiven i Chromium.
 - **Ikke prøvd:** minnet canvas får på iPad, og 3D-figur i besvarelsen gjennom denne veien. I ekte SEB
   på macOS er PDF-en av sidebilder lastet ned (se «Prøvd i ekte SEB»).
@@ -423,7 +409,7 @@ Prøv hele løypa (skriv, Lagre, Åpne, Reload) i den oppsatte SEB-en før eleve
 diagram); Windows-SEB (en annen motor, ikke i dette kildetreet); hva SEB gjør når WebKit-prosessen til
 siden krasjer.
 
-## Virker ikke (fase 1)
+## Virker ikke
 
 - **Ingen datamappe:** nylige filer og sikkerhetskopi på disk finnes ikke. Dokumentet, appvalg
   og verktøybibliotek huskes bare per fane (se «Lagring per fane»), og slettes når fanen lukkes.
@@ -444,7 +430,7 @@ siden krasjer.
   erstatter et svar som stod der på samme bokstav. To utkast til samme felt slås sammen med
   linjeskift. Python-kode som var på vei da
   motoren stoppet, er ikke fulgt opp på samme måte og ikke prøvd: den kan mangle i den nye motoren
-  selv om den står i panelet (P4 i `gjenstar.md`). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
+  selv om den står i panelet ([#24](https://github.com/atseland/Setika/issues/24)). Stopper motoren under selve hentingen, prøves det én gang til, og så ikke mer (ellers
   kunne det gått i ring). Kall med oppgave-id er merket med oppgavelisten grensesnittet hadde da de
   ble lagt i kø; hører den til en tidligere motor, avvises kallet med «Oppgaven ble byttet».
   `web.test.mjs` prøver omstarten ved å la workeren melde `crashed`, både uten kall underveis og
@@ -454,8 +440,9 @@ siden krasjer.
 - **Kopien kan mangle:** lar dokumentet seg ikke lagre (f.eks. over filgrensen på 32 MiB), regner
   motoren videre, og eleven får én melding om at kopien ikke kan tas, med motorens grunn. Den forrige
   kopien står til en ny lykkes. Ikke prøvd i e2e (krever et dokument over grensen).
-- Eksamensmodus (slått av også i appen) og Python-selvtesten finnes bare i appen.
-- **Chromium og Firefox er prøvd, Safari ikke ennå.** Firefox 162 (ekte Firefox.app, headless, gjennom geckodriver): `e2e:ekte firefox` 15 av 15 bestått 2026-12-15, med de elleve elevflytene (kortform), nedlasting med «Ble filen lagret?» og åpning gjennom `<input type=file>`; ingen feil som bare skjer i Firefox ble funnet. Safari: testene er skrevet, men ikke kjørt, fordi Safari kjørte på maskinen og safaridriver bare styrer en Safari den selv starter (se «Ekte Safari og Firefox» i [TESTING.md](TESTING.md)). Nettleserens egne dialoger er ikke prøvd i noen av dem.
+- Eksamensmodus og Python-selvtesten finnes bare i appen; webappen har en eksamensprofil
+  ([eksamensmodus.md](eksamensmodus.md)).
+- **Chromium og Firefox er prøvd, Safari ikke.** Firefox 162 (ekte Firefox.app, headless, gjennom geckodriver): `e2e:ekte firefox` 15 av 15 bestått 2026-12-15, med de elleve elevflytene (kortform), nedlasting med «Ble filen lagret?» og åpning gjennom `<input type=file>`; ingen feil som bare skjer i Firefox ble funnet. Safari: testene er skrevet, men ikke kjørt, fordi Safari kjørte på maskinen og safaridriver bare styrer en Safari den selv starter (se «Ekte Safari og Firefox» i [TESTING.md](TESTING.md)). Nettleserens egne dialoger er ikke prøvd i noen av dem.
 
 ## Målinger (2026-12-13)
 

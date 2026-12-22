@@ -115,7 +115,7 @@ PythonRunner ── postMessage (init, run) ──▶  worker.ts ── Pyodide 
 
 ## Grensesnittet (`ui/src/components/`)
 
-Bygget etter [python-ui-forslag.md](python-ui-forslag.md). Panelkomponentene ligger i
+Panelkomponentene ligger i
 `ui/src/components/python/Python*.tsx` og `python*.ts`; hjelpefiler uten tilhørighet til én komponent
 (`announcer.ts`, `consoleModel.ts`, `figureText.ts`, `sheetImage.ts`, `turtleScene.ts`) ligger i
 `ui/src/python/`:

@@ -538,8 +538,7 @@ mod tests {
             frequency: Some(true),
             ..ChartArgs::default()
         };
-        // Hvert sitt festepunkt: to diagrammer i samme celle overskriver hverandre i eksporten
-        // (docs/gjenstar.md).
+        // Hvert sitt festepunkt: to diagrammer i samme celle overskriver hverandre i eksporten.
         for (range, kind) in [("A1:B3", "column"), ("A5:B6", "pie"), ("D1:E2", "histogram")] {
             s.add_chart(chart(range, kind, true)).unwrap();
         }

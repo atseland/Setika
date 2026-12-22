@@ -1,7 +1,6 @@
 # Selvtest av Python-delappen i appen
 
-Appen har en selvtestmodus som kjører de samme sjekkene som SkolePy-prototypen (se
-`python-spike-tauri.md`), men i den ekte Setika-appen, og så akseptscenarioet for «Send til
+Appen har en selvtestmodus som kjører de samme sjekkene som SkolePy-prototypen, men i den ekte Setika-appen, og så akseptscenarioet for «Send til
 grafikk» gjennom motoren.
 
 ## Hvordan den virker

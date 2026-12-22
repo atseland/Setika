@@ -39,7 +39,7 @@ num-integer = "0.1"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
-# Moderne mønstre (Rust 1.100), brukerens valg 2026-12-11: docs/review/2026-12-11/lint-kartlegging.md (L1, L2).
+# Moderne mønstre (Rust 1.100), brukerens valg 2026-12-11: e6019582:docs/review/2026-12-11/lint-kartlegging.md (L1, L2).
 # `allow_attributes` er bevisst utelatt: `expect(dead_code)` i delte testmoduler slår feil.
 manual_let_else = "warn"
 dbg_macro = "warn"

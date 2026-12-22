@@ -1,5 +1,5 @@
 //! Regresjonstester for beta-review runde 1, gruppen R-CAS
-//! (docs/review/2026-12-13/beta/runde1/funn.md). Et galt svar er aldri lov; der motoren ikke
+//! (e6019582:docs/review/2026-12-13/beta/runde1/funn.md). Et galt svar er aldri lov; der motoren ikke
 //! klarer oppgaven, godtas en ærlig feilmelding.
 
 use setika_cas::{CasError, Mode, eval_command};

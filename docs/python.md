@@ -22,7 +22,7 @@ denne fila sier hvordan delappen henger sammen med resten av Setika.
 | Modulnavnene editoren foreslår | `ui/scripts/module-members.mjs` (`pnpm -C ui members`) skriver `components/python/pythonMembers.json` |
 | Tester | `ui/e2e/python-*.test.mjs` med `python-harness.mjs` |
 | Lisenser | [lisenser-python.md](lisenser-python.md) |
-| Kjøring og grensesnitt, forslag og prototype | [python-kjoring.md](python-kjoring.md), [python-ui-forslag.md](python-ui-forslag.md), [python-spike-tauri.md](python-spike-tauri.md) |
+| Kjøring og grensesnitt | [python-kjoring.md](python-kjoring.md) |
 
 ### Valg tatt i UI-porten (UI-agentens forslag, ikke brukerens beslutninger)
 

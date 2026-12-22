@@ -447,10 +447,10 @@ Windows-appen `ui/e2e-app` kjøres mot i VM-en på hermes ([windows-test.md](win
 
 ## Kvalitetskrav
 
-Sjekkene før commit og push står i CLAUDE.md («Før commit», «Tester»). Lint i `ui/` er oxlint
+Sjekkene før commit og push står i AGENTS.md («Før commit», «Tester»). Lint i `ui/` er oxlint
 (`ui/.oxlintrc.json`) fordi det har Solid 2-reglene og typebevisste regler på TS 7, som
 typescript-eslint ikke støtter; Biome formaterer bare
-([lint-kartlegging.md](review/2026-12-11/lint-kartlegging.md)).
+([lint-kartlegging.md](https://github.com/atseland/Setika/blob/e60195824393c612020bab6903b85bbc5fa56c4f/docs/review/2026-12-11/lint-kartlegging.md)).
 
 ## Faste regler
 

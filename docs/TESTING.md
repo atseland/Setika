@@ -1,6 +1,6 @@
 # Testregime for Setika
 
-**Status:** delvis innført; resten er forslag. Når tester kjøres og hvem som må si ja, står i `CLAUDE.md` under «Tester» og går foran dette dokumentet der de er uenige; her står hvordan. Åpne punkter står i [gjenstar.md](gjenstar.md).
+**Status:** delvis innført; resten er forslag. Når tester kjøres og hvem som må si ja, står i `AGENTS.md` under «Tester» og går foran dette dokumentet der de er uenige; her står hvordan. Åpne punkter er [issues](https://github.com/atseland/Setika/issues).
 
 **Innført:**
 - e2e-vakta i `.claude/hooks/agent-guard.sh`: hele suiten og `--på-nytt` krever `# godkjent-av-bruker`, og e2e startet direkte med `node` nektes.
@@ -13,7 +13,7 @@
 - `pnpm -C ui e2e:ekte <nettleser>` (`safari` eller `firefox`): webappen (`build:web`) i ekte Firefox (geckodriver) og ekte Safari (safaridriver) gjennom WebDriver og WebdriverIO. **Ikke i pre-push (G3).** Safari er skrevet for, men ikke kjørt. Se «Ekte Safari og Firefox» under.
 - `pnpm -C ui a11y:voiceover`: skjermlesertester som starter VoiceOver og leser det den sier med AppleScript, mot den ekte appen (egen liten modul, ingen Guidepup). **Ikke i pre-push (G3) ennå.** Se «Skjermleser (VoiceOver)» under.
 
-V-kodene i tabellen under viser til [oppfølgingen av testgjennomgangen](review/2026-12-08/tester/README.md).
+V-kodene i tabellen under viser til [oppfølgingen av testgjennomgangen](https://github.com/atseland/Setika/blob/e60195824393c612020bab6903b85bbc5fa56c4f/docs/review/2026-12-08/tester/README.md).
 
 Dokumentet er skrevet for agenter som skal gå gjennom testene som finnes, og for agenter som skriver nye.
 
@@ -104,7 +104,7 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
   - Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - Røyktesten kjøres i både Chromium og WebKit (`smoke.mjs`, brukerens valg V4g 2026-12-12).
-  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelgeren og skjermskalering er prøvd i VM-en. En fysisk Windows-PC står som P20 i [gjenstar.md](gjenstar.md).
+  - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelgeren og skjermskalering er prøvd i VM-en. En fysisk Windows-PC står i [#33](https://github.com/atseland/Setika/issues/33).
 
 ## 3. Gates
 
@@ -199,7 +199,7 @@ Måling er utsatt av brukeren (tabellen øverst). Omtrentlig e2e-tid per fil st�
 |---|---|---|
 | H1 Python uten UI (innført) | kritisk | LP |
 | H2 Eksamensmodus og eksamensprofil: `shell` i `smoke` og `web-profil` er faste gater | kritisk | røyktesten (innført) |
-| H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; en fysisk PC mangler | kritisk (brukeren) | delvis dekket, se L4 og P20 i gjenstar.md |
+| H4 Den ekte Windows-appen: `ui/e2e-app` kjøres i VM-en på hermes; en fysisk PC mangler | kritisk (brukeren) | delvis dekket, se L4 og [#33](https://github.com/atseland/Setika/issues/33) |
 | H5 Heng og ytelse | middels | L1 |
 | H6 Visuell gjengivelse (MathML, grafer) testes av ingen lag | middels | skjermbildeliste ved release (forslag) |
 | H7 Universell utforming: én axe-test i `smoke`; `a11y-axe` kjøres bare som berørt fil | middels | røyktesten (delvis) |
@@ -239,7 +239,7 @@ Agentens valg (W24 og rettingsrunden), ikke brukerens, bortsett fra det orkestra
   2. Systeminnstillinger → Personvern og sikkerhet → Tilgjengelighet (er på for T3 Code (Beta)).
   3. Automatisering: første kall viser «“T3 Code (Beta)” vil styre “VoiceOver”». Trykk **Tillat** (målt 2026-12-15: uten svar blir kallet stående, og testen feiler etter ca. 90 sekunder med en melding om det). Senere kommer samme spørsmål for «System Events» (testen setter appen fremst). Kan også slås på under Personvern og sikkerhet → Automatisering. SIP skal ikke slås av. Full diskilgang trengs ikke.
   4. Viser VoiceOver en velkomstskjerm selv om nøkkelen er satt, huk av «Ikke vis dette igjen» der.
-- **NVDA** er åpent (P1 i [gjenstar.md](gjenstar.md)). `voiceover.mjs` er VoiceOver-spesifikk; en NVDA-modul trenger samme grensesnitt (`startVoiceOver()` → `{ pid, clear(), heard(), log(), itemText(), stop() }`).
+- **NVDA** er åpent ([#22](https://github.com/atseland/Setika/issues/22)). `voiceover.mjs` er VoiceOver-spesifikk; en NVDA-modul trenger samme grensesnitt (`startVoiceOver()` → `{ pid, clear(), heard(), log(), itemText(), stop() }`).
 - Teksten som sjekkes er appens egen (`Rad N: …`, feltnavn, feilmeldinger), ikke rollenavnene skjermleseren legger til, for de følger systemspråket.
 
 ## Ekte Safari og Firefox

@@ -24,7 +24,8 @@ funksjoner. Trenger en retting ny UX som ikke er liten, spør eieren først.
 - **Clean room.** Kopier aldri kode, tekst, ikoner eller ressurser fra GeoGebra.
 - **Repoet er offentlig.** Oppgavetekster, tall og fasiter fra NDLA, lærebøker, eksamenssett.no og Udirs eksamener
   skrives aldri inn, heller ikke i tester. Bare antall og kommandonavn. Ingen hemmeligheter eller personopplysninger.
-- **Desimaltegnet er punktum** i inndata og visning. Ikke spør om det.
+- **Desimaltegnet er punktum** i inndata og visning. Ikke spør om det. Komma skiller argumenter i CAS (D80); `;`
+  skiller tilleggsvalg i noen kommandoer (`Asymptote(f; x)`) og argumenter i regnearket, som i Excel.
 - **Gangetegn (D357):** ganging uten tegn er lov bare der den er entydig (`2x`, `2(x+1)`, `(x+1)(x-1)`, `2πr`,
   `xe^x`, `ax`). Et navn rett foran `(` som ikke er en funksjon (`a*(x+1)`), krever `*` og gir ellers feil med
   rett-knapp. Ingen bokstavlister eller gjetting. Detaljer i [docs/inntasting.md](docs/inntasting.md).
@@ -36,15 +37,41 @@ funksjoner. Trenger en retting ny UX som ikke er liten, spør eieren først.
 - **Prosesser stoppes på PID** du selv har lagret, aldri med `pkill` eller `killall` på navn. Andre agenter og
   eierens app kan kjøre på samme maskin.
 
+## Kom i gang
+
+Verktøy og versjoner står i [README.md](README.md) og `mise.toml` (`mise install`); Rust er låst i
+`rust-toolchain.toml`. `pnpm -C ui install`, så `cargo tauri dev` starter appen. `pnpm -C ui dev` viser bare
+grensesnittet i nettleseren, uten motoren, så alle kommandoer feiler der.
+
 ## Hvor koden ligger
 
-Les [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) først.
+Les [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) først, og så dokumentet for området du endrer:
+
+| Område | Les |
+|---|---|
+| Inntasting, navn, gangetegn, punkt og vektor | [inntasting.md](docs/inntasting.md) |
+| CAS-loggen og grafikken, 2D og 3D | [en-flate.md](docs/en-flate.md), [to-flater.md](docs/to-flater.md), [kjeglesnitt-og-3d.md](docs/kjeglesnitt-og-3d.md) |
+| Oppgaver, besvarelse og PDF | [besvarelse.md](docs/besvarelse.md) |
+| Regresjon | [regresjon.md](docs/regresjon.md) |
+| Python | [python.md](docs/python.md), [python-kjoring.md](docs/python-kjoring.md), [python-selvtest.md](docs/python-selvtest.md) |
+| Eksamensmodus, SEB og TAO | [eksamensmodus.md](docs/eksamensmodus.md), [tao.md](docs/tao.md) |
+| Webappen og drift | [webapp.md](docs/webapp.md), [drift.md](docs/drift.md), [utrulling.md](docs/utrulling.md) |
+| Universell utforming og skjermleser | [universell-utforming.md](docs/universell-utforming.md) |
+| Ytelse | [ytelse.md](docs/ytelse.md) |
+| Hjelpen | [hjelp.md](docs/hjelp.md), [hjelp-stil.md](docs/hjelp-stil.md) |
+| Riktighet og benkene | [riktighet.md](docs/riktighet.md) |
+| Krav fra Udir, personvern | [udir-krav.md](docs/udir-krav.md), [personvern.md](docs/personvern.md) |
+| Linux og Windows | [linux-test.md](docs/linux-test.md), [windows-test.md](docs/windows-test.md) |
+| Utseende og komponenter | [design/system/](docs/design/system/README.md) |
 
 - **Backend er Rust**: Cargo-workspace i `crates/` og `src-tauri/`. `ui/` (SolidJS) er bare visning og sender
   inndata videre; logikk hører hjemme i Rust.
 - **Kommandonavn** står bare i registeret `crates/setika-expr/src/commands.rs` (`COMMANDS`).
 - **Feilmeldinger er koder** (`msg!`) med tekster bare i `ui/src/i18n/errors/{nb,nn,en}.json`. `cargo test` feiler
   på manglende og ubrukte koder.
+- **Annen tekst i grensesnittet** står i `ui/src/i18n/{nb,nn,en}.json`. Alle tre språk endres sammen.
+  `ui/scripts/check-i18n.mjs` (i `pnpm -C ui build`) feiler på manglende tekst og på nynorsk lik bokmål;
+  `ui/src/i18n/nn-lik-nb.json` lister nynorsktekstene som er godkjent like bokmål («Avbryt»).
 - **Genererte filer** i `ui/src/generated/` redigeres aldri for hånd. Endres kommandoer eller DTO-er:
   `UPDATE_TS=1 cargo test -p setika-api --test contract`.
 - **Designsystemet** i `docs/design/system/` beskriver appen; kilden er `ui/src/design/*.css` og
@@ -55,11 +82,16 @@ Les [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) først.
 ## Rette en feil
 
 1. **Gjenskap den først.** CAS-rader kjøres slik appen gjør med
-   `cargo run -p setika-api --example rad_runner < saker.jsonl`; ellers e2e eller den ekte appen.
+   `cargo run -p setika-api --example rad_runner < saker.jsonl`, én sak per linje:
+   `{"id": "a", "rows": [{"input": "Løs(x^2 = 4)"}], "degrees": true}` (flere valg øverst i
+   `crates/setika-api/examples/rad_runner.rs`). Ellers e2e eller den ekte appen.
 2. **Skriv en test på laveste lag** som feiler uten rettingen, og sjekk at den gjør det.
 3. **Sjekk rettingen der feilen ble sett** (den ekte appen, webappen eller nettleseren), ikke bare i en proxy.
    Ytelse måles i det eleven ser (`pnpm -C ui e2e:ytelse` eller den ekte appen), ikke bare i motoren.
-4. **Rapporter kort:** årsak, retting, hva som er sjekket og hva som ikke er det.
+4. **Tenk på alle stedene appen kjører**, og si hvilke du har sjekket: desktop i WKWebView (macOS), WebView2
+   (Windows) og WebKitGTK (Linux); webappen (wasm); eksamensprofilen og SEB; TAO; nb, nn og en; hjelpen; skjermleser
+   og tastatur.
+5. **Rapporter kort:** årsak, retting, hva som er sjekket og hva som ikke er det.
 
 ## Før commit
 
@@ -105,3 +137,7 @@ Mer i [docs/TESTING.md](docs/TESTING.md).
 
 Alle endringer fra andre enn eieren går gjennom en pull request mot `main`, etter
 [CONTRIBUTING.md](CONTRIBUTING.md). Lag ikke en PR uten at den som styrer deg, har bedt om det.
+
+**Push og utrulling.** Push aldri til `main` og rull aldri ut uten at eieren har sagt ja i samtalen eller i sitt
+lokale oppsett. Eieren har egne regler i `CLAUDE.local.md`, som ikke er i git. Arbeider du for eieren i en worktree
+der fila mangler, les den i hovedcheckouten (den første i `git worktree list`).

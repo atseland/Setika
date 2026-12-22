@@ -1,10 +1,6 @@
 # Oppgaver og besvarelse
 
-Status: bestemt, fase 1–4 flettet inn i main (2026-12-10). Skissen av hele grensesnittet (godtatt av
-brukeren) er fjernet 2026-12-11, fordi toppfeltet i den fortsatt viste Graf og Geometri. Den ligger i
-git-historien: `git show f060d70d:docs/design/besvarelse/hele-ui.html`. Appen og
-[designsystemet](design/system/README.md) er nå fasit. Eldre skisse:
-[design/besvarelse/skisse.html](design/besvarelse/skisse.html).
+Appen og [designsystemet](design/system/README.md) er fasit for grensesnittet.
 
 ## Målet
 På eksamen har eleven mange oppgaver. I dag tar eleven skjermbilder fra GeoGebra, limer dem inn i
@@ -27,13 +23,12 @@ ord: eleven skal få det de trenger for å svare, ikke et system de må vedlikeh
 ## Bestemt av brukeren (2026-12-10, runde 2)
 Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
 - **Merket (K2, K13).** `b)` alene på en rad starter deloppgave b, og alt til neste merke hører
-  til den. <kbd>Alt</kbd>+<kbd>D</kbd> åpner bokstavlista (D347; før: satte inn neste merke).
+  til den. <kbd>Alt</kbd>+<kbd>D</kbd> åpner bokstavlista (D347).
 - **Figuren viser objektene radene i deloppgaven lager, og det de bygger på fra radene over.**
 - **●/○ per rad (K8).** Tar en rad inn i eller ut av besvarelsen. Rader med feil er ute fra start.
 - **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
   prikk. I PDF-en står «(ikke besvart)»; læreren kan slå det av i leveringen (`Document::unanswered_hidden`, E38 (10); forslag fra implementereren, av som standard så elevens besvarelse er uendret).
-- **To visninger (K10).** «Arbeid» viser CAS og besvarelsen side om side; «Forhåndsvis PDF» viser
-  sidene slik de leveres. *Erstattet av D341: «Arbeid | Besvarelse», se «Én redigerbar besvarelse».*
+- **Visningene (K10)** er «Arbeid | Besvarelse» etter D341, se «Én redigerbar besvarelse».
 - **Topptekst (K11).** Kandidatnummer, fag og dato på hver side.
 - **Rader fra 3D (K12)** står under samme deloppgave, merket «3D».
 - **Eleven justerer, automatikken foreslår (A3).** Eleven velger hvilke rader som er med (K8),
@@ -59,24 +54,23 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
   2027. Den siste avgjør om Setika er tillatt på eksamen, og er den største risikoen.
 
 ## Agentens forslag P1–P6 (2026-12-10)
-Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av brukeren 2026-12-10
-(P3 etter skissen `design/besvarelse/p3-merker.html`); P5 og P6 er ikke vedtatt.
+P1–P4 er godtatt av brukeren 2026-12-10 (P3 etter skissen `design/besvarelse/p3-merker.html`); P5
+og P6 er ikke vedtatt.
 - **Python-fanene fjernes (brukerens idé, agentens forslag godtatt 2026-12-10).** Hver oppgave har
   én Python-fil. Fanene var laget for en frittstående Python-app. Å importere en `.py`-fil
   erstatter innholdet i oppgavens fil. Flere egne moduler som importerer hverandre, og datafiler ved
-  siden av programmet, forsvinner.
-- **P1 Én `Session` per oppgave (godtatt).** `Host` får en liste med `Session` og hvilken som er aktiv. Hver
-  oppgave er det et dokument er i dag: 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
+  siden av programmet, finnes ikke.
+- **P1 Én `Session` per oppgave (godtatt).** `Host` har en liste med `Session` og hvilken som er aktiv. Hver
+  oppgave har 2D og 3D med CAS-logg og angrehistorikk, regneark, Python,
   sannsynlighet og dynamikk, og egne navn. Angrehistorikken ligger i `Construction` per flate, så
-  bytte med `load_document` ville mistet den; en liste beholder alt. Felles for alle oppgaver blir
-  det `Host` har i dag (kalkulatorhistorikk, appvalg, verktøybibliotek) og toppteksten.
-  `customTools` og `layout` følger oppgaven i første omgang, fordi de ligger i dokumentet i dag.
-- **P2 Filformat 3.0 (godtatt).** `document.json` får topptekst og en liste med oppgaver. Ny major
-  gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`). Brukeren: ingen gamle filer
-  finnes, og bakoverkompatibilitet er ikke viktig. Derfor ingen migrering: en 2.x-fil avvises som
-  for gammel (`file.formatTooOld`).
-- **P3 Merket er en rad med bare `b)`.** Den tolkes ikke som uttrykk (i dag gir den feilen
-  `parse.unmatched`) og lagres som vanlig inndata, så merket trenger ikke noe nytt felt. Rader før
+  bytte med `load_document` ville mistet den; en liste beholder alt. Felles for alle oppgaver er
+  det som hører til `Host` (kalkulatorhistorikk, appvalg, verktøybibliotek) og toppteksten.
+  `customTools` og `layout` følger oppgaven, fordi de ligger i dokumentet.
+- **P2 Filformat 3.0 (godtatt).** `document.json` har topptekst og en liste med oppgaver. Ny major
+  gjør at et eldre bygg avviser filen med beskjed (`NewerVersion`). Ingen migrering: en 2.x-fil
+  avvises som for gammel (`file.formatTooOld`).
+- **P3 Merket er en rad med bare `b)`.** Den tolkes ikke som uttrykk og lagres som vanlig inndata,
+  så merket trenger ikke noe nytt felt. Rader før
   første merke står øverst uten bokstav. Samme bokstav i 2D og 3D er samme deloppgave: 2D-radene
   først, så 3D-radene merket «3D» (K12). Samme bokstav to ganger i samme logg gir en melding på
   den andre raden, og radene samles under deloppgaven i rekkefølge.
@@ -85,174 +79,148 @@ Bygger på en kartlegging av koden (lest, ikke kjørt). P1–P4 er godtatt av br
   deloppgave (b)» til eleven sletter den. Å miste elevens tekst på eksamen er den verste feilen her.
   Godtatt av brukeren som vern mot feilklikk: angre hjelper bare rett etterpå, mens et slettet
   merke ofte oppdages etter mer arbeid, og da tar angre det arbeidet med seg.
-- **P5 Lagring av elevens valg (A3; orkestratorens forslag, ikke vedtatt av brukeren; bygget i
-  fase 3).** ●/○ blir et felt på CAS-raden: tomt betyr automatisk (feil
+- **P5 Lagring av elevens valg (A3; orkestratorens forslag, ikke vedtatt av brukeren).** ●/○ er
+  et felt på CAS-raden: tomt betyr automatisk (feil
   er ute, resten inne), ellers elevens valg. Utsnittet per deloppgave lagres per oppgave (bokstav
   til utsnitt); tomt betyr tilpasset objektene.
 - **P6 <kbd>Alt</kbd>+<kbd>D</kbd> (K13)** matches på `event.code` (`KeyD`), siden ⌥D gir `∂` som
-  `event.key` på Mac. Ingen endring fra det du valgte.
+  `event.key` på Mac.
 
 ## Grensesnittet (agentens forslag U1–U6, godtatt av brukeren 2026-12-10)
 - **U1** Oppgavefanene ligger i en egen rad under toppfeltet. Arbeidsområdene (CAS, Python …) bytter
   innenfor oppgaven som er valgt. Dra en fane over en annen for å flytte den.
   Agentens valg av hurtigtast er Alt+Shift+venstre/høyre når fanen har fokus.
-- **U2, U3** *Erstattet av D341 (se «Én redigerbar besvarelse»):* segmentet «Arbeid | Besvarelse» og
+- **U2, U3** Etter D341 (se «Én redigerbar besvarelse»): segmentet «Arbeid | Besvarelse» og
   «Eksporter PDF …» (hovedhandlingen i Besvarelse) ligger på faneraden.
-- **U4** Kandidatnummer, fag og dato (K11) fylles inn i forhåndsvisningen.
-- **U5** «Start deloppgave ▾» med hurtigtasten står over inntastingsfeltet i CAS og åpner bokstavlista a–h (D347, endrer U5).
+- **U4** Kandidatnummer, fag og dato (K11) fylles inn i besvarelsen.
+- **U5** «Start deloppgave ▾» med hurtigtasten står over inntastingsfeltet i CAS og åpner bokstavlista a–h (D347).
 - **U6** «Juster» på hver figur åpner flytting og zoom av utsnittet (A3).
 
-## Faser (forslag)
-Fase 1–4 rører de samme filene (`host.rs`, `session/`, `model.rs`, `file.rs`, `cas/rows/`, `dto.rs`)
-og tas etter hverandre med én implementer. Bare fase 0 kan gå samtidig. Hver fase: kontrakten skrives
-på nytt der DTO-ene endres, de berørte e2e-filene kjøres, Codex-review før fletting, og «ferdig» er
-sjekket i den ekte appen.
-- **Fase 0: PDF-sjekk.** Én side med en CAS-rad i matteskrift, én SVG-figur og æøå, lagret som PDF
-  uten utskriftsdialogen, på macOS og Windows (hermes-VM-en). Hva Tauri 2.13 og webviewene tilbyr
-  (eller PDF laget i Rust) slås opp i dokumentasjonen, ikke fra hukommelsen. Ferdig når filen ser
-  riktig ut på begge. Avgjør hvordan fase 4 bygges.
-- **Fase 1: Oppgavefaner (P1, P2, Python-fanene ut).** Ferdig når to oppgaver i appen har hver sin `f`, sitt regneark,
-  sin Python og sin angrehistorikk; lagre og åpne gir det samme tilbake; sikkerhetskopien tar med
-  alle oppgavene.
-- **Fase 2: Merker (P3, P6).** `b)` vises som overskrift i CAS-loggen, <kbd>Alt</kbd>+<kbd>D</kbd> setter
-  inn neste, og dobbelt merke gir melding. Bygget 2026-12-10 (grenen `t3/cas-subtask-markers`): regelen for merket,
-  grupperingen og neste bokstav står i `setika-api/src/assignments/subtasks.rs`; `Session::subtasks` gir
-  grupperingen til fase 3 (også i `ui_snapshot` som `subtasks`). Agentens valg: merket teller som
-  rad i nummereringen (som i skissene, så `$n` er uendret); neste bokstav er den etter den høyeste
-  som er brukt i 2D og 3D (som `p3-merker.html`; den fjernede helskissen teller bokstavene, som gir en bokstav
-  to ganger etter `a), c)`), og etter `z)` vises ikke knappen; store bokstaver (`B)`) godtas og
-  leses som små; en rad som skrives om til et merke, gir slipp på objektet sitt. Etter review
-  (agentens forslag, ikke vedtatt av brukeren): bygger andre objekter på det, står det skjult, og
-  merket holder på det, så raden tar det igjen når den skrives tilbake til samme navn; motoren
-  velger raden for nytt merke (`cas_add_subtask`). Etter D347 velger eleven bokstaven i bokstavlista
-  (a–h); merker etter h skrives som rad.
-- **Fase 3: Besvarelsespanelet (K3–K5, K8–K10, K12, A3, P4, P5).** Nytt panel ved siden av CAS.
-  Rader per deloppgave, ●/○, svarfelt, «Mangler svar» og prikk på fanen. Figuren per deloppgave
-  bruker avhengighetene i geometrimotoren (`lineage`, i dag `pub(crate)`) og `export_svg` med
-  utsnitt; eleven kan flytte og zoome utsnittet.
-  Bygget 2026-12-10 på grenen `t3/besvarelsespanel-b9-fase3` (filformat 3.1: `answers`, `figures`
-  per oppgave og `included` per CAS-rad; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke
-  vedtatt av brukeren:
-  - Svaret er nøklet på bokstaven (P4 bokstavelig). Flyttes merket, følger svaret med; får merket
-    ny bokstav (b → c), blir b-svaret «Svar uten deloppgave (b)» og c står uten svar. Et svar med
-    bare mellomrom regnes som manglende. «Slett» på et svar uten merke kan angres fra beskjeden.
-  - Rader uten bokstav står først uten overskrift og uten svarfelt (oppdraget; skissen har
-    overskriften «Før første deloppgave»). De får figur som de andre.
-  - ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
-    Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
-    valg på en 3D-rad angres i 3D, også når panelet står i 2D (orkestratorens valg etter review,
-    som angre per flate ellers i appen). Ctrl+Z og Ctrl+Y virker også mens Besvarelse er åpen,
-    som Angre og Gjør om i toppfeltet (E122).
-  - Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
-    (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
-  - Det tilpassede utsnittet rammer inn punktene, endene og hjørnene til objektene, ellipser og
-    buer helt, med 15 % luft (minst 4 enheter. [forslag] Med ulåste akser gjelder minstemålet bare
-    en utstrekning som er null, så lave søyler fyller figuren; agentens valg i W46). Et lagret utsnitt som ikke kan tegnes, gir det
-    tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
-    2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
-    skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
-    (`Construction::graph_frame`, regelen i `setika-api/src/render/view_fit.rs`). Funksjoner uten
-    definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
-    uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
-    punktene innenfor samme område (er alle utenfor ±10, som `1000/x`, brukes de nærmeste).
-    Rette linjer, også loddrette, har et punkt på linja og skjærer grafene. Hver graf har minst ett
-    punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
-    med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
-    `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
-    grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
-    «Juster» overstyrer tilpasningen. Samme regel gir «Vis alt» i grafikkvinduet (`view_fit`).
-    *For figuren i besvarelsen er regelen erstattet av D341, se «Én redigerbar besvarelse»; «Vis alt»
-    følger fortsatt regelen her.*
-  - **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
-    for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
-    setter dem tilbake. Målestokken loddrett per vannrett lagres i dokumentet som `lockRatio` og `ratio`,
-    og figuren i besvarelsen og PDF-en følger den (`graphics_ratio`). Er aksene ikke strukket, velger
-    «Vis alt» og figuren selv ulik målestokk når innholdet med 1:1 bare fyller under en fjerdedel av
-    vinduets bredde eller høyde (`STRIP` = 4 i `view_fit.rs`; orkestratorens valg etter at brukeren lot
-    den velge), så `x² − 4` på 0 ≤ x ≤ 30 ikke blir en stripe. Sirkler, kjeglesnitt, buer, mangekanter
-    og vinkler holder alltid 1:1, og en målestokk eleven har valgt overstyres aldri. Et utsnitt eleven
-    har justert i figuren brukes som det er (dialogen sender tilbake utsnittet med bildets proporsjoner),
-    og «Juster» har en egen «1:1»-knapp. Målestokken «Vis alt» velger selv, lagres ikke i dokumentet og regnes ikke som elevens valg:
-    den forsvinner ved «1:1», ved elevens eget strekk, når en sirkel eller annen beskyttet form kommer til
-    (eller innholdet ellers ikke lenger er en stripe), og ved bytte av dokument eller oppgave. Figuren
-    velger da selv ut fra innholdet.
-  - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
-    PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
-  - «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
-    «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
-  - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
-  - Etter review: en fil med et svar under noe annet enn en bokstav a–z, eller et svar over
-    grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
-    en ugyldig nøkkel droppes. Svarfeltet tar ikke imot tekst mens et bytte av oppgave eller
-    dokument pågår. «Angre» etter «Slett» trekkes når noe nytt er skrevet for bokstaven.
-- **Fase 4: PDF (K6, K7, K11).** Forhåndsvisning, eksport, topptekst og CAS-loggen som valgfritt
-  vedlegg. Eksporten ligger i skallet (`src-tauri`), ikke i `files.rs` (se fase 0).
-  Bygget 2026-12-10 på grenen `t3/besvarelse-pdf-eksport` (filformat 3.2: `header` og
-  `cas_log_attached` i dokumentet; se ARCHITECTURE.md «Besvarelsen»). Agentens valg, ikke vedtatt
-  av brukeren:
-  - Utskriften (`src-tauri/src/pdf.rs`) ligger i skallet, men `export_pdf` er en rad i tabellen i
-    `setika-api/src/storage/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
-    (`FileCommand::begin`, dialogen logges gjennom `Watched`) og skrivingen
-    (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
-    lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut
-    sidene for, før og etter utskriften (`delivery.outdated`).
-  - Grensesnittet deler selv i A4-sider (`components/answers/DeliveryPages.tsx`), ikke `@page`-marger:
-    toppteksten står i hver side, og forhåndsvisningen er de samme sidene som skrives ut. Rader
-    deles mellom sider (figuren står på den første), lange svar deles på ord, en overskrift
-    flyttes med det som følger, og det som ikke får plass, krympes (aldri klippes).
-  - Toppteksten: «Kandidat 1234 · Fag» til venstre, «dato · side n» til høyre, på alle sider også
-    vedlegget; tomme felt hoppes over. Maks 100 tegn per felt (`file.headerTooLong`).
-  - Svar uten deloppgave tas med og merkes (oppdraget, ikke skissen). Rader før første merke står
-    uten overskrift. Figuren er 264×208 px.
-  - Forhåndsvisningen dekker arbeidsområdet (som skjules med `visibility`, så det beholder
-    tilstanden); valget «Arbeid / Forhåndsvis PDF» står i oppgaveraden.
-  - Kopien som skrives ut, legges inn mens eksporten pågår (`height: 0` på skjermen). Den første
-    eksporten i en økt ga tomme sider i WKWebView og de neste innholdet; en enkel side som lå inne
-    lenge før utskriften, ble riktig også første gang. Årsaken er ikke funnet (docs/gjenstar.md).
-    Eksporten må ikke vente på `requestAnimationFrame`: den kommer ikke når webviewen er skjult.
-  - «Skriv ut …» viser også merket som overskrift, med nummeret beholdt.
-- Etter Codex-review (rettingsrunde 1, 2026-12-10; orkestratorens triage, agentens løsninger):
-  - Motoren sjekker PDF-en før den skrives (`files.rs` `check_pdf`, med `lopdf`): like mange sider
-    som grensesnittet la ut, og minst én skrift på hver side. Feiler sjekken, skrives den ut én
-    gang til; feiler den igjen, skrives ingen fil (`export.pdfIncomplete`). Dette erstatter
-    oppvarmingen i skallet, så den blanke første utskriften fanges av samme sjekk.
-  - Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises; finnes
-    fila med endelsen fra før, avvises den, `export.pdfExists`) og aldri
-    over det åpne dokumentet (stiene sammenlignes etter `canonicalize`).
-  - Utskriftsjobben (`pdf.rs` `Job`) eier en egen midlertidig fil og svaret til den er ferdig eller
-    feilet; går ventetiden (120 s) ut, svarer eksporten med feil, mens jobben rydder selv når
-    webviewen svarer. En ny eksport avvises mens en jobb pågår. Avsluttes appen midt i, ryddes
-    den midlertidige fila ved neste eksport. macOS før 11 får `export.pdfOldSystem`.
-  - `delivery_*` og `export_pdf` godtar alle oppgavene i dokumentet (også en slettet som kan
-    angres), men ikke id-er fra et dokument som er byttet ut (`rpc.rs`).
-  - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for verktøy virker ikke i
-    forhåndsvisningen (Ctrl+Z og Ctrl+Y gjør, E122), og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
-    mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
-    trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
-    Figuren har navnet «Figur til a)».
+## Merkene
+Regelen for merket, grupperingen og neste bokstav står i `setika-api/src/assignments/subtasks.rs`;
+`Session::subtasks` gir grupperingen (også i `ui_snapshot` som `subtasks`). Agentens valg: merket
+teller som rad i nummereringen (så `$n` er uendret); store bokstaver (`B)`) godtas og leses som små;
+en rad som skrives om til et merke, gir slipp på objektet sitt. Etter review (agentens forslag, ikke
+vedtatt av brukeren): bygger andre objekter på det, står det skjult, og merket holder på det, så
+raden tar det igjen når den skrives tilbake til samme navn; motoren velger raden for nytt merke
+(`cas_add_subtask`). Eleven velger bokstaven i bokstavlista (a–h, D347); merker etter h skrives som
+rad.
 
-## Fase 0: resultat (2026-12-10, agentens anbefaling, godtatt av brukeren samme dag)
+## Besvarelsen: svar, utvalg og figur
+Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHITECTURE.md
+«Besvarelsen». Agentens valg, ikke vedtatt av brukeren:
+- Svaret er nøklet på bokstaven (P4 bokstavelig). Flyttes merket, følger svaret med; får merket
+  ny bokstav (b → c), blir b-svaret «Svar uten deloppgave (b)» og c står uten svar. Et svar med
+  bare mellomrom regnes som manglende. «Slett» på et svar uten merke kan angres fra beskjeden.
+- ●/○: et klikk som gir det regelen ville gitt, lagrer «ingen valg», så regelen gjelder igjen.
+  Valget står når raden skrives om, og når raden flyttes til 3D. Det angres på radens flate: et
+  valg på en 3D-rad angres i 3D, også når besvarelsen står i 2D (orkestratorens valg etter review,
+  som angre per flate ellers i appen). Ctrl+Z og Ctrl+Y virker også mens Besvarelse er åpen,
+  som Angre og Gjør om i toppfeltet (E122).
+- Figuren tar bare med 2D-rader som er med (●), og objekter som vises i grafikken og kan tegnes
+  (ikke tall og glidere). 3D-radene har egen figur, se B9 nedenfor.
+- **Utsnittet for «Vis alt».** For figuren i besvarelsen gjelder D341, se «Én redigerbar
+  besvarelse». «Vis alt» i grafikkvinduet (`view_fit`) følger regelen her: utsnittet rammer inn
+  punktene, endene og hjørnene til objektene, ellipser og
+  buer helt, med 15 % luft (minst 4 enheter. [forslag] Med ulåste akser gjelder minstemålet bare
+  en utstrekning som er null, så lave søyler fyller figuren; agentens valg i W46). Et lagret utsnitt som ikke kan tegnes, gir det
+  tilpassede. Riktig zoom skal ikke være en del av elevens kompetanse (brukerens valg
+  2026-12-15, A3), så for funksjonsgrafer tas med nullpunkter, topp- og bunnpunkter,
+  skjæringen med y-aksen, skjæringer mellom grafene og endene av definisjonsmengden
+  (`Construction::graph_frame`, regelen i `setika-api/src/render/view_fit.rs`). Funksjoner uten
+  definisjonsmengde letes det i fra −10 til 10, ikke i elevens utsnitt, så figuren er den samme
+  uansett hvor eleven har panorert; en graf uten særpunkter (`1/x`, `e^x`) gir et utvalg av
+  punktene innenfor samme område (er alle utenfor ±10, som `1000/x`, brukes de nærmeste).
+  Rette linjer, også loddrette, har et punkt på linja og skjærer grafene. Hver graf har minst ett
+  punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
+  med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
+  `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
+  grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
+  «Juster» overstyrer tilpasningen.
+- **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
+  for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
+  setter dem tilbake. Målestokken loddrett per vannrett lagres i dokumentet som `lockRatio` og `ratio`,
+  og figuren i besvarelsen og PDF-en følger den (`assignments/answers.rs`). Er aksene ikke strukket, velger
+  «Vis alt» og figuren selv ulik målestokk når innholdet med 1:1 bare fyller under en fjerdedel av
+  vinduets bredde eller høyde (`STRIP` = 4 i `view_fit.rs`; orkestratorens valg etter at brukeren lot
+  den velge), så `x² − 4` på 0 ≤ x ≤ 30 ikke blir en stripe. Sirkler, kjeglesnitt, buer, mangekanter
+  og vinkler holder alltid 1:1, og en målestokk eleven har valgt overstyres aldri. Et utsnitt eleven
+  har justert i figuren brukes som det er (dialogen sender tilbake utsnittet med bildets proporsjoner),
+  og «Juster» har en egen «1:1»-knapp. Målestokken «Vis alt» velger selv, lagres ikke i dokumentet og regnes ikke som elevens valg:
+  den forsvinner ved «1:1», ved elevens eget strekk, når en sirkel eller annen beskyttet form kommer til
+  (eller innholdet ellers ikke lenger er en stripe), og ved bytte av dokument eller oppgave. Figuren
+  velger da selv ut fra innholdet.
+- Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
+  PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
+- «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
+  «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
+- Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
+- Etter review: en fil med et svar under noe annet enn en bokstav a–z eller `""` (delen uten bokstav, `setika-doc/src/limits.rs`), eller et svar over
+  grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
+  en ugyldig nøkkel droppes. Svarfeltet tar ikke imot tekst mens et bytte av oppgave eller
+  dokument pågår. «Angre» etter «Slett» trekkes når noe nytt er skrevet for bokstaven.
+
+## PDF-eksporten
+Filformat: `header` og `cas_log_attached` i dokumentet; se ARCHITECTURE.md «Besvarelsen».
+Eksporten ligger i skallet (`src-tauri`). Agentens valg, ikke vedtatt av brukeren:
+- Utskriften (`src-tauri/src/pdf.rs`) ligger i skallet, men `export_pdf` er en rad i tabellen i
+  `setika-api/src/storage/files.rs` (skriver, som «Lagre»): dialogen, eksamensreglene
+  (`FileCommand::begin`, dialogen logges gjennom `Watched`) og skrivingen
+  (`appdata::write`) er de samme som for andre filer. I eksamensmodus er eksporten tillatt som
+  lagring; utskriftspanelet vises aldri. Motoren sjekker at revisjonen er den grensesnittet la ut
+  sidene for, før og etter utskriften (`delivery.outdated`).
+- Grensesnittet deler selv i A4-sider (`components/answers/DeliveryPages.tsx`), ikke `@page`-marger:
+  toppteksten står i hver side. Hvordan sidene deles, står under «Sideinndelingen i PDF-en».
+- Toppteksten: «Kandidat 1234 · Fag» til venstre, «dato · side n» til høyre, på alle sider også
+  vedlegget; tomme felt hoppes over. Maks 100 tegn per felt (`file.headerTooLong`).
+- Svar uten deloppgave tas med og merkes.
+- **Felle:** kopien som skrives ut, legges inn mens eksporten pågår (`height: 0` på skjermen). Den første
+  eksporten i en økt ga en gang tomme sider i WKWebView og de neste innholdet; en enkel side som lå inne
+  lenge før utskriften, ble riktig også første gang. Årsaken er ikke funnet, og det lot seg ikke
+  gjenskape senere (se «Kontroll av PDF»). Eksporten må ikke vente på `requestAnimationFrame`: den
+  kommer ikke når webviewen er skjult.
+- «Skriv ut …» viser også merket som overskrift, med nummeret beholdt.
+- Motoren sjekker PDF-en før den skrives (`files.rs` `check_pdf`, med `lopdf`): like mange sider
+  som grensesnittet la ut, og minst én skrift på hver side. Feiler sjekken, skrives den ut én
+  gang til; feiler den igjen, skrives ingen fil (`export.pdfIncomplete`). Slik fanges også en blank
+  første utskrift (orkestratorens triage etter review, agentens løsninger, også de neste punktene).
+- Eksporten skriver bare til `.pdf` (endelsen legges til når den mangler, andre avvises; finnes
+  fila med endelsen fra før, avvises den, `export.pdfExists`) og aldri
+  over det åpne dokumentet (stiene sammenlignes etter `canonicalize`).
+- Utskriftsjobben (`pdf.rs` `Job`) eier en egen midlertidig fil og svaret til den er ferdig eller
+  feilet; går ventetiden (120 s) ut, svarer eksporten med feil, mens jobben rydder selv når
+  webviewen svarer. En ny eksport avvises mens en jobb pågår. Avsluttes appen midt i, ryddes
+  den midlertidige fila ved neste eksport. macOS før 11 får `export.pdfOldSystem`.
+- `delivery_*` og `export_pdf` godtar alle oppgavene i dokumentet (også en slettet som kan
+  angres), men ikke id-er fra et dokument som er byttet ut (`rpc.rs`).
+- Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for verktøy virker ikke i
+  besvarelsen (Ctrl+Z og Ctrl+Y gjør, E122), og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
+  mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
+  trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
+  Figuren har navnet «Figur til a)».
+
+## Hvorfor webviewen lager PDF-en (agentens anbefaling, godtatt av brukeren 2026-12-10)
 Webviewens egen utskrift lager PDF uten dialog: på macOS `WKWebView.printOperationWithPrintInfo:`
-med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::PrintToPdf`. Begge
-bruker utskrifts-CSS og deler i sider selv. (Linux kom til 2026-12-15 med E71, se
-[linux-test.md](linux-test.md).) Avgjørende: matten er MathML satt i STIX Two Math av
+med egen `NSPrintInfo` (A4, lagres rett til fil); på Windows `ICoreWebView2_7::PrintToPdf`; Linux,
+se [linux-test.md](linux-test.md). Alle
+bruker utskrifts-CSS og deler i sider selv. Avgjørende: matten er MathML satt i STIX Two Math av
 webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
-- Kjørt på macOS i den ekte appen: 2 A4-sider, sideskift med `break-before: page`, ingen bilder,
-  alle skrifter innebygd, æøå og matte kan søkes i. I fase 4 ble A og x lest som ! og $ i CAS-loggen på Mac. Fra 2026-12-12 beholder
-  enkle latinske variabler tegnkoden sin ved utskrift. Tekstuttrekk for A og x kontrolleres i
-  `ui/e2e-app/pdf.test.mjs`. Brede rader skaleres samlet etter måling i full størrelse. Mac-testen sjekker at siste ledd i en sum med 90 ledd blir med i PDF-en.
-- Kjørt på Windows 11 (WebView2, VM-en på hermes, GitHub-kjøring 48568200012): samme resultat, 2
-  A4-sider, ingen bilder, alle skrifter innebygd, æøå kan søkes i. Figurteksten ble Segoe UI.
-- For fase 4: alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen
+- Prøvd på macOS i den ekte appen: A4-sider, sideskift med `break-before: page`, ingen bilder,
+  alle skrifter innebygd, æøå og matte kan søkes i. Prøvd på Windows 11 (WebView2, VM-en på
+  hermes): samme resultat. Figurteksten ble Segoe UI.
+- **Felle:** enkle latinske variabler må beholde tegnkoden sin ved utskrift; ellers ble A og x lest
+  som ! og $ i CAS-loggen i PDF-en på Mac. Tekstuttrekk for A og x kontrolleres i
+  `ui/e2e-app/pdf.test.mjs`. Brede rader skaleres samlet etter måling i full størrelse. Mac-testen
+  sjekker at siste ledd i en sum med 90 ledd blir med i PDF-en.
+- Alt må holde seg innenfor sidebredden (ellers krymper WebKit hele siden); besvarelsen
   trenger et eget utskriftsark (knapper og rullekanter må bort); figurteksten bruker `system-ui`
   (`svg.rs`) og blir ulik på macOS og Windows; macOS trenger en delegate for «ferdig/feilet»;
   Tauri bør låses til minor-versjon når `with_webview` brukes.
-- Grenen `t3/investigate-vector-pdf-export` (c17fbd92) er en sjekk og flettes ikke.
 
 ## B9. Brukerens valg for 3D, regneark og Python
 
 - 3D-figuren følger inkluderte rader og objektene de bygger på i hver deloppgave.
-  Figuren bruker oppgavens kameravinkel og vises i både besvarelsespanelet og PDF-en.
+  Figuren bruker oppgavens kameravinkel og vises i både besvarelsen og PDF-en.
 - Eleven kan krysse av for hele regnearket og Python-koden hver for seg i hver oppgave.
   Valgene lagres i dokumentet. Python-utskriften er med fra B22 A5 (se «Python som deloppgave»).
 - Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
@@ -260,7 +228,7 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
 
 ## Regnearket i besvarelsen (2026-12-14)
-Regnearket står i oppgaven både i forhåndsvisningen og ved utskrift.
+Regnearket står i oppgaven både i besvarelsen og ved utskrift.
 
 Bestemt av brukeren:
 - **Besvarelsen er det eneste dokumentet.** Eleven leverer den, og sensor retter den. Regnearket
@@ -270,11 +238,11 @@ Bestemt av brukeren:
   eller områder flytter seg. Radene under skillet b) hører til deloppgave b til neste skille.
   Slettes alle radene til en deloppgave, forsvinner skillet, og neste deloppgave begynner der;
   tekstsvaret står som før (P4). Slettes bare noen av radene, står skillet (E44 (3), sporet
-  `stat`s forslag; før ga dette feilkoden `sheet.markerCollision`).
+  `stat`s forslag).
 - **Deloppgavene ordnes alfabetisk** i besvarelsen, uansett om de kommer fra CAS, regnearket eller
-  begge. Bokstaven foreslås automatisk som før (neste ledige).
+  begge. Bokstaven foreslås automatisk (neste ledige).
 - **Deloppgaver kan få nytt navn etter at de er laget.** Agentens forslag, godtatt av brukeren:
-  «Endre navn» på overskriften i besvarelsespanelet (og på skillet i regnearket) endrer alle
+  «Endre navn» på overskriften i besvarelsen (og på skillet i regnearket) endrer alle
   merkene med bokstaven i CAS (2D og 3D) og regnearket, og flytter tekstsvaret og utsnittet, som
   ett angresteg. Finnes bokstaven fra før, slås radene sammen; har begge tekstsvar, nektes det med
   en melding. Å skrive om en merkerad i CAS for hånd flytter ikke svaret (P4).
@@ -310,8 +278,7 @@ Agentens valg (forslag, ikke avklart med brukeren):
   y-aksen får bare forslag med én serie. Feltene nullstilles når diagrammet er laget.
 - Tallene fra celler skrives som cellen viser dem. Frekvenstetthet og prosent regnes ut og følger
   dokumentets avrunding. Teksten lages i Rust (`ChartView::value_labels`), lik for alle tegnerne.
-- Prosenten i sektor står i forklaringen ved siden av navnet, og bare når «Vis verdier» er på
-  (før sto den alltid der).
+- Prosenten i sektor står i forklaringen ved siden av navnet, og bare når «Vis verdier» er på.
 - Orkestratorens valg (forslag): hver sektor viser sin egen andel avrundet, så summen kan bli
   99 % eller 101 %. Resten fordeles ikke, for da ville en sektor vist et tall som er feil.
 - Histogrammet viser frekvens som standard. «Tall på søylene: …» står under diagrammet, lagret på
@@ -363,7 +330,7 @@ Intervaller er egne celleverdier. Eleven kan skrive `[a, b>`, `<a, b]`, `[a, b]`
 også med vinkeltegnene `⟨ ⟩`, semikolon eller uten mellomrom. Komma skiller grensene.
 Desimaltall skrives med punktum. `0-10` og `0–10` er tekst. XLSX beholder intervallteksten.
 Et intervall med desimalkomma i en grense (`[0,5, 1>`, `[1, 2,5>`, `[0,5; 1>`) gir meldingen om å
-bruke punktum, ikke stille tekst (E44 (2), PLs valg). `[1,2,3]` er fortsatt tekst.
+bruke punktum, ikke stille tekst (E44 (2), PLs valg). `[1,2,3]` er tekst.
 
 Histogrammet viser frekvens delt på klassebredde og sentrerer intervallene under søylene.
 For ikke-negative heltallsgrenser bruker Excel-eksporten en hjelpetabell med fem punkter
@@ -387,13 +354,11 @@ Kontrollert 2026-12-12. Ingen fil ble levert til EPS.
 
 ## Kontroll av PDF
 
-U3 og U4 dekkes av `besvarelse-pdf.test.mjs` og `e2e-app/pdf.test.mjs` for valg av forhåndsvisning,
-topptekst og eksport. Rust-testene i `setika-api/tests/it/delivery.rs` prøver blank første utskrift, ny utskrift
+`besvarelse-pdf.test.mjs` og `e2e-app/pdf.test.mjs` dekker topptekst og eksport. Rust-testene i
+`setika-api/tests/it/delivery.rs` prøver blank første utskrift, ny utskrift
 og vern av eksisterende fil ved feil. Mac-testen teller faktiske utskriftsforsøk i testbygget. Direkte eksport fra Arbeid og eksport
-etter forhåndsvisning starter hver sin app. Begge ga lesbar tekst på første forsøk, også før
-endringen som lar WebKit tegne ferdig etter at utskriftsstilen er lagt inn. Den tidligere
-blanke siden lot seg ikke gjenskape. Kontroll og nytt forsøk beholdes.
-Dette dokumentet definerer ingen U7 eller U11.
+fra Besvarelse starter hver sin app. Den blanke første siden lot seg ikke gjenskape; kontrollen
+og det nye forsøket beholdes som vern.
 
 ## Python som deloppgave (2026-12-15, B22 A5)
 
@@ -405,7 +370,7 @@ Bestemt av brukeren:
 
 Bestemt av orkestratoren: koden og utskriften som vises, skal komme fra samme kjøring. Endrer
 eleven koden etter kjøringen, beholdes utskriften, merket «Koden er endret etter siste kjøring»
-står i Python-panelet, i besvarelsespanelet og i PDF-en til eleven kjører på nytt.
+står i Python-panelet, i besvarelsen og i PDF-en til eleven kjører på nytt.
 
 Agentens valg (forslag, ikke avklart med brukeren):
 - Teksten lagres som utskrift (stdout, stderr, elevens svar til `input()` og feilteksten).
@@ -415,7 +380,7 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Utskriften lagres bare under bokstaven kjøringen startet på. Er koden tømt eller deloppgaven gitt nytt navn mens programmet kjørte, lagres den ikke, og eleven får beskjed («Utskriften ble ikke lagret: programmet er borte eller flyttet.»).
 - Utskrift over 1 MiB avvises med melding i stedet for å kuttes.
 - Eleven lager en Python-deloppgave med velgeren i Python-panelet (neste ledige bokstav tilbys).
-  Programmet uten deloppgave beholdes, og «Python-kode» er fortsatt en avkrysning per oppgave.
+  Programmet uten deloppgave beholdes, og «Python-kode» er en avkrysning per oppgave.
 - Python ligger i deloppgaveseksjonen i PDF-en, etter regnearket, ikke på en egen vedleggsside.
 - Tømmes editoren, fjernes programmet og utskriften.
 - Den lagrede utskriften settes ikke tilbake i konsollen når dokumentet åpnes igjen; panelet
@@ -439,7 +404,7 @@ Agentens valg (forslag, ikke avklart med brukeren):
   utskrift over 1 MiB.
 - Kjøringen lagres samlet (`python_set_run` tar utskrift og bilder i ett kall), så teksten og
   bildene kan ikke komme fra hver sin kjøring. Avvises en ny kjøring, markeres den forrige som
-  utdatert i stedet for å stå igjen som fersk (retter også E60 F5).
+  utdatert i stedet for å stå igjen som fersk.
 - En stoppet kjøring lagres ikke, hverken tekst eller bilder.
 - Lagringen av en kjøring (også å lage turtle-bildet) er ventende fra kjøringen er ferdig, så et
   bytte av oppgave venter på den. Er byttet i gang eller gjort, ligger programmet ikke i oppgaven
@@ -452,27 +417,20 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Bildene hentes etter id (fingeravtrykk av PNG-en) med `answer_python_image`; er kjøringen
   byttet ut i mellomtiden, gir det `python.imageGone`, ikke feil bilde.
 
-## Sannsynlighet i besvarelsen (B20, 2026-12-14)
+## Sannsynlighet i besvarelsen
 
-Bestemt av brukeren (Q3, O3): «Sett inn i besvarelsen» i sannsynlighetspanelet lagrer utregningen
-som en egen post under den aktive deloppgaven, med flere poster per oppgave. Grafen kommer ikke med.
-
-Bygget slik (agentens valg, ikke avklart med brukeren): posten er en CAS-rad med feltet `probability`
-(fordeling, parametre, hendelse; `probability/post.rs`, filformat 3.5) som legges nederst i 2D-loggen,
-altså i siste deloppgave. Den er én rad som alle andre: ●/○ i besvarelsen, sletting og angring i CAS,
-og `$n` regner videre med sannsynligheten. Det lagrede svaret er ikke fasit; svaret regnes ut på nytt
-hver gang loggen vises, så posten kan ikke bli utdatert. Posten vises som `Binomisk(20, 0.3): P(X ≥ 8)`
-med svaret skrevet som i CAS-radene (punktum og tre desimaler som standard, se ARCHITECTURE «Avrunding av svar»). Kanttilfeller: E38 (25). Test: `tests/it/probability_posts.rs`,
-`e2e/besvarelse.test.mjs`.
+«Sett inn i besvarelsen» i sannsynlighetspanelet legger et bilde av grafikkfeltet inn som en
+bildepost under den aktive deloppgaven, ett bilde per post og flere poster per oppgave (D341, D340;
+`insertFigure` i `ui/src/probability/image.ts`, som kaller `answer_add_image`). Bildeposter: se
+under.
 
 ## Én redigerbar besvarelse (D341, D343, D347, Q28; 2026-12-18)
 
-Bygget av sporet `besvarelse` i langkjøringen 2026-12-18. D341 er specen; det som står under som
-agentens valg eller PLs valg, er ikke brukerens.
+D341 er specen; det som står under som agentens valg eller PLs valg, er ikke brukerens.
 
 - **Visningen.** Segmentet «Arbeid | Besvarelse» i oppgaveraden. «Besvarelse» legger én lang hvit
   flate over arbeidsområdet, uten sider: alle oppgavene etter hverandre, redigerbare der de står.
-  Det gamle panelet og «Forhåndsvis PDF» er fjernet. Redigeringskommandoene tar `source` (oppgaven),
+  Det finnes ikke noe eget besvarelsespanel eller «Forhåndsvis PDF». Redigeringskommandoene tar `source` (oppgaven),
   så en oppgave som ikke er aktiv kan redigeres uten fanebytte. Kode: `ui/src/components/answers/AnswerSheet.tsx`.
 - **Hva som vises (D347).** Bare deloppgaver med merke. En tom oppgave viser «Ingen deloppgaver ennå.».
   Et Python-program uten bokstav står under oppgaveoverskriften (D343). R² er ikke med (Q28).
@@ -503,7 +461,7 @@ agentens valg eller PLs valg, er ikke brukerens.
   og setter dem med MathML og Lete Sans Math. En formel er et eget element (`span.ta-math[data-latex]`),
   og klikk på svar (D342) setter inn en ferdig formel der markøren står (`ui/src/cas/answerPick.ts`,
   `registerTextAnswerTarget` i `TextAnswer.tsx`).
-- **Sideinndelingen i PDF-en.** Hver oppgave starter på ny side (som før). En oppgave holdes på én side
+- **Sideinndelingen i PDF-en.** Hver oppgave starter på ny side. En oppgave holdes på én side
   når den får plass; ellers deles den mellom deloppgaver, aldri inne i en
   (`ui/src/answers/paginate.ts`). Er én deloppgave høyere enn en hel side, deles den mellom rader,
   tabellrader eller kodelinjer, med tabellhodet gjentatt (agentens valg). Formler deles aldri.

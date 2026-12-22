@@ -1,1 +1,0 @@
-VERDICT: CLEAN. F1 er rettet. Nei og Esc beholder ulagret-statusen. Vellykket dokumentbytte nullstiller signalet, mens avbrutt eller mislykket åpning beholder det. Ingen for tidlig nullstilling eller endret oppførsel på skrivebordet funnet. Verifisert i kode, ikke kjørt tester.

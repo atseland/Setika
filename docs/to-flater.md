@@ -1,7 +1,7 @@
 # To flater: 2D og 3D
 
-Status: bygget 2026-12-10 (bølge 0–2 flettet, e2e i `ui/e2e/to-flater.test.mjs`). Kjente kappløp
-som er lagt til side: [review/2026-12-10/to-flater-backlog.md](review/2026-12-10/to-flater-backlog.md).
+E2e-testene står i `ui/e2e/to-flater.test.mjs`. Kjente kappløp som er lagt til side:
+[review/2026-12-10/to-flater-backlog.md](https://github.com/atseland/Setika/blob/e60195824393c612020bab6903b85bbc5fa56c4f/docs/review/2026-12-10/to-flater-backlog.md).
 
 ## Hvorfor
 
@@ -14,8 +14,7 @@ tolkes hver rad i rommet den er skrevet i.
 
 - **To flater, 2D og 3D**, hver med sin egen CAS-logg og sine egne objekter. Fanene heter 2D og 3D.
 - **Begge starter med grafikkvinduet synlig** og en dragbar skillelinje mellom CAS og grafikken.
-- **Begge flatene lagres i samme dokumentfil.** Filformatet kan endres; det finnes ingen eldre
-  filer å ta vare på.
+- **Begge flatene lagres i samme dokumentfil.**
 - **Omdreiningslegemer visualiseres ikke.** De er en utregning i CAS (volum med integral).
 - **3D-fanen vises for alle**, ikke bare som en innstilling for R2 (utforsking på lavere nivå).
 - **Kryssprodukt og romvektorer bare i 3D** (Q7): en vektor med tre koordinater skrevet i 2D godtas
@@ -31,19 +30,17 @@ tolkes hver rad i rommet den er skrevet i.
 - **I 2D tolkes alt i planet.** Et romuttrykk (z, tre koordinater, `Plan`, `Kule` …) gir knappen
   «Flytt til 3D» under raden, som flytter raden og bytter fane.
 - **Det som bare regner** (Løs, Deriver, tall) virker likt i begge.
-- **Omdreiningslegeme i 3D, senere om ønsket:** `Flate(…)` finnes alt (`commands.rs:930`), så en
-  lærer kan tegne en omdreiningsflate i 3D med f definert der, uten kobling til 2D. En egen
-  kommando kan komme senere.
+- **Omdreiningslegeme i 3D, senere om ønsket:** `Flate(…)` finnes alt (registeret
+  `crates/setika-expr/src/commands.rs`), så en lærer kan tegne en omdreiningsflate i 3D med f
+  definert der, uten kobling til 2D. En egen kommando kan komme senere.
 
-## Plan
+## Kontrakter
 
 Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innvendt mot dem
 (2026-12-10), men de er ikke vedtatt.
 
-### Kontrakter (bølge 0, lagt inn på `main`)
-
 - `setika_geo::Dimension { Plane, Space }`, fast per `Construction` (`Construction::new_space()`,
-  `dimension()`). Angres ikke, lagres ikke i `State`.
+  `dimension()`). Den står i `State`, ikke i `Construction`, så angring og kladder beholder rommet.
 - **Per flate** i `Session`: `construction`, `row_memo`, `draw_cache`, `gesture`, `protocol_step`,
   `cas_tool`, `traces`, `active`. **Per dokument:** `file`, `frame`, `preserved`, `defaults`,
   `tools`, `clipboard`, `language`, `cas`.
@@ -53,13 +50,13 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
 - 3D-objekter får id-er fra 2^40, så en id aldri finnes på begge flater.
 - Angring per flate (agentens forslag): hver `Construction` har sin egen angrelogg.
 - Regneark, Python, statistikk og tabellens «Punkter» hører til 2D (agentens forslag).
-- Filformat: `FormatVersion 2.0`, `plane: { objects, cas_rows }` og `space: { objects, cas_rows }`.
+- Filformat: `plane: { objects, cas_rows }` og `space: { objects, cas_rows }`.
   Ingen lesing av eldre filer (Q6).
 - Nytt felt på `CasRowDto`: `offer: Option<RowOfferDto>`, der
   `RowOfferDto = MoveToSpace | Rewrite { text }`. Grensesnittet viser «Flytt til 3D» eller
-  «Mente du: <text>». Ny kommando `cas_move_to_space { row }`: fjerner raden i 2D og legger den
+  «Mente du: <text>». Kommandoen `cas_move_to_space { row }`: fjerner raden i 2D og legger den
   sist i 3D, to angresteg (agentens forslag).
-- Nye feilkoder (tekst i `ui/src/i18n/errors/*.json`):
+- Feilkoder (tekst i `ui/src/i18n/errors/*.json`):
   - `plane.spaceValue`: «Dette er et uttrykk i rommet.» (romuttrykk i 2D, med `MoveToSpace`)
   - `plane.spaceVector`: «En vektor med tre koordinater hører til 3D.» (Q7, med `MoveToSpace`)
   - `space.planePoint`: «Et punkt i rommet har tre koordinater.» (med `Rewrite` til `(x, y, 0)`)
@@ -67,24 +64,10 @@ Merket «agentens forslag» der brukeren ikke har valgt. Brukeren har ikke innve
   - `space.pointAsNormal`: `Plan(P, (a, b, c))` der normalvektoren er skrevet som punkt (med `Rewrite` til `[a, b, c]`)
   - `space.planeOnly`: «{command} finnes bare i 2D.» (Sirkel, Parallell, transformasjoner,
     kjeglesnitt o.l.)
-  - `cas.crossProduct` finnes alt og dekker kryssprodukt av planvektorer.
+  - `cas.crossProduct` dekker kryssprodukt av planvektorer.
 
-### Bølger
+## Agentens valg (2026-12-10)
 
-| Bølge | Spor | Eier | Avhenger av |
-|---|---|---|---|
-| 1 | A: tolkning per `Dimension` i geo/space (`space::shaped`, `claims`, `expression::check`, primitives) og feilkodene | `crates/setika-geo`, `crates/setika-space`, `ui/src/i18n/errors/` | bølge 0 |
-| 1 | B: to konstruksjoner i `Session`, `set_surface`, filformat 2.0, kontrakt og `ui/src/generated/`, `backend/api.ts`, `ui/e2e/harness.mjs` | `crates/setika-api` (ikke `cas/rows/`), `crates/setika-doc`, `src-tauri/` | bølge 0 |
-| 1 | C: fanen heter «2D», `show("2D")` i e2e | `ui/src/state/layout.ts`, `ui/e2e/*.test.mjs` | etter B |
-| 2 | D: `cas_rows` leser i 3D, `RowOfferDto`, `cas_move_to_space` | `cas/rows/`, `dto.rs` | A og B |
-| 2 | E: grensesnitt per flate (state, Workspace per flate, utvalg, knappene i CasRow, angring i Header) | `ui/src/` | B, så D |
-| 3 | e2e: ny `to-flater.test.mjs`, `e2e-app`, ARCHITECTURE og gjenstar | `ui/e2e/`, `docs/` | D og E |
-
-Hver gren får Codex-review før fletting, maks to rettingsrunder.
-
-### Valg underveis (agentens forslag, 2026-12-10)
-
-- `Dimension` står i `State`, ikke i `Construction`, så angring og kladder beholder rommet.
 - **Hvilke rader kan flyttes til 3D** (`can_move` i `cas/rows/surface.rs`): ikke en rad med `$n`, ikke en
   rad som andre rader bruker (med `$n` eller navnet den definerer), og ikke en rad som leser navn
   definert i 2D. Tilbudet gis bare hvis en tom 3D-flate godtar raden, og selve flyttingen regner

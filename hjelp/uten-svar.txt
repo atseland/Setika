@@ -36,7 +36,7 @@ Volum | Volum(terning) | svar bare med 3D-flaten valgt
 z | z(P) | svar bare med 3D-flaten valgt
 
 # Grafikk: raden lager eller endrer et objekt og har ingen svarlinje. «Motorfeil» og «mistenkt feil»
-# er eksempler som burde gitt et svar; de står i docs/gjenstar.md (E138) til de er rettet.
+# er eksempler som burde gitt et svar; de står i issue #8 til de er rettet.
 Asymptote | Asymptote(h) | ingen svarlinje og intet objekt i CAS for en hyperbel (motorfeil, E138)
 Eksentrisitet | Eksentrisitet(k) | ingen svarlinje i CAS for en ellipse (motorfeil, E138)
 Farge | Farge(A, "rød") | endrer fargen på et objekt, ingen svarlinje

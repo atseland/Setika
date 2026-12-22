@@ -1329,7 +1329,7 @@ describe("Webappen", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" }, () => {
   });
 
   // WKWebView kan være cross-origin-isolert uten en global `SharedArrayBuffer`
-  // (docs/python-spike-tauri.md); avbryt bruker da delt WebAssembly-minne.
+  // (e6019582:docs/python-spike-tauri.md); avbryt bruker da delt WebAssembly-minne.
   it("starter og kan avbryte uten en global SharedArrayBuffer", async () => {
     await t.context.addInitScript(() => {
       delete globalThis.SharedArrayBuffer;

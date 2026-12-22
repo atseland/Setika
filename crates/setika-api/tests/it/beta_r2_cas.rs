@@ -1,4 +1,4 @@
-//! Beta-review runde 2, gruppen R2-CAS (docs/review/2026-12-13/beta/runde2/funn.md): det som
+//! Beta-review runde 2, gruppen R2-CAS (e6019582:docs/review/2026-12-13/beta/runde2/funn.md): det som
 //! skjer i CAS-radene, ikke i motoren alene (tegnet foran svaret, svar som brukes videre).
 
 use serde_json::{Value, to_value};

@@ -1,4 +1,4 @@
-//! Kjører CAS-rader slik appen gjør, for å gjenskape feil (`CLAUDE.md`, «Feil brukeren melder»).
+//! Kjører CAS-rader slik appen gjør, for å gjenskape feil (`AGENTS.md`, «Rette en feil»).
 //!
 //! Inn (stdin, én JSON per linje): `{"id": "...", "rows": [{"input": "...", "mode": "exact"}]}`. Uten flere
 //! felt gjelder appens standardvalg. `degrees: true` eller `false` velger grader eller radianer. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
