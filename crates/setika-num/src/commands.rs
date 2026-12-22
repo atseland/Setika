@@ -448,6 +448,32 @@ fn binomial_cdf(n: u64, p: &BigRational, top: u64) -> BigRational {
     BigRational::new(sum, num_traits::pow::Pow::pow(&d, n))
 }
 
+/// P(X ≤ top) for X hypergeometrisk (populasjon `population`, `successes` suksesser, `draws`
+/// trekk), eksakt, summert fra `floor`, det minste mulige antallet suksesser. Hvert ledd er
+/// `C(K, k)·C(N − K, n − k)/C(N, n)`: tellerne er hele tall som følger av hverandre,
+/// `C(K, k + 1)·C(N − K, n − k − 1) = C(K, k)·C(N − K, n − k)·(K − k)(n − k)/((k + 1)(N − K − n + k + 1))`,
+/// så de summeres som hele tall og det deles én gang. Ledd for ledd som brøker tok rundt 5 ms per
+/// celle for N = 600 (#42). Krever `floor ≤ top` innenfor støtten.
+fn hypergeometric_cdf(
+    population: u64,
+    successes: u64,
+    draws: u64,
+    floor: u64,
+    top: u64,
+) -> BigRational {
+    let failures = population - successes;
+    let mut ways = choose(successes, floor) * choose(failures, draws - floor);
+    let mut sum = BigInt::zero();
+    for k in floor..=top {
+        sum += &ways;
+        if k < top {
+            // Divisjonen går opp: resultatet er antall måter for k + 1.
+            ways = ways * (successes - k) * (draws - k) / ((k + 1) * (failures + k + 1 - draws));
+        }
+    }
+    BigRational::new(sum, choose(population, draws))
+}
+
 /// Største populasjon og antall trekk eksakt regning tar på seg.
 const EXACT_LIMIT: u64 = 2000;
 
@@ -546,10 +572,17 @@ impl DistributionCommand {
             if work > EXACT_WORK {
                 return None;
             }
-            if let (Family::Binomial, [n, p]) = (self.family, &args[..parameters]) {
-                return Some(binomial_cdf(whole(n)?, p, top));
+            match (self.family, &args[..parameters]) {
+                (Family::Binomial, [n, p]) => Some(binomial_cdf(whole(n)?, p, top)),
+                (_, [population, successes, draws]) => Some(hypergeometric_cdf(
+                    whole(population)?,
+                    whole(successes)?,
+                    whole(draws)?,
+                    floor,
+                    top,
+                )),
+                _ => None,
             }
-            Some((floor..=top).map(&pmf).fold(BigRational::zero(), |a, b| a + b))
         } else {
             Some(inside(&value).map_or_else(BigRational::zero, &pmf))
         }
@@ -606,6 +639,48 @@ mod tests {
         );
         assert!(big.is_some());
         assert!(started.elapsed().as_millis() < 200, "{:?}", started.elapsed());
+    }
+
+    /// Den kumulative hypergeometriske er summen av punktsannsynlighetene, eksakt, for alle
+    /// (N, K, n, x) med N ≤ 12 (også x under og over støtten, n = 0, K = 0 og K = N) og noen få
+    /// nær N = 600 med lange tall, og en kolonne med 600 celler og N = 600 tar ikke sekunder (#42).
+    #[test]
+    fn a_cumulative_hypergeometric_is_the_sum_of_its_terms() {
+        let hyper = distribution_command("Hypergeometrisk").unwrap();
+        let int = |a: i64| BigRational::from_integer(a.into());
+        let at = |args: [i64; 4], cumulative: bool| {
+            let mut all: Vec<BigRational> = args.iter().map(|a| int(*a)).collect();
+            all.push(int(i64::from(cumulative)));
+            hyper.evaluate_exact(&all)
+        };
+        let check = |args: [i64; 4]| {
+            let [population, successes, draws, x] = args;
+            let sum = (0..=x)
+                .map(|k| at([population, successes, draws, k], false).unwrap())
+                .fold(BigRational::zero(), |a, b| a + b);
+            assert_eq!(at(args, true), Some(sum), "{args:?}");
+        };
+        let mut cases = 0;
+        for population in 0..=12 {
+            for successes in 0..=population {
+                for draws in 0..=population {
+                    for x in -1..=population + 1 {
+                        check([population, successes, draws, x]);
+                        cases += 1;
+                    }
+                }
+            }
+        }
+        assert!(cases > 3000, "{cases}");
+        for args in [[600, 300, 300, 3], [600, 597, 300, 298], [599, 7, 590, 4], [600, 1, 600, 0]] {
+            check(args);
+        }
+        // En hel kolonne: 1,6 s før (native, optimalisert), 11 ms etter og 70 ms i et testbygg.
+        let started = std::time::Instant::now();
+        for x in 0..600 {
+            assert!(at([600, 300, 300, x], true).is_some());
+        }
+        assert!(started.elapsed().as_millis() < 1000, "{:?}", started.elapsed());
     }
 
     #[test]
