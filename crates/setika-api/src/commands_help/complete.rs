@@ -1,7 +1,7 @@
 //! Forslag mens brukeren skriver, parameterhint og hvilken kommando markøren står i.
 
 use serde::{Deserialize, Serialize};
-use setika_expr::Expr;
+use setika_expr::{Expr, is_unit_function};
 use setika_geo::Definition;
 
 use super::{Entry, Field, Form, Kind, Language, MORE, find, localize, registry, signature, utf16};
@@ -124,6 +124,20 @@ fn word_start(text: &str, at: usize) -> usize {
         .map_or(at, |(i, _)| i);
     let digits = text[start..at].find(char::is_alphabetic).unwrap_or(at - start);
     start + digits
+}
+
+/// Står det et tall rett foran `start`, med eller uten mellomrom (`20 min`, `2.5min`)?
+fn after_number(text: &str, start: usize) -> bool {
+    let before = text[..start].trim_end();
+    let token: String = before
+        .chars()
+        .rev()
+        .take_while(|c| is_word(*c) || *c == '.')
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    token.chars().next().is_some_and(|c| c.is_ascii_digit())
 }
 
 /// Står byteposisjonen inne i en tekst i anførselstegn?
@@ -705,7 +719,9 @@ pub(super) fn complete(
     let inside = text[at..].chars().next().is_some_and(is_word);
     // Et tall uten bokstaver etter er ikke et ord som kan fullføres.
     let number = word.is_empty() && text[..at].chars().next_back().is_some_and(is_word);
-    if in_placeholder(text, start, at) || number || (inside && !context.force) {
+    // `20 min`: en enhet rett etter et tall, ikke kommandoen `Min` (#111). Parseren gir enhetsfeilen.
+    let unit = !context.force && is_unit_function(word) && after_number(text, start);
+    if in_placeholder(text, start, at) || number || unit || (inside && !context.force) {
         return out;
     }
     let called = text[at..].starts_with('(');
