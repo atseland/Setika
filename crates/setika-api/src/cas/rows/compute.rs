@@ -11,16 +11,14 @@ use super::figure_notes::{
     left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
-use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
+use super::locals::{Locals, defines, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
-use super::run::{
-    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_parameters,
-};
+use super::run::{Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run};
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
@@ -121,7 +119,6 @@ pub(super) fn pass(
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
     let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
-    let mut parameters = Definitions::new();
     let mut sequential: Definitions = figure_definitions
         .iter()
         .filter(|(name, _)| !locals.is_below(name))
@@ -173,9 +170,6 @@ pub(super) fn pass(
             }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
-                if let Some(d) = &trace.parameterized {
-                    parameters.insert(name.clone(), d.clone());
-                }
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -630,21 +624,6 @@ pub(super) fn pass(
                         figure.extend(inherited.into_iter().flatten().cloned());
                     }
                 }
-                let outcome = match (&full, sequence.is_none() && !is_figure) {
-                    (Some(full), true) => {
-                        let local = |n: &str| locals.contains_key(n) && !live(rows, c, n);
-                        with_parameters(
-                            saved,
-                            full,
-                            outcome,
-                            local,
-                            (definitions, &mut parameters),
-                            c,
-                            cas,
-                        )
-                    }
-                    _ => outcome,
-                };
                 let outcome = match &passed {
                     Some((name, ..)) => {
                         local_marks.insert(name.clone(), figure.clone());
@@ -871,7 +850,6 @@ pub(super) fn pass(
             question,
             counted,
             marks: figure,
-            parameterized: passed.as_ref().and_then(|(name, ..)| parameters.get(name)).cloned(),
             passed: passed.clone(),
             after,
             listed,

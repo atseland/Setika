@@ -99,8 +99,8 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   2026-12-16, B33): radene under bruker verdien (`f(3)` med `f(x) := a x` gir `6`). Det samme gjelder
   en glider et verktøy lager. Gliderne fra «Lag glidere» hører til raden (G1 over): `k + 1` på en rad
   under står med `k`. Låst av
-  `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 gjelder bare de
-  globale.
+  `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 under gjelder
+  bare de globale.
 
 ## Rader, navn og likhetstegn
 
@@ -226,14 +226,14 @@ Orkestratorens valg:
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer
     radformatet (filformatet), så det trenger et valg fra brukeren.
   - Agentens forslag: filer åpnes uten migrering.
-- **Definisjoner med glidere står med glidernavnet (R2, B2-a, orkestratorens valg 2026-12-09):**
-  `f(x) := a x^3` og `f(x) = a x^3` svarer `f(x) = a x^3`. Det
-  gjelder bare globale glidere (`a := 2` med glider, verktøyglidere); glidere en rad eier (G1) er
-  ukjente navn for radene under. Rader som regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), bruker verdiene
-  til en global glider og følger den.
-  Agentens forslag: bare svaret som vises, endres; det raden gir videre, har verdiene. Bare
-  funksjonsdefinisjoner (`b := 2a` svarer med verdien), og bare navn som er glidere i figuren,
-  også en glider en rad eier (`a := 2` med glider). Et lokalt tall (`a := 3`) settes inn.
+- **Definisjoner med glidere viser glidertallet (R2, D15, eierens valg 2026-12-23):**
+  med `a := 1.23456` vist som glider gir `m(x) := a x + 1` og `m(x) = a x + 1` svaret
+  `m(x) = 1.23456x + 1`, som for et tall fra en rad over (#71): tallet står uavrundet med `=`, mens
+  et utregnet og avrundet tall får `≈`. Drar eleven glideren, følger svaret, grafen og radene som
+  regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), med. Glideren runder til steget sitt, så svaret viser
+  tallet glideren viser. Det gjelder globale glidere (`a := 2` med glider, verktøyglidere); glidere
+  en rad eier (G1) er ukjente navn for radene under og står med navnet. Låst av
+  `a_definition_shows_the_slider_value`.
 - **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.
