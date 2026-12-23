@@ -53,6 +53,8 @@ export default function MathField(props: {
   async function load(element: CasMathField, text: string) {
     const mine = ++version;
     shown = text;
+    // Teksten er satt av programmet, så en lesefeil fra det eleven skrev før, gjelder ikke lenger.
+    props.onUnreadable?.(undefined);
     element.text = text;
     // LaTeX-en motoren allerede har for teksten, slik den er når feltet fylles; bare en snarvei
     // forbi omgjøringen, så den spores ikke (S11).

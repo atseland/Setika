@@ -158,4 +158,30 @@ describe("mattefeltet i CAS", () => {
     assert.match(after.ascii, /Løs\(x\^2=/);
     assert.equal(after.text.trim(), "Løs(x^2 =");
   });
+
+  it("en eksponent med ubalansert parentes gir feil, ikke svaret for det som stod før (#68)", async () => {
+    await t.casOpen();
+    await t.field().focus();
+    // Tegn for tegn: `(` lukkes ikke, så feltet har `5+2^{(3}`, som ikke kan leses.
+    for (const key of "5+2^(3") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 1);
+    assert.equal((await t.casRows()).length, 0);
+  });
+
+  it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {
+    await t.casOpen();
+    await t.field().focus();
+    for (const key of "5+2^(3") await t.page.keyboard.press(key);
+    await t.idle();
+    // Teksten settes av programmet (som en verktøyknapp eller `$n`), ikke tastet.
+    await t.casSet(1, "2+3");
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 0);
+    assert.equal(await t.casAnswer(1), "5");
+  });
 });

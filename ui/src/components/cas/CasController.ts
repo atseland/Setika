@@ -271,6 +271,12 @@ export function createCasController(): CasCtx {
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
     for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
+    const broken = [...unreadable];
+    unreadable.clear();
+    for (const [row, reason] of broken) {
+      const to = moved(row);
+      if (to !== undefined) unreadable.set(to, reason);
+    }
     setActive((row) => (row === undefined ? row : (moved(row) ?? shift.at + 1)));
     setError((failure) => {
       const row = failure && moved(failure.row);
