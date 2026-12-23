@@ -356,18 +356,19 @@ pub(crate) fn exact(object: &GeoObject) -> Option<ValueDto> {
     written(c, object.style.look.general_form, true)
 }
 
-/// Er den eksakte likningen `shown` den samme som likningen eleven skrev i `written`, opp til en
-/// faktor? Brøkene i den eksakte formen er funnet fra flyttall (#46), så motoren avgjør det eksakt:
-/// to kjeglesnitt er like når likningene (venstre minus høyre side) står i samme forhold i seks
-/// punkter som bestemmer et kjeglesnitt. `None` når `written` ikke er en likning i bare x og y
-/// (en glider i likningen), så det ikke kan avgjøres her.
-pub(crate) fn as_written(shown: &ValueDto, written: &Expr) -> Option<bool> {
+/// Er den eksakte likningen `shown` den samme som kjeglesnittet `id` slik det er skrevet, opp til en
+/// faktor? Brøkene i den eksakte formen er funnet fra flyttall (#46), så motoren avgjør det eksakt
+/// mot likningen eleven skrev eller likningen bygd fra tallene i definisjonen
+/// ([`Construction::exact_conic_equation`]): to kjeglesnitt er like når likningene står i samme
+/// forhold i seks punkter som bestemmer et kjeglesnitt. `None` når kjeglesnittet ikke har en slik
+/// likning (en glider i likningen, punkter som bare finnes med flyttall).
+pub(crate) fn as_written(shown: &ValueDto, c: &Construction, id: ObjectId) -> Option<bool> {
     use setika_expr::BinaryOp::{Mul, Sub};
     let side = |e: &Expr| match e {
         Expr::Equation { lhs, rhs } => Some(Expr::binary(Sub, (**lhs).clone(), (**rhs).clone())),
         _ => None,
     };
-    let w = side(written.assigned_value().unwrap_or(written))?;
+    let w = c.exact_conic_equation(id)?;
     if w.free_symbols().iter().any(|s| s != "x" && s != "y") {
         return None;
     }

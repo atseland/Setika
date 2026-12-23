@@ -655,7 +655,8 @@ fn a_point_found_numerically_stays_approximate_in_later_rows() {
 }
 
 /// #46: brøkene i likningen til et kjeglesnitt er funnet fra flyttall. En likning eleven skrev, med
-/// et tall som ligger nær en enkel brøk, står med ≈ og ikke som den enkle brøken med →.
+/// et tall som ligger nær en enkel brøk, står med ≈ og ikke som den enkle brøken med →, og det
+/// samme gjelder en ellipse fra brennpunktene.
 #[test]
 fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
     let mut s = Session::new();
@@ -663,7 +664,10 @@ fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
     put_at(&mut s, 2, "e1: x^2/4 + y^2 = 1 + sqrt(2)/10^12");
     put_at(&mut s, 3, "d: x^2 + y^2 = cos(1/10^7)");
     put_at(&mut s, 4, "m: x^2 + 3y^2 = 7/3");
-    for n in 1..=3 {
+    put_at(&mut s, 5, "Ellipse((-1, 0), (1, 0), 2 + 1/10^13)");
+    put_at(&mut s, 6, "Ellipse((-1, 0), (1, 0), 2)");
+    assert_eq!(shown(&s, 6), ["→ g: x^2/4 + y^2/3 = 1"]);
+    for n in [1, 2, 3, 5] {
         assert!(shown(&s, n).iter().all(|l| l.starts_with('≈')), "{n}: {:?}", shown(&s, n));
     }
     assert_eq!(shown(&s, 4), ["→ m: x^2/(7/3) + y^2/(7/9) = 1"]);

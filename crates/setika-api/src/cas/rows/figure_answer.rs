@@ -366,10 +366,11 @@ pub(super) fn conic_answer(
                 if same_numbers(&exact, &d) { ResultSign::Gives } else { ResultSign::Approx };
             (d, sign)
         }),
-        // Brøkene i den eksakte formen er funnet fra flyttall. En likning eleven har skrevet,
-        // avgjør om de stemmer (#46): ellers står desimalformen med ≈.
+        // Brøkene i den eksakte formen er funnet fra flyttall. Likningen eleven skrev, eller den
+        // bygd fra tallene i definisjonen, avgjør om de stemmer (#46): ellers står desimalformen
+        // med ≈.
         Some(equation)
-            if is_figure || crate::render::conic::as_written(&equation, written) != Some(false) =>
+            if crate::render::conic::as_written(&equation, c, object.id) != Some(false) =>
         {
             Some((equation, ResultSign::Gives))
         }
