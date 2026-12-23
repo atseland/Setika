@@ -251,6 +251,12 @@ pub(super) fn figure_outcome(
         } else {
             ResultSign::Approx
         };
+        // Med ≈ står punktet med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene
+        // er for Egenskaper.
+        let value = match crate::object::rounded_line_value(o) {
+            Some(rounded) if sign == ResultSign::Approx => rounded,
+            _ => value,
+        };
 
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);

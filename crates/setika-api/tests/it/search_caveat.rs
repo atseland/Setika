@@ -160,10 +160,7 @@ fn intersections_after_the_graph_search_follow_the_figure() {
     assert!(lines(&s)[0].starts_with("A = "), "{:?}", lines(&s));
     // Punktene følger g.
     let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
-    assert_eq!(
-        lines(&s),
-        ["A = (-2.59573908, -0.5191478159)", "B = (0, 0)", "C = (2.59573908, 0.5191478159)"]
-    );
+    assert_eq!(lines(&s), ["A = (-2.596, -0.519)", "B = (0, 0)", "C = (2.596, 0.519)"]);
     // Går punktene, kan raden tegne sine egne.
     assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
     assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));

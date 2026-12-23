@@ -183,7 +183,7 @@ fn crossings_with_a_conic_given_by_its_foci_are_exact() {
     let crossing = with(&hyperbola, "Skjæring(h, y = x)");
     assert_eq!(crossing[0], "→ A = (-12*sqrt(7)/7, -12*sqrt(7)/7)", "{crossing:?}");
     assert!(crossing.contains(&"→ B = (12*sqrt(7)/7, 12*sqrt(7)/7)".to_owned()), "{crossing:?}");
-    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.53557")), "{crossing:?}");
+    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.536")), "{crossing:?}");
     let inline = lines(&["Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 2)"]);
     assert_eq!(inline[0], "→ A = (-3*sqrt(5)/2, 2)", "{inline:?}");
     let ellipse = lines(&["k = Ellipse((-1, 0), (1, 0), (0, sqrt(3)))", "Skjæring(k, x = 1)"]);
@@ -247,7 +247,7 @@ fn a_computed_point_without_exact_form_has_approx() {
     assert_eq!(near("A = (2.4999999999996, 1)", "Midtpunkt(A, (0.5, 0))"), ["≈ B = (1.5, 0.5)"]);
     assert_eq!(near("A = (1.9999999999996, 1)", "Midtpunkt(A, (0, 0))"), ["≈ B = (1, 0.5)"]);
     let rounded = lines(&["Tyngdepunkt((0.5, 0), (1, 0), (0, 1))"]);
-    assert_eq!(rounded, ["≈ A = (0.5, 0.3333333333)"]);
+    assert_eq!(rounded, ["≈ A = (0.5, 0.333)"]);
     assert_eq!(lines(&["Vektor((0, 0), (1, 2))"]), ["→ u = [1, 2]"]);
 }
 
@@ -467,7 +467,7 @@ fn an_exact_crossing_has_gives_with_decimal_answers() {
     }
     assert_eq!(shown(&s, 3), ["→ A = (-2, 0)", "→ B = (3, 5)"]);
     let zeros = shown(&s, 5);
-    assert!(zeros.contains(&"≈ D = (1.414213562, 0)".to_owned()), "{zeros:?}");
+    assert!(zeros.contains(&"≈ D = (1.414, 0)".to_owned()), "{zeros:?}");
 }
 
 /// Et punkt regnet ut fra desimaltall står med desimaler videre i kjeden, også når koordinatene
@@ -598,14 +598,32 @@ fn exact_figure_answers_follow_the_decimal_answer_form() {
     };
     assert_eq!(shown_decimal("Omsenter((0, 0), (4, 0), (0, 3))"), ["→ A = (2, 1.5)"]);
     assert_eq!(shown_decimal("Midtpunkt((0, 0), (3, 1))"), ["→ A = (1.5, 0.5)"]);
-    assert_eq!(
-        shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"),
-        ["≈ A = (1.333333333, 0.6666666667)"]
-    );
+    assert_eq!(shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"), ["≈ A = (1.333, 0.667)"]);
     assert_eq!(
         shown_decimal("Sirkel((0, 0), (4, 0), (0, 3))"),
         ["→ c: (x - 2)^2 + (y - 1.5)^2 = 6.25"]
     );
     assert_eq!(shown_decimal("Sirkel((0, 0), (1, 0), (1/2, 3/10))")[0].chars().next(), Some('≈'));
     assert_eq!(shown_decimal("Linje((1, 2), (4, 6))"), ["→ l: y = 4*x/3 + 2/3"]);
+}
+
+/// #87: punktene en rad lager står med svarrundingen, ikke med de ti sifrene Egenskaper viser,
+/// både i numerisk modus og når punktet bare finnes som desimaltall.
+#[test]
+fn the_points_a_row_makes_follow_the_answer_rounding() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "g(x) := x^3 - 6x");
+    s.cas_eval(2, "Ekstremalpunkt(g)", CasMode::Numeric);
+    s.cas_eval(3, "Nullpunkt(g)", CasMode::Numeric);
+    put_at(&mut s, 4, "Skjæring(g, y = 1)");
+    assert_eq!(
+        shown(&s, 2),
+        [
+            "≈ {Toppunkt = (-1.414, 5.657), Bunnpunkt = (1.414, -5.657)}",
+            "≈ A = (-1.414, 5.657)",
+            "≈ B = (1.414, -5.657)"
+        ]
+    );
+    assert!(shown(&s, 3).contains(&"≈ C = (-2.449, 0)".to_owned()), "{:?}", shown(&s, 3));
+    assert_eq!(shown(&s, 4), ["≈ F = (-2.361, 1)", "≈ G = (-0.167, 1)", "≈ H = (2.529, 1)"]);
 }
