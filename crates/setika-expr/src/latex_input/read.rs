@@ -3,8 +3,9 @@
 //! Lesingen oversetter bare: bokstaver, sifre og tegn kopieres, og LaTeX-kommandoene blir tegnene
 //! eller ordene dagens leser kjenner (`\le` → `≤`, `\sin` → `sin`, `\frac{a}{b}` → `a/b`).
 //! Ordsplitting (`ab`, `Løs(`) og alt som er feil i selve uttrykket, overlates til parseren.
-//! Bare to ting avvises her: en LaTeX-kommando som ikke står i tabellen under, og en gruppe der
-//! parentesene ikke går opp (`x^{x)}`). Det gjettes aldri.
+//! Bare tre ting avvises her: en LaTeX-kommando som ikke står i tabellen under, en gruppe der
+//! parentesene ikke går opp (`x^{x)}`), og en eksponent på ett siffer med et tall rett etter
+//! (`3^14`). Det gjettes aldri.
 
 use crate::{ParseError, Span, builtins, msg};
 
@@ -288,6 +289,15 @@ fn glues(next: Option<&Node>) -> bool {
     }
 }
 
+/// Begynner det som kommer, med et siffer eller et desimalpunktum (`3^14`, `2^0.5`)?
+fn starts_with_number(next: Option<&Node>) -> bool {
+    match next {
+        Some(Node::Char(c, _)) => c.is_ascii_digit() || *c == '.',
+        Some(Node::Group(items, _)) => starts_with_number(items.first()),
+        _ => false,
+    }
+}
+
 /// Parentesene i en gruppe må gå opp i gruppen: `x^{x)}` er en feil, ikke `x^x)`.
 fn check_balanced(text: &str, span: Span) -> Result<(), ParseError> {
     let mut depth = 0i32;
@@ -465,8 +475,18 @@ fn item(nodes: &[Node], i: usize, out: &mut Out) -> Result<usize, ParseError> {
                 out.push(&"'".repeat(n));
                 return Ok(i + 2);
             }
-            let text = argument(arg, span)?;
             let next = nodes.get(i + 2);
+            // MathLive skriver en eksponent på ett siffer uten klammer, og sifferet hopper ut av en
+            // tom eksponent (D101): `3^14` er 3^1 fulgt av 4, ikke det eleven trolig mente. Det
+            // gjettes ikke; eleven setter eksponenten i parentes eller går ut av den med vilje.
+            if *c == '^'
+                && let Some(Node::Char(d, _)) = arg
+                && d.is_ascii_digit()
+                && starts_with_number(next)
+            {
+                return Err(ParseError::new(msg!("latex.exponentDigit"), span));
+            }
+            let text = argument(arg, span)?;
             let plain = text.chars().all(char::is_alphanumeric);
             out.push_char(*c);
             if *c == '_' {

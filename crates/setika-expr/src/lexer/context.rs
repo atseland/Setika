@@ -79,7 +79,7 @@ impl ParseContext {
                 && self.base.as_ref().is_some_and(|b| b.is_holding(name))
     }
 
-    pub(super) fn is_cell_command(&self, name: &str) -> bool {
+    pub(crate) fn is_cell_command(&self, name: &str) -> bool {
         self.calls.contains(name) || self.base.as_ref().is_some_and(|b| b.is_cell_command(name))
     }
 

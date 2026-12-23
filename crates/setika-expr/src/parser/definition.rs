@@ -60,7 +60,11 @@ fn walrus(tokens: &[Token], at: usize, limits: &'static Limits) -> Result<Expr, 
     {
         return pieces(name, params, right, limits);
     }
-    let walrus_left = || ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start));
+    let walrus_left = || match constant_head(&tokens[..at]) {
+        // `i(x) := …` og `e := 3`: navnet er opptatt (#76).
+        Some(name) => ParseError::new(msg!("parse.reservedName", name = name), tokens[0].span),
+        None => ParseError::new(msg!("parse.walrusLeft"), Span::new(0, walrus.start)),
+    };
     // `a(n) := formel, a(1) = 2, …` og `f(x) := formel, 0 <= x < 5`; alle andre komma etter `:=`
     // er feil som før.
     if let Some((name, Some(params))) = assign_head(&lhs)
@@ -320,6 +324,9 @@ fn check_overlap(
 /// Et uttrykk uten `:=` og kolon.
 #[expect(clippy::expect_used, reason = "assigns_with_equals sjekker at assign_head gir Some")]
 fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, ParseError> {
+    if let Some(name) = imaginary_definition(&tokens) {
+        return Err(ParseError::new(msg!("parse.reservedName", name = name), tokens[0].span));
+    }
     let double = top_level_position(ungroup(&tokens), &Tok::EqEq).is_some();
     let named = meant_as_name(&tokens);
     let first = tokens.first().map_or(Span::new(0, 0), |t| t.span);
@@ -336,6 +343,50 @@ fn expression(tokens: Vec<Token>, limits: &'static Limits) -> Result<Expr, Parse
         }
         other => other,
     })
+}
+
+fn constant_text(c: Constant) -> &'static str {
+    match c {
+        Constant::Pi => "π",
+        Constant::E => "e",
+        Constant::I => "i",
+        Constant::Infinity => "∞",
+    }
+}
+
+/// Konstanten alene eller med en parentes etter (`e`, `i(x)`): hodet foran `:=` er en konstant
+/// der et navn skal stå.
+fn constant_head(head: &[Token]) -> Option<&'static str> {
+    let Tok::Const(c) = head.first()?.tok else { return None };
+    let bracketed = head.len() > 2
+        && head[1].tok == Tok::LParen
+        && head.last().is_some_and(|t| t.tok == Tok::RParen);
+    (head.len() == 1 || bracketed).then(|| constant_text(c))
+}
+
+/// `i(x) = (2x + 1)/(x - 3)`: et funksjonshode med `i`, der høyresiden bruker parameteren, er en
+/// definisjon med et opptatt navn og ikke likningen `i·x = …` (#76). Bare `i`: π og e foran en
+/// parentes er ganging (D357), og `i(x) = 3` uten parameteren til høyre er en likning.
+fn imaginary_definition(tokens: &[Token]) -> Option<&'static str> {
+    if tokens.first()?.tok != Tok::Const(Constant::I) || tokens.get(1)?.tok != Tok::LParen {
+        return None;
+    }
+    let close = tokens.iter().position(|t| t.tok == Tok::RParen)?;
+    let mut params = BTreeSet::new();
+    for (k, t) in tokens[2..close].iter().enumerate() {
+        match (&t.tok, k % 2) {
+            (Tok::Name { name, .. }, 0) => {
+                params.insert(name.as_str());
+            }
+            (Tok::Comma, 1) => {}
+            _ => return None,
+        }
+    }
+    let rest = tokens.get(close + 1..)?;
+    let uses = rest
+        .iter()
+        .any(|t| matches!(&t.tok, Tok::Name { name, .. } if params.contains(name.as_str())));
+    (!params.is_empty() && rest.first()?.tok == Tok::Eq && uses).then_some("i")
 }
 
 /// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
@@ -355,15 +406,9 @@ fn reserved_head(lhs: &Expr, rhs: &Expr) -> Option<String> {
             && args.iter().all(|a| matches!(a, Expr::Symbol(_)) || a.free_symbols().is_empty()));
     match lhs {
         Expr::Symbol(name) if builtins::is_builtin_function(name) => Some(name.clone()),
-        Expr::Constant(c) if rhs.free_symbols().is_empty() || command => Some(
-            match c {
-                Constant::Pi => "π",
-                Constant::E => "e",
-                Constant::I => "i",
-                Constant::Infinity => "∞",
-            }
-            .to_owned(),
-        ),
+        Expr::Constant(c) if rhs.free_symbols().is_empty() || command => {
+            Some(constant_text(*c).to_owned())
+        }
         _ => None,
     }
 }
@@ -698,6 +743,32 @@ mod tests {
         for src in ["x(A)", "z(A)", "x + y + z = 1", "y = 2x", "z = x^2 + y^2", "f(x, y) := x*y"] {
             assert!(parse(src).is_ok(), "{src}");
         }
+    }
+
+    /// #76: `i(x) = …` og `i(x) := …` ble likningen `i·x = …` og `parse.walrusLeft`. Navnet er
+    /// opptatt; ganging med i, e og π uten definisjonsform er som før (D357).
+    #[test]
+    fn a_constant_as_a_function_name_is_a_reserved_name() {
+        for src in [
+            "i(x) = (2x + 1)/(x - 3)",
+            "i(t) = t^2",
+            "i(x, y) = x + y",
+            "i(x) := (2x + 1)/(x - 3)",
+            "e(x) := x^2",
+            "pi(r) := r^2",
+            "e := 3",
+            "i := 2",
+        ] {
+            let err = parse(src).unwrap_err();
+            assert_eq!(err.message.code, "parse.reservedName", "{src}");
+            assert_eq!(err.span.start, 0, "{src}");
+        }
+        for src in
+            ["i(x) = 3", "i(x + 1) = x", "2i(x) = x", "e(x) = x + 1", "e(x + 1) = 5", "i(x) == x"]
+        {
+            assert!(parse(src).is_ok(), "{src}");
+        }
+        assert!(matches!(parse("a(x) := x"), Ok(Expr::Assign { .. })));
     }
 
     #[test]

@@ -1357,10 +1357,37 @@ pub fn near_name(written: &str) -> Option<&'static str> {
     found.next().filter(|_| found.next().is_none())
 }
 
+/// Det lengste kommandonavnet på minst fire tegn som `written` begynner med og er lengre enn
+/// (`Stigningstall` begynner med `Stigning`). Bare når det peker på ett eneste navn; regnearkets
+/// navn og tilleggsskrivemåtene foreslås ikke.
+pub fn prefix_name(written: &str) -> Option<&'static str> {
+    let lower = written.to_lowercase();
+    let mut found: Vec<&'static str> = COMMANDS
+        .iter()
+        .filter(|c| c.owner() != Owner::Sheet)
+        .flat_map(|c| c.names.iter())
+        .filter(|n| n.language != Language::Alternative)
+        .map(|n| n.text)
+        .filter(|name| {
+            let name = name.to_lowercase();
+            name.chars().count() >= 4 && lower.len() > name.len() && lower.starts_with(&name)
+        })
+        .collect();
+    let longest = found.iter().map(|n| n.len()).max()?;
+    found.retain(|n| n.len() == longest);
+    found.sort_unstable();
+    found.dedup();
+    match found.as_slice() {
+        [one] => Some(one),
+        _ => None,
+    }
+}
+
 /// Meldingen om et kommandonavn som ikke finnes, med «Mente du …?» når navnet er en liten
-/// skrivefeil av ett kjent navn ([`near_name`]).
+/// skrivefeil av ett kjent navn ([`near_name`]) eller begynner med et ([`prefix_name`]).
 pub fn unknown(written: &str) -> Message {
-    match near_name(written.trim_end_matches('\'')) {
+    let written_name = written.trim_end_matches('\'');
+    match near_name(written_name).or_else(|| prefix_name(written_name)) {
         Some(near) => msg!("cas.unknownCommandNear", name = written, suggestion = near),
         None => msg!("cas.unknownCommand", name = written),
     }
@@ -1540,8 +1567,21 @@ pub fn solve_equation_count(args: &[crate::Expr]) -> usize {
 /// orden et tall (`Deriver(x^3; 2, x)` er feil, `Deriver(x^3; x, 2)` riktig).
 pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
     use crate::Expr;
-    rows_named(written).any(|row| {
+    if is_interval_form(written, args) {
+        return false;
+    }
+    // Regnearket skiller argumentene med semikolon og får aldri disse forslagene.
+    rows_named(written).filter(|row| row.owner() != Owner::Sheet).any(|row| {
         row.arity.accepts(args.len())
+            // `Maks(k(x), x)` er `max` med bokstaver, ikke den største verdien av funksjonen:
+            // flere ledd enn ett passer bare når de er tall, eller verdier og frekvenser.
+            && !(matches!(row.op, Op::List(ListOp::Min | ListOp::Max))
+                && args.len() > 1
+                && !(matches!(args, [Expr::List(_), Expr::List(_)])
+                    || args.iter().all(|a| {
+                        !matches!(a, Expr::List(_) | Expr::Tuple(_) | Expr::Matrix(_))
+                            && a.free_symbols().is_empty()
+                    })))
             && (row.signature.len() != args.len()
                 || row.signature.iter().zip(args).all(|(word, arg)| match *word {
                     "Variabel" => matches!(arg, Expr::Symbol(_)),
@@ -1549,6 +1589,29 @@ pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
                     _ => true,
                 }))
     })
+}
+
+/// Står et intervall der kommandoen ikke tar det: funksjonen og to ledd til
+/// (`Ekstremalpunkt(f, -1, 5)`), eller nummeret på punktet og to ledd til
+/// (`Nullpunkt(f, 1, -1, 5)`). Definisjonsmengden hører til funksjonen, og kallet gir
+/// `cas.intervalRemoved`.
+pub fn is_interval_form(written: &str, args: &[crate::Expr]) -> bool {
+    rows_named(written).any(|row| match row.op {
+        Op::Cas(CasOp::Roots | CasOp::Extremum) => matches!(args.len(), 3 | 4),
+        Op::Cas(
+            CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::StationaryInflection
+            | CasOp::Inflection,
+        ) => args.len() == 3,
+        _ => false,
+    })
+}
+
+/// Finnes en kommando utenfor regnearket med navnet `written`, uten forskjell på store og små
+/// bokstaver?
+pub fn is_registered(written: &str) -> bool {
+    rows_named(written).any(|row| row.owner() != Owner::Sheet)
 }
 
 /// `name(a, b, c)` med alle ledd på én rad uten semikolon, om kommandoen tar leddene slik.
@@ -1663,6 +1726,12 @@ mod tests {
         }
         assert!(unknown("Løøs").is("cas.unknownCommandNear"));
         assert!(unknown("Tull").is("cas.unknownCommand"));
+        // #72: et ukjent ord som begynner med et kommandonavn, foreslår navnet.
+        assert_eq!(prefix_name("Stigningstall"), Some("Stigning"));
+        assert_eq!(prefix_name("Stigningen"), Some("Stigning"));
+        assert!(unknown("Stigningstall").is("cas.unknownCommandNear"));
+        assert_eq!(prefix_name("Stigning"), None);
+        assert_eq!(prefix_name("Tullball"), None);
     }
 
     /// `Sentrum` er også romdelens midtpunkt (av en kule eller sirkel), så romdelen spørres før

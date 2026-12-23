@@ -101,4 +101,5 @@ mod view_fit;
 mod w17_silent_rows;
 mod wave5_w14;
 mod written_definition;
+mod wrong_arity;
 mod wrong_form;

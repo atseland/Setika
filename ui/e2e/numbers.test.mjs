@@ -45,6 +45,13 @@ describe("Tall og vinkler i alle delapper", () => {
     await t.until(async () => (await t.casAnswer(3)) === "6", "rettet produkt");
   });
 
+  it("retter KL = … med to punkter til KL := … med ett klikk (#89)", async () => {
+    await t.casTypeAll("K := (1, 1)", "L := (2, 5)");
+    await t.casType("KL = Vektor(K, L)", { rejected: true });
+    await t.page.getByRole("button", { name: "Mente du KL := Vektor(K, L)?" }).click();
+    await t.until(async () => (await t.casAnswer(3))?.includes("[1, 4]"), "vektoren heter KL");
+  });
+
   it("skriver z(x, y) := … som flate med ett klikk i rommet, og bare der (D367)", async () => {
     await t.app("2D");
     await t.casType("z(x, y) := x^2 + y^2", { rejected: true });
