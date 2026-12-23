@@ -21,7 +21,7 @@ use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{drawable, fitted_points, fitted_points_stretching, has_form};
+use crate::render::view_fit::{STRIP, drawable, fitted_points, fitted_points_stretching, has_form};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -320,7 +320,15 @@ impl Session {
                 fitted_points(&points, window * ratio)
             };
             fit.map_or_else(
-                || with_aspect(view.viewport, width_px, height_px, ratio),
+                || {
+                    students_view(
+                        view.viewport,
+                        width_px,
+                        height_px,
+                        ratio,
+                        keep_round_view(c, &ids, &view),
+                    )
+                },
                 |b| viewport_of(padded(b, width_px, height_px), width_px, height_px),
             )
         });
@@ -401,6 +409,36 @@ fn padded(b: ViewportBounds, width_px: f64, height_px: f64) -> ViewportBounds {
 
 fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
     Viewport { xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax, width_px, height_px }
+}
+
+/// Er elevens utsnitt `bounds` en stripe med 1:1 i et bilde på `width_px` × `height_px` (#59)?
+/// Da har «Vis alt» strukket aksene uten å lagre målestokken (B25), og figuren beholder utsnittet
+/// som det er i stedet for å utvide det til 1:1, som gjør grafen til en loddrett strek. `round`:
+/// figuren har former som må holde 1:1, eller eleven har valgt målestokk selv (`ratio`).
+fn students_view(
+    bounds: ViewportBounds,
+    width_px: f64,
+    height_px: f64,
+    ratio: f64,
+    round: bool,
+) -> Viewport {
+    let content = (bounds.xmax - bounds.xmin) / (bounds.ymax - bounds.ymin);
+    let window = width_px / height_px;
+    let strip = content / window > STRIP || window / content > STRIP;
+    if !round && strip && content.is_finite() && content > 0.0 {
+        return viewport_of(bounds, width_px, height_px);
+    }
+    with_aspect(bounds, width_px, height_px, ratio)
+}
+
+/// Skal elevens utsnitt holde målestokken grafikken har: eleven har strukket aksene selv, eller
+/// figuren har en form strekk ville forvrengt?
+fn keep_round_view(
+    c: &setika_geo::Construction,
+    ids: &BTreeSet<ObjectId>,
+    view: &setika_doc::GraphicsView,
+) -> bool {
+    !view.lock_ratio || has_form(c, ids)
 }
 
 /// `bounds` utvidet om midten til sideforholdet til et bilde på `width_px` × `height_px`, så en
