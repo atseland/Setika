@@ -2,6 +2,7 @@
 import { Show } from "solid-js";
 import type { ChartView } from "../../generated/dto";
 import { t } from "../../i18n";
+import { niceAxis, textWidth } from "../../sheet/chartAxis";
 import { barLabel, pointLabels, stackLabels, type Bar, type Label } from "../../sheet/chartLabels";
 
 /** Høyeste y et tall kan ha: rett under navnet på y-aksen. */
@@ -76,17 +77,27 @@ function drawing(d: ChartView, scale: number) {
             : Math.min(v, s),
       0,
     );
-  const low = Math.min(...d.values.map((v) => limit(v, false)));
-  const high = Math.max(...d.values.map((v) => limit(v, true))) || (low === 0 ? 1 : 0);
+  // Runde steg (1, 2 eller 5 ganger en tierpotens) som rommer verdiene (#78).
+  const axis = niceAxis(
+    Math.min(...d.values.map((v) => limit(v, false))),
+    Math.max(...d.values.map((v) => limit(v, true))),
+  );
+  const { low, high } = axis;
+  const ticks = axis.ticks.map((v) => ({ v, text: number(v) }));
+  // Venstremargen følger det bredeste aksetallet i skriften det vises med, så minustegnet og
+  // første siffer ikke klippes av kanten (#93).
+  const widest = Math.max(...ticks.map((tick) => textWidth(tick.text, 14 * scale)));
+  const axisX = Math.max(68, Math.ceil(widest) + 4);
+  const plotLeft = axisX + 8;
   // Med tall i diagrammet trengs det luft over den høyeste søylen og under en negativ.
   const show = d.valueLabels.length > 0;
   const top = show ? 84 : 66;
   const bottom = show && low < 0 ? 262 : 275;
   const y = (v: number) => bottom - ((v - low) / (high - low)) * (bottom - top);
   const total = d.widths.reduce((a, b) => a + b, 0);
-  let left = 76;
+  let left = plotLeft;
   const slots = d.widths.map((w) => {
-    const width = (540 * w) / total;
+    const width = ((616 - plotLeft) * w) / total;
     const x = left;
     left += width;
     return { x, width, mid: x + width / 2 };
@@ -126,21 +137,19 @@ function drawing(d: ChartView, scale: number) {
     : [];
   return (
     <>
-      <text x="70" y="49" text-anchor="start">
+      <text x={axisX + 2} y="49" text-anchor="start">
         {d.y}
       </text>
-      {Array.from({ length: 5 }, (_, i) => {
-        const v = low + ((high - low) * i) / 4;
-        return (
-          <g>
-            <line x1="76" x2="616" y1={y(v)} y2={y(v)} stroke="var(--sheet-grid)" />
-            <text x="68" y={y(v) + 4} text-anchor="end">
-              {number(v)}
-            </text>
-          </g>
-        );
-      })}
-      <line x1="76" x2="616" y1={y(0)} y2={y(0)} stroke="currentColor" />
+      {/* oxlint-disable-next-line solid/prefer-for -- aksetallene beregnes samlet over */}
+      {ticks.map(({ v, text }) => (
+        <g>
+          <line x1={plotLeft} x2="616" y1={y(v)} y2={y(v)} stroke="var(--sheet-grid)" />
+          <text x={axisX} y={y(v) + 4} text-anchor="end">
+            {text}
+          </text>
+        </g>
+      ))}
+      <line x1={plotLeft} x2="616" y1={y(0)} y2={y(0)} stroke="currentColor" />
       {d.kind === "line" &&
         d.series.map((_, j) => (
           <polyline
