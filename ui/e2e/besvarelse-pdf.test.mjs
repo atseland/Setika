@@ -137,8 +137,9 @@ describe("PDF-sidene", () => {
     }));
     // Python følger regnearket på samme side når det er plass.
     assert.equal(read.texts.length, 1, read.texts.join("|"));
-    assert.deepEqual(read.cells, ["5", "1234", "=2+3", "1234"]);
-    assert.deepEqual(read.columns, ["#", "C", "#", "Z", "#", "C", "#", "Z"]);
+    // De brukte kolonnene står i ett bånd, også når de ligger langt fra hverandre (#80).
+    assert.deepEqual(read.cells, ["5", "", "", "1234", "=2+3", "", "", "1234"]);
+    assert.deepEqual(read.columns, ["#", "C", "Z", "#", "C", "Z"]);
     assert.deepEqual(read.code, ["if True:", "    print(42)"]);
   });
 
