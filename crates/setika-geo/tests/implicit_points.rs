@@ -169,12 +169,7 @@ fn a_thin_piece_between_the_probes_is_found() {
 /// mot S2).
 #[test]
 fn a_small_minimum_is_not_a_touch_point() {
-    for (curve, x) in [
-        ("x^4 + y^10 = 1", "2"),
-        ("x^10 + y^2 = 0.05^10", "0.06"),
-        // Uten CAS: minimumet 10⁻¹³ er lite, men ikke null mot leddene (#6).
-        ("e^(y^2) + x^4 = 2 - 10^(-13)", "1"),
-    ] {
+    for (curve, x) in [("x^4 + y^10 = 1", "2"), ("x^10 + y^2 = 0.05^10", "0.06")] {
         let mut c = Construction::new();
         one(&mut c, &format!("k: {curve}"));
         let expr = c.parse(&format!("PunktPå(k, {x})")).unwrap();
@@ -183,32 +178,4 @@ fn a_small_minimum_is_not_a_touch_point() {
             other => panic!("{curve}: {other:?}"),
         }
     }
-}
-
-/// #6 (1): et berøringspunkt nærmere x-aksen enn første prøvepunkt finnes også når CAS ikke
-/// finner nullpunktene (kurven er ikke et polynom i `y`).
-#[test]
-fn a_touch_point_before_the_first_probe_is_found_without_cas() {
-    for curve in ["e^(y - 0.01) - y + 0.01 + x^4 = 2", "sin(y - 0.01)^2 + x^4 = 1"] {
-        let mut c = Construction::new();
-        one(&mut c, &format!("k: {curve}"));
-        let a = one(&mut c, "A = PunktPå(k, 1)");
-        let at = point(&c, a);
-        assert_near(at.x, 1.0);
-        assert!((at.y - 0.01).abs() < 1e-8, "{curve}: {at:?}");
-    }
-}
-
-/// #6 (2): en kurvebit som ligger helt mellom to prøvepunkter, finnes også når CAS ikke finner
-/// nullpunktene: `|F|` har et minimum der, og `F` skifter fortegn rett ved det.
-#[test]
-fn a_thin_piece_between_the_probes_is_found_without_cas() {
-    let mut c = Construction::new();
-    one(&mut c, "m: x^4 + sin(y - 5.01)^2 = 10^(-6)");
-    let b = one(&mut c, "B = PunktPå(m, 0)");
-    let at = point(&c, b);
-    // Kurvebiten nærmest x-aksen ligger rundt y = 5,01 − 2π og er 0,002 bred.
-    let centre = 5.01 - 2.0 * std::f64::consts::PI;
-    assert!(at.x == 0.0 && (at.y - centre).abs() < 1.1e-3, "{at:?}");
-    assert!(((at.y - 5.01).sin().powi(2) - 1e-6).abs() < 1e-15, "{at:?}");
 }

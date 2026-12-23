@@ -45,7 +45,6 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
         return Some(p);
     }
     let scale = anchor.x.abs().max(anchor.y.abs()).max(1.0);
-    let parts = terms(&f);
     let g = gradient(&f, &env, anchor, 1e-6 * scale);
     let length = g.x.hypot(g.y);
     let mut directions = vec![Point2::new(1.0, 0.0), Point2::new(0.0, 1.0)];
@@ -56,11 +55,7 @@ pub(crate) fn point_near(state: &State, id: ObjectId, anchor: Point2) -> Option<
         .into_iter()
         .filter_map(|d| {
             let along = |t: f64| at(&f, &env, anchor.x + t * d.x, anchor.y + t * d.y);
-            let size = |t: f64| {
-                let (x, y) = (anchor.x + t * d.x, anchor.y + t * d.y);
-                parts.iter().map(|term| at(term, &env, x, y).abs()).sum()
-            };
-            let t = nearest_zero(&along, &size, scale)?;
+            let t = nearest_zero(&along, scale)?;
             Some(Point2::new(anchor.x + t * d.x, anchor.y + t * d.y))
         })
         .filter(|p| p.is_finite())
@@ -117,22 +112,17 @@ fn settle(f: &Expr, env: &GeoEnv<'_>, p: Point2) -> Option<Point2> {
 }
 
 /// Punktet på den implisitte kurven `id` med førstekoordinat `x` og andrekoordinat nærmest 0:
-/// fortegnsskift i `F(x, y)` og minimumer av `|F|` søkes i voksende intervaller rundt 0 (F2). Et
-/// minimum er et punkt når `F` skifter fortegn rett ved det (en kurvebit mellom to prøvepunkter),
-/// eller når `F` der er null mot leddene (et berøringspunkt, [`terms`]) (#6). Er `F(x, y)` et
-/// polynom i `y` med eksakte nullpunkter, er svaret det nærmeste av dem, og eksakt (E110). I en
-/// kurvebit smalere enn et prøvesteg kan svaret være den andre kanten av biten. `None` betyr at
-/// søket ikke fant noe, ikke at kurven mangler punktet.
+/// fortegnsskift i `F(x, y)` og berøringspunkter (et minimum av `|F|` som er null) søkes i
+/// voksende intervaller rundt 0 (F2). Er `F(x, y)` et polynom i `y` med eksakte nullpunkter, er
+/// svaret det nærmeste av dem (E110): et berøringspunkt mellom to prøvepunkter og en kurvebit som
+/// ligger helt mellom dem, finnes da også, og eksakt. `None` betyr at søket ikke fant noe, ikke at
+/// kurven mangler punktet.
 pub(crate) fn point_at_x(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
     let at_y = |y: f64| at(&f, &env, x, y);
-    let parts = terms(&f);
-    let size = |y: f64| parts.iter().map(|t| at(t, &env, x, y).abs()).sum();
-    exact_nearest(state, &f, x)
-        .or_else(|| nearest_zero(&at_y, &size, 1.0))
-        .map(|y| Point2::new(x, y))
+    exact_nearest(state, &f, x).or_else(|| nearest_zero(&at_y, 1.0)).map(|y| Point2::new(x, y))
 }
 
 /// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0 når `F(x, y)` er et polynom i `y`: CAS
@@ -179,32 +169,14 @@ fn polynomial_in_y(f: &Expr) -> bool {
     }
 }
 
-/// Leddene `F` er en sum av (`x^4 + (y - 1)^2 - 1` har tre). Summen av størrelsen deres er skalaen
-/// avrundingen i `F` måles mot: et minimum av `|F|` er null i flyttall bare når det er lite mot
-/// leddene, ikke mot hvor mye `F` varierer.
-fn terms(f: &Expr) -> Vec<&Expr> {
-    match f {
-        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, lhs, rhs } => {
-            let mut all = terms(lhs);
-            all.extend(terms(rhs));
-            all
-        }
-        Expr::Unary { op: UnaryOp::Neg, expr } => terms(expr),
-        other => vec![other],
-    }
-}
-
-/// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift (halvert) eller et berøringspunkt
-/// (`size` er størrelsen av leddene i `g`, [`terms`]). Søket går ut fra 0 på begge sider i
-/// voksende intervaller (10 til 10⁴ ganger `scale`).
-fn nearest_zero(g: &impl Fn(f64) -> f64, size: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
+/// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift (halvert) eller et berøringspunkt.
+/// Søket går ut fra 0 på begge sider i voksende intervaller (10 til 10⁴ ganger `scale`).
+fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
     const PROBES: i32 = 400;
     for reach in [10.0, 100.0, 1e3, 1e4] {
         let step = reach * scale / f64::from(PROBES);
         let side = |sign: f64| -> Option<f64> {
-            // Prøvepunktet på den andre siden av 0 er naboen før det første, så et minimum av
-            // `|g|` nærmere 0 enn første steg også prøves.
-            let (mut before, mut a) = (Some(g(-sign * step)), 0.0);
+            let (mut before, mut a) = (None::<f64>, 0.0);
             let mut fa = g(a);
             for i in 1..=PROBES {
                 if fa == 0.0 {
@@ -219,7 +191,7 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, size: &impl Fn(f64) -> f64, scale: f64)
                 if let Some(fp) = before
                     && fa.abs() <= fp.abs()
                     && fa.abs() <= fb.abs()
-                    && let Some(t) = touch(g, size, a - sign * step, b)
+                    && let Some(t) = touch(g, a - sign * step, b, fp.abs().max(fb.abs()))
                 {
                     return Some(t);
                 }
@@ -236,11 +208,8 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, size: &impl Fn(f64) -> f64, scale: f64)
 }
 
 /// Berøringspunktet i `[a, b]` der `|g|` har et minimum: der den sentrale differansen skifter
-/// fortegn, halvert. Godtas når `g` der er null i flyttall (mot størrelsen `size` av leddene i
-/// `g`, [`terms`]), eller når `g`
-/// skifter fortegn rett ved minimumet: da er minimumet en kurvebit som ligger helt mellom to
-/// prøvepunkter, og nullpunktet halveres fram. Et lite minimum uten fortegnsskift godtas ikke.
-fn touch(g: &impl Fn(f64) -> f64, size: &impl Fn(f64) -> f64, a: f64, b: f64) -> Option<f64> {
+/// fortegn, halvert. Godtas bare når `g` der er null i flyttall (relativt til `around`).
+fn touch(g: &impl Fn(f64) -> f64, a: f64, b: f64, around: f64) -> Option<f64> {
     let (lo, hi) = (a.min(b), a.max(b));
     let h = 1e-5 * lo.abs().max(hi.abs()).max(1.0);
     let slope = |t: f64| g(t + h).abs() - g(t - h).abs();
@@ -249,20 +218,8 @@ fn touch(g: &impl Fn(f64) -> f64, size: &impl Fn(f64) -> f64, a: f64, b: f64) ->
         return None;
     }
     let t = bisect(&slope, lo, hi, s_lo);
-    // Et fortegnsskift rett ved minimumet: mellom `t` og en nabo (en kurvebit smalere enn `h`
-    // har `t` inni seg) eller mellom naboene.
     let value = g(t);
-    let shift = [(t - h, t), (t, t + h), (t - h, t + h)].into_iter().find_map(|(l, r)| {
-        let (gl, gr) = (g(l), g(r));
-        (gl.is_finite() && gr.is_finite() && gl.signum() != gr.signum()).then_some((l, r, gl, gr))
-    });
-    if let Some((l, r, gl, gr)) = shift {
-        // Et fortegnsskift over en pol er ikke et nullpunkt: halveringen ender der `|g|` er stor.
-        let zero = bisect(g, l, r, gl);
-        let at_zero = g(zero);
-        return (at_zero.is_finite() && at_zero.abs() <= gl.abs().min(gr.abs())).then_some(zero);
-    }
-    (value.is_finite() && value.abs() <= 64.0 * f64::EPSILON * size(t)).then_some(t)
+    (value.is_finite() && value.abs() <= 1e-12 * around.max(1.0)).then_some(t)
 }
 fn bisect(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64) -> f64 {
     for _ in 0..80 {
