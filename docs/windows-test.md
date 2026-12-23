@@ -20,8 +20,10 @@ mot debug-appen fra GitHub. Hva som er åpent for Windows, står i [issuene](htt
    `workflow_dispatch`) bygger debug-appen med WebDriver-pluginen som artefakten
    `setika-app-windows-e2e`. Grenen må altså være pushet. Push av `main` er tillatt når G3 består
    (`CLAUDE.md`); andre grener krever brukerens ja.
-2. Etter at VM-en er startet: dobbeltklikk `kjor-jobber.cmd` i Shared i VM-en, så jobbkøen kjører i
-   skrivebordsøkta (appvinduet trenger et skrivebord).
+2. Etter at VM-en er startet: dobbeltklikk `kjor-jobber.cmd` i Shared i VM-en, eller Win+R og
+   `z:kjor-jobber.cmd`, så jobbkøen kjører i skrivebordsøkta (appvinduet trenger et skrivebord). Windows viser
+   en sikkerhetsadvarsel for filer på Z:; svar «Run» (Alt+R). Samme advarsel stopper en jobb som starter en
+   `.exe` fra Z:, til den er besvart.
 3. Fra macen: `sh ui/e2e-app/windows/kjor.sh <run-id> [e2e-app/<fil>.test.mjs ...]`. Valgfritt:
    `E2E_WINDOWS_OPPLOSNING=<BxH>`, `E2E_WINDOWS_SKALA=<prosent>` og `E2E_WINDOWS_SKJERMBILDER=1` (se
    «Kjent om VM-en»). Skriptet laster ned appen én gang, legger jobben i Shared, venter på svaret og
@@ -58,6 +60,15 @@ Skriptene (alle i `ui/e2e-app/windows/`; jobbkøen kjører dem i skrivebordsøkt
 - **Styre VM-en uten WebDriver:** tastetrykk med QEMU-monitorens `sendkey`, klikk med `SetCursorPos`/`mouse_event`
   i en jobb, og hele skjermen uten Windows-skript med
   `docker exec windows-test sh -c 'echo screendump /tmp/s.ppm | nc -U -w2 /dev/shm/monitor.sock'`.
+- **`sendkey` sender taster på norsk tastatur:** `slash` gir `-`, `minus` gir `+`, `equal` gir `\`, `shift-dot`
+  gir `:`, `shift-0` gir `=`, `shift-7` gir `/`, `shift-8` og `shift-9` gir `(` og `)`. Hver tast i
+  `seb/windows-prove/tast.sh` er et eget kall, så Utforskerens skriv-for-å-finne nullstilles mellom tastene; bruk
+  piltaster.
+- **WebView2-data fra e2e hoper seg opp:** hver kjøring av debug-appen lager en egen
+  `no.setika.desktop.dev*`-mappe i `%LOCALAPPDATA%` (om lag 48 stykker 2026-12-23), og ingenting rydder dem.
+- **SEB etter at klienten er drept:** neste start kan gi «unrecoverable error» og «abandoned mutex». Stopp
+  `SafeExamBrowser` og `SafeExamBrowser.Client` på Id i en jobb og start igjen. Et gammelt «SEB is running»-bilde
+  kan bli liggende over vinduet; et klikk i det fjerner det.
 - **Dør QEMU-prosessen** (exit 137): `docker start windows-test`, og start `kjor-jobber.cmd` igjen (Win+R, `z:`,
   Enter; går også med `sendkey`).
 
