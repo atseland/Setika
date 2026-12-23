@@ -7,7 +7,8 @@
 //! - Et punkt radene finner er et punkt raden viser (`A := (2, -1)`, `Ekstremalpunkt(f)`,
 //!   `Nullpunkt(f)`, `Skjæring(f, g)`), en løsning av `Løs`/`Nullpunkt` lagt på grafene raden
 //!   nevner (`Løs(f(x) = 0)` gir `(1, 0)` og `(3, 0)`; uten graf står løsningen på x-aksen), og
-//!   tangeringspunktet i `Tangent(a, f)`.
+//!   tangeringspunktet i `Tangent(a, f)`. Punkter skrevet rett inn i `Linje((0, 200), (40, 900))`
+//!   teller som punktene i `Linje(A, B)` (#59).
 //! - Alt figuren viser som ikke er en graf eller en rett linje (punkter, linjestykker, mangekanter,
 //!   sirkler, punktlister, diagrammer sendt fra regnearket) teller som funnet: en trekant eller et
 //!   histogram rammes inn etter hjørnene sine.
@@ -47,6 +48,10 @@ pub(crate) fn found_points(
                 solution_points(c, &call, output, &mut points);
             }
             Found::Tangent(args) => tangent_point(c, &args, &mut points),
+            Found::Written(args) => {
+                let mut xs = Vec::new();
+                args.iter().for_each(|a| collect(c, a, &mut xs, &mut points));
+            }
         }
     }
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
@@ -114,6 +119,9 @@ enum Found {
     Solutions(Expr),
     /// Argumentene til `Tangent`.
     Tangent(Vec<Expr>),
+    /// Argumentene til `Linje`: punkter skrevet rett inn (`Linje((0, 200), (40, 900))`) er punkter
+    /// raden viser, som `A` i `Linje(A, B)` (#59).
+    Written(Vec<Expr>),
 }
 
 /// Kommandoen raden kjører, når den finner punkter.
@@ -121,6 +129,11 @@ fn command_of(c: &Construction, input: &str) -> Option<Found> {
     let parsed = c.parse(input).ok()?;
     let value = parsed.assigned_value().cloned().unwrap_or(parsed);
     let Expr::Call { name, args } = &value else { return None };
+    if commands::named(name)
+        .any(|command| matches!(command.op, Op::Construction { tag: "LineThrough", .. }))
+    {
+        return Some(Found::Written(args.clone()));
+    }
     let op = commands::named(name).find_map(|command| match command.op {
         Op::Cas(op) => Some(op),
         _ => None,

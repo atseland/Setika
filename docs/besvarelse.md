@@ -455,7 +455,8 @@ D341 er specen; det som står under som agentens valg eller PLs valg, er ikke br
   (`assignments/figure_points.rs`, `render/view_fit.rs`). Finner radene ett punkt eller ingen, velger
   figuren utsnitt etter særpunktene på grafene (D119), som «Vis alt», og tar med punktet (eierens valg
   2026-12-23, #59). Rette linjer, også funksjoner av grad høyst én (`1000x`, `3`), har ingen særpunkter
-  å velge etter; uten andre grafer rammes punktet inn, og uten punkt brukes elevens utsnitt. Har
+  å velge etter; uten andre grafer rammes punktet inn (også punkter skrevet rett inn i `Linje(…)`), og uten
+  punkt brukes elevens utsnitt, flyttet til linja når den ikke går gjennom utsnittet (agentens valg). Har
   særpunktene som kommer med, ingen utstrekning både vannrett og loddrett (`x²`, eller `0.01x^3 + 300`
   der y-skjæringen er for langt unna nullpunktet), får figuren elevens utsnitt med midten i
   særpunktet (agentens valg), så lenge radens punkt er med; ellers rammes punktet og særpunktene inn.

@@ -779,7 +779,7 @@ fn issue59_one_point_without_a_graph_and_with_several_graphs() {
 #[test]
 fn issue59_a_straight_line_without_found_points_keeps_the_students_view() {
     let mut host = Host::new(None);
-    for text in ["a)", "l := Linje((0, 200), (40, 900))"] {
+    for text in ["a)", "l: y = 35x/2 + 200"] {
         put(&mut host.session, text);
     }
     let generation = host.session.view_state().generation;
@@ -793,6 +793,36 @@ fn issue59_a_straight_line_without_found_points_keeps_the_students_view() {
     }
     let (x, y) = units_per_px(&a, 300.0, 200.0);
     assert!(x / y < 0.5, "linja er blitt en loddrett strek: {a}");
+}
+
+/// #59 b) (webappsjekk 9): punktene skrevet rett inn i `Linje(…)` er punkter raden viser, som
+/// `Linje(A, B)`, så figuren rammer dem inn i stedet for å vise tomme akser fra −5 til 5.
+#[test]
+fn issue59_the_points_written_in_a_line_are_framed() {
+    let mut host = Host::new(None);
+    for text in ["a)", "Linje((0, 200), (40, 900))"] {
+        put(&mut host.session, text);
+    }
+    let a = figure(&mut host, Some("a"));
+    for (x, y) in [(0.0, 200.0), (40.0, 900.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+}
+
+/// #59: en rett linje uten punkter fra radene som ikke går gjennom elevens utsnitt, gir ikke tomme
+/// akser. Utsnittet flyttes til punktet på linja nærmest midten, i elevens målestokk.
+#[test]
+fn issue59_a_line_outside_the_students_view_is_moved_into_it() {
+    let shown = json!({ "xmin": -5.0, "xmax": 5.0, "ymin": -5.0, "ymax": 5.0 });
+    let a = framed_in(&["l: y = 35x/2 + 200"], shown);
+    let b = &a["bounds"];
+    let (xmin, xmax) = (b["xmin"].as_f64().unwrap(), b["xmax"].as_f64().unwrap());
+    let crosses = [xmin, xmax].map(|x| 35.0 * x / 2.0 + 200.0);
+    let (ymin, ymax) = (b["ymin"].as_f64().unwrap(), b["ymax"].as_f64().unwrap());
+    let seen = crosses.iter().any(|y| (ymin..=ymax).contains(y))
+        || (crosses[0] < ymin) != (crosses[1] < ymin);
+    assert!(seen, "linja er ikke i figuren: {a}");
+    assert!(width(b) < 20.0, "målestokken er ikke elevens: {a}");
 }
 
 /// Figuren for deloppgave a) med `rows` og elevens utsnitt `shown` i grafikken.

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use setika_doc::{MAX_ANSWER_CHARS, ViewportBounds, is_subtask_letter};
 use setika_expr::{Message, msg};
-use setika_geo::ObjectId;
+use setika_geo::{Construction, ObjectId, Point2, Shape};
 
 use super::delivery::{DeliveryImage, DeliveryPython};
 use super::figure_points::{found_points, framed_points, several};
@@ -337,7 +337,12 @@ impl Session {
                         }
                         None
                     }
-                    Utsnitt::Nothing => None,
+                    Utsnitt::Nothing => {
+                        if points.is_empty() {
+                            students = onto_line(c, &ids, students);
+                        }
+                        None
+                    }
                 }
             };
             let fit = if curves.is_some() || points.is_empty() || students != view.viewport {
@@ -445,6 +450,35 @@ fn inside_bounds(b: &ViewportBounds, x: f64, y: f64) -> bool {
     (b.xmin..=b.xmax).contains(&x) && (b.ymin..=b.ymax).contains(&y)
 }
 
+/// Elevens utsnitt `bounds`, flyttet til punktet på den første rette linja blant `ids` som ligger
+/// nærmest midten, når ingen av linjene går gjennom utsnittet (#59). Ellers som det er.
+fn onto_line(c: &Construction, ids: &BTreeSet<ObjectId>, bounds: ViewportBounds) -> ViewportBounds {
+    let lines: Vec<_> = ids
+        .iter()
+        .flat_map(|&id| c.primitives_of(id))
+        .filter_map(|p| match p.shape {
+            Shape::Line { point, direction } => Some((point, direction)),
+            _ => None,
+        })
+        .collect();
+    let corners = [
+        (bounds.xmin, bounds.ymin),
+        (bounds.xmax, bounds.ymin),
+        (bounds.xmin, bounds.ymax),
+        (bounds.xmax, bounds.ymax),
+    ];
+    let side = |(p, d): &(Point2, Point2), (x, y): (f64, f64)| d.x * (y - p.y) - d.y * (x - p.x);
+    let crosses = |l: &(Point2, Point2)| {
+        let sides = corners.map(|corner| side(l, corner));
+        sides.iter().any(|s| *s >= 0.0) && sides.iter().any(|s| *s <= 0.0)
+    };
+    let Some((p, d)) = lines.first().filter(|_| !lines.iter().any(crosses)) else { return bounds };
+    let (cx, cy) =
+        (f64::midpoint(bounds.xmin, bounds.xmax), f64::midpoint(bounds.ymin, bounds.ymax));
+    let t = (cx - p.x) * d.x + (cy - p.y) * d.y;
+    centred(bounds, p.x + t * d.x, p.y + t * d.y)
+}
+
 fn centred(bounds: ViewportBounds, x: f64, y: f64) -> ViewportBounds {
     let (w, h) = ((bounds.xmax - bounds.xmin) / 2.0, (bounds.ymax - bounds.ymin) / 2.0);
     ViewportBounds { xmin: x - w, xmax: x + w, ymin: y - h, ymax: y + h }
@@ -473,7 +507,7 @@ fn students_view(
 /// Skal elevens utsnitt holde målestokken grafikken har: eleven har strukket aksene selv, eller
 /// figuren har en form strekk ville forvrengt?
 fn keep_round_view(
-    c: &setika_geo::Construction,
+    c: &Construction,
     ids: &BTreeSet<ObjectId>,
     view: &setika_doc::GraphicsView,
 ) -> bool {
