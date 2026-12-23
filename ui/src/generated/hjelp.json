@@ -9236,7 +9236,7 @@
       "description": "Asymptotene til en hyperbel, eller de loddrette, vannrette og skrå asymptotene til en funksjon som likninger. Funksjonens definisjonsmengde respekteres. Tangens og lignende periodiske funksjoner trenger avgrenset definisjonsmengde.",
       "examples": [
         {
-          "answer": "≈ l: y = -1.118x\n≈ m: y = 1.118x",
+          "answer": "→ l: y = -sqrt(5)*x/2\n→ m: y = sqrt(5)*x/2\n≈ m: y = 1.118x",
           "fields": [
             "cas"
           ],
@@ -9250,9 +9250,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: y = -1.118x",
-                "sign": "≈",
-                "text": "l: y = -1.118x"
+                "latex": "l: y = {-\\frac{\\sqrt{5} x}{2}}",
+                "sign": "→",
+                "text": "l: y = -sqrt(5)*x/2"
+              },
+              {
+                "latex": "m: y = \\frac{\\sqrt{5} x}{2}",
+                "sign": "→",
+                "text": "m: y = sqrt(5)*x/2"
               },
               {
                 "latex": "m: y = 1.118x",
@@ -9462,7 +9467,7 @@
       "description": "Eksentrisiteten til et kjeglesnitt.",
       "examples": [
         {
-          "answer": "≈ 0.6",
+          "answer": "→ 3/5",
           "fields": [
             "cas"
           ],
@@ -9476,9 +9481,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "0.6",
-                "sign": "≈",
-                "text": "0.6"
+                "latex": "\\frac{3}{5}",
+                "sign": "→",
+                "text": "3/5"
               }
             ],
             "error": null,
