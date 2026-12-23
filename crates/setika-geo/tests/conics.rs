@@ -340,3 +340,36 @@ fn two_conics_far_from_the_origin() {
         assert!((p.x - 1_000_000.5).abs() < 1e-6 && (p.y - y).abs() < 1e-6, "{points:?}");
     }
 }
+
+/// En linje som berører, berører også når konstantleddet i kjeglesnittets ramme blir en
+/// avrundingsrest (#51).
+#[test]
+fn a_tangent_line_touches_after_the_move() {
+    let mut c = Construction::new();
+    one(&mut c, "k: 4x^2 + y^2 = 961");
+    // Linjen gir to plasser for skjæringer; ved berøring er den ene tom.
+    let found: Vec<Point2> = input(&mut c, "Skjæring(k, y = 31)")
+        .into_iter()
+        .filter_map(|id| c.value(id).and_then(GeoValue::as_point))
+        .collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].x.abs() < 1e-9 && (found[0].y - 31.0).abs() < 1e-9, "{found:?}");
+}
+
+/// En liten sirkel ved toppunktet til en stor ellipse: begge skjæringene, og ingen andre (#51).
+#[test]
+fn a_small_circle_at_a_large_ellipse() {
+    let mut c = Construction::new();
+    one(&mut c, "k: (x - 4000000)^2 + 4y^2 = 16000000000000");
+    one(&mut c, "s: x^2 + y^2 = 1");
+    for (first, second) in [("k", "s"), ("s", "k")] {
+        let points: Vec<Point2> = input(&mut c, &format!("Skjæring({first}, {second})"))
+            .into_iter()
+            .map(|id| point(&c, id))
+            .collect();
+        assert_eq!(points.len(), 2, "{first}, {second}: {points:?}");
+        for (p, y) in points.iter().zip([-1.0, 1.0]) {
+            assert!(p.x.abs() < 1e-6 && (p.y - y).abs() < 1e-6, "{points:?}");
+        }
+    }
+}

@@ -91,7 +91,10 @@ fn line_parameters(q: &[f64; 6], origin: Point2, dir: Vec2) -> [Option<f64>; 2] 
         return [(beta.abs() > 1e-12 * size).then(|| -gamma / beta), None];
     }
     let disc = beta * beta - 4.0 * alpha * gamma;
-    if disc.abs() <= TOUCH * (beta * beta + (4.0 * alpha * gamma).abs()) {
+    // `γ` er `Q` i `origin`, og avrundingen i den følger leddene, ikke summen: en linje som
+    // berører, kan få en liten negativ diskriminant (#51).
+    let gamma_size = gamma.abs().max(terms(q, origin));
+    if disc.abs() <= TOUCH * (beta * beta + 4.0 * alpha.abs() * gamma_size) {
         return [Some(-beta / (2.0 * alpha)), None];
     }
     if disc < 0.0 {
@@ -246,24 +249,36 @@ fn polish(a: &[f64; 6], b: &[f64; 6], mut p: Point2) -> Point2 {
 
 /// Ligger punktet på `Q = 0`, innenfor avrundingen?
 fn lies_on(q: &[f64; 6], p: Point2) -> bool {
-    let size = (q[0] * p.x * p.x).abs()
+    value_at(q, p).abs() <= 1e-7 * terms(q, p).max(1e-300)
+}
+
+/// Summen av leddene i `Q(p)` i absoluttverdi: størrelsen avrundingen i `Q(p)` måles mot.
+fn terms(q: &[f64; 6], p: Point2) -> f64 {
+    (q[0] * p.x * p.x).abs()
         + (q[1] * p.x * p.y).abs()
         + (q[2] * p.y * p.y).abs()
         + (q[3] * p.x).abs()
         + (q[4] * p.y).abs()
-        + q[5].abs();
-    value_at(q, p).abs() <= 1e-7 * size.max(1e-300)
+        + q[5].abs()
 }
 
 /// Alle skjæringspunktene mellom to kjeglesnitt (høyst fire), sortert etter `x` og så `y`.
 /// Sammenfallende kurver gir ingen.
 pub(crate) fn intersect_all(a: &Conic, b: &Conic) -> Vec<Point2> {
-    // Regnet med origo i det ene kjeglesnittet, så koeffisientene er små også langt ute (#51).
+    // Regnet med origo i det minste kjeglesnittet, der skjæringene ligger, så koeffisientene er
+    // små også langt ute (#51). Med origo i det største ble den lille kurvens konstantledd stort,
+    // og nære skjæringer forsvant i avrundingen.
+    let extent = |c: &Conic| match c.shape {
+        ConicShape::Ellipse { a, b, .. } => a.max(b),
+        _ => f64::INFINITY,
+    };
+    let (a, b) = if extent(b) < extent(a) { (b, a) } else { (a, b) };
     let origin = match own_frame(a).or_else(|| own_frame(b)) {
         Some((origin, ..)) => origin,
         None => Point2::new(0.0, 0.0),
     };
     let (Some(a), Some(b)) = (moved(a, origin), moved(b, origin)) else { return Vec::new() };
+    // Ved lik rang parametriseres det første, altså det minste.
     let mut out = intersect_near(&a, &b);
     for p in &mut out {
         *p = *p + origin;
