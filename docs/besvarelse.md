@@ -135,7 +135,10 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
   med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
   `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
-  grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken.
+  grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken. Har ikke eleven
+  strukket aksene, og ville utsnittet med 1:1 blitt en stripe (`STRIP`, som for «Vis alt»), brukes det
+  som det er i stedet for å utvides til 1:1, så målestokken «Vis alt» valgte, følger med (#59; agentens
+  valg innenfor D341 og B25). Former som må holde 1:1, utvides fortsatt.
   «Juster» overstyrer tilpasningen.
 - **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
   for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
@@ -152,7 +155,8 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   velger da selv ut fra innholdet.
 - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
   PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
-- «Juster» er en dialog med figuren forstørret: dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
+- «Juster» er en dialog med figuren forstørret (bildet tegnes i 3 × 340 × 255 px, feltet følger
+  dialogens bredde med samme sideforhold, #61): dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
   «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
 - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
 - Etter review: en fil med et svar under noe annet enn en bokstav a–z eller `""` (delen uten bokstav, `setika-doc/src/limits.rs`), eller et svar over
@@ -196,7 +200,7 @@ Eksporten ligger i skallet (`src-tauri`). Agentens valg, ikke vedtatt av brukere
 - Grensesnittet: animasjoner stoppes før eksporten; hurtigtastene for verktøy virker ikke i
   besvarelsen (Ctrl+Z og Ctrl+Y gjør, E122), og arbeidsflaten bak er `inert`; toppteksten tar ikke imot tekst
   mens dokumentet byttes. En rad som er for bred, legges under figuren og krympes så langt det
-  trengs. Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
+  trengs, på flaten og i PDF-en (`components/answers/fit.ts`, #64; flaten ruller ikke). Vedlegget og svarradene viser feilmeldinger og merknader (nye punkter) som i CAS.
   Figuren har navnet «Figur til a)».
 
 ## Hvorfor webviewen lager PDF-en (agentens anbefaling, godtatt av brukeren 2026-12-10)
@@ -225,7 +229,10 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   Valgene lagres i dokumentet. Python-utskriften er med fra B22 A5 (se «Python som deloppgave»).
 - Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
   radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
-  i grupper på inntil seks kolonner. Python-koden beholder innrykk og linjeskift.
+  jevnt i grupper på inntil ti kolonner (sju står samlet, tolv blir to på seks; `answers/bands.ts`,
+  #80). Et tall eller ord brytes aldri inni seg: får en celle ikke plass ved diagrammene, står
+  diagrammene under tabellen, så krympes skriften ned til 7 pt, og først da brytes et ord
+  (`components/answers/fit.ts`). Samme regel på flaten og i PDF-en. Python-koden beholder innrykk og linjeskift.
 
 ## Regnearket i besvarelsen (2026-12-14)
 Regnearket står i oppgaven både i besvarelsen og ved utskrift.

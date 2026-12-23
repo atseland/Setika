@@ -174,7 +174,9 @@ export default function AdjustFigure(props: {
         tabindex={0}
         aria-label={t("answers.dragHint")}
         title={t("answers.dragHint")}
-        style={{ width: `${W}px`, height: `${H}px` }}
+        // Bildet lages i W × H, men boksen følger dialogens bredde med samme sideforhold (#61);
+        // dra og rull regner med bredden boksen faktisk har.
+        style={{ "max-width": `${W}px`, "aspect-ratio": `${W} / ${H}` }}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}

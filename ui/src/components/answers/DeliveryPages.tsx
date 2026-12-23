@@ -34,6 +34,7 @@ import { printing } from "../../answers/delivery";
 import { keepTogether } from "../../answers/paginate";
 import { answerLines } from "../../answers/answerText";
 import { AnswerPieces, Picture, PythonCode, PythonRun, RowView, SheetPart } from "./AnswerParts";
+import { fitWork, shrinkRow } from "./fit";
 import "../../styles/delivery.css";
 
 interface Block {
@@ -253,8 +254,6 @@ async function fontsLoaded() {
   await document.fonts.ready;
 }
 
-const tooWide = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1;
-
 /**
  * Få radene og formlene i tekstsvarene i `node` innenfor plassen; de klippes aldri. Er en rad for
  * bred ved siden av figuren, flyttes figuren under radene, og det som ennå er for bredt, krympes
@@ -270,31 +269,13 @@ function fitWidth(node: HTMLElement) {
       mi.classList.add("d-variable");
     }
   }
-  const rows = () => [...node.querySelectorAll<HTMLElement>(".d-row")];
   for (const work of node.matches(".d-work")
     ? [node]
-    : node.querySelectorAll<HTMLElement>(".d-work")) {
-    if (
-      work.querySelector(".d-figure") &&
-      [...work.querySelectorAll<HTMLElement>(".d-row")].some(tooWide)
-    )
-      work.classList.add("d-stacked");
-  }
-  for (const row of rows()) {
-    if (!tooWide(row) || row.clientWidth === 0) continue;
-    // WebKit har en minste skriftstørrelse for MathML ved CSS-zoom. Mål ved full størrelse og
-    // skaler hele raden, også indeksene. Bredden måles med `max-content`, så barna (flex og
-    // MathML) ikke krymper mot en smal rad.
-    const available = row.clientWidth;
-    row.style.width = "max-content";
-    const width = row.scrollWidth + 2;
-    const scale = Math.min(1, available / width);
-    row.style.width = width + "px";
-    row.style.transformOrigin = "top left";
-    row.style.transform = `scale(${scale})`;
-    // Høyden måles etter at bredden er satt: den er raden slik den står.
-    row.style.marginBottom = -(1 - scale) * row.offsetHeight + "px";
-  }
+    : node.querySelectorAll<HTMLElement>(".d-work"))
+    fitWork(work);
+  // Rader utenfor en `.d-work` (CAS-loggen som vedlegg).
+  for (const row of node.querySelectorAll<HTMLElement>(".d-row"))
+    if (!row.closest(".d-work")) shrinkRow(row);
   // En formel i et tekstsvar brytes ikke; er den bredere enn linja, krympes den som en rad.
   const answers = node.matches(".d-answer") ? [node] : node.querySelectorAll(".d-answer");
   for (const answer of answers) {
@@ -359,8 +340,10 @@ function paginate(
     if (!overflows()) continue;
     if (block.parts) {
       const height = block.node.getBoundingClientRect().height;
-      const place = keepTogether(false, height, body.clientHeight, onlyHeadings());
       block.node.remove();
+      // Siden uten blokken: står bare overskriftene igjen, deles blokken her i stedet for å gi en
+      // tom side med overskriftene flyttet videre (#85).
+      const place = keepTogether(false, height, body.clientHeight, onlyHeadings());
       if (place === "next") {
         nextPage();
         body.append(block.node);

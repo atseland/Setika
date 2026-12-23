@@ -438,7 +438,10 @@
 /* Appen på Linux (WebKitGTK): like brede sifre får ingen Unicode-verdi i PDF-en, så tallene kunne
    ikke søkes i eller kopieres. */
 .d-webkitgtk .d-cells { font-variant-numeric: normal; }
-.d-cells > * {flex:1 1 0;min-width:0;padding:1.3mm;white-space:pre-wrap;overflow-wrap:anywhere;border:0.2mm solid #bbc3ca;}
+.d-cells > * {flex:1 1 0;min-width:0;padding:1.3mm;white-space:pre-wrap;border:0.2mm solid #bbc3ca;}
+/* Et tall eller ord brytes ikke inni seg (#80); `fit.ts` legger diagrammene under og krymper skriften
+   først, og bare et ord som ennå ikke får plass, brytes (`.d-wrap`). */
+.d-wrap .d-cells > * {overflow-wrap:anywhere;}
 .d-cells > :first-child {flex:0 0 11mm;}
 .d-cells b {background:#edf1f4;text-align:center;}
 .d-chart svg {display:block;width:100%;max-height:95mm;}
