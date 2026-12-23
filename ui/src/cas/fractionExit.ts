@@ -3,6 +3,10 @@
 // `)` uten partner i nevneren. Et komma eller en `)` inni en parentes i nevneren (`1/f(2,3)`) blir
 // stående. Eksponenten (D92) rører vi ikke. Ren modul uten DOM, testet i `ui/unit/fraction-exit.test.ts`.
 
+// Parenteser, hakeparenteser (vektorer) og krøllparenteser (lister, skjermtastaturets `{}`) som atomer.
+const OPEN = new Set(["(", "[", "\\lbrack", "\\lbrace", "\\{"]);
+const CLOSE = new Set([")", "]", "\\rbrack", "\\rbrace", "\\}"]);
+
 /** Det vi trenger fra MathLive om én posisjon (`getElementInfo`): dybden og atomets LaTeX. */
 export type Spot = { depth: number; latex: string };
 
@@ -32,13 +36,14 @@ export function leavesFraction(
   while (before > 0 && at(before).depth > depth) before--;
   const denominator = before > 0 && at(before).depth === depth;
   if (!denominator) return false;
-  // Parentesene på nevnerens øverste nivå fram til markøren: står en åpen, blir tegnet i den.
+  // Parentesene på nevnerens øverste nivå fram til markøren: står en åpen, blir tegnet i den
+  // (også i en liste eller vektor: `1/{2,3}`).
   let open = 0;
   for (let o = start + 1; o <= caret; o++) {
     const spot = at(o);
     if (spot.depth !== depth) continue;
-    if (spot.latex === "(") open++;
-    else if (spot.latex === ")") open--;
+    if (OPEN.has(spot.latex)) open++;
+    else if (CLOSE.has(spot.latex)) open--;
   }
   return open <= 0;
 }

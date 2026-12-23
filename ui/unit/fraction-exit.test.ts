@@ -66,6 +66,30 @@ describe("leavesFraction", () => {
     expect(leaves(",", call)).toBe(false);
   });
 
+  it("et komma inni en liste eller vektor i nevneren blir stående (review av S8)", () => {
+    for (const [open, close] of [
+      ["\\lbrace", "\\rbrace"],
+      ["[", "]"],
+    ]) {
+      const list: [number, string][] = [
+        [0, ""],
+        [1, ""],
+        [1, "1"],
+        [1, ""],
+        [1, open],
+        [1, "2"],
+        [0, `\\frac{1}{${open}2}`],
+      ];
+      expect(leaves(",", list)).toBe(false);
+      // Lukket liste: kommaet etter den står på nevnerens øverste nivå og går ut.
+      const closedList = list.slice(0, -1).concat([
+        [1, close],
+        [0, "\\frac{1}{x}"],
+      ]);
+      expect(leaves(",", closedList)).toBe(true);
+    }
+  });
+
   it("i telleren, i eksponenten og andre tegn skjer ingenting", () => {
     // Markøren etter 3 i telleren.
     expect(leaves(",", vector, 3)).toBe(false);

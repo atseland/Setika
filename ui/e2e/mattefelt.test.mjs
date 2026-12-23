@@ -229,6 +229,11 @@ describe("mattefeltet i CAS", () => {
     // Et komma inni en parentes i nevneren blir der, og B15 står: `*` blir i nevneren.
     assert.equal((await typed("1/f(2,3)")).latex, "\\frac{1}{f(2,3)}");
     assert.equal((await typed("5*8/4*2")).latex, "5\\cdot\\frac{8}{4\\cdot2}");
+    // Et komma inni en liste eller vektor i nevneren blir der (review av S8).
+    for (const text of ["1/{2,3}", "1/[2,3]"]) {
+      const { latex: got } = await typed(text);
+      assert.match(got, /^\\frac\{1\}\{.*2,3.*\}$/, `${text}: ${got}`);
+    }
     // D92: `)` går ikke ut av eksponenten.
     assert.equal((await typed("2^(x+1)")).latex, "2^{(x+1)}");
     // I en nøstet brøk går kommaet ut av begge nevnerne.
