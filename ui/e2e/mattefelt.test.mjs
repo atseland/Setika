@@ -205,4 +205,48 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await t.casAnswer(1), "4782969");
   });
+
+  it("komma og ) uten partner i nevneren går ut av brøken, ellers blir eleven i den (#75)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    /** Tast `text` ett tegn om gangen i et tomt felt, og gi feltets LaTeX og tekst. */
+    const typed = async (text) => {
+      await t.casSet((await t.casRows()).length + 1, "");
+      await t.field().focus();
+      for (const key of text) await t.page.keyboard.press(key);
+      await t.idle();
+      return { latex: await latex(), text: await t.field().inputValue() };
+    };
+    const vector = await typed("(3/5*10, 3/5*5)");
+    assert.equal(vector.latex, "(\\frac{3}{5\\cdot10},\\,\\frac{3}{5\\cdot5})");
+    const call = await typed("Utvid(x/(x-1))");
+    assert.equal(call.latex, "Utvid(\\frac{x}{(x-1)})");
+    // Raden regnes ut, uten «Forventet )» (som før rettingen).
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal((await t.casRows()).length, 1, call.text);
+    // Et komma inni en parentes i nevneren blir der, og B15 står: `*` blir i nevneren.
+    assert.equal((await typed("1/f(2,3)")).latex, "\\frac{1}{f(2,3)}");
+    assert.equal((await typed("5*8/4*2")).latex, "5\\cdot\\frac{8}{4\\cdot2}");
+    // Et komma inni en liste eller vektor i nevneren blir der (review av S8).
+    for (const text of ["1/{2,3}", "1/[2,3]"]) {
+      const { latex: got } = await typed(text);
+      assert.match(got, /^\\frac\{1\}\{.*2,3.*\}$/, `${text}: ${got}`);
+    }
+    // D92: `)` går ikke ut av eksponenten.
+    assert.equal((await typed("2^(x+1)")).latex, "2^{(x+1)}");
+    // I en nøstet brøk går kommaet ut av begge nevnerne.
+    assert.equal((await typed("(1/2/3, 4)")).latex, "(\\frac{1}{\\frac23},\\,4)");
+    // Skjermtastaturet: komma og `)` går ut som fra tastaturet.
+    await typed("(3/5");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    await keyboard.getByRole("button", { name: ",", exact: true }).click();
+    await t.page.keyboard.press("4");
+    await keyboard.getByRole("button", { name: ")", exact: true }).click();
+    await t.idle();
+    assert.equal(await latex(), "(\\frac35,4)");
+  });
 });
