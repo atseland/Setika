@@ -458,7 +458,8 @@ D341 er specen; det som står under som agentens valg eller PLs valg, er ikke br
   å velge etter; uten andre grafer rammes punktet inn, og uten punkt brukes elevens utsnitt. Har
   særpunktene som kommer med, ingen utstrekning både vannrett og loddrett (`x²`, eller `0.01x^3 + 300`
   der y-skjæringen er for langt unna nullpunktet), får figuren elevens utsnitt med midten i
-  særpunktet (agentens valg). «Juster» overstyrer.
+  særpunktet (agentens valg), så lenge radens punkt er med; ellers rammes punktet og særpunktene inn.
+  «Juster» overstyrer.
 - **Regneark og Python.** Regnearket med verdier og formler, diagrammet ved siden av. Python i full
   bredde med linjenumre, utskriften til venstre og plottene til høyre.
 - **Bildeposter.** `answer_add_image {source?, letter, base64, alt}` legger et PNG-bilde inn i

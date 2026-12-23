@@ -329,7 +329,12 @@ impl Session {
                 match fitted_with(c, &ids, &points, window, chosen_ratio) {
                     Utsnitt::Frame(b) => Some(b),
                     Utsnitt::Around((x, y)) => {
-                        students = centred(students, x, y);
+                        // Radens punkt må med (D341): faller det utenfor det flyttede utsnittet,
+                        // rammes punktet og særpunktene inn som når de har utstrekning.
+                        let moved = centred(students, x, y);
+                        if points.iter().all(|&(px, py)| inside_bounds(&moved, px, py)) {
+                            students = moved;
+                        }
                         None
                     }
                     Utsnitt::Nothing => None,
@@ -436,6 +441,10 @@ fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
 }
 
 /// `bounds` flyttet så midten ligger i `(x, y)`, med samme bredde og høyde.
+fn inside_bounds(b: &ViewportBounds, x: f64, y: f64) -> bool {
+    (b.xmin..=b.xmax).contains(&x) && (b.ymin..=b.ymax).contains(&y)
+}
+
 fn centred(bounds: ViewportBounds, x: f64, y: f64) -> ViewportBounds {
     let (w, h) = ((bounds.xmax - bounds.xmin) / 2.0, (bounds.ymax - bounds.ymin) / 2.0);
     ViewportBounds { xmin: x - w, xmax: x + w, ymin: y - h, ymax: y + h }

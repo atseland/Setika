@@ -839,6 +839,18 @@ fn issue59_a_parabola_with_one_special_point_keeps_the_students_scale() {
     }
 }
 
+/// #59 (kontrollen etter rettingen): radens punkt og bunnpunktet ligger rett over hverandre, så
+/// særpunktene har ingen vannrett utstrekning. Midten flyttes ikke dit når punktet da faller
+/// utenfor elevens utsnitt; punktet og bunnpunktet rammes inn som før (D341).
+#[test]
+fn issue59_the_found_point_stays_when_the_special_points_share_an_axis() {
+    let shown = json!({ "xmin": -10.0, "xmax": 10.0, "ymin": -10.0, "ymax": 10.0 });
+    let a = framed_in(&["f(x) := x^2", "A := (0, 100)"], shown);
+    for (x, y) in [(0.0, 0.0), (0.0, 100.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+}
+
 /// #59 (F2 i reviewen): en lineær funksjon er en rett linje, som `Linje(...)`. Uten punkter fra
 /// radene brukes elevens utsnitt, også for en konstant funksjon; med ett punkt rammes punktet og
 /// y-skjæringen inn, med ulik målestokk der linja ellers blir loddrett (B25).
