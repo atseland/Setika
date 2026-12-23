@@ -136,6 +136,9 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
           aria-label={t("sheet.chart")}
         >
           <p class="hint">{t(selected() ? "sheet.galleryChange" : "sheet.galleryInsert")}</p>
+          <Show when={gallery()?.firstRowIsData}>
+            <p class="hint">{t("sheet.firstRowIsData")}</p>
+          </Show>
           <div class="sheet-gallery-cards">
             <For each={gallery()?.cards ?? []}>
               {(card) => (

@@ -197,6 +197,18 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.match(shown, /###/);
   });
 
+  it("et tall på sju tegn med tre desimaler får plass i standardbredden (#67)", async () => {
+    await paste("C1", "=1000/7");
+    await paste("C2", "347.81926");
+    await paste("C3", "812.346");
+    await shows("C1", "142.857");
+    await t.idle();
+    for (const name of ["C1", "C2", "C3"]) {
+      const wide = await cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+      assert.equal(wide, false, `${name}: ${await cell(name).innerText()}`);
+    }
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
@@ -479,6 +491,25 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.until(async () => (await yName.innerText()) === "Tetthet", "navnet står");
   });
 
+  it("galleriet sier fra når tall i første rad leses som data (#90)", async () => {
+    await paste("A1", "Navn\t1\t2\t3\np\t4\t5\t6\nq\t7\t8\t9");
+    await goTo("A1:D3");
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await gallery().getByText("Første rad er lest som data.", { exact: false }).waitFor();
+    await t.page.keyboard.press("Escape");
+    await gallery().waitFor({ state: "detached" });
+    // Overskrifter skrevet som tekst er overskrifter, og da står det ingenting.
+    await paste("B1", "'1\t'2\t'3");
+    await goTo("A1:D3");
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await gallery().getByText("Diagram med de markerte dataene. Klikk for å sette inn.").waitFor();
+    assert.equal(
+      await gallery().getByText("Første rad er lest som data.", { exact: false }).count(),
+      0,
+    );
+    await t.page.keyboard.press("Escape");
+  });
+
   it("galleriet viser de markerte dataene og gråer ut typene som ikke passer (D339)", async () => {
     await paste("A1", "Transport\tAntall\nBuss\t12\nBil\t7\nSykkel\t5");
     await goTo("A1:B4");
@@ -498,7 +529,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       ["histogram", "true"],
     ]);
     // Grunnen står på kortet, og et grått kort setter ikke inn noe.
-    await card("grouped").getByText("trenger to tallkolonner").waitFor();
+    await card("grouped").getByText("trenger en kolonne med navn og to tallkolonner").waitFor();
     await card("histogram").getByText("trenger intervaller som [0, 5>").waitFor();
     assert.equal((await card("column").locator("rect").count()) >= 3, true, "forhåndsvisningen");
     // `aria-disabled`: knappen tar klikket, men gjør ingenting.

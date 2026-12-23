@@ -722,6 +722,16 @@ const NOT_CALLS: &[&str] = &[
     "kvartil3",
     "countif",
     "antallhvis",
+    // Excel-navnene med punktum leses bare av regnearkets skanner (#74).
+    "antall.hvis",
+    "stdav.s",
+    "stdev.s",
+    "stdav.p",
+    "stdev.p",
+    "varians.s",
+    "var.s",
+    "varians.p",
+    "var.p",
     "sumproduct",
     "summerprodukt",
 ];

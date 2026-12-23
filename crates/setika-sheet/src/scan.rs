@@ -156,9 +156,16 @@ pub(crate) fn scan(src: &str, ctx: &ParseContext) -> Vec<Piece> {
             let word = &rest[..n];
             let called = rest[n..].trim_start().starts_with('(');
             let function = called.then(|| function_name(word, ctx)).flatten();
+            let dotted = dotted_call(rest, n);
             if let Some(canonical) = function {
                 len = n;
                 piece = Some(Piece::Function { written: word.to_owned(), canonical });
+            } else if let Some(d) = dotted {
+                // Excel-navn med punktum (`ANTALL.HVIS(`, #74). Et ukjent navn står som tekst, så
+                // formelen får feilen om en ukjent funksjon (`formula::unknown_call`).
+                len = d;
+                piece = function_name(&rest[..d], ctx)
+                    .map(|canonical| Piece::Function { written: rest[..d].to_owned(), canonical });
             } else if let Some((first, _)) = whole_ref(rest).filter(|_| {
                 // En brukerdefinert funksjon med cellelignende navn beholder betydningen.
                 !(called && ctx.is_function(word))
@@ -218,6 +225,19 @@ fn out_push(out: &mut Vec<Piece>, text: &mut String, piece: Option<Piece>) {
         out.push(Piece::Text(std::mem::take(text)));
     }
     out.extend(piece);
+}
+
+/// Lengden på et kall med punktum i navnet først i `s` (`ANTALL.HVIS(`, `STDEV.S(`), der de `word`
+/// første bytene er ordet foran det første punktumet. Hver del etter et punktum starter med en
+/// bokstav, så `A1.5` og `2.5` ikke regnes med.
+fn dotted_call(s: &str, word: usize) -> Option<usize> {
+    let mut n = word;
+    while let Some(after) = s[n..].strip_prefix('.')
+        && after.chars().next().is_some_and(is_word_letter)
+    {
+        n += 1 + span(after, is_word_part);
+    }
+    (n > word && s[n..].trim_start().starts_with('(')).then_some(n)
 }
 
 /// Navnet parseren skal få for et funksjonsnavn, hvis det må skrives om.

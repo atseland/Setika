@@ -210,6 +210,10 @@ impl Session {
         let mut gallery = ChartGallery { cards, ..ChartGallery::default() };
         let Ok(range) = range else { return gallery };
         let first = range.cells().take(usize::from(range.width())).collect::<Vec<_>>();
+        // Med flere serier gir tall i første rad forklaringen kolonnebokstaver i stedet for navn.
+        gallery.first_row_is_data = first.len() >= 3
+            && matches!(s.value(first[0]), CellValue::Text(_) | CellValue::Empty)
+            && first[1..].iter().all(|c| matches!(s.value(*c), CellValue::Number(_)));
         if first.len() >= 2 && has_header(s, &first) {
             gallery.x = shown_text(s, first[0]);
             // Med flere serier har y-aksen ikke ett navn.

@@ -1436,6 +1436,11 @@ export interface ChartGallery {
   x: string;
   y: string;
   cards: ChartCard[];
+  /**
+   * Første rad har tall etter første kolonne og leses som data, også når tallene er ment som
+   * overskrifter (årstall). Galleriet sier det, så regelen ikke gjetter stille (#90).
+   */
+  firstRowIsData: boolean;
 }
 
 /**

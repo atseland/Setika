@@ -14405,6 +14405,16 @@
       "type": "feilsøking"
     },
     {
+      "blocks": [],
+      "commands": [],
+      "errors": [],
+      "file": "diagram-i-regnearket.md",
+      "id": "diagram-i-regnearket",
+      "summary": "Marker dataene, velg Diagram og en type (stolpe, linje, sektor eller histogram), og skriv tittel og aksenavn på diagrammet.",
+      "title": "Lag et diagram i regnearket",
+      "type": "veiledning"
+    },
+    {
       "blocks": [
         [
           {
