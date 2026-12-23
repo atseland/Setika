@@ -112,7 +112,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "LøsODE(y' = 2y, y(0) = 3)").gives("→ y = 3*e^(2*x)"),
             ex(SYM, "LøsODE(y'' + y = 0, y(0) = 0, y'(0) = 1)").gives("→ y = sin(x)"),
-            ex(C | K, "LøsODE(y' = 0.2 y*(1 - y/100))").gives("→ y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0"),
+            ex(C | K, "LøsODE(y' = 0.2 y*(1 - y/100))").gives("→ y = 100/(C_1*e^(-0.2*x) + 1) ∨ y = 0"),
         ],
     )
     .hidden(&["Losode", "LøysODE"]),
