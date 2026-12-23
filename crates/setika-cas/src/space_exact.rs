@@ -10,6 +10,7 @@ use setika_expr::{BinaryOp, EmptyEnv, Expr, RelOp, eval_f64, msg};
 
 use crate::condition::WHEN;
 use crate::error::{Result, invalid};
+use crate::node::{self, Node};
 use crate::vector::{bin, cross, difference, dot, norm};
 
 const COORDINATES: [&str; 3] = ["x", "y", "z"];
@@ -535,7 +536,50 @@ pub fn command(name: &str, args: &[Expr]) -> Result<Option<Expr>> {
         }
         _ => None,
     };
-    Ok(value.map(|v| with_conditions(v, conditions)))
+    let Some(value) = value else { return Ok(None) };
+    // Avstanden forenkles her og ikke først av den som viser svaret, så også en definisjon
+    // (`d(t) := Avstand((t, 3), m)`) får den korte formen (#83). En vinkel står urørt: i
+    // gradmodus gjøres den om av kalleren.
+    let value = if measure(MeasureOp::Distance) {
+        exact(&value).and_then(|v| common_factor_out_of_abs(&v)).unwrap_or(value)
+    } else {
+        value
+    };
+    Ok(Some(with_conditions(value, conditions)))
+}
+
+/// Fellesfaktoren til leddene i en absoluttverdi satt foran den, så tallene inni blir hele uten
+/// felles faktor: `|−2t − 6|` blir `2|t + 3|`, `|t/3 + 1|` blir `|t + 3|/3`. Bare i svarene her;
+/// i kanonisk form ellers står `ln|2x + 4|` som skrevet.
+fn common_factor_out_of_abs(e: &Expr) -> Result<Expr> {
+    use num_integer::Integer;
+    use num_rational::BigRational;
+    use num_traits::{One, Signed, Zero};
+    fn tidy(n: &Node) -> Node {
+        let n = n.map(&mut tidy);
+        let Node::Func(name, args) = &n else { return n };
+        let (true, [Node::Add(terms)]) = (name == "abs", args.as_slice()) else { return n };
+        let coefficients: Vec<BigRational> = terms.iter().map(|t| node::split_coeff(t).0).collect();
+        let top = coefficients.iter().fold(num_bigint::BigInt::zero(), |g, c| g.gcd(c.numer()));
+        let bottom = coefficients.iter().fold(num_bigint::BigInt::one(), |l, c| l.lcm(c.denom()));
+        let mut factor = BigRational::new(top, bottom);
+        if coefficients.iter().all(Signed::is_negative) {
+            factor = -factor;
+        }
+        if factor.is_one() || factor.is_zero() {
+            return n;
+        }
+        let inner = node::add(
+            terms.iter().map(|t| node::mul(vec![node::num(factor.recip()), t.clone()])).collect(),
+        );
+        node::mul(vec![node::num(factor.abs()), node::func1("abs", inner)])
+    }
+    let node = crate::convert::from_expr(e)?;
+    let tidied = tidy(&node);
+    if tidied == node {
+        return Ok(e.clone());
+    }
+    crate::convert::to_expr(&tidied)
 }
 
 /// Avstanden i planet mellom punkter og linjer skrevet med to koordinater regnes i rommet med

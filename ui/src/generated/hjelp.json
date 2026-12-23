@@ -12612,7 +12612,7 @@
           }
         },
         {
-          "answer": "→ y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0",
+          "answer": "→ y = 100/(C_1*e^(-0.2*x) + 1) ∨ y = 0",
           "fields": [
             "cas",
             "calculator"
@@ -12623,9 +12623,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "y = \\frac{100}{C_{1} \\mathrm{e}^{-x \\cdot 0.2} + 1} \\lor y = 0",
+                "latex": "y = \\frac{100}{C_{1} \\mathrm{e}^{-0.2 x} + 1} \\lor y = 0",
                 "sign": "→",
-                "text": "y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0"
+                "text": "y = 100/(C_1*e^(-0.2*x) + 1) ∨ y = 0"
               }
             ],
             "error": null,

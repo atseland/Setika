@@ -347,8 +347,8 @@ fn product_expr(node: &Node) -> Result<Expr> {
             let full = Node::Pow(Box::new((*b).clone()), Box::new(x.clone()));
             let plain = if x.is_one() { (*b).clone() } else { full };
             let shown = match b {
-                Node::Sym(s) => crate::order::rank(s),
-                _ => usize::MAX,
+                Node::Sym(s) => (crate::order::is_variable(s), crate::order::rank(s)),
+                _ => (true, usize::MAX),
             };
             (factor_rank(&plain), shown, (*b).clone(), x.clone())
         });
