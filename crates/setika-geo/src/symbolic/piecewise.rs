@@ -253,14 +253,16 @@ fn candidates(
 /// En oppsummering av ett uttrykk med en ukjent (`Maks(x^2)`, `Snitt(x^2)`) eller av et uttrykk
 /// med et intervall (`Maks(x^2, -1, 3)`), etter at navnene er satt inn: `Maks` og `Min` gir
 /// største og minste verdi, de andre en feil. `domain` er definisjonsmengdene til funksjonene som
-/// er kalt med variabelen (`h(x)` med `h` på et intervall); kan den ikke leses som ett intervall i
-/// variabelen, er svaret `fn.extremeUnknown`, aldri verdien på hele tallinja. `None` når kallet
-/// er en vanlig liste (E107, #69).
+/// er kalt med variabelen (`h(x)` med `h` på et intervall), og svaret gjelder snittet av dem. Kan
+/// en av dem ikke leses som et intervall i variabelen, eller er snittet tomt, er svaret
+/// `fn.extremeUnknown`, aldri verdien på hele tallinja. `bound` er parameterne til funksjonen
+/// rundt (`h(x) := Maks(x^2, x)`). `None` når kallet er en vanlig liste (E107, #69).
 pub(super) fn summary_of_expression(
     op: lists::Op,
     name: &str,
     walked: &[Expr],
-    domain: Option<Expr>,
+    domain: &[Expr],
+    bound: &Names,
 ) -> Option<Result<Expr, Message>> {
     let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
     match walked {
@@ -273,15 +275,25 @@ pub(super) fn summary_of_expression(
                     _ if symbols.contains("x") => "x".to_owned(),
                     _ => return Some(Err(unknown())),
                 };
-                if domain.as_ref().is_some_and(|d| domain::bounds(d, &var).is_err()) {
-                    return Some(Err(unknown()));
+                let mut within = Bounds::default();
+                for d in domain {
+                    match domain::bounds(d, &var).ok().and_then(|b| intersect(&within, &b)) {
+                        Some(Some(both)) => within = both,
+                        _ => return Some(Err(unknown())),
+                    }
                 }
-                global_value(&[Piece::new(e.clone(), domain)], &var, op == lists::Op::Max, name)
+                let piece = Piece::new(e.clone(), within.to_expr(&var));
+                global_value(&[piece], &var, op == lists::Op::Max, name)
             }
             false => Err(msg!("list.summaryFunction", name = name)),
         }),
         // `Maks(k(x), x)`: variabelen står ikke i kallet (#69).
-        [e, Expr::Symbol(var)] if extreme && function_like(e) && e.free_symbols().contains(var) => {
+        [e, Expr::Symbol(var)]
+            if extreme
+                && !bound.contains(var)
+                && function_like(e)
+                && e.free_symbols().contains(var) =>
+        {
             Some(Err(msg!("list.extremeVariable", name = name)))
         }
         [e, a, b]

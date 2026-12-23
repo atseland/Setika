@@ -149,8 +149,13 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
         // En mengde som ikke kan leses som ett intervall i variabelen, gir en feil, aldri svaret
         // på hele tallinja.
         (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Maks(h(2x))"], "ERR fn.extremeUnknown"),
+        // Flere funksjoner med mengde: snittet av mengdene.
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 0 <= x <= 5", "Maks(h(x) + g(x))"], "3"),
+        (&["f(x) := x^2, 0 <= x <= 3", "g(x) := x, 0 <= x <= 3", "Maks(f(x) - g(x))"], "6"),
+        (&["f(x) := x^2, 0 <= x <= 3", "g(x) := x, 0 <= x <= 3", "Min(f(x) - g(x))"], "-1/4"),
+        (&["f(x) := x^2, 0 <= x <= 3", "Maks(f(x)^2 + f(x))"], "90"),
         (
-            &["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 0 <= x <= 5", "Maks(h(x) + g(x))"],
+            &["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 3 <= x <= 5", "Maks(h(x) + g(x))"],
             "ERR fn.extremeUnknown",
         ),
         // Ubegrenset mengde, med og uten største verdi.
@@ -160,6 +165,9 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
         (&["k(x) := 6x - x^2", "Maks(k(x), x)"], "ERR list.extremeVariable"),
         (&["k(x) := 6x - x^2", "Maks(k, x)"], "ERR list.extremeVariable"),
         (&["Min(x^2, x, 0, 2)"], "ERR list.extremeVariable"),
+        // I en funksjonsdefinisjon er variabelen et ledd, og `max` med bokstaver er funksjonen.
+        (&["h(x) := Maks(x^2, x)"], "h(x) = max(x^2, x)"),
+        (&["k(x) := 6x - x^2", "max(k(x), x)"], "max(6*x - x^2, x)"),
         (&["Snitt(x^2, x, 0, 2)"], "ERR list.summaryForm"),
         // Tall og lister som før; `max` med flere ledd og bokstaver er funksjonen `max`.
         (&["Maks(2, 8, 5)"], "8"),
@@ -198,8 +206,10 @@ fn max_follows_an_edited_domain_and_fails_when_the_function_is_deleted() {
     put_at(&mut s, 1, "f(x) := x^2 - 4x, 0 <= x < 6");
     assert_eq!(outputs(&s), ["ERR fn.notAttained", "ERR fn.notAttained"]);
     assert!(s.cas_delete(1));
-    let after: Vec<String> = outputs(&s).into_iter().take(2).collect();
-    assert!(after.iter().all(|o| o.starts_with("ERR ")), "{after:?}");
+    // Radene rykker opp. Uten funksjonen er `f` en ukjent, og `f(x)` ikke en funksjon.
+    let after: Vec<String> =
+        s.cas_rows().iter().map(|r| format!("ERR {}", code(r).unwrap_or("-"))).collect();
+    assert_eq!(after, ["ERR fn.maxUnbounded", "ERR parse.notAFunction"]);
 }
 
 #[test]

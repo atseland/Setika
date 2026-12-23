@@ -1001,7 +1001,7 @@ impl Evaluator<'_> {
             let found = std::mem::replace(&mut self.restrictions, outer);
             let walked = walked?;
             if let Some(message) =
-                piecewise::summary_of_expression(op, name, &walked, all_of(found.clone()))
+                piecewise::summary_of_expression(op, name, &walked, &found, bound)
             {
                 return message;
             }
