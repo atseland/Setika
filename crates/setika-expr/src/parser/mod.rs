@@ -165,9 +165,12 @@ fn one_letter(a: &str) -> bool {
 
 /// Vanlige enhetsnavn som ellers ville gitt «Ukjent navn cm. Mente du c*m?» rett etter et tall
 /// (#70, eierens valg Q8). Appens egen liste. Én bokstav (`m`, `g`, `h`, `s`, `L`) er et
-/// variabelnavn og står ikke her, og innebygde navn som `min` leses som før.
-const UNITS: &[&str] =
-    &["mm", "cm", "dm", "km", "mg", "hg", "kg", "mL", "cL", "dL", "hL", "kr", "kWh"];
+/// variabelnavn og står ikke her, og innebygde navn som `min` leses som før. Er bokstavene
+/// definert (`m` og `g` som glidere), er `3mg` et produkt og får forslaget `m*g` som før.
+const UNITS: &[&str] = &[
+    "mm", "cm", "dm", "km", "mg", "hg", "kg", "mL", "cL", "dL", "hL", "ml", "cl", "dl", "hl", "kr",
+    "kWh",
+];
 
 fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
     let solved = solved_variables(src, tokens);
@@ -261,7 +264,7 @@ fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(),
             && matches!(tokens[start - 1].tok, Tok::Num(_) | Tok::Scientific { .. })
             && src[tokens[start - 1].span.end..span.start].trim().is_empty();
         // Med mellomrom i navnet (`b t`) er feilen at mellomrom ikke er gange (Q14), ikke et ukjent navn.
-        let message = if after_number && UNITS.contains(&name) {
+        let message = if after_number && !known && UNITS.contains(&name) {
             // `40 cm`: CAS regner uten enheter (#70, eierens valg Q8), og `c*m` er ikke det eleven mente.
             msg!("parse.units")
         } else if name.contains(char::is_whitespace) {

@@ -28,6 +28,8 @@ fn a_unit_after_a_number_says_cas_has_no_units() {
         ("3 km/2", (2, 4)),
         ("1.5 mm", (4, 6)),
         ("2 kWh", (2, 5)),
+        ("3 dl", (2, 4)),
+        ("2 ml+5 cl", (2, 4)),
     ] {
         let (code, suggestion, at) = error(input);
         assert_eq!(code, "parse.units", "{input}");
@@ -47,4 +49,16 @@ fn other_products_are_as_before() {
         assert_eq!(code, "parse.product", "{input}");
         assert!(suggestion, "{input}");
     }
+}
+
+#[test]
+fn defined_letters_are_a_product_as_before() {
+    // `m` og `g` som glidere: `3mg` er 3·m·g, og forslaget `m*g` står.
+    let mut ctx = ParseContext::new();
+    ctx.require_product_signs();
+    ctx.define_variable("m");
+    ctx.define_variable("g");
+    let e = parse_with("3mg", &ctx).expect_err("3mg");
+    assert_eq!(e.message.code.to_string(), "parse.product");
+    assert!(matches!(e.message.params.get("suggestion"), Some(Param::Text(_))));
 }
