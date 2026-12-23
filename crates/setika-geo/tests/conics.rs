@@ -2,7 +2,7 @@
 //! verktøy og lagringsformen.
 
 use setika_geo::{
-    Conic, ConicDef as C, ConicType, Construction, Definition as D, GeoValue, ObjectId,
+    Conic, ConicDef as C, ConicShape, ConicType, Construction, Definition as D, GeoValue, ObjectId,
     ObjectKind as K, Point2, Tool, ToolSession, Viewport,
 };
 
@@ -289,4 +289,91 @@ fn a_point_on_a_circle_gives_one_tangent() {
     one(&mut c, "C = (sqrt(2)/2, sqrt(2)/2)");
     assert_eq!(input(&mut c, "Tangent(C, c)").len(), 1);
     assert_eq!(input(&mut c, "Tangent((0, -1), c)").len(), 1);
+}
+
+/// Langt fra origo er konstantleddet i likningen omtrent kvadratet av avstanden; skjæringene og
+/// formen skal likevel stemme (#51).
+#[test]
+fn far_from_the_origin() {
+    for n in [20_000.0, 1e6, 1e9] {
+        let mut c = Construction::new();
+        one(&mut c, &format!("h = Hyperbel(({n}, 0), ({}, 0), 1/4)", n + 1.0));
+        one(&mut c, &format!("k = Ellipse(({n}, 0), ({}, 0), 1)", n + 1.0));
+        for (curve, xs) in [("h", [n + 0.25, n + 0.75]), ("k", [n - 0.5, n + 1.5])] {
+            let found: Vec<f64> = input(&mut c, &format!("Skjæring({curve}, y = 0)"))
+                .into_iter()
+                .map(|id| point(&c, id).x)
+                .collect();
+            assert_eq!(found.len(), 2, "{curve} ved {n}: {found:?}");
+            for (x, want) in found.iter().zip(xs) {
+                assert!((x - want).abs() <= 1e-6 * n, "{curve} ved {n}: {found:?}");
+            }
+        }
+    }
+    let mut c = Construction::new();
+    let h = one(&mut c, "h: (x - 1000000.5)^2/(1/16) - y^2/(3/16) = 1");
+    let ConicShape::Hyperbola { center, a, b, .. } = conic(&c, h).shape else {
+        panic!("{:?}", conic(&c, h).shape)
+    };
+    let near = |x: f64, want: f64| (x - want).abs() <= 1e-12 * want;
+    assert!(near(center.x, 1_000_000.5) && near(a * a, 1.0 / 16.0) && near(b * b, 3.0 / 16.0));
+}
+
+/// Kan flyttallene ikke skille hyperbelen fra et linjepar, er det ingen kurve (#51).
+#[test]
+fn too_far_to_tell_the_shape() {
+    let mut c = Construction::new();
+    let h = one(&mut c, "h: (x - 10000000.5)^2/(1/16) - y^2/(3/16) = 1");
+    assert!(!matches!(c.value(h), Some(GeoValue::Conic(_))), "{:?}", c.value(h));
+    let d = one(&mut c, "d: (x - 1/3)^2 - (y - 1/7)^2 = 0");
+    assert!(matches!(conic(&c, d).shape, ConicShape::Lines(_)));
+}
+/// To kjeglesnitt langt ute er ikke den samme kurven fordi konstantleddene er store (#51).
+#[test]
+fn two_conics_far_from_the_origin() {
+    let mut c = Construction::new();
+    let found =
+        input(&mut c, "Skjæring(Sirkel((1000000, 0), 1), Ellipse((1000000, 0), (1000001, 0), 1))");
+    let points: Vec<Point2> = found.iter().map(|id| point(&c, *id)).collect();
+    assert_eq!(points.len(), 2, "{points:?}");
+    for (p, y) in points.iter().zip([-0.75f64.sqrt(), 0.75f64.sqrt()]) {
+        assert!((p.x - 1_000_000.5).abs() < 1e-6 && (p.y - y).abs() < 1e-6, "{points:?}");
+    }
+}
+
+/// En linje som berører, berører også når konstantleddet i kjeglesnittets ramme blir en
+/// avrundingsrest (#51).
+#[test]
+fn a_tangent_line_touches_after_the_move() {
+    let mut c = Construction::new();
+    one(&mut c, "k: 4x^2 + y^2 = 961");
+    // Linjen gir to plasser for skjæringer; ved berøring er den ene tom.
+    let found: Vec<Point2> = input(&mut c, "Skjæring(k, y = 31)")
+        .into_iter()
+        .filter_map(|id| c.value(id).and_then(GeoValue::as_point))
+        .collect();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].x.abs() < 1e-9 && (found[0].y - 31.0).abs() < 1e-9, "{found:?}");
+    // Like utenfor (512 = 22.62741699…²) er det ingen skjæring.
+    one(&mut c, "m: 4x^2 + y^2 = 512");
+    let outside = input(&mut c, "Skjæring(m, y = 22.627417)");
+    assert!(outside.iter().all(|id| c.value(*id).and_then(GeoValue::as_point).is_none()));
+}
+
+/// En liten sirkel ved toppunktet til en stor ellipse: begge skjæringene, og ingen andre (#51).
+#[test]
+fn a_small_circle_at_a_large_ellipse() {
+    let mut c = Construction::new();
+    one(&mut c, "k: (x - 4000000)^2 + 4y^2 = 16000000000000");
+    one(&mut c, "s: x^2 + y^2 = 1");
+    for (first, second) in [("k", "s"), ("s", "k")] {
+        let points: Vec<Point2> = input(&mut c, &format!("Skjæring({first}, {second})"))
+            .into_iter()
+            .map(|id| point(&c, id))
+            .collect();
+        assert_eq!(points.len(), 2, "{first}, {second}: {points:?}");
+        for (p, y) in points.iter().zip([-1.0, 1.0]) {
+            assert!(p.x.abs() < 1e-6 && (p.y - y).abs() < 1e-6, "{points:?}");
+        }
+    }
 }

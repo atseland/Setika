@@ -140,19 +140,20 @@ fn conics() -> Session {
     s
 }
 
-/// E138 (a): et tall figuren regner ut for et kjeglesnitt eller et sted, svarer med tallet (≈,
-/// målt med flyttall), og radene under regner med det.
+/// E138 (a): et tall figuren regner ut for et kjeglesnitt eller et sted, svarer med tallet, og
+/// radene under regner med det. Eksentrisiteten av et kjeglesnitt gitt ved brennpunktene er eksakt
+/// (#8 (a)); et sted er målt med flyttall (≈).
 #[test]
 fn a_number_the_figure_measures_answers_with_the_number() {
     let mut s = conics();
     let row = put_at(&mut s, 5, "Eksentrisitet(k)");
-    assert_eq!(signed(&row), [(ResultSign::Approx, "0.6".to_owned())], "{row:?}");
+    assert_eq!(signed(&row), [(ResultSign::Gives, "3/5".to_owned())], "{row:?}");
     let row = put_at(&mut s, 6, "ε := Eksentrisitet(h)");
-    assert_eq!(signed(&row), [(ResultSign::Approx, "ε = 1.5".to_owned())], "{row:?}");
-    assert_eq!(signed(&put_at(&mut s, 7, "2ε")), [(ResultSign::Approx, "3".to_owned())]);
+    assert_eq!(signed(&row), [(ResultSign::Gives, "ε = 3/2".to_owned())], "{row:?}");
+    assert_eq!(signed(&put_at(&mut s, 7, "2ε")), [(ResultSign::Equals, "3".to_owned())]);
     // Kjeglesnittet endres: tallet følger med.
     put_at(&mut s, 3, "k := Ellipse(F, G, 6)");
-    assert_eq!(signed(&s.cas_rows()[4]), [(ResultSign::Approx, "0.5".to_owned())]);
+    assert_eq!(signed(&s.cas_rows()[4]), [(ResultSign::Gives, "1/2".to_owned())]);
     // Et punkt har ingen eksentrisitet, og `e` er konstanten, ikke et navn.
     assert!(put_at(&mut s, 8, "Eksentrisitet(F)").error.is_some());
     let CasResult::Error { error, .. } = s.cas_eval(9, "e = Eksentrisitet(k)", CasMode::Exact)
@@ -173,16 +174,19 @@ fn a_number_the_figure_measures_answers_with_the_number() {
     assert_eq!(signed(&s.cas_rows()[3]), [(ResultSign::Approx, "2".to_owned())]);
 }
 
-/// E138 (a): `Asymptote(h)` for en hyperbel tegner linjene og svarer med dem, som `Akse(h)`;
-/// en ellipse har ingen, og raden sier det. `Asymptote(f)` for en funksjon er motorens.
+/// E138 (a): `Asymptote(h)` for en hyperbel tegner linjene og svarer med dem, eksakt fra
+/// brennpunktene (#8 (a)), som `Akse(h)`; en ellipse har ingen, og raden sier det. `Asymptote(f)` for en funksjon er motorens.
 #[test]
 fn the_asymptotes_of_a_hyperbola_are_drawn_and_answered() {
     let mut s = conics();
     let before = s.construction().objects().count();
     let row = put_at(&mut s, 5, "Asymptote(h)");
     assert!(row.shown && row.error.is_none(), "{row:?}");
-    assert_eq!(row.result.len(), 2, "{row:?}");
-    assert!(row.result.iter().all(|l| l.value.text.contains("1.118")), "{row:?}");
+    let texts: Vec<&str> = row.result.iter().map(|l| l.value.text.as_str()).collect();
+    assert!(
+        texts.contains(&"l: y = -sqrt(5)*x/2") && texts.contains(&"m: y = sqrt(5)*x/2"),
+        "{row:?}"
+    );
     assert_eq!(s.construction().objects().count(), before + 2);
     // Skjult og vist igjen.
     assert!(matches!(s.cas_show(5, false), CasResult::Ok { .. }));
@@ -192,7 +196,7 @@ fn the_asymptotes_of_a_hyperbola_are_drawn_and_answered() {
     // Hyperbelen endres: linjene og svaret følger med.
     put_at(&mut s, 4, "h := Hyperbel(F, G, 1)");
     let row = &s.cas_rows()[4];
-    assert!(row.result.iter().all(|l| l.value.text.contains("2.828")), "{row:?}");
+    assert!(row.result.iter().any(|l| l.value.text == "m: y = 2*sqrt(2)*x"), "{row:?}");
     assert!(s.cas_delete(5));
     assert_eq!(s.construction().objects().count(), before);
     // En ellipse har ingen asymptoter.
@@ -263,4 +267,23 @@ fn set_value_moves_a_slider_from_the_tool() {
     assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
     assert_eq!(put_at(&mut s, a + 1, "SettVerdi(a, 3)").error, None);
     assert_eq!(number(&s, "a"), 3.0);
+}
+
+/// #48: `Midtpunkt(A, C)` med et punkt skrevet med en ukjent i CAS svarer med midtpunktet som
+/// tallpar, slik appens eget forslag for `(A + C)/2` sier. Med `t` definert lages punktet i figuren
+/// som før.
+#[test]
+fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "A = (1, 1)");
+    put_at(&mut s, 2, "C = (t + 3, 2t + 1)");
+    let row = put_at(&mut s, 3, "M = (A + C)/2");
+    assert_eq!(code(&row), Some("cas.pointMidpoint"));
+    let row = put_at(&mut s, 3, "M = Midtpunkt(A, C)");
+    assert_eq!(signed(&row), [(ResultSign::Gives, "M = (t/2 + 2, t + 1)".to_owned())], "{row:?}");
+    let row = put_at(&mut s, 4, "Avstand(A, M)");
+    assert_eq!(row.result[0].value.text, "sqrt(t^2 + (-t/2 - 1)^2)");
+    put_at(&mut s, 5, "t = 2");
+    let row = put_at(&mut s, 6, "Midtpunkt((1, 1), (t + 3, 2t + 1))");
+    assert_eq!(signed(&row), [(ResultSign::Gives, "B = (3, 3)".to_owned())], "{row:?}");
 }

@@ -23,10 +23,10 @@ f(x) := x^3 - 3x
 Nullpunkt(f)
 → x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)
 → A = (-sqrt(3), 0)
-≈ A = (-1.732050808, 0)
+≈ A = (-1.732, 0)
 → B = (0, 0)
 → C = (sqrt(3), 0)
-≈ C = (1.732050808, 0)
+≈ C = (1.732, 0)
 Ekstremalpunkt(f)
 → {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}
 → D = (-1, 2)

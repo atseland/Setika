@@ -133,6 +133,13 @@ impl Construction {
         self.revision
     }
 
+    /// Den eksakte likningen til kjeglesnittet `id` som uttrykk lik null, når den er skrevet eller
+    /// kan bygges fra tallene i definisjonen. `None` for andre objekter og for kjeglesnitt som bare
+    /// finnes med flyttall.
+    pub fn exact_conic_equation(&self, id: ObjectId) -> Option<Expr> {
+        graph::exact_conic_equation(&self.state, self.state.get(id).ok()?)
+    }
+
     /// Tekstradene i dokumentet.
     pub fn rows(&self) -> &[TextRow] {
         &self.state.rows

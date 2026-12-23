@@ -28,7 +28,7 @@ Kan skjæringen ikke regnes ut eksakt, leter Setika numerisk i utsnittet av **Gr
 
 ```cas
 h(x) := cos(x) - x^2 - 2
-→ h(x) = -x^2 + cos(x) - 2
+→ h(x) = cos(x) - x^2 - 2
 k(x) := 0
 → k(x) = 0
 Skjæring(h, k)

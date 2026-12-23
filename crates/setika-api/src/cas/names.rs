@@ -237,7 +237,12 @@ fn name_one(
 ) {
     name_lines(dto, saved, c, cas, main, shown, decimal_first);
     equation_parts(dto, shown);
-    let approximate = rows::form::from_inputs(dto.form.as_ref());
+    // Et svar med bare ≈ fra et objekt bygd på desimaltall eleven skrev, er tilnærmet av den
+    // grunnen, som `Løs` med de samme tallene (#63).
+    let from_decimals = !dto.result.is_empty()
+        && dto.result.iter().all(|l| l.sign == ResultSign::Approx)
+        && rows::built_on_decimals(c, main.id);
+    let approximate = rows::form::from_inputs(dto.form.as_ref()) || from_decimals;
     dto.form = rows::form::of_row(dto, approximate);
 }
 
@@ -819,7 +824,12 @@ fn object_line(
         }
         return vec![line];
     }
-    vec![result::line(ResultSign::Gives, value)]
+    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
+    let sign = match rows::found_numerically(c, o.id) {
+        true => ResultSign::Approx,
+        false => ResultSign::Gives,
+    };
+    vec![result::line(sign, value)]
 }
 
 /// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,
