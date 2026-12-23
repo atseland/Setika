@@ -48,18 +48,24 @@ pub(crate) fn format_number(v: f64, decimals: Option<u8>, precision: Precision) 
 /// som Excels standardformat (eierens valg 2026-12-23, #67): høyst `digits` desimaler uten
 /// tierpotens, så færre desimaler, så tierpotens med færre gjeldende siffer. Visningen velger den
 /// første som får plass i kolonnen, og viser `###` når ingen gjør det. Et tall som rundes til 0
-/// med `digits` desimaler, beholder tierpotensen (D5). Tom når tallet bare har én skrivemåte.
+/// med `digits` desimaler, beholder tierpotensen (D5). Fra 10^15 står tallet alltid med
+/// tierpotens: først slik cellen ellers viser det, så kortere. Tom når tallet bare har én
+/// skrivemåte.
 pub(crate) fn fitting_texts(v: f64, digits: u8) -> Vec<String> {
-    if !v.is_finite() || v == 0.0 || v.abs() >= 1e15 {
+    if !v.is_finite() || v == 0.0 {
         return Vec::new();
     }
+    let huge = v.abs() >= 1e15;
     let mut out: Vec<String> = Vec::new();
     let mut push = |text: String| {
         if !out.contains(&text) {
             out.push(text);
         }
     };
-    for places in (0..=usize::from(digits.min(15))).rev() {
+    if huge {
+        push(number_text(v, Precision::Decimals(digits)));
+    }
+    for places in (0..=usize::from(digits.min(15))).rev().filter(|_| !huge) {
         let text = round_decimals_text(v, places);
         if text.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') {
             break;
@@ -119,6 +125,11 @@ mod tests {
         assert_eq!(fit(0.5), ["0.5", "1", "5·10^-1"]);
         assert!(fit(0.0).is_empty());
         assert!(fit(f64::NAN).is_empty());
+        // Fra 10^15 er det bare tierpotens, men den kortes ned som ellers.
+        assert_eq!(
+            fit(-1234567890123456.0),
+            ["-1.23456789·10^15", "-1.23·10^15", "-1.2·10^15", "-1·10^15"]
+        );
         assert!(fit(2e15).is_empty());
     }
 }

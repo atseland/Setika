@@ -41,11 +41,13 @@ export default function SheetGrid(props: {
   ruler.className = "sheet-cell number sheet-linjal";
   ruler.setAttribute("aria-hidden", "true");
   onCleanup(() => ruler.remove());
-  // Bredden huskes per tekst, skrift og kantlinje, så en oppdatering ikke tvinger en ny layout for
-  // hver tallcelle.
+  // Bredden huskes per tekst, skrift, kantlinje og zoom, så en oppdatering ikke tvinger en ny
+  // layout for hver tallcelle. Målet og cellen måles begge med getBoundingClientRect, så CSS-zoom
+  // i webappen (setZoom) teller likt på begge sider.
   const widths = new Map<string, number>();
   const widthOf = (host: HTMLElement, text: string, bold: boolean, border: boolean) => {
-    const key = `${fontSize()}|${bold ? 1 : 0}|${border ? 1 : 0}|${text}`;
+    const zoom = document.documentElement.style.zoom;
+    const key = `${zoom}|${fontSize()}|${bold ? 1 : 0}|${border ? 1 : 0}|${text}`;
     const known = widths.get(key);
     if (known !== undefined) return known;
     if (!ruler.isConnected) host.closest(".sheet-content")?.append(ruler);
@@ -206,7 +208,7 @@ export default function SheetGrid(props: {
                             return;
                           }
                           const texts = fits?.length ? fits : [text];
-                          const room = box.offsetWidth;
+                          const room = box.getBoundingClientRect().width;
                           const pick = texts.find((t) => widthOf(box, t, bold, border) <= room);
                           setShown(pick ?? texts[0]);
                           box.toggleAttribute("data-for-bredt", pick === undefined);

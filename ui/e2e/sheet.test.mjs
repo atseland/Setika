@@ -293,6 +293,46 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.mouse.up();
   });
 
+  it("«Automatisk» velger samme skrivemåte med CSS-zoom som webappen setter (#67)", async () => {
+    // Webappen skalerer med CSS-zoom på <html> (setZoom); cellen og målet må måles likt.
+    const zoom = (factor) =>
+      t.page.evaluate((f) => {
+        document.documentElement.style.zoom = f === 1 ? "" : String(f);
+      }, factor);
+    const wide = (name) => cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+    /** Uten ### får teksten plass i cellen; med ### er den for bred. */
+    const honest = (name) =>
+      cell(name).evaluate((e) =>
+        e.hasAttribute("data-for-bredt")
+          ? e.scrollWidth > e.clientWidth
+          : e.scrollWidth <= e.clientWidth,
+      );
+    await open();
+    try {
+      // Tall ingen annen test har målt, så målene ikke kommer fra en annen zoom.
+      const cases = [
+        { factor: 1.25, col: "D", input: ["375431.6", "=7000/3"], shown: ["375432", "2333.33"] },
+        { factor: 0.8, col: "E", input: ["475431.6", "=8000/3"], shown: ["475432", "2666.67"] },
+      ];
+      for (const { factor, col, input, shown } of cases) {
+        await zoom(factor);
+        for (const [i, text] of input.entries()) {
+          await goTo(`${col}${i + 1}`);
+          await t.page.keyboard.type(text);
+          await key("Enter");
+        }
+        for (const [i, text] of shown.entries()) {
+          const name = `${col}${i + 1}`;
+          await shows(name, text);
+          assert.equal(await wide(name), false, `${name} ved zoom ${String(factor)}`);
+          assert.equal(await honest(name), true, `${name} ved zoom ${String(factor)}`);
+        }
+      }
+    } finally {
+      await zoom(1);
+    }
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
