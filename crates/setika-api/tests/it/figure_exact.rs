@@ -679,3 +679,29 @@ fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
     assert_eq!(exact("c"), None);
     assert!(exact("m").is_some());
 }
+
+/// #8 (a): asymptotene og eksentrisiteten til et kjeglesnitt gitt ved brennpunktene er eksakte, og
+/// tallene er kontrollert mot figuren.
+#[test]
+fn asymptotes_and_eccentricity_from_the_foci_are_exact() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "h: Hyperbel((-5, 0), (5, 0), 3)");
+    put_at(&mut s, 2, "Asymptote(h)");
+    put_at(&mut s, 3, "Eksentrisitet(h)");
+    put_at(&mut s, 4, "k: Ellipse((-3, 0), (3, 0), 5)");
+    put_at(&mut s, 5, "E2 = Eksentrisitet(k)");
+    put_at(&mut s, 6, "E2 + 1");
+    put_at(&mut s, 7, "Eksentrisitet(Ellipse((0, 0), (1, 1), 2))");
+    put_at(&mut s, 8, "q: Hyperbel((1, 1), (4, 5), 2)");
+    put_at(&mut s, 9, "Asymptote(q)");
+    let lines = shown(&s, 2);
+    assert!(lines.contains(&"→ l: y = -4*x/3".to_owned()), "{lines:?}");
+    assert!(lines.contains(&"→ m: y = 4*x/3".to_owned()), "{lines:?}");
+    assert_eq!(shown(&s, 3), ["→ 5/3", "≈ 1.667"]);
+    assert_eq!(shown(&s, 5), ["→ E2 = 3/5"]);
+    assert_eq!(shown(&s, 6), ["= 8/5"]);
+    assert_eq!(shown(&s, 7), ["→ sqrt(2)/4", "≈ 0.354"]);
+    let lines = shown(&s, 9);
+    assert!(lines.iter().any(|l| l.ends_with("y = 7*x/24 + 109/48")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.ends_with("x = 5/2")), "{lines:?}");
+}

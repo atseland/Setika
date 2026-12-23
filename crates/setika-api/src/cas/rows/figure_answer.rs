@@ -263,6 +263,39 @@ pub(super) fn figure_outcome(
     } else if object.is_none()
         && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
         && v.is_finite()
+        && saved.mode != CasMode::Numeric
+        && !decimal
+        && let Some(exact) = super::figure_exact::exact_eccentricity(
+            c,
+            full.assigned_value().unwrap_or(full),
+            v,
+            cas,
+        )
+    {
+        // `Eksentrisitet(k)` av et kjeglesnitt skrevet med tall er eksakt (#8 (a)), med tallet
+        // under når det ikke er det samme.
+        let value = shown(&named_value(full, exact.clone()));
+        let decimal = format::Value::Number(v).dto();
+        outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
+        if !result::same_value(&exact, &decimal.text) {
+            let decimal = match full {
+                Expr::Assign { name, params: None, .. } => ValueDto {
+                    text: format!("{name} = {}", decimal.text),
+                    latex: format!(
+                        "{} = {}",
+                        setika_expr::to_latex(&Expr::symbol(name.clone())),
+                        decimal.latex
+                    ),
+                },
+                _ => decimal,
+            };
+            outcome.lines.push(result::line(ResultSign::Approx, decimal));
+        }
+        outcome.result = Some(named_value(full, exact));
+        outcome.output = Some(value);
+    } else if object.is_none()
+        && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
+        && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
         // Motoren kunne ikke regne målet, så tallet er målt i figuren med flyttall. Det er en
