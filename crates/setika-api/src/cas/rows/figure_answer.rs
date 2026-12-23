@@ -366,7 +366,14 @@ pub(super) fn conic_answer(
                 if same_numbers(&exact, &d) { ResultSign::Gives } else { ResultSign::Approx };
             (d, sign)
         }),
-        Some(equation) => Some((equation, ResultSign::Gives)),
+        // Brøkene i den eksakte formen er funnet fra flyttall. En likning eleven har skrevet,
+        // avgjør om de stemmer (#46): ellers står desimalformen med ≈.
+        Some(equation)
+            if is_figure || crate::render::conic::as_written(&equation, written) != Some(false) =>
+        {
+            Some((equation, ResultSign::Gives))
+        }
+        Some(_) => decimal().map(|e| (e, ResultSign::Approx)),
         // Uten eksakt form (`sqrt(2)` i et kjeglesnitt) er svaret desimalformen med ≈, på den
         // valgte formen; likningen slik den er skrevet bare når desimalformen mangler.
         None => decimal().map(|e| (e, ResultSign::Approx)).or_else(|| {

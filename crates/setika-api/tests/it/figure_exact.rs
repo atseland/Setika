@@ -653,3 +653,25 @@ fn a_point_found_numerically_stays_approximate_in_later_rows() {
     assert_eq!(shown(&s, 11)[0], "= 100000000000000001/100000000000000000");
     assert_eq!(shown(&s, 13), ["= 7/3"]);
 }
+
+/// #46: brøkene i likningen til et kjeglesnitt er funnet fra flyttall. En likning eleven skrev, med
+/// et tall som ligger nær en enkel brøk, står med ≈ og ikke som den enkle brøken med →.
+#[test]
+fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "c: x^2 + y^2 = 1 + 1/10^13");
+    put_at(&mut s, 2, "e1: x^2/4 + y^2 = 1 + sqrt(2)/10^12");
+    put_at(&mut s, 3, "d: x^2 + y^2 = cos(1/10^7)");
+    put_at(&mut s, 4, "m: x^2 + 3y^2 = 7/3");
+    for n in 1..=3 {
+        assert!(shown(&s, n).iter().all(|l| l.starts_with('≈')), "{n}: {:?}", shown(&s, n));
+    }
+    assert_eq!(shown(&s, 4), ["→ m: x^2/(7/3) + y^2/(7/9) = 1"]);
+    // Objektlista viser heller ikke brøkformen som eksakt verdi.
+    let exact = |name: &str| {
+        let o = s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect("objekt");
+        o.exact_value.map(|v| v.text)
+    };
+    assert_eq!(exact("c"), None);
+    assert!(exact("m").is_some());
+}

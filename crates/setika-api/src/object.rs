@@ -397,8 +397,12 @@ pub(crate) fn dto_with(
             (Some(exact), decimal_value(object))
         }
         None if object.kind == Kind::Conic => (
-            crate::render::conic::exact(object).filter(|v| {
-                !matches!(object.definition, Definition::Expression(_)) || !repeats(object, &v.text)
+            crate::render::conic::exact(object).filter(|v| match &object.definition {
+                Definition::Expression(written) => {
+                    !repeats(object, &v.text)
+                        && crate::render::conic::as_written(v, written) != Some(false)
+                }
+                _ => true,
             }),
             decimal_value(object),
         ),
