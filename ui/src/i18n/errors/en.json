@@ -65,7 +65,7 @@
   "error.latex.unknownCommand": "The field contains “{name}”, which cannot be read.",
   "error.latex.unbalanced": "The brackets do not match inside a fraction, exponent or root.",
   "error.latex.incomplete": "The expression is not finished: a box is empty.",
-  "error.latex.exponentDigit": "Only the first digit became the exponent, and the number after it is outside. Put the exponent in brackets, for example 3^(14), and leave the exponent with the right arrow.",
+  "error.latex.exponentDigit": "Only the first digit became the exponent, and the number after it is outside. Put the cursor back in the exponent and type the rest there, or put the exponent in brackets, for example 3^(14).",
   "error.token.symbol": "“{symbol}”",
   "error.token.number": "a number",
   "error.token.name": "a name",
