@@ -437,19 +437,19 @@ fn a_change_redoes_only_the_rows_it_touches() {
     s.cas_eval(27, "1 / 0", CasMode::Exact);
     let redone = |s: &Session| s.surface.row_memo.borrow().redone;
     let id = |s: &Session, name: &str| s.construction().find(name).unwrap().0;
-    assert_eq!(outputs_or_errors(&s)[22..26], ["2", "f(x) = a*x", "4", "4"]);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["2", "f(x) = 2*x", "4", "4"]);
 
     // Punktet flyttes: raden som bruker det, raden som bruker svaret der og feilraden.
     assert!(s.move_point(id(&s, "A"), 3.0, 0.0, 0.01, None));
-    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = a*x", "4", "8"]);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = 2*x", "4", "8"]);
     assert_eq!(redone(&s), 4);
     // Glideren endres: funksjonen og kallet på den (raden som definerer `f`, leser `a`).
     assert!(s.set_slider(id(&s, "a"), 3.0, None));
-    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = a*x", "6", "8"]);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["4", "f(x) = 3*x", "6", "8"]);
     assert_eq!(redone(&s), 4);
     // En rad skrives om: den, raden som bruker svaret der og feilraden.
     eval(&mut s, 23, "x(A) + 2", CasMode::Exact);
-    assert_eq!(outputs_or_errors(&s)[22..26], ["5", "f(x) = a*x", "6", "10"]);
+    assert_eq!(outputs_or_errors(&s)[22..26], ["5", "f(x) = 3*x", "6", "10"]);
     assert_eq!(redone(&s), 3);
     // En celle endres: objekter som leser celler, regnes som endret (Codex F2).
     s.sheet_set("A1", "1").unwrap();
@@ -762,29 +762,47 @@ fn next_any(s: &mut Session, text: &str) {
 }
 
 #[test]
-fn a_definition_answers_with_the_slider_names() {
-    // R2: definisjonen står med glideren som symbol; rader som regner, bruker verdien.
+fn a_definition_shows_the_slider_value() {
+    // D15 (eierens valg 2026-12-23, #71): definisjonen viser glidertallet slik det er skrevet, og
+    // følger glideren; grafen og radene som regner, følger også.
     let mut s = session();
-    let a = ok(&mut s, "a = 1");
+    let a = ok(&mut s, "a = 1.23456");
     next(&mut s, "f(x) := a x^3", CasMode::Exact);
-    next(&mut s, "f(2)", CasMode::Exact);
+    next(&mut s, "f(1)", CasMode::Exact);
     next(&mut s, "h(x) = a x^3", CasMode::Exact);
-    assert_eq!(outputs_from(&s, 1), ["f(x) = a*x^3", "8", "h(x) = a*x^3"]);
-    // Glideren dras: grafen og raden som regner, følger.
+    assert_eq!(outputs_from(&s, 1), ["f(x) = 1.23456*x^3", "1.235", "h(x) = 1.23456*x^3"]);
+    let sign = |s: &Session, n: usize| s.cas_rows()[n - 1].result.first().map(|l| l.sign);
+    assert_eq!(sign(&s, 2), Some(crate::ResultSign::Gives));
+    // Glideren dras: svaret, grafen og raden som regner, følger.
     s.set_slider(a.id, 2.0, None);
-    assert_eq!(outputs_from(&s, 1), ["f(x) = a*x^3", "16", "h(x) = a*x^3"]);
+    assert_eq!(outputs_from(&s, 1), ["f(x) = 2*x^3", "2", "h(x) = 2*x^3"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(16.0));
-    // En glider en rad eier, står også som symbol; et lokalt tall settes inn.
+    // Et dradd tall følger glideren sitt steg, så definisjonen viser tallet glideren viser, med =.
+    s.set_slider(a.id, 1.0 / 3.0, None);
+    assert_eq!(outputs_from(&s, 1), ["f(x) = 0.3*x^3", "0.3", "h(x) = 0.3*x^3"]);
+    assert_eq!(sign(&s, 2), Some(crate::ResultSign::Gives));
+    // En glider en rad viser (`a := 2`), og et lokalt tall: begge settes inn.
     let mut s = session();
     next(&mut s, "a := 2", CasMode::Exact);
     row(s.cas_show(1, true));
     next(&mut s, "b := 3", CasMode::Exact);
     next(&mut s, "f(x) := a x^2 + b", CasMode::Exact);
     next(&mut s, "f(1)", CasMode::Exact);
-    assert_eq!(outputs(&s)[2..], ["f(x) = a*x^2 + 3", "5"]);
+    assert_eq!(outputs(&s)[2..], ["f(x) = 2*x^2 + 3", "5"]);
     s.set_slider(named(&s, "a").id, 4.0, None);
-    assert_eq!(outputs(&s)[2..], ["f(x) = a*x^2 + 3", "7"]);
+    assert_eq!(outputs(&s)[2..], ["f(x) = 4*x^2 + 3", "7"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[1.0]), Some(7.0));
+    // Et negativt tall settes inn som de andre.
+    s.set_slider(named(&s, "a").id, -2.0, None);
+    assert_eq!(outputs(&s)[2..], ["f(x) = -2*x^2 + 3", "1"]);
+    // Gliderraden skrives om: definisjonen og grafen følger.
+    s.cas_eval(1, "a := 0.5", CasMode::Exact);
+    assert_eq!(outputs(&s)[2..], ["f(x) = 0.5*x^2 + 3", "3.5"]);
+    assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(5.0));
+    // Gliderraden slettes med det som bygger på den (definisjonen av f); ingen rad står igjen med
+    // glidertallet.
+    s.cas_delete(1);
+    assert_eq!(outputs_or_errors(&s), ["b = 3", "parse.notAFunction"]);
     // Løs med parametrene som ukjente virker som før når de ikke er glidere.
     let mut s = session();
     next(&mut s, "g(x) := c x^2 + d", CasMode::Exact);
