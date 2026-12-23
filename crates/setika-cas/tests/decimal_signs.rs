@@ -30,4 +30,8 @@ fn a_minus_in_front_of_a_factor_joins_the_number() {
     assert_eq!(shown("e^(-x/5)"), "e^(-0.2*x)");
     assert_eq!(shown("-x/5"), "-0.2*x");
     assert_eq!(shown("1 - x/5"), "1 - 0.2*x");
+    // Uten et tall i produktet står minus som før, ikke som `-1*`.
+    assert_eq!(shown("2.5*e^(-k*x)"), "2.5*e^(-k*x)");
+    assert_eq!(shown("0.5 - a*b"), "0.5 - a*b");
+    assert_eq!(derivative_in_decimals("Deriver(0.5x + x*cos(x))"), "-x*sin(x) + cos(x) + 0.5");
 }

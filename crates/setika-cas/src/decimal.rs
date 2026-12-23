@@ -209,25 +209,30 @@ fn without_minus(e: &Expr) -> Option<Expr> {
 /// Tallfaktorene i et produkt slås sammen til ett desimaltall foran de andre faktorene: `-2*t*0.2`
 /// blir `-0.4*t`, og `x*0.6^x*-0.511` blir `-0.511*x*0.6^x` (#92).
 fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
-    fn factors(e: &Expr, out: &mut Vec<Expr>) {
+    fn factors(e: &Expr, out: &mut Vec<Expr>, minus: &mut bool) {
         match e {
             Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
-                factors(lhs, out);
-                factors(rhs, out);
+                factors(lhs, out, minus);
+                factors(rhs, out, minus);
             }
             // Minustegnet foran en faktor hører til tallet: `-x*0.2` blir `-0.2*x`.
             Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } if !is_literal_number(expr) => {
-                out.push(Expr::int(-1));
-                factors(expr, out);
+                *minus = !*minus;
+                factors(expr, out, minus);
             }
             other => out.push(other.clone()),
         }
     }
     let mut all = Vec::new();
-    factors(&product, &mut all);
-    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
+    let mut minus = false;
+    factors(&product, &mut all, &mut minus);
+    let (mut numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
+    // Uten et tall å flytte minus inn i står produktet som det er: `-k*x`, ikke `-1*k*x`.
     if numbers.is_empty() || rest.is_empty() {
         return Ok(product);
+    }
+    if minus {
+        numbers.insert(0, Expr::int(-1));
     }
     let value = match <[Expr; 1]>::try_from(numbers) {
         Ok([one]) => one,
