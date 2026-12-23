@@ -234,6 +234,22 @@ describe("mattefeltet i CAS", () => {
     // Går eleven ut og inn igjen med pilene, står sifferet utenfor, og det gjettes ikke (#60).
     await typed(["3", "^", "1", "ArrowLeft", "ArrowRight", "4"]);
     assert.match(await t.casError((await t.casRows()).length + 1).innerText(), /første sifferet/);
+    // Det samme når eleven går ut med mellomrom, eller fokus går bort og tilbake (review av S11).
+    await typed(["3", "^", "1", "ArrowLeft", " ", "4"]);
+    assert.match(await t.casError((await t.casRows()).length + 1).innerText(), /første sifferet/);
+    {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of "3^1") await t.page.keyboard.press(key);
+      await t.page.evaluate((selector) => document.querySelector(selector).blur(), COMPOSER);
+      await t.field().focus();
+      await t.page.keyboard.press("4");
+      await t.idle();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      assert.match(await t.casError(row).innerText(), /første sifferet/);
+    }
     // Skjermtastaturet: `)` som lukker eksponentens parentes går ut.
     const row = (await t.casRows()).length + 1;
     await t.casSet(row, "");

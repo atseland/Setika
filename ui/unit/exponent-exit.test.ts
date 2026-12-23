@@ -7,6 +7,7 @@ import {
   exponentAt,
   forgetHop,
   inEmptyExponent,
+  textTyped,
   afterNumberExponent,
   type Spot,
   typeInExponent,
@@ -233,18 +234,37 @@ describe("tastene i eksponenten", () => {
     // `3` er skrevet med tasten, `^1` kom som tekst (ingen tast), og markøren står etter `^1`.
     const { field, calls } = fake(typing.slice(2));
     typeInExponent(field, "3", true);
+    expect(typeInExponent(field, "4", true)).toBe(false);
+    textTyped(field);
     expect(calls).toEqual([]);
     expect(typeInExponent(field, "4", true)).toBe(true);
     expect(calls).toEqual(["insert 4 @3", "moveAfterParent"]);
   });
 
   it("etter pil, sletting, klikk eller ny tekst står sifferet der det skrives", () => {
-    for (const between of ["ArrowLeft", "ArrowRight", "Backspace", "forget"]) {
+    for (const between of ["ArrowLeft", "ArrowRight", "Backspace", " ", "+", "forget"]) {
       const { field } = fake(typing);
       typeInExponent(field, "1", true);
       if (between === "forget") forgetHop(field);
       else typeInExponent(field, between, true);
       expect(typeInExponent(field, "4", true), between).toBe(false);
+    }
+    // Programmet har satt inn tekst (et svar eller en kommando), så feltet er ikke som etter hoppet
+    // (review av S11).
+    {
+      const { field } = fake(typing);
+      typeInExponent(field, "1", true);
+      Object.defineProperty(field, "value", { get: () => "2+3^1" });
+      expect(typeInExponent(field, "4", true)).toBe(false);
+    }
+    // Tekst uten tast der markøren ikke står etter en eksponent av sifre, glemmer hoppet.
+    {
+      const { field } = fake(typing);
+      typeInExponent(field, "1", true);
+      field.position = 1;
+      textTyped(field);
+      field.position = 4;
+      expect(typeInExponent(field, "4", true)).toBe(false);
     }
     // Uten noe skrevet først (en lagret rad som redigeres).
     expect(typeInExponent(fake(typing.slice(2)).field, "4", true)).toBe(false);

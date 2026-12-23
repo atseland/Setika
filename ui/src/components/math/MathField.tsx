@@ -9,7 +9,7 @@ import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../.
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
-import { forgetHop, typeInExponent } from "../../cas/exponentExit";
+import { afterText, forgetHop, typeInExponent } from "../../cas/exponentExit";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -174,8 +174,21 @@ export default function MathField(props: {
         return load(element, text);
       };
       element.addEventListener("input", () => changed(element));
-      // Et klikk flytter markøren: et siffer etterpå står der det skrives (#60).
+      // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
       element.addEventListener("pointerdown", () => forgetHop(element));
+      element.addEventListener("focusout", () => forgetHop(element));
+      // Tekst uten tast (en død `^`-tast gir `^1`): MathLive skriver den og hopper selv, og vi ser
+      // etterpå om markøren står rett etter en eksponent av sifre (#60). MathLive stopper hendelsen
+      // på tastaturfeltet, så den fanges på vei ned.
+      for (const type of ["input", "compositionend"])
+        element.shadowRoot?.addEventListener(
+          type,
+          (event) => {
+            const data = (event as InputEvent | CompositionEvent).data;
+            if (data && /[0-9.]$/.test(data)) afterText(element);
+          },
+          { capture: true },
+        );
       element.shadowRoot?.addEventListener(
         "keydown",
         (event) => keys(element, event as KeyboardEvent),

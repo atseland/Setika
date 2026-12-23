@@ -70,6 +70,7 @@ export function closesExponent(caret: number, last: number, at: (offset: number)
 
 /** Det `typeInExponent` bruker av MathLives felt. */
 type Field = {
+  value: string;
   position: number;
   lastOffset: number;
   getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
@@ -78,16 +79,50 @@ type Field = {
 };
 
 /**
- * Feltene der det siste eleven gjorde, var å skrive et tegn: ikke pil, sletting, klikk, snarvei eller
- * ny tekst fra programmet. Står markøren da rett etter en eksponent av bare sifre, kom den dit med
- * hoppet ut av eksponenten. Det gjelder også en død `^`-tast (norsk tastatur), der MathLive får
- * `^1` som tekst og hopper selv.
+ * Feltene der markøren nettopp hoppet ut av en eksponent av sifre, med feltets verdi og posisjon rett
+ * etter hoppet. Bare neste tast kan gå inn igjen, og bare når feltet er som etter hoppet: en tast,
+ * et klikk, fokus bort eller tekst fra programmet (et svar, en kommando) glemmer hoppet.
  */
-const typing = new WeakSet<object>();
+const hops = new WeakMap<object, { value: string; position: number }>();
+
+/** Teller for hver tast, hvert klikk og hver ny tekst i feltet, så en ventende `afterText` ser det. */
+const ticks = new WeakMap<object, number>();
 
 /** Glem hoppet: markøren er flyttet, noe er slettet, eller feltet har fått ny tekst. */
 export function forgetHop(field: object) {
-  typing.delete(field);
+  hops.delete(field);
+  ticks.set(field, (ticks.get(field) ?? 0) + 1);
+}
+
+const spotsOf =
+  (field: Field) =>
+  (offset: number): Spot => {
+    const info = field.getElementInfo(offset);
+    return { depth: info?.depth ?? 0, latex: info?.latex ?? "" };
+  };
+
+function remember(field: Field) {
+  hops.set(field, { value: field.value, position: field.position });
+}
+
+/**
+ * Eleven skrev tekst uten en tast vi så: en død `^`-tast (norsk tastatur) gir `^1`, og MathLive
+ * skriver det og hopper ut selv. Kalles når MathLive er ferdig med teksten.
+ */
+export function textTyped(field: Field) {
+  if (afterNumberExponent(field.position, field.lastOffset, spotsOf(field))) remember(field);
+  else forgetHop(field);
+}
+
+/**
+ * `textTyped` når MathLive er ferdig med teksten, men bare om ingenting annet har skjedd i feltet
+ * imens: en tast som kom før, er alt behandlet uten hoppet, og et klikk har flyttet markøren.
+ */
+export function afterText(field: Field) {
+  const tick = ticks.get(field);
+  setTimeout(() => {
+    if (ticks.get(field) === tick) textTyped(field);
+  });
 }
 
 /**
@@ -114,11 +149,10 @@ export function afterNumberExponent(caret: number, last: number, at: (offset: nu
  * der gjelder bare `)`.
  */
 export function typeInExponent(field: Field, key: string, smart: boolean): boolean {
-  const at = (offset: number): Spot => {
-    const info = field.getElementInfo(offset);
-    return { depth: info?.depth ?? 0, latex: info?.latex ?? "" };
-  };
+  const at = spotsOf(field);
   const caret = field.position;
+  const hop = hops.get(field);
+  forgetHop(field);
   const write = () => {
     field.insert(key, { format: "latex", selectionMode: "after" });
     field.executeCommand("moveAfterParent");
@@ -126,13 +160,15 @@ export function typeInExponent(field: Field, key: string, smart: boolean): boole
   };
   if (key === ")") return closesExponent(caret, field.lastOffset, at) && write();
   if (!smart) return false;
-  const typed = typing.has(field);
-  // Et tegn (også en død tast) er skriving; Pil, Backspace, Enter, Tab og lignende er det ikke.
-  if (key.length === 1 || key === "Dead") typing.add(field);
-  else typing.delete(field);
-  if (/^[0-9.]$/.test(key) && typed && afterNumberExponent(caret, field.lastOffset, at)) {
+  const again = hop?.value === field.value && hop.position === caret;
+  if (/^[0-9.]$/.test(key) && again && afterNumberExponent(caret, field.lastOffset, at)) {
     field.position = caret - 1;
-    return write();
+    write();
+    remember(field);
+    return true;
   }
-  return /^[0-9]$/.test(key) && inEmptyExponent(caret, field.lastOffset, at) && write();
+  if (!/^[0-9]$/.test(key) || !inEmptyExponent(caret, field.lastOffset, at)) return false;
+  write();
+  remember(field);
+  return true;
 }
