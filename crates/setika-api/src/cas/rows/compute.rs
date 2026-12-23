@@ -18,7 +18,9 @@ use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, u
 use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
-use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::run::{
+    Outcome, as_typed, define, define_sequence, plain_definition, run, with_parameters,
+};
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
@@ -394,13 +396,20 @@ pub(super) fn pass(
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
-                        let outcome = crate::cas::degree_answer::asking(angle, || match unasked {
-                            Some(name) => {
-                                let mut without = definitions.clone();
-                                without.remove(name);
-                                run(saved.mode, full.clone(), c, cas, &without)
-                            }
-                            None => run(saved.mode, full.clone(), c, cas, definitions),
+                        // Raden slik eleven skrev den, før linjekommandoer og `$n` er skrevet om
+                        // til uttrykk (#71).
+                        let typed = asked == *full
+                            && setika_expr::parse(&saved.input)
+                                .is_ok_and(|e| plain_definition(&e, definitions));
+                        let outcome = crate::cas::degree_answer::asking(angle, || {
+                            as_typed(typed, || match unasked {
+                                Some(name) => {
+                                    let mut without = definitions.clone();
+                                    without.remove(name);
+                                    run(saved.mode, full.clone(), c, cas, &without)
+                                }
+                                None => run(saved.mode, full.clone(), c, cas, definitions),
+                            })
                         });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
                         // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og

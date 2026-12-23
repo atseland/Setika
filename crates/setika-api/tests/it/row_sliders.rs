@@ -89,7 +89,7 @@ fn a_general_answer_stays_general_when_the_row_has_sliders() {
         set(&mut s, 1, name, value);
     }
     assert_eq!(output(&s, 2), before);
-    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-x*k)", "{:?}", s.cas_rows()[0]);
+    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-k*x)", "{:?}", s.cas_rows()[0]);
 }
 
 #[test]

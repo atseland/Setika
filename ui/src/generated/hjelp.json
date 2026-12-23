@@ -17956,9 +17956,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "h(x) = {-x^{2} + \\cos(x) - 2}",
+                  "latex": "h(x) = \\cos(x) - x^{2} - 2",
                   "sign": "→",
-                  "text": "h(x) = -x^2 + cos(x) - 2"
+                  "text": "h(x) = cos(x) - x^2 - 2"
                 }
               ],
               "error": null,

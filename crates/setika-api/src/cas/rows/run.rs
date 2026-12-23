@@ -27,6 +27,65 @@ use std::collections::BTreeSet;
 /// Gjeldende siffer i verdien en avrundet rad gir videre til `$n` og definisjoner (E35 (1)).
 const PASSED_DIGITS: u8 = 15;
 
+thread_local! {
+    /// Er raden som regnes nå, skrevet av eleven uten `$n` ([`as_typed`])?
+    static TYPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Kjør `f` for en rad eleven har skrevet selv (`typed`: uten `$n`). Da vises en
+/// funksjonsdefinisjon slik den er skrevet (#71, D345); ellers forenklet som før.
+pub(super) fn as_typed<T>(typed: bool, f: impl FnOnce() -> T) -> T {
+    let before = TYPED.replace(typed);
+    let out = f();
+    TYPED.set(before);
+    out
+}
+
+fn typed() -> bool {
+    TYPED.get()
+}
+
+/// Er `name` en kommando i noen skrivemåte, også med små bokstaver?
+fn is_command(name: &str) -> bool {
+    let name = name.to_lowercase();
+    commands::COMMANDS
+        .iter()
+        .flat_map(commands::Command::spellings)
+        .any(|n| n.to_lowercase() == name)
+}
+
+/// Er raden en funksjonsdefinisjon skrevet som et rent uttrykk (#71)? Bare tall, konstanter,
+/// regneoperasjoner, innebygde funksjoner (`sqrt`, `sin`) og navn uten definisjon i CAS (variabelen,
+/// en glider), og ulikheter i vilkårene. Ingen kommando (`Deriver`, `RegPot`, `Linje`), ingen
+/// likning, liste eller punkt, og ingen andre definisjoner som settes inn: de vises forenklet.
+pub(super) fn plain_definition(expr: &Expr, definitions: &Definitions) -> bool {
+    let Expr::Assign { params: Some(params), pieces, .. } = expr else { return false };
+    let plain = |e: &Expr, condition: bool| {
+        fn walk(e: &Expr, condition: bool, params: &[String], definitions: &Definitions) -> bool {
+            let here = match e {
+                Expr::Number(_) | Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } => {
+                    true
+                }
+                Expr::Relation { .. } => condition,
+                Expr::Symbol(name) => params.contains(name) || !definitions.contains_key(name),
+                // `sum(x, 1)` er også en kommando (summen av en liste).
+                Expr::Call { name, .. } => {
+                    setika_expr::is_builtin_function(name) && !is_command(name)
+                }
+                _ => false,
+            };
+            here && e
+                .children()
+                .into_iter()
+                .all(|child| walk(child, condition, params, definitions))
+        }
+        walk(e, condition, params, definitions)
+    };
+    pieces
+        .iter()
+        .all(|w| plain(&w.value, false) && w.condition.as_ref().is_none_or(|c| plain(c, true)))
+}
+
 pub(super) struct Outcome {
     pub(super) approximate: bool,
     pub(super) output: Option<ValueDto>,
@@ -124,6 +183,8 @@ fn run_rounded(
     cas: &SymbolicCas,
     definitions: &Definitions,
 ) -> Outcome {
+    // Lest før målingene og linjekommandoene skrives om til uttrykk.
+    let as_typed = typed() && mode == CasMode::Exact && plain_definition(&expr, definitions);
     if size(&expr) > MAX_NODES {
         return Outcome::failed(msg!("tooLarge"));
     }
@@ -448,6 +509,20 @@ fn run_rounded(
                     pieces: displayed.clone(),
                 };
             }
+            // #71 (D345): en funksjonsdefinisjon eleven har skrevet som et rent uttrykk, vises slik
+            // den er skrevet, med tallene eleven skrev og uten at leddene slås sammen.
+            if as_typed
+                && let Expr::Assign { pieces: typed, .. } = &displayed
+                && let Expr::Assign { name, params, pieces } = &read
+                && params.is_some()
+                && typed.len() == pieces.len()
+            {
+                read = Expr::Assign {
+                    name: name.clone(),
+                    params: params.clone(),
+                    pieces: typed.clone(),
+                };
+            }
             // E146: en vinkel i Grader overalt vises med gradtegn.
             let read = match c.degrees() && crate::cas::degree_answer::asked() {
                 true => crate::cas::degree_answer::marked(read),
@@ -456,6 +531,8 @@ fn run_rounded(
             // En fordeling er regnet ut med alle sifrene; visningen har ti (T2-G-1).
             let value = match distributions.get() {
                 true => shown(&format::short_expr(&format::small_in_powers(&read))),
+                // Tallene eleven skrev, står med alle sifrene (#71).
+                false if as_typed => format::unrounded(|| shown(&format::small_in_powers(&read))),
                 false => shown(&format::small_in_powers(&format::rounded_expr(&read))),
             };
             // `P(t)` er parameterframstillingen til punktfunksjonen `P`, og vises som definisjonen.
