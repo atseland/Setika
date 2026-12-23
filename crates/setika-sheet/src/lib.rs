@@ -31,8 +31,9 @@
 //!
 //! Funksjoner (norske og engelske navn, uavhengig av store og små bokstaver): `Sum`/`Summer`,
 //! `Mean`/`Snitt`/`Gjennomsnitt`/`Average`, `Median`, `Min`, `Max`/`Maks`, `Count`/`Antall`,
-//! `Stdav`/`Stdev` (deler på n), `UtvalgStandardavvik`/`SampleSD` (deler på n − 1),
-//! `Variance`/`Varians` (n), `VariansUtvalg`/`SampleVariance` (n − 1), `Q1`/`Kvartil1`, `Q3`/`Kvartil3`, `Mode`/`Typetall`, `CountIf`/`AntallHvis`,
+//! `Standardavvik` og `STDAV.P`/`STDEV.P` (deler på n), `UtvalgStandardavvik`/`SampleSD` og
+//! Excel-navnene `STDAV`/`STDEV` og `STDAV.S`/`STDEV.S` (deler på n − 1, #107),
+//! `Variance`/`Varians` og `VAR.P` (n), `VariansUtvalg`/`SampleVariance`, `VAR` og `VAR.S` (n − 1), `Q1`/`Kvartil1`, `Q3`/`Kvartil3`, `Mode`/`Typetall`, `CountIf`/`AntallHvis`,
 //! `If`/`Hvis`, `SumProduct`/`SummerProdukt`.
 //!
 //! `SummerProdukt(A1:A5; B1:B5)` ganger tilsvarende celler i områdene (to eller flere, like store)

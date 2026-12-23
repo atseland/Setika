@@ -8,7 +8,7 @@ Gir standardavviket til tallene som et utvalg: kvadratroten av variansen, der su
 
 ## Begrensninger
 
-- Tallene kan stå i en liste, `UtvalgStandardavvik({3, 5, 10})`, eller etter hverandre med komma, `UtvalgStandardavvik(3, 5, 10)`. I **Regneark** tar den et område.
+- Tallene kan stå i en liste, `UtvalgStandardavvik({3, 5, 10})`, eller etter hverandre med komma, `UtvalgStandardavvik(3, 5, 10)`. I **Regneark** tar den et område, og der gir `STDAV`, `STDEV`, `STDAV.S` og `STDEV.S` det samme, som i Excel.
 - Med to lister, verdiene og frekvensene, regnes hver verdi med så mange ganger frekvensen sier: `UtvalgStandardavvik({1, 2, 3}, {2, 3, 1})`.
 - Med bare ett tall gir den en feilmelding.
 
