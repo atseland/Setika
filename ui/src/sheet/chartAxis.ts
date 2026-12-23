@@ -40,10 +40,10 @@ export function niceAxis(low: number, high: number): Axis {
 }
 
 /**
- * Omtrentlig bredde av `text` i en skrift på `size` enheter. Sifrene og minustegnet er under
- * 0.6 em brede i skriftene appen bruker; anslaget måler ikke, så det virker også i utskriftskopien,
- * der ingenting har høyde.
+ * Øvre anslag for bredden av `text` i en skrift på `size` enheter: hvert tegn regnes som det
+ * bredeste sifferet i skriftene diagrammet kan stå i (0.648 em i Atkinson Hyperlegible Next, 0.715 em
+ * i OpenDyslexic). Anslaget måler ikke, så det virker også i utskriftskopien, der ingenting har høyde.
  */
 export function textWidth(text: string, size: number): number {
-  return text.length * size * 0.62;
+  return text.length * size * 0.72;
 }

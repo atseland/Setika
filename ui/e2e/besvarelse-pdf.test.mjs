@@ -199,9 +199,10 @@ describe("PDF-sidene", () => {
   });
 
   it("aksetallene har runde steg og står hele innenfor kanten, i arket, besvarelsen og PDF-en (#78, #93)", async () => {
-    // Negative tall i besvarelsen (#93) og sjusifrede i arket (kommentaren i #93).
+    // Negative tall i besvarelsen (#93) og lange tall i arket (kommentaren i #93): ti sifre er
+    // der et anslag under det bredeste sifferet klipper.
     await t.rpc("sheet_paste", { cell: "A1", text: "P\t3.07\nQ\t2.9\nR\t-26.63\nS\t-8.2" });
-    await t.rpc("sheet_paste", { cell: "D1", text: "p\t1234567\nq\t2345678\nr\t3456789" });
+    await t.rpc("sheet_paste", { cell: "D1", text: "p\t1234567890\nq\t2345678901\nr\t3456789012" });
     for (const range of ["A1:B4", "D1:E3"])
       await t.rpc("sheet_chart", {
         range,
@@ -230,7 +231,7 @@ describe("PDF-sidene", () => {
         for (const { text, x } of ticks) assert.ok(x >= 0, `${where}: ${text} starter ved ${x}`);
       assert.deepEqual(
         charts[1].map((tick) => tick.text),
-        ["0", "1000000", "2000000", "3000000", "4000000"],
+        ["0", "1000000000", "2000000000", "3000000000", "4000000000"],
         where,
       );
       assert.ok(

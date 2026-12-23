@@ -37,4 +37,8 @@ describe("textWidth (#93)", () => {
     expect(textWidth("-19.205", 22.4)).toBeGreaterThan(textWidth("19.205", 22.4));
     expect(textWidth("3500000", 22.4)).toBeGreaterThan(68);
   });
+  it("er minst like bred som sifrene i Atkinson Hyperlegible Next og OpenDyslexic", () => {
+    // Bredeste siffer: «0» med 0.648 em og 0.715 em (målt med fonttools).
+    expect(textWidth("8000000000", 1)).toBeGreaterThanOrEqual(10 * 0.715);
+  });
 });
