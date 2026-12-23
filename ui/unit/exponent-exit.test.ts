@@ -7,6 +7,7 @@ import {
   exponentAt,
   forgetHop,
   inEmptyExponent,
+  afterNumberExponent,
   type Spot,
   typeInExponent,
 } from "../src/cas/exponentExit";
@@ -228,19 +229,62 @@ describe("tastene i eksponenten", () => {
     expect(field.position).toBe(5);
   });
 
-  it("etter en annen tast, et klikk eller en endring står sifferet der det skrives", () => {
-    for (const between of ["ArrowLeft", "+", "forget"]) {
+  it("en død `^`-tast: MathLive hopper selv, og neste siffer går inn igjen", () => {
+    // `3` er skrevet med tasten, `^1` kom som tekst (ingen tast), og markøren står etter `^1`.
+    const { field, calls } = fake(typing.slice(2));
+    typeInExponent(field, "3", true);
+    expect(calls).toEqual([]);
+    expect(typeInExponent(field, "4", true)).toBe(true);
+    expect(calls).toEqual(["insert 4 @3", "moveAfterParent"]);
+  });
+
+  it("etter pil, sletting, klikk eller ny tekst står sifferet der det skrives", () => {
+    for (const between of ["ArrowLeft", "ArrowRight", "Backspace", "forget"]) {
       const { field } = fake(typing);
       typeInExponent(field, "1", true);
       if (between === "forget") forgetHop(field);
       else typeInExponent(field, between, true);
       expect(typeInExponent(field, "4", true), between).toBe(false);
     }
-    // Markøren er flyttet uten tast.
+    // Uten noe skrevet først (en lagret rad som redigeres).
+    expect(typeInExponent(fake(typing.slice(2)).field, "4", true)).toBe(false);
+    // Markøren står ikke rett etter eksponenten.
     const { field } = fake(typing);
     typeInExponent(field, "1", true);
     field.position = 1;
     expect(typeInExponent(field, "4", true)).toBe(false);
+  });
+
+  it("bare en eksponent av sifre og punktum tar sifferet", () => {
+    const after = (list: [number, string][]) => {
+      const { last, at } = spots(list);
+      return afterNumberExponent(last, last, at);
+    };
+    expect(after(typing[2].spots)).toBe(true);
+    expect(after(typing[4].spots)).toBe(true);
+    // `5^{(11)}`, `x^{n}` og `x^{}`.
+    expect(
+      after([
+        [0, ""],
+        [0, "5"],
+        [1, ""],
+        [1, "("],
+        [1, "1"],
+        [1, "1"],
+        [1, ")"],
+        [0, "^{(11)}"],
+      ]),
+    ).toBe(false);
+    expect(
+      after([
+        [0, ""],
+        [0, "x"],
+        [1, ""],
+        [1, "n"],
+        [0, "^n"],
+      ]),
+    ).toBe(false);
+    expect(after(empty)).toBe(false);
   });
 
   it("skjermtastaturet: bare `)` går ut, sifre blir der de skrives", () => {

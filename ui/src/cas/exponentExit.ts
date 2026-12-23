@@ -72,56 +72,67 @@ export function closesExponent(caret: number, last: number, at: (offset: number)
 type Field = {
   position: number;
   lastOffset: number;
-  value: string;
   getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
   executeCommand(command: "moveAfterParent"): boolean;
   insert(text: string, options: { format: "latex"; selectionMode: "after" }): boolean;
 };
 
-/** Hvor markøren sto etter et automatisk hopp ut av eksponenten, og feltets innhold da. */
-const hops = new WeakMap<object, { position: number; value: string }>();
+/**
+ * Feltene der det siste eleven gjorde, var å skrive et tegn: ikke pil, sletting, klikk, snarvei eller
+ * ny tekst fra programmet. Står markøren da rett etter en eksponent av bare sifre, kom den dit med
+ * hoppet ut av eksponenten. Det gjelder også en død `^`-tast (norsk tastatur), der MathLive får
+ * `^1` som tekst og hopper selv.
+ */
+const typing = new WeakSet<object>();
 
-/** Glem hoppet (feltet er fylt på nytt, eller markøren er flyttet med mus). */
+/** Glem hoppet: markøren er flyttet, noe er slettet, eller feltet har fått ny tekst. */
 export function forgetHop(field: object) {
-  hops.delete(field);
+  typing.delete(field);
 }
 
 /**
- * Skriv `key` selv når eksponenten skal ta det eller gå ut av det (tastene). Gir `true` når tegnet
- * er skrevet; da skal tasten ikke videre til MathLive. `smart` er tastaturets vei: et siffer i en
- * tom eksponent hopper ut (D101). Skjermtastaturet setter inn uten det, så der gjelder bare `)`.
+ * Står markøren rett etter en eksponent som bare har sifre og punktum (`3^{14}|`)? Da gir `caret - 1`
+ * plassen sist i eksponenten.
+ */
+export function afterNumberExponent(caret: number, last: number, at: (offset: number) => Spot) {
+  if (caret < 2) return false;
+  const exponent = exponentAt(caret - 1, last, at);
+  if (exponent?.parent !== caret || exponent.start === caret - 1) return false;
+  const depth = at(caret - 1).depth;
+  for (let o = exponent.start + 1; o < caret; o++) {
+    const spot = at(o);
+    if (spot.depth !== depth || !/^[0-9.]$/.test(spot.latex)) return false;
+  }
+  return true;
+}
+
+/**
+ * Skriv `key` selv når eksponenten skal ta det eller gå ut av det, og gi `true` når tegnet er
+ * skrevet; da skal tasten ikke videre til MathLive. Kalles for hver tast i feltet (ikke skift og
+ * lignende alene). `smart` er tastaturets vei: et siffer i en tom eksponent hopper ut (D101), og et
+ * siffer eller punktum rett etter hoppet går inn igjen. Skjermtastaturet setter inn uten hopp, så
+ * der gjelder bare `)`.
  */
 export function typeInExponent(field: Field, key: string, smart: boolean): boolean {
   const at = (offset: number): Spot => {
     const info = field.getElementInfo(offset);
     return { depth: info?.depth ?? 0, latex: info?.latex ?? "" };
   };
-  const hop = hops.get(field);
-  hops.delete(field);
   const caret = field.position;
   const write = () => {
     field.insert(key, { format: "latex", selectionMode: "after" });
     field.executeCommand("moveAfterParent");
     return true;
   };
-  // Hoppet huskes, så neste siffer kan gå inn igjen.
-  const jump = () => {
-    write();
-    hops.set(field, { position: field.position, value: field.value });
-    return true;
-  };
   if (key === ")") return closesExponent(caret, field.lastOffset, at) && write();
   if (!smart) return false;
-  if (
-    /^[0-9.]$/.test(key) &&
-    hop?.position === caret &&
-    hop.value === field.value &&
-    caret > 0 &&
-    at(caret - 1).depth === at(caret).depth + 1 &&
-    exponentAt(caret - 1, field.lastOffset, at)
-  ) {
+  const typed = typing.has(field);
+  // Et tegn (også en død tast) er skriving; Pil, Backspace, Enter, Tab og lignende er det ikke.
+  if (key.length === 1 || key === "Dead") typing.add(field);
+  else typing.delete(field);
+  if (/^[0-9.]$/.test(key) && typed && afterNumberExponent(caret, field.lastOffset, at)) {
     field.position = caret - 1;
-    return jump();
+    return write();
   }
-  return /^[0-9]$/.test(key) && inEmptyExponent(caret, field.lastOffset, at) && jump();
+  return /^[0-9]$/.test(key) && inEmptyExponent(caret, field.lastOffset, at) && write();
 }

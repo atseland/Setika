@@ -216,6 +216,21 @@ describe("mattefeltet i CAS", () => {
       assert.equal(got.latex, want, text);
       if (answer) assert.equal(got.answer, answer, text);
     }
+    // En død `^`-tast (norsk tastatur) gir teksten `^1`, ikke tastene hver for seg.
+    for (const [first, rest, want] of [
+      ["3", ["4", "+", "2"], "3^{14}+2"],
+      ["2", [".", "5"], "2^{1.5}"],
+    ]) {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      await t.page.keyboard.press(first);
+      await t.page.keyboard.insertText("^1");
+      await t.idle();
+      for (const key of rest) await t.page.keyboard.press(key);
+      await t.idle();
+      assert.equal(await latex(), want, want);
+    }
     // Går eleven ut og inn igjen med pilene, står sifferet utenfor, og det gjettes ikke (#60).
     await typed(["3", "^", "1", "ArrowLeft", "ArrowRight", "4"]);
     assert.match(await t.casError((await t.casRows()).length + 1).innerText(), /første sifferet/);
@@ -233,6 +248,33 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await latex(), "5^{(11)}+2");
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
+  it("en lagret 3^14 kan redigeres, og innlimt 3^14+2 er 3^14 + 2 (#60)", async () => {
+    await t.casOpen();
+    await t.casType("3^14");
+    assert.equal(await t.casAnswer(1), "4782969");
+    // Skriv om raden: `+2` etter eksponenten står utenfor den.
+    await t.casFocus(1);
+    await t.page.keyboard.press("End");
+    for (const key of "+2") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casAnswer(1), "4782971");
+    // Lim inn tekst i en ny rad.
+    await t.field().focus();
+    await t.page.evaluate(() => {
+      const data = new DataTransfer();
+      data.setData("text/plain", "3^14+2");
+      document.activeElement.dispatchEvent(
+        new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
+      );
+    });
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casAnswer(2), "4782971");
   });
 
   it("komma og ) uten partner i nevneren går ut av brøken, ellers blir eleven i den (#75)", async () => {

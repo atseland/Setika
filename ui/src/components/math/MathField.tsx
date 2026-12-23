@@ -225,6 +225,7 @@ export default function MathField(props: {
     if (!text || event.clipboardData?.types.includes("application/x-latex")) return;
     event.preventDefault();
     event.stopPropagation();
+    forgetHop(element);
     const done = track();
     void inputToLatex(text)
       .then((latex) =>
