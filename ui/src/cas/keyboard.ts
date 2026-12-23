@@ -5,6 +5,7 @@ import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
+import { typeInExponent } from "./exponentExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -139,6 +140,9 @@ export function insert(text: string, back = 0) {
       if (text === " ") return void field.executeCommand("moveAfterParent");
       // Komma og `)` går ut av nevneren som fra tastaturet (#75, `fractionExit.ts`).
       if (field.selectionIsCollapsed) leaveFractions(field, text);
+      // `)` som lukker eksponentens første parentes, går ut av eksponenten (#60, D92).
+      if (field.selectionIsCollapsed && typeInExponent(field, text, false))
+        return void changed(field);
       field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });
       changed(field);
     },

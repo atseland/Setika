@@ -185,25 +185,54 @@ describe("mattefeltet i CAS", () => {
     assert.equal(await t.casAnswer(1), "5");
   });
 
-  it("et tall rett etter en eksponent på ett siffer gir feil, ikke 3¹·4 (#60)", async () => {
+  it("sifre og punktum blir i eksponenten, og ) som lukker den går ut (#60, D101 og D92)", async () => {
     await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    /** Tast `keys` (ett tegn eller en tastenavn om gangen) i en ny rad, og gi LaTeX og svaret. */
+    const typed = async (keys) => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of keys) await t.page.keyboard.press(key);
+      await t.idle();
+      const got = await latex();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      const error = await t.casError(row).count();
+      return { latex: got, answer: error ? undefined : await t.casAnswer(row) };
+    };
+    // Ett tegn om gangen, som eleven skriver dem.
+    for (const [text, want, answer] of [
+      ["3^14", "3^{14}", "4782969"],
+      ["2^1.5", "2^{1.5}", undefined],
+      ["x^2+1", "x^2+1", undefined],
+      ["5^(11)+2", "5^{(11)}+2", "48828127"],
+      ["3^14+2", "3^{14}+2", "4782971"],
+      ["(x+1)^(2)", "(x+1)^{(2)}", undefined],
+      ["e^(x+1)-1", "e^{(x+1)}-1", undefined],
+    ]) {
+      const got = await typed(text.split(""));
+      assert.equal(got.latex, want, text);
+      if (answer) assert.equal(got.answer, answer, text);
+    }
+    // Går eleven ut og inn igjen med pilene, står sifferet utenfor, og det gjettes ikke (#60).
+    await typed(["3", "^", "1", "ArrowLeft", "ArrowRight", "4"]);
+    assert.match(await t.casError((await t.casRows()).length + 1).innerText(), /første sifferet/);
+    // Skjermtastaturet: `)` som lukker eksponentens parentes går ut.
+    const row = (await t.casRows()).length + 1;
+    await t.casSet(row, "");
     await t.field().focus();
-    // Sifferet hopper ut av den tomme eksponenten (D101), så feltet har `3^14`.
-    for (const key of "3^14") await t.page.keyboard.press(key);
+    for (const key of "5^(11") await t.page.keyboard.press(key);
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    await keyboard.getByRole("button", { name: ")", exact: true }).click();
+    await t.page.keyboard.press("+");
+    await t.page.keyboard.press("2");
     await t.idle();
-    await t.page.keyboard.press("Enter");
-    await t.idle();
-    assert.match(await t.casError(1).innerText(), /første sifferet/);
-    assert.equal((await t.casRows()).length, 0);
-    // Med eksponenten i parentes og pil ut er det 3^14.
-    await t.casSet(1, "");
-    await t.field().focus();
-    for (const key of "3^(14)") await t.page.keyboard.press(key);
-    await t.page.keyboard.press("ArrowRight");
-    await t.idle();
-    await t.page.keyboard.press("Enter");
-    await t.idle();
-    assert.equal(await t.casAnswer(1), "4782969");
+    assert.equal(await latex(), "5^{(11)}+2");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
   });
 
   it("komma og ) uten partner i nevneren går ut av brøken, ellers blir eleven i den (#75)", async () => {
@@ -234,7 +263,7 @@ describe("mattefeltet i CAS", () => {
       const { latex: got } = await typed(text);
       assert.match(got, /^\\frac\{1\}\{.*2,3.*\}$/, `${text}: ${got}`);
     }
-    // D92: `)` går ikke ut av eksponenten.
+    // Eksponenten har sin egen regel (D92, testen over).
     assert.equal((await typed("2^(x+1)")).latex, "2^{(x+1)}");
     // I en nøstet brøk går kommaet ut av begge nevnerne.
     assert.equal((await typed("(1/2/3, 4)")).latex, "(\\frac{1}{\\frac23},\\,4)");

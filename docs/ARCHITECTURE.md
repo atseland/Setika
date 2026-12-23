@@ -344,7 +344,11 @@ To tegn går ut av nevneren (brukerens valg Q7, 2026-12-23, #75): et komma på n
 (`(3/5*10, 3/5*5)` blir et par) og en `)` uten partner i nevneren (`Utvid(x/(x-1))` lukker kallet).
 Et komma eller en `)` inni en parentes i nevneren (`1/f(2,3)`) blir der, og `5*8/4*2` er
 5·8/(4·2) som før. Regelen står i `cas/fractionExit.ts`.
-`)` går ikke ut av eksponenten (brukerens valg 2026-12-14 etter visuell eval U1).
+I eksponenten (D92 og D101, eierens valg 2026-12-23, #60) går et siffer eller punktum rett etter
+hoppet ut av en tom eksponent inn igjen (`3^14`, `2^1.5`), og en `)` som lukker parentesen
+eksponenten startet med, går ut (`5^(11)+2`). Har eleven flyttet markøren etter hoppet, står
+sifferet der det skrives, og `3^1` fulgt av `4` gir `latex.exponentDigit`; leseren gjetter ikke.
+Regelen står i `cas/exponentExit.ts`, og skjermtastaturet bruker bare `)`-regelen.
 Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
 Høyrepil går fra slutten av telleren til nevneren og fra slutten av nevneren ut av brøken.
 Opp og ned bytter mellom teller og nevner. Innlimt tekst og tekst fra motoren følger vanlig regnerekkefølge.
