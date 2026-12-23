@@ -450,6 +450,32 @@ dialog.dialog.kommandohjelp {
   list-style: none;
 }
 
+/* «Se også»: sidene i Brukerhjelpen (#56), lenker med samme mål og flate som lista. */
+.kommandohjelp .help-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kommandohjelp .help-pages a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  color: var(--blekk);
+  font: 400 17px/1.2 var(--font-tekst);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.kommandohjelp .help-pages a:hover {
+  background: var(--matte-flate);
+}
+
 .kommandohjelp .help-list h3 {
   margin: 12px 12px 4px;
   font: 400 13px/1.4 var(--font-mono);

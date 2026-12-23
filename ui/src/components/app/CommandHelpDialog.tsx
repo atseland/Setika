@@ -27,6 +27,8 @@ import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 import { Glyph } from "../common/Icon";
 import { openGuide } from "../../guide/state";
+import { pagesMatching } from "../../guide/search";
+import { guide, load as loadGuide } from "./HelpPanel";
 
 /** Feltene en skrivemåte virker i. */
 const fieldNames = (fields: Field[]) => [...new Set(fields)].map((f) => t(`panel.${f}`)).join(", ");
@@ -48,6 +50,10 @@ function Contents(props: { request: HelpRequest }) {
   const searchId = createUniqueId();
   const categoryId = createUniqueId();
   let list!: HTMLUListElement;
+
+  // «Se også»: sidene i Brukerhjelpen som har ordene i søket (#56), ikke fra Python-editoren.
+  loadGuide();
+  const pages = () => (python ? [] : pagesMatching(guide()?.pages ?? [], query()));
 
   createEffect(
     () => [query(), category(), language()] as const,
@@ -225,6 +231,28 @@ function Contents(props: { request: HelpRequest }) {
               <li class="hint">{t("help.noResults")}</li>
             </Show>
           </ul>
+          <Show when={pages().length > 0}>
+            <span class="merkelapp">{t("help.seeAlso")}</span>
+            <ul class="help-pages" aria-label={t("help.seeAlso")}>
+              <For each={pages()}>
+                {(page) => (
+                  <li>
+                    <a
+                      href={`#hjelp/side/${encodeURIComponent(page.id)}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        // Dialogen er modal: den lukkes før panelet åpnes på siden.
+                        setHelpRequest(undefined);
+                        openGuide({ kind: "page", id: page.id });
+                      }}
+                    >
+                      {page.title}
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
           <Show when={others().length > 0}>
             <span class="merkelapp">{t("help.related")}</span>
             <ul class="help-related" aria-label={t("help.related")} onKeyDown={arrowNav}>

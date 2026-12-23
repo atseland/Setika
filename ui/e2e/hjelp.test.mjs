@@ -110,6 +110,31 @@ describe("Brukerhjelpen", () => {
     await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
   });
 
+  // #56: søket i kommandohjelpen viser sidene i brukerhjelpen som har ordet, som lenker under
+  // kommandotreffene. Lenkene nås med tastaturet og åpner siden i panelet.
+  it("viser «Se også» med sidene i brukerhjelpen, og lenken åpner siden med tastaturet", async () => {
+    await t.casOpen();
+    await t.page.keyboard.press("F1");
+    const help = t.page.getByRole("dialog", { name: "Kommandohjelp" });
+    await help.waitFor();
+    const seeAlso = help.getByRole("list", { name: "Se også i brukerhjelpen" });
+    await help.getByRole("searchbox").fill("enhet");
+    await seeAlso.getByRole("link", { name: "Mente du … med *?" }).waitFor();
+    await help.getByRole("searchbox").fill("diagram");
+    const link = seeAlso.getByRole("link", { name: "Lag et diagram i regnearket" });
+    await link.waitFor();
+    assert.match(await help.innerText(), /0 treff/);
+    // Fra søkefeltet med Tab til lenken, så Enter.
+    await help.getByRole("searchbox").focus();
+    for (let i = 0; i < 20 && !(await link.evaluate((a) => a === document.activeElement)); i++)
+      await t.page.keyboard.press("Tab");
+    assert.ok(await link.evaluate((a) => a === document.activeElement), "lenken nås med Tab");
+    await t.page.keyboard.press("Enter");
+    await help.waitFor({ state: "detached" });
+    await panel().getByRole("heading", { name: "Lag et diagram i regnearket" }).waitFor();
+    await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
+  });
+
   it("Escape i panelet lukker panelet og lar verktøyet stå; i arbeidsflaten avbryter den verktøyet", async () => {
     await t.show("Verktøy");
     await t.tool("Linjestykke");

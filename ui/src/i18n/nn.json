@@ -732,6 +732,7 @@
   "help.search": "Søk i kommandoar",
   "help.close": "Lukk kommandohjelpa",
   "help.related": "Beslekta",
+  "help.seeAlso": "Sjå òg i brukarhjelpa",
   "help.placeholder": "Skriv namnet eller kva du vil gjere",
   "help.found": "{n} treff",
   "help.category": "Kategori",

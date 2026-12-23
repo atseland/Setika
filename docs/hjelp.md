@@ -18,6 +18,11 @@ formatet for volum, 2026-12-20).
 | Tekst i fet skrift som ikke er et navn i appen | `hjelp/fet-unntak.txt` | |
 | Tekst i panelet (knapper, overskrifter) | `ui/src/i18n/{nb,nn,en}.json`, nøklene `guide.*` | nb, nn, en |
 
+Søket i kommandohjelpen (`F1`) finner kommandoene i registeret (motoren). Under treffene står «Se
+også i brukerhjelpen»: sidene i `hjelp/` der hvert ord i søket står i tittelen, sammendraget eller
+teksten (`ui/src/guide/search.ts`, eierens valg 2026-12-23, #56). Det er ikke en søkemotor, bare
+ordene som de står; en side finnes på et ord bare når ordet står i den.
+
 Teksten i `hjelp/` er ikke med i appens motor (wasm og Tauri), bare i hjelpechunken i UI-et. Da
 faktateksten for Løs flyttet ut av registeret, ble `setika_web.wasm` 2 496 byte mindre
 (17 304 305 → 17 301 809, profilen `web`), og setningene står ikke lenger i fila.

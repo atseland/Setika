@@ -27,7 +27,7 @@ Nullpunkter(x^2 - 9)
 Feil: Ukjent kommando «Nullpunkter». Mente du Nullpunkt?
 ```
 
-**Gjør dette:** Rett navnet, og trykk `Enter` igjen. Hvis du ikke vet hva kommandoen heter, åpne **Kommandohjelp** med `F1` og søk etter navnet eller det du vil gjøre.
+**Gjør dette:** Rett navnet, og trykk `Enter` igjen. Hvis du ikke vet hva kommandoen heter, åpne **Kommandohjelp** med `F1` og søk etter navnet eller det du vil gjøre. Sider i Brukerhjelpen som har ordet, står under **Se også i brukerhjelpen** nederst i lista.
 
 ```cas
 Løs(x^2 = 4)

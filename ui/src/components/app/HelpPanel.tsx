@@ -15,6 +15,8 @@ import address from "virtual:hjelp-adresse";
 const KINDS = ["kom-i-gang", "veiledning", "verktøy", "begrep", "feilsøking"] as const;
 
 const [guide, setGuide] = createSignal<Guide>();
+/** Innholdet når det er lastet; «Se også» i Kommandohjelpen bruker sidene (#56). */
+export { guide };
 const [failed, setFailed] = createSignal(false);
 let loading: Promise<void> | undefined;
 // Forsøkene som har feilet. Et nytt forsøk bruker en ny URL, for nettleseren kan huske at en
@@ -27,7 +29,8 @@ export function preloadGuide() {
   setTimeout(load, 3000);
 }
 
-function load() {
+/** Last innholdet om det ikke alt er lastet. */
+export function load() {
   if (guide()) return;
   loading ??= (
     attempts > 0 && address
