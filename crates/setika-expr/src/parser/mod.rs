@@ -326,6 +326,70 @@ fn check_unknown_with_options(tokens: &[Token], ctx: &ParseContext) -> Result<()
     Ok(())
 }
 
+/// `KL = Vektor(K, L)` med punktene K og L: `KL` er lengden av linjestykket (D12), som lexeren
+/// skriver om til `Avstand(K, L)`, og raden ble en definisjon av `Avstand`. Et navn får en verdi
+/// med `:=`, så forslaget er `KL := Vektor(K, L)` (#89).
+fn check_point_pair_name(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
+    let distance = crate::commands::norwegian(crate::commands::Op::Measure(
+        crate::commands::MeasureOp::Distance,
+    ));
+    let [first, open, ..] = tokens else { return Ok(()) };
+    // Kallet lexeren har laget av ordet, har ordets plass også for parentesen.
+    let rewritten = matches!(&first.tok, Tok::Name { name, .. } if name == distance)
+        && open.tok == Tok::LParen
+        && open.span == first.span;
+    let word = &src[first.span.start..first.span.end];
+    if !rewritten || !src[..first.span.start].trim().is_empty() {
+        return Ok(());
+    }
+    let Some(value) = src[first.span.end..].trim_start().strip_prefix('=') else { return Ok(()) };
+    if value.starts_with('=') || value.trim().is_empty() {
+        return Ok(());
+    }
+    let suggestion = format!("{word} := {}", value.trim());
+    let message = msg!("parse.pointPairName", name = word, suggestion = suggestion);
+    Err(ParseError::new(message, Span::new(first.span.start, src.len())))
+}
+
+/// `round(3.567, 1)` og `floor(3.5, 1)`: de innebygde funksjonene som tar ett tall, med flere
+/// eller ingen. Uten feil sto kallet urørt som et svar (#79). `round` med to ledd er formen fra
+/// regneark og Python; meldingen sier hva `round` gjør her, og hvor svar med siffer finnes.
+/// Regnearket har sin egen `round` med to ledd og leses ikke her.
+fn check_one_argument(tokens: &[Token]) -> Result<(), ParseError> {
+    for (i, token) in tokens.iter().enumerate() {
+        let Tok::Name { name, kind: lexer::NameKind::Builtin } = &token.tok else { continue };
+        if !crate::builtins::takes_one_number(name)
+            || tokens.get(i + 1).is_none_or(|t| t.tok != Tok::LParen)
+        {
+            continue;
+        }
+        let mut depth = 0usize;
+        let mut commas = 0usize;
+        let mut empty = true;
+        for t in &tokens[i + 1..] {
+            match t.tok {
+                Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+                Tok::RParen | Tok::RBrack | Tok::RBrace => depth = depth.saturating_sub(1),
+                Tok::Comma | Tok::Semi if depth == 1 => commas += 1,
+                _ => {}
+            }
+            if depth == 0 {
+                break;
+            }
+            if depth > 1 || !matches!(t.tok, Tok::LParen) {
+                empty = false;
+            }
+        }
+        let message = match (commas, empty) {
+            (0, false) => continue,
+            (1, _) if name == "round" => msg!("parse.roundDigits"),
+            _ => msg!("arity", name = name.as_str()),
+        };
+        return Err(ParseError::new(message, token.span));
+    }
+    Ok(())
+}
+
 /// Det norske navnet på kommandoen som lager en mangekant av punkter.
 fn polygon_name() -> Option<&'static str> {
     use crate::commands::{COMMANDS, Language, Op};
@@ -357,6 +421,10 @@ fn parse_within(
     let tokens = lex(src, ctx)?;
     if limits.typed {
         check_unknown_with_options(&tokens, ctx)?;
+        if !formula {
+            check_one_argument(&tokens)?;
+            check_point_pair_name(src, &tokens)?;
+        }
     }
     if limits.typed && ctx.explicit_products() {
         check_products(src, &tokens, ctx)?;

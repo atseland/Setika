@@ -40,6 +40,8 @@
   "error.parse.walrusLeft": "There must be a name to the left of “:=”, for example “a” or “f(x)”.",
   "error.parse.coordinateName": "“{name}” is a coordinate (x, y and z) and cannot be defined as a name. Choose another name, for example g.",
   "error.parse.reservedName": "“{name}” is a built-in name and cannot be given a value. Choose another name.",
+  "error.parse.roundDigits": "round takes one number and rounds it to a whole number. For the answer with a number of significant digits, use Numerisk(x; n).",
+  "error.parse.pointPairName": "{name} is the length of the segment between the points. A name gets a value with “:=”. Did you mean {suggestion}?",
   "error.parse.ambiguousNotEqual": "“!=” right after a number or name can be read in two ways. Write “n! = …” for factorial, or “n ≠ …” for not equal.",
   "error.parse.severalRelations": "You cannot chain several equals signs or mix them with inequalities.",
   "error.parse.severalRelationsNamed": "You cannot chain several equals signs or mix them with inequalities. Write “{name}: …” to give an equation or inequality a name.",

@@ -17546,6 +17546,32 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "AB = Vektor(A, B)",
+            "shown": {
+              "answer": [],
+              "error": "AB er lengden av linjestykket mellom punktene. Et navn får en verdi med «:=». Mente du AB := Vektor(A, B)?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "AB := Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{AB} = [3, 4]",
+                  "sign": "→",
+                  "text": "AB := [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -17558,7 +17584,8 @@
         "cas.pointDifferenceGeneral",
         "cas.pointProduct",
         "cas.pointOperation",
-        "cas.pointMidpoint"
+        "cas.pointMidpoint",
+        "parse.pointPairName"
       ],
       "file": "punkt-og-vektor.md",
       "id": "punkt-og-vektor",

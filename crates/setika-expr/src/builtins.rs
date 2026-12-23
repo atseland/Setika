@@ -95,6 +95,11 @@ pub(crate) fn canonical_in_any_case(name: &str) -> Option<&'static str> {
 }
 
 /// Er navnet en innebygd funksjon (eller et alias for en)?
+/// De innebygde funksjonene som tar nøyaktig ett tall (`round(3.5)`).
+pub fn takes_one_number(name: &str) -> bool {
+    matches!(name, "floor" | "ceil" | "round" | "sign" | "factorial")
+}
+
 pub fn is_builtin_function(name: &str) -> bool {
     canonical(name).is_some()
 }

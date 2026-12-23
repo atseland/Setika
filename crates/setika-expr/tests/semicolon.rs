@@ -281,3 +281,48 @@ fn a_semicolon_suggestion_does_not_lead_to_a_new_error() {
     round_trips("Toppunkt(x^2; x)");
     round_trips("Minimum(2)");
 }
+
+/// #79: `round(3.567, 1)` sto urørt som et svar. De innebygde funksjonene som tar ett tall, gir en
+/// feil med flere eller ingen; `round` med to sier hva den gjør og viser til `Numerisk`.
+#[test]
+fn a_one_number_function_with_more_arguments_is_an_error() {
+    assert_eq!(error_code("round(3.567, 1)"), "parse.roundDigits");
+    assert_eq!(error_code("round(2/3; 2)"), "parse.roundDigits");
+    for input in ["floor(3.5, 1)", "ceil()", "sign(3, 1)", "factorial(3, 1)", "round(1, 2, 3)"] {
+        assert_eq!(error_code(input), "arity", "{input}");
+    }
+    for input in ["round(3.567)", "round(max(1, 2))", "floor((1 + 2)/2)", "round({1.2, 2.7})"] {
+        round_trips(input);
+    }
+    // Regnearket har sin egen `round` med to ledd.
+    let ctx = setika_expr::ParseContext::default();
+    assert!(setika_expr::parse_formula_with("round(3.567, 1)", &ctx).is_ok());
+}
+
+/// #89: `KL = Vektor(K, L)` med punktene K og L ble en definisjon av `Avstand`, fordi `KL` er
+/// lengden (D12). Raden gir en feil med forslaget `KL := …`; `:=`, `==` og `KL` i et uttrykk er
+/// som før.
+#[test]
+fn two_point_letters_before_equals_suggest_a_definition() {
+    let mut ctx = setika_expr::ParseContext::new();
+    ctx.require_product_signs();
+    ctx.define_point("K");
+    ctx.define_point("L");
+    for (input, suggestion) in [
+        ("KL = Vektor(K, L)", "KL := Vektor(K, L)"),
+        ("LK=K-L", "LK := K-L"),
+        ("KL = 5", "KL := 5"),
+    ] {
+        let error = setika_expr::parse_with(input, &ctx).expect_err(input);
+        assert_eq!(error.message.code, "parse.pointPairName", "{input}");
+        let Some(setika_expr::Param::Text(given)) = error.message.params.get("suggestion") else {
+            panic!("{input}: {:?}", error.message)
+        };
+        assert_eq!(given, suggestion, "{input}");
+        assert_eq!((error.span.start, error.span.end), (0, input.len()), "{input}");
+    }
+    for input in ["KL := Vektor(K, L)", "KL == 5", "KL", "Løs(KL = x)", "2KL = 5"] {
+        let parsed = setika_expr::parse_with(input, &ctx);
+        assert!(!parsed.is_err_and(|e| e.message.code == "parse.pointPairName"), "{input}");
+    }
+}

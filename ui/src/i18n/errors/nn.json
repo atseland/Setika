@@ -40,6 +40,8 @@
   "error.parse.walrusLeft": "Til venstre for «:=» må det stå eit namn, til dømes «a» eller «f(x)».",
   "error.parse.coordinateName": "«{name}» er ein koordinat (x, y og z) og kan ikkje definerast som eit namn. Vel eit anna namn, til dømes g.",
   "error.parse.reservedName": "«{name}» er eit innebygd namn og kan ikkje få ein verdi. Vel eit anna namn.",
+  "error.parse.roundDigits": "round tek eitt tal og rundar av til eit heilt tal. Vil du ha svaret med eit tal gjeldande siffer, bruk Numerisk(x; n).",
+  "error.parse.pointPairName": "{name} er lengda av linjestykket mellom punkta. Eit namn får ein verdi med «:=». Meinte du {suggestion}?",
   "error.parse.ambiguousNotEqual": "«!=» rett etter eit tal eller namn kan lesast på to måtar. Skriv «n! = …» for fakultet, eller «n ≠ …» for ulik.",
   "error.parse.severalRelations": "Kan ikkje setje fleire likskapsteikn eller blande det med ulikskapar.",
   "error.parse.severalRelationsNamed": "Kan ikkje setje fleire likskapsteikn eller blande det med ulikskapar. Skriv «{name}: …» for å gi ei likning eller ein ulikskap eit namn.",

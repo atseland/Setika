@@ -4,7 +4,7 @@ type: feilsøking
 title: Regn med punkter og vektorer
 summary: Feilmeldingene når et punkt brukes som et tall eller en vektor, og hva du skriver i stedet.
 commands: Vektor, Midtpunkt
-errors: cas.pointSum, cas.pointDifference, cas.pointDifferenceGeneral, cas.pointProduct, cas.pointOperation, cas.pointMidpoint
+errors: cas.pointSum, cas.pointDifference, cas.pointDifferenceGeneral, cas.pointProduct, cas.pointOperation, cas.pointMidpoint, parse.pointPairName
 ---
 
 Et punkt er et sted, ikke et tall eller en vektor. Setika regner ikke med punkter som om de var vektorer, og meldingen sier hva du skriver i stedet.
@@ -42,3 +42,12 @@ Midtpunkt(A, B)
 ```
 
 Et punkt pluss en vektor gir et punkt. Se [Regn med vektorer i planet](vektorer-planet.md). I rommet gjelder det samme, se [Et tall ganger et punkt i rommet](punkt-ganger-tall.md).
+
+To punktbokstaver etter hverandre er lengden av linjestykket, så `AB = …` gir en melding. Et navn får en verdi med `:=`:
+
+```cas
+AB = Vektor(A, B)
+Feil: AB er lengden av linjestykket mellom punktene. Et navn får en verdi med «:=». Mente du AB := Vektor(A, B)?
+AB := Vektor(A, B)
+→ AB := [3, 4]
+```

@@ -33,7 +33,8 @@ export default function InputError(props: {
       props.onCorrect &&
       (code === "parse.product" ||
         code === "parse.spacedProduct" ||
-        code === "parse.notAFunction") &&
+        code === "parse.notAFunction" ||
+        code === "parse.pointPairName") &&
       typeof params?.suggestion === "string"
     ) {
       return {
