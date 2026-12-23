@@ -1460,6 +1460,12 @@ export interface CellDto {
   input: string;
   /** Teksten cellen viser. */
   text: string;
+  /**
+   * Skrivemåtene av tallet fra den lengste til den korteste, når cellen har «Automatisk»
+   * desimaler: visningen viser den første som får plass i kolonnen, og `###` når ingen gjør
+   * det (#67). Tom når cellen bare viser `text`.
+   */
+  fits?: string[];
   kind: CellKind;
   bold: boolean;
   border: boolean;

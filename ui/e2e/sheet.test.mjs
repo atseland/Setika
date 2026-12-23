@@ -209,6 +209,59 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     }
   });
 
+  it("«Automatisk» runder av etter kolonnebredden før tierpotens og ### (#67)", async () => {
+    await paste("A1", "275431.6\n=5000/3\n-275431.6\n7654321\n0.5");
+    const wide = (name) => cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+    // Standardbredden: færre desimaler i stedet for tierpotens eller ###.
+    await shows("A1", "275432");
+    await shows("A2", "1666.67");
+    await shows("A3", "-275432");
+    await shows("A4", "7654321");
+    await shows("A5", "0.5");
+    for (const name of ["A1", "A2", "A3", "A4", "A5"]) assert.equal(await wide(name), false, name);
+    // Kolonnen gjøres bredere og så smalere: flere desimaler igjen (høyst tre), så færre.
+    const drag = async (dx) => {
+      const grip = await t.page.locator(".sheet-columns .sheet-resize").first().boundingBox();
+      await t.page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await t.page.mouse.down();
+      await t.page.mouse.move(grip.x + grip.width / 2 + dx, grip.y + grip.height / 2, { steps: 4 });
+      await t.page.mouse.up();
+      await t.idle();
+    };
+    await drag(60);
+    await shows("A1", "275431.6");
+    await shows("A2", "1666.667");
+    await shows("A3", "-275431.6");
+    await drag(-90);
+    // 56 px: 1667 får plass, men verken 275432 eller 3·10^5 gjør det.
+    await shows("A2", "1667");
+    assert.equal(await wide("A2"), false);
+    for (const name of ["A1", "A3", "A4"]) assert.equal(await wide(name), true, name);
+    assert.equal(await wide("A5"), false);
+    // Redigert til et kortere og et lengre tall i standardbredden.
+    await drag(30);
+    await goTo("A1");
+    await t.page.keyboard.type("12.5");
+    await key("Enter");
+    await shows("A1", "12.5");
+    await goTo("A1");
+    await t.page.keyboard.type("98765432.1");
+    await key("Enter");
+    // Heltallsdelen får ikke plass: tierpotens med så mange siffer som får plass.
+    await shows("A1", "1·10^8");
+    await drag(200);
+    await shows("A1", "98765432.1");
+    // Negativt tall som blir 0 med tre desimaler, og tom celle.
+    await goTo("A1");
+    await t.page.keyboard.type("-0.0001234");
+    await key("Enter");
+    await shows("A1", "-1.23·10^-4");
+    await goTo("A1");
+    await key("Delete");
+    await shows("A1", "");
+    assert.equal(await wide("A1"), false);
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });

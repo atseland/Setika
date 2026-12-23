@@ -1,7 +1,9 @@
 //! Utseende per celle og tallformatering.
 
 use serde::{Deserialize, Serialize};
-use setika_expr::format::{Precision, fixed_text, number_text};
+use setika_expr::format::{
+    Precision, fixed_text, number_text, round_decimals_text, scientific_parts, trim_zeros,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -42,6 +44,36 @@ pub(crate) fn format_number(v: f64, decimals: Option<u8>, precision: Precision) 
     }
 }
 
+/// Skrivemåtene en celle med «Automatisk» kan vise tallet med, fra den lengste til den korteste,
+/// som Excels standardformat (eierens valg 2026-12-23, #67): høyst `digits` desimaler uten
+/// tierpotens, så færre desimaler, så tierpotens med færre gjeldende siffer. Visningen velger den
+/// første som får plass i kolonnen, og viser `###` når ingen gjør det. Et tall som rundes til 0
+/// med `digits` desimaler, beholder tierpotensen (D5). Tom når tallet bare har én skrivemåte.
+pub(crate) fn fitting_texts(v: f64, digits: u8) -> Vec<String> {
+    if !v.is_finite() || v == 0.0 || v.abs() >= 1e15 {
+        return Vec::new();
+    }
+    let mut out: Vec<String> = Vec::new();
+    let mut push = |text: String| {
+        if !out.contains(&text) {
+            out.push(text);
+        }
+    };
+    for places in (0..=usize::from(digits.min(15))).rev() {
+        let text = round_decimals_text(v, places);
+        if text.trim_start_matches('-').chars().all(|c| c == '0' || c == '.') {
+            break;
+        }
+        push(trim_zeros(&text).to_owned());
+    }
+    for significant in (1..=digits.clamp(1, 15)).rev() {
+        let (mantissa, exponent) = scientific_parts(v, significant);
+        let sign = if v < 0.0 { "-" } else { "" };
+        push(format!("{sign}{mantissa}·10^{exponent}"));
+    }
+    if out.len() < 2 { Vec::new() } else { out }
+}
+
 /// Tallet som tekst til utklippstavlen: kan limes inn og leses igjen (`1.5e20`), uavhengig av
 /// avrundingen i dokumentet.
 pub(crate) fn exchange_number(v: f64, decimals: Option<u8>) -> String {
@@ -66,5 +98,27 @@ mod tests {
         assert_eq!(format_number(-0.001, Some(1), Precision::Standard), "0.0");
         assert_eq!(standard(-0.0), "0");
         assert_eq!(exchange_number(2.5e-12, None), "2.5e-12");
+    }
+
+    /// #67: «Automatisk» runder av til færre desimaler før tierpotens, som Excel.
+    #[test]
+    fn fitting_texts_round_before_the_power_of_ten() {
+        let fit = |v| fitting_texts(v, 3);
+        assert_eq!(fit(275431.6), ["275431.6", "275432", "2.75·10^5", "2.8·10^5", "3·10^5"]);
+        assert_eq!(
+            fit(5000.0 / 3.0),
+            ["1666.667", "1666.67", "1666.7", "1667", "1.67·10^3", "1.7·10^3", "2·10^3"]
+        );
+        assert_eq!(fit(-347.81926)[..3], ["-347.819", "-347.82", "-347.8"]);
+        // Avrundingen kan gi et siffer til.
+        assert_eq!(fit(99999.96), ["99999.96", "100000", "1·10^5"]);
+        // Heltall får tierpotens først når sifrene ikke får plass.
+        assert_eq!(fit(7654321.0), ["7654321", "7.65·10^6", "7.7·10^6", "8·10^6"]);
+        // Et tall som blir 0 med tre desimaler, står med tierpotens (D5), aldri som 0 eller -0.
+        assert_eq!(fit(-0.000123), ["-1.23·10^-4", "-1.2·10^-4", "-1·10^-4"]);
+        assert_eq!(fit(0.5), ["0.5", "1", "5·10^-1"]);
+        assert!(fit(0.0).is_empty());
+        assert!(fit(f64::NAN).is_empty());
+        assert!(fit(2e15).is_empty());
     }
 }

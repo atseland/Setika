@@ -243,6 +243,21 @@ impl Sheet {
         })
     }
 
+    /// Skrivemåtene cellen kan vise tallet med når det ikke får plass, fra den lengste: bare for
+    /// «Automatisk» desimaler (uten prosent og tusenskille) når dokumentet runder til desimaler
+    /// (#67). Tom ellers; da viser cellen [`Sheet::display_with`] eller `###`.
+    pub fn fitting_texts(&self, c: CellRef, precision: Precision) -> Vec<String> {
+        let f = self.format(c);
+        match (self.value(c), precision) {
+            (Value::Number(v), Precision::Decimals(digits))
+                if f.decimals.is_none() && !f.percent && !f.thousands =>
+            {
+                crate::format::fitting_texts(*v, digits)
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// Verdien som tekst til utklippstavlen: kan limes inn og leses igjen, uavhengig av avrundingen i
     /// dokumentet.
     pub fn exchange_text(&self, c: CellRef) -> String {
