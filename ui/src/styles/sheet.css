@@ -131,6 +131,8 @@
 }
 
 .sheet-cell.number {
+  /* Smal polstring som i Excel: et tall på sju tegn (`142.857`) får plass i standardbredden (#67). */
+  padding: 0 4px;
   text-align: right;
 }
 
@@ -144,7 +146,7 @@
   content: "###";
   content: "###" / "";
   position: absolute;
-  inset: 0 10px;
+  inset: 0 4px;
   text-align: right;
 }
 

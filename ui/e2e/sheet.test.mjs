@@ -197,6 +197,18 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.match(shown, /###/);
   });
 
+  it("et tall på sju tegn med tre desimaler får plass i standardbredden (#67)", async () => {
+    await paste("C1", "=1000/7");
+    await paste("C2", "347.81926");
+    await paste("C3", "812.346");
+    await shows("C1", "142.857");
+    await t.idle();
+    for (const name of ["C1", "C2", "C3"]) {
+      const wide = await cell(name).evaluate((e) => e.hasAttribute("data-for-bredt"));
+      assert.equal(wide, false, `${name}: ${await cell(name).innerText()}`);
+    }
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
