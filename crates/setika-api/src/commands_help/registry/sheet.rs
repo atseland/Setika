@@ -59,7 +59,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Counts the values that meet a condition, such as \">=4\" or x > 4.",
         ],
         &[ex(S, "AntallHvis({2, 5, 8}, \">=4\")"), ex(S, "AntallHvis({2, 5, 8}, x > 4)")],
-    ),
+    )
+    .hidden(&["ANTALL.HVIS"]),
     command(
         Category::Sheet,
         &["SummerProdukt", "SumProduct"],

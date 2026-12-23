@@ -891,3 +891,35 @@ fn unknown_function_suggests_a_helper_column() {
     assert_eq!(error_of("=ukjent + 1", &[]).code(), "#NAVN?");
     assert_ne!(error_of("=ukjent + 1", &[]).message().code, "cell.unknownFunction");
 }
+
+/// #74: med appens navneregler (gangetegn kreves, D357) er `SUMIF(…)` en lesefeil, ikke et
+/// ukjent navn i utregningen. Forslaget om en hjelpekolonne (D13) skal komme likevel, også for
+/// Excel-navn med punktum, og de kjente Excel-navnene med punktum regnes ut.
+#[test]
+fn excel_names_with_a_period_and_capitals_with_product_signs_required() {
+    let mut ctx = ParseContext::new();
+    ctx.require_product_signs();
+    let mut s = sheet(&[("A1", "1"), ("A2", "2"), ("A3", "1")]);
+    s.set_parse_context(ctx, &EmptyEnv);
+    for (f, want) in [("=ANTALL.HVIS(A1:A3;1)", 2.0), ("=Antall.Hvis(A1:A3; 1) + 1", 3.0)] {
+        s.set(at("Z1"), f, &EmptyEnv);
+        assert_eq!(s.value(at("Z1")), &Value::Number(want), "{f}");
+    }
+    for (f, name) in [
+        ("=SUMIF(A1:A3;1)", "SUMIF"),
+        ("=VLOOKUP(1;A1:A3;1)", "VLOOKUP"),
+        ("=ANTALL.TOM(A1:A3)", "ANTALL.TOM"),
+        ("=2 + foo(2)", "foo"),
+    ] {
+        s.set(at("Z1"), f, &EmptyEnv);
+        let Value::Error(e) = s.value(at("Z1")) else { panic!("{f}: {:?}", s.value(at("Z1"))) };
+        assert_eq!(e.code(), "#NAVN?", "{f}");
+        assert_eq!(e.message().code, "cell.unknownFunction", "{f}");
+        assert_eq!(e.message().params["name"], name.into(), "{f}");
+    }
+    // Tall og referanser med punktum er som før.
+    s.set(at("Z1"), "=A1.5", &EmptyEnv);
+    assert!(matches!(s.value(at("Z1")), Value::Error(_)));
+    s.set(at("Z1"), "=2.5*A2", &EmptyEnv);
+    assert_eq!(s.value(at("Z1")), &Value::Number(5.0));
+}
