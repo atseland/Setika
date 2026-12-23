@@ -16873,7 +16873,8 @@
       "errors": [
         "parse.notAFunction",
         "parse.spacedProduct",
-        "parse.product"
+        "parse.product",
+        "parse.units"
       ],
       "file": "mangler-gangetegn.md",
       "id": "mangler-gangetegn",
