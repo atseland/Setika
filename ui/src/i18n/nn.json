@@ -1278,7 +1278,7 @@
   "cas.form.toDecimal": "Klikk for desimaltal.",
   "cas.form.toKeep": "Klikk for å halde på inntastinga.",
   "cas.form.compute": "Klikk for å rekne ut.",
-  "cas.form.only": "Har inga anna form.",
+  "cas.form.only": "Kan ikkje bytast.",
   "cas.properties": "Eigenskapar for rad {row}",
   "cas.useValues": "Bruk verdiane",
   "cas.useValues.title": "Skriv rada med glidarverdiane inn i feltet",

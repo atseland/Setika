@@ -725,10 +725,15 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
         let form = row.form.expect("svarformen");
         (form.approximate, form.reason.map(|r| r.code))
     };
-    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true), (false, None));
+    // Hintet sier at desimaltall er valgt, ikke at det ikke finnes noen annen form.
+    let chosen = form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true);
+    assert_eq!(chosen, (false, Some("cas.decimalByChoice".to_owned())));
     let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
     assert!(form_of(&searched, true).0);
-    assert!(form_of(&searched, true).1.is_some());
+    let reason = form_of(&searched, true).1;
+    assert!(reason.is_some_and(|r| r != "cas.decimalByChoice"));
+    // Med eksakt svarform står punktet eksakt, uten begrunnelse.
+    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], false), (false, None));
 }
 
 /// #63: skjæringen av to linjer der eleven skrev et desimaltall, er tilnærmet fordi tallene er
