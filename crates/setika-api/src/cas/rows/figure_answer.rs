@@ -260,6 +260,10 @@ pub(super) fn figure_outcome(
 
         outcome.lines = vec![result::line(sign, value.clone())];
         outcome.output = Some(value);
+        // Raden viser desimaltall fordi den er satt til det, og punktet har en eksakt form
+        // (`Tyngdepunkt` med desimalsvar): det er ikke «bare desimaltall» (#94).
+        outcome.exact_behind =
+            decimal && saved.mode != CasMode::Numeric && exact_form(c, o.id).is_some();
     } else if object.is_none()
         && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
         && v.is_finite()

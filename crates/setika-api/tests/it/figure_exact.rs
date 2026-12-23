@@ -705,3 +705,28 @@ fn asymptotes_and_eccentricity_from_the_foci_are_exact() {
     assert!(lines.iter().any(|l| l.ends_with("y = 7*x/24 + 109/48")), "{lines:?}");
     assert!(lines.iter().any(|l| l.ends_with("x = 5/2")), "{lines:?}");
 }
+
+/// #94: et figurpunkt med eksakt form som står med desimaler fordi raden er satt til det
+/// (dokumentets svarform eller byttet), sier ikke «Svaret finnes bare som desimaltall». Et punkt
+/// som bare er funnet numerisk, sier det fortsatt.
+#[test]
+fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
+    let form_of = |rows: &[&str], decimal: bool| {
+        let mut s = Session::new();
+        if decimal {
+            let mut settings = s.settings();
+            settings.answer_form = setika_doc::AnswerForm::Decimal;
+            s.set_settings(settings);
+        }
+        for (i, row) in rows.iter().enumerate() {
+            put_at(&mut s, i + 1, row);
+        }
+        let row = s.cas_rows().last().cloned().expect("raden");
+        let form = row.form.expect("svarformen");
+        (form.approximate, form.reason.map(|r| r.code))
+    };
+    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true), (false, None));
+    let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
+    assert!(form_of(&searched, true).0);
+    assert!(form_of(&searched, true).1.is_some());
+}

@@ -78,8 +78,12 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
     }
     let only_approx =
         !dto.result.is_empty() && dto.result.iter().all(|l| l.sign == ResultSign::Approx);
-    let no_exact =
-        only_approx && !dto.alternate && !matches!(dto.mode, CasMode::Numeric | CasMode::Keep);
+    // En figurrad som viser desimaltall den er satt til, har en eksakt form uten å kunne byttes
+    // (`showing_decimal` uten `alternate`, #94).
+    let no_exact = only_approx
+        && !dto.alternate
+        && !dto.showing_decimal
+        && !matches!(dto.mode, CasMode::Numeric | CasMode::Keep);
     let facts = Facts {
         mode: dto.mode,
         alternate: dto.alternate,

@@ -101,6 +101,9 @@ pub(super) struct Outcome {
     pub(super) note: Option<Message>,
     /// Navnene som ble slått opp i dokumentets definisjoner (og målt mot objekter) for svaret.
     pub(super) used: Vec<String>,
+    /// En figurrad viser desimaltall fordi raden er satt til det (dokumentets svarform eller
+    /// byttet), og den eksakte formen finnes: svaret er ikke «bare desimaltall» (#94).
+    pub(super) exact_behind: bool,
 }
 
 impl Outcome {
@@ -116,6 +119,7 @@ impl Outcome {
             approximate: false,
             note: None,
             used: Vec::new(),
+            exact_behind: false,
         }
     }
 
@@ -137,6 +141,7 @@ impl Outcome {
             approximate: false,
             note: None,
             used: Vec::new(),
+            exact_behind: false,
         }
     }
 }
@@ -200,6 +205,7 @@ fn run_rounded(
         approximate: false,
         note: None,
         used: Vec::new(),
+        exact_behind: false,
     };
     // Radene regnes i radianer; i gradmodus skrives svaret tilbake i grader.
     let readable = |e: &Expr| if c.degrees() { angles::degree_form(e) } else { e.clone() };

@@ -767,6 +767,9 @@ pub(super) fn pass(
         // `result` er fortsatt det eksakte svaret.
         let decimal_form = decimal_form(&marked, &refs, form, shown_in);
         let showing_decimal = alternate && decimal_form != saved.flipped;
+        // En figurrad med eksakt form som viser desimaltall, viser dem som valgt (#94). Bare for
+        // begrunnelsen på knappen; `$n` følger formen som før.
+        let shown_as_decimal = showing_decimal || (is_figure && outcome.exact_behind);
         let mut lines = outcome.lines;
         let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
@@ -904,7 +907,7 @@ pub(super) fn pass(
             output,
             result: lines,
             alternate,
-            showing_decimal,
+            showing_decimal: shown_as_decimal,
             form: None,
             boolean: outcome.boolean,
             status: outcome.status,
