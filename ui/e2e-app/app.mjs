@@ -171,21 +171,37 @@ export async function resizeWindow(b, spec) {
   return [w, h];
 }
 
+/** Venter til prosessen `pid` er borte (låsene den holdt, er da sluppet). */
+async function exited(pid, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    if (Date.now() > end) throw new Error(`prosessen ${pid} avsluttet ikke`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 /**
- * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. `size`
+ * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop, crash }`. `size`
  * (`"1008x536"`, ellers miljøvariabelen E2E_APP_SIZE) setter nettsiden til den størrelsen i CSS-piksler.
- * `env` legges til appens miljø, og `args` er kommandolinjen appen startes med.
+ * `env` legges til appens miljø, og `args` er kommandolinjen appen startes med. `dir` er mappa fra
+ * en tidligere `startApp` som `crash` lot stå; da eier kalleren den og sletter den selv.
  */
 export async function startApp({
   startTimeout = 60_000,
   size = process.env.E2E_APP_SIZE,
   env = {},
   args = [],
+  dir: given,
 } = {}) {
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
-  const dir = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
+  const dir = given ?? mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
   const guard = guardLifetime(dir);
   let browser;
   let pid;
@@ -212,7 +228,7 @@ export async function startApp({
     if (size) await resizeWindow(browser, size);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
-    removeDir(dir);
+    if (!given) removeDir(dir);
     throw error;
   }
   return {
@@ -225,8 +241,19 @@ export async function startApp({
         await cleanupWdioSession(browser);
         guard.forget();
       } finally {
-        removeDir(dir);
+        if (!given) removeDir(dir);
       }
+    },
+    /**
+     * Stopp appen brått, som et krasj: den rydder ingenting, og datamappa blir stående til
+     * kalleren sletter den.
+     */
+    async crash() {
+      if (WINDOWS) execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+      else process.kill(pid, "SIGKILL");
+      await exited(pid);
+      guard.forget();
+      await cleanupWdioSession(browser).catch(() => {});
     },
   };
 }
