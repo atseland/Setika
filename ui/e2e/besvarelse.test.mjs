@@ -389,7 +389,7 @@ describe("Besvarelsen", () => {
     );
     assert.ok(Math.abs(inner.width / inner.height - 340 / 255) < 0.02, JSON.stringify(inner));
     // Et drag på en fjerdedel av bredden flytter utsnittet en fjerdedel av bredden.
-    const before = await t.rpc("answer_figure", { letter: "a", widthPx: 1020, heightPx: 765 });
+    const before = await t.rpc("answer_figure", { letter: "a", widthPx: 340, heightPx: 255 });
     const span = before.bounds.xmax - before.bounds.xmin;
     const at = { x: inner.x + inner.width / 2, y: inner.y + inner.height / 2 };
     await t.page.mouse.move(at.x, at.y);
@@ -398,7 +398,7 @@ describe("Besvarelsen", () => {
     await t.page.mouse.up();
     await dialog.getByRole("button", { name: "Ferdig", exact: true }).click();
     await t.idle();
-    const dragged = await t.rpc("answer_figure", { letter: "a", widthPx: 1020, heightPx: 765 });
+    const dragged = await t.rpc("answer_figure", { letter: "a", widthPx: 340, heightPx: 255 });
     const moved = before.bounds.xmin - dragged.bounds.xmin;
     assert.ok(Math.abs(moved - span / 4) < span * 0.03, `${moved} av ${span}`);
     await figures.getByRole("button", { name: "Juster", exact: true }).click();

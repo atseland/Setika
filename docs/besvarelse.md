@@ -155,8 +155,8 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   velger da selv ut fra innholdet.
 - Agentens valg av ressursgrense er 32 MiB SVG-tekst totalt for figurene i én
   PDF-visning. Hvis grensen overskrides, får eleven beskjed og kan velge ut færre rader.
-- «Juster» er en dialog med figuren forstørret (bildet tegnes i 3 × 340 × 255 px, feltet følger
-  dialogens bredde med samme sideforhold, #61): dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
+- «Juster» er en dialog med figuren forstørret (tegnet i 340 × 255 px som i PDF-en og vist i
+  dialogens bredde, #61): dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
   «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
 - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
 - Etter review: en fil med et svar under noe annet enn en bokstav a–z eller `""` (delen uten bokstav, `setika-doc/src/limits.rs`), eller et svar over
