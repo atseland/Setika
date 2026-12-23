@@ -71,9 +71,10 @@ fn a_row_that_failed_and_was_repaired_keeps_the_students_hidden_object_hidden() 
 }
 
 #[test]
-fn inherited_slider_is_symbolic_only_in_the_display() {
+fn an_inherited_slider_value_follows_the_slider() {
     let mut s = crate::common::ten_digits();
-    // En glider eleven lager selv er felles for alle rader (G1).
+    // En glider eleven lager selv er felles for alle rader (G1). Definisjonene som bygger på den,
+    // viser glidertallet og følger glideren (D15, eierens valg 2026-12-23).
     put(&mut s, 1, "a := 1");
     s.cas_show(1, true);
     put(&mut s, 2, "f(x) := a*x");
@@ -83,9 +84,10 @@ fn inherited_slider_is_symbolic_only_in_the_display() {
     assert_eq!(answer(&s, 5), "4");
     let a = s.objects().into_iter().find(|o| o.name.as_deref() == Some("a")).unwrap().id;
     assert!(s.set_slider(a, 3., None));
-    for n in [3, 4] {
-        assert!(answer(&s, n).contains('a'), "{}", answer(&s, n));
-    }
+    assert_eq!(
+        [answer(&s, 2), answer(&s, 3), answer(&s, 4)],
+        ["f(x) = 3*x", "g(x) = 3*x + 1", "h(x) = 3*x + 2"]
+    );
     assert_eq!(answer(&s, 5), "8");
 }
 #[test]

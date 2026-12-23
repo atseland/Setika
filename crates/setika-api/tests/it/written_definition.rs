@@ -229,7 +229,7 @@ fn a_plain_definition_keeps_the_numbers_and_terms_as_written() {
 
 /// #71 (eierens valg 2026-12-23): en definisjon som bruker et navn definert som et tall over, eller
 /// `$n` for et tall, viser tallet slik det er skrevet, uten avrunding. Er tallet selv regnet ut og
-/// avrundet, står definisjonen avrundet med ≈ som før. En vist glider følger fortsatt R2.
+/// avrundet, står definisjonen avrundet med ≈ som før. En vist glider vises på samme måte (D15).
 #[test]
 fn a_definition_with_a_number_from_above_shows_the_number_as_written() {
     let out = |s: &setika_api::Session, n: usize| {
