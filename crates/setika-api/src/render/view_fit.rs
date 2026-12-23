@@ -271,7 +271,8 @@ fn stretched(
 /// Utsnittet «Vis alt» gir for objektene `ids` (D119), med punktene `extra` i tillegg: figuren i
 /// besvarelsen når radene finner ett punkt eller ingen (#59, eierens valg 2026-12-23). `ratio` er
 /// målestokken eleven har valgt; `None` når forholdet er låst, så motoren kan strekke en stripe
-/// (B25).
+/// (B25). `None` når ingen av objektene er en kurve: en rett linje har ingen særpunkter å velge
+/// etter, og en ramme rundt punktet på linja gjør en bratt linje til en loddrett strek.
 pub(crate) fn fitted_with(
     c: &Construction,
     ids: &BTreeSet<ObjectId>,
@@ -279,6 +280,9 @@ pub(crate) fn fitted_with(
     window: f64,
     ratio: Option<f64>,
 ) -> Option<ViewportBounds> {
+    if !c.has_curved_graph(&ids.iter().copied().collect::<Vec<_>>()) {
+        return None;
+    }
     match ratio {
         None => stretched(c, ids, frame_of(c, ids, extra, false)?, window, true).map(|f| f.bounds),
         Some(ratio) => {

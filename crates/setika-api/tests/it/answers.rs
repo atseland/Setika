@@ -768,3 +768,25 @@ fn issue59_one_point_without_a_graph_and_with_several_graphs() {
         assert!(inside(&two["bounds"], x, y), "({x}, {y}) {two}");
     }
 }
+
+/// #59: en rett linje har ingen særpunkter å velge utsnitt etter (D119). Uten punkter fra radene
+/// brukes elevens utsnitt, også et strukket, i stedet for en ramme rundt punktet på linja, der en
+/// bratt linje blir en loddrett strek.
+#[test]
+fn issue59_a_straight_line_without_found_points_keeps_the_students_view() {
+    let mut host = Host::new(None);
+    for text in ["a)", "l := Linje((0, 200), (40, 900))"] {
+        put(&mut host.session, text);
+    }
+    let generation = host.session.view_state().generation;
+    let shown = json!({ "xmin": -10.0, "xmax": 50.0, "ymin": 0.0, "ymax": 1000.0 });
+    let update = json!({ "update": { "generation": generation, "graphics": shown } });
+    rpc(&mut host, "set_view_state", update);
+    let a = figure(&mut host, Some("a"));
+    assert!(width(&a["bounds"]) < 100.0, "x-området er blåst opp: {a}");
+    for (x, y) in [(-9.5, 1.0), (49.5, 999.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    let (x, y) = units_per_px(&a, 300.0, 200.0);
+    assert!(x / y < 0.5, "linja er blitt en loddrett strek: {a}");
+}

@@ -319,8 +319,13 @@ impl Session {
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
             let chosen_ratio = (!view.lock_ratio).then_some(ratio);
-            let fit = if !several(&points) {
-                fitted_with(c, &ids, &points, window, chosen_ratio)
+            // Ett punkt eller ingen: utsnittet etter grafenes særpunkter (#59). Uten kurver er det
+            // ingen særpunkter å velge etter, og da rammes punktet inn som før.
+            let curves = (!several(&points))
+                .then(|| fitted_with(c, &ids, &points, window, chosen_ratio))
+                .flatten();
+            let fit = if curves.is_some() || points.is_empty() {
+                curves
             } else if view.lock_ratio {
                 let points = framed_points(c, &ids, points);
                 fitted_points_stretching(c, &ids, &points, window).map(|f| f.bounds)

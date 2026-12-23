@@ -3,7 +3,7 @@
 //! legges rundt dem i `setika-api`; her finnes bare det som krever kunnskap om grafene.
 
 use super::features::{features, intersection_answer, y_intercept};
-use super::source::{bounds_of, graph, is_graph, piecewise, value_of, within_domain};
+use super::source::{Graph, bounds_of, graph, is_graph, piecewise, value_of, within_domain};
 use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
@@ -36,6 +36,15 @@ pub struct GraphFrame {
 }
 
 impl Construction {
+    /// Er noen av `ids` en funksjonsgraf som ikke er en rett linje? Bare da har [`Self::graph_frame`]
+    /// særpunkter å velge utsnitt etter; en rett linje har bare et punkt på linja.
+    pub fn has_curved_graph(&self, ids: &[ObjectId]) -> bool {
+        ids.iter().any(|id| {
+            self.state.objects.get(id).is_some_and(|o| o.kind.may_be_graph())
+                && graph(&self.state, *id).is_some_and(|g| !matches!(g, Graph::Straight { .. }))
+        })
+    }
+
     /// Punktene en ramme om grafene `ids` må romme. Uten definisjonsmengde letes det numerisk i
     /// `search` (aldri i elevens utsnitt, så figuren ikke avhenger av hvor eleven har panorert);
     /// har funksjonen en lukket definisjonsmengde, er den søkeområdet. Objekter som ikke er

@@ -454,7 +454,8 @@ D341 er specen; det som står under som agentens valg eller PLs valg, er ikke br
   (nullpunkter, ekstremalpunkter, skjæringer, punktene radene definerer) og y-skjæringen
   (`assignments/figure_points.rs`, `render/view_fit.rs`). Finner radene ett punkt eller ingen, velger
   figuren utsnitt etter særpunktene på grafene (D119), som «Vis alt», og tar med punktet (eierens valg
-  2026-12-23, #59). «Juster» overstyrer.
+  2026-12-23, #59). Rette linjer har ingen særpunkter å velge etter; uten andre grafer rammes punktet
+  inn, og uten punkt brukes elevens utsnitt (agentens valg). «Juster» overstyrer.
 - **Regneark og Python.** Regnearket med verdier og formler, diagrammet ved siden av. Python i full
   bredde med linjenumre, utskriften til venstre og plottene til høyre.
 - **Bildeposter.** `answer_add_image {source?, letter, base64, alt}` legger et PNG-bilde inn i
