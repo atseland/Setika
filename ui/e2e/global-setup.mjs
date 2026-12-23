@@ -21,11 +21,11 @@ export function globalSetup() {
   // På APFS er kopien en klon og tar ikke plass.
   const served = resolve(ui, process.env.E2E_DIST ?? (WEB ? "dist-web" : "dist"));
   copy = mkdtempSync(join(tmpdir(), "setika-e2e-dist-"));
+  // `smoke.mjs`, `shard.mjs` og `webkit.mjs` kaller globalSetup selv uten teardown: kopien ryddes
+  // også når prosessen avslutter, med og uten feil, og også når kopieringen feiler.
+  process.once("exit", globalTeardown);
   cpSync(served, copy, { recursive: true, mode: constants.COPYFILE_FICLONE });
   process.env.E2E_DIST = copy;
-  // `smoke.mjs`, `shard.mjs` og `webkit.mjs` kaller globalSetup selv uten teardown: kopien ryddes
-  // også når prosessen avslutter, med og uten feil.
-  process.once("exit", globalTeardown);
 }
 
 export function globalTeardown() {
