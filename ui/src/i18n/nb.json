@@ -1464,6 +1464,8 @@
   "sheet.unfit.notNegative": "trenger tall som ikke er negative",
   "sheet.unfit.zero": "trenger minst ett tall som ikke er 0",
   "sheet.unfit.numbers": "trenger tall",
+  "sheet.note.namesOnXAxis": "Første kolonne blir navn på x-aksen.",
+  "sheet.note.namesOnSectors": "Første kolonne blir navn på sektorene.",
   "sheet.galleryInsert": "Diagram med de markerte dataene. Klikk for å sette inn.",
   "sheet.firstRowIsData": "Første rad er lest som data. Er tallene der overskrifter, skriv dem som tekst: '1.",
   "sheet.galleryChange": "Klikk for å bytte type på det markerte diagrammet.",

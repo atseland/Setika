@@ -563,6 +563,24 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     await t.page.keyboard.press("Escape");
   });
 
+  it("kortene for stolpe og sektor sier at tall i første kolonne blir navn (#55)", async () => {
+    await paste("A1", "Lag 1\tLag 2\n4\t5\n6\t5\n6\t8\n7\t3\n9\t9");
+    await goTo("A1:B6");
+    await t.page.getByRole("button", { name: "Diagram", exact: true }).click();
+    await gallery().getByText("Diagram med de markerte dataene. Klikk for å sette inn.").waitFor();
+    // Stolpe og sektor kan velges, med linja; skjermleseren får den som beskrivelse.
+    const column = card("column");
+    await column.getByText("Første kolonne blir navn på x-aksen.").waitFor();
+    await card("pie").getByText("Første kolonne blir navn på sektorene.").waitFor();
+    assert.equal(await column.getAttribute("aria-disabled"), "false");
+    const described = await column.getAttribute("aria-describedby");
+    assert.match(await t.page.locator(`[id="${described}"]`).innerText(), /x-aksen/);
+    assert.equal(await card("line").locator(".sheet-gallery-why").count(), 0);
+    await card("grouped").getByText("trenger en kolonne med navn og to tallkolonner").waitFor();
+    await t.page.keyboard.press("Escape");
+    await gallery().waitFor({ state: "detached" });
+  });
+
   it("galleriet viser de markerte dataene og gråer ut typene som ikke passer (D339)", async () => {
     await paste("A1", "Transport\tAntall\nBuss\t12\nBil\t7\nSykkel\t5");
     await goTo("A1:B4");

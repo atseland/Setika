@@ -1464,6 +1464,8 @@
   "sheet.unfit.notNegative": "needs numbers that are not negative",
   "sheet.unfit.zero": "needs a number that is not 0",
   "sheet.unfit.numbers": "needs numbers",
+  "sheet.note.namesOnXAxis": "The first column becomes the names on the x-axis.",
+  "sheet.note.namesOnSectors": "The first column becomes the names of the sectors.",
   "sheet.galleryInsert": "Chart of the selected data. Click to insert.",
   "sheet.firstRowIsData": "The first row is read as data. If its numbers are headings, write them as text: '1.",
   "sheet.galleryChange": "Click to change the type of the selected chart.",

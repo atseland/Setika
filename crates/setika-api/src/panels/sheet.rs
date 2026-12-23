@@ -134,6 +134,16 @@ pub enum ChartUnfit {
     Numbers,
 }
 
+/// Det kortet sier om en type som passer; teksten står i `sheet.note.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChartNote {
+    /// Første kolonne har bare tall, og stolpediagrammet skriver dem som navn på x-aksen (#55).
+    NamesOnXAxis,
+    /// Første kolonne har bare tall, og sektordiagrammet bruker dem som navn på sektorene (#55).
+    NamesOnSectors,
+}
+
 /// Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at
 /// typen er grå.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -141,6 +151,9 @@ pub struct ChartCard {
     pub kind: String,
     pub preview: Option<ChartView>,
     pub unfit: Option<ChartUnfit>,
+    /// En linje om hvordan typen leser dataene, når den kan overraske (eierens valg O1, #55).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<ChartNote>,
 }
 
 /// Diagramgalleriet for et område: kortene og forslaget til aksenavn fra overskriftsraden (tomt

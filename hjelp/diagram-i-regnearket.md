@@ -28,7 +28,7 @@ Er den andre cellen i første rad tekst, er første rad overskrifter. Da blir ov
 
 **Svar:** Diagrammet står til høyre for de markerte cellene. Velg **Diagram** igjen mens diagrammet er markert for å bytte type.
 
-En type som ikke passer til dataene, er grå, og grunnen står på kortet. **Stolpe**, **Sektor** og **Histogram** trenger én tallkolonne etter den første kolonnen. **Gruppert stolpe** og **Stablet stolpe** trenger en kolonne med navn og minst to tallkolonner. **Linje** tar én eller flere tallkolonner. Har første kolonne bare tall, leses også de som navn. Står det over kortene at første rad er lest som data, er tallene i første rad med i diagrammet.
+En type som ikke passer til dataene, er grå, og grunnen står på kortet. **Stolpe**, **Sektor** og **Histogram** trenger én tallkolonne etter den første kolonnen. **Gruppert stolpe** og **Stablet stolpe** trenger en kolonne med navn og minst to tallkolonner. **Linje** tar én eller flere tallkolonner. Har første kolonne bare tall, leses også de som navn, og kortene for **Stolpe** og **Sektor** sier det. Står det over kortene at første rad er lest som data, er tallene i første rad med i diagrammet.
 
 ## Tittel, akser og tall på søylene
 

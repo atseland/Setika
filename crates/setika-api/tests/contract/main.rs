@@ -181,6 +181,7 @@ const TYPES: &[Entry] = &[
     out(SHEET, "CellKind", "CellKind"),
     out(SHEET, "ChartView", "ChartView"),
     out(SHEET, "ChartUnfit", "ChartUnfit"),
+    out(SHEET, "ChartNote", "ChartNote"),
     out(SHEET, "ChartCard", "ChartCard"),
     out(SHEET, "ChartGallery", "ChartGallery"),
     out("setika-api/src/panels/sheet/graphics.rs", "ChartFigure", "ChartFigure"),
