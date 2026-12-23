@@ -366,10 +366,16 @@ enn å spille av en som er feil (orkestratorens valg etter Codex-review).
   rader som følger grafikken og følgeobjektene per rad, og regner bare kildene for rader som er regnet
   ut på nytt; hva som vises (synlig, definert verdi), regnes ved hvert kall.
 - **Oppsettet for radgjennomgangen** (`Groups` i `cas/rows/groups.rs`: hjørner per foreldre, like kall
-  per kommando, sider per mangekant; `Locals`; eierskap) bygges én gang per gjennomgang av `Start::new`.
-  Det huskes ikke mellom gjennomgangene (orkestratorens oppdrag 2026-12-19, fordi gevinsten var 8–15 ms
-  under draing). Tolkekonteksten bygges én gang per gjennomgang, og radenes lokale navn legges i et lag
-  over den (`ParseContext::over`, `Locals::context`, `Construction::parse_over`).
+  per kommando, sider per mangekant; `Locals`; eierskap) bygges av `Start::new`. Starten fra forrige
+  gjennomgang brukes om igjen (`same_start` i `cas/rows/memo.rs`) bare når radene står som sist, objektene
+  er de samme, og hvert endret objekt har samme navn, slag og foreldre og enten samme definisjon eller er
+  et fritt punkt, et punkt på en implisitt kurve eller et tall før og etter. Teksten kan bare være ny i en
+  rad som viser et slikt objekt. Det dekker draing av et punkt og en glider; alt annet (også `PunktPå`
+  på et objekt, der kallet får ny parameter) bygger starten på nytt. Debug-bygg sammenligner den
+  gjenbrukte starten med en ny (`same_as_new`). Huskingen `Starts`, som ble fjernet 2026-12-19, sammenlignet
+  formen på kall og tekst; denne godtar færre endringer og er enklere. Tolkekonteksten bygges én gang per
+  gjennomgang, og radenes lokale navn legges i et lag over den (`ParseContext::over`,
+  `Locals::context`, `Construction::parse_over`).
 - **Svar per endring**: svarene på CAS-radene huskes per endring (svar, øyeblikksbilde og
   sikkerhetskopi deler dem), og den symbolske motoren husker svar til en definisjon den slo opp,
   endrer seg. `$n` slås opp, ikke kopiert fra alle radene over. Med 100 objekter og 300 rader tar

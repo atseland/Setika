@@ -53,6 +53,9 @@ pub(crate) struct Memo {
     /// Radene som ble regnet ut i siste gjennomgang.
     #[cfg(test)]
     pub redone: usize,
+    /// Ganger starten fra forrige gjennomgang er brukt om igjen ([`same_start`]).
+    #[cfg(test)]
+    pub same_starts: usize,
 }
 
 impl Memo {
@@ -74,10 +77,25 @@ impl Memo {
         {
             return last.dtos.clone();
         }
+        // Radene sammenlignes med forrige gjennomgang før de stilles opp mot de nye (`realigned`).
+        let rows_kept = self.last.as_ref().and_then(|last| kept_rows(last, rows));
         let previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
         let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
-        let start = std::sync::Arc::new(Start::new(rows, c));
+        let start = match (previous.as_ref(), reuse.as_ref()) {
+            (Some(last), Some(r))
+                if rows_kept.as_ref().is_some_and(|new_text| same_start(last, r, new_text, c)) =>
+            {
+                #[cfg(debug_assertions)]
+                same_as_new(&last.start, rows, c);
+                #[cfg(test)]
+                {
+                    self.same_starts += 1;
+                }
+                std::sync::Arc::clone(&last.start)
+            }
+            _ => std::sync::Arc::new(Start::new(rows, c)),
+        };
         let reused = reuse.as_ref().and_then(|r| pass(rows, c, cas, form, Some(r), &start));
         let at = reuse.map(|r| r.at);
         let (all, objects, names, settled) =
@@ -144,6 +162,7 @@ impl Memo {
             objects,
             figure_definitions: all.figure_definitions,
             owned: all.owned,
+            start,
             view: c.search_view(),
             names,
             above,
@@ -196,4 +215,87 @@ fn same_as_full(reused: &Pass, rows: &[Row], c: &Construction, form: AnswerForm)
     assert_eq!(reused.dtos.len(), full.dtos.len());
     let results = |pass: &Pass| pass.traces.iter().map(|t| t.result.clone()).collect::<Vec<_>>();
     assert_eq!(results(reused), results(&full), "svarene radene gir videre (`$n`)");
+}
+
+/// Radene står som i forrige gjennomgang: like mange, med samme objekt, og ingen er blitt eller
+/// sluttet å være et deloppgavemerke. Svaret er objektene til radene med ny tekst.
+fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectId>>> {
+    if last.traces.len() != rows.len() || last.start.owns.len() != rows.len() {
+        return None;
+    }
+    let mut new_text = Vec::new();
+    for (now, trace) in rows.iter().zip(&last.traces) {
+        let before = &trace.saved;
+        if now.graphics != before.graphics {
+            return None;
+        }
+        if now.input != before.input {
+            if now.is_marker() || before.is_marker() {
+                return None;
+            }
+            new_text.push(now.graphics);
+        }
+    }
+    Some(new_text)
+}
+
+/// Kan starten fra forrige gjennomgang brukes om igjen? [`Start`] leser navnet, slaget,
+/// foreldrene og definisjonen til objektene og hvilket objekt hver rad viser, ikke verdiene. Den
+/// brukes om igjen bare når radene står som sist ([`kept_rows`]), objektene er de samme, og hvert
+/// objekt som er endret, har samme navn, slag og foreldre og enten samme definisjon (bare verdien
+/// er ny) eller er et fritt punkt, et punkt på en implisitt kurve eller et tall før og etter: det
+/// som endres under draing av et punkt og med en glider. Teksten kan bare være ny i en rad som
+/// viser et slikt objekt (`new_text`). Alt annet bygger starten på nytt (#5).
+fn same_start(
+    last: &Last,
+    reuse: &Reuse,
+    new_text: &[Option<setika_geo::ObjectId>],
+    c: &Construction,
+) -> bool {
+    use setika_expr::{Expr, UnaryOp};
+    use setika_geo::Definition as Built;
+    let number = |e: &Expr| match e {
+        Expr::Number(_) => true,
+        Expr::Unary { op: UnaryOp::Neg, expr } => matches!(**expr, Expr::Number(_)),
+        _ => false,
+    };
+    let plain = |d: &Built| match d {
+        Built::FreePoint { .. } | Built::PointOnImplicit { .. } => true,
+        Built::Expression(e) => number(e.assigned_value().unwrap_or(e)),
+        _ => false,
+    };
+    // Objektene står i samme rekkefølge som sist ([`Last::objects`]).
+    c.len() == last.objects.len()
+        && last.inserted.is_empty()
+        && last.forced.is_empty()
+        && last.gone.is_empty()
+        && new_text.iter().all(|id| id.is_some_and(|id| reuse.at.contains(&id)))
+        && c.objects().zip(&last.objects).all(|(now, before)| {
+            now.id == before.id
+                && (!reuse.at.contains(&now.id)
+                    || (before.name == now.name
+                        && before.kind == now.kind
+                        && before.parents() == now.parents()
+                        && (before.definition == now.definition
+                            || (plain(&before.definition)
+                                && plain(&now.definition)
+                                && std::mem::discriminant(&before.definition)
+                                    == std::mem::discriminant(&now.definition)))))
+        })
+}
+
+/// Den gjenbrukte starten er den samme som en ny (bare i debug-bygg).
+#[cfg(debug_assertions)]
+fn same_as_new(last: &Start, rows: &[Row], c: &Construction) {
+    let fresh = Start::new(rows, c);
+    assert_eq!(last.companions, fresh.companions, "følgeobjektene i den gjenbrukte starten");
+    assert_eq!(last.owns, fresh.owns, "det radene eier i den gjenbrukte starten");
+    assert_eq!(
+        last.locals.owned, fresh.locals.owned,
+        "navnene radene eier i den gjenbrukte starten"
+    );
+    assert!(
+        last.locals.sees_the_same(&fresh.locals),
+        "det første raden ser i den gjenbrukte starten"
+    );
 }

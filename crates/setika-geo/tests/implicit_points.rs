@@ -214,4 +214,3 @@ fn a_thin_piece_between_the_probes_is_found_without_cas() {
     assert!(at.x == 0.0 && (at.y - centre).abs() < 1.1e-3, "{at:?}");
     assert!(((at.y - 5.01).sin().powi(2) - 1e-6).abs() < 1e-15, "{at:?}");
 }
-
