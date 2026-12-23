@@ -695,8 +695,9 @@ pub fn series_with_commas(op: ListOp, args: &[crate::Expr]) -> bool {
 }
 
 /// Har en oppsummering (`Maks`, `Snitt`, …) fått formen til en funksjon over en variabel,
-/// `Maks(x^2, x, 0, 2)` eller `Maks(x^2; x, 0, 2)`? Det er ikke funksjonsmaksimum; kallet gir en
-/// feilmelding om skrivemåten.
+/// `Maks(x^2, x, 0, 2)` eller `Maks(x^2; x, 0, 2)`? Variabelen og intervallet står ikke i kallet
+/// (`Maks(f)` er funksjonsmaksimum på definisjonsmengden, #69); kallet gir en feilmelding om
+/// skrivemåten.
 pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
     use crate::Expr;
     if !op.summarizes() {

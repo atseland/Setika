@@ -4736,7 +4736,7 @@
     {
       "aliases": [],
       "category": "lists",
-      "description": "Det minste tallet i en liste eller den minste verdien en funksjon oppnår på et avgrenset intervall.",
+      "description": "Det minste tallet i en liste eller den minste verdien en funksjon oppnår på definisjonsmengden.",
       "examples": [
         {
           "answer": "= 2",
@@ -4783,7 +4783,7 @@
         "Max"
       ],
       "category": "lists",
-      "description": "Det største tallet i en liste eller den største verdien en funksjon oppnår på et avgrenset intervall.",
+      "description": "Det største tallet i en liste eller den største verdien en funksjon oppnår på definisjonsmengden.",
       "examples": [
         {
           "answer": "= 9",
@@ -14805,13 +14805,47 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Maks(g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "20",
+                  "sign": "=",
+                  "text": "20"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Min(g)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "0",
+                  "sign": "=",
+                  "text": "0"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
         "Ekstremalpunkt",
         "Toppunkt",
         "Bunnpunkt",
-        "Vendepunkt"
+        "Vendepunkt",
+        "Maks",
+        "Min"
       ],
       "errors": [],
       "file": "ekstremalpunkter.md",

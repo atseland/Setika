@@ -2,7 +2,7 @@
 //! endepunkter på aksene under navnet `Aksepunkt`. `Toppunkt` er bare maksimum for funksjoner.
 
 use crate::common::eval;
-use crate::common::run_rows;
+use crate::common::{code, put_at, run_rows, ten_digits};
 use serde_json::to_value;
 use setika_api::{CasMode, InputResult, Session};
 
@@ -118,6 +118,118 @@ fn max_and_min_on_an_open_domain_give_the_value_or_say_why_not() {
     for (rows, expected) in cases {
         assert_eq!(run_rows(rows), *expected, "{rows:?}");
     }
+}
+
+/// #69: `Maks(f(x))` og `Min(f(x))` er største og minste verdi på definisjonsmengden til `f`, som
+/// `Maks(f)`. Før ble `f(x)` satt inn uten mengden, og svaret gjaldt hele tallinja.
+#[test]
+fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
+    let cases: &[(&[&str], &str)] = &[
+        // Maks i et endepunkt, Min i det andre.
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Maks(h(x))"], "2"),
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Min(h(x))"], "-1"),
+        // Maks er toppunktet inne i mengden.
+        (&["f(x) := x^3 - 3x, -2 <= x <= 3/2", "Maks(f(x))"], "2"),
+        // Toppunktet er ikke maks, bunnpunktet ikke min: endepunktene vinner.
+        (&["g(x) := x^3 - 3x, -3 <= x <= 3", "Maks(g(x))"], "18"),
+        (&["g(x) := x^3 - 3x, -3 <= x <= 3", "Min(g(x))"], "-18"),
+        // Min er bunnpunktet inne i mengden.
+        (&["p(x) := x^2 - 2x, -1 <= x <= 4", "Min(p(x))"], "-1"),
+        (&["p(x) := x^2 - 2x, -1 <= x <= 4", "Maks(p(x))"], "8"),
+        // Mengden følger med inn i et uttrykk og med en annen bokstav.
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Maks(h(x) + 1)"], "3"),
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Maks(h(t))"], "2"),
+        // `max` og `min` er alias (D49).
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "max(h(x))"], "2"),
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "min(h(x))"], "-1"),
+        (&["max(-x^2 + 4x)"], "4"),
+        // Et åpent endepunkt gir ingen minste verdi.
+        (&["q(x) := x^2, 0 < x <= 2", "Min(q(x))"], "ERR fn.notAttained"),
+        (&["q(x) := x^2, 0 < x <= 2", "Maks(q(x))"], "4"),
+        // En mengde som ikke kan leses som ett intervall i variabelen, gir en feil, aldri svaret
+        // på hele tallinja.
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "Maks(h(2x))"], "ERR fn.extremeUnknown"),
+        // Flere funksjoner med mengde: snittet av mengdene.
+        (&["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 0 <= x <= 5", "Maks(h(x) + g(x))"], "3"),
+        (&["f(x) := x^2, 0 <= x <= 3", "g(x) := x, 0 <= x <= 3", "Maks(f(x) - g(x))"], "6"),
+        (&["f(x) := x^2, 0 <= x <= 3", "g(x) := x, 0 <= x <= 3", "Min(f(x) - g(x))"], "-1/4"),
+        (&["f(x) := x^2, 0 <= x <= 3", "Maks(f(x)^2 + f(x))"], "90"),
+        (
+            &["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 3 <= x <= 5", "Maks(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        // Konstante funksjoner: tallet når mengdene møtes, ellers en feil (R1 i reviewen).
+        (&["h(x) := 5, 0 <= x <= 1", "Maks(h(x))"], "5"),
+        (&["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 1/2 <= x <= 3", "Maks(h(x) + g(x))"], "8"),
+        (
+            &["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 2 <= x <= 3", "Maks(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        (
+            &["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 2 <= x <= 3", "Min(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        // Grenser f64 ikke skiller, avgjøres ikke (R2 i reviewen).
+        (
+            &["h(x) := x, 0 <= x <= 1", "g(x) := x, 1 + 1/10^18 <= x <= 2", "Maks(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        (
+            &["h(x) := x, 1 <= x <= 2", "g(x) := x, 1 + 1/10^18 <= x <= 2", "Min(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        // Ubegrenset mengde, med og uten største verdi.
+        (&["Maks(-x^2 + 4x)"], "4"),
+        (&["Maks(x^3 + x)"], "ERR fn.maxUnbounded"),
+        // Variabelen står ikke i kallet (#69 punkt 2).
+        (&["k(x) := 6x - x^2", "Maks(k(x), x)"], "ERR list.extremeVariable"),
+        (&["k(x) := 6x - x^2", "Maks(k, x)"], "ERR list.extremeVariable"),
+        (&["Min(x^2, x, 0, 2)"], "ERR list.extremeVariable"),
+        // I en funksjonsdefinisjon er variabelen et ledd, og `max` med bokstaver er funksjonen.
+        (&["h(x) := Maks(x^2, x)"], "h(x) = max(x^2, x)"),
+        (&["k(x) := 6x - x^2", "max(k(x), x)"], "max(6*x - x^2, x)"),
+        (&["Snitt(x^2, x, 0, 2)"], "ERR list.summaryForm"),
+        // Tall og lister som før; `max` med flere ledd og bokstaver er funksjonen `max`.
+        (&["Maks(2, 8, 5)"], "8"),
+        (&["Min({7, 3, 9})"], "3"),
+        (&["max(2, 8)"], "8"),
+        (&["max(x, 1)"], "max(x, 1)"),
+        (&["Maks(x^2, 3)"], "max(x^2, 3)"),
+    ];
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+}
+
+/// #69: endres definisjonsmengden, følger `Maks(f)` og `Maks(f(x))` med; slettes `f`, gir de en feil.
+#[test]
+fn max_follows_an_edited_domain_and_fails_when_the_function_is_deleted() {
+    let mut s = ten_digits();
+    put_at(&mut s, 1, "f(x) := x^2 - 4x, -1 <= x <= 5");
+    put_at(&mut s, 2, "Maks(f)");
+    put_at(&mut s, 3, "Maks(f(x))");
+    let outputs = |s: &Session| -> Vec<String> {
+        s.cas_rows()[1..]
+            .iter()
+            .map(|r| match (&r.output, code(r)) {
+                (_, Some(code)) => format!("ERR {code}"),
+                (Some(o), None) => o.text.clone(),
+                (None, None) => String::new(),
+            })
+            .collect()
+    };
+    assert_eq!(outputs(&s), ["5", "5"]);
+    put_at(&mut s, 1, "f(x) := x^2 - 4x, -1 <= x <= 3");
+    assert_eq!(outputs(&s), ["5", "5"]);
+    put_at(&mut s, 1, "f(x) := x^2 - 4x, 0 <= x <= 6");
+    assert_eq!(outputs(&s), ["12", "12"]);
+    put_at(&mut s, 1, "f(x) := x^2 - 4x, 0 <= x < 6");
+    assert_eq!(outputs(&s), ["ERR fn.notAttained", "ERR fn.notAttained"]);
+    assert!(s.cas_delete(1));
+    // Radene rykker opp. Uten funksjonen er `f` en ukjent, og `f(x)` ikke en funksjon.
+    let after: Vec<String> =
+        s.cas_rows().iter().map(|r| format!("ERR {}", code(r).unwrap_or("-"))).collect();
+    assert_eq!(after, ["ERR fn.maxUnbounded", "ERR parse.notAFunction"]);
 }
 
 #[test]

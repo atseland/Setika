@@ -82,8 +82,8 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
 ///
 /// Oppsummeringene (`Sum`, `Maks`, `Snitt`, …) tar en liste eller flere ledd, og betyr det samme
 /// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2; k, 1, 10)` (se
-/// [`commands::series_arguments`]) og de innebygde funksjonene `min` og `max` med navn som ikke er
-/// definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
+/// [`commands::series_arguments`]) og de innebygde funksjonene `min` og `max` med flere ledd og
+/// navn som ikke er definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
 /// Kall med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding
 /// i stedet for å bli stående uregnet.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Op> {
@@ -105,10 +105,11 @@ pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<O
     let open = || args.iter().any(|a| a.free_symbols().iter().any(|s| !lookup.defines(s)));
     // `sum` og `product` er alltid oppsummeringen (A3), så `sum(x/x, x)` beholder kravet `x ≠ 0`
     // som `Sum` (E43). En sum av ledd er det samme uttrykket som funksjonen ville gitt.
+    // Ett ledd er oppsummeringen også med liten forbokstav: `max(f(x))` er `Maks(f(x))` (#69).
     if setika_expr::is_builtin_function(name)
         && !matches!(op, Op::Sum | Op::Product)
         && open()
-        && !(args.len() == 1 && is_list(&args[0], lookup))
+        && args.len() > 1
     {
         return None;
     }
@@ -124,7 +125,14 @@ pub(crate) fn misuse(op: Op, name: &str, args: &[Expr]) -> Option<Message> {
         let call = Expr::call(name, vec![args[0].clone(), Expr::options(args[1..].to_vec())]);
         return Some(msg!("list.seriesForm", name = name, example = setika_expr::to_text(&call)));
     }
-    commands::looks_like_function_form(op, args).then(|| msg!("list.summaryForm", name = name))
+    if !commands::looks_like_function_form(op, args) {
+        return None;
+    }
+    // `Maks` og `Min` tar funksjonen, men uten variabel og intervall i kallet (#69).
+    Some(match op {
+        Op::Max | Op::Min => msg!("list.extremeVariable", name = name),
+        _ => msg!("list.summaryForm", name = name),
+    })
 }
 
 /// Leddene en oppsummering virker på: den ene listen, eller argumentene som ledd. `is_list` sier

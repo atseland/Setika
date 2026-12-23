@@ -993,12 +993,23 @@ impl Evaluator<'_> {
             ];
             out.extend(args.get(2).cloned());
             out
+        } else if on_values {
+            // Definisjonsmengden til en funksjon som kalles med variabelen (`Maks(h(x))`), følger
+            // med til største og minste verdi. Uten den regnes hele tallinja (#69).
+            let outer = std::mem::take(&mut self.restrictions);
+            let walked = self.walk_all(args, bound, keep, depth);
+            let found = std::mem::replace(&mut self.restrictions, outer);
+            let walked = walked?;
+            if let Some(message) =
+                piecewise::summary_of_expression(op, name, &walked, &found, bound)
+            {
+                return message;
+            }
+            self.restrictions.extend(found);
+            walked
         } else {
             self.walk_all(args, bound, keep, depth)?
         };
-        if on_values && let Some(message) = piecewise::summary_of_expression(op, name, &walked) {
-            return message;
-        }
         lists::apply(op, name, &walked)
     }
 
