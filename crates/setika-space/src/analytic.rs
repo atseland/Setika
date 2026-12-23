@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::geom::{parallel, tolerance};
+use crate::geom::{parallel, rounding, tolerance};
 use crate::{Circle3, Line3, Plane, Point3, Segment3, Sphere, Vec3};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -109,7 +109,9 @@ pub fn line_line(a: &Line3, b: &Line3) -> LineLine {
 pub fn line_sphere(line: &Line3, sphere: &Sphere) -> LineSphere {
     let foot = project_on_line(sphere.center, line);
     let h = foot.distance(sphere.center);
-    let tol = tolerance(&[sphere.center, foot]) + crate::EPS * sphere.radius;
+    // Berøring måles mot kulen; koordinatene bidrar bare med avrundingen, ellers ble linjen
+    // gjennom en kule med sentrum i x = 10^10 en tangent (#51).
+    let tol = rounding(&[sphere.center, foot]) + crate::EPS * sphere.radius;
     if (h - sphere.radius).abs() <= tol {
         return LineSphere::Tangent(foot);
     }
@@ -124,7 +126,7 @@ pub fn line_sphere(line: &Line3, sphere: &Sphere) -> LineSphere {
 pub fn plane_sphere(plane: &Plane, sphere: &Sphere) -> PlaneSphere {
     let s = plane.signed_distance(sphere.center);
     let center = project_on_plane(sphere.center, plane);
-    let tol = tolerance(&[sphere.center, center]) + crate::EPS * sphere.radius;
+    let tol = rounding(&[sphere.center, center]) + crate::EPS * sphere.radius;
     if (s.abs() - sphere.radius).abs() <= tol {
         return PlaneSphere::Tangent(center);
     }
