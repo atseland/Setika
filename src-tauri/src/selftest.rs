@@ -5,7 +5,8 @@
 //! Kommandoene under er bare registrert i selvtestmodus; ellers svarer Tauri «command not found»,
 //! og grensesnittet laster ikke selvtesten.
 
-use std::path::PathBuf;
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -70,15 +71,52 @@ pub fn e2e_next_path(path: Option<String>) {
         Some(path.map(PathBuf::from));
 }
 
-/// Datamappa denne kjøringen laget, så `cleanup` aldri sletter en mappe som fantes fra før.
-static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
+/// e2e av gjenopprettingen etter et krasj (`SETIKA_E2E_REUSE_DATA`, bare sammen med en mappe i
+/// [`e2e_temp_data`]): navnet på datamappa en tidligere prosess laget i den mappa, som denne
+/// prosessen bruker i stedet for en ny. Bare ett navn, ingen sti, så den kan aldri peke ut av
+/// testens egen mappe, og heller aldri på brukerens datamappe. Ugyldig navn stopper appen.
+pub fn e2e_reuse_data() -> Option<PathBuf> {
+    let base = e2e_temp_data().filter(|v| v != "1")?;
+    let name = std::env::var_os("SETIKA_E2E_REUSE_DATA").filter(|v| !v.is_empty())?;
+    Some(reused_dir(Path::new(&base), &name).unwrap_or_else(|| {
+        panic!("SETIKA_E2E_REUSE_DATA er ikke en datamappe selvtesten laget i {}", base.display())
+    }))
+}
+
+/// Fila [`data_dir`] legger i hver mappe den lager, så en gjenbrukt mappe bevislig er en av dem.
+const MARKER: &str = ".setika-selftest";
+
+/// Mappa `name` i `base`, hvis den er en datamappe selvtesten har laget der: ett navn som
+/// begynner med `setika-selftest-`, en ekte mappe, ikke en lenke, og med [`MARKER`] i.
+fn reused_dir(base: &Path, name: &OsStr) -> Option<PathBuf> {
+    let mut parts = Path::new(name).components();
+    let (Some(Component::Normal(part)), None) = (parts.next(), parts.next()) else {
+        return None;
+    };
+    if !part.to_str()?.starts_with("setika-selftest-") || !base.is_dir() {
+        return None;
+    }
+    let dir = base.join(part);
+    let real = |path: &Path, dir: bool| {
+        std::fs::symlink_metadata(path).is_ok_and(|m| if dir { m.is_dir() } else { m.is_file() })
+    };
+    (real(&dir, true) && real(&dir.join(MARKER), false)).then_some(dir)
+}
+
+/// Datamappa denne kjøringen bruker, og om den laget den selv, så `cleanup` aldri sletter en mappe
+/// som fantes fra før.
+static DATA_DIR: OnceLock<(PathBuf, bool)> = OnceLock::new();
 
 /// Den midlertidige datamappa: en ny, tom mappe som denne prosessen lager selv (`create_dir` feiler
-/// hvis navnet finnes), så en mappe fra før gjenbrukes eller slettes aldri. Brukerens egen datamappe
-/// røres aldri. Feiler det, stopper selvtesten her i stedet for å skrive et annet sted.
+/// hvis navnet finnes), så en mappe fra før gjenbrukes eller slettes aldri. Unntaket er
+/// [`e2e_reuse_data`], og den slettes ikke av denne prosessen. Brukerens egen datamappe røres
+/// aldri. Feiler det, stopper selvtesten her i stedet for å skrive et annet sted.
 pub fn data_dir() -> PathBuf {
     DATA_DIR
         .get_or_init(|| {
+            if let Some(dir) = e2e_reuse_data() {
+                return (dir, false);
+            }
             // e2e eier mappa selv og sletter den, også når appen avsluttes med signal (da kjører ikke
             // `cleanup`).
             let base = e2e_temp_data()
@@ -93,19 +131,25 @@ pub fn data_dir() -> PathBuf {
                 let dir = base
                     .join(format!("setika-selftest-{}-{nanos:09}-{attempt}", std::process::id()));
                 match std::fs::create_dir(&dir) {
-                    Ok(()) => return dir,
+                    Ok(()) => {
+                        if let Err(e) = std::fs::write(dir.join(MARKER), "") {
+                            panic!("selvtesten fikk ikke merket datamappa {}: {e}", dir.display());
+                        }
+                        return (dir, true);
+                    }
                     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                     Err(e) => panic!("selvtesten fikk ikke laget datamappa {}: {e}", dir.display()),
                 }
             }
             panic!("selvtesten fant ikke et ledig navn for datamappa i {}", base.display())
         })
+        .0
         .clone()
 }
 
-/// Fjern datamappa, men bare den denne kjøringen laget.
+/// Fjern datamappa, men bare hvis denne kjøringen laget den.
 pub fn cleanup() {
-    if let Some(dir) = DATA_DIR.get()
+    if let Some((dir, true)) = DATA_DIR.get()
         && let Err(e) = std::fs::remove_dir_all(dir)
     {
         eprintln!("selvtesten fikk ikke slettet datamappa {}: {e}", dir.display());
@@ -177,11 +221,99 @@ mod tests {
         std::fs::create_dir_all(&old).unwrap();
         let dir = data_dir();
         assert_ne!(dir, old);
-        assert!(dir.is_dir() && std::fs::read_dir(&dir).unwrap().next().is_none(), "ny og tom");
+        let inside: Vec<_> =
+            std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(inside, [MARKER], "ny, med bare merket");
         assert_eq!(data_dir(), dir, "samme mappe hele kjøringen");
         cleanup();
         assert!(!dir.exists());
         assert!(old.is_dir(), "en mappe kjøringen ikke laget, slettes ikke");
         std::fs::remove_dir(&old).unwrap();
+    }
+
+    /// En ny mappe testen eier alene, slettet også når testen feiler.
+    struct Own(PathBuf);
+
+    impl Own {
+        fn new() -> Own {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            for n in 0..100u32 {
+                let dir = std::env::temp_dir()
+                    .join(format!("setika-reuse-test-{}-{nanos}-{n}", std::process::id()));
+                match std::fs::create_dir(&dir) {
+                    Ok(()) => return Own(dir),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => panic!("{}: {e}", dir.display()),
+                }
+            }
+            panic!("fant ikke et ledig navn for testmappa")
+        }
+    }
+
+    impl Drop for Own {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn a_reused_data_dir_is_only_one_made_in_the_tests_own_folder() {
+        let own = Own::new();
+        let base = &own.0;
+        let made = base.join("setika-selftest-1-2-3");
+        std::fs::create_dir(&made).unwrap();
+        std::fs::write(made.join(MARKER), "").unwrap();
+        std::fs::create_dir(base.join("annen")).unwrap();
+        // Riktig navn, men ikke laget av selvtesten: uten merket.
+        std::fs::create_dir(base.join("setika-selftest-umerket")).unwrap();
+        // Merket er en mappe, ikke en fil.
+        std::fs::create_dir_all(base.join("setika-selftest-falsk").join(MARKER)).unwrap();
+        let name = |n: &str| reused_dir(base, OsStr::new(n));
+        assert_eq!(name("setika-selftest-1-2-3"), Some(made.clone()));
+        for bad in [
+            "",
+            ".",
+            "..",
+            "annen",
+            "setika-selftest-finnes-ikke",
+            "setika-selftest-umerket",
+            "setika-selftest-falsk",
+            "setika-selftest-1-2-3/..",
+            "../setika-selftest-1-2-3",
+            "/tmp/setika-selftest-1-2-3",
+        ] {
+            assert_eq!(name(bad), None, "{bad:?}");
+        }
+        let absolute = made.to_str().unwrap();
+        assert_eq!(name(absolute), None, "en hel sti");
+        #[cfg(unix)]
+        {
+            let link = base.join("setika-selftest-lenke");
+            std::os::unix::fs::symlink(&made, &link).unwrap();
+            assert_eq!(name("setika-selftest-lenke"), None, "en lenke");
+        }
+        assert_eq!(
+            reused_dir(&made.join("finnes-ikke"), OsStr::new("setika-selftest-1-2-3")),
+            None
+        );
+    }
+
+    /// Uten featuren finnes kroken ikke, selv med miljøvariablene satt. Med featuren hoppes testen
+    /// over: der leser andre tester miljøet.
+    #[test]
+    fn the_reuse_hook_is_off_without_the_e2e_feature() {
+        if cfg!(feature = "e2e-webdriver") {
+            return;
+        }
+        let base = std::env::temp_dir();
+        // SAFETY: uten featuren leser ingen annen test disse variablene.
+        unsafe {
+            std::env::set_var("SETIKA_E2E_TEMP_DATA", &base);
+            std::env::set_var("SETIKA_E2E_REUSE_DATA", "setika-selftest-1");
+        }
+        assert_eq!(e2e_temp_data(), None);
+        assert_eq!(e2e_reuse_data(), None);
     }
 }

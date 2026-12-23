@@ -87,9 +87,11 @@ function removeDir(dir) {
  * Settes opp idet mappa lages, før appen startes, så et signal under oppstarten også rydder. Appen
  * finnes på datamappa i miljøet sitt (`ps -E`), så pid-en trengs ikke på forhånd. På Windows finnes
  * ikke `ps -E`; der drepes pid-en `startApp` fant (med barneprosessene til WebView2), via funksjonen
- * som returneres.
+ * som returneres. Mappa slettes bare når den er `owned`; ellers eier kalleren den.
  */
-function guardLifetime(dir) {
+function guardLifetime(dir, owned = true) {
+  // Vakta dreper prosesser med `dir` i miljøet; en tom sti ville treffe alle prosesser.
+  if (!dir) throw new Error("guardLifetime trenger en mappesti");
   const known = new Set();
   const release = () => {
     try {
@@ -110,7 +112,7 @@ function guardLifetime(dir) {
     } catch {
       // ps/taskkill feilet, eller prosessen er borte eller kan ikke drepes.
     }
-    removeDir(dir);
+    if (owned) removeDir(dir);
   };
   process.once("exit", release);
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
@@ -171,22 +173,40 @@ export async function resizeWindow(b, spec) {
   return [w, h];
 }
 
+/** Venter til prosessen `pid` er borte (låsene den holdt, er da sluppet). */
+async function exited(pid, timeout = 15_000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return;
+    }
+    if (Date.now() > end) throw new Error(`prosessen ${pid} avsluttet ikke`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 /**
- * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop }`. `size`
+ * Start appen med en midlertidig datamappe, og gi `{ browser, port, pid, dir, stop, crash }`. `size`
  * (`"1008x536"`, ellers miljøvariabelen E2E_APP_SIZE) setter nettsiden til den størrelsen i CSS-piksler.
- * `env` legges til appens miljø, og `args` er kommandolinjen appen startes med.
+ * `env` legges til appens miljø, og `args` er kommandolinjen appen startes med. `dir` er mappa fra
+ * en tidligere `startApp` som `crash` lot stå; da eier kalleren den og sletter den selv.
  */
 export async function startApp({
   startTimeout = 60_000,
   size = process.env.E2E_APP_SIZE,
   env = {},
   args = [],
+  dir: given,
 } = {}) {
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
-  const dir = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
-  const guard = guardLifetime(dir);
+  if (given !== undefined && !given) throw new Error("startApp: dir er tom");
+  const dir = given ?? mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
+  // En mappe kalleren eier, slettes ikke her, heller ikke når node avsluttes.
+  const guard = guardLifetime(dir, !given);
   let browser;
   let pid;
   try {
@@ -212,7 +232,7 @@ export async function startApp({
     if (size) await resizeWindow(browser, size);
   } catch (error) {
     if (browser) await cleanupWdioSession(browser).catch(() => {});
-    removeDir(dir);
+    if (!given) removeDir(dir);
     throw error;
   }
   return {
@@ -225,8 +245,19 @@ export async function startApp({
         await cleanupWdioSession(browser);
         guard.forget();
       } finally {
-        removeDir(dir);
+        if (!given) removeDir(dir);
       }
+    },
+    /**
+     * Stopp appen brått, som et krasj: den rydder ingenting, og datamappa blir stående til
+     * kalleren sletter den.
+     */
+    async crash() {
+      if (WINDOWS) execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+      else process.kill(pid, "SIGKILL");
+      await exited(pid);
+      guard.forget();
+      await cleanupWdioSession(browser).catch(() => {});
     },
   };
 }
