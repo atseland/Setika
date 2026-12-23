@@ -231,5 +231,17 @@ describe("mattefeltet i CAS", () => {
     assert.equal((await typed("5*8/4*2")).latex, "5\\cdot\\frac{8}{4\\cdot2}");
     // D92: `)` går ikke ut av eksponenten.
     assert.equal((await typed("2^(x+1)")).latex, "2^{(x+1)}");
+    // I en nøstet brøk går kommaet ut av begge nevnerne.
+    assert.equal((await typed("(1/2/3, 4)")).latex, "(\\frac{1}{\\frac23},\\,4)");
+    // Skjermtastaturet: komma og `)` går ut som fra tastaturet.
+    await typed("(3/5");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    await keyboard.getByRole("button", { name: ",", exact: true }).click();
+    await t.page.keyboard.press("4");
+    await keyboard.getByRole("button", { name: ")", exact: true }).click();
+    await t.idle();
+    assert.equal(await latex(), "(\\frac35,4)");
   });
 });

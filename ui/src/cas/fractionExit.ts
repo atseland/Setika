@@ -42,3 +42,29 @@ export function leavesFraction(
   }
   return open <= 0;
 }
+
+/** Det `leaveFractions` bruker av MathLives felt. */
+type Field = {
+  position: number;
+  lastOffset: number;
+  getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
+  executeCommand(command: "moveAfterParent"): boolean;
+};
+
+/**
+ * Flytt markøren ut av brøkene `key` skal gå ut av, før tegnet skrives (tastene og skjermtastaturet).
+ * I en nøstet brøk (`1/2/3`) står markøren etter den indre i nevneren til den ytre, og regelen
+ * gjelder igjen der.
+ */
+export function leaveFractions(field: Field, key: string) {
+  const at = (offset: number): Spot => {
+    const info = field.getElementInfo(offset);
+    return { depth: info?.depth ?? 0, latex: info?.latex ?? "" };
+  };
+  for (let guard = 0; guard < 100; guard++) {
+    const before = field.position;
+    if (!leavesFraction(key, before, field.lastOffset, at)) return;
+    field.executeCommand("moveAfterParent");
+    if (field.position === before) return;
+  }
+}
