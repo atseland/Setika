@@ -349,6 +349,9 @@ pub(crate) struct Last {
     pub(super) objects: Vec<setika_geo::GeoObject>,
     pub(super) figure_definitions: Definitions,
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
+    /// Starten gjennomgangen gikk ut fra; brukes om igjen når den ikke kan være endret
+    /// (`memo::same_start`).
+    pub(super) start: std::sync::Arc<super::start::Start>,
     /// Søkeutsnittet ([`Construction::search_view`]); figurrader kan lete i det.
     pub(super) view: Option<(f64, f64)>,
     pub(super) names: Names,

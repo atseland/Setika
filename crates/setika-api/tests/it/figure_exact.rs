@@ -725,10 +725,15 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
         let form = row.form.expect("svarformen");
         (form.approximate, form.reason.map(|r| r.code))
     };
-    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true), (false, None));
+    // Hintet sier at desimaltall er valgt, ikke at det ikke finnes noen annen form.
+    let chosen = form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true);
+    assert_eq!(chosen, (false, Some("cas.decimalByChoice".to_owned())));
     let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
     assert!(form_of(&searched, true).0);
-    assert!(form_of(&searched, true).1.is_some());
+    let reason = form_of(&searched, true).1;
+    assert!(reason.is_some_and(|r| r != "cas.decimalByChoice"));
+    // Med eksakt svarform står punktet eksakt, uten begrunnelse.
+    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], false), (false, None));
 }
 
 /// #63: skjæringen av to linjer der eleven skrev et desimaltall, er tilnærmet fordi tallene er
@@ -753,4 +758,39 @@ fn a_crossing_of_lines_with_decimals_is_approximate_like_solve() {
     assert_eq!(reason(3).as_deref(), Some("cas.onlyApproximate"));
     assert_eq!(reason(3), reason(4));
     assert_eq!(reason(5).as_deref(), Some("cas.onlyApproximate"));
+}
+
+/// #7: punktene fra en rad som lager flere punkter, er eksakte også når navnet brukes senere,
+/// som punktet fra en rad med nummer. Et punkt som bare er funnet numerisk, gir fortsatt ≈.
+#[test]
+fn points_from_a_row_with_several_points_stay_exact_later() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "k: x^2 + y^2 = 4");
+    put_at(&mut s, 2, "Skjæring(k, y = x)");
+    put_at(&mut s, 3, "x(A)");
+    put_at(&mut s, 4, "y(B)");
+    put_at(&mut s, 5, "A");
+    put_at(&mut s, 6, "f(x) := x^2 - 2");
+    put_at(&mut s, 7, "g(x) := 0");
+    put_at(&mut s, 8, "Skjæring(f, g)");
+    put_at(&mut s, 9, "x(C)");
+    put_at(&mut s, 10, "Nullpunkt(f)");
+    put_at(&mut s, 11, "x(F)");
+    put_at(&mut s, 12, "h(x) := x + e^(x + 1)");
+    put_at(&mut s, 13, "Skjæring(h, g)");
+    put_at(&mut s, 14, "x(G)");
+    put_at(&mut s, 15, "G");
+    assert_eq!(shown(&s, 3), ["= -sqrt(2)"]);
+    assert_eq!(shown(&s, 4), ["= sqrt(2)"]);
+    assert!(shown(&s, 5)[0].starts_with("= (-sqrt(2)"), "{:?}", shown(&s, 5));
+    assert_eq!(shown(&s, 9), ["= -sqrt(2)"]);
+    assert_eq!(shown(&s, 11)[0], "= sqrt(2)");
+    // Bare funnet numerisk: fortsatt ≈.
+    assert!(shown(&s, 13)[0].starts_with("≈ G"), "{:?}", shown(&s, 13));
+    assert!(shown(&s, 14)[0].starts_with('≈'), "{:?}", shown(&s, 14));
+    assert!(shown(&s, 15)[0].starts_with('≈'), "{:?}", shown(&s, 15));
+    // Sirkelen endres: punktene og radene under følger med, fortsatt eksakt.
+    put_at(&mut s, 1, "k: x^2 + y^2 = 8");
+    assert_eq!(shown(&s, 3), ["= -2"]);
+    assert_eq!(shown(&s, 5), ["= (-2, -2)"]);
 }

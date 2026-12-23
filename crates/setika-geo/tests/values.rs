@@ -236,3 +236,35 @@ fn a_cancelled_group_follows_the_angle_unit() {
     assert!(failed.is_err());
     assert_eq!(c.value(a).unwrap().as_number(), Some(radians));
 }
+
+/// Midthøyden til boksplottet (medianstreken står midt i boksen).
+fn box_mid(c: &Construction, id: ObjectId) -> f64 {
+    let Some(GeoValue::Locus(lines)) = c.value(id) else { panic!("{:?}", c.value(id)) };
+    lines[2][0].y.midpoint(lines[2][1].y)
+}
+
+/// #73: to boksplott står over hverandre i konstruksjonsrekkefølge, ikke oppå hverandre. Slettes
+/// det nederste, flytter det andre ned; angring gir den gamle plassen igjen.
+#[test]
+fn box_plots_stack_in_the_order_they_were_made() {
+    let mut c = Construction::new();
+    let first = add(&mut c, "Boksplott({10,12,15,18,22})");
+    add(&mut c, "a=2");
+    let second = add(&mut c, "Boksplott({8,9,11,14,25})");
+    assert_eq!((box_mid(&c, first), box_mid(&c, second)), (1., 3.));
+    // Skjult teller det med: ingenting flytter seg.
+    c.set_visible(first, false).unwrap();
+    assert_eq!(box_mid(&c, second), 3.);
+    // Med fila lest inn igjen står de på samme plass.
+    let loaded = Construction::import(&c.export().unwrap(), Vec::new()).unwrap();
+    let ids: Vec<ObjectId> =
+        loaded.objects().filter(|o| o.kind == ObjectKind::Locus).map(|o| o.id).collect();
+    assert_eq!(ids.iter().map(|id| box_mid(&loaded, *id)).collect::<Vec<_>>(), [1., 3.]);
+    c.delete(first).unwrap();
+    assert_eq!(box_mid(&c, second), 1.);
+    assert!(c.undo());
+    assert_eq!(box_mid(&c, second), 3.);
+    // Et boksplott definert om til noe annet gir også plassen fra seg.
+    c.edit_input(first, c.parse("{1,2}").unwrap()).unwrap();
+    assert_eq!(box_mid(&c, second), 1.);
+}

@@ -4,6 +4,7 @@ import { createSignal, flush } from "solid-js";
 import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
+import { leaveFractions } from "./fractionExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -136,6 +137,8 @@ export function insert(text: string, back = 0) {
     (field) => {
       // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e).
       if (text === " ") return void field.executeCommand("moveAfterParent");
+      // Komma og `)` går ut av nevneren som fra tastaturet (#75, `fractionExit.ts`).
+      if (field.selectionIsCollapsed) leaveFractions(field, text);
       field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });
       changed(field);
     },

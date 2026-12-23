@@ -12,14 +12,14 @@ use super::figure_notes::{
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
-use super::measure::bare_r_squared;
+use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{
-    Outcome, as_typed, define, define_sequence, plain_definition, run, with_parameters,
+    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_parameters,
 };
 use super::source::curve_above;
 use super::start::Start;
@@ -184,9 +184,9 @@ pub(super) fn pass(
             locals.pass(row, trace.passed.as_ref().map(|(n, f, s, h)| (n.as_str(), *f, *s, *h)));
             for name in locals.owned_by(row) {
                 if !sequential.contains_key(name)
-                    && let Some(d) = figure_definitions.get(name)
+                    && let Some(d) = owned_definition(c, name, &figure_definitions)
                 {
-                    sequential.insert(name.clone(), d.clone());
+                    sequential.insert(name.clone(), d);
                 }
             }
             listed_points.extend(trace.listed.iter().copied());
@@ -397,10 +397,44 @@ pub(super) fn pass(
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
                         // Raden slik eleven skrev den, før linjekommandoer og `$n` er skrevet om
-                        // til uttrykk (#71).
-                        let typed = asked == *full
-                            && setika_expr::parse(&saved.input)
-                                .is_ok_and(|e| plain_definition(&e, definitions));
+                        // til uttrykk (#71). En `$n` som står for et tall eller et rent uttrykk,
+                        // er som et navn definert som et tall: verdien står slik raden over har
+                        // den (`k(x) := $1`). Er den avrundet (raden over er tilnærmet), vises
+                        // definisjonen avrundet som før, med ≈.
+                        let plain_refs = || {
+                            let params: &[String] = match full {
+                                Expr::Assign { params: Some(p), .. } => p,
+                                _ => &[],
+                            };
+                            refs.iter().all(|n| {
+                                n.checked_sub(1).and_then(|i| traces.get(i)).is_some_and(|t| {
+                                    let value = t.counted.as_ref().or(t.result.as_ref());
+                                    let value = value.map(|r| match r {
+                                        Expr::Assign { pieces, .. } => match pieces.as_slice() {
+                                            [only] if only.condition.is_none() => Some(&only.value),
+                                            _ => None,
+                                        },
+                                        other => Some(other),
+                                    });
+                                    !t.approximate
+                                        && value.flatten().is_some_and(|v| {
+                                            plain_expr(v, false, params, definitions)
+                                        })
+                                })
+                            })
+                        };
+                        let rounded_name = |name: &String| {
+                            traces
+                                .iter()
+                                .rev()
+                                .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
+                                .is_some_and(|t| t.approximate)
+                        };
+                        let typed = (asked == *full || plain_refs())
+                            && setika_expr::parse(&placeholders(&saved.input).0).is_ok_and(|e| {
+                                plain_definition(&e, definitions)
+                                    && !e.free_symbols().iter().any(rounded_name)
+                            });
                         let outcome = crate::cas::degree_answer::asking(angle, || {
                             as_typed(typed, || match unasked {
                                 Some(name) => {
@@ -698,9 +732,9 @@ pub(super) fn pass(
         // Objektene raden eier, ses av radene under (R-b).
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)
-                && let Some(d) = figure_definitions.get(name)
+                && let Some(d) = owned_definition(c, name, &figure_definitions)
             {
-                sequential.insert(name.clone(), d.clone());
+                sequential.insert(name.clone(), d);
             }
         }
         let tried = match outcome.error.is_none() {

@@ -221,6 +221,8 @@ impl Construction {
         }
         c.set_rows(rows);
         c.loading = false;
+        // Objektene er lagt inn i filens rekkefølge, ikke nødvendigvis etter id.
+        crate::paths::restack(None, &mut c.state);
         crate::sheet::check_names(&c.state).map_err(|e| broken("", e.message()))?;
         c.clear_history();
         Ok(c)

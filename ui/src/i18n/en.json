@@ -1278,7 +1278,7 @@
   "cas.form.toDecimal": "Click for decimals.",
   "cas.form.toKeep": "Click to keep the input as typed.",
   "cas.form.compute": "Click to compute.",
-  "cas.form.only": "No other form.",
+  "cas.form.only": "Cannot be switched.",
   "cas.properties": "Properties of row {row}",
   "cas.useValues": "Use the values",
   "cas.useValues.title": "Write the row with the slider values into the field",

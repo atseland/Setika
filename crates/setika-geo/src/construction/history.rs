@@ -38,6 +38,8 @@ impl Construction {
                 if !self.probing {
                     sheet::settle(&before.state, &mut self.state)?;
                 }
+                // Et boksplott under er slettet eller definert om: de over flytter seg ned.
+                crate::paths::restack(Some(&before.state), &mut self.state);
                 for expr in crate::space::new_intersections(&before.state, &self.state) {
                     self.next_id += 1;
                     Self::insert_object(

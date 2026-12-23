@@ -93,12 +93,19 @@ pub(crate) fn of_row(dto: &CasRowDto, approximate: bool) -> Option<FormCycleDto>
         kept_by_engine: dto.mode != CasMode::Keep
             && dto.result.iter().any(|l| l.sign == ResultSign::Check),
     };
+    // Figurraden viser desimaltall fordi dokumentet er satt til det, og knappen kan ikke bytte den:
+    // hintet sier at desimaltall er valgt, ikke at svaret bare finnes slik (#94).
+    let chosen = only_approx
+        && !dto.alternate
+        && dto.showing_decimal
+        && !matches!(dto.mode, CasMode::Numeric | CasMode::Keep);
     let note = dto.note.as_ref().filter(|n| in_hint(&n.code)).cloned();
     let reason = match note {
         Some(note) => Some(note),
         None if dto.mode == CasMode::Keep || facts.kept_by_engine => None,
         None if approximate => Some(msg!("cas.onlyApproximate").into()),
         None if no_exact => Some(msg!("cas.noExactForm").into()),
+        None if chosen => Some(msg!("cas.decimalByChoice").into()),
         None => None,
     };
     Some(cycle(facts, reason))

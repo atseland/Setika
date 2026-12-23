@@ -197,3 +197,57 @@ fn a_deferred_answer_that_arrives_unchanged_is_no_longer_pending() {
     assert!(s.release_gesture(Some(7)));
     same_as_full_build(&s, "slipp");
 }
+
+/// Under draing av et punkt og med en glider brukes starten på radgjennomgangen om igjen (#5),
+/// og radene som leser det som dras, regnes likevel ut på nytt: direkte, gjennom en annen rad
+/// (`$n`), gjennom et objekt som bygger på punktet og gjennom en funksjon.
+#[test]
+fn rows_that_read_what_is_dragged_follow_it() {
+    let mut s = Session::new();
+    // Glideren får rad 1.
+    let k = object(&mut s, "k = 2");
+    for (row, text) in [
+        "A = (1, 1)",
+        "x(A) + 2",
+        "$3 * 10",
+        "B = Midtpunkt(A, (3, 4))",
+        "x(B)",
+        "f(x) := x(A) x",
+        "f(3)",
+        "g(x) := k x",
+        "g(2)",
+        "(5, 5)",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        write(&mut s, row + 2, text);
+    }
+    let point = s.construction().find("A").expect("A").0;
+    let answers = |s: &Session| {
+        s.cas_rows()
+            .iter()
+            .map(|r| r.output.as_ref().map(|o| o.text.clone()).unwrap_or_default())
+            .collect::<Vec<_>>()
+    };
+    let starts = |s: &Session| s.surface.row_memo.borrow().same_starts;
+    s.shown_objects();
+    frame(&mut s, point, 4.0);
+    let before = starts(&s);
+    frame(&mut s, point, 5.0);
+    assert!(
+        starts(&s) > before,
+        "starten ble ikke brukt om igjen; testen prøver ikke det den skal"
+    );
+    assert_eq!(answers(&s)[2..8], ["7", "70", "(4, 3)", "4", "f(x) = 5*x", "15"].map(String::from));
+    compare(&s, &["dra A".to_owned()]);
+    assert!(s.release_gesture(Some(7)));
+    assert!(s.set_slider(k, 2.5, Some(8)));
+    s.shared_cas_rows();
+    let before = starts(&s);
+    assert!(s.set_slider(k, 3.0, Some(8)));
+    s.shared_cas_rows();
+    assert!(starts(&s) > before, "starten ble ikke brukt om igjen med glideren");
+    assert_eq!(answers(&s)[9], "6");
+    compare(&s, &["glider k".to_owned()]);
+}
