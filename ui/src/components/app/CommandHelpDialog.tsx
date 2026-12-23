@@ -233,21 +233,22 @@ function Contents(props: { request: HelpRequest }) {
           </ul>
           <Show when={pages().length > 0}>
             <span class="merkelapp">{t("help.seeAlso")}</span>
-            <ul class="help-pages" aria-label={t("help.seeAlso")}>
+            {/* Lenkeknapper, som innholdslista i Brukerhjelpen og «Les mer i hjelpen». */}
+            <ul class="help-pages" aria-label={t("help.seeAlso")} onKeyDown={arrowNav}>
               <For each={pages()}>
                 {(page) => (
                   <li>
-                    <a
-                      href={`#hjelp/side/${encodeURIComponent(page.id)}`}
-                      onClick={(event) => {
-                        event.preventDefault();
+                    <button
+                      type="button"
+                      class="lenkeknapp"
+                      onClick={() => {
                         // Dialogen er modal: den lukkes før panelet åpnes på siden.
                         setHelpRequest(undefined);
                         openGuide({ kind: "page", id: page.id });
                       }}
                     >
                       {page.title}
-                    </a>
+                    </button>
                   </li>
                 )}
               </For>

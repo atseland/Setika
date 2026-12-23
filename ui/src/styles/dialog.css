@@ -450,7 +450,7 @@ dialog.dialog.kommandohjelp {
   list-style: none;
 }
 
-/* «Se også»: sidene i Brukerhjelpen (#56), lenker med samme mål og flate som lista. */
+/* «Se også»: sidene i Brukerhjelpen (#56), lenkeknapper med samme høyde og flate som lista. */
 .kommandohjelp .help-pages {
   display: flex;
   flex-direction: column;
@@ -460,19 +460,17 @@ dialog.dialog.kommandohjelp {
   list-style: none;
 }
 
-.kommandohjelp .help-pages a {
-  display: flex;
-  align-items: center;
+.kommandohjelp .help-pages .lenkeknapp {
+  width: 100%;
   min-height: 44px;
   padding: 0 12px;
   border-radius: var(--radius-s);
-  color: var(--blekk);
-  font: 400 17px/1.2 var(--font-tekst);
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  font-weight: 400;
+  font-size: 17px;
+  text-align: left;
 }
 
-.kommandohjelp .help-pages a:hover {
+.kommandohjelp .help-pages .lenkeknapp:hover {
   background: var(--matte-flate);
 }
 

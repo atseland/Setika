@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { EXAM_SKIP } from "./exam-off.mjs";
-import { start, WEB } from "./harness.mjs";
+import { BROWSER, start, WEB } from "./harness.mjs";
 
 let t;
 
@@ -111,7 +111,8 @@ describe("Brukerhjelpen", () => {
   });
 
   // #56: søket i kommandohjelpen viser sidene i brukerhjelpen som har ordet, som lenker under
-  // kommandotreffene. Lenkene nås med tastaturet og åpner siden i panelet.
+  // kommandotreffene. Lenkeknappene nås med Tab og åpner siden i panelet. WebKit på macOS tar bare
+  // tekstfelt med Tab; Alt+Tab går innom knappene (som i a11y.test.mjs).
   it("viser «Se også» med sidene i brukerhjelpen, og lenken åpner siden med tastaturet", async () => {
     await t.casOpen();
     await t.page.keyboard.press("F1");
@@ -119,15 +120,15 @@ describe("Brukerhjelpen", () => {
     await help.waitFor();
     const seeAlso = help.getByRole("list", { name: "Se også i brukerhjelpen" });
     await help.getByRole("searchbox").fill("enhet");
-    await seeAlso.getByRole("link", { name: "Mente du … med *?" }).waitFor();
+    await seeAlso.getByRole("button", { name: "Mente du … med *?" }).waitFor();
     await help.getByRole("searchbox").fill("diagram");
-    const link = seeAlso.getByRole("link", { name: "Lag et diagram i regnearket" });
+    const link = seeAlso.getByRole("button", { name: "Lag et diagram i regnearket" });
     await link.waitFor();
     assert.match(await help.innerText(), /0 treff/);
     // Fra søkefeltet med Tab til lenken, så Enter.
     await help.getByRole("searchbox").focus();
     for (let i = 0; i < 20 && !(await link.evaluate((a) => a === document.activeElement)); i++)
-      await t.page.keyboard.press("Tab");
+      await t.page.keyboard.press(BROWSER === "webkit" ? "Alt+Tab" : "Tab");
     assert.ok(await link.evaluate((a) => a === document.activeElement), "lenken nås med Tab");
     await t.page.keyboard.press("Enter");
     await help.waitFor({ state: "detached" });

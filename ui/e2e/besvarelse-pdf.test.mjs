@@ -547,7 +547,8 @@ describe("PDF-sidene", () => {
     const want = (got, where) => {
       assert.ok(got.length > 0, where);
       for (const { family, loaded } of got) {
-        assert.match(family, /^"Setika sifre", "Atkinson Hyperlegible Next"/, where);
+        // WebKit skriver navnene uten anførselstegn.
+        assert.match(family, /^"?Setika sifre"?, "?Atkinson Hyperlegible Next/, where);
         assert.ok(loaded, `${where}: sifferskriften er ikke lastet`);
       }
     };
