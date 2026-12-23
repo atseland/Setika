@@ -227,6 +227,33 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await casSet(b, row, "");
   });
 
+  // Sjekklisten (#22): svaret på en ny funksjon leses. Om det leses én gang, kan ikke loggen vise
+  // (den lagrer bare endringer i siste frase, så en gjentakelse ses ikke); det må et menneske høre.
+  it("leser svaret når en ny funksjon regnes ut", async () => {
+    const row = await rowCount();
+    await enterRow(row, "q(x) = x^2 - 3");
+    const said = await sr.heard(new RegExp(`Rad ${row}:`), { what: "svaret på raden" });
+    console.log(`# VoiceOver sa: ${said}`);
+  });
+
+  // Sjekklisten (#22): teller, nevner og rot er til å skille i det som leses.
+  it("skiller teller og nevner i en funksjon", async () => {
+    await enterRow(await rowCount(), "g(x) = (x + 1)/(x - 2)");
+    const fraction = await sr.heard(/teller.*nevner/, { what: "teller og nevner" });
+    console.log(`# VoiceOver sa: ${fraction}`);
+  });
+
+  // Svaret på raden leser `sqrt(x + 1)` som «kvadratroten av x pluss 1», likt `sqrt(x) + 1`; feltet
+  // sier «slutt rot». Kjent feil (funnet i #22): saken står som todo til den er rettet.
+  it("leser hvor roten slutter i svaret på en rad", {
+    todo: "radsvaret sier ikke «slutt rot» (funnet i #22)",
+  }, async () => {
+    await enterRow(await rowCount(), "h(x) = sqrt(x + 1)");
+    const root = await sr.heard(/kvadratroten av/, { what: "roten" });
+    console.log(`# VoiceOver sa: ${root}`);
+    assert.match(root, /kvadratroten av x pluss 1 slutt rot/);
+  });
+
   // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
   // MathLives engelske («the square root of x plus 1»). Sist, for formelen blir stående i rad 1.
   it("leser formelen i CAS-feltet på bokmål", async () => {
@@ -241,6 +268,11 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
         });
         assert.deepEqual(
           sr.log().filter((text) => /square root|plus 1/.test(text)),
+          [],
+        );
+        // #36 (2): verdien leses ikke som LaTeX («\sqrt{x}+1»).
+        assert.deepEqual(
+          sr.log().filter((text) => /\\[a-z]+|[{}]/.test(text)),
           [],
         );
         console.log(`# VoiceOver sa: ${sr.log().join(" | ")}`);
