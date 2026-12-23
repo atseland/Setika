@@ -377,7 +377,10 @@ fn curve_of(cx: &Ctx, tag: &str, args: &[Expr]) -> Option<Expr> {
         (
             "EllipseRadius" | "HyperbolaRadius" | "EllipsePoint" | "HyperbolaPoint",
             [f1, f2, third],
-        ) => focal_curve(cx, tag.starts_with("Ellipse"), tag.ends_with("Point"), [f1, f2, third]),
+        ) => {
+            let ellipse = matches!(tag, "EllipseRadius" | "EllipsePoint");
+            focal_curve(cx, ellipse, tag.ends_with("Point"), [f1, f2, third])
+        }
         _ => None,
     }
 }
