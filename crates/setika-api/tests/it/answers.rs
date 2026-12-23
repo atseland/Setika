@@ -447,6 +447,10 @@ fn width(bounds: &Value) -> f64 {
     bounds["xmax"].as_f64().unwrap() - bounds["xmin"].as_f64().unwrap()
 }
 
+fn height(bounds: &Value) -> f64 {
+    bounds["ymax"].as_f64().unwrap() - bounds["ymin"].as_f64().unwrap()
+}
+
 /// Gjør aksene i grafikken ulike (B25): målestokken loddrett per vannrett blir `ratio`.
 fn stretch(host: &mut Host, ratio: f64) {
     let mut settings = rpc(host, "view_state", json!({}))["settings"].clone();
@@ -789,4 +793,91 @@ fn issue59_a_straight_line_without_found_points_keeps_the_students_view() {
     }
     let (x, y) = units_per_px(&a, 300.0, 200.0);
     assert!(x / y < 0.5, "linja er blitt en loddrett strek: {a}");
+}
+
+/// Figuren for deloppgave a) med `rows` og elevens utsnitt `shown` i grafikken.
+fn framed_in(rows: &[&str], shown: Value) -> Value {
+    let mut host = Host::new(None);
+    put(&mut host.session, "a)");
+    for text in rows {
+        put(&mut host.session, text);
+    }
+    let generation = host.session.view_state().generation;
+    let update = json!({ "update": { "generation": generation, "graphics": shown } });
+    rpc(&mut host, "set_view_state", update);
+    figure(&mut host, Some("a"))
+}
+
+/// #59 (F1 i reviewen): faller nullpunkt, bunnpunkt og y-skjæring sammen, gir særpunktene ingen
+/// ramme, og en ramme rundt origo gjør `0,0001x²` til en vannrett strek. Da får figuren elevens
+/// utsnitt med midten i særpunktet, så formen står i elevens målestokk.
+#[test]
+fn issue59_a_parabola_with_one_special_point_keeps_the_students_scale() {
+    let a = framed_in(
+        &["f(x) := x^2"],
+        json!({ "xmin": -3.0, "xmax": 3.0, "ymin": -1.0, "ymax": 9.0 }),
+    );
+    for (x, y) in [(-2.2, 4.8), (2.2, 4.8), (0.0, 0.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    assert!(height(&a["bounds"]) > 9.0, "{a}");
+    let a = framed_in(
+        &["f(x) := 0.0001x^2"],
+        json!({ "xmin": -100.0, "xmax": 100.0, "ymin": -0.5, "ymax": 1.5 }),
+    );
+    for (x, y) in [(-95.0, 0.9), (95.0, 0.9)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    assert!(height(&a["bounds"]) < 10.0, "parabelen er blitt en vannrett strek: {a}");
+    // Toppunktet langt fra origo: utsnittet flyttes dit, så grafen er med.
+    let a = framed_in(
+        &["f(x) := (x - 50)^2 + 7"],
+        json!({ "xmin": -5.0, "xmax": 5.0, "ymin": -5.0, "ymax": 5.0 }),
+    );
+    for (x, y) in [(50.0, 7.0), (48.0, 11.0), (52.0, 11.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+}
+
+/// #59 (F2 i reviewen): en lineær funksjon er en rett linje, som `Linje(...)`. Uten punkter fra
+/// radene brukes elevens utsnitt, også for en konstant funksjon; med ett punkt rammes punktet og
+/// y-skjæringen inn, med ulik målestokk der linja ellers blir loddrett (B25).
+#[test]
+fn issue59_a_linear_function_is_a_straight_line() {
+    let shown = json!({ "xmin": -1.0, "xmax": 1.0, "ymin": -1000.0, "ymax": 1000.0 });
+    let a = framed_in(&["f(x) := 1000x"], shown);
+    for (x, y) in [(-0.9, -900.0), (0.9, 900.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    assert!(width(&a["bounds"]) < 10.0, "x-området er blåst opp: {a}");
+    let shown = json!({ "xmin": -20.0, "xmax": 20.0, "ymin": -5.0, "ymax": 15.0 });
+    let a = framed_in(&["f(x) := 3"], shown);
+    for (x, y) in [(-19.0, -4.0), (19.0, 14.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    let shown = json!({ "xmin": -10.0, "xmax": 10.0, "ymin": -10.0, "ymax": 10.0 });
+    let a = framed_in(&["f(x) := 1000x", "P := (1, 1000)"], shown);
+    for (x, y) in [(0.0, 0.0), (1.0, 1000.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    let (x, y) = units_per_px(&a, 300.0, 200.0);
+    assert!(x / y < 0.5, "linja er blitt en loddrett strek: {a}");
+}
+
+/// #59: grafen fra issuen. Med y-skjæringen fra radene er både den og nullpunktet med, med strukket
+/// målestokk. Uten punkter fra radene er nullpunktet eneste særpunkt som kommer med (y-skjæringen
+/// 300 ligger for langt unna), og utsnittet til eleven får midten der.
+#[test]
+fn issue59_the_cubic_from_the_issue_stays_readable() {
+    let shown = json!({ "xmin": -10.0, "xmax": 10.0, "ymin": -10.0, "ymax": 10.0 });
+    let a = framed_in(&["g(x) := 0.01x^3 + 300", "SkjæringYAkse(g)"], shown.clone());
+    for (x, y) in [(0.0, 300.0), (-31.0, 0.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    let (x, y) = units_per_px(&a, 300.0, 200.0);
+    assert!(x / y < 0.5, "grafen er en strek: {a}");
+    let a = framed_in(&["g(x) := 0.01x^3 + 300"], shown);
+    for (x, y) in [(-31.07, 0.0), (-31.07, 9.0), (-31.07, -9.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
 }

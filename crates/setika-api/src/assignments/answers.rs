@@ -22,7 +22,7 @@ use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
 use crate::render::view_fit::{
-    STRIP, drawable, fitted_points, fitted_points_stretching, fitted_with, has_form,
+    STRIP, Utsnitt, drawable, fitted_points, fitted_points_stretching, fitted_with, has_form,
 };
 use crate::storage::document;
 use crate::wire::{arguments, reply};
@@ -320,11 +320,22 @@ impl Session {
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
             let chosen_ratio = (!view.lock_ratio).then_some(ratio);
             // Ett punkt eller ingen: utsnittet etter grafenes særpunkter (#59). Uten kurver er det
-            // ingen særpunkter å velge etter, og da rammes punktet inn som før.
-            let curves = (!several(&points))
-                .then(|| fitted_with(c, &ids, &points, window, chosen_ratio))
-                .flatten();
-            let fit = if curves.is_some() || points.is_empty() {
+            // ingen særpunkter å velge etter, og da rammes punktet inn som før. Har særpunktene
+            // ingen utstrekning, flyttes elevens utsnitt så det har midten der.
+            let mut students = view.viewport;
+            let curves = if several(&points) {
+                None
+            } else {
+                match fitted_with(c, &ids, &points, window, chosen_ratio) {
+                    Utsnitt::Frame(b) => Some(b),
+                    Utsnitt::Around((x, y)) => {
+                        students = centred(students, x, y);
+                        None
+                    }
+                    Utsnitt::Nothing => None,
+                }
+            };
+            let fit = if curves.is_some() || points.is_empty() || students != view.viewport {
                 curves
             } else if view.lock_ratio {
                 let points = framed_points(c, &ids, points);
@@ -335,7 +346,7 @@ impl Session {
             fit.map_or_else(
                 || {
                     students_view(
-                        view.viewport,
+                        students,
                         width_px,
                         height_px,
                         ratio,
@@ -422,6 +433,12 @@ fn padded(b: ViewportBounds, width_px: f64, height_px: f64) -> ViewportBounds {
 
 fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
     Viewport { xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax, width_px, height_px }
+}
+
+/// `bounds` flyttet så midten ligger i `(x, y)`, med samme bredde og høyde.
+fn centred(bounds: ViewportBounds, x: f64, y: f64) -> ViewportBounds {
+    let (w, h) = ((bounds.xmax - bounds.xmin) / 2.0, (bounds.ymax - bounds.ymin) / 2.0);
+    ViewportBounds { xmin: x - w, xmax: x + w, ymin: y - h, ymax: y + h }
 }
 
 /// Er elevens utsnitt `bounds` en stripe med 1:1 i et bilde på `width_px` × `height_px` (#59)?

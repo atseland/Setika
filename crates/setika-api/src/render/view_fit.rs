@@ -144,6 +144,17 @@ fn frame_of(
     extra: &[(f64, f64)],
     free: bool,
 ) -> Option<Frame> {
+    let (points, _) = frame_points(c, ids, extra);
+    frame_around(&points, free)
+}
+
+/// Punktene rammen legges rundt, og hvor mange av dem først som er særpunkter (resten er
+/// formprøver langs grafen).
+fn frame_points(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    extra: &[(f64, f64)],
+) -> (Vec<(f64, f64)>, usize) {
     let mut points = extra.to_vec();
     for id in ids {
         for primitive in c.primitives_of(*id) {
@@ -175,10 +186,11 @@ fn frame_of(
     }
     // Skjæringen med y-aksen tas med så lenge den ikke drar rammen langt ut over resten.
     near_enough(&mut points, &frame.y_axis, AXES_FACTOR);
+    let key = points.len();
     // Utvalget på en graf der y-skjæringen er eneste særpunkt (`200·1,05^x`) viser formen. Det
     // kommer med etter at y-skjæringene er valgt, så det ikke drar med seg andre grafers.
     points.extend(frame.shape.iter().map(|p| (p.x, p.y)));
-    frame_around(&points, free)
+    (points, key)
 }
 
 /// Rammen rundt `points`, med luft. Med ulåste akser (`free`) har hver akse sin enhet.
@@ -268,28 +280,48 @@ fn stretched(
     bounds.is_area().then_some(Fitted { bounds, ratio: 1.0 })
 }
 
+/// Hva [`fitted_with`] fant.
+pub(crate) enum Utsnitt {
+    /// Utsnittet «Vis alt» gir.
+    Frame(ViewportBounds),
+    /// Særpunktene har ikke utstrekning både vannrett og loddrett (`x²` har ett, `0,01x³ + 300`
+    /// mister y-skjæringen som ligger for langt unna nullpunktet). En ramme rundt dem viser ikke
+    /// formen; figuren legger i stedet midten av elevens utsnitt her.
+    Around((f64, f64)),
+    /// Ingen kurver: en rett linje har ingen særpunkter å velge etter, og en ramme rundt punktet
+    /// på linja gjør en bratt linje til en loddrett strek.
+    Nothing,
+}
+
 /// Utsnittet «Vis alt» gir for objektene `ids` (D119), med punktene `extra` i tillegg: figuren i
 /// besvarelsen når radene finner ett punkt eller ingen (#59, eierens valg 2026-12-23). `ratio` er
 /// målestokken eleven har valgt; `None` når forholdet er låst, så motoren kan strekke en stripe
-/// (B25). `None` når ingen av objektene er en kurve: en rett linje har ingen særpunkter å velge
-/// etter, og en ramme rundt punktet på linja gjør en bratt linje til en loddrett strek.
+/// (B25).
 pub(crate) fn fitted_with(
     c: &Construction,
     ids: &BTreeSet<ObjectId>,
     extra: &[(f64, f64)],
     window: f64,
     ratio: Option<f64>,
-) -> Option<ViewportBounds> {
+) -> Utsnitt {
     if !c.has_curved_graph(&ids.iter().copied().collect::<Vec<_>>()) {
-        return None;
+        return Utsnitt::Nothing;
     }
-    match ratio {
-        None => stretched(c, ids, frame_of(c, ids, extra, false)?, window, true).map(|f| f.bounds),
+    let (points, key) = frame_points(c, ids, extra);
+    let Some((xmin, xmax, ymin, ymax)) = extent(&points[..key]) else { return Utsnitt::Nothing };
+    let spread = |low: f64, high: f64| high - low > 1e-9 * low.abs().max(high.abs()).max(1.0);
+    if !spread(xmin, xmax) || !spread(ymin, ymax) {
+        return Utsnitt::Around((f64::midpoint(xmin, xmax), f64::midpoint(ymin, ymax)));
+    }
+    let fit = match ratio {
+        None => frame_around(&points, false)
+            .and_then(|f| stretched(c, ids, f, window, true))
+            .map(|f| f.bounds),
         Some(ratio) => {
-            let fit = frame_of(c, ids, extra, true)?.expanded(window * ratio);
-            fit.is_area().then_some(fit)
+            frame_around(&points, true).map(|f| f.expanded(window * ratio)).filter(|b| b.is_area())
         }
-    }
+    };
+    fit.map_or(Utsnitt::Nothing, Utsnitt::Frame)
 }
 
 /// Som [`fitted`], men rundt gitte punkter i stedet for objektene: figuren i besvarelsen (D341)
