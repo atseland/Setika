@@ -1752,6 +1752,11 @@ mod tests {
         assert!(unknown("Stigningstall").is("cas.unknownCommandNear"));
         assert_eq!(prefix_name("Stigning"), None);
         assert_eq!(prefix_name("Tullball"), None);
+        // #72, eierens valg 2026-12-23: eneste navn er `Stråle`; `Halvlinje` er en ukjent
+        // kommando uten forslag og uten hint.
+        assert!(find(Owner::Construction, "Halvlinje").is_none());
+        assert!(unknown("Halvlinje").is("cas.unknownCommand"));
+        assert!(find(Owner::Construction, "Stråle").is_some());
     }
 
     /// `Sentrum` er også romdelens midtpunkt (av en kule eller sirkel), så romdelen spørres før

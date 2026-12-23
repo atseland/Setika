@@ -144,8 +144,9 @@ fn broken_or_unknown_latex_is_an_error() {
     for latex in [r"\frac{1}{}", r"x^", r"\placeholder{}"] {
         assert_eq!(code(latex), Err("latex.incomplete".into()), "{latex}");
     }
-    // Et siffer i en tom eksponent hopper ut (D101), så et tall rett etter er ikke en del av
-    // eksponenten; hva eleven mente, gjettes ikke (#60).
+    // Feltet tar et siffer rett etter hoppet ut av eksponenten inn igjen (D101), så `3^14` her er
+    // et siffer skrevet etter at eleven gikk ut med pil eller klikk, eller innlimt LaTeX. Hva eleven
+    // mente, gjettes ikke (#60).
     for latex in [r"3^14", r"2^0.5", r"x^23", r"7^12+1", r"3^1{4}", r"f(x):=2^0.5x"] {
         assert_eq!(code(latex), Err("latex.exponentDigit".into()), "{latex}");
     }
@@ -159,6 +160,19 @@ fn broken_or_unknown_latex_is_an_error() {
         (r"x^2y", "x^(2)y"),
         (r"3^1\,4", "3^1 4"),
         (r"x^n2", "x^(n)·2"),
+    ] {
+        assert_eq!(code(latex), Ok(want.into()), "{latex}");
+    }
+    // Det mattefeltet lager når eleven taster `3^14`, `2^1.5`, `x^2+1`, `5^(11)+2`, `(x+1)^(2)` og
+    // `e^(x+1)-1` ett tegn om gangen (#60, D101 og D92; `ui/e2e/mattefelt.test.mjs`). Den doble
+    // parentesen er samme uttrykk.
+    for (latex, want) in [
+        (r"3^{14}", "3^14"),
+        (r"2^{1.5}", "2^1.5"),
+        (r"x^2+1", "x^2+1"),
+        (r"5^{(11)}+2", "5^((11))+2"),
+        (r"(x+1)^{(2)}", "(x+1)^((2))"),
+        (r"e^{(x+1)}-1", "e^((x+1))-1"),
     ] {
         assert_eq!(code(latex), Ok(want.into()), "{latex}");
     }

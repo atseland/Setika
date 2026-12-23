@@ -25,4 +25,4 @@ Løs(k*(k - 2) = 0; k)
 
 Mente du å bruke en funksjon, må du definere den først, for eksempel `k(x) := x^2`. Når ganging uten tegn er lov, står i [Gangetegn, og når du må skrive *](gangetegn.md).
 
-En enhet rett etter et tall, som `cm` i `40 cm*25 cm`, gir «CAS regner uten enheter. Skriv bare tallene.» uten forslag. Skriv `40*25`.
+En enhet rett etter et tall, som `cm` i `40 cm*25 cm` eller `min` i `20 min`, gir «CAS regner uten enheter. Skriv bare tallene.» uten forslag. Skriv `40*25`.

@@ -1,7 +1,7 @@
 // Når et tegn i nevneren går ut av brøken (#75, eierens valg Q7; ARCHITECTURE «LaTeX-inngangen»).
 // Eleven blir ellers i brøken (B15). Bare to tegn går ut: et komma på nevnerens øverste nivå, og en
 // `)` uten partner i nevneren. Et komma eller en `)` inni en parentes i nevneren (`1/f(2,3)`) blir
-// stående. Eksponenten (D92) rører vi ikke. Ren modul uten DOM, testet i `ui/unit/fraction-exit.test.ts`.
+// stående. Eksponenten har sin egen regel (D92, `exponentExit.ts`). Ren modul uten DOM, testet i `ui/unit/fraction-exit.test.ts`.
 
 // Parenteser, hakeparenteser (vektorer) og krøllparenteser (lister, skjermtastaturets `{}`) som atomer.
 const OPEN = new Set(["(", "[", "\\lbrack", "\\lbrace", "\\{"]);
