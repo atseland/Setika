@@ -174,6 +174,8 @@ fn a_small_minimum_is_not_a_touch_point() {
         ("x^10 + y^2 = 0.05^10", "0.06"),
         // Uten CAS: minimumet 10⁻¹³ er lite, men ikke null mot leddene (#6).
         ("e^(y^2) + x^4 = 2 - 10^(-13)", "1"),
+        // Minimumet 15 ved y = 25 ble godtatt mot prøvesteget 25 (#6), og punktet havnet i x = 1.
+        ("x^4 + (y - 25)^10 = 1", "2"),
     ] {
         let mut c = Construction::new();
         one(&mut c, &format!("k: {curve}"));
@@ -212,3 +214,4 @@ fn a_thin_piece_between_the_probes_is_found_without_cas() {
     assert!(at.x == 0.0 && (at.y - centre).abs() < 1.1e-3, "{at:?}");
     assert!(((at.y - 5.01).sin().powi(2) - 1e-6).abs() < 1e-15, "{at:?}");
 }
+
