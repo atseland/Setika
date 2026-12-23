@@ -543,6 +543,10 @@ export function createCasController(): CasCtx {
         delete rest[row];
         return rest;
       });
+      // Lesefeilen følger utkastet, ellers regner Enter på den nye raden med forrige lesbare tekst (#68).
+      const broken = unreadable.get(row);
+      unreadable.delete(row);
+      if (broken !== undefined) unreadable.set(row + 1, broken);
     }
     if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
     // Svaret leses opp; feil har sin egen varsling.

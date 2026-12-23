@@ -322,6 +322,8 @@ fn two_point_letters_before_equals_suggest_a_definition() {
         ("KL = Vektor(K, L)", "KL := Vektor(K, L)"),
         ("LK=K-L", "LK := K-L"),
         ("KL = 5", "KL := 5"),
+        ("(KL) = Vektor(K, L)", "KL := Vektor(K, L)"),
+        ("((KL)) = 5", "KL := 5"),
     ] {
         let error = setika_expr::parse_with(input, &ctx).expect_err(input);
         assert_eq!(error.message.code, "parse.pointPairName", "{input}");
@@ -331,7 +333,9 @@ fn two_point_letters_before_equals_suggest_a_definition() {
         assert_eq!(given, suggestion, "{input}");
         assert_eq!((error.span.start, error.span.end), (0, input.len()), "{input}");
     }
-    for input in ["KL := Vektor(K, L)", "KL == 5", "KL", "Løs(KL = x)", "2KL = 5"] {
+    for input in
+        ["KL := Vektor(K, L)", "KL == 5", "KL", "Løs(KL = x)", "2KL = 5", "(KL + 1) = 5", "(KL)"]
+    {
         let parsed = setika_expr::parse_with(input, &ctx);
         assert!(!parsed.is_err_and(|e| e.message.code == "parse.pointPairName"), "{input}");
     }

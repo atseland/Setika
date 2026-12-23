@@ -334,22 +334,31 @@ fn check_point_pair_name(src: &str, tokens: &[Token]) -> Result<(), ParseError> 
     let distance = crate::commands::norwegian(crate::commands::Op::Measure(
         crate::commands::MeasureOp::Distance,
     ));
-    let [first, open, ..] = tokens else { return Ok(()) };
+    // `(KL) = …`: grupperingsparentesene foran ordet fjernes av parseren, så de telles her (#89).
+    let groups = tokens.iter().take_while(|t| t.tok == Tok::LParen).count();
+    let [first, open, ..] = &tokens[groups..] else { return Ok(()) };
     // Kallet lexeren har laget av ordet, har ordets plass også for parentesen.
     let rewritten = matches!(&first.tok, Tok::Name { name, .. } if name == distance)
         && open.tok == Tok::LParen
         && open.span == first.span;
     let word = &src[first.span.start..first.span.end];
-    if !rewritten || !src[..first.span.start].trim().is_empty() {
+    let before = src[..first.span.start].chars().filter(|c| !c.is_whitespace());
+    if !rewritten || before.ne(std::iter::repeat_n('(', groups)) {
         return Ok(());
     }
-    let Some(value) = src[first.span.end..].trim_start().strip_prefix('=') else { return Ok(()) };
+    let mut rest = src[first.span.end..].trim_start();
+    for _ in 0..groups {
+        let Some(after) = rest.strip_prefix(')') else { return Ok(()) };
+        rest = after.trim_start();
+    }
+    let Some(value) = rest.strip_prefix('=') else { return Ok(()) };
     if value.starts_with('=') || value.trim().is_empty() {
         return Ok(());
     }
     let suggestion = format!("{word} := {}", value.trim());
     let message = msg!("parse.pointPairName", name = word, suggestion = suggestion);
-    Err(ParseError::new(message, Span::new(first.span.start, src.len())))
+    let start = if groups == 0 { first.span.start } else { tokens[0].span.start };
+    Err(ParseError::new(message, Span::new(start, src.len())))
 }
 
 /// `round(3.567, 1)` og `floor(3.5, 1)`: de innebygde funksjonene som tar ett tall, med flere
