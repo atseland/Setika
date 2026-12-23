@@ -354,6 +354,10 @@ fn a_tangent_line_touches_after_the_move() {
         .collect();
     assert_eq!(found.len(), 1, "{found:?}");
     assert!(found[0].x.abs() < 1e-9 && (found[0].y - 31.0).abs() < 1e-9, "{found:?}");
+    // Like utenfor (512 = 22.62741699…²) er det ingen skjæring.
+    one(&mut c, "m: 4x^2 + y^2 = 512");
+    let outside = input(&mut c, "Skjæring(m, y = 22.627417)");
+    assert!(outside.iter().all(|id| c.value(*id).and_then(GeoValue::as_point).is_none()));
 }
 
 /// En liten sirkel ved toppunktet til en stor ellipse: begge skjæringene, og ingen andre (#51).

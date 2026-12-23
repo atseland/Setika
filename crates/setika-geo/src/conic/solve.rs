@@ -92,9 +92,10 @@ fn line_parameters(q: &[f64; 6], origin: Point2, dir: Vec2) -> [Option<f64>; 2] 
     }
     let disc = beta * beta - 4.0 * alpha * gamma;
     // `γ` er `Q` i `origin`, og avrundingen i den følger leddene, ikke summen: en linje som
-    // berører, kan få en liten negativ diskriminant (#51).
-    let gamma_size = gamma.abs().max(terms(q, origin));
-    if disc.abs() <= TOUCH * (beta * beta + 4.0 * alpha.abs() * gamma_size) {
+    // berører, kan få en liten negativ diskriminant (#51). Bare avrundingen, ikke `TOUCH`, så en
+    // linje like utenfor ikke blir en tangent.
+    let rounding = 4.0 * alpha.abs() * 16.0 * f64::EPSILON * terms(q, origin);
+    if disc.abs() <= TOUCH * (beta * beta + (4.0 * alpha * gamma).abs()) + rounding {
         return [Some(-beta / (2.0 * alpha)), None];
     }
     if disc < 0.0 {
