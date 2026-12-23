@@ -15,13 +15,15 @@ use setika_expr::{Message, msg};
 use setika_geo::ObjectId;
 
 use super::delivery::{DeliveryImage, DeliveryPython};
-use super::figure_points::found_points;
+use super::figure_points::{found_points, framed_points, several};
 use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{STRIP, drawable, fitted_points, fitted_points_stretching, has_form};
+use crate::render::view_fit::{
+    STRIP, Utsnitt, drawable, fitted_points, fitted_points_stretching, fitted_with, has_form,
+};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -309,20 +311,47 @@ impl Session {
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let window = width_px / height_px;
-            // Punktene radene finner og y-skjæringen (D341); uten dem elevens utsnitt.
+            // To eller flere punkter radene finner: dem og y-skjæringen (D341). Ett punkt eller
+            // ingen: særpunktene på grafene med punktet (D119, #59). Uten noe å ramme inn: elevens
+            // utsnitt.
             let points = found_points(c, &rows, &ids);
             // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
-            let fit = if view.lock_ratio {
+            let chosen_ratio = (!view.lock_ratio).then_some(ratio);
+            // Ett punkt eller ingen: utsnittet etter grafenes særpunkter (#59). Uten kurver er det
+            // ingen særpunkter å velge etter, og da rammes punktet inn som før. Har særpunktene
+            // ingen utstrekning, flyttes elevens utsnitt så det har midten der.
+            let mut students = view.viewport;
+            let curves = if several(&points) {
+                None
+            } else {
+                match fitted_with(c, &ids, &points, window, chosen_ratio) {
+                    Utsnitt::Frame(b) => Some(b),
+                    Utsnitt::Around((x, y)) => {
+                        // Radens punkt må med (D341): faller det utenfor det flyttede utsnittet,
+                        // rammes punktet og særpunktene inn som når de har utstrekning.
+                        let moved = centred(students, x, y);
+                        if points.iter().all(|&(px, py)| inside_bounds(&moved, px, py)) {
+                            students = moved;
+                        }
+                        None
+                    }
+                    Utsnitt::Nothing => None,
+                }
+            };
+            let fit = if curves.is_some() || points.is_empty() || students != view.viewport {
+                curves
+            } else if view.lock_ratio {
+                let points = framed_points(c, &ids, points);
                 fitted_points_stretching(c, &ids, &points, window).map(|f| f.bounds)
             } else {
-                fitted_points(&points, window * ratio)
+                fitted_points(&framed_points(c, &ids, points), window * ratio)
             };
             fit.map_or_else(
                 || {
                     students_view(
-                        view.viewport,
+                        students,
                         width_px,
                         height_px,
                         ratio,
@@ -409,6 +438,16 @@ fn padded(b: ViewportBounds, width_px: f64, height_px: f64) -> ViewportBounds {
 
 fn viewport_of(b: ViewportBounds, width_px: f64, height_px: f64) -> Viewport {
     Viewport { xmin: b.xmin, xmax: b.xmax, ymin: b.ymin, ymax: b.ymax, width_px, height_px }
+}
+
+/// `bounds` flyttet så midten ligger i `(x, y)`, med samme bredde og høyde.
+fn inside_bounds(b: &ViewportBounds, x: f64, y: f64) -> bool {
+    (b.xmin..=b.xmax).contains(&x) && (b.ymin..=b.ymax).contains(&y)
+}
+
+fn centred(bounds: ViewportBounds, x: f64, y: f64) -> ViewportBounds {
+    let (w, h) = ((bounds.xmax - bounds.xmin) / 2.0, (bounds.ymax - bounds.ymin) / 2.0);
+    ViewportBounds { xmin: x - w, xmax: x + w, ymin: y - h, ymax: y + h }
 }
 
 /// Er elevens utsnitt `bounds` en stripe med 1:1 i et bilde på `width_px` × `height_px` (#59)?

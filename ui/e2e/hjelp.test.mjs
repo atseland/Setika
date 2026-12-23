@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { EXAM_SKIP } from "./exam-off.mjs";
-import { start, WEB } from "./harness.mjs";
+import { BROWSER, start, WEB } from "./harness.mjs";
 
 let t;
 
@@ -107,6 +107,37 @@ describe("Brukerhjelpen", () => {
     const answers = panel().locator(".hjelp-rad .hjelp-svar");
     assert.equal(await answers.count(), 3);
     assert.match(await answers.nth(2).innerText(), /≈/);
+    await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
+  });
+
+  // #56: søket i kommandohjelpen viser sidene i brukerhjelpen som har ordet, som lenker under
+  // kommandotreffene. Lenkeknappene nås med Tab og åpner siden i panelet. WebKit på macOS tar bare
+  // tekstfelt med Tab; Alt+Tab går innom knappene (som i a11y.test.mjs).
+  it("viser «Se også» med sidene i brukerhjelpen, og lenken åpner siden med tastaturet", async () => {
+    await t.casOpen();
+    await t.page.keyboard.press("F1");
+    const help = t.page.getByRole("dialog", { name: "Kommandohjelp" });
+    await help.waitFor();
+    const seeAlso = help.getByRole("list", { name: "Se også i brukerhjelpen" });
+    await help.getByRole("searchbox").fill("enhet");
+    await seeAlso.getByRole("button", { name: "Mente du … med *?" }).waitFor();
+    await help.getByRole("searchbox").fill("diagram");
+    const link = seeAlso.getByRole("button", { name: "Lag et diagram i regnearket" });
+    await link.waitFor();
+    assert.match(await help.innerText(), /0 treff/);
+    assert.equal(await seeAlso.getAttribute("lang"), "nb");
+    // Uten kommandotreff går pil ned fra søkefeltet til den første lenken.
+    await help.getByRole("searchbox").focus();
+    await t.page.keyboard.press("ArrowDown");
+    assert.ok(await link.evaluate((a) => a === document.activeElement), "pil ned når lenken");
+    // Fra søkefeltet med Tab til lenken, så Enter.
+    await help.getByRole("searchbox").focus();
+    for (let i = 0; i < 20 && !(await link.evaluate((a) => a === document.activeElement)); i++)
+      await t.page.keyboard.press(BROWSER === "webkit" ? "Alt+Tab" : "Tab");
+    assert.ok(await link.evaluate((a) => a === document.activeElement), "lenken nås med Tab");
+    await t.page.keyboard.press("Enter");
+    await help.waitFor({ state: "detached" });
+    await panel().getByRole("heading", { name: "Lag et diagram i regnearket" }).waitFor();
     await panel().getByRole("button", { name: "Lukk brukerhjelpen" }).click();
   });
 

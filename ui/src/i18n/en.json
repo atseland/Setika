@@ -732,6 +732,7 @@
   "help.search": "Search commands",
   "help.close": "Close command help",
   "help.related": "Related",
+  "help.seeAlso": "See also in the user guide",
   "help.placeholder": "Type the name or what you want to do",
   "help.found": "{n} matches",
   "help.category": "Category",

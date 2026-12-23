@@ -27,6 +27,8 @@ import { ariaBool } from "../../shared/aria";
 import { reasonText } from "../../backend/transport";
 import { Glyph } from "../common/Icon";
 import { openGuide } from "../../guide/state";
+import { pagesMatching } from "../../guide/search";
+import { guide, load as loadGuide } from "./HelpPanel";
 
 /** Feltene en skrivemåte virker i. */
 const fieldNames = (fields: Field[]) => [...new Set(fields)].map((f) => t(`panel.${f}`)).join(", ");
@@ -48,6 +50,11 @@ function Contents(props: { request: HelpRequest }) {
   const searchId = createUniqueId();
   const categoryId = createUniqueId();
   let list!: HTMLUListElement;
+  let pageList: HTMLUListElement | undefined;
+
+  // «Se også»: sidene i Brukerhjelpen som har ordene i søket (#56), ikke fra Python-editoren.
+  loadGuide();
+  const pages = () => (python ? [] : pagesMatching(guide()?.pages ?? [], query()));
 
   createEffect(
     () => [query(), category(), language()] as const,
@@ -171,7 +178,10 @@ function Contents(props: { request: HelpRequest }) {
               onKeyDown={(event) => {
                 if (event.key !== "ArrowDown" && event.key !== "Enter") return;
                 event.preventDefault();
-                list.querySelector<HTMLElement>("button")?.focus();
+                // Uten kommandotreff går tastaturet videre til «Se også».
+                (
+                  list.querySelector<HTMLElement>("button") ?? pageList?.querySelector("button")
+                )?.focus();
               }}
               autocomplete="off"
               spellcheck="false"
@@ -225,6 +235,36 @@ function Contents(props: { request: HelpRequest }) {
               <li class="hint">{t("help.noResults")}</li>
             </Show>
           </ul>
+          <Show when={pages().length > 0}>
+            <span class="merkelapp">{t("help.seeAlso")}</span>
+            {/* Lenkeknapper, som innholdslista i Brukerhjelpen og «Les mer i hjelpen». */}
+            {/* Sidene i Brukerhjelpen finnes bare på bokmål. */}
+            <ul
+              ref={pageList}
+              class="help-pages"
+              lang="nb"
+              aria-label={t("help.seeAlso")}
+              onKeyDown={arrowNav}
+            >
+              <For each={pages()}>
+                {(page) => (
+                  <li>
+                    <button
+                      type="button"
+                      class="lenkeknapp"
+                      onClick={() => {
+                        // Dialogen er modal: den lukkes før panelet åpnes på siden.
+                        setHelpRequest(undefined);
+                        openGuide({ kind: "page", id: page.id });
+                      }}
+                    >
+                      {page.title}
+                    </button>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Show>
           <Show when={others().length > 0}>
             <span class="merkelapp">{t("help.related")}</span>
             <ul class="help-related" aria-label={t("help.related")} onKeyDown={arrowNav}>

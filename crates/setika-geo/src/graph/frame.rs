@@ -3,12 +3,14 @@
 //! legges rundt dem i `setika-api`; her finnes bare det som krever kunnskap om grafene.
 
 use super::features::{features, intersection_answer, y_intercept};
-use super::source::{bounds_of, graph, is_graph, piecewise, value_of, within_domain};
+use super::source::{Graph, body, bounds_of, graph, is_graph, piecewise, value_of, within_domain};
 use crate::construction::State;
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
+use crate::polynomial::{GRAPH, degree};
 use crate::search::WHOLE_LINE;
 use crate::{Construction, GeoValue, ObjectId};
+use setika_expr::Expr;
 use setika_expr::pieces::{self, Span};
 
 /// Flest grafer som sjekkes mot hverandre; rammen skal være rask også med mange funksjoner.
@@ -36,6 +38,22 @@ pub struct GraphFrame {
 }
 
 impl Construction {
+    /// Er noen av `ids` en funksjonsgraf som ikke er en rett linje? Bare da har [`Self::graph_frame`]
+    /// særpunkter å velge utsnitt etter. `Linje(...)` og en funksjon av grad høyst én i `x`
+    /// (`1000x`, `3`) er rette linjer.
+    pub fn has_curved_graph(&self, ids: &[ObjectId]) -> bool {
+        ids.iter().any(|id| {
+            let Some(object) = self.state.objects.get(id).filter(|o| o.kind.may_be_graph()) else {
+                return false;
+            };
+            let straight = |(expr, var): (&Expr, &str)| {
+                var == "x" && degree(expr, &GRAPH).is_some_and(|d| d <= 1)
+            };
+            graph(&self.state, *id).is_some_and(|g| !matches!(g, Graph::Straight { .. }))
+                && !body(object).is_some_and(straight)
+        })
+    }
+
     /// Punktene en ramme om grafene `ids` må romme. Uten definisjonsmengde letes det numerisk i
     /// `search` (aldri i elevens utsnitt, så figuren ikke avhenger av hvor eleven har panorert);
     /// har funksjonen en lukket definisjonsmengde, er den søkeområdet. Objekter som ikke er
@@ -141,8 +159,7 @@ fn domain_ends(state: &State, id: ObjectId) -> Vec<Point2> {
                 out.push(Point2::new(x, value_of(&piece.value, var, &env, x)));
             }
         }
-    } else if let (Some((body, var)), Some(bounds)) =
-        (super::source::body(object), bounds_of(object))
+    } else if let (Some((body, var)), Some(bounds)) = (body(object), bounds_of(object))
         && let Some(span) = Span::of(&bounds, &env)
     {
         for (x, _) in span.finite_ends() {

@@ -193,8 +193,8 @@ describe("besvarelsen som PDF i den ekte appen", () => {
     assert.equal(pages.length, 3, pages.map((p) => p.text).join("\n---\n"));
     for (const [n, page] of pages.entries()) {
       assert.ok(isA4(page), `side ${n + 1}: ${page.width}×${page.height}`);
-      assert.match(page.text, /Kandidat 1234 · Matematikk 1T/, `toppteksten på side ${n + 1}`);
-      assert.match(page.text, new RegExp(`side ${n + 1}`));
+      assert.match(page.lines, /Kandidat 1234 · Matematikk 1T/, `toppteksten på side ${n + 1}`);
+      assert.match(page.lines, new RegExp(`side ${n + 1}`));
       assert.equal(page.images, 0, `side ${n + 1} har bilder; matten skal være tekst`);
       assert.doesNotMatch(page.text, /Eksporter|Juster|Arbeid/, "ingen knapper i PDF-en");
     }

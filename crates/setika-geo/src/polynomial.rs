@@ -18,6 +18,8 @@ pub(crate) const LINE: Rules = Rules { variables: &["x", "y"], max: u32::MAX, ex
 /// Plan i rommet. Her godtas ingen potens av en variabel, heller ikke `^1`.
 pub(crate) const PLANE: Rules =
     Rules { variables: &["x", "y", "z"], max: u32::MAX, exponents: &[] };
+/// Funksjoner av `x`: en graf av grad høyst én er en rett linje.
+pub(crate) const GRAPH: Rules = Rules { variables: &["x"], max: u32::MAX, exponents: &[1] };
 /// Kjeglesnitt: høyst andre grad.
 pub(crate) const CONIC: Rules = Rules { variables: &["x", "y"], max: 2, exponents: &[0, 1, 2] };
 

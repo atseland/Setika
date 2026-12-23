@@ -1,6 +1,7 @@
-//! Punktene radene i en deloppgave finner (D341, Q24): figuren i besvarelsen rammer inn dem og
-//! skjæringen med y-aksen, med luft rundt. Finner radene ingen punkt, brukes elevens utsnitt
-//! (`Session::answer_figure`).
+//! Punktene radene i en deloppgave finner (D341, Q24): finner de to eller flere, rammer figuren i
+//! besvarelsen inn dem og skjæringen med y-aksen, med luft rundt. Finner de ett punkt eller ingen,
+//! velger figuren utsnitt etter særpunktene på grafene (D119) og tar med punktet (#59, eierens valg
+//! 2026-12-23, `Session::answer_figure`).
 //!
 //! Agentens valg (sporet `besvarelse`, 2026-12-18):
 //! - Et punkt radene finner er et punkt raden viser (`A := (2, -1)`, `Ekstremalpunkt(f)`,
@@ -9,7 +10,7 @@
 //!   tangeringspunktet i `Tangent(a, f)`.
 //! - Alt figuren viser som ikke er en graf eller en rett linje (punkter, linjestykker, mangekanter,
 //!   sirkler, punktlister, diagrammer sendt fra regnearket) teller som funnet: en trekant eller et
-//!   histogram skal ikke falle tilbake til elevens utsnitt.
+//!   histogram rammes inn etter hjørnene sine.
 //! - Løsningene leses fra radens eget svar (motorens tekstform), så figuren og raden er enige; ingen
 //!   likning løses på nytt her.
 
@@ -27,9 +28,8 @@ use crate::render::view_fit::{SEARCH, anchors};
 /// punktene og likevel tas med i utsnittet.
 const AXIS_REACH: f64 = 4.0;
 
-/// Punktene `rows` finner i planet, og skjæringen med y-aksen for grafene blant `ids` (objektene
-/// figuren viser), også når den ligger langt unna (brukerens valg i D341). Tom når radene ikke
-/// finner noe.
+/// Punktene `rows` finner i planet blant objektene `ids` figuren viser. Tom når radene ikke finner
+/// noe.
 pub(crate) fn found_points(
     c: &Construction,
     rows: &[AnswerRow],
@@ -50,9 +50,26 @@ pub(crate) fn found_points(
         }
     }
     points.retain(|(x, y)| x.is_finite() && y.is_finite());
-    if points.is_empty() {
-        return points;
-    }
+    points
+}
+
+/// Finner radene minst to ulike punkter (D341)? Ellers gjelder særpunktene på grafene (D119, #59).
+pub(crate) fn several(points: &[(f64, f64)]) -> bool {
+    let same = |a: (f64, f64), b: (f64, f64)| {
+        let scale = a.0.abs().max(a.1.abs()).max(b.0.abs()).max(b.1.abs()).max(1.0);
+        (a.0 - b.0).abs() <= 1e-9 * scale && (a.1 - b.1).abs() <= 1e-9 * scale
+    };
+    points.iter().any(|&p| !same(p, points[0]))
+}
+
+/// `points` med det figuren rammer inn rundt dem (D341): skjæringen med y-aksen for grafene blant
+/// `ids`, også når den ligger langt unna (brukerens valg), topp- og bunnpunktene mellom punktene og
+/// x-aksen når den ligger nær.
+pub(crate) fn framed_points(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    mut points: Vec<(f64, f64)>,
+) -> Vec<(f64, f64)> {
     let graphs: Vec<ObjectId> = ids.iter().copied().collect();
     let frame = c.graph_frame(&graphs, SEARCH);
     let finite =
