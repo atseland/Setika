@@ -317,9 +317,3 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
 // over for hver rad (ytelse.md, post 4).
 #[cfg(test)]
 thread_local!(pub(crate) static ROWS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
-
-/// Viser en rad objektet `name`? Da er det objektet, ikke teksten, som gjelder for alt som
-/// bygger på navnet.
-pub(super) fn live(rows: &[Row], c: &Construction, name: &str) -> bool {
-    rows.iter().any(|r| r.shows(c, name))
-}

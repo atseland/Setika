@@ -5021,33 +5021,33 @@
         "mode": "exact",
         "object": 8,
         "output": {
-          "latex": "h(x) = \\frac{1}{x - k}",
-          "text": "h(x) = 1/(x - k)"
+          "latex": "h(x) = \\frac{1}{x - 2}",
+          "text": "h(x) = 1/(x - 2)"
         },
         "owns": [
           8
         ],
         "result": [
           {
-            "insert": "h(x) = 1/(x - k)",
+            "insert": "h(x) = 1/(x - 2)",
             "parts": [
               {
                 "latex": "h(x) = "
               },
               {
-                "latex": "\\frac{1}{x - k}",
+                "latex": "\\frac{1}{x - 2}",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "1/(x - k)",
-                  "text": "1/(x - k)"
+                  "said": "1/(x - 2)",
+                  "text": "1/(x - 2)"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "h(x) = \\frac{1}{x - k}",
-              "text": "h(x) = 1/(x - k)"
+              "latex": "h(x) = \\frac{1}{x - 2}",
+              "text": "h(x) = 1/(x - 2)"
             }
           }
         ],
@@ -5505,33 +5505,33 @@
           "mode": "exact",
           "object": 8,
           "output": {
-            "latex": "h(x) = \\frac{1}{x - k}",
-            "text": "h(x) = 1/(x - k)"
+            "latex": "h(x) = \\frac{1}{x - 2}",
+            "text": "h(x) = 1/(x - 2)"
           },
           "owns": [
             8
           ],
           "result": [
             {
-              "insert": "h(x) = 1/(x - k)",
+              "insert": "h(x) = 1/(x - 2)",
               "parts": [
                 {
                   "latex": "h(x) = "
                 },
                 {
-                  "latex": "\\frac{1}{x - k}",
+                  "latex": "\\frac{1}{x - 2}",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "1/(x - k)",
-                    "text": "1/(x - k)"
+                    "said": "1/(x - 2)",
+                    "text": "1/(x - 2)"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "h(x) = \\frac{1}{x - k}",
-                "text": "h(x) = 1/(x - k)"
+                "latex": "h(x) = \\frac{1}{x - 2}",
+                "text": "h(x) = 1/(x - 2)"
               }
             }
           ],
@@ -5780,33 +5780,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "h(x) = \\frac{1}{x - k}",
-              "text": "h(x) = 1/(x - k)"
+              "latex": "h(x) = \\frac{1}{x - 3}",
+              "text": "h(x) = 1/(x - 3)"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "h(x) = 1/(x - k)",
+                "insert": "h(x) = 1/(x - 3)",
                 "parts": [
                   {
                     "latex": "h(x) = "
                   },
                   {
-                    "latex": "\\frac{1}{x - k}",
+                    "latex": "\\frac{1}{x - 3}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "1/(x - k)",
-                      "text": "1/(x - k)"
+                      "said": "1/(x - 3)",
+                      "text": "1/(x - 3)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = \\frac{1}{x - k}",
-                  "text": "h(x) = 1/(x - k)"
+                  "latex": "h(x) = \\frac{1}{x - 3}",
+                  "text": "h(x) = 1/(x - 3)"
                 }
               }
             ],
@@ -6048,33 +6048,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "h(x) = \\frac{1}{x - k}",
-              "text": "h(x) = 1/(x - k)"
+              "latex": "h(x) = \\frac{1}{x - 2}",
+              "text": "h(x) = 1/(x - 2)"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "h(x) = 1/(x - k)",
+                "insert": "h(x) = 1/(x - 2)",
                 "parts": [
                   {
                     "latex": "h(x) = "
                   },
                   {
-                    "latex": "\\frac{1}{x - k}",
+                    "latex": "\\frac{1}{x - 2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "1/(x - k)",
-                      "text": "1/(x - k)"
+                      "said": "1/(x - 2)",
+                      "text": "1/(x - 2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "h(x) = \\frac{1}{x - k}",
-                  "text": "h(x) = 1/(x - k)"
+                  "latex": "h(x) = \\frac{1}{x - 2}",
+                  "text": "h(x) = 1/(x - 2)"
                 }
               }
             ],
@@ -6320,8 +6320,8 @@
         "mode": "exact",
         "object": 5,
         "output": {
-          "latex": "f(x) = a x - 1",
-          "text": "f(x) = a*x - 1"
+          "latex": "f(x) = 3 x - 1",
+          "text": "f(x) = 3*x - 1"
         },
         "owns": [
           5,
@@ -6329,25 +6329,25 @@
         ],
         "result": [
           {
-            "insert": "f(x) = a*x - 1",
+            "insert": "f(x) = 3*x - 1",
             "parts": [
               {
                 "latex": "f(x) = "
               },
               {
-                "latex": "a x - 1",
+                "latex": "3 x - 1",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "a*x - 1",
-                  "text": "a*x - 1"
+                  "said": "3*x - 1",
+                  "text": "3*x - 1"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 3 x - 1",
+              "text": "f(x) = 3*x - 1"
             }
           }
         ],
@@ -6932,8 +6932,8 @@
           "mode": "exact",
           "object": 5,
           "output": {
-            "latex": "f(x) = a x + 1",
-            "text": "f(x) = a*x + 1"
+            "latex": "f(x) = 2 x + 1",
+            "text": "f(x) = 2*x + 1"
           },
           "owns": [
             5,
@@ -6941,25 +6941,25 @@
           ],
           "result": [
             {
-              "insert": "f(x) = a*x + 1",
+              "insert": "f(x) = 2*x + 1",
               "parts": [
                 {
                   "latex": "f(x) = "
                 },
                 {
-                  "latex": "a x + 1",
+                  "latex": "2 x + 1",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "a*x + 1",
-                    "text": "a*x + 1"
+                    "said": "2*x + 1",
+                    "text": "2*x + 1"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "f(x) = a x + 1",
-                "text": "f(x) = a*x + 1"
+                "latex": "f(x) = 2 x + 1",
+                "text": "f(x) = 2*x + 1"
               }
             }
           ],
@@ -7301,8 +7301,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x + 2.5",
-              "text": "f(x) = a*x + 2.5"
+              "latex": "f(x) = 2 x + 2.5",
+              "text": "f(x) = 2*x + 2.5"
             },
             "owns": [
               5,
@@ -7310,25 +7310,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x + 2.5",
+                "insert": "f(x) = 2*x + 2.5",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x + 2.5",
+                    "latex": "2 x + 2.5",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x + 2.5",
-                      "text": "a*x + 2.5"
+                      "said": "2*x + 2.5",
+                      "text": "2*x + 2.5"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x + 2.5",
-                  "text": "f(x) = a*x + 2.5"
+                  "latex": "f(x) = 2 x + 2.5",
+                  "text": "f(x) = 2*x + 2.5"
                 }
               }
             ],
@@ -7675,8 +7675,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x + 2",
-              "text": "f(x) = a*x + 2"
+              "latex": "f(x) = 2 x + 2",
+              "text": "f(x) = 2*x + 2"
             },
             "owns": [
               5,
@@ -7684,25 +7684,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x + 2",
+                "insert": "f(x) = 2*x + 2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x + 2",
+                    "latex": "2 x + 2",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x + 2",
-                      "text": "a*x + 2"
+                      "said": "2*x + 2",
+                      "text": "2*x + 2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x + 2",
-                  "text": "f(x) = a*x + 2"
+                  "latex": "f(x) = 2 x + 2",
+                  "text": "f(x) = 2*x + 2"
                 }
               }
             ],
@@ -8032,8 +8032,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 2 x - 1",
+              "text": "f(x) = 2*x - 1"
             },
             "owns": [
               5,
@@ -8041,25 +8041,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x - 1",
+                "insert": "f(x) = 2*x - 1",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x - 1",
+                    "latex": "2 x - 1",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x - 1",
-                      "text": "a*x - 1"
+                      "said": "2*x - 1",
+                      "text": "2*x - 1"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x - 1",
-                  "text": "f(x) = a*x - 1"
+                  "latex": "f(x) = 2 x - 1",
+                  "text": "f(x) = 2*x - 1"
                 }
               }
             ],
@@ -8403,8 +8403,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 2 x - 1",
+              "text": "f(x) = 2*x - 1"
             },
             "owns": [
               5,
@@ -8412,25 +8412,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x - 1",
+                "insert": "f(x) = 2*x - 1",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x - 1",
+                    "latex": "2 x - 1",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x - 1",
-                      "text": "a*x - 1"
+                      "said": "2*x - 1",
+                      "text": "2*x - 1"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x - 1",
-                  "text": "f(x) = a*x - 1"
+                  "latex": "f(x) = 2 x - 1",
+                  "text": "f(x) = 2*x - 1"
                 }
               }
             ],
@@ -8775,8 +8775,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 3 x - 1",
+              "text": "f(x) = 3*x - 1"
             },
             "owns": [
               5,
@@ -8784,25 +8784,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x - 1",
+                "insert": "f(x) = 3*x - 1",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x - 1",
+                    "latex": "3 x - 1",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x - 1",
-                      "text": "a*x - 1"
+                      "said": "3*x - 1",
+                      "text": "3*x - 1"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x - 1",
-                  "text": "f(x) = a*x - 1"
+                  "latex": "f(x) = 3 x - 1",
+                  "text": "f(x) = 3*x - 1"
                 }
               }
             ],
@@ -9147,8 +9147,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 2 x - 1",
+              "text": "f(x) = 2*x - 1"
             },
             "owns": [
               5,
@@ -9156,25 +9156,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x - 1",
+                "insert": "f(x) = 2*x - 1",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x - 1",
+                    "latex": "2 x - 1",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x - 1",
-                      "text": "a*x - 1"
+                      "said": "2*x - 1",
+                      "text": "2*x - 1"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x - 1",
-                  "text": "f(x) = a*x - 1"
+                  "latex": "f(x) = 2 x - 1",
+                  "text": "f(x) = 2*x - 1"
                 }
               }
             ],
@@ -9519,8 +9519,8 @@
             "mode": "exact",
             "object": 5,
             "output": {
-              "latex": "f(x) = a x - 1",
-              "text": "f(x) = a*x - 1"
+              "latex": "f(x) = 3 x - 1",
+              "text": "f(x) = 3*x - 1"
             },
             "owns": [
               5,
@@ -9528,25 +9528,25 @@
             ],
             "result": [
               {
-                "insert": "f(x) = a*x - 1",
+                "insert": "f(x) = 3*x - 1",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x - 1",
+                    "latex": "3 x - 1",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x - 1",
-                      "text": "a*x - 1"
+                      "said": "3*x - 1",
+                      "text": "3*x - 1"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x - 1",
-                  "text": "f(x) = a*x - 1"
+                  "latex": "f(x) = 3 x - 1",
+                  "text": "f(x) = 3*x - 1"
                 }
               }
             ],
@@ -9955,33 +9955,33 @@
         "mode": "exact",
         "object": 8,
         "output": {
-          "latex": "f(x) = a x^{2}",
-          "text": "f(x) = a*x^2"
+          "latex": "f(x) = 3 x^{2}",
+          "text": "f(x) = 3*x^2"
         },
         "owns": [
           8
         ],
         "result": [
           {
-            "insert": "f(x) = a*x^2",
+            "insert": "f(x) = 3*x^2",
             "parts": [
               {
                 "latex": "f(x) = "
               },
               {
-                "latex": "a x^{2}",
+                "latex": "3 x^{2}",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "a*x^2",
-                  "text": "a*x^2"
+                  "said": "3*x^2",
+                  "text": "3*x^2"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             }
           }
         ],
@@ -10063,8 +10063,8 @@
         "mode": "exact",
         "object": 10,
         "output": {
-          "latex": "g(x) = a x^{2} + \\sqrt{2}",
-          "text": "g(x) = a*x^2 + sqrt(2)"
+          "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+          "text": "g(x) = 3*x^2 + sqrt(2)"
         },
         "owns": [
           10,
@@ -10073,25 +10073,25 @@
         ],
         "result": [
           {
-            "insert": "g(x) = a*x^2 + sqrt(2)",
+            "insert": "g(x) = 3*x^2 + sqrt(2)",
             "parts": [
               {
                 "latex": "g(x) = "
               },
               {
-                "latex": "a x^{2} + \\sqrt{2}",
+                "latex": "3 x^{2} + \\sqrt{2}",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "a*x^2 + sqrt(2)",
-                  "text": "a*x^2 + sqrt(2)"
+                  "said": "3*x^2 + sqrt(2)",
+                  "text": "3*x^2 + sqrt(2)"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 3*x^2 + sqrt(2)"
             }
           }
         ],
@@ -10493,33 +10493,33 @@
           "mode": "exact",
           "object": 8,
           "output": {
-            "latex": "f(x) = a x^{2}",
-            "text": "f(x) = a*x^2"
+            "latex": "f(x) = 2 x^{2}",
+            "text": "f(x) = 2*x^2"
           },
           "owns": [
             8
           ],
           "result": [
             {
-              "insert": "f(x) = a*x^2",
+              "insert": "f(x) = 2*x^2",
               "parts": [
                 {
                   "latex": "f(x) = "
                 },
                 {
-                  "latex": "a x^{2}",
+                  "latex": "2 x^{2}",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "a*x^2",
-                    "text": "a*x^2"
+                    "said": "2*x^2",
+                    "text": "2*x^2"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "f(x) = a x^{2}",
-                "text": "f(x) = a*x^2"
+                "latex": "f(x) = 2 x^{2}",
+                "text": "f(x) = 2*x^2"
               }
             }
           ],
@@ -10610,8 +10610,8 @@
           "mode": "exact",
           "object": 10,
           "output": {
-            "latex": "g(x) = a x^{2} + \\sqrt{5}",
-            "text": "g(x) = a*x^2 + sqrt(5)"
+            "latex": "g(x) = 2 x^{2} + \\sqrt{5}",
+            "text": "g(x) = 2*x^2 + sqrt(5)"
           },
           "owns": [
             10,
@@ -10620,25 +10620,25 @@
           ],
           "result": [
             {
-              "insert": "g(x) = a*x^2 + sqrt(5)",
+              "insert": "g(x) = 2*x^2 + sqrt(5)",
               "parts": [
                 {
                   "latex": "g(x) = "
                 },
                 {
-                  "latex": "a x^{2} + \\sqrt{5}",
+                  "latex": "2 x^{2} + \\sqrt{5}",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "a*x^2 + sqrt(5)",
-                    "text": "a*x^2 + sqrt(5)"
+                    "said": "2*x^2 + sqrt(5)",
+                    "text": "2*x^2 + sqrt(5)"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "g(x) = a x^{2} + \\sqrt{5}",
-                "text": "g(x) = a*x^2 + sqrt(5)"
+                "latex": "g(x) = 2 x^{2} + \\sqrt{5}",
+                "text": "g(x) = 2*x^2 + sqrt(5)"
               }
             }
           ],
@@ -11159,33 +11159,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 2 x^{2}",
+              "text": "f(x) = 2*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 2*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "2 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "2*x^2",
+                      "text": "2*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 2 x^{2}",
+                  "text": "f(x) = 2*x^2"
                 }
               }
             ],
@@ -11267,8 +11267,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 2*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -11277,25 +11277,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 2*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "2 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "2*x^2 + sqrt(2)",
+                      "text": "2*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 2*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -11802,33 +11802,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -11910,8 +11910,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 3*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -11920,25 +11920,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 3*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "3 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "3*x^2 + sqrt(2)",
+                      "text": "3*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 3*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -12446,33 +12446,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -12559,8 +12559,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + 3.354101966",
-              "text": "g(x) = a*x^2 + 3.354101966"
+              "latex": "g(x) = 3 x^{2} + 3.354101966",
+              "text": "g(x) = 3*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -12569,25 +12569,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + 3.354101966",
+                "insert": "g(x) = 3*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + 3.354101966",
+                    "latex": "3 x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + 3.354101966",
-                      "text": "a*x^2 + 3.354101966"
+                      "said": "3*x^2 + 3.354101966",
+                      "text": "3*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = a x^{2} + 3.354101966",
-                  "text": "g(x) = a*x^2 + 3.354101966"
+                  "latex": "g(x) = 3 x^{2} + 3.354101966",
+                  "text": "g(x) = 3*x^2 + 3.354101966"
                 }
               }
             ],
@@ -13103,33 +13103,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -13216,8 +13216,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + 3.354101966",
-              "text": "g(x) = a*x^2 + 3.354101966"
+              "latex": "g(x) = 3 x^{2} + 3.354101966",
+              "text": "g(x) = 3*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -13226,25 +13226,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + 3.354101966",
+                "insert": "g(x) = 3*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + 3.354101966",
+                    "latex": "3 x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + 3.354101966",
-                      "text": "a*x^2 + 3.354101966"
+                      "said": "3*x^2 + 3.354101966",
+                      "text": "3*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = a x^{2} + 3.354101966",
-                  "text": "g(x) = a*x^2 + 3.354101966"
+                  "latex": "g(x) = 3 x^{2} + 3.354101966",
+                  "text": "g(x) = 3*x^2 + 3.354101966"
                 }
               }
             ],
@@ -13760,33 +13760,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -13868,8 +13868,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 3*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -13878,25 +13878,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 3*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "3 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "3*x^2 + sqrt(2)",
+                      "text": "3*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 3*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -14404,33 +14404,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -14517,8 +14517,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + 3.354101966",
-              "text": "g(x) = a*x^2 + 3.354101966"
+              "latex": "g(x) = 3 x^{2} + 3.354101966",
+              "text": "g(x) = 3*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -14527,25 +14527,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + 3.354101966",
+                "insert": "g(x) = 3*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + 3.354101966",
+                    "latex": "3 x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + 3.354101966",
-                      "text": "a*x^2 + 3.354101966"
+                      "said": "3*x^2 + 3.354101966",
+                      "text": "3*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = a x^{2} + 3.354101966",
-                  "text": "g(x) = a*x^2 + 3.354101966"
+                  "latex": "g(x) = 3 x^{2} + 3.354101966",
+                  "text": "g(x) = 3*x^2 + 3.354101966"
                 }
               }
             ],
@@ -15061,33 +15061,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -15169,8 +15169,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 3*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -15179,25 +15179,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 3*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "3 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "3*x^2 + sqrt(2)",
+                      "text": "3*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 3*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -15705,33 +15705,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 2 x^{2}",
+              "text": "f(x) = 2*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 2*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "2 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "2*x^2",
+                      "text": "2*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 2 x^{2}",
+                  "text": "f(x) = 2*x^2"
                 }
               }
             ],
@@ -15813,8 +15813,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 2*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -15823,25 +15823,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 2*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "2 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "2*x^2 + sqrt(2)",
+                      "text": "2*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 2 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 2*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -16348,33 +16348,33 @@
             "mode": "exact",
             "object": 8,
             "output": {
-              "latex": "f(x) = a x^{2}",
-              "text": "f(x) = a*x^2"
+              "latex": "f(x) = 3 x^{2}",
+              "text": "f(x) = 3*x^2"
             },
             "owns": [
               8
             ],
             "result": [
               {
-                "insert": "f(x) = a*x^2",
+                "insert": "f(x) = 3*x^2",
                 "parts": [
                   {
                     "latex": "f(x) = "
                   },
                   {
-                    "latex": "a x^{2}",
+                    "latex": "3 x^{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2",
-                      "text": "a*x^2"
+                      "said": "3*x^2",
+                      "text": "3*x^2"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "f(x) = a x^{2}",
-                  "text": "f(x) = a*x^2"
+                  "latex": "f(x) = 3 x^{2}",
+                  "text": "f(x) = 3*x^2"
                 }
               }
             ],
@@ -16456,8 +16456,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = a x^{2} + \\sqrt{2}",
-              "text": "g(x) = a*x^2 + sqrt(2)"
+              "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+              "text": "g(x) = 3*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -16466,25 +16466,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = a*x^2 + sqrt(2)",
+                "insert": "g(x) = 3*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "a x^{2} + \\sqrt{2}",
+                    "latex": "3 x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "a*x^2 + sqrt(2)",
-                      "text": "a*x^2 + sqrt(2)"
+                      "said": "3*x^2 + sqrt(2)",
+                      "text": "3*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
-                  "text": "g(x) = a*x^2 + sqrt(2)"
+                  "latex": "g(x) = 3 x^{2} + \\sqrt{2}",
+                  "text": "g(x) = 3*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -18186,33 +18186,33 @@
         "mode": "exact",
         "object": 12,
         "output": {
-          "latex": "f(x) = x^{2} - n",
-          "text": "f(x) = x^2 - n"
+          "latex": "f(x) = x^{2} - 2.5",
+          "text": "f(x) = x^2 - 2.5"
         },
         "owns": [
           12
         ],
         "result": [
           {
-            "insert": "f(x) = x^2 - n",
+            "insert": "f(x) = x^2 - 2.5",
             "parts": [
               {
                 "latex": "f(x) = "
               },
               {
-                "latex": "x^{2} - n",
+                "latex": "x^{2} - 2.5",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "x^2 - n",
-                  "text": "x^2 - n"
+                  "said": "x^2 - 2.5",
+                  "text": "x^2 - 2.5"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "f(x) = x^{2} - n",
-              "text": "f(x) = x^2 - n"
+              "latex": "f(x) = x^{2} - 2.5",
+              "text": "f(x) = x^2 - 2.5"
             }
           }
         ],
@@ -18626,33 +18626,33 @@
           "mode": "exact",
           "object": 12,
           "output": {
-            "latex": "f(x) = x^{2} - n",
-            "text": "f(x) = x^2 - n"
+            "latex": "f(x) = x^{2} - 2.5",
+            "text": "f(x) = x^2 - 2.5"
           },
           "owns": [
             12
           ],
           "result": [
             {
-              "insert": "f(x) = x^2 - n",
+              "insert": "f(x) = x^2 - 2.5",
               "parts": [
                 {
                   "latex": "f(x) = "
                 },
                 {
-                  "latex": "x^{2} - n",
+                  "latex": "x^{2} - 2.5",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "x^2 - n",
-                    "text": "x^2 - n"
+                    "said": "x^2 - 2.5",
+                    "text": "x^2 - 2.5"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "f(x) = x^{2} - n",
-                "text": "f(x) = x^2 - n"
+                "latex": "f(x) = x^{2} - 2.5",
+                "text": "f(x) = x^2 - 2.5"
               }
             }
           ],

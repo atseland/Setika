@@ -6,8 +6,6 @@ use super::measure::{
     regression_asked, wrong_list_arity,
 };
 use super::references::{MAX_NODES, rewrite, size};
-use super::row::Row;
-use super::surface::names_in;
 use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use crate::cas::sequences;
@@ -971,67 +969,6 @@ fn truth_outcome(truth: bool, outcome: Outcome) -> Outcome {
         output: Some(value),
         ..outcome
     }
-}
-
-/// En funksjonsdefinisjon som bruker glidere (`f(x) := a x^3`), svarer med glidernavnene som
-/// symboler, som definisjonen vises (R2, orkestratorens valg 2026-12-09). Bare svaret
-/// som vises, endres: det raden gir videre (`result`), har fortsatt verdiene, så `f(2)` og
-/// `Løs(…)` regner som før. Andre definisjoner (`b := 2a`) svarer med verdien (agentens forslag).
-/// `local` sier om et navn er definert i en rad over uten å være et objekt en rad viser.
-pub(super) fn with_parameters(
-    saved: &Row,
-    full: &Expr,
-    outcome: Outcome,
-    local: impl Fn(&str) -> bool,
-    scopes: (&Definitions, &mut Definitions),
-    c: &Construction,
-    cas: &SymbolicCas,
-) -> Outcome {
-    let (definitions, parameters) = scopes;
-    if outcome.error.is_some() || !matches!(full, Expr::Assign { params: Some(_), .. }) {
-        return outcome;
-    }
-    // Glidere i figuren, også de en rad viser (`a := 2` med glider); et lokalt tall med samme
-    // navn er ingen glider.
-    let names = names_in(full);
-    let mut symbols = full.free_symbols();
-    for d in names.iter().filter_map(|name| parameters.get(name)) {
-        for piece in &d.pieces {
-            symbols.extend(
-                piece
-                    .value
-                    .free_symbols()
-                    .into_iter()
-                    .filter(|s| !d.params.iter().flatten().any(|p| p == s)),
-            );
-        }
-    }
-    let sliders: Vec<String> = symbols
-        .into_iter()
-        .filter(|n| c.find(n).and_then(|id| c.get(id)).is_some_and(|o| o.slider.is_some()))
-        .filter(|n| !local(n))
-        .collect();
-    if sliders.is_empty() {
-        return outcome;
-    }
-    let mut without = definitions.clone();
-    // Bare visningen arver de symbolske funksjonene. Tallverdien brukes fortsatt i g(2).
-    for name in names {
-        if let Some(d) = parameters.get(&name) {
-            without.insert(name, d.clone());
-        }
-    }
-    for name in &sliders {
-        without.remove(name);
-    }
-    let symbolic = run(saved.mode, full.clone(), c, cas, &without);
-    if symbolic.error.is_some() || symbolic.output.is_none() {
-        return outcome;
-    }
-    if let Some(Expr::Assign { name, params, pieces }) = symbolic.result {
-        parameters.insert(name, Definition::pieces(params, pieces));
-    }
-    Outcome { lines: symbolic.lines, output: symbolic.output, decimal: symbolic.decimal, ..outcome }
 }
 
 /// La senere rader se det raden definerer. En rad uten svar skygger for navnet.
