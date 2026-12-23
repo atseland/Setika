@@ -105,6 +105,9 @@
   --font-matte: "Lete Sans Math", var(--font-stix);
   --font-stix: "STIX Two Math", "Cambria Math", "STIX Two Text", "Times New Roman", serif;
   --font-dysleksi: OpenDyslexic, "Atkinson Hyperlegible Next", Verdana, sans-serif;
+  /* Tekstsvar og topptekst i besvarelsen: sifrene i samme skrift som CAS-radene, så null ikke har
+     skråstrek (#66, eierens valg 2026-12-23); bokstavene i tekstskriften. */
+  --font-svar: "Setika sifre", var(--font-tekst);
   /* Brøkdelen av loggen som står tom under siste rad, så siste svar kan rulles opp på tavla. */
   --logg-hale: 50%;
 }
@@ -152,7 +155,9 @@
 .formel { font-family: var(--font-matte); font-size: 21px; line-height: 1.35; font-weight: 400; }
 .objektnavn { font-family: var(--font-matte); font-size: 24px; line-height: 1.1; font-weight: 400; font-style: italic; }
 @font-face { font-family: "Lete Sans Math"; src: url("fonts/LeteSansMath.otf") format("opentype"); font-weight: 400; font-display: swap; }
-[data-math-font="stix"] { --font-matte: var(--font-stix); }
+@font-face { font-family: "Setika sifre"; src: url("fonts/LeteSansMath.otf") format("opentype"); font-weight: 400; unicode-range: U+0030-0039; font-display: swap; }
+@font-face { font-family: "Setika sifre STIX"; src: url("@fontsource/stix-two-math/files/stix-two-math-latin-400-normal.woff2") format("woff2"); font-weight: 400; unicode-range: U+0030-0039; font-display: swap; }
+[data-math-font="stix"] { --font-matte: var(--font-stix); --font-svar: "Setika sifre STIX", var(--font-tekst); }
 [data-math-font="lete"] { --felt-variabel: "Lete Sans Math", KaTeX_Math; --font-matte: "Lete Sans Math", var(--font-stix); }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "OpenDyslexic"; src: url("fonts/OpenDyslexic-Bold.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
