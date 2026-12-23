@@ -135,10 +135,10 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   punkt, så en graf ved siden av et punkt vises selv om y-skjæringen er for langt unna. Nullpunkter tas alltid med. Skjæringen med y-aksen tas
   med så lenge den ikke drar rammen over fire ganger ut over resten (minst 30 enheter);
   `(x − 50)² + 7` har y-skjæring 2507 og får et utsnitt rundt toppunktet. [forslag] søkeområdet −10 til 10 og
-  grensene 4 og 30 er agentens valg. Uten holdepunkter brukes utsnittet i grafikken. Har ikke eleven
+  grensene 4 og 30 er agentens valg. Uten noe å ramme inn brukes utsnittet i grafikken. Har ikke eleven
   strukket aksene, og ville utsnittet med 1:1 blitt en stripe (`STRIP`, som for «Vis alt»), brukes det
-  som det er i stedet for å utvides til 1:1, så målestokken «Vis alt» valgte, følger med (#59; agentens
-  valg innenfor D341 og B25). Former som må holde 1:1, utvides fortsatt.
+  som det er i stedet for å utvides til 1:1 (agentens valg innenfor D341 og B25). Former som må holde
+  1:1, utvides fortsatt.
   «Juster» overstyrer tilpasningen.
 - **Målestokk på aksene (B25, brukerens valg 2026-12-15):** eleven kan strekke aksene i grafikken hver
   for seg (dra i en akse, eller Shift (x) eller Alt (y) med hjulet); «1:1» ved siden av «Vis alt»
@@ -452,8 +452,9 @@ D341 er specen; det som står under som agentens valg eller PLs valg, er ikke br
   rader brytes. ●/○ står på hver rad i flaten; PDF-en viser bare radene som er med.
 - **Utsnittet.** Figuren er 340 × 255 px. Uten valg fra eleven rammer den inn punktene radene finner
   (nullpunkter, ekstremalpunkter, skjæringer, punktene radene definerer) og y-skjæringen
-  (`assignments/figure_points.rs`, `render/view_fit.rs`). Finner radene ingen punkter, brukes elevens
-  utsnitt i grafikken. «Juster» overstyrer.
+  (`assignments/figure_points.rs`, `render/view_fit.rs`). Finner radene ett punkt eller ingen, velger
+  figuren utsnitt etter særpunktene på grafene (D119), som «Vis alt», og tar med punktet (eierens valg
+  2026-12-23, #59). «Juster» overstyrer.
 - **Regneark og Python.** Regnearket med verdier og formler, diagrammet ved siden av. Python i full
   bredde med linjenumre, utskriften til venstre og plottene til høyre.
 - **Bildeposter.** `answer_add_image {source?, letter, base64, alt}` legger et PNG-bilde inn i

@@ -135,11 +135,16 @@ fn bounds_around(cx: f64, cy: f64, w: f64, h: f64) -> ViewportBounds {
     }
 }
 
-/// Punktene som rammen skal romme: punktene, hjørnene og endene til objektene `ids`, og for grafer
+/// Punktene som rammen skal romme: `extra`, punktene, hjørnene og endene til objektene `ids`, og for grafer
 /// nullpunkt, topp og bunn, skjæringen med y-aksen (når den ikke drar rammen langt ut),
 /// skjæringer mellom grafene og endene av definisjonsmengden.
-fn frame_of(c: &Construction, ids: &BTreeSet<ObjectId>, free: bool) -> Option<Frame> {
-    let mut points = Vec::new();
+fn frame_of(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    extra: &[(f64, f64)],
+    free: bool,
+) -> Option<Frame> {
+    let mut points = extra.to_vec();
     for id in ids {
         for primitive in c.primitives_of(*id) {
             anchors(&primitive.shape, &mut points);
@@ -219,7 +224,7 @@ pub(crate) fn fitted(
     ids: &BTreeSet<ObjectId>,
     aspect: f64,
 ) -> Option<ViewportBounds> {
-    let fit = frame_of(c, ids, true)?.expanded(aspect);
+    let fit = frame_of(c, ids, &[], true)?.expanded(aspect);
     fit.is_area().then_some(fit)
 }
 
@@ -243,7 +248,7 @@ pub(crate) fn fitted_stretching(
     window: f64,
     stretch: bool,
 ) -> Option<Fitted> {
-    stretched(c, ids, frame_of(c, ids, false)?, window, stretch)
+    stretched(c, ids, frame_of(c, ids, &[], false)?, window, stretch)
 }
 
 fn stretched(
@@ -261,6 +266,26 @@ fn stretched(
     }
     let bounds = frame.expanded(window);
     bounds.is_area().then_some(Fitted { bounds, ratio: 1.0 })
+}
+
+/// Utsnittet «Vis alt» gir for objektene `ids` (D119), med punktene `extra` i tillegg: figuren i
+/// besvarelsen når radene finner ett punkt eller ingen (#59, eierens valg 2026-12-23). `ratio` er
+/// målestokken eleven har valgt; `None` når forholdet er låst, så motoren kan strekke en stripe
+/// (B25).
+pub(crate) fn fitted_with(
+    c: &Construction,
+    ids: &BTreeSet<ObjectId>,
+    extra: &[(f64, f64)],
+    window: f64,
+    ratio: Option<f64>,
+) -> Option<ViewportBounds> {
+    match ratio {
+        None => stretched(c, ids, frame_of(c, ids, extra, false)?, window, true).map(|f| f.bounds),
+        Some(ratio) => {
+            let fit = frame_of(c, ids, extra, true)?.expanded(window * ratio);
+            fit.is_area().then_some(fit)
+        }
+    }
 }
 
 /// Som [`fitted`], men rundt gitte punkter i stedet for objektene: figuren i besvarelsen (D341)

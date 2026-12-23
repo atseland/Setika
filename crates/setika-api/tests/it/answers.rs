@@ -637,7 +637,7 @@ fn d341_the_figure_frames_the_points_the_rows_find() {
     }
 }
 
-/// D341 (Q24): finner radene ingen punkt, brukes elevens utsnitt i grafikken.
+/// D341 (Q24): hvert punkt figuren rammer inn, har luft rundt seg.
 #[test]
 fn d341_the_figure_has_room_around_every_point() {
     // Hvert punkt utsnittet rammer inn, har luft til kanten: minst en fast andel av bredden og
@@ -673,58 +673,98 @@ fn d341_the_figure_has_room_around_every_point() {
     }
 }
 
+/// #59 (eierens valg O1, 2026-12-23): finner radene ingen punkt, velger figuren utsnitt etter
+/// særpunktene på grafene (D119), ikke elevens utsnitt i grafikken.
 #[test]
-fn d341_without_found_points_the_figure_uses_the_students_view() {
+fn issue59_without_found_points_the_figure_frames_the_graph() {
     let mut host = Host::new(None);
     for text in ["a)", "f(x) := (x - 50)^2 + 7"] {
         put(&mut host.session, text);
     }
     let generation = host.session.view_state().generation;
-    let chosen = json!({ "xmin": 30.0, "xmax": 70.0, "ymin": -10.0, "ymax": 400.0 });
+    let chosen = json!({ "xmin": -5.0, "xmax": 5.0, "ymin": -5.0, "ymax": 5.0 });
     let update = json!({ "update": { "generation": generation, "graphics": chosen } });
     rpc(&mut host, "set_view_state", update);
     let a = figure(&mut host, Some("a"));
     assert_eq!(a["adjusted"], false);
-    // Utsnittet rommer elevens (utvidet til bildets sideforhold), ikke toppunktet alene.
-    for (x, y) in [(30.5, -9.0), (69.5, 399.0)] {
-        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
-    }
+    // Toppunktet er med; y-skjæringen 2507 er for langt unna (som «Vis alt»).
+    assert!(inside(&a["bounds"], 50.0, 7.0), "{a}");
+    assert!(!inside(&a["bounds"], 0.0, 0.0), "{a}");
 }
 
-/// #59: uten punkter fra radene brukes elevens utsnitt. Har «Vis alt» strukket aksene (ikke lagret,
-/// så låsen står på), skal figuren ikke tvinge utsnittet tilbake til 1:1: da blir grafen en
-/// loddrett strek i et x-område mange ganger bredere enn grafikkens. Figuren velger selv målestokk
-/// når utsnittet med 1:1 ville blitt en stripe (B25), som for de tilpassede figurene.
+/// #59: uten punkter fra radene og med låst forhold velger figuren selv målestokk når innholdet
+/// med 1:1 ville blitt en stripe (B25), så grafen ikke blir en loddrett strek. Med en sirkel i
+/// figuren holder den 1:1.
 #[test]
-fn issue59_a_stretched_view_without_found_points_is_not_made_equal() {
+fn issue59_without_found_points_a_steep_graph_is_not_a_vertical_line() {
     let mut host = Host::new(None);
     for text in ["a)", "h(x) := 0.05x^3 - 2x + 300"] {
         put(&mut host.session, text);
     }
-    let generation = host.session.view_state().generation;
-    // Slik «Vis alt» rammer inn h på −10..10 med ulik målestokk: smalt x, høyt y.
-    let shown = json!({ "xmin": -12.0, "xmax": 12.0, "ymin": 200.0, "ymax": 400.0 });
-    let update = json!({ "update": { "generation": generation, "graphics": shown } });
-    rpc(&mut host, "set_view_state", update);
     let a = figure(&mut host, Some("a"));
     assert_eq!(a["adjusted"], false);
-    assert!(width(&a["bounds"]) < 30.0, "x-området er blåst opp: {a}");
-    for (x, y) in [(-11.5, 201.0), (11.5, 399.0)] {
-        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
-    }
-    // Et utsnitt som ikke er en stripe, utvides fortsatt til 1:1.
-    let generation = host.session.view_state().generation;
-    let even = json!({ "xmin": -6.0, "xmax": 6.0, "ymin": -5.0, "ymax": 5.0 });
-    let update = json!({ "update": { "generation": generation, "graphics": even } });
-    rpc(&mut host, "set_view_state", update);
-    let (x, y) = units_per_px(&figure(&mut host, Some("a")), 300.0, 200.0);
-    assert!((x / y - 1.0).abs() < 1e-9);
-    // Med en sirkel i figuren holder den 1:1 også i et strukket utsnitt.
+    assert!(inside(&a["bounds"], 0.0, 300.0), "{a}");
+    let (x, y) = units_per_px(&a, 300.0, 200.0);
+    assert!(x / y < 0.5, "grafen er en loddrett strek: {a}");
     put(&mut host.session, "c := Sirkel((0, 300), 5)");
-    let generation = host.session.view_state().generation;
-    let update = json!({ "update": { "generation": generation, "graphics": shown } });
-    rpc(&mut host, "set_view_state", update);
     let round = figure(&mut host, Some("a"));
     let (x, y) = units_per_px(&round, 300.0, 200.0);
     assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+}
+
+/// #59 (eierens valg O1, 2026-12-23): finner radene nøyaktig ett punkt, velger figuren utsnitt
+/// etter særpunktene på grafene (D119) og tar med punktet. Én rad som finner skjæringen med
+/// y-aksen skal ikke gi et utsnitt på fire enheter rundt punktet, der grafen er nesten loddrett.
+#[test]
+fn issue59_one_found_point_frames_the_graph_with_the_point() {
+    let mut host = Host::new(None);
+    for text in ["a)", "g(x) := 0.01x^3 + 300", "SkjæringYAkse(g)"] {
+        put(&mut host.session, text);
+    }
+    let a = figure(&mut host, Some("a"));
+    assert_eq!(a["adjusted"], false);
+    // Skjæringen med y-aksen og nullpunktet ved x ≈ −31,07 (særpunktet til grafen) er med.
+    for (x, y) in [(0.0, 300.0), (-31.0, 0.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    // Eleven justerer utsnittet i forhåndsvisningen etterpå, og det står.
+    let chosen = json!({ "xmin": -40.0, "xmax": 20.0, "ymin": -100.0, "ymax": 500.0 });
+    rpc(&mut host, "answer_set_figure", json!({ "letter": "a", "bounds": chosen }));
+    let adjusted = figure(&mut host, Some("a"));
+    assert_eq!(adjusted["adjusted"], true);
+    assert!(inside(&adjusted["bounds"], -39.0, 499.0), "{adjusted}");
+}
+
+/// #59 (O1): går deloppgaven fra to punkter til ett fordi en rad slettes, gjelder D119 i stedet
+/// for D341. Med to punkter er y-skjæringen med selv langt unna (D341); med ett rammer figuren
+/// inn grafen etter særpunktene, der y-skjæringen 2507 er for langt unna toppunktet.
+#[test]
+fn issue59_deleting_a_row_from_two_points_to_one_frames_the_graph() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := (x - 50)^2 + 7", "Ekstremalpunkt(f)", "P := (60, 107)"] {
+        put(&mut host.session, text);
+    }
+    let two = figure(&mut host, Some("a"));
+    for (x, y) in [(50.0, 7.0), (60.0, 107.0), (0.0, 2507.0)] {
+        assert!(inside(&two["bounds"], x, y), "({x}, {y}) {two}");
+    }
+    rpc(&mut host, "cas_delete", json!({ "row": 3 }));
+    let one = figure(&mut host, Some("a"));
+    assert!(inside(&one["bounds"], 50.0, 7.0), "{one}");
+    assert!(!inside(&one["bounds"], 0.0, 2507.0), "y-skjæringen drar utsnittet ut: {one}");
+}
+
+/// #59 (O1): en deloppgave uten graf, med ett punkt, rammer inn punktet; en med bare tall har
+/// ingen figur. Med flere grafer og ett punkt er særpunktene til begge grafene med.
+#[test]
+fn issue59_one_point_without_a_graph_and_with_several_graphs() {
+    let point = framed(&["A := (40, 40)"]);
+    assert!(inside(&point["bounds"], 40.0, 40.0), "{point}");
+    assert!(width(&point["bounds"]) < 20.0, "{point}");
+    let numbers = framed(&["3 * 7"]);
+    assert!(numbers["svg"].is_null(), "{numbers}");
+    let two = framed(&["f(x) := x^2 - 4", "g(x) := x - 10", "SkjæringYAkse(f)"]);
+    for (x, y) in [(-2.0, 0.0), (2.0, 0.0), (0.0, -4.0), (10.0, 0.0)] {
+        assert!(inside(&two["bounds"], x, y), "({x}, {y}) {two}");
+    }
 }

@@ -15,13 +15,15 @@ use setika_expr::{Message, msg};
 use setika_geo::ObjectId;
 
 use super::delivery::{DeliveryImage, DeliveryPython};
-use super::figure_points::found_points;
+use super::figure_points::{found_points, framed_points, several};
 use crate::panels::python::clip_output;
 use crate::perf::DrawCache;
 use crate::render::draw;
 use crate::render::grid;
 use crate::render::svg;
-use crate::render::view_fit::{STRIP, drawable, fitted_points, fitted_points_stretching, has_form};
+use crate::render::view_fit::{
+    STRIP, drawable, fitted_points, fitted_points_stretching, fitted_with, has_form,
+};
 use crate::storage::document;
 use crate::wire::{arguments, reply};
 use crate::{CasRowDto, CasStatus, Host, Session, SurfaceKind, Viewport};
@@ -309,15 +311,21 @@ impl Session {
         let adjusted = bounds.is_none() && chosen.is_some();
         let vp = bounds.and_then(usable).or(chosen).unwrap_or_else(|| {
             let window = width_px / height_px;
-            // Punktene radene finner og y-skjæringen (D341); uten dem elevens utsnitt.
+            // To eller flere punkter radene finner: dem og y-skjæringen (D341). Ett punkt eller
+            // ingen: særpunktene på grafene med punktet (D119, #59). Uten noe å ramme inn: elevens
+            // utsnitt.
             let points = found_points(c, &rows, &ids);
             // Har eleven ikke strukket aksene i grafikken, velger figuren selv målestokk når
             // innholdet ellers ville blitt en stripe (B25); ellers følger den grafikkens.
             let ratio = if view.lock_ratio { 1.0 } else { view.ratio };
-            let fit = if view.lock_ratio {
+            let chosen_ratio = (!view.lock_ratio).then_some(ratio);
+            let fit = if !several(&points) {
+                fitted_with(c, &ids, &points, window, chosen_ratio)
+            } else if view.lock_ratio {
+                let points = framed_points(c, &ids, points);
                 fitted_points_stretching(c, &ids, &points, window).map(|f| f.bounds)
             } else {
-                fitted_points(&points, window * ratio)
+                fitted_points(&framed_points(c, &ids, points), window * ratio)
             };
             fit.map_or_else(
                 || {
