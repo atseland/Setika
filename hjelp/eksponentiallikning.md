@@ -9,7 +9,7 @@ errors: cas.noSolutionTryInterval
 
 Du trenger en oppgave der **CAS** er åpent.
 
-1. Skriv likningen inne i `Løs( )` i en tom rad. Skriv `^` foran eksponenten, og sett eksponenten i parentes hvis den har mer enn ett ledd: `e^(0.2x)`.
+1. Skriv likningen inne i `Løs( )` i en tom rad. Skriv `^` foran eksponenten, og sett eksponenten i parentes hvis den er mer enn ett siffer eller én bokstav: `3^(14)`, `e^(0.2x)`.
 2. Trykk `Enter`.
 
 **Svar:** Går svaret opp, er det eksakt:

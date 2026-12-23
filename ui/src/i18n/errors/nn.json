@@ -63,6 +63,7 @@
   "error.latex.unknownCommand": "Feltet inneheld «{name}», som ikkje kan lesast.",
   "error.latex.unbalanced": "Parentesane går ikkje opp inne i ein brøk, eksponent eller rot.",
   "error.latex.incomplete": "Uttrykket er ikkje ferdig: ein boks er tom.",
+  "error.latex.exponentDigit": "Berre det første sifferet vart eksponent, og talet etter står utanfor. Set eksponenten i parentes, til dømes 3^(14), og gå ut av eksponenten med pil høgre.",
   "error.token.symbol": "«{symbol}»",
   "error.token.number": "eit tal",
   "error.token.name": "eit namn",

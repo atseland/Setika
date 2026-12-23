@@ -120,8 +120,7 @@ fn a_fraction_next_to_something_keeps_its_own_parentheses() {
     let same = |latex: &str, text: &str| {
         assert_eq!(from_latex(latex), reading(text), "{latex}");
     };
-    // `x^23` er ikke x^(23), og `\frac123` er (1/2)*3.
-    same(r"x^23", "x^2*3");
+    // `\frac123` er (1/2)*3.
     same(r"\frac123", "(1/2)*3");
     same(r"\sqrt81", "sqrt(8)*1");
     // Brøken etter et navn er ikke et kall, og etter `\cdot` hører den ikke til venstre.
@@ -144,6 +143,24 @@ fn broken_or_unknown_latex_is_an_error() {
     }
     for latex in [r"\frac{1}{}", r"x^", r"\placeholder{}"] {
         assert_eq!(code(latex), Err("latex.incomplete".into()), "{latex}");
+    }
+    // Et siffer i en tom eksponent hopper ut (D101), så et tall rett etter er ikke en del av
+    // eksponenten; hva eleven mente, gjettes ikke (#60).
+    for latex in [r"3^14", r"2^0.5", r"x^23", r"7^12+1", r"3^1{4}", r"f(x):=2^0.5x"] {
+        assert_eq!(code(latex), Err("latex.exponentDigit".into()), "{latex}");
+    }
+    // Med klammer, en bokstav, et regnetegn eller luft etter er eksponenten det som står.
+    for (latex, want) in [
+        (r"3^{14}", "3^14"),
+        (r"2^{0.5}", "2^0.5"),
+        (r"x^2+1", "x^2+1"),
+        (r"x^{14}", "x^14"),
+        (r"e^{x}", "e^x"),
+        (r"x^2y", "x^(2)y"),
+        (r"3^1\,4", "3^1 4"),
+        (r"x^n2", "x^(n)·2"),
+    ] {
+        assert_eq!(code(latex), Ok(want.into()), "{latex}");
     }
     // Ubalanse på øverste nivå er parserens sak.
     assert_eq!(code("(x+1"), Ok("(x+1".into()));
@@ -248,4 +265,50 @@ fn a_written_times_sign_is_a_dot_in_the_field_and_back() {
     assert_eq!(latex_to_input(r"A\cdot B").unwrap(), "A·B");
     assert_eq!(input_latex("A·B", &ctx).as_deref(), Some(r"A\cdot B"));
     assert_eq!(parse(&latex_to_input(r"A\cdot B").unwrap()).unwrap(), parse("A * B").unwrap());
+}
+
+/// LaTeX programmet selv lager (lagret rad, klikk på svar, `$n`, innlimt tekst) treffer aldri
+/// `latex.exponentDigit`, heller ikke når MathLive skriver `^{2}` om til `^2` (#60).
+#[test]
+fn editable_latex_never_has_a_digit_after_a_one_digit_exponent() {
+    let inputs = include_str!("data/parser-inputs.txt");
+    let corpus = corpus();
+    let texts = corpus
+        .iter()
+        .map(|e| e["text"].as_str().unwrap())
+        .chain(inputs.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()))
+        .chain(["3^14", "2^0.5", "5^(11)+2", "x^2*3", "2^3*10^2", "1.5*10^5"]);
+    let ctx = ParseContext::default();
+    let mut failures = Vec::new();
+    for text in texts {
+        let Some(latex) = input_latex(text, &ctx) else { continue };
+        // MathLive tar bort klammene rundt én bit: `^{2}` blir `^2`.
+        let mut bare = String::new();
+        let mut rest = latex.as_str();
+        while let Some(at) = rest.find("^{") {
+            bare.push_str(&rest[..at]);
+            let after = &rest[at + 2..];
+            let mut chars = after.chars();
+            match (chars.next(), chars.next()) {
+                (Some(d), Some('}')) if d.is_ascii_digit() => {
+                    bare.push('^');
+                    bare.push(d);
+                    rest = &after[2..];
+                }
+                _ => {
+                    bare.push_str("^{");
+                    rest = after;
+                }
+            }
+        }
+        bare.push_str(rest);
+        for l in [&latex, &bare] {
+            if let Err(e) = latex_to_input(l)
+                && e.message.code == "latex.exponentDigit"
+            {
+                failures.push(format!("{text}: {l}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{} feil:\n{}", failures.len(), failures.join("\n"));
 }

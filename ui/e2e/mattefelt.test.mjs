@@ -184,4 +184,25 @@ describe("mattefeltet i CAS", () => {
     assert.equal(await t.casError(1).count(), 0);
     assert.equal(await t.casAnswer(1), "5");
   });
+
+  it("et tall rett etter en eksponent på ett siffer gir feil, ikke 3¹·4 (#60)", async () => {
+    await t.casOpen();
+    await t.field().focus();
+    // Sifferet hopper ut av den tomme eksponenten (D101), så feltet har `3^14`.
+    for (const key of "3^14") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.match(await t.casError(1).innerText(), /første sifferet/);
+    assert.equal((await t.casRows()).length, 0);
+    // Med eksponenten i parentes og pil ut er det 3^14.
+    await t.casSet(1, "");
+    await t.field().focus();
+    for (const key of "3^(14)") await t.page.keyboard.press(key);
+    await t.page.keyboard.press("ArrowRight");
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casAnswer(1), "4782969");
+  });
 });
