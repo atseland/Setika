@@ -166,8 +166,9 @@ fn one_letter(a: &str) -> bool {
 /// Vanlige enhetsnavn som ellers ville gitt «Ukjent navn cm. Mente du c*m?» rett etter et tall
 /// (#70, eierens valg Q8). Appens egen liste. Én bokstav (`m`, `g`, `h`, `s`, `L`) er et
 /// variabelnavn og står ikke her. Er bokstavene definert (`m` og `g` som glidere), er `3mg` et
-/// produkt og får forslaget `m*g` som før. `min` og `sec` er også innebygde funksjoner; som enhet
-/// gjelder de bare når ingenting står etter dem (#111): `20 min(3, 4)` og `2 sec x` er kall.
+/// produkt og får forslaget `m*g` som før. `min` (eierens valg O1, #111) og `sec` (agentens forslag)
+/// er også innebygde funksjoner; som enhet gjelder de bare når ingenting står etter dem: `20 min(3, 4)`
+/// og `2 sec x` er kall.
 const UNITS: &[&str] = &[
     "mm", "cm", "dm", "km", "mg", "hg", "kg", "mL", "cL", "dL", "hL", "ml", "cl", "dl", "hl", "kr",
     "kWh", "min", "sec",
