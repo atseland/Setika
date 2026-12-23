@@ -85,13 +85,32 @@ function updateDrafts(
   return next;
 }
 // Utkastene til oppgaver som ikke finnes lenger (slettet, eller i et dokument som er byttet ut), glemmes.
+// Før motoren har svart ved oppstart, er oppgavelisten tom og den valgte id 0, som aldri er en
+// oppgave (`next_task_id` starter på 1). Det eleven skrev da, hører til den første valgte oppgaven
+// og skal stå igjen i feltet (#101). Uten motor fantes ingen rader, så utkastet er feltet nederst,
+// og det flyttes ned under radene dokumentet kom med.
 createRoot(() =>
   createEffect(
-    () => new Set(taskList().tasks.map((task) => String(task.id))),
-    (live) => {
-      const all = untrack(allDrafts);
-      const kept = Object.entries(all).filter(([key]) => live.has(key.split(":")[0]));
-      if (kept.length < Object.keys(all).length) setAllDrafts(Object.fromEntries(kept));
+    () => taskList(),
+    (list) => {
+      const live = new Set(list.tasks.map((task) => String(task.id)));
+      const all = { ...untrack(allDrafts) };
+      let changed = false;
+      const early = all[draftKey(0, untrack(documentState).surface)];
+      if (list.active !== 0 && early) {
+        const below = untrack(casRows).length;
+        const target = draftKey(list.active, untrack(documentState).surface);
+        const moved: Drafts = {};
+        for (const [row, text] of Object.entries(early)) moved[Number(row) + below] = text;
+        all[target] = { ...moved, ...all[target] };
+        changed = true;
+      }
+      for (const key of Object.keys(all)) {
+        if (live.has(key.split(":")[0])) continue;
+        delete all[key];
+        changed = true;
+      }
+      if (changed) setAllDrafts(all);
     },
   ),
 );
