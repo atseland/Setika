@@ -220,14 +220,14 @@ Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. V
 Punktene krysset av under er kjørt automatisk, ikke av et menneske; et menneske må fortsatt gå gjennom
 hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skjermleser») ga 12 av 12
 2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
-omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også ny funksjon lest én gang, teller og nevner, og ingen LaTeX; den som feiler, er en `todo`: radsvaret for `sqrt(x + 1)` sier ikke hvor roten slutter. NVDA-prøven står under.
+omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også svaret på en ny funksjon, teller og nevner, og ingen LaTeX; den som feiler, er en `todo`: radsvaret for `sqrt(x + 1)` sier ikke hvor roten slutter. NVDA-prøven står under.
 
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (Delvis: NVDA i
       Edge 2026-12-19 leste lenken og Enter ga fokus i feltet, men siden starter med fokus i feltet, så
       lenken ble nådd med Skift+Tab. Ikke VoiceOver: WebDriver gir ikke ekte Tab.)
 - [ ] VO+U (rotoren) viser landemerker for navigasjon, hovedinnhold og panelene, og overskriftene.
-- [ ] Skriv `f(x) = x^2 - 3`: raden leses én gang («Rad 1: f av x er lik …»). (Automatisk i `a11y:voiceover`
-      2026-12-23 med `q(x)`; et menneske må fortsatt høre det.)
+- [ ] Skriv `f(x) = x^2 - 3`: raden leses én gang («Rad 1: f av x er lik …»). (`a11y:voiceover` sjekker at svaret
+      leses, ikke at det leses bare én gang; det må et menneske høre.)
 - [ ] Flytt VO-markøren til raden: formelen leses forståelig, ikke tegn for tegn og ikke to ganger.
 - [ ] Skriv `g(x) = (x+1)/(x-2)` og `h(x) = sqrt(x+1)`: teller, nevner og rot er til å skille.
 - [x] Skriv noe feil: feilmeldingen leses. (`a11y:voiceover`, 2026-12-19)

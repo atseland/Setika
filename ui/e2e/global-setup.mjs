@@ -23,8 +23,12 @@ export function globalSetup() {
   copy = mkdtempSync(join(tmpdir(), "setika-e2e-dist-"));
   cpSync(served, copy, { recursive: true, mode: constants.COPYFILE_FICLONE });
   process.env.E2E_DIST = copy;
+  // `smoke.mjs`, `shard.mjs` og `webkit.mjs` kaller globalSetup selv uten teardown: kopien ryddes
+  // også når prosessen avslutter, med og uten feil.
+  process.once("exit", globalTeardown);
 }
 
 export function globalTeardown() {
   if (copy) rmSync(copy, { recursive: true, force: true });
+  copy = undefined;
 }

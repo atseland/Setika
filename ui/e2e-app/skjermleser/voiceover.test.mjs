@@ -227,15 +227,13 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await casSet(b, row, "");
   });
 
-  // Sjekklisten (#22): en ny funksjon meldes én gang, ikke to ganger.
-  it("leser en ny funksjon én gang når raden regnes ut", async () => {
+  // Sjekklisten (#22): svaret på en ny funksjon leses. Om det leses én gang, kan ikke loggen vise
+  // (den lagrer bare endringer i siste frase, så en gjentakelse ses ikke); det må et menneske høre.
+  it("leser svaret når en ny funksjon regnes ut", async () => {
     const row = await rowCount();
     await enterRow(row, "q(x) = x^2 - 3");
-    await sr.heard(new RegExp(`Rad ${row}:`), { what: "svaret på raden" });
-    await sleep(2500);
-    const said = sr.log().filter((text) => text.includes(`Rad ${row}:`));
-    console.log(`# VoiceOver sa: ${sr.log().join(" | ")}`);
-    assert.equal(said.length, 1, said.join(" | "));
+    const said = await sr.heard(new RegExp(`Rad ${row}:`), { what: "svaret på raden" });
+    console.log(`# VoiceOver sa: ${said}`);
   });
 
   // Sjekklisten (#22): teller, nevner og rot er til å skille i det som leses.
