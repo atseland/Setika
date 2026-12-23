@@ -4,7 +4,7 @@ kommando: max
 
 ## Svaret
 
-Gir det største av tallene. Kan det ikke avgjøres fordi et ledd er en bokstav, står svaret som `max(1, x)`.
+Gir det største av tallene. Kan det ikke avgjøres fordi et ledd er en bokstav, står svaret som `max(1, x)`. Med én funksjon, som `max(f(x))`, gir max det samme som Maks.
 
 ## Begrensninger
 

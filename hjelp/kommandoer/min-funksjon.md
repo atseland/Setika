@@ -4,7 +4,7 @@ kommando: min
 
 ## Svaret
 
-Gir det minste av tallene. Kan det ikke avgjøres fordi et ledd er en bokstav, står svaret som `min(1, x)`.
+Gir det minste av tallene. Kan det ikke avgjøres fordi et ledd er en bokstav, står svaret som `min(1, x)`. Med én funksjon, som `min(f(x))`, gir min det samme som Min.
 
 ## Begrensninger
 

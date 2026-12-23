@@ -252,26 +252,38 @@ fn candidates(
 
 /// En oppsummering av ett uttrykk med en ukjent (`Maks(x^2)`, `Snitt(x^2)`) eller av et uttrykk
 /// med et intervall (`Maks(x^2, -1, 3)`), etter at navnene er satt inn: `Maks` og `Min` gir
-/// største og minste verdi, de andre en feil. `None` når kallet er en vanlig liste (E107).
+/// største og minste verdi, de andre en feil. `domain` er definisjonsmengdene til funksjonene som
+/// er kalt med variabelen (`h(x)` med `h` på et intervall); kan den ikke leses som ett intervall i
+/// variabelen, er svaret `fn.extremeUnknown`, aldri verdien på hele tallinja. `None` når kallet
+/// er en vanlig liste (E107, #69).
 pub(super) fn summary_of_expression(
     op: lists::Op,
     name: &str,
     walked: &[Expr],
+    domain: Option<Expr>,
 ) -> Option<Result<Expr, Message>> {
     let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
     match walked {
         [e] if function_like(e) => Some(match extreme {
             true => {
+                let unknown = || msg!("fn.extremeUnknown", name = name);
                 let symbols = e.free_symbols();
                 let var = match symbols.len() {
                     1 => symbols.into_iter().next().unwrap_or_default(),
                     _ if symbols.contains("x") => "x".to_owned(),
-                    _ => return Some(Err(msg!("fn.extremeUnknown", name = name))),
+                    _ => return Some(Err(unknown())),
                 };
-                global_value(&[Piece::new(e.clone(), None)], &var, op == lists::Op::Max, name)
+                if domain.as_ref().is_some_and(|d| domain::bounds(d, &var).is_err()) {
+                    return Some(Err(unknown()));
+                }
+                global_value(&[Piece::new(e.clone(), domain)], &var, op == lists::Op::Max, name)
             }
             false => Err(msg!("list.summaryFunction", name = name)),
         }),
+        // `Maks(k(x), x)`: variabelen står ikke i kallet (#69).
+        [e, Expr::Symbol(var)] if extreme && function_like(e) && e.free_symbols().contains(var) => {
+            Some(Err(msg!("list.extremeVariable", name = name)))
+        }
         [e, a, b]
             if extreme
                 && !matches!(e, Expr::Symbol(_))

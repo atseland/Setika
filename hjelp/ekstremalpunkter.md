@@ -3,7 +3,7 @@ id: ekstremalpunkter
 type: veiledning
 title: Finn topp-, bunn- og vendepunkter med CAS
 summary: Finn ekstremalpunktene og vendepunktene til en funksjon med Ekstremalpunkt og Vendepunkt.
-commands: Ekstremalpunkt, Toppunkt, Bunnpunkt, Vendepunkt
+commands: Ekstremalpunkt, Toppunkt, Bunnpunkt, Vendepunkt, Maks, Min
 ---
 
 Du trenger en oppgave der **CAS** er åpent, og en funksjon som er definert, se [Definer en funksjon](definer-funksjon.md).
@@ -51,4 +51,13 @@ Ekstremalpunkt(g)
 → D = (3, 0)
 ```
 
-Med verktøyene i **Graf** finner du punktene med klikk på grafen, se [Finn nullpunkter og ekstremalpunkter med verktøyene i Graf](nullpunkter-ekstremalpunkter.md). Alle skrivemåtene står i kommandooppslagene for [Ekstremalpunkt](kommando:Ekstremalpunkt) og [Vendepunkt](kommando:Vendepunkt).
+Den største og minste verdien i definisjonsmengden gir Maks og Min. Endepunktene er med, så svaret kan være en annen verdi enn i toppunktet eller bunnpunktet:
+
+```cas
+Maks(g)
+= 20
+Min(g)
+= 0
+```
+
+Med verktøyene i **Graf** finner du punktene med klikk på grafen, se [Finn nullpunkter og ekstremalpunkter med verktøyene i Graf](nullpunkter-ekstremalpunkter.md). Alle skrivemåtene står i kommandooppslagene for [Ekstremalpunkt](kommando:Ekstremalpunkt), [Vendepunkt](kommando:Vendepunkt), [Maks](kommando:Maks) og [Min](kommando:Min).
