@@ -430,9 +430,7 @@ pub(crate) fn restack(before: Option<&State>, state: &mut State) {
     let moved: Vec<ObjectId> = box_plots(state)
         .into_iter()
         .enumerate()
-        .filter(|(level, id)| {
-            old.as_ref().is_none_or(|old| old.iter().position(|o| o == id) != Some(*level))
-        })
+        .filter(|(level, id)| old.as_ref().is_none_or(|old| old.get(*level) != Some(id)))
         .map(|(_, id)| id)
         .collect();
     if !moved.is_empty() {
