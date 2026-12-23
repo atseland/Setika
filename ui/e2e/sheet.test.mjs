@@ -195,6 +195,9 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.match(await cell("A1").innerText(), /^1.?234.?567\.50*$/);
     const shown = await cell("A1").evaluate((e) => getComputedStyle(e, "::after").content);
     assert.match(shown, /###/);
+    // Ingen ellipseprikker oppå ### (#135), så det ikke kan leses som `##.#`.
+    const overflow = await cell("A1").evaluate((e) => getComputedStyle(e).textOverflow);
+    assert.equal(overflow, "clip");
   });
 
   it("et tall på sju tegn med tre desimaler får plass i standardbredden (#67)", async () => {

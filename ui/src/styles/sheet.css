@@ -145,6 +145,11 @@
 
 /* E128: et tall som ikke får plass, vises som ###, aldri avkortet. Tallet står usynlig under
    (skjermleseren leser det); `/ ""` holder ### utenfor navnet der nettleseren støtter det. */
+.sheet-cell[data-for-bredt] {
+  /* Ellipsen etter det usynlige tallet ville stått oppå ### og lest som `##.#` (#135). */
+  text-overflow: clip;
+}
+
 .sheet-cell[data-for-bredt] > .sheet-tall {
   color: transparent;
 }
