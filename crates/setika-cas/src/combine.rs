@@ -21,6 +21,9 @@ const LOGS: [&str; 2] = ["ln", "lg"];
 /// sum; ukjente i argumentet slås ikke sammen, for da vet motoren ikke at de er positive.
 pub(crate) fn combine_logs(expr: &Expr) -> Result<Expr> {
     let rebuilt = expr.map_children(|e| combine_logs(e).unwrap_or_else(|_| e.clone()));
+    // En sammenslått logaritme lenger inne kan gi noe å forkorte her (`(ln(80) − ln(5))/ln(2)`
+    // blir `4 ln(2)/ln(2)`; #82), så det som endret seg, forenkles på nytt.
+    let rebuilt = if rebuilt == *expr { rebuilt } else { crate::simplify(&rebuilt)? };
     let mut terms = Vec::new();
     flatten(&rebuilt, true, &mut terms);
     if terms.len() < 2 {
@@ -54,6 +57,33 @@ pub(crate) fn combine_logs(expr: &Expr) -> Result<Expr> {
         .reduce(|a, b| Expr::binary(BinaryOp::Add, a, b))
         .unwrap_or_else(|| Expr::int(0));
     crate::simplify(&sum)
+}
+
+/// `lg(p)` med `p` en potens av et tall skrevet som `k·lg(q)`, slik `ln` alltid skrives, men bare
+/// når svaret blir kortere: `lg(16)/lg(2)` blir `4` (#82), mens `lg(16)` står som det er.
+pub(crate) fn shorter_with_lg_powers(expr: &Expr) -> Result<Expr> {
+    fn split(e: &Expr) -> Expr {
+        if let Expr::Call { name, args } = e
+            && name == "lg"
+            && let [Expr::Number(n)] = args.as_slice()
+            && let Some(p) = n.to_rational()
+            && let Some((q, k)) = crate::arith::perfect_power(&p)
+        {
+            return Expr::binary(
+                BinaryOp::Mul,
+                Expr::int(k),
+                Expr::call("lg", vec![Expr::Number(Number::rational(&q))]),
+            );
+        }
+        e.map_children(split)
+    }
+    let split = split(expr);
+    if split == *expr {
+        return Ok(expr.clone());
+    }
+    let size = |e: &Expr| crate::convert::from_expr(e).map(|n| n.size());
+    let candidate = crate::simplify(&split)?;
+    Ok(if size(&candidate)? < size(expr)? { candidate } else { expr.clone() })
 }
 
 /// Et ledd i en sum: fortegn og uttrykk, og når det er `k·ln(p)`, grunntallet, `k` og `p`.

@@ -96,6 +96,16 @@ fn simplify_combines_logarithms_of_numbers() {
         ("Forenkle(ln(2) + ln(3) + 5)", "5 + ln(6)"),
         ("Forenkle(lg(2) + lg(5))", "1"),
         ("Forenkle(ln(1/2) + ln(6))", "ln(3)"),
+        // #82: uttrykket rundt den sammenslåtte logaritmen forenkles på nytt, så felles
+        // faktorer i teller og nevner forkortes.
+        ("Forenkle((ln(80) - ln(5))/ln(2))", "4"),
+        ("Forenkle((lg(2) + lg(8))/lg(2))", "4"),
+        ("Forenkle((ln(2) + ln(3))/ln(6))", "1"),
+        ("Forenkle(ln(7)/ln(7))", "1"),
+        ("Forenkle(ln(8)/ln(4))", "3/2"),
+        ("Forenkle(lg(8)/lg(4))", "3/2"),
+        ("Forenkle(lg(16))", "lg(16)"),
+        ("Forenkle(lg(2) + lg(8))", "lg(16)"),
         // Et svar som allerede er én logaritme, og ukjente (positive eller ikke), står som de er.
         ("Forenkle(ln(4))", "2*ln(2)"),
         ("Forenkle(ln(x) + ln(y))", "ln(x) + ln(y)"),

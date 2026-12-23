@@ -12,7 +12,8 @@ pub(super) fn run(command: Command, args: &[Expr], mode: Mode, wrong: Wrong) -> 
     match command {
         Command::Simplify => {
             alone(rest, wrong)?;
-            crate::combine::combine_logs(&crate::simplify(first)?)
+            let combined = crate::combine::combine_logs(&crate::simplify(first)?)?;
+            crate::combine::shorter_with_lg_powers(&combined)
         }
         Command::Expand => {
             alone(rest, wrong)?;
