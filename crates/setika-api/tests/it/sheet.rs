@@ -177,3 +177,61 @@ fn long_object_names_work_in_formulas_after_reopening() {
     loaded.load_document(&s.to_document().unwrap()).unwrap();
     assert_eq!(rows(&loaded, "A1"), "6");
 }
+
+/// #74: de norske og engelske Excel-navnene med punktum leses som funksjonene appen har (D46),
+/// og et ukjent funksjonsnavn i store bokstaver foreslår en hjelpekolonne (D13), også med
+/// arkets egne navneregler (gangetegn kreves, D357).
+#[test]
+fn excel_names_with_a_period_and_unknown_functions_in_capitals() {
+    let mut s = Session::new();
+    s.sheet_paste("A1", "1\n2\n1\n4").unwrap();
+    let text = |s: &mut Session, f: &str| {
+        s.sheet_set("B1", f).unwrap();
+        s.sheet_cell("B1").unwrap()
+    };
+    for (f, want) in [
+        ("=ANTALL.HVIS(A1:A4;1)", "2"),
+        ("=antall.hvis(A1:A4; 1)", "2"),
+        ("=COUNTIF(A1:A4;1)", "2"),
+        ("=STDAV.S(A1:A4)", "1.414"),
+        ("=STDEV.S(A1:A4)", "1.414"),
+        ("=STDAV.P(A1:A4)", "1.225"),
+        ("=STDEV.P(A1:A4)", "1.225"),
+        ("=VARIANS.S(A1:A4)", "2"),
+        ("=VAR.S(A1:A4)", "2"),
+        ("=VARIANS.P(A1:A4)", "1.5"),
+        ("=VAR.P(A1:A4)", "1.5"),
+    ] {
+        let cell = text(&mut s, f);
+        assert_eq!(cell.text, want, "{f}: {cell:?}");
+    }
+    for (f, name) in [
+        ("=ANTALL.TOM(A1:A4)", "ANTALL.TOM"),
+        ("=SUMIF(A1:A4;1)", "SUMIF"),
+        ("=VLOOKUP(1;A1:A4;1)", "VLOOKUP"),
+        ("=foo(2)", "foo"),
+        ("=Foo(2)", "Foo"),
+    ] {
+        let cell = text(&mut s, f);
+        let error = cell.error.as_ref().unwrap_or_else(|| panic!("{f}: {cell:?}"));
+        assert_eq!(error.code, "cell.unknownFunction", "{f}: {cell:?}");
+        assert_eq!(error.params["name"], name.into(), "{f}: {cell:?}");
+    }
+    // Navnet står som eleven skrev det når formelen fylles nedover og kopieres.
+    s.sheet_set("C1", "=ANTALL.HVIS(A$1:A1;1)").unwrap();
+    s.sheet_fill("C1", true, 3).unwrap();
+    assert_eq!(s.sheet_copy("C4", true).unwrap(), "=ANTALL.HVIS(A$1:A4;1)");
+    assert_eq!(rows(&s, "C1:C4"), "1\n1\n2\n2");
+}
+
+/// #74: forslaget om en hjelpekolonne gjelder bare navn appen ikke kjenner. Et definert navn foran
+/// `(` leses som før (her som et produkt; se rapporten for #74 om D357 i regnearket).
+#[test]
+fn a_known_name_before_a_parenthesis_is_not_an_unknown_function() {
+    let mut s = Session::new();
+    eval(&mut s, "pris := 5");
+    s.sheet_set("A1", "2").unwrap();
+    s.sheet_set("B1", "=pris(A1+1)").unwrap();
+    let cell = s.sheet_cell("B1").unwrap();
+    assert!(cell.error.as_ref().is_none_or(|e| e.code != "cell.unknownFunction"), "{cell:?}");
+}

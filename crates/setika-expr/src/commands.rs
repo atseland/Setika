@@ -1227,7 +1227,8 @@ pub static COMMANDS: &[Command] = &[
         true,
         &[nb("InversKjikvadrat"), en("InverseChiSquared")],
     ),
-    // Regnearket. Navnene godtas uansett store og små bokstaver.
+    // Regnearket. Navnene godtas uansett store og små bokstaver. Excel-navnene med punktum
+    // (`ANTALL.HVIS`, `STDAV.S`) leses av regnearkets skanner som ett ord (#74).
     sheet(SheetOp::And, (1, ANY), &[nb("og"), en("and")]),
     sheet(SheetOp::Or, (1, ANY), &[nb("eller"), en("or")]),
     sheet(SheetOp::Round, (1, 2), &[nb("avrund"), en("round")]),
@@ -1238,18 +1239,37 @@ pub static COMMANDS: &[Command] = &[
     sheet(SheetOp::Min, (1, ANY), &[both("min"), both("minimum")]),
     sheet(SheetOp::Max, (1, ANY), &[en("max"), nb("maks"), both("maksimum")]),
     sheet(SheetOp::Count, (1, ANY), &[en("count"), nb("antall"), alt("antal")]),
-    sheet(SheetOp::Stdev, (1, ANY), &[en("stdev"), nb("stdav"), en("stddev"), nb("standardavvik")]),
+    sheet(
+        SheetOp::Stdev,
+        (1, ANY),
+        &[
+            en("stdev"),
+            nb("stdav"),
+            en("stddev"),
+            nb("standardavvik"),
+            alt("stdav.p"),
+            alt("stdev.p"),
+        ],
+    ),
     sheet(
         SheetOp::StdevSample,
         (1, ANY),
-        &[en("samplesd"), nb("utvalgstandardavvik"), alt("stdavs")],
+        &[en("samplesd"), nb("utvalgstandardavvik"), alt("stdavs"), alt("stdav.s"), alt("stdev.s")],
     ),
-    sheet(SheetOp::Variance, (1, ANY), &[en("variance"), nb("varians"), alt("var")]),
-    sheet(SheetOp::VarianceSample, (1, ANY), &[en("samplevariance"), nb("variansutvalg")]),
+    sheet(
+        SheetOp::Variance,
+        (1, ANY),
+        &[en("variance"), nb("varians"), alt("var"), alt("varians.p"), alt("var.p")],
+    ),
+    sheet(
+        SheetOp::VarianceSample,
+        (1, ANY),
+        &[en("samplevariance"), nb("variansutvalg"), alt("varians.s"), alt("var.s")],
+    ),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
     sheet(SheetOp::Mode, (1, ANY), &[nb("typetall"), en("mode")]),
-    sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis")]),
+    sheet(SheetOp::CountIf, (2, 2), &[en("countif"), nb("antallhvis"), alt("antall.hvis")]),
     sheet(SheetOp::If, (2, ANY), &[en("if"), nb("hvis"), alt("viss")]),
 ];
 

@@ -32,7 +32,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(ALL, "Standardavvik(2, 4, 6, 8)").gives("= sqrt(5)"), ex(SYM, "Standardavvik({2, 4, 6, 8})").gives("= sqrt(5)")],
     )
-    .hidden(&["stddev"]),
+    .hidden(&["stddev", "STDAV.P", "STDEV.P"]),
     command(
         Category::Statistics,
         &["UtvalgStandardavvik", "SampleSD"],
@@ -47,7 +47,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             ex(SYM, "UtvalgStandardavvik({2, 4, 6, 8})").gives("= 2*sqrt(15)/3"),
         ],
     )
-    .hidden(&["stdavs"]),
+    .hidden(&["stdavs", "STDAV.S", "STDEV.S"]),
     command(
         Category::Statistics,
         &["Varians", "Variance"],
@@ -59,7 +59,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(ALL, "Varians(2, 4, 6, 8)").gives("= 5"), ex(SYM, "Varians({2, 4, 6, 8})").gives("= 5")],
     )
-    .hidden(&["var"]),
+    .hidden(&["var", "VARIANS.P", "VAR.P"]),
     command(
         Category::Statistics,
         &["VariansUtvalg", "SampleVariance"],
@@ -70,7 +70,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The variance of a sample (divides by n − 1).",
         ],
         &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)").gives("= 20/3"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})").gives("= 20/3")],
-    ),
+    )
+    .hidden(&["VARIANS.S", "VAR.S"]),
     command(
         Category::Statistics,
         &["Kvartil1", "Quartile1"],

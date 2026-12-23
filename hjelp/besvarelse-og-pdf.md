@@ -18,6 +18,17 @@ Besvarelsen lages av CAS-loggen. Du deler loggen i deloppgaver, skriver tekstsva
 
 Rader du har merket ○, og rader med feil, kommer ikke med i selve besvarelsen. Har du valgt **Legg ved CAS-loggen**, står hele loggen i vedlegget bak besvarelsen, også disse radene. Mangler en deloppgave tekstsvar, står **Mangler svar** ved oppgaven.
 
+## Regnearket i besvarelsen
+
+Har oppgaven noe i **Regneark**, står valget **Regneark** under **Ta med i besvarelsen** i **Besvarelse**. Velg det, så kommer cellene med, både verdiene og formlene, sammen med diagrammene i regnearket.
+
+Uten skiller står regnearket øverst i oppgaven, foran deloppgavene. Slik knytter du rader til en deloppgave:
+
+1. I **Regneark**, høyreklikk en celle i den første raden som hører til deloppgaven.
+2. Velg **Deloppgave over raden**. Skillet over raden får neste ledige bokstav.
+
+**Svar:** Radene fra skillet og ned til neste skille står under deloppgaven i **Besvarelse** og i PDF-en. Et diagram står under deloppgaven til raden diagrammet begynner på. **Fjern skille** på skillet fjerner det igjen.
+
 ## Python og sannsynlighet i besvarelsen
 
 Et Python-program blir en del av besvarelsen når du velger **Gjør til deloppgave** over koden og velger bokstaven. Utskriften fra siste kjøring kommer med. I panelet **Sannsynlighet** legger **Sett inn i besvarelsen** grafen inn som et bilde.
