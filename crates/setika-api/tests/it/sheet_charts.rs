@@ -181,6 +181,48 @@ fn the_gallery_says_which_kinds_fit_and_why() {
     }
 }
 
+/// #55 (eierens valg O1, 2026-12-23): når første kolonne bare har tall (overskriftsraden ikke
+/// medregnet), kan «Stolpe» og «Sektor» fortsatt velges, men kortet sier at første kolonne blir
+/// navn. Andre typer og blandede kolonner får ingen linje.
+#[test]
+fn numbers_in_the_first_column_are_named_on_the_card() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "Lag 1\tLag 2\n4\t5\n6\t5\n6\t8\n7\t3\n9\t9").unwrap();
+    h.session.sheet_paste("D1", "1\t2\n\t3\n5\t4").unwrap();
+    h.session.sheet_paste("G1", "a\t2\n4\t3").unwrap();
+    h.session.sheet_paste("J1", "Buss\t12\nBil\t7").unwrap();
+    let kinds = ["column", "line", "pie", "grouped", "stacked", "histogram"];
+    let notes = |h: &mut Host, range: &str| -> Vec<Value> {
+        let cards = gallery(h, range)["cards"].clone();
+        kinds
+            .iter()
+            .enumerate()
+            .map(|(i, kind)| {
+                assert_eq!(cards[i]["kind"], *kind);
+                cards[i]["note"].clone()
+            })
+            .collect()
+    };
+    let x = json!("namesOnXAxis");
+    let pie = json!("namesOnSectors");
+    let n = Value::Null;
+    // Issuens eksempel: to grupper med overskrift, tall i begge kolonnene.
+    assert_eq!(
+        notes(&mut h, "A1:B6"),
+        [x.clone(), n.clone(), pie.clone(), n.clone(), n.clone(), n.clone()]
+    );
+    // Uten overskrift, og med en tom celle i første kolonne.
+    assert_eq!(notes(&mut h, "A2:B6")[0], x);
+    assert_eq!(notes(&mut h, "D1:E3")[..3], [x, n, pie]);
+    // Blandet kolonne, navn og én kolonne: ingen linje.
+    assert!(notes(&mut h, "G1:H2").iter().all(Value::is_null));
+    assert!(notes(&mut h, "J1:K2").iter().all(Value::is_null));
+    assert!(notes(&mut h, "B1:B6").iter().all(Value::is_null));
+    // Endres første kolonne til navn, forsvinner linja.
+    h.session.sheet_set("A2", "Ola").unwrap();
+    assert!(notes(&mut h, "A1:B6").iter().all(Value::is_null));
+}
+
 #[test]
 fn headers_suggest_axis_names() {
     let mut h = Host::new(None);

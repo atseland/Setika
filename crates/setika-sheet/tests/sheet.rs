@@ -121,7 +121,8 @@ fn range_functions() {
         ("=Maks(1, 12, A1)", 12.0),
         ("=Count(A1:A10)", 8.0),
         ("=Antall(A1:B10)", 9.0),
-        ("=Stdav(A1:A8)", 2.0),
+        ("=Stdav(A1:A8)", (32.0f64 / 7.0).sqrt()),
+        ("=Standardavvik(A1:A8)", 2.0),
         ("=UtvalgStandardavvik(A1:A8)", (32.0f64 / 7.0).sqrt()),
         ("=sampleSD(A1:A8)", (32.0f64 / 7.0).sqrt()),
         ("=Variance(A1:A8)", 4.0),
@@ -156,6 +157,52 @@ fn range_functions() {
     ] {
         assert_number(f, &data, v);
     }
+}
+
+/// #107: Excel-navnene uten endelse deler på n − 1 som i Excel, `.S` er det samme, og `.P` deler
+/// på n (eierens valg 2026-12-23). De norske navnene `Standardavvik` og `Varians` deler på n som i
+/// CAS.
+#[test]
+fn excel_spread_names_divide_like_excel() {
+    // 1, 3, 3, 5: summen av kvadrerte avvik er 8, så n − 1 gir 8/3 og n gir 2.
+    let data = [("A1", "1"), ("A2", "3"), ("A3", "3"), ("A4", "5")];
+    let sample = 8.0 / 3.0;
+    for (f, v) in [
+        ("=STDAV(A1:A4)", f64::sqrt(sample)),
+        ("=STDEV(A1:A4)", f64::sqrt(sample)),
+        ("=stdav(A1:A4)", f64::sqrt(sample)),
+        ("=STDAV.S(A1:A4)", f64::sqrt(sample)),
+        ("=STDEV.S(A1:A4)", f64::sqrt(sample)),
+        ("=STDAV.P(A1:A4)", f64::sqrt(2.0)),
+        ("=STDEV.P(A1:A4)", f64::sqrt(2.0)),
+        ("=VAR(A1:A4)", sample),
+        ("=var(A1:A4)", sample),
+        ("=VAR.S(A1:A4)", sample),
+        ("=VAR.P(A1:A4)", 2.0),
+        ("=Standardavvik(A1:A4)", f64::sqrt(2.0)),
+        ("=Varians(A1:A4)", 2.0),
+    ] {
+        assert_number(f, &data, v);
+    }
+
+    // Ett tall har ikke noe utvalgsavvik; populasjonen har 0.
+    let mut s = sheet(&[
+        ("A1", "6"),
+        ("B1", "=STDAV(A1:A3)"),
+        ("B2", "=STDAV.P(A1:A3)"),
+        ("B3", "=VAR(A1:A3)"),
+    ]);
+    assert!(matches!(s.value(at("B1")), Value::Error(_)), "{:?}", s.value(at("B1")));
+    assert!(matches!(s.value(at("B3")), Value::Error(_)), "{:?}", s.value(at("B3")));
+    assert_eq!(num(&s, "B2"), 0.0);
+    // Et tall til gir et utvalg; slettes det igjen, er det feil på nytt. Tomt område er feil.
+    s.set(at("A2"), "8", &EmptyEnv);
+    assert!((num(&s, "B1") - f64::sqrt(2.0)).abs() < 1e-12);
+    assert!((num(&s, "B3") - 2.0).abs() < 1e-12);
+    s.clear(range("A2:A2"), &EmptyEnv);
+    assert!(matches!(s.value(at("B1")), Value::Error(_)), "{:?}", s.value(at("B1")));
+    s.clear(range("A1:A1"), &EmptyEnv);
+    assert!(matches!(s.value(at("B2")), Value::Error(_)), "{:?}", s.value(at("B2")));
 }
 
 /// E62 (1): `Typetall`/`Mode` i regnearket følger regelen til `Typetall` i CAS. Én verdi som

@@ -1418,6 +1418,9 @@ export interface ChartView {
 /** Hvorfor en diagramtype ikke passer til de markerte dataene; teksten står i `sheet.unfit.*`. */
 export type ChartUnfit = "area" | "oneSeries" | "twoSeries" | "intervals" | "notNegative" | "zero" | "numbers";
 
+/** Det kortet sier om en type som passer; teksten står i `sheet.note.*`. */
+export type ChartNote = "namesOnXAxis" | "namesOnSectors";
+
 /**
  * Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at
  * typen er grå.
@@ -1426,6 +1429,8 @@ export interface ChartCard {
   kind: string;
   preview: ChartView | null;
   unfit: ChartUnfit | null;
+  /** En linje om hvordan typen leser dataene, når den kan overraske (eierens valg O1, #55). */
+  note?: ChartNote;
 }
 
 /**
@@ -1460,6 +1465,12 @@ export interface CellDto {
   input: string;
   /** Teksten cellen viser. */
   text: string;
+  /**
+   * Skrivemåtene av tallet fra den lengste til den korteste, når cellen har «Automatisk»
+   * desimaler: visningen viser den første som får plass i kolonnen, og `###` når ingen gjør
+   * det (#67). Tom når cellen bare viser `text`.
+   */
+  fits?: string[];
   kind: CellKind;
   bold: boolean;
   border: boolean;

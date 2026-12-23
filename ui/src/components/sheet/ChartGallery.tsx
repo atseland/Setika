@@ -22,6 +22,12 @@ const UNFIT = {
   numbers: "sheet.unfit.numbers",
 } as const;
 
+/** Linja på et kort som passer, når typen leser dataene på en måte som kan overraske (#55). */
+const NOTE = {
+  namesOnXAxis: "sheet.note.namesOnXAxis",
+  namesOnSectors: "sheet.note.namesOnSectors",
+} as const;
+
 const valueNote = (frequency: boolean) =>
   t(frequency ? "sheet.valuesFrequency" : "sheet.valuesDensity");
 
@@ -147,7 +153,9 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
                   class={["sheet-gallery-card", { "er-aktiv": selected()?.kind === card.kind }]}
                   data-kind={card.kind}
                   aria-disabled={ariaBool(!!card.unfit)}
-                  aria-describedby={card.unfit ? `${popup.panelId}-${card.kind}` : undefined}
+                  aria-describedby={
+                    card.unfit || card.note ? `${popup.panelId}-${card.kind}` : undefined
+                  }
                   onClick={() => pick(card)}
                 >
                   <span class="sheet-gallery-preview" aria-hidden="true">
@@ -162,6 +170,13 @@ export default function ChartGallery(props: { charts: readonly ChartView[] }) {
                     {(why) => (
                       <span class="sheet-gallery-why" id={`${popup.panelId}-${card.kind}`}>
                         {t(UNFIT[why()])}
+                      </span>
+                    )}
+                  </Show>
+                  <Show when={card.note}>
+                    {(note) => (
+                      <span class="sheet-gallery-why" id={`${popup.panelId}-${card.kind}`}>
+                        {t(NOTE[note()])}
                       </span>
                     )}
                   </Show>

@@ -6009,7 +6009,7 @@
         "Stdav"
       ],
       "category": "statistics",
-      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik.",
+      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel.",
       "examples": [
         {
           "answer": "= sqrt(5)",

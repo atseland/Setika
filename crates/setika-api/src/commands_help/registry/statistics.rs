@@ -26,9 +26,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Standardavvik", "Stdev", "Stdav"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         [
-            "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik.",
-            "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik.",
-            "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD.",
+            "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel.",
+            "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik. I reknearket deler STDAV og STDEV på n − 1, som i Excel.",
+            "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD. In the spreadsheet, STDAV and STDEV divide by n − 1, as in Excel.",
         ],
         &[ex(ALL, "Standardavvik(2, 4, 6, 8)").gives("= sqrt(5)"), ex(SYM, "Standardavvik({2, 4, 6, 8})").gives("= sqrt(5)")],
     )
@@ -59,7 +59,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(ALL, "Varians(2, 4, 6, 8)").gives("= 5"), ex(SYM, "Varians({2, 4, 6, 8})").gives("= 5")],
     )
-    .hidden(&["var", "VARIANS.P", "VAR.P"]),
+    .hidden(&["VARIANS.P", "VAR.P"]),
     command(
         Category::Statistics,
         &["VariansUtvalg", "SampleVariance"],
@@ -71,7 +71,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)").gives("= 20/3"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})").gives("= 20/3")],
     )
-    .hidden(&["VARIANS.S", "VAR.S"]),
+    .hidden(&["var", "VARIANS.S", "VAR.S"]),
     command(
         Category::Statistics,
         &["Kvartil1", "Quartile1"],

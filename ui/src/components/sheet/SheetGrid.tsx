@@ -2,7 +2,7 @@
 // cellen.
 import ChartFrame from "./ChartFrame";
 import RenameSubtask from "./RenameSubtask";
-import { createEffect, createMemo, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { errorText, t } from "../../i18n";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../../sheet/sheet";
@@ -34,6 +34,31 @@ export default function SheetGrid(props: {
       "min-width": `${view.widthOf(p.col)}px`,
       height: `${view.rowHeight()}px`,
     };
+  };
+  // #67: et usynlig mål med tallcellenes skrift og polstring, så hver skrivemåte av et tall kan
+  // måles uten å vises. Ett for hele rutenettet; det henges på innholdet ved første måling.
+  const ruler = document.createElement("div");
+  ruler.className = "sheet-cell number sheet-linjal";
+  ruler.setAttribute("aria-hidden", "true");
+  onCleanup(() => ruler.remove());
+  // Bredden huskes per tekst, skrift, kantlinje og zoom, så en oppdatering ikke tvinger en ny
+  // layout for hver tallcelle. Målet og cellen måles begge med getBoundingClientRect, så CSS-zoom
+  // i webappen (setZoom) teller likt på begge sider.
+  const widths = new Map<string, number>();
+  const widthOf = (host: HTMLElement, text: string, bold: boolean, border: boolean) => {
+    const zoom = document.documentElement.style.zoom;
+    const key = `${zoom}|${fontSize()}|${bold ? 1 : 0}|${border ? 1 : 0}|${text}`;
+    const known = widths.get(key);
+    if (known !== undefined) return known;
+    if (!ruler.isConnected) host.closest(".sheet-content")?.append(ruler);
+    ruler.classList.toggle("bold", bold);
+    // Cellens egen kantlinje (Kantlinjer) tar plass på begge sider, som i cellen.
+    ruler.style.border = border ? "1px solid" : "";
+    ruler.textContent = text;
+    const width = ruler.getBoundingClientRect().width;
+    if (widths.size > 4000) widths.clear();
+    widths.set(key, width);
+    return width;
   };
   const visibleEditor = () => {
     const e = cell.editing();
@@ -159,21 +184,34 @@ export default function SheetGrid(props: {
                       };
                       const formula = () =>
                         !!props.formulas && !!content()?.input.trimStart().startsWith("=");
-                      // E128: et tall som ikke får plass, vises som ### i stedet for å avkortes,
-                      // så det ikke kan leses feil. Teksten står i DOM-en (skjermleseren leser
-                      // tallet), og bredden måles på nytt når tall, kolonne eller skrift endres.
+                      // #67: med «Automatisk» viser cellen den lengste skrivemåten av tallet som
+                      // får plass (færre desimaler, så tierpotens, som Excel). E128: får ingen
+                      // plass, vises ### i stedet for et avkortet tall, så det ikke kan leses feil.
+                      // Tallet står da i DOM-en (skjermleseren leser det). Bredden måles på nytt
+                      // når tall, kolonne eller skrift endres.
                       let box!: HTMLDivElement;
+                      const [shown, setShown] = createSignal<string>();
                       createEffect(
-                        () => [
-                          content()?.kind === "number" && !formula() ? content()?.text : null,
-                          offsets()[col() + 1] - offsets()[col()],
-                          fontSize(),
-                        ],
-                        ([text]) => {
-                          box.toggleAttribute(
-                            "data-for-bredt",
-                            !!text && box.scrollWidth > box.clientWidth,
-                          );
+                        () =>
+                          [
+                            content()?.kind === "number" && !formula() ? content()?.text : null,
+                            content()?.fits,
+                            !!content()?.bold,
+                            !!content()?.border,
+                            offsets()[col() + 1] - offsets()[col()],
+                            fontSize(),
+                          ] as const,
+                        ([text, fits, bold, border]) => {
+                          if (!text) {
+                            setShown(undefined);
+                            box.removeAttribute("data-for-bredt");
+                            return;
+                          }
+                          const texts = fits?.length ? fits : [text];
+                          const room = box.getBoundingClientRect().width;
+                          const pick = texts.find((t) => widthOf(box, t, bold, border) <= room);
+                          setShown(pick ?? texts[0]);
+                          box.toggleAttribute("data-for-bredt", pick === undefined);
                         },
                       );
                       return (
@@ -214,7 +252,7 @@ export default function SheetGrid(props: {
                           {formula() ? (
                             content()?.input
                           ) : content()?.kind === "number" ? (
-                            <span class="sheet-tall">{content()?.text}</span>
+                            <span class="sheet-tall">{shown() ?? content()?.text}</span>
                           ) : (
                             content()?.text
                           )}
