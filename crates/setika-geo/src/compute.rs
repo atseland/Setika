@@ -262,6 +262,9 @@ fn try_evaluate(state: &State, object: &GeoObject) -> Option<GeoValue> {
             let expr = object.effective_expr()?;
             Some(GeoValue::Space(crate::space::evaluate(state, object.kind, expr)?))
         }
+        D::Expression(_) if crate::paths::is_box_plot(state, object) => {
+            crate::paths::box_plot_value(state, object)
+        }
         D::Expression(_) => {
             expression::value(object.kind, object.effective_expr()?, &GeoEnv::new(state))
         }

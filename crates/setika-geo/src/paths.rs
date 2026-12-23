@@ -272,7 +272,9 @@ impl Source<'_> {
     }
 
     /// Grenene av punkter; `None` når kilden ikke har noen verdi nå.
-    fn lines(&self, state: &State, effort: Effort) -> Option<Lines> {
+    /// `level` er boksplottets plass blant boksplottene (se [`box_plot_level`]); de andre kildene
+    /// bruker den ikke.
+    fn lines(&self, state: &State, effort: Effort, level: usize) -> Option<Lines> {
         match self {
             Source::Plot(op, args) => {
                 let src = lists::Objects(state);
@@ -280,14 +282,23 @@ impl Source<'_> {
                 let p = Point2::new;
                 if *op == PathOp::BoxPlot {
                     let q = setika_num::quartiles(&data)?;
-                    let bar = |x| vec![p(x, 0.5), p(x, 1.5)];
+                    // Midt i høyde 1, 3, 5 …: én boks og ett tomt felt per boksplott.
+                    let mid = 1. + 2. * level as f64;
+                    let (low, high) = (mid - 0.5, mid + 0.5);
+                    let bar = |x| vec![p(x, low), p(x, high)];
                     return Some(vec![
                         bar(q.min),
                         bar(q.max),
                         bar(q.median),
-                        vec![p(q.min, 1.), p(q.q1, 1.)],
-                        vec![p(q.q3, 1.), p(q.max, 1.)],
-                        vec![p(q.q1, 0.5), p(q.q3, 0.5), p(q.q3, 1.5), p(q.q1, 1.5), p(q.q1, 0.5)],
+                        vec![p(q.min, mid), p(q.q1, mid)],
+                        vec![p(q.q3, mid), p(q.max, mid)],
+                        vec![
+                            p(q.q1, low),
+                            p(q.q3, low),
+                            p(q.q3, high),
+                            p(q.q1, high),
+                            p(q.q1, low),
+                        ],
                     ]);
                 }
                 if let Some(second) = args.get(1).filter(|a| listed_second(state, a)) {
@@ -380,7 +391,53 @@ pub(crate) fn check(state: &State, expr: &Expr) -> Option<Result<Checked, GeoErr
 /// det, men ikke har en verdi nå.
 pub(crate) fn value(state: &State, expr: &Expr) -> Option<GeoValue> {
     let source = source(state, expr)?;
-    Some(source.lines(state, effort(state)).map_or(GeoValue::Undefined, GeoValue::Locus))
+    Some(source.lines(state, effort(state), 0).map_or(GeoValue::Undefined, GeoValue::Locus))
+}
+
+/// Verdien av boksplottet `object`, tegnet i høyden etter plassen sin (se [`box_plot_level`]).
+pub(crate) fn box_plot_value(state: &State, object: &crate::GeoObject) -> Option<GeoValue> {
+    let source = source(state, object.effective_expr()?)?;
+    let level = box_plot_level(state, object.id);
+    Some(source.lines(state, effort(state), level).map_or(GeoValue::Undefined, GeoValue::Locus))
+}
+
+/// Er objektet et boksplott (`Boksplott(liste)` som sted)?
+pub(crate) fn is_box_plot(state: &State, object: &crate::GeoObject) -> bool {
+    object.kind == ObjectKind::Locus
+        && object
+            .definition
+            .expr()
+            .and_then(|e| source(state, e))
+            .is_some_and(|s| matches!(s, Source::Plot(PathOp::BoxPlot, _)))
+}
+
+/// Boksplottene i konstruksjonsrekkefølge (etter id). Skjulte boksplott teller med, så et
+/// boksplott ikke flytter seg når et annet skjules.
+fn box_plots(state: &State) -> Vec<ObjectId> {
+    state.objects.values().filter(|o| is_box_plot(state, o)).map(|o| o.id).collect()
+}
+
+/// Plassen til boksplottet `id` blant boksplottene: det første tegnes nederst, det neste over
+/// det, og så videre (#73). Ingen egen lagret høyde: slettes et, flytter de over seg ned.
+fn box_plot_level(state: &State, id: ObjectId) -> usize {
+    state.objects.values().take_while(|o| o.id < id).filter(|o| is_box_plot(state, o)).count()
+}
+
+/// Regn ut på nytt boksplottene som har fått en annen plass enn i `before` (et boksplott under er
+/// slettet eller definert om), og med `before = None` alle.
+pub(crate) fn restack(before: Option<&State>, state: &mut State) {
+    let old = before.map(box_plots);
+    let moved: Vec<ObjectId> = box_plots(state)
+        .into_iter()
+        .enumerate()
+        .filter(|(level, id)| {
+            old.as_ref().is_none_or(|old| old.iter().position(|o| o == id) != Some(*level))
+        })
+        .map(|(_, id)| id)
+        .collect();
+    if !moved.is_empty() {
+        state.recompute(&moved);
+    }
 }
 
 /// Hvor nøye en kilde regnes ut for objektet selv: grovt under en bevegelse (objektet merkes da
@@ -447,7 +504,7 @@ pub(crate) fn lines<'a>(state: &'a State, arg: &Expr) -> Option<Cow<'a, [Vec<Poi
             _ => None,
         },
         // Skrevet rett inn som argument: alltid fint, så det som leser det ikke blir stående grovt.
-        other => source(state, other)?.lines(state, Effort::Fine).map(Cow::Owned),
+        other => source(state, other)?.lines(state, Effort::Fine, 0).map(Cow::Owned),
     }
 }
 
