@@ -18,7 +18,7 @@ Første kolonne er navnene på den vannrette aksen. Kolonnene etter den har tall
 | 3 | Matte | 14 | 11 |
 | 4 | Engelsk | 9 | 13 |
 
-Er den andre cellen i første rad tekst, er første rad overskrifter. Da blir overskriftene navnene på seriene og forslaget til aksenavn. Er den et tall, er første rad data. Skal tall som årstall være overskrifter, skriv dem som tekst med apostrof foran: `'2020`.
+Er den andre cellen i første rad tekst, er første rad overskrifter. Da blir overskriftene navnene på seriene og forslaget til aksenavn. Er den et tall, er første rad data. Skal tall være overskrifter, skriv dem som tekst med apostrof foran: `'1`.
 
 ## Sett inn diagrammet
 

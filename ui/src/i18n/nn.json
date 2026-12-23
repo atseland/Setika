@@ -1465,7 +1465,7 @@
   "sheet.unfit.zero": "treng minst eitt tal som ikkje er 0",
   "sheet.unfit.numbers": "treng tal",
   "sheet.galleryInsert": "Diagram med dei merkte dataa. Klikk for å setje inn.",
-  "sheet.firstRowIsData": "Første rad er lesen som data. Er tala der overskrifter, skriv dei som tekst: '2020.",
+  "sheet.firstRowIsData": "Første rad er lesen som data. Er tala der overskrifter, skriv dei som tekst: '1.",
   "sheet.galleryChange": "Klikk for å byte type på det merkte diagrammet.",
   "sheet.chartTitleEmpty": "Tittel",
   "sheet.valuesNone": "Ingen tal",

@@ -909,6 +909,8 @@ fn excel_names_with_a_period_and_capitals_with_product_signs_required() {
         ("=SUMIF(A1:A3;1)", "SUMIF"),
         ("=VLOOKUP(1;A1:A3;1)", "VLOOKUP"),
         ("=ANTALL.TOM(A1:A3)", "ANTALL.TOM"),
+        ("=ANTALL.TOM (A1:A3)", "ANTALL.TOM"),
+        ("=SUMIF (A1:A3;1)", "SUMIF"),
         ("=2 + foo(2)", "foo"),
     ] {
         s.set(at("Z1"), f, &EmptyEnv);

@@ -1465,7 +1465,7 @@
   "sheet.unfit.zero": "trenger minst ett tall som ikke er 0",
   "sheet.unfit.numbers": "trenger tall",
   "sheet.galleryInsert": "Diagram med de markerte dataene. Klikk for å sette inn.",
-  "sheet.firstRowIsData": "Første rad er lest som data. Er tallene der overskrifter, skriv dem som tekst: '2020.",
+  "sheet.firstRowIsData": "Første rad er lest som data. Er tallene der overskrifter, skriv dem som tekst: '1.",
   "sheet.galleryChange": "Klikk for å bytte type på det markerte diagrammet.",
   "sheet.chartTitleEmpty": "Tittel",
   "sheet.valuesNone": "Ingen tall",

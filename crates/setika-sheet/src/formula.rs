@@ -166,11 +166,19 @@ pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
         let Piece::Text(text) = piece else { return None };
         let mut word = String::new();
         let mut found = None;
-        for c in text.chars().chain(std::iter::once(' ')) {
+        let mut chars = text.chars().chain(std::iter::once(' ')).peekable();
+        while let Some(c) = chars.next() {
             // Excel-navn med punktum (`ANTALL.TOM`) er ett navn (#74).
             if c.is_alphabetic() || (matches!(c, '_' | '.') && !word.is_empty()) {
                 word.push(c);
                 continue;
+            }
+            // Mellomrom før parentesen hører til kallet, som i skanneren (`SUMIF (…)`).
+            if c.is_whitespace() && !word.is_empty() {
+                while chars.next_if(|c| c.is_whitespace()).is_some() {}
+                if chars.peek() == Some(&'(') {
+                    continue;
+                }
             }
             let digits = c.is_ascii_digit() && !word.is_empty();
             if c == '(' && word.chars().count() >= 3 && !digits && found.is_none() {
