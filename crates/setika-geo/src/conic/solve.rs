@@ -113,8 +113,38 @@ pub(crate) fn linear_conic(line: Linear, conic: &Conic) -> [Option<Point2>; 2] {
         return [(line.distance(p) <= 1e-9 * (1.0 + p.norm())).then_some(p), None];
     }
     // En dobbel linje har hvert møtepunkt to ganger; den regnes som den linjen den er.
-    line_parameters(&conic.q, line.origin, line.dir)
-        .map(|t| t.filter(|t| line.contains_param(*t)).map(|t| line.origin + line.dir * t))
+    let params = match own_frame(conic) {
+        // Regnet i kjeglesnittets egen ramme fra fotpunktet på linjen: i `q` er konstantleddet
+        // omtrent kvadratet av avstanden til origo, og langt ute (sentrum i x = 20 000 og
+        // halvakse 1/4) forsvant skjæringene i avrundingen (#51).
+        Some((origin, axis, local)) => {
+            let (v, d) = (axis.perp(), line.dir);
+            let shift = line.project_unbounded(origin);
+            let from = line.at(shift) - origin;
+            let start = Point2::new(from.dot(axis), from.dot(v));
+            line_parameters(&local, start, Point2::new(d.dot(axis), d.dot(v)))
+                .map(|t| t.map(|t| t + shift))
+        }
+        None => line_parameters(&conic.q, line.origin, line.dir),
+    };
+    params.map(|t| t.filter(|t| line.contains_param(*t)).map(|t| line.at(t)))
+}
+
+/// Origo, aksen og koeffisientene i kjeglesnittets egen ramme (sentrum eller toppunkt, aksen og
+/// normalen), der tallene er små også når kurven ligger langt fra origo. `None` for de utartede.
+fn own_frame(conic: &Conic) -> Option<(Point2, Vec2, [f64; 6])> {
+    Some(match conic.shape {
+        ConicShape::Ellipse { center, axis, a, b } => {
+            (center, axis, [1.0 / (a * a), 0.0, 1.0 / (b * b), 0.0, 0.0, -1.0])
+        }
+        ConicShape::Hyperbola { center, axis, a, b } => {
+            (center, axis, [1.0 / (a * a), 0.0, -1.0 / (b * b), 0.0, 0.0, -1.0])
+        }
+        ConicShape::Parabola { vertex, axis, p } => {
+            (vertex, axis, [0.0, 0.0, 1.0, -4.0 * p, 0.0, 0.0])
+        }
+        _ => return None,
+    })
 }
 
 /// Er de to likningene den samme kurven?
@@ -228,6 +258,41 @@ fn lies_on(q: &[f64; 6], p: Point2) -> bool {
 /// Alle skjæringspunktene mellom to kjeglesnitt (høyst fire), sortert etter `x` og så `y`.
 /// Sammenfallende kurver gir ingen.
 pub(crate) fn intersect_all(a: &Conic, b: &Conic) -> Vec<Point2> {
+    // Regnet med origo i det ene kjeglesnittet, så koeffisientene er små også langt ute (#51).
+    let origin = match own_frame(a).or_else(|| own_frame(b)) {
+        Some((origin, ..)) => origin,
+        None => Point2::new(0.0, 0.0),
+    };
+    let (Some(a), Some(b)) = (moved(a, origin), moved(b, origin)) else { return Vec::new() };
+    let mut out = intersect_near(&a, &b);
+    for p in &mut out {
+        *p = *p + origin;
+    }
+    out
+}
+
+/// Kjeglesnittet flyttet så `origin` blir origo, regnet fra den kanoniske formen.
+fn moved(conic: &Conic, origin: Point2) -> Option<Conic> {
+    let back = |p: Point2| p - origin;
+    Conic::from_shape(match &conic.shape {
+        ConicShape::Ellipse { center, axis, a, b } => {
+            ConicShape::Ellipse { center: back(*center), axis: *axis, a: *a, b: *b }
+        }
+        ConicShape::Hyperbola { center, axis, a, b } => {
+            ConicShape::Hyperbola { center: back(*center), axis: *axis, a: *a, b: *b }
+        }
+        ConicShape::Parabola { vertex, axis, p } => {
+            ConicShape::Parabola { vertex: back(*vertex), axis: *axis, p: *p }
+        }
+        ConicShape::Lines(lines) => ConicShape::Lines(
+            lines.iter().map(|l| Line::new(back(l.origin), l.dir)).collect::<Option<_>>()?,
+        ),
+        ConicShape::Point(p) => ConicShape::Point(back(*p)),
+        ConicShape::Empty => ConicShape::Empty,
+    })
+}
+
+fn intersect_near(a: &Conic, b: &Conic) -> Vec<Point2> {
     if same(&a.q, &b.q) {
         return Vec::new();
     }
