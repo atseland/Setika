@@ -9,6 +9,10 @@ import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../.
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
+import { afterText, forgetHop, typeInExponent } from "../../cas/exponentExit";
+
+/** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
+const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
 /** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
 const converting = new Set<Promise<unknown>>();
@@ -54,6 +58,7 @@ export default function MathField(props: {
   async function load(element: CasMathField, text: string) {
     const mine = ++version;
     shown = text;
+    forgetHop(element);
     // Teksten er satt av programmet, så en lesefeil fra det eleven skrev før, gjelder ikke lenger.
     props.onUnreadable?.(undefined);
     element.text = text;
@@ -132,6 +137,16 @@ export default function MathField(props: {
     // Et komma på nevnerens øverste nivå og en `)` uten partner i nevneren går ut av brøken før
     // MathLive skriver tegnet (#75, eierens valg Q7). Ellers blir eleven i brøken (B15).
     if (plain && element.selectionIsCollapsed) leaveFractions(element, event.key);
+    // Et siffer eller punktum rett etter et hopp ut av eksponenten går inn igjen, og en `)` som
+    // lukker eksponentens første parentes går ut (#60, D101 og D92). Skifttasten alene teller ikke.
+    if (!MODIFIERS.has(event.key)) {
+      if (!plain || !element.selectionIsCollapsed) forgetHop(element);
+      else if (typeInExponent(element, event.key, true)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
     // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
     // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).
     if (event.key === "Enter" && element.value !== converted) changed(element);
@@ -159,6 +174,21 @@ export default function MathField(props: {
         return load(element, text);
       };
       element.addEventListener("input", () => changed(element));
+      // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
+      element.addEventListener("pointerdown", () => forgetHop(element));
+      element.addEventListener("focusout", () => forgetHop(element));
+      // Tekst uten tast (en død `^`-tast gir `^1`): MathLive skriver den og hopper selv, og vi ser
+      // etterpå om markøren står rett etter en eksponent av sifre (#60). MathLive stopper hendelsen
+      // på tastaturfeltet, så den fanges på vei ned.
+      for (const type of ["input", "compositionend"])
+        element.shadowRoot?.addEventListener(
+          type,
+          (event) => {
+            const data = (event as InputEvent | CompositionEvent).data;
+            if (data && /[0-9.]$/.test(data)) afterText(element);
+          },
+          { capture: true },
+        );
       element.shadowRoot?.addEventListener(
         "keydown",
         (event) => keys(element, event as KeyboardEvent),
@@ -208,6 +238,7 @@ export default function MathField(props: {
     if (!text || event.clipboardData?.types.includes("application/x-latex")) return;
     event.preventDefault();
     event.stopPropagation();
+    forgetHop(element);
     const done = track();
     void inputToLatex(text)
       .then((latex) =>

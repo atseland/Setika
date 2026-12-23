@@ -14087,6 +14087,17 @@
         [
           {
             "flipped": null,
+            "input": "e(x) = 2x + 1",
+            "shown": {
+              "answer": [],
+              "error": "«e» er et innebygd navn og kan ikke få en verdi. Velg et annet navn.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "g(x) := 2x + 1, 0 <= x <= 5",
             "shown": {
               "answer": [
@@ -14117,7 +14128,8 @@
       ],
       "errors": [
         "cas.undefinedAt",
-        "parse.coordinateName"
+        "parse.coordinateName",
+        "parse.reservedName"
       ],
       "file": "definer-funksjon.md",
       "id": "definer-funksjon",

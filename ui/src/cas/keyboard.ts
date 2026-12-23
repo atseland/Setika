@@ -5,6 +5,7 @@ import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
+import { forgetHop, typeInExponent } from "./exponentExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -135,10 +136,16 @@ export function insert(text: string, back = 0) {
       changed(input);
     },
     (field) => {
+      // Skjermtastaturet hopper ikke ut av eksponenten, så et siffer fra tastaturet etterpå står
+      // der det skrives (#60).
+      forgetHop(field);
       // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e).
       if (text === " ") return void field.executeCommand("moveAfterParent");
       // Komma og `)` går ut av nevneren som fra tastaturet (#75, `fractionExit.ts`).
       if (field.selectionIsCollapsed) leaveFractions(field, text);
+      // `)` som lukker eksponentens første parentes, går ut av eksponenten (#60, D92).
+      if (field.selectionIsCollapsed && typeInExponent(field, text, false))
+        return void changed(field);
       field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });
       changed(field);
     },
@@ -182,6 +189,7 @@ export function backspace() {
       changed(input);
     },
     (field) => {
+      forgetHop(field);
       field.executeCommand("deleteBackward");
       changed(field);
     },
@@ -194,7 +202,10 @@ export function moveCaret(step: number) {
       const caret = Math.max(0, Math.min(input.value.length, start + step));
       input.setSelectionRange(caret, caret);
     },
-    (field) => void field.executeCommand(step < 0 ? "moveToPreviousChar" : "moveToNextChar"),
+    (field) => {
+      forgetHop(field);
+      field.executeCommand(step < 0 ? "moveToPreviousChar" : "moveToNextChar");
+    },
   );
 }
 
