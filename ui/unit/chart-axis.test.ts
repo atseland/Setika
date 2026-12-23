@@ -27,6 +27,15 @@ describe("niceAxis (#78)", () => {
     }
     expect(niceAxis(0, 0.3).ticks).toEqual([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3]);
   });
+  it("tåler svært små og svært store tall (review av S3)", () => {
+    const tiny = niceAxis(0, 1e-101);
+    expect(tiny.high).toBeGreaterThanOrEqual(1e-101);
+    expect(tiny.ticks.every((t) => Number.isFinite(t))).toBe(true);
+    expect(tiny.ticks[1]).toBeGreaterThan(0);
+    const huge = niceAxis(0, 1.6e308);
+    expect(huge.ticks.every((t) => Number.isFinite(t))).toBe(true);
+    expect(huge.high).toBeGreaterThanOrEqual(1.6e308);
+  });
   it("har en akse også når alle verdiene er 0", () => {
     expect(niceAxis(0, 0)).toEqual({ low: 0, high: 1, ticks: [0, 0.2, 0.4, 0.6, 0.8, 1] });
   });

@@ -27,10 +27,13 @@ export function niceAxis(low: number, high: number): Axis {
       const first = Math.floor(lo / step + 1e-9);
       const last = Math.ceil(hi / step - 1e-9);
       if (last - first > MOST_STEPS) continue;
-      // Sifrene steget har etter punktum, så 0.1 · 3 blir 0.3.
-      const digits = Math.max(0, -exponent);
-      const at = (k: number) => Number((k * step).toFixed(digits));
+      // Tallet leses fra desimalform, så 0.1 · 3 blir 0.3, også for svært små steg (`toFixed`
+      // tåler bare 100 desimaler).
+      const at = (k: number) => Number(`${k * m}e${exponent}`);
       const ticks = Array.from({ length: last - first + 1 }, (_, i) => at(first + i));
+      // Nær det største flyttallet kan steget eller enden bli uendelig; da passer ikke steget.
+      const covers = ticks[0] <= lo && ticks[ticks.length - 1] >= hi;
+      if (!(Number.isFinite(step) && ticks.every(Number.isFinite) && covers)) continue;
       lo = ticks[0];
       hi = ticks[ticks.length - 1];
       return { low: lo, high: hi, ticks };
