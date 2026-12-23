@@ -37,6 +37,7 @@ import { ariaBool } from "../../shared/aria";
 import AdjustFigure from "../view/AdjustFigure";
 import RenameSubtask from "../sheet/RenameSubtask";
 import TextAnswer from "./TextAnswer";
+import { fitWork } from "./fit";
 import {
   AnswerParagraphs,
   Picture,
@@ -273,7 +274,9 @@ function Attachments(props: {
   return (
     <>
       <Show when={cells().length || charts().length}>
-        <SheetPart cells={cells()} charts={charts()} />
+        <div ref={fitted(() => [cells(), charts()])}>
+          <SheetPart cells={cells()} charts={charts()} />
+        </div>
       </Show>
       <Show when={emptySheet()}>
         <p class="hint">
@@ -333,7 +336,7 @@ function SectionView(props: {
         <Attachments task={props.task} letter={letter()} letterAt={props.letterAt} />
       </Show>
       <Show when={props.section.rows.length || props.section.figure}>
-        <div class="d-work">
+        <div class="d-work" ref={fitted(() => [props.section.rows, props.section.figure])}>
           <div class="d-rows">
             <For each={props.section.rows} keyed={(row) => `${row.surface}:${row.row.row}`}>
               {(row) => <ToggleRow source={source()} row={row()} />}
@@ -360,6 +363,26 @@ function SectionView(props: {
       />
     </div>
   );
+}
+
+/**
+ * Gi `.d-work` i `node` samme bredderegel som i PDF-en (#64, #80): en rad eller celle som er for
+ * bred ved siden av figuren eller diagrammene, legger dem under og krympes ellers. Kjøres på nytt når `deps` endres og når skriftene
+ * er lastet, for da endres bredden på radene.
+ */
+function fitted(deps: () => unknown) {
+  return (node: HTMLElement) => {
+    const fit = () => {
+      for (const work of node.matches(".d-work")
+        ? [node]
+        : node.querySelectorAll<HTMLElement>(".d-work"))
+        fitWork(work);
+    };
+    createEffect(deps, () => {
+      fit();
+      void document.fonts.ready.then(() => node.isConnected && fit());
+    });
+  };
 }
 
 function ToggleRow(props: { source: number; row: AnswerRow }) {

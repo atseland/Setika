@@ -35,7 +35,7 @@ pub(crate) const SEARCH: (f64, f64) = (-10.0, 10.0);
 /// innholdet under en fjerdedel av bredden (eller høyden) av vinduet, og blir en stripe, som
 /// `x^2 - 4` på 0 ≤ x ≤ 30 med y opp til 896. Fire er grensen mellom «litt smalt» (en sinuskurve,
 /// en parabel som er litt for høy) og «ikke til å lese av».
-const STRIP: f64 = 4.0;
+pub(crate) const STRIP: f64 = 4.0;
 
 /// Kan objektet tegnes i figuren: vises det, og er det noe som kan tegnes (ikke tall og glidere)?
 pub(crate) fn drawable(c: &Construction, id: ObjectId) -> bool {

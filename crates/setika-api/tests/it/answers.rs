@@ -690,3 +690,41 @@ fn d341_without_found_points_the_figure_uses_the_students_view() {
         assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
     }
 }
+
+/// #59: uten punkter fra radene brukes elevens utsnitt. Har «Vis alt» strukket aksene (ikke lagret,
+/// så låsen står på), skal figuren ikke tvinge utsnittet tilbake til 1:1: da blir grafen en
+/// loddrett strek i et x-område mange ganger bredere enn grafikkens. Figuren velger selv målestokk
+/// når utsnittet med 1:1 ville blitt en stripe (B25), som for de tilpassede figurene.
+#[test]
+fn issue59_a_stretched_view_without_found_points_is_not_made_equal() {
+    let mut host = Host::new(None);
+    for text in ["a)", "h(x) := 0.05x^3 - 2x + 300"] {
+        put(&mut host.session, text);
+    }
+    let generation = host.session.view_state().generation;
+    // Slik «Vis alt» rammer inn h på −10..10 med ulik målestokk: smalt x, høyt y.
+    let shown = json!({ "xmin": -12.0, "xmax": 12.0, "ymin": 200.0, "ymax": 400.0 });
+    let update = json!({ "update": { "generation": generation, "graphics": shown } });
+    rpc(&mut host, "set_view_state", update);
+    let a = figure(&mut host, Some("a"));
+    assert_eq!(a["adjusted"], false);
+    assert!(width(&a["bounds"]) < 30.0, "x-området er blåst opp: {a}");
+    for (x, y) in [(-11.5, 201.0), (11.5, 399.0)] {
+        assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
+    }
+    // Et utsnitt som ikke er en stripe, utvides fortsatt til 1:1.
+    let generation = host.session.view_state().generation;
+    let even = json!({ "xmin": -6.0, "xmax": 6.0, "ymin": -5.0, "ymax": 5.0 });
+    let update = json!({ "update": { "generation": generation, "graphics": even } });
+    rpc(&mut host, "set_view_state", update);
+    let (x, y) = units_per_px(&figure(&mut host, Some("a")), 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9);
+    // Med en sirkel i figuren holder den 1:1 også i et strukket utsnitt.
+    put(&mut host.session, "c := Sirkel((0, 300), 5)");
+    let generation = host.session.view_state().generation;
+    let update = json!({ "update": { "generation": generation, "graphics": shown } });
+    rpc(&mut host, "set_view_state", update);
+    let round = figure(&mut host, Some("a"));
+    let (x, y) = units_per_px(&round, 300.0, 200.0);
+    assert!((x / y - 1.0).abs() < 1e-9, "{round}");
+}

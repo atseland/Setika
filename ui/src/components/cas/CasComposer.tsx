@@ -73,7 +73,9 @@ export default function CasComposer(props: { ctx: CasCtx }) {
         onKeyDown={(event) => keys(event, composer())}
         onFocus={() => {
           setGraphTarget(undefined);
-          setActive(composer());
+          // Ingen fast rad: feltet nederst står under radene, også når de kommer etter at feltet
+          // fikk fokus (oppstarten, #101). Med rad 1 ble den første lagrede raden redigert.
+          setActive(undefined);
         }}
         invalid={composerFailure() !== undefined}
         describedBy={composerFailure() ? `cas-error-${composer()}` : "cas-keys"}

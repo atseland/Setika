@@ -65,7 +65,7 @@ export const rules = [
     "besvarelse tekstsvar cas-subtasks",
   ],
   [
-    /delivery|Delivery|SettingsPrint|AnswerParts|answers\/(header|paginate)/,
+    /delivery|Delivery|SettingsPrint|AnswerParts|answers\/(header|paginate|bands|fit)/,
     "besvarelse besvarelse-pdf python-deloppgave",
   ],
   // «Vis alt», rammen om objekter og zoom i grafikkvinduet.

@@ -943,6 +943,7 @@
   "error.parse.notAFunction": "{name} er ikkje ein funksjon. Meinte du {suggestion}?",
   "error.cas.coordinateOfValue": "{name}(…) gir koordinaten til eit punkt eller ein vektor, og dette er ingen av delane. Meinte du {suggestion}?",
   "error.parse.spacedProduct": "Mellomrom er ikkje gangeteikn i {name}. Meinte du {suggestion}?",
+  "error.parse.units": "CAS reknar utan einingar. Skriv berre tala.",
   "error.parse.inequality": "Skriv 0 <= x <= 5.",
   "error.parse.inequalityExample": "Skriv ulikskapen slik: {example}.",
   "error.parse.vectorSize": "Skriv to eller tre koordinatar i hakeparentesar.",

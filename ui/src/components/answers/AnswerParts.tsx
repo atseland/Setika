@@ -20,6 +20,7 @@ import { rowLines } from "../../cas/lists";
 import { rowSliderValues } from "../../cas/sliderText";
 import { columnName } from "../../sheet/sheet";
 import { answerLines, type Piece } from "../../answers/answerText";
+import { bands } from "../../answers/bands";
 import { cellInk } from "../sheet/cellInk";
 import SheetChart from "../sheet/SheetChart";
 import Formula from "../common/Formula";
@@ -126,31 +127,6 @@ function cellStyle(cell: DeliveryCell | undefined): JSX.CSSProperties {
       cell?.background != null ? "#" + cell.background.toString(16).padStart(6, "0") : undefined,
     border: cell?.border ? "1px solid currentColor" : undefined,
   };
-}
-
-/** Cellene i bånd på seks kolonner, så en bred tabell ikke blir for trang. */
-function bands(cells: DeliveryCell[]) {
-  const byBand = new Map<number, Map<number, Map<number, DeliveryCell>>>();
-  for (const cell of cells) {
-    const band = Math.floor(cell.col / 6);
-    let rows = byBand.get(band);
-    if (!rows) {
-      rows = new Map();
-      byBand.set(band, rows);
-    }
-    let row = rows.get(cell.row);
-    if (!row) {
-      row = new Map();
-      rows.set(cell.row, row);
-    }
-    row.set(cell.col, cell);
-  }
-  return [...byBand]
-    .sort(([a], [b]) => a - b)
-    .map(([, rows]) => ({
-      cols: [...new Set([...rows.values()].flatMap((r) => [...r.keys()]))].sort((a, b) => a - b),
-      rows: [...rows].sort(([a], [b]) => a - b),
-    }));
 }
 
 /**

@@ -82,11 +82,6 @@
   font: 400 10pt/1.3 var(--font-tekst);
 }
 
-/* På flaten får lange rader rulle i stedet for å krympes som i PDF-en. */
-.answer-paper .d-rows {
-  overflow-x: auto;
-}
-
 .answer-paper .d-row {
   align-items: flex-start;
 }
@@ -183,6 +178,8 @@
 
 /* «Juster» (components/view/AdjustFigure.tsx). */
 .answer-adjust-view {
+  box-sizing: border-box;
+  width: 100%;
   overflow: hidden;
   border: 1px solid var(--linje);
   border-radius: var(--radius-s);
