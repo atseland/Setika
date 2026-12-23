@@ -222,6 +222,42 @@ fn a_plain_definition_keeps_the_numbers_and_terms_as_written() {
     assert_eq!(out[2], "w(x) = 2/(x + 1) + 1", "{out:?}");
     assert_eq!(out[3], "r(x) = 3*(x + 5)/(x - 1)", "{out:?}");
     assert_eq!(out[4], "h(x) = 6*x^2", "{out:?}");
-    assert_eq!(out[5], "k(x) = 1.235*x + 2", "{out:?}");
+    // `$1` står for rad 1 slik den er, uten avrunding (#71, eierens valg 2026-12-23).
+    assert_eq!(out[5], "k(x) = 1.2345*x + 2", "{out:?}");
     assert!(!out[6].contains("1.11111"), "{out:?}");
+}
+
+/// #71 (eierens valg 2026-12-23): en definisjon som bruker et navn definert som et tall over, eller
+/// `$n` for et tall, viser tallet slik det er skrevet, uten avrunding. Er tallet selv regnet ut og
+/// avrundet, står definisjonen avrundet med ≈ som før. En vist glider følger fortsatt R2.
+#[test]
+fn a_definition_with_a_number_from_above_shows_the_number_as_written() {
+    let out = |s: &setika_api::Session, n: usize| {
+        let row = &s.cas_rows()[n - 1];
+        let sign = row.result.first().map(|l| l.sign);
+        (row.output.as_ref().map(|o| o.text.clone()).unwrap_or_default(), sign)
+    };
+    let gives = Some(setika_api::ResultSign::Gives);
+    let mut s = setika_api::Session::new();
+    for (i, text) in
+        ["a := 1.23456", "m(x) := a x + 1", "1.23456", "k(x) := $3*x", "b := 1/3", "n(x) := b x"]
+            .iter()
+            .enumerate()
+    {
+        s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    assert_eq!(out(&s, 2), ("m(x) = 1.23456*x + 1".to_owned(), gives));
+    assert_eq!(out(&s, 4), ("k(x) = 1.23456*x".to_owned(), gives));
+    assert_eq!(out(&s, 6), ("n(x) = 1/3*x".to_owned(), gives));
+    // Tallet redigeres.
+    s.cas_eval(1, "a := -0.98765", CasMode::Exact);
+    assert_eq!(out(&s, 2).0, "m(x) = -0.98765*x + 1");
+    // Et tall regnet ut og avrundet: som før, avrundet og med ≈.
+    s.cas_eval(1, "a := 10/3*1.0", CasMode::Exact);
+    let (text, sign) = out(&s, 2);
+    assert_eq!(text, "m(x) = 3.333*x + 1");
+    assert_eq!(sign, Some(setika_api::ResultSign::Approx));
+    // Navnet slettes: definisjonen står med navnet.
+    s.cas_delete(1);
+    assert_eq!(out(&s, 1).0, "m(x) = a*x + 1");
 }
