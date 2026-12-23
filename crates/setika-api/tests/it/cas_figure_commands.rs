@@ -268,3 +268,22 @@ fn set_value_moves_a_slider_from_the_tool() {
     assert_eq!(put_at(&mut s, a + 1, "SettVerdi(a, 3)").error, None);
     assert_eq!(number(&s, "a"), 3.0);
 }
+
+/// #48: `Midtpunkt(A, C)` med et punkt skrevet med en ukjent i CAS svarer med midtpunktet som
+/// tallpar, slik appens eget forslag for `(A + C)/2` sier. Med `t` definert lages punktet i figuren
+/// som før.
+#[test]
+fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "A = (1, 1)");
+    put_at(&mut s, 2, "C = (t + 3, 2t + 1)");
+    let row = put_at(&mut s, 3, "M = (A + C)/2");
+    assert_eq!(code(&row), Some("cas.pointMidpoint"));
+    let row = put_at(&mut s, 3, "M = Midtpunkt(A, C)");
+    assert_eq!(signed(&row), [(ResultSign::Gives, "M = (t/2 + 2, t + 1)".to_owned())], "{row:?}");
+    let row = put_at(&mut s, 4, "Avstand(A, M)");
+    assert_eq!(row.result[0].value.text, "sqrt(t^2 + (-t/2 - 1)^2)");
+    put_at(&mut s, 5, "t = 2");
+    let row = put_at(&mut s, 6, "Midtpunkt((1, 1), (t + 3, 2t + 1))");
+    assert_eq!(signed(&row), [(ResultSign::Gives, "B = (3, 3)".to_owned())], "{row:?}");
+}

@@ -162,6 +162,9 @@ pub(super) fn measured_from(
         {
             return items.get(i).cloned();
         }
+        if let Some(midpoint) = symbolic_midpoint(name, args, c, definitions) {
+            return Some(midpoint);
+        }
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
@@ -364,6 +367,43 @@ pub(super) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
         },
         _ => None,
     }
+}
+
+/// `Midtpunkt(A, C)` med et punkt skrevet med en ukjent (`C = (t + 3, 2t + 1)` i CAS): figuren kan
+/// ikke tegne punktet, men midtpunktet er tallparet av gjennomsnittene, som motoren regner med
+/// videre (`x(M)`, #48). `None` når figuren kan lage punktet, eller et argument ikke er et tallpar.
+fn symbolic_midpoint(
+    name: &str,
+    args: &[Expr],
+    c: &Construction,
+    definitions: &Definitions,
+) -> Option<Expr> {
+    let midpoint =
+        commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: "Midpoint", .. }));
+    let [a, b] = args else { return None };
+    if !midpoint {
+        return None;
+    }
+    let pair = |e: &Expr| match e {
+        Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
+        Expr::Symbol(s) => match definitions.get(s) {
+            Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
+                [piece] if piece.condition.is_none() => match &piece.value {
+                    pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
+                    _ => None,
+                },
+                _ => None,
+            },
+            Some(_) => None,
+            None => plane_point(c, e),
+        },
+        _ => None,
+    };
+    let (p, q) = (pair(a)?, pair(b)?);
+    let unknown = |e: &Expr| {
+        e.free_symbols().iter().any(|n| c.find(n).is_none() && !definitions.contains_key(n))
+    };
+    (unknown(&p) || unknown(&q)).then(|| midpoint_form(&p, &q)).flatten()
 }
 
 /// Midtpunktet mellom to punkter med like mange koordinater, som tuppel.
