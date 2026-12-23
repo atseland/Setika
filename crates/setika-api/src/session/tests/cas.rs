@@ -777,6 +777,11 @@ fn a_definition_shows_the_slider_value() {
     s.set_slider(a.id, 2.0, None);
     assert_eq!(outputs_from(&s, 1), ["f(x) = 2*x^3", "2", "h(x) = 2*x^3"]);
     assert_eq!(s.construction().eval_function(ObjectId(named(&s, "f").id), &[2.0]), Some(16.0));
+    // Under draingen (én gest) følger svaret hvert steg.
+    for (v, text) in [(2.5, "f(x) = 2.5*x^3"), (-1.5, "f(x) = -1.5*x^3")] {
+        s.set_slider(a.id, v, Some(7));
+        assert_eq!(outputs_from(&s, 1)[0], text);
+    }
     // Et dradd tall følger glideren sitt steg, så definisjonen viser tallet glideren viser, med =.
     s.set_slider(a.id, 1.0 / 3.0, None);
     assert_eq!(outputs_from(&s, 1), ["f(x) = 0.3*x^3", "0.3", "h(x) = 0.3*x^3"]);
