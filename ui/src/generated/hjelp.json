@@ -8730,7 +8730,7 @@
       "description": "En regulær mangekant med en gitt side.",
       "examples": [
         {
-          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.267949192, 6.464101615)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.5358983849, 8.92820323)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464101615, 6.92820323)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732050808, 2.464101615)",
+          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732, 2.464)",
           "fields": [
             "cas"
           ],
@@ -8748,9 +8748,9 @@
                 "text": "C = (6 - sqrt(3), 3 + 2*sqrt(3))"
               },
               {
-                "latex": "C = (4.267949192, 6.464101615)",
+                "latex": "C = (4.268, 6.464)",
                 "sign": "≈",
-                "text": "C = (4.267949192, 6.464101615)"
+                "text": "C = (4.268, 6.464)"
               },
               {
                 "latex": "D = (4 - 2 \\sqrt{3}, 2 + 4 \\sqrt{3})",
@@ -8758,9 +8758,9 @@
                 "text": "D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))"
               },
               {
-                "latex": "D = (0.5358983849, 8.92820323)",
+                "latex": "D = (0.536, 8.928)",
                 "sign": "≈",
-                "text": "D = (0.5358983849, 8.92820323)"
+                "text": "D = (0.536, 8.928)"
               },
               {
                 "latex": "E = ({-2 \\sqrt{3}}, 4 \\sqrt{3})",
@@ -8768,9 +8768,9 @@
                 "text": "E = (-2*sqrt(3), 4*sqrt(3))"
               },
               {
-                "latex": "E = ({-3.464101615, 6.92820323})",
+                "latex": "E = ({-3.464, 6.928})",
                 "sign": "≈",
-                "text": "E = (-3.464101615, 6.92820323)"
+                "text": "E = (-3.464, 6.928)"
               },
               {
                 "latex": "F = ({-2 - \\sqrt{3}}, 2 \\sqrt{3} - 1)",
@@ -8778,9 +8778,9 @@
                 "text": "F = (-2 - sqrt(3), 2*sqrt(3) - 1)"
               },
               {
-                "latex": "F = ({-3.732050808, 2.464101615})",
+                "latex": "F = ({-3.732, 2.464})",
                 "sign": "≈",
-                "text": "F = (-3.732050808, 2.464101615)"
+                "text": "F = (-3.732, 2.464)"
               }
             ],
             "error": null,
@@ -9236,7 +9236,7 @@
       "description": "Asymptotene til en hyperbel, eller de loddrette, vannrette og skrå asymptotene til en funksjon som likninger. Funksjonens definisjonsmengde respekteres. Tangens og lignende periodiske funksjoner trenger avgrenset definisjonsmengde.",
       "examples": [
         {
-          "answer": "≈ l: y = -1.118x\n≈ m: y = 1.118x",
+          "answer": "→ l: y = -sqrt(5)*x/2\n→ m: y = sqrt(5)*x/2\n≈ m: y = 1.118x",
           "fields": [
             "cas"
           ],
@@ -9250,9 +9250,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: y = -1.118x",
-                "sign": "≈",
-                "text": "l: y = -1.118x"
+                "latex": "l: y = {-\\frac{\\sqrt{5} x}{2}}",
+                "sign": "→",
+                "text": "l: y = -sqrt(5)*x/2"
+              },
+              {
+                "latex": "m: y = \\frac{\\sqrt{5} x}{2}",
+                "sign": "→",
+                "text": "m: y = sqrt(5)*x/2"
               },
               {
                 "latex": "m: y = 1.118x",
@@ -9462,7 +9467,7 @@
       "description": "Eksentrisiteten til et kjeglesnitt.",
       "examples": [
         {
-          "answer": "≈ 0.6",
+          "answer": "→ 3/5",
           "fields": [
             "cas"
           ],
@@ -9476,9 +9481,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "0.6",
-                "sign": "≈",
-                "text": "0.6"
+                "latex": "\\frac{3}{5}",
+                "sign": "→",
+                "text": "3/5"
               }
             ],
             "error": null,
@@ -9553,7 +9558,7 @@
       "description": "Et punkt som ligger på en linje, sirkel eller graf og kan dras langs den.",
       "examples": [
         {
-          "answer": "≈ A = (1.755165124, 0.9588510772)",
+          "answer": "≈ A = (1.755, 0.959)",
           "fields": [
             "cas"
           ],
@@ -9566,9 +9571,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = (1.755165124, 0.9588510772)",
+                "latex": "A = (1.755, 0.959)",
                 "sign": "≈",
-                "text": "A = (1.755165124, 0.9588510772)"
+                "text": "A = (1.755, 0.959)"
               }
             ],
             "error": null,
@@ -9713,7 +9718,7 @@
           }
         },
         {
-          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.645751311, -0.8228756555)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.645751311, 1.822875656)",
+          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.646, 1.823)",
           "fields": [
             "cas"
           ],
@@ -9730,9 +9735,9 @@
                 "text": "A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)"
               },
               {
-                "latex": "A = ({-3.645751311, -0.8228756555})",
+                "latex": "A = ({-3.646, -0.823})",
                 "sign": "≈",
-                "text": "A = (-3.645751311, -0.8228756555)"
+                "text": "A = (-3.646, -0.823)"
               },
               {
                 "latex": "B = \\left(\\sqrt{7} - 1, \\frac{1}{2} + \\frac{\\sqrt{7}}{2}\\right)",
@@ -9740,9 +9745,9 @@
                 "text": "B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)"
               },
               {
-                "latex": "B = (1.645751311, 1.822875656)",
+                "latex": "B = (1.646, 1.823)",
                 "sign": "≈",
-                "text": "B = (1.645751311, 1.822875656)"
+                "text": "B = (1.646, 1.823)"
               }
             ],
             "error": null,
@@ -16141,14 +16146,14 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "B = ({-2.236067977, 0})",
+                  "latex": "B = ({-2.236, 0})",
                   "sign": "≈",
-                  "text": "B = (-2.236067977, 0)"
+                  "text": "B = (-2.236, 0)"
                 },
                 {
-                  "latex": "C = (2.236067977, 0)",
+                  "latex": "C = (2.236, 0)",
                   "sign": "≈",
-                  "text": "C = (2.236067977, 0)"
+                  "text": "C = (2.236, 0)"
                 }
               ],
               "error": null,
@@ -17051,9 +17056,9 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A = ({-1.732050808, 0})",
+                  "latex": "A = ({-1.732, 0})",
                   "sign": "≈",
-                  "text": "A = (-1.732050808, 0)"
+                  "text": "A = (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -17066,9 +17071,9 @@
                   "text": "C = (sqrt(3), 0)"
                 },
                 {
-                  "latex": "C = (1.732050808, 0)",
+                  "latex": "C = (1.732, 0)",
                   "sign": "≈",
-                  "text": "C = (1.732050808, 0)"
+                  "text": "C = (1.732, 0)"
                 }
               ],
               "error": null,
@@ -17991,9 +17996,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "h(x) = {-x^{2} + \\cos(x) - 2}",
+                  "latex": "h(x) = \\cos(x) - x^{2} - 2",
                   "sign": "→",
-                  "text": "h(x) = -x^2 + cos(x) - 2"
+                  "text": "h(x) = cos(x) - x^2 - 2"
                 }
               ],
               "error": null,
@@ -19572,9 +19577,9 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A = ({-1.732050808, 0})",
+                  "latex": "A = ({-1.732, 0})",
                   "sign": "≈",
-                  "text": "A = (-1.732050808, 0)"
+                  "text": "A = (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -19587,9 +19592,9 @@
                   "text": "C = (sqrt(3), 0)"
                 },
                 {
-                  "latex": "C = (1.732050808, 0)",
+                  "latex": "C = (1.732, 0)",
                   "sign": "≈",
-                  "text": "C = (1.732050808, 0)"
+                  "text": "C = (1.732, 0)"
                 }
               ],
               "error": null,

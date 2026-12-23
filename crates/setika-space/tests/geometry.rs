@@ -108,6 +108,17 @@ fn sphere_intersections() {
     assert_eq!(plane_sphere(&plane(0.0, 0.0, 1.0, 9.0), &s), PlaneSphere::Miss);
 }
 
+/// Langt fra origo måles berøringen mot kulen, ikke mot koordinatene (#51).
+#[test]
+fn sphere_far_from_the_origin() {
+    let s = Sphere::new(v(1e10, 0.0, 0.0), 1.0).unwrap();
+    let LineSphere::Two(p, q) = line_sphere(&line(Vec3::ZERO, Vec3::X), &s) else { panic!() };
+    vclose(p, v(1e10 - 1.0, 0.0, 0.0), 1e-5);
+    vclose(q, v(1e10 + 1.0, 0.0, 0.0), 1e-5);
+    let PlaneSphere::Circle(c) = plane_sphere(&plane(1.0, 0.0, 0.0, 1e10), &s) else { panic!() };
+    close(c.radius, 1.0, 1e-5);
+}
+
 #[test]
 fn distances_and_angles() {
     let p = plane(2.0, -1.0, 2.0, 3.0);

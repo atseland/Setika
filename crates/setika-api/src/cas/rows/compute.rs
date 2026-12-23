@@ -18,7 +18,9 @@ use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, u
 use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
-use super::run::{Outcome, define, define_sequence, run, with_parameters};
+use super::run::{
+    Outcome, as_typed, define, define_sequence, plain_definition, run, with_parameters,
+};
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
@@ -394,13 +396,20 @@ pub(super) fn pass(
                         // En uklar rad står som uløst likning til eleven har valgt: den regnes ikke
                         // ut mot en tidligere definisjon av samme navn.
                         let unasked = unasked_name(&interpretation, full);
-                        let outcome = crate::cas::degree_answer::asking(angle, || match unasked {
-                            Some(name) => {
-                                let mut without = definitions.clone();
-                                without.remove(name);
-                                run(saved.mode, full.clone(), c, cas, &without)
-                            }
-                            None => run(saved.mode, full.clone(), c, cas, definitions),
+                        // Raden slik eleven skrev den, før linjekommandoer og `$n` er skrevet om
+                        // til uttrykk (#71).
+                        let typed = asked == *full
+                            && setika_expr::parse(&saved.input)
+                                .is_ok_and(|e| plain_definition(&e, definitions));
+                        let outcome = crate::cas::degree_answer::asking(angle, || {
+                            as_typed(typed, || match unasked {
+                                Some(name) => {
+                                    let mut without = definitions.clone();
+                                    without.remove(name);
+                                    run(saved.mode, full.clone(), c, cas, &without)
+                                }
+                                None => run(saved.mode, full.clone(), c, cas, definitions),
+                            })
                         });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
                         // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og
@@ -762,6 +771,9 @@ pub(super) fn pass(
         // `result` er fortsatt det eksakte svaret.
         let decimal_form = decimal_form(&marked, &refs, form, shown_in);
         let showing_decimal = alternate && decimal_form != saved.flipped;
+        // En figurrad med eksakt form som viser desimaltall, viser dem som valgt (#94). Bare for
+        // begrunnelsen på knappen; `$n` følger formen som før.
+        let shown_as_decimal = showing_decimal || (is_figure && outcome.exact_behind);
         let mut lines = outcome.lines;
         let mut output = outcome.output;
         if let Some(decimal) = outcome.decimal
@@ -804,6 +816,9 @@ pub(super) fn pass(
                     .rev()
                     .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
                     .is_some_and(|t| t.approximate)
+            })
+            || outcome.used.iter().any(|name| {
+                c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {
@@ -896,7 +911,7 @@ pub(super) fn pass(
             output,
             result: lines,
             alternate,
-            showing_decimal,
+            showing_decimal: shown_as_decimal,
             form: None,
             boolean: outcome.boolean,
             status: outcome.status,

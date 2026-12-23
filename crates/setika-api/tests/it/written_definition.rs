@@ -64,7 +64,7 @@ fn a_definition_is_shown_as_written_and_keeps_its_requirement() {
     let got = rows(&["f(x) := (x+1)/(x^2-1)", "m(x) := f(x) + 1", "m(-1)", "g(x) := (-3)/4*x"]);
     assert_eq!(got[0].1, "f(x) = (x + 1)/(x^2 - 1)", "{got:?}");
     assert_eq!(got[2].1, "ERR cas.undefinedAt", "{got:?}");
-    assert_eq!(got[3].1, "g(x) = -3*x/4", "{got:?}");
+    assert_eq!(got[3].1, "g(x) = -3/4*x", "{got:?}");
 }
 
 /// R4: en brøk i en definisjon forkortes ikke, heller ikke når ingen krav forsvinner. Kjente
@@ -84,7 +84,7 @@ fn a_fraction_in_a_definition_is_not_cancelled() {
     assert_eq!(got[1].1, "g(x) = (2*x + 4)/2", "{got:?}");
     assert_eq!(got[3].1, "p(x) = (3*x + 3)/3", "{got:?}");
     assert_eq!(got[4].1, "k(x) = 6/(2*x)", "{got:?}");
-    assert_eq!(got[5].1, "S(t) = 2500000/(2500*e^(-0.08*t) + 1)", "{got:?}");
+    assert_eq!(got[5].1, "S(t) = 2500000/(1 + 2500*e^(-0.08*t))", "{got:?}");
     assert_eq!(got[6].1, "7", "{got:?}");
 }
 
@@ -155,8 +155,8 @@ fn conditions_in_the_answer_stay() {
     let got = rows(&["Løs((x^2-1)/(x+1)=0; x)", "Løs(a*x=b; x)", "q(x) := 2x+3x"]);
     assert_eq!(got[0].1, "x = 1", "{got:?}");
     assert!(got[1].1.contains("når a ≠ 0"), "{got:?}");
-    // Bare en forkorting som tar bort et krav, gir skrevet form (agentens forslag).
-    assert_eq!(got[2].1, "q(x) = 5*x", "{got:?}");
+    // Leddene slås ikke sammen: definisjonen står slik den er skrevet (#71, D345).
+    assert_eq!(got[2].1, "q(x) = 2*x + 3*x", "{got:?}");
 }
 
 /// D345: hullet i grafen er en åpen ring i funksjonens farge i tegnelista (som både grafikkfeltet
@@ -192,4 +192,36 @@ fn the_graph_has_an_open_ring_in_the_hole() {
     let ([x, y], ring_color) = &rings[0];
     assert!((x + 1.0).abs() < 1e-9 && (y + 0.5).abs() < 1e-9, "{rings:?}");
     assert_eq!(Some(ring_color.clone()), color);
+}
+
+/// #71 (D345): en funksjonsdefinisjon skrevet som et rent uttrykk står slik eleven skrev den, med
+/// alle sifrene og uten at leddene slås sammen, også med dokumentets tre desimaler. En kommando
+/// (`Deriver`, `RegLin`) og `$n` gir svaret som før.
+#[test]
+fn a_plain_definition_keeps_the_numbers_and_terms_as_written() {
+    let mut s = setika_api::Session::new();
+    let texts = [
+        "q(x) := 1.2345x + 2",
+        "q(10)",
+        "w(x) := 2/(x + 1) + 1",
+        "r(x) := 3(x + 5)/(x - 1)",
+        "h(x) := Deriver(x^3 + x^3)",
+        "k(x) := $1",
+        "f(x) := RegLin({(1, 1.11111), (2, 2.2), (3, 3.4)})",
+    ];
+    for (i, text) in texts.iter().enumerate() {
+        s.cas_eval(i + 1, text, CasMode::Exact);
+    }
+    let out: Vec<String> = s
+        .cas_rows()
+        .iter()
+        .map(|r| r.output.as_ref().map(|o| o.text.clone()).unwrap_or_default())
+        .collect();
+    assert_eq!(out[0], "q(x) = 1.2345*x + 2", "{out:?}");
+    assert_eq!(out[1], "14.345", "{out:?}");
+    assert_eq!(out[2], "w(x) = 2/(x + 1) + 1", "{out:?}");
+    assert_eq!(out[3], "r(x) = 3*(x + 5)/(x - 1)", "{out:?}");
+    assert_eq!(out[4], "h(x) = 6*x^2", "{out:?}");
+    assert_eq!(out[5], "k(x) = 1.235*x + 2", "{out:?}");
+    assert!(!out[6].contains("1.11111"), "{out:?}");
 }

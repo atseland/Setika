@@ -251,8 +251,51 @@ pub(super) fn figure_outcome(
         } else {
             ResultSign::Approx
         };
+        // Med ≈ står punktet med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene
+        // er for Egenskaper.
+        let value = match crate::object::rounded_line_value(o) {
+            Some(rounded) if sign == ResultSign::Approx => rounded,
+            _ => value,
+        };
 
         outcome.lines = vec![result::line(sign, value.clone())];
+        outcome.output = Some(value);
+        // Raden viser desimaltall fordi den er satt til det, og punktet har en eksakt form
+        // (`Tyngdepunkt` med desimalsvar): det er ikke «bare desimaltall» (#94).
+        outcome.exact_behind =
+            decimal && saved.mode != CasMode::Numeric && exact_form(c, o.id).is_some();
+    } else if object.is_none()
+        && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
+        && v.is_finite()
+        && saved.mode != CasMode::Numeric
+        && !decimal
+        && let Some(exact) = super::figure_exact::exact_eccentricity(
+            c,
+            full.assigned_value().unwrap_or(full),
+            v,
+            cas,
+        )
+    {
+        // `Eksentrisitet(k)` av et kjeglesnitt skrevet med tall er eksakt (#8 (a)), med tallet
+        // under når det ikke er det samme.
+        let value = shown(&named_value(full, exact.clone()));
+        let decimal = format::Value::Number(v).dto();
+        outcome.lines = vec![result::line(ResultSign::Gives, value.clone())];
+        if !result::same_value(&exact, &decimal.text) {
+            let decimal = match full {
+                Expr::Assign { name, params: None, .. } => ValueDto {
+                    text: format!("{name} = {}", decimal.text),
+                    latex: format!(
+                        "{} = {}",
+                        setika_expr::to_latex(&Expr::symbol(name.clone())),
+                        decimal.latex
+                    ),
+                },
+                _ => decimal,
+            };
+            outcome.lines.push(result::line(ResultSign::Approx, decimal));
+        }
+        outcome.result = Some(named_value(full, exact));
         outcome.output = Some(value);
     } else if object.is_none()
         && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
@@ -360,7 +403,15 @@ pub(super) fn conic_answer(
                 if same_numbers(&exact, &d) { ResultSign::Gives } else { ResultSign::Approx };
             (d, sign)
         }),
-        Some(equation) => Some((equation, ResultSign::Gives)),
+        // Brøkene i den eksakte formen er funnet fra flyttall. Likningen eleven skrev, eller den
+        // bygd fra tallene i definisjonen, avgjør om de stemmer (#46): ellers står desimalformen
+        // med ≈.
+        Some(equation)
+            if crate::render::conic::as_written(&equation, c, object.id) != Some(false) =>
+        {
+            Some((equation, ResultSign::Gives))
+        }
+        Some(_) => decimal().map(|e| (e, ResultSign::Approx)),
         // Uten eksakt form (`sqrt(2)` i et kjeglesnitt) er svaret desimalformen med ≈, på den
         // valgte formen; likningen slik den er skrevet bare når desimalformen mangler.
         None => decimal().map(|e| (e, ResultSign::Approx)).or_else(|| {

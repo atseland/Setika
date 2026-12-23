@@ -250,6 +250,13 @@ pub(crate) fn tolerance(points: &[Point3]) -> f64 {
     EPS * (1.0 + points.iter().map(|p| p.max_abs()).fold(0.0, f64::max))
 }
 
+/// Avrundingsstøyen i en avstand regnet av koordinater på størrelse med `points`. Den vokser med
+/// avstanden til origo, men mye saktere enn [`tolerance`]: ved 10^10 er den omtrent 10^-4, ikke 10
+/// (#51).
+pub(crate) fn rounding(points: &[Point3]) -> f64 {
+    64.0 * f64::EPSILON * (1.0 + points.iter().map(|p| p.max_abs()).fold(0.0, f64::max))
+}
+
 pub(crate) fn coincide(a: Point3, b: Point3) -> bool {
     a.distance(b) <= tolerance(&[a, b])
 }
