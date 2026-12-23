@@ -89,7 +89,7 @@ fn a_general_answer_stays_general_when_the_row_has_sliders() {
         set(&mut s, 1, name, value);
     }
     assert_eq!(output(&s, 2), before);
-    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-x*k)", "{:?}", s.cas_rows()[0]);
+    assert_eq!(output(&s, 1), "f(x) = a*x*e^(-k*x)", "{:?}", s.cas_rows()[0]);
 }
 
 #[test]
@@ -394,14 +394,14 @@ fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_s
     // Grafen er 6x, teksten viser a.
     let points = graph(&s, 2);
     assert!(points.iter().all(|p| (p[1] - 6.0 * p[0]).abs() < 1e-9), "{points:?}");
-    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+    assert_eq!(output(&s, 2), "d(x) = 2*a*x");
     let d = s.objects().into_iter().find(|o| o.name.as_deref() == Some("d")).unwrap();
     // Objektets egen verdi (egenskaper, verdilinjer) følger gliderne, mens svaret i raden er symbolsk.
     assert_eq!(d.exact_value.as_ref().map(|v| v.text.as_str()), Some("6*x"));
     set(&mut s, 1, "a", -2.0);
     let points = graph(&s, 2);
     assert!(points.iter().all(|p| (p[1] + 4.0 * p[0]).abs() < 1e-9), "{points:?}");
-    assert_eq!(output(&s, 2), "d(x) = 2*x*a");
+    assert_eq!(output(&s, 2), "d(x) = 2*a*x");
 }
 
 /// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
