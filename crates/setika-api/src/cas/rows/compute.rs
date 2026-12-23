@@ -12,7 +12,7 @@ use super::figure_notes::{
 };
 use super::give_rows::new_points;
 use super::locals::{Locals, defines, holding, is_number_value, live, unknown_command};
-use super::measure::bare_r_squared;
+use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
@@ -184,9 +184,9 @@ pub(super) fn pass(
             locals.pass(row, trace.passed.as_ref().map(|(n, f, s, h)| (n.as_str(), *f, *s, *h)));
             for name in locals.owned_by(row) {
                 if !sequential.contains_key(name)
-                    && let Some(d) = figure_definitions.get(name)
+                    && let Some(d) = owned_definition(c, name, &figure_definitions)
                 {
-                    sequential.insert(name.clone(), d.clone());
+                    sequential.insert(name.clone(), d);
                 }
             }
             listed_points.extend(trace.listed.iter().copied());
@@ -698,9 +698,9 @@ pub(super) fn pass(
         // Objektene raden eier, ses av radene under (R-b).
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)
-                && let Some(d) = figure_definitions.get(name)
+                && let Some(d) = owned_definition(c, name, &figure_definitions)
             {
-                sequential.insert(name.clone(), d.clone());
+                sequential.insert(name.clone(), d);
             }
         }
         let tried = match outcome.error.is_none() {
