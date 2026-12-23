@@ -265,11 +265,19 @@ pub(super) fn summary_of_expression(
     bound: &Names,
 ) -> Option<Result<Expr, Message>> {
     let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
+    // En konstant funksjon (`h(x) := 5, 0 <= x <= 1`) har ingen frie symboler etter innsettingen,
+    // men mengdene må fortsatt ha et felles punkt (#69).
+    let constant = extreme
+        && !domain.is_empty()
+        && matches!(walked, [e] if e.free_symbols().is_empty() && number(e).is_some());
     match walked {
-        [e] if function_like(e) => Some(match extreme {
+        [e] if function_like(e) || constant => Some(match extreme {
             true => {
                 let unknown = || msg!("fn.extremeUnknown", name = name);
-                let symbols = e.free_symbols();
+                let mut symbols = e.free_symbols();
+                if constant {
+                    symbols = domain.iter().flat_map(Expr::free_symbols).collect();
+                }
                 let var = match symbols.len() {
                     1 => symbols.into_iter().next().unwrap_or_default(),
                     _ if symbols.contains("x") => "x".to_owned(),
@@ -277,10 +285,17 @@ pub(super) fn summary_of_expression(
                 };
                 let mut within = Bounds::default();
                 for d in domain {
-                    match domain::bounds(d, &var).ok().and_then(|b| intersect(&within, &b)) {
+                    let Ok(b) = domain::bounds(d, &var) else { return Some(Err(unknown())) };
+                    if uncertain(&within, &b) {
+                        return Some(Err(unknown()));
+                    }
+                    match intersect(&within, &b) {
                         Some(Some(both)) => within = both,
                         _ => return Some(Err(unknown())),
                     }
+                }
+                if constant {
+                    return Some(Ok(e.clone()));
                 }
                 let piece = Piece::new(e.clone(), within.to_expr(&var));
                 global_value(&[piece], &var, op == lists::Op::Max, name)
@@ -384,6 +399,19 @@ fn open_breakpoints(pieces: &[Piece], var: &str, name: &str) -> Result<Vec<Piece
         out.push(Piece::new(piece.value.clone(), bounds.to_expr(var)));
     }
     Ok(out)
+}
+
+/// Er to grenser i `a` og `b` like som f64 uten å være eksakt like (`1` og `1 + 1/10^18`)? Da kan
+/// [`intersect`] ikke avgjøre snittet (#69).
+fn uncertain(a: &Bounds, b: &Bounds) -> bool {
+    let ends =
+        |x: &Bounds| [x.lower.clone(), x.upper.clone()].into_iter().flatten().collect::<Vec<_>>();
+    ends(a).iter().any(|x| {
+        ends(b).iter().any(|y| {
+            number(&x.value) == number(&y.value)
+                && exact_order(&x.value, &y.value) != Some(std::cmp::Ordering::Equal)
+        })
+    })
 }
 
 /// Snittet av to mengder. `None` når en grense ikke er et tall; `Some(None)` når snittet er tomt.

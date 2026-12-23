@@ -158,6 +158,26 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
             &["h(x) := -x^2 + 3, 1 <= x <= 2", "g(x) := x, 3 <= x <= 5", "Maks(h(x) + g(x))"],
             "ERR fn.extremeUnknown",
         ),
+        // Konstante funksjoner: tallet når mengdene møtes, ellers en feil (R1 i reviewen).
+        (&["h(x) := 5, 0 <= x <= 1", "Maks(h(x))"], "5"),
+        (&["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 1/2 <= x <= 3", "Maks(h(x) + g(x))"], "8"),
+        (
+            &["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 2 <= x <= 3", "Maks(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        (
+            &["h(x) := 5, 0 <= x <= 1", "g(x) := 3, 2 <= x <= 3", "Min(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        // Grenser f64 ikke skiller, avgjøres ikke (R2 i reviewen).
+        (
+            &["h(x) := x, 0 <= x <= 1", "g(x) := x, 1 + 1/10^18 <= x <= 2", "Maks(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        (
+            &["h(x) := x, 1 <= x <= 2", "g(x) := x, 1 + 1/10^18 <= x <= 2", "Min(h(x) + g(x))"],
+            "ERR fn.extremeUnknown",
+        ),
         // Ubegrenset mengde, med og uten største verdi.
         (&["Maks(-x^2 + 4x)"], "4"),
         (&["Maks(x^3 + x)"], "ERR fn.maxUnbounded"),
