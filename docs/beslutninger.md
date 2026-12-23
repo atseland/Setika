@@ -13,7 +13,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 |---|---|---|---|---|
 | D3 | 2026-12-16 | `a := 2` er global. | e6019582:docs/en-flate.md:124-129 |  |
 | D4 | 2026-12-15 | I en trekant heter sidene etter hjørnet overfor (a overfor A osv.), og navnene vises i figuren; mangekanter med flere hjørner beholder tegnerekkefølgen (B22 A6). | docs/ARCHITECTURE.md:155 |  |
-| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. | docs/ARCHITECTURE.md:1003-1006; docs/design/system/matematikk.md:14 |  |
+| D5 | 2026-12-15 | E38 (16) og (26): standard avrunding av svar er tre desimaler; vises ikke tallet slik (blir 0 eller ≥ 100 000), brukes standardform med like mange gjeldende siffer. Unntak (eierens valg 2026-12-23, #67): en regnearkcelle med «Automatisk» følger Excels standardformat. Den viser høyst tre desimaler uten grensen ved 100 000, runder av til færre desimaler når tallet ellers ikke får plass i kolonnen, bruker standardform først når heltallsdelen ikke får plass, og viser `###` bare når ikke engang den får plass. Et tall som blir 0 med tre desimaler, står fortsatt på standardform. Gjelder visningen i cellen, ikke verdien; resten av appen er som før. | docs/ARCHITECTURE.md:1007-1022; docs/design/system/matematikk.md:14 |  |
 | D6 | 2026-12-15 | A9: `NLøs` er alias for `Løs`; uten eksakt løsning gis et tallsvar merket som tilnærmet, og området gis som betingelse. | docs/inntasting.md:28 | Se også D18 og D44. |
 | D7 | 2026-12-15 | Q3: intervall skrives bare som ulikhet (`0 <= x < 5`); `x ∈ [a, b]`, `⟨a, b⟩` og `D_f = …` gir feil med riktig form, og svar viser intervaller som ulikheter. | docs/inntasting.md:36 |  |
 | D8 | 2026-12-15 | Q3/Q4: vektor skrives `[3, 4]` og `[1, 2, 3]` i inndata, svar og PDF; `[[1, 2], [3, 4]]` er matrise; fra punkter `Vektor(A, B)` og `Vektor(A)`. | docs/inntasting.md:37 |  |
@@ -196,7 +196,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 
 | Kode | Dato | Beslutning | Kilde | Merknad |
 |---|---|---|---|---|
-| D331 | 2026-12-17 | M2: Sannsynlighet og Regneark viser tre desimaler som standard, som resten av appen. | e6019582:docs/design/AVVIK.md:103; docs/design/system/matematikk.md:14 |  |
+| D331 | 2026-12-17 | M2: Sannsynlighet og Regneark viser tre desimaler som standard, som resten av appen. I en regnearkcelle med «Automatisk» er tre desimaler det meste cellen viser; får ikke tallet plass i kolonnen, rundes det av til færre, som i Excels standardformat (eierens valg 2026-12-23, #67, se D5). | e6019582:docs/design/AVVIK.md:103; docs/design/system/matematikk.md:14 |  |
 | D154 | 2026-12-14 | B20 Q3/O3: «Sett inn i besvarelsen» lagrer en egen post under aktiv deloppgave, og en deloppgave kan ha flere poster; posten er et bilde av grafikkfeltet (D341). | e6019582:docs/besvarelse.md:456-457 |  |
 | D155 | 2026-12-08 | A31: Kumulativ/Normaltilnærming er veksleknapper (aria-pressed), ikke avkrysning; fordelingsfanene er segment. | e6019582:docs/design/AVVIK.md:44 |  |
 

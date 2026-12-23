@@ -1464,6 +1464,8 @@
   "sheet.unfit.notNegative": "treng tal som ikkje er negative",
   "sheet.unfit.zero": "treng minst eitt tal som ikkje er 0",
   "sheet.unfit.numbers": "treng tal",
+  "sheet.note.namesOnXAxis": "Første kolonne blir namn på x-aksen.",
+  "sheet.note.namesOnSectors": "Første kolonne blir namn på sektorane.",
   "sheet.galleryInsert": "Diagram med dei merkte dataa. Klikk for å setje inn.",
   "sheet.firstRowIsData": "Første rad er lesen som data. Er tala der overskrifter, skriv dei som tekst: '1.",
   "sheet.galleryChange": "Klikk for å byte type på det merkte diagrammet.",

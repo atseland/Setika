@@ -1018,7 +1018,11 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
   siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
-  (`probability_text`) og kalkulatoren følger samme regel. Kalkulatorens
+  (`probability_text`) og kalkulatoren følger samme regel. En regnearkcelle med «Automatisk»
+  følger Excels standardformat (eierens valg 2026-12-23, #67, D5): `Sheet::fitting_texts` gir
+  skrivemåtene fra høyst tre desimaler uten grensen ved 100 000, via færre desimaler, til
+  standardform med færre gjeldende siffer (`CellDto.fits`), og rutenettet viser den første som
+  får plass i kolonnen, ellers `###`. Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
   tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)

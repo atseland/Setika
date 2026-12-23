@@ -189,6 +189,22 @@ pub(super) fn fit(s: &Sheet, kind: &str, range: CellRange) -> Result<ChartView, 
     }
 }
 
+/// Første kolonne har bare tall under overskriftsraden (tomme celler teller ikke), så stolpe og
+/// sektor skriver tallene som navn (#55).
+fn first_column_is_numbers(s: &Sheet, range: CellRange) -> bool {
+    let w = usize::from(range.width());
+    if w < 2 {
+        return false;
+    }
+    let mut cells = range.cells().collect::<Vec<_>>();
+    if has_header(s, &cells) {
+        cells.drain(..w);
+    }
+    let firsts = cells.chunks(w).map(|row| s.value(row[0])).collect::<Vec<_>>();
+    firsts.iter().any(|v| matches!(v, CellValue::Number(_)))
+        && firsts.iter().all(|v| matches!(v, CellValue::Number(_) | CellValue::Empty))
+}
+
 impl Session {
     /// Diagramgalleriet for området: ett kort per type, med forhåndsvisning eller grunnen til at
     /// typen ikke passer, og forslaget til aksenavn fra overskriftsraden.
@@ -196,14 +212,22 @@ impl Session {
         let _format = self.format_scope();
         let s = self.construction().sheet();
         let range = parse_range(range).map_err(drop).and_then(|r| block(r).map_err(drop));
+        let numbers_as_names = range.is_ok_and(|r| first_column_is_numbers(s, r));
         let cards = SHEET_CHART_TYPES
             .iter()
             .map(|kind| {
                 let shown = range.map_err(|()| ChartUnfit::Area).and_then(|r| fit(s, kind, r));
+                let note = match *kind {
+                    _ if shown.is_err() || !numbers_as_names => None,
+                    "column" => Some(ChartNote::NamesOnXAxis),
+                    "pie" => Some(ChartNote::NamesOnSectors),
+                    _ => None,
+                };
                 ChartCard {
                     kind: (*kind).into(),
                     unfit: shown.as_ref().err().copied(),
                     preview: shown.ok(),
+                    note,
                 }
             })
             .collect();

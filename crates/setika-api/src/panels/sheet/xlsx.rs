@@ -768,5 +768,10 @@ mod tests {
             translate("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)", false).as_deref(),
             Some("SUMPRODUCT(A1:A4,B1:B4)/SUM(B1:B4)")
         );
+        // #107: `STDAV` og `VAR` deler på n − 1 som Excels `STDEV` og `VAR`; populasjon er `STDEVP`.
+        assert_eq!(translate("STDAV(A1:A4)", true).as_deref(), Some("STDEV(A1:A4)"));
+        assert_eq!(translate("var(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
+        assert_eq!(translate("Standardavvik(A1:A4)", true).as_deref(), Some("STDEVP(A1:A4)"));
+        assert_eq!(translate("Varians(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
     }
 }

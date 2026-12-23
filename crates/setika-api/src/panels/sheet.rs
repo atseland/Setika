@@ -52,6 +52,11 @@ pub struct CellDto {
     pub input: String,
     /// Teksten cellen viser.
     pub text: String,
+    /// Skrivemåtene av tallet fra den lengste til den korteste, når cellen har «Automatisk»
+    /// desimaler: visningen viser den første som får plass i kolonnen, og `###` når ingen gjør
+    /// det (#67). Tom når cellen bare viser `text`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fits: Vec<String>,
     pub kind: CellKind,
     pub bold: bool,
     pub border: bool,
@@ -129,6 +134,16 @@ pub enum ChartUnfit {
     Numbers,
 }
 
+/// Det kortet sier om en type som passer; teksten står i `sheet.note.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ChartNote {
+    /// Første kolonne har bare tall, og stolpediagrammet skriver dem som navn på x-aksen (#55).
+    NamesOnXAxis,
+    /// Første kolonne har bare tall, og sektordiagrammet bruker dem som navn på sektorene (#55).
+    NamesOnSectors,
+}
+
 /// Ett kort i diagramgalleriet: forhåndsvisningen av de markerte dataene, eller grunnen til at
 /// typen er grå.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -136,6 +151,9 @@ pub struct ChartCard {
     pub kind: String,
     pub preview: Option<ChartView>,
     pub unfit: Option<ChartUnfit>,
+    /// En linje om hvordan typen leser dataene, når den kan overraske (eierens valg O1, #55).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<ChartNote>,
 }
 
 /// Diagramgalleriet for et område: kortene og forslaget til aksenavn fra overskriftsraden (tomt
@@ -231,6 +249,7 @@ fn cell_dto(sheet: &Sheet, c: CellRef) -> CellDto {
         // Cellens eget format (Format-knappene); uten det dokumentets avrunding, tre desimaler som
         // standard som resten av appen (D331).
         text: shown_text(sheet, c),
+        fits: sheet.fitting_texts(c, crate::format::precision()),
         kind: match sheet.value(c) {
             CellValue::Empty => CellKind::Empty,
             CellValue::Number(_) => CellKind::Number,
@@ -489,6 +508,45 @@ mod tests {
         assert_eq!(cell(&s, "B1"), ("1\u{202f}234.57".into(), Some(2), true));
         s.sheet_style("B1", "thousands", "0").unwrap();
         assert_eq!(cell(&s, "B1"), ("1234.57".into(), Some(2), false));
+    }
+
+    /// #67: en celle med «Automatisk» får skrivemåtene fra den lengste til den korteste, så
+    /// visningen kan runde av før den bruker tierpotens (eierens valg 2026-12-23). `text` er som
+    /// før; celler med eget format får ingen andre skrivemåter.
+    #[test]
+    fn automatic_cells_offer_shorter_texts_before_the_power_of_ten() {
+        let mut s = crate::Session::new();
+        s.sheet_paste("A1", "275431.6\n=A1+0.3\n58217.9\n7654321\n275432\n=5000/3\n-275431.6")
+            .unwrap();
+        let fits = |s: &crate::Session, c: &str| s.sheet_cell(c).unwrap().fits;
+        assert_eq!(s.sheet_cell("A1").unwrap().text, "2.75·10^5");
+        assert_eq!(fits(&s, "A1")[..3], ["275431.6", "275432", "2.75·10^5"]);
+        assert_eq!(fits(&s, "A2")[..2], ["275431.9", "275432"]);
+        assert_eq!(fits(&s, "A3")[..2], ["58217.9", "58218"]);
+        assert_eq!(fits(&s, "A4")[..2], ["7654321", "7.65·10^6"]);
+        assert_eq!(fits(&s, "A5")[..2], ["275432", "2.75·10^5"]);
+        assert_eq!(fits(&s, "A6")[..3], ["1666.667", "1666.67", "1666.7"]);
+        assert_eq!(fits(&s, "A7")[..2], ["-275431.6", "-275432"]);
+        // Redigert til et kortere og et lengre tall, og tømt.
+        s.sheet_set("A1", "12.5").unwrap();
+        assert_eq!(fits(&s, "A1"), ["12.5", "13", "1.25·10^1", "1.3·10^1", "1·10^1"]);
+        assert_eq!(fits(&s, "A2")[..2], ["12.8", "13"]);
+        s.sheet_set("A1", "123456789.25").unwrap();
+        assert_eq!(fits(&s, "A1")[..3], ["123456789.25", "123456789.3", "123456789"]);
+        s.sheet_clear("A1").unwrap();
+        assert!(fits(&s, "A1").is_empty());
+        assert!(fits(&s, "A2")[..1] == ["0.3"]);
+        // Valgte desimaler, prosent og tusenskille viser bare `text`.
+        for (property, value) in [("decimals", "2"), ("percent", "1"), ("thousands", "1")] {
+            s.sheet_set("B1", "275431.6").unwrap();
+            s.sheet_style("B1", property, value).unwrap();
+            assert!(fits(&s, "B1").is_empty(), "{property}");
+            s.sheet_clear("B1").unwrap();
+        }
+        // Tekst og feil har ingen.
+        s.sheet_set("C1", "tekst").unwrap();
+        s.sheet_set("C2", "=1/0").unwrap();
+        assert!(fits(&s, "C1").is_empty() && fits(&s, "C2").is_empty());
     }
 
     #[test]
