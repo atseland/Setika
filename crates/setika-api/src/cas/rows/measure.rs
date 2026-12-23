@@ -290,9 +290,12 @@ pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
     let mut todo = vec![id];
     while let Some(next) = todo.pop() {
         let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
-        if let Built::Expression(e) = &object.definition
-            && setika_cas::has_decimal(e)
-        {
+        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
+        let written = match &object.definition {
+            Built::Inline(def) => Some(def.written()),
+            other => other.expr(),
+        };
+        if written.is_some_and(setika_cas::has_decimal) {
             return true;
         }
         todo.extend_from_slice(object.parents());

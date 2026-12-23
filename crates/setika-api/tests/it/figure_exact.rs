@@ -736,7 +736,14 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
 #[test]
 fn a_crossing_of_lines_with_decimals_is_approximate_like_solve() {
     let mut s = Session::new();
-    let rows = ["p(x) = 0.5x + 1", "r(x) = 3 - 0.25x", "Skjæring(p, r)", "Løs(p(x) = r(x))"];
+    let rows = [
+        "p(x) = 0.5x + 1",
+        "r(x) = 3 - 0.25x",
+        "Skjæring(p, r)",
+        "Løs(p(x) = r(x))",
+        // Også med linjene skrevet rett inn i kallet.
+        "Skjæring(y = 0.5x + 1, y = 3 - 0.25x)",
+    ];
     for (i, row) in rows.iter().enumerate() {
         put_at(&mut s, i + 1, row);
     }
@@ -745,4 +752,5 @@ fn a_crossing_of_lines_with_decimals_is_approximate_like_solve() {
     };
     assert_eq!(reason(3).as_deref(), Some("cas.onlyApproximate"));
     assert_eq!(reason(3), reason(4));
+    assert_eq!(reason(5).as_deref(), Some("cas.onlyApproximate"));
 }
