@@ -294,6 +294,38 @@ fn check_calls(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
+/// `Minimum(k(x); x)`: et kommandonavn som ikke finnes, med semikolon i kallet. Meldingen om
+/// semikolon ville foreslått et kall som bare gir «Ukjent kommando», så den meldingen kommer først.
+fn check_unknown_with_options(tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
+    for (i, token) in tokens.iter().enumerate() {
+        let Tok::Name { name, kind: lexer::NameKind::Callable } = &token.tok else { continue };
+        if !lexer::is_command_name(name)
+            || ctx.is_function(name)
+            || ctx.command_spelling(name).is_some()
+            || ctx.is_cell_command(name)
+            || crate::commands::is_registered(name)
+            || tokens.get(i + 1).is_none_or(|t| t.tok != Tok::LParen)
+        {
+            continue;
+        }
+        let mut depth = 0usize;
+        for t in &tokens[i + 1..] {
+            match t.tok {
+                Tok::LParen | Tok::LBrack | Tok::LBrace => depth += 1,
+                Tok::RParen | Tok::RBrack | Tok::RBrace => depth = depth.saturating_sub(1),
+                Tok::Semi if depth == 1 => {
+                    return Err(ParseError::new(crate::commands::unknown(name), token.span));
+                }
+                _ => {}
+            }
+            if depth == 0 {
+                break;
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Det norske navnet på kommandoen som lager en mangekant av punkter.
 fn polygon_name() -> Option<&'static str> {
     use crate::commands::{COMMANDS, Language, Op};
@@ -323,6 +355,9 @@ fn parse_within(
     let extended = definition::extended_context(src, ctx);
     let ctx = extended.as_ref().unwrap_or(ctx);
     let tokens = lex(src, ctx)?;
+    if limits.typed {
+        check_unknown_with_options(&tokens, ctx)?;
+    }
     if limits.typed && ctx.explicit_products() {
         check_products(src, &tokens, ctx)?;
         if !formula {

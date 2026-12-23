@@ -79,7 +79,7 @@
   "error.cas.zeroEverywhere": "Uttrykket er null for alle verdier.",
   "error.cas.subtaskInUse": "Deloppgave {letter}) står allerede i CAS.",
   "error.cas.infinitelyManyPoints": "Det finnes uendelig mange punkter. Legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
-  "error.cas.intervalRemoved": "Intervallet legges ikke lenger i kommandoen. Legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
+  "error.cas.intervalRemoved": "Kommandoen tar ikke et intervall. Legg definisjonsmengden på funksjonen: f(x) := …, 0 <= x <= 5",
   "error.cas.pointNumber": "Nummeret på punktet må være et helt tall fra 1, for eksempel Ekstremalpunkt(f, 1). Uten nummer gir kommandoen alle punktene.",
   "error.cas.foreignVariable": "«{name}» er ikke variabelen i funksjonen, som er skrevet i «{variable}». Skriv kommandoen uten variabel, eller med «{variable}».",
   "error.cas.limitNoDomain": "Grensen finnes ikke: funksjonen er ikke definert når variabelen går den veien.",

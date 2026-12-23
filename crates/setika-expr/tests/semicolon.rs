@@ -246,3 +246,38 @@ fn a_sum_has_one_term_before_the_semicolon() {
     round_trips("Sum(1, 2, 3)");
     round_trips("Løs(x + y = 3, x - y = 1; x, y)");
 }
+
+/// #69: forslaget i semikolonmeldingen skal kunne kjøres. Et intervall i en punktkommando gir
+/// meldingen om definisjonsmengden med en gang, et ukjent kommandonavn sier at det er ukjent, og
+/// `Maks` med bokstaver foreslår ikke `max` med flere ledd.
+#[test]
+fn a_semicolon_suggestion_does_not_lead_to_a_new_error() {
+    for input in [
+        "Ekstremalpunkt(h(x); -1; 5)",
+        "Toppunkt(h; -1; 5)",
+        "Bunnpunkt(x^2; 0; 4)",
+        "Nullpunkt(x^2 - 1; -1; 1)",
+        "Vendepunkt(x^3; -1; 2)",
+        "Terrassepunkt(x^3; -1; 2)",
+        "Ekstremalpunkt(x^2; 1; -1; 5)",
+    ] {
+        assert_eq!(error_code(input), "cas.intervalRemoved", "{input}");
+    }
+    // Med ett semikolon foreslås ikke et intervall med komma; kommandoen sier selv fra om det.
+    for input in ["Toppunkt(h, -1; 5)", "Ekstremalpunkt(h(x), -1; 5)"] {
+        let error = parse(input).expect_err(input);
+        assert!(!error.message.params.contains_key("example"), "{input}: {:?}", error.message);
+    }
+    for input in ["Minimum(k(x); x)", "Tull(1; 2)", "Tull(1; 2; 3)"] {
+        assert_eq!(error_code(input), "cas.unknownCommand", "{input}");
+    }
+    assert_eq!(error_code("Løøs(x^2 = 4; x)"), "cas.unknownCommandNear");
+    assert_eq!(error_code("Maks(k(x); x)"), "parse.noOptions");
+    assert_eq!(
+        example_of("Maks(3; 2)"),
+        ("parse.noOptionsExample".to_owned(), "Maks(3, 2)".to_owned())
+    );
+    // Med semikolon der kommandoen tar valg, står kallet som før.
+    round_trips("Toppunkt(x^2; x)");
+    round_trips("Minimum(2)");
+}

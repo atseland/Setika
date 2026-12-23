@@ -18641,6 +18641,17 @@
         [
           {
             "flipped": null,
+            "input": "Nullpunkter(x^2 - 9)",
+            "shown": {
+              "answer": [],
+              "error": "Ukjent kommando «Nullpunkter». Mente du Nullpunkt?",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Løs(x^2 = 4)",
             "shown": {
               "answer": [

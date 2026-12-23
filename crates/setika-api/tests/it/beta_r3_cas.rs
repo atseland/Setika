@@ -196,7 +196,8 @@ fn known_values_in_sum_bounds() {
 fn unknown_commands_are_errors() {
     let f = "f(x) := x^3 - 3x";
     check(&[
-        (&[f, "Nullpunkter(f)"], "ERR cas.unknownCommand"),
+        // Begynner navnet med et kommandonavn, foreslås det (#72).
+        (&[f, "Nullpunkter(f)"], "ERR cas.unknownCommandNear"),
         (&[f, "Funksjon(f, 0, 2)"], "ERR cas.unknownCommand"),
         (&["Tull(x, 2)"], "ERR cas.unknownCommand"),
         // Uendret: kjente kommandoer og egne funksjoner. Et navn som ikke er en funksjon,
