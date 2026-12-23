@@ -12617,7 +12617,7 @@
           }
         },
         {
-          "answer": "→ y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0",
+          "answer": "→ y = 100/(C_1*e^(-0.2*x) + 1) ∨ y = 0",
           "fields": [
             "cas",
             "calculator"
@@ -12628,9 +12628,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "y = \\frac{100}{C_{1} \\mathrm{e}^{-x \\cdot 0.2} + 1} \\lor y = 0",
+                "latex": "y = \\frac{100}{C_{1} \\mathrm{e}^{-0.2 x} + 1} \\lor y = 0",
                 "sign": "→",
-                "text": "y = 100/(C_1*e^(-x*0.2) + 1) ∨ y = 0"
+                "text": "y = 100/(C_1*e^(-0.2*x) + 1) ∨ y = 0"
               }
             ],
             "error": null,
@@ -14947,6 +14947,17 @@
         [
           {
             "flipped": null,
+            "input": "Lengde(1, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Feil antall argumenter til «Lengde».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Sirkel(A, 3)",
             "shown": {
               "answer": [
@@ -14965,14 +14976,16 @@
       "commands": [
         "Sirkel",
         "Midtpunkt",
-        "Mangekant"
+        "Mangekant",
+        "Lengde"
       ],
       "errors": [
-        "geo.arguments"
+        "geo.arguments",
+        "arity"
       ],
       "file": "feil-argumenter.md",
       "id": "feil-argumenter",
-      "summary": "Feilmeldingen når en geometrikommando får feil antall eller feil slags argumenter.",
+      "summary": "Feilmeldingen når en kommando får feil antall eller feil slags argumenter.",
       "title": "Kommandoen forventer andre argumenter",
       "type": "feilsøking"
     },
@@ -17538,6 +17551,32 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "AB = Vektor(A, B)",
+            "shown": {
+              "answer": [],
+              "error": "AB er lengden av linjestykket mellom punktene. Et navn får en verdi med «:=». Mente du AB := Vektor(A, B)?",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "AB := Vektor(A, B)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "\\mathrm{AB} = [3, 4]",
+                  "sign": "→",
+                  "text": "AB := [3, 4]"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [
@@ -17550,7 +17589,8 @@
         "cas.pointDifferenceGeneral",
         "cas.pointProduct",
         "cas.pointOperation",
-        "cas.pointMidpoint"
+        "cas.pointMidpoint",
+        "parse.pointPairName"
       ],
       "file": "punkt-og-vektor.md",
       "id": "punkt-og-vektor",
@@ -18626,6 +18666,17 @@
             "shown": {
               "answer": [],
               "error": "Ukjent kommando «Faktorisr». Mente du Faktoriser?",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "Nullpunkter(x^2 - 9)",
+            "shown": {
+              "answer": [],
+              "error": "Ukjent kommando «Nullpunkter». Mente du Nullpunkt?",
               "note": null
             }
           }

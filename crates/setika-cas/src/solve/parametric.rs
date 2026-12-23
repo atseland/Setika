@@ -315,6 +315,25 @@ pub(super) fn assumed(mut roots: Roots, var: &str, assumptions: &Assumptions) ->
     Ok(roots)
 }
 
+/// `|u|` skrevet som `u` eller `−u` der antakelsene gir fortegnet til `u` (`|k|` er `k` når
+/// `k > 0`; #97).
+fn without_known_abs(n: &Node, assumptions: &Assumptions) -> Node {
+    let n = n.map(&mut |c| without_known_abs(c, assumptions));
+    match &n {
+        Node::Func(name, args) if name == "abs" && args.len() == 1 => {
+            let u = &args[0];
+            if sign::nonneg(u, assumptions) {
+                u.clone()
+            } else if sign::nonpos(u, assumptions) {
+                node::neg(u.clone())
+            } else {
+                n
+            }
+        }
+        _ => n,
+    }
+}
+
 pub(crate) fn single(
     expr: &Expr,
     var: &str,
@@ -346,6 +365,12 @@ pub(crate) fn single(
     } else {
         assumed(equation(expr, var, domain)?, var, assumptions)?
     };
+    let mut roots = roots;
+    if parameters && !assumptions.is_empty() {
+        for r in &mut roots.list {
+            r.value = simplify(&without_known_abs(&r.value, assumptions))?;
+        }
+    }
     if roots.all {
         // Også med parametre (`1/(x - a)`) står unntakene i svaret (F2).
         return everywhere(expr, var, domain, assumptions);

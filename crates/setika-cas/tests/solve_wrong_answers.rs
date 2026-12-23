@@ -196,3 +196,17 @@ fn bounds_on_the_unknown_become_a_condition_on_the_parameter() {
         ("Løs(x - a = 0, x > 2; x)", "{Når(x = a, a > 2)}"),
     ]);
 }
+
+/// #97: en antakelse om fortegnet til en parameter brukes i svaret, så `|k|` blir `k` når `k > 0`
+/// og `−k` når `k < 0`. Uten antakelse står `|k|`.
+#[test]
+fn an_assumption_on_a_parameter_is_used_in_the_answer() {
+    table(&[
+        ("Løs(2x^2 = 9k^2, k > 0; x)", "{x = -3*sqrt(2)*k/2, x = 3*sqrt(2)*k/2}"),
+        ("Løs(2x^2 = 9k^2, k < 0; x)", "{x = 3*sqrt(2)*k/2, x = -3*sqrt(2)*k/2}"),
+        ("Løs(2x^2 = 9k^2; x)", "{x = -3*sqrt(2)*abs(k)/2, x = 3*sqrt(2)*abs(k)/2}"),
+        ("Løs(x^2 = 5k^2, k > 0; x)", "{x = -sqrt(5)*k, x = sqrt(5)*k}"),
+        ("Løs(sqrt(x^2 + k^2) = 2k, k > 0; x)", "{x = -sqrt(3)*k, x = sqrt(3)*k}"),
+        ("Løs(x^2 = 9k^2, k >= 0; x)", "{x = -3*k, x = 3*k}"),
+    ]);
+}

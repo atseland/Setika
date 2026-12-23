@@ -172,6 +172,18 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
             fold_numbers(product, digits)?
         }
         Expr::Binary { op: BinaryOp::Mul, .. } => fold_numbers(expr.try_map_children(go)?, digits)?,
+        // Et ledd som ble negativt da tallet ble regnet ut, gir fortegnet til summen:
+        // `1 - (-1.022*0.6^x)` blir `1 + 1.022*0.6^x` (#92).
+        Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+            let (lhs, rhs) = (go(lhs)?, go(rhs)?);
+            match without_minus(&rhs) {
+                Some(positive) => {
+                    let flipped = if *op == BinaryOp::Add { BinaryOp::Sub } else { BinaryOp::Add };
+                    Expr::binary(flipped, lhs, positive)
+                }
+                None => Expr::binary(*op, lhs, rhs),
+            }
+        }
         Expr::Binary { op: BinaryOp::Pow, lhs, rhs } if keeps_exponent(rhs) => {
             Expr::binary(BinaryOp::Pow, go(lhs)?, (**rhs).clone())
         }
@@ -182,27 +194,53 @@ fn decimalized(expr: &Expr, digits: u8, alone: bool) -> Result<Expr> {
     })
 }
 
-/// Tallfaktorene i et produkt slås sammen til ett desimaltall: `-2*t*0.2` blir `-0.4*t`.
+/// `e` uten minustegnet foran, når det har ett: `-x` og et produkt som begynner med et negativt
+/// tall (`-1.022*0.6^x`).
+fn without_minus(e: &Expr) -> Option<Expr> {
+    match e {
+        Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => Some((**expr).clone()),
+        Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
+            Some(Expr::binary(BinaryOp::Mul, without_minus(lhs)?, (**rhs).clone()))
+        }
+        _ => None,
+    }
+}
+
+/// Tallfaktorene i et produkt slås sammen til ett desimaltall foran de andre faktorene: `-2*t*0.2`
+/// blir `-0.4*t`, og `x*0.6^x*-0.511` blir `-0.511*x*0.6^x` (#92).
 fn fold_numbers(product: Expr, digits: u8) -> Result<Expr> {
-    fn factors(e: &Expr, out: &mut Vec<Expr>) {
+    fn factors(e: &Expr, out: &mut Vec<Expr>, minus: &mut bool) {
         match e {
             Expr::Binary { op: BinaryOp::Mul, lhs, rhs } => {
-                factors(lhs, out);
-                factors(rhs, out);
+                factors(lhs, out, minus);
+                factors(rhs, out, minus);
+            }
+            // Minustegnet foran en faktor hører til tallet: `-x*0.2` blir `-0.2*x`.
+            Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } if !is_literal_number(expr) => {
+                *minus = !*minus;
+                factors(expr, out, minus);
             }
             other => out.push(other.clone()),
         }
     }
     let mut all = Vec::new();
-    factors(&product, &mut all);
-    let (numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
-    if numbers.len() < 2 || rest.is_empty() {
+    let mut minus = false;
+    factors(&product, &mut all, &mut minus);
+    let (mut numbers, rest): (Vec<Expr>, Vec<Expr>) = all.into_iter().partition(is_literal_number);
+    // Uten et tall å flytte minus inn i står produktet som det er: `-k*x`, ikke `-1*k*x`.
+    if numbers.is_empty() || rest.is_empty() {
         return Ok(product);
     }
-    let value = numbers
-        .into_iter()
-        .reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
-        .map_or(Ok(Expr::int(1)), |p| approximate(&p, digits))?;
+    if minus {
+        numbers.insert(0, Expr::int(-1));
+    }
+    let value = match <[Expr; 1]>::try_from(numbers) {
+        Ok([one]) => one,
+        Err(numbers) => numbers
+            .into_iter()
+            .reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b))
+            .map_or(Ok(Expr::int(1)), |p| approximate(&p, digits))?,
+    };
     let mut out = vec![value];
     out.extend(rest);
     Ok(out.into_iter().reduce(|a, b| Expr::binary(BinaryOp::Mul, a, b)).unwrap_or(product))

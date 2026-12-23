@@ -598,6 +598,54 @@ fn creeps(f: &Node, x: &str, at: f64, side: f64) -> bool {
     })
 }
 
+/// Har en betingelse `g ≠ 0` nullpunkter som hoper seg opp mot punktet fra siden `side`? Da har
+/// funksjonen poler så nær punktet vi vil, og stikkprøvene mellom dem kan se ut som en grense
+/// (`tan(x)/x` mot ∞, `x·tan(1/x)` mot 0; #50). Det leses av fortegnsskifter i `g` innenfor
+/// minst fem av de ni tierpotensene stikkprøvene bruker, så noen få nullpunkter, eller støy der
+/// `g` selv går mot null langt ute, ikke teller. Et skifte bevises ikke; det brukes bare til å
+/// la være å gi et tall.
+fn poles_pile_up(f: &Node, x: &str, at: f64, side: f64) -> bool {
+    const FACTORS: [f64; 6] = [
+        1.0,
+        std::f64::consts::SQRT_2,
+        std::f64::consts::LOG2_E,
+        std::f64::consts::LN_10,
+        std::f64::consts::PI,
+        4.236_068,
+    ];
+    let mut conditions = Vec::new();
+    if constraint::domain(f, &mut conditions).is_err() {
+        return false;
+    }
+    conditions.iter().any(|c| {
+        let Constraint::NonZero(g) = c else { return false };
+        if !g.depends_on(x) {
+            return false;
+        }
+        let Ok(fun) = Fun::new(g, x) else { return false };
+        let mixed = (1..=9)
+            .filter(|&k| {
+                let scale = 10f64.powi(k);
+                let signs: Vec<f64> = FACTORS
+                    .iter()
+                    .map(|m| {
+                        let t = if at.is_infinite() {
+                            at.signum() * scale * m
+                        } else {
+                            at + side * m / scale
+                        };
+                        fun.at(t)
+                    })
+                    .filter(|v| !v.is_nan())
+                    .collect();
+                // Et treff på null teller som begge fortegn.
+                signs.iter().any(|v| *v >= 0.0) && signs.iter().any(|v| *v <= 0.0)
+            })
+            .count();
+        mixed >= 5
+    })
+}
+
 fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
     numeric_limit_from(f, x, at, None)
 }
@@ -606,6 +654,16 @@ fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
 #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
 fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<Node> {
     if numeric::has_steps(f) && at.is_infinite() {
+        return Err(CasError::NoLimit);
+    }
+    let piles_up = |side: f64| poles_pile_up(f, x, at, side);
+    let sides: &[f64] = match side {
+        _ if at.is_infinite() => &[1.0],
+        Some(s) if s > 0.0 => &[1.0],
+        Some(_) => &[-1.0],
+        None => &[-1.0, 1.0],
+    };
+    if sides.iter().any(|s| piles_up(*s)) {
         return Err(CasError::NoLimit);
     }
     let fun = Fun::new(f, x)?;

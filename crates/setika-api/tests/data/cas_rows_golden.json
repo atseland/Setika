@@ -10063,8 +10063,8 @@
         "mode": "exact",
         "object": 10,
         "output": {
-          "latex": "g(x) = x^{2} a + \\sqrt{2}",
-          "text": "g(x) = x^2*a + sqrt(2)"
+          "latex": "g(x) = a x^{2} + \\sqrt{2}",
+          "text": "g(x) = a*x^2 + sqrt(2)"
         },
         "owns": [
           10,
@@ -10073,25 +10073,25 @@
         ],
         "result": [
           {
-            "insert": "g(x) = x^2*a + sqrt(2)",
+            "insert": "g(x) = a*x^2 + sqrt(2)",
             "parts": [
               {
                 "latex": "g(x) = "
               },
               {
-                "latex": "x^{2} a + \\sqrt{2}",
+                "latex": "a x^{2} + \\sqrt{2}",
                 "pick": {
                   "at": 7,
                   "kind": "value",
-                  "said": "x^2*a + sqrt(2)",
-                  "text": "x^2*a + sqrt(2)"
+                  "said": "a*x^2 + sqrt(2)",
+                  "text": "a*x^2 + sqrt(2)"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             }
           }
         ],
@@ -10610,8 +10610,8 @@
           "mode": "exact",
           "object": 10,
           "output": {
-            "latex": "g(x) = x^{2} a + \\sqrt{5}",
-            "text": "g(x) = x^2*a + sqrt(5)"
+            "latex": "g(x) = a x^{2} + \\sqrt{5}",
+            "text": "g(x) = a*x^2 + sqrt(5)"
           },
           "owns": [
             10,
@@ -10620,25 +10620,25 @@
           ],
           "result": [
             {
-              "insert": "g(x) = x^2*a + sqrt(5)",
+              "insert": "g(x) = a*x^2 + sqrt(5)",
               "parts": [
                 {
                   "latex": "g(x) = "
                 },
                 {
-                  "latex": "x^{2} a + \\sqrt{5}",
+                  "latex": "a x^{2} + \\sqrt{5}",
                   "pick": {
                     "at": 7,
                     "kind": "value",
-                    "said": "x^2*a + sqrt(5)",
-                    "text": "x^2*a + sqrt(5)"
+                    "said": "a*x^2 + sqrt(5)",
+                    "text": "a*x^2 + sqrt(5)"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "g(x) = x^{2} a + \\sqrt{5}",
-                "text": "g(x) = x^2*a + sqrt(5)"
+                "latex": "g(x) = a x^{2} + \\sqrt{5}",
+                "text": "g(x) = a*x^2 + sqrt(5)"
               }
             }
           ],
@@ -11267,8 +11267,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -11277,25 +11277,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -11910,8 +11910,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -11920,25 +11920,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -12559,8 +12559,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + 3.354101966",
-              "text": "g(x) = x^2*a + 3.354101966"
+              "latex": "g(x) = a x^{2} + 3.354101966",
+              "text": "g(x) = a*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -12569,25 +12569,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + 3.354101966",
+                "insert": "g(x) = a*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + 3.354101966",
+                    "latex": "a x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + 3.354101966",
-                      "text": "x^2*a + 3.354101966"
+                      "said": "a*x^2 + 3.354101966",
+                      "text": "a*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = x^{2} a + 3.354101966",
-                  "text": "g(x) = x^2*a + 3.354101966"
+                  "latex": "g(x) = a x^{2} + 3.354101966",
+                  "text": "g(x) = a*x^2 + 3.354101966"
                 }
               }
             ],
@@ -13216,8 +13216,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + 3.354101966",
-              "text": "g(x) = x^2*a + 3.354101966"
+              "latex": "g(x) = a x^{2} + 3.354101966",
+              "text": "g(x) = a*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -13226,25 +13226,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + 3.354101966",
+                "insert": "g(x) = a*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + 3.354101966",
+                    "latex": "a x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + 3.354101966",
-                      "text": "x^2*a + 3.354101966"
+                      "said": "a*x^2 + 3.354101966",
+                      "text": "a*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = x^{2} a + 3.354101966",
-                  "text": "g(x) = x^2*a + 3.354101966"
+                  "latex": "g(x) = a x^{2} + 3.354101966",
+                  "text": "g(x) = a*x^2 + 3.354101966"
                 }
               }
             ],
@@ -13868,8 +13868,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -13878,25 +13878,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -14517,8 +14517,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + 3.354101966",
-              "text": "g(x) = x^2*a + 3.354101966"
+              "latex": "g(x) = a x^{2} + 3.354101966",
+              "text": "g(x) = a*x^2 + 3.354101966"
             },
             "owns": [
               10,
@@ -14527,25 +14527,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + 3.354101966",
+                "insert": "g(x) = a*x^2 + 3.354101966",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + 3.354101966",
+                    "latex": "a x^{2} + 3.354101966",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + 3.354101966",
-                      "text": "x^2*a + 3.354101966"
+                      "said": "a*x^2 + 3.354101966",
+                      "text": "a*x^2 + 3.354101966"
                     }
                   }
                 ],
                 "sign": "approx",
                 "value": {
-                  "latex": "g(x) = x^{2} a + 3.354101966",
-                  "text": "g(x) = x^2*a + 3.354101966"
+                  "latex": "g(x) = a x^{2} + 3.354101966",
+                  "text": "g(x) = a*x^2 + 3.354101966"
                 }
               }
             ],
@@ -15169,8 +15169,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -15179,25 +15179,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -15813,8 +15813,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -15823,25 +15823,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],
@@ -16456,8 +16456,8 @@
             "mode": "exact",
             "object": 10,
             "output": {
-              "latex": "g(x) = x^{2} a + \\sqrt{2}",
-              "text": "g(x) = x^2*a + sqrt(2)"
+              "latex": "g(x) = a x^{2} + \\sqrt{2}",
+              "text": "g(x) = a*x^2 + sqrt(2)"
             },
             "owns": [
               10,
@@ -16466,25 +16466,25 @@
             ],
             "result": [
               {
-                "insert": "g(x) = x^2*a + sqrt(2)",
+                "insert": "g(x) = a*x^2 + sqrt(2)",
                 "parts": [
                   {
                     "latex": "g(x) = "
                   },
                   {
-                    "latex": "x^{2} a + \\sqrt{2}",
+                    "latex": "a x^{2} + \\sqrt{2}",
                     "pick": {
                       "at": 7,
                       "kind": "value",
-                      "said": "x^2*a + sqrt(2)",
-                      "text": "x^2*a + sqrt(2)"
+                      "said": "a*x^2 + sqrt(2)",
+                      "text": "a*x^2 + sqrt(2)"
                     }
                   }
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "g(x) = x^{2} a + \\sqrt{2}",
-                  "text": "g(x) = x^2*a + sqrt(2)"
+                  "latex": "g(x) = a x^{2} + \\sqrt{2}",
+                  "text": "g(x) = a*x^2 + sqrt(2)"
                 }
               }
             ],

@@ -556,6 +556,10 @@ pub(super) fn pass(
                     Some(written) => vertical_line_function(outcome, written, c),
                     None => outcome,
                 };
+                let outcome = match is_figure || kept_definition {
+                    true => outcome,
+                    false => super::run::miscounted(outcome, &expr, definitions),
+                };
                 // #12: `m(x) := x = 3`, en linje i rommet og `Parallell(f, P)` er ingen funksjon av x.
                 let outcome = match super::parse::not_a_function(&expr, &saved.input, c) {
                     Some(message) => Outcome::failed(message),

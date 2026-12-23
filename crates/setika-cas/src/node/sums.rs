@@ -25,6 +25,7 @@ pub(crate) fn add(terms: Vec<Node>) -> Node {
             infinity = Some(positive);
             continue;
         }
+        let (c, rest) = opposite_power_in(&map, c, rest);
         *map.entry(rest).or_insert_with(BigRational::zero) += c;
     }
     // Ledd som inneholder ∞ uten å være `c·∞` (`x·∞`), har ukjent verdi og kan ikke nulle
@@ -50,4 +51,28 @@ pub(crate) fn add(terms: Vec<Node>) -> Node {
             Node::Add(out)
         }
     }
+}
+
+/// `(b − a)^k` når `(a − b)^k` allerede står i summen, skrevet som det leddet: like for partall
+/// `k`, med motsatt fortegn for oddetall. Så `(π − 2)² + (2 − π)²` blir `2(π − 2)²` (#95). Den
+/// skrivemåten som kom først, beholdes.
+fn opposite_power_in(
+    map: &BTreeMap<Node, BigRational>,
+    c: BigRational,
+    rest: Node,
+) -> (BigRational, Node) {
+    let Node::Pow(b, e) = &rest else { return (c, rest) };
+    let (Node::Add(terms), Some(k)) = (&**b, e.as_num().filter(|k| k.is_integer())) else {
+        return (c, rest);
+    };
+    if map.contains_key(&rest) {
+        return (c, rest);
+    }
+    let opposite = add(terms.iter().map(|t| mul(vec![n(-1), t.clone()])).collect());
+    let flipped = Node::Pow(Box::new(opposite), e.clone());
+    if !map.contains_key(&flipped) {
+        return (c, rest);
+    }
+    let odd = k.numer().is_odd();
+    (if odd { -c } else { c }, flipped)
 }

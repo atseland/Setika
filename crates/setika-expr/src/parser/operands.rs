@@ -271,6 +271,11 @@ impl Parser {
                     }
                 }
             }
+            // `Ekstremalpunkt(h(x); -1; 5)`: et forslag med komma ville gitt meldingen om
+            // intervallet, så den kommer med en gang. Med ett semikolon gir kommandoen den selv.
+            _ if commands::is_interval_form(&name, &groups.concat()) => {
+                fail(msg!("cas.intervalRemoved"))
+            }
             _ => {
                 let mut parts = groups.into_iter();
                 let mut args = parts.next().unwrap_or_default();

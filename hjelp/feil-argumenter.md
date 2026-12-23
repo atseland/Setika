@@ -2,9 +2,9 @@
 id: feil-argumenter
 type: feilsøking
 title: Kommandoen forventer andre argumenter
-summary: Feilmeldingen når en geometrikommando får feil antall eller feil slags argumenter.
-commands: Sirkel, Midtpunkt, Mangekant
-errors: geo.arguments
+summary: Feilmeldingen når en kommando får feil antall eller feil slags argumenter.
+commands: Sirkel, Midtpunkt, Mangekant, Lengde
+errors: geo.arguments, arity
 ---
 
 Meldingen sier hva kommandoen forventer, og hva den fikk:
@@ -18,6 +18,13 @@ Midtpunkt(A)
 Feil: «Midtpunkt» forventer to punkter, et linjestykke eller en sirkel, fikk «A», som er et punkt.
 Mangekant((0, 0), (1, 0))
 Feil: «Mangekant» forventer minst tre punkter, fikk 2 argumenter.
+```
+
+Andre kommandoer sier bare at antallet er feil:
+
+```cas
+Lengde(1, 2)
+Feil: Feil antall argumenter til «Lengde».
 ```
 
 **Årsak:** Et argument mangler, det er for mange, eller et argument er av feil slag.

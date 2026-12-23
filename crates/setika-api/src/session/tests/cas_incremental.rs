@@ -67,7 +67,7 @@ fn a_new_row_redoes_the_rows_that_read_its_name() {
     let mut s = session(&["x*Q + 1", "2 + 2"]);
     add(&mut s, "Q := (1, 2)");
     assert_eq!(redone(&s), 2);
-    assert_eq!(answers(&s)[..2], ["x*Q + 1", "4"]);
+    assert_eq!(answers(&s)[..2], ["Q*x + 1", "4"]);
 }
 
 /// `2x` til `3x` bytter ingen navn: raden og den som leser den, regnes ut én gang hver, uten at
