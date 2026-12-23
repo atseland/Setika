@@ -14942,6 +14942,17 @@
         [
           {
             "flipped": null,
+            "input": "Lengde(1, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Feil antall argumenter til «Lengde».",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Sirkel(A, 3)",
             "shown": {
               "answer": [
@@ -14960,14 +14971,16 @@
       "commands": [
         "Sirkel",
         "Midtpunkt",
-        "Mangekant"
+        "Mangekant",
+        "Lengde"
       ],
       "errors": [
-        "geo.arguments"
+        "geo.arguments",
+        "arity"
       ],
       "file": "feil-argumenter.md",
       "id": "feil-argumenter",
-      "summary": "Feilmeldingen når en geometrikommando får feil antall eller feil slags argumenter.",
+      "summary": "Feilmeldingen når en kommando får feil antall eller feil slags argumenter.",
       "title": "Kommandoen forventer andre argumenter",
       "type": "feilsøking"
     },

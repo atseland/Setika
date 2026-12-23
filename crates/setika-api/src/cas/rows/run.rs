@@ -107,6 +107,39 @@ pub(super) fn run(
     run_rounded(mode, expr, c, cas, definitions)
 }
 
+/// Et svar som er kallet slik det ble skrevet, med et antall argumenter ingen av radene med
+/// navnet i registeret godtar (`Lengde(1, 2)`), blir feilen `arity`: uten den sto kallet uregnet,
+/// som et svar med `=` (#81). Det som ellers avviser kallet (figuren, sannsynligheten, listene),
+/// har alt gitt sin feil. CAS-kommandoene og de innebygde funksjonene sjekker antallet selv, og et
+/// navn brukeren har definert, er ikke kommandoen.
+pub(super) fn miscounted(outcome: Outcome, expr: &Expr, definitions: &Definitions) -> Outcome {
+    fn wrong<'e>(e: &'e Expr, definitions: &Definitions) -> Option<&'e str> {
+        if let Expr::Call { name, args } = e
+            && !definitions.contains_key(name.as_str())
+            && commands::named(name).next().is_some()
+            && !commands::accepts_count(name, args.len())
+            && !setika_cas::is_command(name)
+            && !setika_expr::is_builtin_function(name)
+        {
+            return Some(name);
+        }
+        e.children().into_iter().find_map(|c| wrong(c, definitions))
+    }
+    fn calls(e: &Expr, name: &str) -> bool {
+        matches!(e, Expr::Call { name: n, .. } if n == name)
+            || e.children().into_iter().any(|c| calls(c, name))
+    }
+    match wrong(expr, definitions) {
+        Some(name)
+            if outcome.error.is_none()
+                && outcome.result.as_ref().is_some_and(|r| calls(r, name)) =>
+        {
+            Outcome::failed(msg!("arity", name = name))
+        }
+        _ => outcome,
+    }
+}
+
 /// Klammen for svaret på `P(t)`, når `P` er en punktfunksjon og `t` dens egen parameter.
 fn parameterized(expr: &Expr, own_call: Option<&Definition>, answer: &Expr) -> Option<String> {
     let (Expr::Call { name, args }, Some(definition)) = (expr, own_call) else { return None };
