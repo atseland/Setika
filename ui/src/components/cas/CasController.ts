@@ -88,7 +88,8 @@ function updateDrafts(
 // Før motoren har svart ved oppstart, er oppgavelisten tom og den valgte id 0, som aldri er en
 // oppgave (`next_task_id` starter på 1). Det eleven skrev da, hører til den første valgte oppgaven
 // og skal stå igjen i feltet (#101). Uten motor fantes ingen rader, så utkastet er feltet nederst,
-// og det flyttes ned under radene dokumentet kom med.
+// og det flyttes ned under radene dokumentet kom med, på flaten dokumentet viser: panelet ble laget
+// med planet som flate før motoren sa at økten står i rommet.
 createRoot(() =>
   createEffect(
     () => taskList(),
@@ -96,12 +97,13 @@ createRoot(() =>
       const live = new Set(list.tasks.map((task) => String(task.id)));
       const all = { ...untrack(allDrafts) };
       let changed = false;
-      const early = all[draftKey(0, untrack(documentState).surface)];
-      if (list.active !== 0 && early) {
+      const early = Object.entries(all).filter(([key]) => key.startsWith("0:"));
+      if (list.active !== 0 && early.length > 0) {
         const below = untrack(casRows).length;
         const target = draftKey(list.active, untrack(documentState).surface);
         const moved: Drafts = {};
-        for (const [row, text] of Object.entries(early)) moved[Number(row) + below] = text;
+        for (const [, drafts] of early)
+          for (const [row, text] of Object.entries(drafts ?? {})) moved[Number(row) + below] = text;
         all[target] = { ...moved, ...all[target] };
         changed = true;
       }

@@ -72,12 +72,11 @@ describe("fokus ved oppstart", () => {
     }
   });
 
-  it("det eleven skriver før motoren har svart, står igjen når oppstarten er ferdig (#101)", async () => {
-    // Motoren holdes tilbake (rpc i testserveren, wasm i webappen), så feltet er klart før
-    // oppgavelisten finnes. Utkastet fra da skal høre til den første oppgaven, ikke glemmes, og
-    // står i feltet nederst, under raden dokumentet allerede har.
-    await t.casType("1+1");
-    await t.reload();
+  /**
+   * Last siden på nytt med motoren holdt tilbake (rpc i testserveren, wasm i webappen), så feltet er
+   * klart før oppgavelisten finnes, og skriv `text` før motoren slippes.
+   */
+  async function typeBeforeEngine(text) {
     let release;
     const held = new Promise((resolve) => (release = resolve));
     const hold = async (route) => {
@@ -95,36 +94,51 @@ describe("fokus ved oppstart", () => {
           !!field && (field === document.activeElement || field.contains(document.activeElement))
         );
       });
-      await t.page.keyboard.type("123+456", { delay: 30 });
-      await t.page.waitForFunction(() => document.querySelector("#cas-ny")?.value === "123+456");
-      release();
-      await t.page.unrouteAll({ behavior: "wait" });
-      await t.idle();
-      assert.equal(await t.field().inputValue(), "123+456", "feltet ble tømt av oppstarten");
-      const rows = await t.casRows();
-      assert.deepEqual(
-        rows.map((row) => row.input),
-        ["1+1"],
-        "raden som fantes, er uendret",
+      await t.page.keyboard.type(text, { delay: 30 });
+      await t.page.waitForFunction(
+        (text) => document.querySelector("#cas-ny")?.value === text,
+        text,
       );
-      // Fokus står fortsatt i feltet nederst, ikke i den lagrede raden over.
-      assert.equal(
-        await t.page.evaluate(() => {
-          const field = document.querySelector("#cas-ny");
-          return field?.dataset.casRow === "2" && field === document.activeElement;
-        }),
-        true,
-        "utkastet og fokuset står i feltet nederst, rad 2",
-      );
-      // Det som skjer etterpå: Enter regner ut det eleven skrev, og feltet er tomt igjen.
-      await t.page.keyboard.press("Enter");
-      await t.until(async () => (await t.casRows()).length === 2, "rad 2");
-      assert.equal((await t.casRows())[1].input, "123+456");
-      assert.equal(await t.field().inputValue(), "");
     } finally {
       release();
       await t.page.unrouteAll({ behavior: "wait" });
     }
+    await t.idle();
+  }
+  /** Utkastet og fokuset står i feltet nederst, rad `row`. */
+  const inBottomField = (row) =>
+    t.page.evaluate((row) => {
+      const field = document.querySelector("#cas-ny");
+      return field?.dataset.casRow === String(row) && field === document.activeElement;
+    }, row);
+
+  it("det eleven skriver før motoren har svart, står igjen når oppstarten er ferdig (#101)", async () => {
+    // Utkastet fra før oppgavelisten fantes, hører til den første oppgaven og står i feltet
+    // nederst, under raden dokumentet allerede har.
+    await t.casType("1+1");
+    await t.reload();
+    await typeBeforeEngine("123+456");
+    assert.equal(await t.field().inputValue(), "123+456", "feltet ble tømt av oppstarten");
+    assert.deepEqual(
+      (await t.casRows()).map((row) => row.input),
+      ["1+1"],
+      "raden som fantes, er uendret",
+    );
+    assert.equal(await inBottomField(2), true, "fokuset står i feltet nederst, ikke i rad 1");
+    // Det som skjer etterpå: Enter regner ut det eleven skrev, og feltet er tomt igjen.
+    await t.page.keyboard.press("Enter");
+    await t.until(async () => (await t.casRows()).length === 2, "rad 2");
+    assert.equal((await t.casRows())[1].input, "123+456");
+    assert.equal(await t.field().inputValue(), "");
+  });
+
+  it("også når økten står i 3D, der panelet lages før motoren sier hvilken flate som vises (#101)", async () => {
+    await t.app("3D");
+    await t.casType("1+1");
+    await t.reload();
+    await typeBeforeEngine("123");
+    assert.equal(await t.field().inputValue(), "123", "feltet ble tømt av oppstarten");
+    assert.equal(await inBottomField(2), true);
   });
 
   it("CAS-feltet har fokus etter Ny og etter at et dokument er åpnet", async () => {
