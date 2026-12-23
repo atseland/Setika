@@ -182,10 +182,10 @@ fn limits_the_rules_do_not_cover_stay_as_before() {
     for (input, expected) in table {
         assert_eq!(shown(input), expected, "{input}");
     }
-    // `tan` er ikke begrenset, og fortegnet til `sin(x)` nær 0 bevises ikke: svaret er ikke eksakt.
-    for input in ["Grense(tan(x)/x; x, inf)", "Grense(abs(sin(x))/x; x, 0, +)"] {
-        assert!(!exactly(input).1, "{input}");
-    }
+    // Fortegnet til `sin(x)` nær 0 bevises ikke: svaret er ikke eksakt. (`tan(x)/x` mot ∞ har ingen
+    // grense; se `poles_piling_up_give_no_limit`.)
+    let input = "Grense(abs(sin(x))/x; x, 0, +)";
+    assert!(!exactly(input).1, "{input}");
 }
 
 /// Skviseregelen gjelder bare når funksjonen er definert langt ute: `sin(1/floor(1/x))/x` er ikke
@@ -201,4 +201,32 @@ fn the_squeeze_rule_needs_the_function_defined_towards_the_point() {
         assert_eq!(shown(input), "noLimit", "{input}");
     }
     assert_eq!(exactly("Grense(sin(1/floor(x))/x; x, inf)"), ("0".to_owned(), true));
+}
+
+/// #50: poler som hoper seg opp mot grensepunktet gir ingen grense, selv om stikkprøvene mellom
+/// polene ser ut til å gå mot et tall. Funksjoner uten slike poler har fortsatt grensen sin.
+#[test]
+fn poles_piling_up_give_no_limit() {
+    for input in [
+        "Grense(tan(x)/x; x, inf)",
+        "Grense(tan(x)/x; x, -inf)",
+        "Grense(x*tan(1/x); x, 0)",
+        "Grense(x^2/sin(1/x); x, 0)",
+        "Grense(1/(x*tan(x)); x, inf)",
+        "Grense(1/(x*cos(x)); x, inf)",
+        "Grense(1/(x*sin(x)); x, inf)",
+        "Grense(tan(x)/x^2; x, inf)",
+        "Grense(x*tan(1/x); x, 0, +)",
+        "Grense(x^2/sin(1/x); x, 0, -)",
+    ] {
+        assert_eq!(shown(input), "noLimit", "{input}");
+    }
+    for (input, expected) in [
+        ("Grense(1/(x + sin(x)); x, inf)", "0"),
+        ("Grense(sin(x)/x; x, inf)", "0"),
+        ("Grense(tan(x); x, pi/2, +)", "-∞"),
+        ("Grense(x*sin(1/x); x, 0)", "0"),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
 }
