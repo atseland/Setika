@@ -11,13 +11,12 @@ tung tegning og gliderslipp).
 - **Ett steg under draing eller med en glider** (endring + omregning + tegneliste for et utsnitt på
   1200×800) skal holde seg innenfor **16 ms** i motoren.
 - **En hel runde under draing i den store fila** (5 000 objekter, 10 000 celler: endring +
-  `ui_snapshot` + tegneliste) på 16–33 ms (stedfortrederens mål). Det holdt 2026-12-17
-  (28–31 ms, `bench_dokument --draing`), men det var med huskingen av oppsettet for
-  radgjennomgangen (`Starts`), som ble fjernet 2026-12-19. Det er ikke vist at målet holder etter det.
+  `ui_snapshot` + tegneliste) på 16–33 ms (stedfortrederens mål). Det holder: 25–26 ms
+  (`bench_dokument --draing`, 2026-12-23).
 - **Ny CAS-rad: under 100 ms** for hver radtype i benken (orkestratorens forslag). **Omskriving midt i:
   under 200 ms** (forslag fra sporet). Grensen er satt fordi et svar innen et par tideler av et sekund
   etter Enter oppleves som med en gang i en matteapp, mens sekunder får eleven til å tro at appen henger.
-- **Draing i den store fila i grensesnittet:** under 50 ms er ikke nådd (ca. 74 ms, se under og #5).
+- **Draing i den store fila i grensesnittet:** under 50 ms er ikke nådd (ca. 63 ms, se under og #5).
 
 ## Slik måler du
 
@@ -162,7 +161,7 @@ Siste måling per område. Ingen av tallene er målt på nytt etter at de ble sk
 |---|---|---|
 | dra punkt (100 objekter): steg | 17,7 / 19,1 | 2026-12-21, last 2,3–4,1 |
 | glidertrekk: steg | 16,2 / 18,0 | 2026-12-21 |
-| stor fil (5000 objekter): flytte punkt | 74,1 / 84,7 | 2026-12-21 |
+| stor fil (5000 objekter): flytte punkt | 63,0 / 65,3 | 2026-12-23, last 1,8–2,0 |
 | CAS 300 rader: ny rad | 60,8 / 63,4 (140 kB) | 2026-12-11 |
 | bytte dokument: middels til CAS-fil | 168 / 175 (267 kB) | 2026-12-11 |
 | bytte dokument: CAS-fil til middels | 114 / 116 | 2026-12-11 |
@@ -175,12 +174,12 @@ Trykk og slipp hopper mellom ett og to bilder (ca. 17 eller 33 ms); forskjeller 
 bildetakt, ikke arbeid. `a11y_speech` for 9 500 uttrykk i den
 store fila: «ferdig» etter slipp 650 ms (2026-12-17).
 
-**Draing i den store fila, ca. 74 ms per steg (2026-12-21):**
+**Draing i den store fila, ca. 63 ms per steg (2026-12-23):**
 
-- Motoren ca. 39 ms i serie: `move_point` 5, `ui_snapshot` 28, `draw_list` 5,5. Over 90 % av
-  `ui_snapshot` er radgjennomgangen i `crates/setika-api/src/cas/rows/` (`Memo::get`,
-  `compute::pass`, `Start::new`) [målt med `sample`, `bench_dokument --draing`]. `Start::new` er ca.
-  en fjerdedel. JSON-kodingen og sammenligningen i `snapshot.rs` er liten.
+- Motoren ca. 32 ms i testserveren; `ui_snapshot` er ca. 18 ms i `bench_dokument --draing`. Det meste
+  av `ui_snapshot` er radgjennomgangen i `crates/setika-api/src/cas/rows/` (`compute::pass`), og over
+  en tredel av den er `Locals::pass`, der `NameSet` i `setika-expr` legger inn og tar ut navn
+  [målt med `sample`]. JSON-kodingen og sammenligningen i `snapshot.rs` er liten.
 - Tre rundturer over HTTP i serie i testserveren.
 - Hovedtråden: skript ca. 8 ms, layout over hele dokumentet (ca. 424 000 layout-objekter med CAS-
   radene, 2,5–7,7 ms per bilde selv når få er endret), maling ca. 5,5 ms, canvas ca. 6 ms, og et bilde
@@ -194,7 +193,7 @@ støyen og koster høyst noen få ms per steg; `JSON.parse` av teksten tar 1 ms 
 ### Motoren: den store fila (release, Mac mini)
 
 `bench_dokument --cas`, 5 000 objekter og 10 000 celler, median av tre kjøringer, 2026-12-17 (last 6–8).
-Målt før huskingen av oppsettet (`Starts`) ble fjernet 2026-12-19.
+Målt med en annen husking av oppsettet for radgjennomgangen enn i dag, og ikke målt på nytt.
 
 | Steg | ms |
 |---|---|
@@ -215,10 +214,10 @@ en åpning eller en endring midt i går gjennom radene over én gang for å finn
 (ca. 30 ms); den første raden som leser radene over etter en endring midt i, tar derfor 100–116 ms
 (last 7–8).
 
-Draing i den store fila (`bench_dokument --draing 60`, hel runde median / p95 i ms, 2026-12-17, med
-`Starts`): `P_0` 28,5–29,6 / 30,4, `P_500` 29,4–30,0 / 30,8, `P_999` 30,1–30,9 / 31,6, glideren `a`
-(1000 celler bygger på den) 29,3–30,1 / 33,1; motorsteget (endring + tegneliste) er 8–10 ms av det.
-`Starts` sparte 8–15 ms under draing i en fil med 5 000 rader.
+Draing i den store fila (`bench_dokument --draing 60`, `ui_snapshot` median i ms, 2026-12-23, last ca.
+3): `P_0` 18,2, `P_500` 18,8, `P_999` 19,5, glideren `a` (1000 celler bygger på den) 18,2. Hele runden
+(endring + `ui_snapshot` + tegneliste) er 25–26 ms. `PunktPå K` er 25,1, fordi starten da bygges på nytt.
+Gjenbruket av starten sparer ca. 7 ms per steg.
 
 Andre tall for den store fila: åpne 94 ms og første skjerm 374 ms (2026-12-16). Minne etter åpning
 42 MiB (topp 67 MiB, 2026-12-11). Angreloggen etter 200 steg med vekselvis punktflytting og
@@ -366,10 +365,15 @@ enn å spille av en som er feil (orkestratorens valg etter Codex-review).
   rader som følger grafikken og følgeobjektene per rad, og regner bare kildene for rader som er regnet
   ut på nytt; hva som vises (synlig, definert verdi), regnes ved hvert kall.
 - **Oppsettet for radgjennomgangen** (`Groups` i `cas/rows/groups.rs`: hjørner per foreldre, like kall
-  per kommando, sider per mangekant; `Locals`; eierskap) bygges én gang per gjennomgang av `Start::new`.
-  Det huskes ikke mellom gjennomgangene (orkestratorens oppdrag 2026-12-19, fordi gevinsten var 8–15 ms
-  under draing). Tolkekonteksten bygges én gang per gjennomgang, og radenes lokale navn legges i et lag
-  over den (`ParseContext::over`, `Locals::context`, `Construction::parse_over`).
+  per kommando, sider per mangekant; `Locals`; eierskap) bygges av `Start::new`. Starten fra forrige
+  gjennomgang brukes om igjen (`same_start` i `cas/rows/memo.rs`) bare når radene står som sist, objektene
+  er de samme, og hvert endret objekt har samme navn, slag og foreldre og enten samme definisjon eller er
+  et fritt punkt eller et tall før og etter. Teksten kan bare være ny i en rad som viser et slikt
+  objekt. Det dekker draing av et fritt punkt og en glider; alt annet (også et punkt på en kurve, der
+  kallet får nye argumenter) bygger starten på nytt. Debug-bygg sammenligner den gjenbrukte starten
+  med en ny (`same_as_new`). Formen på kall og tekst sammenlignes ikke. Tolkekonteksten bygges én gang per
+  gjennomgang, og radenes lokale navn legges i et lag over den (`ParseContext::over`,
+  `Locals::context`, `Construction::parse_over`).
 - **Svar per endring**: svarene på CAS-radene huskes per endring (svar, øyeblikksbilde og
   sikkerhetskopi deler dem), og den symbolske motoren husker svar til en definisjon den slo opp,
   endrer seg. `$n` slås opp, ikke kopiert fra alle radene over. Med 100 objekter og 300 rader tar
@@ -475,8 +479,6 @@ utenom oppslaget, fanger den ikke.
 - **Trinnvis tegneliste** (`draw_list` med merket til lista som vises og bare de endrede bitene per
   objekt, `ced446c7`, 2026-12-17): 659 → 3,3 kB per steg i den store fila, men ingen synlig gevinst, og
   flere steg ett bilde for sent i små filer, uten funnet årsak.
-- **Huskingen av oppsettet for radgjennomgangen** (`Starts`): sparte 8–15 ms under draing i en fil med
-  5 000 rader, fjernet 2026-12-19 (orkestratorens oppdrag).
 - **Direkte sammenligning av CAS-rader i `ui_snapshot`** (2026-12-13): ingen tydelig gevinst.
 - **Koordinater avrundet til 1/100 piksel** i tegnelisten sparte lite etter forenklingen og må følge
   zoomen; å klippe bort margen ville gitt avkuttede kurver mens grensesnittet tegner den gamle listen
