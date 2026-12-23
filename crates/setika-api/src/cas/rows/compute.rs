@@ -800,6 +800,9 @@ pub(super) fn pass(
                     .rev()
                     .find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name))
                     .is_some_and(|t| t.approximate)
+            })
+            || outcome.used.iter().any(|name| {
+                c.find(name).is_some_and(|id| super::measure::found_numerically(c, id))
             });
         // Numerisk modus gir det eksakte svaret videre og merkes ikke; der er et heltall eksakt.
         if approximate {

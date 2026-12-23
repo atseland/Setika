@@ -627,3 +627,29 @@ fn the_points_a_row_makes_follow_the_answer_rounding() {
     assert!(shown(&s, 3).contains(&"≈ C = (-2.449, 0)".to_owned()), "{:?}", shown(&s, 3));
     assert_eq!(shown(&s, 4), ["≈ F = (-2.361, 1)", "≈ G = (-0.167, 1)", "≈ H = (2.529, 1)"]);
 }
+
+/// #52: et punkt funnet numerisk står med ≈ også når en senere rad bruker det, i koordinaten, med
+/// navnet alene og i en linje gjennom det. Et punkt med eksakt form gir koordinaten eksakt, ikke
+/// flyttallet i figuren.
+#[test]
+fn a_point_found_numerically_stays_approximate_in_later_rows() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := e^(x+1) + x");
+    put_at(&mut s, 2, "g(x) := 0");
+    put_at(&mut s, 3, "D = Skjæring(f, g)");
+    put_at(&mut s, 4, "x(D)");
+    put_at(&mut s, 5, "Linje(D, (1, 1))");
+    put_at(&mut s, 6, "h(x) := x^5 + x - 1");
+    put_at(&mut s, 7, "N = Skjæring(h, g)");
+    put_at(&mut s, 8, "Linje(N, (0, 0))");
+    put_at(&mut s, 9, "k(x) := e^(x - 1 - 1/10^17) - 1");
+    put_at(&mut s, 10, "E = Skjæring(k, g)");
+    put_at(&mut s, 11, "x(E)");
+    put_at(&mut s, 12, "A = (1/3, 2)");
+    put_at(&mut s, 13, "x(A) + y(A)");
+    assert_eq!(shown(&s, 4), ["≈ -1"]);
+    assert!(shown(&s, 5).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 5));
+    assert!(shown(&s, 8).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 8));
+    assert_eq!(shown(&s, 11)[0], "= 100000000000000001/100000000000000000");
+    assert_eq!(shown(&s, 13), ["= 7/3"]);
+}

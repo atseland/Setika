@@ -6418,9 +6418,10 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "error": null,
         "form": {
-          "next": "keep",
+          "next": "decimal",
           "now": "exact"
         },
         "input": "$7 + x(M)",
@@ -6429,16 +6430,16 @@
         "mode": "exact",
         "noGraph": true,
         "output": {
-          "latex": "3.5",
-          "text": "3.5"
+          "latex": "\\frac{7}{2}",
+          "text": "7/2"
         },
         "result": [
           {
-            "insert": "3.5",
+            "insert": "7/2",
             "sign": "equals",
             "value": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             }
           }
         ],
@@ -7772,9 +7773,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "$7 + x(M)",
@@ -7783,16 +7785,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "6.5",
-              "text": "6.5"
+              "latex": "\\frac{13}{2}",
+              "text": "13/2"
             },
             "result": [
               {
-                "insert": "6.5",
+                "insert": "13/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "6.5",
-                  "text": "6.5"
+                  "latex": "\\frac{13}{2}",
+                  "text": "13/2"
                 }
               }
             ],
@@ -8499,9 +8501,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "$7 + x(M)",
@@ -8510,16 +8513,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "2.5",
-              "text": "2.5"
+              "latex": "\\frac{5}{2}",
+              "text": "5/2"
             },
             "result": [
               {
-                "insert": "2.5",
+                "insert": "5/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "2.5",
-                  "text": "2.5"
+                  "latex": "\\frac{5}{2}",
+                  "text": "5/2"
                 }
               }
             ],
@@ -8870,9 +8873,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "$7 + x(M)",
@@ -8881,16 +8885,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -9241,9 +9245,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "$7 + x(M)",
@@ -9252,16 +9257,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "2.5",
-              "text": "2.5"
+              "latex": "\\frac{5}{2}",
+              "text": "5/2"
             },
             "result": [
               {
-                "insert": "2.5",
+                "insert": "5/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "2.5",
-                  "text": "2.5"
+                  "latex": "\\frac{5}{2}",
+                  "text": "5/2"
                 }
               }
             ],
@@ -9612,9 +9617,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "$7 + x(M)",
@@ -9623,16 +9629,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -10154,9 +10160,10 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "error": null,
         "form": {
-          "next": "keep",
+          "next": "decimal",
           "now": "exact"
         },
         "input": "x(M) + 1",
@@ -10165,16 +10172,16 @@
         "mode": "exact",
         "noGraph": true,
         "output": {
-          "latex": "3.5",
-          "text": "3.5"
+          "latex": "\\frac{7}{2}",
+          "text": "7/2"
         },
         "result": [
           {
-            "insert": "3.5",
+            "insert": "7/2",
             "sign": "equals",
             "value": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             }
           }
         ],
@@ -11357,9 +11364,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -11368,16 +11376,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -11999,9 +12007,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -12010,16 +12019,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -12655,9 +12664,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -12666,16 +12676,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "1.5",
-              "text": "1.5"
+              "latex": "\\frac{3}{2}",
+              "text": "3/2"
             },
             "result": [
               {
-                "insert": "1.5",
+                "insert": "3/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "1.5",
-                  "text": "1.5"
+                  "latex": "\\frac{3}{2}",
+                  "text": "3/2"
                 }
               }
             ],
@@ -13311,9 +13321,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -13322,16 +13333,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "1.5",
-              "text": "1.5"
+              "latex": "\\frac{3}{2}",
+              "text": "3/2"
             },
             "result": [
               {
-                "insert": "1.5",
+                "insert": "3/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "1.5",
-                  "text": "1.5"
+                  "latex": "\\frac{3}{2}",
+                  "text": "3/2"
                 }
               }
             ],
@@ -13954,9 +13965,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -13965,16 +13977,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -14610,9 +14622,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -14621,16 +14634,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "1.5",
-              "text": "1.5"
+              "latex": "\\frac{3}{2}",
+              "text": "3/2"
             },
             "result": [
               {
-                "insert": "1.5",
+                "insert": "3/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "1.5",
-                  "text": "1.5"
+                  "latex": "\\frac{3}{2}",
+                  "text": "3/2"
                 }
               }
             ],
@@ -15253,9 +15266,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -15264,16 +15278,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -15896,9 +15910,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -15907,16 +15922,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],
@@ -16538,9 +16553,10 @@
             "status": "ok"
           },
           {
+            "alternate": true,
             "error": null,
             "form": {
-              "next": "keep",
+              "next": "decimal",
               "now": "exact"
             },
             "input": "x(M) + 1",
@@ -16549,16 +16565,16 @@
             "mode": "exact",
             "noGraph": true,
             "output": {
-              "latex": "3.5",
-              "text": "3.5"
+              "latex": "\\frac{7}{2}",
+              "text": "7/2"
             },
             "result": [
               {
-                "insert": "3.5",
+                "insert": "7/2",
                 "sign": "equals",
                 "value": {
-                  "latex": "3.5",
-                  "text": "3.5"
+                  "latex": "\\frac{7}{2}",
+                  "text": "7/2"
                 }
               }
             ],

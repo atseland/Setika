@@ -256,6 +256,30 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
 }
 
+/// Bygger objektet `id` på et punkt motoren bare har funnet numerisk (en skjæring eller et
+/// nullpunkt uten eksakt form), uten at objektet selv har eksakt form ([`exact_form`])? Da er tallene
+/// det står med, flyttall, og en rad som bruker det, er bare tilnærmet (#52).
+pub(crate) fn found_numerically(c: &Construction, id: ObjectId) -> bool {
+    let searched = |object: &setika_geo::GeoObject| {
+        let search = match &object.definition {
+            Built::GraphIntersection { .. } | Built::Root { .. } | Built::Extremum { .. } => true,
+            Built::Inline(def) => def.searches_interval(),
+            _ => false,
+        };
+        search && exact_form(c, object.id).is_none()
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![id];
+    while let Some(next) = todo.pop() {
+        let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
+        if searched(object) {
+            return exact_form(c, id).is_none();
+        }
+        todo.extend_from_slice(object.parents());
+    }
+    false
+}
+
 /// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
 /// punkt regnes bare én gang per oppslag ([`Constructed`]), så en kjede som deler seg, blir ikke dyr.
 const CONSTRUCTED_DEPTH: usize = 32;
@@ -1033,6 +1057,15 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    // `x(D)`: koordinaten i punktets eksakte form, ikke flyttallet i figuren (#52). En koordinat
+    // med navn (en glider, en celle som `A1`) står med tallet i figuren som før.
+    if let Some(i) = ["x", "y", "z"].iter().position(|n| *n == name)
+        && let [Expr::Symbol(s)] = args
+        && let Some(Expr::Tuple(items)) = c.find(s).and_then(|id| exact_form(c, id))
+        && let Some(item) = items.get(i).filter(|e| e.free_symbols().is_empty())
+    {
+        return Some(item.clone());
+    }
     if is(MeasureOp::Distance)
         && let Some(exact) = point_to_circle(name, args, c).or_else(|| sphere_gap(name, args, c))
     {

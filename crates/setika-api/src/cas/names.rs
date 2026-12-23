@@ -819,7 +819,12 @@ fn object_line(
         }
         return vec![line];
     }
-    vec![result::line(ResultSign::Gives, value)]
+    // Bygger objektet på et punkt funnet numerisk, er tallene flyttall (#52).
+    let sign = match rows::found_numerically(c, o.id) {
+        true => ResultSign::Approx,
+        false => ResultSign::Gives,
+    };
+    vec![result::line(sign, value)]
 }
 
 /// Tallet figuren måler for objektet, med flyttall: lengden av et linjestykke eller en bue,
