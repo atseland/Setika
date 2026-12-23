@@ -6,12 +6,14 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import { casSet, casValue, startApp } from "./app.mjs";
 
 /** En kopi til fra et annet krasj: den eldste, så den tilbys først. Låsfila er ledig. */
 const OTHER = "autosave-000000000000001-99999-0";
 
+/** Testmappene, slettet til slutt, også når node avsluttes uten å kjøre `after`. */
+const bases = [];
 let base;
 let data;
 let app;
@@ -49,7 +51,7 @@ const copies = () =>
     .sort();
 const dirty = async () => (await engine("document_state")).dirty;
 
-/** Start appen på datamappa `data` (null: en ny), og gi den nye prosessen. */
+/** Start appen på datamappa `data` (`false`: en ny), og gi den nye prosessen. */
 async function start(reuse) {
   app = await startApp({
     dir: base,
@@ -69,36 +71,50 @@ function addOther(own) {
   writeFileSync(path.join(data, `${OTHER}.lock`), "");
 }
 
+/**
+ * Prosess 1 i en ny testmappe lager to kopier, én fra et eldre krasj med «a = 3» og sin egen med
+ * «b = 4», og stoppes brått. Gir navnet på sin egen.
+ */
+async function crashWithTwoCopies() {
+  base = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
+  bases.push(base);
+  await start(false);
+  const made = readdirSync(base).filter((n) => n.startsWith("setika-selftest-"));
+  assert.equal(made.length, 1, "én datamappe");
+  data = path.join(base, made[0]);
+  await casSet(b, 1, "a = 3");
+  await b.keys("Enter");
+  await autosave();
+  const [own] = copies();
+  assert.ok(own, "kopien ble ikke skrevet");
+  addOther(own);
+  await casSet(b, 1, "b = 4");
+  await b.keys("Enter");
+  await until("raden er regnet", async () => (await casValue(b, 1)) === "b = 4");
+  await autosave();
+  assert.deepEqual(copies(), [`${OTHER}.setika`, own]);
+  await app.crash();
+  app = undefined;
+  return own;
+}
+
+const removeBases = () => {
+  for (const dir of bases.splice(0)) {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  }
+};
+process.once("exit", removeBases);
+
 describe("gjenoppretting med flere kopier i den ekte appen", () => {
-  before(
-    async () => {
-      base = mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
-      await start(false);
-      const made = readdirSync(base).filter((n) => n.startsWith("setika-selftest-"));
-      assert.equal(made.length, 1, "én datamappe");
-      data = path.join(base, made[0]);
-    },
-    { timeout: 120_000 },
-  );
   after(async () => {
     await app?.stop().catch(() => {});
-    if (base) rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    removeBases();
   });
 
-  it("tilbyr neste kopi etter «Gjenopprett», og lagrer det gjenopprettede først", async () => {
-    // Prosess 1 lager to kopier: én fra et eldre krasj med «a = 3», og sin egen med «b = 4».
-    await casSet(b, 1, "a = 3");
-    await b.keys("Enter");
-    await autosave();
-    const [own] = copies();
-    assert.ok(own, "kopien ble ikke skrevet");
-    addOther(own);
-    await casSet(b, 1, "b = 4");
-    await b.keys("Enter");
-    await until("raden er regnet", async () => (await casValue(b, 1)) === "b = 4");
-    await autosave();
-    assert.deepEqual(copies(), [`${OTHER}.setika`, own]);
-    await app.crash();
+  it("tilbyr neste kopi etter «Gjenopprett», og lagrer det gjenopprettede først", {
+    timeout: 180_000,
+  }, async () => {
+    const own = await crashWithTwoCopies();
 
     // Prosess 2 på samme datamappe.
     await start(true);
@@ -138,13 +154,12 @@ describe("gjenoppretting med flere kopier i den ekte appen", () => {
       !left.includes(`${OTHER}.setika`) && !left.includes(own),
       `kopier igjen: ${left.join(", ")}`,
     );
+    await app.stop();
+    app = undefined;
   });
 
-  it("tilbyr neste kopi etter «Forkast», og rydder dem bort", async () => {
-    // Prosess 2 krasjer med den andre kopien ulagret; en kopi til fra et eldre krasj.
-    const [own] = copies();
-    addOther(own);
-    await app.crash();
+  it("tilbyr neste kopi etter «Forkast», og rydder dem bort", { timeout: 180_000 }, async () => {
+    await crashWithTwoCopies();
 
     await start(true);
     await (await ask()).waitForDisplayed({ timeout: 30_000 });

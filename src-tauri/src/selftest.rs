@@ -83,8 +83,11 @@ pub fn e2e_reuse_data() -> Option<PathBuf> {
     }))
 }
 
+/// Fila [`data_dir`] legger i hver mappe den lager, så en gjenbrukt mappe bevislig er en av dem.
+const MARKER: &str = ".setika-selftest";
+
 /// Mappa `name` i `base`, hvis den er en datamappe selvtesten har laget der: ett navn som
-/// begynner med `setika-selftest-`, og en ekte mappe, ikke en lenke.
+/// begynner med `setika-selftest-`, en ekte mappe, ikke en lenke, og med [`MARKER`] i.
 fn reused_dir(base: &Path, name: &OsStr) -> Option<PathBuf> {
     let mut parts = Path::new(name).components();
     let (Some(Component::Normal(part)), None) = (parts.next(), parts.next()) else {
@@ -94,7 +97,10 @@ fn reused_dir(base: &Path, name: &OsStr) -> Option<PathBuf> {
         return None;
     }
     let dir = base.join(part);
-    std::fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()).then_some(dir)
+    let real = |path: &Path, dir: bool| {
+        std::fs::symlink_metadata(path).is_ok_and(|m| if dir { m.is_dir() } else { m.is_file() })
+    };
+    (real(&dir, true) && real(&dir.join(MARKER), false)).then_some(dir)
 }
 
 /// Datamappa denne kjøringen bruker, og om den laget den selv, så `cleanup` aldri sletter en mappe
@@ -125,7 +131,12 @@ pub fn data_dir() -> PathBuf {
                 let dir = base
                     .join(format!("setika-selftest-{}-{nanos:09}-{attempt}", std::process::id()));
                 match std::fs::create_dir(&dir) {
-                    Ok(()) => return (dir, true),
+                    Ok(()) => {
+                        if let Err(e) = std::fs::write(dir.join(MARKER), "") {
+                            panic!("selvtesten fikk ikke merket datamappa {}: {e}", dir.display());
+                        }
+                        return (dir, true);
+                    }
                     Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
                     Err(e) => panic!("selvtesten fikk ikke laget datamappa {}: {e}", dir.display()),
                 }
@@ -210,7 +221,9 @@ mod tests {
         std::fs::create_dir_all(&old).unwrap();
         let dir = data_dir();
         assert_ne!(dir, old);
-        assert!(dir.is_dir() && std::fs::read_dir(&dir).unwrap().next().is_none(), "ny og tom");
+        let inside: Vec<_> =
+            std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(inside, [MARKER], "ny, med bare merket");
         assert_eq!(data_dir(), dir, "samme mappe hele kjøringen");
         cleanup();
         assert!(!dir.exists());
@@ -218,13 +231,46 @@ mod tests {
         std::fs::remove_dir(&old).unwrap();
     }
 
+    /// En ny mappe testen eier alene, slettet også når testen feiler.
+    struct Own(PathBuf);
+
+    impl Own {
+        fn new() -> Own {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            for n in 0..100u32 {
+                let dir = std::env::temp_dir()
+                    .join(format!("setika-reuse-test-{}-{nanos}-{n}", std::process::id()));
+                match std::fs::create_dir(&dir) {
+                    Ok(()) => return Own(dir),
+                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(e) => panic!("{}: {e}", dir.display()),
+                }
+            }
+            panic!("fant ikke et ledig navn for testmappa")
+        }
+    }
+
+    impl Drop for Own {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn a_reused_data_dir_is_only_one_made_in_the_tests_own_folder() {
-        let base = std::env::temp_dir().join(format!("setika-reuse-test-{}", std::process::id()));
+        let own = Own::new();
+        let base = &own.0;
         let made = base.join("setika-selftest-1-2-3");
-        std::fs::create_dir_all(&made).unwrap();
-        std::fs::create_dir_all(base.join("annen")).unwrap();
-        let name = |n: &str| reused_dir(&base, OsStr::new(n));
+        std::fs::create_dir(&made).unwrap();
+        std::fs::write(made.join(MARKER), "").unwrap();
+        std::fs::create_dir(base.join("annen")).unwrap();
+        // Riktig navn, men ikke laget av selvtesten: uten merket.
+        std::fs::create_dir(base.join("setika-selftest-umerket")).unwrap();
+        // Merket er en mappe, ikke en fil.
+        std::fs::create_dir_all(base.join("setika-selftest-falsk").join(MARKER)).unwrap();
+        let name = |n: &str| reused_dir(base, OsStr::new(n));
         assert_eq!(name("setika-selftest-1-2-3"), Some(made.clone()));
         for bad in [
             "",
@@ -232,6 +278,8 @@ mod tests {
             "..",
             "annen",
             "setika-selftest-finnes-ikke",
+            "setika-selftest-umerket",
+            "setika-selftest-falsk",
             "setika-selftest-1-2-3/..",
             "../setika-selftest-1-2-3",
             "/tmp/setika-selftest-1-2-3",
@@ -250,7 +298,6 @@ mod tests {
             reused_dir(&made.join("finnes-ikke"), OsStr::new("setika-selftest-1-2-3")),
             None
         );
-        std::fs::remove_dir_all(&base).unwrap();
     }
 
     /// Uten featuren finnes kroken ikke, selv med miljøvariablene satt. Med featuren hoppes testen

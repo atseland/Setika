@@ -87,9 +87,9 @@ function removeDir(dir) {
  * Settes opp idet mappa lages, før appen startes, så et signal under oppstarten også rydder. Appen
  * finnes på datamappa i miljøet sitt (`ps -E`), så pid-en trengs ikke på forhånd. På Windows finnes
  * ikke `ps -E`; der drepes pid-en `startApp` fant (med barneprosessene til WebView2), via funksjonen
- * som returneres.
+ * som returneres. Mappa slettes bare når den er `owned`; ellers eier kalleren den.
  */
-function guardLifetime(dir) {
+function guardLifetime(dir, owned = true) {
   const known = new Set();
   const release = () => {
     try {
@@ -110,7 +110,7 @@ function guardLifetime(dir) {
     } catch {
       // ps/taskkill feilet, eller prosessen er borte eller kan ikke drepes.
     }
-    removeDir(dir);
+    if (owned) removeDir(dir);
   };
   process.once("exit", release);
   for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
@@ -202,7 +202,8 @@ export async function startApp({
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
   const dir = given ?? mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
-  const guard = guardLifetime(dir);
+  // En mappe kalleren eier, slettes ikke her, heller ikke når node avsluttes.
+  const guard = guardLifetime(dir, !given);
   let browser;
   let pid;
   try {
