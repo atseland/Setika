@@ -41,11 +41,22 @@ export default function SheetGrid(props: {
   ruler.className = "sheet-cell number sheet-linjal";
   ruler.setAttribute("aria-hidden", "true");
   onCleanup(() => ruler.remove());
-  const widthOf = (host: HTMLElement, text: string, bold: boolean) => {
+  // Bredden huskes per tekst, skrift og kantlinje, så en oppdatering ikke tvinger en ny layout for
+  // hver tallcelle.
+  const widths = new Map<string, number>();
+  const widthOf = (host: HTMLElement, text: string, bold: boolean, border: boolean) => {
+    const key = `${fontSize()}|${bold ? 1 : 0}|${border ? 1 : 0}|${text}`;
+    const known = widths.get(key);
+    if (known !== undefined) return known;
     if (!ruler.isConnected) host.closest(".sheet-content")?.append(ruler);
     ruler.classList.toggle("bold", bold);
+    // Cellens egen kantlinje (Kantlinjer) tar plass på begge sider, som i cellen.
+    ruler.style.border = border ? "1px solid" : "";
     ruler.textContent = text;
-    return ruler.getBoundingClientRect().width;
+    const width = ruler.getBoundingClientRect().width;
+    if (widths.size > 4000) widths.clear();
+    widths.set(key, width);
+    return width;
   };
   const visibleEditor = () => {
     const e = cell.editing();
@@ -184,10 +195,11 @@ export default function SheetGrid(props: {
                             content()?.kind === "number" && !formula() ? content()?.text : null,
                             content()?.fits,
                             !!content()?.bold,
+                            !!content()?.border,
                             offsets()[col() + 1] - offsets()[col()],
                             fontSize(),
                           ] as const,
-                        ([text, fits, bold]) => {
+                        ([text, fits, bold, border]) => {
                           if (!text) {
                             setShown(undefined);
                             box.removeAttribute("data-for-bredt");
@@ -195,7 +207,7 @@ export default function SheetGrid(props: {
                           }
                           const texts = fits?.length ? fits : [text];
                           const room = box.offsetWidth;
-                          const pick = texts.find((t) => widthOf(box, t, bold) <= room);
+                          const pick = texts.find((t) => widthOf(box, t, bold, border) <= room);
                           setShown(pick ?? texts[0]);
                           box.toggleAttribute("data-for-bredt", pick === undefined);
                         },

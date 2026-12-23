@@ -262,6 +262,37 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal(await wide("A1"), false);
   });
 
+  it("et tall med fet skrift og kantlinje avkortes aldri når kolonnen smalner (#67, E128)", async () => {
+    await paste("A1", "275431.6\n=5000/3");
+    await goTo("A1:A2");
+    await t.page.getByRole("button", { name: "Fet skrift", exact: true }).click();
+    await t.page.getByRole("button", { name: "Kantlinjer", exact: true }).click();
+    await t.idle();
+    /** Uten ### får teksten plass i cellen; med ### er den for bred. */
+    const honest = (name) =>
+      cell(name).evaluate((e) =>
+        e.hasAttribute("data-for-bredt")
+          ? e.scrollWidth > e.clientWidth
+          : e.scrollWidth <= e.clientWidth,
+      );
+    const grip = await t.page.locator(".sheet-columns .sheet-resize").first().boundingBox();
+    const y = grip.y + grip.height / 2;
+    let x = grip.x + grip.width / 2;
+    await t.page.mouse.move(x, y);
+    await t.page.mouse.down();
+    for (let step = 0; step < 40; step++) {
+      x -= 1;
+      await t.page.mouse.move(x, y);
+      await t.page.mouse.up();
+      await t.idle();
+      for (const name of ["A1", "A2"]) {
+        assert.equal(await honest(name), true, `${name} ved ${step + 1} px smalere`);
+      }
+      await t.page.mouse.down();
+    }
+    await t.page.mouse.up();
+  });
+
   it("verktøylinja står på én rad, og det som ikke får plass, ligger i «⋯» (D339)", async () => {
     await open();
     const bar = t.page.getByRole("toolbar", { name: "Regnearkverktøy" });
