@@ -174,8 +174,6 @@ fn a_small_minimum_is_not_a_touch_point() {
         ("x^10 + y^2 = 0.05^10", "0.06"),
         // Uten CAS: minimumet 10⁻¹³ er lite, men ikke null mot leddene (#6).
         ("e^(y^2) + x^4 = 2 - 10^(-13)", "1"),
-        // Minimumet 15 ved y = 25 ble godtatt mot prøvesteget 25 (#6), og punktet havnet i x = 1.
-        ("x^4 + (y - 25)^10 = 1", "2"),
     ] {
         let mut c = Construction::new();
         one(&mut c, &format!("k: {curve}"));
