@@ -567,6 +567,26 @@ describe("PDF-sidene", () => {
     );
     want(pdf.answers, "tekstsvaret i PDF-en");
     want(pdf.meta, "toppteksten i PDF-en");
+    // Med STIX som matteskrift får sifrene STIX-sifrene, som CAS-radene.
+    await t.page.evaluate(() => {
+      document.documentElement.dataset.mathFont = "stix";
+    });
+    const stix = () =>
+      sheet()
+        .locator(".d-answer")
+        .evaluateAll((all) =>
+          all.map((node) => {
+            const style = getComputedStyle(node);
+            const face = `${style.fontSize} "Setika sifre STIX"`;
+            return { family: style.fontFamily, loaded: document.fonts.check(face, "0") };
+          }),
+        );
+    await t.until(async () => (await stix()).every((f) => f.loaded), "STIX-sifrene");
+    for (const { family } of await stix())
+      assert.match(family, /^"?Setika sifre STIX"?, "?Atkinson Hyperlegible Next/);
+    await t.page.evaluate(() => {
+      document.documentElement.dataset.mathFont = "lete";
+    });
   });
 
   it("en topptekst som ikke er sendt, kommer med før oppgavebytte", async () => {

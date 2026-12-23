@@ -50,6 +50,7 @@ function Contents(props: { request: HelpRequest }) {
   const searchId = createUniqueId();
   const categoryId = createUniqueId();
   let list!: HTMLUListElement;
+  let pageList: HTMLUListElement | undefined;
 
   // «Se også»: sidene i Brukerhjelpen som har ordene i søket (#56), ikke fra Python-editoren.
   loadGuide();
@@ -177,7 +178,10 @@ function Contents(props: { request: HelpRequest }) {
               onKeyDown={(event) => {
                 if (event.key !== "ArrowDown" && event.key !== "Enter") return;
                 event.preventDefault();
-                list.querySelector<HTMLElement>("button")?.focus();
+                // Uten kommandotreff går tastaturet videre til «Se også».
+                (
+                  list.querySelector<HTMLElement>("button") ?? pageList?.querySelector("button")
+                )?.focus();
               }}
               autocomplete="off"
               spellcheck="false"
@@ -234,7 +238,14 @@ function Contents(props: { request: HelpRequest }) {
           <Show when={pages().length > 0}>
             <span class="merkelapp">{t("help.seeAlso")}</span>
             {/* Lenkeknapper, som innholdslista i Brukerhjelpen og «Les mer i hjelpen». */}
-            <ul class="help-pages" aria-label={t("help.seeAlso")} onKeyDown={arrowNav}>
+            {/* Sidene i Brukerhjelpen finnes bare på bokmål. */}
+            <ul
+              ref={pageList}
+              class="help-pages"
+              lang="nb"
+              aria-label={t("help.seeAlso")}
+              onKeyDown={arrowNav}
+            >
               <For each={pages()}>
                 {(page) => (
                   <li>

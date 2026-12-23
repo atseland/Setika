@@ -125,6 +125,11 @@ describe("Brukerhjelpen", () => {
     const link = seeAlso.getByRole("button", { name: "Lag et diagram i regnearket" });
     await link.waitFor();
     assert.match(await help.innerText(), /0 treff/);
+    assert.equal(await seeAlso.getAttribute("lang"), "nb");
+    // Uten kommandotreff går pil ned fra søkefeltet til den første lenken.
+    await help.getByRole("searchbox").focus();
+    await t.page.keyboard.press("ArrowDown");
+    assert.ok(await link.evaluate((a) => a === document.activeElement), "pil ned når lenken");
     // Fra søkefeltet med Tab til lenken, så Enter.
     await help.getByRole("searchbox").focus();
     for (let i = 0; i < 20 && !(await link.evaluate((a) => a === document.activeElement)); i++)
