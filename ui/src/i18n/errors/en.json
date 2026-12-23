@@ -513,6 +513,7 @@
   "error.list.takeForm": "Write Take(list; count) or Take(list; from, to).",
   "error.list.tooFew": "The list has too few numbers for this.",
   "error.list.notSummary": "This is not a summary.",
+  "error.list.extremeVariable": "“{name}” takes the function without a variable in the call: write {name}(f) or {name}(f(x)). The domain belongs to the function, for example f(x) := …, 0 <= x <= 5.",
   "error.list.summaryForm": "“{name}” takes one list or several numbers, like {name}(l) or {name}(4, 2, 9). It does not take a function and a variable.",
   "error.list.summaryInterval": "“{name}” does not take an interval. Put the domain on the function and write {name}(f): f(x) := …, -1 <= x <= 3.",
   "error.list.summaryFunction": "“{name}” takes a list or numbers, not a function. Write for example {name}({1, 4, 2}).",

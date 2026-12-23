@@ -513,6 +513,7 @@
   "error.list.takeForm": "Skriv Del(liste; tal) eller Del(liste; frå, til).",
   "error.list.tooFew": "Lista har for få tal til dette.",
   "error.list.notSummary": "Dette er ikkje ei oppsummering.",
+  "error.list.extremeVariable": "«{name}» tek funksjonen utan variabel i kallet: skriv {name}(f) eller {name}(f(x)). Definisjonsmengda står på funksjonen, til dømes f(x) := …, 0 <= x <= 5.",
   "error.list.summaryForm": "«{name}» tek éi liste eller fleire tal, som {name}(l) eller {name}(4, 2, 9). Ho tek ikkje ein funksjon og ein variabel.",
   "error.list.summaryInterval": "«{name}» tek ikkje eit intervall. Legg definisjonsmengda på funksjonen og skriv {name}(f): f(x) := …, -1 <= x <= 3.",
   "error.list.summaryFunction": "«{name}» tek ei liste eller tal, ikkje ein funksjon. Skriv til dømes {name}({1, 4, 2}).",
