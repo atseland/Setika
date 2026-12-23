@@ -62,3 +62,29 @@ fn defined_letters_are_a_product_as_before() {
     assert_eq!(e.message.code.to_string(), "parse.product");
     assert!(matches!(e.message.params.get("suggestion"), Some(Param::Text(_))));
 }
+
+#[test]
+fn a_built_in_function_that_is_a_unit_after_a_number_says_cas_has_no_units() {
+    // `min` og `sec` er innebygde funksjoner og ble produktet `20·min` (#111, eierens valg O1).
+    for (input, span) in [
+        ("20 min", (3, 6)),
+        ("20min", (2, 5)),
+        ("20 min + 5", (3, 6)),
+        ("1.5 min", (4, 7)),
+        ("30 sec", (3, 6)),
+        ("(20 min)", (4, 7)),
+    ] {
+        let (code, suggestion, at) = error(input);
+        assert_eq!(code, "parse.units", "{input}");
+        assert!(!suggestion, "{input}: ingen rett-knapp");
+        assert_eq!(at, span, "{input}");
+    }
+    // Med noe å virke på er det et kall som før.
+    for input in ["20 min(3, 4)", "2 sec x", "2 sec(x)", "min(2, 3)", "2*sec(x)", "2 max"] {
+        let result = parse(input);
+        assert!(
+            !matches!(&result, Err(e) if e.message.code == "parse.units"),
+            "{input}: {result:?}"
+        );
+    }
+}

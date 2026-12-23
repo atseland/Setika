@@ -165,12 +165,51 @@ fn one_letter(a: &str) -> bool {
 
 /// Vanlige enhetsnavn som ellers ville gitt «Ukjent navn cm. Mente du c*m?» rett etter et tall
 /// (#70, eierens valg Q8). Appens egen liste. Én bokstav (`m`, `g`, `h`, `s`, `L`) er et
-/// variabelnavn og står ikke her, og innebygde navn som `min` leses som før. Er bokstavene
-/// definert (`m` og `g` som glidere), er `3mg` et produkt og får forslaget `m*g` som før.
+/// variabelnavn og står ikke her. Er bokstavene definert (`m` og `g` som glidere), er `3mg` et
+/// produkt og får forslaget `m*g` som før. `min` og `sec` er også innebygde funksjoner; som enhet
+/// gjelder de bare når ingenting står etter dem (#111): `20 min(3, 4)` og `2 sec x` er kall.
 const UNITS: &[&str] = &[
     "mm", "cm", "dm", "km", "mg", "hg", "kg", "mL", "cL", "dL", "hL", "ml", "cl", "dl", "hl", "kr",
-    "kWh",
+    "kWh", "min", "sec",
 ];
+
+/// `20 min`: en innebygd funksjon som også er en enhet, rett etter et tall og uten noe å virke på,
+/// gir samme feil som `3 kg` (#111, eierens valg O1), ikke produktet `20·min`.
+fn check_unit_functions(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
+    for (i, pair) in tokens.windows(2).enumerate() {
+        let [number, unit] = pair else { continue };
+        if !matches!(number.tok, Tok::Num(_) | Tok::Scientific { .. })
+            || !matches!(&unit.tok, Tok::Name { name, .. }
+                if UNITS.contains(&name.as_str()) && crate::builtins::is_builtin_function(name))
+            || !src[number.span.end..unit.span.start].trim().is_empty()
+        {
+            continue;
+        }
+        let operand = tokens.get(i + 2).is_some_and(|t| {
+            matches!(
+                t.tok,
+                Tok::Num(_)
+                    | Tok::Scientific { .. }
+                    | Tok::Name { .. }
+                    | Tok::LogBase(_)
+                    | Tok::Const(_)
+                    | Tok::Str(_)
+                    | Tok::LParen
+                    | Tok::LBrack
+                    | Tok::LBrace
+                    | Tok::Sqrt
+                    | Tok::Cbrt
+                    | Tok::Pipe
+                    | Tok::Caret
+                    | Tok::Super { .. }
+            )
+        });
+        if !operand {
+            return Err(ParseError::new(msg!("parse.units"), unit.span));
+        }
+    }
+    Ok(())
+}
 
 fn check_products(src: &str, tokens: &[Token], ctx: &ParseContext) -> Result<(), ParseError> {
     let solved = solved_variables(src, tokens);
@@ -452,6 +491,7 @@ fn parse_within(
         }
     }
     if limits.typed && ctx.explicit_products() {
+        check_unit_functions(src, &tokens)?;
         check_products(src, &tokens, ctx)?;
         if !formula {
             check_calls(src, &tokens)?;
