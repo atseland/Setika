@@ -39,4 +39,4 @@ En formel begynner med `=`. Den kan regne med andre celler.
 
 Du har en prisliste der kolonne B følger kolonne A og faktoren i D1. Endre en pris, og B og summene regnes på nytt.
 
-Prøv dette: skriv `1.15` i D1 for 15 % avgift, eller `=Snitt(A1:A4)` i en tom celle for gjennomsnittsprisen. Vil du ha statistikk eller en regresjon av dataene, se [Lag en regresjon fra data i regnearket](regresjon-fra-regnearket.md). Viser en celle en kode som `#REF`, se [En celle i regnearket viser en feilkode](feil-i-en-celle.md).
+Prøv dette: skriv `1.15` i D1 for 15 % avgift, eller `=Snitt(A1:A4)` i en tom celle for gjennomsnittsprisen. Vil du vise dataene i et diagram, se [Lag et diagram i regnearket](diagram-i-regnearket.md). Vil du ha statistikk eller en regresjon av dataene, se [Lag en regresjon fra data i regnearket](regresjon-fra-regnearket.md). Viser en celle en kode som `#REF`, se [En celle i regnearket viser en feilkode](feil-i-en-celle.md).

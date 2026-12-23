@@ -563,3 +563,34 @@ fn the_hover_text_shows_the_number_as_the_cell_does() {
     assert_eq!(view["valueLabels"], json!([]));
     assert_eq!(view["valueTexts"], json!([["1.235"], ["2"]]));
 }
+
+/// #90 (prøve): overskrifter skrevet som tekst (`'1`) er overskrifter i forklaringen.
+#[test]
+fn number_headers_written_as_text_name_the_series() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "Navn\t'1\t'2\t'3\np\t4\t5\t6\nq\t7\t8\t9").unwrap();
+    let reply = chart(&mut h, "A1:D3", "grouped", json!({}));
+    assert!(reply["error"].is_null(), "{reply}");
+    let view = &charts(&mut h)[0];
+    assert_eq!(view["series"], json!(["1", "2", "3"]), "{view}");
+    assert_eq!(view["labels"], json!(["p", "q"]), "{view}");
+}
+
+/// #90: tall i første rad etter første kolonne leses som data. Galleriet sier det når det gir
+/// flere serier, og bare da; overskrifter skrevet som tekst er overskrifter.
+#[test]
+fn the_gallery_says_when_numbers_in_the_first_row_are_read_as_data() {
+    let mut h = Host::new(None);
+    h.session.sheet_paste("A1", "Navn\t1\t2\t3\np\t4\t5\t6\nq\t7\t8\t9").unwrap();
+    assert_eq!(gallery(&mut h, "A1:D3")["firstRowIsData"], true);
+    // Tom A1 og årstall: også data.
+    h.session.sheet_set("A1", "").unwrap();
+    assert_eq!(gallery(&mut h, "A1:D3")["firstRowIsData"], true);
+    // Overskrifter som tekst, og én serie (ingen forklaring), sier ingenting.
+    h.session.sheet_paste("A1", "Navn\t'1\t'2\t'3").unwrap();
+    assert_eq!(gallery(&mut h, "A1:D3")["firstRowIsData"], false);
+    assert_eq!(gallery(&mut h, "A2:B3")["firstRowIsData"], false);
+    // Tekst i første rad etter en tallcelle er ikke en tallrad.
+    h.session.sheet_paste("A1", "Navn\t1\tto\t3").unwrap();
+    assert_eq!(gallery(&mut h, "A1:D3")["firstRowIsData"], false);
+}

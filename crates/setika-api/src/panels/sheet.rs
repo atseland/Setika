@@ -141,10 +141,14 @@ pub struct ChartCard {
 /// Diagramgalleriet for et område: kortene og forslaget til aksenavn fra overskriftsraden (tomt
 /// uten overskrifter).
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChartGallery {
     pub x: String,
     pub y: String,
     pub cards: Vec<ChartCard>,
+    /// Første rad har tall etter første kolonne og leses som data, også når tallene er ment som
+    /// overskrifter (årstall). Galleriet sier det, så regelen ikke gjetter stille (#90).
+    pub first_row_is_data: bool,
 }
 
 /// En celle, 0-basert.
