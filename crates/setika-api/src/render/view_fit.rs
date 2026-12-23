@@ -317,9 +317,9 @@ pub(crate) fn fitted_with(
         None => frame_around(&points, false)
             .and_then(|f| stretched(c, ids, f, window, true))
             .map(|f| f.bounds),
-        Some(ratio) => {
-            frame_around(&points, true).map(|f| f.expanded(window * ratio)).filter(|b| b.is_area())
-        }
+        Some(ratio) => frame_around(&points, true)
+            .map(|f| f.expanded(window * ratio))
+            .filter(ViewportBounds::is_area),
     };
     fit.map_or(Utsnitt::Nothing, Utsnitt::Frame)
 }
