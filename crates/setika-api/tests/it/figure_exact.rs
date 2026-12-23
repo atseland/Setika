@@ -730,3 +730,19 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
     assert!(form_of(&searched, true).0);
     assert!(form_of(&searched, true).1.is_some());
 }
+
+/// #63: skjæringen av to linjer der eleven skrev et desimaltall, er tilnærmet fordi tallene er
+/// det (D45), som `Løs` med de samme linjene: begrunnelsen er den samme.
+#[test]
+fn a_crossing_of_lines_with_decimals_is_approximate_like_solve() {
+    let mut s = Session::new();
+    let rows = ["p(x) = 0.5x + 1", "r(x) = 3 - 0.25x", "Skjæring(p, r)", "Løs(p(x) = r(x))"];
+    for (i, row) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, row);
+    }
+    let reason = |n: usize| {
+        s.cas_rows()[n - 1].form.as_ref().and_then(|f| f.reason.as_ref()).map(|r| r.code.clone())
+    };
+    assert_eq!(reason(3).as_deref(), Some("cas.onlyApproximate"));
+    assert_eq!(reason(3), reason(4));
+}

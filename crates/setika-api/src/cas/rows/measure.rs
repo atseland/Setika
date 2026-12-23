@@ -283,6 +283,23 @@ pub(crate) fn found_numerically(c: &Construction, id: ObjectId) -> bool {
     false
 }
 
+/// Bygger objektet på et uttrykk eleven skrev med desimaltall (`p(x) = 0.5x + 1`)? Da er et svar
+/// med ≈ tilnærmet fordi tallene er det (D45), ikke fordi det bare finnes som desimaltall (#63).
+pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![id];
+    while let Some(next) = todo.pop() {
+        let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
+        if let Built::Expression(e) = &object.definition
+            && setika_cas::has_decimal(e)
+        {
+            return true;
+        }
+        todo.extend_from_slice(object.parents());
+    }
+    false
+}
+
 /// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
 /// punkt regnes bare én gang per oppslag ([`Constructed`]), så en kjede som deler seg, blir ikke dyr.
 const CONSTRUCTED_DEPTH: usize = 32;
