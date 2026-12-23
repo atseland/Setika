@@ -55,35 +55,49 @@ fn is_command(name: &str) -> bool {
 }
 
 /// Er raden en funksjonsdefinisjon skrevet som et rent uttrykk (#71)? Bare tall, konstanter,
-/// regneoperasjoner, innebygde funksjoner (`sqrt`, `sin`) og navn uten definisjon i CAS (variabelen,
-/// en glider), og ulikheter i vilkårene. Ingen kommando (`Deriver`, `RegPot`, `Linje`), ingen
-/// likning, liste eller punkt, og ingen andre definisjoner som settes inn: de vises forenklet.
+/// regneoperasjoner, innebygde funksjoner (`sqrt`, `sin`), navn uten definisjon i CAS (variabelen,
+/// en glider) og navn definert som et tall (`a := 1.23456`, [`number_definition`]), og ulikheter i
+/// vilkårene. Ingen kommando (`Deriver`, `RegPot`, `Linje`), ingen likning, liste eller punkt, og
+/// ingen andre definisjoner som settes inn: de vises forenklet.
 pub(super) fn plain_definition(expr: &Expr, definitions: &Definitions) -> bool {
     let Expr::Assign { params: Some(params), pieces, .. } = expr else { return false };
-    let plain = |e: &Expr, condition: bool| {
-        fn walk(e: &Expr, condition: bool, params: &[String], definitions: &Definitions) -> bool {
-            let here = match e {
-                Expr::Number(_) | Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } => {
-                    true
-                }
-                Expr::Relation { .. } => condition,
-                Expr::Symbol(name) => params.contains(name) || !definitions.contains_key(name),
-                // `sum(x, 1)` er også en kommando (summen av en liste).
-                Expr::Call { name, .. } => {
-                    setika_expr::is_builtin_function(name) && !is_command(name)
-                }
-                _ => false,
-            };
-            here && e
-                .children()
-                .into_iter()
-                .all(|child| walk(child, condition, params, definitions))
+    pieces.iter().all(|w| {
+        plain_expr(&w.value, false, params, definitions)
+            && w.condition.as_ref().is_none_or(|c| plain_expr(c, true, params, definitions))
+    })
+}
+
+/// Er `e` et rent uttrykk som i [`plain_definition`], med variablene `params`? `condition`: en
+/// ulikhet er lov (vilkåret i en delt definisjon).
+pub(super) fn plain_expr(
+    e: &Expr,
+    condition: bool,
+    params: &[String],
+    definitions: &Definitions,
+) -> bool {
+    let here = match e {
+        Expr::Number(_) | Expr::Constant(_) | Expr::Unary { .. } | Expr::Binary { .. } => true,
+        Expr::Relation { .. } => condition,
+        Expr::Symbol(name) => {
+            params.contains(name)
+                || definitions.get(name).is_none_or(|d| number_definition(d).is_some())
         }
-        walk(e, condition, params, definitions)
+        // `sum(x, 1)` er også en kommando (summen av en liste).
+        Expr::Call { name, .. } => setika_expr::is_builtin_function(name) && !is_command(name),
+        _ => false,
     };
-    pieces
-        .iter()
-        .all(|w| plain(&w.value, false) && w.condition.as_ref().is_none_or(|c| plain(c, true)))
+    here && e.children().into_iter().all(|child| plain_expr(child, condition, params, definitions))
+}
+
+/// Tallet en definisjon står for, når den er et tall og ikke noe mer (`a := 1.23456`, `a := 1/3`,
+/// `a := sqrt(2)`): en funksjonsdefinisjon som bruker navnet, vises med tallet slik det står, uten
+/// avrunding (#71, eierens valg 2026-12-23). Et uttrykk med navn i, eller en kommando, er ikke et
+/// tall her.
+pub(super) fn number_definition(d: &Definition) -> Option<&Expr> {
+    let [piece] = d.pieces.as_slice() else { return None };
+    (d.params.is_none() && d.sequence.is_none() && piece.condition.is_none())
+        .then_some(&piece.value)
+        .filter(|v| v.free_symbols().is_empty() && plain_expr(v, false, &[], &Definitions::new()))
 }
 
 pub(super) struct Outcome {

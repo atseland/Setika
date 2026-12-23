@@ -259,6 +259,27 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
 }
 
+/// Definisjonen radene under ser for et objekt en rad eier uten å gi det videre: punktene fra en
+/// rad som lager flere punkter (`Skjæring(k, y = x)` gir `A` og `B`). Et punkt med eksakt form
+/// ([`exact_form`]) står med den, som punktet fra `P = Skjæring(k, y = x, 2)`; figurens flyttall
+/// ville gjort `x(A)` og `A` til desimalsvar med ≈ (#7). Ellers definisjonen i figuren.
+pub(crate) fn owned_definition(
+    c: &Construction,
+    name: &str,
+    figure: &Definitions,
+) -> Option<Definition> {
+    let in_figure = figure.get(name)?;
+    let exact = c
+        .find(name)
+        .filter(|id| c.get(*id).is_some_and(|o| o.kind == ObjectKind::Point))
+        .and_then(|id| exact_form(c, id))
+        .filter(|e| matches!(e, Expr::Tuple(items) if items.len() == 2));
+    Some(match exact {
+        Some(point) => Definition::plain(None, point),
+        None => in_figure.clone(),
+    })
+}
+
 /// Bygger objektet `id` på et punkt motoren bare har funnet numerisk (en skjæring eller et
 /// nullpunkt uten eksakt form), uten at objektet selv har eksakt form ([`exact_form`])? Da er tallene
 /// det står med, flyttall, og en rad som bruker det, er bare tilnærmet (#52).

@@ -964,6 +964,7 @@
   "error.cas.periodicPoints": "Det finst uendeleg mange punkt. Her står dei som er i utsnittet; sjekk med grafen.",
   "error.cas.onlyApproximate": "Byggjer på tilnærma verdiar, så svaret er tilnærma.",
   "error.cas.noExactForm": "Svaret finst berre som desimaltal.",
+  "error.cas.decimalByChoice": "Desimaltal, fordi «Svar som» er sett til Desimal.",
   "error.cas.factorUnproven": "Fann inga vidare faktorisering innanfor søkjegrensa. Uttrykket kan likevel ha fleire faktorar.",
   "error.exam.unknownProfile": "Eksamensprofilen «{name}» finst ikkje. Sjekk adressa eksamensvakta gav deg.",
   "error.exam.profileLocked": "Eksamensprofilen kan ikkje endrast i denne økta. Opne adressa eksamensvakta gav deg i ei ny fane.",

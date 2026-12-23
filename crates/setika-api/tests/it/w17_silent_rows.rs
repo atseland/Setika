@@ -474,3 +474,22 @@ fn rows_without_answer_or_message_get_one() {
     let text = "ErParallell([ln(2) + ln(5), ln(10)], [100000000000, 100000000000])";
     assert_eq!(code(&mut host, 15, text), "geo.predicateUndecided", "{text}");
 }
+
+/// #73 fra CAS: to boksplott-rader står over hverandre. Rettes tallene i den første raden, står
+/// den fortsatt nederst; slettes den, flytter den andre ned.
+#[test]
+fn box_plot_rows_keep_their_place_when_one_is_edited() {
+    let mut s = Session::new();
+    let mid = |s: &Session, name: &str| {
+        let o = s.construction().objects().find(|o| o.name == name).expect(name);
+        let setika_geo::GeoValue::Locus(lines) = &o.value else { panic!("{:?}", o.value) };
+        lines[2][0].y.midpoint(lines[2][1].y)
+    };
+    s.cas_eval(1, "Boksplott({10, 12, 15, 18, 22})", CasMode::Exact);
+    s.cas_eval(2, "Boksplott({8, 9, 11, 14, 25})", CasMode::Exact);
+    assert_eq!((mid(&s, "boksplott1"), mid(&s, "boksplott2")), (1., 3.));
+    s.cas_eval(1, "Boksplott({10, 12, 16, 18, 22})", CasMode::Exact);
+    assert_eq!((mid(&s, "boksplott1"), mid(&s, "boksplott2")), (1., 3.));
+    assert!(s.cas_delete(1));
+    assert_eq!(mid(&s, "boksplott2"), 1.);
+}

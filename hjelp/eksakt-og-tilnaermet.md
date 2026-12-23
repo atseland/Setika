@@ -25,7 +25,7 @@ Knappen viser formen svaret står i nå. Hvert klikk går videre til neste form:
 | ≈ | Desimaltall. |
 | ✓ | Beholdt uregnet. Raden viser inntastingen og regnes ikke ut. |
 
-Former raden ikke har, hoppes over. Har svaret ingen annen form, er knappen grå.
+Former raden ikke har, hoppes over. Har svaret ingen annen form, er knappen grå. Det er den også på en rad som lager en figur (`Tyngdepunkt`, `Skjæring`) og står med desimaltall fordi «Svar som» er satt til Desimal.
 
 Du kan også velge form når du trykker på tastaturet:
 
