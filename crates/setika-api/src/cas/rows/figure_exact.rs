@@ -65,6 +65,7 @@ fn candidates(
             },
         },
         Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
+        Built::Conic(ConicDef::Asymptote { conic, .. }) => focal(c, *conic)?.asymptotes()?,
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
             vec![polygon_centroid(&corners(c, *polygon)?)?]
@@ -325,6 +326,41 @@ pub(crate) fn exact_number(
     }
     close(c, &length, figure).then_some(())?;
     in_written_form(&length, cas.simplify(&length)?)
+}
+
+/// Eksentrisiteten i `Eksentrisitet(k)` eksakt (#8 (a)): `c/a` for en ellipse eller hyperbel gitt ved
+/// brennpunktene, der `c` er halve avstanden mellom dem, og 1 for en parabel. Bare når alt er
+/// skrevet med tall, og kontrollert mot tallet `figure` figuren regnet ut.
+pub(super) fn exact_eccentricity(
+    c: &Construction,
+    call: &Expr,
+    figure: f64,
+    cas: &engine::SymbolicCas,
+) -> Option<Expr> {
+    let Expr::Call { name, args } = call else { return None };
+    if !is_tool(name, "ConicEccentricity") {
+        return None;
+    }
+    let focal = match args.as_slice() {
+        [Expr::Symbol(s)] => {
+            let id = c.find(s)?;
+            match focal(c, id) {
+                Some(focal) => focal,
+                None => {
+                    return parabola_of(c, id)
+                        .map(|_| Expr::int(1))
+                        .filter(|_| close(c, &Expr::int(1), figure));
+                }
+            }
+        }
+        [Expr::Call { name, args }] => written_focal(c, name, args)?,
+        _ => return None,
+    };
+    let (_, d) = focal.frame();
+    let squared = bin(Add, bin(Pow, d.0, Expr::int(2)), bin(Pow, d.1, Expr::int(2)));
+    let e = bin(Div, Expr::call("sqrt", vec![squared]), bin(Mul, Expr::int(2), focal.a));
+    close(c, &e, figure).then_some(())?;
+    in_written_form(&e, cas.simplify(&e)?)
 }
 
 /// Medianen fra det første hjørnet til midtpunktet av de to andre.
@@ -1077,6 +1113,36 @@ impl Focal {
             out.extend(Self::along(&m, &perp, &length, &b));
         }
         out
+    }
+
+    /// Asymptotene til hyperbelen, som `Linje(M, M + v)`: retningene er `a·d ± b·d⊥` med
+    /// `b = sqrt((|d|/2)² - a²)`. `None` for en ellipse.
+    fn asymptotes(&self) -> Option<Vec<Expr>> {
+        if self.ellipse {
+            return None;
+        }
+        let (m, d) = self.frame();
+        let squared =
+            bin(Add, bin(Pow, d.0.clone(), Expr::int(2)), bin(Pow, d.1.clone(), Expr::int(2)));
+        let b = Expr::call(
+            "sqrt",
+            vec![bin(Sub, bin(Div, squared, Expr::int(4)), bin(Pow, self.a.clone(), Expr::int(2)))],
+        );
+        let perp = (Expr::negate(d.1.clone()), d.0.clone());
+        let line = |op| {
+            let part = |u: &Expr, w: &Expr| {
+                bin(op, bin(Mul, self.a.clone(), u.clone()), bin(Mul, b.clone(), w.clone()))
+            };
+            let to = Self::point(
+                bin(Add, m.0.clone(), part(&d.0, &perp.0)),
+                bin(Add, m.1.clone(), part(&d.1, &perp.1)),
+            );
+            Expr::call(
+                commands::norwegian(Op::Space(commands::SpaceOp::Line)),
+                vec![Self::point(m.0.clone(), m.1.clone()), to],
+            )
+        };
+        Some(vec![line(Sub), line(Add)])
     }
 
     /// Hovedaksen og lilleaksen, som `Linje(P, Q)`.

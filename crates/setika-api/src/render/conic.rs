@@ -6,8 +6,8 @@
 use crate::wire::{arguments, reply};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use setika_expr::Message;
 use setika_expr::msg;
+use setika_expr::{Expr, Message};
 use setika_geo::{
     Conic, ConicShape, ConicType, Construction, GeoObject, GeoValue, ObjectId, Point2,
 };
@@ -354,6 +354,44 @@ pub(crate) fn decimal(object: &GeoObject, conic: &Conic) -> Option<ValueDto> {
 pub(crate) fn exact(object: &GeoObject) -> Option<ValueDto> {
     let GeoValue::Conic(c) = &object.value else { return None };
     written(c, object.style.look.general_form, true)
+}
+
+/// Er den eksakte likningen `shown` den samme som kjeglesnittet `id` slik det er skrevet, opp til en
+/// faktor? Brøkene i den eksakte formen er funnet fra flyttall (#46), så motoren avgjør det eksakt
+/// mot likningen eleven skrev eller likningen bygd fra tallene i definisjonen
+/// ([`Construction::exact_conic_equation`]): to kjeglesnitt er like når likningene står i samme
+/// forhold i seks punkter som bestemmer et kjeglesnitt. `None` når kjeglesnittet ikke har en slik
+/// likning (en glider i likningen, punkter som bare finnes med flyttall).
+pub(crate) fn as_written(shown: &ValueDto, c: &Construction, id: ObjectId) -> Option<bool> {
+    use setika_expr::BinaryOp::{Mul, Sub};
+    let side = |e: &Expr| match e {
+        Expr::Equation { lhs, rhs } => Some(Expr::binary(Sub, (**lhs).clone(), (**rhs).clone())),
+        _ => None,
+    };
+    let w = c.exact_conic_equation(id)?;
+    if w.free_symbols().iter().any(|s| s != "x" && s != "y") {
+        return None;
+    }
+    let text = shown.text.split_once(": ").map_or(shown.text.as_str(), |(_, e)| e);
+    let Some(g) = setika_expr::parse(text).ok().as_ref().and_then(side) else { return Some(false) };
+    fn at(e: &Expr, (x, y): (i64, i64)) -> Expr {
+        match e {
+            Expr::Symbol(s) if s == "x" => Expr::int(x),
+            Expr::Symbol(s) if s == "y" => Expr::int(y),
+            other => other.map_children(|c| at(c, (x, y))),
+        }
+    }
+    let zero = |e: Expr| setika_cas::decide(&Expr::equation(e, Expr::int(0)));
+    const POINTS: [(i64, i64); 6] = [(0, 0), (1, 0), (2, 0), (0, 1), (0, 2), (1, 1)];
+    let Some(r) = POINTS.into_iter().find(|p| zero(at(&g, *p)) == Some(false)) else {
+        return Some(false);
+    };
+    let (gr, wr) = (at(&g, r), at(&w, r));
+    Some(POINTS.into_iter().all(|p| {
+        let left = Expr::binary(Mul, at(&g, p), wr.clone());
+        let right = Expr::binary(Mul, at(&w, p), gr.clone());
+        zero(Expr::binary(Sub, left, right)) == Some(true)
+    }))
 }
 
 /// Standardformen som tekst som kan tolkes igjen, til skjermleseren.

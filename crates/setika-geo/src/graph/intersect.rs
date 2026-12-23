@@ -367,6 +367,19 @@ fn circle_equation(center: Point2, radius_squared: Expr, v: Expr) -> Option<Expr
 /// `venstre − høyre` for et kjeglesnitt skrevet som likning i bare `x` og `y`. Koeffisientene
 /// er regnet i flyttall (`1.69 − 1.05` blir `0.6399999999999999`), og som i [`radius_squared`]
 /// ødelegger det en dobbeltrot; likningen slik den er skrevet, er eksakt.
+/// Den eksakte likningen til kjeglesnittet (venstre minus høyre side): skrevet av eleven, eller
+/// bygd fra definisjonen med tallene eleven skrev (brennpunkter, styrelinje, fem punkter). `None`
+/// når den ikke finnes, så formen i figuren bare har flyttall.
+pub(crate) fn exact_conic_equation(state: &State, conic: &GeoObject) -> Option<Expr> {
+    let GeoValue::Conic(c) = &conic.value else { return None };
+    written_equation(conic).or_else(|| {
+        focal_equation(state, conic, false)
+            .or_else(|| directrix_equation(state, conic, false))
+            .or_else(|| five_point_equation(state, conic, false))
+            .filter(|e| fits(e, c))
+    })
+}
+
 fn written_equation(conic: &GeoObject) -> Option<Expr> {
     let Some(Expr::Equation { lhs, rhs }) = conic.effective_expr() else { return None };
     let plain = |e: &Expr| e.free_symbols().iter().all(|s| s == "x" || s == "y");

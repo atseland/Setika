@@ -55,6 +55,11 @@ impl InlineDef {
         if command::ranged_length(&self.tag) == Some(self.arguments().len()) { 2 } else { 0 }
     }
 
+    /// Argumentene slik de er lagret, som en liste.
+    pub fn written(&self) -> &Expr {
+        &self.args
+    }
+
     pub(crate) fn arguments(&self) -> &[Expr] {
         match &self.args {
             Expr::List(items) => items,

@@ -55,7 +55,7 @@ fn logistic_models_with_decimals_give_decimal_answers() {
 fn a_definition_with_decimals_is_stored_with_decimals() {
     assert_eq!(
         run(&["S(t) := 2500000/(1 + 2500 e^(-0.08 t))"]),
-        "S(t) = 2500000/(2500*e^(-0.08*t) + 1)"
+        "S(t) = 2500000/(1 + 2500*e^(-0.08*t))"
     );
 }
 

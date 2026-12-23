@@ -25,6 +25,10 @@ pub(crate) use solve::{five_points, intersect_all, linear_conic, real_roots};
 
 /// Relativ toleranse når en koeffisient regnes som null.
 const ZERO: f64 = 1e-10;
+/// Avrundingsstøyen i en sum av flyttall, relativt til summen av leddene.
+const NOISE: f64 = 64.0 * f64::EPSILON;
+/// Den minste halvaksen [`classify`] må kunne skille fra null.
+const VISIBLE: f64 = 1e-3;
 /// To halvakser så like regnes som en sirkel.
 const ROUND: f64 = 1e-9;
 
@@ -487,7 +491,9 @@ fn minimize(f: &dyn Fn(f64) -> f64, from: f64, to: f64, samples: u32) -> f64 {
 }
 
 fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
-    let q = q.map(|v| v / largest);
+    // Delt på en toerpotens er heltallene fortsatt eksakte, så `k` under blir ikke støy (#51).
+    let scale = 2f64.powi(largest.log2().floor() as i32);
+    let q = q.map(|v| v / scale);
     let [a, b, c, d, e, f] = q;
     let quadratic = a.abs().max(b.abs()).max(c.abs());
     if quadratic <= ZERO * ZERO {
@@ -514,7 +520,16 @@ fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
         // `l1·X² + l2·Y² = k` rundt sentrum.
         let parts = [f, d1 * d1 / (4.0 * l1), e1 * e1 / (4.0 * l2)];
         let mut k = -parts[0] + parts[1] + parts[2];
-        if k.abs() <= ZERO * parts.iter().fold(0.0f64, |m, p| m.max(p.abs())) {
+        // Bare avrundingsstøy regnes som null. Leddene vokser med kvadratet av avstanden til
+        // origo, så en relativ toleranse gjorde en hyperbel ved x = 20 000 til to linjer (#51).
+        let noise = NOISE * parts.iter().map(|p| p.abs()).sum::<f64>();
+        if k.abs() <= noise {
+            // Er støyen så stor at den kunne vært en synlig halvakse, kan flyttallene ikke skille
+            // et linjepar (eller et punkt) fra en hyperbel (eller ellipse): heller ingen kurve enn
+            // en gal en.
+            if k != 0.0 && noise / l1.abs().min(l2.abs()) > VISIBLE * VISIBLE {
+                return None;
+            }
             k = 0.0;
         }
         return Some(if l1 * l2 > 0.0 {

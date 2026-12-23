@@ -183,7 +183,7 @@ fn crossings_with_a_conic_given_by_its_foci_are_exact() {
     let crossing = with(&hyperbola, "Skjæring(h, y = x)");
     assert_eq!(crossing[0], "→ A = (-12*sqrt(7)/7, -12*sqrt(7)/7)", "{crossing:?}");
     assert!(crossing.contains(&"→ B = (12*sqrt(7)/7, 12*sqrt(7)/7)".to_owned()), "{crossing:?}");
-    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.53557")), "{crossing:?}");
+    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.536")), "{crossing:?}");
     let inline = lines(&["Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 2)"]);
     assert_eq!(inline[0], "→ A = (-3*sqrt(5)/2, 2)", "{inline:?}");
     let ellipse = lines(&["k = Ellipse((-1, 0), (1, 0), (0, sqrt(3)))", "Skjæring(k, x = 1)"]);
@@ -247,7 +247,7 @@ fn a_computed_point_without_exact_form_has_approx() {
     assert_eq!(near("A = (2.4999999999996, 1)", "Midtpunkt(A, (0.5, 0))"), ["≈ B = (1.5, 0.5)"]);
     assert_eq!(near("A = (1.9999999999996, 1)", "Midtpunkt(A, (0, 0))"), ["≈ B = (1, 0.5)"]);
     let rounded = lines(&["Tyngdepunkt((0.5, 0), (1, 0), (0, 1))"]);
-    assert_eq!(rounded, ["≈ A = (0.5, 0.3333333333)"]);
+    assert_eq!(rounded, ["≈ A = (0.5, 0.333)"]);
     assert_eq!(lines(&["Vektor((0, 0), (1, 2))"]), ["→ u = [1, 2]"]);
 }
 
@@ -467,7 +467,7 @@ fn an_exact_crossing_has_gives_with_decimal_answers() {
     }
     assert_eq!(shown(&s, 3), ["→ A = (-2, 0)", "→ B = (3, 5)"]);
     let zeros = shown(&s, 5);
-    assert!(zeros.contains(&"≈ D = (1.414213562, 0)".to_owned()), "{zeros:?}");
+    assert!(zeros.contains(&"≈ D = (1.414, 0)".to_owned()), "{zeros:?}");
 }
 
 /// Et punkt regnet ut fra desimaltall står med desimaler videre i kjeden, også når koordinatene
@@ -598,14 +598,159 @@ fn exact_figure_answers_follow_the_decimal_answer_form() {
     };
     assert_eq!(shown_decimal("Omsenter((0, 0), (4, 0), (0, 3))"), ["→ A = (2, 1.5)"]);
     assert_eq!(shown_decimal("Midtpunkt((0, 0), (3, 1))"), ["→ A = (1.5, 0.5)"]);
-    assert_eq!(
-        shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"),
-        ["≈ A = (1.333333333, 0.6666666667)"]
-    );
+    assert_eq!(shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"), ["≈ A = (1.333, 0.667)"]);
     assert_eq!(
         shown_decimal("Sirkel((0, 0), (4, 0), (0, 3))"),
         ["→ c: (x - 2)^2 + (y - 1.5)^2 = 6.25"]
     );
     assert_eq!(shown_decimal("Sirkel((0, 0), (1, 0), (1/2, 3/10))")[0].chars().next(), Some('≈'));
     assert_eq!(shown_decimal("Linje((1, 2), (4, 6))"), ["→ l: y = 4*x/3 + 2/3"]);
+}
+
+/// #87: punktene en rad lager står med svarrundingen, ikke med de ti sifrene Egenskaper viser,
+/// både i numerisk modus og når punktet bare finnes som desimaltall.
+#[test]
+fn the_points_a_row_makes_follow_the_answer_rounding() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "g(x) := x^3 - 6x");
+    s.cas_eval(2, "Ekstremalpunkt(g)", CasMode::Numeric);
+    s.cas_eval(3, "Nullpunkt(g)", CasMode::Numeric);
+    put_at(&mut s, 4, "Skjæring(g, y = 1)");
+    assert_eq!(
+        shown(&s, 2),
+        [
+            "≈ {Toppunkt = (-1.414, 5.657), Bunnpunkt = (1.414, -5.657)}",
+            "≈ A = (-1.414, 5.657)",
+            "≈ B = (1.414, -5.657)"
+        ]
+    );
+    assert!(shown(&s, 3).contains(&"≈ C = (-2.449, 0)".to_owned()), "{:?}", shown(&s, 3));
+    assert_eq!(shown(&s, 4), ["≈ F = (-2.361, 1)", "≈ G = (-0.167, 1)", "≈ H = (2.529, 1)"]);
+}
+
+/// #52: et punkt funnet numerisk står med ≈ også når en senere rad bruker det, i koordinaten, med
+/// navnet alene og i en linje gjennom det. Et punkt med eksakt form gir koordinaten eksakt, ikke
+/// flyttallet i figuren.
+#[test]
+fn a_point_found_numerically_stays_approximate_in_later_rows() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := e^(x+1) + x");
+    put_at(&mut s, 2, "g(x) := 0");
+    put_at(&mut s, 3, "D = Skjæring(f, g)");
+    put_at(&mut s, 4, "x(D)");
+    put_at(&mut s, 5, "Linje(D, (1, 1))");
+    put_at(&mut s, 6, "h(x) := x^5 + x - 1");
+    put_at(&mut s, 7, "N = Skjæring(h, g)");
+    put_at(&mut s, 8, "Linje(N, (0, 0))");
+    put_at(&mut s, 9, "k(x) := e^(x - 1 - 1/10^17) - 1");
+    put_at(&mut s, 10, "E = Skjæring(k, g)");
+    put_at(&mut s, 11, "x(E)");
+    put_at(&mut s, 12, "A = (1/3, 2)");
+    put_at(&mut s, 13, "x(A) + y(A)");
+    assert_eq!(shown(&s, 4), ["≈ -1"]);
+    assert!(shown(&s, 5).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 5));
+    assert!(shown(&s, 8).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 8));
+    assert_eq!(shown(&s, 11)[0], "= 100000000000000001/100000000000000000");
+    assert_eq!(shown(&s, 13), ["= 7/3"]);
+}
+
+/// #46: brøkene i likningen til et kjeglesnitt er funnet fra flyttall. En likning eleven skrev, med
+/// et tall som ligger nær en enkel brøk, står med ≈ og ikke som den enkle brøken med →, og det
+/// samme gjelder en ellipse fra brennpunktene.
+#[test]
+fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "c: x^2 + y^2 = 1 + 1/10^13");
+    put_at(&mut s, 2, "e1: x^2/4 + y^2 = 1 + sqrt(2)/10^12");
+    put_at(&mut s, 3, "d: x^2 + y^2 = cos(1/10^7)");
+    put_at(&mut s, 4, "m: x^2 + 3y^2 = 7/3");
+    put_at(&mut s, 5, "Ellipse((-1, 0), (1, 0), 2 + 1/10^13)");
+    put_at(&mut s, 6, "Ellipse((-1, 0), (1, 0), 2)");
+    assert_eq!(shown(&s, 6), ["→ g: x^2/4 + y^2/3 = 1"]);
+    for n in [1, 2, 3, 5] {
+        assert!(shown(&s, n).iter().all(|l| l.starts_with('≈')), "{n}: {:?}", shown(&s, n));
+    }
+    assert_eq!(shown(&s, 4), ["→ m: x^2/(7/3) + y^2/(7/9) = 1"]);
+    // Objektlista viser heller ikke brøkformen som eksakt verdi.
+    let exact = |name: &str| {
+        let o = s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect("objekt");
+        o.exact_value.map(|v| v.text)
+    };
+    assert_eq!(exact("c"), None);
+    assert!(exact("m").is_some());
+}
+
+/// #8 (a): asymptotene og eksentrisiteten til et kjeglesnitt gitt ved brennpunktene er eksakte, og
+/// tallene er kontrollert mot figuren.
+#[test]
+fn asymptotes_and_eccentricity_from_the_foci_are_exact() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "h: Hyperbel((-5, 0), (5, 0), 3)");
+    put_at(&mut s, 2, "Asymptote(h)");
+    put_at(&mut s, 3, "Eksentrisitet(h)");
+    put_at(&mut s, 4, "k: Ellipse((-3, 0), (3, 0), 5)");
+    put_at(&mut s, 5, "E2 = Eksentrisitet(k)");
+    put_at(&mut s, 6, "E2 + 1");
+    put_at(&mut s, 7, "Eksentrisitet(Ellipse((0, 0), (1, 1), 2))");
+    put_at(&mut s, 8, "q: Hyperbel((1, 1), (4, 5), 2)");
+    put_at(&mut s, 9, "Asymptote(q)");
+    let lines = shown(&s, 2);
+    assert!(lines.contains(&"→ l: y = -4*x/3".to_owned()), "{lines:?}");
+    assert!(lines.contains(&"→ m: y = 4*x/3".to_owned()), "{lines:?}");
+    assert_eq!(shown(&s, 3), ["→ 5/3", "≈ 1.667"]);
+    assert_eq!(shown(&s, 5), ["→ E2 = 3/5"]);
+    assert_eq!(shown(&s, 6), ["= 8/5"]);
+    assert_eq!(shown(&s, 7), ["→ sqrt(2)/4", "≈ 0.354"]);
+    let lines = shown(&s, 9);
+    assert!(lines.iter().any(|l| l.ends_with("y = 7*x/24 + 109/48")), "{lines:?}");
+    assert!(lines.iter().any(|l| l.ends_with("x = 5/2")), "{lines:?}");
+}
+
+/// #94: et figurpunkt med eksakt form som står med desimaler fordi raden er satt til det
+/// (dokumentets svarform eller byttet), sier ikke «Svaret finnes bare som desimaltall». Et punkt
+/// som bare er funnet numerisk, sier det fortsatt.
+#[test]
+fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
+    let form_of = |rows: &[&str], decimal: bool| {
+        let mut s = Session::new();
+        if decimal {
+            let mut settings = s.settings();
+            settings.answer_form = setika_doc::AnswerForm::Decimal;
+            s.set_settings(settings);
+        }
+        for (i, row) in rows.iter().enumerate() {
+            put_at(&mut s, i + 1, row);
+        }
+        let row = s.cas_rows().last().cloned().expect("raden");
+        let form = row.form.expect("svarformen");
+        (form.approximate, form.reason.map(|r| r.code))
+    };
+    assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true), (false, None));
+    let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
+    assert!(form_of(&searched, true).0);
+    assert!(form_of(&searched, true).1.is_some());
+}
+
+/// #63: skjæringen av to linjer der eleven skrev et desimaltall, er tilnærmet fordi tallene er
+/// det (D45), som `Løs` med de samme linjene: begrunnelsen er den samme.
+#[test]
+fn a_crossing_of_lines_with_decimals_is_approximate_like_solve() {
+    let mut s = Session::new();
+    let rows = [
+        "p(x) = 0.5x + 1",
+        "r(x) = 3 - 0.25x",
+        "Skjæring(p, r)",
+        "Løs(p(x) = r(x))",
+        // Også med linjene skrevet rett inn i kallet.
+        "Skjæring(y = 0.5x + 1, y = 3 - 0.25x)",
+    ];
+    for (i, row) in rows.iter().enumerate() {
+        put_at(&mut s, i + 1, row);
+    }
+    let reason = |n: usize| {
+        s.cas_rows()[n - 1].form.as_ref().and_then(|f| f.reason.as_ref()).map(|r| r.code.clone())
+    };
+    assert_eq!(reason(3).as_deref(), Some("cas.onlyApproximate"));
+    assert_eq!(reason(3), reason(4));
+    assert_eq!(reason(5).as_deref(), Some("cas.onlyApproximate"));
 }

@@ -162,6 +162,9 @@ pub(super) fn measured_from(
         {
             return items.get(i).cloned();
         }
+        if let Some(midpoint) = symbolic_midpoint(name, args, c, definitions) {
+            return Some(midpoint);
+        }
         let object = |a: &Expr| matches!(a, Expr::Symbol(s) if c.find(s).is_some());
         // Avstanden fra et punkt til en sirkel skrevet rett inn regnes her (E64 (6)).
         let distance = commands::named(name).any(|r| r.op == Op::Measure(MeasureOp::Distance));
@@ -256,6 +259,50 @@ pub(super) fn exact_form(c: &Construction, id: ObjectId) -> Option<Expr> {
     }
 }
 
+/// Bygger objektet `id` på et punkt motoren bare har funnet numerisk (en skjæring eller et
+/// nullpunkt uten eksakt form), uten at objektet selv har eksakt form ([`exact_form`])? Da er tallene
+/// det står med, flyttall, og en rad som bruker det, er bare tilnærmet (#52).
+pub(crate) fn found_numerically(c: &Construction, id: ObjectId) -> bool {
+    let searched = |object: &setika_geo::GeoObject| {
+        let search = match &object.definition {
+            Built::GraphIntersection { .. } | Built::Root { .. } | Built::Extremum { .. } => true,
+            Built::Inline(def) => def.searches_interval(),
+            _ => false,
+        };
+        search && exact_form(c, object.id).is_none()
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![id];
+    while let Some(next) = todo.pop() {
+        let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
+        if searched(object) {
+            return exact_form(c, id).is_none();
+        }
+        todo.extend_from_slice(object.parents());
+    }
+    false
+}
+
+/// Bygger objektet på et uttrykk eleven skrev med desimaltall (`p(x) = 0.5x + 1`)? Da er et svar
+/// med ≈ tilnærmet fordi tallene er det (D45), ikke fordi det bare finnes som desimaltall (#63).
+pub(crate) fn built_on_decimals(c: &Construction, id: ObjectId) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![id];
+    while let Some(next) = todo.pop() {
+        let Some(object) = c.get(next).filter(|_| seen.insert(next)) else { continue };
+        // Også en linje skrevet rett inn i kallet: `Skjæring(y = 0.5x + 1, y = 3 - 0.25x)`.
+        let written = match &object.definition {
+            Built::Inline(def) => Some(def.written()),
+            other => other.expr(),
+        };
+        if written.is_some_and(setika_cas::has_decimal) {
+            return true;
+        }
+        todo.extend_from_slice(object.parents());
+    }
+    false
+}
+
 /// Hvor mange konstruerte punkter på rad [`exact_form`] går gjennom. Grensen verner stakken; hvert
 /// punkt regnes bare én gang per oppslag ([`Constructed`]), så en kjede som deler seg, blir ikke dyr.
 const CONSTRUCTED_DEPTH: usize = 32;
@@ -340,6 +387,43 @@ pub(super) fn plane_point(c: &Construction, e: &Expr) -> Option<Expr> {
         },
         _ => None,
     }
+}
+
+/// `Midtpunkt(A, C)` med et punkt skrevet med en ukjent (`C = (t + 3, 2t + 1)` i CAS): figuren kan
+/// ikke tegne punktet, men midtpunktet er tallparet av gjennomsnittene, som motoren regner med
+/// videre (`x(M)`, #48). `None` når figuren kan lage punktet, eller et argument ikke er et tallpar.
+fn symbolic_midpoint(
+    name: &str,
+    args: &[Expr],
+    c: &Construction,
+    definitions: &Definitions,
+) -> Option<Expr> {
+    let midpoint =
+        commands::named(name).any(|r| matches!(r.op, Op::Construction { tag: "Midpoint", .. }));
+    let [a, b] = args else { return None };
+    if !midpoint {
+        return None;
+    }
+    let pair = |e: &Expr| match e {
+        Expr::Tuple(items) if items.len() == 2 => Some(e.clone()),
+        Expr::Symbol(s) => match definitions.get(s) {
+            Some(Definition { params: None, pieces, sequence: None }) => match pieces.as_slice() {
+                [piece] if piece.condition.is_none() => match &piece.value {
+                    pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
+                    _ => None,
+                },
+                _ => None,
+            },
+            Some(_) => None,
+            None => plane_point(c, e),
+        },
+        _ => None,
+    };
+    let (p, q) = (pair(a)?, pair(b)?);
+    let unknown = |e: &Expr| {
+        e.free_symbols().iter().any(|n| c.find(n).is_none() && !definitions.contains_key(n))
+    };
+    (unknown(&p) || unknown(&q)).then(|| midpoint_form(&p, &q)).flatten()
 }
 
 /// Midtpunktet mellom to punkter med like mange koordinater, som tuppel.
@@ -1033,6 +1117,15 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
 fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
+    // `x(D)`: koordinaten i punktets eksakte form, ikke flyttallet i figuren (#52). En koordinat
+    // med navn (en glider, en celle som `A1`) står med tallet i figuren som før.
+    if let Some(i) = ["x", "y", "z"].iter().position(|n| *n == name)
+        && let [Expr::Symbol(s)] = args
+        && let Some(Expr::Tuple(items)) = c.find(s).and_then(|id| exact_form(c, id))
+        && let Some(item) = items.get(i).filter(|e| e.free_symbols().is_empty())
+    {
+        return Some(item.clone());
+    }
     if is(MeasureOp::Distance)
         && let Some(exact) = point_to_circle(name, args, c).or_else(|| sphere_gap(name, args, c))
     {

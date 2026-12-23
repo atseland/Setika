@@ -205,7 +205,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A regular polygon with a given side.",
         ],
         &[
-            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.267949192, 6.464101615)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.5358983849, 8.92820323)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464101615, 6.92820323)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732050808, 2.464101615)"),
+            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732, 2.464)"),
         ],
     ),
     command(
@@ -317,7 +317,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The asymptotes of a hyperbola, or the vertical, horizontal and oblique asymptotes of a function as equations. The domain of the function is respected. Tangent and similar periodic functions need a bounded domain.",
         ],
         &[
-            with(HYPERBOLA, "Asymptote(h)").gives("≈ l: y = -1.118x\n≈ m: y = 1.118x"),
+            with(HYPERBOLA, "Asymptote(h)").gives("→ l: y = -sqrt(5)*x/2\n→ m: y = sqrt(5)*x/2\n≈ m: y = 1.118x"),
             with(&["f(x) = (2x + 1)/(x - 3)"], "Asymptote(f)").gives("→ {x = 3, y = 2}"),
             ex(C | K, "Asymptote((x^2 + 1)/x)").gives("→ {x = 0, y = x}"),
         ],
@@ -354,7 +354,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eksentrisiteten til eit kjeglesnitt.",
             "The eccentricity of a conic.",
         ],
-        &[with(ELLIPSE, "Eksentrisitet(k)").gives("≈ 0.6")],
+        &[with(ELLIPSE, "Eksentrisitet(k)").gives("→ 3/5")],
     ),
     command(
         Category::Geometry,
@@ -376,7 +376,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit punkt som ligg på ei linje, sirkel eller graf og kan dragast langs henne.",
             "A point on a line, circle or graph that can be dragged along it.",
         ],
-        &[with(CIRCLE, "PunktPå(c, 0.5)").gives("≈ A = (1.755165124, 0.9588510772)")],
+        &[with(CIRCLE, "PunktPå(c, 0.5)").gives("≈ A = (1.755, 0.959)")],
     ),
     command(
         Category::Geometry,
@@ -411,7 +411,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)").gives("→ A = (-2, 0)\n→ B = (3, 5)"),
-            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))").gives("→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.645751311, -0.8228756555)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.645751311, 1.822875656)"),
+            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))").gives("→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.646, 1.823)"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     )
