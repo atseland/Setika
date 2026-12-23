@@ -8,6 +8,7 @@ import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
+import { leavesFraction } from "../../cas/fractionExit";
 
 /** Gjøringer fra LaTeX til tekst som ikke er ferdige. Enter venter på dem (`conversionsDone`). */
 const converting = new Set<Promise<unknown>>();
@@ -128,6 +129,20 @@ export default function MathField(props: {
       element.insert("\\,", { format: "latex", selectionMode: "after" });
       return;
     }
+    // Et komma på nevnerens øverste nivå og en `)` uten partner i nevneren går ut av brøken før
+    // MathLive skriver tegnet (#75, eierens valg Q7). Ellers blir eleven i brøken (B15).
+    if (
+      (event.key === "," || event.key === ")") &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      element.selectionIsCollapsed &&
+      leavesFraction(event.key, element.position, element.lastOffset, (offset) => {
+        const info = element.getElementInfo(offset);
+        return { depth: info?.depth ?? 0, latex: info?.latex ?? "" };
+      })
+    )
+      element.executeCommand("moveAfterParent");
     // MathLive sender `input` en stund etter tasten. Kommer Enter før den, har ikke feltets siste
     // tegn blitt til tekst ennå, og Enter ville regnet ut den gamle teksten (og så satt den tilbake).
     if (event.key === "Enter" && element.value !== converted) changed(element);

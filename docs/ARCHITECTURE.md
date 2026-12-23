@@ -340,6 +340,10 @@ server, og dokumentene blir på maskinen. Bygging, kjøring, hva som virker og m
 Brukerens valg 2026-12-11 gjelder CAS først. `components/math/MathField.tsx` bruker MathLive med STIX
 og appens eget `MathKeyboard`. Lagrede rader viser matematikk frem til redigering.
 Ved skriving blir eleven i eksponent og brøk til hen går ut med pil eller mellomrom.
+To tegn går ut av nevneren (brukerens valg Q7, 2026-12-23, #75): et komma på nevnerens øverste nivå
+(`(3/5*10, 3/5*5)` blir et par) og en `)` uten partner i nevneren (`Utvid(x/(x-1))` lukker kallet).
+Et komma eller en `)` inni en parentes i nevneren (`1/f(2,3)`) blir der, og `5*8/4*2` er
+5·8/(4·2) som før. Regelen står i `cas/fractionExit.ts`.
 `)` går ikke ut av eksponenten (brukerens valg 2026-12-14 etter visuell eval U1).
 Ved kanten av eksponent, indeks, rot og absoluttverdi går pilen ut av boksen.
 Høyrepil går fra slutten av telleren til nevneren og fra slutten av nevneren ut av brøken.
