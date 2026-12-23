@@ -174,6 +174,12 @@ const UNITS: &[&str] = &[
     "kWh", "min", "sec",
 ];
 
+/// Er navnet både en enhet og en innebygd funksjon (`min`, `sec`)? Rett etter et tall og uten noe å
+/// virke på er det en enhet (#111). Fullføringen bruker samme regel og foreslår ikke `Min(` der.
+pub fn is_unit_function(name: &str) -> bool {
+    UNITS.contains(&name) && crate::builtins::is_builtin_function(name)
+}
+
 /// `20 min`: en innebygd funksjon som også er en enhet, rett etter et tall og uten noe å virke på,
 /// gir samme feil som `3 kg` (#111, eierens valg O1), ikke produktet `20·min`.
 fn check_unit_functions(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
@@ -181,7 +187,7 @@ fn check_unit_functions(src: &str, tokens: &[Token]) -> Result<(), ParseError> {
         let [number, unit] = pair else { continue };
         if !matches!(number.tok, Tok::Num(_) | Tok::Scientific { .. })
             || !matches!(&unit.tok, Tok::Name { name, .. }
-                if UNITS.contains(&name.as_str()) && crate::builtins::is_builtin_function(name))
+                if is_unit_function(name))
             || !src[number.span.end..unit.span.start].trim().is_empty()
         {
             continue;

@@ -86,7 +86,8 @@ pub use lexer::{ParseContext, is_command_name};
 pub use message::{CATALOG_LANGUAGES, LanguageScope, Message, Param, language_scope, template};
 pub use number::Number;
 pub use parser::{
-    TopEquality, as_check, parse, parse_formula_with, parse_stored, parse_with, top_level_equality,
+    TopEquality, as_check, is_unit_function, parse, parse_formula_with, parse_stored, parse_with,
+    top_level_equality,
 };
 pub use text::{display_text, to_text, typed_text};
 
