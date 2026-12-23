@@ -39,6 +39,7 @@
   padding-bottom: 4px;
   border-bottom: 1px solid #c8cdd6;
   color: #4a5160;
+  font-family: var(--font-svar);
   font-size: 8.5pt;
 }
 
@@ -230,9 +231,11 @@
   font-size: 10.5pt;
 }
 
+/* Sifrene i tekstsvaret står i CAS-radenes skrift (`--font-svar`, #66). */
 .d-answer {
   margin: 0;
   padding: 0.6mm 0;
+  font-family: var(--font-svar);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -286,7 +289,7 @@
   border-radius: var(--radius-s);
   background: var(--flate);
   color: var(--blekk);
-  font: 400 14px/1.3 var(--font-tekst);
+  font: 400 14px/1.3 var(--font-svar);
 }
 
 .delivery-side label.check {

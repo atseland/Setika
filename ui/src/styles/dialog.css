@@ -450,6 +450,30 @@ dialog.dialog.kommandohjelp {
   list-style: none;
 }
 
+/* «Se også»: sidene i Brukerhjelpen (#56), lenkeknapper med samme høyde og flate som lista. */
+.kommandohjelp .help-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kommandohjelp .help-pages .lenkeknapp {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-s);
+  font-weight: 400;
+  font-size: 17px;
+  text-align: left;
+}
+
+.kommandohjelp .help-pages .lenkeknapp:hover {
+  background: var(--matte-flate);
+}
+
 .kommandohjelp .help-list h3 {
   margin: 12px 12px 4px;
   font: 400 13px/1.4 var(--font-mono);

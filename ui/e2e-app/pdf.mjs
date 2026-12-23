@@ -26,10 +26,13 @@ export async function readPdf(file) {
     for (let n = 1; n <= pdf.numPages; n++) {
       const page = await pdf.getPage(n);
       const { width, height } = page.getViewport({ scale: 1 });
-      const items = (await page.getTextContent()).items
-        .filter((item) => "str" in item)
-        .map((item) => item.str);
+      const content = (await page.getTextContent()).items.filter((item) => "str" in item);
+      const items = content.map((item) => item.str);
       const text = items.join(" ");
+      // Teksten slik den står på siden: hvert skriftbytte gir en egen bit (sifrene i toppteksten
+      // har CAS-radenes skrift, #66), så bitene settes sammen uten mellomrom, med linjeskift der
+      // linja slutter.
+      const lines = content.map((item) => item.str + (item.hasEOL ? "\n" : "")).join("");
       const ops = await page.getOperatorList();
       const images = ops.fnArray.filter((op) => IMAGE_OPS.has(op)).length;
       // Tell bare bilder med synlig kontrast i selve PDF-en. En blank 3D-flate
@@ -55,7 +58,7 @@ export async function readPdf(file) {
           }
         }
       }
-      pages.push({ width, height, text, items, images, hasDrawing });
+      pages.push({ width, height, text, lines, items, images, hasDrawing });
     }
     const { info } = await pdf.getMetadata();
     return { pages, created: pdfDate(info.CreationDate) };

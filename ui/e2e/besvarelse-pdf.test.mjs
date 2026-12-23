@@ -526,6 +526,69 @@ describe("PDF-sidene", () => {
     assert.match(all[1], /10\.12\.2026 · side 2/);
   });
 
+  // #66: sifrene i tekstsvar og topptekst står i CAS-radenes skrift (Lete Sans Math), så null ikke
+  // har skråstrek; bokstavene beholder tekstskriften. Skriften må også være lastet før sidene måles.
+  it("sifrene i tekstsvar og topptekst har CAS-radenes skrift, i forhåndsvisningen og PDF-en", async () => {
+    await t.casTypeAll("a)", "2 + 3");
+    await t.rpc("answer_set", { letter: "a", text: "Svaret er 2000 og 0,5." });
+    await openSheet();
+    await headerField("Kandidatnummer").fill("1009");
+    /** Skriftlista og om sifferskriften er lastet for `0`, for hvert element. */
+    const fonts = (nodes) =>
+      nodes.evaluateAll((all) =>
+        all.map((node) => {
+          const style = getComputedStyle(node);
+          return {
+            family: style.fontFamily,
+            loaded: document.fonts.check(`${style.fontSize} "Setika sifre"`, "0"),
+          };
+        }),
+      );
+    const want = (got, where) => {
+      assert.ok(got.length > 0, where);
+      for (const { family, loaded } of got) {
+        // WebKit skriver navnene uten anførselstegn.
+        assert.match(family, /^"?Setika sifre"?, "?Atkinson Hyperlegible Next/, where);
+        assert.ok(loaded, `${where}: sifferskriften er ikke lastet`);
+      }
+    };
+    await t.until(
+      async () => (await fonts(sheet().locator(".d-answer"))).every((f) => f.loaded),
+      "sifferskriften i forhåndsvisningen",
+    );
+    want(await fonts(sheet().locator(".d-answer")), "tekstsvaret i forhåndsvisningen");
+    want(await fonts(headerField("Kandidatnummer")), "toppteksten i forhåndsvisningen");
+    const pdf = await pdfPages(
+      async (pages) => ({
+        answers: await fonts(pages.locator(".d-answer")),
+        meta: await fonts(pages.locator(".d-meta")),
+      }),
+      { idle: false },
+    );
+    want(pdf.answers, "tekstsvaret i PDF-en");
+    want(pdf.meta, "toppteksten i PDF-en");
+    // Med STIX som matteskrift får sifrene STIX-sifrene, som CAS-radene.
+    await t.page.evaluate(() => {
+      document.documentElement.dataset.mathFont = "stix";
+    });
+    const stix = () =>
+      sheet()
+        .locator(".d-answer")
+        .evaluateAll((all) =>
+          all.map((node) => {
+            const style = getComputedStyle(node);
+            const face = `${style.fontSize} "Setika sifre STIX"`;
+            return { family: style.fontFamily, loaded: document.fonts.check(face, "0") };
+          }),
+        );
+    await t.until(async () => (await stix()).every((f) => f.loaded), "STIX-sifrene");
+    for (const { family } of await stix())
+      assert.match(family, /^"?Setika sifre STIX"?, "?Atkinson Hyperlegible Next/);
+    await t.page.evaluate(() => {
+      document.documentElement.dataset.mathFont = "lete";
+    });
+  });
+
   it("en topptekst som ikke er sendt, kommer med før oppgavebytte", async () => {
     await twoTasks();
     await openSheet();

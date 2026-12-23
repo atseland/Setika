@@ -49,6 +49,7 @@ Begge tema (`data-theme="light"` og `"dark"`) er fullverdige. Alle tekstpar over
 - **`display`** (Figtree) bare for titler: paneltittel 20 fet (`.panelhode h2` i `ui/src/styles/shell.css`, `.korthode h2`; 22 når hodet har en undertittel, `.panelhode-tekst h2` i `ui/src/styles/egenskaper.css`), dialogtittel 24 fet (`dialog.dialog h2`, størrelsen fra `.dialog h2` i `ui/src/design/components.css`).
 - **`mono`** (Atkinson Hyperlegible Mono) for lineær inntasting, Python-kode (`kodelinje` 17/28), hurtigtaster (`hurtigtast` 14) og radnummer.
 - **`matte`** (Lete Sans Math som standard, STIX Two Math som alternativ) bare for vist matematikk og objektnavn. Aldri for vanlig tekst, heller ikke i dialoger.
+- **`svar`** (`--font-svar`) for tekstsvar og topptekst i besvarelsen og PDF-en: bokstavene i `tekst`, sifrene i matteskriften eleven har valgt («Setika sifre», `unicode-range` 0–9), så null ikke har skråstrek, som i CAS-radene (#66, eierens valg 2026-12-23).
 - Når «Lesemodus for dysleksi» er på, byttes `tekst` til `--font-dysleksi` (OpenDyslexic, ekstra bokstav-, ord- og linjeavstand; `:root[data-dysleksi]` i `ui/src/styles.css`). Matte og kode beholder sine skrifter.
 - Tekststørrelse Normal / Stor / Størst skalerer alle stiler; layouten skal tåle 200 %.
 

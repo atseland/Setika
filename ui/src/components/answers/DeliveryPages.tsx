@@ -250,7 +250,13 @@ async function fontsLoaded() {
     'italic 1em "Atkinson Hyperlegible Next"',
     'bold 1em "Atkinson Hyperlegible Next"',
   ];
-  await Promise.all(fonts.map((font) => document.fonts.load(font).catch(() => undefined)));
+  // Sifrene i tekstsvar og topptekst (`--font-svar`): en skrift med `unicode-range` lastes bare
+  // for tegn i området.
+  const digits = ['1em "Setika sifre"', '1em "Setika sifre STIX"'];
+  await Promise.all([
+    ...fonts.map((font) => document.fonts.load(font).catch(() => undefined)),
+    ...digits.map((font) => document.fonts.load(font, "0").catch(() => undefined)),
+  ]);
   await document.fonts.ready;
 }
 
