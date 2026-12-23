@@ -90,6 +90,8 @@ function removeDir(dir) {
  * som returneres. Mappa slettes bare når den er `owned`; ellers eier kalleren den.
  */
 function guardLifetime(dir, owned = true) {
+  // Vakta dreper prosesser med `dir` i miljøet; en tom sti ville treffe alle prosesser.
+  if (!dir) throw new Error("guardLifetime trenger en mappesti");
   const known = new Set();
   const release = () => {
     try {
@@ -201,6 +203,7 @@ export async function startApp({
   const port = await freePort();
   // Appen lager datamappa i denne mappa (selftest::data_dir) og får aldri røre brukerens ekte data.
   // Mappa slettes i `stop`, også når appen avsluttes med signal og ikke rydder selv.
+  if (given !== undefined && !given) throw new Error("startApp: dir er tom");
   const dir = given ?? mkdtempSync(path.join(tmpdir(), "setika-app-e2e-"));
   // En mappe kalleren eier, slettes ikke her, heller ikke når node avsluttes.
   const guard = guardLifetime(dir, !given);

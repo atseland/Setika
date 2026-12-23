@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, describe, it } from "node:test";
+import { after, afterEach, describe, it } from "node:test";
 import { casSet, casValue, startApp } from "./app.mjs";
 
 /** En kopi til fra et annet krasj: den eldste, så den tilbys først. Låsfila er ledig. */
@@ -106,10 +106,12 @@ const removeBases = () => {
 process.once("exit", removeBases);
 
 describe("gjenoppretting med flere kopier i den ekte appen", () => {
-  after(async () => {
+  // Hver test stopper sin egen prosess, også når den feiler, før neste test starter en ny.
+  afterEach(async () => {
     await app?.stop().catch(() => {});
-    removeBases();
+    app = undefined;
   });
+  after(removeBases);
 
   it("tilbyr neste kopi etter «Gjenopprett», og lagrer det gjenopprettede først", {
     timeout: 180_000,
