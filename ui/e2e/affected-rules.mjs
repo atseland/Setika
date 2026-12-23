@@ -53,7 +53,9 @@ export const rules = [
     "app files",
   ],
   [/^crates\/setika-api\/src\/panels\/mod\.rs$/, "sheet regresjon"],
-  [/^crates\/setika-api\/src\/assignments\/mod\.rs$/, "tasks besvarelse shell"],
+  [/^crates\/setika-api\/src\/assignments\/(mod|tasks)\.rs$/, "tasks besvarelse shell"],
+  [/^crates\/setika-api\/src\/assignments\/(figure_points|answer_images)\.rs$/, "besvarelse"],
+  [/^crates\/setika-api\/src\/assignments\/subtasks\.rs$/, "cas-subtasks besvarelse"],
   [
     /^ui\/src\/(App\.|state\/(index|layout|content|held|snapshot|change|drag|animation|recovery|fail)\.|components\/app\/Workspace\.)/,
     "app layout-ux",

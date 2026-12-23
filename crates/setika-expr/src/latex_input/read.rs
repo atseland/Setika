@@ -476,9 +476,10 @@ fn item(nodes: &[Node], i: usize, out: &mut Out) -> Result<usize, ParseError> {
                 return Ok(i + 2);
             }
             let next = nodes.get(i + 2);
-            // MathLive skriver en eksponent på ett siffer uten klammer, og sifferet hopper ut av en
-            // tom eksponent (D101): `3^14` er 3^1 fulgt av 4, ikke det eleven trolig mente. Det
-            // gjettes ikke; eleven setter eksponenten i parentes eller går ut av den med vilje.
+            // MathLive skriver en eksponent på ett siffer uten klammer: `3^14` er 3^1 fulgt av 4.
+            // Feltet tar et siffer rett etter hoppet ut av eksponenten inn igjen (D101, #60), så her
+            // har eleven gått ut av eksponenten med pil eller klikk først, eller limt inn LaTeX.
+            // Hva eleven mente, gjettes ikke.
             if *c == '^'
                 && let Some(Node::Char(d, _)) = arg
                 && d.is_ascii_digit()

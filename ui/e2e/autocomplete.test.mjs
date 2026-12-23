@@ -167,6 +167,13 @@ describe("Autoforslag og kommandohjelp i nettleseren", () => {
     await t.until(async () => (await t.casRows())[0]?.defines === "k", "raden som definerer k");
   });
 
+  it("foreslår ikke Min etter et tall, så Enter gir enhetsfeilen (#111)", async () => {
+    await write(input(), "20 min");
+    await list().waitFor({ state: "hidden" });
+    await input().press("Enter");
+    await t.page.getByText("CAS regner uten enheter").first().waitFor();
+  });
+
   it("virker i CAS-radene, kalkulatoren og formellinjen", async () => {
     await t.app("2D");
     const row = t.casField(1);

@@ -445,6 +445,12 @@ fn context_decides_what_is_offered() {
     let algebra = context(Field::Cas);
     assert!(at_end(&s, "Tekst(\"Løs", &algebra).suggestions.is_empty());
     assert!(s.complete("Løs(<Likning>)", 8, &algebra).suggestions.is_empty());
+    // En enhet rett etter et tall er ikke kommandoen (#111): `20 min` + Enter gir enhetsfeilen.
+    for text in ["20 min", "20min", "2.5 min", "3 sec"] {
+        assert!(at_end(&s, text, &algebra).suggestions.is_empty(), "{text}");
+    }
+    assert!(!at_end(&s, "x2 min", &algebra).suggestions.is_empty());
+    assert!(!at_end(&s, "min", &algebra).suggestions.is_empty());
     // Med parentes etter settes bare navnet inn.
     let c = s.complete("Faktori(x)", 7, &algebra);
     assert_eq!(c.suggestions[0].insert, "Faktoriser");

@@ -364,11 +364,15 @@ fn constant_head(head: &[Token]) -> Option<&'static str> {
     (head.len() == 1 || bracketed).then(|| constant_text(c))
 }
 
-/// `i(x) = (2x + 1)/(x - 3)`: et funksjonshode med `i`, der høyresiden bruker parameteren, er en
-/// definisjon med et opptatt navn og ikke likningen `i·x = …` (#76). Bare `i`: π og e foran en
-/// parentes er ganging (D357), og `i(x) = 3` uten parameteren til høyre er en likning.
+/// `e(x) = (2x + 1)/(x - 3)`: et funksjonshode med `i`, `e` eller `π` og nøyaktig én variabel foran
+/// `=` er en definisjon med et opptatt navn, ikke likningen `e·x = …` (#76, eierens valg 2026-12-23,
+/// D357). Med et uttrykk i parentesen (`e(x + 1) = 5`) er det ganging som før. Med flere
+/// variabler gjelder det bare `i`, når høyresiden bruker en av dem (`i(x, y) = x + y`).
 fn imaginary_definition(tokens: &[Token]) -> Option<&'static str> {
-    if tokens.first()?.tok != Tok::Const(Constant::I) || tokens.get(1)?.tok != Tok::LParen {
+    let Tok::Const(c @ (Constant::I | Constant::E | Constant::Pi)) = tokens.first()?.tok else {
+        return None;
+    };
+    if tokens.get(1)?.tok != Tok::LParen {
         return None;
     }
     let close = tokens.iter().position(|t| t.tok == Tok::RParen)?;
@@ -383,10 +387,14 @@ fn imaginary_definition(tokens: &[Token]) -> Option<&'static str> {
         }
     }
     let rest = tokens.get(close + 1..)?;
-    let uses = rest
-        .iter()
-        .any(|t| matches!(&t.tok, Tok::Name { name, .. } if params.contains(name.as_str())));
-    (!params.is_empty() && rest.first()?.tok == Tok::Eq && uses).then_some("i")
+    if params.is_empty() || rest.first()?.tok != Tok::Eq {
+        return None;
+    }
+    let uses = || {
+        rest.iter()
+            .any(|t| matches!(&t.tok, Tok::Name { name, .. } if params.contains(name.as_str())))
+    };
+    (close == 3 || (c == Constant::I && uses())).then(|| constant_text(c))
 }
 
 /// Navnet til en innebygd funksjon alene på venstre side av `=`, eller til en konstant når
@@ -753,6 +761,12 @@ mod tests {
             "i(x) = (2x + 1)/(x - 3)",
             "i(t) = t^2",
             "i(x, y) = x + y",
+            // Én variabel og `=`, uansett høyreside (eierens valg 2026-12-23).
+            "i(x) = 3",
+            "e(x) = (2x + 1)/(x - 3)",
+            "e(x) = x + 1",
+            "π(t) = 2t",
+            "pi(r) = r^2",
             "i(x) := (2x + 1)/(x - 3)",
             "e(x) := x^2",
             "pi(r) := r^2",
@@ -764,7 +778,7 @@ mod tests {
             assert_eq!(err.span.start, 0, "{src}");
         }
         for src in
-            ["i(x) = 3", "i(x + 1) = x", "2i(x) = x", "e(x) = x + 1", "e(x + 1) = 5", "i(x) == x"]
+            ["i(x + 1) = x", "2i(x) = x", "e(x + 1) = 5", "i(x) == x", "e(2) = 5", "e(x, y) = x"]
         {
             assert!(parse(src).is_ok(), "{src}");
         }
