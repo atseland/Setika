@@ -301,6 +301,7 @@ fn check_unknown_with_options(tokens: &[Token], ctx: &ParseContext) -> Result<()
         let Tok::Name { name, kind: lexer::NameKind::Callable } = &token.tok else { continue };
         if !lexer::is_command_name(name)
             || ctx.is_function(name)
+            || ctx.is_holding(name)
             || ctx.command_spelling(name).is_some()
             || ctx.is_cell_command(name)
             || crate::commands::is_registered(name)

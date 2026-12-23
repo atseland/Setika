@@ -273,6 +273,16 @@ fn a_semicolon_suggestion_does_not_lead_to_a_new_error() {
     }
     assert_eq!(error_code("Løøs(x^2 = 4; x)"), "cas.unknownCommandNear");
     assert_eq!(error_code("Maks(k(x); x)"), "parse.noOptions");
+    assert_eq!(error_code("Maks({1, 2}; 3)"), "parse.noOptions");
+    assert_eq!(
+        example_of("Maks({1, 2}; {3, 4})"),
+        ("parse.noOptionsExample".to_owned(), "Maks({1, 2}, {3, 4})".to_owned())
+    );
+    // Et eget navn som holder et uttrykk, er ingen ukjent kommando.
+    let mut ctx = setika_expr::ParseContext::new();
+    ctx.define_holding("Fart");
+    let held = setika_expr::parse_with("Fart(2; 3)", &ctx).expect_err("semikolon");
+    assert_ne!(held.message.code, "cas.unknownCommand");
     assert_eq!(
         example_of("Maks(3; 2)"),
         ("parse.noOptionsExample".to_owned(), "Maks(3, 2)".to_owned())

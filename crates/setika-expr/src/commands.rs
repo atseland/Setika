@@ -1574,10 +1574,14 @@ pub fn fits(written: &str, args: &[crate::Expr]) -> bool {
     rows_named(written).filter(|row| row.owner() != Owner::Sheet).any(|row| {
         row.arity.accepts(args.len())
             // `Maks(k(x), x)` er `max` med bokstaver, ikke den største verdien av funksjonen:
-            // flere ledd enn ett passer bare når de er tall.
+            // flere ledd enn ett passer bare når de er tall, eller verdier og frekvenser.
             && !(matches!(row.op, Op::List(ListOp::Min | ListOp::Max))
                 && args.len() > 1
-                && args.iter().any(|a| !a.free_symbols().is_empty()))
+                && !(matches!(args, [Expr::List(_), Expr::List(_)])
+                    || args.iter().all(|a| {
+                        !matches!(a, Expr::List(_) | Expr::Tuple(_) | Expr::Matrix(_))
+                            && a.free_symbols().is_empty()
+                    })))
             && (row.signature.len() != args.len()
                 || row.signature.iter().zip(args).all(|(word, arg)| match *word {
                     "Variabel" => matches!(arg, Expr::Symbol(_)),
