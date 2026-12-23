@@ -1,6 +1,6 @@
 //! Det en gjennomgang av radene starter med (`Start`): hva hver rad eier og lager i tillegg
-//! ([`Groups`]), og det første raden ser ([`Locals::start_with`]). Bygges på nytt for hver
-//! gjennomgang.
+//! ([`Groups`]), og det første raden ser ([`Locals::start_with`]). Bygges på nytt når
+//! radene eller objektene er endret på en måte den leser (`same_start` i `memo.rs`).
 
 use super::give_rows::owned_with;
 use super::groups::Groups;

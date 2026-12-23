@@ -243,9 +243,9 @@ fn kept_rows(last: &Last, rows: &[Row]) -> Option<Vec<Option<setika_geo::ObjectI
 /// foreldrene og definisjonen til objektene og hvilket objekt hver rad viser, ikke verdiene. Den
 /// brukes om igjen bare når radene står som sist ([`kept_rows`]), objektene er de samme, og hvert
 /// objekt som er endret, har samme navn, slag og foreldre og enten samme definisjon (bare verdien
-/// er ny) eller er et fritt punkt, et punkt på en implisitt kurve eller et tall før og etter: det
+/// er ny) eller er et fritt punkt eller et tall før og etter: det
 /// som endres under draing av et punkt og med en glider. Teksten kan bare være ny i en rad som
-/// viser et slikt objekt (`new_text`). Alt annet bygger starten på nytt (#5).
+/// viser et slikt objekt slik det er nå (`new_text`). Alt annet bygger starten på nytt (#5).
 fn same_start(
     last: &Last,
     reuse: &Reuse,
@@ -260,7 +260,7 @@ fn same_start(
         _ => false,
     };
     let plain = |d: &Built| match d {
-        Built::FreePoint { .. } | Built::PointOnImplicit { .. } => true,
+        Built::FreePoint { .. } => true,
         Built::Expression(e) => number(e.assigned_value().unwrap_or(e)),
         _ => false,
     };
@@ -269,7 +269,11 @@ fn same_start(
         && last.inserted.is_empty()
         && last.forced.is_empty()
         && last.gone.is_empty()
-        && new_text.iter().all(|id| id.is_some_and(|id| reuse.at.contains(&id)))
+        && new_text.iter().all(|id| {
+            id.is_some_and(|id| {
+                reuse.at.contains(&id) && c.get(id).is_some_and(|o| plain(&o.definition))
+            })
+        })
         && c.objects().zip(&last.objects).all(|(now, before)| {
             now.id == before.id
                 && (!reuse.at.contains(&now.id)
