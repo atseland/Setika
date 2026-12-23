@@ -402,7 +402,7 @@ fn errors() {
         ("a=b=c", "flere likhetstegn", (3, 4)),
         ("a<b=c", "flere likhetstegn", (3, 4)),
         ("2 := 3", "må det stå et navn", (0, 2)),
-        ("pi := 3", "må det stå et navn", (0, 3)),
+        ("pi := 3", "innebygd navn", (0, 2)),
         ("sin(1, 2)", "Feil antall", (9, 9)),
         ("()", "Uventet «)»", (1, 2)),
         ("*2", "Uventet «*»", (0, 1)),
