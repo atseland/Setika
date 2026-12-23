@@ -137,8 +137,9 @@ describe("PDF-sidene", () => {
     }));
     // Python følger regnearket på samme side når det er plass.
     assert.equal(read.texts.length, 1, read.texts.join("|"));
-    assert.deepEqual(read.cells, ["5", "1234", "=2+3", "1234"]);
-    assert.deepEqual(read.columns, ["#", "C", "#", "Z", "#", "C", "#", "Z"]);
+    // De brukte kolonnene står i ett bånd, også når de ligger langt fra hverandre (#80).
+    assert.deepEqual(read.cells, ["5", "", "", "1234", "=2+3", "", "", "1234"]);
+    assert.deepEqual(read.columns, ["#", "C", "Z", "#", "C", "Z"]);
     assert.deepEqual(read.code, ["if True:", "    print(42)"]);
   });
 
@@ -195,6 +196,133 @@ describe("PDF-sidene", () => {
     assert.deepEqual(values, ["12", "30"]);
     for (const wanted of ["Alder (år)", "Frekvenstetthet", "Tall på søylene: frekvens"])
       assert.ok(texts.includes(wanted), `${wanted}: ${texts.join()}`);
+  });
+
+  it("aksetallene har runde steg og står hele innenfor kanten, i arket, besvarelsen og PDF-en (#78, #93)", async () => {
+    // Negative tall i besvarelsen (#93) og lange tall i arket (kommentaren i #93): ti sifre er
+    // der et anslag under det bredeste sifferet klipper.
+    await t.rpc("sheet_paste", { cell: "A1", text: "P\t3.07\nQ\t2.9\nR\t-26.63\nS\t-8.2" });
+    await t.rpc("sheet_paste", { cell: "D1", text: "p\t1234567890\nq\t2345678901\nr\t3456789012" });
+    for (const range of ["A1:B4", "D1:E3"])
+      await t.rpc("sheet_chart", {
+        range,
+        kind: range === "A1:B4" ? "column" : "line",
+        title: "",
+        x: "",
+        y: "",
+        showValues: false,
+        frequency: false,
+        valueNote: "",
+      });
+    await t.rpc("answer_attachments", { sheet: true });
+    /** Aksetallene (tekst og venstre kant) i hvert diagram under `root`. */
+    const axes = (root) =>
+      root.evaluateAll((charts) =>
+        charts.map((svg) =>
+          [...svg.querySelectorAll('text[text-anchor="end"]')].map((text) => ({
+            text: text.textContent,
+            x: text.getBBox().x,
+          })),
+        ),
+      );
+    const check = (where, charts) => {
+      assert.equal(charts.length, 2, where);
+      for (const ticks of charts)
+        for (const { text, x } of ticks) assert.ok(x >= 0, `${where}: ${text} starter ved ${x}`);
+      assert.deepEqual(
+        charts[1].map((tick) => tick.text),
+        ["0", "1000000000", "2000000000", "3000000000", "4000000000"],
+        where,
+      );
+      assert.ok(
+        charts[0].some((tick) => tick.text === "-30"),
+        `${where}: ${JSON.stringify(charts[0])}`,
+      );
+    };
+    await t.show("Regneark");
+    await t.page.locator(".sheet-chart svg.sheet-chart-svg").first().waitFor();
+    check("arket", await axes(t.page.locator(".sheet-chart svg.sheet-chart-svg")));
+    await openSheet();
+    check("besvarelsen", await axes(sheet().locator("svg.sheet-chart-svg")));
+    check("PDF-en", await pdfPages((pages) => axes(pages.locator(".d-chart svg.sheet-chart-svg"))));
+  });
+
+  it("en lang rad står hel på flaten, med figuren under, som i PDF-en (#64)", async () => {
+    for (const [i, [text, mode]] of [
+      ["a)", "exact"],
+      ["h(x) := x^2 / 7", "exact"],
+      ["h({1, 2, 3, 4, 5, 6, 7, 8})", "numeric"],
+    ].entries())
+      await t.rpc("cas_eval", { row: i + 1, text, mode });
+    /** Står hver rad innenfor `.d-work`, og står figuren under radene? */
+    const layout = (works) =>
+      works.evaluateAll((all) =>
+        all.map((work) => {
+          const box = work.getBoundingClientRect();
+          const rows = [...work.querySelectorAll(".d-row")].map((r) => r.getBoundingClientRect());
+          const figure = work.querySelector(".d-figure")?.getBoundingClientRect();
+          return {
+            inside: rows.every((r) => r.right <= box.right + 1 && r.left >= box.left - 1),
+            under: figure ? figure.top >= Math.max(...rows.map((r) => r.bottom)) - 1 : null,
+            last: [...work.querySelectorAll(".d-row")].at(-1)?.textContent ?? "",
+          };
+        }),
+      );
+    await openSheet();
+    await t.until(
+      async () => (await layout(sheet().locator(".d-work")))[0]?.under === true,
+      "figuren under radene på flaten",
+    );
+    const surface = (await layout(sheet().locator(".d-work")))[0];
+    assert.ok(surface.inside && surface.last.includes("9.143"), JSON.stringify(surface));
+    const pdf = (await pdfPages((pages) => layout(pages.locator(".d-work"))))[0];
+    assert.deepEqual({ inside: pdf.inside, under: pdf.under }, { inside: true, under: true });
+  });
+
+  it("sju kolonner står i én tabell ved diagrammet, og tallene brytes ikke inni seg (#80)", async () => {
+    await t.rpc("sheet_paste", {
+      cell: "A1",
+      text: [
+        "1\t2\t3\t4\t5\t6\t7",
+        "Eksempel\t1234\t5678\t2345\t6789\t3456\t7890",
+        "Kontroll\t4321\t8765\t5432\t9876\t6543\t1987",
+      ].join("\n"),
+    });
+    await t.rpc("sheet_chart", {
+      range: "B2:G3",
+      kind: "grouped",
+      title: "",
+      x: "",
+      y: "",
+      showValues: false,
+      frequency: false,
+      valueNote: "",
+    });
+    await t.rpc("answer_attachments", { sheet: true });
+    /** Kolonnenavnene per tabell, og cellene som ikke får plass på én linje. */
+    const table = (root) =>
+      root.evaluateAll((works) =>
+        works.map((work) => ({
+          heads: [...work.querySelectorAll(".d-columns")].map((row) =>
+            [...row.children].map((b) => b.textContent).join(""),
+          ),
+          broken: [...work.querySelectorAll(".d-cells > span")]
+            .filter((cell) => {
+              const range = document.createRange();
+              range.selectNodeContents(cell);
+              return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+            })
+            .map((cell) => cell.textContent),
+        })),
+      );
+    await openSheet();
+    const want = { heads: ["#ABCDEFG", "#ABCDEFG"], broken: [] };
+    await t.until(
+      async () =>
+        JSON.stringify((await table(sheet().locator(".d-sheet")))[0]) === JSON.stringify(want),
+      "én tabell uten brutte tall på flaten",
+    );
+    assert.deepEqual((await pdfPages((pages) => table(pages.locator(".d-sheet"))))[0], want);
   });
 
   it("beholder hele Python-linjen over mange sider", async () => {
@@ -419,6 +547,37 @@ describe("PDF-sidene", () => {
     assert.match(appendix, /Vedlegg: CAS-logg/);
     assert.match(appendix, /\(3\)/, "rad 3 (○) står i loggen");
     assert.equal((await t.rpc("delivery_view")).casLogAttached, true);
+  });
+
+  // #85: en deloppgave som er nesten like høy som en side, deles under overskriftene i stedet for
+  // å flytte dem til side 2 og la side 1 stå tom. Tekstsvaret vokser med en halv linje om gangen,
+  // så en av høydene havner mellom plassen under «Oppgave 1» og en hel side.
+  it("første side blir aldri tom når første deloppgave er nesten like høy som en side (#85)", async () => {
+    const rows = ["a)", "f(x) := x^3 - 4x"];
+    for (let i = 3; i <= 14; i++) rows.push(`${i} * 7`);
+    for (const [i, text] of rows.entries())
+      await t.rpc("cas_eval", { row: i + 1, text, mode: "exact" });
+    const layouts = [];
+    for (let n = 1; n <= 14; n++) {
+      await t.rpc("answer_set", {
+        letter: "a",
+        text: "Grafen stiger og synker mellom nullpunktene. ".repeat(n).trim(),
+      });
+      const layout = await pdfPages((pages) =>
+        pages.evaluateAll((all) =>
+          all.map((page) => ({
+            letters: [...page.querySelectorAll(".d-letter")].map((h) => h.textContent),
+            content: page.querySelectorAll(".d-row, .d-figure, .d-answer").length,
+          })),
+        ),
+      );
+      layouts.push(layout);
+      assert.deepEqual(layout[0].letters, ["a)"], `${n}: ${JSON.stringify(layout)}`);
+      for (const page of layout)
+        assert.ok(page.content > 0, `${n}: tom side ${JSON.stringify(layout)}`);
+    }
+    // Skanningen nådde høyden der a) ikke lenger får plass på side 1 alene.
+    assert.ok(layouts.at(-1).length > 1, JSON.stringify(layouts.at(-1)));
   });
 
   // D341: en deloppgave som ikke får plass nederst på siden, flyttes hel til neste side.
