@@ -10,10 +10,12 @@ import { coalescing } from "../../backend/queue";
 import { fail } from "../../state";
 import Dialog from "../common/Dialog";
 
-/** Forhåndsvisningen er figuren forstørret, med samme sideforhold som i panelet. */
-const SCALE = 3;
-const W = FIGURE_W * SCALE;
-const H = FIGURE_H * SCALE;
+/**
+ * Forhåndsvisningen er figuren slik den står i besvarelsen og PDF-en, tegnet i samme mål og vist
+ * forstørret til dialogens bredde (#61), så aksetallene og rutenettet er de samme.
+ */
+const W = FIGURE_W;
+const H = FIGURE_H;
 /** Ett trykk på + eller −. */
 const STEP = 1.25;
 
@@ -174,7 +176,9 @@ export default function AdjustFigure(props: {
         tabindex={0}
         aria-label={t("answers.dragHint")}
         title={t("answers.dragHint")}
-        style={{ width: `${W}px`, height: `${H}px` }}
+        // Boksen følger dialogens bredde med figurens sideforhold (#61); dra og rull regner med
+        // bredden boksen faktisk har.
+        style={{ "aspect-ratio": `${W} / ${H}` }}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}

@@ -380,6 +380,29 @@ describe("Besvarelsen", () => {
     const dialog = t.page.getByRole("dialog", { name: "Juster figuren til a)" });
     await dialog.waitFor();
     await dialog.locator(".answer-adjust-view img").waitFor();
+    // #61: figurfeltet står helt inne i dialogen, med figurens sideforhold 340 × 255.
+    const view = dialog.locator(".answer-adjust-view");
+    const [outer, inner] = [await dialog.boundingBox(), await view.boundingBox()];
+    assert.ok(
+      inner.x >= outer.x && inner.x + inner.width <= outer.x + outer.width + 0.5,
+      `${JSON.stringify(inner)} i ${JSON.stringify(outer)}`,
+    );
+    assert.ok(Math.abs(inner.width / inner.height - 340 / 255) < 0.02, JSON.stringify(inner));
+    // Et drag på en fjerdedel av bredden flytter utsnittet en fjerdedel av bredden.
+    const before = await t.rpc("answer_figure", { letter: "a", widthPx: 340, heightPx: 255 });
+    const span = before.bounds.xmax - before.bounds.xmin;
+    const at = { x: inner.x + inner.width / 2, y: inner.y + inner.height / 2 };
+    await t.page.mouse.move(at.x, at.y);
+    await t.page.mouse.down();
+    await t.page.mouse.move(at.x + inner.width / 4, at.y, { steps: 4 });
+    await t.page.mouse.up();
+    await dialog.getByRole("button", { name: "Ferdig", exact: true }).click();
+    await t.idle();
+    const dragged = await t.rpc("answer_figure", { letter: "a", widthPx: 340, heightPx: 255 });
+    const moved = before.bounds.xmin - dragged.bounds.xmin;
+    assert.ok(Math.abs(moved - span / 4) < span * 0.03, `${moved} av ${span}`);
+    await figures.getByRole("button", { name: "Juster", exact: true }).click();
+    await dialog.locator(".answer-adjust-view img").waitFor();
     await dialog.getByRole("button", { name: "Zoom ut", exact: true }).click();
     await t.idle();
     await dialog.getByRole("button", { name: "Ferdig", exact: true }).click();

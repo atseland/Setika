@@ -62,6 +62,13 @@ pub(crate) fn compile(body: &str, ctx: &Arc<ParseContext>) -> Formula {
         return formula;
     }
     formula.expr = expression(&formula.pieces, ctx);
+    if let Err(CellError::Syntax(m)) = &formula.expr
+        && let Some(name) = unknown_call_in_syntax_error(m, &formula.pieces)
+        && !ctx.is_variable(&name)
+        && !ctx.is_function(&name)
+    {
+        formula.expr = Err(CellError::Name(msg!("cell.unknownFunction", name = name)));
+    }
     let exponent = formula.pieces.iter().find_map(|p| match p {
         Piece::Exponent(written) => Some(written),
         _ => None,
@@ -159,10 +166,19 @@ pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
         let Piece::Text(text) = piece else { return None };
         let mut word = String::new();
         let mut found = None;
-        for c in text.chars().chain(std::iter::once(' ')) {
-            if c.is_alphabetic() || (c == '_' && !word.is_empty()) {
+        let mut chars = text.chars().chain(std::iter::once(' ')).peekable();
+        while let Some(c) = chars.next() {
+            // Excel-navn med punktum (`ANTALL.TOM`) er ett navn (#74).
+            if c.is_alphabetic() || (matches!(c, '_' | '.') && !word.is_empty()) {
                 word.push(c);
                 continue;
+            }
+            // Mellomrom før parentesen hører til kallet, som i skanneren (`SUMIF (…)`).
+            if c.is_whitespace() && !word.is_empty() {
+                while chars.next_if(|c| c.is_whitespace()).is_some() {}
+                if chars.peek() == Some(&'(') {
+                    continue;
+                }
             }
             let digits = c.is_ascii_digit() && !word.is_empty();
             if c == '(' && word.chars().count() >= 3 && !digits && found.is_none() {
@@ -175,6 +191,25 @@ pub(crate) fn unknown_call(pieces: &[Piece]) -> Option<String> {
         }
         found
     })
+}
+
+/// Det ukjente kallet en lesefeil kommer av (D13). Med arkets navneregler (gangetegn kreves,
+/// D357) leser parseren `SUMIF(…)` som et produkt uten tegn og `ANTALL.TOM(…)` som et ukjent
+/// tegn, så feilen kommer før utregningen, der [`explain_missing_function`] ser den.
+fn unknown_call_in_syntax_error(m: &Message, pieces: &[Piece]) -> Option<String> {
+    let name = unknown_call(pieces)?;
+    let part_of_call = |key: &str| match m.params.get(key) {
+        Some(setika_expr::Param::Text(n)) => {
+            name.to_lowercase().contains(&n.trim_end_matches('(').to_lowercase())
+        }
+        _ => false,
+    };
+    let fits = match m.code.as_ref() {
+        "parse.product" => part_of_call("name"),
+        "parse.unknownCharacter" => name.contains('.') && part_of_call("char"),
+        _ => false,
+    };
+    fits.then_some(name)
 }
 
 /// Verdien en formel fikk, men med forklaringen «ukjent funksjon» når feilen kommer av et kall til
