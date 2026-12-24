@@ -79,7 +79,8 @@ pub struct AnswerView {
     pub attach_sheet: bool,
     pub attach_python: bool,
     /// Programmene som følger med i besvarelsen, slik PDF-en viser dem: kode, utskrift kuttet for
-    /// visning og om koden er endret etter siste kjøring. Tom når Python ikke er lagt ved.
+    /// visning og om koden er endret etter siste kjøring. Et program med bokstav er alltid med
+    /// (#86); programmet uten bokstav bare når Python er lagt ved (D204).
     pub python: Vec<DeliveryPython>,
     pub sections: Vec<AnswerSection>,
     /// Svar uten merke, etter bokstav.
@@ -121,15 +122,21 @@ fn written(text: Option<&String>) -> bool {
 }
 
 impl Session {
-    /// Bokstavene til deloppgavene som mangler tekstsvar (K9), i rekkefølgen de står. Leser bare
+    /// Bokstavene til deloppgavene som mangler svar (K9), i rekkefølgen de står. Leser bare
     /// inndataene, så den er billig nok til prikken på hver fane.
     pub(crate) fn missing_answers(&self) -> Vec<String> {
         self.subtasks()
             .groups
             .into_iter()
             .filter_map(|g| g.letter)
-            .filter(|l| !written(self.frame.answers.get(l)))
+            .filter(|l| self.lacks(l))
             .collect()
+    }
+
+    /// Deloppgaven `letter` mangler svar: eleven har ikke skrevet noe, og det er ikke noe
+    /// Python-program med kode for bokstaven (#86; programmet kommer alltid med).
+    fn lacks(&self, letter: &str) -> bool {
+        !written(self.frame.answers.get(letter)) && !self.python_letters().any(|l| l == letter)
     }
 
     /// Besvarelsen slik panelet viser den.
@@ -159,7 +166,7 @@ impl Session {
                     .cloned()
                     .unwrap_or_default();
                 // Delen uten bokstav mangler aldri svar: der står ofte bare oppsettet (D347).
-                let lacking = group.letter.is_some() && !written(Some(&answer));
+                let lacking = group.letter.as_deref().is_some_and(|l| self.lacks(l));
                 if lacking {
                     missing.extend(group.letter.clone());
                 }
@@ -210,7 +217,11 @@ impl Session {
             missing,
             attach_sheet: self.frame.attach_sheet,
             attach_python: self.frame.attach_python,
-            python: if self.frame.attach_python { self.python_programs() } else { Vec::new() },
+            python: self
+                .python_programs()
+                .into_iter()
+                .filter(|p| p.letter.is_some() || self.frame.attach_python)
+                .collect(),
         }
     }
 

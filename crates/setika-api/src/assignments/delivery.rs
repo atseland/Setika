@@ -113,7 +113,8 @@ pub struct DeliveryTask {
     pub camera: Option<OrbitState>,
     /// Regnearket har innhold, så det kan legges ved.
     pub has_sheet: bool,
-    /// Oppgaven har Python-kode, så den kan legges ved.
+    /// Oppgaven har et program uten bokstav, så avkrysningen «Python-kode» har noe å legge ved.
+    /// Programmene med bokstav er alltid med (#86).
     pub has_python: bool,
     pub attach_sheet: bool,
     pub attach_python: bool,
@@ -123,8 +124,8 @@ pub struct DeliveryTask {
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
     pub charts: Vec<ChartView>,
-    /// Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
-    /// deloppgavene etter bokstav.
+    /// Programmene som er med (`None`: Python er ikke lagt ved, og ingen deloppgave har et
+    /// program): først det uten deloppgave, så deloppgavene etter bokstav.
     pub python: Option<Vec<DeliveryPython>>,
     pub name: String,
     pub sections: Vec<DeliverySection>,
@@ -254,13 +255,13 @@ impl Session {
                 })
                 .collect()
         });
-        let python = view.attach_python.then_some(view.python);
+        let python = Some(view.python).filter(|p| view.attach_python || !p.is_empty());
         let data = self.construction_of(SurfaceKind::Plane).sheet();
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),
             has_sheet: data.cells().any(|cell| !data.input(cell).is_empty()),
-            has_python: !self.python_programs().is_empty(),
+            has_python: self.python_programs().iter().any(|p| p.letter.is_none()),
             attach_sheet: view.attach_sheet,
             attach_python: view.attach_python,
             images: self.answer_images(None),

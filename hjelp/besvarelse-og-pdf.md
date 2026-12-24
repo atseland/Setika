@@ -16,7 +16,7 @@ Besvarelsen lages av CAS-loggen. Du deler loggen i deloppgaver, skriver tekstsva
 
 **Svar:** I appen velger du hvor PDF-en skal lagres. I webappen åpner Setika dialogen **Lagre som PDF**: velg **Åpne utskriftsdialogen**, velg «Lagre som PDF» som skriver, og lagre. PDF-en viser oppgavene slik **Besvarelse** viser dem, med kandidatnummeret på hver side.
 
-Rader du har merket ○, og rader med feil, kommer ikke med i selve besvarelsen. Har du valgt **Legg ved CAS-loggen**, står hele loggen i vedlegget bak besvarelsen, også disse radene. Mangler en deloppgave tekstsvar, står **Mangler svar** ved oppgaven.
+Rader du har merket ○, og rader med feil, kommer ikke med i selve besvarelsen. Har du valgt **Legg ved CAS-loggen**, står hele loggen i vedlegget bak besvarelsen, også disse radene. Mangler en deloppgave både tekstsvar og Python-program, står **Mangler svar** ved oppgaven.
 
 ## Regnearket i besvarelsen
 
@@ -31,7 +31,7 @@ Uten skiller står regnearket øverst i oppgaven, foran deloppgavene. Slik knytt
 
 ## Python og sannsynlighet i besvarelsen
 
-Et Python-program blir en del av besvarelsen når du velger **Gjør til deloppgave** over koden og velger bokstaven. Utskriften fra siste kjøring kommer med. I panelet **Sannsynlighet** legger **Sett inn i besvarelsen** grafen inn som et bilde.
+Et Python-program blir en del av besvarelsen når du velger **Gjør til deloppgave** over koden og velger bokstaven. Utskriften fra siste kjøring kommer med. Et program uten deloppgave kommer med når du velger **Python-kode** under **Ta med i besvarelsen**. I panelet **Sannsynlighet** legger **Sett inn i besvarelsen** grafen inn som et bilde.
 
 ## På eksamen
 

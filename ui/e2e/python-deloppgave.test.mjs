@@ -785,3 +785,25 @@ test("koden uten deloppgave ved siden av andre programmer: advarsel før den fly
   assert.equal((await stored("a")).text, "print('løs')");
   assert.equal((await stored(null)).text, "");
 });
+
+test("#86: et program med bokstav står i besvarelsen og PDF-en uten avkrysningen, og mangler ikke svar", async () => {
+  await app.subtask("a");
+  await app.setCode("print(7*6)");
+  await runAndStore("a");
+  await openSheet();
+  const a = sheetPython("a");
+  await a.getByText("print(7*6)").waitFor();
+  assert.match(await a.innerText(), /42/);
+  // Bare programmet uten bokstav følger avkrysningen; her finnes ikke det, så den vises ikke.
+  assert.equal(
+    await sheet().getByRole("checkbox", { name: "Python-kode", exact: true }).count(),
+    0,
+  );
+  assert.equal(await a.locator(".answer-missing").count(), 0);
+  assert.equal(await sheet().locator(".delivery-missing").count(), 0);
+  assert.equal((await activeTask()).attachPython, false);
+  const text = (await pdfPages((pages) => pages.allInnerTexts())).join("\n");
+  assert.match(text, /print\(7\*6\)/);
+  assert.match(text, /42/);
+  assert.doesNotMatch(text, /ikke besvart/);
+});

@@ -964,7 +964,10 @@ export interface DeliveryTask {
   camera: Orbit | null;
   /** Regnearket har innhold, så det kan legges ved. */
   hasSheet: boolean;
-  /** Oppgaven har Python-kode, så den kan legges ved. */
+  /**
+   * Oppgaven har et program uten bokstav, så avkrysningen «Python-kode» har noe å legge ved.
+   * Programmene med bokstav er alltid med (#86).
+   */
   hasPython: boolean;
   attachSheet: boolean;
   attachPython: boolean;
@@ -975,8 +978,8 @@ export interface DeliveryTask {
   markers: [number, string][];
   charts: ChartView[];
   /**
-   * Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
-   * deloppgavene etter bokstav.
+   * Programmene som er med (`None`: Python er ikke lagt ved, og ingen deloppgave har et
+   * program): først det uten deloppgave, så deloppgavene etter bokstav.
    */
   python: DeliveryPython[] | null;
   name: string;
