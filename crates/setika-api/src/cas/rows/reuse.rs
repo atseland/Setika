@@ -37,6 +37,9 @@ pub(super) struct Trace {
     pub(super) passed: Option<(String, bool, bool, bool)>,
     /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
     pub(super) after: Option<Definition>,
+    /// Definisjonen av `passed` med verdiene til radglidere over satt inn, og de skjulte navnene
+    /// den hviler på ([`super::compute`], #124). Bare visningen av definisjonene under bruker den.
+    pub(super) valued: Option<(Definition, BTreeSet<String>)>,
     /// Punktene raden er den første som nevner som nye (`new_points`).
     pub(super) listed: Vec<ObjectId>,
     /// Navnene raden leser: i teksten, i uttrykket, dem motoren slo opp og objektene svaret
@@ -65,6 +68,7 @@ impl Trace {
             marks: BTreeSet::new(),
             passed: None,
             after: None,
+            valued: None,
             listed: Vec::new(),
             reads: BTreeSet::new(),
             refs: Vec::new(),

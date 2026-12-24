@@ -25,7 +25,7 @@ use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use super::sync::is_plain_expression;
 use crate::ResultSign;
 use crate::cas::engine::{self};
-use crate::cas::engine::{Definitions, SymbolicCas};
+use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use crate::cas::sequences;
 use crate::format;
 use crate::result;
@@ -136,6 +136,10 @@ pub(super) fn pass(
         dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
     }
     let mut listed_points = BTreeSet::new();
+    // #124: funksjonene med verdiene til radglidere satt inn (D14-gliderne til en rad over), og de
+    // skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon under bruker dem;
+    // det radene regner med, er symbolsk som før.
+    let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
@@ -170,6 +174,10 @@ pub(super) fn pass(
             }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
+                match owner_values(saved, name, &figure_definitions, c).or(trace.valued.clone()) {
+                    Some(v) => valued.insert(name.clone(), v),
+                    None => valued.remove(name),
+                };
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -201,6 +209,7 @@ pub(super) fn pass(
         let seen = engine::Seen::start();
         let mut circle = None;
         let mut after = None;
+        let mut valued_after = None;
         let mut defined = None;
         let mut equation = false;
         let mut general_solution = false;
@@ -454,6 +463,37 @@ pub(super) fn pass(
                             }
                             _ => outcome,
                         };
+                        // #124 (eierens valg 2026-12-24): en funksjonsdefinisjon som bygger på en
+                        // funksjon med radglidere over (D14), viser glidertallene, som med en global
+                        // glider (D15). Bare visningen: det raden gir videre, er symbolsk.
+                        let outcome = match values_scope(full, saved, definitions, &valued) {
+                            Some((over, hidden))
+                                if outcome.error.is_none() && unasked.is_none() =>
+                            {
+                                let display = crate::cas::degree_answer::asking(angle, || {
+                                    as_typed(typed, || run(saved.mode, full.clone(), c, cas, &over))
+                                });
+                                match (&passed, display.error.is_none()) {
+                                    (Some((name, ..)), true) => {
+                                        reads.extend(hidden.iter().cloned());
+                                        let mut scope = over;
+                                        let display = define(name, display, &mut scope);
+                                        valued_after =
+                                            scope.get(name).cloned().map(|d| (d, hidden));
+                                        Outcome {
+                                            output: display.output,
+                                            lines: display.lines,
+                                            decimal: display.decimal,
+                                            approximate: display.approximate,
+                                            exact_behind: display.exact_behind,
+                                            ..outcome
+                                        }
+                                    }
+                                    _ => outcome,
+                                }
+                            }
+                            _ => outcome,
+                        };
                         let unanswered = outcome
                             .error
                             .as_ref()
@@ -640,10 +680,17 @@ pub(super) fn pass(
                         {
                             sequential.insert(
                                 name.clone(),
-                                engine::Definition::pieces(Some(params.clone()), pieces.clone()),
+                                Definition::pieces(Some(params.clone()), pieces.clone()),
                             );
                         }
                         after = sequential.get(name).cloned();
+                        match valued_after
+                            .take()
+                            .or_else(|| owner_values(saved, name, &figure_definitions, c))
+                        {
+                            Some(v) if outcome.error.is_none() => valued.insert(name.clone(), v),
+                            _ => valued.remove(name),
+                        };
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
                     }
@@ -850,6 +897,7 @@ pub(super) fn pass(
             question,
             counted,
             marks: figure,
+            valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
             passed: passed.clone(),
             after,
             listed,
@@ -1223,4 +1271,58 @@ fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) ->
         true => msg!("space.linePoints"),
         false => msg!("row.verticalLine"),
     })
+}
+
+/// Funksjonen `name` rad `saved` definerer med egne glidere (D14), slik grafen har den: med de
+/// skjulte glidernavnene, som motoren slår opp verdiene til (#124). Med de skjulte navnene.
+fn owner_values(
+    saved: &Row,
+    name: &str,
+    figure: &Definitions,
+    c: &Construction,
+) -> Option<(Definition, BTreeSet<String>)> {
+    if saved.sliders.is_empty() {
+        return None;
+    }
+    let definition = figure.get(name).filter(|d| d.params.is_some())?;
+    let hidden = saved.sliders.iter().filter_map(|s| c.get(s.id)).map(|o| o.name.clone()).collect();
+    Some((definition.clone(), hidden))
+}
+
+/// Definisjonene visningen av funksjonsdefinisjonen `full` regnes mot når den bygger på en funksjon
+/// med radglidere over (`valued`), og de skjulte navnene den da leser (#124). `None` for andre rader,
+/// for en rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de
+/// skjulte navnene selv (`with_foreign_keys`).
+fn values_scope(
+    full: &Expr,
+    saved: &Row,
+    definitions: &Definitions,
+    valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
+) -> Option<(Definitions, BTreeSet<String>)> {
+    if valued.is_empty()
+        || !saved.sliders.is_empty()
+        || !matches!(full, Expr::Assign { params: Some(_), .. })
+    {
+        return None;
+    }
+    let names = names_in(full);
+    if names.iter().any(|n| super::source::is_substitute(n)) {
+        return None;
+    }
+    // `f'(x)` leser `f`.
+    let hidden: BTreeSet<String> = names
+        .iter()
+        .filter_map(|n| valued.get(n.trim_end_matches('\'')))
+        .flat_map(|(_, h)| h.iter().cloned())
+        .collect();
+    if hidden.is_empty() {
+        return None;
+    }
+    let mut over = definitions.clone();
+    for (name, (d, _)) in valued {
+        if definitions.contains_key(name) {
+            over.insert(name.clone(), d.clone());
+        }
+    }
+    Some((over, hidden))
 }

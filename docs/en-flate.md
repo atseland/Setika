@@ -64,11 +64,17 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
   et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
   2026-12-17).
-- **Rader under ser ikke radens glidere**: `f(2)` og `Løs(f'(x) = 0; x)` står symbolsk.
-  En rad under som tegner noe bygget på funksjonen (`g(x) := f(x) + 1`, `Tangent(1, f)`,
-  `P := (1, f(1))`) har objektet `f` som forelder, så figuren følger gliderne til `f` mens svaret
-  står med `a` (brukerens valg 2026-12-14 (D1), didaktisk usikkert: vurderes etter bruk; låst av
-  `a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic`).
+- **Rader under ser ikke radens glidere**: `f(2)`, `a + 1` og `Løs(f'(x) = 0; x)` står symbolsk.
+  Unntaket er en funksjonsdefinisjon som bygger på funksjonen (`g(x) := f(x) + 1`, `d(x) := f'(x)`,
+  også via en annen funksjon): svaret viser glidertallene, som med en global glider (R2, D15; eierens
+  valg 2026-12-24, #124), og følger gliderne når de dras. Bare visningen: det raden gir videre
+  (`$n`, `g(2)`), er symbolsk (`values_scope` i `cas/rows/compute.rs`). Eier to rader hver sin `a`,
+  viser `h(x) := f(x) + g(x)` hver sin verdi, og en `a` raden skriver selv, er et fritt navn
+  (`m(x) := f(x) + a` gir `2x + a`). En rad med egne glidere og `Bytt` står som før. En rad under
+  som tegner noe bygget på funksjonen (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som
+  forelder, så figuren følger gliderne til `f` mens svaret står med `a`. Låst av
+  `a_definition_below_a_row_with_sliders_shows_the_slider_values` og
+  `two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below`.
   `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
   glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
   `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til de skjulte navnene i grafen
@@ -231,9 +237,13 @@ Orkestratorens valg:
   `m(x) = 1.23456x + 1`, som for et tall fra en rad over (#71): tallet står uavrundet med `=`, mens
   et utregnet og avrundet tall får `≈`. Drar eleven glideren, følger svaret, grafen og radene som
   regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), med. Glideren runder til steget sitt, så svaret viser
-  tallet glideren viser. Det gjelder globale glidere (`a := 2` med glider, verktøyglidere); glidere
-  en rad eier (G1) er ukjente navn for radene under og står med navnet. Låst av
-  `a_definition_shows_the_slider_value`.
+  tallet glideren viser. Det gjelder globale glidere (`a := 2` med glider, verktøyglidere), og
+  glidere en rad eier (G1) i en funksjonsdefinisjon som bygger på radens funksjon (#124, se «Rader
+  under ser ikke radens glidere»). Et negativt tall får fortegnet trukket sammen i visningen (#125,
+  eierens valg 2026-12-24): `x + a` med a = −2 står som `x - 2`, `x - a` som `x + 2` og `3a` som
+  `-3 · 2`; bare fortegnet endres, og et negativt tall eleven har skrevet selv (`x + (-2)`), står.
+  Låst av `a_definition_shows_the_slider_value` og
+  `a_negative_slider_value_takes_the_sign_in_the_definition`.
 - **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.
