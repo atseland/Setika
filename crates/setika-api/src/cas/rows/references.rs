@@ -217,12 +217,41 @@ pub(super) fn reference_values<'a>(
         .filter_map(|s| placeholder(&s).map(|n| (s, n)))
         .map(|(s, n)| {
             let value = match found(n)? {
+                // En funksjon med definisjonsmengde eller delt forskrift settes inn som kallet,
+                // så mengden og de andre bitene følger med (`Løs($1 = 1/4)`, kontroll S23).
+                Expr::Assign { name, params: Some(params), pieces }
+                    if !name.is_empty() && params.len() == 1 && restricted(pieces) =>
+                {
+                    Expr::call(name.clone(), params.iter().cloned().map(Expr::Symbol).collect())
+                }
                 Expr::Assign { pieces, .. } => pieces[0].value.clone(),
                 other => other.clone(),
             };
             Some((s, value))
         })
         .collect()
+}
+
+/// Om bitene har en definisjonsmengde eller er flere enn én.
+fn restricted(pieces: &[setika_expr::Piece]) -> bool {
+    pieces.len() > 1 || pieces.iter().any(|p| p.condition.is_some())
+}
+
+/// En `$n` i `expr` som står for et svar uten navn med definisjonsmengde (`x^2, 0 <= x <= 1` fra
+/// `f(x)`): verdien alene ville mistet mengden, så raden regnes ikke ut (kontroll S23).
+pub(super) fn loses_domain<'a>(expr: &Expr, result: impl Fn(usize) -> Option<&'a Expr>) -> bool {
+    let mut symbols = expr.free_symbols();
+    if let Expr::Assign { pieces, .. } = expr {
+        for piece in pieces {
+            symbols.extend(piece.value.free_symbols());
+        }
+    }
+    symbols.iter().filter_map(|s| placeholder(s)).any(|n| {
+        matches!(
+            n.checked_sub(1).and_then(&result),
+            Some(Expr::Assign { name, pieces, .. }) if name.is_empty() && restricted(pieces)
+        )
+    })
 }
 
 /// `expr` med svarene i `values` satt inn for plassholderne.

@@ -370,7 +370,12 @@ pub(super) fn pass(
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
-                let wrong_room = room_error(c, saved, &expr, &locals, definitions);
+                let wrong_room = room_error(c, saved, &expr, &locals, definitions).or_else(|| {
+                    super::references::loses_domain(&asked, |i| {
+                        traces.get(i).and_then(|t| t.result.as_ref())
+                    })
+                    .then(|| msg!("fn.domainNotCarried"))
+                });
                 if let Some(message) = &wrong_room {
                     // Raden regnes ikke ut, så det er ikke noe valg å ta.
                     interpretation = None;

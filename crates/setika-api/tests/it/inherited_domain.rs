@@ -172,3 +172,17 @@ fn an_equation_with_a_bounded_function_is_drawn_on_its_domain() {
     let (low, high) = x_range(&s, "eq1");
     assert!(low.abs() < 0.01 && (high - 1.0).abs() < 0.01, "{low} {high}");
 }
+
+/// `$n` for en funksjon med mengde eller delt forskrift er funksjonen selv, ikke bare uttrykket
+/// i første bit; et navnløst svar med mengde kan ikke settes inn (kontroll S23).
+#[test]
+fn a_reference_keeps_the_domain() {
+    all(&[
+        (&[F, "Løs($1 = 1/4)"], "x = 1/2"),
+        (&[F, "f(x)", "Løs($2 = 1/4)"], "x = 1/2"),
+        (&[F, "f(x) + x", "$2 + 1"], "ERR fn.domainNotCarried"),
+        (&[F, "k(x) := $1"], "k(x) = x^2, 0 <= x <= 1"),
+        (&["f(x) := x^2", "Løs($1 = 1/4)"], "x = -1/2 ∨ x = 1/2"),
+        (&["p(x) := x, x < 0; x^2, x >= 0", "Løs($1 = 4)"], "x = 2"),
+    ]);
+}
