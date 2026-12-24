@@ -70,7 +70,7 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   et punkt (`P := (1, f(1))`; #142, eierens valg 2026-12-24): svaret viser glidertallene, som med en
   global glider (R2, D15), og følger gliderne når de dras. Et tall eller et punkt teller bare når
   raden er skrevet av tall, regning, innebygde funksjoner og definerte navn, uten ukjent
-  (`number_or_point`): `f(x)`, `Løs(f(x) = 0)`, `Tangent(1, f)` og `f(2) + a` står med
+  (`number_or_point`): `f(x)`, `Løs(f(x) = 0)` og `Tangent(1, f)` står med
   navnene for alle verdier, så svaret ikke blir et tall bare fordi glideren står på 0.
   Kommandoene som gir et tall, et punkt eller en liste av dem, teller også (#149, eierens valg
   2026-12-24; `command_number`): `Integral` og `IntegralMellom` med tallgrenser, `Sum` og `Produkt`
@@ -95,6 +95,17 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (review S19 F1, F2). Bygger tallet på to eiere eller flere, gir raden alltid videre det den
   viser, så `$n` og navnet under følger tallet (review S19b F1). En funksjonsdefinisjon står
   symbolsk når tallene gir en feil.
+  En fri a under en glider a (#154): a er både glideren i en rad over og et fritt navn raden
+  skriver (D14), og det symbolske svaret slår dem sammen (`f(1) - a` ble 0). Et tall, et punkt
+  eller en kommando fra lista over, med a som navn, regnes derfor med glidertallene og viser og gir
+  videre det svaret (`f(1) - a` gir `2 - a`, også `b := f(1) - a`, `Integral(f(x); 0, 1) - a` og
+  `f(2) + a`). En funksjonsdefinisjon (`g(x) := f(x) + a`) viser tallene som før. Andre rader
+  (`Løs(f(x) = a)`, `Løs(g(x) = 0)`, `f(x) - a`), og rader der glideren kommer gjennom `$n` eller
+  et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`.
+  `cas/rows/carried.rs` sporer hvilke glidernavn og frie navn hver definisjon og hver `$n` bærer,
+  så sammenslåingen ikke slipper gjennom et navn eller en `$n`. `Bytt` med verdi for a
+  (`Bytt(f(1) - a; a = 3)`) setter eleven selv tallet for alle a-ene og står (review S20b F2).
+  Låst av `a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider`.
   En rad med egne glidere og `Bytt` står som før. En rad under som tegner noe bygget på funksjonen
   (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som forelder, så figuren følger gliderne
   til `f`. Låst av `a_definition_below_a_row_with_sliders_shows_the_slider_values`,

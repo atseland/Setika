@@ -1506,3 +1506,124 @@ fn substituting_the_shared_slider_name_yourself_stands() {
     assert_eq!(row_error(&s, 3), None);
     assert_eq!(output(&s, 3), "3*x^2 + 3*x");
 }
+
+/// Det raden viser, eller feilkoden.
+fn shown_or_error(s: &Session, rows: std::ops::RangeInclusive<usize>) -> Vec<String> {
+    rows.map(|r| row_error(s, r).unwrap_or_else(|| output(s, r))).collect()
+}
+
+/// #154: med `f(x) := a x` og «Lag glidere» er a i `f(1) - a` både glideren og et fritt navn (D14).
+/// De slås aldri sammen: et tall eller et punkt regnes med glidertallet og står med den frie a-en,
+/// og en rad der de ikke kan holdes atskilt, gir en feil. `Bytt` med a setter eleven selv.
+#[test]
+fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    let below = [
+        "f(1) - a",
+        "f(1) * a",
+        "Integral(f(x); 0, 1) - a",
+        "b := f(1) - a",
+        "$2 + a",
+        "b + a",
+        "Bytt(f(1) - a; a = 3)",
+        "c := f(2)",
+        "c - a",
+        "$9 + a",
+        "Løs(f(x) = a)",
+        "g(x) := f(x) + a",
+        "g(1)",
+        "Løs(g(x) = 0)",
+        "Ekstremalpunkt(f(x) + a x^2)",
+        "f(2) + a",
+        "Bytt(f(1) - a; k = 3)",
+        "$9 + 1",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let rows = 2..=below.len() + 1;
+    // Uten glidere er a ett fritt navn.
+    assert_eq!(output(&s, 2), "0");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let free = "cas.sliderNameFree";
+    let at_two = [
+        "2 - a",
+        "2*a",
+        "1 - a",
+        "b = 2 - a",
+        "2",
+        "2",
+        "0",
+        "c = 4",
+        "4 - a",
+        free,
+        free,
+        "g(x) = 2*x + a",
+        "a + 2",
+        free,
+        "cas.sliderNeedsValue",
+        "a + 4",
+        free,
+        "2*a + 1",
+    ];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    // Under draingen (én gest) følger radene glideren.
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 3.0, Some(2));
+    let at_three = [
+        "3 - a",
+        "3*a",
+        "3/2 - a",
+        "b = 3 - a",
+        "3",
+        "3",
+        "0",
+        "c = 6",
+        "6 - a",
+        free,
+        free,
+        "g(x) = 3*x + a",
+        "a + 3",
+        free,
+        "cas.sliderNeedsValue",
+        "a + 6",
+        free,
+        "2*a + 1",
+    ];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_three);
+    // Gliderraden skjules: radene står og følger glideren.
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    s.set_slider(a, 2.0, Some(2));
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    // Uten glider er a ett navn igjen, og radene som ga feil, svarer.
+    eval(&mut s, 1, "f(x) := 3x");
+    let plain = [
+        "3 - a",
+        "3*a",
+        "3/2 - a",
+        "b = 3 - a",
+        "3",
+        "3",
+        "0",
+        "c = 6",
+        "6 - a",
+        "a + 6",
+        "x = a/3",
+        "g(x) = 3*x + a",
+        "a + 3",
+        "x = -a/3",
+        "cas.parameterSign",
+        "a + 6",
+        "3 - a",
+        "7",
+    ];
+    assert_eq!(shown_or_error(&s, rows.clone()), plain);
+    // Med glidere igjen, lagret og åpnet: radene viser det samme.
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
+}
