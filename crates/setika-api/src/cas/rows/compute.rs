@@ -1516,12 +1516,16 @@ fn number(
 
 /// Glidernavnet som to eller flere ulike glidere bak funksjonene `full` bygger på, har
 /// (`f(x) := a x` og `g(x) := a x^2` med hver sin), hvis det finnes ett (review S20 F2). To
-/// funksjoner med samme glider (`g(x) := f(x) + 1`) teller som én (review S20b F1).
+/// funksjoner med samme glider (`g(x) := f(x) + 1`) teller som én (review S20b F1). `None` når
+/// raden bytter navnene selv (`Bytt`, review S20b F2).
 fn shared_slider(
     full: &Expr,
     valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
 ) -> Option<String> {
     let names = names_in(full);
+    if names.iter().any(|n| super::source::is_substitute(n)) {
+        return None;
+    }
     let hidden: BTreeSet<&str> = names
         .iter()
         .filter_map(|n| valued.get(n.trim_end_matches('\'')))

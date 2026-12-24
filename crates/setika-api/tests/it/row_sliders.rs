@@ -1492,3 +1492,17 @@ fn two_functions_on_the_same_slider_are_not_two_sliders() {
     assert_eq!(row_error(&s, 3), None);
     assert_eq!(output(&s, 3), "1");
 }
+
+/// Review S20b F2: med `Bytt` setter eleven selv tall for alle a-ene, så vakta mot to glidere med
+/// samme navn gjelder ikke.
+#[test]
+fn substituting_the_shared_slider_name_yourself_stands() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "Bytt(f(x) + g(x); a = 3)");
+    assert_eq!(row_error(&s, 3), None);
+    assert_eq!(output(&s, 3), "3*x^2 + 3*x");
+}
