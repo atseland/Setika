@@ -297,6 +297,8 @@ Orkestratorens valg:
   Det samme gjelder et negativt svar fra en rad over (#141, eierens valg 2026-12-24): `x + $1` med
   −2 på rad 1 står som `x - 2`. Visningen regnes av raden med `$n` som plassholdere
   (`with_references`), for etter innsettingen kan ikke `$1` skilles fra et tall eleven skrev.
+  Grafen får det samme når `$n` settes inn (`references.rs::substitute`), så objektlista og
+  Egenskaper viser `x - 2` som raden (#147); verdien er den samme.
   Låst av `a_definition_shows_the_slider_value`,
   `a_negative_slider_value_takes_the_sign_in_the_definition` og
   `a_negative_row_reference_takes_the_sign_in_the_definition`.

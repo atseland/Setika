@@ -252,3 +252,45 @@ fn deleting_the_row_a_definition_uses_drops_its_graph_like_a_new_document() {
         assert_eq!(seen(&s), before, "{first}: angre");
     }
 }
+
+/// #147: objektlista og Egenskaper viser en definisjon med `$n` slik raden gjør (D369): `x + $1`
+/// med `-2` på rad 1 er `x - 2` begge steder, og verdien er den samme. Det eleven skriver selv
+/// (`x + (-2)`), står. Skrives rad 1 om, følger begge med.
+#[test]
+fn the_object_list_shows_a_negative_row_reference_like_the_row() {
+    let object = |s: &Session, name: &str| {
+        s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).text
+    };
+    for (definition, shown, at_zero) in [
+        ("g(x) := x + $1", "g(x) = x - 2", "-2"),
+        ("g(x) := x - $1", "g(x) = x + 2", "2"),
+        ("g(x) := $1^2 + x", "g(x) = (-2)^2 + x", "4"),
+        ("g(x) := 3*$1*x", "g(x) = -3*2*x", "0"),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, "-2");
+        assert_eq!(answer(&put_at(&mut s, 2, definition)), shown, "{definition}");
+        assert_eq!(object(&s, "g"), shown, "{definition}");
+        let id = s.cas_rows()[1].object.expect("g");
+        assert_eq!(s.object_props(&[id])[0].definition, shown, "{definition}: Egenskaper");
+        assert_eq!(answer(&put_at(&mut s, 3, "g(0)")), at_zero, "{definition}");
+        // Lagret og åpnet igjen: det samme.
+        let mut loaded = Session::new();
+        loaded.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(object(&loaded, "g"), shown, "{definition} lastet");
+        assert_eq!(answer(&loaded.cas_rows()[2]), at_zero, "{definition} lastet");
+    }
+    // Rad 1 skrevet om: objektet følger raden.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "-2");
+    put_at(&mut s, 2, "g(x) := x + $1");
+    put_at(&mut s, 1, "3");
+    assert_eq!(object(&s, "g"), "g(x) = x + 3");
+    put_at(&mut s, 1, "-1/3");
+    assert_eq!(object(&s, "g"), "g(x) = x - 1/3");
+    assert_eq!(answer(&s.cas_rows()[1]), "g(x) = x - 1/3");
+    // Skrevet av eleven: står.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "g(x) := x + (-2)");
+    assert_eq!(object(&s, "g"), "g(x) = x + -2");
+}
