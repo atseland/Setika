@@ -11,6 +11,7 @@ Gir løsningene som likninger med ∨ («eller») mellom, for eksempel $x = 2 \l
 - Løs gir bare reelle løsninger. Bruk [KLøs](kommando:KLøs) for de komplekse.
 - Et numerisk søk som ikke finner noe, beviser ikke at likningen mangler løsninger. Når svaret står med ≈, kan det finnes flere løsninger enn dem som vises; sjekk med grafen.
 - Har likningen flere bokstaver, skrives de ukjente etter semikolon: `Løs(a x + 2 = 8; x)`.
+- Funksjoner gitt ved navn løses i én felles variabel, også når de er skrevet med ulike bokstaver: med `f(x) := x^2` og `g(t) := 2t + 3` gir `Løs(f = g)` $x = -1 \lor x = 3$.
 - En antakelse må si noe om fortegnet til en bokstav, som `v > 0` eller `a != 0`. Andre antakelser kan ikke brukes.
 - Et intervall som `0 <= x <= 2π` avgrenser svaret. Da må alle løsningene i intervallet kunne telles opp; med over 1000 løsninger gir Løs en melding i stedet for en avkortet liste.
 - En matrise leses som totalmatrisen til et lineært system. Matriser med bokstaver eller irrasjonale tall kan ikke løses. Totalmatrisen kan ha høyst 20 rader og 20 kolonner, altså høyst 19 ukjente.

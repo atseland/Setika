@@ -92,7 +92,8 @@ fn neither_closed_nor_open_ends_are_local_extrema() {
 
 #[test]
 fn a_function_with_a_domain_is_still_differentiable() {
-    assert_eq!(run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Deriver(f)"]), "4 - 2*x");
+    // Den deriverte er definert der f er (#150).
+    assert_eq!(run(&["f(x) := 5 - (x-2)^2, 0 <= x <= 1", "Deriver(f)"]), "4 - 2*x, 0 <= x <= 1");
 }
 
 mod in_explore {

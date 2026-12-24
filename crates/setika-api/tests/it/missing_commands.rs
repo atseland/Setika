@@ -623,7 +623,7 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         (&[f, "Integral(f; 1/2, 1)"], "3/4"),
         (&[f, "Integral(f; 1, 0)"], "-1"),
         (&[f, "IntegralMellom(f, 0; 0, 1)"], "1"),
-        (&[f, "Integral(f)"], "x^2"),
+        (&[f, "Integral(f)"], "x^2, 0 <= x <= 1"),
         (&["h(x) := x, x < 1; 2 - x, x >= 1", "Integral(h; 0, 2)"], "1"),
         (&["q(x) := sqrt(x)", "Integral(q; 0, 4)"], "16/3"),
         // Mengden til `f(2x)` er `0 <= 2x <= 1`.
@@ -631,9 +631,9 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         (&[f, "Integral(f(x - 1); 1, 2)"], "1"),
         (&["u(x) := 1/x^2, x >= 1", "Integral(u; 1, inf)"], "1"),
         (&["u(x) := 1/x^2, x >= 1", "Integral(u; 0, inf)"], "ERR cas.integralOutsideDomain"),
-        // Med bokstaver som grenser kan det ikke avgjøres.
-        (&[f, "A(t) := Integral(f; 0, t)"], "ERR cas.integralDomainBounds"),
-        (&[f, "Integral(f; 0, k)"], "ERR cas.integralDomainBounds"),
+        // Med en bokstav som grense arver svaret mengden (#152).
+        (&[f, "A(t) := Integral(f; 0, t)"], "A(t) = t^2, 0 <= t <= 1"),
+        (&[f, "Integral(f; 0, k)"], "k^2, 0 <= k <= 1"),
         (&["A(t) := Integral(2x; 0, t)", "A(3)"], "9"),
     ]);
 }
@@ -660,6 +660,38 @@ fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
         // Samme regel for de andre kommandoene som tar en funksjon.
         (&["f(x) := x", "g(t) := t", "Deriver(f - g)"], "0"),
         (&["f(x) := x", "g(t) := t", "Deriver(f + g)"], "2"),
+    ]);
+}
+
+/// `Løs(f = g)` med ulike parameternavn løses i én felles variabel, som Integral og Deriver (#151).
+#[test]
+fn an_equation_of_functions_with_different_parameter_names_is_solved_in_one_variable() {
+    let g: &str = "g(t) := 2t + 3";
+    all(&[
+        (&["f(x) := x", "g(t) := t", "Løs(f = g)"], "{x ∈ ℝ}"),
+        (&["f(x) := x", "g(t) := t", "Løs(f = 2g - 3)"], "x = 3"),
+        (&["f(x) := x^2", g, "Løs(f = g)"], "x = -1 ∨ x = 3"),
+        (&["f(s) := s^2", g, "Løs(f = g)"], "s = -1 ∨ s = 3"),
+        // En variabel eleven har skrevet, styrer, og et navn med verdi blir ikke variabelen.
+        (&["f(s) := s^2", g, "Løs(f = g; t)"], "t = -1 ∨ t = 3"),
+        (&["s := 5", "f(s) := s^2", g, "Løs(f = g)"], "t = -1 ∨ t = 3"),
+        // En bokstav som står fritt i en av funksjonene, er en parameter (kontroll S23 F6).
+        (&["f(s) := s", "g(t) := t + s", "Løs(f = g)"], "{t ∈ ℝ når s = 0, {} når s ≠ 0}"),
+        (&["f(s) := s", "g(t) := t + s", "Løs(f = g; s)"], "ERR cas.ambiguousVariable"),
+        // En kommando inni har sin egen variabel (review S23b F1).
+        (&["f(t) := 2t", "Løs(Deriver(f; t) = x; x)"], "x = 2"),
+        (&["f(t) := t^2", "Løs(Integral(f; 0, 1) = x; x)"], "x = 1/3"),
+        (&["f(t) := t^2", "Løs(Integral(f) = x; x)"], "x = t^3/3"),
+        (&["f(t) := 2t", "g(x) := x^2", "Løs(Deriver(f; t) = g)"], "x = -sqrt(2) ∨ x = sqrt(2)"),
+        // Mengden på hver side gjelder.
+        (&["f(x) := x^2, 0 <= x <= 2", g, "Løs(f = g)"], "{}"),
+        (&["f(x) := x^2, 0 <= x <= 4", g, "Løs(f = g)"], "x = 3"),
+        (&["f(x) := x^2", "g(t) := 2t + 3, 0 <= t <= 2", "Løs(f = g)"], "{}"),
+        (&["f(x) := x^2", "g(t) := 2t + 3, -2 <= t <= 2", "Løs(f = g)"], "x = -1"),
+        // En parameter i funksjonen er ingen variabel.
+        (&["f(x) := x^2", "g(t) := a t", "Løs(f = g)"], "x = 0 ∨ x = a"),
+        // Én funksjon er som før.
+        (&["f(t) := t^2", "Løs(f = 4)"], "t = -2 ∨ t = 2"),
     ]);
 }
 

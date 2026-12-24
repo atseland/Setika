@@ -254,12 +254,100 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     };
                 }
                 result = line_function(params.as_deref(), result);
-                out.extend(spread(result, piece, params.as_deref())?);
+                let found = std::mem::take(&mut evaluator.restrictions);
+                let pieces = spread(result, piece, params.as_deref())?;
+                out.extend(carried(pieces, &found, params.as_deref(), evaluator.lookup)?);
             }
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
-        other => finish(&mut evaluator, other, &Names::new()),
+        other => {
+            let result = finish(&mut evaluator, other, &Names::new())?;
+            let found = std::mem::take(&mut evaluator.restrictions);
+            if found.is_empty() {
+                return Ok(result);
+            }
+            // En likning (`y = f(x)`) blir et objekt med navn (`eq1`), som ikke kan ha mengden:
+            // feil, ikke en likning uten den (kontroll S23 F2).
+            if matches!(result, Expr::Equation { .. }) {
+                return Err(msg!("fn.domainNotCarried"));
+            }
+            // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.
+            match result {
+                Expr::Assign { name, params: Some(params), pieces } => {
+                    let pieces = carried(pieces, &found, Some(&params), evaluator.lookup)?;
+                    Ok(Expr::Assign { name, params: Some(params), pieces })
+                }
+                result => {
+                    // Også et konstant svar (`Deriver(u)` med `u(x) := 2x`) gjelder bare på mengden.
+                    let params = vec![single_variable(&found)?];
+                    let pieces = carried(
+                        vec![Piece::plain(result)],
+                        &found,
+                        Some(&params),
+                        evaluator.lookup,
+                    )?;
+                    Ok(Expr::Assign { name: String::new(), params: Some(params), pieces })
+                }
+            }
+        }
     }
+}
+
+/// Den ene bokstaven ulikhetene `found` handler om.
+fn single_variable(found: &[Expr]) -> Result<String, Message> {
+    let free: BTreeSet<String> = found.iter().flat_map(Expr::free_symbols).collect();
+    let mut free = free.into_iter();
+    match (free.next(), free.next()) {
+        (Some(var), None) => Ok(var),
+        _ => Err(msg!("fn.domainNotCarried")),
+    }
+}
+
+/// Bitene i en definisjon med mengdene `found` til funksjonene som er kalt i den, lagt til
+/// betingelsen i hver bit: `g(x) := f(x - 1)` med `f` på `0 <= x <= 1` får `1 <= x <= 2` (#150).
+/// Mengden kastes aldri stille; kan den ikke skrives som et intervall i parameteren, er det
+/// `fn.domainNotCarried`.
+fn carried(
+    pieces: Vec<Piece>,
+    found: &[Expr],
+    params: Option<&[String]>,
+    lookup: &dyn Lookup,
+) -> Result<Vec<Piece>, Message> {
+    if found.is_empty() {
+        return Ok(pieces);
+    }
+    let Some(params) = params else {
+        // Et navn uten parameter har ingen mengde å få. Et punkt eller en vektor på en kurve
+        // (`A := Punkt(r)`, `Tangentvektor(r, A)`) har glideren sin, som holder parameteren i
+        // mengden, og et navn med verdi avgjøres der; der regnes det som før. Ellers ville
+        // mengden forsvunnet (`c := f(t)`, kontroll S23 F1).
+        let free: BTreeSet<String> = found.iter().flat_map(Expr::free_symbols).collect();
+        let on_curve = pieces
+            .iter()
+            .all(|p| matches!(&p.value, Expr::Tuple(_)) || p.value.vector_items().is_some());
+        return match on_curve || free.iter().all(|s| lookup.binding(s).is_some()) {
+            true => Ok(pieces),
+            false => Err(msg!("fn.domainNotCarried")),
+        };
+    };
+    let [param] = params else { return Err(msg!("fn.domainNotCarried")) };
+    pieces
+        .into_iter()
+        .map(|p| {
+            // `Invers(f)` har betingelsen sin både i svaret og i restriksjonene (for `Løs` rundt).
+            let extra: Vec<&Expr> =
+                found.iter().filter(|c| p.condition.as_ref() != Some(*c)).collect();
+            if extra.is_empty() {
+                return Ok(p);
+            }
+            if matches!(p.value, Expr::Assign { .. }) {
+                return Err(msg!("fn.domainNotCarried"));
+            }
+            let conditions: Vec<Expr> = extra.into_iter().cloned().chain(p.condition).collect();
+            let condition = piecewise::carried_domain(&conditions, param)?;
+            Ok(Piece::new(p.value, condition))
+        })
+        .collect()
 }
 
 /// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,
