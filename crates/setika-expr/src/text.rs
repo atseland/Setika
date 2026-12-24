@@ -117,6 +117,10 @@ pub fn to_text(e: &Expr) -> String {
             let [Piece { value, condition: domain }] = pieces.as_slice() else {
                 return write_pieces(name, params.as_deref(), pieces);
             };
+            // Uten navn er den et uttrykk med definisjonsmengde (`Invers(f)`), som en delt forskrift.
+            if name.is_empty() && params.is_some() {
+                return write_pieces(name, params.as_deref(), pieces);
+            }
             let plain = equals_defines(name, params.as_deref())
                 && (params.is_some() || reads_as_symbol(name));
             symbol(&mut out, name);

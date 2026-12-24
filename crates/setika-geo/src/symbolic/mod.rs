@@ -33,6 +33,7 @@ const DIGITS: usize = 12;
 
 mod evaluator;
 mod families;
+mod inverse;
 mod kinds;
 mod piecewise;
 mod scan;

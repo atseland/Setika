@@ -51,6 +51,11 @@ const fn with(setup: &'static [&'static str], line: &'static str) -> Example {
     Example { contexts: KF, setup, line, answer: None }
 }
 
+/// Et CAS-eksempel som trenger en funksjon laget på forhånd.
+const fn cas_with(setup: &'static [&'static str], line: &'static str) -> Example {
+    Example { contexts: C, setup, line, answer: None }
+}
+
 /// En måling av objekter laget på forhånd.
 const fn measure(setup: &'static [&'static str], line: &'static str) -> Example {
     Example { contexts: M, setup, line, answer: None }

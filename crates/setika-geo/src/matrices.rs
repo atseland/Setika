@@ -30,7 +30,9 @@ pub(crate) fn is_matrix_valued(expr: &Expr, lookup: &dyn Lookup) -> bool {
         Expr::Call { name, args } if lookup.binding(name).is_none() => {
             match setika_cas::command_op(name) {
                 // Kommandoer der svaret er en matrise.
-                Some(CasOp::Inverse | CasOp::Transpose | CasOp::Echelon | CasOp::Identity) => true,
+                Some(CasOp::Transpose | CasOp::Echelon | CasOp::Identity) => true,
+                // `Invers` er en matrise bare med en matrise inni; ellers en omvendt funksjon.
+                Some(CasOp::Inverse) => args.first().is_some_and(go),
                 // Kommandoer som beholder det argumentet er.
                 Some(CasOp::Simplify | CasOp::Expand | CasOp::Numeric) => {
                     args.first().is_some_and(go)

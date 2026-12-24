@@ -708,3 +708,100 @@ fn a_nonlinear_domain_condition_is_decided_or_named_undecided() {
         (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 0, 1)"], "ERR cas.integralDomainUnknown"),
     ]);
 }
+
+/// `Invers(f)` er den omvendte funksjonen. Definisjonsmengden er verdimengden til f; er f ikke
+/// én-til-én, eller kan det ikke avgjøres, er svaret en feil (#20, eierens valg O2).
+#[test]
+fn the_inverse_of_a_function_lives_on_the_range() {
+    all(&[
+        (&["f(x) := 2x + 3", "Invers(f)"], "x/2 - 3/2"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Invers(f)"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&["f(x) := e^x", "Invers(f)"], "ln(x), x > 0"),
+        (&["f(x) := ln(x)", "Invers(f)"], "e^x"),
+        (&["f(x) := x^3, 1 <= x <= 2", "Invers(f)"], "cbrt(x), 1 <= x <= 8"),
+        (&["Invers(2x + 3)"], "x/2 - 3/2"),
+        // Den omvendte kan defineres og brukes, og gjelder bare på verdimengden.
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(4)"], "1/2"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(6)"], "ERR cas.undefinedAt"),
+        // Inni en annen kommando følger verdimengden med.
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 2)"], "{}"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 1/2)"], "x = 4"),
+        (&["f(x) := atan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        // Ikke én-til-én: to x-verdier med samme funksjonsverdi.
+        (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
+        (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),
+        // Kan ikke avgjøres sikkert: en feil, aldri en gjetning.
+        (&["f(x) := x^2, 0 <= x <= 2", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x, y) := x + y", "Invers(f)"], "ERR fn.notOneVariable"),
+        (&["Invers(a x + b)"], "ERR fn.notOneVariable"),
+        (&["Invers()"], "ERR cas.usage"),
+        (&["f(x) := x", "g(x) := 2x", "Invers(f, g)"], "ERR cas.usage"),
+        // Matriseinversen er den samme kommandoen og virker som før.
+        (&["Invers([[1, 2], [3, 4]])"], "[[-2, 1], [3/2, -1/2]]"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(A)"], "[[1/2, 0], [0, 1/4]]"),
+        (&["Invers(5)"], "ERR cas.expectedMatrix"),
+    ]);
+}
+
+/// Bokstaven for funksjonsverdien i `Invers` velges utenom alle navn i funksjonskroppen og
+/// mengden, ikke bare i kallet `f(x)` (review Invers F1).
+#[test]
+fn the_inverse_keeps_the_parameters_of_the_function() {
+    all(&[
+        (&["f(x) := x - y", "Invers(f)"], "x + y"),
+        (&["f(x) := a x + k", "Invers(f)"], "(x - k)/a, a != 0"),
+        (&["g(x) := x - y", "f(x) := g(x) + 1", "Invers(f)"], "x + y - 1"),
+        // En bokstav med verdi (som en glider) er en konstant i funksjonen.
+        (&["b := 3", "f(x) := x - b", "g(x) := Invers(f)", "g(1)"], "4"),
+    ]);
+}
+
+/// Den omvendte er en funksjon av variabelen også uten mengde, så en definisjon med en annen
+/// variabel bytter den (review Invers F2).
+#[test]
+fn the_inverse_takes_the_variable_of_the_definition() {
+    all(&[
+        (&["f(t) := 2t + 3", "g(x) := Invers(f)", "g(4)"], "1/2"),
+        (&["f(t) := 2t + 3", "g(x) := Invers(f)"], "g(x) = x/2 - 3/2"),
+    ]);
+}
+
+/// `Invers(Invers(f))` er f igjen, også med mengde; bare en matrise inni gjør Invers til
+/// matriseinversen (review Invers F3).
+#[test]
+fn the_inverse_of_the_inverse_is_the_function() {
+    all(&[
+        (&["f(x) := 2x + 3", "Invers(Invers(f))"], "2*x + 3"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Invers(Invers(f))"], "2*x + 3, 0 <= x <= 1"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(Invers(f)) = 6)"], "{}"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(Invers(A))"], "[[2, 0], [0, 4]]"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(A) * A"], "[[1, 0], [0, 1]]"),
+    ]);
+}
+
+/// `g(x) := Invers(2x + 3)`: variabelen til definisjonen er variabelen til uttrykket
+/// (review Invers F4).
+#[test]
+fn the_inverse_of_an_expression_can_be_defined() {
+    all(&[
+        (&["g(x) := Invers(2x + 3)", "g(4)"], "1/2"),
+        (&["g(x) := Invers(2x + 3)"], "g(x) = x/2 - 3/2"),
+    ]);
+}
+
+/// `Invers(f(x))` med f avgrenset: mengden fra kallet er definisjonsmengden til f, så den
+/// omvendte gjelder på verdimengden, som `Invers(f)` (kontroll Invers F1).
+#[test]
+fn the_inverse_of_a_restricted_call_keeps_the_domain() {
+    let f = "f(x) := 2x + 3, 0 <= x <= 1";
+    all(&[
+        (&[f, "Invers(f(x))"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "Invers(f)"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "g(x) := Invers(f(x))"], "g(x) = x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "g(x) := Invers(f(x))", "g(6)"], "ERR cas.undefinedAt"),
+        (&[f, "Invers(f(x) + 1)"], "x/2 - 2, 4 <= x <= 6"),
+        (&[f, "Løs(Invers(f(x)) = 2)"], "{}"),
+    ]);
+}

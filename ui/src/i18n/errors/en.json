@@ -663,6 +663,8 @@
   "error.fit.needsNumbers": "The regression needs numbers.",
   "error.fn.notFunction": "“{name}” is not a function.",
   "error.fn.notOneVariable": "“{name}” is not a function of one variable.",
+  "error.fn.notOneToOne": "“{name}” does not exist for the function: two x values give the same function value.",
+  "error.fn.inverseUnknown": "Setika cannot decide whether the function has an inverse function, so “{name}” is not computed.",
   "error.fn.secondVariable": "The second argument of “{name}” must be a variable.",
   "error.fn.integerBounds": "The bounds in “{name}” must be integers.",
   "error.fn.unusable": "“{name}” cannot be used here.",
