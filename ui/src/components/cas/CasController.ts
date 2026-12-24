@@ -30,7 +30,7 @@ import { ariaField, isMathField, withPlaceholders } from "../../cas/field";
 import { errorText, t, type Key } from "../../i18n";
 import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
-import { casRows, change, documentState, fail, taskList } from "../../state";
+import { casRows, change, documentState, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
 import { informStep } from "../../state/flow";
 import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
@@ -297,8 +297,8 @@ export function createCasController(): CasCtx {
   /** Operasjoner i køen; radnummeret følger raden når rader settes inn over eller tas bort. */
   const waiting = new Set<{ row: number }>();
   const moveRow = (shift: RowShift) => (row: number) => movedRow(row, shift);
-  /** Raden som sist ble lest opp, med svaret og valgene den ble lest med (#146). */
-  let lastRead: { row: number; answer?: string; settings: string } | undefined;
+  /** Raden som sist ble lest opp, med svaret den ble lest med (#146). */
+  let lastRead: { row: number; answer?: string } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
     if (lastRead) {
@@ -609,18 +609,24 @@ export function createCasController(): CasCtx {
     if (!said) return;
     announce(`${t("a11y.row", { row })}: ${said}`, key);
     const saved = itemAt(untrack(casRows), row - 1);
-    lastRead = { row, answer: saved && spokenAnswer(saved), settings: untrack(answerSettings) };
+    lastRead = { row, answer: saved && spokenAnswer(saved) };
   }
 
   // Byttes avrundingen, svarformen eller vinkelenheten, får radene nye svar. Raden som sist ble
-  // lest opp, leses da igjen med det nye svaret, og bare den (#146).
-  createEffect(casRows, (rows) => {
+  // lest opp, leses da igjen med det nye svaret, og bare den (#146). Det er byttet som utløser
+  // lesingen, ikke et senere øyeblikksbilde (en glider, en redigering). `refresh` venter ut
+  // hentingen byttet startet.
+  createEffect(answerSettings, (_settings, before) => {
     const read = lastRead;
-    if (!read || !untrack(onScreen) || untrack(answerSettings) === read.settings) return;
-    const saved = itemAt(rows, read.row - 1);
-    if (saved && spokenAnswer(saved) !== read.answer) {
-      void readRow(read.row, () => lastRead === read);
-    }
+    if (before === undefined || !read) return;
+    const at = untrack(current);
+    void refresh().then(() => {
+      const saved = itemAt(untrack(casRows), read.row - 1);
+      if (lastRead !== read || !untrack(onScreen) || !saved) return;
+      if (spokenAnswer(saved) === read.answer) return;
+      // Har eleven gått videre siden byttet, også til feltet nederst, leses ikke raden.
+      void readRow(read.row, () => lastRead === read && current() === at);
+    });
   });
 
   /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). */

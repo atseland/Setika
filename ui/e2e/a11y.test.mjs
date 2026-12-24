@@ -40,6 +40,41 @@ const announced = (pattern) =>
     `kunngjøringen ${pattern}`,
   );
 
+/** Bytt avrunding i innstillingsdialogen. `idle: false` venter ikke på at grensesnittet blir ledig
+ * etterpå (når testen holder igjen et kall). */
+async function rounding(option, digits, { idle = true } = {}) {
+  await t.menu("Innstillinger …");
+  const box = t.dialog("Innstillinger");
+  await box.getByRole("tab", { name: "Regning" }).click();
+  await box
+    .getByRole("combobox", { name: "Avrunding", exact: true })
+    .selectOption({ label: option });
+  if (digits) await box.getByRole("spinbutton", { name: "Antall" }).fill(digits);
+  await box.getByRole("button", { name: "Bruk", exact: true }).click();
+  if (idle) await t.closed(box);
+  else await box.waitFor({ state: "detached" });
+}
+/** Skriv ned alt kunngjøreren sier fra nå av, i `window.__said`. */
+const recordSaid = () =>
+  t.page.evaluate(() => {
+    const node = document.querySelector("[data-announcer]");
+    window.__said = [];
+    new MutationObserver(() => window.__said.push(node.textContent)).observe(node, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  });
+const saidSoFar = async () => (await t.page.evaluate(() => window.__said)).filter(Boolean);
+/** Er grensesnittet ledig, er en ventende kunngjøring lagt i en tidtaker på 400 ms i siden; en
+ * tidtaker satt etter den, i samme side, går alltid etter, uansett last. */
+const afterAnnouncements = async () => {
+  await t.idle();
+  await t.page.evaluate(
+    () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => done()), 800)),
+  );
+};
+
 async function openList() {
   await t.canvas().focus();
   await press("Enter");
@@ -520,17 +555,6 @@ function keyboardTests() {
 
   // Et bytte av avrunding gir nye svar; skjermleseren skal ikke stå med det gamle (#146).
   it("leser raden på nytt med det nye svaret når avrundingen byttes (#146)", async () => {
-    const rounding = async (option, digits) => {
-      await t.menu("Innstillinger …");
-      const box = t.dialog("Innstillinger");
-      await box.getByRole("tab", { name: "Regning" }).click();
-      await box
-        .getByRole("combobox", { name: "Avrunding", exact: true })
-        .selectOption({ label: option });
-      if (digits) await box.getByRole("spinbutton", { name: "Antall" }).fill(digits);
-      await box.getByRole("button", { name: "Bruk", exact: true }).click();
-      await t.closed(box);
-    };
     const said = () => t.page.locator("[data-announcer]").textContent();
     await t.type("1 + 1");
     await t.type("123456.789*2");
@@ -546,6 +570,94 @@ function keyboardTests() {
     await announced(/^Rad 2: .*er lik 246913\.578$/);
     await rounding("Standard (3 desimaler)");
     await announced(/^Rad 2: .*er omtrent lik 2\.47 ganger 10 i femte$/);
+  });
+
+  // Det er byttet av avrunding som leser raden igjen, ikke en senere endring av svaret (#146).
+  it("leser ikke raden igjen når svaret endres etter et bytte som ikke endret det (#146)", async () => {
+    await t.type("a := 2");
+    await announced(/^Rad 1: /);
+    await recordSaid();
+    await rounding("Antall desimaler", "3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), [], "avrundingen endret ikke svaret");
+    await t.casLine(1).getByRole("slider", { name: "Glider a" }).fill("3");
+    await t.until(async () => /3/.test(await t.casLine(1).innerText()), "raden viser a = 3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
+  });
+
+  // Går eleven videre mens det nye svaret lages, også til det tomme feltet nederst, leses ikke
+  // raden eleven forlot. Talen holdes igjen til eleven står der, så rekkefølgen er fast (#146).
+  it("leser ikke raden igjen etter et bytte når eleven alt har gått videre (#146)", async () => {
+    await t.type("123456.789*2");
+    await announced(/^Rad 1: /);
+    await t.casFocus(2);
+    await press("ArrowUp");
+    await announced(/^Rad 1: 123456\.789 ganger 2, er omtrent lik/);
+    await recordSaid();
+    let release;
+    let asked;
+    const gate = new Promise((done) => (release = done));
+    const speaking = new Promise((done) => (asked = done));
+    const hold = async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command !== "a11y_row")
+        return route.fallback();
+      asked();
+      await gate;
+      await route.fallback();
+    };
+    await t.page.route("**/rpc", hold);
+    try {
+      await rounding("Antall desimaler", "3", { idle: false });
+      await Promise.race([
+        speaking,
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("talen til rad 1 ble aldri bedt om")), 30_000),
+        ),
+      ]);
+      await t.casFocus(1);
+      await t.page.keyboard.press("ArrowDown");
+      await t.casFocus(2);
+    } finally {
+      release();
+      await t.page.unroute("**/rpc", hold);
+    }
+    await focusIs(/^CAS-inntasting for rad 2$/, "inntastingen nederst");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
+  });
+
+  // En kunngjøring som alt venter i tidtakeren sin, fjernes når eleven går videre (B29). Siden
+  // holder tidtakerne på 400 ms igjen, så rekkefølgen er fast (#145).
+  it("fjerner lesingen av en rad som venter, når eleven går videre", async () => {
+    await t.type("1/3 + 1/4");
+    await t.type("2^3");
+    await announced(/^Rad 2: 8$/);
+    await recordSaid();
+    await t.casFocus(1);
+    await t.idle();
+    await t.page.evaluate(() => {
+      window.__held = [];
+      window.__setTimeout = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) =>
+        ms === 400 ? (window.__held.push(run), 0) : window.__setTimeout(run, ms, ...rest);
+    });
+    try {
+      await t.page.keyboard.press("ArrowDown");
+      // Lesingen av rad 2 er laget og venter.
+      await t.page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 });
+      await t.casFocus(2);
+      await t.page.keyboard.press("ArrowDown");
+      await t.casFocus(3);
+      await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    } finally {
+      await t.page.evaluate(() => {
+        window.setTimeout = window.__setTimeout;
+        for (const run of window.__held) run();
+      });
+    }
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
   });
 
   it("har deloppgaven i navnet til merkeraden", async () => {
