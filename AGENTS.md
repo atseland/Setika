@@ -15,7 +15,8 @@ docs, commit-meldinger og PR-er, som resten av repoet.
 
 Appen er ferdig bygget (eierens valg 2026-12-19). Arbeidet er å rette kjente feil, rydde kodebasen uten å endre det
 eleven ser, rette det brukerne finner, og oppfylle kravene i [docs/udir-krav.md](docs/udir-krav.md). Foreslå ikke nye
-funksjoner. Trenger en retting ny UX som ikke er liten, spør eieren først.
+funksjoner, med ett unntak (eierens valg 2026-12-24): det som mangler for å løse eksamensoppgaver eller oppgaver
+fra pensum, bygges nå. Trenger en retting ny UX som ikke er liten, spør eieren først.
 
 ## Det som aldri forhandles
 
