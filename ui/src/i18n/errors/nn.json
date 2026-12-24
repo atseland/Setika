@@ -874,6 +874,7 @@
   "error.cas.rowIsSubtaskMarker": "Rad {row} er deloppgåvemerket {marker} og har ingen verdi.",
   "error.cas.cannotMove": "Denne rada kan ikkje flyttast til 3D.",
   "error.cas.sliderNeedsValue": "«{name}» er ein glidar på ei rad over, og han kan ikkje brukast til talverdiar her. Gi «{name}» ein verdi, til dømes med Bytt(…; {name} = 2).",
+  "error.cas.sliderNameTwice": "«{name}» er ein glidar på fleire rader over, så det er ikkje sikkert kva for ein som er meint her. Bruk ulike namn på glidarane i radene over.",
   "error.cas.noRowSliders": "Rada har ingen glidarar å bruke verdiane frå.",
   "error.cas.notShown": "«{name}» står berre i CAS. Vis rada med «{name}» i Grafikk først (auga), så kan kommandoen endre den.",
   "error.export.badSize": "biletet har ein ugyldig storleik",
