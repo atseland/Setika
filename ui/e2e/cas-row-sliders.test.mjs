@@ -192,9 +192,10 @@ describe("glidere som raden eier", () => {
       await t.until(async () => (await outputs())[row - 1] === `${value} - a`, `a = ${value}`);
     }
     // Kan raden ikke holde dem atskilt, sier den det.
-    const solve = await t.casType("Løs(f(x) = a)", { rejected: true });
+    const solve = await t.casType("Løs(f(x) = a)");
+    assert.equal((await t.casRows())[solve - 1].error?.code, "cas.sliderNameFree");
     assert.match(
-      await t.casError(solve).innerText(),
+      await t.casLine(solve).innerText(),
       /både en glider på en rad over og et fritt navn/,
     );
   });
