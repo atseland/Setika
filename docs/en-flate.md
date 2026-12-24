@@ -184,7 +184,8 @@ Orkestratorens valg:
     alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
     `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).
     Det samme gjelder en rad under som ikke lenger kan gi objektet sitt (`f(x) := c*x` når `c`
-    blir et punkt). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
+    blir et punkt), og en rad under en slettet rad (`g(x) := x + $1` eller `f(x) := a*x` når rad 1
+    slettes, #148, `sync.rs::sync_removed`). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
     går tapt, og angre gir alt tilbake. Venter den omskrevne raden bare på et navn eller en retting
     (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
     kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt

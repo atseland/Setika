@@ -628,7 +628,7 @@ impl Session {
         let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
         self.change_rows(rows, |c, rows| {
             crate::cas::rows::remove_rows(c, rows, &removal)?;
-            crate::cas::rows::sync(c, rows, removal.rows[0]);
+            crate::cas::rows::sync_removed(c, rows, removal.rows[0]);
             Ok(())
         })
         .ok()?;

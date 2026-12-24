@@ -163,6 +163,26 @@ describe("CAS-radene eier objektene sine", () => {
     for (const r of await t.casRows()) assert.ok(!/2/.test(r.output?.text ?? ""), r.output?.text);
   });
 
+  it("sletting av raden en graf viser til ($1), tar grafen bort, og angre gir den tilbake (#148)", async () => {
+    await t.casType("-2");
+    const g = await t.casType("g(x) := x + $1");
+    const value = await t.casType("g(1)");
+    await t.until(async () => (await t.drawn("g")).length > 0, "g tegnes");
+    const { id } = await t.named("g");
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await t.casRows()).length === 2, "rad 1 er borte");
+    await t.until(async () => (await t.objects()).length === 0, "g er borte");
+    assert.deepEqual(await t.drawn(id), []);
+    const rows = await t.casRows();
+    assert.equal(rows[g - 2].shown, false);
+    assert.equal(rows[g - 2].error?.code, "unknownRow");
+    assert.ok(rows[value - 2].error, JSON.stringify(rows[value - 2]));
+    await t.page.getByRole("button", { name: "Angre" }).click();
+    await t.until(async () => (await t.casRows()).length === 3, "rad 1 er tilbake");
+    await t.until(async () => (await t.drawn("g")).length > 0, "g tegnes igjen");
+    assert.equal((await t.casRows())[value - 1].output?.text, "-1");
+  });
+
   it("tegner x = 5 som en loddrett linje med navn og øyet på, som y = 4 (#77)", async () => {
     const x = await t.casType("x = 5");
     const y = await t.casType("y = 4");

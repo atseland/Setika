@@ -194,3 +194,61 @@ fn right_side_of_an_approximate_solution_is_approximate_and_precise() {
     let r = put(&mut s, "Høyreside($1, 1)^3 - 2Høyreside($1, 1) - 5");
     assert_ne!(answer(&r), "0.005");
 }
+
+/// En rad eller et objekt slik eleven ser det: navn eller tekst, svar eller feilkode, og om det vises.
+type Seen<N> = Vec<(N, String, bool)>;
+
+/// Radene slik eleven ser dem (tekst, svar eller feilkode, og om raden vises) og objektene.
+fn seen(s: &Session) -> (Seen<String>, Seen<Option<String>>) {
+    let rows = s
+        .cas_rows()
+        .iter()
+        .map(|r| {
+            let shown = r.output.as_ref().map(|o| o.text.clone());
+            let error = r.error.as_ref().map(|e| e.code.clone());
+            (r.input.clone(), shown.or(error).unwrap_or_default(), r.shown)
+        })
+        .collect();
+    let objects = s.objects().into_iter().map(|o| (o.name, o.text, o.visible)).collect();
+    (rows, objects)
+}
+
+/// #148: slettes raden en definisjon viser til (`$1`) eller bruker et navn fra (`a`), gir
+/// definisjonen ikke lenger objektet sitt. Grafen går, og radene som bygger på den, gir feil, som
+/// for en rad under en omskrevet rad (D366). Angre gir alt tilbake.
+#[test]
+fn deleting_the_row_a_definition_uses_drops_its_graph_like_a_new_document() {
+    for (first, rest) in [
+        ("-2", ["g(x) := x + $1", "g(1)", "Nullpunkt(g)"]),
+        ("a := 3", ["f(x) := a*x", "f(1)", "Nullpunkt(f)"]),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, first);
+        for (i, text) in rest.iter().enumerate() {
+            put_at(&mut s, i + 2, text);
+        }
+        assert!(s.cas_rows()[1].shown, "{first}");
+        let before = seen(&s);
+        assert!(s.cas_delete(1), "{first}");
+        assert!(s.objects().is_empty(), "{first}: {:?}", s.objects());
+        assert!(s.cas_rows().iter().all(|r| !r.shown && r.object.is_none()), "{first}");
+        if first == "-2" {
+            // `$0` finnes ikke: raden gir feil, og det som bygger på g, også.
+            let rows = s.cas_rows();
+            let codes: Vec<Option<&str>> = rows.iter().map(code).collect();
+            assert_eq!(
+                codes,
+                [Some("unknownRow"), Some("parse.notAFunction"), Some("unknownName")]
+            );
+        } else {
+            // Uten `a` står radene som i et nytt dokument.
+            let mut fresh = Session::new();
+            for (i, text) in rest.iter().enumerate() {
+                put_at(&mut fresh, i + 1, text);
+            }
+            assert_eq!(seen(&s), seen(&fresh), "{first}");
+        }
+        assert!(s.undo(), "{first}");
+        assert_eq!(seen(&s), before, "{first}: angre");
+    }
+}

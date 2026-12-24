@@ -214,7 +214,24 @@ pub(crate) fn set_shown_with(
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, None, None, |_| true);
+    sync_where(c, rows, from, Change::None, |_| true);
+}
+
+/// Som [`sync`] etter at radene fra `from` (fra 1) har fått nye numre fordi rader over er
+/// slettet. En rad som ikke lenger gir objektet sitt (`g(x) := x + $1` når rad 1 er slettet), mister
+/// det, med det som bygger på det, som en rad under en omskrevet rad (D366, #148).
+pub(crate) fn sync_removed(c: &mut Construction, rows: &mut [Row], from: usize) {
+    sync_where(c, rows, from, Change::Removed(from), |_| true);
+}
+
+/// Hva som er endret før [`sync_where`] går gjennom radene.
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    None,
+    /// Rad n er skrevet om; raden slik den var.
+    Rewritten(usize, Option<&'a Row>),
+    /// Rader over rad n er slettet.
+    Removed(usize),
 }
 
 /// Som [`sync`] etter at eleven har skrevet om rad `row`; `before` er raden slik den var. Gir den
@@ -234,7 +251,7 @@ pub(crate) fn sync_rewritten(
     let hidden = |c: &Construction, rows: &[Row]| {
         rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
     };
-    sync_where(c, rows, row, Some(row), before, |_| true);
+    sync_where(c, rows, row, Change::Rewritten(row, before), |_| true);
     // Vises igjen bare når den nye teksten gir objektet, ikke ved en ny feil (`Nullpunkt(g)`, så
     // `Nullpunkt(h)`).
     if rows[row - 1].hidden_by_engine
@@ -264,17 +281,26 @@ pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -
 /// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
 /// sekundet (M2).
 pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, None, None, |r| r.input.contains('$'));
+    sync_where(c, rows, from, Change::None, |r| r.input.contains('$'));
 }
 
 fn sync_where(
     c: &mut Construction,
     rows: &mut [Row],
     from: usize,
-    rewritten: Option<usize>,
-    before: Option<&Row>,
+    change: Change<'_>,
     only: impl Fn(&Row) -> bool,
 ) {
+    let (rewritten, before) = match change {
+        Change::Rewritten(row, before) => (Some(row), before),
+        _ => (None, None),
+    };
+    // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader.
+    let below = |row: usize| match change {
+        Change::Rewritten(r, _) => r < row,
+        Change::Removed(from) => from <= row,
+        Change::None => false,
+    };
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
     // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
     let mut walked: Option<(u64, Walk)> = None;
@@ -370,7 +396,7 @@ fn sync_where(
             }
             // En rad under den omskrevne gir ikke lenger objektet sitt (`Linje(A, B)` når `A`
             // ikke er et punkt lenger): det går, med det som bygger på det (D366).
-            Some(Err(_)) if rewritten.is_some_and(|r| r < row) => {
+            Some(Err(_)) if below(row) => {
                 hide_for_engine(c, rows, row, id);
                 rows[row - 1].graphics = None;
                 if !drop_built_on(c, rows, id) {
@@ -478,10 +504,7 @@ fn sync_where(
                 // En rad under den omskrevne kan ikke lenger gi objektet sitt (D366).
                 // Et kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står som i et nytt
                 // dokument, med notisen.
-                Err(e)
-                    if rewritten.is_some_and(|r| r < row)
-                        && !matches!(e, GeoError::InvalidDefinition(_)) =>
-                {
+                Err(e) if below(row) && !matches!(e, GeoError::InvalidDefinition(_)) => {
                     hide_for_engine(c, rows, row, id);
                     rows[row - 1].graphics = None;
                     if !drop_built_on(c, rows, id) {
