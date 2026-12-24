@@ -1722,7 +1722,7 @@ fn an_answer_without_the_slider_name_does_not_carry_it() {
 /// #158: med `f(x) := a x` og «Lag glidere» er a i `h(a) := f(a) + a` både glideren i f og
 /// parameteren. Den symbolske definisjonen slår dem sammen (`h(t)` ga `t^2 + t`, og
 /// `Løs(h(t) = 6)` en løsning for mye), og ingenting under, heller ikke `Bytt`, kan skille dem
-/// igjen. Raden gir derfor en feil, og radene under ser ikke h. En funksjon med fri a
+/// igjen. Raden gir derfor en feil, og hver rad som leser h, gir den samme. En funksjon med fri a
 /// (`r(x) := f(x) + a - a x - a`) står, men bærer a-ene videre også når det symbolske svaret har
 /// mistet dem (`0`): `r(t)` gir en feil, ikke 0.
 #[test]
@@ -1744,35 +1744,34 @@ fn a_parameter_with_the_slider_name_is_never_merged_with_the_slider() {
         "r(1)",
         "Løs(r(t) = 1)",
         "$11 + 1",
+        "h(1)",
+        "$14 + 1",
+        "Deriver(h(t))",
+        "Integral(h(t); 0, 1)",
+        "Nullpunkt(h)",
+        "p(t)",
     ];
     for (i, text) in below.iter().enumerate() {
         let _ = s.cas_eval(i + 2, text, CasMode::Exact);
     }
     let rows = 2..=below.len() + 1;
     let free = "cas.sliderNameFree";
-    let at = |a: &str| {
-        vec![
-            free.to_owned(),
-            "h(t)".to_owned(),
-            "cas.cannotSolve".to_owned(),
-            "h(t)".to_owned(),
-            "p(x) = h(x)".to_owned(),
-            free.to_owned(),
-            "q(t)".to_owned(),
-            format!("r(x) = {a}*x - a*x"),
-            free.to_owned(),
-            format!("{a} - a"),
-            free.to_owned(),
-            format!("{} - a", a.parse::<i32>().unwrap() + 1),
-        ]
+    let at = |a: i32| {
+        let mut out = vec![free.to_owned(); below.len()];
+        out[7] = format!("r(x) = {a}*x - a*x");
+        out[9] = format!("{a} - a");
+        out[11] = format!("{} - a", a + 1);
+        // `$14` viser til en rad med feil.
+        out[13] = "cas.unknownRowUnnamed".to_owned();
+        out
     };
-    assert_eq!(shown_or_error(&s, rows.clone()), at("2"));
+    assert_eq!(shown_or_error(&s, rows.clone()), at(2));
     // Under draingen (én gest) følger radene glideren.
     let a = slider_id(&s, 1, "a");
     s.set_slider(a, 3.0, Some(2));
-    assert_eq!(shown_or_error(&s, rows.clone()), at("3"));
+    assert_eq!(shown_or_error(&s, rows.clone()), at(3));
     s.set_slider(a, 2.0, Some(2));
-    assert_eq!(shown_or_error(&new_session_from(&s), rows), at("2"));
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at(2));
     // Med et annet navn på parameteren står h, og radene under står med navnene (D15).
     eval(&mut s, 2, "h(u) := f(u) + u");
     assert_eq!(
@@ -1788,7 +1787,7 @@ fn a_parameter_with_the_slider_name_is_never_merged_with_the_slider() {
 /// regnes med glidertallet (`f(1)` gir 2, `f(1) + a` gir 7), og en rad der det symbolske svaret
 /// ville satt 5 inn for glideren (`Løs(x = f(1))` ga `x = 5`, `f(x)` ga `5*x`), gir en feil.
 /// En funksjon som bygger på begge (`g(x) := f(x) + a`), står ikke: den symbolske definisjonen har
-/// alt satt 5 inn for glideren, og `Løs(g(x) = 0)` ga `x = -1`.
+/// alt satt 5 inn for glideren, og `Løs(g(x) = 0)` ga `x = -1`. Rader som leser g, gir feilen.
 #[test]
 fn a_defined_name_with_the_slider_name_is_never_merged_with_the_slider() {
     let mut s = crate::common::ten_digits();
@@ -1812,12 +1811,12 @@ fn a_defined_name_with_the_slider_name_is_never_merged_with_the_slider() {
     }
     let rows = 2..=below.len() + 1;
     let free = "cas.sliderNameFree";
-    let at_two = ["a = 5", "2", free, "7", free, free, "cas.cannotSolve", "1", "b = 2", "7"];
+    let at_two = ["a = 5", "2", free, "7", free, free, free, "1", "b = 2", "7"];
     assert_eq!(shown_or_error(&s, rows.clone()), at_two);
     // Under draingen (én gest) følger tallene glideren.
     let a = slider_id(&s, 1, "a");
     s.set_slider(a, 3.0, Some(2));
-    let at_three = ["a = 5", "3", free, "8", free, free, "cas.cannotSolve", "3/2", "b = 3", "8"];
+    let at_three = ["a = 5", "3", free, "8", free, free, free, "3/2", "b = 3", "8"];
     assert_eq!(shown_or_error(&s, rows.clone()), at_three);
     s.set_slider(a, 2.0, Some(2));
     assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
@@ -1830,4 +1829,41 @@ fn a_defined_name_with_the_slider_name_is_never_merged_with_the_slider() {
         shown_or_error(&s, 2..=below.len()),
         ["2", "x = a", "a + 2", "a*x", "g(x) = 2*x + a", free, "1", "b = 2", "a + 2"]
     );
+}
+
+/// #158, #159: radene under en funksjon der glideren a er slått sammen med en parameter eller en
+/// definert a, gir feilen også når funksjonsraden gjenbrukes og bare radene under regnes på nytt
+/// (glideren k i en annen rad dras), og etter lagring og åpning.
+#[test]
+fn rows_below_a_merged_function_give_the_error_when_the_function_row_is_reused() {
+    let free = "cas.sliderNameFree";
+    let cases: [(&str, &[&str]); 2] = [
+        ("h(a) := f(a) + a", &["h(1) + m(1)", "Bytt(h(t); a = 3) + m(1)", "Nullpunkt(h)"]),
+        ("a := 5", &["g(x) := f(x) + a", "g(1) + m(1)", "Bytt(g(t); a = 3) + m(1)"]),
+    ];
+    for (first, below) in cases {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := a x");
+        make_sliders(&mut s, 1);
+        eval(&mut s, 2, "m(x) := k x");
+        make_sliders(&mut s, 2);
+        let _ = s.cas_eval(3, first, CasMode::Exact);
+        for (i, text) in below.iter().enumerate() {
+            let _ = s.cas_eval(i + 4, text, CasMode::Exact);
+        }
+        let rows = 4..=below.len() + 3;
+        let k = slider_id(&s, 2, "k");
+        for value in [2.0, 3.0] {
+            s.set_slider(k, value, Some(7));
+            for row in rows.clone() {
+                assert_eq!(
+                    row_error(&s, row).as_deref(),
+                    Some(free),
+                    "{first}: rad {row}, k = {value}"
+                );
+            }
+        }
+        let opened = new_session_from(&s);
+        assert_eq!(shown_or_error(&opened, rows.clone()), shown_or_error(&s, rows));
+    }
 }

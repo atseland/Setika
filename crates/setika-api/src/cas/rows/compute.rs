@@ -29,6 +29,7 @@ use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use super::sync::is_plain_expression;
+use crate::ErrorDto;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
@@ -187,8 +188,8 @@ pub(super) fn pass(
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
-                // Som i utregningen under: et navn raden ikke definerer (feil), bærer ingenting.
-                match r.last.dtos[index].error.is_none() {
+                // Som i utregningen under ([`carries`]).
+                match carries(r.last.dtos[index].error.as_ref()) {
                     true => carried.insert(name.clone(), trace.carried.clone()),
                     false => carried.remove(name),
                 };
@@ -230,9 +231,6 @@ pub(super) fn pass(
         // Raden er en funksjonsdefinisjon med glidernavn og frie navn slått sammen i det symbolske
         // svaret (`g(x) := f(x) + a`): navnene bæres videre selv om svaret har mistet dem.
         let mut merged = false;
-        // Funksjonen kan ikke holde glidernavnet og det andre navnet atskilt og gir en feil: radene
-        // under ser heller ikke objektet raden eier (#158).
-        let mut refused_function = false;
         let mut shown_values = false;
         // Visningen med glidertallene står (uten feil) i en funksjonsdefinisjon, et tall eller et punkt.
         let mut values_shown = false;
@@ -675,13 +673,13 @@ pub(super) fn pass(
                         // #158, #159: en parameter eller en definisjon med glidernavnet er alt satt
                         // inn for glideren i den symbolske definisjonen, så funksjonen kan ikke stå.
                         let captured = carried::captured(full, &mixed, definitions);
+                        row_carried.merged.extend(captured.cloned());
                         let apart_shown = (mixed_number
                             || (function && separable && values_shown && captured.is_none()))
                             && scoped;
-                        merged = function && apart_shown;
+                        merged = function && apart_shown && !mixed.is_empty();
                         let outcome = match captured.or(mixed.first()) {
                             Some(name) if !apart_shown && outcome.error.is_none() => {
-                                refused_function = function;
                                 Outcome::failed(msg!("cas.sliderNameFree", name = name))
                             }
                             _ => outcome,
@@ -885,7 +883,7 @@ pub(super) fn pass(
                             );
                         }
                         after = sequential.get(name).cloned();
-                        match outcome.error.is_none() {
+                        match carries(outcome.error.as_ref()) {
                             true => carried.insert(name.clone(), row_carried.clone()),
                             false => carried.remove(name),
                         };
@@ -966,10 +964,8 @@ pub(super) fn pass(
                 .map(|(name, function, seq, holds)| (name.as_str(), *function, *seq, *holds)),
         );
         // Objektene raden eier, ses av radene under (R-b).
-        let refused = passed.as_ref().filter(|_| refused_function).map(|(n, ..)| n.as_str());
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)
-                && refused != Some(name.as_str())
                 && let Some(d) = owned_definition(c, name, &figure_definitions)
             {
                 sequential.insert(name.clone(), d);
@@ -1491,6 +1487,14 @@ fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) ->
 /// på det raden definerer nå (`after`), ikke på figuren: grafen kan stå igjen med en eldre
 /// definisjon mens raden venter på en ny glider, eller være borte når raden er skjult (review F1,
 /// F2).
+/// Bærer navnet en rad definerer, noe videre etter feilen `error`? Et navn raden ikke definerer,
+/// bærer ingenting. Men gir raden `cas.sliderNameFree` (`h(a) := f(a) + a`, #158), ser radene under
+/// fortsatt objektet raden eier, med navnene slått sammen: de bærer glideren og det frie navnet, så
+/// hver rad som leser navnet, gir samme feil.
+fn carries(error: Option<&ErrorDto>) -> bool {
+    error.is_none_or(|e| e.code == "cas.sliderNameFree")
+}
+
 fn owner_values(
     saved: &Row,
     after: Option<&Definition>,

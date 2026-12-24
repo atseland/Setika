@@ -17,6 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) struct Carried {
     pub(super) sliders: BTreeSet<String>,
     pub(super) free: BTreeSet<String>,
+    /// Glidernavn som alt er slått sammen med en parameter eller en definisjon i en definisjon over
+    /// (`h(a) := f(a) + a`, #158, #159). Ingenting skiller dem igjen, heller ikke `Bytt`.
+    pub(super) merged: BTreeSet<String>,
 }
 
 /// Det raden `asked` bærer, før den er regnet: det navnene den leser (`carried`) og radene den
@@ -34,8 +37,9 @@ pub(super) fn of_row(
 ) -> (Carried, BTreeSet<String>) {
     let own: BTreeSet<String> = saved.sliders.iter().map(|s| s.name.clone()).collect();
     let walk = Walk { definitions, carried, refs, valued, own: &own };
-    let (mut row, apart) = walk.of(asked);
+    let (mut row, mut apart) = walk.of(asked);
     row.sliders.extend(own.iter().cloned());
+    apart.extend(row.merged.iter().cloned());
     (row, apart)
 }
 
@@ -54,6 +58,7 @@ impl Walk<'_> {
         let mut add = |(c, a): (Carried, BTreeSet<String>)| {
             row.sliders.extend(c.sliders);
             row.free.extend(c.free);
+            row.merged.extend(c.merged);
             apart.extend(a);
         };
         match e {
@@ -144,17 +149,18 @@ impl Carried {
 
 /// Navnene som er både en glider og et fritt navn i raden, eller et navn eleven har definert over
 /// (`a := 5`, #159): det symbolske svaret setter da definisjonen inn for glideren. Tom for en rad
-/// med egne glidere (review F5).
+/// med egne glidere (review F5), unntatt navnene som alt er slått sammen over (`merged`).
 pub(super) fn mixed(saved: &Row, row: &Carried, definitions: &Definitions) -> BTreeSet<String> {
-    match saved.sliders.is_empty() {
-        true => row
-            .sliders
-            .iter()
-            .filter(|n| row.free.contains(*n) || definitions.contains_key(*n))
-            .cloned()
-            .collect(),
-        false => BTreeSet::new(),
+    let mut out = row.merged.clone();
+    if saved.sliders.is_empty() {
+        out.extend(
+            row.sliders
+                .iter()
+                .filter(|n| row.free.contains(*n) || definitions.contains_key(*n))
+                .cloned(),
+        );
     }
+    out
 }
 
 /// Det første navnet i `mixed` som funksjonsdefinisjonen `full` har som parameter
