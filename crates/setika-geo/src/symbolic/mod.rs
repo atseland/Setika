@@ -263,7 +263,8 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
         other => {
             let result = finish(&mut evaluator, other, &Names::new())?;
             let found = std::mem::take(&mut evaluator.restrictions);
-            if found.is_empty() {
+            // En likning (`y = f(x)`) får navnet sitt i radlaget og står som før, uten mengden.
+            if found.is_empty() || matches!(result, Expr::Equation { .. }) {
                 return Ok(result);
             }
             // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.

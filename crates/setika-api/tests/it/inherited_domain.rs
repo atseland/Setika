@@ -93,6 +93,8 @@ fn an_expression_with_a_bounded_function_keeps_its_domain() {
         (&[F, "Bytt(f(x) + x; x = 3)"], "ERR cas.undefinedAt"),
         (&[F, "Bytt(f(x) + x; x, 1/2)"], "3/4"),
         (&[F, "f(x) + x"], "x^2 + x, 0 <= x <= 1"),
+        // En likning får navnet sitt som før, uten mengden.
+        (&[F, "y = f(x)"], "eq1: y = x^2"),
         (&[F, "Faktoriser(f(x) - x)"], "x*(x - 1), 0 <= x <= 1"),
         (&[F, "Deriver(f)"], "2*x, 0 <= x <= 1"),
         (&[F, "Integral(f)"], "x^3/3, 0 <= x <= 1"),

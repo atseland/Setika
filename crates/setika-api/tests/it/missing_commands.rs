@@ -672,6 +672,9 @@ fn an_equation_of_functions_with_different_parameter_names_is_solved_in_one_vari
         (&["f(x) := x", "g(t) := t", "Løs(f = 2g - 3)"], "x = 3"),
         (&["f(x) := x^2", g, "Løs(f = g)"], "x = -1 ∨ x = 3"),
         (&["f(s) := s^2", g, "Løs(f = g)"], "s = -1 ∨ s = 3"),
+        // En variabel eleven har skrevet, styrer, og et navn med verdi blir ikke variabelen.
+        (&["f(s) := s^2", g, "Løs(f = g; t)"], "t = -1 ∨ t = 3"),
+        (&["s := 5", "f(s) := s^2", g, "Løs(f = g)"], "t = -1 ∨ t = 3"),
         // Mengden på hver side gjelder.
         (&["f(x) := x^2, 0 <= x <= 2", g, "Løs(f = g)"], "{}"),
         (&["f(x) := x^2, 0 <= x <= 4", g, "Løs(f = g)"], "x = 3"),

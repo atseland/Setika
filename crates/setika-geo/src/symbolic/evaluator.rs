@@ -732,9 +732,13 @@ impl Evaluator<'_> {
             return Ok(None);
         }
         // En variabel eleven har skrevet (`Deriver(f - g; x)`), styrer.
+        // I `Løs(f = g; t)` står variabelen blant tilleggsvalgene.
         let explicit = match explicit_variables(kind, args).as_slice() {
             [v] => Some(v.clone()),
-            _ => None,
+            _ => match args.get(1).and_then(Expr::as_options) {
+                Some([Expr::Symbol(v)]) if one_equation => Some(v.clone()),
+                _ => None,
+            },
         };
         let var = match explicit {
             Some(v) => v,
@@ -743,7 +747,14 @@ impl Evaluator<'_> {
                 match called.as_slice() {
                     [one] => (*one).clone(),
                     [] if params.iter().any(|p| p == "x") => "x".to_owned(),
-                    [] if letters.is_empty() => params[0].clone(),
+                    // En parameter som også er et navn med verdi (`s := 5`), ville blitt
+                    // satt inn som tallet.
+                    [] if letters.is_empty() => {
+                        match params.iter().find(|p| self.lookup.binding(p).is_none()) {
+                            Some(p) => p.clone(),
+                            None => return Err(msg!("cas.ambiguousVariable")),
+                        }
+                    }
                     _ => return Err(msg!("cas.ambiguousVariable")),
                 }
             }
