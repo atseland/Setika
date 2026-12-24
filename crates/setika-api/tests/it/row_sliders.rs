@@ -1867,3 +1867,24 @@ fn rows_below_a_merged_function_give_the_error_when_the_function_row_is_reused()
         assert_eq!(shown_or_error(&opened, rows.clone()), shown_or_error(&s, rows));
     }
 }
+
+/// Review S22 F1, F2: en parameter med glidernavnet slås sammen med glideren også når den ikke
+/// står i kroppen (`h(a) := f(1)` ga `h(a) = a`, så `h(t)` ga t, ikke 2), og når raden eier en
+/// annen glider selv (`h(a) := f(a) + k` med «Lag glidere» for k).
+#[test]
+fn a_parameter_with_the_slider_name_is_caught_unused_and_beside_an_own_slider() {
+    let free = "cas.sliderNameFree";
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    for (row, text) in [(2, "h(a) := f(1)"), (3, "h(t)"), (4, "g(a, b) := f(b)"), (5, "g(t, 1)")] {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(shown_or_error(&s, 2..=5), [free; 4]);
+    let _ = s.cas_eval(6, "m(a) := f(a) + k", CasMode::Exact);
+    let _ = s.cas_show_with(6, true, Sliders::Create);
+    let _ = s.cas_eval(7, "m(t)", CasMode::Exact);
+    assert_eq!(shown_or_error(&s, 6..=7), [free; 2]);
+    assert_eq!(shown_or_error(&new_session_from(&s), 2..=7), [free; 6]);
+}

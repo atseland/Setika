@@ -102,9 +102,12 @@ impl Walk<'_> {
                     }
                 }
                 // En parameter med samme navn som en glider kroppen bærer (`h(a) := f(a) + a`),
-                // er et fritt navn her: den slås sammen med glideren (#158).
+                // er et fritt navn her: den slås sammen med glideren (#158). Det gjelder også når
+                // kroppen ikke bruker den (`h(a) := f(1)`, review S22 F1).
                 for p in params.iter().flatten() {
-                    if !row.sliders.contains(p) {
+                    if row.sliders.contains(p) {
+                        row.free.insert(p.clone());
+                    } else {
                         row.free.remove(p);
                     }
                 }
@@ -148,18 +151,25 @@ impl Carried {
 }
 
 /// Navnene som er både en glider og et fritt navn i raden, eller et navn eleven har definert over
-/// (`a := 5`, #159): det symbolske svaret setter da definisjonen inn for glideren. Tom for en rad
-/// med egne glidere (review F5), unntatt navnene som alt er slått sammen over (`merged`).
+/// (`a := 5`, #159): det symbolske svaret setter da definisjonen inn for glideren. En rad med egne
+/// glidere (review F5) tar bare med glidere fra radene over som også er frie navn
+/// (`h(a) := f(a) + k` med glideren k, review S22 F2), og navnene som alt er slått sammen over
+/// (`merged`).
 pub(super) fn mixed(saved: &Row, row: &Carried, definitions: &Definitions) -> BTreeSet<String> {
     let mut out = row.merged.clone();
-    if saved.sliders.is_empty() {
-        out.extend(
-            row.sliders
-                .iter()
-                .filter(|n| row.free.contains(*n) || definitions.contains_key(*n))
-                .cloned(),
-        );
-    }
+    let own = !saved.sliders.is_empty();
+    out.extend(
+        row.sliders
+            .iter()
+            .filter(|n| {
+                if own {
+                    row.free.contains(*n) && !saved.sliders.iter().any(|s| &s.name == *n)
+                } else {
+                    row.free.contains(*n) || definitions.contains_key(*n)
+                }
+            })
+            .cloned(),
+    );
     out
 }
 
