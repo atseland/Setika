@@ -685,6 +685,16 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.deepEqual(await outputs(), ["4"]);
   });
 
+  it("IntegralMellom, SumUnder og erf gir svar på CAS-raden (#20)", async () => {
+    await t.casTypeAll(
+      "f(x) := x^2",
+      "IntegralMellom(x + 2, f; -1, 2)",
+      "SumUnder(x^2; 0, 4, 4)",
+      "Deriver(erf(x))",
+    );
+    await expect(["f(x) = x^2", "9/2", "14", "2*e^-x^2/sqrt(π)"], "svarene");
+  });
+
   it("svarformknappen går rundt = ≈ ✓, hopper over former raden ikke har, og angre virker (D337)", async () => {
     await t.app("2D");
     // Tre desimaler, så 11.211 er svaret i desimalform.
