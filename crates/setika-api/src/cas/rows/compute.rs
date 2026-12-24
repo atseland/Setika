@@ -16,11 +16,13 @@ use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{
-    MAX_NODES, only_sums, placeholder, placeholders, rewrite, size, substitute,
+    MAX_NODES, filled, only_sums, placeholder, placeholders, reference_values, rewrite, size,
 };
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
-use super::run::{Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run};
+use super::run::{
+    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_references,
+};
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
@@ -312,11 +314,12 @@ pub(super) fn pass(
                     });
                 let asked = if c.degrees() { angles::radian_form(&written) } else { written };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
-                let full = substitute(&asked, |i| {
+                let values = reference_values(&asked, |i| {
                     #[cfg(test)]
                     ANSWERS_READ.set(ANSWERS_READ.get() + 1);
                     traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
+                let full = values.as_ref().map(|v| filled(&asked, v));
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
                 // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
                 // svaret kan sette verdier inn i likningen igjen (E38 (20)).
@@ -441,14 +444,23 @@ pub(super) fn pass(
                                 plain_definition(&e, definitions)
                                     && !e.free_symbols().iter().any(rounded_name)
                             });
-                        let outcome = crate::cas::degree_answer::asking(angle, || {
-                            as_typed(typed, || match unasked {
-                                Some(name) => {
-                                    let mut without = definitions.clone();
-                                    without.remove(name);
-                                    run(saved.mode, full.clone(), c, cas, &without)
-                                }
-                                None => run(saved.mode, full.clone(), c, cas, definitions),
+                        // `$n` med svarene, så visningen kan trekke sammen fortegnet (#141).
+                        let referenced = |f: &dyn Fn() -> Outcome| match &values {
+                            Some(values) if !values.is_empty() => {
+                                with_references(&asked, values, f)
+                            }
+                            _ => f(),
+                        };
+                        let outcome = referenced(&|| {
+                            crate::cas::degree_answer::asking(angle, || {
+                                as_typed(typed, || match unasked {
+                                    Some(name) => {
+                                        let mut without = definitions.clone();
+                                        without.remove(name);
+                                        run(saved.mode, full.clone(), c, cas, &without)
+                                    }
+                                    None => run(saved.mode, full.clone(), c, cas, definitions),
+                                })
                             })
                         });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
@@ -473,8 +485,12 @@ pub(super) fn pass(
                             Some((over, hidden))
                                 if outcome.error.is_none() && unasked.is_none() =>
                             {
-                                let display = crate::cas::degree_answer::asking(angle, || {
-                                    as_typed(typed, || run(saved.mode, full.clone(), c, cas, &over))
+                                let display = referenced(&|| {
+                                    crate::cas::degree_answer::asking(angle, || {
+                                        as_typed(typed, || {
+                                            run(saved.mode, full.clone(), c, cas, &over)
+                                        })
+                                    })
                                 });
                                 match (&passed, display.error.is_none()) {
                                     (Some((name, ..)), true) => {

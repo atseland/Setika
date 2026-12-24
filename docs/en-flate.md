@@ -246,8 +246,12 @@ Orkestratorens valg:
   under ser ikke radens glidere»). Et negativt tall får fortegnet trukket sammen i visningen (#125,
   eierens valg 2026-12-24): `x + a` med a = −2 står som `x - 2`, `x - a` som `x + 2` og `3a` som
   `-3 · 2`; bare fortegnet endres, og et negativt tall eleven har skrevet selv (`x + (-2)`), står.
-  Låst av `a_definition_shows_the_slider_value` og
-  `a_negative_slider_value_takes_the_sign_in_the_definition`.
+  Det samme gjelder et negativt svar fra en rad over (#141, eierens valg 2026-12-24): `x + $1` med
+  −2 på rad 1 står som `x - 2`. Visningen regnes av raden med `$n` som plassholdere
+  (`with_references`), for etter innsettingen kan ikke `$1` skilles fra et tall eleven skrev.
+  Låst av `a_definition_shows_the_slider_value`,
+  `a_negative_slider_value_takes_the_sign_in_the_definition` og
+  `a_negative_row_reference_takes_the_sign_in_the_definition`.
 - **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.

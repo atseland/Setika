@@ -311,8 +311,8 @@ fn a_reference_looks_up_only_the_row_it_names() {
     ANSWERS_READ.set(0);
     add(&mut s, "$3 * 2");
     s.cas_rows();
-    // Én gang for å se at svaret finnes, én gang for å sette det inn.
-    assert_eq!(ANSWERS_READ.get(), 2);
+    // Én gang: svaret som finnes, er det som settes inn.
+    assert_eq!(ANSWERS_READ.get(), 1);
     assert_eq!(answers(&s).last().unwrap(), "8");
 }
 

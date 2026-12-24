@@ -140,6 +140,29 @@ describe("CAS-radene eier objektene sine", () => {
     assert.ok(!/\+\s*[−-]|\([−-]2\)/.test(seen), seen);
   });
 
+  it("trekker sammen fortegnet til et negativt svar fra en radreferanse, også når raden skrives om (#141)", async () => {
+    await t.casType("-2");
+    const g = await t.casType("g(x) := x + $1");
+    const h = await t.casType("h(x) := x - $1");
+    const shown = async () => (await t.casRows()).slice(g - 1, h).map((r) => r.output?.text);
+    const steps = [
+      ["-2", ["g(x) = x - 2", "h(x) = x + 2"]],
+      ["2", ["g(x) = x + 2", "h(x) = x - 2"]],
+      ["-2", ["g(x) = x - 2", "h(x) = x + 2"]],
+    ];
+    for (const [value, texts] of steps) {
+      await t.casEnter(1, value);
+      await t.until(async () => (await shown()).join() === texts.join(), `rad 1 = ${value}`);
+    }
+    // Det eleven ser: ingen «+ −» eller «(−2)» i svaret.
+    const seen = await t.casLine(g).innerText();
+    assert.ok(!/\+\s*[−-]|\([−-]2\)/.test(seen), seen);
+    // Rad 1 slettes: ingen rad viser det gamle tallet.
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await t.casRows()).length === 2, "rad 1 er borte");
+    for (const r of await t.casRows()) assert.ok(!/2/.test(r.output?.text ?? ""), r.output?.text);
+  });
+
   it("tegner x = 5 som en loddrett linje med navn og øyet på, som y = 4 (#77)", async () => {
     const x = await t.casType("x = 5");
     const y = await t.casType("y = 4");

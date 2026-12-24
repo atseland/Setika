@@ -20,7 +20,7 @@ use setika_expr::{BinaryOp, Expr, Number, Piece, UnaryOp};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Gjeldende siffer i verdien en avrundet rad gir videre til `$n` og definisjoner (E35 (1)).
 const PASSED_DIGITS: u8 = 15;
@@ -41,6 +41,27 @@ pub(super) fn as_typed<T>(typed: bool, f: impl FnOnce() -> T) -> T {
 
 fn typed() -> bool {
     TYPED.get()
+}
+
+thread_local! {
+    /// Raden som regnes nå, med `$n` som plassholdere, og svaret hver av dem står for
+    /// ([`with_references`]).
+    static REFERENCES: RefCell<Option<(Expr, BTreeMap<String, Expr>)>> = const { RefCell::new(None) };
+}
+
+/// Kjør `f` for en rad med `$n`: `written` er raden med plassholderne og `values` svarene som
+/// settes inn. Visningen trekker da sammen fortegnet til et negativt svar fra en rad over, som for
+/// en glider (#141, eierens valg 2026-12-24): `x + $1` med `-2` på rad 1 står som `x - 2`. Bare
+/// det som settes inn for `$n`, endres; `x + (-2)` som eleven skriver selv, står.
+pub(super) fn with_references<T>(
+    written: &Expr,
+    values: &BTreeMap<String, Expr>,
+    f: impl FnOnce() -> T,
+) -> T {
+    let before = REFERENCES.replace(Some((written.clone(), values.clone())));
+    let out = f();
+    REFERENCES.set(before);
+    out
 }
 
 /// Er `name` en kommando i noen skrivemåte, også med små bokstaver?
@@ -443,6 +464,12 @@ fn run_rounded(
     let caveat = setika_cas::caveat();
     let rounded_by_command = setika_cas::approximation() == setika_cas::Approximation::Rounded;
     let asked = engine::with_command(mode, &expr);
+    // Raden med `$n` som plassholdere, når det er denne raden som regnes (#141).
+    let referenced = REFERENCES.with_borrow(|r| {
+        let (written, values) = r.as_ref()?;
+        (super::references::filled(written, values) == expr)
+            .then(|| (engine::with_command(mode, written), values.clone()))
+    });
     let solve = crate::solve_note::operation(&asked);
     use commands::CasOp;
     let carried = if mode == CasMode::Numeric && answer.is_ok() {
@@ -604,11 +631,23 @@ fn run_rounded(
                 other => other.clone(),
             };
             let written = with_values(&inserted, &|e| rewrite(e, &known));
-            // Visningen trekker sammen fortegnet til et negativt tall som settes inn (#125).
+            // Visningen trekker sammen fortegnet til et negativt tall som settes inn (#125), også
+            // for et svar fra en rad over (`$n`, #141).
             let signed = |e: &Expr| with_signs(e, &known);
+            let shown_from = match &referenced {
+                Some((written, values)) => {
+                    let from_rows = |e: &Expr| match e {
+                        Expr::Symbol(n) => values.get(n).cloned(),
+                        _ => None,
+                    };
+                    let folded = with_values(written, &|e| with_signs(e, &from_rows));
+                    engine::inserted(&folded, definitions)
+                }
+                None => inserted.clone(),
+            };
             let displayed = match c.degrees() {
-                true => with_values(&angles::written_degree_form(&inserted), &signed),
-                false => with_values(&inserted, &signed),
+                true => with_values(&angles::written_degree_form(&shown_from), &signed),
+                false => with_values(&shown_from, &signed),
             };
             // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
             let lost: Vec<Expr> = lost_domain(&written, &result)

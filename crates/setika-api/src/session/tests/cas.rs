@@ -893,6 +893,54 @@ fn a_negative_slider_value_takes_the_sign_in_the_definition() {
 }
 
 #[test]
+fn a_negative_row_reference_takes_the_sign_in_the_definition() {
+    // #141 (eierens valg 2026-12-24): som for en glider (#125) trekkes fortegnet til et negativt
+    // svar fra en radreferanse sammen i visningen, `x + $1` med `-2` på rad 1 er `x - 2`. Det
+    // eleven skriver selv (`x + (-2)`), står, og raden følger rad 1 når den skrives om.
+    let rows = |s: &Session| outputs_from(s, 1);
+    let mut s = session();
+    next(&mut s, "-2", CasMode::Exact);
+    for text in [
+        "g(x) := x + $1",
+        "h(x) := x - $1",
+        "k(x) := 3$1*x",
+        "p(x) := $1^2 + x",
+        "q(x) := x + (-2)",
+        "g(1)",
+    ] {
+        next(&mut s, text, CasMode::Exact);
+    }
+    let negative = [
+        "g(x) = x - 2",
+        "h(x) = x + 2",
+        "k(x) = -3*2*x",
+        "p(x) = (-2)^2 + x",
+        "q(x) = x + -2",
+        "-1",
+    ];
+    assert_eq!(rows(&s), negative);
+    let q = s.cas_rows()[5].output.clone().unwrap().latex;
+    assert_eq!(q, "q(x) = x + ({-2})", "det eleven skrev, står");
+    // Rad 1 skrives om til et positivt tall og tilbake.
+    eval(&mut s, 1, "2", CasMode::Exact);
+    assert_eq!(rows(&s)[..4], ["g(x) = x + 2", "h(x) = x - 2", "k(x) = 3*2*x", "p(x) = 2^2 + x"]);
+    assert_eq!(rows(&s)[5], "3");
+    eval(&mut s, 1, "-2", CasMode::Exact);
+    assert_eq!(rows(&s), negative);
+    // En brøk og et desimaltall.
+    eval(&mut s, 1, "-2/3", CasMode::Exact);
+    assert_eq!(rows(&s)[..2], ["g(x) = x - 2/3", "h(x) = x + 2/3"]);
+    eval(&mut s, 1, "-1.5", CasMode::Exact);
+    assert_eq!(rows(&s)[..2], ["g(x) = x - 1.5", "h(x) = x + 1.5"]);
+    // Rad 1 slettes: radene med `$1` sier at raden mangler, og ingen av dem viser det gamle tallet.
+    assert!(s.cas_delete(1));
+    for r in s.cas_rows().iter().filter(|r| r.input.contains('$')) {
+        assert_eq!(r.error.as_ref().map(|e| e.code.as_str()), Some("unknownRow"), "{}", r.input);
+        assert!(r.output.is_none(), "{}: {:?}", r.input, r.output);
+    }
+}
+
+#[test]
 fn sequence_rows_are_not_redefinitions() {
     // `a(1) := 1` og `a(n) := …` er én følge, ikke en ny definisjon av a, i begge rekkefølger.
     for texts in
