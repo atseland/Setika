@@ -207,8 +207,6 @@ const SHARED: &[&str] = &[
     "Median(4, 2, 9)",
     "median(4, 2, 9, 7)",
     "Median({1, 5, 6, 10})",
-    "Varians(4, 2, 9)",
-    "varians(1, 2, 3, 4)",
     "Variance(4, 2, 9)",
     "VariansUtvalg(4, 2, 9)",
     "Standardavvik(4, 2, 9)",
@@ -269,6 +267,29 @@ fn a_shared_name_gives_one_value_in_every_entry_point() {
     assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
 }
 
+/// `Varians` i CAS deler på n, `VARIANS` i regnearket på n − 1 som i norsk Excel, og `VARIANS.P`
+/// i regnearket er CAS-ens `Varians` (eierens valg 2026-12-24, #131). Det samme for `Stdav` og
+/// `STDAV` (#107).
+#[test]
+fn variance_and_stdav_divide_by_n_in_cas_and_by_n_minus_1_in_the_sheet() {
+    let mut s = crate::common::ten_digits();
+    // 1, 2, 3, 4: summen av kvadrerte avvik er 5.
+    for line in ["Varians(1, 2, 3, 4)", "varians(1, 2, 3, 4)"] {
+        assert_eq!(cas(&mut s, line), "5/4", "{line}");
+        assert_eq!(calculator(&s, line), "5/4", "{line}");
+    }
+    // Regnearket viser avrundet.
+    for (line, want) in [
+        ("VARIANS(1, 2, 3, 4)", 5.0 / 3.0),
+        ("Varians(1, 2, 3, 4)", 5.0 / 3.0),
+        ("VARIANS.P(1, 2, 3, 4)", 1.25),
+        ("STDAV(1, 2, 3, 4)", (5.0f64 / 3.0).sqrt()),
+    ] {
+        let found = number(&sheet(&mut s, line));
+        assert!((found - want).abs() < 1e-8, "{line}: {found}");
+    }
+}
+
 /// Hjelpeeksemplene til de delte navnene (uten oppsett) gir samme verdi i CAS-raden og kalkulatoren.
 #[test]
 fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculator() {
@@ -292,7 +313,11 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
         "Sqrt",
     ] {
         for help in command_help(name, Language::Nb) {
-            for example in help.examples.iter().filter(|e| e.setup.is_empty()) {
+            // Eksempler bare for regnearket (`VARIANS.P(…)`) står ikke i CAS-raden.
+            let in_cas = |e: &&setika_api::commands_help::ExampleDto| {
+                e.fields.contains(&setika_api::commands_help::Field::Cas)
+            };
+            for example in help.examples.iter().filter(|e| e.setup.is_empty()).filter(in_cas) {
                 let mut s = crate::common::ten_digits();
                 let (row, calc) = (cas(&mut s, &example.line), calculator(&s, &example.line));
                 tried += 1;

@@ -6009,7 +6009,7 @@
         "Stdav"
       ],
       "category": "statistics",
-      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel.",
+      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel, så Stdav i CAS og STDAV i regnearket gir ulike tall.",
       "examples": [
         {
           "answer": "= sqrt(5)",
@@ -6167,14 +6167,13 @@
         "Variance"
       ],
       "category": "statistics",
-      "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
+      "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg. I regnearket deler VARIANS og VAR på n − 1, som i Excel, så Varians i CAS og VARIANS i regnearket gir ulike tall. VARIANS.P deler på n.",
       "examples": [
         {
           "answer": "= 5",
           "fields": [
             "cas",
-            "calculator",
-            "sheet"
+            "calculator"
           ],
           "index": 0,
           "line": "Varians(2, 4, 6, 8)",
@@ -6211,6 +6210,15 @@
             "error": null,
             "note": null
           }
+        },
+        {
+          "answer": null,
+          "fields": [
+            "sheet"
+          ],
+          "index": 2,
+          "line": "VARIANS.P(2, 4, 6, 8)",
+          "setup": []
         }
       ],
       "file": "kommandoer/varians.md",

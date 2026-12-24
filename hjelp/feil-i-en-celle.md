@@ -22,4 +22,4 @@ Når **Regneark** ikke kan regne ut en formel, står en kode i cellen i stedet f
 
 **Gjør dette:** Velg cellen og les formelen i feltet over cellene. Rett cellen formelen peker på, navnet eller tegnet som mangler. Ganging mellom to celler skrives med `*`: `=A1*B1`.
 
-Funksjonene regnearket kjenner, står i kommandooppslaget under **Regneark**. Excel-navnene `ANTALL.HVIS`, `STDAV.S`, `STDAV.P`, `VARIANS.S` og `VARIANS.P` (og de engelske `STDEV.S`, `STDEV.P`, `VAR.S` og `VAR.P`) virker også. Som i Excel deler `STDAV`, `STDEV` og `VAR` uten endelse på $n - 1$. Finnes ikke funksjonen du trenger, regn ut leddene i en hjelpekolonne og summer kolonnen med [Sum](kommando:Sum).
+Funksjonene regnearket kjenner, står i kommandooppslaget under **Regneark**. Excel-navnene `ANTALL.HVIS`, `STDAV.S`, `STDAV.P`, `VARIANS.S` og `VARIANS.P` (og de engelske `STDEV.S`, `STDEV.P`, `VAR.S` og `VAR.P`) virker også. Som i Excel deler `STDAV`, `STDEV`, `VARIANS` og `VAR` uten endelse på $n - 1$. I CAS deler `Stdav` og `Varians` på $n$, så de samme dataene gir ulike tall der. Finnes ikke funksjonen du trenger, regn ut leddene i en hjelpekolonne og summer kolonnen med [Sum](kommando:Sum).

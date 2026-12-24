@@ -26,9 +26,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Standardavvik", "Stdev", "Stdav"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         [
-            "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel.",
-            "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik. I reknearket deler STDAV og STDEV på n − 1, som i Excel.",
-            "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD. In the spreadsheet, STDAV and STDEV divide by n − 1, as in Excel.",
+            "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel, så Stdav i CAS og STDAV i regnearket gir ulike tall.",
+            "Standardavviket til tala som ein heil populasjon (deler på n). For eit utval: UtvalgStandardavvik. I reknearket deler STDAV og STDEV på n − 1, som i Excel, så Stdav i CAS og STDAV i reknearket gir ulike tal.",
+            "The standard deviation of the numbers as a whole population (divides by n). For a sample, use SampleSD. In the spreadsheet, STDAV and STDEV divide by n − 1, as in Excel, so Stdav in CAS and STDAV in the spreadsheet give different numbers.",
         ],
         &[ex(ALL, "Standardavvik(2, 4, 6, 8)").gives("= sqrt(5)"), ex(SYM, "Standardavvik({2, 4, 6, 8})").gives("= sqrt(5)")],
     )
@@ -53,11 +53,15 @@ pub(super) const ENTRIES: &[Entry] = &[
         &["Varians", "Variance"],
         &[f(S, &["Område"]), f(ALL, &["Tall", "Tall", "…"]), f(SYM, &["Liste"])],
         [
-            "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
-            "Variansen til tala som ein heil populasjon (deler på n). For eit utval: VariansUtvalg.",
-            "The variance of the numbers as a whole population (divides by n). For a sample, use SampleVariance.",
+            "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg. I regnearket deler VARIANS og VAR på n − 1, som i Excel, så Varians i CAS og VARIANS i regnearket gir ulike tall. VARIANS.P deler på n.",
+            "Variansen til tala som ein heil populasjon (deler på n). For eit utval: VariansUtvalg. I reknearket deler VARIANS og VAR på n − 1, som i Excel, så Varians i CAS og VARIANS i reknearket gir ulike tal. VARIANS.P deler på n.",
+            "The variance of the numbers as a whole population (divides by n). For a sample, use SampleVariance. In the spreadsheet, VARIANS and VAR divide by n − 1, as in Excel, so Varians in CAS and VARIANS in the spreadsheet give different numbers. VARIANS.P divides by n.",
         ],
-        &[ex(ALL, "Varians(2, 4, 6, 8)").gives("= 5"), ex(SYM, "Varians({2, 4, 6, 8})").gives("= 5")],
+        &[
+            ex(SYM, "Varians(2, 4, 6, 8)").gives("= 5"),
+            ex(SYM, "Varians({2, 4, 6, 8})").gives("= 5"),
+            ex(S, "VARIANS.P(2, 4, 6, 8)"),
+        ],
     )
     .hidden(&["VARIANS.P", "VAR.P"]),
     command(
@@ -69,7 +73,10 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Variansen til eit utval (deler på n − 1).",
             "The variance of a sample (divides by n − 1).",
         ],
-        &[ex(ALL, "VariansUtvalg(2, 4, 6, 8)").gives("= 20/3"), ex(SYM, "VariansUtvalg({2, 4, 6, 8})").gives("= 20/3")],
+        &[
+            ex(ALL, "VariansUtvalg(2, 4, 6, 8)").gives("= 20/3"),
+            ex(SYM, "VariansUtvalg({2, 4, 6, 8})").gives("= 20/3"),
+        ],
     )
     .hidden(&["var", "VARIANS.S", "VAR.S"]),
     command(

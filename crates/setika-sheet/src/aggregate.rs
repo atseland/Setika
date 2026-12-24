@@ -512,7 +512,7 @@ mod tests {
         assert_eq!(sheet.value(cell(1, 9998)), &Value::Number(50.0));
         let (sheet, _) = cells_read(|k| format!("=AntallHvis(A$1:A{k}; 7)"));
         assert_eq!(sheet.value(cell(1, 9998)), &Value::Number(100.0));
-        let (sheet, _) = cells_read(|k| format!("=Varians(A{k}:A{})", (k + 99).min(9999)));
+        let (sheet, _) = cells_read(|k| format!("=VARIANS.P(A{k}:A{})", (k + 99).min(9999)));
         assert_eq!(sheet.value(cell(1, 0)), &Value::Number(833.25));
     }
 }

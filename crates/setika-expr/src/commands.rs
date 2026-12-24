@@ -1245,8 +1245,8 @@ pub static COMMANDS: &[Command] = &[
         (1, ANY),
         &[en("stddev"), nb("standardavvik"), alt("stdav.p"), alt("stdev.p")],
     ),
-    // Excel-navnene uten endelse (`STDAV`, `STDEV`, `VAR`) deler på n − 1 som i Excel; populasjon
-    // skrives med `.P` (eierens valg 2026-12-23, #107).
+    // Excel-navnene uten endelse (`STDAV`, `STDEV`, `VAR`, `VARIANS`) deler på n − 1 som i Excel;
+    // populasjon skrives med `.P` (eierens valg 2026-12-23, #107, og 2026-12-24, #131).
     sheet(
         SheetOp::StdevSample,
         (1, ANY),
@@ -1260,15 +1260,18 @@ pub static COMMANDS: &[Command] = &[
             alt("stdev.s"),
         ],
     ),
-    sheet(
-        SheetOp::Variance,
-        (1, ANY),
-        &[en("variance"), nb("varians"), alt("varians.p"), alt("var.p")],
-    ),
+    sheet(SheetOp::Variance, (1, ANY), &[en("variance"), nb("varians.p"), alt("var.p")]),
     sheet(
         SheetOp::VarianceSample,
         (1, ANY),
-        &[en("samplevariance"), nb("variansutvalg"), alt("var"), alt("varians.s"), alt("var.s")],
+        &[
+            en("samplevariance"),
+            nb("variansutvalg"),
+            nb("varians"),
+            alt("var"),
+            alt("varians.s"),
+            alt("var.s"),
+        ],
     ),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
@@ -1831,12 +1834,12 @@ mod tests {
     /// store og små bokstaver, må derfor bety det samme (`sum` og `Sum`, `antall` og `Antall`).
     /// Samme skrivemåte hos flere eiere er et annet spørsmål: motorene velger på argumentene.
     ///
-    /// Unntak: regnearkets Excel-navn `STDAV` og `STDEV` deler på n − 1 som i Excel, mens CAS-ets
-    /// `Stdav` og `Stdev` deler på n (eierens valg 2026-12-23, #107). Regnearket slår bare opp i
-    /// sine egne navn, så de to møtes aldri i samme felt.
+    /// Unntak: regnearkets Excel-navn `STDAV`, `STDEV` og `VARIANS` deler på n − 1 som i Excel,
+    /// mens CAS-ets `Stdav`, `Stdev` og `Varians` deler på n (eierens valg 2026-12-23, #107, og
+    /// 2026-12-24, #131). Regnearket slår bare opp i sine egne navn, så de møtes aldri i samme felt.
     #[test]
     fn spellings_differing_only_in_case_mean_the_same() {
-        const EXCEL_SAMPLE: [&str; 2] = ["stdav", "stdev"];
+        const EXCEL_SAMPLE: [&str; 3] = ["stdav", "stdev", "varians"];
         let mut by_folded: HashMap<String, HashMap<&str, BTreeSet<String>>> = HashMap::new();
         for c in COMMANDS {
             for name in c.spellings() {
