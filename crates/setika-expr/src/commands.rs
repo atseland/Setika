@@ -694,16 +694,16 @@ pub fn series_with_commas(op: ListOp, args: &[crate::Expr]) -> bool {
         && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
 }
 
-/// Har en oppsummering (`Maks`, `Snitt`, …) fått formen til en funksjon over en variabel,
-/// `Maks(x^2, x, 0, 2)` eller `Maks(x^2; x, 0, 2)`? Variabelen og intervallet står ikke i kallet
-/// (`Maks(f)` er funksjonsmaksimum på definisjonsmengden, #69); kallet gir en feilmelding om
-/// skrivemåten.
+/// Har en oppsummering (`Snitt`, `Median`, …) fått formen til en funksjon over en variabel,
+/// `Snitt(x^2, x, 0, 2)` eller `Snitt(x^2; x, 0, 2)`? Kallet gir en feilmelding om skrivemåten.
+/// `Maks` og `Min` med flere ledd er funksjonen max og min, også når ett ledd er variabelen
+/// (`Maks(k(x), x)` er `max(k(x), x)`, eierens valg 2026-12-24, #136).
 pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
     use crate::Expr;
     if !op.summarizes() {
         return false;
     }
-    if matches!(op, ListOp::Sum | ListOp::Product) {
+    if matches!(op, ListOp::Sum | ListOp::Product | ListOp::Max | ListOp::Min) {
         return false;
     }
     args.last().and_then(Expr::as_options).is_some()

@@ -155,16 +155,19 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
 #[test]
 fn the_wrong_form_is_an_error_with_the_right_spelling() {
     for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
-        // `Maks` og `Min` tar en funksjon, men uten variabel i kallet (#69).
-        let expected = match name {
-            "Maks" | "Min" => "FEIL list.extremeVariable",
-            _ => "FEIL list.summaryForm",
-        };
-        for line in [format!("{name}(x^2, x, 0, 2)")] {
-            let mut s = crate::common::ten_digits();
-            for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
-                assert_eq!(text, expected, "{line}");
+        let line = format!("{name}(x^2, x, 0, 2)");
+        let mut s = crate::common::ten_digits();
+        let texts = [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)];
+        match name {
+            // `Maks` og `Min` med flere ledd er funksjonen max og min i CAS og kalkulatoren
+            // (#136). I grafikkfeltet er `x` ukjent for `Maks` som før (`Maks(x, 1)` også).
+            "Maks" | "Min" => {
+                let function =
+                    format!("{}(x^2, x, 0, 2)", if name == "Maks" { "max" } else { "min" });
+                assert_eq!([&texts[0], &texts[2]], [&function, &function], "{line}");
+                assert_eq!(texts[1], "FEIL unknownName", "{line}");
             }
+            _ => assert_eq!(texts, ["FEIL list.summaryForm"; 3].map(str::to_owned), "{line}"),
         }
         let line = format!("{name}()");
         let mut s = crate::common::ten_digits();

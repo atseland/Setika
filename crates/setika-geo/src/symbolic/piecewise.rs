@@ -255,14 +255,13 @@ fn candidates(
 /// største og minste verdi, de andre en feil. `domain` er definisjonsmengdene til funksjonene som
 /// er kalt med variabelen (`h(x)` med `h` på et intervall), og svaret gjelder snittet av dem. Kan
 /// en av dem ikke leses som et intervall i variabelen, eller er snittet tomt, er svaret
-/// `fn.extremeUnknown`, aldri verdien på hele tallinja. `bound` er parameterne til funksjonen
-/// rundt (`h(x) := Maks(x^2, x)`). `None` når kallet er en vanlig liste (E107, #69).
+/// `fn.extremeUnknown`, aldri verdien på hele tallinja. `None` når kallet er en vanlig liste
+/// (E107, #69).
 pub(super) fn summary_of_expression(
     op: lists::Op,
     name: &str,
     walked: &[Expr],
     domain: &[Expr],
-    bound: &Names,
 ) -> Option<Result<Expr, Message>> {
     let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
     // En konstant funksjon (`h(x) := 5, 0 <= x <= 1`) har ingen frie symboler etter innsettingen,
@@ -302,15 +301,6 @@ pub(super) fn summary_of_expression(
             }
             false => Err(msg!("list.summaryFunction", name = name)),
         }),
-        // `Maks(k(x), x)`: variabelen står ikke i kallet (#69).
-        [e, Expr::Symbol(var)]
-            if extreme
-                && !bound.contains(var)
-                && function_like(e)
-                && e.free_symbols().contains(var) =>
-        {
-            Some(Err(msg!("list.extremeVariable", name = name)))
-        }
         [e, a, b]
             if extreme
                 && !matches!(e, Expr::Symbol(_))

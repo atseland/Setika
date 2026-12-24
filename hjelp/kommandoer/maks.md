@@ -10,7 +10,8 @@ Gir det største tallet i listen. For en funksjon gir Maks den største verdien 
 
 - Listen må ha minst ett tall og bare tall. En tom liste gir en melding.
 - En funksjon uten avgrensning kan mangle største verdi. `Maks(x^2)` gir en melding om å avgrense definisjonsmengden, som `f(x) := x^2, -1 <= x <= 3`.
-- Definisjonsmengden står på funksjonen. Et intervall eller en variabel i kallet, som `Maks(f(x), x)`, gir en melding.
+- Definisjonsmengden står på funksjonen. Et intervall i kallet, som `Maks(f(x), 0, 3)`, gir en melding.
+- Med flere ledd og en variabel, som `Maks(f(x), x)`, er Maks det samme som [max](kommando:max) og gir funksjonen `max(f(x), x)`, ikke et tall.
 
 ## Se også
 

@@ -1000,9 +1000,7 @@ impl Evaluator<'_> {
             let walked = self.walk_all(args, bound, keep, depth);
             let found = std::mem::replace(&mut self.restrictions, outer);
             let walked = walked?;
-            if let Some(message) =
-                piecewise::summary_of_expression(op, name, &walked, &found, bound)
-            {
+            if let Some(message) = piecewise::summary_of_expression(op, name, &walked, &found) {
                 return message;
             }
             self.restrictions.extend(found);
