@@ -50,7 +50,7 @@ men ikke alt er prøvd av et menneske med skjermleser, og noen punkter er åpne 
 | 1.1.1 Ikke-tekstlig innhold | Bildet i utskriftsvisningen har bare en kort tekst; objektene står som tekst under. Opplest matematikk dekker vanlige uttrykk; sjeldne kommandoer leses som «navn av argumenter». | CAS-raden og objektlisten har teksten. |
 
 **Tilbakemelding:** skjemaet på https://cas.lektorseland.no/tilbakemelding/ («Send tilbakemelding» i
-Arkiv-menyen), eller e-post til setika@lektorseland.no. Vi svarer innen [frist, fylles inn av eieren].
+Arkiv-menyen), eller e-post til setika@lektorseland.no. Vi svarer innen 14 dager.
 
 **Klage:** Er du ikke fornøyd med svaret, kan du melde fra til Tilsynet for universell utforming av ikt
 (uutilsynet.no).
@@ -59,12 +59,12 @@ Arkiv-menyen), eller e-post til setika@lektorseland.no. Vi svarer innen [frist, 
 
 ## Hva eieren må gjøre
 
-1. Bestemme svarfristen for tilbakemeldinger, og lenke erklæringen fra landingssiden. Kontaktpunktet er
-   skjemaet på https://cas.lektorseland.no/tilbakemelding/ og setika@lektorseland.no (2026-12-21); skjemaet
-   lagrer meldingene på VPS-en, og macen henter dem hver fjerde time (`deploy/README.md` i Math-RAG).
-   «Om Setika» lenker alt til denne fila i det offentlige repoet (en linje i `NOTICE`, som vises rett
-   under personvernet; skallet åpner bare adresser derfra og skjemaet). Lenken virker når `main` er pushet. Flyttes
-   erklæringen (for eksempel til uustatus.no), byttes adressen i `NOTICE`.
+1. Svarfristen er 14 dager, og landingssiden på https://cas.lektorseland.no/ lenker til erklæringen (eierens valg
+   2026-12-24, #4). Kontaktpunktet er skjemaet på https://cas.lektorseland.no/tilbakemelding/ og
+   setika@lektorseland.no; noen må lese den innboksen. Skjemaet lagrer meldingene på VPS-en, og macen henter dem hver
+   fjerde time (`deploy/README.md` i Math-RAG). «Om Setika» lenker også til denne fila i det offentlige repoet (en
+   linje i `NOTICE`, som vises rett under personvernet; skallet åpner bare adresser derfra og skjemaet). Flyttes
+   erklæringen (for eksempel til uustatus.no), byttes adressen i `NOTICE` og på landingssiden.
 2. Be Tilsynet om tilgang til leverandørportalen (organisasjonsnummer, ID-porten) og legge inn
    leverandørvurderingen.
 3. La et menneske gå gjennom sjekklista i [universell-utforming.md](universell-utforming.md) med

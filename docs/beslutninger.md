@@ -347,6 +347,7 @@ Bare eierens valg står her; agentenes forslag gjør det ikke. En kilde som begy
 | D287 | 2026-12-08 | A23: filknappen har tilgjengelig navn «Arkiv: navn status» bygget av synlig tekst. | e6019582:docs/design/AVVIK.md:36,93 |  |
 | D288 | 2026-12-08 | A20: tekststørrelsen kan stilles inn i standardtrinn (14/18/22 px) som kan overstyres. | e6019582:docs/design/AVVIK.md:34,100,119 |  |
 | D289 | 2026-12-08 | F20b: appen har ingen egen konvertering til matematikk-punktskrift; leselist-programvaren konverterer, og appen leverer lineær tekst. | e6019582:docs/review/2026-12-08/laererinnspill-backlog.md:66 |  |
+| D371 | 2026-12-24 | Svarfristen i tilgjengelighetserklæringen er 14 dager, og erklæringen lenkes fra landingssiden. | issue #4; docs/tilgjengelighetserklaering.md |  |
 
 ### Navn og lisens
 
