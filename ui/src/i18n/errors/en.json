@@ -876,6 +876,7 @@
   "error.cas.rowIsSubtaskMarker": "Row {row} is the subtask marker {marker} and has no value.",
   "error.cas.cannotMove": "This row cannot be moved to 3D.",
   "error.cas.sliderNeedsValue": "«{name}» is a slider on a row above and cannot be used for numeric values here. Give «{name}» a value, for example with Substitute(…; {name} = 2).",
+  "error.cas.sliderNameTwice": "«{name}» is a slider on more than one row above, so it is not clear which one is meant here. Use different names for the sliders in the rows above.",
   "error.cas.noRowSliders": "This row has no sliders to take values from.",
   "error.cas.notShown": "«{name}» is only in CAS. Show its row in Graphics first (the eye), then the command can change it.",
   "error.export.badSize": "the image has an invalid size",

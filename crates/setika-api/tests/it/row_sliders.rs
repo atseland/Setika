@@ -448,23 +448,24 @@ fn two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below() {
     assert_eq!(output(&s, 5), "p(x) = 5*x");
 }
 
-/// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
-/// sier hva som mangler i stedet for «Ukjent navn».
+/// D1, #149: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og
+/// raden viser det samme punktet.
 #[test]
-fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_missing() {
+fn an_extremum_below_f_is_drawn_and_shown_with_the_slider_values() {
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b x");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
-    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
-        panic!("raden lagres");
-    };
-    let error = row.error.expect("raden svarer med en melding");
-    assert_eq!(error.code, "cas.sliderNeedsValue", "{error:?}");
-    assert!(error.message.contains("«a»") && !error.message.contains("Ukjent navn"), "{error:?}");
-    // Punktet står i figuren (b = 1: bunnen i x = -1/4).
+    let row = eval(&mut s, 2, "Ekstremalpunkt(f)");
+    assert!(row.error.is_none(), "{row:?}");
+    // b = 1: bunnen i x = -1/4.
+    assert_eq!(output(&s, 2), "{Bunnpunkt = (-1/4, -1/8)}");
     let point = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).expect("punktet");
-    assert!(point.text.starts_with("A = "), "{}", point.text);
+    assert_eq!(
+        point.decimal_value.as_ref().map(|v| v.text.as_str()),
+        Some("(-0.25, -0.125)"),
+        "{point:?}"
+    );
     assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
 }
 
@@ -1257,4 +1258,251 @@ fn a_number_below_two_owners_passes_on_what_it_shows() {
     set(&mut s, 1, "a", 5.0);
     assert_eq!(shown(&s), ["3", "8", "d = 3", "8", "4"]);
     assert_eq!(shown(&new_session_from(&s)), ["3", "8", "d = 3", "8", "4"]);
+}
+
+/// #149 (eierens valg 2026-12-24): en kommando som gir et tall eller et punkt og bygger på f under
+/// en «Lag glidere»-rad, regnes med glidertallene og følger glideren, også gjennom 0 og negativt,
+/// med skjult graf, når gliderraden skrives om eller slettes, og etter lagring og åpning. Det raden
+/// gir videre (`$n`, navnet), er det den viser. Ubestemt `Integral(f)` og en grense med et fritt
+/// navn står med navnene.
+#[test]
+fn commands_below_a_row_with_sliders_follow_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + k x");
+    make_sliders(&mut s, 1);
+    let below = [
+        "Integral(f(x); 0, 1)",
+        "Ekstremalpunkt(f)",
+        "I := Integral(f(x); 0, 1)",
+        "$2 + 1",
+        "I + 1",
+        "B := Ekstremalpunkt(f)",
+        "B",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let named = ["Integral(f)", "Integral(f(x); 0, b)"];
+    for (i, text) in named.iter().enumerate() {
+        eval(&mut s, i + 9, text);
+    }
+    // En kommando der funksjonen har et fritt navn til, står som før.
+    let _ = s.cas_eval(11, "Ekstremalpunkt(f(x) + c)", CasMode::Exact);
+    assert_eq!(row_error(&s, 11).as_deref(), Some("cas.sliderNeedsValue"));
+    let shown = |s: &Session| (2..=8).map(|r| output(s, r)).collect::<Vec<_>>();
+    let a = slider_id(&s, 1, "a");
+    // Under draingen (én gest), med k = 1.
+    let steps = [
+        (
+            2.0,
+            ["7/6", "{Bunnpunkt = (-1/4, -1/8)}", "I = 7/6", "13/6", "13/6"],
+            "Bunnpunkt = (-1/4, -1/8)",
+        ),
+        (0.0, ["1/2", "{}", "I = 1/2", "3/2", "3/2"], ""),
+        (
+            -1.0,
+            ["1/6", "{Toppunkt = (1/2, 1/4)}", "I = 1/6", "7/6", "7/6"],
+            "Toppunkt = (1/2, 1/4)",
+        ),
+    ];
+    for (v, texts, point) in steps {
+        s.set_slider(a, v, Some(7));
+        let point = format!("{{{point}}}");
+        let expected: Vec<String> =
+            texts.iter().map(ToString::to_string).chain([format!("B = {point}"), point]).collect();
+        assert_eq!(shown(&s), expected, "a = {v}");
+        for r in 9..=10 {
+            assert!(output(&s, r).contains('a'), "{}: {}", named[r - 9], output(&s, r));
+        }
+    }
+    // Gliderraden skjules: svarene står og følger glideren.
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    s.set_slider(a, 3.0, Some(8));
+    assert_eq!(shown(&s)[..3], ["3/2", "{Bunnpunkt = (-1/6, -1/12)}", "I = 3/2"]);
+    // Lagret og åpnet: de samme svarene.
+    let before = shown(&s);
+    assert_eq!(shown(&new_session_from(&s)), before);
+    // Gliderraden skrives om: radene under følger det nye, med navnene der det ikke er glidere.
+    eval(&mut s, 1, "f(x) := a x + c");
+    assert_eq!(output(&s, 2), "c + 3/2");
+    eval(&mut s, 1, "f(x) := 3x^2");
+    assert_eq!(shown(&s)[..3], ["1", "{Bunnpunkt = (0, 0)}", "I = 1"]);
+    // Gliderraden slettes: ingen rad står igjen med et tall fra glideren.
+    eval(&mut s, 1, "f(x) := a x^2 + k x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    assert_eq!(output(&s, 2), "7/6");
+    assert!(s.cas_delete(1));
+    // Radene som tegner punktene til f, går med (som `g(x) := f(x) + 1`); de andre sier at f mangler.
+    let rows: Vec<_> = s.cas_rows().iter().map(|r| r.input.clone()).collect();
+    assert_eq!(rows[..2], ["Integral(f(x); 0, 1)", "I := Integral(f(x); 0, 1)"]);
+    assert!(!rows.iter().any(|r| r.contains("Ekstremalpunkt(f)")), "{rows:?}");
+    for row in [1, 2] {
+        assert_eq!(row_error(&s, row).as_deref(), Some("parse.notAFunction"));
+        assert_eq!(output(&s, row), "");
+    }
+    assert_eq!(output(&s, 4), "I + 1");
+    assert!(s.undo());
+    assert_eq!(output(&s, 2), "7/6");
+}
+
+/// #149: f og g eier hver sin glider a. `Integral(f(x) - g(x); 0, 1)` regnes med hver sin verdi:
+/// 2/2 - 3/3 = 0, der det symbolske svaret slår dem sammen til a/6; `IntegralMellom` likeså. Bygger en gliderrad selv på f
+/// (review F5), står svaret under med navnene.
+#[test]
+fn a_command_below_two_rows_owning_a_slider_named_a_uses_each_value() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "Integral(f(x) - g(x); 0, 1)");
+    eval(&mut s, 4, "Nullpunkt(f(x) - g(x))");
+    eval(&mut s, 5, "m(x) := f(x) + a");
+    make_sliders(&mut s, 5);
+    eval(&mut s, 6, "Integral(m(x); 0, 1)");
+    eval(&mut s, 7, "IntegralMellom(f, g; 0, 1)");
+    assert_eq!(output(&s, 3), "0");
+    assert_eq!(output(&s, 4), "x = 0 ∨ x = 2/3");
+    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    assert_eq!(output(&s, 7), "0");
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!(output(&s, 3), "2/3");
+    assert_eq!(output(&s, 4), "x = 0 ∨ x = 2");
+    assert_eq!(output(&s, 7), "2/3");
+    set(&mut s, 5, "a", 4.0);
+    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    let copy = new_session_from(&s);
+    assert_eq!(output(&copy, 3), "2/3");
+}
+
+/// #149: hver kommando med tall eller punkter som svar følger gliderne under f, også når f er 0
+/// overalt (a = k = 0). En periodisk funksjon gir svaret med tallene, ikke det symbolske.
+#[test]
+fn every_command_with_numbers_or_points_follows_the_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^3 + k x");
+    make_sliders(&mut s, 1);
+    let table: [(&str, [&str; 3]); 12] = [
+        ("Nullpunkt(f)", ["x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)", "x = 0", ""]),
+        ("Ekstremalpunkt(f)", ["{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}", "{}", "{}"]),
+        ("Toppunkt(f)", ["{(-1, 2)}", "{}", "{}"]),
+        ("Bunnpunkt(f)", ["{(1, -2)}", "{}", "{}"]),
+        ("Vendepunkt(f)", ["{(0, 0)}", "{(0, 0)}", "{}"]),
+        ("Terrassepunkt(f)", ["{}", "{(0, 0)}", "{}"]),
+        ("Grense(f(x); 2)", ["2", "8", "0"]),
+        ("Sum(f(n); n, 1, 3)", ["18", "36", "0"]),
+        ("Produkt(f(n); n, 1, 2)", ["-4", "8", "0"]),
+        ("NedreTrappesum(f; 0, 1, 2)", ["-27/16", "1/16", "0"]),
+        ("ØvreTrappesum(f; 0, 1, 2)", ["-11/16", "9/16", "0"]),
+        ("Trapesmetoden(f; 0, 1, 2)", ["-19/16", "5/16", "0"]),
+    ];
+    for (i, (text, _)) in table.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    for (step, (a, k)) in [(1.0, -3.0), (1.0, 0.0), (0.0, 0.0)].into_iter().enumerate() {
+        set(&mut s, 1, "a", a);
+        set(&mut s, 1, "k", k);
+        for (i, (text, expected)) in table.iter().enumerate() {
+            assert_eq!(output(&s, i + 2), expected[step], "{text}, a = {a}, k = {k}");
+        }
+    }
+    // f er 0 overalt: feilen fra regningen med tallene.
+    assert_eq!(row_error(&s, 2).as_deref(), Some("cas.zeroEverywhere"));
+    eval(&mut s, 14, "g(x) := a sin(x)");
+    make_sliders(&mut s, 14);
+    set(&mut s, 14, "a", 2.0);
+    eval(&mut s, 15, "Nullpunkt(g)");
+    assert!(!output(&s, 15).contains("a ≠"), "{}", output(&s, 15));
+}
+
+/// Review S20 F1: en sum med en navngitt grense (`m := 3`) regnes med glidertallene. Det `$n` under
+/// får, er tallet raden viser, ikke summen slik den er skrevet (`$3 + a` er `a + 12`, ikke `7a`).
+#[test]
+fn a_sum_with_a_named_bound_passes_on_what_it_shows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "m := 3");
+    eval(&mut s, 3, "Sum(f(n); n, 1, m)");
+    eval(&mut s, 4, "$3 + a");
+    assert_eq!(output(&s, 3), "12");
+    assert_eq!(output(&s, 4), "a + 12");
+    set(&mut s, 1, "a", -1.0);
+    assert_eq!(output(&s, 3), "-6");
+    assert_eq!(output(&s, 4), "a - 6");
+}
+
+/// Review S20 F2: `Sum` og `Produkt` med tall eller en liste regnes med hver eiers glidertall, og en
+/// rad som ikke kan regnes med tallene, gir aldri et tall der de to a-ene er slått sammen: `Løs`
+/// gir en feil, mens et svar med navnene står.
+#[test]
+fn sums_of_numbers_below_two_owners_use_each_value_and_never_merge_them() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    for (row, text) in [
+        (3, "Sum(f(1), -g(1))"),
+        (4, "Sum({f(1), -g(1)})"),
+        (5, "Produkt(f(1), g(1))"),
+        (6, "Løs(f(1) - g(1) = x)"),
+        (7, "Integral(f(x) - g(x))"),
+    ] {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!((3..=5).map(|r| output(&s, r)).collect::<Vec<_>>(), ["-1", "-1", "6"]);
+    assert_eq!(row_error(&s, 6).as_deref(), Some("cas.sliderNameTwice"));
+    assert!(output(&s, 7).contains('a'), "{}", output(&s, 7));
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!((3..=5).map(|r| output(&s, r)).collect::<Vec<_>>(), ["1", "1", "2"]);
+    assert_eq!(row_error(&s, 6).as_deref(), Some("cas.sliderNameTwice"));
+}
+
+/// Review S20 F3: en ensidig grense (`Grense(f(x); x, 2, +)`) følger glideren.
+#[test]
+fn a_one_sided_limit_follows_the_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    eval(&mut s, 2, "Grense(f(x); x, 2, +)");
+    eval(&mut s, 3, "Grense(f(x); x, 2, -)");
+    assert_eq!(output(&s, 2), "6");
+    assert_eq!(output(&s, 3), "6");
+    set(&mut s, 1, "a", -1.0);
+    assert_eq!(output(&s, 2), "-2");
+}
+
+/// Review S20b F1: g bygger på f og bruker samme glider, så det er ingen to glidere med samme
+/// navn, og `g(x) - f(x)` regnes som før.
+#[test]
+fn two_functions_on_the_same_slider_are_not_two_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "g(x) - f(x)");
+    assert_eq!(row_error(&s, 3), None);
+    assert_eq!(output(&s, 3), "1");
+}
+
+/// Review S20b F2: med `Bytt` setter eleven selv tall for alle a-ene, så vakta mot to glidere med
+/// samme navn gjelder ikke.
+#[test]
+fn substituting_the_shared_slider_name_yourself_stands() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "Bytt(f(x) + g(x); a = 3)");
+    assert_eq!(row_error(&s, 3), None);
+    assert_eq!(output(&s, 3), "3*x^2 + 3*x");
 }
