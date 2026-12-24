@@ -790,3 +790,18 @@ fn the_inverse_of_an_expression_can_be_defined() {
         (&["g(x) := Invers(2x + 3)"], "g(x) = x/2 - 3/2"),
     ]);
 }
+
+/// `Invers(f(x))` med f avgrenset: mengden fra kallet er definisjonsmengden til f, så den
+/// omvendte gjelder på verdimengden, som `Invers(f)` (kontroll Invers F1).
+#[test]
+fn the_inverse_of_a_restricted_call_keeps_the_domain() {
+    let f = "f(x) := 2x + 3, 0 <= x <= 1";
+    all(&[
+        (&[f, "Invers(f(x))"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "Invers(f)"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "g(x) := Invers(f(x))"], "g(x) = x/2 - 3/2, 3 <= x <= 5"),
+        (&[f, "g(x) := Invers(f(x))", "g(6)"], "ERR cas.undefinedAt"),
+        (&[f, "Invers(f(x) + 1)"], "x/2 - 2, 4 <= x <= 6"),
+        (&[f, "Løs(Invers(f(x)) = 2)"], "{}"),
+    ]);
+}

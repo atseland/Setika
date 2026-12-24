@@ -43,7 +43,7 @@ fn respects_domain(name: &str) -> bool {
 }
 
 /// Ulikhetene i `parts` som én betingelse.
-fn all_of(parts: Vec<Expr>) -> Option<Expr> {
+pub(super) fn all_of(parts: Vec<Expr>) -> Option<Expr> {
     parts.into_iter().reduce(|a, b| Expr::binary(BinaryOp::And, a, b))
 }
 

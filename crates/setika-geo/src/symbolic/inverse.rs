@@ -79,10 +79,11 @@ impl Evaluator<'_> {
             }
             other => {
                 // Et uttrykk regnes ut først, så `Invers(Invers(f))` ser den indre omvendte. Mengden
-                // den indre legger igjen, hører til svaret her og ikke til kommandoen rundt.
+                // uttrykket legger igjen (`f(x)` med f avgrenset), er definisjonsmengden her og hører
+                // ikke til kommandoen rundt.
                 let before = self.restrictions.len();
                 let walked = self.walk(other, bound, keep, depth);
-                self.restrictions.truncate(before);
+                let found = self.restrictions.split_off(before);
                 match walked? {
                     Expr::Assign { name: own, params: Some(mut params), mut pieces }
                         if own.is_empty() && params.len() == 1 && pieces.len() == 1 =>
@@ -91,18 +92,19 @@ impl Evaluator<'_> {
                         (piece.value, params.remove(0), piece.condition)
                     }
                     walked => {
-                        // Variabelen til en definisjon rundt (`g(x) := Invers(2x + 3)`) er
-                        // variabelen her; navn med verdi (glidere, konstanter) er det ikke.
+                        // Variabelen til en definisjon eller kommando rundt (`g(x) := Invers(2x + 3)`,
+                        // `Løs(Invers(f(x)) = 2)`) er variabelen her; navn med verdi (glidere,
+                        // konstanter) er det ikke.
                         let letters: Vec<String> = walked
                             .free_symbols()
                             .into_iter()
-                            .filter(|s| !keep.contains(s) && self.lookup.binding(s).is_none())
+                            .filter(|s| self.lookup.binding(s).is_none())
                             .collect();
                         match letters.as_slice() {
                             [] => return Ok(None),
                             [one] => {
                                 let var = one.clone();
-                                (walked, var, None)
+                                (walked, var, evaluator::all_of(found))
                             }
                             _ => return Err(msg!("fn.notOneVariable", name = name)),
                         }
