@@ -338,3 +338,16 @@ fn integral_between_is_the_same_on_all_surfaces() {
         assert!((answer - 4.5).abs() < 1e-9, "{answer}");
     }
 }
+
+/// `erf` gir tallet i kalkulatoren og på en navngitt rad, og en funksjon med graf (#20).
+#[test]
+fn the_error_function_on_all_surfaces() {
+    let mut s = crate::common::ten_digits();
+    let near = |text: &str| (number(text) - 0.842_700_792_9).abs() < 1e-9;
+    let answer = calculator(&s, "erf(1)");
+    assert!(near(&answer), "kalkulatoren: {answer}");
+    let answer = named_row(&mut s, "erf(1)");
+    assert!(near(&answer), "navngitt rad: {answer}");
+    let InputResult::Ok { object } = eval(&mut s, "f(x) = erf(x)") else { panic!("f(x) = erf(x)") };
+    assert_eq!(object.kind, setika_api::ObjectKind::Function, "{object:?}");
+}

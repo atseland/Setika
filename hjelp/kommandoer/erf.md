@@ -10,7 +10,7 @@ Gir feilfunksjonen, $\operatorname{erf}(x) = \frac{2}{\sqrt{\pi}} \int_0^x e^{-t
 
 - erf tar ett tall. Med ingen eller flere tall gir den en feilmelding.
 - Deriver og Grense kjenner erf: `Deriver(erf(x))` gir $\frac{2e^{-x^2}}{\sqrt{\pi}}$, og `Grense(erf(x); inf)` gir $1$.
-- Integral uttrykker ikke svar med erf. `Integral(e^(-x^2))` gir en feilmelding, og et bestemt integral av `e^(-x^2)` regnes numerisk.
+- Integral uttrykker ikke svar med erf. `Integral(e^(-x^2))` gir en feilmelding, og et bestemt integral av `e^(-x^2)` med endelige grenser regnes numerisk.
 
 ## Se også
 

@@ -292,9 +292,16 @@ fn integral_between_with_the_wrong_arguments_is_an_error() {
         (&["IntegralMellom()"], "ERR cas.usageOptions"),
         (&["IntegralMellom(x, x^2)"], "ERR cas.usageOptions"),
         (&["IntegralMellom(x, x^2; 0)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; 1, 2, 3)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; x, 1, 2, 3)"], "ERR cas.usageOptions"),
         (&["IntegralMellom(1/x, 0; -1, 1)"], "ERR cas.divergentIntegral"),
     ]);
     let mut session = Session::new();
+    // Bruksmeldingen nevner kommandoen eleven skrev, ikke `Integral`.
+    for text in ["IntegralMellom(x, x^2; 1, 2, 3)", "IntegralMellom(x, x^2)"] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["row"]["error"]["params"]["name"], "IntegralMellom", "{text}: {result}");
+    }
     for (text, code) in [
         ("IntegralMellom(x, x^2, 0, 1)", "parse.optionsSemicolon"),
         ("IntegralMellom(x; 0, 1)", "parse.optionsMain"),

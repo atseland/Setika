@@ -152,8 +152,10 @@ pub fn command_op(name: &str) -> Option<CasOp> {
 /// argumenter.
 pub fn integral_between(args: &[Expr]) -> Option<Vec<Expr>> {
     let [f, g, rest @ ..] = args else { return None };
-    if !matches!(rest.len(), 2 | 3) {
-        return None;
+    // Med tre valg står variabelen først; ellers er det for mange grenser.
+    match rest {
+        [_, _] | [Expr::Symbol(_), _, _] => {}
+        _ => return None,
     }
     let difference = Expr::binary(BinaryOp::Sub, f.clone(), g.clone());
     Some(std::iter::once(difference).chain(rest.iter().cloned()).collect())
