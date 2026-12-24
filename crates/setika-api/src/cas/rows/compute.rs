@@ -523,20 +523,16 @@ pub(super) fn pass(
                                         })
                                     })
                                 });
-                                match (&passed, &display.error) {
-                                    (_, Some(_)) => Some(display),
-                                    _ if !display.result.as_ref().is_some_and(command_answer) => {
-                                        None
-                                    }
-                                    (Some((name, ..)), None) => {
+                                Some(match &passed {
+                                    Some((name, ..)) if display.error.is_none() => {
                                         let mut scope = over.clone();
                                         let display = define(name, display, &mut scope);
                                         valued_after =
                                             scope.get(name).cloned().map(|d| (d, hidden.clone()));
-                                        Some(display)
+                                        display
                                     }
-                                    (None, None) => Some(display),
-                                }
+                                    _ => display,
+                                })
                             }
                             _ => None,
                         };
@@ -1506,27 +1502,6 @@ fn valued_command(full: &Expr, definitions: &Definitions) -> bool {
     !matches!(full, Expr::Assign { params: Some(_), .. })
         && !number_or_point(full, &defined, &called, false)
         && number_or_point(full, &defined, &called, true)
-}
-
-/// Er svaret `e` fra en kommando [`command_number`] godtar et tall, et punkt, en liste av dem (også
-/// tom) eller verdiene til en variabel (`x = 0 ∨ x = -1/2`) (#149).
-fn command_answer(e: &Expr) -> bool {
-    let plain = |e: &Expr| number_or_point(e, &|_| true, &|_| false, false);
-    let value = |e: &Expr| match e {
-        Expr::Equation { lhs, rhs } => matches!(**lhs, Expr::Symbol(_)) && plain(rhs),
-        other => plain(other),
-    };
-    match e {
-        Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
-            [only] => only.condition.is_none() && command_answer(&only.value),
-            _ => false,
-        },
-        Expr::List(items) => items.iter().all(value),
-        Expr::Binary { op: setika_expr::BinaryOp::Or, lhs, rhs } => {
-            command_answer(lhs) && command_answer(rhs)
-        }
-        other => value(other),
-    }
 }
 
 /// Gir kommandokallet `command(args)` et tall, et punkt eller en liste av dem for alle verdier av

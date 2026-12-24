@@ -1333,10 +1333,15 @@ fn commands_below_a_row_with_sliders_follow_the_slider_values() {
     set(&mut s, 1, "a", 2.0);
     assert_eq!(output(&s, 2), "7/6");
     assert!(s.cas_delete(1));
-    for r in s.cas_rows() {
-        let text = r.output.as_ref().map(|o| o.text.as_str()).unwrap_or_default();
-        assert!(!text.contains("7/6") && !text.contains("1/4"), "{}: {text}", r.input);
+    // Radene som tegner punktene til f, går med (som `g(x) := f(x) + 1`); de andre sier at f mangler.
+    let rows: Vec<_> = s.cas_rows().iter().map(|r| r.input.clone()).collect();
+    assert_eq!(rows[..2], ["Integral(f(x); 0, 1)", "I := Integral(f(x); 0, 1)"]);
+    assert!(!rows.iter().any(|r| r.contains("Ekstremalpunkt(f)")), "{rows:?}");
+    for row in [1, 2] {
+        assert_eq!(row_error(&s, row).as_deref(), Some("parse.notAFunction"));
+        assert_eq!(output(&s, row), "");
     }
+    assert_eq!(output(&s, 4), "I + 1");
     assert!(s.undo());
     assert_eq!(output(&s, 2), "7/6");
 }
@@ -1371,4 +1376,44 @@ fn a_command_below_two_rows_owning_a_slider_named_a_uses_each_value() {
     assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
     let copy = new_session_from(&s);
     assert_eq!(output(&copy, 3), "2/3");
+}
+
+/// #149: hver kommando med tall eller punkter som svar følger gliderne under f, også når f er 0
+/// overalt (a = k = 0). En periodisk funksjon gir svaret med tallene, ikke det symbolske.
+#[test]
+fn every_command_with_numbers_or_points_follows_the_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^3 + k x");
+    make_sliders(&mut s, 1);
+    let table: [(&str, [&str; 3]); 12] = [
+        ("Nullpunkt(f)", ["x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)", "x = 0", ""]),
+        ("Ekstremalpunkt(f)", ["{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}", "{}", "{}"]),
+        ("Toppunkt(f)", ["{(-1, 2)}", "{}", "{}"]),
+        ("Bunnpunkt(f)", ["{(1, -2)}", "{}", "{}"]),
+        ("Vendepunkt(f)", ["{(0, 0)}", "{(0, 0)}", "{}"]),
+        ("Terrassepunkt(f)", ["{}", "{(0, 0)}", "{}"]),
+        ("Grense(f(x); 2)", ["2", "8", "0"]),
+        ("Sum(f(n); n, 1, 3)", ["18", "36", "0"]),
+        ("Produkt(f(n); n, 1, 2)", ["-4", "8", "0"]),
+        ("NedreTrappesum(f; 0, 1, 2)", ["-27/16", "1/16", "0"]),
+        ("ØvreTrappesum(f; 0, 1, 2)", ["-11/16", "9/16", "0"]),
+        ("Trapesmetoden(f; 0, 1, 2)", ["-19/16", "5/16", "0"]),
+    ];
+    for (i, (text, _)) in table.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    for (step, (a, k)) in [(1.0, -3.0), (1.0, 0.0), (0.0, 0.0)].into_iter().enumerate() {
+        set(&mut s, 1, "a", a);
+        set(&mut s, 1, "k", k);
+        for (i, (text, expected)) in table.iter().enumerate() {
+            assert_eq!(output(&s, i + 2), expected[step], "{text}, a = {a}, k = {k}");
+        }
+    }
+    // f er 0 overalt: feilen fra regningen med tallene.
+    assert_eq!(row_error(&s, 2).as_deref(), Some("cas.zeroEverywhere"));
+    eval(&mut s, 14, "g(x) := a sin(x)");
+    make_sliders(&mut s, 14);
+    set(&mut s, 14, "a", 2.0);
+    eval(&mut s, 15, "Nullpunkt(g)");
+    assert!(!output(&s, 15).contains("a ≠"), "{}", output(&s, 15));
 }
