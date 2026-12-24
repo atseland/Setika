@@ -159,13 +159,12 @@ fn the_wrong_form_is_an_error_with_the_right_spelling() {
         let mut s = crate::common::ten_digits();
         let texts = [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)];
         match name {
-            // `Maks` og `Min` med flere ledd er funksjonen max og min i CAS og kalkulatoren
-            // (#136). I grafikkfeltet er `x` ukjent for `Maks` som før (`Maks(x, 1)` også).
+            // `Maks` og `Min` med flere ledd er funksjonen max og min i CAS, kalkulatoren og
+            // grafikkfeltet (D52, #136, #153).
             "Maks" | "Min" => {
                 let function =
                     format!("{}(x^2, x, 0, 2)", if name == "Maks" { "max" } else { "min" });
-                assert_eq!([&texts[0], &texts[2]], [&function, &function], "{line}");
-                assert_eq!(texts[1], "FEIL unknownName", "{line}");
+                assert_eq!(texts, [&function; 3].map(String::clone), "{line}");
             }
             _ => assert_eq!(texts, ["FEIL list.summaryForm"; 3].map(str::to_owned), "{line}"),
         }
@@ -381,4 +380,43 @@ fn the_inverse_of_an_expression_is_the_same_in_the_calculator() {
     assert_eq!(cas(&mut s, "Invers(2x + 3)"), "x/2 - 3/2");
     assert_eq!(calculator(&s, "Invers(2x + 3)"), "x/2 - 3/2");
     assert_eq!(calculator(&s, "Invers(x^2)"), "FEIL fn.notOneToOne");
+}
+
+/// #138, #153: i grafikkfeltet gir `Maks` og `Min` det samme som i CAS (D52): største og minste
+/// verdi av en funksjon ved navn eller kalt med variabelen, og funksjonen max og min med flere
+/// ledd. Verdien følger funksjonen når den endres, og en liste er fortsatt oppsummeringen.
+#[test]
+fn max_and_min_of_a_function_in_the_graphics_field_are_those_of_cas() {
+    let mut s = crate::common::ten_digits();
+    let InputResult::Ok { .. } = eval(&mut s, "h(x) = 1 - x^2") else { panic!("h") };
+    assert_eq!(named_row(&mut s, "Maks(h)"), "1");
+    assert_eq!(cas_at(&mut s, 3, "Maks(h)"), "1");
+    for (line, want) in [
+        ("Maks(h(x))", "1"),
+        ("Maks(h(t))", "1"),
+        ("Min(h)", "FEIL fn.minUnbounded"),
+        ("Maks(x, 1)", "max(x, 1)"),
+        ("Min(x, 1)", "min(x, 1)"),
+        ("Maks(h(x), 2)", "max(1 - x^2, 2)"),
+        ("Maks({1, 5, 2})", "5"),
+        ("Maks(2, 3)", "3"),
+        ("Min(h, 0, 1)", "FEIL list.summaryInterval"),
+    ] {
+        let mut s = crate::common::ten_digits();
+        let InputResult::Ok { .. } = eval(&mut s, "h(x) = 1 - x^2") else { panic!("h") };
+        assert_eq!(named_row(&mut s, line), want, "{line}");
+    }
+    // Etterpå: m følger h, og en liste med samme navn er oppsummeringen igjen.
+    let mut s = crate::common::ten_digits();
+    let InputResult::Ok { .. } = eval(&mut s, "h(x) = 1 - x^2") else { panic!("h") };
+    let InputResult::Ok { .. } = eval(&mut s, "m = Maks(h)") else { panic!("m") };
+    let value = |s: &Session| {
+        let o = s.objects().into_iter().find(|o| o.name.as_deref() == Some("m")).expect("m");
+        o.exact_value.or(o.decimal_value).map(|v| v.text).unwrap_or_default()
+    };
+    assert_eq!(value(&s), "1");
+    assert!(matches!(s.cas_eval(1, "h(x) := 4 - x^2", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(value(&s), "4");
+    assert!(matches!(s.cas_eval(1, "h := {2, 7, 3}", CasMode::Exact), CasResult::Ok { .. }));
+    assert_eq!(value(&s), "7");
 }

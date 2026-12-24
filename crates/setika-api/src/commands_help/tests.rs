@@ -579,6 +579,22 @@ fn help_search_finds_the_words_students_use() {
     assert!(degrees.iter().take(6).any(|i| i.id == "sin"));
 }
 
+/// #139: et kommandotreff kommer fra det eleven ser. En bokstavfølge i et engelsk alias
+/// («søyle» i `StationaryInflection`) gir ikke treff på bokmål; på engelsk er navnet synlig.
+#[test]
+fn letters_scattered_in_a_hidden_alias_are_no_match() {
+    let ids = |query: &str, language| -> Vec<String> {
+        command_list(query, None, language).into_iter().map(|i| i.id).collect()
+    };
+    assert!(!ids("søyle", Language::Nb).contains(&"Terrassepunkt".to_owned()));
+    assert!(!ids("soyle", Language::Nb).contains(&"Terrassepunkt".to_owned()));
+    // Navnet eleven ser, og aliaset skrevet fra starten, treffer fortsatt.
+    assert_eq!(ids("terrasse", Language::Nb)[0], "Terrassepunkt");
+    assert!(ids("trspkt", Language::Nb).contains(&"Terrassepunkt".to_owned()));
+    assert!(ids("stationary", Language::Nb).contains(&"Terrassepunkt".to_owned()));
+    assert!(ids("statinfl", Language::En).contains(&"Terrassepunkt".to_owned()));
+}
+
 #[test]
 fn examples_never_overwrite_the_users_objects() {
     let mut s = session();

@@ -39,7 +39,7 @@ pub(super) fn known_name(name: &str, c: &Construction, locals: &Locals) -> bool 
 /// `Asymptote(g)` med `g` uten definisjon: kommandoen tar en funksjon, så et navn som ikke finnes,
 /// er en skrivefeil eller en funksjon som mangler, ikke variabelen i et uttrykk (E34 (4), E38 (5)).
 /// Bare første argument til en CAS-kommando som tar en funksjon først (`Nullpunkt`, `Asymptote`,
-/// `Deriver`, `Integral`, `Grense`, …), og bare et nakent navn uten oppgitt variabel: `Deriver(a)`
+/// `Deriver`, `Integral`, `Grense`, …) og til `Maks` og `Min` med ett ledd, og bare et nakent navn uten oppgitt variabel: `Deriver(a)`
 /// gir «Ukjent navn», `Deriver(a; a)` og `Integral(k; x)` regnes (D360 Q3). `x`, `y`, `z` og `t` er
 /// variabler uten å være definert, og `$n` er en rad som finnes. Kallet kan stå under et navn.
 pub(super) fn unknown_function(
@@ -67,8 +67,15 @@ pub(super) fn unknown_function(
     let Expr::Call { name, args } = call else { return None };
     // Også `Deriver(a)`, `Integral(a)` og `Grense(a)`: et navn motoren ikke vet noe om, er ingen
     // funksjon å derivere (D360 Q3, E144b). Med variabelen oppgitt (`Deriver(a; a)`) regnes raden.
-    let takes_function = commands::named(name)
-        .any(|r| matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon"));
+    // `Maks(f)` og `Min(f)` med ett ledd er største og minste verdi av en funksjon (D52, #138).
+    let extreme = args.len() == 1
+        && commands::named(name).any(|r| {
+            matches!(r.op, commands::Op::List(commands::ListOp::Min | commands::ListOp::Max))
+        });
+    let takes_function = extreme
+        || commands::named(name).any(|r| {
+            matches!(r.op, commands::Op::Cas(_)) && r.signature.first() == Some(&"Funksjon")
+        });
     if !takes_function {
         // `SettVerdi(a, 3)` med `a := 1` i CAS: `a` blir en glider først når raden vises (E138 (b)).
         let action = commands::named(name).any(|r| r.owner() == commands::Owner::Action);

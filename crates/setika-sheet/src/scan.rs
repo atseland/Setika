@@ -248,13 +248,10 @@ fn function_name(word: &str, ctx: &ParseContext) -> Option<String> {
     if let Some(name) = functions::canonical(word) {
         return Some(name.to_owned());
     }
-    // `SQRT(` og liknende.
+    // `SQRT(`, `Erf(` og liknende: samme funksjon uansett store og små bokstaver (D49).
     let lower = word.to_ascii_lowercase();
-    (lower != word
-        && !word.bytes().any(|b| b.is_ascii_lowercase())
-        && RefSpec::prefix(word).is_none()
-        && is_builtin_function(&lower))
-    .then_some(lower)
+    (lower != word && RefSpec::prefix(word).is_none() && is_builtin_function(&lower))
+        .then_some(lower)
 }
 
 /// Teksten brukeren ser.

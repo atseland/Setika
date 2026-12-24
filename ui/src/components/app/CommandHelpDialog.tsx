@@ -213,7 +213,8 @@ function Contents(props: { request: HelpRequest }) {
       <div class="help-body">
         <nav class="help-nav" aria-label={t("help.list")}>
           <span class="merkelapp" aria-live="polite">
-            {t("help.found", { n: items().length })}
+            {/* Treffene i «Se også» teller med, så «0 treff» aldri står over sider som passer (#139). */}
+            {t("help.found", { n: items().length + pages().length })}
           </span>
           <ul ref={list} class="help-list" aria-label={t("help.list")} onKeyDown={arrowNav}>
             <For each={items()}>
@@ -231,7 +232,7 @@ function Contents(props: { request: HelpRequest }) {
                 </li>
               )}
             </For>
-            <Show when={items().length === 0}>
+            <Show when={items().length === 0 && pages().length === 0}>
               <li class="hint">{t("help.noResults")}</li>
             </Show>
           </ul>

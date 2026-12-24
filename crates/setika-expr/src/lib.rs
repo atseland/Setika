@@ -70,7 +70,7 @@ pub use builtins::{
 };
 pub use decimal_comma::{DecimalComma, decimal_suggestion, find_decimal_comma};
 pub use error::{ParseError, Span};
-pub use eval::{BindVar, EmptyEnv, Env, EvalError, erf, eval_f64, gamma};
+pub use eval::{BindVar, EmptyEnv, Env, EvalError, erf, erfc, eval_f64, gamma};
 pub use scientific::scientific_readings;
 
 pub mod combinatorics;

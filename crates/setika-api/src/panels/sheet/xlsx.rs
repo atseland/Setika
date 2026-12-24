@@ -17,14 +17,32 @@ fn translate(input: &str, export: bool) -> Option<String> {
         if c == '"' {
             quoted = !quoted;
         }
-        if !quoted && c.is_alphabetic() {
-            let end =
-                rest.find(|ch: char| !ch.is_alphanumeric() && ch != '_').unwrap_or(rest.len());
+        if !quoted && (c.is_alphabetic() || c == '_') {
+            let part = |s: &str| s.find(|ch: char| !ch.is_alphanumeric() && ch != '_');
+            let mut end = part(rest).unwrap_or(rest.len());
+            // Navn med punktum (`STDAV.P(`, `_xlfn.STDEV.S(`) er ett ord når hver del etter
+            // punktumet starter med en bokstav, som i regnearkets skanner.
+            while rest[end..].starts_with('.')
+                && rest[end + 1..].starts_with(|ch: char| ch.is_alphabetic() || ch == '_')
+            {
+                end += 1 + part(&rest[end + 1..]).unwrap_or(rest.len() - end - 1);
+            }
             let word = &rest[..end];
             rest = &rest[end..];
             if rest.trim_start().starts_with('(') {
                 use setika_expr::commands::{Op, Owner, SheetOp, find_any_case};
-                let name = match find_any_case(Owner::Sheet, word).map(|cmd| cmd.op) {
+                // Excel lagrer funksjoner fra 2010 og senere med prefikset `_xlfn.` (`STDEV.P`,
+                // `VAR.S`), og de eldre `STDEVP` og `VARP` er populasjonen.
+                let lookup = match word.get(..6) {
+                    Some(p) if !export && p.eq_ignore_ascii_case("_xlfn.") => &word[6..],
+                    _ => word,
+                };
+                let lookup = match lookup.to_ascii_uppercase().as_str() {
+                    "STDEVP" if !export => "stdev.p",
+                    "VARP" if !export => "var.p",
+                    _ => lookup,
+                };
+                let name = match find_any_case(Owner::Sheet, lookup).map(|cmd| cmd.op) {
                     Some(Op::Sheet(op)) => match op {
                         SheetOp::If => "IF",
                         SheetOp::And => "AND",
@@ -39,9 +57,11 @@ fn translate(input: &str, export: bool) -> Option<String> {
                         SheetOp::Median => "MEDIAN",
                         SheetOp::CountIf => "COUNTIF",
                         SheetOp::Stdev if export => "STDEVP",
-                        SheetOp::StdevSample if export => "STDEV",
+                        SheetOp::Stdev => "STDEV.P",
+                        SheetOp::StdevSample => "STDEV",
                         SheetOp::Variance if export => "VARP",
-                        SheetOp::VarianceSample if export => "VAR",
+                        SheetOp::Variance => "VAR.P",
+                        SheetOp::VarianceSample => "VAR",
                         _ => return None,
                     },
                     _ if word.eq_ignore_ascii_case("abs") => "ABS",
@@ -775,5 +795,59 @@ mod tests {
         // #131: `VARIANS` er utvalget som i norsk Excel; `Variance` er populasjonen.
         assert_eq!(translate("VARIANS(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
         assert_eq!(translate("Variance(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
+    }
+
+    /// #153: navn med punktum (`STDAV.P`, `VARIANS.P`, `.S`) lagres som formel, og importen gir
+    /// dem tilbake, også med Excels prefiks `_xlfn.` og de eldre `STDEVP` og `VARP`.
+    #[test]
+    fn dotted_names_are_written_as_formulas_and_read_back() {
+        let mut s = Session::new();
+        s.sheet_paste("A1", "1\n2\n3\n6").unwrap();
+        let cells = [
+            ("B1", "=STDAV.P(A1:A4)", "STDEVP(A1:A4)", "=STDEV.P(A1:A4)"),
+            ("B2", "=VARIANS.P(A1:A4)", "VARP(A1:A4)", "=VAR.P(A1:A4)"),
+            ("B3", "=stdav.s(A1:A4)", "STDEV(A1:A4)", "=STDEV(A1:A4)"),
+            ("B4", "=Var.S(A1:A4)", "VAR(A1:A4)", "=VAR(A1:A4)"),
+            (
+                "B5",
+                r#"=ANTALL.HVIS(A1:A4; ">2")"#,
+                r#"COUNTIF(A1:A4, "&gt;2")"#,
+                r#"=COUNTIF(A1:A4, ">2")"#,
+            ),
+        ];
+        for (cell, input, ..) in cells {
+            s.sheet_set(cell, input).unwrap();
+        }
+        let values: Vec<String> = cells.iter().map(|c| s.sheet_cell(c.0).unwrap().text).collect();
+        let (bytes, warning) = export(s.construction()).unwrap();
+        assert!(warning.is_none(), "{warning:?}");
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        let mut xml = String::new();
+        zip.by_name("xl/worksheets/sheet1.xml").unwrap().read_to_string(&mut xml).unwrap();
+        for (_, _, excel, _) in cells {
+            assert!(xml.contains(&format!("<f>{excel}</f>")), "{excel}: {xml}");
+        }
+        drop(zip);
+        let mut other = Session::new();
+        assert!(import(&mut other, bytes, "A1").unwrap().is_none());
+        for ((cell, _, _, back), value) in cells.iter().zip(&values) {
+            let read = other.sheet_cell(cell).unwrap();
+            assert_eq!((read.input.as_str(), &read.text), (*back, value), "{cell}");
+        }
+        // Excel skriver `STDEV.P`, `STDEV.S` og `VAR.S` med `_xlfn.`; rust_xlsxwriter gjør det samme.
+        let mut b = Workbook::new();
+        let ws = b.add_worksheet();
+        for (row, v) in [1., 2., 3., 6.].into_iter().enumerate() {
+            ws.write_number(row as u32, 0, v).unwrap();
+        }
+        ws.write_formula(0, 1, "=STDEV.P(A1:A4)").unwrap();
+        ws.write_formula(1, 1, "=_xlfn.VAR.S(A1:A4)+_xlfn.STDEV.S(A1:A4)").unwrap();
+        ws.write_formula(2, 1, "=STDEVP(A1:A4)+VARP(A1:A4)").unwrap();
+        let mut third = Session::new();
+        assert!(import(&mut third, b.save_to_buffer().unwrap(), "A1").unwrap().is_none());
+        assert_eq!(third.sheet_cell("B1").unwrap().input, "=STDEV.P(A1:A4)");
+        assert_eq!(third.sheet_cell("B2").unwrap().input, "=VAR(A1:A4)+STDEV(A1:A4)");
+        assert_eq!(third.sheet_cell("B3").unwrap().input, "=STDEV.P(A1:A4)+VAR.P(A1:A4)");
+        assert_eq!(third.sheet_cell("B1").unwrap().text, values[0]);
     }
 }

@@ -1,5 +1,6 @@
 //! Spesialfunksjoner til sannsynlighetsfordelingene: ln Γ, regulariserte ufullstendige gamma- og
-//! betafunksjoner (rekke og kjedebrøk) og feilfunksjonen.
+//! betafunksjoner (rekke og kjedebrøk). Feilfunksjonen er `setika_expr::erfc`, den samme som CAS og
+//! regnearket regner med (D53).
 
 const ITERATIONS: usize = 100_000;
 const TINY: f64 = 1e-300;
@@ -104,15 +105,6 @@ fn beta_fraction(a: f64, b: f64, x: f64) -> f64 {
     })
 }
 
-/// Komplementær feilfunksjon `1 − erf(x)`, med full relativ nøyaktighet i halen.
-pub fn erfc(x: f64) -> f64 {
-    if x.is_nan() {
-        return x;
-    }
-    let (p, q) = gamma_pq(0.5, x * x);
-    if x >= 0.0 { q } else { 1.0 + p }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,14 +122,6 @@ mod tests {
         // Rekursjonen over skjøten.
         rel(ln_gamma(10.5), ln_gamma(9.5) + 9.5f64.ln(), 1e-14);
         rel(ln_gamma(1001.0) - ln_gamma(1000.0), 1000f64.ln(), 1e-11);
-    }
-
-    #[test]
-    fn error_function() {
-        rel(erfc(3.0), 2.209_049_699_858_544e-5, 1e-13);
-        rel(erfc(5.0), 1.537_459_794_428_035e-12, 1e-13);
-        rel(erfc(10.0), 2.088_487_583_762_545e-45, 1e-12);
-        assert_eq!(erfc(f64::NEG_INFINITY), 2.0);
     }
 
     #[test]

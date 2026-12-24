@@ -804,7 +804,14 @@ fn is_expression_in_a_variable(value: &Expr, locals: &Locals, c: &Construction) 
                 Expr::Number(_) | Expr::Symbol(_) | Expr::Binary { .. } | Expr::Unary { .. } => {
                     true
                 }
-                Expr::Call { name, .. } => setika_expr::is_builtin_function(name) || known(name),
+                // `Maks(x, 1)` er funksjonen max (D52).
+                Expr::Call { name, .. } => {
+                    setika_expr::is_builtin_function(name)
+                        || known(name)
+                        || commands::named(name).any(|r| {
+                            matches!(r.op, Op::List(commands::ListOp::Min | commands::ListOp::Max))
+                        })
+                }
                 _ => false,
             };
             own && e.children().into_iter().all(|c| walk(c, known))
