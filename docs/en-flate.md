@@ -103,8 +103,10 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (`Løs(f(x) = a)`, `Løs(g(x) = 0)`, `f(x) - a`), og rader der glideren kommer gjennom `$n` eller
   et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`.
   `cas/rows/carried.rs` sporer hvilke glidernavn og frie navn hver definisjon og hver `$n` bærer,
-  så sammenslåingen ikke slipper gjennom et navn eller en `$n`. `Bytt` med verdi for a
-  (`Bytt(f(1) - a; a = 3)`) setter eleven selv tallet for alle a-ene og står (review S20b F2).
+  så sammenslåingen ikke slipper gjennom et navn eller en `$n`; et svar bærer bare navnene det har
+  (`f(0)` gir 0, så `$2 - a` gir `-a`). `Bytt` med verdi for a (`Bytt(f(1) - a; a = 3)`, også inne
+  i et uttrykk: `Bytt(f(1); a = 3) - a` gir `3 - a`) setter eleven selv tallet for a-ene i `Bytt`
+  og står (review S20b F2, S21 F2).
   Låst av `a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider`.
   En rad med egne glidere og `Bytt` står som før. En rad under som tegner noe bygget på funksjonen
   (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som forelder, så figuren følger gliderne

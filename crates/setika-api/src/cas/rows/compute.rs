@@ -334,11 +334,9 @@ pub(super) fn pass(
                     traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
                 let full = values.as_ref().map(|v| filled(&asked, v));
-                let referred: Vec<&Carried> = refs
-                    .iter()
-                    .filter_map(|n| n.checked_sub(1).and_then(|i| traces.get(i)))
-                    .map(|t| &t.carried)
-                    .collect();
+                let referred = |n: usize| {
+                    n.checked_sub(1).and_then(|i| traces.get(i)).map(|t| t.carried.clone())
+                };
                 let (now_carried, apart) =
                     carried::of_row(&asked, saved, definitions, &carried, &referred, &|n| {
                         valued.contains_key(n)
@@ -580,10 +578,13 @@ pub(super) fn pass(
                             }
                             _ => None,
                         };
+                        // Er raden alt regnet med glidertallene, står det svaret (review S21 F1).
+                        let by_values_ran = by_values.is_some();
                         let outcome = by_values.unwrap_or_else(symbolic);
                         let outcome = match scope {
                             Some((over, hidden))
-                                if number || (function && outcome.error.is_none()) =>
+                                if !by_values_ran
+                                    && (number || (function && outcome.error.is_none())) =>
                             {
                                 // Raden regnes på nytt når en glider dras, også når visningen ikke
                                 // kan bruke tallene nå.
@@ -842,6 +843,9 @@ pub(super) fn pass(
                 // Det radene under får: med glidertallene bærer svaret ingen glider.
                 if shown_values {
                     row_carried.sliders.clear();
+                }
+                if let Some(result) = outcome.result.as_ref() {
+                    row_carried.keep_in(result);
                 }
                 let outcome = match &passed {
                     Some((name, ..)) => {

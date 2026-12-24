@@ -6,7 +6,6 @@
 use super::references::placeholder;
 use super::row::Row;
 use super::source::is_substitute;
-use super::surface::names_in;
 use crate::cas::engine::Definitions;
 use setika_expr::Expr;
 use setika_expr::commands::CasOp;
@@ -20,47 +19,123 @@ pub(super) struct Carried {
     pub(super) free: BTreeSet<String>,
 }
 
-/// Det raden `asked` bærer, før den er regnet (navnene `Bytt` setter tall for, unntatt): det navnene den leser (`carried`) og radene den
-/// viser til med `$n` (`refs`) bærer, glidernavnene raden eier selv, og de frie navnene i den.
-/// Den andre verdien er glidernavnene som bare kommer fra `$n` eller fra et navn uten
-/// glidertall (`valued`), og derfor ikke kan holdes atskilt ved å regne med tallene.
+/// Det raden `asked` bærer, før den er regnet: det navnene den leser (`carried`) og radene den
+/// viser til med `$n` (`refs`, etter radnummer) bærer, glidernavnene raden eier selv, og de frie
+/// navnene i den. Inne i `Bytt` er navnene den setter tall for, borte (review S20b F2, S21 F2).
+/// Den andre verdien er glidernavnene som bare kommer fra `$n` eller fra et navn uten glidertall
+/// (`valued`), og derfor ikke kan holdes atskilt ved å regne med tallene.
 pub(super) fn of_row(
     asked: &Expr,
     saved: &Row,
     definitions: &Definitions,
     carried: &BTreeMap<String, Carried>,
-    refs: &[&Carried],
+    refs: &dyn Fn(usize) -> Option<Carried>,
     valued: &dyn Fn(&str) -> bool,
 ) -> (Carried, BTreeSet<String>) {
     let own: BTreeSet<String> = saved.sliders.iter().map(|s| s.name.clone()).collect();
-    let mut row = Carried { sliders: own.clone(), free: BTreeSet::new() };
-    let mut apart = BTreeSet::new();
-    for name in names_in(asked) {
-        let name = name.trim_end_matches('\'');
-        if let Some(c) = carried.get(name) {
-            row.sliders.extend(c.sliders.iter().cloned());
-            row.free.extend(c.free.iter().cloned());
-            if !valued(name) {
-                apart.extend(c.sliders.iter().cloned());
+    let walk = Walk { definitions, carried, refs, valued, own: &own };
+    let (mut row, apart) = walk.of(asked);
+    row.sliders.extend(own.iter().cloned());
+    (row, apart)
+}
+
+struct Walk<'a> {
+    definitions: &'a Definitions,
+    carried: &'a BTreeMap<String, Carried>,
+    refs: &'a dyn Fn(usize) -> Option<Carried>,
+    valued: &'a dyn Fn(&str) -> bool,
+    own: &'a BTreeSet<String>,
+}
+
+impl Walk<'_> {
+    fn of(&self, e: &Expr) -> (Carried, BTreeSet<String>) {
+        let mut row = Carried::default();
+        let mut apart = BTreeSet::new();
+        let mut add = |(c, a): (Carried, BTreeSet<String>)| {
+            row.sliders.extend(c.sliders);
+            row.free.extend(c.free);
+            apart.extend(a);
+        };
+        match e {
+            Expr::Symbol(name) => match placeholder(name) {
+                Some(n) => {
+                    if let Some(c) = (self.refs)(n) {
+                        add((c.clone(), c.sliders));
+                    }
+                }
+                None => {
+                    add(self.named(name));
+                    if !self.definitions.contains_key(name) && !self.own.contains(name) {
+                        row.free.insert(name.clone());
+                    }
+                }
+            },
+            Expr::Call { name, args } => {
+                add(self.named(name));
+                let op = setika_cas::command_op(name);
+                // `Løs(f(1) = 3, f(2) = 9; a, b)` finner a og b i raden over (Å4).
+                let solve = matches!(op, Some(CasOp::Solve | CasOp::ComplexSolve));
+                let (main, options) = Expr::call_groups(name, args);
+                for arg in main.iter().chain(options.into_iter().flatten()) {
+                    if !(solve && unknown(arg)) {
+                        add(self.of(arg));
+                    }
+                }
+                if is_substitute(name) {
+                    for n in substituted(args) {
+                        row.sliders.remove(&n);
+                        row.free.remove(&n);
+                        apart.remove(&n);
+                    }
+                }
             }
+            Expr::Assign { params, pieces, .. } => {
+                for piece in pieces {
+                    add(self.of(&piece.value));
+                    if let Some(condition) = &piece.condition {
+                        add(self.of(condition));
+                    }
+                }
+                for p in params.iter().flatten() {
+                    row.free.remove(p);
+                }
+            }
+            other => other.children().into_iter().for_each(|c| add(self.of(c))),
+        }
+        (row, apart)
+    }
+
+    /// Det et definert navn bærer; `f'` er `f`.
+    fn named(&self, name: &str) -> (Carried, BTreeSet<String>) {
+        let name = name.trim_end_matches('\'');
+        match self.carried.get(name) {
+            Some(c) if (self.valued)(name) => (c.clone(), BTreeSet::new()),
+            Some(c) => (c.clone(), c.sliders.clone()),
+            None => Default::default(),
         }
     }
-    for c in refs {
-        row.sliders.extend(c.sliders.iter().cloned());
-        row.free.extend(c.free.iter().cloned());
-        apart.extend(c.sliders.iter().cloned());
+}
+
+/// Et navn eller en liste av navn: det `Løs` løser for.
+fn unknown(a: &Expr) -> bool {
+    match a {
+        Expr::Symbol(_) => true,
+        Expr::List(items) => items.iter().all(|i| matches!(i, Expr::Symbol(_))),
+        _ => false,
     }
-    row.free.extend(
-        written_free(asked).into_iter().filter(|n| {
-            !definitions.contains_key(n) && placeholder(n).is_none() && !own.contains(n)
-        }),
-    );
-    // `Bytt` setter tall for navnene: svaret bærer dem ikke (review S20b F2, «Bruk verdiene»).
-    for name in substituted(asked) {
-        row.sliders.remove(&name);
-        row.free.remove(&name);
+}
+
+impl Carried {
+    /// Bare navnene svaret `result` har, bæres videre: `f(0)` gir 0 og bærer ingen glider (review
+    /// S21 F3).
+    pub(super) fn keep_in(&mut self, result: &Expr) {
+        let mut names = result.free_symbols();
+        if let Expr::Assign { params: None, pieces, .. } = result {
+            names.extend(pieces.iter().flat_map(|p| p.value.free_symbols()));
+        }
+        self.sliders.retain(|n| names.contains(n));
+        self.free.retain(|n| names.contains(n));
     }
-    (row, apart)
 }
 
 /// Navnene som er både en glider og et fritt navn i raden. Tom for en rad med egne glidere
@@ -72,41 +147,8 @@ pub(super) fn mixed(saved: &Row, row: &Carried) -> BTreeSet<String> {
     }
 }
 
-/// De frie navnene eleven skrev, også i verdien av en definisjon (`b := f(1) - a`), men ikke
-/// parameterne til en funksjon eller navnene `Løs` løser for: `Løs(f(1) = 3, f(2) = 9; a, b)`
-/// finner a og b i raden over (Å4).
-fn written_free(e: &Expr) -> BTreeSet<String> {
-    match e {
-        Expr::Assign { params: None, pieces, .. } => {
-            pieces.iter().flat_map(|p| written_free(&p.value)).collect()
-        }
-        Expr::Call { name, args }
-            if matches!(setika_cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve)) =>
-        {
-            let (main, options) = Expr::call_groups(name, args);
-            let unknown = |a: &Expr| match a {
-                Expr::Symbol(_) => true,
-                Expr::List(items) => items.iter().all(|i| matches!(i, Expr::Symbol(_))),
-                _ => false,
-            };
-            main.iter()
-                .chain(options.into_iter().flatten())
-                .filter(|a| !unknown(a))
-                .flat_map(Expr::free_symbols)
-                .collect()
-        }
-        other => other.free_symbols(),
-    }
-}
-
-/// Navnene `Bytt` får en verdi for (`Bytt(f(1) - a; a = 3)` gir a), også som verdien i en
-/// definisjon (`g(x) := Bytt(f(x); a = 3)`, «Bruk verdiene»).
-fn substituted(e: &Expr) -> BTreeSet<String> {
-    if let Expr::Assign { pieces, .. } = e
-        && let [only] = pieces.as_slice()
-    {
-        return substituted(&only.value);
-    }
+/// Navnene `Bytt(uttrykk; a = 3, k = 2)` får en verdi for.
+fn substituted(args: &[Expr]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut add = |e: &Expr| {
         if let Expr::Equation { lhs, .. } = e
@@ -115,14 +157,13 @@ fn substituted(e: &Expr) -> BTreeSet<String> {
             out.insert(n.clone());
         }
     };
-    if let Expr::Call { name, args } = e
-        && is_substitute(name)
-    {
-        for arg in args.iter().skip(1) {
-            match arg {
-                Expr::List(items) => items.iter().for_each(&mut add),
-                other => add(other),
-            }
+    for arg in args.iter().skip(1) {
+        match arg {
+            Expr::List(items) => items.iter().for_each(&mut add),
+            other => add(other),
+        }
+        if let Some(options) = arg.as_options() {
+            options.iter().for_each(&mut add);
         }
     }
     out

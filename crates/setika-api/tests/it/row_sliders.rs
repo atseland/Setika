@@ -1673,3 +1673,47 @@ fn deleting_the_row_with_a_free_name_leaves_the_rows_below_with_the_names() {
     assert!(s.cas_delete(2));
     assert_eq!(shown_or_error(&s, 2..=3), ["b + a", "2 - a"]);
 }
+
+/// Review S21 F1: `g(1)` med `g(x) := f(x) + a` gir videre det den viser, så `$n` under følger det.
+#[test]
+fn a_reference_to_a_number_from_a_function_with_a_free_name_follows_what_it_shows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "g(x) := f(x) + a");
+    eval(&mut s, 3, "g(1)");
+    let _ = s.cas_eval(4, "$3 + 1", CasMode::Exact);
+    assert_eq!(shown_or_error(&s, 3..=4), ["a + 2", "a + 3"]);
+    set(&mut s, 1, "a", 3.0);
+    assert_eq!(shown_or_error(&s, 3..=4), ["a + 3", "a + 4"]);
+}
+
+/// Review S21 F2: `Bytt` inne i et uttrykk setter tallet for a der; en fri a utenfor står for seg.
+#[test]
+fn substitute_inside_an_expression_replaces_the_slider_name_there_only() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    for (row, text) in
+        [(2, "Bytt(f(1); a = 3) + 1"), (3, "Bytt(f(1); a = 3) - a"), (4, "Bytt(f(1); k = 3) - a")]
+    {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!(shown_or_error(&s, 2..=4), ["4", "3 - a", "cas.sliderNameFree"]);
+}
+
+/// Review S21 F3: et svar der glideren er borte (`f(0)` gir 0), bærer den ikke videre.
+#[test]
+fn an_answer_without_the_slider_name_does_not_carry_it() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "f(0)");
+    let _ = s.cas_eval(3, "$2 - a", CasMode::Exact);
+    eval(&mut s, 4, "c := f(0)");
+    let _ = s.cas_eval(5, "c - a", CasMode::Exact);
+    assert_eq!(shown_or_error(&s, 2..=5), ["0", "-a", "c = 0", "-a"]);
+}
