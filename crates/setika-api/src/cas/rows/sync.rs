@@ -669,8 +669,13 @@ pub(super) fn may_draw(
     match value {
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
-            // I 3D er `x = 3` et plan; i 2D en likning i x som løses.
-            free.contains("y") || free.contains("z") || (space && free.contains("x"))
+            // I 3D er `x = 3` et plan. I 2D er `x = c` en loddrett linje, som `y = c` er en
+            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) og
+            // sjekken `x == 3` (Q13) løses.
+            free.contains("y")
+                || free.contains("z")
+                || (space && free.contains("x"))
+                || (is_vertical_line(value) && !super::reading::is_check(saved))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,
@@ -680,6 +685,17 @@ pub(super) fn may_draw(
                 || of_a_conic(name, args, c)
         }
         _ => true,
+    }
+}
+
+/// `x = c` (også `c = x`) der `c` ikke nevner x eller y: et tall, et uttrykk eller en glider.
+fn is_vertical_line(value: &Expr) -> bool {
+    let Expr::Equation { lhs, rhs } = value else { return false };
+    match (&**lhs, &**rhs) {
+        (Expr::Symbol(x), other) | (other, Expr::Symbol(x)) if x == "x" => {
+            !other.mentions("x") && !other.mentions("y")
+        }
+        _ => false,
     }
 }
 
