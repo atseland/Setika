@@ -463,6 +463,10 @@ function keyboardTests() {
     await announced(/^Rad 2: 2 i tredje, er lik 8$/);
   });
 
+  // Talen til rad 2 holdes igjen til eleven står i feltet nederst, så testen ikke avhenger av hvor
+  // fort maskinen er. Mens kallet holdes, blir grensesnittet ikke ledig: bare `casFocus` og tastene,
+  // ikke `t.idle`/`t.until`. Hvert felt ventes klart før neste tast; tastene går til MathLives
+  // tastemottaker, som får fokus litt etter feltet, og en tast før det går tapt (#145).
   it("leser ikke raden eleven alt har forlatt", async () => {
     await t.type("1/3 + 1/4");
     await t.type("2^3");
@@ -477,12 +481,40 @@ function keyboardTests() {
       });
     });
     await t.casFocus(1);
-    // Videre til inntastingen nederst før kunngjøringen av rad 2 er sendt: `press` venter til
-    // teksten er laget, og kunngjøringen venter 400 ms til.
-    await press("ArrowDown");
-    await press("ArrowDown");
+    await t.idle();
+    let release;
+    let asked;
+    const gate = new Promise((done) => (release = done));
+    const speaking = new Promise((done) => (asked = done));
+    const hold = async (route) => {
+      if (JSON.parse(route.request().postData() ?? "{}").command !== "a11y_row")
+        return route.fallback();
+      asked();
+      await gate;
+      await route.fallback();
+    };
+    await t.page.route("**/rpc", hold);
+    try {
+      await t.page.keyboard.press("ArrowDown");
+      await Promise.race([
+        speaking,
+        new Promise((_, failed) =>
+          setTimeout(() => failed(new Error("talen til rad 2 ble aldri bedt om")), 30_000),
+        ),
+      ]);
+      await t.casFocus(2);
+      await t.page.keyboard.press("ArrowDown");
+      await t.casFocus(3);
+    } finally {
+      release();
+      await t.page.unroute("**/rpc", hold);
+    }
     await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
-    await t.page.waitForTimeout(800);
+    // Talen er laget (`focusIs` venter til grensesnittet er ledig). En kunngjøring venter 400 ms i
+    // en tidtaker i siden; en tidtaker satt etter den, i samme side, går alltid etter, uansett last.
+    await t.page.evaluate(
+      () => new Promise((done) => setTimeout(() => requestAnimationFrame(() => done()), 800)),
+    );
     assert.deepEqual((await t.page.evaluate(() => window.__said)).filter(Boolean), []);
   });
 

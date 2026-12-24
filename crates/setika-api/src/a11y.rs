@@ -693,7 +693,9 @@ mod tests {
 
     /// Opplesningen av mange tekster tolker dem over én kontekst, ikke én per tekst: tiden skal
     /// ikke vokse med antall objekter ganger antall tekster (E116). Testen sammenligner samme
-    /// tekster i en liten og en 16 ganger så stor konstruksjon, så maskinens fart går ut.
+    /// tekster i en liten og en 16 ganger så stor konstruksjon, så maskinens fart går ut. Last på
+    /// maskinen gjør en kjøring tregere, aldri raskere, så hver størrelse måles flere ganger, om
+    /// hverandre, og den raskeste gjelder (#145).
     #[test]
     fn speech_for_many_texts_does_not_grow_with_the_objects_for_each_text() {
         let texts: Vec<String> = (0..400).map(|i| format!("x^2 + {i}")).collect();
@@ -702,7 +704,7 @@ mod tests {
         eval(&mut sample, "A = (1, 2)");
         let mut document = sample.to_document().expect("dokument");
         let point = document.tasks[0].plane.objects[0].clone();
-        let mut time = |objects: usize| {
+        let mut with = |objects: usize| {
             document.tasks[0].plane.objects = (0..objects)
                 .map(|k| {
                     let mut record = point.clone();
@@ -717,13 +719,20 @@ mod tests {
             let mut s = Session::new();
             s.load_document(&document).expect("lasting");
             assert_eq!(s.objects().len(), objects);
+            s
+        };
+        let (few, many) = (with(100), with(1600));
+        let time = |s: &Session| {
             let start = std::time::Instant::now();
             let said = s.a11y_speech(&texts, Language::Nb);
             assert_eq!(said.len(), texts.len());
             start.elapsed()
         };
-        let small = time(100);
-        let large = time(1600);
+        let (mut small, mut large) = (std::time::Duration::MAX, std::time::Duration::MAX);
+        for _ in 0..5 {
+            small = small.min(time(&few));
+            large = large.min(time(&many));
+        }
         eprintln!("100 objekter: {small:?}, 1600 objekter: {large:?}");
         assert!(large < small * 4, "100 objekter: {small:?}, 1600 objekter: {large:?}");
     }
