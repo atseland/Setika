@@ -660,6 +660,43 @@ function keyboardTests() {
     assert.deepEqual(await saidSoFar(), []);
   });
 
+  // En lesing som ble fjernet før den ble sagt, er ikke raden eleven sist hørte (#146). Siden holder
+  // tidtakerne på 400 ms igjen, så rekkefølgen er fast.
+  it("leser ikke en rad eleven aldri fikk høre, når avrundingen byttes", async () => {
+    await t.type("1 + 1");
+    await t.type("123456.789*2");
+    await t.casFocus(2);
+    await press("ArrowUp");
+    await announced(/^Rad 1: .*er lik 2$/);
+    await t.casFocus(1);
+    await t.idle();
+    await t.page.evaluate(() => {
+      window.__held = [];
+      window.__setTimeout = window.setTimeout;
+      window.setTimeout = (run, ms, ...rest) =>
+        ms === 400 ? (window.__held.push(run), 0) : window.__setTimeout(run, ms, ...rest);
+    });
+    try {
+      await t.page.keyboard.press("ArrowDown");
+      // Lesingen av rad 2 er laget og venter.
+      await t.page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 });
+      await t.casFocus(2);
+      await t.page.keyboard.press("ArrowDown");
+      await t.casFocus(3);
+      await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    } finally {
+      await t.page.evaluate(() => {
+        window.setTimeout = window.__setTimeout;
+        for (const run of window.__held) run();
+      });
+    }
+    await afterAnnouncements();
+    await recordSaid();
+    await rounding("Antall desimaler", "3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), []);
+  });
+
   it("har deloppgaven i navnet til merkeraden", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await t.casFocus(2);

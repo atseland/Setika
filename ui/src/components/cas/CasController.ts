@@ -299,6 +299,8 @@ export function createCasController(): CasCtx {
   const moveRow = (shift: RowShift) => (row: number) => movedRow(row, shift);
   /** Raden som sist ble lest opp, med svaret den ble lest med (#146). */
   let lastRead: { row: number; answer?: string } | undefined;
+  /** Lesingen med nøkkelen «cas-row» som venter i køen, og raden som var lest før den. */
+  let pendingRead: { read: typeof lastRead; before: typeof lastRead } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
     if (lastRead) {
@@ -358,7 +360,13 @@ export function createCasController(): CasCtx {
   const count = createMemo(() => casRows().length);
   const current = () => Math.min(active() ?? count() + 1, count() + 1);
   // Lesingen av en rad eleven har forlatt, skal ikke komme etterpå (B29).
-  createEffect(current, () => unannounce("cas-row"));
+  createEffect(current, () => {
+    // Lesingen som ble fjernet, hørte eleven aldri; da er det raden før som sist ble lest.
+    if (unannounce("cas-row") && pendingRead && pendingRead.read === lastRead) {
+      lastRead = pendingRead.before;
+    }
+    pendingRead = undefined;
+  });
   const text = (row: number) => drafts()[row] ?? savedInput(row) ?? "";
   const changed = (row: number) => {
     const draft = drafts()[row];
@@ -609,7 +617,9 @@ export function createCasController(): CasCtx {
     if (!said) return;
     announce(`${t("a11y.row", { row })}: ${said}`, key);
     const saved = itemAt(untrack(casRows), row - 1);
+    const before = lastRead;
     lastRead = { row, answer: saved && spokenAnswer(saved) };
+    if (key === "cas-row") pendingRead = { read: lastRead, before };
   }
 
   // Byttes avrundingen, svarformen eller vinkelenheten, får radene nye svar. Raden som sist ble
