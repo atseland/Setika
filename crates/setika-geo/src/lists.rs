@@ -84,7 +84,7 @@ pub(crate) fn looks_like_list(expr: &Expr) -> bool {
 /// uansett hvordan navnet skrives. Unntakene er rekken `Sum(k^2; k, 1, 10)` (se
 /// [`commands::series_arguments`]) og de innebygde funksjonene `min` og `max` med flere ledd og
 /// navn som ikke er definert (`max(x, 1)` i en funksjon): de er funksjoner, ikke oppsummeringer.
-/// Kall med feil form (`Maks(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding
+/// Kall med feil form (`Snitt(x^2, x, 0, 2)`, `Median()`) tas også, så de kan gi en feilmelding
 /// i stedet for å bli stående uregnet.
 pub(crate) fn claims(name: &str, args: &[Expr], lookup: &dyn Lookup) -> Option<Op> {
     let row = commands::find(Owner::List, name)?;
@@ -128,11 +128,7 @@ pub(crate) fn misuse(op: Op, name: &str, args: &[Expr]) -> Option<Message> {
     if !commands::looks_like_function_form(op, args) {
         return None;
     }
-    // `Maks` og `Min` tar funksjonen, men uten variabel og intervall i kallet (#69).
-    Some(match op {
-        Op::Max | Op::Min => msg!("list.extremeVariable", name = name),
-        _ => msg!("list.summaryForm", name = name),
-    })
+    Some(msg!("list.summaryForm", name = name))
 }
 
 /// Leddene en oppsummering virker på: den ene listen, eller argumentene som ledd. `is_list` sier

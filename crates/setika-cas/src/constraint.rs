@@ -493,7 +493,7 @@ pub(crate) fn function_conditions(name: &str, args: &[Node]) -> Option<Vec<Const
     match (name, args) {
         (
             "sin" | "cos" | "sinh" | "cosh" | "tanh" | "asinh" | "atan" | "acot" | "abs" | "floor"
-            | "ceil" | "round" | "sign" | "min" | "max" | "exp" | "cbrt",
+            | "ceil" | "round" | "sign" | "min" | "max" | "exp" | "cbrt" | "erf",
             _,
         ) => {}
         ("ln" | "lg" | "log" | "log10" | "log2", [u]) => out.push(Constraint::Positive(u.clone())),

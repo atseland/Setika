@@ -74,6 +74,8 @@ pub enum CasOp {
     ComplexSolve,
     Derivative,
     Integral,
+    /// `IntegralMellom(f, g; a, b)`: integralet av `f - g` fra `a` til `b`, med fortegn (#20).
+    IntegralBetween,
     Substitute,
     Roots,
     Extremum,
@@ -582,6 +584,8 @@ impl Command {
                 | CasOp::UpperSum
                 | CasOp::TrapezoidRule
                 | CasOp::Substitute => Layout::After(1),
+                // `IntegralMellom(f, g; a, b)`: de to funksjonene er «hva», grensene er valg.
+                CasOp::IntegralBetween => Layout::After(2),
                 CasOp::Solve
                 | CasOp::ComplexSolve
                 | CasOp::Sum
@@ -694,16 +698,16 @@ pub fn series_with_commas(op: ListOp, args: &[crate::Expr]) -> bool {
         && matches!(&args[1], Expr::Symbol(var) if args[0].free_symbols().contains(var))
 }
 
-/// Har en oppsummering (`Maks`, `Snitt`, …) fått formen til en funksjon over en variabel,
-/// `Maks(x^2, x, 0, 2)` eller `Maks(x^2; x, 0, 2)`? Variabelen og intervallet står ikke i kallet
-/// (`Maks(f)` er funksjonsmaksimum på definisjonsmengden, #69); kallet gir en feilmelding om
-/// skrivemåten.
+/// Har en oppsummering (`Snitt`, `Median`, …) fått formen til en funksjon over en variabel,
+/// `Snitt(x^2, x, 0, 2)` eller `Snitt(x^2; x, 0, 2)`? Kallet gir en feilmelding om skrivemåten.
+/// `Maks` og `Min` med flere ledd er funksjonen max og min, også når ett ledd er variabelen
+/// (`Maks(k(x), x)` er `max(k(x), x)`, eierens valg 2026-12-24, #136).
 pub fn looks_like_function_form(op: ListOp, args: &[crate::Expr]) -> bool {
     use crate::Expr;
     if !op.summarizes() {
         return false;
     }
-    if matches!(op, ListOp::Sum | ListOp::Product) {
+    if matches!(op, ListOp::Sum | ListOp::Product | ListOp::Max | ListOp::Min) {
         return false;
     }
     args.last().and_then(Expr::as_options).is_some()
@@ -739,6 +743,7 @@ pub mod signature {
     pub const GEOMETRIC: &[&str] = &["a1", "k", "n"];
     pub const STANDARD_FORM: &[&str] = &["Tall", "Antall siffer"];
     pub const STEP_SUM: &[&str] = &["Funksjon", "Fra", "Til", "Antall"];
+    pub const BETWEEN: &[&str] = &["Funksjon", "Funksjon", "Fra", "Til"];
 }
 
 const fn nb(text: &'static str) -> Name {
@@ -864,6 +869,14 @@ pub static COMMANDS: &[Command] = &[
         signature::INTEGRAL,
         &[both("Integral"), nb("Integrer"), en("Integrate")],
     ),
+    // `IntegralMellom(f, g; a, b)` og `IntegralMellom(f, g; x, a, b)` (#20). Bare bestemt: et
+    // ubestemt integral av differansen skriver eleven med `Integral`.
+    cas(
+        C::IntegralBetween,
+        (4, 5),
+        signature::BETWEEN,
+        &[nb("IntegralMellom"), en("IntegralBetween")],
+    ),
     cas(C::Substitute, (2, ANY), signature::SUBSTITUTE, &[nb("Bytt"), en("Substitute")]),
     cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Zeros")]),
     cas(C::Extremum, (1, 3), signature::FUNCTION, &[nb("Ekstremalpunkt"), en("Extremum")]),
@@ -969,7 +982,13 @@ pub static COMMANDS: &[Command] = &[
         signature::STANDARD_FORM,
         &[nb("Standardform"), en("ScientificNotation")],
     ),
-    cas(C::LowerSum, (4, 5), signature::STEP_SUM, &[nb("NedreTrappesum"), en("LowerSum")]),
+    // `SumUnder` er et nytt navn på nedre trappesum (#20, eierens valg 2026-12-24 om å bygge det).
+    cas(
+        C::LowerSum,
+        (4, 5),
+        signature::STEP_SUM,
+        &[nb("NedreTrappesum"), nb("SumUnder"), en("LowerSum")],
+    ),
     cas(
         C::UpperSum,
         (4, 5),
@@ -1245,8 +1264,8 @@ pub static COMMANDS: &[Command] = &[
         (1, ANY),
         &[en("stddev"), nb("standardavvik"), alt("stdav.p"), alt("stdev.p")],
     ),
-    // Excel-navnene uten endelse (`STDAV`, `STDEV`, `VAR`) deler på n − 1 som i Excel; populasjon
-    // skrives med `.P` (eierens valg 2026-12-23, #107).
+    // Excel-navnene uten endelse (`STDAV`, `STDEV`, `VAR`, `VARIANS`) deler på n − 1 som i Excel;
+    // populasjon skrives med `.P` (eierens valg 2026-12-23, #107, og 2026-12-24, #131).
     sheet(
         SheetOp::StdevSample,
         (1, ANY),
@@ -1260,15 +1279,18 @@ pub static COMMANDS: &[Command] = &[
             alt("stdev.s"),
         ],
     ),
-    sheet(
-        SheetOp::Variance,
-        (1, ANY),
-        &[en("variance"), nb("varians"), alt("varians.p"), alt("var.p")],
-    ),
+    sheet(SheetOp::Variance, (1, ANY), &[en("variance"), nb("varians.p"), alt("var.p")]),
     sheet(
         SheetOp::VarianceSample,
         (1, ANY),
-        &[en("samplevariance"), nb("variansutvalg"), alt("var"), alt("varians.s"), alt("var.s")],
+        &[
+            en("samplevariance"),
+            nb("variansutvalg"),
+            nb("varians"),
+            alt("var"),
+            alt("varians.s"),
+            alt("var.s"),
+        ],
     ),
     sheet(SheetOp::Quartile1, (1, ANY), &[alt("q1"), en("quartile1"), nb("kvartil1")]),
     sheet(SheetOp::Quartile3, (1, ANY), &[alt("q3"), en("quartile3"), nb("kvartil3")]),
@@ -1831,12 +1853,12 @@ mod tests {
     /// store og små bokstaver, må derfor bety det samme (`sum` og `Sum`, `antall` og `Antall`).
     /// Samme skrivemåte hos flere eiere er et annet spørsmål: motorene velger på argumentene.
     ///
-    /// Unntak: regnearkets Excel-navn `STDAV` og `STDEV` deler på n − 1 som i Excel, mens CAS-ets
-    /// `Stdav` og `Stdev` deler på n (eierens valg 2026-12-23, #107). Regnearket slår bare opp i
-    /// sine egne navn, så de to møtes aldri i samme felt.
+    /// Unntak: regnearkets Excel-navn `STDAV`, `STDEV` og `VARIANS` deler på n − 1 som i Excel,
+    /// mens CAS-ets `Stdav`, `Stdev` og `Varians` deler på n (eierens valg 2026-12-23, #107, og
+    /// 2026-12-24, #131). Regnearket slår bare opp i sine egne navn, så de møtes aldri i samme felt.
     #[test]
     fn spellings_differing_only_in_case_mean_the_same() {
-        const EXCEL_SAMPLE: [&str; 2] = ["stdav", "stdev"];
+        const EXCEL_SAMPLE: [&str; 3] = ["stdav", "stdev", "varians"];
         let mut by_folded: HashMap<String, HashMap<&str, BTreeSet<String>>> = HashMap::new();
         for c in COMMANDS {
             for name in c.spellings() {

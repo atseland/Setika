@@ -772,6 +772,8 @@ mod tests {
         assert_eq!(translate("STDAV(A1:A4)", true).as_deref(), Some("STDEV(A1:A4)"));
         assert_eq!(translate("var(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
         assert_eq!(translate("Standardavvik(A1:A4)", true).as_deref(), Some("STDEVP(A1:A4)"));
-        assert_eq!(translate("Varians(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
+        // #131: `VARIANS` er utvalget som i norsk Excel; `Variance` er populasjonen.
+        assert_eq!(translate("VARIANS(A1:A4)", true).as_deref(), Some("VAR(A1:A4)"));
+        assert_eq!(translate("Variance(A1:A4)", true).as_deref(), Some("VARP(A1:A4)"));
     }
 }

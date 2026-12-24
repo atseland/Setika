@@ -53,6 +53,8 @@ Integral(abs(f(x) - g(x)); x, -1, 3)
 = 32/3
 ```
 
+`IntegralMellom(g, f; -1, 3)` gir det samme som `Integral(g(x) - f(x); x, -1, 3)`. Den bruker ikke absoluttverdi, så svaret har fortegn. Se [IntegralMellom](kommando:IntegralMellom).
+
 Grensene kan også være uendelige. Skriv `inf` for $\infty$:
 
 ```cas

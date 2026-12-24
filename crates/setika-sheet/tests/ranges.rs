@@ -48,7 +48,8 @@ fn overlapping_ranges_agree_with_the_statistics_functions() {
         ("Sum(", ")", |v| Some(setika_num::sum(v))),
         ("Snitt(", ")", setika_num::mean),
         ("UtvalgStandardavvik(", ")", setika_num::stddev_sample),
-        ("Varians(", ")", setika_num::variance_population),
+        ("VARIANS.P(", ")", setika_num::variance_population),
+        ("VARIANS(", ")", setika_num::variance_sample),
     ];
     let mut sheet = Sheet::new();
     let mut inputs: Vec<(CellRef, String)> = (0..ROWS).map(|r| (cell(0, r), input(r))).collect();
@@ -103,7 +104,8 @@ fn sums_and_spreads_are_exact_until_rounded() {
     assert_eq!(shown(&["0.1", "0.2", "0.3"], "=Snitt(A1:A3)"), Value::Number(0.2));
     assert_eq!(shown(&["0.1", "0.1", "0.1"], "=Stdev(A1:A3)"), Value::Number(0.0));
     let years = ["1000000001", "1000000002", "1000000003"];
-    assert_eq!(shown(&years, "=Varians(A1:A3)"), Value::Number(2.0 / 3.0));
+    assert_eq!(shown(&years, "=VARIANS.P(A1:A3)"), Value::Number(2.0 / 3.0));
+    assert_eq!(shown(&years, "=VARIANS(A1:A3)"), Value::Number(1.0));
 }
 
 /// Bare et område teller tekst; i en liste teller tallene.

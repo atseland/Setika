@@ -10,6 +10,7 @@ Gir den deriverte som et uttrykk, med =. Uten variabel deriveres det med hensyn 
 
 - For en funksjon du har definert, gir også `f'(x)` den deriverte og `f'(2)` verdien av den i $x = 2$.
 - Et navn alene som ikke er definert, gir «Ukjent navn»: `Deriver(a)` vet ikke hva $a$ er. Skriv `Deriver(a; a)` for å derivere med hensyn på $a$.
+- Funksjoner gitt ved navn deriveres i samme variabel, også når de er definert med ulike bokstaver: med `f(x) := x` og `g(t) := t` gir `Deriver(f - g)` $0$.
 - Svaret sier ikke hvor den deriverte ikke finnes. `Deriver(abs(x))` gir $\frac{x}{|x|}$, som ikke er definert for $x = 0$.
 
 ## Se også
