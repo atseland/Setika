@@ -374,6 +374,19 @@ fn sync_where(
             }
             _ => continue,
         };
+        // Den omskrevne raden er blitt en likning en ny rad ikke tegner (`x = 5` skrevet om til
+        // `2x + 1 = 7`): linjen går, med navnet og det som bygger på den, som under (review F3).
+        if rewritten == Some(row)
+            && matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
+            && !may_draw(&rows[row - 1], row, rows, c, None)
+        {
+            rows[row - 1].graphics = None;
+            if !drop_built_on(c, rows, id) {
+                let _ = withdraw(c, rows, id);
+            }
+            walked = None;
+            continue;
+        }
         // Står objektet alt definert slik raden sier, endrer ikke en ny redefinering noe
         // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
         // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).

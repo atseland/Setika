@@ -284,3 +284,30 @@ fn a_built_in_name_cannot_be_given_a_value_with_equals() {
     }
     assert_eq!(text(&put_at(&mut s, 1, "sqrt(9)")), "3");
 }
+
+/// Review F3: en rad med `x = 5` eller `y = 4` som skrives om til en likning som ikke er en linje
+/// (`2x + 1 = 7`), tegnes ikke lenger og har ikke navnet, som en ny rad med den likningen.
+#[test]
+fn a_line_rewritten_to_an_equation_in_x_is_no_longer_drawn() {
+    for first in ["x = 5", "y = 4"] {
+        let mut s = Session::new();
+        let fresh = {
+            let mut f = Session::new();
+            put_at(&mut f, 1, "2x + 1 = 7")
+        };
+        assert!(!fresh.shown && fresh.defines.is_none(), "{fresh:?}");
+        assert!(put_at(&mut s, 1, first).shown, "{first}");
+        let row = put_at(&mut s, 1, "2x + 1 = 7");
+        assert_eq!(
+            (text(&row), row.shown, row.defines.as_deref()),
+            (text(&fresh), false, None),
+            "{first}"
+        );
+        assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("l")), "{first}");
+        // Navnet er ledig: en ny linje får l.
+        assert_eq!(text(&put_at(&mut s, 2, "y = 3")), "l: y = 3", "{first}");
+        // Skrevet tilbake til en linje tegnes raden igjen, med neste ledige navn.
+        let row = put_at(&mut s, 1, first);
+        assert!(row.shown && row.defines.as_deref() == Some("m"), "{first}: {row:?}");
+    }
+}
