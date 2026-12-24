@@ -572,6 +572,9 @@ fn a_program_with_a_letter_is_delivered_without_the_checkbox_and_counts_as_an_an
     rpc(&mut host, "answer_attachments", json!({ "python": true }));
     assert_eq!(letters(&mut host), [None, Some("a".to_owned())]);
     rpc(&mut host, "answer_attachments", json!({ "python": false }));
+    // Bare mellomrom er ikke et svar.
+    set_code(&mut host, Some("a"), "  \n");
+    assert_eq!(missing(&mut host), ["a"]);
     // Tom kode: ingen program, og a) mangler svar igjen.
     set_code(&mut host, Some("a"), "");
     assert!(letters(&mut host).is_empty());

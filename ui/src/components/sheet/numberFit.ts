@@ -69,10 +69,17 @@ export function detachedSheet() {
     if (!grid.isConnected) document.body.append(grid);
     return content;
   };
+  // Plassen huskes per bredde og zoom, så en stor tabell ikke tvinger en ny layout per celle.
+  const rooms = new Map<string, number>();
   const room = (width: number) => {
+    const key = `${document.documentElement.style.zoom}|${width}`;
+    const known = rooms.get(key);
+    if (known !== undefined) return known;
     host();
     cell.style.width = `${width}px`;
-    return cell.getBoundingClientRect().width;
+    const measured = cell.getBoundingClientRect().width;
+    rooms.set(key, measured);
+    return measured;
   };
   return { host, room };
 }

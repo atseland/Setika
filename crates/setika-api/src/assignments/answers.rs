@@ -134,9 +134,11 @@ impl Session {
     }
 
     /// Deloppgaven `letter` mangler svar: eleven har ikke skrevet noe, og det er ikke noe
-    /// Python-program med kode for bokstaven (#86; programmet kommer alltid med).
+    /// Python-program med kode for bokstaven (#86; programmet kommer alltid med). Bare mellomrom
+    /// teller ikke, som i et tekstsvar.
     fn lacks(&self, letter: &str) -> bool {
-        !written(self.frame.answers.get(letter)) && !self.python_letters().any(|l| l == letter)
+        let program = self.frame.python.get(letter).is_some_and(|p| !p.text.trim().is_empty());
+        !written(self.frame.answers.get(letter)) && !program
     }
 
     /// Besvarelsen slik panelet viser den.
