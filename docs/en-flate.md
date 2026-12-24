@@ -76,12 +76,17 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   `cas/rows/compute.rs`); radene under et vist tall (`b + 1`) viser tallet gjennom navnet, mens
   `$n` står med navnene. Eier to rader hver sin `a`, viser `h(x) := f(x) + g(x)` og `f(1) + g(2)`
   hver sin verdi, og en `a` raden skriver selv, er et fritt navn (`m(x) := f(x) + a` gir `2x + a`).
+  Det symbolske svaret slår de to a-ene sammen (`f(1) - g(1)` blir 0), så et tall eller et punkt
+  følger regningen med glidertallene: gir den en feil (`sqrt(f(1) - g(1))` med 2 og 3), viser raden
+  feilen, og feiler bare den symbolske (`1/(f(1) - g(1))`), viser raden tallet og gir det videre
+  (review S19 F1, F2). En funksjonsdefinisjon står symbolsk når tallene gir en feil.
   En rad med egne glidere og `Bytt` står som før. En rad under som tegner noe bygget på funksjonen
   (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som forelder, så figuren følger gliderne
   til `f`. Låst av `a_definition_below_a_row_with_sliders_shows_the_slider_values`,
   `two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below`,
-  `points_and_numbers_below_a_row_with_sliders_show_the_slider_values` og
-  `a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value`.
+  `points_and_numbers_below_a_row_with_sliders_show_the_slider_values`,
+  `a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value` og testene
+  `a_number_below_two_owners_*`.
   `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
   glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
   `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til de skjulte navnene i grafen

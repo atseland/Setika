@@ -492,11 +492,17 @@ pub(super) fn pass(
                             && number_or_point(full, &|n| definitions.contains_key(n), &|n| {
                                 definitions.contains_key(n.trim_end_matches('\''))
                             });
+                        // Gliderne i to eierrader kan ha samme navn (`f(x) := a x`, `g(x) := a x^2`):
+                        // det symbolske svaret slår dem sammen, så `f(1) - g(1)` blir 0 der tallene
+                        // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
+                        // med glidertallene: feiler den, viser raden feilen, og feiler bare den
+                        // symbolske, viser raden tallet. Det raden gir videre, er da tallet. En
+                        // funksjonsdefinisjon står symbolsk når tallene gir en feil (`1/f(x)` med
+                        // a = 0), som i #124, så rader under fortsatt kan bruke den.
                         let outcome = match values_scope(full, saved, definitions, &valued) {
                             Some((over, hidden))
-                                if outcome.error.is_none()
-                                    && unasked.is_none()
-                                    && (function || number) =>
+                                if unasked.is_none()
+                                    && (number || (function && outcome.error.is_none())) =>
                             {
                                 // Raden regnes på nytt når en glider dras, også når visningen ikke
                                 // kan bruke tallene nå.
@@ -508,27 +514,14 @@ pub(super) fn pass(
                                         })
                                     })
                                 });
+                                let symbolic = outcome.error.is_none();
                                 let shows = display.error.is_none()
                                     && (function
                                         || display.result.as_ref().is_some_and(|r| {
                                             number_or_point(r, &|_| true, &|_| false)
                                         }));
-                                match (&passed, shows) {
-                                    (Some((name, ..)), true) => {
-                                        let mut scope = over;
-                                        let display = define(name, display, &mut scope);
-                                        valued_after =
-                                            scope.get(name).cloned().map(|d| (d, hidden));
-                                        Outcome {
-                                            output: display.output,
-                                            lines: display.lines,
-                                            decimal: display.decimal,
-                                            approximate: display.approximate,
-                                            exact_behind: display.exact_behind,
-                                            ..outcome
-                                        }
-                                    }
-                                    (None, true) => Outcome {
+                                let shown = |display: Outcome, outcome: Outcome| match symbolic {
+                                    true => Outcome {
                                         output: display.output,
                                         lines: display.lines,
                                         decimal: display.decimal,
@@ -536,6 +529,18 @@ pub(super) fn pass(
                                         exact_behind: display.exact_behind,
                                         ..outcome
                                     },
+                                    false => display,
+                                };
+                                match (&passed, shows) {
+                                    (_, false) if number && display.error.is_some() => display,
+                                    (Some((name, ..)), true) => {
+                                        let mut scope = over;
+                                        let display = define(name, display, &mut scope);
+                                        valued_after =
+                                            scope.get(name).cloned().map(|d| (d, hidden));
+                                        shown(display, outcome)
+                                    }
+                                    (None, true) => shown(display, outcome),
                                     _ => outcome,
                                 }
                             }

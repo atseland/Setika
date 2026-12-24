@@ -1172,3 +1172,64 @@ fn a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value() {
     assert_eq!(output(&s, 6), "2*a");
     assert_eq!(output(&s, 7), "c = 2*a + 1");
 }
+
+fn row_error(s: &Session, row: usize) -> Option<String> {
+    s.cas_rows()[row - 1].error.as_ref().map(|e| e.code.clone())
+}
+
+/// Review S19 F1: f og g eier hver sin glider a. Det symbolske svaret slår dem sammen, så
+/// `sqrt(f(1) - g(1))` blir 0; med glidertallene 2 og 3 er det roten av -1. Raden viser feilen,
+/// aldri 0.
+#[test]
+fn a_number_below_two_owners_shows_the_error_from_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    let _ = s.cas_eval(3, "sqrt(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(4, "b := sqrt(f(1) - g(1))", CasMode::Exact);
+    for row in [3, 4] {
+        assert!(row_error(&s, row).is_some(), "rad {row}: {}", output(&s, row));
+        assert_eq!(output(&s, row), "");
+    }
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!(output(&s, 3), "1");
+    assert_eq!(output(&s, 4), "b = 1");
+    set(&mut s, 1, "a", -2.0);
+    assert!(row_error(&s, 3).is_some(), "{}", output(&s, 3));
+}
+
+/// Review S19 F2: det symbolske svaret av `1/(f(1) - g(1))` er divisjon på null, men med
+/// glidertallene 2 og 3 er det -1. Raden viser tallet og følger gliderne, også fra like til ulike.
+#[test]
+fn a_number_below_two_owners_shows_the_value_when_only_the_symbolic_answer_fails() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 2.0);
+    let _ = s.cas_eval(3, "1/(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(4, "d := 1/(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(5, "d + 1", CasMode::Exact);
+    for row in [3, 4] {
+        assert!(row_error(&s, row).is_some(), "rad {row}: {}", output(&s, row));
+    }
+    // d er ikke definert når raden over feiler.
+    assert_eq!(output(&s, 5), "d + 1");
+    set(&mut s, 2, "a", 3.0);
+    assert_eq!(output(&s, 3), "-1");
+    assert_eq!(output(&s, 4), "d = -1");
+    assert_eq!(output(&s, 5), "0");
+    assert_eq!(row_error(&s, 4), None);
+    set(&mut s, 1, "a", 4.0);
+    assert_eq!(output(&s, 3), "1");
+    assert_eq!(output(&s, 5), "2");
+    let copy = new_session_from(&s);
+    assert_eq!(output(&copy, 3), "1");
+    assert_eq!(output(&copy, 5), "2");
+}
