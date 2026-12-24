@@ -1717,3 +1717,68 @@ fn an_answer_without_the_slider_name_does_not_carry_it() {
     let _ = s.cas_eval(5, "c - a", CasMode::Exact);
     assert_eq!(shown_or_error(&s, 2..=5), ["0", "-a", "c = 0", "-a"]);
 }
+
+/// #158: med `f(x) := a x` og «Lag glidere» er a i `h(a) := f(a) + a` både glideren i f og
+/// parameteren. Den symbolske definisjonen slår dem sammen (`h(t)` ga `t^2 + t`, og
+/// `Løs(h(t) = 6)` en løsning for mye), og ingenting under, heller ikke `Bytt`, kan skille dem
+/// igjen. Raden gir derfor en feil, og radene under ser ikke h. En funksjon med fri a
+/// (`r(x) := f(x) + a - a x - a`) står, men bærer a-ene videre også når det symbolske svaret har
+/// mistet dem (`0`): `r(t)` gir en feil, ikke 0.
+#[test]
+fn a_parameter_with_the_slider_name_is_never_merged_with_the_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let below = [
+        "h(a) := f(a) + a",
+        "h(t)",
+        "Løs(h(t) = 6)",
+        "Bytt(h(t); a = 3)",
+        "p(x) := h(x)",
+        "q(a) := f(a)",
+        "q(t)",
+        "r(x) := f(x) + a - a x - a",
+        "r(t)",
+        "r(1)",
+        "Løs(r(t) = 1)",
+        "$11 + 1",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let rows = 2..=below.len() + 1;
+    let free = "cas.sliderNameFree";
+    let at = |a: &str| {
+        vec![
+            free.to_owned(),
+            "h(t)".to_owned(),
+            "cas.cannotSolve".to_owned(),
+            "h(t)".to_owned(),
+            "p(x) = h(x)".to_owned(),
+            free.to_owned(),
+            "q(t)".to_owned(),
+            format!("r(x) = {a}*x - a*x"),
+            free.to_owned(),
+            format!("{a} - a"),
+            free.to_owned(),
+            format!("{} - a", a.parse::<i32>().unwrap() + 1),
+        ]
+    };
+    assert_eq!(shown_or_error(&s, rows.clone()), at("2"));
+    // Under draingen (én gest) følger radene glideren.
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 3.0, Some(2));
+    assert_eq!(shown_or_error(&s, rows.clone()), at("3"));
+    s.set_slider(a, 2.0, Some(2));
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at("2"));
+    // Med et annet navn på parameteren står h, og radene under står med navnene (D15).
+    eval(&mut s, 2, "h(u) := f(u) + u");
+    assert_eq!(
+        shown_or_error(&s, 2..=5),
+        ["h(u) = 3*u", "t*a + t", "cas.ambiguousVariable", "4*t"]
+    );
+    // Slettes h-raden, er h ukjent i radene under (D357).
+    assert!(s.cas_delete(2));
+    assert_eq!(shown_or_error(&s, 2..=3), ["parse.notAFunction", "parse.notAFunction"]);
+}

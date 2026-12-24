@@ -102,12 +102,19 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   `f(2) + a`). En funksjonsdefinisjon (`g(x) := f(x) + a`) viser tallene som før. Andre rader
   (`Løs(f(x) = a)`, `Løs(g(x) = 0)`, `f(x) - a`), og rader der glideren kommer gjennom `$n` eller
   et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`.
+  En parameter med glidernavnet (`h(a) := f(a) + a`, `q(a) := f(a)`, #158) er alt satt inn for
+  glideren i den symbolske definisjonen (`h(t)` ga `t^2 + t`), og ingenting under, heller ikke
+  `Bytt(h(t); a = 3)`, kan skille dem igjen. Raden gir `cas.sliderNameFree`, og radene under ser
+  ikke h, heller ikke objektet raden eier (`h(u) := f(u) + u` står).
   `cas/rows/carried.rs` sporer hvilke glidernavn og frie navn hver definisjon og hver `$n` bærer,
   så sammenslåingen ikke slipper gjennom et navn eller en `$n`; et svar bærer bare navnene det har
-  (`f(0)` gir 0, så `$2 - a` gir `-a`). `Bytt` med verdi for a (`Bytt(f(1) - a; a = 3)`, også inne
+  (`f(0)` gir 0, så `$2 - a` gir `-a`). En blandet funksjonsdefinisjon bærer begge videre også når
+  det symbolske svaret har mistet dem (`r(x) := f(x) + a - a x - a` er `0` symbolsk, så `r(t)` gir
+  en feil, #158). `Bytt` med verdi for a (`Bytt(f(1) - a; a = 3)`, også inne
   i et uttrykk: `Bytt(f(1); a = 3) - a` gir `3 - a`) setter eleven selv tallet for a-ene i `Bytt`
   og står (review S20b F2, S21 F2).
-  Låst av `a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider`.
+  Låst av `a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider` og
+  `a_parameter_with_the_slider_name_is_never_merged_with_the_slider`.
   En rad med egne glidere og `Bytt` står som før. En rad under som tegner noe bygget på funksjonen
   (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som forelder, så figuren følger gliderne
   til `f`. Låst av `a_definition_below_a_row_with_sliders_shows_the_slider_values`,

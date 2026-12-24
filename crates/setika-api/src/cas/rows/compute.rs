@@ -226,6 +226,12 @@ pub(super) fn pass(
         // Det svaret bærer (#154), og om raden gir videre det den viser med glidertallene: da bærer
         // svaret ingen glider.
         let mut row_carried = Carried::default();
+        // Raden er en funksjonsdefinisjon med glidernavn og frie navn slått sammen i det symbolske
+        // svaret (`g(x) := f(x) + a`): navnene bæres videre selv om svaret har mistet dem.
+        let mut merged = false;
+        // Funksjonen kan ikke holde glidernavnet og det andre navnet atskilt og gir en feil: radene
+        // under ser heller ikke objektet raden eier (#158).
+        let mut refused_function = false;
         let mut shown_values = false;
         // Visningen med glidertallene står (uten feil) i en funksjonsdefinisjon, et tall eller et punkt.
         let mut values_shown = false;
@@ -662,10 +668,16 @@ pub(super) fn pass(
                         // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
                         // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
                         // Radene under som ikke kan regnes med tallene, gir feilen.
-                        let apart_shown =
-                            (mixed_number || (function && separable && values_shown)) && scoped;
-                        let outcome = match mixed.first() {
+                        // #158: en parameter med glidernavnet er alt satt inn for glideren i den
+                        // symbolske definisjonen, så funksjonen kan ikke stå.
+                        let captured = carried::captured(full, &mixed);
+                        let apart_shown = (mixed_number
+                            || (function && separable && values_shown && captured.is_none()))
+                            && scoped;
+                        merged = function && apart_shown;
+                        let outcome = match captured.or(mixed.first()) {
                             Some(name) if !apart_shown && outcome.error.is_none() => {
+                                refused_function = function;
                                 Outcome::failed(msg!("cas.sliderNameFree", name = name))
                             }
                             _ => outcome,
@@ -844,7 +856,9 @@ pub(super) fn pass(
                 if shown_values {
                     row_carried.sliders.clear();
                 }
-                if let Some(result) = outcome.result.as_ref() {
+                // En blandet funksjon står symbolsk med navnene slått sammen: `r(x) := f(x) - a x`
+                // gir `0` symbolsk ved `f(x) := a x`, så svaret sier ikke hva den bærer (#158).
+                if let Some(result) = outcome.result.as_ref().filter(|_| !merged) {
                     row_carried.keep_in(result);
                 }
                 let outcome = match &passed {
@@ -948,8 +962,10 @@ pub(super) fn pass(
                 .map(|(name, function, seq, holds)| (name.as_str(), *function, *seq, *holds)),
         );
         // Objektene raden eier, ses av radene under (R-b).
+        let refused = passed.as_ref().filter(|_| refused_function).map(|(n, ..)| n.as_str());
         for name in locals.owned_by(row) {
             if !sequential.contains_key(name)
+                && refused != Some(name.as_str())
                 && let Some(d) = owned_definition(c, name, &figure_definitions)
             {
                 sequential.insert(name.clone(), d);

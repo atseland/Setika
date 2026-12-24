@@ -96,8 +96,12 @@ impl Walk<'_> {
                         add(self.of(condition));
                     }
                 }
+                // En parameter med samme navn som en glider kroppen bærer (`h(a) := f(a) + a`),
+                // er et fritt navn her: den slås sammen med glideren (#158).
                 for p in params.iter().flatten() {
-                    row.free.remove(p);
+                    if !row.sliders.contains(p) {
+                        row.free.remove(p);
+                    }
                 }
             }
             other => other.children().into_iter().for_each(|c| add(self.of(c))),
@@ -144,6 +148,16 @@ pub(super) fn mixed(saved: &Row, row: &Carried) -> BTreeSet<String> {
     match saved.sliders.is_empty() {
         true => row.sliders.intersection(&row.free).cloned().collect(),
         false => BTreeSet::new(),
+    }
+}
+
+/// Den første parameteren i funksjonsdefinisjonen `full` som har navnet til en glider i `mixed`
+/// (`h(a) := f(a) + a`, #158). Den symbolske definisjonen har da alt satt parameteren inn for
+/// glideren (`h(t)` gir `t^2 + t`), og ingenting under, heller ikke `Bytt`, kan skille dem igjen.
+pub(super) fn captured<'m>(full: &Expr, mixed: &'m BTreeSet<String>) -> Option<&'m String> {
+    match full {
+        Expr::Assign { params: Some(params), .. } => mixed.iter().find(|n| params.contains(n)),
+        _ => None,
     }
 }
 
