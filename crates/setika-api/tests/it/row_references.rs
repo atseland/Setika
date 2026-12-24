@@ -1,7 +1,7 @@
 //! Brukerens testing 2026-12-17: `$n` viser det eleven ser i rad n (T5), punktene fra
 //! `Toppunkt(f)` og liknende tegnes med en gang (T3), og `Høyreside`/`Venstreside` (T8).
 
-use setika_api::{CasMode, CasResult, ResultSign, Session, SurfaceKind};
+use setika_api::{CasMode, CasResult, DrawItem, ResultSign, Session, SurfaceKind, Viewport};
 use setika_doc::{Rounding, RoundingMode};
 
 use crate::common::{answer, code, names, put, put_at, ten_digits, ten_digits_on};
@@ -261,15 +261,39 @@ fn the_object_list_shows_a_negative_row_reference_like_the_row() {
     let object = |s: &Session, name: &str| {
         s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).text
     };
-    for (definition, shown, at_zero) in [
-        ("g(x) := x + $1", "g(x) = x - 2", "-2"),
-        ("g(x) := x - $1", "g(x) = x + 2", "2"),
-        ("g(x) := $1^2 + x", "g(x) = (-2)^2 + x", "4"),
-        ("g(x) := 3*$1*x", "g(x) = -3*2*x", "0"),
+    // Punktene på grafen til objektet på rad `row`.
+    let graph = |s: &Session, row: usize| {
+        let object = s.cas_rows()[row - 1].object.expect("objektet");
+        let vp = Viewport {
+            xmin: -5.0,
+            xmax: 5.0,
+            ymin: -50.0,
+            ymax: 50.0,
+            width_px: 400.0,
+            height_px: 400.0,
+        };
+        s.draw_list("graphics", &vp)
+            .items
+            .into_iter()
+            .find_map(|i| match i {
+                DrawItem::Polyline { points, object: Some(o), .. } if o == object => Some(points),
+                _ => None,
+            })
+            .expect("grafen er tegnet")
+    };
+    for (definition, typed, shown, at_zero) in [
+        ("g(x) := x + $1", "g(x) := x + (-2)", "g(x) = x - 2", "-2"),
+        ("g(x) := x - $1", "g(x) := x - (-2)", "g(x) = x + 2", "2"),
+        ("g(x) := $1^2 + x", "g(x) := (-2)^2 + x", "g(x) = (-2)^2 + x", "4"),
+        ("g(x) := 3*$1*x", "g(x) := 3*(-2)*x", "g(x) = -3*2*x", "0"),
     ] {
         let mut s = Session::new();
         put_at(&mut s, 1, "-2");
         assert_eq!(answer(&put_at(&mut s, 2, definition)), shown, "{definition}");
+        // Grafen er den samme som for tallet skrevet inn selv.
+        let mut written = Session::new();
+        put_at(&mut written, 1, typed);
+        assert_eq!(graph(&s, 2), graph(&written, 1), "{definition}");
         assert_eq!(object(&s, "g"), shown, "{definition}");
         let id = s.cas_rows()[1].object.expect("g");
         assert_eq!(s.object_props(&[id])[0].definition, shown, "{definition}: Egenskaper");
