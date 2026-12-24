@@ -186,7 +186,11 @@ pub(super) fn pass(
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
-                carried.insert(name.clone(), trace.carried.clone());
+                // Som i utregningen under: et navn raden ikke definerer (feil), bærer ingenting.
+                match r.last.dtos[index].error.is_none() {
+                    true => carried.insert(name.clone(), trace.carried.clone()),
+                    false => carried.remove(name),
+                };
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -223,6 +227,8 @@ pub(super) fn pass(
         // svaret ingen glider.
         let mut row_carried = Carried::default();
         let mut shown_values = false;
+        // Visningen med glidertallene står (uten feil) i en funksjonsdefinisjon, et tall eller et punkt.
+        let mut values_shown = false;
         let mut defined = None;
         let mut equation = false;
         let mut general_solution = false;
@@ -607,6 +613,7 @@ pub(super) fn pass(
                                             number_or_point(r, &|_| true, &|_| false, false)
                                         }));
                                 shown_values = shows && !symbolic;
+                                values_shown = shows;
                                 let shown = |display: Outcome, outcome: Outcome| match symbolic {
                                     true => Outcome {
                                         output: display.output,
@@ -651,9 +658,11 @@ pub(super) fn pass(
                             _ => outcome,
                         };
                         // #154: a kan ikke holdes atskilt fra glideren a. En funksjonsdefinisjon
-                        // (`g(x) := f(x) + a`) viser glidertallene og står; radene under som ikke
-                        // kan regnes med tallene, gir feilen.
-                        let apart_shown = (mixed_number || (function && separable)) && scoped;
+                        // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
+                        // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
+                        // Radene under som ikke kan regnes med tallene, gir feilen.
+                        let apart_shown =
+                            (mixed_number || (function && separable && values_shown)) && scoped;
                         let outcome = match mixed.first() {
                             Some(name) if !apart_shown && outcome.error.is_none() => {
                                 Outcome::failed(msg!("cas.sliderNameFree", name = name))

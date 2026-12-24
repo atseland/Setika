@@ -1538,6 +1538,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "f(2) + a",
         "Bytt(f(1) - a; k = 3)",
         "$9 + 1",
+        "k(x) := a x / f(1)",
     ];
     for (i, text) in below.iter().enumerate() {
         let _ = s.cas_eval(i + 2, text, CasMode::Exact);
@@ -1548,6 +1549,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
     let free = "cas.sliderNameFree";
+    // `Ekstremalpunkt(f(x) + a x^2)` gir en feil: fortegnet til den frie a-en avgjør svaret.
     let at_two = [
         "2 - a",
         "2*a",
@@ -1567,6 +1569,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "a + 4",
         free,
         "2*a + 1",
+        "k(x) = a*x/2",
     ];
     assert_eq!(shown_or_error(&s, rows.clone()), at_two);
     // Under draingen (én gest) følger radene glideren.
@@ -1591,7 +1594,34 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "a + 6",
         free,
         "2*a + 1",
+        "k(x) = a*x/3",
     ];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_three);
+    // Ved 0 gir k en feil, ikke det symbolske `a x/a`.
+    s.set_slider(a, 0.0, Some(2));
+    let at_zero = [
+        "-a",
+        "0",
+        "-a",
+        "b = -a",
+        "0",
+        "0",
+        "0",
+        "c = 0",
+        "-a",
+        free,
+        free,
+        "g(x) = a",
+        "a",
+        free,
+        "cas.sliderNeedsValue",
+        "a",
+        free,
+        "2*a + 1",
+        free,
+    ];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_zero);
+    s.set_slider(a, 3.0, Some(2));
     assert_eq!(shown_or_error(&s, rows.clone()), at_three);
     // Gliderraden skjules: radene står og følger glideren.
     assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
@@ -1618,6 +1648,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "a + 6",
         "3 - a",
         "7",
+        "k(x) = a*x/3",
     ];
     assert_eq!(shown_or_error(&s, rows.clone()), plain);
     // Med glidere igjen, lagret og åpnet: radene viser det samme.
@@ -1626,4 +1657,19 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
     set(&mut s, 1, "a", 2.0);
     assert_eq!(shown_or_error(&s, rows.clone()), at_two);
     assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
+}
+
+/// #154: slettes raden som gir videre `2 - a`, er b et fritt navn i raden under.
+#[test]
+fn deleting_the_row_with_a_free_name_leaves_the_rows_below_with_the_names() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "b := f(1) - a");
+    eval(&mut s, 3, "b + a");
+    eval(&mut s, 4, "f(1) - a");
+    assert_eq!(output(&s, 3), "2");
+    assert!(s.cas_delete(2));
+    assert_eq!(shown_or_error(&s, 2..=3), ["b + a", "2 - a"]);
 }
