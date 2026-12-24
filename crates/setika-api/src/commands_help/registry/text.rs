@@ -42,15 +42,18 @@ pub(super) const ENTRIES: &[Entry] = &[
     command(
         Category::Algebra,
         &["Invers", "Inverse"],
-        &[f(C | K, signature::MATRIX)],
+        &[f(C | K, signature::MATRIX), f(C | K, signature::FUNCTION)],
         [
-            "Den inverse matrisen. Singulære matriser har ingen invers.",
-            "Den inverse matrisa. Singulære matriser har ingen invers.",
-            "The inverse matrix. Singular matrices have none.",
+            "Den inverse matrisen, eller den omvendte funksjonen til en funksjon som er én-til-én. Den omvendte funksjonen er definert på verdimengden til funksjonen.",
+            "Den inverse matrisa, eller den omvende funksjonen til ein funksjon som er ein-til-ein. Den omvende funksjonen er definert på verdimengda til funksjonen.",
+            "The inverse matrix, or the inverse of a one-to-one function. The inverse function is defined on the range of the function.",
         ],
-        &[ex(C | K, "Invers([[1, 2], [3, 4]])").gives("= [[-2, 1], [3/2, -1/2]]")],
+        &[
+            ex(C | K, "Invers([[1, 2], [3, 4]])").gives("= [[-2, 1], [3/2, -1/2]]"),
+            cas_with(&["f(x) := 2x + 3, 0 <= x <= 1"], "Invers(f)").gives("→ x/2 - 3/2, 3 <= x <= 5"),
+        ],
     )
-    .terms(&["omvendt matrise", "invers matrise"]),
+    .terms(&["omvendt matrise", "invers matrise", "omvendt funksjon", "invers funksjon"]),
     command(
         Category::Algebra,
         &["Transponer", "Transpose"],

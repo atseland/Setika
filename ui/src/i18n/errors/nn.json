@@ -663,6 +663,8 @@
   "error.fit.needsNumbers": "Regresjonen treng tal.",
   "error.fn.notFunction": "«{name}» er ikkje ein funksjon.",
   "error.fn.notOneVariable": "«{name}» er ikkje ein funksjon av éin variabel.",
+  "error.fn.notOneToOne": "«{name}» finst ikkje for funksjonen: to x-verdiar gir same funksjonsverdi.",
+  "error.fn.inverseUnknown": "Setika kan ikkje avgjere om funksjonen har ein omvend funksjon, så «{name}» blir ikkje rekna ut.",
   "error.fn.secondVariable": "Det andre argumentet til «{name}» må vere ein variabel.",
   "error.fn.integerBounds": "Grensene i «{name}» må vere heile tal.",
   "error.fn.unusable": "«{name}» kan ikkje brukast her.",

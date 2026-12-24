@@ -708,3 +708,35 @@ fn a_nonlinear_domain_condition_is_decided_or_named_undecided() {
         (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 0, 1)"], "ERR cas.integralDomainUnknown"),
     ]);
 }
+
+/// `Invers(f)` er den omvendte funksjonen. Definisjonsmengden er verdimengden til f; er f ikke
+/// én-til-én, eller kan det ikke avgjøres, er svaret en feil (#20, eierens valg O2).
+#[test]
+fn the_inverse_of_a_function_lives_on_the_range() {
+    all(&[
+        (&["f(x) := 2x + 3", "Invers(f)"], "x/2 - 3/2"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Invers(f)"], "x/2 - 3/2, 3 <= x <= 5"),
+        (&["f(x) := e^x", "Invers(f)"], "ln(x), x > 0"),
+        (&["f(x) := ln(x)", "Invers(f)"], "e^x"),
+        (&["f(x) := x^3, 1 <= x <= 2", "Invers(f)"], "cbrt(x), 1 <= x <= 8"),
+        (&["Invers(2x + 3)"], "x/2 - 3/2"),
+        // Den omvendte kan defineres og brukes, og gjelder bare på verdimengden.
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(4)"], "1/2"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(6)"], "ERR cas.undefinedAt"),
+        // Ikke én-til-én: to x-verdier med samme funksjonsverdi.
+        (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
+        (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),
+        // Kan ikke avgjøres sikkert: en feil, aldri en gjetning.
+        (&["f(x) := x^2, 0 <= x <= 2", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x, y) := x + y", "Invers(f)"], "ERR fn.notOneVariable"),
+        (&["Invers(a x + b)"], "ERR fn.notOneVariable"),
+        (&["Invers()"], "ERR cas.usage"),
+        (&["f(x) := x", "g(x) := 2x", "Invers(f, g)"], "ERR cas.usage"),
+        // Matriseinversen er den samme kommandoen og virker som før.
+        (&["Invers([[1, 2], [3, 4]])"], "[[-2, 1], [3/2, -1/2]]"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(A)"], "[[1/2, 0], [0, 1/4]]"),
+        (&["Invers(5)"], "ERR cas.expectedMatrix"),
+    ]);
+}

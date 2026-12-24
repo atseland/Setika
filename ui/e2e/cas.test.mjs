@@ -696,6 +696,19 @@ describe("CAS og kalkulator i nettleseren", () => {
     await expect(["f(x) = x^2", "9/2", "14", "2*e^-x^2/sqrt(π)"], "svarene");
   });
 
+  it("Invers gir den omvendte funksjonen på verdimengden, og g kan defineres med den (#20)", async () => {
+    await t.casTypeAll("f(x) := 2x + 3, 0 <= x <= 1", "Invers(f)", "g(x) := Invers(f)", "g(4)");
+    await expect(
+      [
+        "f(x) = 2*x + 3, 0 <= x <= 1",
+        "x/2 - 3/2, 3 <= x <= 5",
+        "g(x) = x/2 - 3/2, 3 <= x <= 5",
+        "1/2",
+      ],
+      "svarene",
+    );
+  });
+
   it("svarformknappen går rundt = ≈ ✓, hopper over former raden ikke har, og angre virker (D337)", async () => {
     await t.app("2D");
     // Tre desimaler, så 11.211 er svaret i desimalform.

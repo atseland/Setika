@@ -469,6 +469,12 @@ impl Evaluator<'_> {
         keep: &Names,
         depth: u32,
     ) -> Result<Expr, Message> {
+        // `Invers(f)` for en funksjon; en matrise går til matriseinversen (#20).
+        if cas::command_op(name) == Some(CasOp::Inverse)
+            && let Some(inverse) = self.inverse_function(name, args, bound, keep, depth)?
+        {
+            return Ok(inverse);
+        }
         // Den deriverte beholder betingelsene sine i det som løses (KR12, G3).
         let run = || self.run_command(kind, name, args, bound, keep, depth);
         match args.first() {

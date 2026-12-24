@@ -12486,7 +12486,7 @@
         "Inverse"
       ],
       "category": "algebra",
-      "description": "Den inverse matrisen. Singulære matriser har ingen invers.",
+      "description": "Den inverse matrisen, eller den omvendte funksjonen til en funksjon som er én-til-én. Den omvendte funksjonen er definert på verdimengden til funksjonen.",
       "examples": [
         {
           "answer": "= [[-2, 1], [3/2, -1/2]]",
@@ -12508,6 +12508,28 @@
             "error": null,
             "note": null
           }
+        },
+        {
+          "answer": "→ x/2 - 3/2, 3 <= x <= 5",
+          "fields": [
+            "cas"
+          ],
+          "index": 1,
+          "line": "Invers(f)",
+          "setup": [
+            "f(x) := 2x + 3, 0 <= x <= 1"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{x}{2} - \\frac{3}{2},\\; 3 \\le x \\le 5",
+                "sign": "→",
+                "text": "x/2 - 3/2, 3 <= x <= 5"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/invers.md",
@@ -12520,6 +12542,13 @@
             "calculator"
           ],
           "label": "Invers( <Matrise> )"
+        },
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "Invers( <Funksjon> )"
         }
       ],
       "slug": "invers"

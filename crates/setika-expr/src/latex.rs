@@ -101,6 +101,10 @@ pub fn to_latex(e: &Expr) -> String {
             };
             let tail =
                 domain.as_ref().map_or_else(String::new, |d| format!(r",\; {}", domain_latex(d)));
+            // Uten navn er den et uttrykk med definisjonsmengde (`Invers(f)`): bare verdien.
+            if name.is_empty() && params.is_some() {
+                return format!("{}{tail}", to_latex(value));
+            }
             if params.is_none() && level(value) < LEVEL_ADD {
                 format!(r"{head}\colon\ {}{tail}", to_latex(value))
             } else {
