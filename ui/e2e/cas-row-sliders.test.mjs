@@ -196,7 +196,7 @@ describe("glidere som raden eier", () => {
     assert.equal((await t.casRows())[solve - 1].error?.code, "cas.sliderNameFree");
     assert.match(
       await t.casLine(solve).innerText(),
-      /både en glider på en rad over og et fritt navn/,
+      /både en glider på en rad over og et annet navn/,
     );
   });
 
@@ -208,7 +208,7 @@ describe("glidere som raden eier", () => {
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 2, "a = 2");
     const h = await t.casType("h(a) := f(a) + a");
     assert.equal((await t.casRows())[h - 1].error?.code, "cas.sliderNameFree");
-    assert.match(await t.casLine(h).innerText(), /Bruk et annet navn her/);
+    assert.match(await t.casLine(h).innerText(), /Bruk et annet navn\./);
     // Radene under får aldri svaret der a-ene er slått sammen (`t = -3 ∨ t = 2`).
     const solve = await t.casType("Løs(h(t) = 6)");
     assert.ok((await t.casRows())[solve - 1].error, "Løs gir en feil");
