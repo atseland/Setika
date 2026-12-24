@@ -443,3 +443,29 @@ fn a_quarter_turn_keeps_arcus_outside_its_domain() {
     degrees(&mut h, "radians");
     assert_eq!(code(&cas(&mut h, 3, "sin(pi/2 - acos(1.3))")), "cas.outsideDomain");
 }
+
+/// #91 (eierens valg 2026-12-24): et valgt «Antall desimaler» n gir n desimaler også fra 100 000.
+/// Standarden (tre desimaler, D5) har fortsatt standardform der. Et tall som ville vist flere enn
+/// 15 gjeldende siffer, beholder standardformen, så ingen falske siffer vises.
+#[test]
+fn chosen_decimals_give_that_many_decimals_also_above_100000() {
+    let rounded = |digits: u8, text: &str| {
+        let mut h = Host::new(None);
+        let mut settings = rpc(&mut h, "view_state", json!({}))["settings"].clone();
+        settings["rounding"] = json!({ "mode": "decimals", "digits": digits });
+        rpc(&mut h, "set_settings", json!({ "settings": settings }));
+        lines(&cas(&mut h, 1, text)["row"]["result"])
+    };
+    assert_eq!(rounded(0, "123456.7*2"), ["≈ 246913"]);
+    // Et svar som ikke er avrundet, får `=`.
+    assert_eq!(rounded(1, "123456.7*2"), ["= 246913.4"]);
+    assert_eq!(rounded(4, "-123456.789*2"), ["= -246913.578"]);
+    assert_eq!(rounded(1, "123456.789*2"), ["≈ 246913.6"]);
+    assert_eq!(rounded(3, "123456.7*2"), ["≈ 2.47*10^5"]);
+    // Det som rundes til 0, står som før på standardform.
+    assert_eq!(rounded(0, "0.4*1"), ["= 4*10^-1"]);
+    assert_eq!(rounded(1, "12345678.9*1"), ["= 12345678.9"]);
+    // CAS regner desimalsvar med ti gjeldende siffer: et tall med flere siffer foran
+    // desimalpunktet står på standardform, så ingen falske siffer vises.
+    assert_eq!(rounded(0, "123456789012.3*1"), ["≈ 1*10^11"]);
+}

@@ -73,11 +73,12 @@ fn exact_answers_are_not_rounded() {
 }
 
 #[test]
-fn the_chosen_number_of_decimals_gives_the_same_two_switches() {
+fn the_chosen_number_of_decimals_switches_only_for_numbers_that_round_to_0() {
     let mut s = with_decimals(5);
     assert_eq!(shown(&mut s, "1/3", CasMode::Numeric), "0.33333");
     assert_eq!(shown(&mut s, "1/3000000", CasMode::Numeric), "3.3333*10^-7");
-    assert_eq!(shown(&mut s, "1000001/3", CasMode::Numeric), "3.3333*10^5");
+    // Fra 100 000 gjelder valget også (#91).
+    assert_eq!(shown(&mut s, "1000001/3", CasMode::Numeric), "333333.66667");
     let mut s = with_decimals(0);
     assert_eq!(shown(&mut s, "7/3", CasMode::Numeric), "2");
     assert_eq!(shown(&mut s, "2/5", CasMode::Numeric), "4*10^-1");

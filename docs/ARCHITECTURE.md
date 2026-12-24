@@ -1014,9 +1014,15 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   standardform med like mange gjeldende siffer som desimalene (`Precision::Decimals`,
   `format::decimals_need_power`; `1/3000` gir `3.33*10^-4`). Implementererens forslag, ikke
   brukerens valg: regelen gjelder bare desimalsvar (≈ og numerisk modus), mens eksakte svar og
-  heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre; ved et
-  valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
-  siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
+  heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre. Et valgt
+  antall desimaler n gir n desimaler også fra 100 000 (eierens valg 2026-12-24, #91; «Antall
+  desimaler» 0 gir `246913` for `123456.7*2`); bare overgangen for et tall som rundes til 0, står
+  med n gjeldende siffer. «Antall desimaler» 3 er standarden (`STANDARD_DECIMALS`), og innstillingene
+  viser det som «Standard», så det har overgangen ved 100 000. PLs grense for riktighet, ikke
+  eierens valg: et desimaltall som da ville fått flere enn 15 gjeldende siffer, står på
+  standardform med n gjeldende siffer, så ingen falske siffer vises
+  (`format::decimals_need_power`); i CAS gjelder det alt et tall fra 10^10 med flere enn ti
+  siffer, siden desimalsvar regnes med ti gjeldende siffer (`setika_cas::decimalize`). «Gjeldende siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
   (`probability_text`) og kalkulatoren følger samme regel. En regnearkcelle med «Automatisk»
   følger Excels standardformat (eierens valg 2026-12-23, #67, D5): `Sheet::fitting_texts` gir
