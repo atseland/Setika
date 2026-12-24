@@ -1479,3 +1479,16 @@ fn a_one_sided_limit_follows_the_slider() {
     set(&mut s, 1, "a", -1.0);
     assert_eq!(output(&s, 2), "-2");
 }
+
+/// Review S20b F1: g bygger på f og bruker samme glider, så det er ingen to glidere med samme
+/// navn, og `g(x) - f(x)` regnes som før.
+#[test]
+fn two_functions_on_the_same_slider_are_not_two_sliders() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    eval(&mut s, 3, "g(x) - f(x)");
+    assert_eq!(row_error(&s, 3), None);
+    assert_eq!(output(&s, 3), "1");
+}

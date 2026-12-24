@@ -1514,29 +1514,24 @@ fn number(
     }
 }
 
-/// Glidernavnet som to eller flere av funksjonene `full` bygger på, har hver sin glider for
-/// (`f(x) := a x` og `g(x) := a x^2`), hvis det finnes ett (review S20 F2).
+/// Glidernavnet som to eller flere ulike glidere bak funksjonene `full` bygger på, har
+/// (`f(x) := a x` og `g(x) := a x^2` med hver sin), hvis det finnes ett (review S20 F2). To
+/// funksjoner med samme glider (`g(x) := f(x) + 1`) teller som én (review S20b F1).
 fn shared_slider(
     full: &Expr,
     valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
 ) -> Option<String> {
-    let owners: BTreeSet<&str> = names_in(full)
+    let names = names_in(full);
+    let hidden: BTreeSet<&str> = names
         .iter()
-        .map(|n| n.trim_end_matches('\''))
-        .filter_map(|n| valued.get_key_value(n).map(|(k, _)| k.as_str()))
+        .filter_map(|n| valued.get(n.trim_end_matches('\'')))
+        .flat_map(|(_, h)| h.iter().map(String::as_str))
         .collect();
-    let mut seen: BTreeMap<String, usize> = BTreeMap::new();
-    for owner in owners {
-        let names: BTreeSet<&str> = valued[owner]
-            .1
-            .iter()
-            .map(|h| h.rsplit_once("_r").map_or(h.as_str(), |(base, _)| base))
-            .collect();
-        for name in names {
-            *seen.entry(name.to_owned()).or_default() += 1;
-        }
+    let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+    for h in hidden {
+        *seen.entry(h.rsplit_once("_r").map_or(h, |(base, _)| base)).or_default() += 1;
     }
-    seen.into_iter().find(|(_, n)| *n > 1).map(|(name, _)| name)
+    seen.into_iter().find(|(_, n)| *n > 1).map(|(name, _)| name.to_owned())
 }
 
 /// Er raden `full` en kommando som gir et tall eller et punkt og bygger på en funksjon med
