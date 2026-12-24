@@ -608,9 +608,11 @@ impl Evaluator<'_> {
     /// i uttrykket, ellers `x` når en av funksjonene er skrevet i `x`, og ellers den første når
     /// uttrykket ikke har andre bokstaver. Ellers er variabelen ikke gitt: `cas.ambiguousVariable`.
     /// `None` når navnene har samme parameter (eller det bare er ett), og uttrykket er som før.
+    #[expect(clippy::too_many_arguments, reason = "kommandoen, argumentet og navnene i omfang")]
     fn common_variable(
         &self,
         kind: Family,
+        name: &str,
         index: usize,
         expr: &Expr,
         args: &[Expr],
@@ -662,29 +664,39 @@ impl Evaluator<'_> {
                 other => other.map_children(|c| rewrite(this, c, var, skip)),
             }
         }
-        if kind != Family::Integral || index != 0 || matches!(expr, Expr::Symbol(_)) {
+        if index != 0 || !cas::takes_function(name) || matches!(expr, Expr::Symbol(_)) {
             return Ok(None);
         }
         let skip = |s: &str| bound.contains(s) || inner.contains(s);
         let mut params = Vec::new();
         bare(self, expr, &skip, &mut params);
+        if params.is_empty() {
+            return Ok(None);
+        }
+        let letters: Vec<String> = expr
+            .free_symbols()
+            .into_iter()
+            .filter(|s| !bound.contains(s) && self.lookup.binding(s).is_none())
+            .collect();
+        // `g - x` med `g(t) := t`: `x` står fritt og er en variabel som de andre.
+        if letters.iter().any(|s| s == "x") {
+            params.push("x".to_owned());
+        }
         params.sort();
         params.dedup();
         if params.len() < 2 {
             return Ok(None);
         }
+        // Bare Integral har variabelen på en fast plass (`Integral(f - g; x, 0, 1)`).
         let explicit = match args {
-            [_, Expr::Symbol(v)] | [_, Expr::Symbol(v), _, _] => Some(v.clone()),
+            [_, Expr::Symbol(v)] | [_, Expr::Symbol(v), _, _] if kind == Family::Integral => {
+                Some(v.clone())
+            }
             _ => None,
         };
         let var = match explicit {
             Some(v) => v,
             None => {
-                let letters: Vec<String> = expr
-                    .free_symbols()
-                    .into_iter()
-                    .filter(|s| !bound.contains(s) && self.lookup.binding(s).is_none())
-                    .collect();
                 let called: Vec<&String> = letters.iter().filter(|s| params.contains(s)).collect();
                 match called.as_slice() {
                     [one] => (*one).clone(),
@@ -755,7 +767,7 @@ impl Evaluator<'_> {
                 other => other,
             };
             let common;
-            let a = match self.common_variable(kind, index, a, args, bound, &inner)? {
+            let a = match self.common_variable(kind, name, index, a, args, bound, &inner)? {
                 Some(rewritten) => {
                     common = rewritten;
                     &common

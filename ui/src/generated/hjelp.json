@@ -14404,6 +14404,15 @@
           },
           {
             "flipped": null,
+            "input": "Integral(u; 0, k)",
+            "shown": {
+              "answer": [],
+              "error": "Funksjonen har en definisjonsmengde, så grensene i integralet må være tall.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
             "input": "Maks(u(x), x)",
             "shown": {
               "answer": [],
@@ -14458,6 +14467,7 @@
         "cas.undefinedAt",
         "cas.outsideDomain",
         "cas.integralOutsideDomain",
+        "cas.integralDomainBounds",
         "list.extremeDomain"
       ],
       "file": "definisjonsmengde.md",

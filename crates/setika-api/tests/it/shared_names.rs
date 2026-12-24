@@ -351,3 +351,25 @@ fn the_error_function_on_all_surfaces() {
     let InputResult::Ok { object } = eval(&mut s, "f(x) = erf(x)") else { panic!("f(x) = erf(x)") };
     assert_eq!(object.kind, setika_api::ObjectKind::Function, "{object:?}");
 }
+
+/// En funksjon med definisjonsmengde i grafikken: integralet utenfor mengden og Maks med flere
+/// ledd gir feil på en navngitt rad, som i CAS, og funksjoner med ulike parametre integreres i én
+/// variabel (review S17 F1–F3). Kalkulatoren ser ikke dokumentets funksjoner.
+#[test]
+fn the_domain_and_the_variable_of_integrals_in_a_named_row() {
+    let row = |line: &str| {
+        let mut s = crate::common::ten_digits();
+        for definition in ["f(x) = 2x, 0 <= x <= 1", "g(t) = t", "h(x) = x"] {
+            let InputResult::Ok { .. } = eval(&mut s, definition) else { panic!("{definition}") };
+        }
+        named_row(&mut s, line)
+    };
+    for line in ["Integral(f; 0, 2)", "IntegralMellom(f, 0; 0, 2)", "Bytt(Maks(f(x), x); x, 3)"] {
+        let answer = row(line);
+        assert!(answer.starts_with("FEIL"), "{line}: {answer}");
+    }
+    for (line, want) in [("Integral(f; 0, 1)", 1.0), ("IntegralMellom(h, g; 0, 1)", 0.0)] {
+        let answer = row(line);
+        assert!((number(&answer) - want).abs() < 1e-9, "{line}: {answer}");
+    }
+}

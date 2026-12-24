@@ -585,6 +585,8 @@ fn extremes_of_several_terms_with_a_restricted_function_are_an_error() {
         "Maks(f(x), x)",
         "g(x) := Maks(f(x), x)",
         "g(x) := max(f(x), x)",
+        "Bytt(Maks({f(x), x}); x, 3)",
+        "Bytt(max({f(x), x}); x, 3)",
     ] {
         let got = run_rows(&[f, row]);
         assert!(got.starts_with("ERR "), "{row}: {got}");
@@ -610,6 +612,8 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         "Integral(f; 2, 0)",
         "IntegralMellom(f, 0; 0, 2)",
         "IntegralMellom(0, f; 0, 2)",
+        "Integral(f(2x); 0, 1)",
+        "Integral(f; 0, inf)",
     ] {
         let got = run_rows(&[f, row]);
         assert!(got.starts_with("ERR "), "{row}: {got}");
@@ -622,6 +626,15 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         (&[f, "Integral(f)"], "x^2"),
         (&["h(x) := x, x < 1; 2 - x, x >= 1", "Integral(h; 0, 2)"], "1"),
         (&["q(x) := sqrt(x)", "Integral(q; 0, 4)"], "16/3"),
+        // Mengden til `f(2x)` er `0 <= 2x <= 1`.
+        (&[f, "Integral(f(2x); 0, 1/2)"], "1/2"),
+        (&[f, "Integral(f(x - 1); 1, 2)"], "1"),
+        (&["u(x) := 1/x^2, x >= 1", "Integral(u; 1, inf)"], "1"),
+        (&["u(x) := 1/x^2, x >= 1", "Integral(u; 0, inf)"], "ERR cas.integralOutsideDomain"),
+        // Med bokstaver som grenser kan det ikke avgjøres.
+        (&[f, "A(t) := Integral(f; 0, t)"], "ERR cas.integralDomainBounds"),
+        (&[f, "Integral(f; 0, k)"], "ERR cas.integralDomainBounds"),
+        (&["A(t) := Integral(2x; 0, t)", "A(3)"], "9"),
     ]);
 }
 
@@ -640,5 +653,12 @@ fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
         // Med en annen bokstav og ingen av funksjonene i x er variabelen ikke gitt.
         (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; 0, 1)"], "ERR cas.ambiguousVariable"),
         (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; s, 0, 1)"], "k/3 - 1/2"),
+        // En fri `x` er variabelen også for funksjonen i `t`.
+        (&["g(t) := t", "Integral(g - x; 0, 1)"], "0"),
+        (&["g(t) := t", "IntegralMellom(g, x; 0, 1)"], "0"),
+        (&["g(t) := t", "Integral(k*g; 0, 1)"], "k/2"),
+        // Samme regel for de andre kommandoene som tar en funksjon.
+        (&["f(x) := x", "g(t) := t", "Deriver(f - g)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Deriver(f + g)"], "2"),
     ]);
 }
