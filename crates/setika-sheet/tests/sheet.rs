@@ -990,5 +990,8 @@ fn the_error_function_in_a_cell() {
         assert_number(formula, &[("A1", "1")], 0.842_700_792_949_714_9);
     }
     assert_number("=erf(0)", &[], 0.0);
+    // Store endelige argumenter, der x² flyter over (før: 0).
+    assert_number("=Erf(A1)", &[("A1", "1e200")], 1.0);
+    assert_number("=Erf(A1)", &[("A1", "-1e200")], -1.0);
     assert_number("=Sqrt(A1)+Ln(1)", &[("A1", "4")], 2.0);
 }

@@ -518,7 +518,8 @@ pub fn erfc(x: f64) -> f64 {
     if x < 0.0 || y < 1.5 {
         return 1.0 - erf(x);
     }
-    if x == f64::INFINITY {
+    // Også en stor endelig x der x² flyter over (1e200): e^(−x²) er 0, og kjedebrøken gir NaN.
+    if y == f64::INFINITY {
         return 0.0;
     }
     const TINY: f64 = 1e-300;
@@ -626,6 +627,12 @@ mod tests {
         let seam = 1.5f64.sqrt();
         rel(erfc(seam - 1e-12), erfc(seam + 1e-12), 1e-11);
         assert_eq!((erfc(f64::INFINITY), erfc(f64::NEG_INFINITY)), (0.0, 2.0));
+        // Store endelige x, der x² flyter over: halen er 0, ikke NaN (før: erf(1e200) = 0).
+        for x in [28.0, 1e154, 1.4e154, 1e200, f64::MAX] {
+            assert_eq!((erf(x), erf(-x)), (1.0, -1.0), "erf(±{x})");
+            assert_eq!((erfc(x), erfc(-x)), (0.0, 2.0), "erfc(±{x})");
+        }
+        assert!(erfc(f64::NAN).is_nan());
     }
 
     #[test]

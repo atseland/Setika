@@ -641,6 +641,13 @@ mod tests {
         assert_eq!(n.inverse_cdf(1.5), None);
         assert_eq!(n.inverse_cdf(1.0), Some(f64::INFINITY));
         assert!(Normal::new(0.0, 0.0).is_none());
+        // Langt ute i halene, der z² flyter over: 0 og 1, ikke 1/2. NaN inn gir NaN.
+        let n = Normal::standard();
+        for x in [1e200, 2e154, f64::MAX] {
+            assert_eq!((n.cdf(x), n.cdf(-x)), (1.0, 0.0), "cdf(±{x})");
+            assert_eq!((n.sf(x), n.sf(-x)), (0.0, 1.0), "sf(±{x})");
+        }
+        assert!(n.cdf(f64::NAN).is_nan() && n.sf(f64::NAN).is_nan());
     }
 
     #[test]
