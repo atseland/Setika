@@ -256,6 +256,7 @@
   "error.cas.outsideDomain": "{expr} er ikkje definert: talet ligg utanfor definisjonsmengda.",
   "error.cas.integralOutsideDomain": "Integralet er ikkje definert: intervallet går utanfor definisjonsmengda til funksjonen.",
   "error.cas.integralDomainBounds": "Funksjonen har ei definisjonsmengd, så grensene i integralet må vere tal.",
+  "error.cas.integralDomainUnknown": "Setika kan ikkje avgjere om intervallet ligg i definisjonsmengda til funksjonen, så integralet blir ikkje rekna ut.",
   "error.cas.notReal": "Svaret er ikkje eit reelt tal. Skriv i sjølv for å rekne med komplekse tal.",
   "error.cas.tooLarge": "Uttrykket er for stort til å reknast ut.",
   "error.cas.unknownCommand": "Ukjend kommando «{name}».",

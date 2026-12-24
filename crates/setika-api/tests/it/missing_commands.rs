@@ -689,3 +689,22 @@ fn taylor_of_a_restricted_function_is_not_an_integral() {
         (&[f, "IntegralMellom(f, 0; 0, 2)"], "ERR cas.integralOutsideDomain"),
     ]);
 }
+
+/// En betingelse som ikke er lineær (`0 <= x^2 <= 1` fra `f(x^2)`), avgjøres med største og
+/// minste verdi på intervallet. «Utenfor» bare når et punkt utenfor er funnet; ellers en egen
+/// kode (kontroll S17 F3).
+#[test]
+fn a_nonlinear_domain_condition_is_decided_or_named_undecided() {
+    let f = "f(x) := x^2, 0 <= x <= 1";
+    all(&[
+        (&[f, "Integral(f(x^2); 0, 1)"], "1/5"),
+        (&[f, "Integral(f(x^2); -1, 1)"], "2/5"),
+        (&[f, "Integral(f(sqrt(x)); 0, 1)"], "1/2"),
+        (&[f, "Integral(f(x^2); 0, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "Integral(f(sin(x)); 0, 2pi)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "Integral(f(x^2); 0, inf)"], "ERR cas.integralOutsideDomain"),
+        // Minste verdi av ln-argumentet nås ikke i 0, så det kan ikke avgjøres her.
+        (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 1, 2)"], "4*ln(2) - 2"),
+        (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 0, 1)"], "ERR cas.integralDomainUnknown"),
+    ]);
+}
