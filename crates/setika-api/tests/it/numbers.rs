@@ -444,28 +444,48 @@ fn a_quarter_turn_keeps_arcus_outside_its_domain() {
     assert_eq!(code(&cas(&mut h, 3, "sin(pi/2 - acos(1.3))")), "cas.outsideDomain");
 }
 
-/// #91 (eierens valg 2026-12-24): et valgt «Antall desimaler» n gir n desimaler også fra 100 000.
-/// Standarden (tre desimaler, D5) har fortsatt standardform der. Et tall som ville vist flere enn
-/// 15 gjeldende siffer, beholder standardformen, så ingen falske siffer vises.
+/// #91 (eierens valg 2026-12-24): et valgt «Antall desimaler» n gir n desimaler også fra 100 000,
+/// også n = 3. Standarden (D5) har fortsatt standardform der. Et tall som ville vist flere
+/// gjeldende siffer enn regningen bærer, står på standardform med minst tre gjeldende siffer (PLs
+/// valg 2026-12-24), så ingen falske siffer vises.
 #[test]
 fn chosen_decimals_give_that_many_decimals_also_above_100000() {
-    let rounded = |digits: u8, text: &str| {
+    let shown = |mode: &str, digits: u8, text: &str| {
         let mut h = Host::new(None);
         let mut settings = rpc(&mut h, "view_state", json!({}))["settings"].clone();
-        settings["rounding"] = json!({ "mode": "decimals", "digits": digits });
+        settings["rounding"] = json!({ "mode": mode, "digits": digits });
         rpc(&mut h, "set_settings", json!({ "settings": settings }));
         lines(&cas(&mut h, 1, text)["row"]["result"])
     };
+    let rounded = |digits: u8, text: &str| shown("decimals", digits, text);
     assert_eq!(rounded(0, "123456.7*2"), ["≈ 246913"]);
     // Et svar som ikke er avrundet, får `=`.
     assert_eq!(rounded(1, "123456.7*2"), ["= 246913.4"]);
     assert_eq!(rounded(4, "-123456.789*2"), ["= -246913.578"]);
     assert_eq!(rounded(1, "123456.789*2"), ["≈ 246913.6"]);
-    assert_eq!(rounded(3, "123456.7*2"), ["≈ 2.47*10^5"]);
+    // Tre valgte desimaler er ikke standarden.
+    assert_eq!(rounded(3, "123456.789*2"), ["= 246913.578"]);
+    assert_eq!(shown("standard", 3, "123456.789*2"), ["≈ 2.47*10^5"]);
     // Det som rundes til 0, står som før på standardform.
     assert_eq!(rounded(0, "0.4*1"), ["= 4*10^-1"]);
     assert_eq!(rounded(1, "12345678.9*1"), ["= 12345678.9"]);
-    // CAS regner desimalsvar med ti gjeldende siffer: et tall med flere siffer foran
-    // desimalpunktet står på standardform, så ingen falske siffer vises.
-    assert_eq!(rounded(0, "123456789012.3*1"), ["≈ 1*10^11"]);
+}
+
+fn with_decimals(digits: u8, text: &str) -> Vec<String> {
+    let mut h = Host::new(None);
+    let mut settings = rpc(&mut h, "view_state", json!({}))["settings"].clone();
+    settings["rounding"] = json!({ "mode": "decimals", "digits": digits });
+    rpc(&mut h, "set_settings", json!({ "settings": settings }));
+    lines(&cas(&mut h, 1, text)["row"]["result"])
+}
+
+/// PLs valg 2026-12-24 (S18): CAS regner desimalsvar med ti gjeldende siffer, så et tall med flere
+/// siffer foran desimalpunktet står på standardform. Der har det minst tre gjeldende siffer, som
+/// D5, og flere når valget gir flere og regningen bærer dem. Før: `1*10^11` med 0 desimaler.
+#[test]
+fn above_the_carried_digits_standard_form_has_at_least_three_digits() {
+    assert_eq!(with_decimals(0, "123456789012.3*1"), ["≈ 1.23*10^11"]);
+    assert_eq!(with_decimals(1, "-123456789012.3*1"), ["≈ -1.23*10^11"]);
+    assert_eq!(with_decimals(5, "123456789012.3*1"), ["≈ 1.2346*10^11"]);
+    assert_eq!(with_decimals(12, "123456789012.3*1"), ["≈ 1.23456789*10^11"]);
 }

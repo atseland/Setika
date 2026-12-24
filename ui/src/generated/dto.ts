@@ -1197,7 +1197,7 @@ export interface Rounding {
   digits: number;
 }
 
-export type RoundingMode = "decimals" | "significantFigures";
+export type RoundingMode = "standard" | "decimals" | "significantFigures";
 
 /**
  * Hvordan et tallsvar i en CAS-rad skrives. Motoren regner alltid eksakt; valget gjelder bare

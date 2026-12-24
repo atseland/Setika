@@ -33,7 +33,7 @@ fn with_decimals(digits: u8) -> Session {
 #[test]
 fn three_decimals_is_the_default() {
     let mut s = Session::new();
-    assert_eq!(s.settings().rounding, Rounding { mode: RoundingMode::Decimals, digits: 3 });
+    assert_eq!(s.settings().rounding, Rounding { mode: RoundingMode::Standard, digits: 3 });
     assert_eq!(shown(&mut s, "1/3", CasMode::Numeric), "0.333");
     assert_eq!(shown(&mut s, "sqrt(2)", CasMode::Numeric), "1.414");
     assert_eq!(shown(&mut s, "2/3 + 0.5", CasMode::Exact), "1.167");
@@ -82,6 +82,22 @@ fn the_chosen_number_of_decimals_switches_only_for_numbers_that_round_to_0() {
     let mut s = with_decimals(0);
     assert_eq!(shown(&mut s, "7/3", CasMode::Numeric), "2");
     assert_eq!(shown(&mut s, "2/5", CasMode::Numeric), "4*10^-1");
+}
+
+/// Codex P1 (S18): i gradmodus ble et stort numerisk svar rundet to ganger, først til ti
+/// gjeldende siffer (`123456789.5`) og så til valget (`123456790`). Visningen rundes én gang, fra
+/// tallet selv, som i radianer.
+#[test]
+fn a_large_answer_in_degrees_is_rounded_once() {
+    for degrees in [true, false] {
+        let mut s = with_decimals(0);
+        let mut settings = s.settings();
+        settings.angle_unit =
+            if degrees { setika_doc::AngleUnit::Degrees } else { setika_doc::AngleUnit::Radians };
+        s.set_settings(settings);
+        assert_eq!(shown(&mut s, "12345678949/100", CasMode::Numeric), "123456789", "{degrees}");
+        assert_eq!(shown(&mut s, "-12345678949/100", CasMode::Numeric), "-123456789", "{degrees}");
+    }
 }
 
 #[test]
@@ -268,10 +284,13 @@ fn a_mantissa_on_standard_form_gets_n_significant_digits() {
 fn a_chosen_number_of_decimals_gives_that_many_digits_in_the_mantissa() {
     let mut s = with_decimals(6);
     assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.43597*10^10");
+    // Færre desimaler gir minst tre gjeldende siffer i et stort tall (PLs valg 2026-12-24, S18).
     let mut s = with_decimals(1);
-    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3*10^10");
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.44*10^10");
     let mut s = with_decimals(0);
-    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3*10^10");
+    assert_eq!(shown(&mut s, "2^35", CasMode::Numeric), "3.44*10^10");
+    // Et lite tall har så mange gjeldende siffer som desimaler, minst ett.
+    assert_eq!(shown(&mut s, "1/30000000", CasMode::Numeric), "3*10^-8");
     // Ti gjeldende siffer, valgt eksplisitt, gir hele mantissen.
     let mut s = Session::new();
     let mut settings = s.settings();

@@ -52,7 +52,7 @@ Skriv brøk i stedet for desimaltall hvis du vil ha et eksakt svar.
 
 Desimaltallene har 3 desimaler. Du endrer det i **Innstillinger**: velg **Antall desimaler** eller **Gjeldende siffer** under **Avrunding**, og skriv antallet i feltet **Antall**.
 
-Med **Standard (3 desimaler)** står et desimaltall fra 100 000 på standardform, for eksempel `2.47*10^5`. Med **Antall desimaler** får også store tall så mange desimaler du har valgt: med 0 desimaler står `123456.7*2` som `246913`. Har tallet flere siffer enn Setika regner med, står det fortsatt på standardform.
+Med **Standard (3 desimaler)** står et desimaltall fra 100 000 på standardform, for eksempel `2.47*10^5`. Med **Antall desimaler** får også store tall så mange desimaler du har valgt, også når du velger 3: med 0 desimaler står `123456.7*2` som `246913`. Har tallet flere siffer enn Setika regner med, står det på standardform med minst 3 gjeldende siffer, for eksempel `1.23*10^11`.
 
 Noen svar finnes bare tilnærmet, for eksempel når Løs leter numerisk. Da står det en merknad under svaret:
 

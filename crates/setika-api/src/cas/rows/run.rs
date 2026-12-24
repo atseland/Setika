@@ -426,7 +426,9 @@ fn run_rounded(
             let question = angles::degree_form(&inserted);
             // E38 (29): med dokumentets egen avrunding rundes visningen fra 15 siffer, ikke fra de
             // ti svaret alt er rundet til (`99949999999` med tre siffer er `9.99*10^10`, ikke
-            // `1*10^11` via `9.995*10^10`). Bare når de 15 sifrene er det samme svaret.
+            // `1*10^11` via `9.995*10^10`). Bare når de 15 sifrene er det samme svaret. Også i
+            // gradmodus (`12345678949/100` med 0 desimaler er `123456789`, ikke `123456790`; S18);
+            // et svar regnet om til grader er ikke det samme svaret og beholder sitt.
             // `Numerisk(x)` uten siffer viser `x` med dokumentets siffer; med siffer står de.
             let numeric_of = match &expr {
                 Expr::Call { args, .. }
@@ -441,9 +443,7 @@ fn run_rounded(
                 false => degree_source,
             };
             let precise = source
-                .filter(|_| {
-                    !c.degrees() && format::precision() != setika_expr::format::Precision::Standard
-                })
+                .filter(|_| format::precision() != setika_expr::format::Precision::Standard)
                 .and_then(|exact| setika_cas::decimalize(exact, PASSED_DIGITS).ok())
                 .map(|e| long_wholes_in_powers(&e))
                 .filter(|precise| agrees(precise, &result));

@@ -73,6 +73,39 @@ describe("Innstillinger, eksport og eksamensmodus", () => {
     assert.equal((await t.rpc("document_state")).dirty, true);
   });
 
+  it("«Antall desimaler» 3 er ikke Standard, og valget står når dialogen åpnes igjen (#91)", async () => {
+    await t.type("123456.789*2");
+    const row = t.casLine(1);
+    const shown = (text) =>
+      t.until(async () => (await row.innerText()).includes(text), `raden viser ${text}`);
+    await shown("10");
+    await settings("Regning", async (box) => {
+      await choose(box, "Avrunding", "Antall desimaler");
+      await box.getByRole("spinbutton", { name: "Antall" }).fill("3");
+    });
+    await shown("246913.578");
+    assert.deepEqual((await t.rpc("view_state")).settings.rounding, {
+      mode: "decimals",
+      digits: 3,
+    });
+    await settings("Regning", async (box) => {
+      const list = box.getByRole("combobox", { name: "Avrunding", exact: true });
+      assert.equal(await list.inputValue(), "decimals");
+      assert.equal(await box.getByRole("spinbutton", { name: "Antall" }).inputValue(), "3");
+      await choose(box, "Avrunding", "Standard (3 desimaler)");
+    });
+    await t.until(async () => !(await row.innerText()).includes("246913.578"), "standardform");
+    assert.deepEqual((await t.rpc("view_state")).settings.rounding, {
+      mode: "standard",
+      digits: 3,
+    });
+    await settings("Regning", async (box) => {
+      const list = box.getByRole("combobox", { name: "Avrunding", exact: true });
+      assert.equal(await list.inputValue(), "standard");
+      assert.equal(await box.getByRole("spinbutton", { name: "Antall" }).count(), 0);
+    });
+  });
+
   it("regner sin(30) = 0.5 når gradmodus velges i innstillingene", async () => {
     await t.type("b = sin(30)");
     assert.notEqual(await value("b"), "0.5");

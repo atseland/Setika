@@ -3,7 +3,7 @@ use super::{Align, CellRef, CellValue, ChartView, MAX_BLOCK, Sheet, charts};
 use crate::{ErrorDto, Session};
 use calamine::{DataRef, Reader, Xlsx};
 use rust_xlsxwriter::*;
-use setika_expr::{Message, format::Precision, msg};
+use setika_expr::{Message, msg};
 use setika_geo::Construction;
 use std::{collections::BTreeMap, io::Cursor};
 
@@ -331,9 +331,9 @@ fn value_labels(
 /// Talformatet til sektorprosenten: dokumentets antall desimaler. Gjeldende siffer og standardform
 /// kan ikke uttrykkes i et desimalformat; da brukes flest desimaler blant tallene på skjermen.
 fn percent_format(d: &ChartView) -> String {
-    let places = match crate::format::precision() {
-        Precision::Decimals(digits) => usize::from(digits.min(15)),
-        _ => d
+    let places = match crate::format::precision().decimals() {
+        Some(digits) => usize::from(digits.min(15)),
+        None => d
             .value_labels
             .iter()
             .filter(|label| !label[0].contains('·'))

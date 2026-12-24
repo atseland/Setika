@@ -4,7 +4,7 @@
 //! felt gjelder appens standardvalg. `degrees: true` eller `false` velger grader eller radianer. `space: true` kjører saken med 3D-flaten valgt, slik eleven gjør i rommet.
 //! `mode` er valgfri (standard `exact`). `decimal: true` gir desimalsvar som standard i dokumentet,
 //! og `flip: true` på en rad bytter svarformen i raden etter at den er regnet. Avrundingen er appens
-//! standard; `sigfig: 10` gir i stedet så mange gjeldende siffer. Ut (stdout, én JSON per linje): sakens id, hver rad slik
+//! standard; `sigfig: 10` gir i stedet så mange gjeldende siffer, og `decimals: 0` så mange desimaler. Ut (stdout, én JSON per linje): sakens id, hver rad slik
 //! `cas_eval` ga den, tid og eventuelt `timeout` eller `panic`. Hver sak får en ny økt.
 //!
 //! `cargo run -p setika-api --example rad_runner < saker.jsonl > svar.jsonl`
@@ -28,6 +28,7 @@ struct Case {
     #[serde(default)]
     decimal: bool,
     sigfig: Option<u8>,
+    decimals: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -53,6 +54,9 @@ fn run(case: &Case) -> Vec<Value> {
     }
     if let Some(digits) = case.sigfig {
         settings.rounding = Rounding { mode: RoundingMode::SignificantFigures, digits };
+    }
+    if let Some(digits) = case.decimals {
+        settings.rounding = Rounding { mode: RoundingMode::Decimals, digits };
     }
     if case.decimal {
         settings.answer_form = AnswerForm::Decimal;
