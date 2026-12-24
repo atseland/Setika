@@ -744,3 +744,49 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         (&["Invers(5)"], "ERR cas.expectedMatrix"),
     ]);
 }
+
+/// Bokstaven for funksjonsverdien i `Invers` velges utenom alle navn i funksjonskroppen og
+/// mengden, ikke bare i kallet `f(x)` (review Invers F1).
+#[test]
+fn the_inverse_keeps_the_parameters_of_the_function() {
+    all(&[
+        (&["f(x) := x - y", "Invers(f)"], "x + y"),
+        (&["f(x) := a x + k", "Invers(f)"], "(x - k)/a, a != 0"),
+        (&["g(x) := x - y", "f(x) := g(x) + 1", "Invers(f)"], "x + y - 1"),
+        // En bokstav med verdi (som en glider) er en konstant i funksjonen.
+        (&["b := 3", "f(x) := x - b", "g(x) := Invers(f)", "g(1)"], "4"),
+    ]);
+}
+
+/// Den omvendte er en funksjon av variabelen også uten mengde, så en definisjon med en annen
+/// variabel bytter den (review Invers F2).
+#[test]
+fn the_inverse_takes_the_variable_of_the_definition() {
+    all(&[
+        (&["f(t) := 2t + 3", "g(x) := Invers(f)", "g(4)"], "1/2"),
+        (&["f(t) := 2t + 3", "g(x) := Invers(f)"], "g(x) = x/2 - 3/2"),
+    ]);
+}
+
+/// `Invers(Invers(f))` er f igjen, også med mengde; bare en matrise inni gjør Invers til
+/// matriseinversen (review Invers F3).
+#[test]
+fn the_inverse_of_the_inverse_is_the_function() {
+    all(&[
+        (&["f(x) := 2x + 3", "Invers(Invers(f))"], "2*x + 3"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Invers(Invers(f))"], "2*x + 3, 0 <= x <= 1"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(Invers(f)) = 6)"], "{}"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(Invers(A))"], "[[2, 0], [0, 4]]"),
+        (&["A := [[2, 0], [0, 4]]", "Invers(A) * A"], "[[1, 0], [0, 1]]"),
+    ]);
+}
+
+/// `g(x) := Invers(2x + 3)`: variabelen til definisjonen er variabelen til uttrykket
+/// (review Invers F4).
+#[test]
+fn the_inverse_of_an_expression_can_be_defined() {
+    all(&[
+        (&["g(x) := Invers(2x + 3)", "g(4)"], "1/2"),
+        (&["g(x) := Invers(2x + 3)"], "g(x) = x/2 - 3/2"),
+    ]);
+}

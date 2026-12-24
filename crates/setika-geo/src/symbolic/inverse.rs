@@ -59,6 +59,7 @@ impl Evaluator<'_> {
             !bound.contains(s) && !keep.contains(s) && self.lookup.binding(s).is_none()
         };
         // Funksjonen som et kall i variabelen: `f(x)` for `f`, eller uttrykket selv (`2x + 3`).
+        let named = matches!(arg, Expr::Symbol(_));
         let (call, var, domain) = match arg {
             Expr::Symbol(s) if !bound.contains(s) && !keep.contains(s) => {
                 match self.binding(s, depth)? {
@@ -77,17 +78,48 @@ impl Evaluator<'_> {
                 }
             }
             other => {
-                let letters: Vec<String> =
-                    other.free_symbols().into_iter().filter(|s| free(s)).collect();
-                match letters.as_slice() {
-                    [] => return Ok(None),
-                    [one] => (other.clone(), one.clone(), None),
-                    _ => return Err(msg!("fn.notOneVariable", name = name)),
+                // Et uttrykk regnes ut først, så `Invers(Invers(f))` ser den indre omvendte. Mengden
+                // den indre legger igjen, hører til svaret her og ikke til kommandoen rundt.
+                let before = self.restrictions.len();
+                let walked = self.walk(other, bound, keep, depth);
+                self.restrictions.truncate(before);
+                match walked? {
+                    Expr::Assign { name: own, params: Some(mut params), mut pieces }
+                        if own.is_empty() && params.len() == 1 && pieces.len() == 1 =>
+                    {
+                        let piece = pieces.remove(0);
+                        (piece.value, params.remove(0), piece.condition)
+                    }
+                    walked => {
+                        // Variabelen til en definisjon rundt (`g(x) := Invers(2x + 3)`) er
+                        // variabelen her; navn med verdi (glidere, konstanter) er det ikke.
+                        let letters: Vec<String> = walked
+                            .free_symbols()
+                            .into_iter()
+                            .filter(|s| !keep.contains(s) && self.lookup.binding(s).is_none())
+                            .collect();
+                        match letters.as_slice() {
+                            [] => return Ok(None),
+                            [one] => {
+                                let var = one.clone();
+                                (walked, var, None)
+                            }
+                            _ => return Err(msg!("fn.notOneVariable", name = name)),
+                        }
+                    }
                 }
             }
         };
-        // Bokstaven for funksjonsverdien i likningen: en som ikke står i funksjonen.
-        let mentioned = call.free_symbols();
+        // Bokstaven for funksjonsverdien i likningen: en som ikke står i funksjonen slik den er
+        // regnet ut, eller i mengden (`f(x) := x - y` har y i kroppen, ikke i kallet `f(x)`).
+        let before = self.restrictions.len();
+        let expanded = self.walk(&call, bound, keep, depth);
+        self.restrictions.truncate(before);
+        let mut mentioned = call.free_symbols();
+        mentioned.extend(expanded?.free_symbols());
+        if let Some(d) = &domain {
+            mentioned.extend(d.free_symbols());
+        }
         let Some(value) = ["y", "u", "v", "w", "t", "s"]
             .into_iter()
             .find(|v| *v != var && !mentioned.contains(*v) && free(&(*v).to_owned()))
@@ -96,7 +128,14 @@ impl Evaluator<'_> {
         };
         let solve = commands::norwegian(Op::Cas(CasOp::Solve));
         let equation = Expr::equation(call, Expr::symbol(value));
-        let written = Expr::call(solve, vec![equation, Expr::options(vec![Expr::symbol(&var)])]);
+        // En funksjon gitt ved navn har mengden i kallet `f(x)`; et utregnet uttrykk med mengde
+        // (den indre i `Invers(Invers(f))`) får den som betingelse i `Løs`.
+        let mut solve_args = vec![equation];
+        if !named && let Some(d) = &domain {
+            solve_args.push(d.clone());
+        }
+        solve_args.push(Expr::options(vec![Expr::symbol(&var)]));
+        let written = Expr::call(solve, solve_args);
         let found = self.walk(&written, bound, keep, depth);
         let found = found.ok();
         let parts = found.as_ref().and_then(|a| solutions(a, &var)).unwrap_or_default();
@@ -128,13 +167,12 @@ impl Evaluator<'_> {
         if let Some(c) = &condition {
             self.restrictions.push(c.clone());
         }
-        Ok(Some(match condition {
-            Some(c) => Expr::Assign {
-                name: String::new(),
-                params: Some(vec![var]),
-                pieces: vec![Piece::new(inverse, Some(c))],
-            },
-            None => inverse,
+        // Også uten mengde er svaret en funksjon av variabelen, så `g(x) := Invers(f)` med
+        // `f(t) := 2t + 3` bytter t til x.
+        Ok(Some(Expr::Assign {
+            name: String::new(),
+            params: Some(vec![var]),
+            pieces: vec![Piece::new(inverse, condition)],
         }))
     }
 
