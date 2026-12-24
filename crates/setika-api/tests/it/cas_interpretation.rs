@@ -423,3 +423,44 @@ fn a_drawn_row_rewritten_to_an_expression_is_no_longer_drawn() {
     let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
     assert!(object.visible && object.text.contains('9'), "{object:?}");
 }
+
+/// Review S24 F1: det som bygger på en linje eller funksjon, går når raden skrives om til et
+/// uttrykk (#144), og kommer tilbake når eleven skriver raden tilbake for hånd, som i et nytt
+/// dokument. Også en rad med glidere fra «Lag glidere».
+#[test]
+fn what_builds_on_a_line_comes_back_when_the_line_is_written_back() {
+    let build = |first: &str, below: &str, sliders: bool| {
+        let mut s = Session::new();
+        put_at(&mut s, 1, first);
+        put_at(&mut s, 2, below);
+        if sliders {
+            let CasResult::Ok { row } = s.cas_show_with(2, true, setika_geo::Sliders::Create)
+            else {
+                panic!("Lag glidere")
+            };
+            assert!(row.shown && !row.row_sliders.is_empty(), "{row:?}");
+        }
+        s
+    };
+    for (first, below, sliders) in [
+        ("y = 2x", "Skjæring(l, y = 1)", false),
+        ("y = 2x", "P := Punkt(l)", false),
+        ("f(x) := x^2", "Tangent(1, f)", false),
+        ("f(x) := x^2", "g(x) := f(x) + 1", false),
+        ("f(x) := x^2", "g(x) := f(x) + a", true),
+    ] {
+        let fresh = build(first, below, sliders);
+        let mut s = build(first, below, sliders);
+        put_at(&mut s, 1, "2x + 3");
+        assert!(!s.cas_rows()[1].shown, "{first} / {below}");
+        put_at(&mut s, 1, first);
+        let (row, want) = (&s.cas_rows()[1], &fresh.cas_rows()[1]);
+        assert_eq!((text(row), row.shown), (text(want), true), "{first} / {below} tilbake");
+        let names = |s: &Session| {
+            let mut names: Vec<_> = s.objects().into_iter().map(|o| (o.name, o.visible)).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(&s), names(&fresh), "{first} / {below}");
+    }
+}
