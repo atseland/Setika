@@ -723,6 +723,10 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         // Den omvendte kan defineres og brukes, og gjelder bare på verdimengden.
         (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(4)"], "1/2"),
         (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f)", "g(6)"], "ERR cas.undefinedAt"),
+        // Inni en annen kommando følger verdimengden med.
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 2)"], "{}"),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "Løs(Invers(f) = 1/2)"], "x = 4"),
+        (&["f(x) := atan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         // Ikke én-til-én: to x-verdier med samme funksjonsverdi.
         (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
         (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),

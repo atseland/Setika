@@ -99,12 +99,13 @@ impl Evaluator<'_> {
         let written = Expr::call(solve, vec![equation, Expr::options(vec![Expr::symbol(&var)])]);
         let found = self.walk(&written, bound, keep, depth);
         let found = found.ok();
-        let mut parts = found.as_ref().and_then(|a| solutions(a, &var)).unwrap_or_default();
-        // Hver løsning må være en formel i y; et tall eller ingenting avgjør ikke. En ny bokstav
-        // (heltallet `k` i `π*k + atan(y)`) betyr mange løsninger, og da avgjøres ingenting.
-        parts.retain(|(g, _)| g.free_symbols().contains(value));
+        let parts = found.as_ref().and_then(|a| solutions(a, &var)).unwrap_or_default();
+        // Hver løsning må være en formel i y; et tall avgjør ikke. En ny bokstav (heltallet `k` i
+        // `π*k + atan(y)`) betyr mange løsninger, og da avgjøres ingenting.
         let known = |e: &Expr| e.free_symbols().iter().all(|s| s == value || mentioned.contains(s));
-        if parts.iter().any(|(g, c)| !known(g) || c.as_ref().is_some_and(|c| !known(c))) {
+        if parts.iter().any(|(g, c)| {
+            !g.free_symbols().contains(value) || !known(g) || c.as_ref().is_some_and(|c| !known(c))
+        }) {
             return Err(unknown(name));
         }
         let (inverse, condition) = match parts.as_slice() {
@@ -123,6 +124,10 @@ impl Evaluator<'_> {
         let condition = condition.map(|c| substitute(&c, &to_var));
         // Svaret er en verdi, med definisjonsmengden i samme form som en avgrenset funksjon uten
         // navn (som `Deriver(f)`), så `g(x) := Invers(f)` definerer g på verdimengden til f.
+        // Inni en annen kommando (`Løs(Invers(f) = 2)`) følger mengden med som for `f(x)`.
+        if let Some(c) = &condition {
+            self.restrictions.push(c.clone());
+        }
         Ok(Some(match condition {
             Some(c) => Expr::Assign {
                 name: String::new(),

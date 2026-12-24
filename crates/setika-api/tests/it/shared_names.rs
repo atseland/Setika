@@ -373,3 +373,12 @@ fn the_domain_and_the_variable_of_integrals_in_a_named_row() {
         assert!((number(&answer) - want).abs() < 1e-9, "{line}: {answer}");
     }
 }
+
+/// `Invers` med et uttrykk gir det samme i CAS og i kalkulatoren, som hjelpen lover (#20).
+#[test]
+fn the_inverse_of_an_expression_is_the_same_in_the_calculator() {
+    let mut s = crate::common::ten_digits();
+    assert_eq!(cas(&mut s, "Invers(2x + 3)"), "x/2 - 3/2");
+    assert_eq!(calculator(&s, "Invers(2x + 3)"), "x/2 - 3/2");
+    assert_eq!(calculator(&s, "Invers(x^2)"), "FEIL fn.notOneToOne");
+}

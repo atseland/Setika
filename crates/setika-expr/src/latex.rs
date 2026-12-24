@@ -630,4 +630,19 @@ mod tests {
         assert_eq!(latex("2*((-1)/2)"), r"2 \cdot \left({-\frac{1}{2}}\right)");
         assert_eq!(latex("((-1)/2)^2"), r"\left({-\frac{1}{2}}\right)^{2}");
     }
+
+    /// En funksjon uten navn med definisjonsmengde (`Invers(f)`) er et uttrykk: verdien og
+    /// mengden, uten `(x) =` foran, i LaTeX og som tekst (#20).
+    #[test]
+    fn a_nameless_function_with_a_domain_is_its_value_and_domain() {
+        let value = crate::parse("x/2 - 3/2").unwrap();
+        let domain = crate::parse("x >= 3").unwrap();
+        let e = Expr::Assign {
+            name: String::new(),
+            params: Some(vec!["x".into()]),
+            pieces: vec![Piece::new(value, Some(domain))],
+        };
+        assert_eq!(to_latex(&e), r"\frac{x}{2} - \frac{3}{2},\; x \ge 3");
+        assert_eq!(crate::to_text(&e), "x/2 - 3/2, x >= 3");
+    }
 }
