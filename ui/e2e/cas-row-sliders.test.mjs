@@ -4,7 +4,7 @@
 // i inntastingsfeltet uten å kjøre den.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import { start } from "./harness.mjs";
+import { BROWSER, start } from "./harness.mjs";
 
 let t;
 
@@ -222,6 +222,38 @@ describe("glidere som raden eier", () => {
     // Å skrive det skjulte navnet gir «Ukjent navn».
     const hidden = await t.casType("a_r1 + 1", { rejected: true });
     assert.match(await t.casError(hidden).innerText(), /Ukjent navn/);
+  });
+
+  // Chromium lagrer tallet til en glider (valuenow) som 32-bits flyttall: tilgjengelighetstreet
+  // har 1.100000023841858 der eleven ser a = 1.1 (#157). Den verdien kan ikke siden endre;
+  // aria-valuetext gir plattformene teksten eleven ser, og den leser skjermleserne når den finnes.
+  it("skjermleseren får tallet eleven ser, ikke flyttallstøy (#157)", {
+    skip: BROWSER !== "chromium" && "tilgjengelighetstreet leses med CDP",
+  }, async () => {
+    await t.casTypeWithSliders("f(x) := a x^2");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.focus();
+    await t.page.keyboard.press("ArrowRight");
+    await t.until(
+      async () => Math.abs((await t.rowSlider("a")).slider.value - 1.1) < 1e-9,
+      "a = 1.1",
+    );
+    const cdp = await t.page.context().newCDPSession(t.page);
+    try {
+      const spoken = async () => {
+        const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+        const node = nodes.find(
+          (n) => n.role?.value === "slider" && n.name?.value === "Glider a" && !n.ignored,
+        );
+        return node?.properties?.find((p) => p.name === "valuetext")?.value?.value;
+      };
+      assert.equal(await slider.getAttribute("aria-valuetext"), "1.1");
+      await t
+        .until(async () => (await spoken()) === "1.1", "skjermleseren leser 1.1")
+        .catch(async () => assert.equal(await spoken(), "1.1"));
+    } finally {
+      await cdp.detach();
+    }
   });
 
   it("et drag i flere steg med musa avbrytes ikke, og grensefeltene blir åpne", async () => {
