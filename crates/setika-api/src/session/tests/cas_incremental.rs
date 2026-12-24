@@ -158,13 +158,14 @@ fn rows_with_their_own_sliders_and_points_on_curves_follow_new_rows() {
     add(&mut s, "r(t) := (t, t^2)");
     add(&mut s, "Punkt(r)");
     add(&mut s, "h(2)");
-    assert_eq!(answers(&s).last().unwrap(), "4*c");
+    // Et tall under raden viser glidertallet (#142).
+    assert_eq!(answers(&s).last().unwrap(), "4");
     add(&mut s, "Punkt(r(a))");
     add(&mut s, "1 + 1");
     // Viste rader med egne glidere regnes alltid ut på nytt (`Trace::tried`); de andre ikke.
     assert!(redone(&s) < count(&s));
     let found = answers(&s);
-    assert_eq!(found[3], "4*c");
+    assert_eq!(found[3], "4");
     assert_eq!(found.last().unwrap(), "2");
 }
 

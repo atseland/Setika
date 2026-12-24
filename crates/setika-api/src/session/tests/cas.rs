@@ -989,7 +989,7 @@ fn a_sheet_that_is_edited_again_is_no_new_definition() {
 #[test]
 fn sliders_belong_to_the_row_that_asked() {
     // G1 (brukerens valg 2026-12-14): «Lag glidere» lager glidere raden eier. Det kommer ingen
-    // rader over den, og radene under ser ikke gliderne. Angre tar dem bort igjen.
+    // rader over den, og navnene er frie i radene under (D14). Angre tar dem bort igjen.
     let mut s = session();
     next_any(&mut s, "P := (1, 2)");
     next_any(&mut s, "k(x) := q x^2 + t");
@@ -1005,8 +1005,8 @@ fn sliders_belong_to_the_row_that_asked() {
     assert_eq!(owned, ["q", "t"]);
     assert!(rows[1].shown && rows[1].undefined_names.is_empty(), "{:?}", rows[1]);
     assert!(rows[1].object.is_some() && rows[0].row_sliders.is_empty());
-    // Raden under ser ikke gliderne: svaret står med navnene.
-    assert_eq!(output(&rows[2]), "q + t");
+    // Et tall som bygger på k, viser glidertallene (#142).
+    assert_eq!(output(&rows[2]), "2");
     assert!(s.undo());
     let back = s.cas_rows();
     assert_eq!(back.len(), 3);

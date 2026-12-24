@@ -480,11 +480,16 @@ pub(super) fn pass(
                         };
                         // #124 (eierens valg 2026-12-24): en funksjonsdefinisjon som bygger på en
                         // funksjon med radglidere over (D14), viser glidertallene, som med en global
-                        // glider (D15). Bare visningen: det raden gir videre, er symbolsk.
+                        // glider (D15). Det samme gjør et tall eller et punkt som bygger på den
+                        // (#142, eierens valg 2026-12-24): `b := f(2)`, `f(2)`, `P := (1, f(1))`.
+                        // Bare visningen: det raden gir videre, er symbolsk.
                         let outcome = match values_scope(full, saved, definitions, &valued) {
                             Some((over, hidden))
                                 if outcome.error.is_none() && unasked.is_none() =>
                             {
+                                // Raden regnes på nytt når en glider dras, også når visningen ikke
+                                // kan bruke tallene nå.
+                                reads.extend(hidden.iter().cloned());
                                 let display = referenced(&|| {
                                     crate::cas::degree_answer::asking(angle, || {
                                         as_typed(typed, || {
@@ -492,9 +497,21 @@ pub(super) fn pass(
                                         })
                                     })
                                 });
-                                match (&passed, display.error.is_none()) {
+                                // En rad som ikke er en funksjonsdefinisjon, viser tallene bare
+                                // når den er et tall eller et punkt av definerte navn, og svaret
+                                // også er det: `Løs(f(x) = 0)`, `f(x)` og `f(2) + a` (a er et fritt
+                                // navn, D14) står med navnene for alle verdier av gliderne.
+                                let shows = display.error.is_none()
+                                    && (matches!(full, Expr::Assign { params: Some(_), .. })
+                                        || (number_or_point(
+                                            full,
+                                            &|n| definitions.contains_key(n),
+                                            &|n| definitions.contains_key(n.trim_end_matches('\'')),
+                                        ) && display.result.as_ref().is_some_and(|r| {
+                                            number_or_point(r, &|_| true, &|_| false)
+                                        })));
+                                match (&passed, shows) {
                                     (Some((name, ..)), true) => {
-                                        reads.extend(hidden.iter().cloned());
                                         let mut scope = over;
                                         let display = define(name, display, &mut scope);
                                         valued_after =
@@ -508,6 +525,14 @@ pub(super) fn pass(
                                             ..outcome
                                         }
                                     }
+                                    (None, true) => Outcome {
+                                        output: display.output,
+                                        lines: display.lines,
+                                        decimal: display.decimal,
+                                        approximate: display.approximate,
+                                        exact_behind: display.exact_behind,
+                                        ..outcome
+                                    },
                                     _ => outcome,
                                 }
                             }
@@ -1333,20 +1358,17 @@ fn owner_values(
     Some((values, named.values().map(|h| (*h).to_owned()).collect()))
 }
 
-/// Definisjonene visningen av funksjonsdefinisjonen `full` regnes mot når den bygger på en funksjon
-/// med radglidere over (`valued`), og de skjulte navnene den da leser (#124). `None` for andre rader,
-/// for en rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de
-/// skjulte navnene selv (`with_foreign_keys`).
+/// Definisjonene visningen av raden `full` regnes mot når den bygger på en funksjon med radglidere
+/// over (`valued`), og de skjulte navnene den da leser (#124, #142). `None` for andre rader, for en
+/// rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de skjulte
+/// navnene selv (`with_foreign_keys`).
 fn values_scope(
     full: &Expr,
     saved: &Row,
     definitions: &Definitions,
     valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
 ) -> Option<(Definitions, BTreeSet<String>)> {
-    if valued.is_empty()
-        || !saved.sliders.is_empty()
-        || !matches!(full, Expr::Assign { params: Some(_), .. })
-    {
+    if valued.is_empty() || !saved.sliders.is_empty() {
         return None;
     }
     let names = names_in(full);
@@ -1369,4 +1391,35 @@ fn values_scope(
         }
     }
     Some((over, hidden))
+}
+
+/// Er `e` et tall eller et punkt (#142): bare tall, konstanter, regning, innebygde funksjoner, navn
+/// `name` godtar og funksjoner `call` godtar, og høyst en definisjon og et punkt ytterst. Ingen
+/// kommando (`Løs`), mengde, likning eller ukjent (`f(x)`): de står med navnene, også når en
+/// verdi av glideren tilfeldigvis gjør svaret til et tall.
+fn number_or_point(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
+    fn number(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
+        match e {
+            Expr::Number(_) | Expr::Constant(_) => true,
+            Expr::Symbol(n) => name(n),
+            Expr::Unary { expr, .. } => number(expr, name, call),
+            Expr::Binary { lhs, rhs, .. } => number(lhs, name, call) && number(rhs, name, call),
+            Expr::Call { name: n, args } => {
+                (setika_expr::is_builtin_function(n) || call(n))
+                    && args.iter().all(|a| number(a, name, call))
+            }
+            _ => false,
+        }
+    }
+    let value = match e {
+        Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
+            [only] if only.condition.is_none() => &only.value,
+            _ => return false,
+        },
+        other => other,
+    };
+    match value {
+        Expr::Tuple(coordinates) => coordinates.iter().all(|c| number(c, name, call)),
+        other => number(other, name, call),
+    }
 }
