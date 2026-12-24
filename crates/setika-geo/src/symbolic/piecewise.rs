@@ -333,20 +333,27 @@ pub(super) fn summary_of_expression(
 /// den når begge endene gjør det (åpne ender regnes med, de endrer ikke integralet). For en annen
 /// ulikhet (`x^2 <= 1` fra `f(x^2)`) avgjør største eller minste verdi av uttrykket på intervallet
 /// det. Feilen «utenfor» kommer bare når et punkt utenfor mengden er funnet; kan det ikke avgjøres,
-/// er svaret `cas.integralDomainUnknown` (kontroll S17 F3). Grenser som ikke er tall, gir
-/// `cas.integralDomainBounds`.
-pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Message> {
-    let Some((item, rest)) = ready.split_first() else { return Ok(()) };
+/// er svaret `cas.integralDomainUnknown` (kontroll S17 F3).
+///
+/// En grense som ikke er et tall (`A(t) := Integral(f; 0, t)`), arver mengden: svaret er ulikhetene
+/// med grensen satt inn (`0 <= t`, `t <= 1`), som kommandoen gir videre til definisjonen rundt
+/// (eierens valg 2026-12-24, #152). En ulikhet som ikke er lineær, gir da `cas.integralDomainBounds`.
+/// `None` når integralet ikke er bestemt (ingen grenser), og mengden følger svaret som den er.
+pub(super) fn integral_within(
+    ready: &[Expr],
+    found: &[Expr],
+) -> Result<Option<Vec<Expr>>, Message> {
+    let Some((item, rest)) = ready.split_first() else { return Ok(None) };
     let (named, a, b) = match rest {
         [a, b] => (None, a, b),
         [Expr::Symbol(v), a, b] => (Some(v.clone()), a, b),
-        _ => return Ok(()),
+        _ => return Ok(None),
     };
     let mut conditions = found.to_vec();
     let mut var = named;
     if let Expr::Assign { params: Some(params), pieces, .. } = item {
         if pieces.len() > 1 {
-            return Ok(());
+            return Ok(Some(Vec::new()));
         }
         if let [param] = params.as_slice() {
             var.get_or_insert_with(|| param.clone());
@@ -354,7 +361,7 @@ pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Mess
         conditions.extend(pieces.iter().filter_map(|p| p.condition.clone()));
     }
     if conditions.is_empty() {
-        return Ok(());
+        return Ok(Some(Vec::new()));
     }
     let var = var.unwrap_or_else(|| {
         let free = item.free_symbols();
@@ -371,7 +378,7 @@ pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Mess
         None => number(e).filter(|v| v.is_finite()).map(|v| (Some(v), false)),
     };
     let (Some(from), Some(to)) = (end(a), end(b)) else {
-        return Err(msg!("cas.integralDomainBounds"));
+        return inherited(&conditions, &var, [a, b]).map(Some);
     };
     let ends = [(a, from), (b, to)];
     let mut leaves = Vec::new();
@@ -418,7 +425,121 @@ pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Mess
             }
         }
     }
-    Ok(())
+    Ok(Some(Vec::new()))
+}
+
+/// Mengden til et integral med en grense som ikke er et tall: hver ulikhet i `conditions` (om
+/// `var`) med hver av endene satt inn. En ende som er et tall, sjekkes som før; usann gir
+/// `cas.integralOutsideDomain`. Er en ulikhet ikke lineær i `var`, ligger ikke intervallet i den
+/// bare fordi endene gjør det: `cas.integralDomainBounds`.
+fn inherited(conditions: &[Expr], var: &str, ends: [&Expr; 2]) -> Result<Vec<Expr>, Message> {
+    let mut leaves = Vec::new();
+    for c in conditions {
+        split_and(c, &mut leaves);
+    }
+    let mut out = Vec::new();
+    for leaf in leaves {
+        let Expr::Relation { op, lhs, rhs } = leaf else {
+            return Err(msg!("cas.integralDomainBounds"));
+        };
+        if infinite(lhs).is_some() || infinite(rhs).is_some() {
+            continue;
+        }
+        let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+        if *op == RelOp::Ne || slope(&difference, var).is_none() {
+            return Err(msg!("cas.integralDomainBounds"));
+        }
+        let closed = match op {
+            RelOp::Lt => RelOp::Le,
+            RelOp::Gt => RelOp::Ge,
+            other => *other,
+        };
+        for end in ends {
+            if infinite(end).is_some() {
+                return Err(msg!("cas.integralDomainBounds"));
+            }
+            let at = [(var.to_owned(), end.clone())];
+            let relation = Expr::relation(closed, substitute(lhs, &at), substitute(rhs, &at));
+            match cas::decide(&relation) {
+                Some(true) => {}
+                Some(false) => return Err(msg!("cas.integralOutsideDomain")),
+                None => out.push(relation),
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Stigningen til `difference` i `var` når den er lineær (stigningen er et tall som ikke er 0).
+fn slope(difference: &Expr, var: &str) -> Option<Expr> {
+    let slope = cas::simplify(&cas::derivative(difference, var, 1).ok()?).ok()?;
+    let nonzero = cas::decide(&Expr::relation(RelOp::Ne, slope.clone(), Expr::int(0)));
+    (slope.free_symbols().is_empty() && nonzero == Some(true)).then_some(slope)
+}
+
+/// Ulikhetene `conditions` fra funksjoner kalt med et uttrykk i `var` (`0 <= x - 1` fra `f(x - 1)`)
+/// løst for `var` og slått sammen til ett intervall i lagret form, `1 <= x <= 2`, så de kan stå som
+/// definisjonsmengde (#150). En ulikhet som ikke er lineær i `var`, eller som har en annen bokstav,
+/// kan ikke føres videre som et intervall: `fn.domainNotCarried`, aldri et svar uten mengden. Det
+/// samme gjelder et tomt snitt. `None` når ulikhetene ikke sier noe (`x < inf`).
+pub(super) fn carried_domain(conditions: &[Expr], var: &str) -> Result<Option<Expr>, Message> {
+    let lost = || msg!("fn.domainNotCarried");
+    let mut leaves = Vec::new();
+    for c in conditions {
+        split_and(c, &mut leaves);
+    }
+    let mut bounds = Bounds::default();
+    for leaf in leaves {
+        let Expr::Relation { op, lhs, rhs } = leaf else { return Err(lost()) };
+        if infinite(lhs).is_some() || infinite(rhs).is_some() {
+            continue;
+        }
+        let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+        if *op == RelOp::Ne || difference.free_symbols().iter().any(|s| s != var) {
+            return Err(lost());
+        }
+        let Some(slope) = slope(&difference, var) else { return Err(lost()) };
+        let falling = cas::decide(&Expr::relation(RelOp::Lt, slope.clone(), Expr::int(0)))
+            .ok_or_else(lost)?;
+        // `slope·x + c op 0` er `x op -c/slope`, med ulikheten snudd når stigningen er negativ.
+        let at_zero = substitute(&difference, &[(var.to_owned(), Expr::int(0))]);
+        let value =
+            cas::simplify(&Expr::binary(BinaryOp::Div, Expr::unary(UnaryOp::Neg, at_zero), slope))
+                .map_err(|_| lost())?;
+        let lower = matches!(op, RelOp::Gt | RelOp::Ge) != falling;
+        let new = Bound { value, closed: matches!(op, RelOp::Ge | RelOp::Le) };
+        let slot = if lower { &mut bounds.lower } else { &mut bounds.upper };
+        *slot = Some(match slot.take() {
+            None => new,
+            Some(old) => tighter(old, new, lower).ok_or_else(lost)?,
+        });
+    }
+    if let (Some(l), Some(u)) = (&bounds.lower, &bounds.upper) {
+        let op = if l.closed && u.closed { RelOp::Le } else { RelOp::Lt };
+        if cas::decide(&Expr::relation(op, l.value.clone(), u.value.clone())) != Some(true) {
+            return Err(lost());
+        }
+    }
+    Ok(bounds.to_expr(var))
+}
+
+/// Den strengeste av to nedre (`lower`) eller øvre grenser. `None` når rekkefølgen ikke kan
+/// avgjøres.
+fn tighter(old: Bound, new: Bound, lower: bool) -> Option<Bound> {
+    let holds =
+        |op| cas::decide(&Expr::relation(op, new.value.clone(), old.value.clone())) == Some(true);
+    let (inside, outside) = if lower { (RelOp::Gt, RelOp::Lt) } else { (RelOp::Lt, RelOp::Gt) };
+    if holds(inside) {
+        Some(new)
+    } else if holds(outside) {
+        Some(old)
+    } else if cas::decide(&Expr::relation(RelOp::Ne, new.value.clone(), old.value.clone()))
+        == Some(false)
+    {
+        Some(Bound { value: old.value, closed: old.closed && new.closed })
+    } else {
+        None
+    }
 }
 
 /// Holder `difference op 0` på hele intervallet mellom endene? Avgjøres med minste verdi av

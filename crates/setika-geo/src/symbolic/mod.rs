@@ -254,12 +254,78 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     };
                 }
                 result = line_function(params.as_deref(), result);
-                out.extend(spread(result, piece, params.as_deref())?);
+                let found = std::mem::take(&mut evaluator.restrictions);
+                let pieces = spread(result, piece, params.as_deref())?;
+                out.extend(carried(pieces, &found, params.as_deref())?);
             }
             Ok(Expr::Assign { name: name.clone(), params: params.clone(), pieces: out })
         }
-        other => finish(&mut evaluator, other, &Names::new()),
+        other => {
+            let result = finish(&mut evaluator, other, &Names::new())?;
+            let found = std::mem::take(&mut evaluator.restrictions);
+            if found.is_empty() {
+                return Ok(result);
+            }
+            // `f(x) + x` med `f` på en mengde: svaret står med mengden, som en funksjon uten navn.
+            match result {
+                Expr::Assign { name, params: Some(params), pieces } => {
+                    let pieces = carried(pieces, &found, Some(&params))?;
+                    Ok(Expr::Assign { name, params: Some(params), pieces })
+                }
+                result => {
+                    let var = single_variable(&found)?;
+                    if !result.free_symbols().contains(&var) {
+                        return Err(msg!("fn.domainNotCarried"));
+                    }
+                    let params = vec![var];
+                    let pieces = carried(vec![Piece::plain(result)], &found, Some(&params))?;
+                    Ok(Expr::Assign { name: String::new(), params: Some(params), pieces })
+                }
+            }
+        }
     }
+}
+
+/// Den ene bokstaven ulikhetene `found` handler om.
+fn single_variable(found: &[Expr]) -> Result<String, Message> {
+    let free: BTreeSet<String> = found.iter().flat_map(Expr::free_symbols).collect();
+    let mut free = free.into_iter();
+    match (free.next(), free.next()) {
+        (Some(var), None) => Ok(var),
+        _ => Err(msg!("fn.domainNotCarried")),
+    }
+}
+
+/// Bitene i en definisjon med mengdene `found` til funksjonene som er kalt i den, lagt til
+/// betingelsen i hver bit: `g(x) := f(x - 1)` med `f` på `0 <= x <= 1` får `1 <= x <= 2` (#150).
+/// Mengden kastes aldri stille; kan den ikke skrives som et intervall i parameteren, er det
+/// `fn.domainNotCarried`.
+fn carried(
+    pieces: Vec<Piece>,
+    found: &[Expr],
+    params: Option<&[String]>,
+) -> Result<Vec<Piece>, Message> {
+    // Et navn uten parameter (`A := Punkt(r(a))`, `a` glideren til punktet) har ingen mengde å
+    // få; der regnes det som før.
+    let (false, Some(params)) = (found.is_empty(), params) else { return Ok(pieces) };
+    let [param] = params else { return Err(msg!("fn.domainNotCarried")) };
+    pieces
+        .into_iter()
+        .map(|p| {
+            // `Invers(f)` har betingelsen sin både i svaret og i restriksjonene (for `Løs` rundt).
+            let extra: Vec<&Expr> =
+                found.iter().filter(|c| p.condition.as_ref() != Some(*c)).collect();
+            if extra.is_empty() {
+                return Ok(p);
+            }
+            if matches!(p.value, Expr::Assign { .. }) {
+                return Err(msg!("fn.domainNotCarried"));
+            }
+            let conditions: Vec<Expr> = extra.into_iter().cloned().chain(p.condition).collect();
+            let condition = piecewise::carried_domain(&conditions, param)?;
+            Ok(Piece::new(p.value, condition))
+        })
+        .collect()
 }
 
 /// Verdien i en funksjonsdefinisjon. En linjelikning `y = 4x - 13` som en kommando gir (`Tangent`,

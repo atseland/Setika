@@ -664,6 +664,7 @@
   "error.fn.notFunction": "«{name}» er ikke en funksjon.",
   "error.fn.notOneVariable": "«{name}» er ikke en funksjon av én variabel.",
   "error.fn.notOneToOne": "«{name}» finnes ikke for funksjonen: to x-verdier gir samme funksjonsverdi.",
+  "error.fn.domainNotCarried": "Definisjonsmengden til en funksjon i uttrykket kan ikke skrives som ett intervall for variabelen, så svaret regnes ikke ut.",
   "error.fn.inverseUnknown": "Setika kan ikke avgjøre om funksjonen har en omvendt funksjon, så «{name}» regnes ikke ut.",
   "error.fn.secondVariable": "Det andre argumentet til «{name}» må være en variabel.",
   "error.fn.integerBounds": "Grensene i «{name}» må være hele tall.",

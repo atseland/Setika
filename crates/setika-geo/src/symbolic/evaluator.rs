@@ -907,8 +907,13 @@ impl Evaluator<'_> {
         }
         // Bare ekte integraler (`Integral`, og `IntegralMellom` som blir det); `Taylor` er også i
         // familien, men tar et punkt og en grad (kontroll S17 F2).
+        // Med en grense som ikke er et tall, gir integralet mengden videre (`A(t) := Integral(f; 0,
+        // t)` får `0 <= t <= 1`, #152); uten grenser følger mengden til funksjonen svaret.
         if matches!(cas::command_op(name), Some(CasOp::Integral)) {
-            piecewise::integral_within(&ready, &integrand_domain)?;
+            match piecewise::integral_within(&ready, &integrand_domain)? {
+                Some(inherited) => self.restrictions.extend(inherited),
+                None => self.restrictions.extend(integrand_domain),
+            }
         }
         if kind == Family::Tangent
             && self.graph.is_none()

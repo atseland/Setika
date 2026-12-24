@@ -631,9 +631,9 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         (&[f, "Integral(f(x - 1); 1, 2)"], "1"),
         (&["u(x) := 1/x^2, x >= 1", "Integral(u; 1, inf)"], "1"),
         (&["u(x) := 1/x^2, x >= 1", "Integral(u; 0, inf)"], "ERR cas.integralOutsideDomain"),
-        // Med bokstaver som grenser kan det ikke avgjøres.
-        (&[f, "A(t) := Integral(f; 0, t)"], "ERR cas.integralDomainBounds"),
-        (&[f, "Integral(f; 0, k)"], "ERR cas.integralDomainBounds"),
+        // Med en bokstav som grense arver svaret mengden (#152).
+        (&[f, "A(t) := Integral(f; 0, t)"], "A(t) = t^2, 0 <= t <= 1"),
+        (&[f, "Integral(f; 0, k)"], "k^2, 0 <= k <= 1"),
         (&["A(t) := Integral(2x; 0, t)", "A(3)"], "9"),
     ]);
 }

@@ -56,6 +56,7 @@ mod function_variable;
 mod g5_decimals;
 mod g7_series;
 mod if_in_cas;
+mod inherited_domain;
 mod language;
 mod line_names;
 mod line_rounding;

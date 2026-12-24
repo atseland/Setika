@@ -32,6 +32,8 @@ export const rules = [
   [/CasController|CasComposer|^ui\/src\/App\./, "oppstart-fokus"],
   [/selection|marking/i, "cas-merking"],
   [/geo\/src|tools|geometry|polygon_sides/i, "cas-tools geometry-dynamics"],
+  // Definisjonsmengden som følger med inn i uttrykk og arealfunksjoner (#150, #152).
+  [/^crates\/setika-geo\/src\/symbolic\/|definisjonsmengde/, "definisjonsmengde"],
   [/i18n|language/i, "language error-language"],
   [/graph|curve|draw/i, "graph-search"],
   [/generated\/|harness\.mjs|contract\.rs|tests\/contract\//i, "autocomplete"],

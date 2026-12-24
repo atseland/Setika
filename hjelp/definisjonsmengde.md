@@ -33,7 +33,7 @@ Min(g)
 
 Nullpunkt og Ekstremalpunkt gir bare punktene i definisjonsmengden, og endepunktene regnes ikke som ekstremalpunkter.
 
-Et bestemt integral må ha grensene i definisjonsmengden, og grensene må være tall. Maks og Min med flere ledd sammenligner leddene uten mengden, så de gir en feilmelding når en funksjon i leddene har en definisjonsmengde:
+Et bestemt integral må ha grensene i definisjonsmengden. Er en grense en bokstav, får svaret definisjonsmengden til funksjonen som grenser for bokstaven. Maks og Min med flere ledd sammenligner leddene uten mengden, så de gir en feilmelding når en funksjon i leddene har en definisjonsmengde:
 
 ```cas
 u(x) := 2x, 0 <= x <= 1
@@ -42,8 +42,8 @@ Integral(u; 0, 1)
 = 1
 Integral(u; 0, 2)
 Feil: Integralet er ikke definert: intervallet går utenfor definisjonsmengden til funksjonen.
-Integral(u; 0, k)
-Feil: Funksjonen har en definisjonsmengde, så grensene i integralet må være tall.
+A(t) := Integral(u; 0, t)
+→ A(t) = t^2, 0 <= t <= 1
 Maks(u(x), x)
 Feil: «Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.
 ```

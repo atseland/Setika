@@ -14433,10 +14433,16 @@
           },
           {
             "flipped": null,
-            "input": "Integral(u; 0, k)",
+            "input": "A(t) := Integral(u; 0, t)",
             "shown": {
-              "answer": [],
-              "error": "Funksjonen har en definisjonsmengde, så grensene i integralet må være tall.",
+              "answer": [
+                {
+                  "latex": "A(t) = t^{2},\\; 0 \\le t \\le 1",
+                  "sign": "→",
+                  "text": "A(t) = t^2, 0 <= t <= 1"
+                }
+              ],
+              "error": null,
               "note": null
             }
           },
