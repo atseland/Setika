@@ -834,19 +834,19 @@ mod tests {
             let read = other.sheet_cell(cell).unwrap();
             assert_eq!((read.input.as_str(), &read.text), (*back, value), "{cell}");
         }
-        // Excel skriver `STDEV.P` og `VAR.S` med `_xlfn.`; rust_xlsxwriter gjør det samme.
+        // Excel skriver `STDEV.P`, `STDEV.S` og `VAR.S` med `_xlfn.`; rust_xlsxwriter gjør det samme.
         let mut b = Workbook::new();
         let ws = b.add_worksheet();
         for (row, v) in [1., 2., 3., 6.].into_iter().enumerate() {
             ws.write_number(row as u32, 0, v).unwrap();
         }
         ws.write_formula(0, 1, "=STDEV.P(A1:A4)").unwrap();
-        ws.write_formula(1, 1, "=_xlfn.VAR.S(A1:A4)").unwrap();
+        ws.write_formula(1, 1, "=_xlfn.VAR.S(A1:A4)+_xlfn.STDEV.S(A1:A4)").unwrap();
         ws.write_formula(2, 1, "=STDEVP(A1:A4)+VARP(A1:A4)").unwrap();
         let mut third = Session::new();
         assert!(import(&mut third, b.save_to_buffer().unwrap(), "A1").unwrap().is_none());
         assert_eq!(third.sheet_cell("B1").unwrap().input, "=STDEV.P(A1:A4)");
-        assert_eq!(third.sheet_cell("B2").unwrap().input, "=VAR(A1:A4)");
+        assert_eq!(third.sheet_cell("B2").unwrap().input, "=VAR(A1:A4)+STDEV(A1:A4)");
         assert_eq!(third.sheet_cell("B3").unwrap().input, "=STDEV.P(A1:A4)+VAR.P(A1:A4)");
         assert_eq!(third.sheet_cell("B1").unwrap().text, values[0]);
     }
