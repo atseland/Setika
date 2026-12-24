@@ -1298,6 +1298,21 @@ impl Evaluator<'_> {
         let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
         let on_values = op.summarizes()
             && !matches!(op, lists::Op::Sum | lists::Op::Product | lists::Op::Count);
+        // `Maks(m(x))` med delt forskrift er `Maks(m)`: bitene kan ikke velges før x er kjent
+        // (#138). Bare når argumentet er variabelen selv, ikke et tall eller et uttrykk.
+        if extreme
+            && let [Expr::Call { name: s, args: inner }] = args
+            && let [Expr::Symbol(v)] = inner.as_slice()
+            && !bound.contains(s)
+            && !keep.contains(s)
+            && self.lookup.binding(v).is_none()
+            && let Some(Binding::Function { params, pieces }) = self.binding(s, depth)?
+            && let [var] = params.as_slice()
+            && pieces.len() > 1
+        {
+            let parts = self.extreme_parts(s, var, &pieces, keep, depth)?;
+            return piecewise::global_value(&parts, var, op == lists::Op::Max, name);
+        }
         if on_values
             && let [Expr::Symbol(s), rest @ ..] = args
             && matches!(rest.len(), 0 | 2)

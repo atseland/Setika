@@ -983,11 +983,15 @@ fn excel_names_with_a_period_and_capitals_with_product_signs_required() {
     assert_eq!(s.value(at("Z1")), &Value::Number(5.0));
 }
 
-/// `erf` er en innebygd funksjon også i regnearket (#20), med små eller store bokstaver.
+/// `erf` er en innebygd funksjon også i regnearket (#20), uansett store og små bokstaver (D49, #153).
 #[test]
 fn the_error_function_in_a_cell() {
-    for formula in ["=erf(1)", "=ERF(1)", "=ERF(A1)"] {
+    for formula in ["=erf(1)", "=ERF(1)", "=ERF(A1)", "=Erf(1)", "=eRf(A1)"] {
         assert_number(formula, &[("A1", "1")], 0.842_700_792_949_714_9);
     }
     assert_number("=erf(0)", &[], 0.0);
+    // Store endelige argumenter, der x² flyter over (før: 0).
+    assert_number("=Erf(A1)", &[("A1", "1e200")], 1.0);
+    assert_number("=Erf(A1)", &[("A1", "-1e200")], -1.0);
+    assert_number("=Sqrt(A1)+Ln(1)", &[("A1", "4")], 2.0);
 }

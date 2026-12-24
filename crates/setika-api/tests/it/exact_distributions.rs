@@ -61,3 +61,16 @@ fn a_long_cumulative_sum_is_not_summed_as_fractions() {
     assert!(mid.starts_with("0.") || mid.starts_with("1"), "{mid}");
     assert!(start.elapsed().as_secs() < 2, "{:?}", start.elapsed());
 }
+
+/// Langt ute i halene, der x² flyter over, er sannsynligheten 0 eller 1 (før: 0.5).
+#[test]
+fn the_normal_distribution_far_out_in_the_tails() {
+    for (text, expected) in [
+        ("Normalfordeling(0, 1, 1e200)", "1"),
+        ("Normalfordeling(0, 1, -1e200)", "0"),
+        ("Normal(0, 1, 2e154)", "1"),
+        ("Normal(0, 1, -2e154)", "0"),
+    ] {
+        assert_eq!(value(text), expected, "{text}");
+    }
+}

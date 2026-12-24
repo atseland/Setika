@@ -124,8 +124,23 @@ describe("Brukerhjelpen", () => {
     await help.getByRole("searchbox").fill("diagram");
     const link = seeAlso.getByRole("button", { name: "Lag et diagram i regnearket" });
     await link.waitFor();
-    assert.match(await help.innerText(), /0 treff/);
+    // #139: treffene i «Se også» teller, og dialogen sier ikke at ingenting passer.
+    const text = await help.innerText();
+    assert.doesNotMatch(text, /\b0 treff|Ingen kommandoer passer/);
+    assert.match(text, /[1-9]\d* treff/);
     assert.equal(await seeAlso.getAttribute("lang"), "nb");
+    // Et engelsk alias gir ikke kommandotreff på en bokstavfølge («søyle» i StationaryInflection).
+    await help.getByRole("searchbox").fill("søyle");
+    await seeAlso.getByRole("button", { name: "Lag et diagram i regnearket" }).waitFor();
+    const commands = help.getByRole("list", { name: "Kommandoer" });
+    assert.equal(await commands.getByRole("button", { name: "Terrassepunkt" }).count(), 0);
+    // Uten treff noe sted sier dialogen det.
+    await help.getByRole("searchbox").fill("spredning");
+    await help.getByText("Ingen kommandoer passer til søket.").waitFor();
+    assert.match(await help.innerText(), /\b0 treff/);
+    assert.equal(await seeAlso.count(), 0);
+    await help.getByRole("searchbox").fill("diagram");
+    await link.waitFor();
     // Uten kommandotreff går pil ned fra søkefeltet til den første lenken.
     await help.getByRole("searchbox").focus();
     await t.page.keyboard.press("ArrowDown");

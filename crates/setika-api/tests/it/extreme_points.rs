@@ -198,6 +198,22 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
         (&["max(2, 8)"], "8"),
         (&["max(x, 1)"], "max(x, 1)"),
         (&["Maks(x^2, 3)"], "max(x^2, 3)"),
+        // Delt forskrift: `Maks(m(x))` er `Maks(m)` (#138); et tall inn er verdien der.
+        (&["m(x) := Hvis(x < 0, 1 - x^2, 1 - x)", "Maks(m(x))"], "1"),
+        (&["m(x) := Hvis(x < 0, 1 - x^2, 1 - x)", "Maks(m(t))"], "1"),
+        (&["m(x) := Hvis(x < 0, 1 - x^2, 1 - x)", "Min(m(x))"], "ERR fn.minUnbounded"),
+        (&["m(x) := Hvis(x < 0, 1 - x^2, 1 - x)", "Maks(m(2))"], "-1"),
+        (&["p(x) := Hvis(x < 0, x + 3, 3 - x^2)", "Maks(p(x))"], "3"),
+        (&["p(x) := Hvis(x < 0, x + 3, 3 - x^2)", "Maks(p)"], "3"),
+        // Bitene på et lukket intervall kan ikke avgjøres ennå, med og uten variabelen.
+        (
+            &["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p(x))"],
+            "ERR fn.extremeUnknown",
+        ),
+        (
+            &["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p)"],
+            "ERR fn.extremeUnknown",
+        ),
     ];
     for (rows, expected) in cases {
         assert_eq!(run_rows(rows), *expected, "{rows:?}");
@@ -229,10 +245,30 @@ fn max_follows_an_edited_domain_and_fails_when_the_function_is_deleted() {
     put_at(&mut s, 1, "f(x) := x^2 - 4x, 0 <= x < 6");
     assert_eq!(outputs(&s), ["ERR fn.notAttained", "ERR fn.notAttained"]);
     assert!(s.cas_delete(1));
-    // Radene rykker opp. Uten funksjonen er `f` en ukjent, og `f(x)` ikke en funksjon.
+    // Radene rykker opp. Uten funksjonen er `f` et ukjent navn (#138), og `f(x)` ikke en funksjon.
     let after: Vec<String> =
         s.cas_rows().iter().map(|r| format!("ERR {}", code(r).unwrap_or("-"))).collect();
-    assert_eq!(after, ["ERR fn.maxUnbounded", "ERR parse.notAFunction"]);
+    assert_eq!(after, ["ERR unknownName", "ERR parse.notAFunction"]);
+}
+
+/// #138: `Maks(f)` og `Min(f)` med et navn som ikke finnes, gir «Ukjent navn» som `Nullpunkt(f)`
+/// og `Deriver(f)`. Variabelen, en definert funksjon, et tall og en liste regnes som før.
+#[test]
+fn max_and_min_of_a_missing_function_name_give_unknown_name() {
+    for line in ["Maks(f)", "Min(f)", "max(f)", "Maks(a)", "Nullpunkt(f)", "Ekstremalpunkt(f)"] {
+        assert_eq!(run_rows(&[line]), "ERR unknownName", "{line}");
+    }
+    let cases: &[(&[&str], &str)] = &[
+        (&["Maks(x)"], "ERR fn.maxUnbounded"),
+        (&["Maks(x, 1)"], "max(x, 1)"),
+        (&["Maks(a, 1)"], "max(a, 1)"),
+        (&["f(x) := 1 - x^2", "Maks(f)"], "1"),
+        (&["a := 3", "Maks(a)"], "3"),
+        (&["l := {1, 4}", "Maks(l)"], "4"),
+    ];
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
 }
 
 #[test]

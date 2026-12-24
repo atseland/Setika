@@ -481,8 +481,9 @@ fn sin_degrees(x: f64) -> f64 {
 }
 
 /// Feilfunksjonen `erf(x) = 2/√π ∫₀ˣ e^(−t²) dt`, med full flyttallsnøyaktighet. Under 3 en
-/// rekke med bare positive ledd (ingen kansellering), ellers `1 − erfc(x)` med kjedebrøken for
-/// `erfc`, som der er under 2.3·10⁻⁵, så differansen mister ingen siffer.
+/// rekke med bare positive ledd (ingen kansellering), ellers `1 − erfc(x)`, der `erfc(x)` er
+/// under 2.3·10⁻⁵, så differansen mister ingen siffer. Den eneste implementasjonen; `setika-num`
+/// kaller `erfc` (D53).
 pub fn erf(x: f64) -> f64 {
     if x.is_nan() {
         return x;
@@ -503,15 +504,41 @@ pub fn erf(x: f64) -> f64 {
         }
         return 2.0 / std::f64::consts::PI.sqrt() * (-x * x).exp() * sum;
     }
-    if x > 6.0 {
-        return 1.0;
+    1.0 - erfc(x)
+}
+
+/// Den komplementære feilfunksjonen `erfc(x) = 1 − erf(x)`, med full relativ nøyaktighet i halen.
+/// For `x² ≥ 3/2` kjedebrøken for den ufullstendige gammafunksjonen `Q(1/2, x²)` etter Lentz'
+/// metode; der er `1 − erf(x)` for unøyaktig. Ellers er `erfc(x) > 0.08`, og `1 − erf(x)` holder.
+pub fn erfc(x: f64) -> f64 {
+    if x.is_nan() {
+        return x;
     }
-    // erfc(x) = e^(−x²)/√π · 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + …)))), regnet nedenfra.
-    let mut tail = x;
-    for k in (1..60).rev() {
-        tail = x + f64::from(k) / 2.0 / tail;
+    let y = x * x;
+    if x < 0.0 || y < 1.5 {
+        return 1.0 - erf(x);
     }
-    1.0 - (-x * x).exp() / std::f64::consts::PI.sqrt() / tail
+    // Også en stor endelig x der x² flyter over (1e200): e^(−x²) er 0, og kjedebrøken gir NaN.
+    if y == f64::INFINITY {
+        return 0.0;
+    }
+    const TINY: f64 = 1e-300;
+    let guard = |v: f64| if v.abs() < TINY { TINY } else { v };
+    let b0 = y + 0.5;
+    let (mut c, mut d) = (1.0 / TINY, 1.0 / guard(b0));
+    let mut h = d;
+    for i in 1..10_000 {
+        let i = f64::from(i);
+        let (a, b) = (-i * (i - 0.5), b0 + 2.0 * i);
+        d = 1.0 / guard(b + a * d);
+        c = guard(b + a / c);
+        let step = c * d;
+        h *= step;
+        if (step - 1.0).abs() <= 2.0 * f64::EPSILON {
+            break;
+        }
+    }
+    (x * (-y).exp() / std::f64::consts::PI.sqrt() * h).min(1.0)
 }
 
 /// Gammafunksjonen (Lanczos), eksakt for små heltall. Udefinert (NaN) i polene (0, −1, −2, …),
@@ -591,6 +618,21 @@ mod tests {
         assert_eq!(erf(10.0), 1.0);
         assert!(erf(f64::NAN).is_nan());
         assert!((e("erf(1)") - 0.842_700_792_949_714_9).abs() < 1e-15);
+        // Halen med full relativ nøyaktighet, og på begge sider av skjøten i x² = 3/2.
+        let rel = |a: f64, b: f64, tol: f64| assert!((a - b).abs() <= tol * b, "{a} != {b}");
+        rel(erfc(3.0), 2.209_049_699_858_544e-5, 1e-13);
+        rel(erfc(5.0), 1.537_459_794_428_035e-12, 1e-13);
+        rel(erfc(10.0), 2.088_487_583_762_545e-45, 1e-12);
+        rel(erfc(-1.0), 1.842_700_792_949_715, 1e-15);
+        let seam = 1.5f64.sqrt();
+        rel(erfc(seam - 1e-12), erfc(seam + 1e-12), 1e-11);
+        assert_eq!((erfc(f64::INFINITY), erfc(f64::NEG_INFINITY)), (0.0, 2.0));
+        // Store endelige x, der x² flyter over: halen er 0, ikke NaN (før: erf(1e200) = 0).
+        for x in [28.0, 1e154, 1.4e154, 1e200, f64::MAX] {
+            assert_eq!((erf(x), erf(-x)), (1.0, -1.0), "erf(±{x})");
+            assert_eq!((erfc(x), erfc(-x)), (0.0, 2.0), "erfc(±{x})");
+        }
+        assert!(erfc(f64::NAN).is_nan());
     }
 
     #[test]
