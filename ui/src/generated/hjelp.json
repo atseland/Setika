@@ -14459,6 +14459,47 @@
         [
           {
             "flipped": null,
+            "input": "v(x) := u(x - 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v(x) = 2 x - 2,\\; 1 \\le x \\le 2",
+                  "sign": "→",
+                  "text": "v(x) = 2*x - 2, 1 <= x <= 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "v(3)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 3.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Deriver(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2,\\; 0 \\le x \\le 1",
+                  "sign": "→",
+                  "text": "2, 0 <= x <= 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "h(x) := sqrt(x)",
             "shown": {
               "answer": [

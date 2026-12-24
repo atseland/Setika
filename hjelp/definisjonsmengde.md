@@ -48,6 +48,17 @@ Maks(u(x), x)
 Feil: «Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.
 ```
 
+En funksjon eller et uttrykk som bygger på en funksjon med definisjonsmengde, får mengden med. Kan mengden ikke skrives som ett intervall for variabelen, for eksempel i `u(x^2)`, gir raden en feilmelding:
+
+```cas
+v(x) := u(x - 1)
+→ v(x) = 2*x - 2, 1 <= x <= 2
+v(3)
+Feil: Ikke definert for x = 3.
+Deriver(u)
+→ 2, 0 <= x <= 1
+```
+
 ## Uten definisjonsmengde
 
 Uten definisjonsmengde gjelder funksjonen for alle x der uttrykket har en verdi. `f(0)` for $f(x) = \frac{1}{x}$ gir derfor feilmeldingen «Ikke definert for x = 0.».

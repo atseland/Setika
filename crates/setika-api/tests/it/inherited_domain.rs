@@ -62,3 +62,59 @@ fn the_area_function_is_drawn_on_the_domain_and_follows_an_edit_of_f() {
     assert!(low.abs() < 0.01 && (high - 2.0).abs() < 0.01, "{low} {high}");
     assert_eq!(code(&put(&mut s, "A(3)")), Some("cas.undefinedAt"));
 }
+
+#[test]
+fn a_function_built_on_a_bounded_function_has_its_domain() {
+    all(&[
+        (&[F, "g(x) := f(x - 1)"], "g(x) = (x - 1)^2, 1 <= x <= 2"),
+        (&[F, "g(x) := f(x - 1)", "Integral(g; 0, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[F, "g(x) := f(x - 1)", "Integral(g; 1, 2)"], "1/3"),
+        (&[F, "k(x) := f(x) + x"], "k(x) = x^2 + x, 0 <= x <= 1"),
+        (&[F, "k(x) := f(x) + x", "k(3)"], "ERR cas.undefinedAt"),
+        (&[F, "k(x) := f(x) + x", "k(1/2)"], "3/4"),
+        (&[F, "m(x) := 2f(x)", "Løs(m(x) = 8)"], "{}"),
+        (&[F, "u(x) := f(-x)"], "u(x) = x^2, -1 <= x <= 0"),
+        (&[F, "p(x) := f(2x)"], "p(x) = 4*x^2, 0 <= x <= 1/2"),
+        // Egen mengde og mengden til f: snittet.
+        (&[F, "v(x) := f(x), x >= 1/2"], "v(x) = x^2, 1/2 <= x <= 1"),
+        (&[F, "q(x) := Deriver(f)", "q(3)"], "ERR cas.undefinedAt"),
+        (&[F, "q(x) := Deriver(f(x))"], "q(x) = 2*x, 0 <= x <= 1"),
+        // Kan mengden ikke føres sikkert gjennom, er det en feil, aldri et svar uten den.
+        (&[F, "h(x) := f(x^2)"], "ERR fn.domainNotCarried"),
+        (&[F, "h(x) := f(sin(x))"], "ERR fn.domainNotCarried"),
+        (&[F, "w(x) := f(x) + f(x + 2)"], "ERR fn.domainNotCarried"),
+    ]);
+}
+
+#[test]
+fn an_expression_with_a_bounded_function_keeps_its_domain() {
+    all(&[
+        (&[F, "Bytt(f(x) + x; x, 3)"], "ERR cas.undefinedAt"),
+        (&[F, "Bytt(f(x) + x; x = 3)"], "ERR cas.undefinedAt"),
+        (&[F, "Bytt(f(x) + x; x, 1/2)"], "3/4"),
+        (&[F, "f(x) + x"], "x^2 + x, 0 <= x <= 1"),
+        (&[F, "Faktoriser(f(x) - x)"], "x*(x - 1), 0 <= x <= 1"),
+        (&[F, "Deriver(f)"], "2*x, 0 <= x <= 1"),
+        (&[F, "Integral(f)"], "x^3/3, 0 <= x <= 1"),
+        (&[F, "Løs(Deriver(f) = 4)"], "{}"),
+        (&[F, "Løs(Deriver(f) = 1)"], "x = 1/2"),
+        // Den omvendte har verdimengden til f som mengde, også i et uttrykk.
+        (
+            &["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f) + 1"],
+            "g(x) = x/2 - 1/2, 3 <= x <= 5",
+        ),
+        (&["f(x) := 2x + 3, 0 <= x <= 1", "g(x) := Invers(f) + 1", "g(0)"], "ERR cas.undefinedAt"),
+        // Et konstant svar gjelder også bare på mengden.
+        (&["u(x) := 2x, 0 <= x <= 1", "Deriver(u)"], "2, 0 <= x <= 1"),
+    ]);
+}
+
+#[test]
+fn an_edit_of_f_moves_the_domain_of_g() {
+    let mut s = with(Plane, F);
+    put(&mut s, "g(x) := f(x - 1)");
+    put_at(&mut s, 1, "f(x) := x^2, 0 <= x <= 2");
+    let row = put(&mut s, "g(3)");
+    assert_eq!(row.output.map(|o| o.text).as_deref(), Some("4"));
+    assert_eq!(code(&put(&mut s, "g(4)")), Some("cas.undefinedAt"));
+}

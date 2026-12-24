@@ -65,6 +65,34 @@ pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
     msg!("cas.undefinedAt", variable = variable, value = setika_expr::display_text(value))
 }
 
+/// Byttene i `Bytt(uttrykk; x, 3)` eller `Bytt(uttrykk; x = 3, y = 2)`, som motoren leser dem.
+/// `None` for en annen form.
+fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
+    let pairs: Vec<(String, Expr)> = match rest {
+        [Expr::Symbol(v), value] => vec![(v.clone(), value.clone())],
+        _ => {
+            let items = match rest {
+                [Expr::List(items)] => items.as_slice(),
+                other => other,
+            };
+            items
+                .iter()
+                .map(|e| match e {
+                    Expr::Equation { lhs, rhs } => match &**lhs {
+                        Expr::Symbol(v) => Some((v.clone(), (**rhs).clone())),
+                        _ => None,
+                    },
+                    Expr::Assign { name, params: None, pieces } => {
+                        Some((name.clone(), pieces.first()?.value.clone()))
+                    }
+                    _ => None,
+                })
+                .collect::<Option<_>>()?
+        }
+    };
+    (!pairs.is_empty()).then_some(pairs)
+}
+
 /// Er argumentet et tall (ingen ukjente)?
 fn argument_is_number(values: &[(String, Expr)]) -> bool {
     values.iter().all(|(_, v)| v.free_symbols().is_empty())
@@ -733,6 +761,7 @@ impl Evaluator<'_> {
         inner.extend(command_variables(kind, view, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
         let mut integrand_domain = Vec::new();
+        let mut substituted = Vec::new();
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -868,7 +897,16 @@ impl Evaluator<'_> {
                 };
             }
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
-            let found = std::mem::replace(&mut self.restrictions, outer);
+            let mut found = std::mem::replace(&mut self.restrictions, outer);
+            // `Deriver(f)` og `Faktoriser(f)` med `f` på en mengde: svaret er definert der `f`
+            // er, så mengden følger med ut som for `f(x)` (#150).
+            if index == 0
+                && matches!(kind, Family::Derivative | Family::Rewrite)
+                && let Expr::Assign { params: Some(params), pieces, .. } = &item
+                && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
+            {
+                found.extend(piece.condition.clone());
+            }
             if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found);
             } else if index == 0 && kind == Family::Derivative {
@@ -877,8 +915,32 @@ impl Evaluator<'_> {
                 self.restrictions.extend(found);
             } else if index == 0 && kind == Family::Integral {
                 integrand_domain = found;
+            } else if index == 0 && kind == Family::Rewrite {
+                // `Faktoriser(f(x) - x)` er definert der `f` er.
+                self.restrictions.extend(found);
+            } else if index == 0 && kind == Family::Substitute {
+                substituted = found;
             }
             ready.push(item);
+        }
+        // `Bytt(f(x) + x; x, 3)`: betingelsene får det samme byttet, og en verdi utenfor mengden
+        // er en feil (#150).
+        if !substituted.is_empty() {
+            let pairs =
+                substitution_pairs(&ready[1..]).ok_or_else(|| msg!("fn.domainNotCarried"))?;
+            for written in substituted {
+                let condition = substitute(&written, &pairs);
+                match cas::decide(&condition) {
+                    Some(true) => {}
+                    Some(false) => {
+                        let free = written.free_symbols();
+                        let (var, value) =
+                            pairs.iter().find(|(v, _)| free.contains(v)).unwrap_or(&pairs[0]);
+                        return Err(undefined_at(var, value));
+                    }
+                    None => self.restrictions.push(condition),
+                }
+            }
         }
         // `Deriver(g(s))`: variabelen er den funksjonen kalles med, ikke en bokstav i uttrykket (N2).
         if kind == Family::Derivative
@@ -912,7 +974,14 @@ impl Evaluator<'_> {
         if matches!(cas::command_op(name), Some(CasOp::Integral)) {
             match piecewise::integral_within(&ready, &integrand_domain)? {
                 Some(inherited) => self.restrictions.extend(inherited),
-                None => self.restrictions.extend(integrand_domain),
+                None => {
+                    self.restrictions.extend(integrand_domain);
+                    if let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
+                        && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
+                    {
+                        self.restrictions.extend(piece.condition.clone());
+                    }
+                }
             }
         }
         if kind == Family::Tangent

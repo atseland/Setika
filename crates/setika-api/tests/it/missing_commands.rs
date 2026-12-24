@@ -623,7 +623,7 @@ fn a_definite_integral_outside_the_domain_is_an_error() {
         (&[f, "Integral(f; 1/2, 1)"], "3/4"),
         (&[f, "Integral(f; 1, 0)"], "-1"),
         (&[f, "IntegralMellom(f, 0; 0, 1)"], "1"),
-        (&[f, "Integral(f)"], "x^2"),
+        (&[f, "Integral(f)"], "x^2, 0 <= x <= 1"),
         (&["h(x) := x, x < 1; 2 - x, x >= 1", "Integral(h; 0, 2)"], "1"),
         (&["q(x) := sqrt(x)", "Integral(q; 0, 4)"], "16/3"),
         // Mengden til `f(2x)` er `0 <= 2x <= 1`.

@@ -273,11 +273,8 @@ pub fn evaluate(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
                     Ok(Expr::Assign { name, params: Some(params), pieces })
                 }
                 result => {
-                    let var = single_variable(&found)?;
-                    if !result.free_symbols().contains(&var) {
-                        return Err(msg!("fn.domainNotCarried"));
-                    }
-                    let params = vec![var];
+                    // Også et konstant svar (`Deriver(u)` med `u(x) := 2x`) gjelder bare på mengden.
+                    let params = vec![single_variable(&found)?];
                     let pieces = carried(vec![Piece::plain(result)], &found, Some(&params))?;
                     Ok(Expr::Assign { name: String::new(), params: Some(params), pieces })
                 }
