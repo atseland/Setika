@@ -310,7 +310,68 @@ pub(super) fn summary_of_expression(
         {
             Some(Err(msg!("list.summaryInterval", name = name)))
         }
+        // Med flere ledd sammenlignes leddene, og mengden til funksjonen i et ledd ville falle
+        // bort (`Maks(f(x), x)` med `f` på et intervall): heller en feil enn et svar utenfor
+        // mengden (review F1).
+        [_, _, ..] if extreme && !domain.is_empty() => {
+            Some(Err(msg!("list.extremeDomain", name = name)))
+        }
         _ => None,
+    }
+}
+
+/// Et bestemt integral (`ready` er argumentene til `Integral`) over et intervall som ikke ligger
+/// i definisjonsmengden til funksjonen, er `cas.integralOutsideDomain`, ikke integralet av
+/// forskriften utenfor mengden (review F2). `found` er mengdene til funksjonene som er kalt med
+/// variabelen (`f(x) + 1`); en funksjon gitt ved navn har mengden i forskriften. En delt
+/// forskrift sjekkes bit for bit i [`Piecewise::integral`]. Kan en mengde ikke leses som et
+/// intervall i variabelen, er det også en feil.
+pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Message> {
+    let Some((item, rest)) = ready.split_first() else { return Ok(()) };
+    let (named, a, b) = match rest {
+        [a, b] => (None, a, b),
+        [Expr::Symbol(v), a, b] => (Some(v.clone()), a, b),
+        _ => return Ok(()),
+    };
+    let mut conditions = found.to_vec();
+    let mut var = named;
+    if let Expr::Assign { params: Some(params), pieces, .. } = item {
+        if pieces.len() > 1 {
+            return Ok(());
+        }
+        if let [param] = params.as_slice() {
+            var.get_or_insert_with(|| param.clone());
+        }
+        conditions.extend(pieces.iter().filter_map(|p| p.condition.clone()));
+    }
+    if conditions.is_empty() {
+        return Ok(());
+    }
+    let (Some(from), Some(to)) = (number(a), number(b)) else { return Ok(()) };
+    let var = var.unwrap_or_else(|| {
+        let free = item.free_symbols();
+        match free.len() {
+            1 => free.into_iter().next().unwrap_or_default(),
+            _ => "x".to_owned(),
+        }
+    });
+    let outside = || msg!("cas.integralOutsideDomain");
+    let mut within = Bounds::default();
+    for c in &conditions {
+        let Ok(b) = domain::bounds(c, &var) else { return Err(outside()) };
+        match intersect(&within, &b) {
+            Some(Some(both)) => within = both,
+            _ => return Err(outside()),
+        }
+    }
+    let (lo, hi) = (from.min(to), from.max(to));
+    let end = |e: &Option<Bound>, fits: &dyn Fn(f64) -> bool| {
+        e.as_ref().is_none_or(|e| number(&e.value).is_some_and(fits))
+    };
+    if end(&within.lower, &|v| v <= lo) && end(&within.upper, &|v| v >= hi) {
+        Ok(())
+    } else {
+        Err(outside())
     }
 }
 

@@ -571,3 +571,74 @@ fn no_mode_is_explained() {
         CalcResult::Error { error, .. } => panic!("{}", error.message),
     }
 }
+
+/// Maks og Min med flere ledd tar ikke med definisjonsmengden til en funksjon i leddene, så de
+/// gir en feil i stedet for verdien utenfor mengden (review F1).
+#[test]
+fn extremes_of_several_terms_with_a_restricted_function_are_an_error() {
+    let f = "f(x) := 2x, 0 <= x <= 1";
+    for row in [
+        "Bytt(Maks(f(x), x); x, 3)",
+        "Bytt(Min(f(x), x); x, 3)",
+        "Bytt(max(f(x), x); x, 3)",
+        "Bytt(min(f(x), x); x, 3)",
+        "Maks(f(x), x)",
+        "g(x) := Maks(f(x), x)",
+        "g(x) := max(f(x), x)",
+    ] {
+        let got = run_rows(&[f, row]);
+        assert!(got.starts_with("ERR "), "{row}: {got}");
+    }
+    // Uten mengde og med ett ledd er svarene som før.
+    all(&[
+        (&["f(x) := 2x", "Bytt(Maks(f(x), x); x, 3)"], "6"),
+        (&[f, "Maks(f)"], "2"),
+        (&["Maks(3, 5)"], "5"),
+    ]);
+}
+
+/// Et bestemt integral over et intervall som ikke ligger i definisjonsmengden, er en feil, både
+/// for Integral og IntegralMellom (review F2). Innenfor mengden er svaret som før.
+#[test]
+fn a_definite_integral_outside_the_domain_is_an_error() {
+    let f = "f(x) := 2x, 0 <= x <= 1";
+    for row in [
+        "Integral(f; 0, 2)",
+        "Integral(f; -1, 1)",
+        "Integral(f(x); x, 0, 2)",
+        "Integral(f(x) + 1; 0, 2)",
+        "Integral(f; 2, 0)",
+        "IntegralMellom(f, 0; 0, 2)",
+        "IntegralMellom(0, f; 0, 2)",
+    ] {
+        let got = run_rows(&[f, row]);
+        assert!(got.starts_with("ERR "), "{row}: {got}");
+    }
+    all(&[
+        (&[f, "Integral(f; 0, 1)"], "1"),
+        (&[f, "Integral(f; 1/2, 1)"], "3/4"),
+        (&[f, "Integral(f; 1, 0)"], "-1"),
+        (&[f, "IntegralMellom(f, 0; 0, 1)"], "1"),
+        (&[f, "Integral(f)"], "x^2"),
+        (&["h(x) := x, x < 1; 2 - x, x >= 1", "Integral(h; 0, 2)"], "1"),
+        (&["q(x) := sqrt(x)", "Integral(q; 0, 4)"], "16/3"),
+    ]);
+}
+
+/// To funksjoner med ulike parameternavn integreres i samme variabel (review F3).
+#[test]
+fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
+    let setup: &[&str] = &["f(x) := x", "g(t) := t"];
+    for row in ["IntegralMellom(f, g; 0, 1)", "Integral(f - g; 0, 1)", "Integral(f - g; x, 0, 1)"] {
+        assert_eq!(run_rows(&[setup, &[row][..]].concat()), "0", "{row}");
+    }
+    all(&[
+        (&["f(x) := x", "g(t) := t", "Integral(f(x) - g; 0, 1)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Integral(f - g; t, 0, 1)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Integral(f + g)"], "x^2"),
+        (&["p(s) := s^2", "q(t) := t", "Integral(p - q; 0, 1)"], "-1/6"),
+        // Med en annen bokstav og ingen av funksjonene i x er variabelen ikke gitt.
+        (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; 0, 1)"], "ERR cas.ambiguousVariable"),
+        (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; s, 0, 1)"], "k/3 - 1/2"),
+    ]);
+}

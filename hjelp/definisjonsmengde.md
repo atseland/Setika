@@ -3,8 +3,8 @@ id: definisjonsmengde
 type: begrep
 title: Definisjonsmengde
 summary: Hva definisjonsmengden til en funksjon er, og hva den endrer i grafen og svarene.
-commands: Maks, Min, Ekstremalpunkt
-errors: cas.undefinedAt, cas.outsideDomain
+commands: Maks, Min, Ekstremalpunkt, Integral
+errors: cas.undefinedAt, cas.outsideDomain, cas.integralOutsideDomain, list.extremeDomain
 ---
 
 Definisjonsmengden er x-verdiene funksjonen gjelder for. I Setika står den som en ulikhet etter et komma i definisjonen, som `f(x) := 2x + 1, 0 <= x <= 5`. Hvordan du gir en funksjon en definisjonsmengde, står i [Tegn en graf med definisjonsmengde](graf-definisjonsmengde.md).
@@ -32,6 +32,19 @@ Min(g)
 ```
 
 Nullpunkt og Ekstremalpunkt gir bare punktene i definisjonsmengden, og endepunktene regnes ikke som ekstremalpunkter.
+
+Et bestemt integral må ha grensene i definisjonsmengden. Maks og Min med flere ledd sammenligner leddene uten mengden, så de gir en feilmelding når en funksjon i leddene har en definisjonsmengde:
+
+```cas
+u(x) := 2x, 0 <= x <= 1
+→ u(x) = 2*x, 0 <= x <= 1
+Integral(u; 0, 1)
+= 1
+Integral(u; 0, 2)
+Feil: Integralet er ikke definert: intervallet går utenfor definisjonsmengden til funksjonen.
+Maks(u(x), x)
+Feil: «Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.
+```
 
 ## Uten definisjonsmengde
 
