@@ -140,9 +140,9 @@ pub(super) fn pass(
         dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
     }
     let mut listed_points = BTreeSet::new();
-    // #124: funksjonene med verdiene til radglidere satt inn (D14-gliderne til en rad over), og de
-    // skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon under bruker dem;
-    // det radene regner med, er symbolsk som før.
+    // #124, #142: funksjonene og tallene med verdiene til radglidere satt inn (D14-gliderne til en
+    // rad over), og de skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon, et
+    // tall eller et punkt under bruker dem; det radene regner med, er symbolsk som før.
     let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
@@ -483,9 +483,20 @@ pub(super) fn pass(
                         // glider (D15). Det samme gjør et tall eller et punkt som bygger på den
                         // (#142, eierens valg 2026-12-24): `b := f(2)`, `f(2)`, `P := (1, f(1))`.
                         // Bare visningen: det raden gir videre, er symbolsk.
+                        // En rad som ikke er en funksjonsdefinisjon, viser tallene bare når den er
+                        // et tall eller et punkt av definerte navn, og svaret også er det:
+                        // `Løs(f(x) = 0)`, `f(x)` og `f(2) + a` (a er et fritt navn, D14) står med
+                        // navnene for alle verdier av gliderne, og regnes ikke en gang til.
+                        let function = matches!(full, Expr::Assign { params: Some(_), .. });
+                        let number = !function
+                            && number_or_point(full, &|n| definitions.contains_key(n), &|n| {
+                                definitions.contains_key(n.trim_end_matches('\''))
+                            });
                         let outcome = match values_scope(full, saved, definitions, &valued) {
                             Some((over, hidden))
-                                if outcome.error.is_none() && unasked.is_none() =>
+                                if outcome.error.is_none()
+                                    && unasked.is_none()
+                                    && (function || number) =>
                             {
                                 // Raden regnes på nytt når en glider dras, også når visningen ikke
                                 // kan bruke tallene nå.
@@ -497,19 +508,11 @@ pub(super) fn pass(
                                         })
                                     })
                                 });
-                                // En rad som ikke er en funksjonsdefinisjon, viser tallene bare
-                                // når den er et tall eller et punkt av definerte navn, og svaret
-                                // også er det: `Løs(f(x) = 0)`, `f(x)` og `f(2) + a` (a er et fritt
-                                // navn, D14) står med navnene for alle verdier av gliderne.
                                 let shows = display.error.is_none()
-                                    && (matches!(full, Expr::Assign { params: Some(_), .. })
-                                        || (number_or_point(
-                                            full,
-                                            &|n| definitions.contains_key(n),
-                                            &|n| definitions.contains_key(n.trim_end_matches('\'')),
-                                        ) && display.result.as_ref().is_some_and(|r| {
+                                    && (function
+                                        || display.result.as_ref().is_some_and(|r| {
                                             number_or_point(r, &|_| true, &|_| false)
-                                        })));
+                                        }));
                                 match (&passed, shows) {
                                     (Some((name, ..)), true) => {
                                         let mut scope = over;

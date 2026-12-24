@@ -1133,6 +1133,13 @@ fn points_and_numbers_below_a_row_with_sliders_show_the_slider_values() {
     assert_eq!(shown(&s), ["P = (1, c - 1)", "b = c - 2", "c - 2", "c - 1", "-1"]);
     eval(&mut s, 1, "f(x) := 3x");
     assert_eq!(shown(&s), ["P = (1, 3)", "b = 6", "6", "7", "3"]);
+    // Med glidere igjen, lagret og åpnet: radene viser de samme tallene.
+    eval(&mut s, 1, "f(x) := a x^2 + k");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", -2.0);
+    let before = shown(&s);
+    assert_eq!(before, ["P = (1, -1)", "b = -7", "-7", "-6", "-4"]);
+    assert_eq!(shown(&new_session_from(&s)), before);
 }
 
 /// #142: to rader eier hver sin `a`. Et tall som bruker begge funksjonene, viser hver sin verdi.
