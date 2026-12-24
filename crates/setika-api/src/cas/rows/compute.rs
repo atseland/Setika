@@ -536,7 +536,7 @@ pub(super) fn pass(
                         // (`f(1) - a`). Er raden et tall eller et punkt med a som navn, og kommer
                         // glideren bare fra funksjoner med glidertall, holdes de atskilt ved å regne
                         // med tallene: `2 - a`. Ellers gir raden en feil under.
-                        let mixed = carried::mixed(saved, &row_carried);
+                        let mixed = carried::mixed(saved, &row_carried, definitions);
                         let separable = mixed.is_disjoint(&apart);
                         let mixed_number = !mixed.is_empty()
                             && separable
@@ -668,9 +668,9 @@ pub(super) fn pass(
                         // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
                         // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
                         // Radene under som ikke kan regnes med tallene, gir feilen.
-                        // #158: en parameter med glidernavnet er alt satt inn for glideren i den
-                        // symbolske definisjonen, så funksjonen kan ikke stå.
-                        let captured = carried::captured(full, &mixed);
+                        // #158, #159: en parameter eller en definisjon med glidernavnet er alt satt
+                        // inn for glideren i den symbolske definisjonen, så funksjonen kan ikke stå.
+                        let captured = carried::captured(full, &mixed, definitions);
                         let apart_shown = (mixed_number
                             || (function && separable && values_shown && captured.is_none()))
                             && scoped;

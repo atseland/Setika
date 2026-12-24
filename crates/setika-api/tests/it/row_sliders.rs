@@ -1782,3 +1782,51 @@ fn a_parameter_with_the_slider_name_is_never_merged_with_the_slider() {
     assert!(s.cas_delete(2));
     assert_eq!(shown_or_error(&s, 2..=3), ["parse.notAFunction", "parse.notAFunction"]);
 }
+
+/// #159: `a := 5` under `f(x) := a x` med «Lag glidere» er eleven sin a, ikke glideren. Et tall
+/// regnes med glidertallet (`f(1)` gir 2, `f(1) + a` gir 7), og en rad der det symbolske svaret
+/// ville satt 5 inn for glideren (`Løs(x = f(1))` ga `x = 5`, `f(x)` ga `5*x`), gir en feil.
+/// En funksjon som bygger på begge (`g(x) := f(x) + a`), står ikke: den symbolske definisjonen har
+/// alt satt 5 inn for glideren, og `Løs(g(x) = 0)` ga `x = -1`.
+#[test]
+fn a_defined_name_with_the_slider_name_is_never_merged_with_the_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let below = [
+        "a := 5",
+        "f(1)",
+        "Løs(x = f(1))",
+        "f(1) + a",
+        "f(x)",
+        "g(x) := f(x) + a",
+        "Løs(g(x) = 0)",
+        "Integral(f(x); 0, 1)",
+        "b := f(1)",
+        "b + a",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let rows = 2..=below.len() + 1;
+    let free = "cas.sliderNameFree";
+    let at_two = ["a = 5", "2", free, "7", free, free, "cas.cannotSolve", "1", "b = 2", "7"];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    // Under draingen (én gest) følger tallene glideren.
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 3.0, Some(2));
+    let at_three = ["a = 5", "3", free, "8", free, free, "cas.cannotSolve", "3/2", "b = 3", "8"];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_three);
+    s.set_slider(a, 2.0, Some(2));
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
+    // En annen verdi for a følges.
+    eval(&mut s, 2, "a := 4");
+    assert_eq!(shown_or_error(&s, 4..=5), [free, "6"]);
+    // Slettes `a := 5`, er a et fritt navn igjen (D14, #154).
+    assert!(s.cas_delete(2));
+    assert_eq!(
+        shown_or_error(&s, 2..=below.len()),
+        ["2", "x = a", "a + 2", "a*x", "g(x) = 2*x + a", free, "1", "b = 2", "a + 2"]
+    );
+}

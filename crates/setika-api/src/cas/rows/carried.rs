@@ -142,21 +142,35 @@ impl Carried {
     }
 }
 
-/// Navnene som er både en glider og et fritt navn i raden. Tom for en rad med egne glidere
-/// (review F5).
-pub(super) fn mixed(saved: &Row, row: &Carried) -> BTreeSet<String> {
+/// Navnene som er både en glider og et fritt navn i raden, eller et navn eleven har definert over
+/// (`a := 5`, #159): det symbolske svaret setter da definisjonen inn for glideren. Tom for en rad
+/// med egne glidere (review F5).
+pub(super) fn mixed(saved: &Row, row: &Carried, definitions: &Definitions) -> BTreeSet<String> {
     match saved.sliders.is_empty() {
-        true => row.sliders.intersection(&row.free).cloned().collect(),
+        true => row
+            .sliders
+            .iter()
+            .filter(|n| row.free.contains(*n) || definitions.contains_key(*n))
+            .cloned()
+            .collect(),
         false => BTreeSet::new(),
     }
 }
 
-/// Den første parameteren i funksjonsdefinisjonen `full` som har navnet til en glider i `mixed`
-/// (`h(a) := f(a) + a`, #158). Den symbolske definisjonen har da alt satt parameteren inn for
-/// glideren (`h(t)` gir `t^2 + t`), og ingenting under, heller ikke `Bytt`, kan skille dem igjen.
-pub(super) fn captured<'m>(full: &Expr, mixed: &'m BTreeSet<String>) -> Option<&'m String> {
+/// Det første navnet i `mixed` som funksjonsdefinisjonen `full` har som parameter
+/// (`h(a) := f(a) + a`, #158) eller leser som en definisjon over (`a := 5`, så
+/// `g(x) := f(x) + a`, #159). Den symbolske definisjonen har da alt satt parameteren eller
+/// definisjonen inn for glideren (`h(t)` gir `t^2 + t`, `g` gir `5x + 5`), og ingenting under,
+/// heller ikke `Bytt`, kan skille dem igjen.
+pub(super) fn captured<'m>(
+    full: &Expr,
+    mixed: &'m BTreeSet<String>,
+    definitions: &Definitions,
+) -> Option<&'m String> {
     match full {
-        Expr::Assign { params: Some(params), .. } => mixed.iter().find(|n| params.contains(n)),
+        Expr::Assign { params: Some(params), .. } => {
+            mixed.iter().find(|n| params.contains(n) || definitions.contains_key(*n))
+        }
         _ => None,
     }
 }
