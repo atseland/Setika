@@ -1029,3 +1029,33 @@ fn a_number_defined_below_the_construction_does_not_reach_it() {
     assert!((radius(&s, 2) - 5.0).abs() < 1e-9);
     assert_eq!(texts(&s), ["r := 5", "Sirkel((0, 0), r)"]);
 }
+
+/// #124, review F1: skrives gliderraden om til noe som venter på en ny glider, står den gamle
+/// funksjonen igjen i figuren. Definisjonen under viser raden slik den står nå, aldri den gamle.
+#[test]
+fn a_definition_below_follows_the_rewritten_slider_row_not_the_old_graph() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 2), "g(x) = 2*x + 1");
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    assert_eq!(output(&s, 2), "g(x) = 2*x^2 + b + 1");
+}
+
+/// #124, review F2: gliderraden skjules med øyet. Gliderne står, og definisjonen under viser
+/// fortsatt tallet og følger glideren.
+#[test]
+fn a_definition_below_a_hidden_slider_row_shows_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    assert!(!s.cas_rows()[0].row_sliders.is_empty(), "gliderne står");
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 2), "g(x) = 2*x + 1");
+    set(&mut s, 1, "a", -3.0);
+    assert_eq!(output(&s, 2), "g(x) = 1 - 3*x");
+}
