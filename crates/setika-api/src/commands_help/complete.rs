@@ -244,9 +244,9 @@ pub(super) fn search_score(entry: &Entry, query: &str, language: Language) -> Op
     named
         .or(termed)
         .or_else(|| fold(entry.description(language)).contains(query).then_some(20))
-        .or_else(|| {
-            entry.names.iter().filter_map(|n| score(n, query, query, true)).max().map(|_| 10)
-        })
+        // Bokstavfølgen bare i navnet eleven ser på språket: et engelsk alias som
+        // `StationaryInflection` gir ellers Terrassepunkt for «søyle» (#139).
+        .or_else(|| score(entry.preferred(language), query, query, true).map(|_| 10))
 }
 
 /// Hvor langt framme et navn står blant de nylig brukte gir et tillegg.
