@@ -303,7 +303,7 @@ impl Session {
                 }
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
-            crate::cas::rows::sync_rewritten(c, rows, row);
+            crate::cas::rows::sync_rewritten(c, rows, row, before.as_ref());
             // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
             // regnes ut med navnet ledig (#11).
             if !to_marker && crate::cas::rows::give_up_name(c, rows, row, &old_rows)? {

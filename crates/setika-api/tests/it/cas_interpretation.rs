@@ -361,3 +361,52 @@ fn a_check_with_double_equals_is_never_drawn_like_x_equals_equals_3() {
     let row = put_at(&mut s, 1, "y = 3");
     assert_eq!((text(&row), row.shown), ("l: y = 3", true));
 }
+
+/// #144: en rad som tegnet seg selv (`y = 2x`, `f(x) := x^2`, `Tangent(2, x^2)`, `A := (1, 2)`) og
+/// skrives om til et uttrykk i x, oppfører seg som en ny rad med den teksten: ingen navn og ingen
+/// graf (D344 K1). Skrevet tilbake tegnes den igjen. En graf eleven har vist med øyet, står.
+#[test]
+fn a_drawn_row_rewritten_to_an_expression_is_no_longer_drawn() {
+    for (first, expression) in [
+        ("y = 2x", "2x + 3"),
+        ("f(x) := x^2", "x^2 + 1"),
+        ("Tangent(2, x^2)", "2x + 3"),
+        ("A := (1, 2)", "x + 1"),
+    ] {
+        let fresh = after(&[], expression);
+        assert!(!fresh.shown && fresh.defines.is_none(), "{fresh:?}");
+        let mut s = Session::new();
+        assert!(put_at(&mut s, 1, first).shown, "{first}");
+        let row = put_at(&mut s, 1, expression);
+        assert_eq!(
+            (text(&row), row.shown, row.defines.as_deref(), row.object),
+            (text(&fresh), false, None, None),
+            "{first} → {expression}"
+        );
+        assert!(s.objects().is_empty(), "{first} → {expression}: {:?}", s.objects());
+        // Skrevet tilbake tegnes raden igjen, som en ny rad.
+        let row = put_at(&mut s, 1, first);
+        let again = after(&[], first);
+        assert_eq!((text(&row), row.shown), (text(&again), true), "{first} tilbake");
+        // Angre gir uttrykket uten graf, og angre igjen linjen med grafen.
+        assert!(s.undo());
+        assert!(!s.cas_rows()[0].shown && s.objects().is_empty(), "{first} angret");
+        assert!(s.undo());
+        assert!(s.cas_rows()[0].shown, "{first} angret to ganger");
+    }
+    // Det som bygger på linjen, går med den, som for en likning (F3).
+    let mut s = Session::new();
+    put_at(&mut s, 1, "y = 2x");
+    put_at(&mut s, 2, "Skjæring(l, y = 1)");
+    put_at(&mut s, 1, "2x + 3");
+    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    // Et uttrykk vist med øyet (for `Nullpunkt`) står og følger raden når det skrives om.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "x^2 - 4");
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!("øyet") };
+    let before = row.object.expect("objektet");
+    let row = put_at(&mut s, 1, "x^2 - 9");
+    assert_eq!((row.shown, row.object), (true, Some(before)), "{row:?}");
+    let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
+    assert!(object.visible && object.text.contains('9'), "{object:?}");
+}

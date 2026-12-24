@@ -189,6 +189,11 @@ Orkestratorens valg:
     (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
     kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
     dokument (`sync.rs::drop_built_on`, `let_go`).
+  - **En omskrevet rad tegnes som en ny rad med samme tekst** (#144): tegnet den gamle raden seg
+    selv ved Enter (`y = 2x`, `f(x) := x^2`, `Tangent(2, x^2)`, `x = 5`), og blir den en likning
+    eller et uttrykk en ny rad ikke tegner (`2x + 3`, `2x + 1 = 7`, D344 K1), går objektet med
+    navnet og det som bygger på det. Har eleven vist raden med øyet (`x^2 - 4` for `Nullpunkt`),
+    står grafen og følger raden (`may_draw` på den gamle raden i `sync.rs::sync_where`).
   - Når eleven skriver en rad, skriver motoren aldri om teksten i en annen rad. Et objekt som har
     fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Unntaket
     er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare

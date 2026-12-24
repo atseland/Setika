@@ -181,6 +181,21 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal((await t.casRows())[solved - 1].output.text, "x = 5");
   });
 
+  it("y = 2x skrevet om til 2x + 3 tegnes ikke lenger, som en ny rad (#144)", async () => {
+    const row = await t.casType("y = 2x");
+    await t.until(async () => (await t.casRows())[row - 1]?.shown, "linjen vises");
+    const { id } = await t.named("l");
+    await t.casEnter(row, "2x + 3");
+    await expect(["2*x + 3"], "uttrykket uten navn");
+    assert.equal((await t.casRows())[row - 1].shown, false);
+    assert.deepEqual(await t.objects(), []);
+    assert.deepEqual(await t.drawn(id), []);
+    // Skrevet tilbake tegnes linjen igjen.
+    await t.casEnter(row, "y = 2x");
+    await expect(["l: y = 2*x"], "linjen igjen");
+    await t.until(async () => (await t.drawn("l")).length > 0, "linjen tegnes");
+  });
+
   it("åpner egenskapene til objektet fra raden og endrer strektykkelsen", async () => {
     const row = await t.casType("f(x) = x^2");
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
