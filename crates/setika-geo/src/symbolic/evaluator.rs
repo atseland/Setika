@@ -65,6 +65,18 @@ pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
     msg!("cas.undefinedAt", variable = variable, value = setika_expr::display_text(value))
 }
 
+/// Navnene på funksjonene som kalles i `e` (`f` i `f(x) - g`).
+fn called_names(e: &Expr) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Expr::Call { name, .. } = e {
+        out.push(name.clone());
+    }
+    for child in e.children() {
+        out.extend(called_names(child));
+    }
+    out
+}
+
 /// Byttene i `Bytt(uttrykk; x, 3)` eller `Bytt(uttrykk; x = 3, y = 2)`, som motoren leser dem.
 /// `None` for en annen form.
 fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
@@ -740,6 +752,22 @@ impl Evaluator<'_> {
                 _ => None,
             },
         };
+        // Bokstavene som står fritt i funksjonene (`s` i `g(t) := t + s`): de er parametere, og
+        // den felles variabelen kan ikke være en av dem (kontroll S23 F6).
+        let mut taken = BTreeSet::new();
+        for name in expr.free_symbols().into_iter().chain(called_names(expr)) {
+            if skip(&name) {
+                continue;
+            }
+            if let Some(Binding::Function { params: own, pieces }) = self.lookup.binding(&name) {
+                for piece in &pieces {
+                    let mut free = piece.value.free_symbols();
+                    free.extend(piece.condition.iter().flat_map(Expr::free_symbols));
+                    taken.extend(free.into_iter().filter(|s| !own.contains(s)));
+                }
+            }
+        }
+        let free_choice = |p: &&String| self.lookup.binding(p).is_none() && !taken.contains(*p);
         let var = match explicit {
             Some(v) => v,
             None => {
@@ -749,16 +777,17 @@ impl Evaluator<'_> {
                     [] if params.iter().any(|p| p == "x") => "x".to_owned(),
                     // En parameter som også er et navn med verdi (`s := 5`), ville blitt
                     // satt inn som tallet.
-                    [] if letters.is_empty() => {
-                        match params.iter().find(|p| self.lookup.binding(p).is_none()) {
-                            Some(p) => p.clone(),
-                            None => return Err(msg!("cas.ambiguousVariable")),
-                        }
-                    }
+                    [] if letters.is_empty() => match params.iter().find(free_choice) {
+                        Some(p) => p.clone(),
+                        None => return Err(msg!("cas.ambiguousVariable")),
+                    },
                     _ => return Err(msg!("cas.ambiguousVariable")),
                 }
             }
         };
+        if taken.contains(&var) {
+            return Err(msg!("cas.ambiguousVariable"));
+        }
         Ok(Some(rewrite(self, expr, &var, &skip)))
     }
 

@@ -675,6 +675,9 @@ fn an_equation_of_functions_with_different_parameter_names_is_solved_in_one_vari
         // En variabel eleven har skrevet, styrer, og et navn med verdi blir ikke variabelen.
         (&["f(s) := s^2", g, "Løs(f = g; t)"], "t = -1 ∨ t = 3"),
         (&["s := 5", "f(s) := s^2", g, "Løs(f = g)"], "t = -1 ∨ t = 3"),
+        // En bokstav som står fritt i en av funksjonene, er en parameter (kontroll S23 F6).
+        (&["f(s) := s", "g(t) := t + s", "Løs(f = g)"], "{t ∈ ℝ når s = 0, {} når s ≠ 0}"),
+        (&["f(s) := s", "g(t) := t + s", "Løs(f = g; s)"], "ERR cas.ambiguousVariable"),
         // Mengden på hver side gjelder.
         (&["f(x) := x^2, 0 <= x <= 2", g, "Løs(f = g)"], "{}"),
         (&["f(x) := x^2, 0 <= x <= 4", g, "Løs(f = g)"], "x = 3"),
