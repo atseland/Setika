@@ -86,6 +86,7 @@
   "error.cas.foreignVariable": "«{name}» is not the variable of the function, which is written in «{variable}». Write the command without a variable, or with «{variable}».",
   "error.cas.limitNoDomain": "The limit does not exist: the function is not defined as the variable goes that way.",
   "error.cas.limitSide": "The fourth argument of Limit is + for the limit from above or - for the limit from below. Leave it out for a two-sided limit.",
+  "error.cas.limitSideOutsideDomain": "The function is not defined on that side of {variable} = {value}, so the limit does not exist.",
   "error.cas.expectedNumber": "Expected a number.",
   "error.cas.invalidInterval": "Invalid interval.",
   "error.cas.assumptionForm": "Assumptions must have the form v > 0, v >= 0, v < 0, v <= 0 or v != 0.",

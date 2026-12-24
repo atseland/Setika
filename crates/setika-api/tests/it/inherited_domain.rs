@@ -151,6 +151,14 @@ fn the_domain_is_never_dropped_silently() {
         (&[F, "Grense(f(x); x, 2)"], "ERR cas.undefinedAt"),
         (&[F, "Grense(f(x); x, 1/2)"], "1/4"),
         (&[F, "Grense(f(x); x, 1)"], "1"),
+        // En ensidig grense mot et endepunkt går innenfra; fra utsiden finnes den ikke, og et åpent
+        // endepunkt er med (review S23b F2).
+        (&[F, "Grense(f(x); x, 1, -)"], "1"),
+        (&[F, "Grense(f(x); x, 0, +)"], "0"),
+        (&[F, "Grense(f(x); x, 1, +)"], "ERR cas.limitSideOutsideDomain"),
+        (&[F, "Grense(f(x); x, 0, -)"], "ERR cas.limitSideOutsideDomain"),
+        (&["f(x) := x^2, 0 <= x < 1", "Grense(f(x); x, 1, -)"], "1"),
+        (&["f(x) := x^2, 0 <= x < 1", "Grense(f(x); x, 1)"], "1"),
         (&[F, "Grense(f(x); x, a)"], "ERR fn.domainNotCarried"),
         (&["h(x) := sqrt(x), x >= 0", "Grense(h(x); x, inf)"], "∞"),
         (&[F, "Taylor(f; 2, 2)"], "ERR cas.undefinedAt"),

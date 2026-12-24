@@ -86,6 +86,7 @@
   "error.cas.foreignVariable": "«{name}» er ikke variabelen i funksjonen, som er skrevet i «{variable}». Skriv kommandoen uten variabel, eller med «{variable}».",
   "error.cas.limitNoDomain": "Grensen finnes ikke: funksjonen er ikke definert når variabelen går den veien.",
   "error.cas.limitSide": "Fjerde argument i Grense er + for grensen ovenfra eller - for grensen nedenfra. Utelat det for tosidig grense.",
+  "error.cas.limitSideOutsideDomain": "Funksjonen er ikke definert på den siden av {variable} = {value}, så grensen finnes ikke.",
   "error.cas.expectedNumber": "Forventet et tall.",
   "error.cas.invalidInterval": "Ugyldig intervall.",
   "error.cas.assumptionForm": "Antakelser må være på formen v > 0, v >= 0, v < 0, v <= 0 eller v != 0.",

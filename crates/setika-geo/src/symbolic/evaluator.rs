@@ -690,6 +690,8 @@ impl Evaluator<'_> {
                         out.push((param.clone(), true));
                     }
                 }
+                // En kommando inni (`Deriver(f; t)`) har sin egen variabel (review S23b F1).
+                Expr::Call { name, .. } if cas::command_op(name).is_some() => {}
                 // `f(x)` er skrevet i `x`, som teller med blant variablene.
                 Expr::Call { name, args } => {
                     if !skip(name)
@@ -714,6 +716,7 @@ impl Evaluator<'_> {
                 {
                     Expr::call(s.clone(), vec![Expr::symbol(var)])
                 }
+                Expr::Call { name, .. } if cas::command_op(name).is_some() => e.clone(),
                 Expr::Call { name, args } => Expr::call(
                     name.clone(),
                     args.iter().map(|a| rewrite(this, a, var, skip)).collect(),
@@ -1075,22 +1078,36 @@ impl Evaluator<'_> {
                 [point, ..] => point,
                 [] => return Err(msg!("fn.domainNotCarried")),
             };
-            let taylor = op == CasOp::Taylor;
-            match piecewise::holds_at(condition, var, point, false) {
-                Some(true) => {}
-                Some(false) => return Err(undefined_at(var, point)),
-                None => return Err(msg!("fn.domainNotCarried")),
-            }
-            // I et endepunkt finnes ingen omegn, og en ensidig grense kan gå utenfor mengden.
-            let one_sided = !taylor && ready.len() == 4;
-            if (taylor || one_sided)
-                && piecewise::holds_at(condition, var, point, true) != Some(true)
-            {
-                return Err(if taylor {
-                    msg!("cas.taylorUndefined")
-                } else {
-                    msg!("fn.domainNotCarried")
-                });
+            if op == CasOp::Taylor {
+                match piecewise::holds_at(condition, var, point, false) {
+                    Some(true) => {}
+                    Some(false) => return Err(undefined_at(var, point)),
+                    None => return Err(msg!("fn.domainNotCarried")),
+                }
+                // I et endepunkt finnes ingen omegn.
+                if piecewise::holds_at(condition, var, point, true) != Some(true) {
+                    return Err(msg!("cas.taylorUndefined"));
+                }
+            } else {
+                // `Grense(f(x); x, 1, -)` går mot endepunktet fra innsiden og er med; fra
+                // utsiden finnes ikke grensen (review S23b F2).
+                let above = match ready.get(3) {
+                    Some(Expr::Text(t)) if t == "+" => Some(true),
+                    Some(Expr::Text(t)) if t == "-" || t == "−" => Some(false),
+                    _ => None,
+                };
+                match piecewise::approachable(condition, var, point, above) {
+                    Some(piecewise::Approach::Inside) => {}
+                    Some(piecewise::Approach::Outside) => return Err(undefined_at(var, point)),
+                    Some(piecewise::Approach::WrongSide) => {
+                        return Err(msg!(
+                            "cas.limitSideOutsideDomain",
+                            variable = var,
+                            value = setika_expr::display_text(point)
+                        ));
+                    }
+                    None => return Err(msg!("fn.domainNotCarried")),
+                }
             }
         }
         if kind == Family::Tangent

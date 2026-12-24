@@ -499,6 +499,64 @@ pub(super) fn holds_at(condition: &Expr, var: &str, point: &Expr, strict: bool) 
     all
 }
 
+/// Hvordan `Grense` kan nærme seg et punkt i definisjonsmengden.
+#[derive(Debug, PartialEq)]
+pub(super) enum Approach {
+    /// Punktet ligger i mengden eller i et endepunkt, og siden (om den er valgt) går innenfra.
+    Inside,
+    /// Punktet ligger utenfor mengden og endene.
+    Outside,
+    /// Punktet er et endepunkt, og den valgte siden ligger utenfor mengden.
+    WrongSide,
+}
+
+/// Om `Grense` kan nærme seg `point` i mengden `condition` fra siden `above` (`None`: tosidig).
+/// Et endepunkt, åpent eller lukket, er med når siden går innenfra; tosidig regnes den som før,
+/// fra innsiden. `None` når det ikke kan avgjøres.
+pub(super) fn approachable(
+    condition: &Expr,
+    var: &str,
+    point: &Expr,
+    above: Option<bool>,
+) -> Option<Approach> {
+    let mut leaves = Vec::new();
+    split_and(condition, &mut leaves);
+    let at = [(var.to_owned(), point.clone())];
+    let mut result = Approach::Inside;
+    for leaf in leaves {
+        let Expr::Relation { op, lhs, rhs } = leaf else { return None };
+        // Et hull (`x != 0`) hindrer ikke grensen.
+        if *op == RelOp::Ne {
+            continue;
+        }
+        let (closed, strict) = match op {
+            RelOp::Lt | RelOp::Le => (RelOp::Le, RelOp::Lt),
+            RelOp::Gt | RelOp::Ge => (RelOp::Ge, RelOp::Gt),
+            other => (*other, *other),
+        };
+        let relation = |op| Expr::relation(op, substitute(lhs, &at), substitute(rhs, &at));
+        match cas::decide(&relation(closed))? {
+            false => return Some(Approach::Outside),
+            true if cas::decide(&relation(strict))? => continue,
+            true => {}
+        }
+        // Et endepunkt: siden avgjør, gitt ved fortegnet til stigningen.
+        let Some(above) = above else { continue };
+        let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+        let k = number(&slope(&difference, var)?)?;
+        let step = if above { k } else { -k };
+        let inside = match closed {
+            RelOp::Le => step < 0.0,
+            RelOp::Ge => step > 0.0,
+            _ => false,
+        };
+        if !inside {
+            result = Approach::WrongSide;
+        }
+    }
+    Some(result)
+}
+
 /// Stigningen til `difference` i `var` når den er lineær (stigningen er et tall som ikke er 0).
 fn slope(difference: &Expr, var: &str) -> Option<Expr> {
     let slope = cas::simplify(&cas::derivative(difference, var, 1).ok()?).ok()?;

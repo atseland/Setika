@@ -86,6 +86,7 @@
   "error.cas.foreignVariable": "«{name}» er ikkje variabelen i funksjonen, som er skriven i «{variable}». Skriv kommandoen utan variabel, eller med «{variable}».",
   "error.cas.limitNoDomain": "Grensa finst ikkje: funksjonen er ikkje definert når variabelen går den vegen.",
   "error.cas.limitSide": "Fjerde argument i Grense er + for grensa ovanfrå eller - for grensa nedanfrå. Utelat det for tosidig grense.",
+  "error.cas.limitSideOutsideDomain": "Funksjonen er ikkje definert på den sida av {variable} = {value}, så grensa finst ikkje.",
   "error.cas.expectedNumber": "Venta eit tal.",
   "error.cas.invalidInterval": "Ugyldig intervall.",
   "error.cas.assumptionForm": "Føresetnader må vere på forma v > 0, v >= 0, v < 0, v <= 0 eller v != 0.",

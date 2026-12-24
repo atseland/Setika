@@ -678,6 +678,11 @@ fn an_equation_of_functions_with_different_parameter_names_is_solved_in_one_vari
         // En bokstav som står fritt i en av funksjonene, er en parameter (kontroll S23 F6).
         (&["f(s) := s", "g(t) := t + s", "Løs(f = g)"], "{t ∈ ℝ når s = 0, {} når s ≠ 0}"),
         (&["f(s) := s", "g(t) := t + s", "Løs(f = g; s)"], "ERR cas.ambiguousVariable"),
+        // En kommando inni har sin egen variabel (review S23b F1).
+        (&["f(t) := 2t", "Løs(Deriver(f; t) = x; x)"], "x = 2"),
+        (&["f(t) := t^2", "Løs(Integral(f; 0, 1) = x; x)"], "x = 1/3"),
+        (&["f(t) := t^2", "Løs(Integral(f) = x; x)"], "x = t^3/3"),
+        (&["f(t) := 2t", "g(x) := x^2", "Løs(Deriver(f; t) = g)"], "x = -sqrt(2) ∨ x = sqrt(2)"),
         // Mengden på hver side gjelder.
         (&["f(x) := x^2, 0 <= x <= 2", g, "Løs(f = g)"], "{}"),
         (&["f(x) := x^2, 0 <= x <= 4", g, "Løs(f = g)"], "x = 3"),
