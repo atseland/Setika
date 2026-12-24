@@ -214,21 +214,44 @@ pub(crate) fn set_shown_with(
 /// Oppdater objektene til radene fra og med rad `from` (fra 1) etter at radene er endret. Gir en
 /// rad ikke lenger noe gyldig objekt, beholdes objektet slik det var.
 pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, None, |_| true);
+    sync_where(c, rows, from, Change::None, |_| true);
 }
 
-/// Som [`sync`] etter at eleven har skrevet om rad `row`. Gir den nye teksten et svar objektet ikke
-/// kan holde, går objektet. Blir en linje uten eget navn et punkt (`(1, 1) + [1, 1]`, E61 (9)), eller
+/// Som [`sync`] etter at radene fra `from` (fra 1) har fått nye numre fordi rader over er
+/// slettet. En rad som ikke lenger gir objektet sitt (`g(x) := x + $1` når rad 1 er slettet), mister
+/// det, med det som bygger på det, som en rad under en omskrevet rad (D366, #148).
+pub(crate) fn sync_removed(c: &mut Construction, rows: &mut [Row], from: usize) {
+    sync_where(c, rows, from, Change::Removed(from), |_| true);
+}
+
+/// Hva som er endret før [`sync_where`] går gjennom radene.
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    None,
+    /// Rad n er skrevet om; raden slik den var.
+    Rewritten(usize, Option<&'a Row>),
+    /// Rader over rad n er slettet.
+    Removed(usize),
+}
+
+/// Som [`sync`] etter at eleven har skrevet om rad `row`; `before` er raden slik den var. Gir den
+/// nye teksten et svar objektet ikke kan holde, går objektet. Tegnet den gamle raden seg selv, og
+/// tegner en ny rad med den nye teksten ikke, går objektet også (#144). Blir en linje uten eget navn et punkt (`(1, 1) + [1, 1]`, E61 (9)), eller
 /// tilbake, får den navnet en ny rad med samme tekst får (E104).
 ///
 /// Skjulte motoren objektet fordi raden manglet navn (E40 (7)) eller ikke ga noe objekt (R2)
 /// ([`Row::hidden_by_engine`]), og gir den nye teksten objektet med alle navnene, vises det igjen,
 /// som en ny rad ved Enter. Et objekt eleven selv har skjult, står skjult (E131).
-pub(crate) fn sync_rewritten(c: &mut Construction, rows: &mut [Row], row: usize) {
+pub(crate) fn sync_rewritten(
+    c: &mut Construction,
+    rows: &mut [Row],
+    row: usize,
+    before: Option<&Row>,
+) {
     let hidden = |c: &Construction, rows: &[Row]| {
         rows[row - 1].object(c).filter(|o| !o.style.visible).map(|o| o.id)
     };
-    sync_where(c, rows, row, Some(row), |_| true);
+    sync_where(c, rows, row, Change::Rewritten(row, before), |_| true);
     // Vises igjen bare når den nye teksten gir objektet, ikke ved en ny feil (`Nullpunkt(g)`, så
     // `Nullpunkt(h)`).
     if rows[row - 1].hidden_by_engine
@@ -258,16 +281,28 @@ pub(super) fn builds(c: &Construction, rows: &[Row], row: usize, id: ObjectId) -
 /// seg til objektene og følger dem selv. Til glider- og punktdrag, som skjer mange ganger i
 /// sekundet (M2).
 pub(crate) fn sync_references(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, None, |r| r.input.contains('$'));
+    sync_where(c, rows, from, Change::None, |r| r.input.contains('$'));
 }
 
 fn sync_where(
     c: &mut Construction,
     rows: &mut [Row],
     from: usize,
-    rewritten: Option<usize>,
+    change: Change<'_>,
     only: impl Fn(&Row) -> bool,
 ) {
+    let (rewritten, before) = match change {
+        Change::Rewritten(row, before) => (Some(row), before),
+        _ => (None, None),
+    };
+    // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader. Ventet
+    // raden alt på et navn eller en retting (objektet skjult av motoren, E40 (7), R2), er feilen
+    // ikke slettingens, og objektet står skjult med stilen sin (review S24 F2).
+    let below = |row: usize, saved: &Row| match change {
+        Change::Rewritten(r, _) => r < row,
+        Change::Removed(from) => from <= row && !saved.hidden_by_engine,
+        Change::None => false,
+    };
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
     // radene endrer ingenting, og uten dette tolkes radene over en gang for hver rad.
     let mut walked: Option<(u64, Walk)> = None;
@@ -363,7 +398,7 @@ fn sync_where(
             }
             // En rad under den omskrevne gir ikke lenger objektet sitt (`Linje(A, B)` når `A`
             // ikke er et punkt lenger): det går, med det som bygger på det (D366).
-            Some(Err(_)) if rewritten.is_some_and(|r| r < row) => {
+            Some(Err(_)) if below(row, &rows[row - 1]) => {
                 hide_for_engine(c, rows, row, id);
                 rows[row - 1].graphics = None;
                 if !drop_built_on(c, rows, id) {
@@ -374,17 +409,34 @@ fn sync_where(
             }
             _ => continue,
         };
-        // Den omskrevne raden er blitt en likning en ny rad ikke tegner (`x = 5` skrevet om til
-        // `2x + 1 = 7`): linjen raden tegnet selv, går, med navnet og det som bygger på den, som
-        // under (review F3). En likning eleven har vist med øyet, står og følger raden (F4).
+        // Den omskrevne raden er blitt en likning eller et uttrykk en ny rad ikke tegner (`x = 5`
+        // skrevet om til `2x + 1 = 7`, `y = 2x` til `2x + 3`, D344 K1): objektet raden tegnet selv
+        // ved Enter, går, med navnet og det som bygger på det, som under (review F3, #144). Et
+        // objekt eleven har vist med øyet (den gamle raden tegnet seg ikke selv), står og følger
+        // raden (F4).
         if rewritten == Some(row)
-            && matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
-            && c.definition_expr(id).is_ok_and(|old| is_drawn_line(&old))
+            && before.is_some_and(|old| may_draw(old, row, rows, c, None))
+            && (matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
+                || is_plain_expression(
+                    &rows[row - 1],
+                    row,
+                    c,
+                    &locals_for(None, rows, row, c, &rows[row - 1].input),
+                ))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
             rows[row - 1].graphics = None;
             if !drop_built_on(c, rows, id) {
                 let _ = withdraw(c, rows, id);
+            }
+            // Gliderne grafen hadde (G1), går med den: en ny rad med teksten har ingen.
+            let sliders = std::mem::take(&mut rows[row - 1].sliders);
+            for slider in sliders {
+                if c.get(slider.id).is_some() && c.deletion_set(&[slider.id]).len() == 1 {
+                    let _ = c.delete(slider.id);
+                } else if c.get(slider.id).is_some() {
+                    rows[row - 1].sliders.push(slider);
+                }
             }
             walked = None;
             continue;
@@ -464,7 +516,7 @@ fn sync_where(
                 // Et kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står som i et nytt
                 // dokument, med notisen.
                 Err(e)
-                    if rewritten.is_some_and(|r| r < row)
+                    if below(row, &rows[row - 1])
                         && !matches!(e, GeoError::InvalidDefinition(_)) =>
                 {
                     hide_for_engine(c, rows, row, id);
@@ -685,12 +737,13 @@ pub(super) fn may_draw(
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
             // I 3D er `x = 3` et plan. I 2D er `x = c` en loddrett linje, som `y = c` er en
-            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) og
-            // sjekken `x == 3` (Q13) løses.
-            free.contains("y")
-                || free.contains("z")
-                || (space && free.contains("x"))
-                || (is_vertical_line(value) && !super::reading::is_check(saved))
+            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) løses.
+            // Sjekken `==` (Q13) definerer aldri og tegnes ikke, med eller uten y (#143).
+            !super::reading::is_check(saved)
+                && (free.contains("y")
+                    || free.contains("z")
+                    || (space && free.contains("x"))
+                    || is_vertical_line(value))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,
@@ -701,13 +754,6 @@ pub(super) fn may_draw(
         }
         _ => true,
     }
-}
-
-/// En likning en rad i planet tegner selv ved Enter: med `y`, eller `x = c` (#77).
-fn is_drawn_line(definition: &Expr) -> bool {
-    let value = definition.assigned_value().unwrap_or(definition);
-    matches!(value, Expr::Equation { .. } | Expr::Relation { .. })
-        && (value.mentions("y") || is_vertical_line(value))
 }
 
 /// `x = c` (også `c = x`) der `c` ikke nevner x eller y: et tall, et uttrykk eller en glider.
