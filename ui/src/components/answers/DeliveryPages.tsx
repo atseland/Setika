@@ -199,9 +199,9 @@ function taskBlock(task: DeliveryTask, loaded: Loaded, hideUnanswered: boolean):
         ),
       });
     own.push(...images(section.images, loaded));
-    // Delen uten bokstav mangler aldri svar; i løsningsforslaget kan læreren slå «(ikke besvart)»
-    // av (E38 (10)).
-    const unanswered = !answered && letter !== null && !hideUnanswered;
+    // Motoren sier hva som mangler svar: aldri delen uten bokstav, og aldri en deloppgave med et
+    // Python-program (#86). I løsningsforslaget kan læreren slå «(ikke besvart)» av (E38 (10)).
+    const unanswered = !answered && section.missing && !hideUnanswered;
     if (answered || unanswered) {
       own.push(heading(<h4 class="d-sub">{t("answers.textAnswer")}</h4>));
       if (answered) own.push(...paragraphs(section.answer));

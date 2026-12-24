@@ -81,6 +81,59 @@ fn a_coordinate_is_always_an_equation() {
     assert_eq!(text(&put_at(&mut loaded, 2, "x + 1")), "x + 1");
 }
 
+/// #77 (eierens valg 2026-12-24): `x = c` er en loddrett linje med navn og øyet på, som `y = c`
+/// er en vannrett. Brukt som likning (`Løs`, `$n`) er den fortsatt en likning (D36).
+#[test]
+fn x_equals_a_number_is_a_vertical_line_like_y_equals_a_number() {
+    let line = |s: &Session, name: &str| {
+        s.objects()
+            .into_iter()
+            .find(|o| o.name.as_deref() == Some(name))
+            .map(|o| (o.text, o.visible))
+    };
+    let mut s = Session::new();
+    let row = put_at(&mut s, 1, "x = 5");
+    assert!(row.shown, "{row:?}");
+    assert_eq!((text(&row), row.defines.as_deref()), ("l: x = 5", Some("l")));
+    assert_eq!(line(&s, "l"), Some(("x = 5".to_owned(), true)));
+    let row = put_at(&mut s, 2, "y = 4");
+    assert_eq!((text(&row), row.shown), ("m: y = 4", true));
+    assert_eq!(text(&put_at(&mut s, 3, "Løs(x = 5)")), "x = 5");
+    assert_eq!(text(&put_at(&mut s, 4, "Løs($1)")), "x = 5");
+    assert!(!s.cas_rows()[2].shown && !s.cas_rows()[3].shown);
+    // Et uttrykk og et tall definert over er også en konstant.
+    let mut t = Session::new();
+    put_at(&mut t, 1, "b := 2");
+    assert_eq!(text(&put_at(&mut t, 2, "x = 3b + 1")), "l: x = 7");
+    // Andre likninger i x løses som før.
+    for typed in ["2x + 1 = 7", "x^2 = 4", "x == 3"] {
+        let row = after(&[], typed);
+        assert!(!row.shown && row.defines.is_none(), "{typed}: {row:?}");
+    }
+    // Redigert: linjen følger raden og beholder navnet.
+    assert_eq!(text(&put_at(&mut s, 1, "x = 6")), "l: x = 6");
+    assert_eq!(line(&s, "l"), Some(("x = 6".to_owned(), true)));
+    assert_eq!(text(&s.cas_rows()[3]), "x = 6");
+    // Med y er den en skrå linje, som en annen likning i x og y.
+    assert_eq!(text(&put_at(&mut s, 1, "x = 5 + y")), "l: x = y + 5");
+    assert_eq!(line(&s, "l"), Some(("x = 5 + y".to_owned(), true)));
+    put_at(&mut s, 1, "x = 5");
+    // Skjult med øyet, som `y = 4`, og vist igjen.
+    for row in [1, 2] {
+        let CasResult::Ok { row } = s.cas_show(row, false) else { panic!() };
+        assert!(!row.shown);
+    }
+    assert_eq!(line(&s, "l").map(|l| l.1), line(&s, "m").map(|m| m.1));
+    assert_ne!(line(&s, "l").map(|l| l.1), Some(true));
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!() };
+    assert_eq!((text(&row), row.shown), ("l: x = 5", true));
+    // Slettet: linjen går, og navnet er ledig igjen.
+    assert!(s.cas_delete(1));
+    assert_eq!(line(&s, "l"), None);
+    let row = put_at(&mut s, 4, "x = 2");
+    assert_eq!(text(&row), "l: x = 2");
+}
+
 #[test]
 fn a_definition_is_used_by_later_rows() {
     let mut s = Session::new();
@@ -230,4 +283,47 @@ fn a_built_in_name_cannot_be_given_a_value_with_equals() {
         }
     }
     assert_eq!(text(&put_at(&mut s, 1, "sqrt(9)")), "3");
+}
+
+/// Review F3: en rad med `x = 5` eller `y = 4` som skrives om til en likning som ikke er en linje
+/// (`2x + 1 = 7`), tegnes ikke lenger og har ikke navnet, som en ny rad med den likningen.
+#[test]
+fn a_line_rewritten_to_an_equation_in_x_is_no_longer_drawn() {
+    for first in ["x = 5", "y = 4"] {
+        let mut s = Session::new();
+        let fresh = {
+            let mut f = Session::new();
+            put_at(&mut f, 1, "2x + 1 = 7")
+        };
+        assert!(!fresh.shown && fresh.defines.is_none(), "{fresh:?}");
+        assert!(put_at(&mut s, 1, first).shown, "{first}");
+        let row = put_at(&mut s, 1, "2x + 1 = 7");
+        assert_eq!(
+            (text(&row), row.shown, row.defines.as_deref()),
+            (text(&fresh), false, None),
+            "{first}"
+        );
+        assert!(s.objects().iter().all(|o| o.name.as_deref() != Some("l")), "{first}");
+        // Navnet er ledig: en ny linje får l.
+        assert_eq!(text(&put_at(&mut s, 2, "y = 3")), "l: y = 3", "{first}");
+        // Skrevet tilbake til en linje tegnes raden igjen, med neste ledige navn.
+        let row = put_at(&mut s, 1, first);
+        assert!(row.shown && row.defines.as_deref() == Some("m"), "{first}: {row:?}");
+    }
+}
+
+/// Review F4: en likning eleven selv har vist med øyet (`2x + 1 = 7`), står og følger raden når
+/// den skrives om til en annen likning; bare en linje raden tegnet selv, slippes (F3).
+#[test]
+fn an_equation_shown_with_the_eye_follows_the_rewritten_row() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "2x + 1 = 7");
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!("øyet") };
+    assert!(row.shown, "{row:?}");
+    let before = s.cas_rows()[0].object.expect("objektet");
+    let row = put_at(&mut s, 1, "2x + 1 = 9");
+    assert!(row.shown, "{row:?}");
+    assert_eq!(row.object, Some(before), "samme objekt");
+    let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
+    assert!(object.visible && object.text.contains('9'), "{object:?}");
 }

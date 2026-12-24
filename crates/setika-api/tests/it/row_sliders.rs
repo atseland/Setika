@@ -381,27 +381,71 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
     assert!(error.message.contains("a_r1"), "{error:?}");
 }
 
-/// D1 (brukerens valg 2026-12-14, didaktisk usikkert): en rad under som tegner med f, følger f-radens
-/// glidere i grafikken, mens svarteksten forblir symbolsk.
+/// #124 (eierens valg 2026-12-24): en definisjon under en «Lag glidere»-rad viser glidertallene,
+/// som med en global glider (D15), og følger gliderne i svaret og i figuren. D14 står: `a + 1` og
+/// `f(2)` på en rad under har fortsatt `a`, og det raden gir videre, er symbolsk.
 #[test]
-fn a_drawn_row_below_follows_the_sliders_of_f_in_the_figure_but_its_text_stays_symbolic() {
+fn a_definition_below_a_row_with_sliders_shows_the_slider_values() {
+    let below = ["g(x) := f(x) + 1", "d(x) := f'(x)", "h(x) := 2g(x)"];
     let mut s = crate::common::ten_digits();
-    eval(&mut s, 1, "f(x) := a x^2");
+    eval(&mut s, 1, "f(x) := a x^2 + k");
     make_sliders(&mut s, 1);
-    let derived = eval(&mut s, 2, "d(x) := f'(x)");
-    assert!(derived.shown, "{derived:?}");
-    set(&mut s, 1, "a", 3.0);
-    // Grafen er 6x, teksten viser a.
-    let points = graph(&s, 2);
-    assert!(points.iter().all(|p| (p[1] - 6.0 * p[0]).abs() < 1e-9), "{points:?}");
-    assert_eq!(output(&s, 2), "d(x) = 2*a*x");
+    for (i, text) in below.iter().enumerate() {
+        assert!(eval(&mut s, i + 2, text).shown, "{text}");
+    }
+    eval(&mut s, 5, "a + 1");
+    eval(&mut s, 6, "f(2)");
+    // Det samme med globale glidere med de samme verdiene.
+    let global = |a: f64, k: f64| {
+        let mut g = crate::common::ten_digits();
+        eval(&mut g, 1, &format!("a := {a}"));
+        eval(&mut g, 2, &format!("k := {k}"));
+        for (i, text) in ["f(x) := a x^2 + k"].iter().chain(&below).enumerate() {
+            eval(&mut g, i + 3, text);
+        }
+        g.cas_rows()[3..6].iter().map(|r| r.output.clone().unwrap()).collect::<Vec<_>>()
+    };
+    let shown = |s: &Session| -> Vec<_> {
+        s.cas_rows()[1..4].iter().map(|r| r.output.clone().unwrap()).collect()
+    };
+    // Under draingen (én gest), også gjennom 0 og negativt.
+    let (a, k) = (slider_id(&s, 1, "a"), slider_id(&s, 1, "k"));
+    s.set_slider(k, 2.0, Some(7));
+    for v in [3.0, 0.0, -2.0, 1.5] {
+        s.set_slider(a, v, Some(7));
+        assert_eq!(shown(&s), global(v, 2.0), "a = {v}");
+        // Figuren følger også: d er 2a·x.
+        let points = graph(&s, 3);
+        assert!(points.iter().all(|p| (p[1] - 2.0 * v * p[0]).abs() < 1e-9), "{points:?}");
+    }
+    assert_eq!(output(&s, 2), "g(x) = 1.5*x^2 + 3");
+    // D14: en rad som skriver navnet selv, og en rad som regner, står med a.
+    assert_eq!(output(&s, 5), "a + 1");
+    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
     let d = s.objects().into_iter().find(|o| o.name.as_deref() == Some("d")).unwrap();
-    // Objektets egen verdi (egenskaper, verdilinjer) følger gliderne, mens svaret i raden er symbolsk.
-    assert_eq!(d.exact_value.as_ref().map(|v| v.text.as_str()), Some("6*x"));
-    set(&mut s, 1, "a", -2.0);
-    let points = graph(&s, 2);
-    assert!(points.iter().all(|p| (p[1] + 4.0 * p[0]).abs() < 1e-9), "{points:?}");
-    assert_eq!(output(&s, 2), "d(x) = 2*a*x");
+    assert_eq!(d.exact_value.as_ref().map(|v| v.text.as_str()), Some("3*x"));
+    // Gliderraden skrives om uten glidere: definisjonene under står med det nye.
+    eval(&mut s, 1, "f(x) := 2x^2");
+    assert_eq!(output(&s, 2), "g(x) = 2*x^2 + 1");
+}
+
+/// #124: to rader eier hver sin `a`; en definisjon som bruker begge funksjonene, viser hver sin
+/// verdi. En `a` raden skriver selv, er et fritt navn (D14), og `Bytt` står som før.
+#[test]
+fn two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "h(x) := f(x) + g(x)");
+    eval(&mut s, 4, "m(x) := f(x) + a");
+    eval(&mut s, 5, "p(x) := Bytt(f(x); a = 5)");
+    assert_eq!(output(&s, 3), "h(x) = 3*x^2 + 2*x");
+    assert_eq!(output(&s, 4), "m(x) = 2*x + a");
+    assert_eq!(output(&s, 5), "p(x) = 5*x");
 }
 
 /// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
@@ -984,4 +1028,57 @@ fn a_number_defined_below_the_construction_does_not_reach_it() {
     eval(&mut s, 1, "r := 5");
     assert!((radius(&s, 2) - 5.0).abs() < 1e-9);
     assert_eq!(texts(&s), ["r := 5", "Sirkel((0, 0), r)"]);
+}
+
+/// #124, review F1: skrives gliderraden om til noe som venter på en ny glider, står den gamle
+/// funksjonen igjen i figuren. Definisjonen under viser raden slik den står nå, aldri den gamle.
+#[test]
+fn a_definition_below_follows_the_rewritten_slider_row_not_the_old_graph() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 2), "g(x) = 2*x + 1");
+    eval(&mut s, 1, "f(x) := a x^2 + b");
+    assert_eq!(output(&s, 2), "g(x) = 2*x^2 + b + 1");
+}
+
+/// #124, review F2: gliderraden skjules med øyet. Gliderne står, og definisjonen under viser
+/// fortsatt tallet og følger glideren.
+#[test]
+fn a_definition_below_a_hidden_slider_row_shows_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    assert!(!s.cas_rows()[0].row_sliders.is_empty(), "gliderne står");
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 2), "g(x) = 2*x + 1");
+    set(&mut s, 1, "a", -3.0);
+    assert_eq!(output(&s, 2), "g(x) = 1 - 3*x");
+}
+
+/// Review F5: to rader eier hver sin `a`, og den andre bygger på den første
+/// (`g(x) := f(x) + a`). En definisjon under g bruker hver glider sin verdi, aldri den andres.
+#[test]
+fn a_definition_below_two_chained_slider_rows_keeps_each_value() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "g(x) := f(x) + a");
+    make_sliders(&mut s, 2);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "h(x) := g(x) + 1");
+    // Det kan ikke avgjøres hvilken a som er hvilken: svaret står med navnene, også når gliderne
+    // dras (gjenbruk).
+    assert_eq!(output(&s, 3), "h(x) = a*x + a + 1");
+    set(&mut s, 1, "a", 5.0);
+    set(&mut s, 2, "a", -1.0);
+    assert_eq!(output(&s, 3), "h(x) = a*x + a + 1");
+    // Uten den andre gliderraden viser h tallet til f igjen.
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 3), "h(x) = 5*x + 2");
 }

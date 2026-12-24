@@ -26,7 +26,7 @@ Agentens forslag K8–K13 og A3, godkjent samlet av brukeren.
   til den. <kbd>Alt</kbd>+<kbd>D</kbd> åpner bokstavlista (D347).
 - **Figuren viser objektene radene i deloppgaven lager, og det de bygger på fra radene over.**
 - **●/○ per rad (K8).** Tar en rad inn i eller ut av besvarelsen. Rader med feil er ute fra start.
-- **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar, og fanen får en
+- **«Mangler svar» (K9).** Oppgaven viser hvilke deloppgaver som mangler tekstsvar (et Python-program for bokstaven teller som svar, #86), og fanen får en
   prikk. I PDF-en står «(ikke besvart)»; læreren kan slå det av i leveringen (`Document::unanswered_hidden`, E38 (10); forslag fra implementereren, av som standard så elevens besvarelse er uendret).
 - **Visningene (K10)** er «Arbeid | Besvarelse» etter D341, se «Én redigerbar besvarelse».
 - **Topptekst (K11).** Kandidatnummer, fag og dato på hver side.
@@ -227,8 +227,12 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   Figuren bruker oppgavens kameravinkel og vises i både besvarelsen og PDF-en.
 - Eleven kan krysse av for hele regnearket og Python-koden hver for seg i hver oppgave.
   Valgene lagres i dokumentet. Python-utskriften er med fra B22 A5 (se «Python som deloppgave»).
+  Avkrysningen «Python-kode» gjelder bare programmet uten bokstav; et program med bokstav er
+  alltid med (eierens valg 2026-12-24, #86).
 - Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
-  radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
+  radnumre og kolonnebokstaver. Et tall står som i arket (eierens valg 2026-12-24, #132): i den
+  første skrivemåten fra `DeliveryCell.fits` som får plass i kolonnebredden eleven har i arket,
+  ellers `###`, målt med samme kode som rutenettet (`components/sheet/numberFit.ts`). Helt tomme rader og kolonner utelates. Brede ark deles
   jevnt i grupper på inntil ti kolonner (sju står samlet, tolv blir to på seks; `answers/bands.ts`,
   #80). Et tall eller ord brytes aldri inni seg: får en celle ikke plass ved diagrammene, står
   diagrammene under tabellen, så krympes skriften ned til 7 pt, og først da brytes et ord
@@ -374,7 +378,9 @@ og det nye forsøket beholdes som vern.
 Bestemt av brukeren:
 - Python kan være en deloppgave. Hver deloppgave lagrer sin egen kode og utskriften fra siste kjøring.
 - En kjøring som feiler viser feilmeldingen som utskrift.
-- Kode og utskrift kommer med i besvarelsen og PDF-en. Over 20 linjer vises de 5 første,
+- Kode og utskrift kommer med i besvarelsen og PDF-en, uten avkrysning, som CAS-radene under en
+  bokstav (eierens valg 2026-12-24, #86). Et program med kode for bokstaven teller som svar, så
+  deloppgaven står ikke under «Mangler svar», også før programmet er kjørt. Over 20 linjer vises de 5 første,
   «⋮ (N linjer utelatt)» og de 5 siste. Det gjelder bare visningen; den lagrede utskriften er hel.
 
 Bestemt av orkestratoren: koden og utskriften som vises, skal komme fra samme kjøring. Endrer
@@ -389,7 +395,8 @@ Agentens valg (forslag, ikke avklart med brukeren):
 - Utskriften lagres bare under bokstaven kjøringen startet på. Er koden tømt eller deloppgaven gitt nytt navn mens programmet kjørte, lagres den ikke, og eleven får beskjed («Utskriften ble ikke lagret: programmet er borte eller flyttet.»).
 - Utskrift over 1 MiB avvises med melding i stedet for å kuttes.
 - Eleven lager en Python-deloppgave med velgeren i Python-panelet (neste ledige bokstav tilbys).
-  Programmet uten deloppgave beholdes, og «Python-kode» er en avkrysning per oppgave.
+  Programmet uten deloppgave beholdes, og «Python-kode» er en avkrysning per oppgave som bare
+  gjelder det; avkrysningen vises bare når det finnes.
 - Python ligger i deloppgaveseksjonen i PDF-en, etter regnearket, ikke på en egen vedleggsside.
 - Tømmes editoren, fjernes programmet og utskriften.
 - Den lagrede utskriften settes ikke tilbake i konsollen når dokumentet åpnes igjen; panelet

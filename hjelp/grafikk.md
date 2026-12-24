@@ -30,6 +30,17 @@ Velg fanen **2D** øverst i vinduet. Da står **CAS** til venstre og **Grafikk**
 
    Eller velg ▾ ved **Linje**, velg **Linje** og klikk to steder i Grafikk. Et klikk på et tomt sted lager et nytt punkt.
 
+   En likning med $y$ er også en linje. `x = c` er en loddrett linje, og `y = c` en vannrett:
+
+   ```cas
+   x = 5
+   → m: x = 5
+   y = 4
+   → n: y = 4
+   ```
+
+   I en kommando er `x = 5` en likning: `Løs(x = 5)` gir `x = 5`.
+
 3. Velg **Flytt** (`1`) og dra et punkt. Linjen og radene som bygger på punktet, følger med.
 
    Skriver du om raden til punktet så den ikke gir et punkt lenger, som `A := 3`, forsvinner linjen, og raden med linjen viser en feil. Skriv punktet tilbake, så kommer linjen igjen. **Angre** (`⌘Z` på Mac, `Ctrl+Z` ellers) gir også alt tilbake.

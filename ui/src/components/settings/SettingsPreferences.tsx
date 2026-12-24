@@ -17,7 +17,7 @@ import {
   saveAppSettings,
   setFontSize,
 } from "../../state/prefs";
-import type { DocSettings, GraphicsSettings } from "../../backend/prefsApi";
+import type { DocSettings, GraphicsSettings, RoundingMode } from "../../backend/prefsApi";
 import { arrowNav } from "../../shared/focus";
 import { fail } from "../../state";
 import { takeSettingsTab, type SettingsTab } from "../../state/commands";
@@ -129,12 +129,8 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     verbosity: app?.python.verbosity,
   });
 
-  // Standard er tre desimaler (brukerens valg 2026-12-15); `DEFAULT_ROUNDING` i `settings.rs`.
-  const standard = () => draft.rounding.mode === "decimals" && draft.rounding.digits === 3;
-  // oxlint-disable-next-line solid/reactivity -- startvalg fra utkastet; valget i lista styrer etterpå
-  const [rounding, setRounding] = createSignal(
-    untrack(() => (standard() ? "standard" : draft.rounding.mode)),
-  );
+  // Standard (D5) er et eget valg, ikke «Antall desimaler» 3 (eierens valg 2026-12-24, #91).
+  const rounding = () => draft.rounding.mode;
 
   const graphics = () => draft.graphics;
   const set = <K extends keyof GraphicsSettings>(key: K, value: GraphicsSettings[K]) =>
@@ -143,9 +139,7 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
     });
 
   const result = (): DocSettings => {
-    const next = structuredClone(snapshot(draft));
-    if (rounding() === "standard") next.rounding = { mode: "decimals", digits: 3 };
-    return next;
+    return structuredClone(snapshot(draft));
   };
 
   async function apply(event: SubmitEvent) {
@@ -232,19 +226,16 @@ export default function SettingsPreferences(props: { onClose: () => void }) {
 
   const calculation = () => (
     <>
-      <Choice<string>
+      <Choice<RoundingMode>
         label={t("prefs.rounding")}
         value={rounding()}
-        options={["standard", "decimals", "significantFigures"].map((v) => [
+        options={(["standard", "decimals", "significantFigures"] as const).map((v) => [
           v,
-          t(`prefs.rounding.${v}` as Key),
+          t(`prefs.rounding.${v}`),
         ])}
-        onChange={(v) => {
-          setRounding(v);
-          if (v === "decimals") setDraft((d) => void (d.rounding = { mode: v, digits: 2 }));
-          if (v === "significantFigures")
-            setDraft((d) => void (d.rounding = { mode: v, digits: 3 }));
-        }}
+        onChange={(mode) =>
+          setDraft((d) => void (d.rounding = { mode, digits: mode === "decimals" ? 2 : 3 }))
+        }
       />
       <Show when={rounding() !== "standard"}>
         <label class="field-row">

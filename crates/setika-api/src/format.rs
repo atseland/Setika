@@ -4,7 +4,8 @@ use std::cell::Cell;
 
 use setika_doc::{Language, Rounding, RoundingMode};
 use setika_expr::format::{
-    Precision, decimals_need_power, number_latex, number_text, round_decimals_text, trim_zeros,
+    LEAST_LARGE_DIGITS, Precision, STANDARD_DECIMALS, decimals_power_digits, number_latex,
+    number_text, round_decimals_text, trim_zeros,
 };
 use setika_expr::{BinaryOp, Expr, LanguageScope, Number, UnaryOp, language_scope};
 use setika_geo::Construction;
@@ -88,6 +89,7 @@ pub(crate) fn field_text(value: f64) -> String {
 pub(crate) fn precision() -> Precision {
     match ROUNDING.get() {
         None => Precision::Standard,
+        Some(Rounding { mode: RoundingMode::Standard, .. }) => Precision::StandardDecimals,
         Some(Rounding { mode: RoundingMode::SignificantFigures, digits }) => {
             Precision::Significant(digits)
         }
@@ -230,13 +232,10 @@ fn powers(expr: &mut Expr) {
     }
 }
 
-/// Gjeldende siffer i standardformen et desimaltall skrives med, når valget er «Antall desimaler»
-/// og tallet ikke kan vises slik (rundes til 0, eller fra 100 000). Brukerens valg 2026-12-15.
+/// Gjeldende siffer i standardformen et desimaltall skrives med, når valget er desimaler og tallet
+/// ikke kan vises slik; se [`decimals_power_digits`].
 fn power_digits(value: f64) -> Option<u8> {
-    match precision() {
-        Precision::Decimals(n) if decimals_need_power(value, n) => Some(n.max(1)),
-        _ => None,
-    }
+    decimals_power_digits(value, precision())
 }
 
 /// Tierpotensen i `10^k` med et helt tall `k`.
@@ -260,14 +259,21 @@ fn ten_power(expr: &Expr) -> Option<i64> {
 /// det sifrene som teller, ikke desimalene (E38 (28)). Rundingen følger tallets siffer, og et
 /// mantisseskifte (`9.995*10^5` til `1*10^6`, ikke `10*10^5`) flytter eksponenten (E38 (29)).
 fn round_standard_form(lhs: &Expr, rhs: &Expr) -> Option<Expr> {
-    let n = match precision() {
-        Precision::Decimals(n) | Precision::Significant(n) => n,
-        Precision::Standard => return None,
-    };
-    if !MANTISSA_DIGITS.get() {
+    let precision = precision();
+    if precision == Precision::Standard || !MANTISSA_DIGITS.get() {
         return None;
     }
     let k = ten_power(rhs)?;
+    // Et stort tall med desimaler valgt står på standardform fordi regningen ikke bærer sifrene
+    // foran desimalpunktet: minst tre gjeldende siffer, som D5 (PLs valg 2026-12-24, S18). Et lite
+    // tall har så mange gjeldende siffer som desimaler.
+    let n = match precision {
+        Precision::Significant(n) => n,
+        _ => {
+            let n = precision.decimals().unwrap_or(STANDARD_DECIMALS);
+            if k > 0 { n.max(LEAST_LARGE_DIGITS) } else { n }
+        }
+    };
     let (negative, value) = match lhs {
         Expr::Number(Number::Decimal { value, .. }) => (false, *value),
         Expr::Unary { op: UnaryOp::Neg, expr } => match &**expr {

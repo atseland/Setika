@@ -916,6 +916,14 @@ export interface DeliveryCell {
   row: number;
   col: number;
   text: string;
+  /**
+   * Skrivemåtene tallet kan vises med, som i arket (`CellDto::fits`, #67): besvarelsen viser
+   * den første som får plass i kolonnebredden eleven har i arket, ellers `###` (#132). Et tall
+   * med bare én skrivemåte har den alene; tom for tekst, feil og tomme celler.
+   */
+  fits: string[];
+  /** Bredden på cellens kolonne i arket i piksler; `None` er standardbredden. */
+  width: number | null;
   formula: string | null;
   bold: boolean;
   border: boolean;
@@ -964,7 +972,10 @@ export interface DeliveryTask {
   camera: Orbit | null;
   /** Regnearket har innhold, så det kan legges ved. */
   hasSheet: boolean;
-  /** Oppgaven har Python-kode, så den kan legges ved. */
+  /**
+   * Oppgaven har et program uten bokstav, så avkrysningen «Python-kode» har noe å legge ved.
+   * Programmene med bokstav er alltid med (#86).
+   */
   hasPython: boolean;
   attachSheet: boolean;
   attachPython: boolean;
@@ -975,8 +986,8 @@ export interface DeliveryTask {
   markers: [number, string][];
   charts: ChartView[];
   /**
-   * Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
-   * deloppgavene etter bokstav.
+   * Programmene som er med (`None`: Python er ikke lagt ved, og ingen deloppgave har et
+   * program): først det uten deloppgave, så deloppgavene etter bokstav.
    */
   python: DeliveryPython[] | null;
   name: string;
@@ -1186,7 +1197,7 @@ export interface Rounding {
   digits: number;
 }
 
-export type RoundingMode = "decimals" | "significantFigures";
+export type RoundingMode = "standard" | "decimals" | "significantFigures";
 
 /**
  * Hvordan et tallsvar i en CAS-rad skrives. Motoren regner alltid eksakt; valget gjelder bare

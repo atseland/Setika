@@ -15712,6 +15712,38 @@
               "note": null
             }
           }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "x = 5",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "m: x = 5",
+                  "sign": "→",
+                  "text": "m: x = 5"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "y = 4",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "n: y = 4",
+                  "sign": "→",
+                  "text": "n: y = 4"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          }
         ]
       ],
       "commands": [

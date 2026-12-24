@@ -374,6 +374,21 @@ fn sync_where(
             }
             _ => continue,
         };
+        // Den omskrevne raden er blitt en likning en ny rad ikke tegner (`x = 5` skrevet om til
+        // `2x + 1 = 7`): linjen raden tegnet selv, går, med navnet og det som bygger på den, som
+        // under (review F3). En likning eleven har vist med øyet, står og følger raden (F4).
+        if rewritten == Some(row)
+            && matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
+            && c.definition_expr(id).is_ok_and(|old| is_drawn_line(&old))
+            && !may_draw(&rows[row - 1], row, rows, c, None)
+        {
+            rows[row - 1].graphics = None;
+            if !drop_built_on(c, rows, id) {
+                let _ = withdraw(c, rows, id);
+            }
+            walked = None;
+            continue;
+        }
         // Står objektet alt definert slik raden sier, endrer ikke en ny redefinering noe
         // (`unchanged`). Da slipper raden å redefinere, som går gjennom hele konstruksjonen, og
         // gjennomgangen av radene over gjelder fortsatt. Omskriving midt i en stor fil (E10).
@@ -669,8 +684,13 @@ pub(super) fn may_draw(
     match value {
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
-            // I 3D er `x = 3` et plan; i 2D en likning i x som løses.
-            free.contains("y") || free.contains("z") || (space && free.contains("x"))
+            // I 3D er `x = 3` et plan. I 2D er `x = c` en loddrett linje, som `y = c` er en
+            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) og
+            // sjekken `x == 3` (Q13) løses.
+            free.contains("y")
+                || free.contains("z")
+                || (space && free.contains("x"))
+                || (is_vertical_line(value) && !super::reading::is_check(saved))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,
@@ -680,6 +700,24 @@ pub(super) fn may_draw(
                 || of_a_conic(name, args, c)
         }
         _ => true,
+    }
+}
+
+/// En likning en rad i planet tegner selv ved Enter: med `y`, eller `x = c` (#77).
+fn is_drawn_line(definition: &Expr) -> bool {
+    let value = definition.assigned_value().unwrap_or(definition);
+    matches!(value, Expr::Equation { .. } | Expr::Relation { .. })
+        && (value.mentions("y") || is_vertical_line(value))
+}
+
+/// `x = c` (også `c = x`) der `c` ikke nevner x eller y: et tall, et uttrykk eller en glider.
+fn is_vertical_line(value: &Expr) -> bool {
+    let Expr::Equation { lhs, rhs } = value else { return false };
+    match (&**lhs, &**rhs) {
+        (Expr::Symbol(x), other) | (other, Expr::Symbol(x)) if x == "x" => {
+            !other.mentions("x") && !other.mentions("y")
+        }
+        _ => false,
     }
 }
 

@@ -1,5 +1,5 @@
 // Glidere som en CAS-rad eier (G1, brukerens valg 2026-12-14): de står under raden med navnet, bare
-// den radens graf følger dem, rader under står symbolsk, og «Bruk verdiene» legger raden med verdiene
+// den radens graf følger dem, rader under står symbolsk unntatt definisjoner (#124), og «Bruk verdiene» legger raden med verdiene
 // i inntastingsfeltet uten å kjøre den.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -105,6 +105,28 @@ describe("glidere som raden eier", () => {
     await t.page.getByRole("button", { name: "Slett rad 1" }).click();
     await t.until(async () => !(await t.rowSlider("a")), "glideren er borte");
     await t.until(async () => (await t.objects()).length === 0, "objektene er borte");
+  });
+
+  it("en definisjon under raden viser glidertallet og følger glideren, også gjennom 0 (#124)", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    const g = await t.casType("g(x) := f(x) + 1");
+    const free = await t.casType("a + 1");
+    for (const [value, text] of [
+      ["3", "g(x) = 3*x^2 + 1"],
+      ["0", "g(x) = 1"],
+      ["-2", "g(x) = 1 - 2*x^2"],
+    ]) {
+      await slider.fill(value);
+      await t.until(async () => (await outputs())[g - 1] === text, `a = ${value}`);
+      // Figuren følger også.
+      const [line] = await t.drawn((await t.named("g")).id);
+      const [x, y] = line.points[0];
+      assert.ok(Math.abs(y - (Number(value) * x * x + 1)) < 1e-4, `grafen ved ${x}: ${y}`);
+    }
+    // En rad som skriver navnet selv, står med a (D14).
+    assert.equal((await outputs())[free - 1], "a + 1");
   });
 
   it("glideren kan spilles av og få nye grenser, og skriver ikke det skjulte navnet", async () => {

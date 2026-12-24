@@ -456,9 +456,9 @@ describe("CAS og kalkulator i nettleseren", () => {
     );
   });
 
-  // D1 (brukerens valg 2026-12-14, didaktisk usikkert): raden under tegner med gliderne til f, mens
-  // teksten står symbolsk.
-  it("lar en derivert funksjon følge glideren i grafen, mens teksten står med a", async () => {
+  // En definisjon under en «Lag glidere»-rad viser glidertallet og følger glideren, i teksten og i
+  // grafen (#124, eierens valg 2026-12-24).
+  it("lar en derivert funksjon følge glideren i grafen og i teksten", async () => {
     await t.typeWithSliders("f(x) = a x^2");
     await t.type("g(x) = Derivative(f)");
     const g = () => t.named("g");
@@ -473,15 +473,16 @@ describe("CAS og kalkulator i nettleseren", () => {
       return Math.abs(y - rule(x)) < 1e-4;
     };
     const answer = async () => (await t.casRows())[1].output.text;
-    assert.match(await answer(), /a/);
+    assert.equal(await answer(), "g(x) = 2*x");
     await t.page.getByRole("slider", { name: "Glider a" }).fill("3");
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 3, "glideren");
     await t.until(() => follows((x) => 6 * x), "at grafen til g følger glideren");
-    assert.match(await answer(), /a/, "teksten står symbolsk");
+    await t.until(async () => (await answer()) === "g(x) = 6*x", "at teksten følger glideren");
 
     // Endres rad 1, endres f, og g under den følger (R-c, brukerens valg 2026-12-09, Q10).
     await t.casEnter(1, "f(x) = a x^3");
     await t.until(() => follows((x) => 9 * x * x), "at g følger f");
+    await t.until(async () => (await answer()) === "g(x) = 9*x^2", "at teksten til g følger f");
 
     // Eksakt er standard; ≈ er dekket av svarformtesten (D337).
     await t.type("Løs(x^2 = 4)");

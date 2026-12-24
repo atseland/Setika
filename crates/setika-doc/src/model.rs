@@ -688,9 +688,11 @@ pub struct Rounding {
 }
 
 impl Rounding {
-    /// Standarden i hele appen: tre desimaler (brukerens valg 2026-12-15, D331 for Sannsynlighet og
-    /// Regneark). Den eneste kilden: et nytt dokument, en fil uten `rounding` og appens valg bruker den.
-    pub const DEFAULT: Rounding = Rounding { mode: RoundingMode::Decimals, digits: 3 };
+    /// Standarden i hele appen: tre desimaler, og standardform fra 100 000 (brukerens valg
+    /// 2026-12-15, D5, D331 for Sannsynlighet og Regneark). Den eneste kilden: et nytt dokument, en
+    /// fil uten `rounding` og appens valg bruker den.
+    pub const DEFAULT: Rounding =
+        Rounding { mode: RoundingMode::Standard, digits: setika_expr::format::STANDARD_DECIMALS };
 }
 
 impl Default for Rounding {
@@ -702,7 +704,10 @@ impl Default for Rounding {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RoundingMode {
+    /// Standardvisningen (D5). Et eget valg, ikke det samme som «Antall desimaler» 3, som gir tre
+    /// desimaler også fra 100 000 (eierens valg 2026-12-24, #91).
     #[default]
+    Standard,
     Decimals,
     SignificantFigures,
 }

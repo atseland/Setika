@@ -57,11 +57,9 @@ fn the_same_equation_is_a_line_in_2d_and_a_plane_in_3d() {
         assert!(in_space.shown, "{text} tegnes i 3D");
         assert!(in_space.interpretation.is_none(), "{text} i 3D spør ikke");
         assert_eq!(kinds(&space), [K::Plane], "{text} i 3D");
-        // I 2D er `x + y = 4` og `y = 2x` linjer; `x = 3` er en likning i x som løses.
-        if text != "x = 3" {
-            assert!(in_plane.shown, "{text} tegnes i 2D");
-            assert_eq!(kinds(&plane), [K::Line], "{text} i 2D");
-        }
+        // I 2D er alle tre linjer; `x = 3` er en loddrett linje (#77).
+        assert!(in_plane.shown, "{text} tegnes i 2D");
+        assert_eq!(kinds(&plane), [K::Line], "{text} i 2D");
     }
 }
 

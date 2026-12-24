@@ -15,7 +15,9 @@ use super::locals::{Locals, defines, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
-use super::references::{MAX_NODES, only_sums, placeholder, placeholders, size, substitute};
+use super::references::{
+    MAX_NODES, only_sums, placeholder, placeholders, rewrite, size, substitute,
+};
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run};
@@ -25,16 +27,16 @@ use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use super::sync::is_plain_expression;
 use crate::ResultSign;
 use crate::cas::engine::{self};
-use crate::cas::engine::{Definitions, SymbolicCas};
+use crate::cas::engine::{Definition, Definitions, SymbolicCas};
 use crate::cas::sequences;
 use crate::format;
 use crate::result;
 use crate::{CasMode, CasRowDto, CasStatus};
 use setika_doc::AnswerForm;
-use setika_expr::Expr;
 use setika_expr::commands::CasOp;
 use setika_expr::commands::{self, Op};
 use setika_expr::msg;
+use setika_expr::{Expr, Piece};
 use setika_geo::angles;
 use setika_geo::{Construction, Dimension, ObjectId, ObjectKind};
 use std::collections::{BTreeMap, BTreeSet};
@@ -136,6 +138,10 @@ pub(super) fn pass(
         dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
     }
     let mut listed_points = BTreeSet::new();
+    // #124: funksjonene med verdiene til radglidere satt inn (D14-gliderne til en rad over), og de
+    // skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon under bruker dem;
+    // det radene regner med, er symbolsk som før.
+    let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
@@ -170,6 +176,11 @@ pub(super) fn pass(
             }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
+                // Raden er uendret: det den ga sist, gjelder.
+                match trace.valued.clone() {
+                    Some(v) => valued.insert(name.clone(), v),
+                    None => valued.remove(name),
+                };
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -201,6 +212,7 @@ pub(super) fn pass(
         let seen = engine::Seen::start();
         let mut circle = None;
         let mut after = None;
+        let mut valued_after = None;
         let mut defined = None;
         let mut equation = false;
         let mut general_solution = false;
@@ -454,6 +466,37 @@ pub(super) fn pass(
                             }
                             _ => outcome,
                         };
+                        // #124 (eierens valg 2026-12-24): en funksjonsdefinisjon som bygger på en
+                        // funksjon med radglidere over (D14), viser glidertallene, som med en global
+                        // glider (D15). Bare visningen: det raden gir videre, er symbolsk.
+                        let outcome = match values_scope(full, saved, definitions, &valued) {
+                            Some((over, hidden))
+                                if outcome.error.is_none() && unasked.is_none() =>
+                            {
+                                let display = crate::cas::degree_answer::asking(angle, || {
+                                    as_typed(typed, || run(saved.mode, full.clone(), c, cas, &over))
+                                });
+                                match (&passed, display.error.is_none()) {
+                                    (Some((name, ..)), true) => {
+                                        reads.extend(hidden.iter().cloned());
+                                        let mut scope = over;
+                                        let display = define(name, display, &mut scope);
+                                        valued_after =
+                                            scope.get(name).cloned().map(|d| (d, hidden));
+                                        Outcome {
+                                            output: display.output,
+                                            lines: display.lines,
+                                            decimal: display.decimal,
+                                            approximate: display.approximate,
+                                            exact_behind: display.exact_behind,
+                                            ..outcome
+                                        }
+                                    }
+                                    _ => outcome,
+                                }
+                            }
+                            _ => outcome,
+                        };
                         let unanswered = outcome
                             .error
                             .as_ref()
@@ -640,10 +683,22 @@ pub(super) fn pass(
                         {
                             sequential.insert(
                                 name.clone(),
-                                engine::Definition::pieces(Some(params.clone()), pieces.clone()),
+                                Definition::pieces(Some(params.clone()), pieces.clone()),
                             );
                         }
                         after = sequential.get(name).cloned();
+                        match valued_after.take().or_else(|| {
+                            // Bygger raden selv på en funksjon med radglidere over
+                            // (`g(x) := f(x) + a` med hver sin `a`), står begge a-ene med
+                            // samme navn i definisjonen: svaret under står symbolsk (review F5).
+                            let chained = reads.iter().any(|n| {
+                                n != name && valued.contains_key(n.trim_end_matches('\''))
+                            });
+                            (!chained).then(|| owner_values(saved, after.as_ref(), c)).flatten()
+                        }) {
+                            Some(v) if outcome.error.is_none() => valued.insert(name.clone(), v),
+                            _ => valued.remove(name),
+                        };
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
                     }
@@ -850,6 +905,7 @@ pub(super) fn pass(
             question,
             counted,
             marks: figure,
+            valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
             passed: passed.clone(),
             after,
             listed,
@@ -1090,7 +1146,7 @@ fn solved_again(asked: &Expr, traces: &[Arc<Trace>]) -> Option<Expr> {
     }
     let Expr::Call { name: solve, args: solve_args } = question else { return None };
     let (equation, rest) = solve_args.split_first()?;
-    let inserted = super::references::rewrite(equation, &|e| match e {
+    let inserted = rewrite(equation, &|e| match e {
         Expr::Symbol(s) => values.iter().find(|(name, _)| name == s).map(|(_, v)| (*v).clone()),
         _ => None,
     });
@@ -1223,4 +1279,78 @@ fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) ->
         true => msg!("space.linePoints"),
         false => msg!("row.verticalLine"),
     })
+}
+
+/// Funksjonen rad `saved` definerer med egne glidere (D14), med de skjulte glidernavnene satt inn
+/// for navnene raden skriver, så motoren slår opp verdiene (#124), og de skjulte navnene. Bygget
+/// på det raden definerer nå (`after`), ikke på figuren: grafen kan stå igjen med en eldre
+/// definisjon mens raden venter på en ny glider, eller være borte når raden er skjult (review F1,
+/// F2).
+fn owner_values(
+    saved: &Row,
+    after: Option<&Definition>,
+    c: &Construction,
+) -> Option<(Definition, BTreeSet<String>)> {
+    let definition = after.filter(|d| d.params.is_some() && d.sequence.is_none())?;
+    let params = definition.params.as_deref().unwrap_or_default();
+    let named: BTreeMap<&str, &str> = saved
+        .sliders
+        .iter()
+        .filter(|s| !params.contains(&s.name))
+        .filter_map(|s| Some((s.name.as_str(), c.get(s.id)?.name.as_str())))
+        .collect();
+    if named.is_empty() {
+        return None;
+    }
+    let hidden = |e: &Expr| {
+        rewrite(e, &|e| match e {
+            Expr::Symbol(name) => named.get(name.as_str()).map(|h| Expr::symbol((*h).to_owned())),
+            _ => None,
+        })
+    };
+    let pieces = definition
+        .pieces
+        .iter()
+        .map(|p| Piece::new(hidden(&p.value), p.condition.as_ref().map(hidden)))
+        .collect();
+    let values = Definition::pieces(definition.params.clone(), pieces);
+    Some((values, named.values().map(|h| (*h).to_owned()).collect()))
+}
+
+/// Definisjonene visningen av funksjonsdefinisjonen `full` regnes mot når den bygger på en funksjon
+/// med radglidere over (`valued`), og de skjulte navnene den da leser (#124). `None` for andre rader,
+/// for en rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de
+/// skjulte navnene selv (`with_foreign_keys`).
+fn values_scope(
+    full: &Expr,
+    saved: &Row,
+    definitions: &Definitions,
+    valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
+) -> Option<(Definitions, BTreeSet<String>)> {
+    if valued.is_empty()
+        || !saved.sliders.is_empty()
+        || !matches!(full, Expr::Assign { params: Some(_), .. })
+    {
+        return None;
+    }
+    let names = names_in(full);
+    if names.iter().any(|n| super::source::is_substitute(n)) {
+        return None;
+    }
+    // `f'(x)` leser `f`.
+    let hidden: BTreeSet<String> = names
+        .iter()
+        .filter_map(|n| valued.get(n.trim_end_matches('\'')))
+        .flat_map(|(_, h)| h.iter().cloned())
+        .collect();
+    if hidden.is_empty() {
+        return None;
+    }
+    let mut over = definitions.clone();
+    for (name, (d, _)) in valued {
+        if definitions.contains_key(name) {
+            over.insert(name.clone(), d.clone());
+        }
+    }
+    Some((over, hidden))
 }

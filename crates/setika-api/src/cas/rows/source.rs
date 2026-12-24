@@ -755,7 +755,7 @@ fn with_foreign_keys(expr: &Expr, above: &[Row], c: &Construction) -> Expr {
     })
 }
 
-fn is_substitute(name: &str) -> bool {
+pub(super) fn is_substitute(name: &str) -> bool {
     commands::find(commands::Owner::Cas, name)
         .is_some_and(|cmd| cmd.op == Op::Cas(commands::CasOp::Substitute))
 }

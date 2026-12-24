@@ -323,7 +323,7 @@ fn a_run_finished_after_a_rename_is_stored_under_the_new_name() {
 #[test]
 fn only_the_attached_programs_are_delivered() {
     let mut host = Host::new(None);
-    set_code(&mut host, Some("a"), "print(1)");
+    set_code(&mut host, None, "print(1)");
     assert!(host.delivery_view().unwrap().tasks[0].python.is_none());
     rpc(&mut host, "answer_attachments", json!({ "python": true }));
     assert_eq!(host.delivery_view().unwrap().tasks[0].python.as_ref().unwrap().len(), 1);
@@ -543,4 +543,53 @@ fn undo_does_not_mix_with_a_program_that_lost_its_letter_after_the_delete() {
     assert_eq!(refused(&mut host, "python_restore", json!({})), "python.restoreBlocked");
     assert_eq!(code(&mut host, Some("b")), "");
     assert_eq!(code(&mut host, None), "print('d')");
+}
+
+/// #86: et program med bokstav kommer alltid med i besvarelsen og PDF-en, og deloppgaven mangler
+/// ikke svar. Avkrysningen «Python-kode» gjelder bare programmet uten bokstav (D204).
+#[test]
+fn a_program_with_a_letter_is_delivered_without_the_checkbox_and_counts_as_an_answer() {
+    let mut host = Host::new(None);
+    put(&mut host.session, "a)");
+    set_code(&mut host, Some("a"), "print(7*6)");
+    set_run(&mut host, Some("a"), "print(7*6)", "42\n");
+    set_code(&mut host, None, "print(0)");
+    let letters = |h: &mut Host| -> Vec<Option<String>> {
+        let v = h.delivery_view().unwrap();
+        v.tasks[0].python.iter().flatten().map(|p| p.letter.clone()).collect()
+    };
+    let missing = |h: &mut Host| h.session.answer_view().missing;
+    assert!(!host.session.answer_view().attach_python);
+    assert_eq!(letters(&mut host), [Some("a".to_owned())]);
+    assert_eq!(
+        program(&host.session.answer_view().python, Some("a")).output.as_ref().unwrap().head,
+        ["42"]
+    );
+    assert!(missing(&mut host).is_empty());
+    let a = host.session.answer_view().sections.into_iter().find(|s| s.letter.is_some()).unwrap();
+    assert!(!a.missing);
+    // Avkrysningen tar med programmet uten bokstav.
+    rpc(&mut host, "answer_attachments", json!({ "python": true }));
+    assert_eq!(letters(&mut host), [None, Some("a".to_owned())]);
+    rpc(&mut host, "answer_attachments", json!({ "python": false }));
+    // Bare mellomrom er ikke et svar.
+    set_code(&mut host, Some("a"), "  \n");
+    assert_eq!(missing(&mut host), ["a"]);
+    // Tom kode: ingen program, og a) mangler svar igjen.
+    set_code(&mut host, Some("a"), "");
+    assert!(letters(&mut host).is_empty());
+    assert_eq!(missing(&mut host), ["a"]);
+    // Bokstaven tas fra programmet: det blir programmet uten bokstav, som følger avkrysningen.
+    set_code(&mut host, None, "");
+    set_code(&mut host, Some("a"), "print(1)");
+    assert!(missing(&mut host).is_empty());
+    rpc(&mut host, "python_move", json!({ "from": "a", "to": null }));
+    assert!(letters(&mut host).is_empty());
+    assert_eq!(missing(&mut host), ["a"]);
+    // Slettet program: ingenting å levere.
+    rpc(&mut host, "python_move", json!({ "from": null, "to": "a" }));
+    assert_eq!(letters(&mut host), [Some("a".to_owned())]);
+    rpc(&mut host, "python_delete", json!({ "letter": "a" }));
+    assert!(letters(&mut host).is_empty());
+    assert_eq!(missing(&mut host), ["a"]);
 }

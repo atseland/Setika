@@ -20,7 +20,8 @@ import { fail, revision } from "../../state";
 const readRowHeight = () =>
   parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--arkrad"));
 export const MIN_WIDTH = 32;
-const WIDTH = 86;
+/** Standardbredden på en kolonne i piksler. */
+export const WIDTH = 86;
 /** Utsnittet hentes i blokker, så små rullinger ikke gir nye forespørsler. */
 const ROW_BLOCK = 20;
 const COL_BLOCK = 4;

@@ -16,7 +16,11 @@ pub enum Precision {
     /// [`STANDARD_DIGITS`] gjeldende siffer.
     #[default]
     Standard,
-    /// Høyst så mange desimaler.
+    /// Standardvisningen (D5): [`STANDARD_DECIMALS`] desimaler, og et desimaltall fra 100 000 står
+    /// på standardform.
+    StandardDecimals,
+    /// Høyst så mange desimaler, også fra 100 000 (eierens valg 2026-12-24, #91), også når
+    /// antallet er det samme som i standardvisningen.
     Decimals(u8),
     /// Høyst så mange gjeldende siffer.
     Significant(u8),
@@ -211,38 +215,73 @@ pub fn number_text(value: f64, precision: Precision) -> String {
         Precision::Standard => significant(value, STANDARD_DIGITS, true),
         // Sifrene foran desimalpunktet følger også valget.
         Precision::Significant(digits) => significant(value, digits, false),
-        Precision::Decimals(digits) => decimals_text(value, digits),
+        Precision::Decimals(_) | Precision::StandardDecimals => decimals_text(value, precision),
     }
 }
 
-/// Tallet med høyst `digits` desimaler (brukerens valg 2026-12-15). Kan svaret ikke vises slik
-/// (det rundes til 0 selv om tallet ikke er 0), eller er det fra 100 000, står det på
-/// standardform med `digits` gjeldende siffer (minst ett). Heltall står som de er.
-fn decimals_text(value: f64, digits: u8) -> String {
+/// Desimalene i standardvisningen (D5, `Rounding::DEFAULT`).
+pub const STANDARD_DECIMALS: u8 = 3;
+
+/// Flest gjeldende siffer et desimaltall vises med: flere bærer ikke et flyttall (#91).
+const CARRIED_DIGITS: i32 = 15;
+
+/// Færrest gjeldende siffer på standardformen et stort tall får når desimalene ikke kan vises
+/// (PLs valg 2026-12-24, S18), som i standardvisningen (D5).
+pub const LEAST_LARGE_DIGITS: u8 = 3;
+
+impl Precision {
+    /// Antall desimaler, når valget er desimaler.
+    pub fn decimals(self) -> Option<u8> {
+        match self {
+            Precision::StandardDecimals => Some(STANDARD_DECIMALS),
+            Precision::Decimals(digits) => Some(digits),
+            Precision::Standard | Precision::Significant(_) => None,
+        }
+    }
+}
+
+/// Tallet med høyst så mange desimaler som `precision` gir (brukerens valg 2026-12-15). Står det
+/// på standardform ([`decimals_power_digits`]), er det med så mange gjeldende siffer. Heltall står
+/// som de er.
+fn decimals_text(value: f64, precision: Precision) -> String {
     if value.abs() >= 1e15 {
         return significant(value, STANDARD_DIGITS, true);
     }
-    let places = usize::from(digits.min(15));
-    let mut d = Digits::of(value);
-    d.round_decimals(places);
-    if value.fract() != 0.0 && (d.is_zero() || d.point > 5) {
+    if let Some(digits) = decimals_power_digits(value, precision) {
         let mut d = Digits::of(value);
-        d.round_significant(digits.max(1));
+        d.round_significant(digits);
         let (mantissa, exponent) = d.scientific();
         return signed(value, false, format!("{mantissa}·10^{exponent}"));
     }
+    let places = usize::from(precision.decimals().unwrap_or(STANDARD_DECIMALS).min(15));
+    let mut d = Digits::of(value);
+    d.round_decimals(places);
     trim_zeros(&signed(value, d.is_zero(), d.fixed(places))).to_owned()
 }
 
-/// Må et desimaltall skrives på standardform når det vises med `digits` desimaler? Samme regel
-/// som [`number_text`] med [`Precision::Decimals`].
-pub fn decimals_need_power(value: f64, digits: u8) -> bool {
+/// Gjeldende siffer i standardformen et desimaltall skrives med når valget er desimaler og tallet
+/// ikke kan vises med dem. `None` når det kan, og for heltall.
+///
+/// - Rundes tallet til 0 selv om det ikke er 0: så mange gjeldende siffer som desimaler, minst
+///   ett (brukerens valg 2026-12-15).
+/// - Fra 100 000 i standardvisningen (D5), og for et valgt antall desimaler når tallet ville fått
+///   flere gjeldende siffer enn et flyttall bærer (#91): så mange gjeldende siffer som
+///   desimaler, minst [`LEAST_LARGE_DIGITS`] og høyst 15.
+pub fn decimals_power_digits(value: f64, precision: Precision) -> Option<u8> {
+    let digits = precision.decimals()?;
     if !value.is_finite() || value == 0.0 || value.fract() == 0.0 || value.abs() >= 1e15 {
-        return false;
+        return None;
     }
+    let places = digits.min(15);
     let mut d = Digits::of(value);
-    d.round_decimals(usize::from(digits.min(15)));
-    d.is_zero() || d.point > 5
+    d.round_decimals(usize::from(places));
+    if d.is_zero() {
+        return Some(digits.max(1));
+    }
+    let large = d.point > 5
+        && (precision == Precision::StandardDecimals
+            || d.point + i32::from(places) > CARRIED_DIGITS);
+    large.then(|| digits.clamp(LEAST_LARGE_DIGITS, 15))
 }
 
 /// Høyst `digits` gjeldende siffer av tallet, med standardreglene for tierpotens.
@@ -411,32 +450,53 @@ mod tests {
         }
     }
 
-    /// Brukerens valg 2026-12-15: er svaret 0 med `n` desimaler selv om tallet ikke er 0, eller er
-    /// det fra 100 000, står det på standardform med `n` gjeldende siffer. Heltall står som de er.
+    /// Brukerens valg 2026-12-15: er svaret 0 med `n` desimaler selv om tallet ikke er 0, står det
+    /// på standardform med `n` gjeldende siffer; fra 100 000 gjelder det bare standardvisningen
+    /// (D5; eierens valg 2026-12-24, #91), og et valgt antall desimaler, også 3, gjelder der.
+    /// Over grensen for siffer et flyttall bærer: standardform med minst tre gjeldende siffer
+    /// (PLs valg 2026-12-24, S18). Heltall står som de er.
     #[test]
     fn decimals_switch_to_standard_form() {
-        use Precision::Decimals;
-        for (digits, value, expected) in [
-            (3, 0.00049, "4.9·10^-4"),
-            (3, 0.0005, "0.001"),
-            (3, -0.00012345, "-1.23·10^-4"),
-            (3, 99999.9994, "99999.999"),
-            (3, 99999.9996, "1·10^5"),
-            (3, 123456.5, "1.23·10^5"),
-            (3, -123456.5, "-1.23·10^5"),
-            (3, 100000.0, "100000"),
-            (3, 1048576.0, "1048576"),
-            (3, 1e-9, "1·10^-9"),
-            (3, 1.0 / 3.0, "0.333"),
-            (3, 2.0, "2"),
-            (3, 0.0, "0"),
-            (5, 0.0000012345678, "1.2346·10^-6"),
-            (0, 0.4, "4·10^-1"),
-            (2, 2.5e-12, "2.5·10^-12"),
+        use Precision::{Decimals, StandardDecimals};
+        for (precision, value, expected) in [
+            (StandardDecimals, 0.00049, "4.9·10^-4"),
+            (StandardDecimals, 0.0005, "0.001"),
+            (StandardDecimals, -0.00012345, "-1.23·10^-4"),
+            (StandardDecimals, 99999.9994, "99999.999"),
+            (StandardDecimals, 99999.9996, "1·10^5"),
+            (StandardDecimals, 123456.5, "1.23·10^5"),
+            (StandardDecimals, -123456.5, "-1.23·10^5"),
+            (StandardDecimals, 100000.0, "100000"),
+            (StandardDecimals, 1048576.0, "1048576"),
+            (StandardDecimals, 1e-9, "1·10^-9"),
+            (StandardDecimals, 1.0 / 3.0, "0.333"),
+            (StandardDecimals, 2.0, "2"),
+            (StandardDecimals, 0.0, "0"),
+            (Decimals(3), 0.00049, "4.9·10^-4"),
+            (Decimals(3), 1.0 / 3.0, "0.333"),
+            (Decimals(5), 0.0000012345678, "1.2346·10^-6"),
+            (Decimals(0), 0.4, "4·10^-1"),
+            (Decimals(2), 2.5e-12, "2.5·10^-12"),
+            // #91: et valgt antall desimaler gjelder også fra 100 000, også 3.
+            (Decimals(3), 123456.5, "123456.5"),
+            (Decimals(3), 246913.578, "246913.578"),
+            (Decimals(0), 246913.4, "246913"),
+            (Decimals(1), 246913.4, "246913.4"),
+            (Decimals(2), -246913.45, "-246913.45"),
+            (Decimals(4), 123456.5, "123456.5"),
+            (Decimals(0), 99999.6, "100000"),
+            // Flere enn 15 gjeldende siffer bærer ikke et flyttall: standardform med minst tre.
+            (Decimals(2), 1234567890123.45, "1234567890123.45"),
+            (Decimals(3), 1234567890123.456, "1.23·10^12"),
+            (Decimals(5), 1234567890123.456, "1.2346·10^12"),
+            (Decimals(0), 3.44e14 + 0.5, "344000000000001"),
+            (Decimals(1), 3.44e14 + 0.5, "3.44·10^14"),
+            (Decimals(1), -3.44e14 - 0.5, "-3.44·10^14"),
         ] {
-            assert_eq!(number_text(value, Decimals(digits)), expected, "{digits} {value}");
+            assert_eq!(number_text(value, precision), expected, "{precision:?} {value}");
+            let power = decimals_power_digits(value, precision).is_some();
             let needs = expected.contains("·10^") && value.fract() != 0.0;
-            assert_eq!(decimals_need_power(value, digits), needs, "{digits} {value}");
+            assert_eq!(power, needs, "{precision:?} {value}");
         }
     }
 
