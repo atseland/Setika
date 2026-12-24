@@ -1086,10 +1086,11 @@
     },
     {
       "aliases": [
-        "LowerSum"
+        "LowerSum",
+        "SumUnder"
       ],
       "category": "functions",
-      "description": "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
+      "description": "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
       "examples": [
         {
           "answer": "= 14",

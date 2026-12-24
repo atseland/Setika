@@ -187,6 +187,20 @@ fn step_sums_and_the_trapezoidal_rule() {
     ]);
 }
 
+/// `SumUnder` er et nytt navn på nedre trappesum, med de samme argumentene (#20).
+#[test]
+fn sum_under_is_the_lower_step_sum() {
+    all(&[
+        (&["SumUnder(x^2; 0, 4, 4)"], "14"),
+        (&["SumUnder(x^2; x, 0, 4, 4)"], "14"),
+        (&["f(x) := x^2", "SumUnder(f; 0, 4, 4)"], "14"),
+        (&["SumUnder(sin(x); 0, pi, 4)"], "sqrt(2)*π/4"),
+        (&["SumUnder(x^2; 0, 4)"], "ERR cas.usageOptions"),
+        (&["SumUnder()"], "ERR cas.usageOptions"),
+        (&["SumUnder(x^2; 4, 0, 4)"], "ERR cas.stepSumInterval"),
+    ]);
+}
+
 #[test]
 fn step_sum_errors_are_codes() {
     all(&[
@@ -210,9 +224,12 @@ fn the_area_between_two_graphs_is_an_integral_of_the_difference() {
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {
     let mut session = Session::new();
-    for text in
-        ["Standardform(5, 2)", "NedreTrappesum(x^2, 0, 4, 4)", "Trapesmetoden(x^2, 0, 4, 4)"]
-    {
+    for text in [
+        "Standardform(5, 2)",
+        "NedreTrappesum(x^2, 0, 4, 4)",
+        "SumUnder(x^2, 0, 4, 4)",
+        "Trapesmetoden(x^2, 0, 4, 4)",
+    ] {
         let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
         assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
     }

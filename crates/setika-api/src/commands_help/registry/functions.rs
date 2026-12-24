@@ -37,11 +37,11 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Functions,
-        &["NedreTrappesum", "LowerSum"],
+        &["NedreTrappesum", "LowerSum", "SumUnder"],
         &[f(SYM, signature::STEP_SUM)],
         [
-            "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
-            "Nedre trappesum: summen av n like breie rektanglar mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
+            "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
+            "Nedre trappesum: summen av n like breie rektanglar mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
             "The lower step sum: the sum of n equally wide rectangles between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
         ],
         &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)").gives("= 14"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)").gives("= 70")],

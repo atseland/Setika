@@ -969,7 +969,13 @@ pub static COMMANDS: &[Command] = &[
         signature::STANDARD_FORM,
         &[nb("Standardform"), en("ScientificNotation")],
     ),
-    cas(C::LowerSum, (4, 5), signature::STEP_SUM, &[nb("NedreTrappesum"), en("LowerSum")]),
+    // `SumUnder` er et nytt navn på nedre trappesum (#20, eierens valg 2026-12-24 om å bygge det).
+    cas(
+        C::LowerSum,
+        (4, 5),
+        signature::STEP_SUM,
+        &[nb("NedreTrappesum"), nb("SumUnder"), en("LowerSum")],
+    ),
     cas(
         C::UpperSum,
         (4, 5),
