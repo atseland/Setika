@@ -623,14 +623,14 @@ impl Evaluator<'_> {
             this: &Evaluator<'_>,
             e: &Expr,
             skip: &dyn Fn(&str) -> bool,
-            out: &mut Vec<String>,
+            out: &mut Vec<(String, bool)>,
         ) {
             match e {
                 Expr::Symbol(s) if !skip(s) => {
                     if let Some(Binding::Function { params, .. }) = this.lookup.binding(s)
                         && let [param] = params.as_slice()
                     {
-                        out.push(param.clone());
+                        out.push((param.clone(), true));
                     }
                 }
                 // `f(x)` er skrevet i `x`, som teller med blant variablene.
@@ -641,7 +641,7 @@ impl Evaluator<'_> {
                         && matches!(this.lookup.binding(name),
                             Some(Binding::Function { params, .. }) if params.len() == 1)
                     {
-                        out.push(v.clone());
+                        out.push((v.clone(), false));
                     }
                     args.iter().for_each(|a| bare(this, a, skip, out));
                 }
@@ -668,11 +668,13 @@ impl Evaluator<'_> {
             return Ok(None);
         }
         let skip = |s: &str| bound.contains(s) || inner.contains(s);
-        let mut params = Vec::new();
-        bare(self, expr, &skip, &mut params);
-        if params.is_empty() {
+        let mut found = Vec::new();
+        bare(self, expr, &skip, &mut found);
+        // Har alle funksjonene argumenter (`f(x) - f(a)`), er det ingenting å skrive om.
+        if !found.iter().any(|(_, bare)| *bare) {
             return Ok(None);
         }
+        let mut params: Vec<String> = found.into_iter().map(|(p, _)| p).collect();
         let letters: Vec<String> = expr
             .free_symbols()
             .into_iter()
@@ -687,11 +689,9 @@ impl Evaluator<'_> {
         if params.len() < 2 {
             return Ok(None);
         }
-        // Bare Integral har variabelen på en fast plass (`Integral(f - g; x, 0, 1)`).
-        let explicit = match args {
-            [_, Expr::Symbol(v)] | [_, Expr::Symbol(v), _, _] if kind == Family::Integral => {
-                Some(v.clone())
-            }
+        // En variabel eleven har skrevet (`Deriver(f - g; x)`), styrer.
+        let explicit = match explicit_variables(kind, args).as_slice() {
+            [v] => Some(v.clone()),
             _ => None,
         };
         let var = match explicit {

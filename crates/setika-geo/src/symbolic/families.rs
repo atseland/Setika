@@ -252,6 +252,25 @@ pub(super) fn command_view(kind: Family, args: &[Expr]) -> std::borrow::Cow<'_, 
     }
 }
 
+/// Variablene eleven har skrevet i kallet (`Deriver(f; x)`, `Integral(f; x, 0, 1)`), eller ingen.
+pub(super) fn explicit_variables(kind: Family, args: &[Expr]) -> Vec<String> {
+    // `args` er da allerede kallet til `Integral` (se [`command_view`]).
+    let kind = if kind == Family::Between { Family::Integral } else { kind };
+    let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();
+    match (kind, args.len()) {
+        (Family::Solve | Family::Derivative | Family::Analysis, 2) => at(1),
+        // `Løs(likning, x, antakelse)`.
+        (Family::Solve, 3..) => at(1),
+        (Family::Derivative, 3) => at(1),
+        (Family::Integral, 2 | 4) => at(1),
+        (Family::StepSum, 5) => at(1),
+        (Family::Substitute, 3) if matches!(args[1], Expr::Symbol(_)) => at(1),
+        (Family::Substitute, 2..) => args[1..].iter().flat_map(symbols_in).collect(),
+        (Family::Limit, 3 | 4) => at(1),
+        _ => Vec::new(),
+    }
+}
+
 /// Variablene kommandoen regner med; de settes ikke inn selv om navnet er definert.
 pub(super) fn command_variables(
     kind: Family,
@@ -264,24 +283,11 @@ pub(super) fn command_variables(
             |n| n.unknowns().into_iter().chain([n.independent]).collect(),
         );
     }
-    // `args` er da allerede kallet til `Integral` (se [`command_view`]).
-    let kind = if kind == Family::Between { Family::Integral } else { kind };
-    let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();
-    let explicit = match (kind, args.len()) {
-        (Family::Solve | Family::Derivative | Family::Analysis, 2) => at(1),
-        // `Løs(likning, x, antakelse)`.
-        (Family::Solve, 3..) => at(1),
-        (Family::Derivative, 3) => at(1),
-        (Family::Integral, 2 | 4) => at(1),
-        (Family::StepSum, 5) => at(1),
-        (Family::Substitute, 3) if matches!(args[1], Expr::Symbol(_)) => at(1),
-        (Family::Substitute, 2..) => args[1..].iter().flat_map(symbols_in).collect(),
-        (Family::Limit, 3 | 4) => at(1),
-        _ => Vec::new(),
-    };
+    let explicit = explicit_variables(kind, args);
     if !explicit.is_empty() {
         return explicit.into_iter().collect();
     }
+    let kind = if kind == Family::Between { Family::Integral } else { kind };
     if matches!(kind, Family::Rewrite | Family::Substitute) {
         return BTreeSet::new();
     }

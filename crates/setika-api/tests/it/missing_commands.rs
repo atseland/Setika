@@ -662,3 +662,17 @@ fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
         (&["f(x) := x", "g(t) := t", "Deriver(f + g)"], "2"),
     ]);
 }
+
+/// Har alle funksjonene argumenter, skrives ingenting om, og en variabel eleven har skrevet,
+/// styrer (kontroll S17 F1).
+#[test]
+fn a_written_variable_and_called_functions_keep_their_meaning() {
+    let f: &[&str] = &["f(x) := x^2"];
+    all(&[
+        (&[f, &["Deriver(f(x) - f(a); x)"][..]].concat(), "2*x"),
+        (&[f, &["Integral(f(x) - f(a); x)"][..]].concat(), "x^3/3 - a^2*x"),
+        (&[f, &["Deriver(f(x) + a)"][..]].concat(), "2*x"),
+        (&[f, &["Deriver(f - f(a); x)"][..]].concat(), "2*x"),
+        (&["f(x) := x", "g(t) := t", "Deriver(f - g; x)"], "0"),
+    ]);
+}

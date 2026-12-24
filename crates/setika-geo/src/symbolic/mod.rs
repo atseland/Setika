@@ -54,8 +54,8 @@ pub(crate) use state::{FunctionsOnly, StateLookup};
 
 use evaluator::Evaluator;
 use families::{
-    Family, Reading, between, command_variables, command_view, derived_function, family,
-    is_command_call, primed, reading, series, series_body, series_flat,
+    Family, Reading, between, command_variables, command_view, derived_function,
+    explicit_variables, family, is_command_call, primed, reading, series, series_body, series_flat,
 };
 use setika_expr::commands::SeriesOp as Series;
 
