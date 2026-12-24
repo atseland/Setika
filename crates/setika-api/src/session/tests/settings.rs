@@ -425,3 +425,23 @@ fn short_colours_are_accepted_and_stored_long() {
     change(&mut s, |c| c.graphics.background = "rød".into());
     assert_eq!(s.settings().graphics.background, "");
 }
+
+/// Codex P2 (S18): «Antall desimaler» 3 er et eget valg, ikke standarden (D5), og begge lagres
+/// med dokumentet. Med 3 valgt står `123456.789*2` med tre desimaler; standarden har standardform.
+#[test]
+fn three_chosen_decimals_are_not_the_standard_and_are_saved() {
+    let mut s = session();
+    assert_eq!(s.settings().rounding.mode, RoundingMode::Standard);
+    assert_eq!(cas(&mut s, "123456.789*2", CasMode::Exact), "2.47*10^5");
+    decimals(&mut s, 3);
+    assert_eq!(cas(&mut s, "123456.789*2", CasMode::Exact), "246913.578");
+    let mut loaded = reload(&s);
+    assert_eq!(loaded.settings().rounding, Rounding { mode: RoundingMode::Decimals, digits: 3 });
+    assert_eq!(cas(&mut loaded, "123456.789*2", CasMode::Exact), "246913.578");
+    // Og tilbake til standarden.
+    change(&mut loaded, |c| c.rounding = Rounding::DEFAULT);
+    assert_eq!(cas(&mut loaded, "123456.789*2", CasMode::Exact), "2.47*10^5");
+    let loaded = reload(&loaded);
+    assert_eq!(loaded.settings().rounding, Rounding::DEFAULT);
+    assert_eq!(loaded.settings().rounding.mode, RoundingMode::Standard);
+}

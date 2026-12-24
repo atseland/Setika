@@ -68,6 +68,12 @@ pub struct DeliveryCell {
     pub row: u16,
     pub col: u16,
     pub text: String,
+    /// Skrivemåtene tallet kan vises med, som i arket (`CellDto::fits`, #67): besvarelsen viser
+    /// den første som får plass i kolonnebredden eleven har i arket, ellers `###` (#132). Et tall
+    /// med bare én skrivemåte har den alene; tom for tekst, feil og tomme celler.
+    pub fits: Vec<String>,
+    /// Bredden på cellens kolonne i arket i piksler; `None` er standardbredden.
+    pub width: Option<u16>,
     pub formula: Option<String>,
     pub bold: bool,
     pub border: bool,
@@ -113,7 +119,8 @@ pub struct DeliveryTask {
     pub camera: Option<OrbitState>,
     /// Regnearket har innhold, så det kan legges ved.
     pub has_sheet: bool,
-    /// Oppgaven har Python-kode, så den kan legges ved.
+    /// Oppgaven har et program uten bokstav, så avkrysningen «Python-kode» har noe å legge ved.
+    /// Programmene med bokstav er alltid med (#86).
     pub has_python: bool,
     pub attach_sheet: bool,
     pub attach_python: bool,
@@ -123,8 +130,8 @@ pub struct DeliveryTask {
     pub sheet: Option<Vec<DeliveryCell>>,
     pub markers: Vec<(u16, String)>,
     pub charts: Vec<ChartView>,
-    /// Programmene som er med (`None`: Python er ikke lagt ved): først det uten deloppgave, så
-    /// deloppgavene etter bokstav.
+    /// Programmene som er med (`None`: Python er ikke lagt ved, og ingen deloppgave har et
+    /// program): først det uten deloppgave, så deloppgavene etter bokstav.
     pub python: Option<Vec<DeliveryPython>>,
     pub name: String,
     pub sections: Vec<DeliverySection>,
@@ -222,6 +229,7 @@ impl Session {
         };
         let sheet = view.attach_sheet.then(|| {
             let data = self.construction_of(SurfaceKind::Plane).sheet();
+            let widths = self.construction_of(SurfaceKind::Plane).column_widths();
             data.cells()
                 .filter(|cell| {
                     !data.input(*cell).is_empty()
@@ -251,16 +259,23 @@ impl Session {
                     col: cell.col(),
                     // Som i regnearket: cellens eget format, ellers dokumentets avrunding (D331).
                     text: crate::panels::sheet::shown_text(data, cell),
+                    fits: match data.fitting_texts(cell, crate::format::precision()) {
+                        fits if fits.is_empty() && data.value(cell).number().is_some() => {
+                            vec![crate::panels::sheet::shown_text(data, cell)]
+                        }
+                        fits => fits,
+                    },
+                    width: widths.get(&cell.col()).copied(),
                 })
                 .collect()
         });
-        let python = view.attach_python.then_some(view.python);
+        let python = Some(view.python).filter(|p| view.attach_python || !p.is_empty());
         let data = self.construction_of(SurfaceKind::Plane).sheet();
         Ok(DeliveryTask {
             source,
             camera: crate::render::camera::saved(&self.frame),
             has_sheet: data.cells().any(|cell| !data.input(cell).is_empty()),
-            has_python: !self.python_programs().is_empty(),
+            has_python: self.python_programs().iter().any(|p| p.letter.is_none()),
             attach_sheet: view.attach_sheet,
             attach_python: view.attach_python,
             images: self.answer_images(None),

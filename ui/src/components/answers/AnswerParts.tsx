@@ -22,6 +22,8 @@ import { columnName } from "../../sheet/sheet";
 import { answerLines, type Piece } from "../../answers/answerText";
 import { bands } from "../../answers/bands";
 import { cellInk } from "../sheet/cellInk";
+import { detachedSheet, numberFitter } from "../sheet/numberFit";
+import { WIDTH } from "../sheet/sheetViewport";
 import SheetChart from "../sheet/SheetChart";
 import Formula from "../common/Formula";
 import Note from "../cas/Note";
@@ -141,6 +143,15 @@ const CHART_TEXT = 1.6;
 
 export function SheetPart(props: { cells: DeliveryCell[]; charts: ChartView[] }) {
   const parts = () => bands(props.cells);
+  // #132: et tall står som i arket, i skrivemåten som får plass i kolonnebredden eleven har der.
+  const fitter = numberFitter();
+  const measure = detachedSheet();
+  const shown = (cell: DeliveryCell | undefined) => {
+    if (!cell?.fits.length) return cell?.text ?? "";
+    const room = measure.room(cell.width ?? WIDTH);
+    const picked = fitter.pick(measure.host(), cell.text, cell.fits, room, cell.bold, cell.border);
+    return picked.tooWide ? "###" : picked.text;
+  };
   return (
     <div class="d-work d-sheet">
       <div class="d-rows" data-split>
@@ -164,9 +175,7 @@ export function SheetPart(props: { cells: DeliveryCell[]; charts: ChartView[] })
                           <For each={band.cols}>
                             {(c) => (
                               <span style={cellStyle(data.get(c))}>
-                                {(formulas ? data.get(c)?.formula : null) ??
-                                  data.get(c)?.text ??
-                                  ""}
+                                {(formulas ? data.get(c)?.formula : null) ?? shown(data.get(c))}
                               </span>
                             )}
                           </For>

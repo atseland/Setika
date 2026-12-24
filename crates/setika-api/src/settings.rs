@@ -86,7 +86,10 @@ impl DocSettings {
     /// Rett opp verdier utenfor gyldig område.
     fn cleaned(mut self) -> Self {
         let least = u8::from(self.rounding.mode == RoundingMode::SignificantFigures);
-        self.rounding.digits = self.rounding.digits.clamp(least, MAX_DIGITS);
+        self.rounding.digits = match self.rounding.mode {
+            RoundingMode::Standard => DEFAULT_ROUNDING.digits,
+            _ => self.rounding.digits.clamp(least, MAX_DIGITS),
+        };
         clean_view(&mut self.graphics);
         for label in &mut self.space_axes {
             *label = label.chars().filter(|c| !c.is_control()).take(40).collect();

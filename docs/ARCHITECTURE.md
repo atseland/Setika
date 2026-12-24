@@ -1009,20 +1009,31 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   `format!("{:.n}")`, som runder halvt til partall. Nye flater bruker `number_text`,
   `fixed_text` eller `round_decimals_text`.
 - **Avrunding av svar** (brukerens valg 2026-12-15, E38 (16) og (26)): standarden er tre
-  desimaler (`DEFAULT_ROUNDING`), og desimaltegnet er alltid punktum. Kan et desimalsvar ikke
-  vises slik (det rundes til 0 selv om tallet ikke er 0), eller er |x| ≥ 100 000, står det på
-  standardform med like mange gjeldende siffer som desimalene (`Precision::Decimals`,
-  `format::decimals_need_power`; `1/3000` gir `3.33*10^-4`). Implementererens forslag, ikke
-  brukerens valg: regelen gjelder bare desimalsvar (≈ og numerisk modus), mens eksakte svar og
-  heltall ikke rundes (`2^20` står som `1048576`), og det eksakte svaret regnes videre; ved et
-  valgt antall desimaler n gjelder de samme to overgangene med n gjeldende siffer; «Gjeldende
-  siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
+  desimaler (`DEFAULT_ROUNDING`, `RoundingMode::Standard`, `Precision::StandardDecimals`), og
+  desimaltegnet er alltid punktum. Kan et desimalsvar ikke vises slik (det rundes til 0 selv om
+  tallet ikke er 0), eller er |x| ≥ 100 000 (D5), står det på standardform med like mange
+  gjeldende siffer som desimalene (`format::decimals_power_digits`; `1/3000` gir `3.33*10^-4`).
+  Implementererens forslag, ikke brukerens valg: regelen gjelder bare desimalsvar (≈ og numerisk
+  modus), mens eksakte svar og heltall ikke rundes (`2^20` står som `1048576`), og det eksakte
+  svaret regnes videre. «Antall desimaler» n (`RoundingMode::Decimals`, `Precision::Decimals`) er
+  et eget valg, også med n = 3, og gir n desimaler også fra 100 000 (eierens valg 2026-12-24,
+  #91; 0 gir `246913` for `123456.7*2`, 3 gir `246913.578` for `123456.789*2`); bare et tall som
+  rundes til 0, står på standardform med n gjeldende siffer (minst ett). PLs grense for
+  riktighet, ikke eierens valg: et desimaltall som ville fått flere enn 15 gjeldende siffer, står
+  på standardform, så ingen falske siffer vises; i CAS gjelder det alt et tall fra 10^10 med
+  flere enn ti siffer, siden desimalsvar regnes med ti gjeldende siffer
+  (`setika_cas::decimalize`). Der har standardformen n gjeldende siffer, minst tre som i D5
+  (`LEAST_LARGE_DIGITS`, PLs valg 2026-12-24) og høyst så mange som regningen bærer: 0 desimaler
+  gir `1.23*10^11` for `123456789012.3`. Visningen rundes én gang, fra 15 siffer, også i
+  gradmodus (E38 (29)). «Gjeldende siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
   (`probability_text`) og kalkulatoren følger samme regel. En regnearkcelle med «Automatisk»
   følger Excels standardformat (eierens valg 2026-12-23, #67, D5): `Sheet::fitting_texts` gir
   skrivemåtene fra høyst tre desimaler uten grensen ved 100 000, via færre desimaler, til
   standardform med færre gjeldende siffer (`CellDto.fits`), og rutenettet viser den første som
-  får plass i kolonnen, ellers `###`. Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
+  får plass i kolonnen, ellers `###`. Besvarelsen og PDF-en viser cellen på samme måte, målt mot
+  kolonnebredden i arket (`DeliveryCell.fits` og `width`, `components/sheet/numberFit.ts`; eierens
+  valg 2026-12-24, #132). Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
   tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)

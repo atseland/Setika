@@ -234,3 +234,13 @@
   gap: 6px;
   cursor: pointer;
 }
+
+/* #132: et usynlig ark utenfor skjermen der besvarelsen måler tallene som arket gjør
+   (`components/sheet/numberFit.ts`). */
+.sheet-maal {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  visibility: hidden;
+  pointer-events: none;
+}

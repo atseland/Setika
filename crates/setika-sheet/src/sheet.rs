@@ -248,8 +248,8 @@ impl Sheet {
     /// (#67). Tom ellers; da viser cellen [`Sheet::display_with`] eller `###`.
     pub fn fitting_texts(&self, c: CellRef, precision: Precision) -> Vec<String> {
         let f = self.format(c);
-        match (self.value(c), precision) {
-            (Value::Number(v), Precision::Decimals(digits))
+        match (self.value(c), precision.decimals()) {
+            (Value::Number(v), Some(digits))
                 if f.decimals.is_none() && !f.percent && !f.thousands =>
             {
                 crate::format::fitting_texts(*v, digits)

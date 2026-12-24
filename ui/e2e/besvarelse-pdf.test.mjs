@@ -325,6 +325,35 @@ describe("PDF-sidene", () => {
     assert.deepEqual((await pdfPages((pages) => table(pages.locator(".d-sheet"))))[0], want);
   });
 
+  it("regnearket viser tallene som arket, avrundet etter kolonnebredden, på flaten og i PDF-en (#132)", async () => {
+    await t.rpc("sheet_paste", { cell: "A1", text: "275431.6\tKroner\t=1/0\t123456789012" });
+    // Kolonne D er så smal at ingen skrivemåte får plass: ###, som i arket.
+    await t.rpc("sheet_column_width", { col: 3, width: 32 });
+    await t.rpc("answer_attachments", { sheet: true });
+    const values = (root) =>
+      root.evaluateAll((works) =>
+        works.map((work) =>
+          [...work.querySelectorAll(".d-cells:not(.d-columns)")].map((row) =>
+            [...row.querySelectorAll(":scope > span")].map((cell) => cell.textContent),
+          ),
+        ),
+      );
+    const [cell] = (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 4 })).cells.filter(
+      (c) => c.col === 2,
+    );
+    const want = [
+      ["275432", "Kroner", cell.text, "###"],
+      ["275432", "Kroner", "=1/0", "###"],
+    ];
+    await openSheet();
+    await t.until(
+      async () =>
+        JSON.stringify((await values(sheet().locator(".d-sheet")))[0]) === JSON.stringify(want),
+      "tallene som i arket på flaten",
+    );
+    assert.deepEqual((await pdfPages((pages) => values(pages.locator(".d-sheet"))))[0], want);
+  });
+
   it("beholder hele Python-linjen over mange sider", async () => {
     const text = "# " + "a".repeat(500_000) + "SLUTTMERKE";
     await t.rpc("python_set_code", { text });

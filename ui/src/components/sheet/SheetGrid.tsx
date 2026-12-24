@@ -2,7 +2,7 @@
 // cellen.
 import ChartFrame from "./ChartFrame";
 import RenameSubtask from "./RenameSubtask";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { errorText, t } from "../../i18n";
 import { leftWithWindow } from "../../shared/windowFocus";
 import { cellName, COLS, columnName, edit, ROWS, selection, sheetApi } from "../../sheet/sheet";
@@ -13,6 +13,7 @@ import type { SheetDom, SheetViewport } from "./sheetViewport";
 import { ariaBool } from "../../shared/aria";
 
 import { cellInk } from "./cellInk";
+import { numberFitter } from "./numberFit";
 import { fontSize } from "../../state/prefs";
 export default function SheetGrid(props: {
   formulas: boolean;
@@ -35,31 +36,8 @@ export default function SheetGrid(props: {
       height: `${view.rowHeight()}px`,
     };
   };
-  // #67: et usynlig mål med tallcellenes skrift og polstring, så hver skrivemåte av et tall kan
-  // måles uten å vises. Ett for hele rutenettet; det henges på innholdet ved første måling.
-  const ruler = document.createElement("div");
-  ruler.className = "sheet-cell number sheet-linjal";
-  ruler.setAttribute("aria-hidden", "true");
-  onCleanup(() => ruler.remove());
-  // Bredden huskes per tekst, skrift, kantlinje og zoom, så en oppdatering ikke tvinger en ny
-  // layout for hver tallcelle. Målet og cellen måles begge med getBoundingClientRect, så CSS-zoom
-  // i webappen (setZoom) teller likt på begge sider.
-  const widths = new Map<string, number>();
-  const widthOf = (host: HTMLElement, text: string, bold: boolean, border: boolean) => {
-    const zoom = document.documentElement.style.zoom;
-    const key = `${zoom}|${fontSize()}|${bold ? 1 : 0}|${border ? 1 : 0}|${text}`;
-    const known = widths.get(key);
-    if (known !== undefined) return known;
-    if (!ruler.isConnected) host.closest(".sheet-content")?.append(ruler);
-    ruler.classList.toggle("bold", bold);
-    // Cellens egen kantlinje (Kantlinjer) tar plass på begge sider, som i cellen.
-    ruler.style.border = border ? "1px solid" : "";
-    ruler.textContent = text;
-    const width = ruler.getBoundingClientRect().width;
-    if (widths.size > 4000) widths.clear();
-    widths.set(key, width);
-    return width;
-  };
+  // #67: skrivemåten som får plass i kolonnen; samme måling som besvarelsen (#132).
+  const fitter = numberFitter();
   const visibleEditor = () => {
     const e = cell.editing();
     return e !== undefined && e.mode !== "bar";
@@ -207,11 +185,11 @@ export default function SheetGrid(props: {
                             box.removeAttribute("data-for-bredt");
                             return;
                           }
-                          const texts = fits?.length ? fits : [text];
+                          const host = box.closest(".sheet-content");
                           const room = box.getBoundingClientRect().width;
-                          const pick = texts.find((t) => widthOf(box, t, bold, border) <= room);
-                          setShown(pick ?? texts[0]);
-                          box.toggleAttribute("data-for-bredt", pick === undefined);
+                          const picked = fitter.pick(host, text, fits, room, bold, border);
+                          setShown(picked.text);
+                          box.toggleAttribute("data-for-bredt", picked.tooWide);
                         },
                       );
                       return (
