@@ -254,6 +254,93 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     assert.match(root, /kvadratroten av x pluss 1 slutt rot/);
   });
 
+  // #157: glideren gir VoiceOver tallet eleven ser (aria-valuetext), ikke flyttallstøyen
+  // 1.100000023841858 som WebKit lagrer som verdien.
+  it("leser glidertallet slik raden viser det (#157)", async () => {
+    const row = await rowCount();
+    await enterRow(row, "k(x) := b x^2");
+    // Raden med `f(x) := a x` over tilbyr fortsatt «Lag glider a»; denne raden tilbyr b.
+    await (
+      await b.$('//*[contains(@class,"cas-make-sliders")]//button[contains(., "glider b")]')
+    ).click();
+    const slider = await b.$('input[type="range"][aria-label="Glider b"]');
+    await slider.waitForExist({ timeout: 10_000 });
+    await slider.click();
+    // Piltasten fra WebDriver når ikke glideren i WKWebView; `stepUp()` med en input-hendelse er
+    // det samme ett tastetrykk gjør. VoiceOver leser ikke alltid opp en slik endring, så testen
+    // leser teksten under VoiceOver-markøren.
+    await act(() =>
+      b.execute((el) => {
+        el.stepUp();
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }, slider),
+    );
+    let shown = "1";
+    await b.waitUntil(async () => (shown = await slider.getAttribute("aria-valuetext")) !== "1", {
+      timeout: 5000,
+      timeoutMsg: "glideren fikk ikke ny verdi",
+    });
+    assert.match(shown, /^1[.,]1$/, "glidertallet slik raden viser det");
+    let item = "";
+    await b.waitUntil(async () => /\b1[.,]1\b/.test((item = await sr.itemText())), {
+      timeout: 10_000,
+      timeoutMsg: `VoiceOver-markøren viste ikke 1.1: ${item}`,
+    });
+    console.log(`# VoiceOver-markøren: ${item}`);
+    assert.doesNotMatch(item, /1[.,]10000/);
+    assert.deepEqual(
+      sr.log().filter((text) => /1[.,]10000/.test(text)),
+      [],
+    );
+  });
+
+  // #146: byttes avrundingen, leses raden som sist ble lest, på nytt med det nye svaret.
+  it("leser raden på nytt med det nye svaret når avrundingen byttes (#146)", async () => {
+    const rounding = async (mode, digits) => {
+      await (await b.$('[aria-label="Meny"]')).click();
+      await (await b.$('//*[@role="menuitem"][contains(., "Innstillinger")]')).click();
+      await (await b.$('//dialog[@open]//*[@role="tab"][contains(., "Regning")]')).click();
+      await b.execute(
+        (m, d) => {
+          const box = document.querySelector("dialog[open]");
+          const label = [...box.querySelectorAll("label.field-row")].find(
+            (l) => l.querySelector("span")?.textContent === "Avrunding",
+          );
+          const select = label.querySelector("select");
+          select.value = m;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          if (d !== null) {
+            queueMicrotask(() => {
+              const input = box.querySelector('input[type="number"]');
+              input.value = String(d);
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            });
+          }
+        },
+        mode,
+        digits ?? null,
+      );
+      await sleep(300);
+      await act(async () =>
+        (await b.$('//dialog[@open]//button[normalize-space(.)="Bruk"]')).click(),
+      );
+      await b.waitUntil(() => b.execute(() => !document.querySelector("dialog[open]")), {
+        timeout: 5000,
+      });
+    };
+    const row = await rowCount();
+    await enterRow(row, "123456.789*2");
+    await sr.heard(new RegExp(`Rad ${row}:.*2[.,]47`), { what: "svaret i standardform" });
+    await rounding("decimals", 3);
+    const said = await sr.heard(new RegExp(`Rad ${row}:.*246913[.,]578`), {
+      timeout: 15_000,
+      what: "raden lest på nytt med tre desimaler",
+    });
+    console.log(`# VoiceOver sa: ${said}`);
+    await rounding("standard");
+  });
+
   // B13 (WCAG 3.1.2): formelen i feltets navn leses på appens språk (Speech Rule Engine), ikke på
   // MathLives engelske («the square root of x plus 1»). Sist, for formelen blir stående i rad 1.
   it("leser formelen i CAS-feltet på bokmål", async () => {
