@@ -259,6 +259,33 @@ fn integral_between_is_the_integral_of_the_difference() {
     ]);
 }
 
+/// Feilfunksjonen `erf` (#20): eksakt i 0, odde, med derivert og grenser. Integral uttrykker
+/// ikke svar med erf, så de svarene er som før.
+#[test]
+fn the_error_function() {
+    all(&[
+        (&["erf(0)"], "0"),
+        (&["erf(-x)"], "-erf(x)"),
+        (&["erf(1)"], "erf(1)"),
+        (&["Numerisk(erf(1); 15)"], "0.842700792949715"),
+        (&["Numerisk(erf(-1/2); 15)"], "-0.520499877813047"),
+        (&["Deriver(erf(x))"], "2*e^-x^2/sqrt(π)"),
+        (&["Deriver(erf(2x))"], "4*e^(-4*x^2)/sqrt(π)"),
+        (&["Grense(erf(x); inf)"], "1"),
+        (&["Grense(erf(x); -inf)"], "-1"),
+        (&["Grense(erf(x^2); inf)"], "1"),
+        (&["Løs(erf(x) = 0)"], "x = 0"),
+        (&["f(x) := erf(x)", "Deriver(f)"], "2*e^-x^2/sqrt(π)"),
+        (&["Integral(e^(-x^2))"], "ERR cas.cannotIntegrate"),
+        (&["Integral(e^(-x^2); -inf, inf)"], "sqrt(π)"),
+    ]);
+    let mut session = Session::new();
+    for text in ["erf()", "erf(1, 2)"] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], "arity", "{text}: {result}");
+    }
+}
+
 #[test]
 fn integral_between_with_the_wrong_arguments_is_an_error() {
     all(&[

@@ -242,6 +242,12 @@ fn lead(f: &Node, x: &str, depth: u32) -> Option<Lead> {
                 let half = node::mul(vec![node::ratio(i64::from(l.sign), 2), node::pi()]);
                 Lead::new(Order::default(), half)
             }
+            // erf(u) → ±1 når u → ±∞.
+            ("erf", [u]) => {
+                let l = go(u)?;
+                (l.order.compare(&Order::default())? == Ordering::Greater).then_some(())?;
+                Lead::new(Order::default(), node::n(i64::from(l.sign)))
+            }
             _ => None,
         },
         _ => None,

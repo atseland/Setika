@@ -464,6 +464,18 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     function(
         Category::Functions,
+        &["erf"],
+        NUMBER,
+        [
+            "Feilfunksjonen, 2/√π ganger integralet av e^(-t^2) fra 0 til x.",
+            "Feilfunksjonen, 2/√π gonger integralet av e^(-t^2) frå 0 til x.",
+            "The error function, 2/√π times the integral of e^(-t^2) from 0 to x.",
+        ],
+        &[ex(ALL, "erf(1)").gives("= erf(1)\n≈ 0.843"), ex(SYM, "Deriver(erf(x))").gives("= 2*e^-x^2/sqrt(π)")],
+    )
+    .terms(&["feilfunksjon", "error function", "normalfordeling"]),
+    function(
+        Category::Functions,
         &["floor"],
         NUMBER,
         [

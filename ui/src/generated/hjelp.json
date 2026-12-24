@@ -3411,6 +3411,75 @@
     {
       "aliases": [],
       "category": "functions",
+      "description": "Feilfunksjonen, 2/√π ganger integralet av e^(-t^2) fra 0 til x.",
+      "examples": [
+        {
+          "answer": "= erf(1)\n≈ 0.843",
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "index": 0,
+          "line": "erf(1)",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{erf}(1)",
+                "sign": "=",
+                "text": "erf(1)"
+              },
+              {
+                "latex": "0.843",
+                "sign": "≈",
+                "text": "0.843"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= 2*e^-x^2/sqrt(π)",
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "index": 1,
+          "line": "Deriver(erf(x))",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\mathrm{e}^{-x^{2}}}{\\sqrt{\\pi}}",
+                "sign": "=",
+                "text": "2*e^-x^2/sqrt(π)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        }
+      ],
+      "file": "kommandoer/erf.md",
+      "id": "erf",
+      "name": "erf",
+      "signatures": [
+        {
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "label": "erf( <Tall> )"
+        }
+      ],
+      "slug": "erf"
+    },
+    {
+      "aliases": [],
+      "category": "functions",
       "description": "Runder ned til nærmeste hele tall.",
       "examples": [
         {

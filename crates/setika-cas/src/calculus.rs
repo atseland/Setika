@@ -111,6 +111,12 @@ fn derivative_of(name: &str, u: &Node) -> Option<Node> {
         "ln" => inverse(u.clone()),
         "lg" => inverse(node::mul(vec![u.clone(), node::ln(node::n(10))])),
         "abs" => node::div(u.clone(), func1("abs", u.clone())),
+        // erf'(u) = 2/√π · e^(−u²).
+        "erf" => node::mul(vec![
+            node::n(2),
+            node::pow(node::pi(), node::ratio(-1, 2)),
+            node::pow(node::e(), node::neg(square())),
+        ]),
         _ => return None,
     })
 }
@@ -451,6 +457,7 @@ fn at_infinity(f: &Node, x: &str, positive: bool) -> Option<Node> {
             match (name.as_str(), direction(&inner)) {
                 ("ln" | "lg", Some(1)) => node::inf(),
                 ("atan", Some(s)) => node::mul(vec![node::ratio(i64::from(s), 2), node::pi()]),
+                ("erf", Some(s)) => node::n(i64::from(s)),
                 ("abs", Some(_)) => node::inf(),
                 ("floor" | "ceil", Some(s)) => {
                     if s > 0 {
