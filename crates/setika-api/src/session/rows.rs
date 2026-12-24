@@ -303,7 +303,7 @@ impl Session {
                 }
             }
             // Radene under ser bare det raden gir (R-b), så de regnes ut på nytt (R-c).
-            crate::cas::rows::sync_rewritten(c, rows, row);
+            crate::cas::rows::sync_rewritten(c, rows, row, before.as_ref());
             // Nevner raden ikke lenger navnet eleven skrev, gir den det fra seg, og radene under
             // regnes ut med navnet ledig (#11).
             if !to_marker && crate::cas::rows::give_up_name(c, rows, row, &old_rows)? {
@@ -324,7 +324,13 @@ impl Session {
                 }
             }
             // Det som kan tegnes, vises med en gang, som del av samme angresteg.
+            let had = rows[row - 1].graphics;
             crate::cas::rows::show_on_enter(c, rows, row, before.as_ref(), above.as_deref());
+            // Laget raden objektet nå, får radene under som venter på navnet, sitt tilbake
+            // (`Skjæring(l, y = 1)` når `2x + 3` skrives tilbake til `y = 2x`, review S24 F1).
+            if had.is_none() && rows[row - 1].graphics.is_some() {
+                crate::cas::rows::sync(c, rows, row + 1);
+            }
             // Har eleven skrevet navnet objektet har (`(1, 2)` skrevet om til `A := (1, 2)`), viker
             // det ikke lenger (D363). Bare når teksten er endret: å bytte svarform (`cas_cycle`)
             // skriver raden med samme tekst, og verktøyets navn er fortsatt motorens.
@@ -628,7 +634,7 @@ impl Session {
         let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
         self.change_rows(rows, |c, rows| {
             crate::cas::rows::remove_rows(c, rows, &removal)?;
-            crate::cas::rows::sync(c, rows, removal.rows[0]);
+            crate::cas::rows::sync_removed(c, rows, removal.rows[0]);
             Ok(())
         })
         .ok()?;

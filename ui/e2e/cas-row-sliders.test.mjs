@@ -1,6 +1,6 @@
 // Glidere som en CAS-rad eier (G1, brukerens valg 2026-12-14): de står under raden med navnet, bare
 // den radens graf følger dem, rader under står symbolsk unntatt definisjoner, tall, punkter og
-// kommandoer med tall eller punkt som svar (#124, #142, #149), en fri a holdes atskilt fra glideren (#154), og «Bruk verdiene» legger raden med verdiene
+// kommandoer med tall eller punkt som svar (#124, #142, #149), en fri a og en parameter a holdes atskilt fra glideren (#154, #158), og «Bruk verdiene» legger raden med verdiene
 // i inntastingsfeltet uten å kjøre den.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -198,6 +198,29 @@ describe("glidere som raden eier", () => {
       await t.casLine(solve).innerText(),
       /både en glider på en rad over og et fritt navn/,
     );
+  });
+
+  it("en parameter med glidernavnet slås aldri sammen med glideren (#158)", async () => {
+    await t.casTypeWithSliders("f(x) := a x");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    await slider.fill("2");
+    await t.until(async () => (await t.rowSlider("a"))?.slider.value === 2, "a = 2");
+    const h = await t.casType("h(a) := f(a) + a");
+    assert.equal((await t.casRows())[h - 1].error?.code, "cas.sliderNameFree");
+    assert.match(await t.casLine(h).innerText(), /Bruk et annet navn her/);
+    // Radene under får aldri svaret der a-ene er slått sammen (`t = -3 ∨ t = 2`).
+    const solve = await t.casType("Løs(h(t) = 6)");
+    assert.ok((await t.casRows())[solve - 1].error, "Løs gir en feil");
+    // Med et annet navn står funksjonen og følger glideren.
+    const u = await t.casType("g(u) := f(u) + u");
+    for (const value of ["2", "3"]) {
+      await slider.fill(value);
+      await t.until(
+        async () => (await outputs())[u - 1] === `g(u) = ${Number(value) + 1}*u`,
+        `a = ${value}`,
+      );
+    }
   });
 
   it("glideren kan spilles av og få nye grenser, og skriver ikke det skjulte navnet", async () => {

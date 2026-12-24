@@ -17,6 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) struct Carried {
     pub(super) sliders: BTreeSet<String>,
     pub(super) free: BTreeSet<String>,
+    /// Glidernavn som alt er slått sammen med en parameter eller en definisjon i en definisjon over
+    /// (`h(a) := f(a) + a`, #158, #159). Ingenting skiller dem igjen, heller ikke `Bytt`.
+    pub(super) merged: BTreeSet<String>,
 }
 
 /// Det raden `asked` bærer, før den er regnet: det navnene den leser (`carried`) og radene den
@@ -34,8 +37,9 @@ pub(super) fn of_row(
 ) -> (Carried, BTreeSet<String>) {
     let own: BTreeSet<String> = saved.sliders.iter().map(|s| s.name.clone()).collect();
     let walk = Walk { definitions, carried, refs, valued, own: &own };
-    let (mut row, apart) = walk.of(asked);
+    let (mut row, mut apart) = walk.of(asked);
     row.sliders.extend(own.iter().cloned());
+    apart.extend(row.merged.iter().cloned());
     (row, apart)
 }
 
@@ -54,6 +58,7 @@ impl Walk<'_> {
         let mut add = |(c, a): (Carried, BTreeSet<String>)| {
             row.sliders.extend(c.sliders);
             row.free.extend(c.free);
+            row.merged.extend(c.merged);
             apart.extend(a);
         };
         match e {
@@ -96,8 +101,15 @@ impl Walk<'_> {
                         add(self.of(condition));
                     }
                 }
+                // En parameter med samme navn som en glider kroppen bærer (`h(a) := f(a) + a`),
+                // er et fritt navn her: den slås sammen med glideren (#158). Det gjelder også når
+                // kroppen ikke bruker den (`h(a) := f(1)`, review S22 F1).
                 for p in params.iter().flatten() {
-                    row.free.remove(p);
+                    if row.sliders.contains(p) {
+                        row.free.insert(p.clone());
+                    } else {
+                        row.free.remove(p);
+                    }
                 }
             }
             other => other.children().into_iter().for_each(|c| add(self.of(c))),
@@ -138,12 +150,44 @@ impl Carried {
     }
 }
 
-/// Navnene som er både en glider og et fritt navn i raden. Tom for en rad med egne glidere
-/// (review F5).
-pub(super) fn mixed(saved: &Row, row: &Carried) -> BTreeSet<String> {
-    match saved.sliders.is_empty() {
-        true => row.sliders.intersection(&row.free).cloned().collect(),
-        false => BTreeSet::new(),
+/// Navnene som er både en glider og et fritt navn i raden, eller et navn eleven har definert over
+/// (`a := 5`, #159): det symbolske svaret setter da definisjonen inn for glideren. En rad med egne
+/// glidere (review F5) tar bare med glidere fra radene over som også er frie navn
+/// (`h(a) := f(a) + k` med glideren k, review S22 F2), og navnene som alt er slått sammen over
+/// (`merged`).
+pub(super) fn mixed(saved: &Row, row: &Carried, definitions: &Definitions) -> BTreeSet<String> {
+    let mut out = row.merged.clone();
+    let own = !saved.sliders.is_empty();
+    out.extend(
+        row.sliders
+            .iter()
+            .filter(|n| {
+                if own {
+                    row.free.contains(*n) && !saved.sliders.iter().any(|s| &s.name == *n)
+                } else {
+                    row.free.contains(*n) || definitions.contains_key(*n)
+                }
+            })
+            .cloned(),
+    );
+    out
+}
+
+/// Det første navnet i `mixed` som funksjonsdefinisjonen `full` har som parameter
+/// (`h(a) := f(a) + a`, #158) eller leser som en definisjon over (`a := 5`, så
+/// `g(x) := f(x) + a`, #159). Den symbolske definisjonen har da alt satt parameteren eller
+/// definisjonen inn for glideren (`h(t)` gir `t^2 + t`, `g` gir `5x + 5`), og ingenting under,
+/// heller ikke `Bytt`, kan skille dem igjen.
+pub(super) fn captured<'m>(
+    full: &Expr,
+    mixed: &'m BTreeSet<String>,
+    definitions: &Definitions,
+) -> Option<&'m String> {
+    match full {
+        Expr::Assign { params: Some(params), .. } => {
+            mixed.iter().find(|n| params.contains(n) || definitions.contains_key(*n))
+        }
+        _ => None,
     }
 }
 

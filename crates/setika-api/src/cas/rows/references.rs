@@ -190,13 +190,18 @@ pub(super) fn placeholder(name: &str) -> Option<usize> {
     name.strip_prefix(PLACEHOLDER)?.strip_prefix('_')?.parse().ok()
 }
 
-/// Sett inn resultatene fra tidligere rader. `None` når en av dem mangler.
+/// Sett inn resultatene fra tidligere rader, med fortegnet til et negativt svar trukket sammen med
+/// tegnet foran, som i raden (D369): `x + $1` med `-2` på rad 1 er `x - 2`, også i objektlista og
+/// Egenskaper (#147). Verdien er den samme. `None` når en av dem mangler.
 pub(super) fn substitute<'a>(
     expr: &Expr,
     result: impl Fn(usize) -> Option<&'a Expr>,
 ) -> Option<Expr> {
     let values = reference_values(expr, result)?;
-    Some(filled(expr, &values))
+    Some(super::run::with_signs(expr, &|e| match e {
+        Expr::Symbol(name) => values.get(name).cloned(),
+        _ => None,
+    }))
 }
 
 /// Svaret hver `$n` i `expr` står for, etter plassholdernavnet. `None` når en av dem mangler.

@@ -878,7 +878,7 @@
   "error.cas.cannotMove": "Denne raden kan ikke flyttes til 3D.",
   "error.cas.sliderNeedsValue": "«{name}» er en glider på en rad over, og den kan ikke brukes til tallverdier her. Gi «{name}» en verdi, for eksempel med Bytt(…; {name} = 2).",
   "error.cas.sliderNameTwice": "«{name}» er en glider på flere rader over, så det er ikke sikkert hvilken som menes her. Bruk ulike navn på gliderne i radene over.",
-  "error.cas.sliderNameFree": "«{name}» er både en glider på en rad over og et fritt navn her, så det er ikke sikkert hvilken som menes. Bruk et annet navn her.",
+  "error.cas.sliderNameFree": "«{name}» er både en glider på en rad over og et annet navn i denne raden eller i en funksjon den bruker, så det er ikke sikkert hvilken som menes. Bruk et annet navn.",
   "error.cas.noRowSliders": "Raden har ingen glidere å bruke verdiene fra.",
   "error.cas.notShown": "«{name}» står bare i CAS. Vis raden med «{name}» i Grafikk først (øyet), så kan kommandoen endre den.",
   "error.export.badSize": "bildet har en ugyldig størrelse",
