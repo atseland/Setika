@@ -676,3 +676,16 @@ fn a_written_variable_and_called_functions_keep_their_meaning() {
         (&["f(x) := x", "g(t) := t", "Deriver(f - g; x)"], "0"),
     ]);
 }
+
+/// Sjekken av mengden gjelder bare integraler: Taylor er i samme familie, men grensene er et punkt
+/// og en grad (kontroll S17 F2).
+#[test]
+fn taylor_of_a_restricted_function_is_not_an_integral() {
+    let f = "f(x) := x^2, -1 <= x <= 1";
+    all(&[
+        (&[f, "Taylor(f; 0, 3)"], "x^2"),
+        (&[f, "Taylor(f(x); x, 0, 3)"], "x^2"),
+        (&[f, "Integral(f; 0, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "IntegralMellom(f, 0; 0, 2)"], "ERR cas.integralOutsideDomain"),
+    ]);
+}

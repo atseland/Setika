@@ -899,7 +899,9 @@ impl Evaluator<'_> {
         {
             ready.push(Expr::options(vec![Expr::Symbol(var)]));
         }
-        if kind == Family::Integral {
+        // Bare ekte integraler (`Integral`, og `IntegralMellom` som blir det); `Taylor` er også i
+        // familien, men tar et punkt og en grad (kontroll S17 F2).
+        if matches!(cas::command_op(name), Some(CasOp::Integral)) {
             piecewise::integral_within(&ready, &integrand_domain)?;
         }
         if kind == Family::Tangent
