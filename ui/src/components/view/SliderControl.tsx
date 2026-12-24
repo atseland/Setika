@@ -82,6 +82,8 @@ export default function SliderControl(props: {
           max={slider().max}
           step={slider().step}
           value={slider().value}
+          // Uten tekst leser Chromium tallet som 32-bits flyttall (1.100000023841858, #157).
+          aria-valuetext={sliderValueText(slider().value)}
           style={glideFyll(slider().min, slider().max, slider().value)}
           onInput={(e) => move(e.currentTarget.valueAsNumber)}
           // Slippes glideren eller tasten, er bevegelsen over og neste får eget angresteg.

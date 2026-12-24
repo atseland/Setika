@@ -2,6 +2,7 @@
 // Endringene gjelder med en gang. Bare feltene brukeren endrer, sendes, så forskjeller mellom
 // objektene ellers beholdes.
 import { glideFyll } from "../../shared/glidestil";
+import { sliderValueText } from "../../cas/sliderText";
 import {
   createDeferred,
   createSignal,
@@ -177,6 +178,7 @@ function Form(props: { found: ObjectProps[]; onClose: () => void }) {
         max={max}
         step={step}
         value={values[key]}
+        aria-valuetext={sliderValueText(values[key])}
         style={glideFyll(min, max, values[key])}
         onInput={(e) => set(key, e.currentTarget.valueAsNumber, false)}
         onChange={() => void commit()}

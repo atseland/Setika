@@ -102,6 +102,9 @@ måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
   «kvadratroten av …»). MathML følger fortsatt med.
 - Resultater leses opp rolig: nye objekter, CAS-rader, kalkulatorsvar, verktøy og flytting.
   Meldinger samles i 0,4 sekunder. Feil meldes som varsler.
+- Hver glider (CAS-raden, objektlisten, sannsynlighet, egenskaper) har `aria-valuetext` med tallet
+  slik eleven ser det. Chromium lagrer `valuenow` som 32-bits flyttall, så treet har
+  `1.100000023841858` for 1.1 (#157); teksten er det plattformene og skjermleserne får i stedet.
 - Landemerker (topptekst, navigasjon, hovedinnhold, navngitte paneler), overskrifter og
   rutenettroller i regnearket.
 

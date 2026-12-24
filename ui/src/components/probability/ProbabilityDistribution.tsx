@@ -489,6 +489,7 @@ export default function ProbabilityDistribution() {
                       max={p().max}
                       step={p().step}
                       value={p().value ?? p().min}
+                      aria-valuetext={text()}
                       style={glideFyll(p().min, p().max, p().value ?? p().min)}
                       onInput={(e) => preview(setParameter(s(), p().key, e.currentTarget.value))}
                       onPointerUp={settle}
