@@ -295,10 +295,12 @@ fn sync_where(
         Change::Rewritten(row, before) => (Some(row), before),
         _ => (None, None),
     };
-    // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader.
-    let below = |row: usize| match change {
+    // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader. Ventet
+    // raden alt på et navn eller en retting (objektet skjult av motoren, E40 (7), R2), er feilen
+    // ikke slettingens, og objektet står skjult med stilen sin (review S24 F2).
+    let below = |row: usize, saved: &Row| match change {
         Change::Rewritten(r, _) => r < row,
-        Change::Removed(from) => from <= row,
+        Change::Removed(from) => from <= row && !saved.hidden_by_engine,
         Change::None => false,
     };
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste
@@ -396,7 +398,7 @@ fn sync_where(
             }
             // En rad under den omskrevne gir ikke lenger objektet sitt (`Linje(A, B)` når `A`
             // ikke er et punkt lenger): det går, med det som bygger på det (D366).
-            Some(Err(_)) if below(row) => {
+            Some(Err(_)) if below(row, &rows[row - 1]) => {
                 hide_for_engine(c, rows, row, id);
                 rows[row - 1].graphics = None;
                 if !drop_built_on(c, rows, id) {
@@ -513,7 +515,10 @@ fn sync_where(
                 // En rad under den omskrevne kan ikke lenger gi objektet sitt (D366).
                 // Et kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står som i et nytt
                 // dokument, med notisen.
-                Err(e) if below(row) && !matches!(e, GeoError::InvalidDefinition(_)) => {
+                Err(e)
+                    if below(row, &rows[row - 1])
+                        && !matches!(e, GeoError::InvalidDefinition(_)) =>
+                {
                     hide_for_engine(c, rows, row, id);
                     rows[row - 1].graphics = None;
                     if !drop_built_on(c, rows, id) {

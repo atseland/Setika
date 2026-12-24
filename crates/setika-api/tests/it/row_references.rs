@@ -318,3 +318,24 @@ fn the_object_list_shows_a_negative_row_reference_like_the_row() {
     put_at(&mut s, 1, "g(x) := x + (-2)");
     assert_eq!(object(&s, "g"), "g(x) = x + -2");
 }
+
+/// Review S24 F2: sletting av en rad den ikke bruker, endrer ikke en rad som alt ventet på et navn
+/// (`f(x) := a*x` uten a): objektet står skjult med stilen sin og vises igjen når raden er rettet.
+#[test]
+fn deleting_an_unrelated_row_keeps_a_row_waiting_for_a_name() {
+    use setika_api::ObjectPatch;
+    let mut s = Session::new();
+    put_at(&mut s, 1, "7");
+    put_at(&mut s, 2, "f(x) := x^2");
+    let f = s.cas_rows()[1].object.expect("f");
+    let patch = ObjectPatch { line_width: Some(6.0), ..ObjectPatch::default() };
+    s.update_objects(&[f], &patch);
+    let _ = s.cas_eval(2, "f(x) := a*x", CasMode::Exact);
+    assert!(!s.cas_rows()[1].shown);
+    assert!(s.cas_delete(1));
+    let row = put_at(&mut s, 1, "f(x) := 2x");
+    assert!(row.shown, "{row:?}");
+    assert_eq!(row.object, Some(f), "samme objekt");
+    let object = s.objects().into_iter().find(|o| o.id == f).expect("f");
+    assert_eq!(object.line_width, 6.0);
+}
