@@ -176,7 +176,8 @@ pub(super) fn pass(
             }
             if let Some((name, ..)) = &trace.passed {
                 local_marks.insert(name.clone(), trace.marks.clone());
-                match owner_values(saved, trace.after.as_ref(), c).or(trace.valued.clone()) {
+                // Raden er uendret: det den ga sist, gjelder.
+                match trace.valued.clone() {
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
@@ -686,8 +687,15 @@ pub(super) fn pass(
                             );
                         }
                         after = sequential.get(name).cloned();
-                        match valued_after.take().or_else(|| owner_values(saved, after.as_ref(), c))
-                        {
+                        match valued_after.take().or_else(|| {
+                            // Bygger raden selv på en funksjon med radglidere over
+                            // (`g(x) := f(x) + a` med hver sin `a`), står begge a-ene med
+                            // samme navn i definisjonen: svaret under står symbolsk (review F5).
+                            let chained = reads.iter().any(|n| {
+                                n != name && valued.contains_key(n.trim_end_matches('\''))
+                            });
+                            (!chained).then(|| owner_values(saved, after.as_ref(), c)).flatten()
+                        }) {
                             Some(v) if outcome.error.is_none() => valued.insert(name.clone(), v),
                             _ => valued.remove(name),
                         };

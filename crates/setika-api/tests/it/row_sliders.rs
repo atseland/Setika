@@ -1059,3 +1059,26 @@ fn a_definition_below_a_hidden_slider_row_shows_the_slider_values() {
     set(&mut s, 1, "a", -3.0);
     assert_eq!(output(&s, 2), "g(x) = 1 - 3*x");
 }
+
+/// Review F5: to rader eier hver sin `a`, og den andre bygger på den første
+/// (`g(x) := f(x) + a`). En definisjon under g bruker hver glider sin verdi, aldri den andres.
+#[test]
+fn a_definition_below_two_chained_slider_rows_keeps_each_value() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "g(x) := f(x) + a");
+    make_sliders(&mut s, 2);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "h(x) := g(x) + 1");
+    // Det kan ikke avgjøres hvilken a som er hvilken: svaret står med navnene, også når gliderne
+    // dras (gjenbruk).
+    assert_eq!(output(&s, 3), "h(x) = a*x + a + 1");
+    set(&mut s, 1, "a", 5.0);
+    set(&mut s, 2, "a", -1.0);
+    assert_eq!(output(&s, 3), "h(x) = a*x + a + 1");
+    // Uten den andre gliderraden viser h tallet til f igjen.
+    eval(&mut s, 2, "g(x) := f(x) + 1");
+    assert_eq!(output(&s, 3), "h(x) = 5*x + 2");
+}
