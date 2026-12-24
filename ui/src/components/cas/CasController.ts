@@ -19,7 +19,7 @@ import {
   type Interpretation,
   type SurfaceKind,
 } from "../../backend/api";
-import { showWindow } from "../../state/prefs";
+import { docSettings, showWindow } from "../../state/prefs";
 import { viewCommand } from "../../state/viewstate";
 import { itemAt } from "../../shared/arrays";
 import { documentEpoch, onNewDocument, onSurfaceChange } from "../../state/documentScope";
@@ -172,6 +172,14 @@ export function movedRow(row: number, { at, delta }: RowShift): number | undefin
 const shiftListeners = new Set<(shift: RowShift) => void>();
 /** Radene sist, og oppgaven de hørte til; `undefined` før første utlisting og etter et bytte. */
 let listed: { rows: CasRow[]; task: number } | undefined;
+/** Det som leses som svaret til en rad, så et nytt øyeblikksbilde kan sammenlignes med det (#146). */
+const spokenAnswer = (row: CasRow) => JSON.stringify(answerLines(row, booleanValue(row)?.text));
+/** Valgene som endrer svarene i radene. */
+const answerSettings = () => {
+  const { rounding, answerForm, angleUnit } = docSettings();
+  return JSON.stringify([rounding, answerForm, angleUnit]);
+};
+
 /** Dokumentet (`documentEpoch`) inntastingen sist fikk fokus for, se `claimFocus`. */
 let claimedFor: number | undefined;
 // Radene i et annet dokument, på en annen flate eller i en annen oppgave er ikke «før» og «etter»
@@ -289,8 +297,14 @@ export function createCasController(): CasCtx {
   /** Operasjoner i køen; radnummeret følger raden når rader settes inn over eller tas bort. */
   const waiting = new Set<{ row: number }>();
   const moveRow = (shift: RowShift) => (row: number) => movedRow(row, shift);
+  /** Raden som sist ble lest opp, med svaret og valgene den ble lest med (#146). */
+  let lastRead: { row: number; answer?: string; settings: string } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
+    if (lastRead) {
+      const row = moved(lastRead.row);
+      lastRead = row === undefined ? undefined : { ...lastRead, row };
+    }
     for (const op of waiting) op.row = moved(op.row) ?? shift.at + 1;
     const broken = [...unreadable];
     unreadable.clear();
@@ -592,8 +606,22 @@ export function createCasController(): CasCtx {
   /** «Rad N: …», eller ingenting når raden ikke har noe å si. */
   function announceRow(row: number, parts: (string | undefined)[], key?: string) {
     const said = sentences(parts);
-    if (said) announce(`${t("a11y.row", { row })}: ${said}`, key);
+    if (!said) return;
+    announce(`${t("a11y.row", { row })}: ${said}`, key);
+    const saved = itemAt(untrack(casRows), row - 1);
+    lastRead = { row, answer: saved && spokenAnswer(saved), settings: untrack(answerSettings) };
   }
+
+  // Byttes avrundingen, svarformen eller vinkelenheten, får radene nye svar. Raden som sist ble
+  // lest opp, leses da igjen med det nye svaret, og bare den (#146).
+  createEffect(casRows, (rows) => {
+    const read = lastRead;
+    if (!read || !untrack(onScreen) || untrack(answerSettings) === read.settings) return;
+    const saved = itemAt(rows, read.row - 1);
+    if (saved && spokenAnswer(saved) !== read.answer) {
+      void readRow(read.row, () => lastRead === read);
+    }
+  });
 
   /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). */
   function step(from: number, to: number) {
@@ -601,8 +629,11 @@ export function createCasController(): CasCtx {
     if (current() !== from) void readRow(current());
   }
 
-  /** Inntastingen og svaret. Er raden skrevet om, leses utkastet, med feilen det har. */
-  async function readRow(row: number) {
+  /**
+   * Inntastingen og svaret. Er raden skrevet om, leses utkastet, med feilen det har. `still` sier
+   * om lesingen fortsatt gjelder når teksten er laget; vanligvis står eleven da på raden.
+   */
+  async function readRow(row: number, still?: () => boolean) {
     const born = documentEpoch();
     const saved = changed(row) ? undefined : casRows()[row - 1];
     const source = saved?.input ?? text(row);
@@ -613,7 +644,7 @@ export function createCasController(): CasCtx {
       ? undefined
       : await speakRow(row, source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
     // Er eleven gått videre mens teksten ble laget, leses ikke den forrige raden.
-    if (born !== documentEpoch() || !onScreen() || current() !== row) return;
+    if (born !== documentEpoch() || !onScreen() || !(still ? still() : current() === row)) return;
     const failed = saved ? saved.error : error()?.row === row ? error() : undefined;
     announceRow(
       row,

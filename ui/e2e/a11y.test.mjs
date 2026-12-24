@@ -486,6 +486,36 @@ function keyboardTests() {
     assert.deepEqual((await t.page.evaluate(() => window.__said)).filter(Boolean), []);
   });
 
+  // Et bytte av avrunding gir nye svar; skjermleseren skal ikke stå med det gamle (#146).
+  it("leser raden på nytt med det nye svaret når avrundingen byttes (#146)", async () => {
+    const rounding = async (option, digits) => {
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      await box.getByRole("tab", { name: "Regning" }).click();
+      await box
+        .getByRole("combobox", { name: "Avrunding", exact: true })
+        .selectOption({ label: option });
+      if (digits) await box.getByRole("spinbutton", { name: "Antall" }).fill(digits);
+      await box.getByRole("button", { name: "Bruk", exact: true }).click();
+      await t.closed(box);
+    };
+    const said = () => t.page.locator("[data-announcer]").textContent();
+    await t.type("1 + 1");
+    await t.type("123456.789*2");
+    await announced(/^Rad 2: /);
+    assert.doesNotMatch(await said(), /246913\.578/);
+    // Etter Enter står eleven i feltet nederst; raden som sist ble lest, leses igjen, og bare den.
+    await rounding("Antall desimaler", "3");
+    await announced(/^Rad 2: .*246913\.578/);
+    assert.doesNotMatch(await said(), /Rad 1/);
+    // Med piltastene til rad 2, og tilbake til standard.
+    await t.casFocus(3);
+    await press("ArrowUp");
+    await announced(/^Rad 2: .*er lik 246913\.578$/);
+    await rounding("Standard (3 desimaler)");
+    await announced(/^Rad 2: .*er omtrent lik 2\.47 ganger 10 i femte$/);
+  });
+
   it("har deloppgaven i navnet til merkeraden", async () => {
     await t.casTypeAll("a)", "2 + 3");
     await t.casFocus(2);
