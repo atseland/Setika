@@ -16,5 +16,6 @@ Uten grenser gir Integral én antiderivert, uten konstant, for eksempel $x^3$ fo
 ## Se også
 
 - [Deriver](kommando:Deriver): gir den deriverte.
+- [IntegralMellom](kommando:IntegralMellom): gir integralet av differansen mellom to funksjoner.
 - [Trapesmetoden](kommando:Trapesmetoden): tilnærmer integralet med trapeser.
 - [NedreTrappesum](kommando:NedreTrappesum): summen av rektangler under grafen.

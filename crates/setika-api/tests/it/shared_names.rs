@@ -330,3 +330,11 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
     assert!(tried > 5, "fant for få eksempler ({tried})");
     assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
 }
+
+/// `IntegralMellom` gir samme tall på en vanlig rad, en navngitt rad og i kalkulatoren (#20).
+#[test]
+fn integral_between_is_the_same_on_all_surfaces() {
+    for answer in on_all_surfaces("IntegralMellom(x + 2, x^2; -1, 2)") {
+        assert!((answer - 4.5).abs() < 1e-9, "{answer}");
+    }
+}

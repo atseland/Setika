@@ -301,6 +301,12 @@ impl Evaluator<'_> {
             Some(Reading::Series(kind)) if self.lookup.binding(name).is_none() => {
                 return self.series(kind, name, args, bound, keep, depth);
             }
+            Some(Reading::Command(Family::Between)) if self.lookup.binding(name).is_none() => {
+                if let Some((integral, args)) = between(name, args) {
+                    return self.command(Family::Integral, integral, &args, bound, keep, depth);
+                }
+                return self.command(Family::Between, name, args, bound, keep, depth);
+            }
             Some(Reading::Command(kind)) if self.lookup.binding(name).is_none() => {
                 return self.command(kind, name, args, bound, keep, depth);
             }

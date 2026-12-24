@@ -8,6 +8,8 @@ pub(super) enum Family {
     Solve,
     Derivative,
     Integral,
+    /// `IntegralMellom(f, g; a, b)`: regnes som `Integral(f - g; a, b)`, se [`between`].
+    Between,
     Substitute,
     /// Nullpunkter, ekstremalpunkter og vendepunkter.
     Analysis,
@@ -27,6 +29,7 @@ pub(super) fn family(name: &str) -> Option<Family> {
         CasOp::Derivative => Family::Derivative,
         // `Taylor(f; x, a, n)`: variabelen settes ikke inn.
         CasOp::Integral | CasOp::Taylor => Family::Integral,
+        CasOp::IntegralBetween => Family::Between,
         CasOp::Substitute => Family::Substitute,
         CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule => Family::StepSum,
         CasOp::FunctionAsymptote
@@ -219,7 +222,22 @@ pub(super) fn symbols_in(e: &Expr) -> Vec<String> {
 
 /// Argumentene i den rekkefølgen `command_variables` leser dem: likning, ukjente, betingelser.
 /// `Løs(likninger, betingelser; ukjente)` har de ukjente som valg etter semikolonet.
+/// `IntegralMellom(f, g; a, b)` som kallet `Integral(f - g; a, b)`, så variabler, funksjonsnavn
+/// og definisjonsmengder leses som i `Integral`. `None` med feil antall argumenter; da gir
+/// motoren bruksmeldingen for `IntegralMellom`.
+pub(super) fn between(name: &str, args: &[Expr]) -> Option<(&'static str, Vec<Expr>)> {
+    (family(name) == Some(Family::Between))
+        .then(|| cas::integral_between(args))
+        .flatten()
+        .map(|args| (commands::norwegian(Op::Cas(CasOp::Integral)), args))
+}
+
 pub(super) fn command_view(kind: Family, args: &[Expr]) -> std::borrow::Cow<'_, [Expr]> {
+    if kind == Family::Between
+        && let Some(integral) = cas::integral_between(args)
+    {
+        return std::borrow::Cow::Owned(integral);
+    }
     match Expr::call_groups("", args) {
         (main, Some(options)) if kind == Family::Solve => {
             let unknowns = match options {
@@ -246,6 +264,8 @@ pub(super) fn command_variables(
             |n| n.unknowns().into_iter().chain([n.independent]).collect(),
         );
     }
+    // `args` er da allerede kallet til `Integral` (se [`command_view`]).
+    let kind = if kind == Family::Between { Family::Integral } else { kind };
     let at = |i: usize| args.get(i).map(symbols_in).unwrap_or_default();
     let explicit = match (kind, args.len()) {
         (Family::Solve | Family::Derivative | Family::Analysis, 2) => at(1),

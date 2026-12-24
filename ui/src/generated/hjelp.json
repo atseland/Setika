@@ -1086,6 +1086,78 @@
     },
     {
       "aliases": [
+        "IntegralBetween"
+      ],
+      "category": "functions",
+      "description": "Integralet av differansen mellom to funksjoner fra a til b, med fortegn. IntegralMellom(f, g; a, b) gir det samme som Integral(f - g; a, b).",
+      "examples": [
+        {
+          "answer": "= 9/2",
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "index": 0,
+          "line": "IntegralMellom(x + 2, x^2; -1, 2)",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{9}{2}",
+                "sign": "=",
+                "text": "9/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= 32/3",
+          "fields": [
+            "cas"
+          ],
+          "index": 1,
+          "line": "IntegralMellom(0, f; -2, 2)",
+          "setup": [
+            "f(x) = x^2 - 4"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{32}{3}",
+                "sign": "=",
+                "text": "32/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        }
+      ],
+      "file": "kommandoer/integralmellom.md",
+      "id": "IntegralMellom",
+      "name": "IntegralMellom",
+      "signatures": [
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "IntegralMellom( <Funksjon>, <Funksjon>; <Fra>, <Til> )"
+        },
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "IntegralMellom( <Funksjon>, <Funksjon>; <Variabel>, <Fra>, <Til> )"
+        }
+      ],
+      "slug": "integralmellom"
+    },
+    {
+      "aliases": [
         "LowerSum",
         "SumUnder"
       ],

@@ -37,6 +37,21 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Functions,
+        &["IntegralMellom", "IntegralBetween"],
+        &[f(SYM, signature::BETWEEN), f(SYM, &["Funksjon", "Funksjon", "Variabel", "Fra", "Til"])],
+        [
+            "Integralet av differansen mellom to funksjoner fra a til b, med fortegn. IntegralMellom(f, g; a, b) gir det samme som Integral(f - g; a, b).",
+            "Integralet av differansen mellom to funksjonar frå a til b, med forteikn. IntegralMellom(f, g; a, b) gir det same som Integral(f - g; a, b).",
+            "The integral of the difference between two functions from a to b, with sign. IntegralBetween(f, g; a, b) gives the same as Integral(f - g; a, b).",
+        ],
+        &[
+            ex(SYM, "IntegralMellom(x + 2, x^2; -1, 2)").gives("= 9/2"),
+            with(PARABOLA, "IntegralMellom(0, f; -2, 2)").gives("= 32/3"),
+        ],
+    )
+    .terms(&["areal", "mellom", "grafer", "integral", "area", "between", "graphs"]),
+    command(
+        Category::Functions,
         &["NedreTrappesum", "LowerSum", "SumUnder"],
         &[f(SYM, signature::STEP_SUM)],
         [

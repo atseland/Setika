@@ -81,7 +81,7 @@ fn command(op: CasOp) -> Command {
         CasOp::Solve => Command::Solve,
         CasOp::ComplexSolve => Command::ComplexSolve,
         CasOp::Derivative => Command::Derivative,
-        CasOp::Integral => Command::Integral,
+        CasOp::Integral | CasOp::IntegralBetween => Command::Integral,
         CasOp::Substitute => Command::Substitute,
         CasOp::Roots => Command::Roots,
         CasOp::Extremum => Command::Extremum,
@@ -146,6 +146,19 @@ pub fn command_op(name: &str) -> Option<CasOp> {
 
 /// Tar kommandoen `name` en funksjon som første argument og leser variabelen fra parameteren hvis
 /// den får en (`Deriver`, `Integral`, `Nullpunkt`, `Grense`, `Asymptote` m.fl.)?
+/// `IntegralMellom(f, g; a, b)` som argumentene til `Integral(f - g; a, b)`, med variabelen
+/// også når den er oppgitt (`IntegralMellom(f, g; x, a, b)`). Fortegnet beholdes: hvilken graf
+/// som ligger øverst, og om svaret er et areal, avgjør eleven (D368). `None` med feil antall
+/// argumenter.
+pub fn integral_between(args: &[Expr]) -> Option<Vec<Expr>> {
+    let [f, g, rest @ ..] = args else { return None };
+    if !matches!(rest.len(), 2 | 3) {
+        return None;
+    }
+    let difference = Expr::binary(BinaryOp::Sub, f.clone(), g.clone());
+    Some(std::iter::once(difference).chain(rest.iter().cloned()).collect())
+}
+
 pub fn takes_function(name: &str) -> bool {
     matches!(
         command_op(name).map(command),
@@ -577,6 +590,18 @@ pub fn eval_command_written(name: &str, args: &[Expr], mode: Mode, written: &Exp
 fn eval_counting(name: &str, args: &[Expr], mode: Mode, written: Option<&Expr>) -> Result<Expr> {
     let Some((op, row)) = lookup(name) else {
         return Err(CasError::UnknownCommand(name.to_owned()));
+    };
+    let between;
+    let args = if op == CasOp::IntegralBetween {
+        between = integral_between(args).ok_or_else(|| CasError::Arguments {
+            command: name.to_owned(),
+            name: row.name(),
+            parameters: row.parameters(),
+            main: row.main_parameters(),
+        })?;
+        between.as_slice()
+    } else {
+        args
     };
     // `Sum(k^2; k, 1, 10)`: motoren regner med leddet, variabelen og grensene som flate argumenter.
     let flat;

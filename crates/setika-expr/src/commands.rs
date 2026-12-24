@@ -74,6 +74,8 @@ pub enum CasOp {
     ComplexSolve,
     Derivative,
     Integral,
+    /// `IntegralMellom(f, g; a, b)`: integralet av `f - g` fra `a` til `b`, med fortegn (#20).
+    IntegralBetween,
     Substitute,
     Roots,
     Extremum,
@@ -582,6 +584,8 @@ impl Command {
                 | CasOp::UpperSum
                 | CasOp::TrapezoidRule
                 | CasOp::Substitute => Layout::After(1),
+                // `IntegralMellom(f, g; a, b)`: de to funksjonene er «hva», grensene er valg.
+                CasOp::IntegralBetween => Layout::After(2),
                 CasOp::Solve
                 | CasOp::ComplexSolve
                 | CasOp::Sum
@@ -739,6 +743,7 @@ pub mod signature {
     pub const GEOMETRIC: &[&str] = &["a1", "k", "n"];
     pub const STANDARD_FORM: &[&str] = &["Tall", "Antall siffer"];
     pub const STEP_SUM: &[&str] = &["Funksjon", "Fra", "Til", "Antall"];
+    pub const BETWEEN: &[&str] = &["Funksjon", "Funksjon", "Fra", "Til"];
 }
 
 const fn nb(text: &'static str) -> Name {
@@ -863,6 +868,14 @@ pub static COMMANDS: &[Command] = &[
         (1, 4),
         signature::INTEGRAL,
         &[both("Integral"), nb("Integrer"), en("Integrate")],
+    ),
+    // `IntegralMellom(f, g; a, b)` og `IntegralMellom(f, g; x, a, b)` (#20). Bare bestemt: et
+    // ubestemt integral av differansen skriver eleven med `Integral`.
+    cas(
+        C::IntegralBetween,
+        (4, 5),
+        signature::BETWEEN,
+        &[nb("IntegralMellom"), en("IntegralBetween")],
     ),
     cas(C::Substitute, (2, ANY), signature::SUBSTITUTE, &[nb("Bytt"), en("Substitute")]),
     cas(C::Roots, (1, 3), signature::FUNCTION, &[nb("Nullpunkt"), en("Zeros")]),

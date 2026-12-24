@@ -214,10 +214,68 @@ fn step_sum_errors_are_codes() {
     ]);
 }
 
-/// Arealet mellom to grafer er et integral av differansen; det trengs ingen egen kommando.
+/// Arealet mellom to grafer kan også skrives som et integral av differansen.
 #[test]
 fn the_area_between_two_graphs_is_an_integral_of_the_difference() {
     all(&[(&["f(x) := x^2", "Integral(abs(f(x) - (x + 2)); x, -1, 2)"], "9/2")]);
+}
+
+/// `IntegralMellom(f, g; a, b)` er `Integral(f - g; a, b)` med fortegn (#20): hvilken graf som
+/// ligger øverst, avgjør eleven (D368). Hver rad sammenlignes med svaret `Integral` gir, også der
+/// `Integral` ikke tar hensyn til en avgrenset definisjonsmengde.
+#[test]
+fn integral_between_is_the_integral_of_the_difference() {
+    let defined: &[&str] = &["f(x) := x^2", "g(x) := x + 2"];
+    let restricted: &[&str] = &["f(x) := x^2", "g(x) := x + 2, 0 <= x <= 1"];
+    let piecewise: &[&str] = &["h(x) := x, x < 1; 2 - x, x >= 1"];
+    let pairs: &[(&[&str], &str, &str)] = &[
+        (defined, "IntegralMellom(g, f; -1, 2)", "Integral(g - f; -1, 2)"),
+        (defined, "IntegralMellom(f, g; -1, 2)", "Integral(f - g; -1, 2)"),
+        (defined, "IntegralMellom(g(x), f(x); -1, 2)", "Integral(g(x) - f(x); -1, 2)"),
+        (defined, "IntegralMellom(g(t), f(t); t, -1, 2)", "Integral(g(t) - f(t); t, -1, 2)"),
+        (defined, "IntegralMellom(x + 2, f; -1, 2)", "Integral(x + 2 - f; -1, 2)"),
+        (defined, "IntegralMellom(g, f; x, -1, 2)", "Integral(g - f; x, -1, 2)"),
+        (&[], "IntegralMellom(x + 2, x^2; -1, 2)", "Integral(x + 2 - x^2; -1, 2)"),
+        (&[], "IntegralMellom(e^x, 1; 0, 1)", "Integral(e^x - 1; 0, 1)"),
+        (&[], "IntegralMellom(k x, x^2; 0, k)", "Integral(k x - x^2; 0, k)"),
+        (restricted, "IntegralMellom(g, f; 0, 1)", "Integral(g - f; 0, 1)"),
+        (restricted, "IntegralMellom(g, f; -1, 2)", "Integral(g - f; -1, 2)"),
+        (piecewise, "IntegralMellom(1, h; 0, 2)", "Integral(1 - h; 0, 2)"),
+        (piecewise, "IntegralMellom(h, 1; 0, 2)", "Integral(h - 1; 0, 2)"),
+    ];
+    for (setup, between, integral) in pairs {
+        let with = |last: &str| run_rows(&[setup, &[last][..]].concat());
+        assert_eq!(with(between), with(integral), "{between}");
+    }
+    // Svarene der de er kjent.
+    all(&[
+        (&["f(x) := x^2", "g(x) := x + 2", "IntegralMellom(g, f; -1, 2)"], "9/2"),
+        (&["f(x) := x^2", "g(x) := x + 2", "IntegralMellom(f, g; -1, 2)"], "-9/2"),
+        (&["IntegralBetween(x + 2, x^2; -1, 2)"], "9/2"),
+        (&["IntegralMellom(sin(x), 0; 0, pi)"], "2"),
+        (&["h(x) := x, x < 1; 2 - x, x >= 1", "IntegralMellom(1, h; 0, 2)"], "1"),
+        // I en funksjonsdefinisjon er øvre grense variabelen.
+        (&["f(x) := x^2", "g(x) := x + 2", "A(t) := IntegralMellom(g, f; -1, t)", "A(2)"], "9/2"),
+    ]);
+}
+
+#[test]
+fn integral_between_with_the_wrong_arguments_is_an_error() {
+    all(&[
+        (&["IntegralMellom()"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; 0)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(1/x, 0; -1, 1)"], "ERR cas.divergentIntegral"),
+    ]);
+    let mut session = Session::new();
+    for (text, code) in [
+        ("IntegralMellom(x, x^2, 0, 1)", "parse.optionsSemicolon"),
+        ("IntegralMellom(x; 0, 1)", "parse.optionsMain"),
+        ("IntegralMellom(x, x^2; )", "parse.optionsEmpty"),
+    ] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], code, "{text}: {result}");
+    }
 }
 
 /// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
