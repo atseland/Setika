@@ -7,7 +7,8 @@ use std::f64::consts::PI;
 
 use serde::Serialize;
 
-use crate::special::{beta_i, erfc, gamma_pq, ln_choose, ln_gamma};
+use crate::special::{beta_i, gamma_pq, ln_choose, ln_gamma};
+use setika_expr::erfc;
 
 /// En fordeling over heltall.
 pub trait Discrete {
