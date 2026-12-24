@@ -1531,9 +1531,10 @@ fn command_answer(e: &Expr) -> bool {
 
 /// Gir kommandokallet `command(args)` et tall, et punkt eller en liste av dem for alle verdier av
 /// navnene (#149): `Integral(f(x); 0, 1)`, `Ekstremalpunkt(f)`, `Nullpunkt(f(x))`. Funksjonen er et
-/// navn `name` godtar eller et uttrykk der variabelen er det eneste ukjente navnet, og grensene er
-/// tall. Ubestemt `Integral(f)`, `Deriver(f)`, `Løs` og `Tangent` gir et uttrykk, en likning eller
-/// en linje og godtas ikke; heller ikke `Integral(f(x); 0, b)` med b ukjent.
+/// navn `name` godtar eller et uttrykk der variabelen er det eneste ukjente navnet (to funksjoner i
+/// `IntegralMellom`), og grensene er tall. Ubestemt `Integral(f)`, `Deriver(f)`, `Løs` og
+/// `Tangent` gir et uttrykk, en likning eller en linje og godtas ikke; heller ikke
+/// `Integral(f(x); 0, b)` med b ukjent.
 fn command_number(
     command: &str,
     args: &[Expr],
@@ -1542,8 +1543,9 @@ fn command_number(
 ) -> bool {
     let numbers =
         |e: &Expr, var: Option<&str>| number(e, &|n| name(n) || Some(n) == var, call, false);
-    // Hvor mange tall etter funksjonen kommandoen trenger for å gi et tall: grensene.
-    let bounds = match setika_cas::command_op(command) {
+    // Hvor mange funksjoner kommandoen tar, og hvor mange tall etter dem den trenger for å gi et
+    // tall: grensene.
+    let (functions, bounds) = match setika_cas::command_op(command) {
         Some(
             CasOp::Roots
             | CasOp::Extremum
@@ -1551,16 +1553,20 @@ fn command_number(
             | CasOp::LocalMinimum
             | CasOp::StationaryInflection
             | CasOp::Inflection,
-        ) => 0,
-        Some(CasOp::Limit) => 1,
-        Some(CasOp::Integral | CasOp::Sum | CasOp::Product) => 2,
-        Some(CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule) => 3,
+        ) => (1, 0),
+        Some(CasOp::Limit) => (1, 1),
+        Some(CasOp::Integral | CasOp::Sum | CasOp::Product) => (1, 2),
+        Some(CasOp::IntegralBetween) => (2, 2),
+        Some(CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule) => (1, 3),
         _ => return false,
     };
     // Valgene etter `;` er argumenter som de andre (`Sum(f(n); n, 1, 3)`).
     let (main, options) = Expr::call_groups(command, args);
     let args: Vec<&Expr> = main.iter().chain(options.into_iter().flatten()).collect();
-    let Some((function, rest)) = args.split_first() else { return false };
+    if args.len() < functions {
+        return false;
+    }
+    let (functions, rest) = args.split_at(functions);
     // Variabelen: skrevet som eget argument (`Integral(f(x), x, 0, 1)`), eller det eneste ukjente
     // navnet i funksjonen.
     let written: BTreeSet<&str> = rest
@@ -1571,7 +1577,7 @@ fn command_number(
         })
         .collect();
     let unknown: BTreeSet<String> =
-        function.free_symbols().into_iter().filter(|n| !name(n)).collect();
+        functions.iter().flat_map(|f| f.free_symbols()).filter(|n| !name(n)).collect();
     let var = match (written.len(), unknown.len()) {
         (0, 0) => None,
         (0, 1) => unknown.first().map(String::as_str),
@@ -1579,7 +1585,7 @@ fn command_number(
         _ => return false,
     };
     let is_var = |a: &Expr| matches!(a, Expr::Symbol(n) if Some(n.as_str()) == var);
-    numbers(function, var)
+    functions.iter().all(|f| numbers(f, var))
         && rest.iter().all(|a| is_var(a) || numbers(a, None))
         && rest.iter().filter(|a| !is_var(a)).count() >= bounds
 }

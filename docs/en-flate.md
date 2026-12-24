@@ -73,9 +73,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (`number_or_point`): `f(x)`, `Løs(f(x) = 0)`, `Tangent(1, f)` og `f(2) + a` står med
   navnene for alle verdier, så svaret ikke blir et tall bare fordi glideren står på 0.
   Kommandoene som gir et tall, et punkt eller en liste av dem, teller også (#149, eierens valg
-  2026-12-24; `command_number`): `Integral` med tallgrenser, `Sum` og `Produkt` med tallgrenser,
-  `Grense` mot et tall, trappesummene og `Trapesmetoden`, `Nullpunkt`, `Ekstremalpunkt`,
-  `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt`, når funksjonen er et definert navn
+  2026-12-24; `command_number`): `Integral` og `IntegralMellom` med tallgrenser, `Sum` og `Produkt`
+  med tallgrenser, `Grense` mot et tall, trappesummene og `Trapesmetoden`, `Nullpunkt`,
+  `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt`, når funksjonen er et definert navn
   eller et uttrykk der variabelen er det eneste ukjente navnet. Ubestemt `Integral(f)`,
   `Deriver(f)`, `Løs`, `Tangent`, `Integral(f(x); 0, b)` og `Integral(f(x) + c; 0, 1)` står med
   navnene. En slik kommando regnes bare med glidertallene, én gang per dragning: det symbolske

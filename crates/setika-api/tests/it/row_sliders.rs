@@ -1342,7 +1342,7 @@ fn commands_below_a_row_with_sliders_follow_the_slider_values() {
 }
 
 /// #149: f og g eier hver sin glider a. `Integral(f(x) - g(x); 0, 1)` regnes med hver sin verdi:
-/// 2/2 - 3/3 = 0, der det symbolske svaret slår dem sammen til a/6. Bygger en gliderrad selv på f
+/// 2/2 - 3/3 = 0, der det symbolske svaret slår dem sammen til a/6; `IntegralMellom` likeså. Bygger en gliderrad selv på f
 /// (review F5), står svaret under med navnene.
 #[test]
 fn a_command_below_two_rows_owning_a_slider_named_a_uses_each_value() {
@@ -1358,12 +1358,15 @@ fn a_command_below_two_rows_owning_a_slider_named_a_uses_each_value() {
     eval(&mut s, 5, "m(x) := f(x) + a");
     make_sliders(&mut s, 5);
     eval(&mut s, 6, "Integral(m(x); 0, 1)");
+    eval(&mut s, 7, "IntegralMellom(f, g; 0, 1)");
     assert_eq!(output(&s, 3), "0");
     assert_eq!(output(&s, 4), "x = 0 ∨ x = 2/3");
     assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    assert_eq!(output(&s, 7), "0");
     set(&mut s, 2, "a", 1.0);
     assert_eq!(output(&s, 3), "2/3");
     assert_eq!(output(&s, 4), "x = 0 ∨ x = 2");
+    assert_eq!(output(&s, 7), "2/3");
     set(&mut s, 5, "a", 4.0);
     assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
     let copy = new_session_from(&s);
