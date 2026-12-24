@@ -1022,7 +1022,9 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   følger Excels standardformat (eierens valg 2026-12-23, #67, D5): `Sheet::fitting_texts` gir
   skrivemåtene fra høyst tre desimaler uten grensen ved 100 000, via færre desimaler, til
   standardform med færre gjeldende siffer (`CellDto.fits`), og rutenettet viser den første som
-  får plass i kolonnen, ellers `###`. Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
+  får plass i kolonnen, ellers `###`. Besvarelsen og PDF-en viser cellen på samme måte, målt mot
+  kolonnebredden i arket (`DeliveryCell.fits` og `width`, `components/sheet/numberFit.ts`; eierens
+  valg 2026-12-24, #132). Celleteksten (`text`) og alt annet som leser den, er uendret. Kalkulatorens
   egen desimalregel (V8) er ikke endret. Kjegleligninger (`render/conic.rs`) skrives med ti
   gjeldende siffer uavhengig av avrundingen, siden eleven skal kunne skrive dem inn igjen uten
   tap. En mantisse som alt står på standardform i svaret (`3.435973837*10^10` fra `decimalize`)

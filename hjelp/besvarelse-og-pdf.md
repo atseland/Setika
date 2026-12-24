@@ -20,7 +20,7 @@ Rader du har merket ○, og rader med feil, kommer ikke med i selve besvarelsen.
 
 ## Regnearket i besvarelsen
 
-Har oppgaven noe i **Regneark**, står valget **Regneark** under **Ta med i besvarelsen** i **Besvarelse**. Velg det, så kommer cellene med, både verdiene og formlene, sammen med diagrammene i regnearket.
+Har oppgaven noe i **Regneark**, står valget **Regneark** under **Ta med i besvarelsen** i **Besvarelse**. Velg det, så kommer cellene med, både verdiene og formlene, sammen med diagrammene i regnearket. Tallene står som i regnearket, avrundet etter hvor bred kolonnen er der.
 
 Uten skiller står regnearket øverst i oppgaven, foran deloppgavene. Slik knytter du rader til en deloppgave:
 

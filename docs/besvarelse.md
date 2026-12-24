@@ -230,7 +230,9 @@ webviewen, og ingen Rust-vei (typst, krilla/svg2pdf) setter den likt med appen.
   Avkrysningen «Python-kode» gjelder bare programmet uten bokstav; et program med bokstav er
   alltid med (eierens valg 2026-12-24, #86).
 - Agentens valg for lesbarhet er å vise regnearkets beregnede celleverdier med opprinnelige
-  radnumre og kolonnebokstaver. Helt tomme rader og kolonner utelates. Brede ark deles
+  radnumre og kolonnebokstaver. Et tall står som i arket (eierens valg 2026-12-24, #132): i den
+  første skrivemåten fra `DeliveryCell.fits` som får plass i kolonnebredden eleven har i arket,
+  ellers `###`, målt med samme kode som rutenettet (`components/sheet/numberFit.ts`). Helt tomme rader og kolonner utelates. Brede ark deles
   jevnt i grupper på inntil ti kolonner (sju står samlet, tolv blir to på seks; `answers/bands.ts`,
   #80). Et tall eller ord brytes aldri inni seg: får en celle ikke plass ved diagrammene, står
   diagrammene under tabellen, så krympes skriften ned til 7 pt, og først da brytes et ord

@@ -1019,3 +1019,25 @@ fn d341_the_part_without_a_letter_has_its_own_text_answer() {
     let v = view(&mut opened);
     assert_eq!(v.tasks[0].sections[0].letter.as_deref(), Some("a"));
 }
+
+/// #132: besvarelsen får skrivemåtene arket velger mellom og kolonnebredden eleven har i arket, så
+/// cellen vises som i arket (`275431.6` står som `275432` i standardbredden, ikke `2.75·10^5`).
+#[test]
+fn the_sheet_in_the_delivery_has_the_texts_and_the_width_the_sheet_fits_with() {
+    let mut host = Host::new(None);
+    rpc(&mut host, "answer_attachments", json!({ "sheet": true }));
+    for (cell, text) in [("A1", "275431.6"), ("B1", "Kroner"), ("C1", "=1/0"), ("D1", "4%")] {
+        rpc(&mut host, "sheet_set", json!({ "cell": cell, "text": text }));
+    }
+    rpc(&mut host, "sheet_column_width", json!({ "col": 1, "width": 140 }));
+    let v = view(&mut host);
+    let cells = v.tasks[0].sheet.clone().unwrap();
+    let at = |col: u16| cells.iter().find(|c| c.col == col).unwrap();
+    assert_eq!(at(0).fits[..3], ["275431.6", "275432", "2.75·10^5"]);
+    assert_eq!((at(0).width, at(1).width), (None, Some(140)));
+    // Tekst og feil har ingen skrivemåter å velge mellom; et tall med én har den (`###` når
+    // den ikke får plass, som i arket).
+    assert!(at(1).fits.is_empty() && at(2).fits.is_empty());
+    assert_eq!(at(3).fits, [at(3).text.clone()]);
+    assert_eq!(at(1).text, "Kroner");
+}

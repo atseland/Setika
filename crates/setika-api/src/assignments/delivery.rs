@@ -68,6 +68,12 @@ pub struct DeliveryCell {
     pub row: u16,
     pub col: u16,
     pub text: String,
+    /// Skrivemåtene tallet kan vises med, som i arket (`CellDto::fits`, #67): besvarelsen viser
+    /// den første som får plass i kolonnebredden eleven har i arket, ellers `###` (#132). Et tall
+    /// med bare én skrivemåte har den alene; tom for tekst, feil og tomme celler.
+    pub fits: Vec<String>,
+    /// Bredden på cellens kolonne i arket i piksler; `None` er standardbredden.
+    pub width: Option<u16>,
     pub formula: Option<String>,
     pub bold: bool,
     pub border: bool,
@@ -223,6 +229,7 @@ impl Session {
         };
         let sheet = view.attach_sheet.then(|| {
             let data = self.construction_of(SurfaceKind::Plane).sheet();
+            let widths = self.construction_of(SurfaceKind::Plane).column_widths();
             data.cells()
                 .filter(|cell| {
                     !data.input(*cell).is_empty()
@@ -252,6 +259,13 @@ impl Session {
                     col: cell.col(),
                     // Som i regnearket: cellens eget format, ellers dokumentets avrunding (D331).
                     text: crate::panels::sheet::shown_text(data, cell),
+                    fits: match data.fitting_texts(cell, crate::format::precision()) {
+                        fits if fits.is_empty() && data.value(cell).number().is_some() => {
+                            vec![crate::panels::sheet::shown_text(data, cell)]
+                        }
+                        fits => fits,
+                    },
+                    width: widths.get(&cell.col()).copied(),
                 })
                 .collect()
         });

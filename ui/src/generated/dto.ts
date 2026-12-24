@@ -916,6 +916,14 @@ export interface DeliveryCell {
   row: number;
   col: number;
   text: string;
+  /**
+   * Skrivemåtene tallet kan vises med, som i arket (`CellDto::fits`, #67): besvarelsen viser
+   * den første som får plass i kolonnebredden eleven har i arket, ellers `###` (#132). Et tall
+   * med bare én skrivemåte har den alene; tom for tekst, feil og tomme celler.
+   */
+  fits: string[];
+  /** Bredden på cellens kolonne i arket i piksler; `None` er standardbredden. */
+  width: number | null;
   formula: string | null;
   bold: boolean;
   border: boolean;
