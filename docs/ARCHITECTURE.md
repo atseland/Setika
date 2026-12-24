@@ -1024,7 +1024,7 @@ Motoren bestemmer hvordan tall skrives og leses; grensesnittet viser ferdige str
   på standardform, så ingen falske siffer vises; i CAS gjelder det alt et tall fra 10^10 med
   flere enn ti siffer, siden desimalsvar regnes med ti gjeldende siffer
   (`setika_cas::decimalize`). Der har standardformen n gjeldende siffer, minst tre som i D5
-  (`LEAST_LARGE_DIGITS`, PLs valg 2026-12-24) og høyst så mange som regningen bærer: 0 desimaler
+  (`LEAST_LARGE_DIGITS`, eierens valg 2026-12-24, #140) og høyst så mange som regningen bærer: 0 desimaler
   gir `1.23*10^11` for `123456789012.3`. Visningen rundes én gang, fra 15 siffer, også i
   gradmodus (E38 (29)). «Gjeldende siffer» er uendret, og ti siffer (`FULL_ROUNDING`) gir full visning; en rad som ber om
   siffer selv (`Numerisk(x; n)`) beholder dem. CAS-radene, sannsynlighetspanelet
