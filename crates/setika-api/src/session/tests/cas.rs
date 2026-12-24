@@ -816,6 +816,83 @@ fn a_definition_shows_the_slider_value() {
 }
 
 #[test]
+fn a_negative_slider_value_takes_the_sign_in_the_definition() {
+    // #125 (eierens valg 2026-12-24): fortegnet til et negativt glidertall trekkes sammen i
+    // visningen, `x + a` med `a = -2` er `x - 2`. Bare fortegnet endres, og svaret følger glideren
+    // gjennom 0 og negative verdier.
+    let mut s = session();
+    next(&mut s, "a := 2", CasMode::Exact);
+    row(s.cas_show(1, true));
+    for text in
+        ["g(x) := x + a", "h(x) := x - a", "k(x) := 3a", "m(x) := x - 3a x", "p(x) := a^2 + x"]
+    {
+        next(&mut s, text, CasMode::Exact);
+    }
+    next(&mut s, "g(1) + h(1) + k(1)", CasMode::Exact);
+    let a = named(&s, "a").id;
+    let latex = |s: &Session| -> Vec<String> {
+        s.cas_rows()[1..6].iter().map(|r| r.output.as_ref().unwrap().latex.clone()).collect()
+    };
+    let cases = [
+        (
+            2.0,
+            ["g(x) = x + 2", "h(x) = x - 2", "k(x) = 3*2", "m(x) = x - 3*2*x", "p(x) = 2^2 + x"],
+            "8",
+        ),
+        (
+            0.0,
+            ["g(x) = x + 0", "h(x) = x - 0", "k(x) = 3*0", "m(x) = x - 3*0*x", "p(x) = 0^2 + x"],
+            "2",
+        ),
+        (
+            -2.0,
+            [
+                "g(x) = x - 2",
+                "h(x) = x + 2",
+                "k(x) = -3*2",
+                "m(x) = x + 3*2*x",
+                "p(x) = (-2)^2 + x",
+            ],
+            "-4",
+        ),
+    ];
+    for (v, texts, sum) in cases {
+        s.set_slider(a, v, Some(3));
+        assert_eq!(outputs_from(&s, 1)[..5], texts, "a = {v}");
+        assert_eq!(outputs_from(&s, 1)[5], sum, "a = {v}");
+    }
+    assert_eq!(
+        latex(&s),
+        [
+            "g(x) = x - 2",
+            "h(x) = x + 2",
+            "k(x) = {-3 \\cdot 2}",
+            "m(x) = x + 3 \\cdot 2 x",
+            "p(x) = ({-2})^{2} + x"
+        ]
+    );
+    // Svarlinjen (det som kopieres og settes inn) er den samme teksten som svaret.
+    for r in &s.cas_rows()[1..6] {
+        let line = &r.result[0];
+        assert_eq!(Some(&line.value), r.output.as_ref(), "{}", r.input);
+        let text = &r.output.as_ref().unwrap().text;
+        assert!(line.insert.as_ref().is_none_or(|i| i == text), "{}: {:?}", r.input, line.insert);
+    }
+    // Et minus foran går bort: `-3a` er `3 · 2`, og `-0` gir ingen tegn.
+    next(&mut s, "n(x) := -3a", CasMode::Exact);
+    assert_eq!(outputs(&s).last().unwrap(), "n(x) = 3*2");
+    s.set_slider(a, -0.0, None);
+    assert_eq!(outputs_from(&s, 1)[0], "g(x) = x + 0");
+    assert_eq!(outputs(&s).last().unwrap(), "n(x) = -3*0");
+    s.set_slider(a, -2.0, None);
+    // Verdien er den samme: grafen går gjennom (1, -1).
+    assert_eq!(s.construction().eval_function(ObjectId(named(&s, "g").id), &[1.0]), Some(-1.0));
+    // Et negativt tall eleven har skrevet selv, står som skrevet.
+    next(&mut s, "q(x) := x + (-2)", CasMode::Exact);
+    assert_eq!(outputs(&s).last().unwrap(), "q(x) = x + -2");
+}
+
+#[test]
 fn sequence_rows_are_not_redefinitions() {
     // `a(1) := 1` og `a(n) := …` er én følge, ikke en ny definisjon av a, i begge rekkefølger.
     for texts in

@@ -28,7 +28,8 @@ fn closed_comparisons_get_a_truth_value() {
 fn equations_and_commands_are_unchanged() {
     let mut host = Host::new(None);
     for (line, (text, shown)) in [
-        ("x = 2", "x = 2"),
+        // `x = 2` er en loddrett linje (#77), men ingen sjekk.
+        ("x = 2", "l: x = 2"),
         ("x > 2", "x > 2"),
         ("Løs(x^2 = 4; x)", "x = -2 ∨ x = 2"),
         ("Løs({x > 0, x^2 = 4}; x)", "x = 2"),

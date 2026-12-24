@@ -16,7 +16,7 @@ use crate::{ResultLine, ResultSign, ValueDto};
 use setika_expr::Message;
 use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::msg;
-use setika_expr::{BinaryOp, Expr, Piece};
+use setika_expr::{BinaryOp, Expr, Number, Piece, UnaryOp};
 use setika_geo::Construction;
 use setika_geo::angles;
 use std::cell::RefCell;
@@ -96,6 +96,96 @@ pub(super) fn number_definition(d: &Definition) -> Option<&Expr> {
     (d.params.is_none() && d.sequence.is_none() && piece.condition.is_none())
         .then_some(&piece.value)
         .filter(|v| v.free_symbols().is_empty() && plain_expr(v, false, &[], &Definitions::new()))
+}
+
+/// `e` med kjente verdier satt inn (`known`), og fortegnet til et negativt tall som settes inn,
+/// trukket sammen med tegnet foran (#125, eierens valg 2026-12-24): med `a := -2` står `x + a` som
+/// `x - 2`, `x - a` som `x + 2` og `3a` som `-3 · 2`. Bare fortegnet endres; formen ellers er den
+/// samme som for et positivt tall, og verdien er den samme. En potens beholder parentesen
+/// (`a^2` er `(-2)^2`), og et minus eleven har skrevet selv, står.
+fn with_signs(e: &Expr, known: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+    let (negative, e) = signed(e, known);
+    if negative { negated(e) } else { e }
+}
+
+/// `e` med minus foran, satt på første faktor slik eleven skriver det (`-3 · 2 x`, `-x/2`), så
+/// teksten og LaTeX leses likt.
+fn negated(e: Expr) -> Expr {
+    // Et minus som står der fra før, går bort: `-3a` med `a := -2` er `3 · 2`.
+    if let Some(rest) = without_minus(&e) {
+        return rest;
+    }
+    match e {
+        Expr::Binary { op: op @ (BinaryOp::Mul | BinaryOp::Div), lhs, rhs } => {
+            Expr::binary(op, negated(*lhs), *rhs)
+        }
+        Expr::Number(n) => Expr::Number(match n {
+            Number::Integer(s) => Number::Integer(format!("-{s}")),
+            Number::Rational { num, den } => Number::Rational { num: format!("-{num}"), den },
+            Number::Decimal { value, text } => {
+                Number::Decimal { value: -value, text: format!("-{text}") }
+            }
+        }),
+        other => Expr::negate(other),
+    }
+}
+
+/// `e` med verdiene satt inn, som (minus?, resten): `true` når et innsatt fortegn står igjen.
+fn signed(e: &Expr, known: &dyn Fn(&Expr) -> Option<Expr>) -> (bool, Expr) {
+    if let Some(value) = known(e) {
+        return match without_minus(&value) {
+            Some(rest) => (true, rest),
+            None => (false, value),
+        };
+    }
+    match e {
+        Expr::Binary { op: op @ (BinaryOp::Mul | BinaryOp::Div), lhs, rhs } => {
+            let (left, lhs) = signed(lhs, known);
+            let (right, rhs) = signed(rhs, known);
+            (left != right, Expr::binary(*op, lhs, rhs))
+        }
+        Expr::Binary { op: op @ (BinaryOp::Add | BinaryOp::Sub), lhs, rhs } => {
+            let lhs = with_signs(lhs, known);
+            let (negative, rhs) = signed(rhs, known);
+            let op = match (op, negative) {
+                (BinaryOp::Add, true) => BinaryOp::Sub,
+                (BinaryOp::Sub, true) => BinaryOp::Add,
+                (op, _) => *op,
+            };
+            (false, Expr::binary(op, lhs, rhs))
+        }
+        // `-a` med `a := -2` er `2`; `-x` står.
+        Expr::Unary { op: UnaryOp::Neg, expr } => match signed(expr, known) {
+            (true, rest) => (false, rest),
+            (false, rest) => (false, Expr::negate(rest)),
+        },
+        _ => (
+            false,
+            rewrite(e, &|child| (!std::ptr::eq(child, e)).then(|| with_signs(child, known))),
+        ),
+    }
+}
+
+/// Tallet uten minus foran, når `value` er et negativt tall (`-2`, `-1/3`, `-1.5`).
+fn without_minus(value: &Expr) -> Option<Expr> {
+    match value {
+        Expr::Unary { op: UnaryOp::Neg, expr } => Some((**expr).clone()),
+        // `-1/3`: minus på telleren.
+        Expr::Binary { op: op @ (BinaryOp::Mul | BinaryOp::Div), lhs, rhs } => {
+            without_minus(lhs).map(|lhs| Expr::binary(*op, lhs, (**rhs).clone()))
+        }
+        Expr::Number(n) if n.is_negative() => Some(Expr::Number(match n {
+            Number::Integer(s) => Number::Integer(s.trim_start_matches('-').to_string()),
+            Number::Rational { num, den } => Number::Rational {
+                num: num.trim_start_matches('-').to_string(),
+                den: den.trim_start_matches('-').to_string(),
+            },
+            Number::Decimal { value, text } => {
+                Number::Decimal { value: -value, text: text.trim_start_matches('-').to_string() }
+            }
+        })),
+        _ => None,
+    }
 }
 
 pub(super) struct Outcome {
@@ -471,7 +561,7 @@ fn run_rounded(
             });
             if approximate {
                 read = rewrite(&read, &|e| {
-                    let Expr::Number(setika_expr::Number::Decimal { value, .. }) = e else {
+                    let Expr::Number(Number::Decimal { value, .. }) = e else {
                         return None;
                     };
                     // Like mange siffer som resten av motorens visning (E38 (16)).
@@ -479,7 +569,7 @@ fn run_rounded(
                     if rounded.fract() == 0.0 && value.fract() != 0.0 {
                         return None;
                     }
-                    setika_expr::Number::decimal(rounded).map(Expr::Number)
+                    Number::decimal(rounded).map(Expr::Number)
                 });
             }
             // Definisjonen slik den er skrevet, med kjente verdier satt inn: `(a x + 3)/3` med
@@ -499,24 +589,26 @@ fn run_rounded(
                 },
                 _ => None,
             };
-            let with_values = |e: &Expr| match e {
+            let with_values = |e: &Expr, put: &dyn Fn(&Expr) -> Expr| match e {
                 Expr::Assign { name, params, pieces } => Expr::Assign {
                     name: name.clone(),
                     params: params.clone(),
                     pieces: pieces
                         .iter()
                         .map(|w| Piece {
-                            value: rewrite(&w.value, &known),
-                            condition: w.condition.as_ref().map(|c| rewrite(c, &known)),
+                            value: put(&w.value),
+                            condition: w.condition.as_ref().map(put),
                         })
                         .collect(),
                 },
                 other => other.clone(),
             };
-            let written = with_values(&inserted);
+            let written = with_values(&inserted, &|e| rewrite(e, &known));
+            // Visningen trekker sammen fortegnet til et negativt tall som settes inn (#125).
+            let signed = |e: &Expr| with_signs(e, &known);
             let displayed = match c.degrees() {
-                true => with_values(&angles::written_degree_form(&inserted)),
-                false => written.clone(),
+                true => with_values(&angles::written_degree_form(&inserted), &signed),
+                false => with_values(&inserted, &signed),
             };
             // Et navn med en verdi uten definisjon her (en glider i figuren) er ingen ukjent.
             let lost: Vec<Expr> = lost_domain(&written, &result)
@@ -537,7 +629,7 @@ fn run_rounded(
                     return false;
                 };
                 let r = match &r.value {
-                    Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => expr,
+                    Expr::Unary { op: UnaryOp::Neg, expr } => expr,
                     other => other,
                 };
                 let Expr::Binary { op: BinaryOp::Div, rhs: kept, .. } = r else { return true };
@@ -779,7 +871,7 @@ fn decided(mode: CasMode, question: &Expr, result: &Expr) -> Option<bool> {
         question,
         Expr::Relation { .. }
             | Expr::Equation { .. }
-            | Expr::Unary { op: setika_expr::UnaryOp::Not, .. }
+            | Expr::Unary { op: UnaryOp::Not, .. }
             | Expr::Binary { op: BinaryOp::And | BinaryOp::Or, .. }
     );
     if !logic || !matches!(mode, CasMode::Exact | CasMode::Numeric) {
@@ -994,7 +1086,7 @@ pub(super) fn define(name: &str, outcome: Outcome, definitions: &mut Definitions
 /// visningen runder mantissen én gang til dokumentets siffer (E38 (29)).
 fn long_wholes_in_powers(expr: &Expr) -> Expr {
     let whole = |e: &Expr| match e {
-        Expr::Number(setika_expr::Number::Integer(text))
+        Expr::Number(Number::Integer(text))
             if text.trim_start_matches('-').len() > usize::from(engine::DIGITS) =>
         {
             text.parse::<f64>().ok()
@@ -1004,7 +1096,7 @@ fn long_wholes_in_powers(expr: &Expr) -> Expr {
     rewrite(expr, &|e| {
         // `-n` står som `-m*10^k`, slik motoren skriver det.
         let value = match e {
-            Expr::Unary { op: setika_expr::UnaryOp::Neg, expr } => -whole(expr)?,
+            Expr::Unary { op: UnaryOp::Neg, expr } => -whole(expr)?,
             other => whole(other)?,
         };
         setika_cas::standard_form(value, PASSED_DIGITS)

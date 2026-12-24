@@ -104,6 +104,60 @@ describe("CAS-radene eier objektene sine", () => {
     await expect(["a = 3", "9"], "etter glideren");
   });
 
+  it("trekker sammen fortegnet til en negativ glider i definisjonen når den dras (#125)", async () => {
+    const row = await t.casType("a := 2");
+    await t.casShow(row);
+    const slider = t.casLine(row).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    const g = await t.casType("g(x) := x + a");
+    const k = await t.casType("k(x) := 3a");
+    const shown = async () => (await t.casRows()).slice(g - 1, k).map((r) => r.output);
+    const steps = [
+      {
+        value: "0",
+        texts: ["g(x) = x + 0", "k(x) = 3*0"],
+        latex: ["g(x) = x + 0", "k(x) = 3 \\cdot 0"],
+      },
+      {
+        value: "-2",
+        texts: ["g(x) = x - 2", "k(x) = -3*2"],
+        latex: ["g(x) = x - 2", "k(x) = {-3 \\cdot 2}"],
+      },
+    ];
+    for (const { value, texts, latex } of steps) {
+      await slider.fill(value);
+      await t.until(
+        async () => (await shown()).map((o) => o?.text).join() === texts.join(),
+        `a = ${value}`,
+      );
+      assert.deepEqual(
+        (await shown()).map((o) => o?.latex),
+        latex,
+      );
+    }
+    // Det eleven ser: ingen «+ −» eller «(−2)» i svaret.
+    const seen = await t.casLine(g).innerText();
+    assert.ok(!/\+\s*[−-]|\([−-]2\)/.test(seen), seen);
+  });
+
+  it("tegner x = 5 som en loddrett linje med navn og øyet på, som y = 4 (#77)", async () => {
+    const x = await t.casType("x = 5");
+    const y = await t.casType("y = 4");
+    await t.until(async () => (await t.casRows())[x - 1]?.shown, "x = 5 vises");
+    const rows = await t.casRows();
+    assert.equal(rows[x - 1].output.text, "l: x = 5");
+    assert.equal(rows[y - 1].output.text, "m: y = 4");
+    assert.equal(await t.casEye(x).getAttribute("aria-pressed"), "true");
+    const [line] = await t.drawn((await t.named("l")).id);
+    assert.ok(
+      line.points.every(([px]) => Math.abs(px - 5) < 1e-6),
+      JSON.stringify(line.points.slice(0, 3)),
+    );
+    // Løs bruker den som likning.
+    const solved = await t.casType("Løs(x = 5)");
+    assert.equal((await t.casRows())[solved - 1].output.text, "x = 5");
+  });
+
   it("åpner egenskapene til objektet fra raden og endrer strektykkelsen", async () => {
     const row = await t.casType("f(x) = x^2");
     await t.until(async () => (await t.casRows())[row - 1]?.shown, "funksjonen vises");
