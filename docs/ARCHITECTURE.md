@@ -174,7 +174,8 @@ Mapper som ikke ble flyttet: `graphics/` (2D: peker, taster, kamera, innhold), `
   og registeret (`commands.rs`) er uendret.
 - Oppsummeringene (`Sum`, `Produkt`, `Min`, `Maks`, `Snitt`, `Median`, `Kvartil1`/`Kvartil3`,
   `Varians`, `Standardavvik`, `Antall`) er `ListOp`-radene i registeret. `Varians` og `Standardavvik` deler på n,
-  `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1, også i regnearket. De tar én liste eller flere
+  `VariansUtvalg` og `UtvalgStandardavvik` (engelsk `SampleVariance`, `SampleSD`) på n − 1. I regnearket deler
+  Excel-navnene uten endelse (`VARIANS`, `STDAV`) på n − 1 og `VARIANS.P`/`STDAV.P` på n, som i Excel (#131). De tar én liste eller flere
   ledd og betyr det samme i CAS-raden og kalkulatoren, uansett store og små
   bokstaver (`max` er et alias). Eksakt regning er `setika_cas::reduce`, flyttall er
   `setika_num::summarize`; regnearket har egne Excel-navn og former (`SheetOp`) og deler bare
