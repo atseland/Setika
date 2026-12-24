@@ -37,11 +37,26 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Functions,
-        &["NedreTrappesum", "LowerSum"],
+        &["IntegralMellom", "IntegralBetween"],
+        &[f(SYM, signature::BETWEEN), f(SYM, &["Funksjon", "Funksjon", "Variabel", "Fra", "Til"])],
+        [
+            "Integralet av differansen mellom to funksjoner fra a til b, med fortegn. IntegralMellom(f, g; a, b) gir det samme som Integral(f - g; a, b).",
+            "Integralet av differansen mellom to funksjonar frå a til b, med forteikn. IntegralMellom(f, g; a, b) gir det same som Integral(f - g; a, b).",
+            "The integral of the difference between two functions from a to b, with sign. IntegralBetween(f, g; a, b) gives the same as Integral(f - g; a, b).",
+        ],
+        &[
+            ex(SYM, "IntegralMellom(x + 2, x^2; -1, 2)").gives("= 9/2"),
+            with(PARABOLA, "IntegralMellom(0, f; -2, 2)").gives("= 32/3"),
+        ],
+    )
+    .terms(&["areal", "mellom", "grafer", "integral", "area", "between", "graphs"]),
+    command(
+        Category::Functions,
+        &["NedreTrappesum", "LowerSum", "SumUnder"],
         &[f(SYM, signature::STEP_SUM)],
         [
-            "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
-            "Nedre trappesum: summen av n like breie rektanglar mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n).",
+            "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
+            "Nedre trappesum: summen av n like breie rektanglar mellom a og b, med minste verdi i kvar del som høgd. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
             "The lower step sum: the sum of n equally wide rectangles between a and b, with the smallest value in each part as height. Write LowerSum(f; a, b, n).",
         ],
         &[ex(SYM, "NedreTrappesum(x^2; 0, 4, 4)").gives("= 14"), with(PARABOLA, "NedreTrappesum(f; 3, 7, 4)").gives("= 70")],
@@ -49,7 +64,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
         Category::Functions,
-        &["ØvreTrappesum", "OvreTrappesum", "UpperSum"],
+        &["ØvreTrappesum", "UpperSum", "OvreTrappesum"],
         &[f(SYM, signature::STEP_SUM)],
         [
             "Øvre trappesum: summen av n like brede rektangler mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
@@ -61,7 +76,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
         Category::Functions,
-        &["Trapesmetoden", "Trapessum", "TrapezoidalRule"],
+        &["Trapesmetoden", "TrapezoidalRule", "Trapessum"],
         &[f(SYM, signature::STEP_SUM)],
         [
             "Trapesmetoden: tilnærmer integralet fra a til b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
@@ -447,6 +462,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[ex(ALL, "abs(-7)").gives("= 7")],
     ),
+    function(
+        Category::Functions,
+        &["erf"],
+        NUMBER,
+        [
+            "Feilfunksjonen, 2/√π ganger integralet av e^(-t^2) fra 0 til x.",
+            "Feilfunksjonen, 2/√π gonger integralet av e^(-t^2) frå 0 til x.",
+            "The error function, 2/√π times the integral of e^(-t^2) from 0 to x.",
+        ],
+        &[ex(ALL, "erf(1)").gives("= erf(1)\n≈ 0.843"), ex(SYM, "Deriver(erf(x))").gives("= 2*e^-x^2/sqrt(π)")],
+    )
+    .terms(&["feilfunksjon", "error function", "normalfordeling"]),
     function(
         Category::Functions,
         &["floor"],

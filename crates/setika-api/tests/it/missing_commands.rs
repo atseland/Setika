@@ -187,6 +187,20 @@ fn step_sums_and_the_trapezoidal_rule() {
     ]);
 }
 
+/// `SumUnder` er et nytt navn på nedre trappesum, med de samme argumentene (#20).
+#[test]
+fn sum_under_is_the_lower_step_sum() {
+    all(&[
+        (&["SumUnder(x^2; 0, 4, 4)"], "14"),
+        (&["SumUnder(x^2; x, 0, 4, 4)"], "14"),
+        (&["f(x) := x^2", "SumUnder(f; 0, 4, 4)"], "14"),
+        (&["SumUnder(sin(x); 0, pi, 4)"], "sqrt(2)*π/4"),
+        (&["SumUnder(x^2; 0, 4)"], "ERR cas.usageOptions"),
+        (&["SumUnder()"], "ERR cas.usageOptions"),
+        (&["SumUnder(x^2; 4, 0, 4)"], "ERR cas.stepSumInterval"),
+    ]);
+}
+
 #[test]
 fn step_sum_errors_are_codes() {
     all(&[
@@ -200,19 +214,114 @@ fn step_sum_errors_are_codes() {
     ]);
 }
 
-/// Arealet mellom to grafer er et integral av differansen; det trengs ingen egen kommando.
+/// Arealet mellom to grafer kan også skrives som et integral av differansen.
 #[test]
 fn the_area_between_two_graphs_is_an_integral_of_the_difference() {
     all(&[(&["f(x) := x^2", "Integral(abs(f(x) - (x + 2)); x, -1, 2)"], "9/2")]);
+}
+
+/// `IntegralMellom(f, g; a, b)` er `Integral(f - g; a, b)` med fortegn (#20): hvilken graf som
+/// ligger øverst, avgjør eleven (D368). Hver rad sammenlignes med svaret `Integral` gir, også der
+/// `Integral` ikke tar hensyn til en avgrenset definisjonsmengde.
+#[test]
+fn integral_between_is_the_integral_of_the_difference() {
+    let defined: &[&str] = &["f(x) := x^2", "g(x) := x + 2"];
+    let restricted: &[&str] = &["f(x) := x^2", "g(x) := x + 2, 0 <= x <= 1"];
+    let piecewise: &[&str] = &["h(x) := x, x < 1; 2 - x, x >= 1"];
+    let pairs: &[(&[&str], &str, &str)] = &[
+        (defined, "IntegralMellom(g, f; -1, 2)", "Integral(g - f; -1, 2)"),
+        (defined, "IntegralMellom(f, g; -1, 2)", "Integral(f - g; -1, 2)"),
+        (defined, "IntegralMellom(g(x), f(x); -1, 2)", "Integral(g(x) - f(x); -1, 2)"),
+        (defined, "IntegralMellom(g(t), f(t); t, -1, 2)", "Integral(g(t) - f(t); t, -1, 2)"),
+        (defined, "IntegralMellom(x + 2, f; -1, 2)", "Integral(x + 2 - f; -1, 2)"),
+        (defined, "IntegralMellom(g, f; x, -1, 2)", "Integral(g - f; x, -1, 2)"),
+        (&[], "IntegralMellom(x + 2, x^2; -1, 2)", "Integral(x + 2 - x^2; -1, 2)"),
+        (&[], "IntegralMellom(e^x, 1; 0, 1)", "Integral(e^x - 1; 0, 1)"),
+        (&[], "IntegralMellom(k x, x^2; 0, k)", "Integral(k x - x^2; 0, k)"),
+        (restricted, "IntegralMellom(g, f; 0, 1)", "Integral(g - f; 0, 1)"),
+        (restricted, "IntegralMellom(g, f; -1, 2)", "Integral(g - f; -1, 2)"),
+        (piecewise, "IntegralMellom(1, h; 0, 2)", "Integral(1 - h; 0, 2)"),
+        (piecewise, "IntegralMellom(h, 1; 0, 2)", "Integral(h - 1; 0, 2)"),
+    ];
+    for (setup, between, integral) in pairs {
+        let with = |last: &str| run_rows(&[setup, &[last][..]].concat());
+        assert_eq!(with(between), with(integral), "{between}");
+    }
+    // Svarene der de er kjent.
+    all(&[
+        (&["f(x) := x^2", "g(x) := x + 2", "IntegralMellom(g, f; -1, 2)"], "9/2"),
+        (&["f(x) := x^2", "g(x) := x + 2", "IntegralMellom(f, g; -1, 2)"], "-9/2"),
+        (&["IntegralBetween(x + 2, x^2; -1, 2)"], "9/2"),
+        (&["IntegralMellom(sin(x), 0; 0, pi)"], "2"),
+        (&["h(x) := x, x < 1; 2 - x, x >= 1", "IntegralMellom(1, h; 0, 2)"], "1"),
+        // I en funksjonsdefinisjon er øvre grense variabelen.
+        (&["f(x) := x^2", "g(x) := x + 2", "A(t) := IntegralMellom(g, f; -1, t)", "A(2)"], "9/2"),
+    ]);
+}
+
+/// Feilfunksjonen `erf` (#20): eksakt i 0, odde, med derivert og grenser. Integral uttrykker
+/// ikke svar med erf, så de svarene er som før.
+#[test]
+fn the_error_function() {
+    all(&[
+        (&["erf(0)"], "0"),
+        (&["erf(-x)"], "-erf(x)"),
+        (&["erf(1)"], "erf(1)"),
+        (&["Numerisk(erf(1); 15)"], "0.842700792949715"),
+        (&["Numerisk(erf(-1/2); 15)"], "-0.520499877813047"),
+        (&["Deriver(erf(x))"], "2*e^-x^2/sqrt(π)"),
+        (&["Deriver(erf(2x))"], "4*e^(-4*x^2)/sqrt(π)"),
+        (&["Grense(erf(x); inf)"], "1"),
+        (&["Grense(erf(x); -inf)"], "-1"),
+        (&["Grense(erf(x^2); inf)"], "1"),
+        (&["Løs(erf(x) = 0)"], "x = 0"),
+        (&["f(x) := erf(x)", "Deriver(f)"], "2*e^-x^2/sqrt(π)"),
+        (&["Integral(e^(-x^2))"], "ERR cas.cannotIntegrate"),
+        (&["Integral(e^(-x^2); -inf, inf)"], "sqrt(π)"),
+    ]);
+    let mut session = Session::new();
+    for text in ["erf()", "erf(1, 2)"] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], "arity", "{text}: {result}");
+    }
+}
+
+#[test]
+fn integral_between_with_the_wrong_arguments_is_an_error() {
+    all(&[
+        (&["IntegralMellom()"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; 0)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; 1, 2, 3)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(x, x^2; x, 1, 2, 3)"], "ERR cas.usageOptions"),
+        (&["IntegralMellom(1/x, 0; -1, 1)"], "ERR cas.divergentIntegral"),
+    ]);
+    let mut session = Session::new();
+    // Bruksmeldingen nevner kommandoen eleven skrev, ikke `Integral`.
+    for text in ["IntegralMellom(x, x^2; 1, 2, 3)", "IntegralMellom(x, x^2)"] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["row"]["error"]["params"]["name"], "IntegralMellom", "{text}: {result}");
+    }
+    for (text, code) in [
+        ("IntegralMellom(x, x^2, 0, 1)", "parse.optionsSemicolon"),
+        ("IntegralMellom(x; 0, 1)", "parse.optionsMain"),
+        ("IntegralMellom(x, x^2; )", "parse.optionsEmpty"),
+    ] {
+        let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
+        assert_eq!(result["code"], code, "{text}: {result}");
+    }
 }
 
 /// Valgene står etter semikolon: et komma foran dem er en feil med riktig skrivemåte.
 #[test]
 fn options_after_a_comma_are_refused_with_the_semicolon_form() {
     let mut session = Session::new();
-    for text in
-        ["Standardform(5, 2)", "NedreTrappesum(x^2, 0, 4, 4)", "Trapesmetoden(x^2, 0, 4, 4)"]
-    {
+    for text in [
+        "Standardform(5, 2)",
+        "NedreTrappesum(x^2, 0, 4, 4)",
+        "SumUnder(x^2, 0, 4, 4)",
+        "Trapesmetoden(x^2, 0, 4, 4)",
+    ] {
         let result = to_value(session.cas_eval(1, text, CasMode::Exact)).unwrap();
         assert_eq!(result["code"], "parse.optionsSemicolon", "{text}: {result}");
     }
@@ -461,4 +570,141 @@ fn no_mode_is_explained() {
         }
         CalcResult::Error { error, .. } => panic!("{}", error.message),
     }
+}
+
+/// Maks og Min med flere ledd tar ikke med definisjonsmengden til en funksjon i leddene, så de
+/// gir en feil i stedet for verdien utenfor mengden (review F1).
+#[test]
+fn extremes_of_several_terms_with_a_restricted_function_are_an_error() {
+    let f = "f(x) := 2x, 0 <= x <= 1";
+    for row in [
+        "Bytt(Maks(f(x), x); x, 3)",
+        "Bytt(Min(f(x), x); x, 3)",
+        "Bytt(max(f(x), x); x, 3)",
+        "Bytt(min(f(x), x); x, 3)",
+        "Maks(f(x), x)",
+        "g(x) := Maks(f(x), x)",
+        "g(x) := max(f(x), x)",
+        "Bytt(Maks({f(x), x}); x, 3)",
+        "Bytt(max({f(x), x}); x, 3)",
+    ] {
+        let got = run_rows(&[f, row]);
+        assert!(got.starts_with("ERR "), "{row}: {got}");
+    }
+    // Uten mengde og med ett ledd er svarene som før.
+    all(&[
+        (&["f(x) := 2x", "Bytt(Maks(f(x), x); x, 3)"], "6"),
+        (&[f, "Maks(f)"], "2"),
+        (&["Maks(3, 5)"], "5"),
+    ]);
+}
+
+/// Et bestemt integral over et intervall som ikke ligger i definisjonsmengden, er en feil, både
+/// for Integral og IntegralMellom (review F2). Innenfor mengden er svaret som før.
+#[test]
+fn a_definite_integral_outside_the_domain_is_an_error() {
+    let f = "f(x) := 2x, 0 <= x <= 1";
+    for row in [
+        "Integral(f; 0, 2)",
+        "Integral(f; -1, 1)",
+        "Integral(f(x); x, 0, 2)",
+        "Integral(f(x) + 1; 0, 2)",
+        "Integral(f; 2, 0)",
+        "IntegralMellom(f, 0; 0, 2)",
+        "IntegralMellom(0, f; 0, 2)",
+        "Integral(f(2x); 0, 1)",
+        "Integral(f; 0, inf)",
+    ] {
+        let got = run_rows(&[f, row]);
+        assert!(got.starts_with("ERR "), "{row}: {got}");
+    }
+    all(&[
+        (&[f, "Integral(f; 0, 1)"], "1"),
+        (&[f, "Integral(f; 1/2, 1)"], "3/4"),
+        (&[f, "Integral(f; 1, 0)"], "-1"),
+        (&[f, "IntegralMellom(f, 0; 0, 1)"], "1"),
+        (&[f, "Integral(f)"], "x^2"),
+        (&["h(x) := x, x < 1; 2 - x, x >= 1", "Integral(h; 0, 2)"], "1"),
+        (&["q(x) := sqrt(x)", "Integral(q; 0, 4)"], "16/3"),
+        // Mengden til `f(2x)` er `0 <= 2x <= 1`.
+        (&[f, "Integral(f(2x); 0, 1/2)"], "1/2"),
+        (&[f, "Integral(f(x - 1); 1, 2)"], "1"),
+        (&["u(x) := 1/x^2, x >= 1", "Integral(u; 1, inf)"], "1"),
+        (&["u(x) := 1/x^2, x >= 1", "Integral(u; 0, inf)"], "ERR cas.integralOutsideDomain"),
+        // Med bokstaver som grenser kan det ikke avgjøres.
+        (&[f, "A(t) := Integral(f; 0, t)"], "ERR cas.integralDomainBounds"),
+        (&[f, "Integral(f; 0, k)"], "ERR cas.integralDomainBounds"),
+        (&["A(t) := Integral(2x; 0, t)", "A(3)"], "9"),
+    ]);
+}
+
+/// To funksjoner med ulike parameternavn integreres i samme variabel (review F3).
+#[test]
+fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
+    let setup: &[&str] = &["f(x) := x", "g(t) := t"];
+    for row in ["IntegralMellom(f, g; 0, 1)", "Integral(f - g; 0, 1)", "Integral(f - g; x, 0, 1)"] {
+        assert_eq!(run_rows(&[setup, &[row][..]].concat()), "0", "{row}");
+    }
+    all(&[
+        (&["f(x) := x", "g(t) := t", "Integral(f(x) - g; 0, 1)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Integral(f - g; t, 0, 1)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Integral(f + g)"], "x^2"),
+        (&["p(s) := s^2", "q(t) := t", "Integral(p - q; 0, 1)"], "-1/6"),
+        // Med en annen bokstav og ingen av funksjonene i x er variabelen ikke gitt.
+        (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; 0, 1)"], "ERR cas.ambiguousVariable"),
+        (&["p(s) := s^2", "q(t) := t", "Integral(k*p - q; s, 0, 1)"], "k/3 - 1/2"),
+        // En fri `x` er variabelen også for funksjonen i `t`.
+        (&["g(t) := t", "Integral(g - x; 0, 1)"], "0"),
+        (&["g(t) := t", "IntegralMellom(g, x; 0, 1)"], "0"),
+        (&["g(t) := t", "Integral(k*g; 0, 1)"], "k/2"),
+        // Samme regel for de andre kommandoene som tar en funksjon.
+        (&["f(x) := x", "g(t) := t", "Deriver(f - g)"], "0"),
+        (&["f(x) := x", "g(t) := t", "Deriver(f + g)"], "2"),
+    ]);
+}
+
+/// Har alle funksjonene argumenter, skrives ingenting om, og en variabel eleven har skrevet,
+/// styrer (kontroll S17 F1).
+#[test]
+fn a_written_variable_and_called_functions_keep_their_meaning() {
+    let f: &[&str] = &["f(x) := x^2"];
+    all(&[
+        (&[f, &["Deriver(f(x) - f(a); x)"][..]].concat(), "2*x"),
+        (&[f, &["Integral(f(x) - f(a); x)"][..]].concat(), "x^3/3 - a^2*x"),
+        (&[f, &["Deriver(f(x) + a)"][..]].concat(), "2*x"),
+        (&[f, &["Deriver(f - f(a); x)"][..]].concat(), "2*x"),
+        (&["f(x) := x", "g(t) := t", "Deriver(f - g; x)"], "0"),
+    ]);
+}
+
+/// Sjekken av mengden gjelder bare integraler: Taylor er i samme familie, men grensene er et punkt
+/// og en grad (kontroll S17 F2).
+#[test]
+fn taylor_of_a_restricted_function_is_not_an_integral() {
+    let f = "f(x) := x^2, -1 <= x <= 1";
+    all(&[
+        (&[f, "Taylor(f; 0, 3)"], "x^2"),
+        (&[f, "Taylor(f(x); x, 0, 3)"], "x^2"),
+        (&[f, "Integral(f; 0, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "IntegralMellom(f, 0; 0, 2)"], "ERR cas.integralOutsideDomain"),
+    ]);
+}
+
+/// En betingelse som ikke er lineær (`0 <= x^2 <= 1` fra `f(x^2)`), avgjøres med største og
+/// minste verdi på intervallet. «Utenfor» bare når et punkt utenfor er funnet; ellers en egen
+/// kode (kontroll S17 F3).
+#[test]
+fn a_nonlinear_domain_condition_is_decided_or_named_undecided() {
+    let f = "f(x) := x^2, 0 <= x <= 1";
+    all(&[
+        (&[f, "Integral(f(x^2); 0, 1)"], "1/5"),
+        (&[f, "Integral(f(x^2); -1, 1)"], "2/5"),
+        (&[f, "Integral(f(sqrt(x)); 0, 1)"], "1/2"),
+        (&[f, "Integral(f(x^2); 0, 2)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "Integral(f(sin(x)); 0, 2pi)"], "ERR cas.integralOutsideDomain"),
+        (&[f, "Integral(f(x^2); 0, inf)"], "ERR cas.integralOutsideDomain"),
+        // Minste verdi av ln-argumentet nås ikke i 0, så det kan ikke avgjøres her.
+        (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 1, 2)"], "4*ln(2) - 2"),
+        (&["g(x) := ln(x), x > 0", "Integral(g(x^2); 0, 1)"], "ERR cas.integralDomainUnknown"),
+    ]);
 }

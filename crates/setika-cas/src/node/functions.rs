@@ -270,7 +270,7 @@ pub(crate) fn func(name: &str, mut args: Vec<Node>) -> Node {
                     return neg(func1(name, make_term(-c, rest)));
                 }
             }
-            "sinh" | "tanh" | "asinh" | "atanh" => {
+            "sinh" | "tanh" | "asinh" | "atanh" | "erf" => {
                 if a.is_zero() {
                     return n(0);
                 }

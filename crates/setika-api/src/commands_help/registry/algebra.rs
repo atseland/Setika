@@ -93,7 +93,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     ),
     command(
         Category::Algebra,
-        &["Høyreside", "Hoyreside", "Høgreside", "RightSide"],
+        &["Høyreside", "RightSide", "Hoyreside", "Høgreside"],
         &[f(SYM, signature::SIDE), f(SYM, &["Likning"])],
         [
             "Høyresiden av likning nummer n, for eksempel løsning n fra Løs i en rad over ($3). Uten nummer gir én likning høyresiden sin og flere en liste av høyresidene.",

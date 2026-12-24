@@ -918,6 +918,25 @@ fn a_solution_typed_in_algebra_is_not_an_anonymous_list() {
     assert_eq!(object.name.as_deref(), Some("S"));
 }
 
+/// Det engelske grensesnittet setter inn det engelske navnet: navn nummer to i en oppføring er
+/// engelsk når kommandoen har et engelsk navn, ikke en annen norsk skrivemåte (`OvreTrappesum`).
+#[test]
+fn the_second_name_of_a_command_is_its_english_name() {
+    let english: BTreeSet<String> = commands::COMMANDS
+        .iter()
+        .flat_map(|c| c.names)
+        .filter(|n| matches!(n.language, commands::Language::English | commands::Language::Both))
+        .map(|n| n.text.to_lowercase())
+        .collect();
+    let wrong: Vec<_> = entries()
+        .filter(|e| e.kind == Kind::Command)
+        .filter(|e| e.names.iter().skip(1).any(|n| english.contains(&n.to_lowercase())))
+        .map(|e| e.preferred(Language::En))
+        .filter(|name| !english.contains(&name.to_lowercase()))
+        .collect();
+    assert!(wrong.is_empty(), "ikke engelske navn i det engelske grensesnittet: {wrong:?}");
+}
+
 /// Ingen navn i den engelske listen, signaturene eller eksemplene er en norsk skrivemåte etter
 /// kommandoregisteret.
 #[test]

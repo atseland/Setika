@@ -10,6 +10,7 @@ Gir summen for $n$ like brede rektangler fra $a$ til $b$, der høyden i hver del
 
 - Antall deler må være et helt tall fra 1 til 1000, og starten må være mindre enn slutten.
 - Variabelen kan stå først etter semikolon: `NedreTrappesum(x^2; x, 0, 4, 4)`.
+- `SumUnder` er et annet navn på den samme kommandoen: `SumUnder(x^2; 0, 4, 4)` gir det samme som `NedreTrappesum(x^2; 0, 4, 4)`.
 
 ## Se også
 

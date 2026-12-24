@@ -429,6 +429,7 @@ fn in_radians(name: &str, v: &[f64], env: &dyn Env) -> Result<f64, EvalError> {
         },
         "abs" => one(f64::abs),
         "factorial" => one(|x| gamma(x + 1.0)),
+        "erf" => one(erf),
         "floor" => one(f64::floor),
         "ceil" => one(f64::ceil),
         "round" => one(f64::round),
@@ -477,6 +478,40 @@ fn sin_degrees(x: f64) -> f64 {
     } else {
         turn.to_radians().sin()
     }
+}
+
+/// Feilfunksjonen `erf(x) = 2/√π ∫₀ˣ e^(−t²) dt`, med full flyttallsnøyaktighet. Under 3 en
+/// rekke med bare positive ledd (ingen kansellering), ellers `1 − erfc(x)` med kjedebrøken for
+/// `erfc`, som der er under 2.3·10⁻⁵, så differansen mister ingen siffer.
+pub fn erf(x: f64) -> f64 {
+    if x.is_nan() {
+        return x;
+    }
+    if x < 0.0 {
+        return -erf(-x);
+    }
+    if x < 3.0 {
+        // erf(x) = 2/√π · e^(−x²) · Σ (2x²)ⁿ x / (1·3·…·(2n+1)).
+        let two_x2 = 2.0 * x * x;
+        let (mut term, mut sum) = (x, x);
+        for n in 1..200 {
+            term *= two_x2 / f64::from(2 * n + 1);
+            sum += term;
+            if term <= sum * 1e-17 {
+                break;
+            }
+        }
+        return 2.0 / std::f64::consts::PI.sqrt() * (-x * x).exp() * sum;
+    }
+    if x > 6.0 {
+        return 1.0;
+    }
+    // erfc(x) = e^(−x²)/√π · 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + …)))), regnet nedenfra.
+    let mut tail = x;
+    for k in (1..60).rev() {
+        tail = x + f64::from(k) / 2.0 / tail;
+    }
+    1.0 - (-x * x).exp() / std::f64::consts::PI.sqrt() / tail
 }
 
 /// Gammafunksjonen (Lanczos), eksakt for små heltall. Udefinert (NaN) i polene (0, −1, −2, …),
@@ -535,6 +570,27 @@ mod tests {
         assert!(e("sqrt(-1)").is_nan());
         assert_eq!(e("If(2 > 1, 7, 8)"), 7.0);
         assert!((gamma(0.5) - std::f64::consts::PI.sqrt()).abs() < 1e-12);
+    }
+
+    /// Kjente verdier av feilfunksjonen, på begge sider av skjøten i 3 (#20).
+    #[test]
+    fn error_function() {
+        assert_eq!(erf(0.0), 0.0);
+        for (x, want) in [
+            (0.1, 0.112_462_916_018_284_9),
+            (0.5, 0.520_499_877_813_046_5),
+            (1.0, 0.842_700_792_949_714_9),
+            (2.0, 0.995_322_265_018_952_7),
+            (3.0, 0.999_977_909_503_001_4),
+            (4.0, 0.999_999_984_582_742_1),
+        ] {
+            assert!((erf(x) - want).abs() <= 5e-16 * want, "erf({x}) = {}", erf(x));
+            assert_eq!(erf(-x), -erf(x));
+        }
+        assert!((erf(3.0 - 1e-12) - erf(3.0 + 1e-12)).abs() < 1e-15);
+        assert_eq!(erf(10.0), 1.0);
+        assert!(erf(f64::NAN).is_nan());
+        assert!((e("erf(1)") - 0.842_700_792_949_714_9).abs() < 1e-15);
     }
 
     #[test]

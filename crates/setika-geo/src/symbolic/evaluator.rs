@@ -301,6 +301,12 @@ impl Evaluator<'_> {
             Some(Reading::Series(kind)) if self.lookup.binding(name).is_none() => {
                 return self.series(kind, name, args, bound, keep, depth);
             }
+            Some(Reading::Command(Family::Between)) if self.lookup.binding(name).is_none() => {
+                if let Some((integral, args)) = between(name, args) {
+                    return self.command(Family::Integral, integral, &args, bound, keep, depth);
+                }
+                return self.command(Family::Between, name, args, bound, keep, depth);
+            }
             Some(Reading::Command(kind)) if self.lookup.binding(name).is_none() => {
                 return self.command(kind, name, args, bound, keep, depth);
             }
@@ -309,8 +315,18 @@ impl Evaluator<'_> {
         if let Some(value) = self.lookup.hook(name, args) {
             return Ok(value);
         }
+        let before = self.restrictions.len();
         let walked =
             args.iter().map(|a| self.walk(a, bound, keep, depth)).collect::<Result<Vec<_>, _>>()?;
+        // `max(f(x), x)` med `f` på et intervall: leddene sammenlignes uten mengden, så det er en
+        // feil, som for `Maks` (review F1).
+        if matches!(name, "max" | "min")
+            && self.lookup.binding(name).is_none()
+            && walked.len() > 1
+            && self.restrictions.len() > before
+        {
+            return Err(msg!("list.extremeDomain", name = name));
+        }
         // `z(r(4))`: koordinaten når argumentet regnes ut til en vektor eller et punkt. Ellers er
         // `x(…)` ingen funksjon, og eleven skriver `x*(f(x))` (KR12, G4; brukerens valg
         // 2026-12-20). Lexeren gjør bare `x ( f(…) )` til et kall.
@@ -586,6 +602,113 @@ impl Evaluator<'_> {
         }
     }
 
+    /// `Integral(f - g; 0, 1)` med `f(x) := x` og `g(t) := t`: funksjonene gitt ved navn har
+    /// ulike parametre, men integreres i samme variabel, så `f` blir `f(x)` og `g` blir `g(x)`
+    /// (review F3). Variabelen er den eleven har oppgitt, ellers den en av funksjonene kalles med
+    /// i uttrykket, ellers `x` når en av funksjonene er skrevet i `x`, og ellers den første når
+    /// uttrykket ikke har andre bokstaver. Ellers er variabelen ikke gitt: `cas.ambiguousVariable`.
+    /// `None` når navnene har samme parameter (eller det bare er ett), og uttrykket er som før.
+    #[expect(clippy::too_many_arguments, reason = "kommandoen, argumentet og navnene i omfang")]
+    fn common_variable(
+        &self,
+        kind: Family,
+        name: &str,
+        index: usize,
+        expr: &Expr,
+        args: &[Expr],
+        bound: &Names,
+        inner: &Names,
+    ) -> Result<Option<Expr>, Message> {
+        fn bare(
+            this: &Evaluator<'_>,
+            e: &Expr,
+            skip: &dyn Fn(&str) -> bool,
+            out: &mut Vec<(String, bool)>,
+        ) {
+            match e {
+                Expr::Symbol(s) if !skip(s) => {
+                    if let Some(Binding::Function { params, .. }) = this.lookup.binding(s)
+                        && let [param] = params.as_slice()
+                    {
+                        out.push((param.clone(), true));
+                    }
+                }
+                // `f(x)` er skrevet i `x`, som teller med blant variablene.
+                Expr::Call { name, args } => {
+                    if !skip(name)
+                        && let [Expr::Symbol(v)] = args.as_slice()
+                        && this.lookup.binding(v).is_none()
+                        && matches!(this.lookup.binding(name),
+                            Some(Binding::Function { params, .. }) if params.len() == 1)
+                    {
+                        out.push((v.clone(), false));
+                    }
+                    args.iter().for_each(|a| bare(this, a, skip, out));
+                }
+                other => other.children().into_iter().for_each(|c| bare(this, c, skip, out)),
+            }
+        }
+        fn rewrite(this: &Evaluator<'_>, e: &Expr, var: &str, skip: &dyn Fn(&str) -> bool) -> Expr {
+            match e {
+                Expr::Symbol(s)
+                    if !skip(s)
+                        && matches!(this.lookup.binding(s),
+                            Some(Binding::Function { params, .. }) if params.len() == 1) =>
+                {
+                    Expr::call(s.clone(), vec![Expr::symbol(var)])
+                }
+                Expr::Call { name, args } => Expr::call(
+                    name.clone(),
+                    args.iter().map(|a| rewrite(this, a, var, skip)).collect(),
+                ),
+                other => other.map_children(|c| rewrite(this, c, var, skip)),
+            }
+        }
+        if index != 0 || !cas::takes_function(name) || matches!(expr, Expr::Symbol(_)) {
+            return Ok(None);
+        }
+        let skip = |s: &str| bound.contains(s) || inner.contains(s);
+        let mut found = Vec::new();
+        bare(self, expr, &skip, &mut found);
+        // Har alle funksjonene argumenter (`f(x) - f(a)`), er det ingenting å skrive om.
+        if !found.iter().any(|(_, bare)| *bare) {
+            return Ok(None);
+        }
+        let mut params: Vec<String> = found.into_iter().map(|(p, _)| p).collect();
+        let letters: Vec<String> = expr
+            .free_symbols()
+            .into_iter()
+            .filter(|s| !bound.contains(s) && self.lookup.binding(s).is_none())
+            .collect();
+        // `g - x` med `g(t) := t`: `x` står fritt og er en variabel som de andre.
+        if letters.iter().any(|s| s == "x") {
+            params.push("x".to_owned());
+        }
+        params.sort();
+        params.dedup();
+        if params.len() < 2 {
+            return Ok(None);
+        }
+        // En variabel eleven har skrevet (`Deriver(f - g; x)`), styrer.
+        let explicit = match explicit_variables(kind, args).as_slice() {
+            [v] => Some(v.clone()),
+            _ => None,
+        };
+        let var = match explicit {
+            Some(v) => v,
+            None => {
+                let called: Vec<&String> = letters.iter().filter(|s| params.contains(s)).collect();
+                match called.as_slice() {
+                    [one] => (*one).clone(),
+                    [] if params.iter().any(|p| p == "x") => "x".to_owned(),
+                    [] if letters.is_empty() => params[0].clone(),
+                    _ => return Err(msg!("cas.ambiguousVariable")),
+                }
+            }
+        };
+        Ok(Some(rewrite(self, expr, &var, &skip)))
+    }
+
     fn run_command(
         &mut self,
         kind: Family,
@@ -603,6 +726,7 @@ impl Evaluator<'_> {
         let view: &[Expr] = &view;
         inner.extend(command_variables(kind, view, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
+        let mut integrand_domain = Vec::new();
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -641,6 +765,14 @@ impl Evaluator<'_> {
                     &named
                 }
                 other => other,
+            };
+            let common;
+            let a = match self.common_variable(kind, name, index, a, args, bound, &inner)? {
+                Some(rewritten) => {
+                    common = rewritten;
+                    &common
+                }
+                None => a,
             };
             // En funksjon gitt ved navn sendes med parameteren sin, så motoren kjenner variabelen
             // og ikke må skille den fra punktet eller parameterne på de frie bokstavene (E65).
@@ -737,6 +869,8 @@ impl Evaluator<'_> {
                 // Den deriverte er definert der funksjonen er: mengden følger med til kommandoen
                 // utenfor (`Løs(Deriver(U(x); x) = 0)` med `U` på et intervall; KR12, G3).
                 self.restrictions.extend(found);
+            } else if index == 0 && kind == Family::Integral {
+                integrand_domain = found;
             }
             ready.push(item);
         }
@@ -764,6 +898,11 @@ impl Evaluator<'_> {
             && equation.free_symbols().len() > 1
         {
             ready.push(Expr::options(vec![Expr::Symbol(var)]));
+        }
+        // Bare ekte integraler (`Integral`, og `IntegralMellom` som blir det); `Taylor` er også i
+        // familien, men tar et punkt og en grad (kontroll S17 F2).
+        if matches!(cas::command_op(name), Some(CasOp::Integral)) {
+            piecewise::integral_within(&ready, &integrand_domain)?;
         }
         if kind == Family::Tangent
             && self.graph.is_none()
@@ -1000,9 +1139,7 @@ impl Evaluator<'_> {
             let walked = self.walk_all(args, bound, keep, depth);
             let found = std::mem::replace(&mut self.restrictions, outer);
             let walked = walked?;
-            if let Some(message) =
-                piecewise::summary_of_expression(op, name, &walked, &found, bound)
-            {
+            if let Some(message) = piecewise::summary_of_expression(op, name, &walked, &found) {
                 return message;
             }
             self.restrictions.extend(found);

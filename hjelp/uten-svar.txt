@@ -10,6 +10,7 @@ Avrund | Avrund(1.234, 2) | bare Regneark
 ELLER | ELLER(1 < 2, 2 > 3) | bare Regneark
 OG | OG(1 < 2, 2 < 3) | bare Regneark
 SummerProdukt | SummerProdukt(B2:B6; C2:C6) | bare Regneark
+Varians | VARIANS.P(2, 4, 6, 8) | bare Regneark
 
 # 3D: i planet gir raden feilen plane.spaceValue, plane.spaceVector eller parse.notAFunction. Med
 # 3D-flaten valgt gir den et svar, men testen kjører eksemplene i planet.

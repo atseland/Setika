@@ -481,9 +481,9 @@
     },
     {
       "aliases": [
+        "RightSide",
         "Hoyreside",
-        "Høgreside",
-        "RightSide"
+        "Høgreside"
       ],
       "category": "algebra",
       "description": "Høyresiden av likning nummer n, for eksempel løsning n fra Løs i en rad over ($3). Uten nummer gir én likning høyresiden sin og flere en liste av høyresidene.",
@@ -1086,10 +1086,83 @@
     },
     {
       "aliases": [
-        "LowerSum"
+        "IntegralBetween"
       ],
       "category": "functions",
-      "description": "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n).",
+      "description": "Integralet av differansen mellom to funksjoner fra a til b, med fortegn. IntegralMellom(f, g; a, b) gir det samme som Integral(f - g; a, b).",
+      "examples": [
+        {
+          "answer": "= 9/2",
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "index": 0,
+          "line": "IntegralMellom(x + 2, x^2; -1, 2)",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{9}{2}",
+                "sign": "=",
+                "text": "9/2"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= 32/3",
+          "fields": [
+            "cas"
+          ],
+          "index": 1,
+          "line": "IntegralMellom(0, f; -2, 2)",
+          "setup": [
+            "f(x) = x^2 - 4"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{32}{3}",
+                "sign": "=",
+                "text": "32/3"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        }
+      ],
+      "file": "kommandoer/integralmellom.md",
+      "id": "IntegralMellom",
+      "name": "IntegralMellom",
+      "signatures": [
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "IntegralMellom( <Funksjon>, <Funksjon>; <Fra>, <Til> )"
+        },
+        {
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "label": "IntegralMellom( <Funksjon>, <Funksjon>; <Variabel>, <Fra>, <Til> )"
+        }
+      ],
+      "slug": "integralmellom"
+    },
+    {
+      "aliases": [
+        "LowerSum",
+        "SumUnder"
+      ],
+      "category": "functions",
+      "description": "Nedre trappesum: summen av n like brede rektangler mellom a og b, med minste verdi i hver del som høyde. Skriv NedreTrappesum(f; a, b, n) eller SumUnder(f; a, b, n).",
       "examples": [
         {
           "answer": "= 14",
@@ -1151,8 +1224,8 @@
     },
     {
       "aliases": [
-        "OvreTrappesum",
-        "UpperSum"
+        "UpperSum",
+        "OvreTrappesum"
       ],
       "category": "functions",
       "description": "Øvre trappesum: summen av n like brede rektangler mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
@@ -1217,8 +1290,8 @@
     },
     {
       "aliases": [
-        "Trapessum",
-        "TrapezoidalRule"
+        "TrapezoidalRule",
+        "Trapessum"
       ],
       "category": "functions",
       "description": "Trapesmetoden: tilnærmer integralet fra a til b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
@@ -3334,6 +3407,75 @@
         }
       ],
       "slug": "abs"
+    },
+    {
+      "aliases": [],
+      "category": "functions",
+      "description": "Feilfunksjonen, 2/√π ganger integralet av e^(-t^2) fra 0 til x.",
+      "examples": [
+        {
+          "answer": "= erf(1)\n≈ 0.843",
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "index": 0,
+          "line": "erf(1)",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\operatorname{erf}(1)",
+                "sign": "=",
+                "text": "erf(1)"
+              },
+              {
+                "latex": "0.843",
+                "sign": "≈",
+                "text": "0.843"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        },
+        {
+          "answer": "= 2*e^-x^2/sqrt(π)",
+          "fields": [
+            "cas",
+            "calculator"
+          ],
+          "index": 1,
+          "line": "Deriver(erf(x))",
+          "setup": [],
+          "shown": {
+            "answer": [
+              {
+                "latex": "\\frac{2 \\mathrm{e}^{-x^{2}}}{\\sqrt{\\pi}}",
+                "sign": "=",
+                "text": "2*e^-x^2/sqrt(π)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
+        }
+      ],
+      "file": "kommandoer/erf.md",
+      "id": "erf",
+      "name": "erf",
+      "signatures": [
+        {
+          "fields": [
+            "cas",
+            "calculator",
+            "sheet"
+          ],
+          "label": "erf( <Tall> )"
+        }
+      ],
+      "slug": "erf"
     },
     {
       "aliases": [],
@@ -6009,7 +6151,7 @@
         "Stdav"
       ],
       "category": "statistics",
-      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel.",
+      "description": "Standardavviket til tallene som en hel populasjon (deler på n). For et utvalg: UtvalgStandardavvik. I regnearket deler STDAV og STDEV på n − 1, som i Excel, så Stdav i CAS og STDAV i regnearket gir ulike tall.",
       "examples": [
         {
           "answer": "= sqrt(5)",
@@ -6167,14 +6309,13 @@
         "Variance"
       ],
       "category": "statistics",
-      "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg.",
+      "description": "Variansen til tallene som en hel populasjon (deler på n). For et utvalg: VariansUtvalg. I regnearket deler VARIANS og VAR på n − 1, som i Excel, så Varians i CAS og VARIANS i regnearket gir ulike tall. VARIANS.P deler på n.",
       "examples": [
         {
           "answer": "= 5",
           "fields": [
             "cas",
-            "calculator",
-            "sheet"
+            "calculator"
           ],
           "index": 0,
           "line": "Varians(2, 4, 6, 8)",
@@ -6211,6 +6352,15 @@
             "error": null,
             "note": null
           }
+        },
+        {
+          "answer": null,
+          "fields": [
+            "sheet"
+          ],
+          "index": 2,
+          "line": "VARIANS.P(2, 4, 6, 8)",
+          "setup": []
         }
       ],
       "file": "kommandoer/varians.md",
@@ -14215,6 +14365,65 @@
         [
           {
             "flipped": null,
+            "input": "u(x) := 2x, 0 <= x <= 1",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "u(x) = 2 x,\\; 0 \\le x \\le 1",
+                  "sign": "→",
+                  "text": "u(x) = 2*x, 0 <= x <= 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(u; 0, 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "1",
+                  "sign": "=",
+                  "text": "1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(u; 0, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Integralet er ikke definert: intervallet går utenfor definisjonsmengden til funksjonen.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Integral(u; 0, k)",
+            "shown": {
+              "answer": [],
+              "error": "Funksjonen har en definisjonsmengde, så grensene i integralet må være tall.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Maks(u(x), x)",
+            "shown": {
+              "answer": [],
+              "error": "«Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "h(x) := sqrt(x)",
             "shown": {
               "answer": [
@@ -14251,11 +14460,15 @@
       "commands": [
         "Maks",
         "Min",
-        "Ekstremalpunkt"
+        "Ekstremalpunkt",
+        "Integral"
       ],
       "errors": [
         "cas.undefinedAt",
-        "cas.outsideDomain"
+        "cas.outsideDomain",
+        "cas.integralOutsideDomain",
+        "cas.integralDomainBounds",
+        "list.extremeDomain"
       ],
       "file": "definisjonsmengde.md",
       "id": "definisjonsmengde",

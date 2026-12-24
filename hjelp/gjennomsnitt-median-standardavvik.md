@@ -43,6 +43,8 @@ UtvalgStandardavvik(data)
 
 Hvis du vil ha desimaltall, velg knappen **=** til høyre i raden.
 
+I **Regneark** deler `STDAV` og `VARIANS` på n − 1, som i Excel. `Stdav` og `Varians` i CAS deler på n, så de samme dataene gir ulike tall i CAS og i regnearket.
+
 ## Når dataene står i en frekvenstabell
 
 Skriv verdiene og frekvensene som to lister, med verdiene først:

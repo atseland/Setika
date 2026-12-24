@@ -9,6 +9,7 @@ Gir det største av tallene. Kan det ikke avgjøres fordi et ledd er en bokstav,
 ## Begrensninger
 
 - Det må stå minst ett tall eller en liste.
+- Med flere ledd og en funksjon med avgrenset definisjonsmengde, som `max(f(x), x)` med `f(x) := 2x, 0 <= x <= 1`, gir max en feilmelding.
 - I **Regneark** tar max tall og celler, men ikke en liste i krøllparenteser.
 
 ## Se også

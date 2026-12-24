@@ -155,16 +155,19 @@ fn series_keep_their_form_and_sums_of_terms_are_exact() {
 #[test]
 fn the_wrong_form_is_an_error_with_the_right_spelling() {
     for name in ["Maks", "Min", "Snitt", "Median", "Kvartil1", "Standardavvik"] {
-        // `Maks` og `Min` tar en funksjon, men uten variabel i kallet (#69).
-        let expected = match name {
-            "Maks" | "Min" => "FEIL list.extremeVariable",
-            _ => "FEIL list.summaryForm",
-        };
-        for line in [format!("{name}(x^2, x, 0, 2)")] {
-            let mut s = crate::common::ten_digits();
-            for text in [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)] {
-                assert_eq!(text, expected, "{line}");
+        let line = format!("{name}(x^2, x, 0, 2)");
+        let mut s = crate::common::ten_digits();
+        let texts = [cas(&mut s, &line), named_row(&mut s, &line), calculator(&s, &line)];
+        match name {
+            // `Maks` og `Min` med flere ledd er funksjonen max og min i CAS og kalkulatoren
+            // (#136). I grafikkfeltet er `x` ukjent for `Maks` som før (`Maks(x, 1)` også).
+            "Maks" | "Min" => {
+                let function =
+                    format!("{}(x^2, x, 0, 2)", if name == "Maks" { "max" } else { "min" });
+                assert_eq!([&texts[0], &texts[2]], [&function, &function], "{line}");
+                assert_eq!(texts[1], "FEIL unknownName", "{line}");
             }
+            _ => assert_eq!(texts, ["FEIL list.summaryForm"; 3].map(str::to_owned), "{line}"),
         }
         let line = format!("{name}()");
         let mut s = crate::common::ten_digits();
@@ -204,8 +207,6 @@ const SHARED: &[&str] = &[
     "Median(4, 2, 9)",
     "median(4, 2, 9, 7)",
     "Median({1, 5, 6, 10})",
-    "Varians(4, 2, 9)",
-    "varians(1, 2, 3, 4)",
     "Variance(4, 2, 9)",
     "VariansUtvalg(4, 2, 9)",
     "Standardavvik(4, 2, 9)",
@@ -266,6 +267,29 @@ fn a_shared_name_gives_one_value_in_every_entry_point() {
     assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
 }
 
+/// `Varians` i CAS deler på n, `VARIANS` i regnearket på n − 1 som i norsk Excel, og `VARIANS.P`
+/// i regnearket er CAS-ens `Varians` (eierens valg 2026-12-24, #131). Det samme for `Stdav` og
+/// `STDAV` (#107).
+#[test]
+fn variance_and_stdav_divide_by_n_in_cas_and_by_n_minus_1_in_the_sheet() {
+    let mut s = crate::common::ten_digits();
+    // 1, 2, 3, 4: summen av kvadrerte avvik er 5.
+    for line in ["Varians(1, 2, 3, 4)", "varians(1, 2, 3, 4)"] {
+        assert_eq!(cas(&mut s, line), "5/4", "{line}");
+        assert_eq!(calculator(&s, line), "5/4", "{line}");
+    }
+    // Regnearket viser avrundet.
+    for (line, want) in [
+        ("VARIANS(1, 2, 3, 4)", 5.0 / 3.0),
+        ("Varians(1, 2, 3, 4)", 5.0 / 3.0),
+        ("VARIANS.P(1, 2, 3, 4)", 1.25),
+        ("STDAV(1, 2, 3, 4)", (5.0f64 / 3.0).sqrt()),
+    ] {
+        let found = number(&sheet(&mut s, line));
+        assert!((found - want).abs() < 1e-8, "{line}: {found}");
+    }
+}
+
 /// Hjelpeeksemplene til de delte navnene (uten oppsett) gir samme verdi i CAS-raden og kalkulatoren.
 #[test]
 fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculator() {
@@ -289,7 +313,11 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
         "Sqrt",
     ] {
         for help in command_help(name, Language::Nb) {
-            for example in help.examples.iter().filter(|e| e.setup.is_empty()) {
+            // Eksempler bare for regnearket (`VARIANS.P(…)`) står ikke i CAS-raden.
+            let in_cas = |e: &&setika_api::commands_help::ExampleDto| {
+                e.fields.contains(&setika_api::commands_help::Field::Cas)
+            };
+            for example in help.examples.iter().filter(|e| e.setup.is_empty()).filter(in_cas) {
                 let mut s = crate::common::ten_digits();
                 let (row, calc) = (cas(&mut s, &example.line), calculator(&s, &example.line));
                 tried += 1;
@@ -301,4 +329,47 @@ fn the_help_examples_of_shared_names_agree_between_the_cas_row_and_the_calculato
     }
     assert!(tried > 5, "fant for få eksempler ({tried})");
     assert!(differ.is_empty(), "ulike svar:\n{}", differ.join("\n"));
+}
+
+/// `IntegralMellom` gir samme tall på en vanlig rad, en navngitt rad og i kalkulatoren (#20).
+#[test]
+fn integral_between_is_the_same_on_all_surfaces() {
+    for answer in on_all_surfaces("IntegralMellom(x + 2, x^2; -1, 2)") {
+        assert!((answer - 4.5).abs() < 1e-9, "{answer}");
+    }
+}
+
+/// `erf` gir tallet i kalkulatoren og på en navngitt rad, og en funksjon med graf (#20).
+#[test]
+fn the_error_function_on_all_surfaces() {
+    let mut s = crate::common::ten_digits();
+    let near = |text: &str| (number(text) - 0.842_700_792_9).abs() < 1e-9;
+    let answer = calculator(&s, "erf(1)");
+    assert!(near(&answer), "kalkulatoren: {answer}");
+    let answer = named_row(&mut s, "erf(1)");
+    assert!(near(&answer), "navngitt rad: {answer}");
+    let InputResult::Ok { object } = eval(&mut s, "f(x) = erf(x)") else { panic!("f(x) = erf(x)") };
+    assert_eq!(object.kind, setika_api::ObjectKind::Function, "{object:?}");
+}
+
+/// En funksjon med definisjonsmengde i grafikken: integralet utenfor mengden og Maks med flere
+/// ledd gir feil på en navngitt rad, som i CAS, og funksjoner med ulike parametre integreres i én
+/// variabel (review S17 F1–F3). Kalkulatoren ser ikke dokumentets funksjoner.
+#[test]
+fn the_domain_and_the_variable_of_integrals_in_a_named_row() {
+    let row = |line: &str| {
+        let mut s = crate::common::ten_digits();
+        for definition in ["f(x) = 2x, 0 <= x <= 1", "g(t) = t", "h(x) = x"] {
+            let InputResult::Ok { .. } = eval(&mut s, definition) else { panic!("{definition}") };
+        }
+        named_row(&mut s, line)
+    };
+    for line in ["Integral(f; 0, 2)", "IntegralMellom(f, 0; 0, 2)", "Bytt(Maks(f(x), x); x, 3)"] {
+        let answer = row(line);
+        assert!(answer.starts_with("FEIL"), "{line}: {answer}");
+    }
+    for (line, want) in [("Integral(f; 0, 1)", 1.0), ("IntegralMellom(h, g; 0, 1)", 0.0)] {
+        let answer = row(line);
+        assert!((number(&answer) - want).abs() < 1e-9, "{line}: {answer}");
+    }
 }

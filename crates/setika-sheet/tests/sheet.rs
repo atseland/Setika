@@ -160,8 +160,8 @@ fn range_functions() {
 }
 
 /// #107: Excel-navnene uten endelse deler på n − 1 som i Excel, `.S` er det samme, og `.P` deler
-/// på n (eierens valg 2026-12-23). De norske navnene `Standardavvik` og `Varians` deler på n som i
-/// CAS.
+/// på n (eierens valg 2026-12-23). `VARIANS` er det norske Excel-navnet og deler også på n − 1
+/// (#131). `Standardavvik` og `Variance` deler på n som i CAS.
 #[test]
 fn excel_spread_names_divide_like_excel() {
     // 1, 3, 3, 5: summen av kvadrerte avvik er 8, så n − 1 gir 8/3 og n gir 2.
@@ -179,8 +179,13 @@ fn excel_spread_names_divide_like_excel() {
         ("=var(A1:A4)", sample),
         ("=VAR.S(A1:A4)", sample),
         ("=VAR.P(A1:A4)", 2.0),
+        ("=VARIANS(A1:A4)", sample),
+        ("=varians(A1:A4)", sample),
+        ("=Varians(A1:A4)", sample),
+        ("=VARIANS.S(A1:A4)", sample),
+        ("=VARIANS.P(A1:A4)", 2.0),
         ("=Standardavvik(A1:A4)", f64::sqrt(2.0)),
-        ("=Varians(A1:A4)", 2.0),
+        ("=Variance(A1:A4)", 2.0),
     ] {
         assert_number(f, &data, v);
     }
@@ -191,14 +196,19 @@ fn excel_spread_names_divide_like_excel() {
         ("B1", "=STDAV(A1:A3)"),
         ("B2", "=STDAV.P(A1:A3)"),
         ("B3", "=VAR(A1:A3)"),
+        ("B4", "=VARIANS(A1:A3)"),
+        ("B5", "=VARIANS.P(A1:A3)"),
     ]);
     assert!(matches!(s.value(at("B1")), Value::Error(_)), "{:?}", s.value(at("B1")));
     assert!(matches!(s.value(at("B3")), Value::Error(_)), "{:?}", s.value(at("B3")));
+    assert!(matches!(s.value(at("B4")), Value::Error(_)), "{:?}", s.value(at("B4")));
     assert_eq!(num(&s, "B2"), 0.0);
+    assert_eq!(num(&s, "B5"), 0.0);
     // Et tall til gir et utvalg; slettes det igjen, er det feil på nytt. Tomt område er feil.
     s.set(at("A2"), "8", &EmptyEnv);
     assert!((num(&s, "B1") - f64::sqrt(2.0)).abs() < 1e-12);
     assert!((num(&s, "B3") - 2.0).abs() < 1e-12);
+    assert!((num(&s, "B4") - 2.0).abs() < 1e-12);
     s.clear(range("A2:A2"), &EmptyEnv);
     assert!(matches!(s.value(at("B1")), Value::Error(_)), "{:?}", s.value(at("B1")));
     s.clear(range("A1:A1"), &EmptyEnv);
@@ -971,4 +981,13 @@ fn excel_names_with_a_period_and_capitals_with_product_signs_required() {
     assert!(matches!(s.value(at("Z1")), Value::Error(_)));
     s.set(at("Z1"), "=2.5*A2", &EmptyEnv);
     assert_eq!(s.value(at("Z1")), &Value::Number(5.0));
+}
+
+/// `erf` er en innebygd funksjon også i regnearket (#20), med små eller store bokstaver.
+#[test]
+fn the_error_function_in_a_cell() {
+    for formula in ["=erf(1)", "=ERF(1)", "=ERF(A1)"] {
+        assert_number(formula, &[("A1", "1")], 0.842_700_792_949_714_9);
+    }
+    assert_number("=erf(0)", &[], 0.0);
 }

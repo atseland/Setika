@@ -197,6 +197,7 @@ fn excel_names_with_a_period_and_unknown_functions_in_capitals() {
         ("=STDEV.S(A1:A4)", "1.414"),
         ("=STDAV.P(A1:A4)", "1.225"),
         ("=STDEV.P(A1:A4)", "1.225"),
+        ("=VARIANS(A1:A4)", "2"),
         ("=VARIANS.S(A1:A4)", "2"),
         ("=VAR.S(A1:A4)", "2"),
         ("=VARIANS.P(A1:A4)", "1.5"),

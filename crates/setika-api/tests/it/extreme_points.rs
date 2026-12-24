@@ -181,10 +181,13 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
         // Ubegrenset mengde, med og uten største verdi.
         (&["Maks(-x^2 + 4x)"], "4"),
         (&["Maks(x^3 + x)"], "ERR fn.maxUnbounded"),
-        // Variabelen står ikke i kallet (#69 punkt 2).
-        (&["k(x) := 6x - x^2", "Maks(k(x), x)"], "ERR list.extremeVariable"),
-        (&["k(x) := 6x - x^2", "Maks(k, x)"], "ERR list.extremeVariable"),
-        (&["Min(x^2, x, 0, 2)"], "ERR list.extremeVariable"),
+        // Flere ledd og en variabel er funksjonen max og min, som `max(k(x), x)` (#136).
+        (&["k(x) := 6x - x^2", "Maks(k(x), x)"], "max(6*x - x^2, x)"),
+        (&["k(x) := 6x - x^2", "Maks(k, x)"], "max(6*x - x^2, x)"),
+        (&["Min(x^2, x, 0, 2)"], "min(x^2, x, 0, 2)"),
+        (&["min(x^2, x, 0, 2)"], "min(x^2, x, 0, 2)"),
+        (&["k(x) := 6x - x^2", "g(x) := Maks(k(x), x)", "g(6)"], "6"),
+        (&["k(x) := 6x - x^2", "g(x) := Min(k(x), x)", "g(1)"], "1"),
         // I en funksjonsdefinisjon er variabelen et ledd, og `max` med bokstaver er funksjonen.
         (&["h(x) := Maks(x^2, x)"], "h(x) = max(x^2, x)"),
         (&["k(x) := 6x - x^2", "max(k(x), x)"], "max(6*x - x^2, x)"),

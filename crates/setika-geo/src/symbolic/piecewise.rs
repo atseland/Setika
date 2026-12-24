@@ -255,14 +255,13 @@ fn candidates(
 /// største og minste verdi, de andre en feil. `domain` er definisjonsmengdene til funksjonene som
 /// er kalt med variabelen (`h(x)` med `h` på et intervall), og svaret gjelder snittet av dem. Kan
 /// en av dem ikke leses som et intervall i variabelen, eller er snittet tomt, er svaret
-/// `fn.extremeUnknown`, aldri verdien på hele tallinja. `bound` er parameterne til funksjonen
-/// rundt (`h(x) := Maks(x^2, x)`). `None` når kallet er en vanlig liste (E107, #69).
+/// `fn.extremeUnknown`, aldri verdien på hele tallinja. `None` når kallet er en vanlig liste
+/// (E107, #69).
 pub(super) fn summary_of_expression(
     op: lists::Op,
     name: &str,
     walked: &[Expr],
     domain: &[Expr],
-    bound: &Names,
 ) -> Option<Result<Expr, Message>> {
     let extreme = matches!(op, lists::Op::Max | lists::Op::Min);
     // En konstant funksjon (`h(x) := 5, 0 <= x <= 1`) har ingen frie symboler etter innsettingen,
@@ -302,15 +301,6 @@ pub(super) fn summary_of_expression(
             }
             false => Err(msg!("list.summaryFunction", name = name)),
         }),
-        // `Maks(k(x), x)`: variabelen står ikke i kallet (#69).
-        [e, Expr::Symbol(var)]
-            if extreme
-                && !bound.contains(var)
-                && function_like(e)
-                && e.free_symbols().contains(var) =>
-        {
-            Some(Err(msg!("list.extremeVariable", name = name)))
-        }
         [e, a, b]
             if extreme
                 && !matches!(e, Expr::Symbol(_))
@@ -320,7 +310,188 @@ pub(super) fn summary_of_expression(
         {
             Some(Err(msg!("list.summaryInterval", name = name)))
         }
+        // Med flere ledd sammenlignes leddene, og mengden til funksjonen i et ledd ville falle
+        // bort (`Maks(f(x), x)` med `f` på et intervall): heller en feil enn et svar utenfor
+        // mengden (review F1).
+        [_, _, ..] if extreme && !domain.is_empty() => {
+            Some(Err(msg!("list.extremeDomain", name = name)))
+        }
+        [Expr::List(items)] if extreme && items.len() > 1 && !domain.is_empty() => {
+            Some(Err(msg!("list.extremeDomain", name = name)))
+        }
         _ => None,
+    }
+}
+
+/// Et bestemt integral (`ready` er argumentene til `Integral`) over et intervall som ikke ligger
+/// i definisjonsmengden til funksjonen, er `cas.integralOutsideDomain`, ikke integralet av
+/// forskriften utenfor mengden (review F2). `found` er mengdene til funksjonene som er kalt med
+/// variabelen (`f(x) + 1`, `f(2x)`); en funksjon gitt ved navn har mengden i forskriften. En delt
+/// forskrift sjekkes bit for bit i [`Piecewise::integral`].
+///
+/// En ulikhet som er lineær i variabelen (`0 <= 2x`), er en halvlinje, og da ligger intervallet i
+/// den når begge endene gjør det (åpne ender regnes med, de endrer ikke integralet). For en annen
+/// ulikhet (`x^2 <= 1` fra `f(x^2)`) avgjør største eller minste verdi av uttrykket på intervallet
+/// det. Feilen «utenfor» kommer bare når et punkt utenfor mengden er funnet; kan det ikke avgjøres,
+/// er svaret `cas.integralDomainUnknown` (kontroll S17 F3). Grenser som ikke er tall, gir
+/// `cas.integralDomainBounds`.
+pub(super) fn integral_within(ready: &[Expr], found: &[Expr]) -> Result<(), Message> {
+    let Some((item, rest)) = ready.split_first() else { return Ok(()) };
+    let (named, a, b) = match rest {
+        [a, b] => (None, a, b),
+        [Expr::Symbol(v), a, b] => (Some(v.clone()), a, b),
+        _ => return Ok(()),
+    };
+    let mut conditions = found.to_vec();
+    let mut var = named;
+    if let Expr::Assign { params: Some(params), pieces, .. } = item {
+        if pieces.len() > 1 {
+            return Ok(());
+        }
+        if let [param] = params.as_slice() {
+            var.get_or_insert_with(|| param.clone());
+        }
+        conditions.extend(pieces.iter().filter_map(|p| p.condition.clone()));
+    }
+    if conditions.is_empty() {
+        return Ok(());
+    }
+    let var = var.unwrap_or_else(|| {
+        let free = item.free_symbols();
+        match free.len() {
+            1 => free.into_iter().next().unwrap_or_default(),
+            _ => "x".to_owned(),
+        }
+    });
+    let outside = || msg!("cas.integralOutsideDomain");
+    let unknown = || msg!("cas.integralDomainUnknown");
+    // En ende er et tall, eller `inf`/`-inf` (`Some(true)`/`Some(false)`).
+    let end = |e: &Expr| match infinite(e) {
+        Some(up) => Some((None, up)),
+        None => number(e).filter(|v| v.is_finite()).map(|v| (Some(v), false)),
+    };
+    let (Some(from), Some(to)) = (end(a), end(b)) else {
+        return Err(msg!("cas.integralDomainBounds"));
+    };
+    let ends = [(a, from), (b, to)];
+    let mut leaves = Vec::new();
+    for c in &conditions {
+        split_and(c, &mut leaves);
+    }
+    for leaf in leaves {
+        let Expr::Relation { op, lhs, rhs } = leaf else { return Err(unknown()) };
+        if *op == RelOp::Ne {
+            return Err(unknown());
+        }
+        // `x < inf` sier ingenting.
+        if infinite(lhs).is_some() || infinite(rhs).is_some() {
+            continue;
+        }
+        let difference = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+        let in_x = substitute(&difference, &[(var.clone(), Expr::symbol("x"))]);
+        if in_x.free_symbols().iter().any(|s| s != "x") {
+            return Err(unknown());
+        }
+        let Some([slope, 0.0, _]) = crate::polynomial::linear(&in_x, &EmptyEnv) else {
+            within_by_extreme(&difference, *op, &var, &ends)?;
+            continue;
+        };
+        let upward = matches!(op, RelOp::Gt | RelOp::Ge);
+        let closed = match op {
+            RelOp::Lt => RelOp::Le,
+            RelOp::Gt => RelOp::Ge,
+            other => *other,
+        };
+        for (value, (finite, up)) in &ends {
+            let holds = match finite {
+                Some(_) => {
+                    let at = [(var.clone(), (*value).clone())];
+                    let relation =
+                        Expr::relation(closed, substitute(lhs, &at), substitute(rhs, &at));
+                    cas::decide(&relation) == Some(true)
+                }
+                // Mot uendelig holder ulikheten når den peker samme vei som stigningen.
+                None => slope != 0.0 && (upward == (slope > 0.0)) == *up,
+            };
+            if !holds {
+                return Err(outside());
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Holder `difference op 0` på hele intervallet mellom endene? Avgjøres med minste verdi av
+/// `difference` (for `>` og `>=`) eller største (for `<` og `<=`) på det lukkede intervallet. En
+/// verdi på feil side, eller en som er ubegrenset den veien, viser et punkt utenfor mengden.
+/// Verdien 0 med streng ulikhet, eller en verdi som ikke kan finnes, avgjør ikke.
+fn within_by_extreme(
+    difference: &Expr,
+    op: RelOp,
+    var: &str,
+    ends: &[(&Expr, (Option<f64>, bool)); 2],
+) -> Result<(), Message> {
+    let outside = || msg!("cas.integralOutsideDomain");
+    let unknown = || msg!("cas.integralDomainUnknown");
+    // Endene i stigende rekkefølge; en uendelig ende har ingen grense.
+    let key = |(finite, up): (Option<f64>, bool)| match finite {
+        Some(v) => v,
+        None if up => f64::INFINITY,
+        None => f64::NEG_INFINITY,
+    };
+    let [first, second] = ends;
+    let (low, high) = if key(first.1) <= key(second.1) { (first, second) } else { (second, first) };
+    let end = |(value, (finite, _)): &(&Expr, (Option<f64>, bool))| {
+        finite.map(|_| Bound { value: (*value).clone(), closed: true })
+    };
+    let interval = Bounds { lower: end(low), upper: end(high) };
+    let upward = matches!(op, RelOp::Gt | RelOp::Ge);
+    let piece = Piece::new(difference.clone(), interval.to_expr(var));
+    let value =
+        match global_value(&[piece], var, !upward, commands::norwegian(Op::Cas(CasOp::Integral))) {
+            Ok(value) => value,
+            Err(e) if e.code == if upward { "fn.minUnbounded" } else { "fn.maxUnbounded" } => {
+                return Err(outside());
+            }
+            Err(_) => return Err(unknown()),
+        };
+    let zero = Expr::int(0);
+    let strict = matches!(op, RelOp::Gt | RelOp::Lt);
+    let relation = |op| Expr::relation(op, value.clone(), zero.clone());
+    let (holds, wrong_side) = if upward {
+        (relation(if strict { RelOp::Gt } else { RelOp::Ge }), relation(RelOp::Lt))
+    } else {
+        (relation(if strict { RelOp::Lt } else { RelOp::Le }), relation(RelOp::Gt))
+    };
+    if cas::decide(&holds) == Some(true) {
+        Ok(())
+    } else if cas::decide(&wrong_side) == Some(true) {
+        Err(outside())
+    } else {
+        Err(unknown())
+    }
+}
+
+/// `Some(true)` for `inf`, `Some(false)` for `-inf`.
+fn infinite(e: &Expr) -> Option<bool> {
+    match e {
+        Expr::Constant(Constant::Infinity) => Some(true),
+        Expr::Unary { op: UnaryOp::Neg, expr }
+            if matches!(**expr, Expr::Constant(Constant::Infinity)) =>
+        {
+            Some(false)
+        }
+        _ => None,
+    }
+}
+
+fn split_and<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+    match e {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            split_and(lhs, out);
+            split_and(rhs, out);
+        }
+        other => out.push(other),
     }
 }
 
