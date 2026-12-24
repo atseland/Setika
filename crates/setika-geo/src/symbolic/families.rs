@@ -187,6 +187,20 @@ pub(super) fn is_command_call(name: &str, args: &[Expr], lookup: &dyn Lookup) ->
     }
 }
 
+/// `Maks(h)`, `Maks(h(x))` og `Maks(x, 1)`: største og minste verdi av en funksjon, eller
+/// funksjonen max og min, er motorens, også i grafikken (D52, #138, #153). Et navn på en funksjon,
+/// eller et ledd med et navn som ikke er definert; en liste eller tall er oppsummeringen.
+fn extreme_of_function(op: lists::Op, args: &[Expr], lookup: &dyn Lookup) -> bool {
+    if !matches!(op, lists::Op::Max | lists::Op::Min) {
+        return false;
+    }
+    if let [Expr::Symbol(s)] = args {
+        return matches!(lookup.binding(s), Some(Binding::Function { .. }));
+    }
+    args.iter()
+        .any(|a| !lists::is_list(a, lookup) && a.free_symbols().iter().any(|s| !lookup.defines(s)))
+}
+
 /// Må uttrykket regnes ut av den symbolske motoren?
 pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
     // Numeriske kurver regnes ut av grafikken, ikke av motoren.
@@ -201,7 +215,10 @@ pub fn contains(expr: &Expr, lookup: &dyn Lookup) -> bool {
 pub(crate) fn calls_engine(expr: &Expr, lookup: &dyn Lookup) -> bool {
     match expr {
         Expr::Call { name, args } => {
-            is_command_call(name, args, lookup) || derived_function(name, lookup).is_some()
+            is_command_call(name, args, lookup)
+                || derived_function(name, lookup).is_some()
+                || matches!(reading(name, args, lookup),
+                    Some(Reading::List(op)) if extreme_of_function(op, args, lookup))
         }
         Expr::Symbol(name) => {
             derived_function(name, lookup).is_some() || crate::matrices::involves(expr, lookup)
