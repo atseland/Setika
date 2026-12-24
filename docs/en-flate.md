@@ -74,13 +74,17 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   navnene for alle verdier, så svaret ikke blir et tall bare fordi glideren står på 0.
   Kommandoene som gir et tall, et punkt eller en liste av dem, teller også (#149, eierens valg
   2026-12-24; `command_number`): `Integral` og `IntegralMellom` med tallgrenser, `Sum` og `Produkt`
-  med tallgrenser, `Grense` mot et tall, trappesummene og `Trapesmetoden`, `Nullpunkt`,
+  med tallgrenser, med tall (`Sum(f(1), -g(1))`) eller en liste, `Grense` mot et tall (også
+  ensidig), trappesummene og `Trapesmetoden`, `Nullpunkt`,
   `Ekstremalpunkt`, `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt`, når funksjonen er et definert navn
   eller et uttrykk der variabelen er det eneste ukjente navnet. Ubestemt `Integral(f)`,
   `Deriver(f)`, `Løs`, `Tangent`, `Integral(f(x); 0, b)` og `Integral(f(x) + c; 0, 1)` står med
   navnene. En slik kommando regnes bare med glidertallene, én gang per dragning: det symbolske
   svaret gjelder bare for de fleste verdier (`x = -k/a`), så raden viser og gir videre svaret med
-  glidertallene (`$n`, `I := …`), eller feilen fra det. Ved a = 0 gir `Ekstremalpunkt(f)` `{}`.
+  glidertallene (`$n`, `I := …`; også en sum med navngitt grense, ikke summen slik den er
+  skrevet), eller feilen fra det. Kan en rad ikke regnes med tallene, og to eierrader har en glider
+  med samme navn, gir raden `cas.sliderNameTwice` når navnet ikke står igjen i det symbolske
+  svaret (`Løs(f(1) - g(1) = x)` ville gitt `x = 0`); et svar med navnet står (review S20). Ved a = 0 gir `Ekstremalpunkt(f)` `{}`.
   For de andre gjelder bare visningen: det raden gir videre (`$n`, `g(2)`), er symbolsk (`values_scope` i
   `cas/rows/compute.rs`); radene under et vist tall (`b + 1`) viser tallet gjennom navnet, mens
   `$n` står med navnene. Eier to rader hver sin `a`, viser `h(x) := f(x) + g(x)` og `f(1) + g(2)`

@@ -1417,3 +1417,65 @@ fn every_command_with_numbers_or_points_follows_the_sliders() {
     eval(&mut s, 15, "Nullpunkt(g)");
     assert!(!output(&s, 15).contains("a ≠"), "{}", output(&s, 15));
 }
+
+/// Review S20 F1: en sum med en navngitt grense (`m := 3`) regnes med glidertallene. Det `$n` under
+/// får, er tallet raden viser, ikke summen slik den er skrevet (`$3 + a` er `a + 12`, ikke `7a`).
+#[test]
+fn a_sum_with_a_named_bound_passes_on_what_it_shows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "m := 3");
+    eval(&mut s, 3, "Sum(f(n); n, 1, m)");
+    eval(&mut s, 4, "$3 + a");
+    assert_eq!(output(&s, 3), "12");
+    assert_eq!(output(&s, 4), "a + 12");
+    set(&mut s, 1, "a", -1.0);
+    assert_eq!(output(&s, 3), "-6");
+    assert_eq!(output(&s, 4), "a - 6");
+}
+
+/// Review S20 F2: `Sum` og `Produkt` med tall eller en liste regnes med hver eiers glidertall, og en
+/// rad som ikke kan regnes med tallene, gir aldri et tall der de to a-ene er slått sammen: `Løs`
+/// gir en feil, mens et svar med navnene står.
+#[test]
+fn sums_of_numbers_below_two_owners_use_each_value_and_never_merge_them() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    for (row, text) in [
+        (3, "Sum(f(1), -g(1))"),
+        (4, "Sum({f(1), -g(1)})"),
+        (5, "Produkt(f(1), g(1))"),
+        (6, "Løs(f(1) - g(1) = x)"),
+        (7, "Integral(f(x) - g(x))"),
+    ] {
+        let _ = s.cas_eval(row, text, CasMode::Exact);
+    }
+    assert_eq!((3..=5).map(|r| output(&s, r)).collect::<Vec<_>>(), ["-1", "-1", "6"]);
+    assert_eq!(row_error(&s, 6).as_deref(), Some("cas.sliderNameTwice"));
+    assert!(output(&s, 7).contains('a'), "{}", output(&s, 7));
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!((3..=5).map(|r| output(&s, r)).collect::<Vec<_>>(), ["1", "1", "2"]);
+    assert_eq!(row_error(&s, 6).as_deref(), Some("cas.sliderNameTwice"));
+}
+
+/// Review S20 F3: en ensidig grense (`Grense(f(x); x, 2, +)`) følger glideren.
+#[test]
+fn a_one_sided_limit_follows_the_slider() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 3.0);
+    eval(&mut s, 2, "Grense(f(x); x, 2, +)");
+    eval(&mut s, 3, "Grense(f(x); x, 2, -)");
+    assert_eq!(output(&s, 2), "6");
+    assert_eq!(output(&s, 3), "6");
+    set(&mut s, 1, "a", -1.0);
+    assert_eq!(output(&s, 2), "-2");
+}
