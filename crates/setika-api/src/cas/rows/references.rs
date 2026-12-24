@@ -11,6 +11,7 @@ use setika_expr::msg;
 use setika_expr::to_text;
 use setika_geo::Construction;
 use setika_geo::angles;
+use std::collections::BTreeMap;
 
 /// Navnet en `$n`-referanse leses som før den byttes ut.
 pub(super) const PLACEHOLDER: &str = "Zref";
@@ -194,6 +195,15 @@ pub(super) fn substitute<'a>(
     expr: &Expr,
     result: impl Fn(usize) -> Option<&'a Expr>,
 ) -> Option<Expr> {
+    let values = reference_values(expr, result)?;
+    Some(filled(expr, &values))
+}
+
+/// Svaret hver `$n` i `expr` står for, etter plassholdernavnet. `None` når en av dem mangler.
+pub(super) fn reference_values<'a>(
+    expr: &Expr,
+    result: impl Fn(usize) -> Option<&'a Expr>,
+) -> Option<BTreeMap<String, Expr>> {
     // `result` får radens plass fra 0, så ingen må bygge en liste over alle svarene per rad.
     let found = |n: usize| n.checked_sub(1).and_then(&result);
     let mut symbols = expr.free_symbols();
@@ -202,16 +212,25 @@ pub(super) fn substitute<'a>(
             symbols.extend(piece.value.free_symbols());
         }
     }
-    if symbols.iter().filter_map(|s| placeholder(s)).any(|n| found(n).is_none()) {
-        return None;
-    }
-    Some(rewrite(expr, &|e| {
-        let Expr::Symbol(name) = e else { return None };
-        Some(match found(placeholder(name)?)? {
-            Expr::Assign { pieces, .. } => pieces[0].value.clone(),
-            other => other.clone(),
+    symbols
+        .into_iter()
+        .filter_map(|s| placeholder(&s).map(|n| (s, n)))
+        .map(|(s, n)| {
+            let value = match found(n)? {
+                Expr::Assign { pieces, .. } => pieces[0].value.clone(),
+                other => other.clone(),
+            };
+            Some((s, value))
         })
-    }))
+        .collect()
+}
+
+/// `expr` med svarene i `values` satt inn for plassholderne.
+pub(super) fn filled(expr: &Expr, values: &BTreeMap<String, Expr>) -> Expr {
+    rewrite(expr, &|e| match e {
+        Expr::Symbol(name) => values.get(name).cloned(),
+        _ => None,
+    })
 }
 
 /// Bytt `#n` med svaret på rad `n` slik det er nå. I motsetning til `$n` følger det ikke med.

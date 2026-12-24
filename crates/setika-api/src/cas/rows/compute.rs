@@ -16,11 +16,13 @@ use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
 use super::references::{
-    MAX_NODES, only_sums, placeholder, placeholders, rewrite, size, substitute,
+    MAX_NODES, filled, only_sums, placeholder, placeholders, reference_values, rewrite, size,
 };
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
-use super::run::{Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run};
+use super::run::{
+    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_references,
+};
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
@@ -138,9 +140,9 @@ pub(super) fn pass(
         dirty.extend(r.last.shown.symmetric_difference(&shown).cloned());
     }
     let mut listed_points = BTreeSet::new();
-    // #124: funksjonene med verdiene til radglidere satt inn (D14-gliderne til en rad over), og de
-    // skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon under bruker dem;
-    // det radene regner med, er symbolsk som før.
+    // #124, #142: funksjonene og tallene med verdiene til radglidere satt inn (D14-gliderne til en
+    // rad over), og de skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon, et
+    // tall eller et punkt under bruker dem; det radene regner med, er symbolsk som før.
     let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
@@ -312,11 +314,12 @@ pub(super) fn pass(
                     });
                 let asked = if c.degrees() { angles::radian_form(&written) } else { written };
                 // `$n` får summen slik den står (`Trace::counted`), ellers svaret.
-                let full = substitute(&asked, |i| {
+                let values = reference_values(&asked, |i| {
                     #[cfg(test)]
                     ANSWERS_READ.set(ANSWERS_READ.get() + 1);
                     traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
+                let full = values.as_ref().map(|v| filled(&asked, v));
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
                 // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
                 // svaret kan sette verdier inn i likningen igjen (E38 (20)).
@@ -441,14 +444,23 @@ pub(super) fn pass(
                                 plain_definition(&e, definitions)
                                     && !e.free_symbols().iter().any(rounded_name)
                             });
-                        let outcome = crate::cas::degree_answer::asking(angle, || {
-                            as_typed(typed, || match unasked {
-                                Some(name) => {
-                                    let mut without = definitions.clone();
-                                    without.remove(name);
-                                    run(saved.mode, full.clone(), c, cas, &without)
-                                }
-                                None => run(saved.mode, full.clone(), c, cas, definitions),
+                        // `$n` med svarene, så visningen kan trekke sammen fortegnet (#141).
+                        let referenced = |f: &dyn Fn() -> Outcome| match &values {
+                            Some(values) if !values.is_empty() => {
+                                with_references(&asked, values, f)
+                            }
+                            _ => f(),
+                        };
+                        let outcome = referenced(&|| {
+                            crate::cas::degree_answer::asking(angle, || {
+                                as_typed(typed, || match unasked {
+                                    Some(name) => {
+                                        let mut without = definitions.clone();
+                                        without.remove(name);
+                                        run(saved.mode, full.clone(), c, cas, &without)
+                                    }
+                                    None => run(saved.mode, full.clone(), c, cas, definitions),
+                                })
                             })
                         });
                         // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
@@ -468,30 +480,78 @@ pub(super) fn pass(
                         };
                         // #124 (eierens valg 2026-12-24): en funksjonsdefinisjon som bygger på en
                         // funksjon med radglidere over (D14), viser glidertallene, som med en global
-                        // glider (D15). Bare visningen: det raden gir videre, er symbolsk.
+                        // glider (D15). Det samme gjør et tall eller et punkt som bygger på den
+                        // (#142, eierens valg 2026-12-24): `b := f(2)`, `f(2)`, `P := (1, f(1))`.
+                        // Bare visningen: det raden gir videre, er symbolsk.
+                        // En rad som ikke er en funksjonsdefinisjon, viser tallene bare når den er
+                        // et tall eller et punkt av definerte navn, og svaret også er det:
+                        // `Løs(f(x) = 0)`, `f(x)` og `f(2) + a` (a er et fritt navn, D14) står med
+                        // navnene for alle verdier av gliderne, og regnes ikke en gang til.
+                        let function = matches!(full, Expr::Assign { params: Some(_), .. });
+                        let number = !function
+                            && number_or_point(full, &|n| definitions.contains_key(n), &|n| {
+                                definitions.contains_key(n.trim_end_matches('\''))
+                            });
+                        // Gliderne i to eierrader kan ha samme navn (`f(x) := a x`, `g(x) := a x^2`):
+                        // det symbolske svaret slår dem sammen, så `f(1) - g(1)` blir 0 der tallene
+                        // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
+                        // med glidertallene: feiler den, viser raden feilen, og feiler bare den
+                        // symbolske, viser raden tallet. Det raden gir videre, er da tallet. En
+                        // funksjonsdefinisjon står symbolsk når tallene gir en feil (`1/f(x)` med
+                        // a = 0), som i #124, så rader under fortsatt kan bruke den.
                         let outcome = match values_scope(full, saved, definitions, &valued) {
                             Some((over, hidden))
-                                if outcome.error.is_none() && unasked.is_none() =>
+                                if unasked.is_none()
+                                    && (number || (function && outcome.error.is_none())) =>
                             {
-                                let display = crate::cas::degree_answer::asking(angle, || {
-                                    as_typed(typed, || run(saved.mode, full.clone(), c, cas, &over))
+                                // Raden regnes på nytt når en glider dras, også når visningen ikke
+                                // kan bruke tallene nå.
+                                reads.extend(hidden.iter().cloned());
+                                let display = referenced(&|| {
+                                    crate::cas::degree_answer::asking(angle, || {
+                                        as_typed(typed, || {
+                                            run(saved.mode, full.clone(), c, cas, &over)
+                                        })
+                                    })
                                 });
-                                match (&passed, display.error.is_none()) {
+                                // Bygger tallet på to eiere eller flere, kan det symbolske svaret ha
+                                // slått sammen gliderne (`f(1) - g(1)` blir 0): raden gir da videre
+                                // det den viser, og `$n` og navnet under følger tallet (review
+                                // S19b F1). Med én eier står a bare for den, og svaret er symbolsk.
+                                let owners: BTreeSet<&str> = names_in(full)
+                                    .iter()
+                                    .map(|n| n.trim_end_matches('\''))
+                                    .filter_map(|n| {
+                                        valued.get_key_value(n).map(|(k, _)| k.as_str())
+                                    })
+                                    .collect();
+                                let symbolic = outcome.error.is_none() && owners.len() < 2;
+                                let shows = display.error.is_none()
+                                    && (function
+                                        || display.result.as_ref().is_some_and(|r| {
+                                            number_or_point(r, &|_| true, &|_| false)
+                                        }));
+                                let shown = |display: Outcome, outcome: Outcome| match symbolic {
+                                    true => Outcome {
+                                        output: display.output,
+                                        lines: display.lines,
+                                        decimal: display.decimal,
+                                        approximate: display.approximate,
+                                        exact_behind: display.exact_behind,
+                                        ..outcome
+                                    },
+                                    false => display,
+                                };
+                                match (&passed, shows) {
+                                    (_, false) if number && display.error.is_some() => display,
                                     (Some((name, ..)), true) => {
-                                        reads.extend(hidden.iter().cloned());
                                         let mut scope = over;
                                         let display = define(name, display, &mut scope);
                                         valued_after =
                                             scope.get(name).cloned().map(|d| (d, hidden));
-                                        Outcome {
-                                            output: display.output,
-                                            lines: display.lines,
-                                            decimal: display.decimal,
-                                            approximate: display.approximate,
-                                            exact_behind: display.exact_behind,
-                                            ..outcome
-                                        }
+                                        shown(display, outcome)
                                     }
+                                    (None, true) => shown(display, outcome),
                                     _ => outcome,
                                 }
                             }
@@ -1317,20 +1377,17 @@ fn owner_values(
     Some((values, named.values().map(|h| (*h).to_owned()).collect()))
 }
 
-/// Definisjonene visningen av funksjonsdefinisjonen `full` regnes mot når den bygger på en funksjon
-/// med radglidere over (`valued`), og de skjulte navnene den da leser (#124). `None` for andre rader,
-/// for en rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de
-/// skjulte navnene selv (`with_foreign_keys`).
+/// Definisjonene visningen av raden `full` regnes mot når den bygger på en funksjon med radglidere
+/// over (`valued`), og de skjulte navnene den da leser (#124, #142). `None` for andre rader, for en
+/// rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de skjulte
+/// navnene selv (`with_foreign_keys`).
 fn values_scope(
     full: &Expr,
     saved: &Row,
     definitions: &Definitions,
     valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
 ) -> Option<(Definitions, BTreeSet<String>)> {
-    if valued.is_empty()
-        || !saved.sliders.is_empty()
-        || !matches!(full, Expr::Assign { params: Some(_), .. })
-    {
+    if valued.is_empty() || !saved.sliders.is_empty() {
         return None;
     }
     let names = names_in(full);
@@ -1353,4 +1410,35 @@ fn values_scope(
         }
     }
     Some((over, hidden))
+}
+
+/// Er `e` et tall eller et punkt (#142): bare tall, konstanter, regning, innebygde funksjoner, navn
+/// `name` godtar og funksjoner `call` godtar, og høyst en definisjon og et punkt ytterst. Ingen
+/// kommando (`Løs`), mengde, likning eller ukjent (`f(x)`): de står med navnene, også når en
+/// verdi av glideren tilfeldigvis gjør svaret til et tall.
+fn number_or_point(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
+    fn number(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
+        match e {
+            Expr::Number(_) | Expr::Constant(_) => true,
+            Expr::Symbol(n) => name(n),
+            Expr::Unary { expr, .. } => number(expr, name, call),
+            Expr::Binary { lhs, rhs, .. } => number(lhs, name, call) && number(rhs, name, call),
+            Expr::Call { name: n, args } => {
+                (setika_expr::is_builtin_function(n) || call(n))
+                    && args.iter().all(|a| number(a, name, call))
+            }
+            _ => false,
+        }
+    }
+    let value = match e {
+        Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
+            [only] if only.condition.is_none() => &only.value,
+            _ => return false,
+        },
+        other => other,
+    };
+    match value {
+        Expr::Tuple(coordinates) => coordinates.iter().all(|c| number(c, name, call)),
+        other => number(other, name, call),
+    }
 }
