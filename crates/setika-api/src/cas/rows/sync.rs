@@ -375,9 +375,11 @@ fn sync_where(
             _ => continue,
         };
         // Den omskrevne raden er blitt en likning en ny rad ikke tegner (`x = 5` skrevet om til
-        // `2x + 1 = 7`): linjen går, med navnet og det som bygger på den, som under (review F3).
+        // `2x + 1 = 7`): linjen raden tegnet selv, går, med navnet og det som bygger på den, som
+        // under (review F3). En likning eleven har vist med øyet, står og følger raden (F4).
         if rewritten == Some(row)
             && matches!(expr, Expr::Equation { .. } | Expr::Relation { .. })
+            && c.definition_expr(id).is_ok_and(|old| is_drawn_line(&old))
             && !may_draw(&rows[row - 1], row, rows, c, None)
         {
             rows[row - 1].graphics = None;
@@ -699,6 +701,13 @@ pub(super) fn may_draw(
         }
         _ => true,
     }
+}
+
+/// En likning en rad i planet tegner selv ved Enter: med `y`, eller `x = c` (#77).
+fn is_drawn_line(definition: &Expr) -> bool {
+    let value = definition.assigned_value().unwrap_or(definition);
+    matches!(value, Expr::Equation { .. } | Expr::Relation { .. })
+        && (value.mentions("y") || is_vertical_line(value))
 }
 
 /// `x = c` (også `c = x`) der `c` ikke nevner x eller y: et tall, et uttrykk eller en glider.

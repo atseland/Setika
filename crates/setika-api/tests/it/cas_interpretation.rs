@@ -311,3 +311,19 @@ fn a_line_rewritten_to_an_equation_in_x_is_no_longer_drawn() {
         assert!(row.shown && row.defines.as_deref() == Some("m"), "{first}: {row:?}");
     }
 }
+
+/// Review F4: en likning eleven selv har vist med øyet (`2x + 1 = 7`), står og følger raden når
+/// den skrives om til en annen likning; bare en linje raden tegnet selv, slippes (F3).
+#[test]
+fn an_equation_shown_with_the_eye_follows_the_rewritten_row() {
+    let mut s = Session::new();
+    put_at(&mut s, 1, "2x + 1 = 7");
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!("øyet") };
+    assert!(row.shown, "{row:?}");
+    let before = s.cas_rows()[0].object.expect("objektet");
+    let row = put_at(&mut s, 1, "2x + 1 = 9");
+    assert!(row.shown, "{row:?}");
+    assert_eq!(row.object, Some(before), "samme objekt");
+    let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
+    assert!(object.visible && object.text.contains('9'), "{object:?}");
+}
