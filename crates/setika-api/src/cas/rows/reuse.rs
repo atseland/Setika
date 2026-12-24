@@ -40,6 +40,8 @@ pub(super) struct Trace {
     /// Definisjonen av `passed` med verdiene til radglidere over satt inn, og de skjulte navnene
     /// den hviler på ([`super::compute`], #124). Bare visningen av definisjonene under bruker den.
     pub(super) valued: Option<(Definition, BTreeSet<String>)>,
+    /// Glidernavnene og de frie navnene svaret bærer (#154), for `$n` og navnet raden definerer.
+    pub(super) carried: super::carried::Carried,
     /// Punktene raden er den første som nevner som nye (`new_points`).
     pub(super) listed: Vec<ObjectId>,
     /// Navnene raden leser: i teksten, i uttrykket, dem motoren slo opp og objektene svaret
@@ -69,6 +71,7 @@ impl Trace {
             passed: None,
             after: None,
             valued: None,
+            carried: Default::default(),
             listed: Vec::new(),
             reads: BTreeSet::new(),
             refs: Vec::new(),

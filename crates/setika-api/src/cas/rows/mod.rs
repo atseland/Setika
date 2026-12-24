@@ -3,6 +3,7 @@
 //! øverst i filen sier hvilket.
 
 pub(crate) mod above;
+mod carried;
 pub(crate) mod compute;
 mod curve_points;
 mod domain;

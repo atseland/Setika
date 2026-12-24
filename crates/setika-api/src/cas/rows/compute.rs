@@ -1,6 +1,7 @@
 //! Alle radene regnet ut i rekkefølge (`compute`, `pass`), med deloppgavemerker og poster fra
 //! sannsynlighetspanelet. Gjenbruk av forrige gjennomgang ligger i `reuse`, hukommelsen i `memo`.
 
+use super::carried::{self, Carried};
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
@@ -144,6 +145,8 @@ pub(super) fn pass(
     // rad over), og de skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon, et
     // tall eller et punkt under bruker dem; det radene regner med, er symbolsk som før.
     let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
+    // #154: glidernavnene og de frie navnene hver definisjon bærer ([`Carried`]).
+    let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
     let mut trial = None;
     // Første rad hver deloppgavebokstav står i, i denne loggen.
     let mut markers: BTreeMap<char, usize> = BTreeMap::new();
@@ -183,6 +186,11 @@ pub(super) fn pass(
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
+                // Som i utregningen under: et navn raden ikke definerer (feil), bærer ingenting.
+                match r.last.dtos[index].error.is_none() {
+                    true => carried.insert(name.clone(), trace.carried.clone()),
+                    false => carried.remove(name),
+                };
                 match &trace.after {
                     Some(definition) => sequential.insert(name.clone(), definition.clone()),
                     None => sequential.remove(name),
@@ -215,6 +223,12 @@ pub(super) fn pass(
         let mut circle = None;
         let mut after = None;
         let mut valued_after = None;
+        // Det svaret bærer (#154), og om raden gir videre det den viser med glidertallene: da bærer
+        // svaret ingen glider.
+        let mut row_carried = Carried::default();
+        let mut shown_values = false;
+        // Visningen med glidertallene står (uten feil) i en funksjonsdefinisjon, et tall eller et punkt.
+        let mut values_shown = false;
         let mut defined = None;
         let mut equation = false;
         let mut general_solution = false;
@@ -320,6 +334,14 @@ pub(super) fn pass(
                     traces.get(i).and_then(|t| t.counted.as_ref().or(t.result.as_ref()))
                 });
                 let full = values.as_ref().map(|v| filled(&asked, v));
+                let referred = |n: usize| {
+                    n.checked_sub(1).and_then(|i| traces.get(i)).map(|t| t.carried.clone())
+                };
+                let (now_carried, apart) =
+                    carried::of_row(&asked, saved, definitions, &carried, &referred, &|n| {
+                        valued.contains_key(n)
+                    });
+                row_carried = now_carried;
                 counted_form = full.clone().filter(|e| !setika_cas::counted_names(e).is_empty());
                 // En likning som løses, lagres med funksjonene satt inn (uforkortet), så `Bytt` i
                 // svaret kan sette verdier inn i likningen igjen (E38 (20)).
@@ -504,6 +526,21 @@ pub(super) fn pass(
                         // (`x = -k/a`), og kommandoen regnes én gang per dragning. Raden viser og
                         // gir videre svaret med glidertallene, eller feilen fra det.
                         let command = valued_command(full, definitions);
+                        // #154: a er både glideren i en rad over og et fritt navn her
+                        // (`f(1) - a`). Er raden et tall eller et punkt med a som navn, og kommer
+                        // glideren bare fra funksjoner med glidertall, holdes de atskilt ved å regne
+                        // med tallene: `2 - a`. Ellers gir raden en feil under.
+                        let mixed = carried::mixed(saved, &row_carried);
+                        let separable = mixed.is_disjoint(&apart);
+                        let mixed_number = !mixed.is_empty()
+                            && separable
+                            && !function
+                            && number_or_point(
+                                full,
+                                &|n| definitions.contains_key(n) || mixed.contains(n),
+                                &|n| definitions.contains_key(n.trim_end_matches('\'')),
+                                true,
+                            );
                         // Gliderne i to eierrader kan ha samme navn (`f(x) := a x`, `g(x) := a x^2`):
                         // det symbolske svaret slår dem sammen, så `f(1) - g(1)` blir 0 der tallene
                         // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
@@ -513,8 +550,10 @@ pub(super) fn pass(
                         // a = 0), som i #124, så rader under fortsatt kan bruke den.
                         let scope = values_scope(full, saved, definitions, &valued)
                             .filter(|_| unasked.is_none());
+                        let scoped = scope.is_some();
                         let by_values = match &scope {
-                            Some((over, hidden)) if command => {
+                            Some((over, hidden)) if command || mixed_number => {
+                                shown_values = true;
                                 reads.extend(hidden.iter().cloned());
                                 // Raden gir videre det den viser, ikke summen slik den er skrevet
                                 // (`Sum(f(n); n, 1, m)`, review S20 F1).
@@ -539,10 +578,13 @@ pub(super) fn pass(
                             }
                             _ => None,
                         };
+                        // Er raden alt regnet med glidertallene, står det svaret (review S21 F1).
+                        let by_values_ran = by_values.is_some();
                         let outcome = by_values.unwrap_or_else(symbolic);
                         let outcome = match scope {
                             Some((over, hidden))
-                                if number || (function && outcome.error.is_none()) =>
+                                if !by_values_ran
+                                    && (number || (function && outcome.error.is_none())) =>
                             {
                                 // Raden regnes på nytt når en glider dras, også når visningen ikke
                                 // kan bruke tallene nå.
@@ -571,6 +613,8 @@ pub(super) fn pass(
                                         || display.result.as_ref().is_some_and(|r| {
                                             number_or_point(r, &|_| true, &|_| false, false)
                                         }));
+                                shown_values = shows && !symbolic;
+                                values_shown = shows;
                                 let shown = |display: Outcome, outcome: Outcome| match symbolic {
                                     true => Outcome {
                                         output: display.output,
@@ -611,6 +655,18 @@ pub(super) fn pass(
                                         .is_some_and(|r| !r.free_symbols().contains(&name)) =>
                             {
                                 Outcome::failed(msg!("cas.sliderNameTwice", name = name))
+                            }
+                            _ => outcome,
+                        };
+                        // #154: a kan ikke holdes atskilt fra glideren a. En funksjonsdefinisjon
+                        // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
+                        // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
+                        // Radene under som ikke kan regnes med tallene, gir feilen.
+                        let apart_shown =
+                            (mixed_number || (function && separable && values_shown)) && scoped;
+                        let outcome = match mixed.first() {
+                            Some(name) if !apart_shown && outcome.error.is_none() => {
+                                Outcome::failed(msg!("cas.sliderNameFree", name = name))
                             }
                             _ => outcome,
                         };
@@ -784,6 +840,13 @@ pub(super) fn pass(
                         figure.extend(inherited.into_iter().flatten().cloned());
                     }
                 }
+                // Det radene under får: med glidertallene bærer svaret ingen glider.
+                if shown_values {
+                    row_carried.sliders.clear();
+                }
+                if let Some(result) = outcome.result.as_ref() {
+                    row_carried.keep_in(result);
+                }
                 let outcome = match &passed {
                     Some((name, ..)) => {
                         local_marks.insert(name.clone(), figure.clone());
@@ -804,6 +867,10 @@ pub(super) fn pass(
                             );
                         }
                         after = sequential.get(name).cloned();
+                        match outcome.error.is_none() {
+                            true => carried.insert(name.clone(), row_carried.clone()),
+                            false => carried.remove(name),
+                        };
                         match valued_after.take().or_else(|| {
                             // Bygger raden selv på en funksjon med radglidere over
                             // (`g(x) := f(x) + a` med hver sin `a`), står begge a-ene med
@@ -1023,6 +1090,7 @@ pub(super) fn pass(
             counted,
             marks: figure,
             valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
+            carried: row_carried,
             passed: passed.clone(),
             after,
             listed,
