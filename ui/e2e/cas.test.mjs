@@ -491,6 +491,23 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.deepEqual(answers, ["x = -2 ∨ x = 2", "2*sqrt(2)"]);
   });
 
+  // Maks og Min av en funksjon gir det samme i grafikken som i CAS, og følger funksjonen (#138).
+  it("gir Maks av en funksjon som objekt i grafikken, og verdien følger funksjonen", async () => {
+    await t.app("2D");
+    await t.type("h(x) = 1 - x^2");
+    await t.type("m = Maks(h)");
+    await t.type("n = Maks(h(x))");
+    const value = async (name) => {
+      const o = await t.named(name);
+      return (o?.exactValue ?? o?.decimalValue)?.text;
+    };
+    assert.equal(await value("m"), "1");
+    assert.equal(await value("n"), "1");
+    await t.casEnter(1, "h(x) = 4 - x^2");
+    await t.until(async () => (await value("m")) === "4", "at m følger h");
+    await t.until(async () => (await value("n")) === "4", "at n følger h");
+  });
+
   it("regner eksakt i kalkulatoren", async () => {
     await t.app("Kalkulator");
     const input = t.page.getByRole("combobox", { name: "Regnestykke" });
