@@ -808,6 +808,12 @@ mod tests {
             ("B2", "=VARIANS.P(A1:A4)", "VARP(A1:A4)", "=VAR.P(A1:A4)"),
             ("B3", "=stdav.s(A1:A4)", "STDEV(A1:A4)", "=STDEV(A1:A4)"),
             ("B4", "=Var.S(A1:A4)", "VAR(A1:A4)", "=VAR(A1:A4)"),
+            (
+                "B5",
+                r#"=ANTALL.HVIS(A1:A4; ">2")"#,
+                r#"COUNTIF(A1:A4, "&gt;2")"#,
+                r#"=COUNTIF(A1:A4, ">2")"#,
+            ),
         ];
         for (cell, input, ..) in cells {
             s.sheet_set(cell, input).unwrap();
