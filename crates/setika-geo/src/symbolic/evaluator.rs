@@ -25,6 +25,17 @@ pub(super) struct GraphQuery {
 }
 
 /// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
+/// Kommandoer som regner i et punkt eller på et intervall og selv sjekker definisjonsmengden til
+/// en funksjon (#150).
+fn checks_domain(name: &str) -> bool {
+    matches!(
+        cas::command_op(name),
+        Some(
+            CasOp::Limit | CasOp::Taylor | CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule
+        )
+    )
+}
+
 fn respects_domain(name: &str) -> bool {
     matches!(
         cas::command_op(name),
@@ -952,7 +963,7 @@ impl Evaluator<'_> {
             // `Deriver(f)` og `Faktoriser(f)` med `f` på en mengde: svaret er definert der `f`
             // er, så mengden følger med ut som for `f(x)` (#150).
             if index == 0
-                && matches!(kind, Family::Derivative | Family::Rewrite)
+                && matches!(kind, Family::Derivative | Family::Rewrite | Family::Substitute)
                 && let Expr::Assign { params: Some(params), pieces, .. } = &item
                 && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
             {
@@ -960,6 +971,15 @@ impl Evaluator<'_> {
             }
             if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found);
+            } else if index == 0 && checks_domain(name) {
+                // `Grense`, `Taylor` og trappesummene sjekker mengden selv når den følger med som
+                // definisjonsmengden til en funksjon; går det ikke, gir de ikke et svar uten den.
+                if !found.is_empty() {
+                    item = self.restricted(name, item, found);
+                    if !matches!(item, Expr::Assign { params: Some(_), .. }) {
+                        return Err(msg!("fn.domainNotCarried"));
+                    }
+                }
             } else if index == 0 && kind == Family::Derivative {
                 // Den deriverte er definert der funksjonen er: mengden følger med til kommandoen
                 // utenfor (`Løs(Deriver(U(x); x) = 0)` med `U` på et intervall; KR12, G3).
@@ -971,6 +991,9 @@ impl Evaluator<'_> {
                 self.restrictions.extend(found);
             } else if index == 0 && kind == Family::Substitute {
                 substituted = found;
+            } else if index > 0 && kind == Family::Integral {
+                // `Integral(f; 0, g(t))` med `g` på en mengde: grensen er bare definert der (F4).
+                self.restrictions.extend(found);
             }
             ready.push(item);
         }
@@ -1034,6 +1057,40 @@ impl Evaluator<'_> {
                         self.restrictions.extend(piece.condition.clone());
                     }
                 }
+            }
+        }
+        // `Grense(f(x); x, 2)` og `Taylor(f; 2, 2)` med `f` på `[0, 1]`: punktet må ligge i
+        // mengden, for `Taylor` inne i den (#150).
+        if let Some(op @ (CasOp::Limit | CasOp::Taylor)) = cas::command_op(name)
+            && let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
+            && let ([var], [Piece { condition: Some(condition), .. }]) =
+                (params.as_slice(), pieces.as_slice())
+        {
+            let point = match &ready[1..] {
+                [Expr::Symbol(_), point, ..]
+                    if ready.len() >= 3 + usize::from(op == CasOp::Taylor) =>
+                {
+                    point
+                }
+                [point, ..] => point,
+                [] => return Err(msg!("fn.domainNotCarried")),
+            };
+            let taylor = op == CasOp::Taylor;
+            match piecewise::holds_at(condition, var, point, false) {
+                Some(true) => {}
+                Some(false) => return Err(undefined_at(var, point)),
+                None => return Err(msg!("fn.domainNotCarried")),
+            }
+            // I et endepunkt finnes ingen omegn, og en ensidig grense kan gå utenfor mengden.
+            let one_sided = !taylor && ready.len() == 4;
+            if (taylor || one_sided)
+                && piecewise::holds_at(condition, var, point, true) != Some(true)
+            {
+                return Err(if taylor {
+                    msg!("cas.taylorUndefined")
+                } else {
+                    msg!("fn.domainNotCarried")
+                });
             }
         }
         if kind == Family::Tangent

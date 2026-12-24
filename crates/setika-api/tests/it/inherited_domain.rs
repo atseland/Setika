@@ -93,8 +93,11 @@ fn an_expression_with_a_bounded_function_keeps_its_domain() {
         (&[F, "Bytt(f(x) + x; x = 3)"], "ERR cas.undefinedAt"),
         (&[F, "Bytt(f(x) + x; x, 1/2)"], "3/4"),
         (&[F, "f(x) + x"], "x^2 + x, 0 <= x <= 1"),
-        // En likning får navnet sitt som før, uten mengden.
-        (&[F, "y = f(x)"], "eq1: y = x^2"),
+        // En likning blir et objekt med navn, som ikke kan ha mengden: feil, aldri `eq1: y = x^2`
+        // uten den (kontroll S23 F2).
+        (&[F, "y = f(x)"], "ERR fn.domainNotCarried"),
+        (&[F, "f(x) = 1/2"], "ERR fn.domainNotCarried"),
+        (&[F, "y = f(1/2)"], "l: y = 1/4"),
         (&[F, "Faktoriser(f(x) - x)"], "x*(x - 1), 0 <= x <= 1"),
         (&[F, "Deriver(f)"], "2*x, 0 <= x <= 1"),
         (&[F, "Integral(f)"], "x^3/3, 0 <= x <= 1"),
@@ -119,4 +122,53 @@ fn an_edit_of_f_moves_the_domain_of_g() {
     let row = put(&mut s, "g(3)");
     assert_eq!(row.output.map(|o| o.text).as_deref(), Some("4"));
     assert_eq!(code(&put(&mut s, "g(4)")), Some("cas.undefinedAt"));
+}
+
+/// Mengden kastes ikke stille i det som bygger på arealfunksjonen eller funksjonsnavnet (kontroll
+/// S23 F1, F3–F5, og `Grense` og trappesummer fra #150).
+#[test]
+fn the_domain_is_never_dropped_silently() {
+    all(&[
+        // F1: et navn uten parameter kan ikke ha en mengde i en fri bokstav.
+        (&[F, "c := Integral(f; 0, t)"], "ERR fn.domainNotCarried"),
+        (&[F, "c := f(t)"], "ERR fn.domainNotCarried"),
+        (&[F, "c := f(1/2)"], "c = 1/4"),
+        // F3: `Bytt` med funksjonsnavnet.
+        (&[F, "Bytt(f; x, 3)"], "ERR cas.undefinedAt"),
+        (&[F, "Bytt(f; x = 3)"], "ERR cas.undefinedAt"),
+        (&[F, "Bytt(f; x, 1/2)"], "1/4"),
+        // F4: en grense som er en avgrenset funksjon, gir sin mengde videre.
+        (
+            &[F, "g(t) := t, 0 <= t <= 1/2", "A(t) := Integral(f; 0, g(t))"],
+            "A(t) = t^3/3, 0 <= t <= 1/2",
+        ),
+        (
+            &[F, "g(t) := t, 0 <= t <= 1/2", "A(t) := Integral(f; 0, g(t))", "A(1)"],
+            "ERR cas.undefinedAt",
+        ),
+        // F5 og #150: `Grense` i et punkt utenfor mengden, `Taylor` utenfor eller i et endepunkt.
+        (&[F, "Grense(Integral(f; 0, t); t, 2)"], "ERR cas.undefinedAt"),
+        (&[F, "Grense(f(x); x, 2)"], "ERR cas.undefinedAt"),
+        (&[F, "Grense(f(x); x, 1/2)"], "1/4"),
+        (&[F, "Grense(f(x); x, 1)"], "1"),
+        (&[F, "Grense(f(x); x, a)"], "ERR fn.domainNotCarried"),
+        (&["h(x) := sqrt(x), x >= 0", "Grense(h(x); x, inf)"], "∞"),
+        (&[F, "Taylor(f; 2, 2)"], "ERR cas.undefinedAt"),
+        (&[F, "Taylor(f(x); x, 1, 2)"], "ERR cas.taylorUndefined"),
+        (&[F, "Taylor(f(x); 1/2, 2)"], "1/4 + (x - 1/2) + (x - 1/2)^2"),
+        (&[F, "Taylor(Integral(f; 0, t); 2, 2)"], "ERR cas.undefinedAt"),
+        // Trappesummer over et uttrykk med `f` i.
+        (&[F, "ØvreTrappesum(f(x) + 1; 0, 2, 4)"], "ERR cas.stepSumDomain"),
+        (&[F, "ØvreTrappesum(f(x) + 1; 0, 1, 2)"], "13/8"),
+    ]);
+}
+
+/// Raden gir feil, men objektet tegnes på mengden til f, som før.
+#[test]
+fn an_equation_with_a_bounded_function_is_drawn_on_its_domain() {
+    let mut s = with(Plane, F);
+    let row = put(&mut s, "y = f(x)");
+    assert_eq!(code(&row), Some("fn.domainNotCarried"), "{row:?}");
+    let (low, high) = x_range(&s, "eq1");
+    assert!(low.abs() < 0.01 && (high - 1.0).abs() < 0.01, "{low} {high}");
 }

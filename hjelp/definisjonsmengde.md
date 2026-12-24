@@ -48,7 +48,7 @@ Maks(u(x), x)
 Feil: «Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.
 ```
 
-En funksjon eller et uttrykk som bygger på en funksjon med definisjonsmengde, får mengden med. Kan mengden ikke skrives som ett intervall for variabelen, for eksempel i `u(x^2)`, gir raden en feilmelding:
+En funksjon eller et uttrykk som bygger på en funksjon med definisjonsmengde, får mengden med. Grense, Taylor, Bytt og trappesummene regner bare i definisjonsmengden. Kan mengden ikke føres med, for eksempel i `u(x^2)`, i en likning som `y = u(x)` eller i et navn uten variabel som `c := u(t)`, gir raden en feilmelding:
 
 ```cas
 v(x) := u(x - 1)
@@ -57,6 +57,8 @@ v(3)
 Feil: Ikke definert for x = 3.
 Deriver(u)
 → 2, 0 <= x <= 1
+Grense(u(x); x, 2)
+Feil: Ikke definert for x = 2.
 ```
 
 ## Uten definisjonsmengde

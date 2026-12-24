@@ -470,6 +470,35 @@ fn inherited(conditions: &[Expr], var: &str, ends: [&Expr; 2]) -> Result<Vec<Exp
     Ok(out)
 }
 
+/// Om `condition` (definisjonsmengden til en funksjon i `var`) holder i `point`. `strict` krever et
+/// indre punkt, som `Taylor` trenger: de deriverte må finnes rundt punktet. `None` når det ikke kan
+/// avgjøres.
+pub(super) fn holds_at(condition: &Expr, var: &str, point: &Expr, strict: bool) -> Option<bool> {
+    let mut leaves = Vec::new();
+    split_and(condition, &mut leaves);
+    let at = [(var.to_owned(), point.clone())];
+    let mut all = Some(true);
+    for leaf in leaves {
+        let leaf = match leaf {
+            Expr::Relation { op, lhs, rhs } if strict => {
+                let op = match op {
+                    RelOp::Le => RelOp::Lt,
+                    RelOp::Ge => RelOp::Gt,
+                    other => *other,
+                };
+                Expr::relation(op, (**lhs).clone(), (**rhs).clone())
+            }
+            other => other.clone(),
+        };
+        match cas::decide(&substitute(&leaf, &at)) {
+            Some(true) => {}
+            Some(false) => return Some(false),
+            None => all = None,
+        }
+    }
+    all
+}
+
 /// Stigningen til `difference` i `var` når den er lineær (stigningen er et tall som ikke er 0).
 fn slope(difference: &Expr, var: &str) -> Option<Expr> {
     let slope = cas::simplify(&cas::derivative(difference, var, 1).ok()?).ok()?;

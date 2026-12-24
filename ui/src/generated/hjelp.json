@@ -14495,6 +14495,15 @@
               "error": null,
               "note": null
             }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(u(x); x, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 2.",
+              "note": null
+            }
           }
         ],
         [
