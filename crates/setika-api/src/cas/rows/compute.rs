@@ -514,7 +514,18 @@ pub(super) fn pass(
                                         })
                                     })
                                 });
-                                let symbolic = outcome.error.is_none();
+                                // Bygger tallet på to eiere eller flere, kan det symbolske svaret ha
+                                // slått sammen gliderne (`f(1) - g(1)` blir 0): raden gir da videre
+                                // det den viser, og `$n` og navnet under følger tallet (review
+                                // S19b F1). Med én eier står a bare for den, og svaret er symbolsk.
+                                let owners: BTreeSet<&str> = names_in(full)
+                                    .iter()
+                                    .map(|n| n.trim_end_matches('\''))
+                                    .filter_map(|n| {
+                                        valued.get_key_value(n).map(|(k, _)| k.as_str())
+                                    })
+                                    .collect();
+                                let symbolic = outcome.error.is_none() && owners.len() < 2;
                                 let shows = display.error.is_none()
                                     && (function
                                         || display.result.as_ref().is_some_and(|r| {

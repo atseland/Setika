@@ -79,7 +79,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   Det symbolske svaret slår de to a-ene sammen (`f(1) - g(1)` blir 0), så et tall eller et punkt
   følger regningen med glidertallene: gir den en feil (`sqrt(f(1) - g(1))` med 2 og 3), viser raden
   feilen, og feiler bare den symbolske (`1/(f(1) - g(1))`), viser raden tallet og gir det videre
-  (review S19 F1, F2). En funksjonsdefinisjon står symbolsk når tallene gir en feil.
+  (review S19 F1, F2). Bygger tallet på to eiere eller flere, gir raden alltid videre det den
+  viser, så `$n` og navnet under følger tallet (review S19b F1). En funksjonsdefinisjon står
+  symbolsk når tallene gir en feil.
   En rad med egne glidere og `Bytt` står som før. En rad under som tegner noe bygget på funksjonen
   (`Tangent(1, f)`, `P := (1, f(1))`), har objektet `f` som forelder, så figuren følger gliderne
   til `f`. Låst av `a_definition_below_a_row_with_sliders_shows_the_slider_values`,

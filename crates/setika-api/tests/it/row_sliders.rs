@@ -1233,3 +1233,28 @@ fn a_number_below_two_owners_shows_the_value_when_only_the_symbolic_answer_fails
     assert_eq!(output(&copy, 3), "1");
     assert_eq!(output(&copy, 5), "2");
 }
+
+/// Review S19b F1: rad 3 viser -1 med glidertallene 2 og 3. Det raden gir videre (`$3`, navnet d),
+/// er det samme tallet, ikke det symbolske 0 som slår de to a-ene sammen.
+#[test]
+fn a_number_below_two_owners_passes_on_what_it_shows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "f(1) - g(1)");
+    eval(&mut s, 4, "$3 + f(1)");
+    eval(&mut s, 5, "d := f(1) - g(1)");
+    eval(&mut s, 6, "d + f(1)");
+    eval(&mut s, 7, "$3 + 1");
+    let shown = |s: &Session| (3..=7).map(|r| output(s, r)).collect::<Vec<_>>();
+    assert_eq!(shown(&s), ["-1", "1", "d = -1", "1", "0"]);
+    set(&mut s, 2, "a", 2.0);
+    assert_eq!(shown(&s), ["0", "2", "d = 0", "2", "1"]);
+    set(&mut s, 1, "a", 5.0);
+    assert_eq!(shown(&s), ["3", "8", "d = 3", "8", "4"]);
+    assert_eq!(shown(&new_session_from(&s)), ["3", "8", "d = 3", "8", "4"]);
+}
