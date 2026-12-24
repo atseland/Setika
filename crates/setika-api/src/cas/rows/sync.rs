@@ -685,12 +685,13 @@ pub(super) fn may_draw(
         Expr::Equation { .. } | Expr::Relation { .. } => {
             let free = value.free_symbols();
             // I 3D er `x = 3` et plan. I 2D er `x = c` en loddrett linje, som `y = c` er en
-            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) og
-            // sjekken `x == 3` (Q13) løses.
-            free.contains("y")
-                || free.contains("z")
-                || (space && free.contains("x"))
-                || (is_vertical_line(value) && !super::reading::is_check(saved))
+            // vannrett (#77, eierens valg 2026-12-24); en annen likning i x (`2x + 1 = 7`) løses.
+            // Sjekken `==` (Q13) definerer aldri og tegnes ikke, med eller uten y (#143).
+            !super::reading::is_check(saved)
+                && (free.contains("y")
+                    || free.contains("z")
+                    || (space && free.contains("x"))
+                    || is_vertical_line(value))
         }
         // Punktene på en graf tegnes i planet; i 3D tegnes ikke grafen av en tallfunksjon heller.
         Expr::Call { name, .. } if space && graph_points(name) => false,

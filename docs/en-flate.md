@@ -218,8 +218,8 @@ Orkestratorens valg:
     raden er en likning, også når en fil har valget «Definisjon» lagret. Likningen tegnes når
     den er en linje: `y = 5` og `x = 5` er en vannrett og en loddrett linje med navn og øyet på
     (`x = c` der c ikke nevner x eller y; eierens valg 2026-12-24, #77, `is_vertical_line` i
-    `cas/rows/sync.rs`). En annen likning i x (`2x + 1 = 7`) og sjekken `x == 3` løses og tegnes
-    ikke, og i en kommando (`Løs(x = 5)`, `Løs($1)`) er den en likning som før.
+    `cas/rows/sync.rs`). En annen likning i x (`2x + 1 = 7`) løses og tegnes ikke. Sjekken `==`
+    tegnes aldri og får ikke navn, med eller uten y (`x == 3`, `y == 3`, `y == 2x + 1`; #143), og i en kommando (`Løs(x = 5)`, `Løs($1)`) er den en likning som før.
   - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
     den venter på elevens valg. Et lagret valg vinner alltid.
   - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i

@@ -327,3 +327,37 @@ fn an_equation_shown_with_the_eye_follows_the_rewritten_row() {
     let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
     assert!(object.visible && object.text.contains('9'), "{object:?}");
 }
+
+/// #143: sjekken `==` (Q13) definerer aldri, så den tegnes ikke og får ikke navn, med eller uten y,
+/// i planet og i rommet, som `x == 3`. Skrevet om fra en linje slipper raden linjen.
+#[test]
+fn a_check_with_double_equals_is_never_drawn_like_x_equals_equals_3() {
+    use crate::common::session_on;
+    use setika_api::SurfaceKind;
+    for kind in [SurfaceKind::Plane, SurfaceKind::Space] {
+        for typed in ["y == 3", "y == 2x + 1", "2y == 4", "x == 3", "z == 2"] {
+            let mut s = session_on(kind);
+            let row = put_at(&mut s, 1, typed);
+            assert!(!row.shown && row.defines.is_none(), "{kind:?} {typed}: {row:?}");
+            assert!(s.objects().is_empty(), "{kind:?} {typed}");
+        }
+    }
+    // Svaret er det samme som før: sjekken gir likningen tilbake.
+    assert_eq!(text(&after(&[], "y == 3")), "y = 3");
+    // Øyet gjør det samme med `y == 3` som med `x == 3`.
+    let eye = |typed: &str| {
+        let mut s = Session::new();
+        put_at(&mut s, 1, typed);
+        let shown = matches!(s.cas_show(1, true), CasResult::Ok { row } if row.shown);
+        (shown, s.objects().len())
+    };
+    assert_eq!(eye("y == 3"), eye("x == 3"));
+    // Linjen `y = 3` skrevet om til `y == 3` går, og tilbake tegnes den igjen.
+    let mut s = Session::new();
+    assert_eq!(text(&put_at(&mut s, 1, "y = 3")), "l: y = 3");
+    let row = put_at(&mut s, 1, "y == 3");
+    assert!(!row.shown && row.defines.is_none(), "{row:?}");
+    assert!(s.objects().is_empty());
+    let row = put_at(&mut s, 1, "y = 3");
+    assert_eq!((text(&row), row.shown), ("l: y = 3", true));
+}
