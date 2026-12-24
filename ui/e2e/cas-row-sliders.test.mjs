@@ -1,5 +1,6 @@
 // Glidere som en CAS-rad eier (G1, brukerens valg 2026-12-14): de står under raden med navnet, bare
-// den radens graf følger dem, rader under står symbolsk unntatt definisjoner (#124), og «Bruk verdiene» legger raden med verdiene
+// den radens graf følger dem, rader under står symbolsk unntatt definisjoner, tall, punkter og
+// kommandoer med tall eller punkt som svar (#124, #142, #149), og «Bruk verdiene» legger raden med verdiene
 // i inntastingsfeltet uten å kjøre den.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -155,6 +156,29 @@ describe("glidere som raden eier", () => {
     assert.equal(rows[free - 1], "a + 1");
     assert.match(rows[solve - 1], /a/);
     // Det eleven ser, har aldri det skjulte navnet.
+    assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
+  });
+
+  it("kommandoer med tall eller punkt under raden følger glideren, også gjennom 0 (#149)", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2 + x");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    const area = await t.casType("Integral(f(x); 0, 1)");
+    await t.casType("Ekstremalpunkt(f)");
+    const general = await t.casType("Integral(f)");
+    const shown = async () => (await outputs()).slice(area - 1, area + 1);
+    for (const { value, texts } of [
+      { value: "3", texts: ["3/2", "{Bunnpunkt = (-1/6, -1/12)}"] },
+      { value: "0", texts: ["1/2", "{}"] },
+      { value: "-2", texts: ["-1/6", "{Toppunkt = (1/4, 1/8)}"] },
+    ]) {
+      await slider.fill(value);
+      await t.until(async () => (await shown()).join() === texts.join(), `a = ${value}`);
+    }
+    // Punktet i figuren står der raden sier.
+    assert.equal((await t.named("A")).decimalValue?.text, "(0.25, 0.125)");
+    // Ubestemt integral står med a.
+    assert.match((await outputs())[general - 1], /a/);
     assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
   });
 

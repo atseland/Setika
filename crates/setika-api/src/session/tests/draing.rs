@@ -251,3 +251,27 @@ fn rows_that_read_what_is_dragged_follow_it() {
     assert_eq!(answers(&s)[9], "6");
     compare(&s, &["glider k".to_owned()]);
 }
+
+/// #149: en kommando under en «Lag glidere»-rad (`Ekstremalpunkt(f)`) regnes én gang per dragning
+/// med glidertallene; det symbolske kallet regnes ikke på nytt.
+#[test]
+fn a_command_below_a_slider_row_is_computed_once_per_drag() {
+    let mut s = Session::new();
+    write(&mut s, 1, "f(x) := a x^2 + k x");
+    assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
+    let a = s.cas_rows()[0].row_sliders.iter().find(|r| r.name == "a").unwrap().id;
+    let drag = |s: &mut Session, value: f64| {
+        let before = s.cas().computed();
+        assert!(s.set_slider(a, value, Some(3)));
+        let _ = s.cas_rows();
+        s.cas().computed() - before
+    };
+    drag(&mut s, 2.0);
+    let alone = drag(&mut s, 3.0);
+    for (row, text) in [(2, "Ekstremalpunkt(f)"), (3, "Integral(f(x); 0, 1)")] {
+        write(&mut s, row, text);
+    }
+    drag(&mut s, 4.0);
+    assert_eq!(drag(&mut s, -1.0), alone + 2);
+    assert_eq!(s.cas_rows()[2].output.as_ref().map(|o| o.text.as_str()), Some("1/6"));
+}

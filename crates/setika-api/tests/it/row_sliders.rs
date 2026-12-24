@@ -448,23 +448,24 @@ fn two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below() {
     assert_eq!(output(&s, 5), "p(x) = 5*x");
 }
 
-/// D1: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og raden
-/// sier hva som mangler i stedet for «Ukjent navn».
+/// D1, #149: `Ekstremalpunkt(f)` under en f med radglidere tegner punktet med gliderverdiene, og
+/// raden viser det samme punktet.
 #[test]
-fn an_extremum_below_f_is_drawn_with_the_slider_values_and_the_row_says_what_is_missing() {
+fn an_extremum_below_f_is_drawn_and_shown_with_the_slider_values() {
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "f(x) := a x^2 + b x");
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
-    let CasResult::Ok { row } = s.cas_eval(2, "Ekstremalpunkt(f)", CasMode::Exact) else {
-        panic!("raden lagres");
-    };
-    let error = row.error.expect("raden svarer med en melding");
-    assert_eq!(error.code, "cas.sliderNeedsValue", "{error:?}");
-    assert!(error.message.contains("«a»") && !error.message.contains("Ukjent navn"), "{error:?}");
-    // Punktet står i figuren (b = 1: bunnen i x = -1/4).
+    let row = eval(&mut s, 2, "Ekstremalpunkt(f)");
+    assert!(row.error.is_none(), "{row:?}");
+    // b = 1: bunnen i x = -1/4.
+    assert_eq!(output(&s, 2), "{Bunnpunkt = (-1/4, -1/8)}");
     let point = s.objects().into_iter().find(|o| o.name.as_deref() == Some("A")).expect("punktet");
-    assert!(point.text.starts_with("A = "), "{}", point.text);
+    assert_eq!(
+        point.decimal_value.as_ref().map(|v| v.text.as_str()),
+        Some("(-0.25, -0.125)"),
+        "{point:?}"
+    );
     assert!(!s.objects().iter().any(|o| o.text.contains("_r")), "ingen skjult navn");
 }
 
@@ -1257,4 +1258,114 @@ fn a_number_below_two_owners_passes_on_what_it_shows() {
     set(&mut s, 1, "a", 5.0);
     assert_eq!(shown(&s), ["3", "8", "d = 3", "8", "4"]);
     assert_eq!(shown(&new_session_from(&s)), ["3", "8", "d = 3", "8", "4"]);
+}
+
+/// #149 (eierens valg 2026-12-24): en kommando som gir et tall eller et punkt og bygger på f under
+/// en «Lag glidere»-rad, regnes med glidertallene og følger glideren, også gjennom 0 og negativt,
+/// med skjult graf, når gliderraden skrives om eller slettes, og etter lagring og åpning. Det raden
+/// gir videre (`$n`, navnet), er det den viser. Ubestemt `Integral(f)` og en grense med et fritt
+/// navn står med navnene.
+#[test]
+fn commands_below_a_row_with_sliders_follow_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + k x");
+    make_sliders(&mut s, 1);
+    let below = [
+        "Integral(f(x); 0, 1)",
+        "Ekstremalpunkt(f)",
+        "I := Integral(f(x); 0, 1)",
+        "$2 + 1",
+        "I + 1",
+        "B := Ekstremalpunkt(f)",
+        "B",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let named = ["Integral(f)", "Integral(f(x); 0, b)"];
+    for (i, text) in named.iter().enumerate() {
+        eval(&mut s, i + 9, text);
+    }
+    // En kommando der funksjonen har et fritt navn til, står som før.
+    let _ = s.cas_eval(11, "Ekstremalpunkt(f(x) + c)", CasMode::Exact);
+    assert_eq!(row_error(&s, 11).as_deref(), Some("cas.sliderNeedsValue"));
+    let shown = |s: &Session| (2..=8).map(|r| output(s, r)).collect::<Vec<_>>();
+    let a = slider_id(&s, 1, "a");
+    // Under draingen (én gest), med k = 1.
+    let steps = [
+        (
+            2.0,
+            ["7/6", "{Bunnpunkt = (-1/4, -1/8)}", "I = 7/6", "13/6", "13/6"],
+            "Bunnpunkt = (-1/4, -1/8)",
+        ),
+        (0.0, ["1/2", "{}", "I = 1/2", "3/2", "3/2"], ""),
+        (
+            -1.0,
+            ["1/6", "{Toppunkt = (1/2, 1/4)}", "I = 1/6", "7/6", "7/6"],
+            "Toppunkt = (1/2, 1/4)",
+        ),
+    ];
+    for (v, texts, point) in steps {
+        s.set_slider(a, v, Some(7));
+        let point = format!("{{{point}}}");
+        let expected: Vec<String> =
+            texts.iter().map(ToString::to_string).chain([format!("B = {point}"), point]).collect();
+        assert_eq!(shown(&s), expected, "a = {v}");
+        for r in 9..=10 {
+            assert!(output(&s, r).contains('a'), "{}: {}", named[r - 9], output(&s, r));
+        }
+    }
+    // Gliderraden skjules: svarene står og følger glideren.
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    s.set_slider(a, 3.0, Some(8));
+    assert_eq!(shown(&s)[..3], ["3/2", "{Bunnpunkt = (-1/6, -1/12)}", "I = 3/2"]);
+    // Lagret og åpnet: de samme svarene.
+    let before = shown(&s);
+    assert_eq!(shown(&new_session_from(&s)), before);
+    // Gliderraden skrives om: radene under følger det nye, med navnene der det ikke er glidere.
+    eval(&mut s, 1, "f(x) := a x + c");
+    assert_eq!(output(&s, 2), "c + 3/2");
+    eval(&mut s, 1, "f(x) := 3x^2");
+    assert_eq!(shown(&s)[..3], ["1", "{Bunnpunkt = (0, 0)}", "I = 1"]);
+    // Gliderraden slettes: ingen rad står igjen med et tall fra glideren.
+    eval(&mut s, 1, "f(x) := a x^2 + k x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    assert_eq!(output(&s, 2), "7/6");
+    assert!(s.cas_delete(1));
+    for r in s.cas_rows() {
+        let text = r.output.as_ref().map(|o| o.text.as_str()).unwrap_or_default();
+        assert!(!text.contains("7/6") && !text.contains("1/4"), "{}: {text}", r.input);
+    }
+    assert!(s.undo());
+    assert_eq!(output(&s, 2), "7/6");
+}
+
+/// #149: f og g eier hver sin glider a. `Integral(f(x) - g(x); 0, 1)` regnes med hver sin verdi:
+/// 2/2 - 3/3 = 0, der det symbolske svaret slår dem sammen til a/6. Bygger en gliderrad selv på f
+/// (review F5), står svaret under med navnene.
+#[test]
+fn a_command_below_two_rows_owning_a_slider_named_a_uses_each_value() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "Integral(f(x) - g(x); 0, 1)");
+    eval(&mut s, 4, "Nullpunkt(f(x) - g(x))");
+    eval(&mut s, 5, "m(x) := f(x) + a");
+    make_sliders(&mut s, 5);
+    eval(&mut s, 6, "Integral(m(x); 0, 1)");
+    assert_eq!(output(&s, 3), "0");
+    assert_eq!(output(&s, 4), "x = 0 ∨ x = 2/3");
+    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!(output(&s, 3), "2/3");
+    assert_eq!(output(&s, 4), "x = 0 ∨ x = 2");
+    set(&mut s, 5, "a", 4.0);
+    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    let copy = new_session_from(&s);
+    assert_eq!(output(&copy, 3), "2/3");
 }

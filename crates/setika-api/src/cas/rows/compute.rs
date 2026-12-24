@@ -451,32 +451,35 @@ pub(super) fn pass(
                             }
                             _ => f(),
                         };
-                        let outcome = referenced(&|| {
-                            crate::cas::degree_answer::asking(angle, || {
-                                as_typed(typed, || match unasked {
-                                    Some(name) => {
-                                        let mut without = definitions.clone();
-                                        without.remove(name);
-                                        run(saved.mode, full.clone(), c, cas, &without)
-                                    }
-                                    None => run(saved.mode, full.clone(), c, cas, definitions),
+                        let symbolic = || {
+                            let outcome = referenced(&|| {
+                                crate::cas::degree_answer::asking(angle, || {
+                                    as_typed(typed, || match unasked {
+                                        Some(name) => {
+                                            let mut without = definitions.clone();
+                                            without.remove(name);
+                                            run(saved.mode, full.clone(), c, cas, &without)
+                                        }
+                                        None => run(saved.mode, full.clone(), c, cas, definitions),
+                                    })
                                 })
-                            })
-                        });
-                        // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser likningen
-                        // på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir `{}`, og
-                        // `k x = 0` med k = 0 gir alle x. Løsningen viser ikke selv hva som gjelder da.
-                        let outcome = match solved_again(&asked, &traces) {
-                            Some(solve)
-                                if outcome
-                                    .error
-                                    .as_ref()
-                                    .is_some_and(|e| e.code == "cas.formulaNotValid") =>
-                            {
-                                let again = run(saved.mode, solve, c, cas, definitions);
-                                if again.error.is_none() { again } else { outcome }
+                            });
+                            // E38 (20): `Bytt($n; a = 0)` utenfor vilkårene i en løsning løser
+                            // likningen på nytt med verdien satt inn: `x/(x - a) = 0` med a = 0 gir
+                            // `{}`, og `k x = 0` med k = 0 gir alle x. Løsningen viser ikke selv hva
+                            // som gjelder da.
+                            match solved_again(&asked, &traces) {
+                                Some(solve)
+                                    if outcome
+                                        .error
+                                        .as_ref()
+                                        .is_some_and(|e| e.code == "cas.formulaNotValid") =>
+                                {
+                                    let again = run(saved.mode, solve, c, cas, definitions);
+                                    if again.error.is_none() { again } else { outcome }
+                                }
+                                _ => outcome,
                             }
-                            _ => outcome,
                         };
                         // #124 (eierens valg 2026-12-24): en funksjonsdefinisjon som bygger på en
                         // funksjon med radglidere over (D14), viser glidertallene, som med en global
@@ -489,9 +492,18 @@ pub(super) fn pass(
                         // navnene for alle verdier av gliderne, og regnes ikke en gang til.
                         let function = matches!(full, Expr::Assign { params: Some(_), .. });
                         let number = !function
-                            && number_or_point(full, &|n| definitions.contains_key(n), &|n| {
-                                definitions.contains_key(n.trim_end_matches('\''))
-                            });
+                            && number_or_point(
+                                full,
+                                &|n| definitions.contains_key(n),
+                                &|n| definitions.contains_key(n.trim_end_matches('\'')),
+                                false,
+                            );
+                        // #149 (eierens valg 2026-12-24): en kommando som gir et tall eller et punkt
+                        // (`Integral(f(x); 0, 1)`, `Ekstremalpunkt(f)`), regnes bare med
+                        // glidertallene. Det symbolske svaret gjelder bare for de fleste verdier
+                        // (`x = -k/a`), og kommandoen regnes én gang per dragning. Raden viser og
+                        // gir videre svaret med glidertallene, eller feilen fra det.
+                        let command = valued_command(full, definitions);
                         // Gliderne i to eierrader kan ha samme navn (`f(x) := a x`, `g(x) := a x^2`):
                         // det symbolske svaret slår dem sammen, så `f(1) - g(1)` blir 0 der tallene
                         // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
@@ -499,10 +511,39 @@ pub(super) fn pass(
                         // symbolske, viser raden tallet. Det raden gir videre, er da tallet. En
                         // funksjonsdefinisjon står symbolsk når tallene gir en feil (`1/f(x)` med
                         // a = 0), som i #124, så rader under fortsatt kan bruke den.
-                        let outcome = match values_scope(full, saved, definitions, &valued) {
+                        let scope = values_scope(full, saved, definitions, &valued)
+                            .filter(|_| unasked.is_none());
+                        let by_values = match &scope {
+                            Some((over, hidden)) if command => {
+                                reads.extend(hidden.iter().cloned());
+                                let display = referenced(&|| {
+                                    crate::cas::degree_answer::asking(angle, || {
+                                        as_typed(typed, || {
+                                            run(saved.mode, full.clone(), c, cas, over)
+                                        })
+                                    })
+                                });
+                                match (&passed, &display.error) {
+                                    (_, Some(_)) => Some(display),
+                                    _ if !display.result.as_ref().is_some_and(command_answer) => {
+                                        None
+                                    }
+                                    (Some((name, ..)), None) => {
+                                        let mut scope = over.clone();
+                                        let display = define(name, display, &mut scope);
+                                        valued_after =
+                                            scope.get(name).cloned().map(|d| (d, hidden.clone()));
+                                        Some(display)
+                                    }
+                                    (None, None) => Some(display),
+                                }
+                            }
+                            _ => None,
+                        };
+                        let outcome = by_values.unwrap_or_else(symbolic);
+                        let outcome = match scope {
                             Some((over, hidden))
-                                if unasked.is_none()
-                                    && (number || (function && outcome.error.is_none())) =>
+                                if number || (function && outcome.error.is_none()) =>
                             {
                                 // Raden regnes på nytt når en glider dras, også når visningen ikke
                                 // kan bruke tallene nå.
@@ -529,7 +570,7 @@ pub(super) fn pass(
                                 let shows = display.error.is_none()
                                     && (function
                                         || display.result.as_ref().is_some_and(|r| {
-                                            number_or_point(r, &|_| true, &|_| false)
+                                            number_or_point(r, &|_| true, &|_| false, false)
                                         }));
                                 let shown = |display: Outcome, outcome: Outcome| match symbolic {
                                     true => Outcome {
@@ -1414,22 +1455,15 @@ fn values_scope(
 
 /// Er `e` et tall eller et punkt (#142): bare tall, konstanter, regning, innebygde funksjoner, navn
 /// `name` godtar og funksjoner `call` godtar, og høyst en definisjon og et punkt ytterst. Ingen
-/// kommando (`Løs`), mengde, likning eller ukjent (`f(x)`): de står med navnene, også når en
-/// verdi av glideren tilfeldigvis gjør svaret til et tall.
-fn number_or_point(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
-    fn number(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) -> bool) -> bool {
-        match e {
-            Expr::Number(_) | Expr::Constant(_) => true,
-            Expr::Symbol(n) => name(n),
-            Expr::Unary { expr, .. } => number(expr, name, call),
-            Expr::Binary { lhs, rhs, .. } => number(lhs, name, call) && number(rhs, name, call),
-            Expr::Call { name: n, args } => {
-                (setika_expr::is_builtin_function(n) || call(n))
-                    && args.iter().all(|a| number(a, name, call))
-            }
-            _ => false,
-        }
-    }
+/// mengde, likning eller ukjent (`f(x)`): de står med navnene, også når en verdi av glideren
+/// tilfeldigvis gjør svaret til et tall. Med `commands` også kommandoene [`command_number`] godtar
+/// (#149); ellers ingen kommando.
+fn number_or_point(
+    e: &Expr,
+    name: &dyn Fn(&str) -> bool,
+    call: &dyn Fn(&str) -> bool,
+    commands: bool,
+) -> bool {
     let value = match e {
         Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
             [only] if only.condition.is_none() => &only.value,
@@ -1438,7 +1472,114 @@ fn number_or_point(e: &Expr, name: &dyn Fn(&str) -> bool, call: &dyn Fn(&str) ->
         other => other,
     };
     match value {
-        Expr::Tuple(coordinates) => coordinates.iter().all(|c| number(c, name, call)),
-        other => number(other, name, call),
+        Expr::Tuple(coordinates) => coordinates.iter().all(|c| number(c, name, call, commands)),
+        other => number(other, name, call, commands),
     }
+}
+
+fn number(
+    e: &Expr,
+    name: &dyn Fn(&str) -> bool,
+    call: &dyn Fn(&str) -> bool,
+    commands: bool,
+) -> bool {
+    match e {
+        Expr::Number(_) | Expr::Constant(_) => true,
+        Expr::Symbol(n) => name(n),
+        Expr::Unary { expr, .. } => number(expr, name, call, commands),
+        Expr::Binary { lhs, rhs, .. } => {
+            number(lhs, name, call, commands) && number(rhs, name, call, commands)
+        }
+        Expr::Call { name: n, args } if setika_expr::is_builtin_function(n) || call(n) => {
+            args.iter().all(|a| number(a, name, call, commands))
+        }
+        Expr::Call { name: n, args } if commands => command_number(n, args, name, call),
+        _ => false,
+    }
+}
+
+/// Er raden `full` en kommando som gir et tall eller et punkt og bygger på en funksjon med
+/// radglidere over (#149): den regnes bare med glidertallene ([`values_scope`]).
+fn valued_command(full: &Expr, definitions: &Definitions) -> bool {
+    let defined = |n: &str| definitions.contains_key(n);
+    let called = |n: &str| definitions.contains_key(n.trim_end_matches('\''));
+    !matches!(full, Expr::Assign { params: Some(_), .. })
+        && !number_or_point(full, &defined, &called, false)
+        && number_or_point(full, &defined, &called, true)
+}
+
+/// Er svaret `e` fra en kommando [`command_number`] godtar et tall, et punkt, en liste av dem (også
+/// tom) eller verdiene til en variabel (`x = 0 ∨ x = -1/2`) (#149).
+fn command_answer(e: &Expr) -> bool {
+    let plain = |e: &Expr| number_or_point(e, &|_| true, &|_| false, false);
+    let value = |e: &Expr| match e {
+        Expr::Equation { lhs, rhs } => matches!(**lhs, Expr::Symbol(_)) && plain(rhs),
+        other => plain(other),
+    };
+    match e {
+        Expr::Assign { params: None, pieces, .. } => match pieces.as_slice() {
+            [only] => only.condition.is_none() && command_answer(&only.value),
+            _ => false,
+        },
+        Expr::List(items) => items.iter().all(value),
+        Expr::Binary { op: setika_expr::BinaryOp::Or, lhs, rhs } => {
+            command_answer(lhs) && command_answer(rhs)
+        }
+        other => value(other),
+    }
+}
+
+/// Gir kommandokallet `command(args)` et tall, et punkt eller en liste av dem for alle verdier av
+/// navnene (#149): `Integral(f(x); 0, 1)`, `Ekstremalpunkt(f)`, `Nullpunkt(f(x))`. Funksjonen er et
+/// navn `name` godtar eller et uttrykk der variabelen er det eneste ukjente navnet, og grensene er
+/// tall. Ubestemt `Integral(f)`, `Deriver(f)`, `Løs` og `Tangent` gir et uttrykk, en likning eller
+/// en linje og godtas ikke; heller ikke `Integral(f(x); 0, b)` med b ukjent.
+fn command_number(
+    command: &str,
+    args: &[Expr],
+    name: &dyn Fn(&str) -> bool,
+    call: &dyn Fn(&str) -> bool,
+) -> bool {
+    let numbers =
+        |e: &Expr, var: Option<&str>| number(e, &|n| name(n) || Some(n) == var, call, false);
+    // Hvor mange tall etter funksjonen kommandoen trenger for å gi et tall: grensene.
+    let bounds = match setika_cas::command_op(command) {
+        Some(
+            CasOp::Roots
+            | CasOp::Extremum
+            | CasOp::LocalMaximum
+            | CasOp::LocalMinimum
+            | CasOp::StationaryInflection
+            | CasOp::Inflection,
+        ) => 0,
+        Some(CasOp::Limit) => 1,
+        Some(CasOp::Integral | CasOp::Sum | CasOp::Product) => 2,
+        Some(CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule) => 3,
+        _ => return false,
+    };
+    // Valgene etter `;` er argumenter som de andre (`Sum(f(n); n, 1, 3)`).
+    let (main, options) = Expr::call_groups(command, args);
+    let args: Vec<&Expr> = main.iter().chain(options.into_iter().flatten()).collect();
+    let Some((function, rest)) = args.split_first() else { return false };
+    // Variabelen: skrevet som eget argument (`Integral(f(x), x, 0, 1)`), eller det eneste ukjente
+    // navnet i funksjonen.
+    let written: BTreeSet<&str> = rest
+        .iter()
+        .filter_map(|a| match *a {
+            Expr::Symbol(n) if !name(n) => Some(n.as_str()),
+            _ => None,
+        })
+        .collect();
+    let unknown: BTreeSet<String> =
+        function.free_symbols().into_iter().filter(|n| !name(n)).collect();
+    let var = match (written.len(), unknown.len()) {
+        (0, 0) => None,
+        (0, 1) => unknown.first().map(String::as_str),
+        (1, _) if unknown.iter().all(|n| written.contains(n.as_str())) => written.first().copied(),
+        _ => return false,
+    };
+    let is_var = |a: &Expr| matches!(a, Expr::Symbol(n) if Some(n.as_str()) == var);
+    numbers(function, var)
+        && rest.iter().all(|a| is_var(a) || numbers(a, None))
+        && rest.iter().filter(|a| !is_var(a)).count() >= bounds
 }

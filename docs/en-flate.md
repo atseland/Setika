@@ -69,10 +69,19 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   `d(x) := f'(x)`, også via en annen funksjon; #124), et tall (`b := f(2)`, `f(2)`, `f'(1)`) eller
   et punkt (`P := (1, f(1))`; #142, eierens valg 2026-12-24): svaret viser glidertallene, som med en
   global glider (R2, D15), og følger gliderne når de dras. Et tall eller et punkt teller bare når
-  raden er skrevet av tall, regning, innebygde funksjoner og definerte navn, uten kommando og uten
-  ukjent (`number_or_point`): `f(x)`, `Løs(f(x) = 0)`, `Tangent(1, f)` og `f(2) + a` står med
-  navnene for alle verdier, så svaret ikke blir et tall bare fordi glideren står på 0. Bare
-  visningen: det raden gir videre (`$n`, `g(2)`), er symbolsk (`values_scope` i
+  raden er skrevet av tall, regning, innebygde funksjoner og definerte navn, uten ukjent
+  (`number_or_point`): `f(x)`, `Løs(f(x) = 0)`, `Tangent(1, f)` og `f(2) + a` står med
+  navnene for alle verdier, så svaret ikke blir et tall bare fordi glideren står på 0.
+  Kommandoene som gir et tall, et punkt eller en liste av dem, teller også (#149, eierens valg
+  2026-12-24; `command_number`): `Integral` med tallgrenser, `Sum` og `Produkt` med tallgrenser,
+  `Grense` mot et tall, trappesummene og `Trapesmetoden`, `Nullpunkt`, `Ekstremalpunkt`,
+  `Toppunkt`, `Bunnpunkt`, `Vendepunkt` og `Terrassepunkt`, når funksjonen er et definert navn
+  eller et uttrykk der variabelen er det eneste ukjente navnet. Ubestemt `Integral(f)`,
+  `Deriver(f)`, `Løs`, `Tangent`, `Integral(f(x); 0, b)` og `Integral(f(x) + c; 0, 1)` står med
+  navnene. En slik kommando regnes bare med glidertallene, én gang per dragning: det symbolske
+  svaret gjelder bare for de fleste verdier (`x = -k/a`), så raden viser og gir videre svaret med
+  glidertallene (`$n`, `I := …`), eller feilen fra det. Ved a = 0 gir `Ekstremalpunkt(f)` `{}`.
+  For de andre gjelder bare visningen: det raden gir videre (`$n`, `g(2)`), er symbolsk (`values_scope` i
   `cas/rows/compute.rs`); radene under et vist tall (`b + 1`) viser tallet gjennom navnet, mens
   `$n` står med navnene. Eier to rader hver sin `a`, viser `h(x) := f(x) + g(x)` og `f(1) + g(2)`
   hver sin verdi, og en `a` raden skriver selv, er et fritt navn (`m(x) := f(x) + a` gir `2x + a`).
@@ -87,10 +96,12 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   til `f`. Låst av `a_definition_below_a_row_with_sliders_shows_the_slider_values`,
   `two_rows_owning_a_slider_with_the_same_name_give_their_own_values_below`,
   `points_and_numbers_below_a_row_with_sliders_show_the_slider_values`,
-  `a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value` og testene
-  `a_number_below_two_owners_*`.
-  `Ekstremalpunkt(f)` trenger tallverdier, så raden svarer med `cas.sliderNeedsValue` («`a` er en
-  glider på en rad over …») i stedet for «Ukjent navn», mens punktet tegnes med gliderverdiene. Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
+  `a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value`, testene
+  `a_number_below_two_owners_*`, `commands_below_a_row_with_sliders_follow_the_slider_values` og
+  `a_command_below_two_rows_owning_a_slider_named_a_uses_each_value`.
+  En kommando som trenger tallverdier og ikke er blant dem over (`Ekstremalpunkt(f(x) + c)` med c
+  fritt), svarer med `cas.sliderNeedsValue` («`a` er en glider på en rad over …») i stedet for
+  «Ukjent navn». Objektets egen verdi (`exactValue`, egenskaper) følger gliderne (`d` gir `6*x` ved a = 3), mens svaret i raden er symbolsk.
   `Bytt(f(x); a = 3)` på en slik funksjon bytter nøkkelen til de skjulte navnene i grafen
   (`source::with_foreign_keys`): alle glidere med navnet `a` som grafen hviler på, også via andre
   funksjoner, får hver sin likning, så `g` ikke følger `f`. «Lag glidere» rydder glidere raden ikke
@@ -256,8 +267,8 @@ Orkestratorens valg:
   et utregnet og avrundet tall får `≈`. Drar eleven glideren, følger svaret, grafen og radene som
   regner (`f(2)`, `Løs(…)`, `Nullpunkt(f)`), med. Glideren runder til steget sitt, så svaret viser
   tallet glideren viser. Det gjelder globale glidere (`a := 2` med glider, verktøyglidere), og
-  glidere en rad eier (G1) i en funksjonsdefinisjon, et tall eller et punkt som bygger på radens
-  funksjon (#124, #142, se «Rader under ser ikke radens glidere»). Et negativt tall får fortegnet trukket sammen i visningen (#125,
+  glidere en rad eier (G1) i en funksjonsdefinisjon, et tall, et punkt eller en kommando med tall
+  eller punkt som svar som bygger på radens funksjon (#124, #142, #149, se «Rader under ser ikke radens glidere»). Et negativt tall får fortegnet trukket sammen i visningen (#125,
   eierens valg 2026-12-24): `x + a` med a = −2 står som `x - 2`, `x - a` som `x + 2` og `3a` som
   `-3 · 2`; bare fortegnet endres, og et negativt tall eleven har skrevet selv (`x + (-2)`), står.
   Det samme gjelder et negativt svar fra en rad over (#141, eierens valg 2026-12-24): `x + $1` med
