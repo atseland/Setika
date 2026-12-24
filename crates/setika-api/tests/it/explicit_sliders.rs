@@ -89,18 +89,20 @@ fn a_refused_input_changes_nothing_at_all() {
     assert!(s.redo());
 }
 
-/// Raden under funksjonen ser ikke gliderne til raden over: svaret står med navnene, og å dra
-/// gliderne endrer det ikke. Bare grafen til raden som eier dem, følger dem.
+/// Et tall under funksjonen viser gliderne til raden over og følger dem når de dras (#142, eierens
+/// valg 2026-12-24); navnene er fortsatt frie i raden under (D14).
 #[test]
-fn a_row_below_does_not_follow_the_sliders_of_the_row_above() {
+fn a_number_below_follows_the_sliders_of_the_row_above() {
     let mut s = Session::new();
     s.cas_eval(1, "f(x) = a x^2 + b", CasMode::Exact);
     assert!(matches!(s.cas_show_with(1, true, Sliders::Create), CasResult::Ok { .. }));
     let at = s.cas_rows().len() + 1;
     let CasResult::Ok { row } = s.cas_eval(at, "f(2)", CasMode::Exact) else { panic!() };
-    assert_eq!(row.output.unwrap().text, "4*a + b");
+    assert_eq!(row.output.unwrap().text, "5");
     let a = s.cas_rows()[0].row_sliders[0].id;
     assert!(s.set_slider(a, 2.0, None));
     let row = s.cas_rows().into_iter().find(|r| r.row == at).unwrap();
-    assert_eq!(row.output.unwrap().text, "4*a + b");
+    assert_eq!(row.output.unwrap().text, "9");
+    let CasResult::Ok { row } = s.cas_eval(at + 1, "a + b", CasMode::Exact) else { panic!() };
+    assert_eq!(row.output.unwrap().text, "a + b");
 }

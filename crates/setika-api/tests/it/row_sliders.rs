@@ -382,8 +382,8 @@ fn the_hidden_names_never_reach_what_the_student_sees() {
 }
 
 /// #124 (eierens valg 2026-12-24): en definisjon under en «Lag glidere»-rad viser glidertallene,
-/// som med en global glider (D15), og følger gliderne i svaret og i figuren. D14 står: `a + 1` og
-/// `f(2)` på en rad under har fortsatt `a`, og det raden gir videre, er symbolsk.
+/// som med en global glider (D15), og følger gliderne i svaret og i figuren. D14 står: `a + 1` på
+/// en rad under har fortsatt `a`, og det raden gir videre, er symbolsk. `f(2)` viser tallet (#142).
 #[test]
 fn a_definition_below_a_row_with_sliders_shows_the_slider_values() {
     let below = ["g(x) := f(x) + 1", "d(x) := f'(x)", "h(x) := 2g(x)"];
@@ -419,9 +419,9 @@ fn a_definition_below_a_row_with_sliders_shows_the_slider_values() {
         assert!(points.iter().all(|p| (p[1] - 2.0 * v * p[0]).abs() < 1e-9), "{points:?}");
     }
     assert_eq!(output(&s, 2), "g(x) = 1.5*x^2 + 3");
-    // D14: en rad som skriver navnet selv, og en rad som regner, står med a.
+    // D14: en rad som skriver navnet selv, står med a; et tall som bygger på f, viser tallet (#142).
     assert_eq!(output(&s, 5), "a + 1");
-    assert!(output(&s, 6).contains('a'), "{}", output(&s, 6));
+    assert_eq!(output(&s, 6), "8");
     let d = s.objects().into_iter().find(|o| o.name.as_deref() == Some("d")).unwrap();
     assert_eq!(d.exact_value.as_ref().map(|v| v.text.as_str()), Some("3*x"));
     // Gliderraden skrives om uten glidere: definisjonene under står med det nye.
@@ -774,7 +774,8 @@ fn a_written_slider_is_global_and_a_made_one_belongs_to_its_row() {
     set(&mut s, 5, "k", 4.0);
     assert_eq!(values(&s, 5), [("k".to_owned(), 4.0)]);
     assert_eq!(eval(&mut s, 6, "k + 1").output.unwrap().text, "k + 1");
-    assert_eq!(eval(&mut s, 7, "g(2)").output.unwrap().text, "2*k");
+    // Et tall som bygger på g, viser glidertallet (#142).
+    assert_eq!(eval(&mut s, 7, "g(2)").output.unwrap().text, "8");
 }
 
 /// E40 (7): en vist funksjonsrad som skrives om med et navn som ikke finnes, oppfører seg som en ny
@@ -1081,4 +1082,179 @@ fn a_definition_below_two_chained_slider_rows_keeps_each_value() {
     // Uten den andre gliderraden viser h tallet til f igjen.
     eval(&mut s, 2, "g(x) := f(x) + 1");
     assert_eq!(output(&s, 3), "h(x) = 5*x + 2");
+}
+
+/// #142 (eierens valg 2026-12-24): punkter og tall som bygger på f under en «Lag glidere»-rad,
+/// viser glidertallene, som funksjonsdefinisjonene (#124), og følger gliderne når de dras, også
+/// gjennom 0 og negativt. Et svar som ikke er et tall eller et punkt (`Løs`, `f(x)`), og en rad som
+/// skriver navnet selv (D14), står med navnene.
+#[test]
+fn points_and_numbers_below_a_row_with_sliders_show_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2 + k");
+    make_sliders(&mut s, 1);
+    let below = ["P := (1, f(1))", "b := f(2)", "f(2)", "b + 1", "f'(1)"];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let named = ["Løs(f(x) = 0)", "f(x)", "a + 1", "f(2) + a"];
+    for (i, text) in named.iter().enumerate() {
+        eval(&mut s, i + 7, text);
+    }
+    let shown = |s: &Session| (2..=6).map(|r| output(s, r)).collect::<Vec<_>>();
+    let (a, k) = (slider_id(&s, 1, "a"), slider_id(&s, 1, "k"));
+    s.set_slider(k, 2.0, Some(7));
+    // Under draingen (én gest).
+    let steps = [
+        (3.0, ["P = (1, 5)", "b = 14", "14", "15", "6"]),
+        (0.0, ["P = (1, 2)", "b = 2", "2", "3", "0"]),
+        (-2.0, ["P = (1, 0)", "b = -6", "-6", "-5", "-4"]),
+        (1.5, ["P = (1, 3.5)", "b = 8", "8", "9", "3"]),
+    ];
+    for (v, texts) in steps {
+        s.set_slider(a, v, Some(7));
+        assert_eq!(shown(&s), texts, "a = {v}");
+        for r in 7..=10 {
+            assert!(output(&s, r).contains('a'), "{}: {}", named[r - 7], output(&s, r));
+        }
+    }
+    // Punktet i figuren står der raden sier.
+    let p = s.objects().into_iter().find(|o| o.name.as_deref() == Some("P")).unwrap();
+    assert_eq!(p.decimal_value.as_ref().map(|v| v.text.as_str()), Some("(1, 3.5)"), "{p:?}");
+    // Det raden gir videre, er symbolsk: `$n` står med navnene.
+    eval(&mut s, 11, "$4 + 1");
+    assert_eq!(output(&s, 11), "4*a + k + 1");
+    // Gliderraden skjules: tallene står og følger glideren.
+    assert!(matches!(s.cas_show(1, false), CasResult::Ok { .. }));
+    s.set_slider(a, -1.0, Some(8));
+    assert_eq!(shown(&s), ["P = (1, 1)", "b = -2", "-2", "-1", "-2"]);
+    // Gliderraden skrives om: radene under følger det nye, med navnene der det ikke er glidere.
+    eval(&mut s, 1, "f(x) := a x + c");
+    assert_eq!(shown(&s), ["P = (1, c - 1)", "b = c - 2", "c - 2", "c - 1", "-1"]);
+    eval(&mut s, 1, "f(x) := 3x");
+    assert_eq!(shown(&s), ["P = (1, 3)", "b = 6", "6", "7", "3"]);
+    // Med glidere igjen, lagret og åpnet: radene viser de samme tallene.
+    eval(&mut s, 1, "f(x) := a x^2 + k");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", -2.0);
+    let before = shown(&s);
+    assert_eq!(before, ["P = (1, -1)", "b = -7", "-7", "-6", "-4"]);
+    assert_eq!(shown(&new_session_from(&s)), before);
+}
+
+/// #142: to rader eier hver sin `a`. Et tall som bruker begge funksjonene, viser hver sin verdi.
+/// Bygger en gliderrad selv på en funksjon med radglidere over (review F5), kan det ikke avgjøres
+/// hvilken a som er hvilken, og tallet under står med navnene, også når gliderne dras.
+#[test]
+fn a_number_below_two_rows_owning_a_slider_named_a_never_shows_a_wrong_value() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "f(1) + g(2)");
+    eval(&mut s, 4, "Q := (f(1), g(1))");
+    eval(&mut s, 5, "m(x) := f(x) + a");
+    make_sliders(&mut s, 5);
+    set(&mut s, 5, "a", 5.0);
+    eval(&mut s, 6, "m(1)");
+    eval(&mut s, 7, "c := m(1) + 1");
+    assert_eq!(output(&s, 3), "14");
+    assert_eq!(output(&s, 4), "Q = (2, 3)");
+    assert_eq!(output(&s, 6), "2*a");
+    assert_eq!(output(&s, 7), "c = 2*a + 1");
+    set(&mut s, 1, "a", -1.0);
+    set(&mut s, 5, "a", 4.0);
+    assert_eq!(output(&s, 3), "11");
+    assert_eq!(output(&s, 4), "Q = (-1, 3)");
+    assert_eq!(output(&s, 6), "2*a");
+    assert_eq!(output(&s, 7), "c = 2*a + 1");
+}
+
+fn row_error(s: &Session, row: usize) -> Option<String> {
+    s.cas_rows()[row - 1].error.as_ref().map(|e| e.code.clone())
+}
+
+/// Review S19 F1: f og g eier hver sin glider a. Det symbolske svaret slår dem sammen, så
+/// `sqrt(f(1) - g(1))` blir 0; med glidertallene 2 og 3 er det roten av -1. Raden viser feilen,
+/// aldri 0.
+#[test]
+fn a_number_below_two_owners_shows_the_error_from_the_slider_values() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    let _ = s.cas_eval(3, "sqrt(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(4, "b := sqrt(f(1) - g(1))", CasMode::Exact);
+    for row in [3, 4] {
+        assert!(row_error(&s, row).is_some(), "rad {row}: {}", output(&s, row));
+        assert_eq!(output(&s, row), "");
+    }
+    set(&mut s, 2, "a", 1.0);
+    assert_eq!(output(&s, 3), "1");
+    assert_eq!(output(&s, 4), "b = 1");
+    set(&mut s, 1, "a", -2.0);
+    assert!(row_error(&s, 3).is_some(), "{}", output(&s, 3));
+}
+
+/// Review S19 F2: det symbolske svaret av `1/(f(1) - g(1))` er divisjon på null, men med
+/// glidertallene 2 og 3 er det -1. Raden viser tallet og følger gliderne, også fra like til ulike.
+#[test]
+fn a_number_below_two_owners_shows_the_value_when_only_the_symbolic_answer_fails() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 2.0);
+    let _ = s.cas_eval(3, "1/(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(4, "d := 1/(f(1) - g(1))", CasMode::Exact);
+    let _ = s.cas_eval(5, "d + 1", CasMode::Exact);
+    for row in [3, 4] {
+        assert!(row_error(&s, row).is_some(), "rad {row}: {}", output(&s, row));
+    }
+    // d er ikke definert når raden over feiler.
+    assert_eq!(output(&s, 5), "d + 1");
+    set(&mut s, 2, "a", 3.0);
+    assert_eq!(output(&s, 3), "-1");
+    assert_eq!(output(&s, 4), "d = -1");
+    assert_eq!(output(&s, 5), "0");
+    assert_eq!(row_error(&s, 4), None);
+    set(&mut s, 1, "a", 4.0);
+    assert_eq!(output(&s, 3), "1");
+    assert_eq!(output(&s, 5), "2");
+    let copy = new_session_from(&s);
+    assert_eq!(output(&copy, 3), "1");
+    assert_eq!(output(&copy, 5), "2");
+}
+
+/// Review S19b F1: rad 3 viser -1 med glidertallene 2 og 3. Det raden gir videre (`$3`, navnet d),
+/// er det samme tallet, ikke det symbolske 0 som slår de to a-ene sammen.
+#[test]
+fn a_number_below_two_owners_passes_on_what_it_shows() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    eval(&mut s, 3, "f(1) - g(1)");
+    eval(&mut s, 4, "$3 + f(1)");
+    eval(&mut s, 5, "d := f(1) - g(1)");
+    eval(&mut s, 6, "d + f(1)");
+    eval(&mut s, 7, "$3 + 1");
+    let shown = |s: &Session| (3..=7).map(|r| output(s, r)).collect::<Vec<_>>();
+    assert_eq!(shown(&s), ["-1", "1", "d = -1", "1", "0"]);
+    set(&mut s, 2, "a", 2.0);
+    assert_eq!(shown(&s), ["0", "2", "d = 0", "2", "1"]);
+    set(&mut s, 1, "a", 5.0);
+    assert_eq!(shown(&s), ["3", "8", "d = 3", "8", "4"]);
+    assert_eq!(shown(&new_session_from(&s)), ["3", "8", "d = 3", "8", "4"]);
 }

@@ -140,6 +140,29 @@ describe("CAS-radene eier objektene sine", () => {
     assert.ok(!/\+\s*[−-]|\([−-]2\)/.test(seen), seen);
   });
 
+  it("trekker sammen fortegnet til et negativt svar fra en radreferanse, også når raden skrives om (#141)", async () => {
+    await t.casType("-2");
+    const g = await t.casType("g(x) := x + $1");
+    const h = await t.casType("h(x) := x - $1");
+    const shown = async () => (await t.casRows()).slice(g - 1, h).map((r) => r.output?.text);
+    const steps = [
+      { value: "-2", texts: ["g(x) = x - 2", "h(x) = x + 2"] },
+      { value: "2", texts: ["g(x) = x + 2", "h(x) = x - 2"] },
+      { value: "-2", texts: ["g(x) = x - 2", "h(x) = x + 2"] },
+    ];
+    for (const { value, texts } of steps) {
+      await t.casEnter(1, value);
+      await t.until(async () => (await shown()).join() === texts.join(), `rad 1 = ${value}`);
+    }
+    // Det eleven ser: ingen «+ −» eller «(−2)» i svaret.
+    const seen = await t.casLine(g).innerText();
+    assert.ok(!/\+\s*[−-]|\([−-]2\)/.test(seen), seen);
+    // Rad 1 slettes: ingen rad viser det gamle tallet.
+    await t.page.getByRole("button", { name: "Slett rad 1" }).click();
+    await t.until(async () => (await t.casRows()).length === 2, "rad 1 er borte");
+    for (const r of await t.casRows()) assert.ok(!/2/.test(r.output?.text ?? ""), r.output?.text);
+  });
+
   it("tegner x = 5 som en loddrett linje med navn og øyet på, som y = 4 (#77)", async () => {
     const x = await t.casType("x = 5");
     const y = await t.casType("y = 4");
@@ -372,9 +395,9 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal((await t.casRows())[0].output.text, "a = 3");
   });
 
-  // R2 (G1): raden under f ser ikke gliderne til f. `f(2)` står symbolsk, mens grafen til f følger
-  // glideren som raden eier.
-  it("lar raden under stå symbolsk mens grafen følger glideren", async () => {
+  // R2 (G1, #142): glideren eies av raden. Et tall under som bygger på f (`f(2)`), viser tallet og
+  // følger glideren sammen med grafen til f.
+  it("lar et tall under følge glideren sammen med grafen", async () => {
     await t.casTypeWithSliders("f(x) := a x^3");
     // Ingen gliderrad settes inn: raden eier glideren selv.
     assert.deepEqual(
@@ -384,12 +407,12 @@ describe("CAS-radene eier objektene sine", () => {
     const row = await t.casType("f(2)");
     assert.equal(row, 2);
     const at = async () => (await t.casRows())[row - 1].output?.text;
-    assert.equal(await at(), "8*a");
+    assert.equal(await at(), "8");
     const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
     await slider.fill("2");
     await t.until(async () => (await t.rowSlider("a"))?.slider.value === 2, "glideren");
     await t.until(async () => (await graphAt("f", 2)) === "16", "grafen med a = 2");
-    assert.equal(await at(), "8*a");
+    await t.until(async () => (await at()) === "16", "tallet med a = 2");
     assert.equal((await t.casRows())[0].output.text, "f(x) = a*x^3");
   });
 
@@ -406,7 +429,8 @@ describe("CAS-radene eier objektene sine", () => {
     const slider = t.casLine(1).getByRole("slider", { name: "Glider m" });
     await slider.fill("3");
     await t.until(async () => (await t.rowSlider("m"))?.slider.value === 3, "glideren");
-    assert.equal((await t.casRows())[row - 1].output?.text, "2*m + 1");
+    // Et tall som bygger på g, viser glidertallet som grafen (#142).
+    await t.until(async () => (await t.casRows())[row - 1].output?.text === "7", "g(2) med m = 3");
     assert.equal(await graphAt("g", 2), "7");
     // Angre tilbake til før «Lag glidere»: raden eier ingen glidere, og den spør igjen.
     for (let i = 0; i < 6 && (await t.casRows())[0]?.rowSliders?.length; i++) await t.rpc("undo");

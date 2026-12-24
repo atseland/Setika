@@ -129,6 +129,35 @@ describe("glidere som raden eier", () => {
     assert.equal((await outputs())[free - 1], "a + 1");
   });
 
+  it("punkter og tall under raden viser glidertallet og følger glideren, også gjennom 0 (#142)", async () => {
+    await t.casTypeWithSliders("f(x) := a x^2");
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    const p = await t.casType("P := (1, f(1))");
+    await t.casType("b := f(2)");
+    const c = await t.casType("b + 1");
+    const free = await t.casType("a + 1");
+    const solve = await t.casType("Løs(f(x) = 4)");
+    const shown = async () => (await outputs()).slice(p - 1, c);
+    for (const { value, texts } of [
+      { value: "3", texts: ["P = (1, 3)", "b = 12", "13"] },
+      { value: "0", texts: ["P = (1, 0)", "b = 0", "1"] },
+      { value: "-2", texts: ["P = (1, -2)", "b = -8", "-7"] },
+    ]) {
+      await slider.fill(value);
+      await t.until(async () => (await shown()).join() === texts.join(), `a = ${value}`);
+      // Punktet i figuren står der raden sier.
+      const point = await t.named("P");
+      assert.equal(point.decimalValue?.text, texts[0].slice(4), `P ved a = ${value}`);
+    }
+    // En rad som skriver navnet selv, og en løsning, står med a (D14).
+    const rows = await outputs();
+    assert.equal(rows[free - 1], "a + 1");
+    assert.match(rows[solve - 1], /a/);
+    // Det eleven ser, har aldri det skjulte navnet.
+    assert.ok(!JSON.stringify(await t.casRows()).includes("_r1"), "skjult navn i radene");
+  });
+
   it("glideren kan spilles av og få nye grenser, og skriver ikke det skjulte navnet", async () => {
     await t.casTypeWithSliders("f(x) := a x^2");
     const line = t.casLine(1);
