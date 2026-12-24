@@ -698,7 +698,15 @@ impl Evaluator<'_> {
                 other => other.map_children(|c| rewrite(this, c, var, skip)),
             }
         }
-        if index != 0 || !cas::takes_function(name) || matches!(expr, Expr::Symbol(_)) {
+        // `Løs(f = g)` med én likning løses i én felles variabel som de andre (#151); et
+        // likningssett løses for alle ukjente.
+        let one_equation =
+            matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
+                && matches!(expr, Expr::Equation { .. });
+        if index != 0 || !(cas::takes_function(name) || one_equation) {
+            return Ok(None);
+        }
+        if matches!(expr, Expr::Symbol(_)) {
             return Ok(None);
         }
         let skip = |s: &str| bound.contains(s) || inner.contains(s);
@@ -762,6 +770,8 @@ impl Evaluator<'_> {
         let mut ready = Vec::with_capacity(args.len());
         let mut integrand_domain = Vec::new();
         let mut substituted = Vec::new();
+        // Første argument med funksjonene skrevet i den felles variabelen (`f(x) = g(x)`).
+        let mut common_first = None;
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -804,6 +814,7 @@ impl Evaluator<'_> {
             let common;
             let a = match self.common_variable(kind, name, index, a, args, bound, &inner)? {
                 Some(rewritten) => {
+                    common_first = Some(rewritten.clone());
                     common = rewritten;
                     &common
                 }
@@ -960,7 +971,8 @@ impl Evaluator<'_> {
         if matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
             && let [written] = args
             && !matches!(written, Expr::List(_))
-            && let Some(var) = self.own_variable(written, bound, &inner)
+            && let Some(var) =
+                self.own_variable(common_first.as_ref().unwrap_or(written), bound, &inner)
             && let Some(equation) = ready.first()
             && equation.free_symbols().contains(&var)
             && equation.free_symbols().len() > 1

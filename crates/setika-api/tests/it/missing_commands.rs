@@ -663,6 +663,27 @@ fn functions_with_different_parameter_names_are_integrated_in_one_variable() {
     ]);
 }
 
+/// `Løs(f = g)` med ulike parameternavn løses i én felles variabel, som Integral og Deriver (#151).
+#[test]
+fn an_equation_of_functions_with_different_parameter_names_is_solved_in_one_variable() {
+    let g: &str = "g(t) := 2t + 3";
+    all(&[
+        (&["f(x) := x", "g(t) := t", "Løs(f = g)"], "{x ∈ ℝ}"),
+        (&["f(x) := x", "g(t) := t", "Løs(f = 2g - 3)"], "x = 3"),
+        (&["f(x) := x^2", g, "Løs(f = g)"], "x = -1 ∨ x = 3"),
+        (&["f(s) := s^2", g, "Løs(f = g)"], "s = -1 ∨ s = 3"),
+        // Mengden på hver side gjelder.
+        (&["f(x) := x^2, 0 <= x <= 2", g, "Løs(f = g)"], "{}"),
+        (&["f(x) := x^2, 0 <= x <= 4", g, "Løs(f = g)"], "x = 3"),
+        (&["f(x) := x^2", "g(t) := 2t + 3, 0 <= t <= 2", "Løs(f = g)"], "{}"),
+        (&["f(x) := x^2", "g(t) := 2t + 3, -2 <= t <= 2", "Løs(f = g)"], "x = -1"),
+        // En parameter i funksjonen er ingen variabel.
+        (&["f(x) := x^2", "g(t) := a t", "Løs(f = g)"], "x = 0 ∨ x = a"),
+        // Én funksjon er som før.
+        (&["f(t) := t^2", "Løs(f = 4)"], "t = -2 ∨ t = 2"),
+    ]);
+}
+
 /// Har alle funksjonene argumenter, skrives ingenting om, og en variabel eleven har skrevet,
 /// styrer (kontroll S17 F1).
 #[test]
