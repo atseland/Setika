@@ -202,11 +202,17 @@ Orkestratorens valg:
     alt som bygger på det, slik det ville vært i et nytt dokument (`A := (1, 2)`,
     `Linje(A, (0, 0))`, og rad 1 skrevet om til `A := 3`: linjen står ikke igjen med `y = 2x`).
     Det samme gjelder en rad under som ikke lenger kan gi objektet sitt (`f(x) := c*x` når `c`
-    blir et punkt). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
+    blir et punkt), og en rad under en slettet rad (`g(x) := x + $1` eller `f(x) := a*x` når rad 1
+    slettes, #148, `sync.rs::sync_removed`). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
     går tapt, og angre gir alt tilbake. Venter den omskrevne raden bare på et navn eller en retting
     (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
     kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
     dokument (`sync.rs::drop_built_on`, `let_go`).
+  - **En omskrevet rad tegnes som en ny rad med samme tekst** (#144): tegnet den gamle raden seg
+    selv ved Enter (`y = 2x`, `f(x) := x^2`, `Tangent(2, x^2)`, `x = 5`), og blir den en likning
+    eller et uttrykk en ny rad ikke tegner (`2x + 3`, `2x + 1 = 7`, D344 K1), går objektet med
+    navnet og det som bygger på det. Har eleven vist raden med øyet (`x^2 - 4` for `Nullpunkt`),
+    står grafen og følger raden (`may_draw` på den gamle raden i `sync.rs::sync_where`).
   - Når eleven skriver en rad, skriver motoren aldri om teksten i en annen rad. Et objekt som har
     fått en annen definisjon fordi en rad over er endret, følger raden sin, ikke omvendt. Unntaket
     er et automatisk navn som viker (D363): radene som viste til det, får det nye navnet. Bare
@@ -236,8 +242,8 @@ Orkestratorens valg:
     raden er en likning, også når en fil har valget «Definisjon» lagret. Likningen tegnes når
     den er en linje: `y = 5` og `x = 5` er en vannrett og en loddrett linje med navn og øyet på
     (`x = c` der c ikke nevner x eller y; eierens valg 2026-12-24, #77, `is_vertical_line` i
-    `cas/rows/sync.rs`). En annen likning i x (`2x + 1 = 7`) og sjekken `x == 3` løses og tegnes
-    ikke, og i en kommando (`Løs(x = 5)`, `Løs($1)`) er den en likning som før.
+    `cas/rows/sync.rs`). En annen likning i x (`2x + 1 = 7`) løses og tegnes ikke. Sjekken `==`
+    tegnes aldri og får ikke navn, med eller uten y (`x == 3`, `y == 3`, `y == 2x + 1`; #143), og i en kommando (`Løs(x = 5)`, `Løs($1)`) er den en likning som før.
   - Q12 (brukerens valg 2026-12-09): en uklar rad tegnes og regnes etter reserve-tolkningen mens
     den venter på elevens valg. Et lagret valg vinner alltid.
   - Reserven og avgrensningen (orkestratorens valg 2026-12-09, `readable` og `is_scalar` i
@@ -309,6 +315,8 @@ Orkestratorens valg:
   Det samme gjelder et negativt svar fra en rad over (#141, eierens valg 2026-12-24): `x + $1` med
   −2 på rad 1 står som `x - 2`. Visningen regnes av raden med `$n` som plassholdere
   (`with_references`), for etter innsettingen kan ikke `$1` skilles fra et tall eleven skrev.
+  Grafen får det samme når `$n` settes inn (`references.rs::substitute`), så objektlista og
+  Egenskaper viser `x - 2` som raden (#147); verdien er den samme.
   Låst av `a_definition_shows_the_slider_value`,
   `a_negative_slider_value_takes_the_sign_in_the_definition` og
   `a_negative_row_reference_takes_the_sign_in_the_definition`.

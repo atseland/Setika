@@ -70,5 +70,6 @@ pub(crate) use surface::fits_surface;
 pub(crate) use sync::REDEFINED;
 pub(crate) use sync::graph_points;
 pub(crate) use sync::{
-    drawable, set_shown, show_on_enter, sync, sync_references, sync_rewritten, withdraw,
+    drawable, set_shown, show_on_enter, sync, sync_references, sync_removed, sync_rewritten,
+    withdraw,
 };

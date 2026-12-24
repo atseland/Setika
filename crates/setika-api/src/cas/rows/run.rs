@@ -139,7 +139,7 @@ pub(super) fn number_definition(d: &Definition) -> Option<&Expr> {
 /// `x - 2`, `x - a` som `x + 2` og `3a` som `-3 · 2`. Bare fortegnet endres; formen ellers er den
 /// samme som for et positivt tall, og verdien er den samme. En potens beholder parentesen
 /// (`a^2` er `(-2)^2`), og et minus eleven har skrevet selv, står.
-fn with_signs(e: &Expr, known: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
+pub(super) fn with_signs(e: &Expr, known: &dyn Fn(&Expr) -> Option<Expr>) -> Expr {
     let (negative, e) = signed(e, known);
     if negative { negated(e) } else { e }
 }

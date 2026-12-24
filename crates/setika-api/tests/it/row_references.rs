@@ -1,7 +1,7 @@
 //! Brukerens testing 2026-12-17: `$n` viser det eleven ser i rad n (T5), punktene fra
 //! `Toppunkt(f)` og liknende tegnes med en gang (T3), og `Høyreside`/`Venstreside` (T8).
 
-use setika_api::{CasMode, CasResult, ResultSign, Session, SurfaceKind};
+use setika_api::{CasMode, CasResult, DrawItem, ResultSign, Session, SurfaceKind, Viewport};
 use setika_doc::{Rounding, RoundingMode};
 
 use crate::common::{answer, code, names, put, put_at, ten_digits, ten_digits_on};
@@ -193,4 +193,149 @@ fn right_side_of_an_approximate_solution_is_approximate_and_precise() {
     // Høyresiden er tallet raden har, ikke 2.095.
     let r = put(&mut s, "Høyreside($1, 1)^3 - 2Høyreside($1, 1) - 5");
     assert_ne!(answer(&r), "0.005");
+}
+
+/// En rad eller et objekt slik eleven ser det: navn eller tekst, svar eller feilkode, og om det vises.
+type Seen<N> = Vec<(N, String, bool)>;
+
+/// Radene slik eleven ser dem (tekst, svar eller feilkode, og om raden vises) og objektene.
+fn seen(s: &Session) -> (Seen<String>, Seen<Option<String>>) {
+    let rows = s
+        .cas_rows()
+        .iter()
+        .map(|r| {
+            let shown = r.output.as_ref().map(|o| o.text.clone());
+            let error = r.error.as_ref().map(|e| e.code.clone());
+            (r.input.clone(), shown.or(error).unwrap_or_default(), r.shown)
+        })
+        .collect();
+    let objects = s.objects().into_iter().map(|o| (o.name, o.text, o.visible)).collect();
+    (rows, objects)
+}
+
+/// #148: slettes raden en definisjon viser til (`$1`) eller bruker et navn fra (`a`), gir
+/// definisjonen ikke lenger objektet sitt. Grafen går, og radene som bygger på den, gir feil, som
+/// for en rad under en omskrevet rad (D366). Angre gir alt tilbake.
+#[test]
+fn deleting_the_row_a_definition_uses_drops_its_graph_like_a_new_document() {
+    for (first, rest) in [
+        ("-2", ["g(x) := x + $1", "g(1)", "Nullpunkt(g)"]),
+        ("a := 3", ["f(x) := a*x", "f(1)", "Nullpunkt(f)"]),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, first);
+        for (i, text) in rest.iter().enumerate() {
+            put_at(&mut s, i + 2, text);
+        }
+        assert!(s.cas_rows()[1].shown, "{first}");
+        let before = seen(&s);
+        assert!(s.cas_delete(1), "{first}");
+        assert!(s.objects().is_empty(), "{first}: {:?}", s.objects());
+        assert!(s.cas_rows().iter().all(|r| !r.shown && r.object.is_none()), "{first}");
+        if first == "-2" {
+            // `$0` finnes ikke: raden gir feil, og det som bygger på g, også.
+            let rows = s.cas_rows();
+            let codes: Vec<Option<&str>> = rows.iter().map(code).collect();
+            assert_eq!(
+                codes,
+                [Some("unknownRow"), Some("parse.notAFunction"), Some("unknownName")]
+            );
+        } else {
+            // Uten `a` står radene som i et nytt dokument.
+            let mut fresh = Session::new();
+            for (i, text) in rest.iter().enumerate() {
+                put_at(&mut fresh, i + 1, text);
+            }
+            assert_eq!(seen(&s), seen(&fresh), "{first}");
+        }
+        assert!(s.undo(), "{first}");
+        assert_eq!(seen(&s), before, "{first}: angre");
+    }
+}
+
+/// #147: objektlista og Egenskaper viser en definisjon med `$n` slik raden gjør (D369): `x + $1`
+/// med `-2` på rad 1 er `x - 2` begge steder, og verdien er den samme. Det eleven skriver selv
+/// (`x + (-2)`), står. Skrives rad 1 om, følger begge med.
+#[test]
+fn the_object_list_shows_a_negative_row_reference_like_the_row() {
+    let object = |s: &Session, name: &str| {
+        s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).text
+    };
+    // Punktene på grafen til objektet på rad `row`.
+    let graph = |s: &Session, row: usize| {
+        let object = s.cas_rows()[row - 1].object.expect("objektet");
+        let vp = Viewport {
+            xmin: -5.0,
+            xmax: 5.0,
+            ymin: -50.0,
+            ymax: 50.0,
+            width_px: 400.0,
+            height_px: 400.0,
+        };
+        s.draw_list("graphics", &vp)
+            .items
+            .into_iter()
+            .find_map(|i| match i {
+                DrawItem::Polyline { points, object: Some(o), .. } if o == object => Some(points),
+                _ => None,
+            })
+            .expect("grafen er tegnet")
+    };
+    for (definition, typed, shown, at_zero) in [
+        ("g(x) := x + $1", "g(x) := x + (-2)", "g(x) = x - 2", "-2"),
+        ("g(x) := x - $1", "g(x) := x - (-2)", "g(x) = x + 2", "2"),
+        ("g(x) := $1^2 + x", "g(x) := (-2)^2 + x", "g(x) = (-2)^2 + x", "4"),
+        ("g(x) := 3*$1*x", "g(x) := 3*(-2)*x", "g(x) = -3*2*x", "0"),
+    ] {
+        let mut s = Session::new();
+        put_at(&mut s, 1, "-2");
+        assert_eq!(answer(&put_at(&mut s, 2, definition)), shown, "{definition}");
+        // Grafen er den samme som for tallet skrevet inn selv.
+        let mut written = Session::new();
+        put_at(&mut written, 1, typed);
+        assert_eq!(graph(&s, 2), graph(&written, 1), "{definition}");
+        assert_eq!(object(&s, "g"), shown, "{definition}");
+        let id = s.cas_rows()[1].object.expect("g");
+        assert_eq!(s.object_props(&[id])[0].definition, shown, "{definition}: Egenskaper");
+        assert_eq!(answer(&put_at(&mut s, 3, "g(0)")), at_zero, "{definition}");
+        // Lagret og åpnet igjen: det samme.
+        let mut loaded = Session::new();
+        loaded.load_document(&s.to_document().unwrap()).unwrap();
+        assert_eq!(object(&loaded, "g"), shown, "{definition} lastet");
+        assert_eq!(answer(&loaded.cas_rows()[2]), at_zero, "{definition} lastet");
+    }
+    // Rad 1 skrevet om: objektet følger raden.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "-2");
+    put_at(&mut s, 2, "g(x) := x + $1");
+    put_at(&mut s, 1, "3");
+    assert_eq!(object(&s, "g"), "g(x) = x + 3");
+    put_at(&mut s, 1, "-1/3");
+    assert_eq!(object(&s, "g"), "g(x) = x - 1/3");
+    assert_eq!(answer(&s.cas_rows()[1]), "g(x) = x - 1/3");
+    // Skrevet av eleven: står.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "g(x) := x + (-2)");
+    assert_eq!(object(&s, "g"), "g(x) = x + -2");
+}
+
+/// Review S24 F2: sletting av en rad den ikke bruker, endrer ikke en rad som alt ventet på et navn
+/// (`f(x) := a*x` uten a): objektet står skjult med stilen sin og vises igjen når raden er rettet.
+#[test]
+fn deleting_an_unrelated_row_keeps_a_row_waiting_for_a_name() {
+    use setika_api::ObjectPatch;
+    let mut s = Session::new();
+    put_at(&mut s, 1, "7");
+    put_at(&mut s, 2, "f(x) := x^2");
+    let f = s.cas_rows()[1].object.expect("f");
+    let patch = ObjectPatch { line_width: Some(6.0), ..ObjectPatch::default() };
+    s.update_objects(&[f], &patch);
+    let _ = s.cas_eval(2, "f(x) := a*x", CasMode::Exact);
+    assert!(!s.cas_rows()[1].shown);
+    assert!(s.cas_delete(1));
+    let row = put_at(&mut s, 1, "f(x) := 2x");
+    assert!(row.shown, "{row:?}");
+    assert_eq!(row.object, Some(f), "samme objekt");
+    let object = s.objects().into_iter().find(|o| o.id == f).expect("f");
+    assert_eq!(object.line_width, 6.0);
 }

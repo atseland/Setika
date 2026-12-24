@@ -327,3 +327,140 @@ fn an_equation_shown_with_the_eye_follows_the_rewritten_row() {
     let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
     assert!(object.visible && object.text.contains('9'), "{object:?}");
 }
+
+/// #143: sjekken `==` (Q13) definerer aldri, så den tegnes ikke og får ikke navn, med eller uten y,
+/// i planet og i rommet, som `x == 3`. Skrevet om fra en linje slipper raden linjen.
+#[test]
+fn a_check_with_double_equals_is_never_drawn_like_x_equals_equals_3() {
+    use crate::common::session_on;
+    use setika_api::SurfaceKind;
+    for kind in [SurfaceKind::Plane, SurfaceKind::Space] {
+        for typed in ["y == 3", "y == 2x + 1", "2y == 4", "x == 3", "z == 2"] {
+            let mut s = session_on(kind);
+            let row = put_at(&mut s, 1, typed);
+            assert!(!row.shown && row.defines.is_none(), "{kind:?} {typed}: {row:?}");
+            assert!(s.objects().is_empty(), "{kind:?} {typed}");
+        }
+    }
+    // Svaret er det samme som før: sjekken gir likningen tilbake.
+    assert_eq!(text(&after(&[], "y == 3")), "y = 3");
+    // Øyet gjør det samme med `y == 3` som med `x == 3`.
+    let eye = |typed: &str| {
+        let mut s = Session::new();
+        put_at(&mut s, 1, typed);
+        let shown = matches!(s.cas_show(1, true), CasResult::Ok { row } if row.shown);
+        (shown, s.objects().len())
+    };
+    assert_eq!(eye("y == 3"), eye("x == 3"));
+    // Linjen `y = 3` skrevet om til `y == 3` går, og tilbake tegnes den igjen.
+    let mut s = Session::new();
+    assert_eq!(text(&put_at(&mut s, 1, "y = 3")), "l: y = 3");
+    let row = put_at(&mut s, 1, "y == 3");
+    assert!(!row.shown && row.defines.is_none(), "{row:?}");
+    assert!(s.objects().is_empty());
+    let row = put_at(&mut s, 1, "y = 3");
+    assert_eq!((text(&row), row.shown), ("l: y = 3", true));
+}
+
+/// #144: en rad som tegnet seg selv (`y = 2x`, `f(x) := x^2`, `Tangent(2, x^2)`, `A := (1, 2)`) og
+/// skrives om til et uttrykk i x, oppfører seg som en ny rad med den teksten: ingen navn og ingen
+/// graf (D344 K1). Skrevet tilbake tegnes den igjen. En graf eleven har vist med øyet, står.
+#[test]
+fn a_drawn_row_rewritten_to_an_expression_is_no_longer_drawn() {
+    for (first, expression) in [
+        ("y = 2x", "2x + 3"),
+        ("f(x) := x^2", "x^2 + 1"),
+        ("Tangent(2, x^2)", "2x + 3"),
+        ("A := (1, 2)", "x + 1"),
+    ] {
+        let fresh = after(&[], expression);
+        assert!(!fresh.shown && fresh.defines.is_none(), "{fresh:?}");
+        let mut s = Session::new();
+        assert!(put_at(&mut s, 1, first).shown, "{first}");
+        let row = put_at(&mut s, 1, expression);
+        assert_eq!(
+            (text(&row), row.shown, row.defines.as_deref(), row.object),
+            (text(&fresh), false, None, None),
+            "{first} → {expression}"
+        );
+        assert!(s.objects().is_empty(), "{first} → {expression}: {:?}", s.objects());
+        // Skrevet tilbake tegnes raden igjen, som en ny rad.
+        let row = put_at(&mut s, 1, first);
+        let again = after(&[], first);
+        assert_eq!((text(&row), row.shown), (text(&again), true), "{first} tilbake");
+        // Angre gir uttrykket uten graf, og angre igjen linjen med grafen.
+        assert!(s.undo());
+        assert!(!s.cas_rows()[0].shown && s.objects().is_empty(), "{first} angret");
+        assert!(s.undo());
+        assert!(s.cas_rows()[0].shown, "{first} angret to ganger");
+    }
+    // Det som bygger på linjen, går med den, som for en likning (F3).
+    let mut s = Session::new();
+    put_at(&mut s, 1, "y = 2x");
+    put_at(&mut s, 2, "Skjæring(l, y = 1)");
+    put_at(&mut s, 1, "2x + 3");
+    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    // Gliderne raden laget med «Lag glidere» (G1), går med grafen, og angre gir dem tilbake.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := a x^2");
+    let CasResult::Ok { row } = s.cas_show_with(1, true, setika_geo::Sliders::Create) else {
+        panic!("Lag glidere")
+    };
+    assert_eq!((row.shown, row.row_sliders.len()), (true, 1), "{row:?}");
+    let row = put_at(&mut s, 1, "a x^2 + 1");
+    assert_eq!((row.shown, row.row_sliders.len()), (false, 0), "{row:?}");
+    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    assert!(s.undo());
+    let row = &s.cas_rows()[0];
+    assert_eq!((row.shown, row.row_sliders.len()), (true, 1), "angret: {row:?}");
+    // Et uttrykk vist med øyet (for `Nullpunkt`) står og følger raden når det skrives om.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "x^2 - 4");
+    let CasResult::Ok { row } = s.cas_show(1, true) else { panic!("øyet") };
+    let before = row.object.expect("objektet");
+    let row = put_at(&mut s, 1, "x^2 - 9");
+    assert_eq!((row.shown, row.object), (true, Some(before)), "{row:?}");
+    let object = s.objects().into_iter().find(|o| Some(o.id) == row.object).expect("står");
+    assert!(object.visible && object.text.contains('9'), "{object:?}");
+}
+
+/// Review S24 F1: det som bygger på en linje eller funksjon, går når raden skrives om til et
+/// uttrykk (#144), og kommer tilbake når eleven skriver raden tilbake for hånd, som i et nytt
+/// dokument. Også en rad med glidere fra «Lag glidere».
+#[test]
+fn what_builds_on_a_line_comes_back_when_the_line_is_written_back() {
+    let build = |first: &str, below: &str, sliders: bool| {
+        let mut s = Session::new();
+        put_at(&mut s, 1, first);
+        put_at(&mut s, 2, below);
+        if sliders {
+            let CasResult::Ok { row } = s.cas_show_with(2, true, setika_geo::Sliders::Create)
+            else {
+                panic!("Lag glidere")
+            };
+            assert!(row.shown && !row.row_sliders.is_empty(), "{row:?}");
+        }
+        s
+    };
+    for (first, below, sliders) in [
+        ("y = 2x", "Skjæring(l, y = 1)", false),
+        ("y = 2x", "P := Punkt(l)", false),
+        ("f(x) := x^2", "Tangent(1, f)", false),
+        ("f(x) := x^2", "g(x) := f(x) + 1", false),
+        ("f(x) := x^2", "g(x) := f(x) + a", true),
+    ] {
+        let fresh = build(first, below, sliders);
+        let mut s = build(first, below, sliders);
+        put_at(&mut s, 1, "2x + 3");
+        assert!(!s.cas_rows()[1].shown, "{first} / {below}");
+        put_at(&mut s, 1, first);
+        let (row, want) = (&s.cas_rows()[1], &fresh.cas_rows()[1]);
+        assert_eq!((text(row), row.shown), (text(want), true), "{first} / {below} tilbake");
+        let names = |s: &Session| {
+            let mut names: Vec<_> = s.objects().into_iter().map(|o| (o.name, o.visible)).collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(&s), names(&fresh), "{first} / {below}");
+    }
+}
