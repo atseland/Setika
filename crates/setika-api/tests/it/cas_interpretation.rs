@@ -400,6 +400,19 @@ fn a_drawn_row_rewritten_to_an_expression_is_no_longer_drawn() {
     put_at(&mut s, 2, "Skjæring(l, y = 1)");
     put_at(&mut s, 1, "2x + 3");
     assert!(s.objects().is_empty(), "{:?}", s.objects());
+    // Gliderne raden laget med «Lag glidere» (G1), går med grafen, og angre gir dem tilbake.
+    let mut s = Session::new();
+    put_at(&mut s, 1, "f(x) := a x^2");
+    let CasResult::Ok { row } = s.cas_show_with(1, true, setika_geo::Sliders::Create) else {
+        panic!("Lag glidere")
+    };
+    assert_eq!((row.shown, row.row_sliders.len()), (true, 1), "{row:?}");
+    let row = put_at(&mut s, 1, "a x^2 + 1");
+    assert_eq!((row.shown, row.row_sliders.len()), (false, 0), "{row:?}");
+    assert!(s.objects().is_empty(), "{:?}", s.objects());
+    assert!(s.undo());
+    let row = &s.cas_rows()[0];
+    assert_eq!((row.shown, row.row_sliders.len()), (true, 1), "angret: {row:?}");
     // Et uttrykk vist med øyet (for `Nullpunkt`) står og følger raden når det skrives om.
     let mut s = Session::new();
     put_at(&mut s, 1, "x^2 - 4");

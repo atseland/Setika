@@ -427,6 +427,15 @@ fn sync_where(
             if !drop_built_on(c, rows, id) {
                 let _ = withdraw(c, rows, id);
             }
+            // Gliderne grafen hadde (G1), går med den: en ny rad med teksten har ingen.
+            let sliders = std::mem::take(&mut rows[row - 1].sliders);
+            for slider in sliders {
+                if c.get(slider.id).is_some() && c.deletion_set(&[slider.id]).len() == 1 {
+                    let _ = c.delete(slider.id);
+                } else if c.get(slider.id).is_some() {
+                    rows[row - 1].sliders.push(slider);
+                }
+            }
             walked = None;
             continue;
         }
