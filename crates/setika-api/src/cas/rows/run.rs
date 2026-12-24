@@ -44,6 +44,21 @@ fn typed() -> bool {
 }
 
 thread_local! {
+    /// Navnene som er frie i raden som regnes nå med glidertallene ([`with_free_names`]).
+    static FREE: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) };
+}
+
+/// Kjør `f` for en rad som regnes med glidertallene, der `names` har navnet til en glider over,
+/// men er frie navn eleven har skrevet (`Ekstremalpunkt(f(x) + a x^2)`, #160). Glideren har alt
+/// tallet sitt, så en feil om `names` gjelder det frie navnet, ikke glideren ([`unvalued_slider`]).
+pub(super) fn with_free_names<T>(names: &BTreeSet<String>, f: impl FnOnce() -> T) -> T {
+    let before = FREE.replace(names.clone());
+    let out = f();
+    FREE.set(before);
+    out
+}
+
+thread_local! {
     /// Raden som regnes nå, med `$n` som plassholdere, og svaret hver av dem står for
     /// ([`with_references`]).
     static REFERENCES: RefCell<Option<(Expr, BTreeMap<String, Expr>)>> = const { RefCell::new(None) };
@@ -816,20 +831,19 @@ fn interval_union(read: &Expr) -> Option<Expr> {
 /// stedet for «Ukjent navn».
 fn unvalued_slider(message: Message, c: &Construction) -> Message {
     use setika_expr::Param;
+    let slider = |n: &str| super::Display::of(c).shows(n) && !FREE.with(|f| f.borrow().contains(n));
     let unknown = match message.params.get("reason") {
         Some(Param::Message(reason)) if message.is("cas.eval") && reason.is("unknownName") => {
             reason.text_param("name").map(str::to_string)
         }
         // Analysen med parametre sier hvilke som mangler; en glider er en av dem.
-        _ if message.is("cas.parameterSign") || message.is("cas.parameterDomain") => {
-            message.text_param("names").and_then(|names| {
-                names.split(", ").find(|n| super::Display::of(c).shows(n)).map(str::to_string)
-            })
-        }
+        _ if message.is("cas.parameterSign") || message.is("cas.parameterDomain") => message
+            .text_param("names")
+            .and_then(|names| names.split(", ").find(|n| slider(n)).map(str::to_string)),
         _ => None,
     };
     match unknown {
-        Some(name) if super::Display::of(c).shows(&name) => {
+        Some(name) if slider(&name) => {
             msg!("cas.sliderNeedsValue", name = name)
         }
         _ => message,

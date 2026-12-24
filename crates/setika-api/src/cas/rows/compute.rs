@@ -22,7 +22,8 @@ use super::references::{
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{
-    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_references,
+    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_free_names,
+    with_references,
 };
 use super::source::curve_above;
 use super::start::Start;
@@ -564,10 +565,13 @@ pub(super) fn pass(
                                 // Raden gir videre det den viser, ikke summen slik den er skrevet
                                 // (`Sum(f(n); n, 1, m)`, review S20 F1).
                                 counted_form = None;
+                                // Den frie a-en er ikke glideren (#160).
                                 let display = referenced(&|| {
                                     crate::cas::degree_answer::asking(angle, || {
                                         as_typed(typed, || {
-                                            run(saved.mode, full.clone(), c, cas, over)
+                                            with_free_names(&mixed, || {
+                                                run(saved.mode, full.clone(), c, cas, over)
+                                            })
                                         })
                                     })
                                 });

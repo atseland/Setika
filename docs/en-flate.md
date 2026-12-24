@@ -101,7 +101,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   videre det svaret (`f(1) - a` gir `2 - a`, også `b := f(1) - a`, `Integral(f(x); 0, 1) - a` og
   `f(2) + a`). En funksjonsdefinisjon (`g(x) := f(x) + a`) viser tallene som før. Andre rader
   (`Løs(f(x) = a)`, `Løs(g(x) = 0)`, `f(x) - a`), og rader der glideren kommer gjennom `$n` eller
-  et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`.
+  et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`. Gir
+  regningen med glidertallene en feil om a (`Ekstremalpunkt(f(x) + a x^2)`), gjelder den den frie
+  a-en, og raden sier `cas.parameterSign`, ikke `cas.sliderNeedsValue` (#160).
   En parameter med glidernavnet (`h(a) := f(a) + a`, `q(a) := f(a)`, #158) er alt satt inn for
   glideren i den symbolske definisjonen (`h(t)` ga `t^2 + t`), og ingenting under, heller ikke
   `Bytt(h(t); a = 3)`, kan skille dem igjen. Raden gir `cas.sliderNameFree`, og radene under ser
