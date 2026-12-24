@@ -14433,10 +14433,16 @@
           },
           {
             "flipped": null,
-            "input": "Integral(u; 0, k)",
+            "input": "A(t) := Integral(u; 0, t)",
             "shown": {
-              "answer": [],
-              "error": "Funksjonen har en definisjonsmengde, så grensene i integralet må være tall.",
+              "answer": [
+                {
+                  "latex": "A(t) = t^{2},\\; 0 \\le t \\le 1",
+                  "sign": "→",
+                  "text": "A(t) = t^2, 0 <= t <= 1"
+                }
+              ],
+              "error": null,
               "note": null
             }
           },
@@ -14446,6 +14452,56 @@
             "shown": {
               "answer": [],
               "error": "«Maks» med flere ledd tar ikke med definisjonsmengden til funksjonene i leddene, så svaret kunne gjelde utenfor mengden.",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
+            "input": "v(x) := u(x - 1)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "v(x) = 2 x - 2,\\; 1 \\le x \\le 2",
+                  "sign": "→",
+                  "text": "v(x) = 2*x - 2, 1 <= x <= 2"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "v(3)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 3.",
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Deriver(u)",
+            "shown": {
+              "answer": [
+                {
+                  "latex": "2,\\; 0 \\le x \\le 1",
+                  "sign": "→",
+                  "text": "2, 0 <= x <= 1"
+                }
+              ],
+              "error": null,
+              "note": null
+            }
+          },
+          {
+            "flipped": null,
+            "input": "Grense(u(x); x, 2)",
+            "shown": {
+              "answer": [],
+              "error": "Ikke definert for x = 2.",
               "note": null
             }
           }

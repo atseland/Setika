@@ -134,7 +134,8 @@ fn kurve_has_the_same_operations_and_draws_the_same_curve() {
         let mut s = with(Plane, definition);
         assert_eq!(drawn(&s, "c"), points, "{definition}");
         assert_eq!(value(&mut s, "c(2)"), "(4, 4)", "{definition}");
-        assert_eq!(value(&mut s, "c'(t)"), "[2*t, 2]", "{definition}");
+        // Den deriverte er definert der kurven er (#150).
+        assert_eq!(value(&mut s, "c'(t)"), "[2*t, 2], 0 <= t <= 3", "{definition}");
         assert_eq!(value(&mut s, "c'(2)"), "[4, 2]", "{definition}");
     }
 }
@@ -147,7 +148,7 @@ fn the_domain_limits_the_drawn_curve() {
         let mut s = with(Plane, definition);
         let (low, high) = y_range(&drawn(&s, name));
         assert!(low.abs() < 0.05 && (high - 6.0).abs() < 0.05, "{definition}: {low} {high}");
-        assert_eq!(value(&mut s, &format!("{name}'(t)")), "[2*t, 2]", "{definition}");
+        assert_eq!(value(&mut s, &format!("{name}'(t)")), "[2*t, 2], 0 <= t <= 3", "{definition}");
         let outside = put(&mut s, &format!("{name}(5)"));
         assert_eq!(code(&outside), Some("cas.undefinedAt"), "{definition}: {outside:?}");
     }

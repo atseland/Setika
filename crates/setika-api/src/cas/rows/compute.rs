@@ -22,12 +22,14 @@ use super::references::{
 use super::reuse::{Reuse, Trace, words};
 use super::row::Row;
 use super::run::{
-    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_references,
+    Outcome, as_typed, define, define_sequence, plain_definition, plain_expr, run, with_free_names,
+    with_references,
 };
 use super::source::curve_above;
 use super::start::Start;
 use super::surface::{can_move, is_space_row, names_in, offer_of, room_error};
 use super::sync::is_plain_expression;
+use crate::ErrorDto;
 use crate::ResultSign;
 use crate::cas::engine::{self};
 use crate::cas::engine::{Definition, Definitions, SymbolicCas};
@@ -186,8 +188,8 @@ pub(super) fn pass(
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
-                // Som i utregningen under: et navn raden ikke definerer (feil), bærer ingenting.
-                match r.last.dtos[index].error.is_none() {
+                // Som i utregningen under ([`carries`]).
+                match carries(r.last.dtos[index].error.as_ref()) {
                     true => carried.insert(name.clone(), trace.carried.clone()),
                     false => carried.remove(name),
                 };
@@ -226,6 +228,9 @@ pub(super) fn pass(
         // Det svaret bærer (#154), og om raden gir videre det den viser med glidertallene: da bærer
         // svaret ingen glider.
         let mut row_carried = Carried::default();
+        // Raden er en funksjonsdefinisjon med glidernavn og frie navn slått sammen i det symbolske
+        // svaret (`g(x) := f(x) + a`): navnene bæres videre selv om svaret har mistet dem.
+        let mut merged = false;
         let mut shown_values = false;
         // Visningen med glidertallene står (uten feil) i en funksjonsdefinisjon, et tall eller et punkt.
         let mut values_shown = false;
@@ -370,7 +375,12 @@ pub(super) fn pass(
                     });
                 // Raden hører til det andre rommet: den regnes ikke ut, men står med tilbudet om å
                 // flytte eller skrive den om (`offer`).
-                let wrong_room = room_error(c, saved, &expr, &locals, definitions);
+                let wrong_room = room_error(c, saved, &expr, &locals, definitions).or_else(|| {
+                    super::references::loses_domain(&asked, |i| {
+                        traces.get(i).and_then(|t| t.result.as_ref())
+                    })
+                    .then(|| msg!("fn.domainNotCarried"))
+                });
                 if let Some(message) = &wrong_room {
                     // Raden regnes ikke ut, så det er ikke noe valg å ta.
                     interpretation = None;
@@ -530,7 +540,7 @@ pub(super) fn pass(
                         // (`f(1) - a`). Er raden et tall eller et punkt med a som navn, og kommer
                         // glideren bare fra funksjoner med glidertall, holdes de atskilt ved å regne
                         // med tallene: `2 - a`. Ellers gir raden en feil under.
-                        let mixed = carried::mixed(saved, &row_carried);
+                        let mixed = carried::mixed(saved, &row_carried, definitions);
                         let separable = mixed.is_disjoint(&apart);
                         let mixed_number = !mixed.is_empty()
                             && separable
@@ -558,10 +568,13 @@ pub(super) fn pass(
                                 // Raden gir videre det den viser, ikke summen slik den er skrevet
                                 // (`Sum(f(n); n, 1, m)`, review S20 F1).
                                 counted_form = None;
+                                // Den frie a-en er ikke glideren (#160).
                                 let display = referenced(&|| {
                                     crate::cas::degree_answer::asking(angle, || {
                                         as_typed(typed, || {
-                                            run(saved.mode, full.clone(), c, cas, over)
+                                            with_free_names(&mixed, || {
+                                                run(saved.mode, full.clone(), c, cas, over)
+                                            })
                                         })
                                     })
                                 });
@@ -662,9 +675,15 @@ pub(super) fn pass(
                         // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
                         // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
                         // Radene under som ikke kan regnes med tallene, gir feilen.
-                        let apart_shown =
-                            (mixed_number || (function && separable && values_shown)) && scoped;
-                        let outcome = match mixed.first() {
+                        // #158, #159: en parameter eller en definisjon med glidernavnet er alt satt
+                        // inn for glideren i den symbolske definisjonen, så funksjonen kan ikke stå.
+                        let captured = carried::captured(full, &mixed, definitions);
+                        row_carried.merged.extend(captured.cloned());
+                        let apart_shown = (mixed_number
+                            || (function && separable && values_shown && captured.is_none()))
+                            && scoped;
+                        merged = function && apart_shown && !mixed.is_empty();
+                        let outcome = match captured.or(mixed.first()) {
                             Some(name) if !apart_shown && outcome.error.is_none() => {
                                 Outcome::failed(msg!("cas.sliderNameFree", name = name))
                             }
@@ -844,7 +863,9 @@ pub(super) fn pass(
                 if shown_values {
                     row_carried.sliders.clear();
                 }
-                if let Some(result) = outcome.result.as_ref() {
+                // En blandet funksjon står symbolsk med navnene slått sammen: `r(x) := f(x) - a x`
+                // gir `0` symbolsk ved `f(x) := a x`, så svaret sier ikke hva den bærer (#158).
+                if let Some(result) = outcome.result.as_ref().filter(|_| !merged) {
                     row_carried.keep_in(result);
                 }
                 let outcome = match &passed {
@@ -867,7 +888,7 @@ pub(super) fn pass(
                             );
                         }
                         after = sequential.get(name).cloned();
-                        match outcome.error.is_none() {
+                        match carries(outcome.error.as_ref()) {
                             true => carried.insert(name.clone(), row_carried.clone()),
                             false => carried.remove(name),
                         };
@@ -1471,6 +1492,14 @@ fn vertical_line_function(outcome: Outcome, written: &Expr, c: &Construction) ->
 /// på det raden definerer nå (`after`), ikke på figuren: grafen kan stå igjen med en eldre
 /// definisjon mens raden venter på en ny glider, eller være borte når raden er skjult (review F1,
 /// F2).
+/// Bærer navnet en rad definerer, noe videre etter feilen `error`? Et navn raden ikke definerer,
+/// bærer ingenting. Men gir raden `cas.sliderNameFree` (`h(a) := f(a) + a`, #158), ser radene under
+/// fortsatt objektet raden eier, med navnene slått sammen: de bærer glideren og det frie navnet, så
+/// hver rad som leser navnet, gir samme feil.
+fn carries(error: Option<&ErrorDto>) -> bool {
+    error.is_none_or(|e| e.code == "cas.sliderNameFree")
+}
+
 fn owner_values(
     saved: &Row,
     after: Option<&Definition>,

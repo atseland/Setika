@@ -25,6 +25,17 @@ pub(super) struct GraphQuery {
 }
 
 /// Kommandoene som skal holde seg innenfor definisjonsmengdene til funksjonene i første argument.
+/// Kommandoer som regner i et punkt eller på et intervall og selv sjekker definisjonsmengden til
+/// en funksjon (#150).
+fn checks_domain(name: &str) -> bool {
+    matches!(
+        cas::command_op(name),
+        Some(
+            CasOp::Limit | CasOp::Taylor | CasOp::LowerSum | CasOp::UpperSum | CasOp::TrapezoidRule
+        )
+    )
+}
+
 fn respects_domain(name: &str) -> bool {
     matches!(
         cas::command_op(name),
@@ -63,6 +74,46 @@ fn contains_complex_part(expr: &Expr) -> bool {
 /// definert der (D345).
 pub(super) fn undefined_at(variable: &str, value: &Expr) -> Message {
     msg!("cas.undefinedAt", variable = variable, value = setika_expr::display_text(value))
+}
+
+/// Navnene på funksjonene som kalles i `e` (`f` i `f(x) - g`).
+fn called_names(e: &Expr) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Expr::Call { name, .. } = e {
+        out.push(name.clone());
+    }
+    for child in e.children() {
+        out.extend(called_names(child));
+    }
+    out
+}
+
+/// Byttene i `Bytt(uttrykk; x, 3)` eller `Bytt(uttrykk; x = 3, y = 2)`, som motoren leser dem.
+/// `None` for en annen form.
+fn substitution_pairs(rest: &[Expr]) -> Option<Vec<(String, Expr)>> {
+    let pairs: Vec<(String, Expr)> = match rest {
+        [Expr::Symbol(v), value] => vec![(v.clone(), value.clone())],
+        _ => {
+            let items = match rest {
+                [Expr::List(items)] => items.as_slice(),
+                other => other,
+            };
+            items
+                .iter()
+                .map(|e| match e {
+                    Expr::Equation { lhs, rhs } => match &**lhs {
+                        Expr::Symbol(v) => Some((v.clone(), (**rhs).clone())),
+                        _ => None,
+                    },
+                    Expr::Assign { name, params: None, pieces } => {
+                        Some((name.clone(), pieces.first()?.value.clone()))
+                    }
+                    _ => None,
+                })
+                .collect::<Option<_>>()?
+        }
+    };
+    (!pairs.is_empty()).then_some(pairs)
 }
 
 /// Er argumentet et tall (ingen ukjente)?
@@ -639,6 +690,8 @@ impl Evaluator<'_> {
                         out.push((param.clone(), true));
                     }
                 }
+                // En kommando inni (`Deriver(f; t)`) har sin egen variabel (review S23b F1).
+                Expr::Call { name, .. } if cas::command_op(name).is_some() => {}
                 // `f(x)` er skrevet i `x`, som teller med blant variablene.
                 Expr::Call { name, args } => {
                     if !skip(name)
@@ -663,6 +716,7 @@ impl Evaluator<'_> {
                 {
                     Expr::call(s.clone(), vec![Expr::symbol(var)])
                 }
+                Expr::Call { name, .. } if cas::command_op(name).is_some() => e.clone(),
                 Expr::Call { name, args } => Expr::call(
                     name.clone(),
                     args.iter().map(|a| rewrite(this, a, var, skip)).collect(),
@@ -670,7 +724,15 @@ impl Evaluator<'_> {
                 other => other.map_children(|c| rewrite(this, c, var, skip)),
             }
         }
-        if index != 0 || !cas::takes_function(name) || matches!(expr, Expr::Symbol(_)) {
+        // `Løs(f = g)` med én likning løses i én felles variabel som de andre (#151); et
+        // likningssett løses for alle ukjente.
+        let one_equation =
+            matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
+                && matches!(expr, Expr::Equation { .. });
+        if index != 0 || !(cas::takes_function(name) || one_equation) {
+            return Ok(None);
+        }
+        if matches!(expr, Expr::Symbol(_)) {
             return Ok(None);
         }
         let skip = |s: &str| bound.contains(s) || inner.contains(s);
@@ -696,10 +758,30 @@ impl Evaluator<'_> {
             return Ok(None);
         }
         // En variabel eleven har skrevet (`Deriver(f - g; x)`), styrer.
+        // I `Løs(f = g; t)` står variabelen blant tilleggsvalgene.
         let explicit = match explicit_variables(kind, args).as_slice() {
             [v] => Some(v.clone()),
-            _ => None,
+            _ => match args.get(1).and_then(Expr::as_options) {
+                Some([Expr::Symbol(v)]) if one_equation => Some(v.clone()),
+                _ => None,
+            },
         };
+        // Bokstavene som står fritt i funksjonene (`s` i `g(t) := t + s`): de er parametere, og
+        // den felles variabelen kan ikke være en av dem (kontroll S23 F6).
+        let mut taken = BTreeSet::new();
+        for name in expr.free_symbols().into_iter().chain(called_names(expr)) {
+            if skip(&name) {
+                continue;
+            }
+            if let Some(Binding::Function { params: own, pieces }) = self.lookup.binding(&name) {
+                for piece in &pieces {
+                    let mut free = piece.value.free_symbols();
+                    free.extend(piece.condition.iter().flat_map(Expr::free_symbols));
+                    taken.extend(free.into_iter().filter(|s| !own.contains(s)));
+                }
+            }
+        }
+        let free_choice = |p: &&String| self.lookup.binding(p).is_none() && !taken.contains(*p);
         let var = match explicit {
             Some(v) => v,
             None => {
@@ -707,11 +789,19 @@ impl Evaluator<'_> {
                 match called.as_slice() {
                     [one] => (*one).clone(),
                     [] if params.iter().any(|p| p == "x") => "x".to_owned(),
-                    [] if letters.is_empty() => params[0].clone(),
+                    // En parameter som også er et navn med verdi (`s := 5`), ville blitt
+                    // satt inn som tallet.
+                    [] if letters.is_empty() => match params.iter().find(free_choice) {
+                        Some(p) => p.clone(),
+                        None => return Err(msg!("cas.ambiguousVariable")),
+                    },
                     _ => return Err(msg!("cas.ambiguousVariable")),
                 }
             }
         };
+        if taken.contains(&var) {
+            return Err(msg!("cas.ambiguousVariable"));
+        }
         Ok(Some(rewrite(self, expr, &var, &skip)))
     }
 
@@ -733,6 +823,9 @@ impl Evaluator<'_> {
         inner.extend(command_variables(kind, view, self.lookup));
         let mut ready = Vec::with_capacity(args.len());
         let mut integrand_domain = Vec::new();
+        let mut substituted = Vec::new();
+        // Første argument med funksjonene skrevet i den felles variabelen (`f(x) = g(x)`).
+        let mut common_first = None;
         for (index, a) in args.iter().enumerate() {
             if let Some(items) = a.as_options() {
                 let walked = items
@@ -775,6 +868,7 @@ impl Evaluator<'_> {
             let common;
             let a = match self.common_variable(kind, name, index, a, args, bound, &inner)? {
                 Some(rewritten) => {
+                    common_first = Some(rewritten.clone());
                     common = rewritten;
                     &common
                 }
@@ -868,17 +962,62 @@ impl Evaluator<'_> {
                 };
             }
             // Funksjonene som står i argumentet har sine definisjonsmengder med inn i kommandoen.
-            let found = std::mem::replace(&mut self.restrictions, outer);
+            let mut found = std::mem::replace(&mut self.restrictions, outer);
+            // `Deriver(f)` og `Faktoriser(f)` med `f` på en mengde: svaret er definert der `f`
+            // er, så mengden følger med ut som for `f(x)` (#150).
+            if index == 0
+                && matches!(kind, Family::Derivative | Family::Rewrite | Family::Substitute)
+                && let Expr::Assign { params: Some(params), pieces, .. } = &item
+                && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
+            {
+                found.extend(piece.condition.clone());
+            }
             if index == 0 && respects_domain(name) {
                 item = self.restricted(name, item, found);
+            } else if index == 0 && checks_domain(name) {
+                // `Grense`, `Taylor` og trappesummene sjekker mengden selv når den følger med som
+                // definisjonsmengden til en funksjon; går det ikke, gir de ikke et svar uten den.
+                if !found.is_empty() {
+                    item = self.restricted(name, item, found);
+                    if !matches!(item, Expr::Assign { params: Some(_), .. }) {
+                        return Err(msg!("fn.domainNotCarried"));
+                    }
+                }
             } else if index == 0 && kind == Family::Derivative {
                 // Den deriverte er definert der funksjonen er: mengden følger med til kommandoen
                 // utenfor (`Løs(Deriver(U(x); x) = 0)` med `U` på et intervall; KR12, G3).
                 self.restrictions.extend(found);
             } else if index == 0 && kind == Family::Integral {
                 integrand_domain = found;
+            } else if index == 0 && kind == Family::Rewrite {
+                // `Faktoriser(f(x) - x)` er definert der `f` er.
+                self.restrictions.extend(found);
+            } else if index == 0 && kind == Family::Substitute {
+                substituted = found;
+            } else if index > 0 && kind == Family::Integral {
+                // `Integral(f; 0, g(t))` med `g` på en mengde: grensen er bare definert der (F4).
+                self.restrictions.extend(found);
             }
             ready.push(item);
+        }
+        // `Bytt(f(x) + x; x, 3)`: betingelsene får det samme byttet, og en verdi utenfor mengden
+        // er en feil (#150).
+        if !substituted.is_empty() {
+            let pairs =
+                substitution_pairs(&ready[1..]).ok_or_else(|| msg!("fn.domainNotCarried"))?;
+            for written in substituted {
+                let condition = substitute(&written, &pairs);
+                match cas::decide(&condition) {
+                    Some(true) => {}
+                    Some(false) => {
+                        let free = written.free_symbols();
+                        let (var, value) =
+                            pairs.iter().find(|(v, _)| free.contains(v)).unwrap_or(&pairs[0]);
+                        return Err(undefined_at(var, value));
+                    }
+                    None => self.restrictions.push(condition),
+                }
+            }
         }
         // `Deriver(g(s))`: variabelen er den funksjonen kalles med, ikke en bokstav i uttrykket (N2).
         if kind == Family::Derivative
@@ -898,7 +1037,8 @@ impl Evaluator<'_> {
         if matches!(cas::command_op(name), Some(CasOp::Solve | CasOp::ComplexSolve))
             && let [written] = args
             && !matches!(written, Expr::List(_))
-            && let Some(var) = self.own_variable(written, bound, &inner)
+            && let Some(var) =
+                self.own_variable(common_first.as_ref().unwrap_or(written), bound, &inner)
             && let Some(equation) = ready.first()
             && equation.free_symbols().contains(&var)
             && equation.free_symbols().len() > 1
@@ -907,8 +1047,68 @@ impl Evaluator<'_> {
         }
         // Bare ekte integraler (`Integral`, og `IntegralMellom` som blir det); `Taylor` er også i
         // familien, men tar et punkt og en grad (kontroll S17 F2).
+        // Med en grense som ikke er et tall, gir integralet mengden videre (`A(t) := Integral(f; 0,
+        // t)` får `0 <= t <= 1`, #152); uten grenser følger mengden til funksjonen svaret.
         if matches!(cas::command_op(name), Some(CasOp::Integral)) {
-            piecewise::integral_within(&ready, &integrand_domain)?;
+            match piecewise::integral_within(&ready, &integrand_domain)? {
+                Some(inherited) => self.restrictions.extend(inherited),
+                None => {
+                    self.restrictions.extend(integrand_domain);
+                    if let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
+                        && let ([_], [piece]) = (params.as_slice(), pieces.as_slice())
+                    {
+                        self.restrictions.extend(piece.condition.clone());
+                    }
+                }
+            }
+        }
+        // `Grense(f(x); x, 2)` og `Taylor(f; 2, 2)` med `f` på `[0, 1]`: punktet må ligge i
+        // mengden, for `Taylor` inne i den (#150).
+        if let Some(op @ (CasOp::Limit | CasOp::Taylor)) = cas::command_op(name)
+            && let Some(Expr::Assign { params: Some(params), pieces, .. }) = ready.first()
+            && let ([var], [Piece { condition: Some(condition), .. }]) =
+                (params.as_slice(), pieces.as_slice())
+        {
+            let point = match &ready[1..] {
+                [Expr::Symbol(_), point, ..]
+                    if ready.len() >= 3 + usize::from(op == CasOp::Taylor) =>
+                {
+                    point
+                }
+                [point, ..] => point,
+                [] => return Err(msg!("fn.domainNotCarried")),
+            };
+            if op == CasOp::Taylor {
+                match piecewise::holds_at(condition, var, point, false) {
+                    Some(true) => {}
+                    Some(false) => return Err(undefined_at(var, point)),
+                    None => return Err(msg!("fn.domainNotCarried")),
+                }
+                // I et endepunkt finnes ingen omegn.
+                if piecewise::holds_at(condition, var, point, true) != Some(true) {
+                    return Err(msg!("cas.taylorUndefined"));
+                }
+            } else {
+                // `Grense(f(x); x, 1, -)` går mot endepunktet fra innsiden og er med; fra
+                // utsiden finnes ikke grensen (review S23b F2).
+                let above = match ready.get(3) {
+                    Some(Expr::Text(t)) if t == "+" => Some(true),
+                    Some(Expr::Text(t)) if t == "-" || t == "−" => Some(false),
+                    _ => None,
+                };
+                match piecewise::approachable(condition, var, point, above) {
+                    Some(piecewise::Approach::Inside) => {}
+                    Some(piecewise::Approach::Outside) => return Err(undefined_at(var, point)),
+                    Some(piecewise::Approach::WrongSide) => {
+                        return Err(msg!(
+                            "cas.limitSideOutsideDomain",
+                            variable = var,
+                            value = setika_expr::display_text(point)
+                        ));
+                    }
+                    None => return Err(msg!("fn.domainNotCarried")),
+                }
+            }
         }
         if kind == Family::Tangent
             && self.graph.is_none()
