@@ -49,7 +49,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
         Category::Functions,
-        &["ØvreTrappesum", "OvreTrappesum", "UpperSum"],
+        &["ØvreTrappesum", "UpperSum", "OvreTrappesum"],
         &[f(SYM, signature::STEP_SUM)],
         [
             "Øvre trappesum: summen av n like brede rektangler mellom a og b, med største verdi i hver del som høyde. Skriv ØvreTrappesum(f; a, b, n).",
@@ -61,7 +61,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     .terms(&["rektangler", "riemann", "areal", "integral", "rectangles", "area"]),
     command(
         Category::Functions,
-        &["Trapesmetoden", "Trapessum", "TrapezoidalRule"],
+        &["Trapesmetoden", "TrapezoidalRule", "Trapessum"],
         &[f(SYM, signature::STEP_SUM)],
         [
             "Trapesmetoden: tilnærmer integralet fra a til b med n like brede trapeser. Skriv Trapesmetoden(f; a, b, n).",
