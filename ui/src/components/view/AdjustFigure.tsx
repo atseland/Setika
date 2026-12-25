@@ -16,6 +16,10 @@ import Dialog from "../common/Dialog";
  */
 const W = FIGURE_W;
 const H = FIGURE_H;
+/** Plass rundt utsnittet i feltet, i figurens piksler: nok til margen et aksetall ved kanten
+ * vanligvis får (#108), med figurens sideforhold. */
+const PAD_X = 24;
+const PAD_Y = 18;
 /** Ett trykk på + eller −. */
 const STEP = 1.25;
 
@@ -99,6 +103,35 @@ export default function AdjustFigure(props: {
     x: (b.xmax - b.xmin) / box.width,
     y: (b.ymax - b.ymin) / box.height,
   });
+  /** viewBoxen til figuren: større enn utsnittet på W × H når figuren har marg (#108). */
+  const viewBox = () => {
+    const found = /viewBox="([^"]+)"/.exec(svg() ?? "")?.[1] ?? `0 0 ${W} ${H}`;
+    const [x = 0, y = 0, width = W, height = H] = found.split(" ").map(Number);
+    return { x, y, width, height };
+  };
+  /** Utsnittet i skjermpiksler: alltid samme rute i feltet, innenfor rammen `PAD_X`/`PAD_Y`, så
+   * målestokken ikke endres når margen gjør det. */
+  const plotBox = (view: HTMLElement) => {
+    const box = view.getBoundingClientRect();
+    const scale = view.clientWidth / (W + 2 * PAD_X);
+    return new DOMRect(
+      box.left + view.clientLeft + PAD_X * scale,
+      box.top + view.clientTop + PAD_Y * scale,
+      W * scale,
+      H * scale,
+    );
+  };
+  /** Bildet plasseres så utsnittet står i ruten; marg ut over rammen klippes i feltet. */
+  const imageStyle = () => {
+    const v = viewBox();
+    const [fw, fh] = [W + 2 * PAD_X, H + 2 * PAD_Y];
+    return {
+      left: `${((PAD_X + v.x) / fw) * 100}%`,
+      top: `${((PAD_Y + v.y) / fh) * 100}%`,
+      width: `${(v.width / fw) * 100}%`,
+      height: `${(v.height / fh) * 100}%`,
+    };
+  };
 
   function pointerDown(event: PointerEvent) {
     const from = bounds();
@@ -108,7 +141,7 @@ export default function AdjustFigure(props: {
   }
   function pointerMove(event: PointerEvent) {
     if (!drag) return;
-    const per = unitsPerPx(drag.from, (event.currentTarget as HTMLElement).getBoundingClientRect());
+    const per = unitsPerPx(drag.from, plotBox(event.currentTarget as HTMLElement));
     const dx = (event.clientX - drag.x) * per.x;
     const dy = (event.clientY - drag.y) * per.y;
     const b = drag.from;
@@ -120,7 +153,7 @@ export default function AdjustFigure(props: {
     const b = bounds();
     if (!b) return;
     event.preventDefault();
-    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const box = plotBox(event.currentTarget as HTMLElement);
     const per = unitsPerPx(b, box);
     const x = b.xmin + (event.clientX - box.left) * per.x;
     const y = b.ymax - (event.clientY - box.top) * per.y;
@@ -176,9 +209,9 @@ export default function AdjustFigure(props: {
         tabindex={0}
         aria-label={t("answers.dragHint")}
         title={t("answers.dragHint")}
-        // Boksen følger dialogens bredde med figurens sideforhold (#61); dra og rull regner med
-        // bredden boksen faktisk har.
-        style={{ "aspect-ratio": `${W} / ${H}` }}
+        // Boksen følger dialogens bredde med figurens sideforhold (#61) og en fast ramme rundt
+        // utsnittet (#108); dra og rull regner med ruten utsnittet faktisk har (`plotBox`).
+        style={{ "aspect-ratio": `${W + 2 * PAD_X} / ${H + 2 * PAD_Y}` }}
         onPointerDown={pointerDown}
         onPointerMove={pointerMove}
         onPointerUp={pointerUp}
@@ -187,7 +220,7 @@ export default function AdjustFigure(props: {
         onKeyDown={keys}
       >
         <Show when={svg()}>
-          {(source) => <img src={svgUrl(source())} alt="" draggable="false" />}
+          {(source) => <img src={svgUrl(source())} alt="" draggable="false" style={imageStyle()} />}
         </Show>
       </div>
       <div class="actions answer-adjust-actions">
@@ -224,12 +257,15 @@ export default function AdjustFigure(props: {
             1:1
           </button>
         </span>
-        <button type="button" onClick={() => props.onClose()}>
-          {t("common.cancel")}
-        </button>
-        <button type="button" class="tekstknapp primar" onClick={() => void finish()}>
-          {t("answers.done")}
-        </button>
+        {/* «Avbryt» og «Ferdig» brytes sammen, aldri hver for seg (#110). */}
+        <span class="answer-adjust-finish">
+          <button type="button" onClick={() => props.onClose()}>
+            {t("common.cancel")}
+          </button>
+          <button type="button" class="tekstknapp primar" onClick={() => void finish()}>
+            {t("answers.done")}
+          </button>
+        </span>
       </div>
     </Dialog>
   );

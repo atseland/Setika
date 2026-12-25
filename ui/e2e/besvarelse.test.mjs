@@ -30,6 +30,15 @@ describe("Besvarelsen", () => {
     await sheet().waitFor({ state: "detached" });
     await t.idle();
   };
+  /** «Juster» på den første figuren, når figuren i dialogen er tegnet (nb, nn eller en). */
+  const juster = async () => {
+    const figures = sheet().locator(".answer-figure");
+    await figures.getByRole("button", { name: /^(Juster|Adjust)$/ }).click();
+    const dialog = t.page.locator("dialog.answer-adjust");
+    await dialog.locator(".answer-adjust-view img").waitFor();
+    await t.idle();
+    return dialog;
+  };
   /** Svarfeltet til `letter` i oppgave nr. `task` (fra 0); flaten viser alle oppgavene. */
   const field = (letter, task = 0) =>
     sheet()
@@ -374,7 +383,7 @@ describe("Besvarelsen", () => {
     const figures = sheet().locator(".answer-figure");
     await t.until(async () => (await figures.count()) === 1, "én figur");
     await sheet()
-      .locator('.answer-section[data-letter="a"] .answer-figure .d-figure[role=img] svg')
+      .locator('.answer-section[data-letter="a"] .answer-figure .d-figure[role=img] > svg')
       .waitFor();
     await figures.getByRole("button", { name: "Juster", exact: true }).click();
     const dialog = t.page.getByRole("dialog", { name: "Juster figuren til a)" });
@@ -388,13 +397,15 @@ describe("Besvarelsen", () => {
       `${JSON.stringify(inner)} i ${JSON.stringify(outer)}`,
     );
     assert.ok(Math.abs(inner.width / inner.height - 340 / 255) < 0.02, JSON.stringify(inner));
-    // Et drag på en fjerdedel av bredden flytter utsnittet en fjerdedel av bredden.
+    // Et drag på en fjerdedel av utsnittets bredde flytter utsnittet en fjerdedel av bredden.
+    // Utsnittet (340 px) står i feltet med en ramme på 24 px på hver side (#108).
+    const plot = (inner.width * 340) / 388;
     const before = await t.rpc("answer_figure", { letter: "a", widthPx: 340, heightPx: 255 });
     const span = before.bounds.xmax - before.bounds.xmin;
     const at = { x: inner.x + inner.width / 2, y: inner.y + inner.height / 2 };
     await t.page.mouse.move(at.x, at.y);
     await t.page.mouse.down();
-    await t.page.mouse.move(at.x + inner.width / 4, at.y, { steps: 4 });
+    await t.page.mouse.move(at.x + plot / 4, at.y, { steps: 4 });
     await t.page.mouse.up();
     await dialog.getByRole("button", { name: "Ferdig", exact: true }).click();
     await t.idle();
@@ -409,6 +420,161 @@ describe("Besvarelsen", () => {
     await t.idle();
     const figure = await t.rpc("answer_figure", { letter: "a", widthPx: 132, heightPx: 104 });
     assert.equal(figure.adjusted, true, "utsnittet er lagret");
+  });
+
+  // #108: grafen i «Juster» følger musen nøyaktig ved drag, og punktet under musen står stille ved
+  // rullezoom, både når figuren har marg rundt utsnittet og når den ikke har det.
+  it("grafen i «Juster» følger musen, med og uten marg", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.casTypeAll("a)", "f(x) := x^2");
+    await openSheet();
+    /** Skjermposisjonen til y-aksen i figuren som vises: SVG-en legges oppå bildet og måles. */
+    const axisX = (dialog) =>
+      dialog.locator(".answer-adjust-view img").evaluate((img) => {
+        const box = img.getBoundingClientRect();
+        const copy = document.createElement("div");
+        copy.style.cssText = `position:fixed;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px;opacity:0;pointer-events:none`;
+        copy.innerHTML = decodeURIComponent(img.src.slice(img.src.indexOf(",") + 1));
+        const svg = copy.querySelector("svg");
+        svg.setAttribute("width", "100%");
+        svg.setAttribute("height", "100%");
+        document.body.append(copy);
+        const axis = [...copy.querySelectorAll('path[stroke="#152936"]')].find((path) =>
+          /^M([\d.]+) [\d.-]+L\1 /.test(path.getAttribute("d")),
+        );
+        const r = axis.getBoundingClientRect();
+        copy.remove();
+        return {
+          x: r.x + r.width / 2,
+          box: svg.getAttribute("viewBox"),
+          framed: !svg.getAttribute("viewBox").startsWith("0 0 "),
+        };
+      });
+    const changed = async (dialog, from) => {
+      await t.until(async () => (await axisX(dialog)).x !== from, "figuren er tegnet på nytt");
+      await t.idle();
+      return axisX(dialog);
+    };
+    for (const [bounds, framed] of [
+      [{ xmin: -7, xmax: 7, ymin: -1.6, ymax: 5.05 }, true],
+      [{ xmin: -9, xmax: 9, ymin: -7, ymax: 7 }, false],
+    ]) {
+      await t.rpc("answer_set_figure", { letter: "a", bounds });
+      await t.reload();
+      await openSheet();
+      const dialog = await juster();
+      const view = await dialog.locator(".answer-adjust-view").boundingBox();
+      const start = await axisX(dialog);
+      assert.equal(start.framed, framed, JSON.stringify(bounds));
+      const y = view.y + view.height / 2;
+      await t.page.mouse.move(start.x - 40, y);
+      await t.page.mouse.down();
+      await t.page.mouse.move(start.x + 40, y, { steps: 4 });
+      await t.page.mouse.up();
+      const dragged = await changed(dialog, start.x);
+      assert.ok(Math.abs(dragged.x - start.x - 80) < 1, `drag 80 px: ${start.x} → ${dragged.x}`);
+      // Rull ut 120 px til høyre for aksen: avstanden til aksen blir 1.1 ganger kortere.
+      const mouse = dragged.x + 120;
+      await t.page.mouse.move(mouse, y);
+      await t.page.mouse.wheel(0, 100);
+      const zoomed = await changed(dialog, dragged.x);
+      assert.ok(
+        Math.abs(mouse - zoomed.x - 120 / 1.1) < 1,
+        `zoom om ${mouse}: aksen ${dragged.x} → ${zoomed.x}, ${dragged.box} → ${zoomed.box}`,
+      );
+      await t.page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
+  });
+
+  // #108, #110: aksetallene i figuren vises helt og står ikke oppå «y», i besvarelsen og i
+  // «Juster» (samme figur som PDF-en, `answer_figure`).
+  it("aksetallene i figuren vises helt og står ikke oppå aksenavnet", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.casTypeAll("a)", "f(x) := x^2");
+    await openSheet();
+    const inline = sheet().locator('.answer-section[data-letter="a"] .d-figure[role=img] > svg');
+    await inline.waitFor();
+    /** Tekstene i SVG-en (målt i nettleseren, i viewBox-enheter) som ikke står helt inne eller står
+     * oppå et aksenavn. */
+    const crowded = (svg) => {
+      const view = svg.viewBox.baseVal;
+      const boxes = [...svg.querySelectorAll("text")].map((el) => ({
+        text: el.textContent,
+        box: (({ x, y, width, height }) => ({ x, y, width, height }))(el.getBBox()),
+      }));
+      const names = boxes.filter((b) => /^[a-z]$/.test(b.text) && b.text !== "f");
+      const numbers = boxes.filter((b) => /^[−-]?[\d.·^]+$/.test(b.text));
+      const apart = (a, b) =>
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y;
+      // Sifrene har ingen nedstrek: boksen er skriftens, så bunnen kan gå litt under bildet. Et tall
+      // ved kanten får marg: viewBoxen er større enn utsnittet.
+      const whole = ({ x, y, width, height }) =>
+        x >= view.x &&
+        y >= view.y &&
+        x + width <= view.x + view.width &&
+        y + height * 0.8 <= view.y + view.height;
+      const wrong = numbers
+        .filter((n) => !whole(n.box) || names.some((name) => !apart(name.box, n.box)))
+        .map((n) => `${n.text} ${JSON.stringify(n.box)}`);
+      // Med marg står utsnittet (det indre bildet) i 340 × 255 viewBox-enheter, så rutenettet
+      // står ved tallene sine.
+      const inner = svg.querySelector(":scope > svg");
+      if (inner) {
+        const [outer, plot] = [svg.getBoundingClientRect(), inner.getBoundingClientRect()];
+        // `meet`: viewBoxen er avrundet, så den minste skalaen gjelder.
+        const scale = Math.min(outer.width / view.width, outer.height / view.height);
+        if (Math.abs(plot.width - 340 * scale) > 0.5 || Math.abs(plot.height - 255 * scale) > 0.5)
+          wrong.push(`utsnittet er ${plot.width} × ${plot.height}, ikke 340 × 255 · ${scale}`);
+      }
+      return wrong;
+    };
+    assert.deepEqual(await inline.evaluate(crowded), [], "besvarelsen");
+
+    const dialog = await juster();
+    // Figuren i «Juster» er et bilde; SVG-en settes inn i siden for å måles.
+    await dialog.locator(".answer-adjust-view img").evaluate((img) => {
+      const box = document.createElement("div");
+      box.id = "maal-figur";
+      box.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none";
+      box.innerHTML = decodeURIComponent(img.src.slice(img.src.indexOf(",") + 1));
+      document.body.append(box);
+    });
+    const copy = t.page.locator("#maal-figur > svg");
+    const shown = await copy.evaluate(crowded);
+    await copy.evaluate((svg) => svg.parentElement.remove());
+    assert.deepEqual(shown, [], "«Juster»");
+  });
+
+  // #110: knappene i «Juster» står på én linje ved 1280 piksler, på bokmål, nynorsk og engelsk og
+  // med dysleksiskrift.
+  it("knappene i «Juster» står på én linje", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.casTypeAll("a)", "f(x) := x^2");
+    await openSheet();
+    let dialog = await juster();
+    const oneLine = () =>
+      dialog
+        .locator(".answer-adjust-actions button")
+        .evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+    const same = (tops) => tops.length === 6 && tops.every((top) => Math.abs(top - tops[0]) <= 2);
+    assert.ok(same(await oneLine()), `nb: ${await oneLine()}`);
+    await t.page.evaluate(() => document.documentElement.toggleAttribute("data-dysleksi", true));
+    assert.ok(same(await oneLine()), `nb med dysleksiskrift: ${await oneLine()}`);
+    await t.page.evaluate(() => document.documentElement.toggleAttribute("data-dysleksi", false));
+    await t.page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    for (const id of ["nn", "en"]) {
+      await t.language(id);
+      dialog = await juster();
+      assert.ok(same(await oneLine()), `${id}: ${await oneLine()}`);
+      await t.page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
+    await t.language("nb");
   });
 
   // D340, D346, D341 Q26–27: «Sett inn i besvarelsen» i sannsynlighetspanelet legger grafikkfeltet

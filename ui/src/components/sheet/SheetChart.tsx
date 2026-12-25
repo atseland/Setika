@@ -32,6 +32,36 @@ function value(label: Label) {
   );
 }
 
+/**
+ * Den loddrette aksen: runde steg (1, 2 eller 5 ganger en tierpotens) som rommer verdiene (#78), og
+ * `axisX`, der aksetallene slutter til høyre. Venstremargen følger det bredeste aksetallet i skriften
+ * det vises med, så minustegnet og første siffer ikke klippes av kanten (#93). Navnet på aksen
+ * begynner rett til høyre for `axisX`, så det aldri står oppå et aksetall (#109).
+ */
+export function valueAxis(d: ChartView, scale: number) {
+  const stacked = d.kind === "stacked";
+  const limit = (row: number[], positive: boolean) =>
+    row.reduce(
+      (s, v) =>
+        stacked
+          ? s + (positive ? Math.max(v, 0) : Math.min(v, 0))
+          : positive
+            ? Math.max(v, s)
+            : Math.min(v, s),
+      0,
+    );
+  const axis = niceAxis(
+    Math.min(...d.values.map((v) => limit(v, false))),
+    Math.max(...d.values.map((v) => limit(v, true))),
+  );
+  const ticks = axis.ticks.map((v) => ({ v, text: number(v) }));
+  const widest = Math.max(...ticks.map((tick) => textWidth(tick.text, 14 * scale)));
+  return { low: axis.low, high: axis.high, ticks, axisX: Math.max(68, Math.ceil(widest) + 4) };
+}
+
+/** Der navnet på y-aksen begynner, i enheter av `viewBox` (640 bred). */
+export const axisNameX = (d: ChartView, scale: number) => valueAxis(d, scale).axisX + 2;
+
 /** `scale`: tekstene ganges med den, så de kan leses når tegningen vises smalere (besvarelsen). */
 function drawing(d: ChartView, scale: number) {
   if (!d.values.length)
@@ -67,27 +97,7 @@ function drawing(d: ChartView, scale: number) {
   }
   const stacked = d.kind === "stacked",
     hist = d.kind === "histogram";
-  const limit = (row: number[], positive: boolean) =>
-    row.reduce(
-      (s, v) =>
-        stacked
-          ? s + (positive ? Math.max(v, 0) : Math.min(v, 0))
-          : positive
-            ? Math.max(v, s)
-            : Math.min(v, s),
-      0,
-    );
-  // Runde steg (1, 2 eller 5 ganger en tierpotens) som rommer verdiene (#78).
-  const axis = niceAxis(
-    Math.min(...d.values.map((v) => limit(v, false))),
-    Math.max(...d.values.map((v) => limit(v, true))),
-  );
-  const { low, high } = axis;
-  const ticks = axis.ticks.map((v) => ({ v, text: number(v) }));
-  // Venstremargen følger det bredeste aksetallet i skriften det vises med, så minustegnet og
-  // første siffer ikke klippes av kanten (#93).
-  const widest = Math.max(...ticks.map((tick) => textWidth(tick.text, 14 * scale)));
-  const axisX = Math.max(68, Math.ceil(widest) + 4);
+  const { low, high, ticks, axisX } = valueAxis(d, scale);
   const plotLeft = axisX + 8;
   // Med tall i diagrammet trengs det luft over den høyeste søylen og under en negativ.
   const show = d.valueLabels.length > 0;
@@ -137,14 +147,14 @@ function drawing(d: ChartView, scale: number) {
     : [];
   return (
     <>
-      <text x={axisX + 2} y="49" text-anchor="start">
+      <text x={axisNameX(d, scale)} y="49" text-anchor="start">
         {d.y}
       </text>
       {/* oxlint-disable-next-line solid/prefer-for -- aksetallene beregnes samlet over */}
       {ticks.map(({ v, text }) => (
         <g>
           <line x1={plotLeft} x2="616" y1={y(v)} y2={y(v)} stroke="var(--sheet-grid)" />
-          <text x={axisX} y={y(v) + 4} text-anchor="end">
+          <text class="sheet-axis-number" x={axisX} y={y(v) + 4} text-anchor="end">
             {text}
           </text>
         </g>

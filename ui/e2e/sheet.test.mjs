@@ -414,6 +414,56 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
 
   const headerButton = (name) => t.page.locator("header").getByRole("button", { name });
 
+  // #109: feltet for navnet på y-aksen begynner til høyre for aksetallene, også når de er brede
+  // (sju siffer, `1e-101`), i alle diagramtypene med akser.
+  it("aksenavnfeltet ligger ikke oppå aksetallene i diagrammet", async () => {
+    const cases = [
+      ["A1", "N\tV\np\t1234567\nq\t2345678\nr\t3456789", "A1:B4", "line"],
+      ["D1", "N\tV\np\t-1234567\nq\t2345678\nr\t3456789", "D1:E4", "column"],
+      ["G1", "N\tU\tV\np\t1234567\t2345678\nq\t3456789\t1234567", "G1:I3", "stacked"],
+      ["K1", "N\tV\np\t=10^-101\nq\t=3*10^-101", "K1:L3", "line"],
+      ["N1", "[0, 3>\t6000000\n[3, 8>\t20000000", "N1:O2", "histogram"],
+    ];
+    for (const [at, text, range, kind] of cases) {
+      await paste(at, text);
+      const before = await t.page.locator(".sheet-chart").count();
+      await makeChart(range, kind);
+      await t.until(
+        async () => (await t.page.locator(".sheet-chart").count()) === before + 1,
+        `diagrammet for ${range}`,
+      );
+    }
+    const charts = await t.page.locator(".sheet-chart").evaluateAll((all) =>
+      all.map((chart) => {
+        const box = (el) => {
+          const { left, right, top, bottom } = el.getBoundingClientRect();
+          return { left, right, top, bottom, text: el.value ?? el.textContent };
+        };
+        return {
+          kind: chart.dataset.kind,
+          name: box(chart.querySelector(".sheet-chart-y")),
+          numbers: [...chart.querySelectorAll(".sheet-axis-number")].map(box),
+        };
+      }),
+    );
+    assert.deepEqual(
+      charts.map((c) => c.kind),
+      cases.map((c) => c[3]),
+    );
+    for (const { kind, name, numbers } of charts) {
+      assert.ok(numbers.length > 1, `${kind}: aksetallene`);
+      for (const n of numbers) {
+        const apart =
+          Math.min(name.right, n.right) <= Math.max(name.left, n.left) ||
+          Math.min(name.bottom, n.bottom) <= Math.max(name.top, n.top);
+        assert.ok(
+          apart,
+          `${kind}: «${name.text}» ${JSON.stringify(name)} oppå ${JSON.stringify(n)}`,
+        );
+      }
+    }
+  });
+
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
     await paste("A1", "Uke\tElever\n1\t20\n2\t35\n4\t30");
     await makeChart("A1:B4", "line");

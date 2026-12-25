@@ -158,6 +158,17 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
 - «Juster» er en dialog med figuren forstørret (tegnet i 340 × 255 px som i PDF-en og vist i
   dialogens bredde, #61): dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
   «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
+  Dialogen er 640 px bred, så knappene står på én linje også med dysleksiskrift (#110).
+- Figuren er et stillbilde, så et aksetall ved kanten vises helt ved at figuren får marg
+  (`grid::fit_numbers`, `svg::render_framed`, #108; PLs valg i rettingsrunden). Tallet står ved
+  streken sin; bildet beholder størrelsen, viewBoxen utvides, og rutenett og grafer klippes ved
+  utsnittet som før. Et tall som ville stått oppå et aksenavn, tas bort bare når aksen har et annet
+  tall igjen (0 i origo teller ikke); ellers står det, også oppå navnet, fordi det eneste andre er å
+  flytte tall eller navn. Et tall på en strek i selve kanten står når det syntes i bildet (venstre og
+  nedre kant); står det helt utenfor (øvre og høyre kant), tas det bort som før. I «Juster» står
+  utsnittet i en fast rute med 24 × 18 px ramme (`PAD_X`/`PAD_Y` i `AdjustFigure.tsx`), så drag og
+  rullezoom følger musen nøyaktig selv når margen endres; marg ut over rammen klippes der. Bredden anslås
+  per tegn (sifre 7.5 px, punktum 3.5, minus 5). Grafikkfeltet gjør ikke dette: der flyttes utsnittet.
 - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
 - Etter review: en fil med et svar under noe annet enn en bokstav a–z eller `""` (delen uten bokstav, `setika-doc/src/limits.rs`), eller et svar over
   grensen, avvises ved åpning med melding (teksten kuttes eller kastes ikke). Et utsnitt under
