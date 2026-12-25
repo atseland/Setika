@@ -373,6 +373,26 @@ describe("Backspace etter en eksponent", () => {
     expect(calls.slice(2)).toEqual(["insert 5 @3", "moveAfterParent"]);
   });
 
+  it("slutter eksponenten på en brøk, står markøren der MathLive går inn, så neste ⌫ sletter", () => {
+    // `2^{\\sqrt{x}}`: MathLive går inn i roten uten å slette.
+    const root: [number, string][] = [
+      [0, ""],
+      [0, "2"],
+      [1, ""],
+      [2, ""],
+      [2, "x"],
+      [1, "\\sqrt{x}"],
+      [0, "^{\\sqrt{x}}"],
+    ];
+    const { field, calls } = fake([
+      { value: "2^{\\sqrt{x}}", spots: root, position: 6 },
+      { value: "2^{\\sqrt{x}}", spots: root, position: 4 },
+    ]);
+    expect(deleteFromExponent(field)).toBe(true);
+    expect(calls).toEqual(["deleteBackward"]);
+    expect(field.position).toBe(4);
+  });
+
   it("andre steder gjør MathLive som før", () => {
     // Etter et vanlig tegn, inne i eksponenten og etter en brøk.
     for (const [spots, position] of [

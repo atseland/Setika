@@ -309,6 +309,20 @@ describe("mattefeltet i CAS", () => {
       await t.idle();
       assert.equal(await latex(), "x_1+1");
     }
+    // Slutter eksponenten på en rot, går ⌫ inn i den, og neste ⌫ sletter der (står aldri fast).
+    {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "2^sqrt(x)");
+      await t.idle();
+      await t.field().focus();
+      await t.page.keyboard.press("End");
+      const before = await latex();
+      await t.page.keyboard.press("Backspace");
+      await t.page.keyboard.press("Backspace");
+      await t.idle();
+      assert.match(before, /x/);
+      assert.doesNotMatch(await latex(), /x/);
+    }
     // Skjermtastaturets ⌫ gjør det samme.
     await t.casSet((await t.casRows()).length + 1, "");
     await t.field().focus();

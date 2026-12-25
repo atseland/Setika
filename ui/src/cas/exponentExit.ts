@@ -192,7 +192,13 @@ export function deleteFromExponent(field: Field): boolean {
   let inside = caret - 1;
   while (endsExponent(inside, field.lastOffset, at)) inside--;
   field.position = inside;
-  if (!inEmptyExponent(inside, field.lastOffset, at)) field.executeCommand("deleteBackward");
+  const before = field.value;
+  if (!inEmptyExponent(inside, field.lastOffset, at)) {
+    field.executeCommand("deleteBackward");
+    // Slutter eksponenten på en brøk, rot eller indeks, går MathLive inn i den uten å slette. Da
+    // står markøren der, så neste Backspace sletter der (ellers ville tasten aldri kommet videre).
+    if (field.value === before) return true;
+  }
   // En tom eksponent fjernes; da kan markøren havne i indeksen (`x_1^2`) eller en ytre eksponent.
   for (let guard = 0; guard < 8; guard++) {
     if (!inEmptyExponent(field.position, field.lastOffset, at)) break;
