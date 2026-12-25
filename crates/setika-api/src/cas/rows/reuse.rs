@@ -185,11 +185,14 @@ pub(crate) struct Reuse<'a> {
     pub(super) at: HashSet<ObjectId>,
     /// Navnene på objektene som er kommet til siden sist.
     new_names: BTreeSet<String>,
+    /// Definisjonene i figuren fra sist, flyttet fra `last` ([`Reuse::figure_definitions`]).
+    figure: std::cell::Cell<Definitions>,
 }
 
 impl<'a> Reuse<'a> {
     pub(super) fn new(
         last: &'a Last,
+        figure: Definitions,
         stamp: Stamp,
         rows: &[Row],
         c: &Construction,
@@ -251,7 +254,14 @@ impl<'a> Reuse<'a> {
         with_descendants(c, &mut changed);
         let changed_names =
             c.objects().filter(|o| changed.contains(&o.id)).map(|o| o.name.clone()).collect();
-        Some(Reuse { last, changed, changed_names, at, new_names })
+        Some(Reuse {
+            last,
+            changed,
+            changed_names,
+            at,
+            new_names,
+            figure: std::cell::Cell::new(figure),
+        })
     }
 
     /// Eier radene andre objekter enn sist? Da ser radene andre navn over seg. En ny rad kan bare
@@ -269,13 +279,23 @@ impl<'a> Reuse<'a> {
         })
     }
 
-    /// Definisjonene i figuren ([`engine::definitions`]): de fra sist, med de endrede objektene
+    /// Definisjonene i figuren ([`engine::definitions`]) og navnene som kan bety noe annet enn
+    /// sist. Definisjonene er de fra sist (flyttet hit, ikke kopiert), med de endrede objektene
     /// (og alt som bygger på dem) regnet på nytt. Et objekt som ikke er endret, har samme
-    /// definisjon; debug-bygg sammenligner med alle regnet på nytt (E10).
-    pub(super) fn figure_definitions(&self, c: &Construction) -> Definitions {
-        let mut definitions = self.last.figure_definitions.clone();
+    /// definisjon; debug-bygg sammenligner med alle regnet på nytt (E10). Navnene er de endrede
+    /// objektene, navnene radene som er tatt bort, ga, og objektene som er borte. Kalles én gang.
+    pub(super) fn figure_definitions(&self, c: &Construction) -> (Definitions, BTreeSet<String>) {
+        let mut definitions = self.figure.take();
+        let mut dirty = self.changed_names.clone();
+        dirty.extend(self.last.gone.iter().cloned());
         // Objektene radene som er tatt bort, eide, er borte ([`Last::realigned`]).
-        definitions.retain(|name, _| !self.changed_names.contains(name) && c.find(name).is_some());
+        definitions.retain(|name, _| {
+            let keep = !self.changed_names.contains(name) && c.find(name).is_some();
+            if !keep {
+                dirty.insert(name.clone());
+            }
+            keep
+        });
         definitions.extend(engine::definitions_of(
             c,
             c.objects().filter(|o| self.changed.contains(&o.id)),
@@ -290,22 +310,7 @@ impl<'a> Reuse<'a> {
                 "definisjonene i figuren fra sist er ikke de samme som regnet på nytt"
             );
         }
-        definitions
-    }
-
-    /// Navnene som kan bety noe annet enn sist: de endrede objektene og definisjonene i figuren
-    /// som er andre enn sist.
-    pub(super) fn dirty_names(&self, figure_definitions: &Definitions) -> BTreeSet<String> {
-        let mut names = self.changed_names.clone();
-        names.extend(self.last.gone.iter().cloned());
-        let before = &self.last.figure_definitions;
-        for (name, definition) in figure_definitions {
-            if before.get(name) != Some(definition) {
-                names.insert(name.clone());
-            }
-        }
-        names.extend(before.keys().filter(|n| !figure_definitions.contains_key(*n)).cloned());
-        names
+        (definitions, dirty)
     }
 
     /// Kan rad `index` (fra 0) spilles av? Den er den samme, eier de samme objektene, og leser

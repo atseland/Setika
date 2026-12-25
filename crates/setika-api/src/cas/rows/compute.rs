@@ -119,13 +119,12 @@ pub(super) fn pass(
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
-    let figure_definitions = match reuse {
-        Some(r) => r.figure_definitions(c),
-        None => engine::definitions(c),
-    };
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
-    let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
+    let (figure_definitions, mut dirty) = match reuse {
+        Some(r) => r.figure_definitions(c),
+        None => (engine::definitions(c), BTreeSet::new()),
+    };
     let mut sequential: Definitions = figure_definitions
         .iter()
         .filter(|(name, _)| !locals.is_below(name))
@@ -147,6 +146,9 @@ pub(super) fn pass(
     // rad over), og de skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon, et
     // tall eller et punkt under bruker dem; det radene regner med, er symbolsk som før.
     let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
+    // Funksjonene under radglidere som gir en feil med glidertallene, med feilen (#181). Raden gir
+    // videre det den viser (D15): radene som leser navnet, gir feilen.
+    let mut failed_values: BTreeMap<String, ErrorDto> = BTreeMap::new();
     // #154: glidernavnene og de frie navnene hver definisjon bærer ([`Carried`]).
     let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
     let mut trial = None;
@@ -188,6 +190,11 @@ pub(super) fn pass(
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
                 };
+                // Som i utregningen under: glidertall og en feil er en funksjon som feilet med dem.
+                match (&trace.valued, &r.last.dtos[index].error) {
+                    (Some(_), Some(error)) => failed_values.insert(name.clone(), error.clone()),
+                    _ => failed_values.remove(name),
+                };
                 // Som i utregningen under ([`carries`]).
                 match carries(r.last.dtos[index].error.as_ref()) {
                     true => carried.insert(name.clone(), trace.carried.clone()),
@@ -225,6 +232,8 @@ pub(super) fn pass(
         let mut circle = None;
         let mut after = None;
         let mut valued_after = None;
+        // Funksjonsdefinisjonen feilet med glidertallene, men gir dem videre (#181).
+        let mut valued_failed = false;
         // Det svaret bærer (#154), og om raden gir videre det den viser med glidertallene: da bærer
         // svaret ingen glider.
         let mut row_carried = Carried::default();
@@ -556,8 +565,8 @@ pub(super) fn pass(
                         // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
                         // med glidertallene: feiler den, viser raden feilen, og feiler bare den
                         // symbolske, viser raden tallet. Det raden gir videre, er da tallet. En
-                        // funksjonsdefinisjon står symbolsk når tallene gir en feil (`1/f(x)` med
-                        // a = 0), som i #124, så rader under fortsatt kan bruke den.
+                        // funksjonsdefinisjon som gir en feil med tallene (`1/f(x)` med a = 0),
+                        // viser feilen og gir definisjonen videre med glidertallene (D15, #181).
                         let scope = values_scope(full, saved, definitions, &valued)
                             .filter(|_| unasked.is_none());
                         let scoped = scope.is_some();
@@ -640,6 +649,26 @@ pub(super) fn pass(
                                     false => display,
                                 };
                                 match (&passed, shows) {
+                                    // #181, D15: gir glidertallene en feil (`f(1)/f(1) + t` ved
+                                    // a = 0), viser også en funksjonsdefinisjon feilen. Radene
+                                    // under regner funksjonen med glidertallene, som med en global
+                                    // glider, ikke med den symbolske, der `a/a` er blitt 1.
+                                    // En a eleven skriver selv, gir feilen fra #154 under.
+                                    (Some(_), false)
+                                        if function
+                                            && display.error.is_some()
+                                            && mixed.is_empty()
+                                            && carried::captured(full, &mixed, definitions)
+                                                .is_none() =>
+                                    {
+                                        if let Expr::Assign { params, pieces, .. } = full {
+                                            let written =
+                                                Definition::pieces(params.clone(), pieces.clone());
+                                            valued_after = Some((written, hidden));
+                                            valued_failed = true;
+                                        }
+                                        display
+                                    }
                                     (_, false) if number && display.error.is_some() => display,
                                     (Some((name, ..)), true) => {
                                         let mut scope = over;
@@ -669,6 +698,29 @@ pub(super) fn pass(
                             {
                                 Outcome::failed(msg!("cas.sliderNameTwice", name = name))
                             }
+                            _ => outcome,
+                        };
+                        // #181: raden leser en funksjon som gir en feil med glidertallene
+                        // (`u(t)`, `Løs(u(x) = 4)` under `u(t) := f(1)/f(1) + t` ved a = 0). Det
+                        // symbolske svaret har forkortet bort det som er udefinert; raden gir
+                        // feilen, som med en global glider. Et tall regnes med tallene over.
+                        let failed = match failed_values.is_empty() || outcome.error.is_some() {
+                            true => None,
+                            false => names_in(full)
+                                .iter()
+                                .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
+                                .map(|n| n.trim_end_matches('\''))
+                                // `Bytt(u(3); a = 2)` regnes med verdien eleven valgte (review
+                                // S33 F2).
+                                .filter(|n| {
+                                    valued.get(*n).is_none_or(|(_, hidden)| {
+                                        !substitutes_a_slider(full, hidden)
+                                    })
+                                })
+                                .find_map(|n| failed_values.get(n)),
+                        };
+                        let outcome = match failed {
+                            Some(error) => Outcome::failed(error.clone().into()),
                             _ => outcome,
                         };
                         // #154: a kan ikke holdes atskilt fra glideren a. En funksjonsdefinisjon
@@ -920,8 +972,16 @@ pub(super) fn pass(
                             });
                             (!chained).then(|| owner_values(saved, after.as_ref(), c)).flatten()
                         }) {
-                            Some(v) if outcome.error.is_none() => valued.insert(name.clone(), v),
+                            Some(v) if outcome.error.is_none() || valued_failed => {
+                                valued.insert(name.clone(), v)
+                            }
                             _ => valued.remove(name),
+                        };
+                        match (valued_failed, &outcome.error) {
+                            (true, Some(error)) => {
+                                failed_values.insert(name.clone(), error.clone())
+                            }
+                            _ => failed_values.remove(name),
                         };
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
@@ -1590,6 +1650,40 @@ fn owner_values(
     Some((values, named.values().map(|h| (*h).to_owned()).collect()))
 }
 
+/// Bytter et `Bytt` i `full` en av gliderne `hidden` (`a_r1`, eleven skriver `a`)? Et bytte som
+/// ikke er på formen navn = verdi, kan bytte hva som helst og regnes som et bytte av gliderne.
+fn substitutes_a_slider(full: &Expr, hidden: &BTreeSet<String>) -> bool {
+    fn walk(e: &Expr, slider: &dyn Fn(&str) -> bool) -> bool {
+        if let Expr::Call { name, args } = e
+            && super::source::is_substitute(name)
+        {
+            let values = args.get(1..).unwrap_or_default();
+            let values = match values {
+                [only] => match only.as_options().unwrap_or(values) {
+                    [Expr::List(items)] => items.as_slice(),
+                    other => other,
+                },
+                _ => values,
+            };
+            let hits = values.is_empty()
+                || values.iter().any(|v| match v {
+                    Expr::Equation { lhs, .. } => match &**lhs {
+                        Expr::Symbol(n) => slider(n),
+                        _ => true,
+                    },
+                    _ => true,
+                });
+            if hits {
+                return true;
+            }
+        }
+        e.children().into_iter().any(|child| walk(child, slider))
+    }
+    let bases: BTreeSet<&str> =
+        hidden.iter().map(|h| h.rsplit_once("_r").map_or(h.as_str(), |(base, _)| base)).collect();
+    walk(full, &|n| bases.contains(n.replace('_', "").as_str()))
+}
+
 /// Definisjonene visningen av raden `full` regnes mot når den bygger på en funksjon med radglidere
 /// over (`valued`), og de skjulte navnene den da leser (#124, #142). `None` for andre rader, for en
 /// rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de skjulte
@@ -1604,9 +1698,6 @@ fn values_scope(
         return None;
     }
     let names = names_in(full);
-    if names.iter().any(|n| super::source::is_substitute(n)) {
-        return None;
-    }
     // `f'(x)` leser `f`.
     let hidden: BTreeSet<String> = names
         .iter()
@@ -1614,6 +1705,11 @@ fn values_scope(
         .flat_map(|(_, h)| h.iter().cloned())
         .collect();
     if hidden.is_empty() {
+        return None;
+    }
+    // Et `Bytt` av en glider regnes med verdien eleven valgte; et `Bytt` av et annet navn
+    // (`Bytt(b; b = 1)`) slår ikke av glidertallene (review S33 F1).
+    if substitutes_a_slider(full, &hidden) {
         return None;
     }
     let mut over = definitions.clone();

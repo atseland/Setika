@@ -16,7 +16,7 @@ tung tegning og gliderslipp).
 - **Ny CAS-rad: under 100 ms** for hver radtype i benken (orkestratorens forslag). **Omskriving midt i:
   under 200 ms** (forslag fra sporet). Grensen er satt fordi et svar innen et par tideler av et sekund
   etter Enter oppleves som med en gang i en matteapp, mens sekunder får eleven til å tro at appen henger.
-- **Draing i den store fila i grensesnittet:** under 50 ms er ikke nådd (ca. 63 ms, se under og #5).
+- **Draing i den store fila i grensesnittet:** under 50 ms er ikke nådd (64–76 ms med last 3–10, se under og #5).
 
 ## Slik måler du
 
@@ -161,7 +161,7 @@ Siste måling per område. Ingen av tallene er målt på nytt etter at de ble sk
 |---|---|---|
 | dra punkt (100 objekter): steg | 17,7 / 19,1 | 2026-12-21, last 2,3–4,1 |
 | glidertrekk: steg | 16,2 / 18,0 | 2026-12-21 |
-| stor fil (5000 objekter): flytte punkt | 63,0 / 65,3 | 2026-12-23, last 1,8–2,0 |
+| stor fil (5000 objekter): flytte punkt | 64,1–76,3 / 74,4–93,7 (tre kjøringer) | 2026-12-25, last 3–10 |
 | CAS 300 rader: ny rad | 60,8 / 63,4 (140 kB) | 2026-12-11 |
 | bytte dokument: middels til CAS-fil | 168 / 175 (267 kB) | 2026-12-11 |
 | bytte dokument: CAS-fil til middels | 114 / 116 | 2026-12-11 |
@@ -174,9 +174,10 @@ Trykk og slipp hopper mellom ett og to bilder (ca. 17 eller 33 ms); forskjeller 
 bildetakt, ikke arbeid. `a11y_speech` for 9 500 uttrykk i den
 store fila: «ferdig» etter slipp 650 ms (2026-12-17).
 
-**Draing i den store fila, ca. 63 ms per steg (2026-12-23):**
+**Draing i den store fila, 64–76 ms per steg (2026-12-25, last 3–10; 63 ms med last 2 2026-12-23):**
 
-- Motoren ca. 32 ms i testserveren; `ui_snapshot` er ca. 18 ms i `bench_dokument --draing`. Det meste
+- Motoren 30–35 ms i testserveren (34,8–35,5 før hash-mengdene og flyttingen av figurdefinisjonene,
+  #5); `ui_snapshot` er 16–21 ms i `bench_dokument --draing`. Det meste
   av `ui_snapshot` er radgjennomgangen i `crates/setika-api/src/cas/rows/` (`compute::pass`), og over
   en tredel av den er `Locals::pass`, der `NameSet` i `setika-expr` legger inn og tar ut navn
   [målt med `sample`]. JSON-kodingen og sammenligningen i `snapshot.rs` er liten.
@@ -214,9 +215,17 @@ en åpning eller en endring midt i går gjennom radene over én gang for å finn
 (ca. 30 ms); den første raden som leser radene over etter en endring midt i, tar derfor 100–116 ms
 (last 7–8).
 
-Draing i den store fila (`bench_dokument --draing 60`, `ui_snapshot` median i ms, 2026-12-23, last ca.
-3): `P_0` 18,2, `P_500` 18,8, `P_999` 19,5, glideren `a` (1000 celler bygger på den) 18,2. Hele runden
-(endring + `ui_snapshot` + tegneliste) er 25–26 ms. `PunktPå K` er 25,1, fordi starten da bygges på nytt.
+Draing i den store fila (`bench_dokument --draing 60`, `ui_snapshot` median i ms, 2026-12-25, last
+9–12, beste av tre vekslende par før / etter): `P_0` 22,4 / 16,1, `P_500` 22,9 / 17,3, `P_999` 23,6 /
+17,6, glideren `a` (1000 celler bygger på den) 21,4 / 16,6, `PunktPå K` 28,8 / 24,5. Med last ca. 3
+(2026-12-23) var tallene før ca. 18–19. Gevinsten kommer fra to ting: navnene radene ser (`NameSet` i
+`setika-expr` og `Locals`), slås opp i hash-mengder i stedet for BTree-mengder med
+strengsammenligning, og definisjonene i figuren flyttes fra forrige gjennomgang i stedet for å
+kopieres og sammenlignes én for én (`Reuse::figure_definitions`). `Locals::pass` gikk fra ca. 22 % til
+ca. 14 % av `ui_snapshot` [målt med `sample`]. Det som står igjen i `compute::pass`, er mest
+kopieringen av definisjonene til `sequential` (ca. 15 %) og `Locals::pass`. Sjekken fra #99 som
+prøver figurrader uten objekt (`refused_arguments`), kjører ikke per steg når et punkt dras
+(6 kall i hele `--draing 60`), så den kan ikke forklare tiden for å dra et punkt.
 Gjenbruket av starten sparer ca. 7 ms per steg.
 
 Andre tall for den store fila: åpne 94 ms og første skjerm 374 ms (2026-12-16). Minne etter åpning

@@ -11,7 +11,7 @@ use setika_expr::Message;
 use setika_expr::commands::{self};
 use setika_expr::{Expr, ParseContext, is_builtin_function};
 use setika_geo::Construction;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{HashMap, HashSet};
 
 /// Det en rad ser av radene over seg (R-b, brukerens valg 2026-12-09, Q10): navnene de definerer,
 /// raden som definerte hvert navn først (R-a), og hvilke objekter som hører til raden selv eller
@@ -21,13 +21,13 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Locals {
     /// Navnene radene definerer, med om de er funksjoner.
-    names: BTreeMap<String, bool>,
+    names: HashMap<String, bool>,
     /// Raden (fra 1) som først definerer navnet: teksten, eller objektet raden viser.
-    defined_in: BTreeMap<String, usize>,
+    defined_in: HashMap<String, usize>,
     /// Navn som følger er delt over flere rader (`a(1) := 1`, `a(n) := …`): én definisjon (R-d).
-    sequences: BTreeSet<String>,
+    sequences: HashSet<String>,
     /// Navnene på objektene raden selv og radene under eier; de er ikke definert over raden.
-    below: BTreeSet<String>,
+    below: HashSet<String>,
     /// Navnene på objektene hver rad eier, i radens rekkefølge.
     pub(super) owned: std::sync::Arc<Vec<Vec<String>>>,
     /// Navnene i konstruksjonen ([`Construction::parse_context`]), bygget én gang i
@@ -87,8 +87,9 @@ impl Locals {
                     .collect()
             })
             .collect();
-        let below = owned.iter().flatten().cloned().collect();
+        let below: std::collections::BTreeSet<String> = owned.iter().flatten().cloned().collect();
         let (figure, context) = c.row_contexts(&below);
+        let below = below.into_iter().collect();
         Locals { below, owned: std::sync::Arc::new(owned), figure, context, ..Locals::default() }
     }
 

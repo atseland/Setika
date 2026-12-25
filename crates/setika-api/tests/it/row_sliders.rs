@@ -2109,3 +2109,124 @@ fn showing_a_hidden_row_again_shows_every_object_it_hid() {
     assert_eq!(seen(&s), [true, true]);
     assert!(s.cas_rows()[2].shown);
 }
+
+/// #181: en funksjon under en «Lag glidere»-rad som er udefinert for glidertallene
+/// (`f(1)/f(1) + t` ved a = 0), gir samme svar som med en global glider: definisjonen og radene
+/// som bruker den, gir feilen, ikke et tall der `a/a` er forkortet til 1. Dras glideren videre,
+/// kommer svarene tilbake.
+#[test]
+fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
+    let below = [
+        "u(t) := f(1)/f(1) + t",
+        "u(3)",
+        "v(x) := f(x)/f(x)",
+        "v(2)",
+        "w(t) := f(1)^0 + t",
+        "w(2)",
+        "b := u(1)",
+        "f(1)/f(1) + 3",
+        // Rader som leser u uten å være tall, gir også feilen, ikke det forkortede `t + 1`.
+        "u(t)",
+        "u'(t)",
+        "Løs(u(x) = 4)",
+        "k(t) := u(t) + 1",
+        "k(3)",
+        "k(t)",
+    ];
+    let answers = |s: &Session, first: usize| -> Vec<(String, Option<String>)> {
+        s.cas_rows()[first..first + below.len()]
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                // Radglidere viser `1*x/(1*x)` der den globale viser `x/x` (ikke #181), og `Løs`
+                // står med navnet a (D15).
+                let text = match i {
+                    2 | 10 => String::new(),
+                    _ => r.output.clone().map(|o| o.text).unwrap_or_default(),
+                };
+                (text, r.error.clone().map(|e| e.code))
+            })
+            .collect()
+    };
+    let global = |a: f64| {
+        let mut g = crate::common::ten_digits();
+        eval(&mut g, 1, &format!("a := {a}"));
+        eval(&mut g, 2, "f(x) := a x");
+        for (i, text) in below.iter().enumerate() {
+            let _ = g.cas_eval(i + 3, text, CasMode::Exact);
+        }
+        answers(&g, 2)
+    };
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 1.0, None);
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    assert_eq!(answers(&s, 1), global(1.0), "a = 1");
+    // Under draingen (én gest) til 0, forbi og tilbake.
+    for v in [0.0, 2.0, 0.0, 1.0] {
+        s.set_slider(a, v, Some(3));
+        assert_eq!(answers(&s, 1), global(v), "a = {v}");
+    }
+    // Rett etter glideren settes, uten gest.
+    set(&mut s, 1, "a", 0.0);
+    let zero = answers(&s, 1);
+    assert_eq!(zero, global(0.0));
+    assert_eq!(zero[1].1.as_deref(), Some("cas.undefinedAt"), "{zero:?}");
+    for row in 9..=13 {
+        assert!(s.cas_rows()[row].error.is_some(), "rad {}: {:?}", row + 1, zero[row - 1]);
+    }
+    // Raden skjules: svarene står.
+    assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
+    assert_eq!(answers(&s, 1), zero);
+    // Raden skrives om: radene under følger den nye definisjonen.
+    eval(&mut s, 2, "u(t) := f(1) + t");
+    assert_eq!(output(&s, 3), "3");
+    assert_eq!(output(&s, 10), "t + a");
+    assert_eq!(output(&s, 11), "1");
+    // Raden slettes: u er et ukjent navn for radene under, ikke den gamle definisjonen.
+    set(&mut s, 1, "a", 0.0);
+    eval(&mut s, 2, "u(t) := f(1)/f(1) + t");
+    assert!(s.cas_delete(2));
+    let after = &s.cas_rows()[1];
+    assert_eq!(after.input, "u(3)");
+    assert_eq!(after.error.as_ref().map(|e| e.code.as_str()), Some("parse.notAFunction"));
+}
+
+/// Review S33: et `Bytt` av glideren regnes med verdien eleven valgte, også gjennom en annen
+/// funksjon (F2), og et `Bytt` av et annet navn slår ikke av feilen fra glidertallene (F1).
+#[test]
+fn a_substitute_of_the_slider_uses_the_chosen_value_and_another_substitute_keeps_the_error() {
+    let below = [
+        "u(t) := 1/f(1) + t",
+        "Bytt(u(3); a = 2)",
+        "Bytt(u(3); a = 0)",
+        "g(t) := u(t) + 1",
+        "Bytt(g(3); a = 2)",
+        "v(t) := f(1)/f(1) + t + Bytt(b; b = 1)",
+        "v(3)",
+        "w(t) := f(1)/f(1) + t",
+        "Bytt(w(3); a = 2)",
+    ];
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let answer = |s: &Session, row: usize| {
+        let r = &s.cas_rows()[row - 1];
+        match &r.error {
+            Some(e) => e.code.clone(),
+            None => r.output.clone().map(|o| o.text).unwrap_or_default(),
+        }
+    };
+    for (v, v3) in [(1.0, "5"), (0.0, "cas.undefined")] {
+        set(&mut s, 1, "a", v);
+        let got: Vec<String> = [3, 4, 6, 8, 10].iter().map(|&r| answer(&s, r)).collect();
+        assert_eq!(got, ["7/2", "cas.undefined", "9/2", v3, "4"], "a = {v}");
+    }
+}
