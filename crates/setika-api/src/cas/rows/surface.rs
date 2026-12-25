@@ -63,6 +63,13 @@ pub(super) fn names_in(expr: &Expr) -> BTreeSet<String> {
         if let Expr::Call { name, .. } = expr {
             out.insert(name.clone());
         }
+        // En parameter skygger for et navn utenfor: i `p(f) := f(2)` leser raden ikke `f` (#188).
+        if let Expr::Assign { params: Some(params), .. } = expr {
+            let mut inner = BTreeSet::new();
+            expr.children().into_iter().for_each(|child| calls(child, &mut inner));
+            out.extend(inner.into_iter().filter(|n| !params.contains(n)));
+            return;
+        }
         expr.children().into_iter().for_each(|child| calls(child, out));
     }
     let mut names = expr.free_symbols();

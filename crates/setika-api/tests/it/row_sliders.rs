@@ -2230,3 +2230,64 @@ fn a_substitute_of_the_slider_uses_the_chosen_value_and_another_substitute_keeps
         assert_eq!(got, ["7/2", "cas.undefined", "9/2", v3, "4"], "a = {v}");
     }
 }
+
+/// #188: en parameter skygger for et navn utenfor, også under en «Lag glidere»-rad: en funksjon
+/// over (`u`, `f`) og glideren (`a`). Svarene er de samme som med en global glider.
+#[test]
+fn a_parameter_shadows_a_function_or_slider_with_the_same_name() {
+    let below = [
+        "u(t) := f(1)/f(1) + t",
+        "g(u) := u + 1",
+        "g(2)",
+        "m(u, a) := u a",
+        "m(2, 3)",
+        "q(f) := f + 1",
+        "q(2)",
+        "n(u, f) := u + f",
+        "v(t) := f(1) + t",
+        "p(v) := v^2",
+        "p(3)",
+    ];
+    let answer = |s: &Session, row: usize| {
+        let r = &s.cas_rows()[row - 1];
+        match &r.error {
+            Some(e) => e.code.clone(),
+            None => r.output.clone().map(|o| o.text).unwrap_or_default(),
+        }
+    };
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let rows = [3, 4, 5, 6, 7, 8, 9, 11, 12];
+    let expected = [
+        "g(u) = u + 1",
+        "3",
+        "m(u, a) = u*a",
+        "6",
+        "q(f) = f + 1",
+        "3",
+        "n(u, f) = u + f",
+        "p(v) = v^2",
+        "9",
+    ];
+    // Glideren på 0 (u feiler), dratt bort fra 0 og tilbake.
+    for v in [0.0, 2.0, 0.0] {
+        set(&mut s, 1, "a", v);
+        let got: Vec<String> = rows.iter().map(|&r| answer(&s, r)).collect();
+        assert_eq!(got, expected, "a = {v}");
+    }
+    // Raden redigeres: en annen parameter, så er u funksjonen igjen (og gir feilen ved a = 0).
+    eval(&mut s, 3, "g(s) := u(s) + 1");
+    assert_eq!(answer(&s, 4), "cas.undefinedAt");
+    set(&mut s, 1, "a", 2.0);
+    assert_eq!(answer(&s, 4), "4");
+    eval(&mut s, 3, "g(u) := u + 1");
+    assert_eq!(answer(&s, 4), "3");
+    // Funksjonen u slettes: parameteren er den samme.
+    assert!(s.cas_delete(2));
+    assert_eq!(answer(&s, 2), "g(u) = u + 1");
+    assert_eq!(answer(&s, 3), "3");
+}
