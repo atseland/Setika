@@ -154,7 +154,7 @@ export default function MathField(props: {
     // lukker eksponentens første parentes går ut (#60, D101 og D92). Skifttasten alene teller ikke.
     if (!MODIFIERS.has(event.key)) {
       if (!plain || !element.selectionIsCollapsed) forgetHop(element);
-      else if (typeInExponent(element, event.key, true)) {
+      else if (typeInExponent(element, event.key)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -189,7 +189,11 @@ export default function MathField(props: {
       element.addEventListener("input", () => changed(element));
       // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
       element.addEventListener("pointerdown", () => forgetHop(element));
-      element.addEventListener("focusout", () => forgetHop(element));
+      // Fokus til skjermtastaturet (tastaturbrukere) glemmer ikke hoppet: tastene skriver i feltet.
+      element.addEventListener("focusout", (event) => {
+        const to = event.relatedTarget;
+        if (!(to instanceof Element && to.closest("[data-keyboard]"))) forgetHop(element);
+      });
       // Tekst uten tast (en død `^`-tast gir `^1`): MathLive skriver den og hopper selv, og vi ser
       // etterpå om markøren står rett etter en eksponent av sifre (#60). MathLive stopper hendelsen
       // på tastaturfeltet, så den fanges på vei ned.

@@ -324,6 +324,58 @@ describe("mattefeltet i CAS", () => {
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
   });
 
+  it("skjermtastaturet følger samme eksponentregel som tastaturet (#130, D101)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    await t.field().focus();
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    const key = (name) => keyboard.getByRole("button", { name, exact: true });
+    /** `keys`: tastene på skjermtastaturet, eller `["fysisk", tast]` for det vanlige tastaturet. */
+    const typed = async (keys) => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const k of keys) {
+        if (Array.isArray(k)) await t.page.keyboard.press(k[1]);
+        else await key(k).click();
+      }
+      await t.idle();
+      const got = await latex();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      const error = await t.casError(row).count();
+      return { latex: got, answer: error ? undefined : await t.casAnswer(row) };
+    };
+    for (const [keys, want, answer] of [
+      [["x", "Potens", "1", "4", "+", "1"], "x^{14}+1", undefined],
+      [["3", "Potens", "1", "4"], "3^{14}", "4782969"],
+      [["2", "Potens", "1", ".", "5"], "2^{1.5}", undefined],
+      [["x", "Potens", "2", "+", "1"], "x^2+1", undefined],
+      [["5", "Potens", "(", "1", "1", ")", "+", "2"], "5^{(11)}+2", "48828127"],
+      // Blandet: skjermtast og fysisk tast etter hverandre.
+      [["3", "Potens", ["fysisk", "1"], "4", ["fysisk", "+"], "2"], "3^{14}+2", "4782971"],
+      [["3", ["fysisk", "^"], "1", ["fysisk", "4"], "+", "2"], "3^{14}+2", "4782971"],
+    ]) {
+      const got = await typed(keys);
+      const label = keys.flat().join(" ");
+      assert.equal(got.latex, want, label);
+      if (answer) assert.equal(got.answer, answer, label);
+    }
+    // Med fokus på tastene (tastaturbrukere) huskes hoppet også.
+    await t.casSet((await t.casRows()).length + 1, "");
+    await t.field().focus();
+    for (const k of ["3", "Potens", "1", "4", "+", "1"]) {
+      await key(k).focus();
+      await t.page.keyboard.press("Enter");
+    }
+    await t.idle();
+    assert.equal(await latex(), "3^{14}+1");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
   it("en lagret 3^14 kan redigeres, og innlimt 3^14+2 er 3^14 + 2 (#60)", async () => {
     await t.casOpen();
     await t.casType("3^14");

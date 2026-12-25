@@ -144,11 +144,10 @@ export function afterNumberExponent(caret: number, last: number, at: (offset: nu
 /**
  * Skriv `key` selv når eksponenten skal ta det eller gå ut av det, og gi `true` når tegnet er
  * skrevet; da skal tasten ikke videre til MathLive. Kalles for hver tast i feltet (ikke skift og
- * lignende alene). `smart` er tastaturets vei: et siffer i en tom eksponent hopper ut (D101), og et
- * siffer eller punktum rett etter hoppet går inn igjen. Skjermtastaturet setter inn uten hopp, så
- * der gjelder bare `)`.
+ * lignende alene) og hver tast på skjermtastaturet (#130): et siffer i en tom eksponent hopper ut
+ * (D101), et siffer eller punktum rett etter hoppet går inn igjen, og `)` går ut (D92).
  */
-export function typeInExponent(field: Field, key: string, smart: boolean): boolean {
+export function typeInExponent(field: Field, key: string): boolean {
   const at = spotsOf(field);
   const caret = field.position;
   const hop = hops.get(field);
@@ -159,7 +158,6 @@ export function typeInExponent(field: Field, key: string, smart: boolean): boole
     return true;
   };
   if (key === ")") return closesExponent(caret, field.lastOffset, at) && write();
-  if (!smart) return false;
   const again = hop?.value === field.value && hop.position === caret;
   if (/^[0-9.]$/.test(key) && again && afterNumberExponent(caret, field.lastOffset, at)) {
     field.position = caret - 1;

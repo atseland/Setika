@@ -223,9 +223,9 @@ const typing = [
 describe("tastene i eksponenten", () => {
   it("et siffer i tom eksponent hopper ut, og neste siffer går inn igjen og ut på nytt", () => {
     const { field, calls } = fake(typing);
-    expect(typeInExponent(field, "1", true)).toBe(true);
+    expect(typeInExponent(field, "1")).toBe(true);
     expect(field.position).toBe(4);
-    expect(typeInExponent(field, "4", true)).toBe(true);
+    expect(typeInExponent(field, "4")).toBe(true);
     // Inn til etter 1 (posisjon 3), skriv 4, og ut igjen.
     expect(calls).toEqual(["insert 1 @2", "moveAfterParent", "insert 4 @3", "moveAfterParent"]);
     expect(field.position).toBe(5);
@@ -234,46 +234,46 @@ describe("tastene i eksponenten", () => {
   it("en død `^`-tast: MathLive hopper selv, og neste siffer går inn igjen", () => {
     // `3` er skrevet med tasten, `^1` kom som tekst (ingen tast), og markøren står etter `^1`.
     const { field, calls } = fake(typing.slice(2));
-    typeInExponent(field, "3", true);
-    expect(typeInExponent(field, "4", true)).toBe(false);
+    typeInExponent(field, "3");
+    expect(typeInExponent(field, "4")).toBe(false);
     textTyped(field);
     expect(calls).toEqual([]);
-    expect(typeInExponent(field, "4", true)).toBe(true);
+    expect(typeInExponent(field, "4")).toBe(true);
     expect(calls).toEqual(["insert 4 @3", "moveAfterParent"]);
   });
 
   it("etter pil, sletting, klikk eller ny tekst står sifferet der det skrives", () => {
     for (const between of ["ArrowLeft", "ArrowRight", "Backspace", " ", "+", "forget"]) {
       const { field } = fake(typing);
-      typeInExponent(field, "1", true);
+      typeInExponent(field, "1");
       if (between === "forget") forgetHop(field);
-      else typeInExponent(field, between, true);
-      expect(typeInExponent(field, "4", true), between).toBe(false);
+      else typeInExponent(field, between);
+      expect(typeInExponent(field, "4"), between).toBe(false);
     }
     // Programmet har satt inn tekst (et svar eller en kommando), så feltet er ikke som etter hoppet
     // (review av S11).
     {
       const { field } = fake(typing);
-      typeInExponent(field, "1", true);
+      typeInExponent(field, "1");
       Object.defineProperty(field, "value", { get: () => "2+3^1" });
-      expect(typeInExponent(field, "4", true)).toBe(false);
+      expect(typeInExponent(field, "4")).toBe(false);
     }
     // Tekst uten tast der markøren ikke står etter en eksponent av sifre, glemmer hoppet.
     {
       const { field } = fake(typing);
-      typeInExponent(field, "1", true);
+      typeInExponent(field, "1");
       field.position = 1;
       textTyped(field);
       field.position = 4;
-      expect(typeInExponent(field, "4", true)).toBe(false);
+      expect(typeInExponent(field, "4")).toBe(false);
     }
     // Uten noe skrevet først (en lagret rad som redigeres).
-    expect(typeInExponent(fake(typing.slice(2)).field, "4", true)).toBe(false);
+    expect(typeInExponent(fake(typing.slice(2)).field, "4")).toBe(false);
     // Markøren står ikke rett etter eksponenten.
     const { field } = fake(typing);
-    typeInExponent(field, "1", true);
+    typeInExponent(field, "1");
     field.position = 1;
-    expect(typeInExponent(field, "4", true)).toBe(false);
+    expect(typeInExponent(field, "4")).toBe(false);
   });
 
   it("bare en eksponent av sifre og punktum tar sifferet", () => {
@@ -308,22 +308,19 @@ describe("tastene i eksponenten", () => {
     expect(after(empty)).toBe(false);
   });
 
-  it("skjermtastaturet: bare `)` går ut, sifre blir der de skrives", () => {
-    const { field } = fake(typing);
-    expect(typeInExponent(field, "1", false)).toBe(false);
+  it("`)` som lukker eksponentens første parentes går ut", () => {
     const closing = fake([
       { value: "5^{(11}", spots: open, position: 5 },
       { value: "5^{(11)}", spots: open, position: 6 },
       { value: "5^{(11)}", spots: open, position: 7 },
     ]);
-    expect(typeInExponent(closing.field, ")", false)).toBe(true);
+    expect(typeInExponent(closing.field, ")")).toBe(true);
     expect(closing.calls).toEqual(["insert ) @5", "moveAfterParent"]);
   });
 
   it("andre tegn i eksponenten skrives av MathLive som før", () => {
     const { field, calls } = fake([{ value: "5^{(11}", spots: open, position: 5 }]);
-    for (const key of ["+", "x", ",", "1", "("])
-      expect(typeInExponent(field, key, true)).toBe(false);
+    for (const key of ["+", "x", ",", "1", "("]) expect(typeInExponent(field, key)).toBe(false);
     expect(calls).toEqual([]);
   });
 });
@@ -358,7 +355,7 @@ describe("Backspace etter en eksponent", () => {
     expect(calls).toEqual(["deleteBackward", "deleteBackward"]);
     expect(field.position).toBe(1);
     // `+` står etter grunntallet.
-    expect(typeInExponent(field, "+", true)).toBe(false);
+    expect(typeInExponent(field, "+")).toBe(false);
   });
 
   it("med sifre igjen står markøren etter eksponenten, og neste siffer går inn igjen (D101)", () => {
@@ -372,7 +369,7 @@ describe("Backspace etter en eksponent", () => {
     expect(deleteFromExponent(field)).toBe(true);
     expect(calls).toEqual(["deleteBackward", "moveAfterParent"]);
     expect(field.position).toBe(4);
-    expect(typeInExponent(field, "5", true)).toBe(true);
+    expect(typeInExponent(field, "5")).toBe(true);
     expect(calls.slice(2)).toEqual(["insert 5 @3", "moveAfterParent"]);
   });
 
