@@ -9,7 +9,7 @@ errors: cas.noSolutionTryInterval
 
 Du trenger en oppgave der **CAS** er åpent.
 
-1. Skriv likningen inne i `Løs( )` i en tom rad. Skriv `^` foran eksponenten. Et tall blir i eksponenten (`3^14`, `2^1.5`). Er eksponenten mer enn et tall eller én bokstav, setter du den i parentes: `e^(0.2x)`. Etter `)` skriver du videre utenfor eksponenten. Hvis du trykker Backspace rett etter eksponenten, slettes det siste tegnet i den, og du skriver videre utenfor eksponenten.
+1. Skriv likningen inne i `Løs( )` i en tom rad. Skriv `^` foran eksponenten. Et tall blir i eksponenten (`3^14`, `2^1.5`). Er eksponenten mer enn et tall eller én bokstav, setter du den i parentes: `e^(0.2x)`. Etter `)` skriver du videre utenfor eksponenten. Hvis du trykker Backspace rett etter eksponenten, slettes det siste tegnet i den, og du skriver videre utenfor eksponenten. Skriver du `^` rett etter en eksponent, får du en eksponent inne i den: `2^3^4` er 2 opphøyd i $3^4$.
 2. Trykk `Enter`.
 
 **Svar:** Går svaret opp, er det eksakt:
