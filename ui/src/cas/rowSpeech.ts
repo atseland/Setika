@@ -1,6 +1,7 @@
 // Hva en CAS-rad sier til skjermleseren (B29): svaret slik det leses og merknadene under det.
 // Selve ordene for matematikken lages i Rust (`a11y_speech`, `a11y_row`). Ren modul uten DOM, så
 // den testes i node (`ui/unit/row-speech.test.ts`).
+import { shownApproximate } from "./approximate";
 import type { CasRow, ResultSign } from "../backend/api";
 import type { Key } from "../i18n";
 import type { EngineError, ObjectDto } from "../generated/dto";
@@ -26,7 +27,7 @@ export function answerLines(
     answer,
     ...row.result
       .slice(1)
-      .filter((line) => line.sign === "approx")
+      .filter(shownApproximate)
       .map((line) => ({ text: line.value.text, sign: line.sign })),
   ];
 }

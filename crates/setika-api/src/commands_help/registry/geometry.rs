@@ -64,7 +64,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Linjestykket mellom to punkt.",
             "The segment between two points.",
         ],
-        &[with(AB, "Linjestykke(A, B)").gives("→ a = 2*sqrt(5)\n≈ a = 4.472")],
+        &[with(AB, "Linjestykke(A, B)").gives("→ a = 2*sqrt(5)\n→ a ≈ 4.472")],
     ),
     command(
         Category::Geometry,
@@ -205,7 +205,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "A regular polygon with a given side.",
         ],
         &[
-            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732, 2.464)"),
+            with(AB, "RegulærMangekant(A, B, 6)").gives("→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ C ≈ (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ D ≈ (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ E ≈ (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n→ F ≈ (-3.732, 2.464)"),
         ],
     ),
     command(
@@ -376,7 +376,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Eit punkt som ligg på ei linje, sirkel eller graf og kan dragast langs henne.",
             "A point on a line, circle or graph that can be dragged along it.",
         ],
-        &[with(CIRCLE, "PunktPå(c, 0.5)").gives("≈ A = (1.755, 0.959)")],
+        &[with(CIRCLE, "PunktPå(c, 0.5)").gives("→ A ≈ (1.755, 0.959)")],
     ),
     command(
         Category::Geometry,
@@ -411,7 +411,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(TWO_GRAPHS, "Skjæring(f, g)").gives("→ A = (-2, 0)\n→ B = (3, 5)"),
-            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))").gives("→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.646, 1.823)"),
+            with(&["k: x^2/16 + y^2/4 = 1"], "Skjæring(k, Linje((0, 1), (2, 2)))").gives("→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n→ A ≈ (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n→ B ≈ (1.646, 1.823)"),
             with(SPACE3, "Skjæring(Plan(B, C, D), Linje(A, (1, 1, 1)))"),
         ],
     )
@@ -483,7 +483,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "The angle at the corner, the middle point, from 0° to 180°, or the angle between two vectors.",
         ],
         &[
-            measure(ABC, "Vinkel(B, A, C)").gives("≈ α = 71.565°"),
+            measure(ABC, "Vinkel(B, A, C)").gives("→ α ≈ 71.565°"),
             with(&["u = Vektor((1, 0))", "v = Vektor((1, 1))"], "Vinkel(u, v)").gives("→ α = 45°"),
         ],
     ),

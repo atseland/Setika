@@ -447,7 +447,7 @@ fn an_angle_from_the_tool_reads_in_degrees() {
     for (unit, want) in [
         (AngleUnit::Degrees, "α = 90°"),
         (AngleUnit::Standard, "α = 90°"),
-        (AngleUnit::Radians, "α = 1.570796327"),
+        (AngleUnit::Radians, "α ≈ 1.570796327"),
     ] {
         let mut s = crate::common::ten_digits();
         let mut settings = s.settings();

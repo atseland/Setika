@@ -9,6 +9,7 @@
 
 use setika_expr::{BinaryOp, EmptyEnv, Expr, Number, UnaryOp, eval_f64};
 use setika_geo::angles;
+use std::sync::Arc;
 
 use crate::cas::engine::{self, shown};
 use crate::cas::parts;
@@ -225,9 +226,163 @@ pub(crate) fn exact(
             && d.latex != value.latex
             && !value.latex.ends_with(&format!("= {}", d.latex))
     });
-    let mut lines = vec![split_line(sign, value, expr)];
+    let mut first = split_line(sign, value, expr);
+    rounded_statement(&mut first, expr);
+    let mut lines = vec![first];
     lines.extend(extra.map(|d| line(ResultSign::Approx, d)));
     lines
+}
+
+/// D374: et svar som vises avrundet, har `≈` i selve svaret. Et navn med en verdi
+/// (`a := 1.23456` gir `a ≈ 1.235`) får `≈` mellom navnet og verdien; en likning, en linje eller
+/// en ulikhet med avrundede tall (`y = 0.9996x` gir `y = 1*x`) står med `≈` foran, som andre
+/// avrundede svar. `=` står bare når tallene som vises, er lik verdien (`a := 1.5`).
+fn rounded_statement(line: &mut ResultLine, expr: &Expr) {
+    if line.sign != ResultSign::Gives || line.condition.is_some() {
+        return;
+    }
+    if line.value.text != shown(&rounded_expr(expr)).text || !digits_lost(expr) {
+        return;
+    }
+    match binding(expr) {
+        // En definisjon har pil og `≈` også med ukjente (`g := 1.23456x` gir `g ≈ 1.235*x`); i en
+        // likning er `=` en del av svaret (`y = 0.9996x`), så der står `≈` foran.
+        Some((name, rhs))
+            if rhs.free_symbols().is_empty() || matches!(expr, Expr::Assign { .. }) =>
+        {
+            let head = shown(&name);
+            let text = line.value.text.strip_prefix(&format!("{} = ", head.text));
+            let latex = line.value.latex.strip_prefix(&format!("{} = ", head.latex));
+            if let (Some(text), Some(latex)) = (text, latex) {
+                let value = ValueDto {
+                    text: format!("{} ≈ {text}", head.text),
+                    latex: format!(r"{} \approx {latex}", head.latex),
+                };
+                set_value(line, value);
+            } else {
+                line.sign = ResultSign::Approx;
+            }
+        }
+        _ => line.sign = ResultSign::Approx,
+    }
+}
+
+/// Faller siffer bort når tallene i `expr` rundes av til visning? Standardform alene
+/// (`0.0004` som `4*10^-4`) endrer ikke verdien.
+pub(crate) fn digits_lost(expr: &Expr) -> bool {
+    match expr {
+        Expr::Number(Number::Decimal { .. }) => {
+            let rounded = rounded_expr(expr);
+            rounded != *expr && !setika_cas::same_value(expr, &rounded)
+        }
+        other => other.children().into_iter().any(digits_lost),
+    }
+}
+
+/// Navnet og verdien når svaret er et navn med én verdi (`a := 1.5`, `x = 2`).
+fn binding(expr: &Expr) -> Option<(Expr, &Expr)> {
+    match expr {
+        Expr::Assign { name, params: None, pieces } => match pieces.as_slice() {
+            [piece] if piece.condition.is_none() => {
+                Some((Expr::Symbol(name.clone()), &piece.value))
+            }
+            _ => None,
+        },
+        Expr::Equation { lhs, rhs } if matches!(**lhs, Expr::Symbol(_)) => {
+            Some(((**lhs).clone(), &**rhs))
+        }
+        _ => None,
+    }
+}
+
+/// D374: et avrundet svar som er et navn med en verdi (`A = (1, 1.414)`, `x = 1.414 ∨ x = -1.414`),
+/// har `≈` mellom navnet og verdien, og pil foran som andre svar med navn. Likninger (`l: y = …`)
+/// og funksjoner (`f(x) = …`) har `=` som del av svaret og beholder `≈` foran. Gjøres én gang på
+/// radene som vises (`Session::cas_rows`) og i kalkulatoren; radene regnes med tegnet de fikk.
+pub(crate) fn approximate_in_answer(line: &mut ResultLine) -> bool {
+    if line.sign != ResultSign::Approx {
+        return false;
+    }
+    let Some(value) = approximate_binding(&line.value) else { return false };
+    set_value(line, value);
+    line.sign = ResultSign::Gives;
+    true
+}
+
+/// [`approximate_in_answer`] for alle linjene i raden. Svaret raden gir (`output`), følger første
+/// linje, så det som leses opp og settes inn, er det som vises.
+pub(crate) fn approximate_in_row(dto: &mut crate::CasRowDto) {
+    for line in &mut dto.result {
+        approximate_in_answer(line);
+    }
+    // Svaret står med `=` der linjen har `≈`: det et klikk setter inn, er svaret med `=`.
+    if let Some(first) = dto.result.first()
+        && let Some(output) = dto.output.as_mut()
+        && output.text != first.value.text
+        && first.insert.as_deref() == Some(output.text.as_str())
+    {
+        *output = first.value.clone();
+    }
+}
+
+/// Har raden en linje [`approximate_in_row`] kan endre?
+pub(crate) fn may_approximate(dto: &crate::CasRowDto) -> bool {
+    dto.result.iter().any(|l| l.sign == ResultSign::Approx)
+        || dto.result.first().is_some_and(|l| {
+            l.value.text.contains(" ≈ ")
+                && dto.output.as_ref().is_some_and(|o| o.text != l.value.text)
+        })
+}
+
+fn approximate_binding(value: &ValueDto) -> Option<ValueDto> {
+    let text: Vec<String> =
+        value.text.split(" ∨ ").map(|alt| bound(alt, true, " ≈ ")).collect::<Option<_>>()?;
+    let latex: Vec<String> = value
+        .latex
+        .split(r" \lor ")
+        .map(|alt| bound(alt, false, r" \approx "))
+        .collect::<Option<_>>()?;
+    (text.len() == latex.len())
+        .then(|| ValueDto { text: text.join(" ∨ "), latex: latex.join(r" \lor ") })
+}
+
+/// `alternative` med `≈` mellom navnet og verdien, når det som står foran første ` = ` (eller
+/// `≈`), er et navn og det som står etter, er tall: et punkt, en vektor eller en løsning, ikke en
+/// likning som `y = 0.721x`.
+fn bound(alternative: &str, text: bool, approx: &str) -> Option<String> {
+    let (name, value) = alternative.split_once(" = ").or_else(|| {
+        let (n, v) = alternative.split_once(approx.trim())?;
+        Some((n.trim_end(), v.trim_start()))
+    })?;
+    let simple = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '′');
+    let named = !name.is_empty() && name.chars().all(simple);
+    let numbers = !value.chars().any(char::is_alphabetic);
+    (!text || named && numbers).then(|| format!("{name}{approx}{value}"))
+}
+
+/// Radene [`approximate_in_rows`] skrev om sist, per rad: raden før og etter. En rad som er den
+/// samme `Arc`-en som sist, får den samme raden etter, så snapshotet gjenbruker JSON-en (E10).
+#[derive(Debug, Default, Clone)]
+pub(crate) struct Approximated(Vec<Option<(Arc<crate::CasRowDto>, Arc<crate::CasRowDto>)>>);
+
+/// [`approximate_in_row`] for radene som vises.
+pub(crate) fn approximate_in_rows(dtos: &mut [Arc<crate::CasRowDto>], seen: &mut Approximated) {
+    seen.0.resize(dtos.len(), None);
+    for (dto, seen) in dtos.iter_mut().zip(&mut seen.0) {
+        if !may_approximate(dto) {
+            *seen = None;
+            continue;
+        }
+        if let Some((before, after)) = seen
+            && Arc::ptr_eq(before, dto)
+        {
+            *dto = Arc::clone(after);
+            continue;
+        }
+        let before = Arc::clone(dto);
+        approximate_in_row(Arc::make_mut(dto));
+        *seen = Some((before, Arc::clone(dto)));
+    }
 }
 
 /// Tegnet foran et eksakt svar.
@@ -243,14 +398,15 @@ pub(crate) fn shows_exactly(exact: &ValueDto, value: &ValueDto) -> bool {
         || setika_expr::parse(&exact.text).is_ok_and(|e| same_value(&e, &value.text))
 }
 
-/// Desimalformen alene. Den står med `=` når den er den samme som den eksakte.
+/// Desimalformen alene. Den står med `=` når den er den samme som den eksakte, og en likning
+/// eller løsning med pil. Er siffer falt bort, står `≈`, også for løsninger (`x ≈ 1.414`, D374).
+/// Uten eksakt form kan det ikke avgjøres for en likning; den står med pil som før.
 pub(crate) fn decimal(exact: Option<&ValueDto>, value: ValueDto, statement: bool) -> ResultLine {
-    let sign = if statement {
-        ResultSign::Gives
-    } else if exact.is_some_and(|e| shows_exactly(e, &value)) {
-        ResultSign::Equals
-    } else {
-        ResultSign::Approx
+    let sign = match exact.map(|e| shows_exactly(e, &value)) {
+        Some(false) => ResultSign::Approx,
+        _ if statement => ResultSign::Gives,
+        Some(_) => ResultSign::Equals,
+        None => ResultSign::Approx,
     };
     line(sign, value)
 }
@@ -267,11 +423,10 @@ pub(crate) fn row(mode: CasMode, read: &Expr, value: ValueDto, degrees: bool) ->
     }
 }
 
-/// Er `exact` nøyaktig det samme som tallet `text`? Avgjort eksakt av motoren, ikke med flyttall.
+/// Er `exact` nøyaktig det samme som `text`? Avgjort eksakt av motoren, ikke med flyttall, også
+/// med ukjente (`x + 1/2` og `x + 0.5`, D374).
 pub(crate) fn same_value(exact: &Expr, text: &str) -> bool {
-    let Ok(written) = setika_expr::parse(text) else { return false };
-    let equal = Expr::Equation { lhs: Box::new(exact.clone()), rhs: Box::new(written) };
-    setika_cas::decide(&equal) == Some(true)
+    setika_expr::parse(text).is_ok_and(|written| setika_cas::same_value(exact, &written))
 }
 
 /// Et svar skrevet som desimaltall.
@@ -393,12 +548,12 @@ fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
         return None;
     }
     let value = shown(&decimal);
-    let sign = if is_statement(read) {
-        ResultSign::Gives
-    } else if same_value(read, &value.text) {
-        ResultSign::Equals
-    } else {
-        ResultSign::Approx
+    // D374: også en løsning med betingelser eller en periodisk løsning får `≈` når siffer er
+    // falt bort (`x = 1.414/a når a ≠ 0`); `x = 0.5/a` er den eksakte.
+    let sign = match (setika_cas::same_value(read, &decimal), is_statement(read)) {
+        (false, _) => ResultSign::Approx,
+        (true, true) => ResultSign::Gives,
+        (true, false) => ResultSign::Equals,
     };
     // Betingelsen står i verdien, ikke på egen linje: verdien er også svaret som lagres, leses
     // opp og eksporteres for den snudde raden.

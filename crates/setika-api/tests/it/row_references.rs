@@ -86,8 +86,8 @@ fn a_reference_to_an_approximate_solution_keeps_more_digits_than_shown() {
     let mut s = three_decimals();
     put(&mut s, "Løs(x^3 - 2x - 5 = 0)");
     let r = put(&mut s, "$1");
-    assert_eq!(answer(&r), "x = 2.095");
-    assert_eq!(r.result[0].sign, ResultSign::Approx);
+    assert_eq!(answer(&r), "x ≈ 2.095");
+    assert_eq!(r.result[0].sign, ResultSign::Gives);
     // Med 2.095 ville restleddet vært 0.005; med sifrene raden har, er det langt under.
     let r = put(&mut s, "Bytt(x^3 - 2x - 5; $1)");
     let shown = answer(&r);

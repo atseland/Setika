@@ -9837,7 +9837,7 @@
             "insert": "s = 1.414213562",
             "parts": [
               {
-                "latex": "s = "
+                "latex": "s \\approx "
               },
               {
                 "latex": "1.414213562",
@@ -9849,10 +9849,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "s = 1.414213562",
-              "text": "s = 1.414213562"
+              "latex": "s \\approx 1.414213562",
+              "text": "s ≈ 1.414213562"
             }
           }
         ],
@@ -10298,13 +10298,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M))",
         "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -10337,7 +10332,7 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
               "latex": "C = (1, 3)",
               "text": "C = (1, 3)"
@@ -10347,7 +10342,7 @@
             "insert": "D = (3, 1)",
             "parts": [
               {
-                "latex": "D = "
+                "latex": "D \\approx "
               },
               {
                 "latex": "(3, 1)",
@@ -10359,10 +10354,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "D = (3, 1)",
-              "text": "D = (3, 1)"
+              "latex": "D \\approx (3, 1)",
+              "text": "D ≈ (3, 1)"
             }
           }
         ],
@@ -10858,13 +10853,8 @@
           "error": null,
           "figure": true,
           "form": {
-            "approximate": true,
             "next": null,
-            "now": "decimal",
-            "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
-            }
+            "now": "exact"
           },
           "input": "Skjæring(c, Linje(A, M))",
           "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -10897,7 +10887,7 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
                 "latex": "C = ({-1, 3})",
                 "text": "C = (-1, 3)"
@@ -10907,7 +10897,7 @@
               "insert": "D = (3, 1)",
               "parts": [
                 {
-                  "latex": "D = "
+                  "latex": "D \\approx "
                 },
                 {
                   "latex": "(3, 1)",
@@ -10919,10 +10909,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "D = (3, 1)",
-                "text": "D = (3, 1)"
+                "latex": "D \\approx (3, 1)",
+                "text": "D ≈ (3, 1)"
               }
             }
           ],
@@ -11090,7 +11080,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -11102,10 +11092,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -11550,13 +11540,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -11589,7 +11574,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -11599,7 +11584,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -11611,10 +11596,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -11782,7 +11767,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -11794,10 +11779,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -12243,13 +12228,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -12282,7 +12262,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -12292,7 +12272,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -12304,10 +12284,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -12445,8 +12425,8 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = 3.354101966",
-              "text": "s = 3.354101966"
+              "latex": "s \\approx 3.354101966",
+              "text": "s ≈ 3.354101966"
             },
             "owns": [
               3,
@@ -12458,7 +12438,7 @@
                 "insert": "s = 3.354101966",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "3.354101966",
@@ -12470,10 +12450,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 3.354101966",
-                  "text": "s = 3.354101966"
+                  "latex": "s \\approx 3.354101966",
+                  "text": "s ≈ 3.354101966"
                 }
               }
             ],
@@ -12932,13 +12912,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -12971,7 +12946,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (5, 3.5)",
                   "text": "C = (5, 3.5)"
@@ -12981,7 +12956,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "({-1, 0.5})",
@@ -12993,10 +12968,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = ({-1, 0.5})",
-                  "text": "D = (-1, 0.5)"
+                  "latex": "D \\approx ({-1, 0.5})",
+                  "text": "D ≈ (-1, 0.5)"
                 }
               }
             ],
@@ -13134,8 +13109,8 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = 3.354101966",
-              "text": "s = 3.354101966"
+              "latex": "s \\approx 3.354101966",
+              "text": "s ≈ 3.354101966"
             },
             "owns": [
               3,
@@ -13147,7 +13122,7 @@
                 "insert": "s = 3.354101966",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "3.354101966",
@@ -13159,10 +13134,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 3.354101966",
-                  "text": "s = 3.354101966"
+                  "latex": "s \\approx 3.354101966",
+                  "text": "s ≈ 3.354101966"
                 }
               }
             ],
@@ -13621,13 +13596,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -13660,7 +13630,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (5, 3.5)",
                   "text": "C = (5, 3.5)"
@@ -13670,7 +13640,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "({-1, 0.5})",
@@ -13682,10 +13652,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = ({-1, 0.5})",
-                  "text": "D = (-1, 0.5)"
+                  "latex": "D \\approx ({-1, 0.5})",
+                  "text": "D ≈ (-1, 0.5)"
                 }
               }
             ],
@@ -13853,7 +13823,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -13865,10 +13835,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -14314,13 +14284,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -14353,7 +14318,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -14363,7 +14328,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -14375,10 +14340,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -14516,8 +14481,8 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = 3.354101966",
-              "text": "s = 3.354101966"
+              "latex": "s \\approx 3.354101966",
+              "text": "s ≈ 3.354101966"
             },
             "owns": [
               3,
@@ -14529,7 +14494,7 @@
                 "insert": "s = 3.354101966",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "3.354101966",
@@ -14541,10 +14506,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 3.354101966",
-                  "text": "s = 3.354101966"
+                  "latex": "s \\approx 3.354101966",
+                  "text": "s ≈ 3.354101966"
                 }
               }
             ],
@@ -15003,13 +14968,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -15042,7 +15002,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (5, 3.5)",
                   "text": "C = (5, 3.5)"
@@ -15052,7 +15012,7 @@
                 "insert": "D = (-1, 0.5)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "({-1, 0.5})",
@@ -15064,10 +15024,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = ({-1, 0.5})",
-                  "text": "D = (-1, 0.5)"
+                  "latex": "D \\approx ({-1, 0.5})",
+                  "text": "D ≈ (-1, 0.5)"
                 }
               }
             ],
@@ -15235,7 +15195,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -15247,10 +15207,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -15696,13 +15656,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -15735,7 +15690,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -15745,7 +15700,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -15757,10 +15712,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -15928,7 +15883,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -15940,10 +15895,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -16388,13 +16343,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -16427,7 +16377,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -16437,7 +16387,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -16449,10 +16399,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -16620,7 +16570,7 @@
                 "insert": "s = 1.414213562",
                 "parts": [
                   {
-                    "latex": "s = "
+                    "latex": "s \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -16632,10 +16582,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "s = 1.414213562",
-                  "text": "s = 1.414213562"
+                  "latex": "s \\approx 1.414213562",
+                  "text": "s ≈ 1.414213562"
                 }
               }
             ],
@@ -17081,13 +17031,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -17120,7 +17065,7 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
                   "latex": "C = (1, 3)",
                   "text": "C = (1, 3)"
@@ -17130,7 +17075,7 @@
                 "insert": "D = (3, 1)",
                 "parts": [
                   {
-                    "latex": "D = "
+                    "latex": "D \\approx "
                   },
                   {
                     "latex": "(3, 1)",
@@ -17142,10 +17087,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "D = (3, 1)",
-                  "text": "D = (3, 1)"
+                  "latex": "D \\approx (3, 1)",
+                  "text": "D ≈ (3, 1)"
                 }
               }
             ],
@@ -17261,7 +17206,7 @@
             "insert": "A = (21.99114858, 0)",
             "parts": [
               {
-                "latex": "A = "
+                "latex": "A \\approx "
               },
               {
                 "latex": "(21.99114858, 0)",
@@ -17273,17 +17218,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "A = (21.99114858, 0)",
-              "text": "A = (21.99114858, 0)"
+              "latex": "A \\approx (21.99114858, 0)",
+              "text": "A ≈ (21.99114858, 0)"
             }
           },
           {
             "insert": "B = (25.13274123, 0)",
             "parts": [
               {
-                "latex": "B = "
+                "latex": "B \\approx "
               },
               {
                 "latex": "(25.13274123, 0)",
@@ -17295,10 +17240,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "B = (25.13274123, 0)",
-              "text": "B = (25.13274123, 0)"
+              "latex": "B \\approx (25.13274123, 0)",
+              "text": "B ≈ (25.13274123, 0)"
             }
           }
         ],
@@ -17380,8 +17325,8 @@
         },
         "object": 10,
         "output": {
-          "latex": "H = (21.99114858, 0)",
-          "text": "H = (21.99114858, 0)"
+          "latex": "H \\approx (21.99114858, 0)",
+          "text": "H ≈ (21.99114858, 0)"
         },
         "owns": [
           10,
@@ -17397,7 +17342,7 @@
             "insert": "H = (21.99114858, 0)",
             "parts": [
               {
-                "latex": "H = "
+                "latex": "H \\approx "
               },
               {
                 "latex": "(21.99114858, 0)",
@@ -17409,17 +17354,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "H = (21.99114858, 0)",
-              "text": "H = (21.99114858, 0)"
+              "latex": "H \\approx (21.99114858, 0)",
+              "text": "H ≈ (21.99114858, 0)"
             }
           },
           {
             "insert": "I = (25.13274123, 0)",
             "parts": [
               {
-                "latex": "I = "
+                "latex": "I \\approx "
               },
               {
                 "latex": "(25.13274123, 0)",
@@ -17431,10 +17376,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "I = (25.13274123, 0)",
-              "text": "I = (25.13274123, 0)"
+              "latex": "I \\approx (25.13274123, 0)",
+              "text": "I ≈ (25.13274123, 0)"
             }
           }
         ],
@@ -17551,7 +17496,7 @@
               "insert": "A = (-9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "A = "
+                  "latex": "A \\approx "
                 },
                 {
                   "latex": "({-9.424777961, 0})",
@@ -17563,17 +17508,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "A = ({-9.424777961, 0})",
-                "text": "A = (-9.424777961, 0)"
+                "latex": "A \\approx ({-9.424777961, 0})",
+                "text": "A ≈ (-9.424777961, 0)"
               }
             },
             {
               "insert": "B = (-6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "B = "
+                  "latex": "B \\approx "
                 },
                 {
                   "latex": "({-6.283185307, 0})",
@@ -17585,17 +17530,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "B = ({-6.283185307, 0})",
-                "text": "B = (-6.283185307, 0)"
+                "latex": "B \\approx ({-6.283185307, 0})",
+                "text": "B ≈ (-6.283185307, 0)"
               }
             },
             {
               "insert": "C = (-3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "C = "
+                  "latex": "C \\approx "
                 },
                 {
                   "latex": "({-3.141592654, 0})",
@@ -17607,17 +17552,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "C = ({-3.141592654, 0})",
-                "text": "C = (-3.141592654, 0)"
+                "latex": "C \\approx ({-3.141592654, 0})",
+                "text": "C ≈ (-3.141592654, 0)"
               }
             },
             {
               "insert": "D = (0, 0)",
               "parts": [
                 {
-                  "latex": "D = "
+                  "latex": "D \\approx "
                 },
                 {
                   "latex": "(0, 0)",
@@ -17629,17 +17574,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "D = (0, 0)",
-                "text": "D = (0, 0)"
+                "latex": "D \\approx (0, 0)",
+                "text": "D ≈ (0, 0)"
               }
             },
             {
               "insert": "E = (3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "E = "
+                  "latex": "E \\approx "
                 },
                 {
                   "latex": "(3.141592654, 0)",
@@ -17651,17 +17596,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "E = (3.141592654, 0)",
-                "text": "E = (3.141592654, 0)"
+                "latex": "E \\approx (3.141592654, 0)",
+                "text": "E ≈ (3.141592654, 0)"
               }
             },
             {
               "insert": "F = (6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "F = "
+                  "latex": "F \\approx "
                 },
                 {
                   "latex": "(6.283185307, 0)",
@@ -17673,17 +17618,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "F = (6.283185307, 0)",
-                "text": "F = (6.283185307, 0)"
+                "latex": "F \\approx (6.283185307, 0)",
+                "text": "F ≈ (6.283185307, 0)"
               }
             },
             {
               "insert": "G = (9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "G = "
+                  "latex": "G \\approx "
                 },
                 {
                   "latex": "(9.424777961, 0)",
@@ -17695,10 +17640,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "G = (9.424777961, 0)",
-                "text": "G = (9.424777961, 0)"
+                "latex": "G \\approx (9.424777961, 0)",
+                "text": "G ≈ (9.424777961, 0)"
               }
             }
           ],
@@ -17786,8 +17731,8 @@
           },
           "object": 10,
           "output": {
-            "latex": "H = ({-9.424777961, 0})",
-            "text": "H = (-9.424777961, 0)"
+            "latex": "H \\approx ({-9.424777961, 0})",
+            "text": "H ≈ (-9.424777961, 0)"
           },
           "owns": [
             10,
@@ -17803,7 +17748,7 @@
               "insert": "H = (-9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "H = "
+                  "latex": "H \\approx "
                 },
                 {
                   "latex": "({-9.424777961, 0})",
@@ -17815,17 +17760,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "H = ({-9.424777961, 0})",
-                "text": "H = (-9.424777961, 0)"
+                "latex": "H \\approx ({-9.424777961, 0})",
+                "text": "H ≈ (-9.424777961, 0)"
               }
             },
             {
               "insert": "I = (-6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "I = "
+                  "latex": "I \\approx "
                 },
                 {
                   "latex": "({-6.283185307, 0})",
@@ -17837,17 +17782,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "I = ({-6.283185307, 0})",
-                "text": "I = (-6.283185307, 0)"
+                "latex": "I \\approx ({-6.283185307, 0})",
+                "text": "I ≈ (-6.283185307, 0)"
               }
             },
             {
               "insert": "J = (-3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "J = "
+                  "latex": "J \\approx "
                 },
                 {
                   "latex": "({-3.141592654, 0})",
@@ -17859,17 +17804,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "J = ({-3.141592654, 0})",
-                "text": "J = (-3.141592654, 0)"
+                "latex": "J \\approx ({-3.141592654, 0})",
+                "text": "J ≈ (-3.141592654, 0)"
               }
             },
             {
               "insert": "K = (0, 0)",
               "parts": [
                 {
-                  "latex": "K = "
+                  "latex": "K \\approx "
                 },
                 {
                   "latex": "(0, 0)",
@@ -17881,17 +17826,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "K = (0, 0)",
-                "text": "K = (0, 0)"
+                "latex": "K \\approx (0, 0)",
+                "text": "K ≈ (0, 0)"
               }
             },
             {
               "insert": "L = (3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "L = "
+                  "latex": "L \\approx "
                 },
                 {
                   "latex": "(3.141592654, 0)",
@@ -17903,17 +17848,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "L = (3.141592654, 0)",
-                "text": "L = (3.141592654, 0)"
+                "latex": "L \\approx (3.141592654, 0)",
+                "text": "L ≈ (3.141592654, 0)"
               }
             },
             {
               "insert": "M = (6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "M = "
+                  "latex": "M \\approx "
                 },
                 {
                   "latex": "(6.283185307, 0)",
@@ -17925,17 +17870,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "M = (6.283185307, 0)",
-                "text": "M = (6.283185307, 0)"
+                "latex": "M \\approx (6.283185307, 0)",
+                "text": "M ≈ (6.283185307, 0)"
               }
             },
             {
               "insert": "N = (9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "N = "
+                  "latex": "N \\approx "
                 },
                 {
                   "latex": "(9.424777961, 0)",
@@ -17947,10 +17892,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "N = (9.424777961, 0)",
-                "text": "N = (9.424777961, 0)"
+                "latex": "N \\approx (9.424777961, 0)",
+                "text": "N ≈ (9.424777961, 0)"
               }
             }
           ],
@@ -18429,7 +18374,7 @@
             "insert": "s = 2.236067977",
             "parts": [
               {
-                "latex": "s = "
+                "latex": "s \\approx "
               },
               {
                 "latex": "2.236067977",
@@ -18441,10 +18386,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "s = 2.236067977",
-              "text": "s = 2.236067977"
+              "latex": "s \\approx 2.236067977",
+              "text": "s ≈ 2.236067977"
             }
           }
         ],
@@ -18612,13 +18557,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M), 1)",
         "inputLatex": "Skjæring(c,Linje(A,M),1)",
@@ -18650,7 +18590,7 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
               "latex": "C = ({-1, 3})",
               "text": "C = (-1, 3)"
@@ -18816,8 +18756,8 @@
         "mode": "exact",
         "object": 15,
         "output": {
-          "latex": "E = (1.118033989, 3)",
-          "text": "E = (1.118033989, 3)"
+          "latex": "E \\approx (1.118033989, 3)",
+          "text": "E ≈ (1.118033989, 3)"
         },
         "owns": [
           15
@@ -18827,7 +18767,7 @@
             "insert": "E = (1.118033989, 3)",
             "parts": [
               {
-                "latex": "E = "
+                "latex": "E \\approx "
               },
               {
                 "latex": "(1.118033989, 3)",
@@ -18839,10 +18779,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "E = (1.118033989, 3)",
-              "text": "E = (1.118033989, 3)"
+              "latex": "E \\approx (1.118033989, 3)",
+              "text": "E ≈ (1.118033989, 3)"
             }
           }
         ],
@@ -19323,8 +19263,8 @@
           "mode": "exact",
           "object": 15,
           "output": {
-            "latex": "E = (1.118033989, 3)",
-            "text": "E = (1.118033989, 3)"
+            "latex": "E \\approx (1.118033989, 3)",
+            "text": "E ≈ (1.118033989, 3)"
           },
           "owns": [
             15
@@ -19334,7 +19274,7 @@
               "insert": "E = (1.118033989, 3)",
               "parts": [
                 {
-                  "latex": "E = "
+                  "latex": "E \\approx "
                 },
                 {
                   "latex": "(1.118033989, 3)",
@@ -19346,10 +19286,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "E = (1.118033989, 3)",
-                "text": "E = (1.118033989, 3)"
+                "latex": "E \\approx (1.118033989, 3)",
+                "text": "E ≈ (1.118033989, 3)"
               }
             }
           ],
@@ -19552,7 +19492,7 @@
             "insert": "s = 2.236067977",
             "parts": [
               {
-                "latex": "s = "
+                "latex": "s \\approx "
               },
               {
                 "latex": "2.236067977",
@@ -19564,10 +19504,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "s = 2.236067977",
-              "text": "s = 2.236067977"
+              "latex": "s \\approx 2.236067977",
+              "text": "s ≈ 2.236067977"
             }
           }
         ],
@@ -19780,7 +19720,7 @@
             "insert": "C = (2.5, 2.5)",
             "parts": [
               {
-                "latex": "C = "
+                "latex": "C \\approx "
               },
               {
                 "latex": "(2.5, 2.5)",
@@ -19792,10 +19732,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "C = (2.5, 2.5)",
-              "text": "C = (2.5, 2.5)"
+              "latex": "C \\approx (2.5, 2.5)",
+              "text": "C ≈ (2.5, 2.5)"
             }
           },
           {
@@ -19824,7 +19764,7 @@
             "insert": "D = (1.5, 3)",
             "parts": [
               {
-                "latex": "D = "
+                "latex": "D \\approx "
               },
               {
                 "latex": "(1.5, 3)",
@@ -19836,10 +19776,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "D = (1.5, 3)",
-              "text": "D = (1.5, 3)"
+              "latex": "D \\approx (1.5, 3)",
+              "text": "D ≈ (1.5, 3)"
             }
           }
         ],
@@ -19852,13 +19792,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M), 1)",
         "inputLatex": "Skjæring(c,Linje(A,M),1)",
@@ -19890,7 +19825,7 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
               "latex": "E = ({-1, 3})",
               "text": "E = (-1, 3)"
@@ -20777,7 +20712,7 @@
             "insert": "C = (5.236067977, 3.804226065)",
             "parts": [
               {
-                "latex": "C = "
+                "latex": "C \\approx "
               },
               {
                 "latex": "(5.236067977, 3.804226065)",
@@ -20789,17 +20724,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "C = (5.236067977, 3.804226065)",
-              "text": "C = (5.236067977, 3.804226065)"
+              "latex": "C \\approx (5.236067977, 3.804226065)",
+              "text": "C ≈ (5.236067977, 3.804226065)"
             }
           },
           {
             "insert": "D = (2, 6.155367074)",
             "parts": [
               {
-                "latex": "D = "
+                "latex": "D \\approx "
               },
               {
                 "latex": "(2, 6.155367074)",
@@ -20811,17 +20746,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "D = (2, 6.155367074)",
-              "text": "D = (2, 6.155367074)"
+              "latex": "D \\approx (2, 6.155367074)",
+              "text": "D ≈ (2, 6.155367074)"
             }
           },
           {
             "insert": "E = (-1.236067977, 3.804226065)",
             "parts": [
               {
-                "latex": "E = "
+                "latex": "E \\approx "
               },
               {
                 "latex": "({-1.236067977, 3.804226065})",
@@ -20833,10 +20768,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "E = ({-1.236067977, 3.804226065})",
-              "text": "E = (-1.236067977, 3.804226065)"
+              "latex": "E \\approx ({-1.236067977, 3.804226065})",
+              "text": "E ≈ (-1.236067977, 3.804226065)"
             }
           }
         ],
@@ -21076,7 +21011,7 @@
               "insert": "C = (5.236067977, 3.804226065)",
               "parts": [
                 {
-                  "latex": "C = "
+                  "latex": "C \\approx "
                 },
                 {
                   "latex": "(5.236067977, 3.804226065)",
@@ -21088,17 +21023,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "C = (5.236067977, 3.804226065)",
-                "text": "C = (5.236067977, 3.804226065)"
+                "latex": "C \\approx (5.236067977, 3.804226065)",
+                "text": "C ≈ (5.236067977, 3.804226065)"
               }
             },
             {
               "insert": "D = (2, 6.155367074)",
               "parts": [
                 {
-                  "latex": "D = "
+                  "latex": "D \\approx "
                 },
                 {
                   "latex": "(2, 6.155367074)",
@@ -21110,17 +21045,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "D = (2, 6.155367074)",
-                "text": "D = (2, 6.155367074)"
+                "latex": "D \\approx (2, 6.155367074)",
+                "text": "D ≈ (2, 6.155367074)"
               }
             },
             {
               "insert": "E = (-1.236067977, 3.804226065)",
               "parts": [
                 {
-                  "latex": "E = "
+                  "latex": "E \\approx "
                 },
                 {
                   "latex": "({-1.236067977, 3.804226065})",
@@ -21132,10 +21067,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "E = ({-1.236067977, 3.804226065})",
-                "text": "E = (-1.236067977, 3.804226065)"
+                "latex": "E \\approx ({-1.236067977, 3.804226065})",
+                "text": "E ≈ (-1.236067977, 3.804226065)"
               }
             }
           ],
@@ -23647,7 +23582,7 @@
             "insert": "A = (-1.5, 0)",
             "parts": [
               {
-                "latex": "A = "
+                "latex": "A \\approx "
               },
               {
                 "latex": "({-1.5, 0})",
@@ -23659,10 +23594,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "A = ({-1.5, 0})",
-              "text": "A = (-1.5, 0)"
+              "latex": "A \\approx ({-1.5, 0})",
+              "text": "A ≈ (-1.5, 0)"
             }
           }
         ],
@@ -24187,7 +24122,7 @@
               "insert": "A = (-1.5, 0)",
               "parts": [
                 {
-                  "latex": "A = "
+                  "latex": "A \\approx "
                 },
                 {
                   "latex": "({-1.5, 0})",
@@ -24199,10 +24134,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "A = ({-1.5, 0})",
-                "text": "A = (-1.5, 0)"
+                "latex": "A \\approx ({-1.5, 0})",
+                "text": "A ≈ (-1.5, 0)"
               }
             }
           ],
@@ -25303,7 +25238,7 @@
             "insert": "a = 3.605551275",
             "parts": [
               {
-                "latex": "a = "
+                "latex": "a \\approx "
               },
               {
                 "latex": "3.605551275",
@@ -25315,10 +25250,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "a = 3.605551275",
-              "text": "a = 3.605551275"
+              "latex": "a \\approx 3.605551275",
+              "text": "a ≈ 3.605551275"
             }
           }
         ],
@@ -25373,7 +25308,7 @@
             "insert": "b = 1.414213562",
             "parts": [
               {
-                "latex": "b = "
+                "latex": "b \\approx "
               },
               {
                 "latex": "1.414213562",
@@ -25385,10 +25320,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "b = 1.414213562",
-              "text": "b = 1.414213562"
+              "latex": "b \\approx 1.414213562",
+              "text": "b ≈ 1.414213562"
             }
           }
         ],
@@ -25593,7 +25528,7 @@
               "insert": "a = 2.236067977",
               "parts": [
                 {
-                  "latex": "a = "
+                  "latex": "a \\approx "
                 },
                 {
                   "latex": "2.236067977",
@@ -25605,10 +25540,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "a = 2.236067977",
-                "text": "a = 2.236067977"
+                "latex": "a \\approx 2.236067977",
+                "text": "a ≈ 2.236067977"
               }
             }
           ],
@@ -25666,7 +25601,7 @@
               "insert": "b = 1.414213562",
               "parts": [
                 {
-                  "latex": "b = "
+                  "latex": "b \\approx "
                 },
                 {
                   "latex": "1.414213562",
@@ -25678,10 +25613,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "b = 1.414213562",
-                "text": "b = 1.414213562"
+                "latex": "b \\approx 1.414213562",
+                "text": "b ≈ 1.414213562"
               }
             }
           ],
@@ -25947,7 +25882,7 @@
                 "insert": "a = 2.236067977",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "2.236067977",
@@ -25959,10 +25894,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 2.236067977",
-                  "text": "a = 2.236067977"
+                  "latex": "a \\approx 2.236067977",
+                  "text": "a ≈ 2.236067977"
                 }
               }
             ],
@@ -26017,7 +25952,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -26029,10 +25964,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -26314,7 +26249,7 @@
                 "insert": "a = 2.236067977",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "2.236067977",
@@ -26326,10 +26261,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 2.236067977",
-                  "text": "a = 2.236067977"
+                  "latex": "a \\approx 2.236067977",
+                  "text": "a ≈ 2.236067977"
                 }
               }
             ],
@@ -26384,7 +26319,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -26396,10 +26331,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -26682,7 +26617,7 @@
                 "insert": "a = 3.16227766",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "3.16227766",
@@ -26694,10 +26629,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 3.16227766",
-                  "text": "a = 3.16227766"
+                  "latex": "a \\approx 3.16227766",
+                  "text": "a ≈ 3.16227766"
                 }
               }
             ],
@@ -26752,7 +26687,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -26764,10 +26699,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -27030,7 +26965,7 @@
                 "insert": "a = 3.16227766",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "3.16227766",
@@ -27042,10 +26977,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 3.16227766",
-                  "text": "a = 3.16227766"
+                  "latex": "a \\approx 3.16227766",
+                  "text": "a ≈ 3.16227766"
                 }
               }
             ],
@@ -27100,7 +27035,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -27112,10 +27047,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -27398,7 +27333,7 @@
                 "insert": "a = 1.414213562",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -27410,10 +27345,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 1.414213562",
-                  "text": "a = 1.414213562"
+                  "latex": "a \\approx 1.414213562",
+                  "text": "a ≈ 1.414213562"
                 }
               }
             ],
@@ -27468,7 +27403,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -27480,10 +27415,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -27747,7 +27682,7 @@
                 "insert": "a = 3.16227766",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "3.16227766",
@@ -27759,10 +27694,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 3.16227766",
-                  "text": "a = 3.16227766"
+                  "latex": "a \\approx 3.16227766",
+                  "text": "a ≈ 3.16227766"
                 }
               }
             ],
@@ -27817,7 +27752,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -27829,10 +27764,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -28096,7 +28031,7 @@
                 "insert": "a = 3.16227766",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "3.16227766",
@@ -28108,10 +28043,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 3.16227766",
-                  "text": "a = 3.16227766"
+                  "latex": "a \\approx 3.16227766",
+                  "text": "a ≈ 3.16227766"
                 }
               }
             ],
@@ -28166,7 +28101,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -28178,10 +28113,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -28445,7 +28380,7 @@
                 "insert": "a = 3.605551275",
                 "parts": [
                   {
-                    "latex": "a = "
+                    "latex": "a \\approx "
                   },
                   {
                     "latex": "3.605551275",
@@ -28457,10 +28392,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "a = 3.605551275",
-                  "text": "a = 3.605551275"
+                  "latex": "a \\approx 3.605551275",
+                  "text": "a ≈ 3.605551275"
                 }
               }
             ],
@@ -28515,7 +28450,7 @@
                 "insert": "b = 1.414213562",
                 "parts": [
                   {
-                    "latex": "b = "
+                    "latex": "b \\approx "
                   },
                   {
                     "latex": "1.414213562",
@@ -28527,10 +28462,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "b = 1.414213562",
-                  "text": "b = 1.414213562"
+                  "latex": "b \\approx 1.414213562",
+                  "text": "b ≈ 1.414213562"
                 }
               }
             ],
@@ -28714,7 +28649,7 @@
             "insert": "A = (-1.414213562, -1.414213562)",
             "parts": [
               {
-                "latex": "A = "
+                "latex": "A \\approx "
               },
               {
                 "latex": "({-1.414213562, -1.414213562})",
@@ -28726,10 +28661,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "A = ({-1.414213562, -1.414213562})",
-              "text": "A = (-1.414213562, -1.414213562)"
+              "latex": "A \\approx ({-1.414213562, -1.414213562})",
+              "text": "A ≈ (-1.414213562, -1.414213562)"
             }
           },
           {
@@ -28758,7 +28693,7 @@
             "insert": "B = (1.414213562, 1.414213562)",
             "parts": [
               {
-                "latex": "B = "
+                "latex": "B \\approx "
               },
               {
                 "latex": "(1.414213562, 1.414213562)",
@@ -28770,10 +28705,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "B = (1.414213562, 1.414213562)",
-              "text": "B = (1.414213562, 1.414213562)"
+              "latex": "B \\approx (1.414213562, 1.414213562)",
+              "text": "B ≈ (1.414213562, 1.414213562)"
             }
           }
         ],
@@ -28828,7 +28763,7 @@
             "insert": "C = (-1.414213562, -1.414213562)",
             "parts": [
               {
-                "latex": "C = "
+                "latex": "C \\approx "
               },
               {
                 "latex": "({-1.414213562, -1.414213562})",
@@ -28840,10 +28775,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "C = ({-1.414213562, -1.414213562})",
-              "text": "C = (-1.414213562, -1.414213562)"
+              "latex": "C \\approx ({-1.414213562, -1.414213562})",
+              "text": "C ≈ (-1.414213562, -1.414213562)"
             }
           }
         ],
@@ -29153,7 +29088,7 @@
               "insert": "A = (-1.414213562, -1.414213562)",
               "parts": [
                 {
-                  "latex": "A = "
+                  "latex": "A \\approx "
                 },
                 {
                   "latex": "({-1.414213562, -1.414213562})",
@@ -29165,10 +29100,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "A = ({-1.414213562, -1.414213562})",
-                "text": "A = (-1.414213562, -1.414213562)"
+                "latex": "A \\approx ({-1.414213562, -1.414213562})",
+                "text": "A ≈ (-1.414213562, -1.414213562)"
               }
             },
             {
@@ -29197,7 +29132,7 @@
               "insert": "B = (1.414213562, 1.414213562)",
               "parts": [
                 {
-                  "latex": "B = "
+                  "latex": "B \\approx "
                 },
                 {
                   "latex": "(1.414213562, 1.414213562)",
@@ -29209,10 +29144,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "B = (1.414213562, 1.414213562)",
-                "text": "B = (1.414213562, 1.414213562)"
+                "latex": "B \\approx (1.414213562, 1.414213562)",
+                "text": "B ≈ (1.414213562, 1.414213562)"
               }
             }
           ],
@@ -29270,7 +29205,7 @@
               "insert": "C = (-1.414213562, -1.414213562)",
               "parts": [
                 {
-                  "latex": "C = "
+                  "latex": "C \\approx "
                 },
                 {
                   "latex": "({-1.414213562, -1.414213562})",
@@ -29282,10 +29217,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "C = ({-1.414213562, -1.414213562})",
-                "text": "C = (-1.414213562, -1.414213562)"
+                "latex": "C \\approx ({-1.414213562, -1.414213562})",
+                "text": "C ≈ (-1.414213562, -1.414213562)"
               }
             }
           ],
@@ -32085,7 +32020,7 @@
             "insert": "A = (31.41592654, 0)",
             "parts": [
               {
-                "latex": "A = "
+                "latex": "A \\approx "
               },
               {
                 "latex": "(31.41592654, 0)",
@@ -32097,17 +32032,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "A = (31.41592654, 0)",
-              "text": "A = (31.41592654, 0)"
+              "latex": "A \\approx (31.41592654, 0)",
+              "text": "A ≈ (31.41592654, 0)"
             }
           },
           {
             "insert": "B = (34.55751919, 0)",
             "parts": [
               {
-                "latex": "B = "
+                "latex": "B \\approx "
               },
               {
                 "latex": "(34.55751919, 0)",
@@ -32119,17 +32054,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "B = (34.55751919, 0)",
-              "text": "B = (34.55751919, 0)"
+              "latex": "B \\approx (34.55751919, 0)",
+              "text": "B ≈ (34.55751919, 0)"
             }
           },
           {
             "insert": "C = (37.69911184, 0)",
             "parts": [
               {
-                "latex": "C = "
+                "latex": "C \\approx "
               },
               {
                 "latex": "(37.69911184, 0)",
@@ -32141,10 +32076,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "C = (37.69911184, 0)",
-              "text": "C = (37.69911184, 0)"
+              "latex": "C \\approx (37.69911184, 0)",
+              "text": "C ≈ (37.69911184, 0)"
             }
           }
         ],
@@ -32226,8 +32161,8 @@
         },
         "object": 11,
         "output": {
-          "latex": "H = (31.41592654, 0)",
-          "text": "H = (31.41592654, 0)"
+          "latex": "H \\approx (31.41592654, 0)",
+          "text": "H ≈ (31.41592654, 0)"
         },
         "owns": [
           11,
@@ -32243,7 +32178,7 @@
             "insert": "H = (31.41592654, 0)",
             "parts": [
               {
-                "latex": "H = "
+                "latex": "H \\approx "
               },
               {
                 "latex": "(31.41592654, 0)",
@@ -32255,17 +32190,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "H = (31.41592654, 0)",
-              "text": "H = (31.41592654, 0)"
+              "latex": "H \\approx (31.41592654, 0)",
+              "text": "H ≈ (31.41592654, 0)"
             }
           },
           {
             "insert": "I = (34.55751919, 0)",
             "parts": [
               {
-                "latex": "I = "
+                "latex": "I \\approx "
               },
               {
                 "latex": "(34.55751919, 0)",
@@ -32277,17 +32212,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "I = (34.55751919, 0)",
-              "text": "I = (34.55751919, 0)"
+              "latex": "I \\approx (34.55751919, 0)",
+              "text": "I ≈ (34.55751919, 0)"
             }
           },
           {
             "insert": "J = (37.69911184, 0)",
             "parts": [
               {
-                "latex": "J = "
+                "latex": "J \\approx "
               },
               {
                 "latex": "(37.69911184, 0)",
@@ -32299,10 +32234,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "J = (37.69911184, 0)",
-              "text": "J = (37.69911184, 0)"
+              "latex": "J \\approx (37.69911184, 0)",
+              "text": "J ≈ (37.69911184, 0)"
             }
           }
         ],
@@ -32376,7 +32311,7 @@
             "insert": "O = (32.98672286, 1)",
             "parts": [
               {
-                "latex": "O = "
+                "latex": "O \\approx "
               },
               {
                 "latex": "(32.98672286, 1)",
@@ -32388,17 +32323,17 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "O = (32.98672286, 1)",
-              "text": "O = (32.98672286, 1)"
+              "latex": "O \\approx (32.98672286, 1)",
+              "text": "O ≈ (32.98672286, 1)"
             }
           },
           {
             "insert": "Q = (36.12831552, -1)",
             "parts": [
               {
-                "latex": "Q = "
+                "latex": "Q \\approx "
               },
               {
                 "latex": "(36.12831552, -1)",
@@ -32410,10 +32345,10 @@
                 }
               }
             ],
-            "sign": "approx",
+            "sign": "gives",
             "value": {
-              "latex": "Q = (36.12831552, -1)",
-              "text": "Q = (36.12831552, -1)"
+              "latex": "Q \\approx (36.12831552, -1)",
+              "text": "Q ≈ (36.12831552, -1)"
             }
           }
         ],
@@ -32578,7 +32513,7 @@
               "insert": "A = (-9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "A = "
+                  "latex": "A \\approx "
                 },
                 {
                   "latex": "({-9.424777961, 0})",
@@ -32590,17 +32525,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "A = ({-9.424777961, 0})",
-                "text": "A = (-9.424777961, 0)"
+                "latex": "A \\approx ({-9.424777961, 0})",
+                "text": "A ≈ (-9.424777961, 0)"
               }
             },
             {
               "insert": "B = (-6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "B = "
+                  "latex": "B \\approx "
                 },
                 {
                   "latex": "({-6.283185307, 0})",
@@ -32612,17 +32547,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "B = ({-6.283185307, 0})",
-                "text": "B = (-6.283185307, 0)"
+                "latex": "B \\approx ({-6.283185307, 0})",
+                "text": "B ≈ (-6.283185307, 0)"
               }
             },
             {
               "insert": "C = (-3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "C = "
+                  "latex": "C \\approx "
                 },
                 {
                   "latex": "({-3.141592654, 0})",
@@ -32634,17 +32569,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "C = ({-3.141592654, 0})",
-                "text": "C = (-3.141592654, 0)"
+                "latex": "C \\approx ({-3.141592654, 0})",
+                "text": "C ≈ (-3.141592654, 0)"
               }
             },
             {
               "insert": "D = (0, 0)",
               "parts": [
                 {
-                  "latex": "D = "
+                  "latex": "D \\approx "
                 },
                 {
                   "latex": "(0, 0)",
@@ -32656,17 +32591,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "D = (0, 0)",
-                "text": "D = (0, 0)"
+                "latex": "D \\approx (0, 0)",
+                "text": "D ≈ (0, 0)"
               }
             },
             {
               "insert": "E = (3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "E = "
+                  "latex": "E \\approx "
                 },
                 {
                   "latex": "(3.141592654, 0)",
@@ -32678,17 +32613,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "E = (3.141592654, 0)",
-                "text": "E = (3.141592654, 0)"
+                "latex": "E \\approx (3.141592654, 0)",
+                "text": "E ≈ (3.141592654, 0)"
               }
             },
             {
               "insert": "F = (6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "F = "
+                  "latex": "F \\approx "
                 },
                 {
                   "latex": "(6.283185307, 0)",
@@ -32700,17 +32635,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "F = (6.283185307, 0)",
-                "text": "F = (6.283185307, 0)"
+                "latex": "F \\approx (6.283185307, 0)",
+                "text": "F ≈ (6.283185307, 0)"
               }
             },
             {
               "insert": "G = (9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "G = "
+                  "latex": "G \\approx "
                 },
                 {
                   "latex": "(9.424777961, 0)",
@@ -32722,10 +32657,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "G = (9.424777961, 0)",
-                "text": "G = (9.424777961, 0)"
+                "latex": "G \\approx (9.424777961, 0)",
+                "text": "G ≈ (9.424777961, 0)"
               }
             }
           ],
@@ -32813,8 +32748,8 @@
           },
           "object": 11,
           "output": {
-            "latex": "H = ({-9.424777961, 0})",
-            "text": "H = (-9.424777961, 0)"
+            "latex": "H \\approx ({-9.424777961, 0})",
+            "text": "H ≈ (-9.424777961, 0)"
           },
           "owns": [
             11,
@@ -32830,7 +32765,7 @@
               "insert": "H = (-9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "H = "
+                  "latex": "H \\approx "
                 },
                 {
                   "latex": "({-9.424777961, 0})",
@@ -32842,17 +32777,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "H = ({-9.424777961, 0})",
-                "text": "H = (-9.424777961, 0)"
+                "latex": "H \\approx ({-9.424777961, 0})",
+                "text": "H ≈ (-9.424777961, 0)"
               }
             },
             {
               "insert": "I = (-6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "I = "
+                  "latex": "I \\approx "
                 },
                 {
                   "latex": "({-6.283185307, 0})",
@@ -32864,17 +32799,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "I = ({-6.283185307, 0})",
-                "text": "I = (-6.283185307, 0)"
+                "latex": "I \\approx ({-6.283185307, 0})",
+                "text": "I ≈ (-6.283185307, 0)"
               }
             },
             {
               "insert": "J = (-3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "J = "
+                  "latex": "J \\approx "
                 },
                 {
                   "latex": "({-3.141592654, 0})",
@@ -32886,17 +32821,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "J = ({-3.141592654, 0})",
-                "text": "J = (-3.141592654, 0)"
+                "latex": "J \\approx ({-3.141592654, 0})",
+                "text": "J ≈ (-3.141592654, 0)"
               }
             },
             {
               "insert": "K = (0, 0)",
               "parts": [
                 {
-                  "latex": "K = "
+                  "latex": "K \\approx "
                 },
                 {
                   "latex": "(0, 0)",
@@ -32908,17 +32843,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "K = (0, 0)",
-                "text": "K = (0, 0)"
+                "latex": "K \\approx (0, 0)",
+                "text": "K ≈ (0, 0)"
               }
             },
             {
               "insert": "L = (3.141592654, 0)",
               "parts": [
                 {
-                  "latex": "L = "
+                  "latex": "L \\approx "
                 },
                 {
                   "latex": "(3.141592654, 0)",
@@ -32930,17 +32865,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "L = (3.141592654, 0)",
-                "text": "L = (3.141592654, 0)"
+                "latex": "L \\approx (3.141592654, 0)",
+                "text": "L ≈ (3.141592654, 0)"
               }
             },
             {
               "insert": "M = (6.283185307, 0)",
               "parts": [
                 {
-                  "latex": "M = "
+                  "latex": "M \\approx "
                 },
                 {
                   "latex": "(6.283185307, 0)",
@@ -32952,17 +32887,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "M = (6.283185307, 0)",
-                "text": "M = (6.283185307, 0)"
+                "latex": "M \\approx (6.283185307, 0)",
+                "text": "M ≈ (6.283185307, 0)"
               }
             },
             {
               "insert": "N = (9.424777961, 0)",
               "parts": [
                 {
-                  "latex": "N = "
+                  "latex": "N \\approx "
                 },
                 {
                   "latex": "(9.424777961, 0)",
@@ -32974,10 +32909,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "N = (9.424777961, 0)",
-                "text": "N = (9.424777961, 0)"
+                "latex": "N \\approx (9.424777961, 0)",
+                "text": "N ≈ (9.424777961, 0)"
               }
             }
           ],
@@ -33054,7 +32989,7 @@
               "insert": "O = (-7.853981634, -1)",
               "parts": [
                 {
-                  "latex": "O = "
+                  "latex": "O \\approx "
                 },
                 {
                   "latex": "({-7.853981634, -1})",
@@ -33066,17 +33001,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "O = ({-7.853981634, -1})",
-                "text": "O = (-7.853981634, -1)"
+                "latex": "O \\approx ({-7.853981634, -1})",
+                "text": "O ≈ (-7.853981634, -1)"
               }
             },
             {
               "insert": "Q = (-4.71238898, 1)",
               "parts": [
                 {
-                  "latex": "Q = "
+                  "latex": "Q \\approx "
                 },
                 {
                   "latex": "({-4.71238898, 1})",
@@ -33088,17 +33023,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "Q = ({-4.71238898, 1})",
-                "text": "Q = (-4.71238898, 1)"
+                "latex": "Q \\approx ({-4.71238898, 1})",
+                "text": "Q ≈ (-4.71238898, 1)"
               }
             },
             {
               "insert": "R = (-1.570796327, -1)",
               "parts": [
                 {
-                  "latex": "R = "
+                  "latex": "R \\approx "
                 },
                 {
                   "latex": "({-1.570796327, -1})",
@@ -33110,17 +33045,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "R = ({-1.570796327, -1})",
-                "text": "R = (-1.570796327, -1)"
+                "latex": "R \\approx ({-1.570796327, -1})",
+                "text": "R ≈ (-1.570796327, -1)"
               }
             },
             {
               "insert": "S = (1.570796327, 1)",
               "parts": [
                 {
-                  "latex": "S = "
+                  "latex": "S \\approx "
                 },
                 {
                   "latex": "(1.570796327, 1)",
@@ -33132,17 +33067,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "S = (1.570796327, 1)",
-                "text": "S = (1.570796327, 1)"
+                "latex": "S \\approx (1.570796327, 1)",
+                "text": "S ≈ (1.570796327, 1)"
               }
             },
             {
               "insert": "T = (4.71238898, -1)",
               "parts": [
                 {
-                  "latex": "T = "
+                  "latex": "T \\approx "
                 },
                 {
                   "latex": "(4.71238898, -1)",
@@ -33154,17 +33089,17 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "T = (4.71238898, -1)",
-                "text": "T = (4.71238898, -1)"
+                "latex": "T \\approx (4.71238898, -1)",
+                "text": "T ≈ (4.71238898, -1)"
               }
             },
             {
               "insert": "U = (7.853981634, 1)",
               "parts": [
                 {
-                  "latex": "U = "
+                  "latex": "U \\approx "
                 },
                 {
                   "latex": "(7.853981634, 1)",
@@ -33176,10 +33111,10 @@
                   }
                 }
               ],
-              "sign": "approx",
+              "sign": "gives",
               "value": {
-                "latex": "U = (7.853981634, 1)",
-                "text": "U = (7.853981634, 1)"
+                "latex": "U \\approx (7.853981634, 1)",
+                "text": "U ≈ (7.853981634, 1)"
               }
             }
           ],
@@ -33394,7 +33329,7 @@
                 "insert": "A = (21.99114858, 0)",
                 "parts": [
                   {
-                    "latex": "A = "
+                    "latex": "A \\approx "
                   },
                   {
                     "latex": "(21.99114858, 0)",
@@ -33406,17 +33341,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "A = (21.99114858, 0)",
-                  "text": "A = (21.99114858, 0)"
+                  "latex": "A \\approx (21.99114858, 0)",
+                  "text": "A ≈ (21.99114858, 0)"
                 }
               },
               {
                 "insert": "B = (25.13274123, 0)",
                 "parts": [
                   {
-                    "latex": "B = "
+                    "latex": "B \\approx "
                   },
                   {
                     "latex": "(25.13274123, 0)",
@@ -33428,10 +33363,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "B = (25.13274123, 0)",
-                  "text": "B = (25.13274123, 0)"
+                  "latex": "B \\approx (25.13274123, 0)",
+                  "text": "B ≈ (25.13274123, 0)"
                 }
               }
             ],
@@ -33513,8 +33448,8 @@
             },
             "object": 11,
             "output": {
-              "latex": "H = (21.99114858, 0)",
-              "text": "H = (21.99114858, 0)"
+              "latex": "H \\approx (21.99114858, 0)",
+              "text": "H ≈ (21.99114858, 0)"
             },
             "owns": [
               11,
@@ -33530,7 +33465,7 @@
                 "insert": "H = (21.99114858, 0)",
                 "parts": [
                   {
-                    "latex": "H = "
+                    "latex": "H \\approx "
                   },
                   {
                     "latex": "(21.99114858, 0)",
@@ -33542,17 +33477,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "H = (21.99114858, 0)",
-                  "text": "H = (21.99114858, 0)"
+                  "latex": "H \\approx (21.99114858, 0)",
+                  "text": "H ≈ (21.99114858, 0)"
                 }
               },
               {
                 "insert": "I = (25.13274123, 0)",
                 "parts": [
                   {
-                    "latex": "I = "
+                    "latex": "I \\approx "
                   },
                   {
                     "latex": "(25.13274123, 0)",
@@ -33564,10 +33499,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "I = (25.13274123, 0)",
-                  "text": "I = (25.13274123, 0)"
+                  "latex": "I \\approx (25.13274123, 0)",
+                  "text": "I ≈ (25.13274123, 0)"
                 }
               }
             ],
@@ -33641,7 +33576,7 @@
                 "insert": "O = (20.42035225, 1)",
                 "parts": [
                   {
-                    "latex": "O = "
+                    "latex": "O \\approx "
                   },
                   {
                     "latex": "(20.42035225, 1)",
@@ -33653,17 +33588,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "O = (20.42035225, 1)",
-                  "text": "O = (20.42035225, 1)"
+                  "latex": "O \\approx (20.42035225, 1)",
+                  "text": "O ≈ (20.42035225, 1)"
                 }
               },
               {
                 "insert": "Q = (23.5619449, -1)",
                 "parts": [
                   {
-                    "latex": "Q = "
+                    "latex": "Q \\approx "
                   },
                   {
                     "latex": "(23.5619449, -1)",
@@ -33675,17 +33610,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "Q = (23.5619449, -1)",
-                  "text": "Q = (23.5619449, -1)"
+                  "latex": "Q \\approx (23.5619449, -1)",
+                  "text": "Q ≈ (23.5619449, -1)"
                 }
               },
               {
                 "insert": "R = (26.70353756, 1)",
                 "parts": [
                   {
-                    "latex": "R = "
+                    "latex": "R \\approx "
                   },
                   {
                     "latex": "(26.70353756, 1)",
@@ -33697,10 +33632,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "R = (26.70353756, 1)",
-                  "text": "R = (26.70353756, 1)"
+                  "latex": "R \\approx (26.70353756, 1)",
+                  "text": "R ≈ (26.70353756, 1)"
                 }
               }
             ],
@@ -33896,7 +33831,7 @@
                 "insert": "A = (-9.424777961, 0)",
                 "parts": [
                   {
-                    "latex": "A = "
+                    "latex": "A \\approx "
                   },
                   {
                     "latex": "({-9.424777961, 0})",
@@ -33908,17 +33843,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "A = ({-9.424777961, 0})",
-                  "text": "A = (-9.424777961, 0)"
+                  "latex": "A \\approx ({-9.424777961, 0})",
+                  "text": "A ≈ (-9.424777961, 0)"
                 }
               },
               {
                 "insert": "B = (-6.283185307, 0)",
                 "parts": [
                   {
-                    "latex": "B = "
+                    "latex": "B \\approx "
                   },
                   {
                     "latex": "({-6.283185307, 0})",
@@ -33930,17 +33865,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "B = ({-6.283185307, 0})",
-                  "text": "B = (-6.283185307, 0)"
+                  "latex": "B \\approx ({-6.283185307, 0})",
+                  "text": "B ≈ (-6.283185307, 0)"
                 }
               },
               {
                 "insert": "C = (-3.141592654, 0)",
                 "parts": [
                   {
-                    "latex": "C = "
+                    "latex": "C \\approx "
                   },
                   {
                     "latex": "({-3.141592654, 0})",
@@ -33952,10 +33887,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "C = ({-3.141592654, 0})",
-                  "text": "C = (-3.141592654, 0)"
+                  "latex": "C \\approx ({-3.141592654, 0})",
+                  "text": "C ≈ (-3.141592654, 0)"
                 }
               }
             ],
@@ -34037,8 +33972,8 @@
             },
             "object": 11,
             "output": {
-              "latex": "H = ({-9.424777961, 0})",
-              "text": "H = (-9.424777961, 0)"
+              "latex": "H \\approx ({-9.424777961, 0})",
+              "text": "H ≈ (-9.424777961, 0)"
             },
             "owns": [
               11,
@@ -34054,7 +33989,7 @@
                 "insert": "H = (-9.424777961, 0)",
                 "parts": [
                   {
-                    "latex": "H = "
+                    "latex": "H \\approx "
                   },
                   {
                     "latex": "({-9.424777961, 0})",
@@ -34066,17 +34001,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "H = ({-9.424777961, 0})",
-                  "text": "H = (-9.424777961, 0)"
+                  "latex": "H \\approx ({-9.424777961, 0})",
+                  "text": "H ≈ (-9.424777961, 0)"
                 }
               },
               {
                 "insert": "I = (-6.283185307, 0)",
                 "parts": [
                   {
-                    "latex": "I = "
+                    "latex": "I \\approx "
                   },
                   {
                     "latex": "({-6.283185307, 0})",
@@ -34088,17 +34023,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "I = ({-6.283185307, 0})",
-                  "text": "I = (-6.283185307, 0)"
+                  "latex": "I \\approx ({-6.283185307, 0})",
+                  "text": "I ≈ (-6.283185307, 0)"
                 }
               },
               {
                 "insert": "J = (-3.141592654, 0)",
                 "parts": [
                   {
-                    "latex": "J = "
+                    "latex": "J \\approx "
                   },
                   {
                     "latex": "({-3.141592654, 0})",
@@ -34110,10 +34045,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "J = ({-3.141592654, 0})",
-                  "text": "J = (-3.141592654, 0)"
+                  "latex": "J \\approx ({-3.141592654, 0})",
+                  "text": "J ≈ (-3.141592654, 0)"
                 }
               }
             ],
@@ -34187,7 +34122,7 @@
                 "insert": "O = (-7.853981634, -1)",
                 "parts": [
                   {
-                    "latex": "O = "
+                    "latex": "O \\approx "
                   },
                   {
                     "latex": "({-7.853981634, -1})",
@@ -34199,17 +34134,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "O = ({-7.853981634, -1})",
-                  "text": "O = (-7.853981634, -1)"
+                  "latex": "O \\approx ({-7.853981634, -1})",
+                  "text": "O ≈ (-7.853981634, -1)"
                 }
               },
               {
                 "insert": "Q = (-4.71238898, 1)",
                 "parts": [
                   {
-                    "latex": "Q = "
+                    "latex": "Q \\approx "
                   },
                   {
                     "latex": "({-4.71238898, 1})",
@@ -34221,10 +34156,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "Q = ({-4.71238898, 1})",
-                  "text": "Q = (-4.71238898, 1)"
+                  "latex": "Q \\approx ({-4.71238898, 1})",
+                  "text": "Q ≈ (-4.71238898, 1)"
                 }
               }
             ],
@@ -34436,7 +34371,7 @@
                 "insert": "A = (31.41592654, 0)",
                 "parts": [
                   {
-                    "latex": "A = "
+                    "latex": "A \\approx "
                   },
                   {
                     "latex": "(31.41592654, 0)",
@@ -34448,17 +34383,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "A = (31.41592654, 0)",
-                  "text": "A = (31.41592654, 0)"
+                  "latex": "A \\approx (31.41592654, 0)",
+                  "text": "A ≈ (31.41592654, 0)"
                 }
               },
               {
                 "insert": "B = (34.55751919, 0)",
                 "parts": [
                   {
-                    "latex": "B = "
+                    "latex": "B \\approx "
                   },
                   {
                     "latex": "(34.55751919, 0)",
@@ -34470,17 +34405,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "B = (34.55751919, 0)",
-                  "text": "B = (34.55751919, 0)"
+                  "latex": "B \\approx (34.55751919, 0)",
+                  "text": "B ≈ (34.55751919, 0)"
                 }
               },
               {
                 "insert": "C = (37.69911184, 0)",
                 "parts": [
                   {
-                    "latex": "C = "
+                    "latex": "C \\approx "
                   },
                   {
                     "latex": "(37.69911184, 0)",
@@ -34492,10 +34427,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "C = (37.69911184, 0)",
-                  "text": "C = (37.69911184, 0)"
+                  "latex": "C \\approx (37.69911184, 0)",
+                  "text": "C ≈ (37.69911184, 0)"
                 }
               }
             ],
@@ -34577,8 +34512,8 @@
             },
             "object": 11,
             "output": {
-              "latex": "H = (31.41592654, 0)",
-              "text": "H = (31.41592654, 0)"
+              "latex": "H \\approx (31.41592654, 0)",
+              "text": "H ≈ (31.41592654, 0)"
             },
             "owns": [
               11,
@@ -34594,7 +34529,7 @@
                 "insert": "H = (31.41592654, 0)",
                 "parts": [
                   {
-                    "latex": "H = "
+                    "latex": "H \\approx "
                   },
                   {
                     "latex": "(31.41592654, 0)",
@@ -34606,17 +34541,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "H = (31.41592654, 0)",
-                  "text": "H = (31.41592654, 0)"
+                  "latex": "H \\approx (31.41592654, 0)",
+                  "text": "H ≈ (31.41592654, 0)"
                 }
               },
               {
                 "insert": "I = (34.55751919, 0)",
                 "parts": [
                   {
-                    "latex": "I = "
+                    "latex": "I \\approx "
                   },
                   {
                     "latex": "(34.55751919, 0)",
@@ -34628,17 +34563,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "I = (34.55751919, 0)",
-                  "text": "I = (34.55751919, 0)"
+                  "latex": "I \\approx (34.55751919, 0)",
+                  "text": "I ≈ (34.55751919, 0)"
                 }
               },
               {
                 "insert": "J = (37.69911184, 0)",
                 "parts": [
                   {
-                    "latex": "J = "
+                    "latex": "J \\approx "
                   },
                   {
                     "latex": "(37.69911184, 0)",
@@ -34650,10 +34585,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "J = (37.69911184, 0)",
-                  "text": "J = (37.69911184, 0)"
+                  "latex": "J \\approx (37.69911184, 0)",
+                  "text": "J ≈ (37.69911184, 0)"
                 }
               }
             ],
@@ -34727,7 +34662,7 @@
                 "insert": "O = (32.98672286, 1)",
                 "parts": [
                   {
-                    "latex": "O = "
+                    "latex": "O \\approx "
                   },
                   {
                     "latex": "(32.98672286, 1)",
@@ -34739,17 +34674,17 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "O = (32.98672286, 1)",
-                  "text": "O = (32.98672286, 1)"
+                  "latex": "O \\approx (32.98672286, 1)",
+                  "text": "O ≈ (32.98672286, 1)"
                 }
               },
               {
                 "insert": "Q = (36.12831552, -1)",
                 "parts": [
                   {
-                    "latex": "Q = "
+                    "latex": "Q \\approx "
                   },
                   {
                     "latex": "(36.12831552, -1)",
@@ -34761,10 +34696,10 @@
                     }
                   }
                 ],
-                "sign": "approx",
+                "sign": "gives",
                 "value": {
-                  "latex": "Q = (36.12831552, -1)",
-                  "text": "Q = (36.12831552, -1)"
+                  "latex": "Q \\approx (36.12831552, -1)",
+                  "text": "Q ≈ (36.12831552, -1)"
                 }
               }
             ],

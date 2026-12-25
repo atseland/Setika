@@ -108,6 +108,8 @@ måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
   kall; et kall som opphøyes, og `n over k` inntil noe annet, står i parentes. Parene står i
   `slutten_hores_ogsa_sist_i_raden` i `a11y/speech.rs`.
 - Resultater leses opp rolig: nye objekter, CAS-rader, kalkulatorsvar, verktøy og flytting.
+- Skjermleseren sier «omtrent lik» (nn «om lag lik», en «approximately») der `≈` vises, også når
+  `≈` står i svaret (`a ≈ 1.235`), og «er lik» der `=` vises (D374).
   Meldinger samles i 0,4 sekunder. Feil meldes som varsler.
 - Hver glider (CAS-raden, objektlisten, sannsynlighet, egenskaper) har `aria-valuetext` med tallet
   slik eleven ser det. Chromium lagrer `valuenow` som 32-bits flyttall, så treet har

@@ -169,7 +169,7 @@ fn measured_center_does_not_give_exact_intersections() {
     let rows = s.cas_rows();
     let lines = &rows[4].result;
     assert_eq!(lines.len(), 2, "{lines:?}");
-    assert!(lines.iter().all(|l| l.sign == setika_api::ResultSign::Approx));
+    assert!(lines.iter().all(setika_api::ResultLine::shown_approximate), "{lines:?}");
 }
 #[test]
 fn saved_and_exported_point_tracks_the_view() {
@@ -212,12 +212,12 @@ fn numeric_search_marks_references_and_definitions() {
     let mut s = crate::common::ten_digits();
     let root = put(&mut s, 1, "Løs(cos(x)=x; x)");
     assert_eq!(root.note.unwrap().code, "cas.searchedSolutions");
-    assert_eq!(root.result[0].sign, setika_api::ResultSign::Approx);
+    assert!(root.result[0].shown_approximate(), "{:?}", root.result);
     let copy = put(&mut s, 2, "$1");
-    assert_eq!(copy.result[0].sign, setika_api::ResultSign::Approx);
+    assert!(copy.result[0].shown_approximate(), "{:?}", copy.result);
     put(&mut s, 3, "L := Løs(cos(x)=x; x)");
     let named = put(&mut s, 4, "L");
-    assert_eq!(named.result[0].sign, setika_api::ResultSign::Approx);
+    assert!(named.result[0].shown_approximate(), "{:?}", named.result);
 }
 
 #[test]

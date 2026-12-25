@@ -97,8 +97,8 @@
   max-width: 100%;
 }
 
-/* Eksakt svar først, desimalverdien mindre og dempet under. */
-.kalk-historikk .result-line[data-sign="approx"]:not(:first-child) {
+/* Eksakt svar først, desimalverdien mindre og dempet under, også `→ x ≈ 1.414` (D374). */
+.kalk-historikk .result-line[data-approximate]:not(:first-child) {
   color: var(--blekk-dempet);
   font-size: 15px;
 }

@@ -24,6 +24,21 @@ describe("answerLines", () => {
     ]);
   });
 
+  it("leser en avrundet linje med ≈ i selve svaret (D374)", () => {
+    const row = {
+      output: value("A = (-sqrt(2), -sqrt(2))"),
+      result: [
+        { sign: "gives" as const, value: value("A = (-sqrt(2), -sqrt(2))") },
+        { sign: "gives" as const, value: value("A ≈ (-1.414, -1.414)") },
+        { sign: "gives" as const, value: value("B = (sqrt(2), sqrt(2))") },
+      ],
+    };
+    expect(answerLines(row)).toEqual([
+      { text: "A = (-sqrt(2), -sqrt(2))", sign: "gives" },
+      { text: "A ≈ (-1.414, -1.414)", sign: "gives" },
+    ]);
+  });
+
   it("leser sann eller usann i stedet for den nøytrale teksten", () => {
     const row = { output: value("true"), result: [] };
     expect(answerLines(row, "sann")).toEqual([{ text: "sann", sign: "gives" }]);

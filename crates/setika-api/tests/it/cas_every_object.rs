@@ -267,8 +267,8 @@ fn a_row_with_undefined_names_asks_for_sliders() {
     assert!(first.shown && first.undefined_names.is_empty(), "{first:?}");
 }
 
-/// R7: et punkt fra figuren får `→` bare når den eksakte formen er vist; ellers er tallene regnet
-/// med flyttall og står med `≈`, også når de ser runde ut (#8 (d)).
+/// R7: et punkt fra figuren får `→` når den eksakte formen er vist, eller når flyttallene er
+/// tallene som vises (D374); ellers står det med `≈`.
 #[test]
 fn a_figure_point_is_exact_only_when_proved() {
     use setika_api::ResultSign;
@@ -282,7 +282,7 @@ fn a_figure_point_is_exact_only_when_proved() {
     assert_eq!(sign(&exact), Some(ResultSign::Gives));
     let computed = eval(&mut host, "N := Midtpunkt(B, [0, 0.2] + C)");
     assert_eq!(computed.result[0].value.text, "(2.5, 0.6)");
-    assert_eq!(sign(&computed), Some(ResultSign::Approx), "{computed:?}");
+    assert_eq!(sign(&computed), Some(ResultSign::Gives), "{computed:?}");
     // Tyngdepunktet av skrevne punkter er eksakt (#8 (d)).
     let third = eval(&mut host, "T := Tyngdepunkt(Mangekant(A, B, C))");
     assert_eq!(third.result[0].value.text, "(5/3, 1/3)");

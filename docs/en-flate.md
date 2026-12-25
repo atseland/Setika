@@ -311,6 +311,20 @@ Orkestratorens valg:
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer
     radformatet (filformatet), så det trenger et valg fra brukeren.
   - Agentens forslag: filer åpnes uten migrering.
+- **≈ i selve svaret (D374, eierens valg 2026-12-25):** et svar som vises avrundet, har `≈`;
+  `=` står bare når det som vises, er lik verdien (`same_value` avgjør, også med ukjente:
+  `x + 0.5` har `=`). Et navn med en verdi får `≈` mellom navnet og verdien bak pilen
+  (`→ a ≈ 1.235`, `→ A ≈ (1.414, 1.414)`, `→ x ≈ 1.414`); likninger, linjer og ulikheter har `≈`
+  foran (`≈ l: y = 1*x`), fordi `=` der er en del av svaret. To steder setter tegnet: definisjoner
+  og likninger når linjen lages (`result::exact`), og navnene på resten etter at radene er satt
+  sammen (`session::rows::shown_rows`, `result::approximate_in_rows`, husket per rad så draingen
+  gjenbruker JSON-en), og i kalkulatoren. Innsettingen (D342) har fortsatt `=`. Numerisk på et
+  eksakt tall som vises som det er (`1/2`), har `=`. Et punkt eller en vinkel regnet med
+  flyttall i figuren har `=` når flyttallene er tallene som vises (`A = (5, 3, 0)`, `α = 90°`), og
+  `≈` når siffer faller bort (`β ≈ 63.435°`); tallene sammenlignes i `figure_answer`, der svaret
+  regnes ut, ikke i etterpasset. Koordinater fra 10^6 og oppover får alltid `≈`, for der skiller
+  ikke flyttallene tett liggende svar (agentens valg). En rad som regner videre med et numerisk
+  funnet punkt, får fortsatt `≈` (`Avstand(A, B)`). Låst av `tests/it/approx_in_answer.rs`.
 - **Definisjoner med glidere viser glidertallet (R2, D15, eierens valg 2026-12-23):**
   med `a := 1.23456` vist som glider gir `m(x) := a x + 1` og `m(x) = a x + 1` svaret
   `m(x) = 1.23456x + 1`, som for et tall fra en rad over (#71): tallet står uavrundet med `=`, mens

@@ -43,6 +43,11 @@ fn with(before: &[&str], row: &str) -> Vec<String> {
     lines(&rows)
 }
 
+/// Viser linjen et avrundet svar? `≈` foran (`≈ 1.667`) eller i svaret (`→ a ≈ 1.667`, D374).
+fn approx(line: &str) -> bool {
+    line.starts_with('≈') || line.contains(" ≈ ")
+}
+
 #[test]
 fn every_focus_vertex_and_axis_of_a_conic_given_by_its_foci_is_exact() {
     assert_eq!(with(&ELLIPSE, "Brennpunkt(k)"), ["→ A = (-3, 0)", "→ B = (3, 0)"]);
@@ -57,7 +62,7 @@ fn every_focus_vertex_and_axis_of_a_conic_given_by_its_foci_is_exact() {
     assert_eq!(vertices[0], "→ A = (1 - sqrt(2), 1 - sqrt(2))", "{vertices:?}");
     assert!(vertices.contains(&"→ B = (1 + sqrt(2), 1 + sqrt(2))".to_owned()), "{vertices:?}");
     assert!(vertices.contains(&"→ C = (2, 0)".to_owned()), "{vertices:?}");
-    assert!(vertices.iter().any(|l| l.starts_with("≈ B = (2.414")), "{vertices:?}");
+    assert!(vertices.iter().any(|l| l.starts_with("→ B ≈ (2.414")), "{vertices:?}");
     assert_eq!(with(&tilted, "Akse(k)"), ["→ l: y = x", "→ m: y = 2 - x"]);
     // Hyperbelen gjennom et punkt: halvaksen regnes av avstandene.
     let hyperbola = ["F = (-5, 0)", "G = (5, 0)", "P = (3, 0)", "h = Hyperbel(F, G, P)"];
@@ -70,7 +75,7 @@ fn a_conic_with_decimal_foci_is_exact_where_no_digit_is_rounded() {
     let rows = ["F = (-3.3, 0)", "G = (3.3, 0)", "k = Ellipse(F, G, 5)", "Aksepunkt(k)"];
     let shown = lines(&rows);
     assert_eq!(shown[..2], ["→ A = (-5, 0)", "→ B = (5, 0)"], "{shown:?}");
-    assert!(shown[2..].iter().all(|l| l.starts_with("≈ ")), "{shown:?}");
+    assert!(shown[2..].iter().all(|l| approx(l)), "{shown:?}");
 }
 
 #[test]
@@ -132,16 +137,16 @@ fn a_circle_through_three_points_and_a_compass_circle_are_exact() {
 #[test]
 fn a_measured_length_has_its_exact_form_first_and_approx_when_rounded() {
     let points = ["A = (0, 0)", "B = (4, 2)", "C = (1, 3)"];
-    assert_eq!(with(&points, "Linjestykke(A, B)"), ["→ a = 2*sqrt(5)", "≈ a = 4.472"]);
-    assert_eq!(with(&points, "Medianlinje(A, B, C)"), ["→ a = 5*sqrt(2)/2", "≈ a = 3.536"]);
+    assert_eq!(with(&points, "Linjestykke(A, B)"), ["→ a = 2*sqrt(5)", "→ a ≈ 4.472"]);
+    assert_eq!(with(&points, "Medianlinje(A, B, C)"), ["→ a = 5*sqrt(2)/2", "→ a ≈ 3.536"]);
     let half = with(&points, "Halvsirkel(A, B)");
     assert_eq!(half[0], "→ c = sqrt(5)*π", "{half:?}");
-    assert!(half.len() == 2 && half[1].starts_with("≈ c = 7.02"), "{half:?}");
+    assert!(half.len() == 2 && half[1].starts_with("→ c ≈ 7.02"), "{half:?}");
     // En hel lengde står med →, uten ≈-linje.
     assert_eq!(with(&["A = (0, 0)"], "Linjestykke(A, (3, 4))"), ["→ a = 5"]);
     // En bue uten eksakt form står med ≈, ikke med → på det avrundede tallet.
     let arc = with(&points, "Sirkelbue(A, B, C)");
-    assert!(arc.len() == 1 && arc[0].starts_with("≈ c = 3.51"), "{arc:?}");
+    assert!(arc.len() == 1 && arc[0].starts_with("→ c ≈ 3.51"), "{arc:?}");
     assert_eq!(
         lines(&["A = (0, 0)", "B = (1, 1)", "s := Linjestykke(A, B)", "Lengde(s)"]),
         ["= sqrt(2)"]
@@ -163,7 +168,7 @@ fn the_volume_of_a_sphere_cylinder_and_cone_is_exact() {
     assert_eq!(space(&["j := Kjegle((0, 0, 0), (0, 0, 3), 2)", "Volum(j)"]), ["= 4*π"]);
     let solid = space(&["A = (0, 0, 0)", "B = (0, 0, 3)", "Sylinder(A, B, 1)"]);
     assert_eq!(solid[0], "→ figur1 = 3*π", "{solid:?}");
-    assert!(solid[1].starts_with("≈ figur1 = 9.42"), "{solid:?}");
+    assert!(solid[1].starts_with("→ figur1 ≈ 9.42"), "{solid:?}");
     // Kuben har ingen π; volumet står som før.
     assert_eq!(space(&["terning := Kube((0, 0, 1), 2)", "Volum(terning)"]), ["= 8"]);
 }
@@ -183,14 +188,14 @@ fn crossings_with_a_conic_given_by_its_foci_are_exact() {
     let crossing = with(&hyperbola, "Skjæring(h, y = x)");
     assert_eq!(crossing[0], "→ A = (-12*sqrt(7)/7, -12*sqrt(7)/7)", "{crossing:?}");
     assert!(crossing.contains(&"→ B = (12*sqrt(7)/7, 12*sqrt(7)/7)".to_owned()), "{crossing:?}");
-    assert!(crossing.iter().any(|l| l.starts_with("≈ B = (4.536")), "{crossing:?}");
+    assert!(crossing.iter().any(|l| l.starts_with("→ B ≈ (4.536")), "{crossing:?}");
     let inline = lines(&["Skjæring(Hyperbel((-5, 0), (5, 0), 3), y = 2)"]);
     assert_eq!(inline[0], "→ A = (-3*sqrt(5)/2, 2)", "{inline:?}");
     let ellipse = lines(&["k = Ellipse((-1, 0), (1, 0), (0, sqrt(3)))", "Skjæring(k, x = 1)"]);
     assert_eq!(ellipse[0], "→ A = (1, -3/2)", "{ellipse:?}");
     // Med desimaltall står punktene som grafikken fant dem.
     let decimal = lines(&["h = Hyperbel((-5, 0), (5, 0), 3.5)", "Skjæring(h, y = 1)"]);
-    assert!(decimal.iter().all(|l| l.starts_with('≈')), "{decimal:?}");
+    assert!(decimal.iter().all(|l| approx(l)), "{decimal:?}");
 }
 
 /// #7: glideren `a` endres, og svaret følger. Et `a` som ikke gir noe kjeglesnitt, gir ingen punkter.
@@ -206,7 +211,7 @@ fn a_crossing_with_a_conic_follows_the_slider() {
     put_at(&mut s, 1, "a = 4");
     assert_eq!(shown(&s, 3)[0], "→ A = (-4*sqrt(10)/3, 1)");
     put_at(&mut s, 1, "a = 6");
-    assert!(shown(&s, 3).iter().all(|l| !l.starts_with('→')), "{:?}", shown(&s, 3));
+    assert!(shown(&s, 3).iter().all(|l| !l.starts_with('→') || approx(l)), "{:?}", shown(&s, 3));
 }
 
 /// To aksepunkter så tett i forhold til koordinatene at begge kandidatene passer med tallene: vi vet
@@ -216,14 +221,14 @@ fn candidates_too_close_to_tell_apart_give_approx() {
     let far = ["F = (1000000000, 0)", "G = (1000000001, 0)", "h = Hyperbel(F, G, 1/4)"];
     for row in ["Aksepunkt(h)", "Brennpunkt(h)"] {
         let shown = with(&far, row);
-        assert!(shown.iter().all(|l| l.starts_with('≈')), "{row}: {shown:?}");
+        assert!(shown.iter().all(|l| approx(l)), "{row}: {shown:?}");
     }
     // Begge røttene der linjen går gjennom kula, passer med tallene ved 10^10.
     let sphere = ["k := Kule((10000000000, 0, 0), 1)", "l := Linje((0, 0, 0), (1, 0, 0))"];
     let mut rows = sphere.to_vec();
     rows.push("Skjæring(k, l)");
     let shown = lines_on(SurfaceKind::Space, &rows);
-    assert!(shown.iter().all(|l| l.starts_with('≈')), "{shown:?}");
+    assert!(shown.iter().all(|l| approx(l)), "{shown:?}");
 }
 
 /// Et mål regnet med flyttall står med → bare når motoren har vist at det er den eksakte formen;
@@ -231,7 +236,7 @@ fn candidates_too_close_to_tell_apart_give_approx() {
 #[test]
 fn a_measure_is_exact_only_when_it_is_the_exact_form() {
     let points = ["A = (0, 0)", "B = (1000000, 1)"];
-    assert_eq!(with(&points, "Linjestykke(A, B)"), ["→ a = sqrt(1000000000001)", "≈ a = 1·10^6"]);
+    assert_eq!(with(&points, "Linjestykke(A, B)"), ["→ a = sqrt(1000000000001)", "→ a ≈ 1·10^6"]);
     assert_eq!(with(&["A = (1, 2)"], "LinjestykkeMedLengde(A, 3)"), ["→ a = 3"]);
     assert_eq!(with(&["A = (1, 2)"], "LinjestykkeMedLengde(A, 1/3)")[0], "→ a = 1/3");
     let space = |rows: &[&str]| lines_on(SurfaceKind::Space, rows);
@@ -244,10 +249,10 @@ fn a_measure_is_exact_only_when_it_is_the_exact_form() {
 #[test]
 fn a_computed_point_without_exact_form_has_approx() {
     let near = |a: &str, row: &str| with(&[a], row);
-    assert_eq!(near("A = (2.4999999999996, 1)", "Midtpunkt(A, (0.5, 0))"), ["≈ B = (1.5, 0.5)"]);
-    assert_eq!(near("A = (1.9999999999996, 1)", "Midtpunkt(A, (0, 0))"), ["≈ B = (1, 0.5)"]);
+    assert_eq!(near("A = (2.4999999999996, 1)", "Midtpunkt(A, (0.5, 0))"), ["→ B ≈ (1.5, 0.5)"]);
+    assert_eq!(near("A = (1.9999999999996, 1)", "Midtpunkt(A, (0, 0))"), ["→ B ≈ (1, 0.5)"]);
     let rounded = lines(&["Tyngdepunkt((0.5, 0), (1, 0), (0, 1))"]);
-    assert_eq!(rounded, ["≈ A = (0.5, 0.333)"]);
+    assert_eq!(rounded, ["→ A ≈ (0.5, 0.333)"]);
     assert_eq!(lines(&["Vektor((0, 0), (1, 2))"]), ["→ u = [1, 2]"]);
 }
 
@@ -273,7 +278,7 @@ fn a_written_decimal_is_an_exact_number() {
             &["→ u = [-0.75, 0]"],
         ),
         (&[], "Linjestykke((0, 0), (2.5, 0))", &["→ a = 2.5"]),
-        (&["A = (2.5, 1)", "B = (3, 2)"], "Linjestykke(A, B)", &["≈ a = 1.118"]),
+        (&["A = (2.5, 1)", "B = (3, 2)"], "Linjestykke(A, B)", &["→ a ≈ 1.118"]),
         (&["A = (0, 0)"], "PunktIAvstand(A, 3, π/2)", &["→ B = (0, 3)"]),
         (&[], "Sentrum(Ellipse((0, 0), (4, 0), 3))", &["→ A = (2, 0)"]),
     ];
@@ -284,13 +289,13 @@ fn a_written_decimal_is_an_exact_number() {
     assert_eq!(space(&["Linjestykke((0, 0, 0), (3, 4, 0))"]), ["→ a = 5"]);
     assert_eq!(space(&["Linjestykke((0, 0, 0), (2.5, 0, 0))"]), ["→ a = 2.5"]);
     let root = space(&["Linjestykke((0, 0, 0), (1, 1, 1))"]);
-    assert_eq!(root, ["→ a = sqrt(3)", "≈ a = 1.732050808"]);
+    assert_eq!(root, ["→ a = sqrt(3)", "→ a ≈ 1.732050808"]);
     // Også når raden regnes numerisk.
     let mut s = Session::new();
     s.cas_eval(1, "Midtpunkt((0, 0), (3, 0))", CasMode::Numeric);
     s.cas_eval(2, "Tyngdepunkt((0, 0), (1, 0), (0, 1))", CasMode::Numeric);
     assert_eq!(shown(&s, 1), ["→ A = (1.5, 0)"]);
-    assert!(shown(&s, 2)[0].starts_with("≈ B = (0.33"), "{:?}", shown(&s, 2));
+    assert!(shown(&s, 2)[0].starts_with("→ B ≈ (0.33"), "{:?}", shown(&s, 2));
 }
 
 /// Aksepunktene til et kjeglesnitt skrevet som likning uten `xy`-ledd er eksakte, også for en
@@ -313,7 +318,7 @@ fn the_vertices_of_a_conic_given_by_an_equation_are_exact() {
         assert_eq!(with(&[conic], "Aksepunkt(d)"), want, "{conic}");
     }
     let turned = with(&["d: x^2 + x*y + y^2 = 3"], "Aksepunkt(d)");
-    assert!(turned.iter().all(|l| l.starts_with('≈')), "{turned:?}");
+    assert!(turned.iter().all(|l| approx(l)), "{turned:?}");
 }
 
 /// Innsenter, hjørnene i en regulær mangekant, brennpunktet og toppunktet i en parabel, aksepunktene
@@ -335,14 +340,14 @@ fn more_figure_points_of_written_points_are_exact() {
         (&parabola, "Aksepunkt(p)", &["→ A = (1, 1)"]),
         (&[], "Aksepunkt(Parabel((1.5, 2), y = 0))", &["→ A = (1.5, 1)"]),
         (&[], "Medianlinje((0.5, 0), (1, 0), (0, 1))", &["→ a = 0.5"]),
-        (&[], "Medianlinje((0, 0), (4, 0), (0, 6))", &["→ a = sqrt(13)", "≈ a = 3.606"]),
+        (&[], "Medianlinje((0, 0), (4, 0), (0, 6))", &["→ a = sqrt(13)", "→ a ≈ 3.606"]),
     ];
     for (before, row, want) in cases {
         assert_eq!(with(before, row), want, "{row}");
     }
     let ellipse = with(&[], "Aksepunkt(Ellipse((1.5, 2), (4.5, 6), 4))");
     assert_eq!(ellipse[..2], ["→ A = (0.6, 0.8)", "→ B = (5.4, 7.2)"], "{ellipse:?}");
-    assert!(ellipse[2..].iter().all(|l| l.starts_with('≈')), "{ellipse:?}");
+    assert!(ellipse[2..].iter().all(|l| approx(l)), "{ellipse:?}");
 }
 
 /// Speil, Roter, Forskyv, Skaler, Hjørne og Sentrum av punkter skrevet med hele tall og brøker gir
@@ -369,7 +374,7 @@ fn transformations_of_written_points_are_exact() {
         rows.push(before);
         // Navnet på punktet avhenger av raden; tegnet og verdien er det testen gjelder.
         let shown = with(&rows, row);
-        let exact = shown.len() == 1 && shown[0].starts_with("→ ");
+        let exact = shown.len() == 1 && shown[0].starts_with("→ ") && !approx(&shown[0]);
         assert!(exact && shown[0].ends_with(&format!(" = {want}")), "{row}: {shown:?}");
     }
 }
@@ -408,12 +413,12 @@ fn a_constructed_point_used_further_keeps_exact_answers() {
     assert_eq!(then(&square, "Midtpunkt(M, C)"), ["→ F = (2, 7/2)"]);
     assert_eq!(
         then(&["M = Tyngdepunkt(A, B, C)"], "Linjestykke(M, A)"),
-        ["→ a = 5/3", "≈ a = 1.667"]
+        ["→ a = 5/3", "→ a ≈ 1.667"]
     );
     // Lengden har en rot: den står eksakt, med ≈ under.
     assert_eq!(
         then(&["M = Innsenter(A, B, C)"], "Linjestykke(M, A)"),
-        ["→ a = sqrt(2)", "≈ a = 1.414"]
+        ["→ a = sqrt(2)", "→ a ≈ 1.414"]
     );
     let conic = ["d: x^2/9 + y^2/4 = 1", "Aksepunkt(d)"];
     assert_eq!(with(&conic, "Midtpunkt(A, C)"), ["→ E = (-3/2, -1)"]);
@@ -422,7 +427,7 @@ fn a_constructed_point_used_further_keeps_exact_answers() {
         |source: &str, row: &str| with(&["A = (0, 0)", "B = (2.5, 0)", "C = (0, 6)", source], row);
     assert_eq!(decimal("M = Roter(B, A, 90°)", "Midtpunkt(M, C)"), ["→ D = (0, 4.25)"]);
     assert_eq!(decimal("M = Omsenter(A, B, C)", "Linjestykke(M, A)"), ["→ a = 3.25"]);
-    assert_eq!(decimal("M = Tyngdepunkt(A, B, C)", "Linjestykke(M, A)"), ["≈ a = 2.167"]);
+    assert_eq!(decimal("M = Tyngdepunkt(A, B, C)", "Linjestykke(M, A)"), ["→ a ≈ 2.167"]);
     // En kjede av konstruerte punkter.
     let chain = [
         "B = (4, 0)",
@@ -467,7 +472,7 @@ fn an_exact_crossing_has_gives_with_decimal_answers() {
     }
     assert_eq!(shown(&s, 3), ["→ A = (-2, 0)", "→ B = (3, 5)"]);
     let zeros = shown(&s, 5);
-    assert!(zeros.contains(&"≈ D = (1.414, 0)".to_owned()), "{zeros:?}");
+    assert!(zeros.contains(&"→ D ≈ (1.414, 0)".to_owned()), "{zeros:?}");
 }
 
 /// Et punkt regnet ut fra desimaltall står med desimaler videre i kjeden, også når koordinatene
@@ -598,7 +603,7 @@ fn exact_figure_answers_follow_the_decimal_answer_form() {
     };
     assert_eq!(shown_decimal("Omsenter((0, 0), (4, 0), (0, 3))"), ["→ A = (2, 1.5)"]);
     assert_eq!(shown_decimal("Midtpunkt((0, 0), (3, 1))"), ["→ A = (1.5, 0.5)"]);
-    assert_eq!(shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"), ["≈ A = (1.333, 0.667)"]);
+    assert_eq!(shown_decimal("Tyngdepunkt((0, 0), (4, 0), (0, 2))"), ["→ A ≈ (1.333, 0.667)"]);
     assert_eq!(
         shown_decimal("Sirkel((0, 0), (4, 0), (0, 3))"),
         ["→ c: (x - 2)^2 + (y - 1.5)^2 = 6.25"]
@@ -620,12 +625,12 @@ fn the_points_a_row_makes_follow_the_answer_rounding() {
         shown(&s, 2),
         [
             "≈ {Toppunkt = (-1.414, 5.657), Bunnpunkt = (1.414, -5.657)}",
-            "≈ A = (-1.414, 5.657)",
-            "≈ B = (1.414, -5.657)"
+            "→ A ≈ (-1.414, 5.657)",
+            "→ B ≈ (1.414, -5.657)"
         ]
     );
-    assert!(shown(&s, 3).contains(&"≈ C = (-2.449, 0)".to_owned()), "{:?}", shown(&s, 3));
-    assert_eq!(shown(&s, 4), ["≈ F = (-2.361, 1)", "≈ G = (-0.167, 1)", "≈ H = (2.529, 1)"]);
+    assert!(shown(&s, 3).contains(&"→ C ≈ (-2.449, 0)".to_owned()), "{:?}", shown(&s, 3));
+    assert_eq!(shown(&s, 4), ["→ F ≈ (-2.361, 1)", "→ G ≈ (-0.167, 1)", "→ H ≈ (2.529, 1)"]);
 }
 
 /// #52: et punkt funnet numerisk står med ≈ også når en senere rad bruker det, i koordinaten, med
@@ -648,8 +653,8 @@ fn a_point_found_numerically_stays_approximate_in_later_rows() {
     put_at(&mut s, 12, "A = (1/3, 2)");
     put_at(&mut s, 13, "x(A) + y(A)");
     assert_eq!(shown(&s, 4), ["≈ -1"]);
-    assert!(shown(&s, 5).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 5));
-    assert!(shown(&s, 8).iter().all(|l| l.starts_with('≈')), "{:?}", shown(&s, 8));
+    assert!(shown(&s, 5).iter().all(|l| approx(l)), "{:?}", shown(&s, 5));
+    assert!(shown(&s, 8).iter().all(|l| approx(l)), "{:?}", shown(&s, 8));
     assert_eq!(shown(&s, 11)[0], "= 100000000000000001/100000000000000000");
     assert_eq!(shown(&s, 13), ["= 7/3"]);
 }
@@ -668,7 +673,7 @@ fn a_conic_equation_near_a_simple_fraction_is_not_shown_as_that_fraction() {
     put_at(&mut s, 6, "Ellipse((-1, 0), (1, 0), 2)");
     assert_eq!(shown(&s, 6), ["→ g: x^2/4 + y^2/3 = 1"]);
     for n in [1, 2, 3, 5] {
-        assert!(shown(&s, n).iter().all(|l| l.starts_with('≈')), "{n}: {:?}", shown(&s, n));
+        assert!(shown(&s, n).iter().all(|l| approx(l)), "{n}: {:?}", shown(&s, n));
     }
     assert_eq!(shown(&s, 4), ["→ m: x^2/(7/3) + y^2/(7/9) = 1"]);
     // Objektlista viser heller ikke brøkformen som eksakt verdi.
@@ -728,10 +733,10 @@ fn a_figure_point_shown_as_decimals_by_choice_is_not_only_a_decimal() {
     // Hintet sier at desimaltall er valgt, ikke at det ikke finnes noen annen form.
     let chosen = form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], true);
     assert_eq!(chosen, (false, Some("cas.decimalByChoice".to_owned())));
+    // Roten er funnet numerisk og er nøyaktig -1, så punktet står med `→` (D374); begrunnelsen
+    // sier fortsatt at den er funnet numerisk.
     let searched = ["f(x) := x + e^(x + 1)", "Skjæring(f, y = 0)"];
-    assert!(form_of(&searched, true).0);
-    let reason = form_of(&searched, true).1;
-    assert!(reason.is_some_and(|r| r != "cas.decimalByChoice"));
+    assert_eq!(form_of(&searched, true).1.as_deref(), Some("cas.searchedPoints"));
     // Med eksakt svarform står punktet eksakt, uten begrunnelse.
     assert_eq!(form_of(&["Tyngdepunkt((0, 0), (4, 0), (1, 3))"], false), (false, None));
 }
@@ -786,9 +791,9 @@ fn points_from_a_row_with_several_points_stay_exact_later() {
     assert_eq!(shown(&s, 9), ["= -sqrt(2)"]);
     assert_eq!(shown(&s, 11)[0], "= sqrt(2)");
     // Bare funnet numerisk: fortsatt ≈.
-    assert!(shown(&s, 13)[0].starts_with("≈ G"), "{:?}", shown(&s, 13));
-    assert!(shown(&s, 14)[0].starts_with('≈'), "{:?}", shown(&s, 14));
-    assert!(shown(&s, 15)[0].starts_with('≈'), "{:?}", shown(&s, 15));
+    assert!(shown(&s, 13)[0].starts_with("→ G ≈"), "{:?}", shown(&s, 13));
+    assert!(approx(&shown(&s, 14)[0]), "{:?}", shown(&s, 14));
+    assert!(approx(&shown(&s, 15)[0]), "{:?}", shown(&s, 15));
     // Sirkelen endres: punktene og radene under følger med, fortsatt eksakt.
     put_at(&mut s, 1, "k: x^2 + y^2 = 8");
     assert_eq!(shown(&s, 3), ["= -2"]);
@@ -807,7 +812,7 @@ fn a_conic_written_as_an_equation_has_exact_parts() {
     );
     assert_eq!(
         lines(&[h, "Brennpunkt(h)"]),
-        ["→ A = (-sqrt(13), 0)", "→ B = (sqrt(13), 0)", "≈ B = (3.606, 0)"]
+        ["→ A = (-sqrt(13), 0)", "→ B = (sqrt(13), 0)", "→ B ≈ (3.606, 0)"]
     );
     // Sentrum utenfor origo, og hovedaksen loddrett.
     let k = "k: 4x^2 + y^2 - 8x + 2y = 11";
@@ -824,7 +829,7 @@ fn a_conic_written_as_an_equation_has_exact_parts() {
     assert_eq!(lines(&["q: x^2 + 4y - 2x = 3", "Brennpunkt(q)"]), ["→ A = (1, 0)"]);
     assert_eq!(
         lines(&["q: x^2/4.5 - y^2/9 = 1", "Brennpunkt(q)"]),
-        ["≈ A = (-3.674, 0)", "≈ B = (3.674, 0)"]
+        ["→ A ≈ (-3.674, 0)", "→ B ≈ (3.674, 0)"]
     );
 }
 

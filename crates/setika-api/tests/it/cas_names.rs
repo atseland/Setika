@@ -157,9 +157,9 @@ fn a_figure_row_with_an_angle_says_the_angle_name() {
     let row = put(&mut s, "Vinkel(P, O, Q)");
     assert!(row.shown, "{row:?}");
     assert_eq!(row.defines.as_deref(), Some("α"));
-    // Standard viser målte vinkler i grader, som figuren (T2-C-2); tegnet er som før.
+    // Standard viser målte vinkler i grader, som figuren (T2-C-2); gradene er hele, så `=` (D374).
     assert_eq!(lines(&row), ["α = 90°"]);
-    assert_eq!(row.result[0].sign, ResultSign::Approx);
+    assert_eq!(row.result[0].sign, ResultSign::Gives);
 }
 
 /// V1 (brukerens valg 2026-12-10): navnelappen eksisterer i CAS uansett. Objekter uten navnelapp i
@@ -311,7 +311,7 @@ fn f1_the_named_points_follow_the_view_after_a_pan() {
     // Linjene sier det samme som punktene i grafikken.
     let c = s.construction_of(Plane);
     let point = c.objects().find(|o| o.name == "A").unwrap();
-    let shown = s.cas_rows()[1].result.iter().any(|l| l.value.text.starts_with("A = "));
+    let shown = s.cas_rows()[1].result.iter().any(|l| l.value.text.starts_with("A ≈ "));
     assert!(shown, "{after:?} {:?}", point.value);
 }
 
@@ -360,7 +360,10 @@ fn f2b_another_command_with_the_same_arguments_is_not_followed() {
         row.defines.is_none() || !still,
         "raden sier navnet til punktet fra den gamle raden: {row:?}"
     );
-    assert!(lines(&row).iter().all(|l| !l.starts_with("A = ")), "{row:?}");
+    assert!(
+        lines(&row).iter().all(|l| !l.starts_with("A = ") && !l.starts_with("A ≈ ")),
+        "{row:?}"
+    );
 }
 
 /// F8 (runde 2): et punkt uten eksakt verdi fra motoren står med ≈, ikke avledet fra teksten.
@@ -369,8 +372,8 @@ fn f8b_a_decimal_root_is_marked_approximate() {
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := 0.3x - 1");
     let row = put(&mut s, "Nullpunkt(f)");
-    let point = row.result.iter().find(|l| l.value.text.starts_with("A = ")).expect("A");
-    assert_eq!(point.sign, ResultSign::Approx, "{row:?}");
+    let point = row.result.iter().find(|l| l.value.text.starts_with("A ≈ ")).expect("A");
+    assert_eq!(point.sign, ResultSign::Gives, "{row:?}");
 }
 
 /// F1 (runde 2): hovedpunktet i `Skjæring(f, l)` følger visningen likt med de andre punktene.
@@ -387,7 +390,7 @@ fn f1b_the_main_point_of_an_intersection_follows_the_view() {
     let row = s.cas_rows().into_iter().last().unwrap();
     let xs: Vec<f64> = lines(&row)
         .iter()
-        .filter_map(|l| l.split_once("= (")?.1.split(',').next()?.trim().parse().ok())
+        .filter_map(|l| l.split_once("≈ (")?.1.split(',').next()?.trim().parse().ok())
         .collect();
     assert!(!xs.is_empty(), "{row:?}");
     assert!(xs.iter().all(|x| *x > 19.0), "gamle koordinater i raden: {:?}", lines(&row));
@@ -433,7 +436,7 @@ fn f4_defines_is_the_first_visible_name_of_the_row() {
     let names: Vec<String> =
         owned(&s, Plane, &row).into_iter().filter(|(_, label)| *label).map(|(n, _)| n).collect();
     assert!(!names.is_empty());
-    let first = lines(&row)[0].split(" = ").next().unwrap().to_owned();
+    let first = lines(&row)[0].split([' ']).next().unwrap().to_owned();
     assert_eq!(row.defines.as_deref(), Some(first.as_str()), "{row:?}");
     assert!(names.contains(&first), "{names:?}");
 }
@@ -484,11 +487,16 @@ fn f7_equation_answers_use_the_colon_form() {
 
 /// V2 og F8: punktene står eksakt når motoren løser likningene eksakt (uttrykk fra løseren, aldri
 /// tolket visningstekst), med ≈-linjen under når den er en annen; ellers bare ≈.
+/// Punktlinjene som `(tegn, tekst)`. Et punkt med `≈` i svaret (`A ≈ (1.414, 0)`, D374) står som
+/// `Approx` med `=`, så testene skiller eksakte og avrundede punkter som før.
 fn points(row: &CasRowDto) -> Vec<(ResultSign, String)> {
     row.result
         .iter()
-        .filter(|l| l.value.text.contains(" = (") && !l.value.text.starts_with('{'))
-        .map(|l| (l.sign, l.value.text.clone()))
+        .filter(|l| !l.value.text.starts_with('{'))
+        .filter_map(|l| match l.value.text.split_once(" ≈ (") {
+            Some((name, rest)) => Some((ResultSign::Approx, format!("{name} = ({rest}"))),
+            None => l.value.text.contains(" = (").then(|| (l.sign, l.value.text.clone())),
+        })
         .collect()
 }
 
