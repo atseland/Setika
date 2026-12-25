@@ -75,6 +75,15 @@ let followed = 0;
 let following = false;
 /** Pågår hentingen etter en ny motor? Det som vises, er da det samme dokumentet, ikke et nytt. */
 export const followingEngine = () => following;
+const followWaiters: (() => void)[] = [];
+/**
+ * Når grensesnittet har fulgt motoren som kjører nå: før det har kall med oppgave gamle id-er og avvises
+ * («Oppgaven ble byttet»). Med en gang når det ikke er byttet motor (også i appen).
+ */
+export function engineFollowed(): Promise<void> {
+  if (!following && webGeneration() === followed) return Promise.resolve();
+  return new Promise((done) => followWaiters.push(done));
+}
 /** Hentinger på rad der motoren stoppet igjen underveis. */
 let interrupted = 0;
 /**
@@ -100,6 +109,8 @@ function followNewEngine(load: () => Promise<unknown> = refresh) {
     .finally(() => {
       following = false;
       if (webGeneration() === followed) interrupted = 0;
-      else if (++interrupted < 2) followNewEngine(load);
+      else if (++interrupted < 2) return followNewEngine(load);
+      // Også når det gis opp: da kommer ingen ny henting, og det som venter, skal ikke henge.
+      for (const done of followWaiters.splice(0)) done();
     });
 }
