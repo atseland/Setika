@@ -181,8 +181,10 @@ fn deleting_the_row_a_row_uses_still_drops_its_object_shown_or_hidden() {
             let id = s.cas_rows()[1].object.unwrap_or_else(|| panic!("{text}"));
             let before: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
             if hide {
-                let all: Vec<u64> = before.clone();
-                s.update_objects(&all, &ObjectPatch { visible: Some(false), ..Default::default() });
+                s.update_objects(
+                    &before,
+                    &ObjectPatch { visible: Some(false), ..Default::default() },
+                );
             }
             assert!(s.cas_delete(1));
             let left: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
