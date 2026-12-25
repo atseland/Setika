@@ -274,8 +274,16 @@ fn name_lines(
     shown: &[&GeoObject],
     decimal_first: bool,
 ) {
-    let named: Vec<&GeoObject> =
-        shown.iter().copied().filter(|o| Some(o.name.as_str()) != dto.defines.as_deref()).collect();
+    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket (#104):
+    // `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn.
+    let named: Vec<&GeoObject> = shown
+        .iter()
+        .copied()
+        .filter(|o| {
+            Some(o.name.as_str()) != dto.defines.as_deref()
+                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3)
+        })
+        .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
     // navngitte: navnet foran linjen, ikke kallet raden ble skrevet om til.
     if dto.defines.as_deref() == Some(main.name.as_str())

@@ -795,3 +795,25 @@ fn the_name_of_a_searched_intersection_is_the_point() {
         assert!(row.error.is_some() || !lines(&row)[0].contains("Skjæring"), "{call}: {row:?}");
     }
 }
+
+/// #104: et linjestykke med navn svarer med lengden, som raden uten navn, også i rommet.
+#[test]
+fn a_named_segment_answers_with_its_length() {
+    for (surface, start, end, unnamed, length) in [
+        (Plane, "(0, 0)", "(2, 1)", "a = sqrt(5)", "sqrt(5)"),
+        (Space, "(0, 0, 0)", "(1, 2, 2)", "a = 3", "3"),
+    ] {
+        let mut s = session_on(surface);
+        let row = put(&mut s, &format!("Linjestykke({start}, {end})"));
+        assert_eq!(lines(&row)[0], unnamed, "{row:?}");
+        for named in [
+            format!("s = Linjestykke({start}, {end})"),
+            format!("t := Linjestykke({start}, {end})"),
+        ] {
+            let row = put(&mut s, &named);
+            let name = &named[..1];
+            assert_eq!(lines(&row)[0], format!("{name} = {length}"), "{named}: {row:?}");
+            assert_eq!(row.result[0].sign, ResultSign::Gives, "{named}");
+        }
+    }
+}
