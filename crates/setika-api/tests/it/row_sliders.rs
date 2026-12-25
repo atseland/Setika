@@ -2458,3 +2458,224 @@ fn a_row_reference_keeps_the_slider_values_in_the_check() {
     assert!(s.cas_delete(1));
     assert_ne!(answer_or_error(&s, 2), "cas.undefined");
 }
+
+/// #192: et `Bytt` som gir et uttrykk (ikke et tall), regnes med uttrykket i kontrollen fra #189,
+/// så en nevner som blir null med glidertallene, gir feilen.
+#[test]
+fn a_substitute_with_an_expression_keeps_its_expression_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "1/(f(x) + Bytt(f(x); a = 1))");
+    eval(&mut s, 3, "1/(f(x) + Bytt(f(x); a = 1) - Bytt(f(x); a = 2) + Bytt(f(x); a = 2))");
+    eval(&mut s, 4, "f(x)");
+    eval(&mut s, 5, "1/($4 + Bytt($4; a = 1))");
+    eval(&mut s, 6, "1/(f(x) + Bytt(f(x); a = 2))");
+    for v in [1, -1, 2, -1, -2] {
+        set(&mut s, 1, "a", f64::from(v));
+        for row in [2, 3, 5] {
+            let got = answer_or_error(&s, row);
+            assert_eq!(got == "cas.undefined", v == -1, "rad {row}, a = {v}: {got}");
+        }
+        let got = answer_or_error(&s, 6);
+        assert_eq!(got == "cas.undefined", v == -2, "rad 6, a = {v}: {got}");
+    }
+    // Raden redigeres: bytte til 2 gir ingen nullnevner ved a = -1.
+    set(&mut s, 1, "a", -1.0);
+    eval(&mut s, 2, "1/(f(x) + Bytt(f(x); a = 2))");
+    assert_ne!(answer_or_error(&s, 2), "cas.undefined");
+    eval(&mut s, 2, "1/(f(x) + Bytt(f(x); a = 1))");
+    assert_eq!(answer_or_error(&s, 2), "cas.undefined");
+    let error = s.cas_rows()[1].error.clone().unwrap();
+    assert!(!format!("{:?}", error.params).contains("bytt"), "{error:?}");
+    assert!(!format!("{:?}", error.params).contains("_r"), "{error:?}");
+}
+
+/// #192: et `Bytt` av én av to glidere har den andre igjen i svaret, og den regnes med sitt tall.
+/// I en definisjon skygger parameteren for et navn over (#188), også inne i `Bytt`.
+#[test]
+fn a_substitute_of_one_of_two_sliders_keeps_the_other_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "t := 5");
+    eval(&mut s, 2, "p(x) := b x + c");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "1/(p(x) - Bytt(p(x); b = 1))");
+    eval(&mut s, 4, "u(t) := 1/(p(t) - Bytt(p(t); b = 1))");
+    eval(&mut s, 5, "u(3)");
+    eval(&mut s, 6, "1/(p(x) - Bytt(p(x); b = 1, c = 0))");
+    for (b, cv) in [(2.0, 1.0), (1.0, 1.0), (1.0, 0.0), (3.0, 0.0)] {
+        set(&mut s, 2, "b", b);
+        set(&mut s, 2, "c", cv);
+        let got: Vec<String> = (3..=6).map(|r| answer_or_error(&s, r)).collect();
+        let undefined = |yes: bool| yes == got.iter().all(|g| g.starts_with("cas.undefined"));
+        match (b, cv) {
+            (1.0, 0.0) => assert!(undefined(true), "b = {b}, c = {cv}: {got:?}"),
+            (1.0, _) => {
+                assert!(got[..3].iter().all(|g| g.starts_with("cas.undefined")), "{got:?}");
+                assert!(!got[3].starts_with("cas."), "{got:?}");
+            }
+            _ => assert!(got.iter().all(|g| !g.starts_with("cas.")), "b = {b}, c = {cv}: {got:?}"),
+        }
+    }
+    // Byttet slettes fra raden: 1/p(x) er definert ved b = 1.
+    set(&mut s, 2, "b", 1.0);
+    eval(&mut s, 3, "1/p(x)");
+    assert!(!answer_or_error(&s, 3).starts_with("cas."));
+}
+
+/// #193: `$n` bærer glideren fra raden den kom fra, også når en annen rad over har en glider med
+/// samme navn.
+#[test]
+fn a_row_reference_keeps_its_own_slider_when_another_row_has_one_with_the_same_name() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "f(x)");
+    eval(&mut s, 4, "$3/$3");
+    eval(&mut s, 5, "g(x)");
+    eval(&mut s, 6, "$5/$5");
+    let cases = [(0.0, 2.0), (1.0, 2.0), (2.0, 0.0), (0.0, 0.0), (3.0, 3.0)];
+    for (a1, a2) in cases {
+        set(&mut s, 1, "a", a1);
+        set(&mut s, 2, "a", a2);
+        let four = answer_or_error(&s, 4);
+        let six = answer_or_error(&s, 6);
+        assert_eq!(four, if a1 == 0.0 { "cas.undefined" } else { "1" }, "rad 4, {a1}, {a2}");
+        assert_eq!(six, if a2 == 0.0 { "cas.undefined" } else { "1" }, "rad 6, {a1}, {a2}");
+    }
+    // Rad 3 redigeres: definert også ved a = 0.
+    set(&mut s, 1, "a", 0.0);
+    eval(&mut s, 3, "f(x) + 1");
+    assert_eq!(answer_or_error(&s, 4), "1");
+    eval(&mut s, 3, "f(x)");
+    assert_eq!(answer_or_error(&s, 4), "cas.undefined");
+    // Rad 2 slettes: rad 3 (`$2/$2`) følger glideren fra rad 1.
+    assert!(s.cas_delete(2));
+    assert_eq!(s.cas_rows()[2].input, "$2/$2");
+    assert_eq!(answer_or_error(&s, 3), "cas.undefined");
+    set(&mut s, 1, "a", 2.0);
+    assert_eq!(answer_or_error(&s, 3), "1");
+    // Rad 2 slettes også: raden `$2` viste til, er borte.
+    assert!(s.cas_delete(2));
+    set(&mut s, 1, "a", 0.0);
+    assert_eq!(answer_or_error(&s, 2), "cas.rowDeleted");
+}
+
+/// #193: to `$n` med hver sin glider som heter a, slås sammen i det symbolske svaret. Står a
+/// ikke igjen i svaret, er det ikke sikkert, og raden gir feilen (som `f(x)/g(x)`, review S20 F2).
+#[test]
+fn row_references_with_two_sliders_of_the_same_name_are_not_merged() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "f(x)");
+    eval(&mut s, 4, "g(x)");
+    let below = [
+        "$3/$4",
+        "$3 - $4",
+        "f(x) + g(x)",
+        "$7/$7",
+        "1/Bytt($3; a = 1)",
+        "1/($3 + Bytt($3; a = 1))",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 5, text);
+    }
+    let twice = "cas.sliderNameTwice";
+    for (a1, a2) in [(1, 2), (0, 2), (-1, 3), (2, 0)] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        let got: Vec<String> = (5..=10).map(|r| answer_or_error(&s, r)).collect();
+        let first = if a2 == 0 { "cas.undefined" } else { twice };
+        let last = if a1 == -1 { "cas.undefined".to_owned() } else { "j(x) = 1/(a*x + x)".into() };
+        let expected = [first, "a*x - a*x^2", "a*x^2 + a*x", twice, "h(x) = 1/x", &last];
+        assert_eq!(got, expected, "a = {a1}, {a2}");
+    }
+    // Rad 4 redigeres: med f(x) er det samme glider, og svaret står.
+    set(&mut s, 2, "a", 2.0);
+    eval(&mut s, 4, "f(x)");
+    assert_eq!(answer_or_error(&s, 5), "1");
+}
+
+/// #193: et navn som holder et uttrykk med glideren (`k := f(x)`), regnes med glideren det bærer,
+/// også når en annen rad har en glider med samme navn.
+#[test]
+fn a_name_holding_an_expression_keeps_its_slider_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "k := f(x)");
+    eval(&mut s, 4, "k/k");
+    for (a1, a2, shown) in [(0, 2, "cas.undefined"), (1, 0, "1"), (0, 0, "cas.undefined")] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        assert_eq!(answer_or_error(&s, 4), shown, "a = {a1}, {a2}");
+    }
+    // Rad 3 redigeres: definert også ved a = 0.
+    eval(&mut s, 3, "k := f(x) + 1");
+    assert_eq!(answer_or_error(&s, 4), "1");
+    eval(&mut s, 3, "k := f(x)");
+    assert_eq!(answer_or_error(&s, 4), "cas.undefined");
+    // Definisjonen slettes: k er et fritt navn, og k/k er 1.
+    assert!(s.cas_delete(3));
+    assert_eq!(answer_or_error(&s, 3), "1");
+}
+
+/// Review S37 F1, F2: navn som holder et uttrykk med hver sin glider a (`k/m`), slås sammen i det
+/// symbolske svaret og gir `cas.sliderNameTwice`, også når raden har et `Bytt` av et annet navn.
+#[test]
+fn names_holding_two_sliders_of_the_same_name_are_not_merged() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "f(x)");
+    eval(&mut s, 4, "g(x)");
+    eval(&mut s, 5, "k := f(x)");
+    eval(&mut s, 6, "m := g(x)");
+    let below = ["k/m", "$3/$4 + Bytt(b; b = 1)", "k - m", "k/m + Bytt(m; a = 1)", "k/k"];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 7, text);
+    }
+    let twice = "cas.sliderNameTwice";
+    for (a1, a2) in [(2, 3), (1, 1), (2, 5)] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        let got: Vec<String> = (7..=11).map(|r| answer_or_error(&s, r)).collect();
+        assert_eq!(got[..3], [twice, twice, "a*x - a*x^2"], "a = {a1}, {a2}");
+        // Et `Bytt` av glideren: eleven har selv satt tallet for a-ene i byttet.
+        assert_ne!(got[3], twice, "a = {a1}, {a2}");
+        assert_eq!(got[4], "1", "a = {a1}, {a2}");
+    }
+    // Rad 6 redigeres til samme glider: svaret står.
+    eval(&mut s, 6, "m := f(x) x");
+    assert_eq!(answer_or_error(&s, 7), "1/x");
+    // Rad 6 slettes: m er et fritt navn.
+    assert!(s.cas_delete(6));
+    assert_eq!(answer_or_error(&s, 6), "a*x/m");
+}
+
+/// Review S37 F3: et `Bytt` av én glider regnes med gliderne selve byttet bærer, også når raden
+/// har en annen glider med samme navn utenfor byttet.
+#[test]
+fn a_substitute_keeps_its_own_sliders_when_another_row_has_one_with_the_same_name() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "p(x) := b x + c");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := c x");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "1/(Bytt(p(x); b = 0) + g(1))");
+    for (c1, c2) in [(1, -1), (1, 2), (-2, 2), (0, 3)] {
+        set(&mut s, 1, "c", f64::from(c1));
+        set(&mut s, 2, "c", f64::from(c2));
+        let got = answer_or_error(&s, 3);
+        assert_eq!(got == "cas.undefined", c1 + c2 == 0, "c = {c1}, {c2}: {got}");
+    }
+}
