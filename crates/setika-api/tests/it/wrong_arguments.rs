@@ -66,3 +66,25 @@ fn an_argument_of_the_wrong_kind_gives_the_usage() {
         assert_eq!(run_rows(rows), expected, "{rows:?}");
     }
 }
+
+/// #48: på en plass der figuren bare tar et fast tall, kan en glider ikke styre figuren, så et
+/// navn som ikke er definert, er et ukjent navn, ikke et ekko eller en tom figurrad. Er navnet
+/// definert, regner raden. Radien i `Sirkel` kan bli en glider (D364) og står som før.
+#[test]
+fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
+    for (rows, expected) in [
+        (&["f(x) := x^2", "PunktPå(f, b)"][..], "ERR unknownName"),
+        (&["RegulærMangekant((0, 0), (1, 0), n)"], "ERR unknownName"),
+        (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, k)"], "ERR unknownName"),
+        (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, 1, 0, k)"], "ERR unknownName"),
+        (&["f(x) := x^2", "b = 1", "PunktPå(f, b)"], "A = (1, 1)"),
+        (&["f(x) := x^2", "g(x) := 2x", "k = 2", "GrafSkjæring(f, g, k)"], "A = (2, 4)"),
+    ] {
+        assert_eq!(run_rows(rows), expected, "{rows:?}");
+    }
+    let mut session = ten_digits_on(SurfaceKind::Plane);
+    let CasResult::Ok { row } = session.cas_eval(1, "Sirkel((0, 0), r)", CasMode::Exact) else {
+        panic!()
+    };
+    assert_eq!(row.undefined_names, ["r"]);
+}

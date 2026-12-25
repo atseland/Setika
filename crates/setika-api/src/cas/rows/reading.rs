@@ -100,8 +100,11 @@ pub(super) fn unknown_function(
 
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
-/// raden som et ekko med = (E138 (f), E141). En plass der en variant tar et tall (radien i
-/// `Sirkel(M, r)`), kan bli en glider og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge.
+/// raden som et ekko med = (E138 (f), E141). Det samme gjelder en plass der figuren bare tar et
+/// fast tall (parameteren i `PunktPå(f, b)`, antallet i `RegulærMangekant(A, B, n)`, nummeret i
+/// `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent navn», ikke et ekko
+/// eller en tom figurrad (#48). En plass der en variant tar et uttrykk (radien i `Sirkel(M, r)`),
+/// kan bli en glider (D364) og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge.
 fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a String> {
     use commands::Param;
     let variants: Vec<&[Param]> = commands::named(name)
@@ -127,7 +130,9 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
             && variants.iter().all(|params| {
                 matches!(
                     (params.get(i), params.last()),
-                    (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects))
+                    (Some(Param::Object | Param::Objects | Param::Number | Param::Count), _)
+                        | (Some(Param::Index), _)
+                        | (None, Some(Param::Objects))
                 )
             })
     };
