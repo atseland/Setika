@@ -368,14 +368,16 @@ const launchHolds = new Set<"recovery" | "preferences">(["recovery", "preference
 /**
  * Åpne fila systemet ba appen åpne (dobbeltklikk, «Åpne med», se `src-tauri/src/launch.rs`), som
  * Åpne: samme eksamensregel, spørsmål om ulagrede endringer og `open` i motoren. Er appen alt i
- * gang, skjer det i vinduet som er åpent.
+ * gang, skjer det i vinduet som er åpent. Er fila alt åpen, sies det bare fra.
  */
 export function openLaunched() {
   if (launchHolds.size > 0) return;
   launchedFile()
     .then((waiting) => {
-      if (!waiting) return;
-      if (!examRules().readFiles) inform(() => t("exam.noOpen"));
+      // Vinduet er hentet fram (`arrived`); eleven får vite hvorfor ingenting annet skjer (#121).
+      if (waiting === "alreadyOpen") inform(() => t("file.alreadyOpen"));
+      else if (waiting === "none") return;
+      else if (!examRules().readFiles) inform(() => t("exam.noOpen"));
       else replacing(openLaunchedFile);
     })
     .catch(logError);

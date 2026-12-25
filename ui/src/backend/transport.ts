@@ -431,9 +431,12 @@ export async function offerDroppedFile(dropped: Dropped | null): Promise<void> {
   (await web)?.webOfferFile(dropped);
 }
 
-/** Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Webappen får aldri en. */
-export const launchedFile = (): Promise<boolean> =>
-  inApp ? invoke<boolean>("launched_file") : Promise.resolve(false);
+/**
+ * Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? `alreadyOpen`: det var fila som
+ * alt er åpen (`Waiting` i `src-tauri/src/launch.rs`). Webappen får aldri en.
+ */
+export const launchedFile = (): Promise<"none" | "open" | "alreadyOpen"> =>
+  inApp ? invoke<"none" | "open" | "alreadyOpen">("launched_file") : Promise.resolve("none");
 
 /** Åpne fila systemet ba om, med samme `open` i motoren som Fil > Åpne. Stien kjenner bare skallet. */
 export const openLaunchedFile = (): Promise<{ done: boolean }> =>

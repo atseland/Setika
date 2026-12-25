@@ -6,7 +6,8 @@
       "nsis": {
         "installMode": "currentUser",
         "languages": ["Norwegian"],
-        "displayLanguageSelector": false
+        "displayLanguageSelector": false,
+        "installerHooks": "./windows/hooks.nsh"
       }
     }
   }
