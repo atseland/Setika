@@ -787,9 +787,9 @@ pub(super) fn pass(
                             // E132, E138 (g): motoren kunne ikke bruke kallet (`PunktPå(x^2, 1)`):
                             // radene under regner med punktet i figuren (`Tangent(A, f)`). E165:
                             // `P := Skjæring(f, g)` likeså (`P` under er punktet, ikke kallet).
-                            // Det eksakte punktet, bare når motoren har gitt hele lista: et punkt
-                            // fra søket i utsnittet flytter seg med visningen, mens raden huskes på
-                            // innholdet, så `P` under ville stått igjen med et gammelt punkt.
+                            // Det eksakte punktet når motoren har gitt hele lista. Ellers punktet i
+                            // figuren, med ≈ (#105): flytter søket det, er objektet endret, og
+                            // radene som leser navnet, regnes ut på nytt (E10).
                             let exact = saved.object(c).filter(|_| named).and_then(|o| {
                                 let found = crate::cas::points::solutions(c, o, &[o]);
                                 let complete = !found.searched && !found.periodic;
@@ -797,7 +797,7 @@ pub(super) fn pass(
                             });
                             if let Some(point) = exact {
                                 out.result = Some(named_value(full, point));
-                            } else if filled
+                            } else if (filled || named)
                                 && let Some(point) =
                                     saved.object(c).and_then(|o| point_expr(&o.value))
                             {

@@ -696,6 +696,14 @@ pub(crate) fn decimal_form(exact: Expr) -> Option<Expr> {
     setika_cas::same_value(&exact, &decimal).then_some(decimal)
 }
 
+/// Likningen `exact` med desimaltall, når ingen siffer er avrundet bort (`y = 3x/2` gir
+/// `y = 1.5x`); `None` ellers.
+pub(crate) fn decimal_equation(exact: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = exact else { return None };
+    let side = |e: &Expr| decimal_form(e.clone());
+    Some(Expr::equation(side(lhs)?, side(rhs)?))
+}
+
 /// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
 /// radius `sqrt(2)` er skrevet inn hele veien (E61 (2)).
 fn only_exact_numbers(e: &Expr) -> bool {
@@ -1136,7 +1144,7 @@ fn point_to_circle(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> 
 
 /// `Avstand(A, B)`, `Areal(T)` og `Omkrets(T)` skrevet med [`exact_form`], så motoren regner dem
 /// eksakt. `None` for andre målinger og objekter som ikke er skrevet inn hele veien.
-fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
+pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
     let is = |op: MeasureOp| commands::named(name).any(|row| row.op == Op::Measure(op));
     // `x(D)`: koordinaten i punktets eksakte form, ikke flyttallet i figuren (#52). En koordinat
     // med navn (en glider, en celle som `A1`) står med tallet i figuren som før.
@@ -1184,6 +1192,14 @@ fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Option<Expr> {
                 })
             }
             pair @ Expr::Tuple(items) if items.len() == 2 => Some(pair.clone()),
+            // `Omkrets(Mangekant((0, 0), (1, 0), (0, 1)))`: hjørnene er skrevet inn (#106).
+            Expr::Call { name, args }
+                if commands::named(name).any(|r| r.op == Op::Space(SpaceOp::Polygon))
+                    && args.iter().all(written_pair) =>
+            {
+                let corners = commands::norwegian(Op::Space(SpaceOp::Polygon));
+                Some(Expr::call(corners, args.clone()))
+            }
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
@@ -1230,7 +1246,7 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
     let pi = || Expr::Constant(setika_expr::Constant::Pi);
     let power = |e: &Expr, n: i64| bin(Pow, e.clone(), Expr::int(n));
     let times = |k: Expr, e: Expr| bin(Mul, k, e);
-    let candidate = if is(MeasureOp::Area) || is(MeasureOp::Perimeter) {
+    let candidate = if is(MeasureOp::Area) || is(MeasureOp::Perimeter) || is(MeasureOp::Radius) {
         let id = match arg {
             Expr::Symbol(s) => c.find(s),
             _ => None,
@@ -1241,7 +1257,9 @@ fn round_measure(name: &str, arg: &Expr, c: &Construction) -> Option<Expr> {
         }
         let distance = commands::norwegian(Op::Measure(MeasureOp::Distance));
         let (_, r) = circle_parts(c, arg, distance)?;
-        if is(MeasureOp::Area) {
+        if is(MeasureOp::Radius) {
+            r
+        } else if is(MeasureOp::Area) {
             times(pi(), power(&r, 2))
         } else {
             times(times(Expr::int(2), pi()), r)

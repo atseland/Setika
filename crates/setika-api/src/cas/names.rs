@@ -274,8 +274,16 @@ fn name_lines(
     shown: &[&GeoObject],
     decimal_first: bool,
 ) {
-    let named: Vec<&GeoObject> =
-        shown.iter().copied().filter(|o| Some(o.name.as_str()) != dto.defines.as_deref()).collect();
+    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket (#104):
+    // `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn.
+    let named: Vec<&GeoObject> = shown
+        .iter()
+        .copied()
+        .filter(|o| {
+            Some(o.name.as_str()) != dto.defines.as_deref()
+                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3)
+        })
+        .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
     // navngitte: navnet foran linjen, ikke kallet raden ble skrevet om til.
     if dto.defines.as_deref() == Some(main.name.as_str())
@@ -540,13 +548,16 @@ fn point_lines(
         exact.at(o).map(|found| found.value.clone()).or_else(|| rows::plane_exact_value(c, o, cas));
     match value {
         // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
-        Some(value) if decimal_first => match rows::decimal_form(value) {
-            Some(decimal) => {
-                let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
-                vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+        // En linje med samme likning i desimalform (`x = 0`, `y = 1.5x`) står også med → (#8 (d)).
+        Some(value) if decimal_first => {
+            match rows::decimal_form(value.clone()).or_else(|| rows::decimal_equation(&value)) {
+                Some(decimal) => {
+                    let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
+                    vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+                }
+                None => object_lines(c, cas, o, decimal_first),
             }
-            None => object_lines(c, cas, o, decimal_first),
-        },
+        }
         Some(value) => exact_first(c, cas, o, decimal_first, &value),
         None => object_lines(c, cas, o, decimal_first),
     }

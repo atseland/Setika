@@ -8,6 +8,11 @@ En likning av andre grad i `x` og `y` blir et **kjeglesnitt**: `x^2/9 + y^2/4 = 
 `x y = 1`, `x = y^2` og generelt `a x^2 + b x y + c y^2 + d x + e y + f = 0` (frie bokstaver blir
 glidere; `e` er Eulers tall). Undertypen (sirkel, ellipse, hyperbel, parabel eller utartet: to
 linjer, én linje, ett punkt, ingen punkter) følger verdiene og kan skifte når en glider dras.
+Undertypen avgjøres av koeffisientene slik eleven skrev dem: en liten koeffisient nulles aldri, så
+`x^2 + 0.00000000001y^2 = y` er en ellipse, ikke en parabel (#103). Bare avrundingsrester
+(`0.1y^2 + 0.2y^2 - 0.3y^2`) regnes som null. Er kurven dreid og den minste egenverdien så liten
+at flyttallene ikke kan skille den fra null, blir det ingen kurve, og
+raden sier «Ikke definert»: heller ingen kurve enn en gal.
 
 Likningen kan få et navn med kolon, `k: x^2/16 + y^2/4 = 1`, og navnet brukes i kommandoer:
 `Skjæring(k, y = x/2 + 1)`. Argumenter kan skrives rett inn i alle kommandoer i planet:
