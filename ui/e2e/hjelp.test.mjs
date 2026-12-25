@@ -205,7 +205,11 @@ describe("Brukerhjelpen", () => {
 
   it("prøver igjen når lastingen feilet, også med en ny adresse", async () => {
     // Lastingen feiler (som uten nett), både bakgrunnslastingen og når panelet åpnes.
-    const blocked = (route) => route.abort("internetdisconnected");
+    let stoppedCalls = 0;
+    const blocked = (route) => {
+      stoppedCalls += 1;
+      return route.abort("internetdisconnected");
+    };
     await t.page.route(/_virtual_hjelp/, blocked);
     await t.reload();
     await openPanel();
@@ -222,10 +226,11 @@ describe("Brukerhjelpen", () => {
     await loaded;
     await panel().getByRole("heading", { name: "Veiledninger" }).waitFor();
     assert.equal(await panel().getByText("Hjelpen kunne ikke lastes.").count(), 0);
-    // Meldingene i konsollen om forsøkene som ble stoppet.
+    assert.ok(stoppedCalls > 0, "lastingen feilet først");
+    // Meldingene i konsollen om forsøkene som ble stoppet. Chromium melder dem; WebKit melder
+    // ingenting for et stoppet modulkall (#134).
     const stopped = (e) =>
       /ERR_INTERNET_DISCONNECTED|dynamically imported module|_virtual_hjelp/.test(e);
-    assert.ok(t.errors.some(stopped), "lastingen feilet først");
     t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !stopped(e)));
   });
 

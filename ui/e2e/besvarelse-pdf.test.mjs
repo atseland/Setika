@@ -92,6 +92,10 @@ describe("PDF-sidene", () => {
           setTimeout(() => failed(new Error("eksporten kom aldri til export_pdf")), 30_000).unref(),
         ),
       ]);
+      // På skjermen har kopien høyde 0 (`delivery.css`); i utskriften får den full høyde. WebKit gir
+      // tom `innerText` for innhold som er klippet bort (#134), så sidene leses med høyden de har
+      // i utskriften.
+      await t.page.locator(".delivery-print").evaluate((copy) => (copy.style.height = "auto"));
       result = await read(t.page.locator(".delivery-print .d-page"));
     } finally {
       release();

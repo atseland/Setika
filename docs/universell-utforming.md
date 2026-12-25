@@ -228,7 +228,7 @@ Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. V
 Punktene krysset av under er kjørt automatisk, ikke av et menneske; et menneske må fortsatt gå gjennom
 hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skjermleser») ga 12 av 12
 2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
-omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også svaret på en ny funksjon, teller og nevner, og ingen LaTeX. Radsvaret for `sqrt(x + 1)` sier «slutt rot» (#115; VoiceOver-kjøringen står under). NVDA-prøven står under.
+omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også svaret på en ny funksjon, teller og nevner, og ingen LaTeX. 2026-12-25: 18 av 19, også at radsvaret for `h(x) = sqrt(x + 1)` sier «… kvadratroten av x pluss 1, slutt rot» (#115); den som feilet, var deloppgave-testen (#170, kjent ustabil). NVDA-prøven står under.
 
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (Delvis: NVDA i
       Edge 2026-12-19 leste lenken og Enter ga fokus i feltet, men siden starter med fokus i feltet, så
