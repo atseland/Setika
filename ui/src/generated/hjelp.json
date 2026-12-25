@@ -53,7 +53,7 @@
           }
         },
         {
-          "answer": "≈ x = 0.739",
+          "answer": "→ x ≈ 0.739",
           "fields": [
             "cas",
             "calculator"
@@ -64,9 +64,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "x = 0.739",
-                "sign": "≈",
-                "text": "x = 0.739"
+                "latex": "x \\approx 0.739",
+                "sign": "→",
+                "text": "x ≈ 0.739"
               }
             ],
             "error": null,
@@ -8217,7 +8217,7 @@
       "description": "Linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": "→ a = 2*sqrt(5)\n≈ a = 4.472",
+          "answer": "→ a = 2*sqrt(5)\n→ a ≈ 4.472",
           "fields": [
             "cas"
           ],
@@ -8235,9 +8235,9 @@
                 "text": "a = 2*sqrt(5)"
               },
               {
-                "latex": "a = 4.472",
-                "sign": "≈",
-                "text": "a = 4.472"
+                "latex": "a \\approx 4.472",
+                "sign": "→",
+                "text": "a ≈ 4.472"
               }
             ],
             "error": null,
@@ -8880,7 +8880,7 @@
       "description": "En regulær mangekant med en gitt side.",
       "examples": [
         {
-          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n≈ C = (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n≈ D = (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n≈ E = (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n≈ F = (-3.732, 2.464)",
+          "answer": "→ C = (6 - sqrt(3), 3 + 2*sqrt(3))\n→ C ≈ (4.268, 6.464)\n→ D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))\n→ D ≈ (0.536, 8.928)\n→ E = (-2*sqrt(3), 4*sqrt(3))\n→ E ≈ (-3.464, 6.928)\n→ F = (-2 - sqrt(3), 2*sqrt(3) - 1)\n→ F ≈ (-3.732, 2.464)",
           "fields": [
             "cas"
           ],
@@ -8898,9 +8898,9 @@
                 "text": "C = (6 - sqrt(3), 3 + 2*sqrt(3))"
               },
               {
-                "latex": "C = (4.268, 6.464)",
-                "sign": "≈",
-                "text": "C = (4.268, 6.464)"
+                "latex": "C \\approx (4.268, 6.464)",
+                "sign": "→",
+                "text": "C ≈ (4.268, 6.464)"
               },
               {
                 "latex": "D = (4 - 2 \\sqrt{3}, 2 + 4 \\sqrt{3})",
@@ -8908,9 +8908,9 @@
                 "text": "D = (4 - 2*sqrt(3), 2 + 4*sqrt(3))"
               },
               {
-                "latex": "D = (0.536, 8.928)",
-                "sign": "≈",
-                "text": "D = (0.536, 8.928)"
+                "latex": "D \\approx (0.536, 8.928)",
+                "sign": "→",
+                "text": "D ≈ (0.536, 8.928)"
               },
               {
                 "latex": "E = ({-2 \\sqrt{3}}, 4 \\sqrt{3})",
@@ -8918,9 +8918,9 @@
                 "text": "E = (-2*sqrt(3), 4*sqrt(3))"
               },
               {
-                "latex": "E = ({-3.464, 6.928})",
-                "sign": "≈",
-                "text": "E = (-3.464, 6.928)"
+                "latex": "E \\approx ({-3.464, 6.928})",
+                "sign": "→",
+                "text": "E ≈ (-3.464, 6.928)"
               },
               {
                 "latex": "F = ({-2 - \\sqrt{3}}, 2 \\sqrt{3} - 1)",
@@ -8928,9 +8928,9 @@
                 "text": "F = (-2 - sqrt(3), 2*sqrt(3) - 1)"
               },
               {
-                "latex": "F = ({-3.732, 2.464})",
-                "sign": "≈",
-                "text": "F = (-3.732, 2.464)"
+                "latex": "F \\approx ({-3.732, 2.464})",
+                "sign": "→",
+                "text": "F ≈ (-3.732, 2.464)"
               }
             ],
             "error": null,
@@ -9713,7 +9713,7 @@
       "description": "Et punkt som ligger på en linje, sirkel eller graf og kan dras langs den.",
       "examples": [
         {
-          "answer": "≈ A = (1.755, 0.959)",
+          "answer": "→ A ≈ (1.755, 0.959)",
           "fields": [
             "cas"
           ],
@@ -9726,9 +9726,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "A = (1.755, 0.959)",
-                "sign": "≈",
-                "text": "A = (1.755, 0.959)"
+                "latex": "A \\approx (1.755, 0.959)",
+                "sign": "→",
+                "text": "A ≈ (1.755, 0.959)"
               }
             ],
             "error": null,
@@ -9873,7 +9873,7 @@
           }
         },
         {
-          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n≈ A = (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n≈ B = (1.646, 1.823)",
+          "answer": "→ A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)\n→ A ≈ (-3.646, -0.823)\n→ B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)\n→ B ≈ (1.646, 1.823)",
           "fields": [
             "cas"
           ],
@@ -9890,9 +9890,9 @@
                 "text": "A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)"
               },
               {
-                "latex": "A = ({-3.646, -0.823})",
-                "sign": "≈",
-                "text": "A = (-3.646, -0.823)"
+                "latex": "A \\approx ({-3.646, -0.823})",
+                "sign": "→",
+                "text": "A ≈ (-3.646, -0.823)"
               },
               {
                 "latex": "B = \\left(\\sqrt{7} - 1, \\frac{1}{2} + \\frac{\\sqrt{7}}{2}\\right)",
@@ -9900,9 +9900,9 @@
                 "text": "B = (sqrt(7) - 1, 1/2 + sqrt(7)/2)"
               },
               {
-                "latex": "B = (1.646, 1.823)",
-                "sign": "≈",
-                "text": "B = (1.646, 1.823)"
+                "latex": "B \\approx (1.646, 1.823)",
+                "sign": "→",
+                "text": "B ≈ (1.646, 1.823)"
               }
             ],
             "error": null,
@@ -10177,7 +10177,7 @@
       "description": "Vinkelen i hjørnet, det midterste punktet, fra 0° til 180°, eller vinkelen mellom to vektorer.",
       "examples": [
         {
-          "answer": "≈ α = 71.565°",
+          "answer": "→ α ≈ 71.565°",
           "fields": [
             "cas",
             "sheet"
@@ -10192,9 +10192,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\alpha = 71.565^{\\circ}",
-                "sign": "≈",
-                "text": "α = 71.565°"
+                "latex": "\\alpha \\approx 71.565^{\\circ}",
+                "sign": "→",
+                "text": "α ≈ 71.565°"
               }
             ],
             "error": null,
@@ -11813,7 +11813,7 @@
       "description": "Medianen i en trekant: linjestykket fra det første hjørnet til midten av motstående side.",
       "examples": [
         {
-          "answer": "→ a = sqrt(34)/2\n≈ a = 2.915",
+          "answer": "→ a = sqrt(34)/2\n→ a ≈ 2.915",
           "fields": [
             "cas"
           ],
@@ -11832,9 +11832,9 @@
                 "text": "a = sqrt(34)/2"
               },
               {
-                "latex": "a = 2.915",
-                "sign": "≈",
-                "text": "a = 2.915"
+                "latex": "a \\approx 2.915",
+                "sign": "→",
+                "text": "a ≈ 2.915"
               }
             ],
             "error": null,
@@ -12043,7 +12043,7 @@
       "description": "Buen med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "≈ c = 4.99618309",
+          "answer": "→ c ≈ 4.99618309",
           "fields": [
             "cas"
           ],
@@ -12057,9 +12057,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "c = 4.99618309",
-                "sign": "≈",
-                "text": "c = 4.99618309"
+                "latex": "c \\approx 4.99618309",
+                "sign": "→",
+                "text": "c ≈ 4.99618309"
               }
             ],
             "error": null,
@@ -12088,7 +12088,7 @@
       "description": "Sirkelsektoren med sentrum i det første punktet, fra det andre mot klokka til retningen mot det tredje.",
       "examples": [
         {
-          "answer": "≈ sektor1 = 9.992366179",
+          "answer": "→ sektor1 ≈ 9.992366179",
           "fields": [
             "cas"
           ],
@@ -12102,9 +12102,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\mathrm{sektor1} = 9.992366179",
-                "sign": "≈",
-                "text": "sektor1 = 9.992366179"
+                "latex": "\\mathrm{sektor1} \\approx 9.992366179",
+                "sign": "→",
+                "text": "sektor1 ≈ 9.992366179"
               }
             ],
             "error": null,
@@ -12133,7 +12133,7 @@
       "description": "Sirkelbuen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "≈ c = 10.5372221",
+          "answer": "→ c ≈ 10.5372221",
           "fields": [
             "cas"
           ],
@@ -12147,9 +12147,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "c = 10.5372221",
-                "sign": "≈",
-                "text": "c = 10.5372221"
+                "latex": "c \\approx 10.5372221",
+                "sign": "→",
+                "text": "c ≈ 10.5372221"
               }
             ],
             "error": null,
@@ -12178,7 +12178,7 @@
       "description": "Sektoren med buen fra det første punktet gjennom det andre til det tredje.",
       "examples": [
         {
-          "answer": "≈ sektor1 = 11.78097245",
+          "answer": "→ sektor1 ≈ 11.78097245",
           "fields": [
             "cas"
           ],
@@ -12192,9 +12192,9 @@
           "shown": {
             "answer": [
               {
-                "latex": "\\mathrm{sektor1} = 11.78097245",
-                "sign": "≈",
-                "text": "sektor1 = 11.78097245"
+                "latex": "\\mathrm{sektor1} \\approx 11.78097245",
+                "sign": "→",
+                "text": "sektor1 ≈ 11.78097245"
               }
             ],
             "error": null,
@@ -12223,7 +12223,7 @@
       "description": "Halvsirkelen over linjestykket mellom to punkter.",
       "examples": [
         {
-          "answer": "→ c = sqrt(5)*π\n≈ c = 7.024814731",
+          "answer": "→ c = sqrt(5)*π\n→ c ≈ 7.024814731",
           "fields": [
             "cas"
           ],
@@ -12241,9 +12241,9 @@
                 "text": "c = sqrt(5)*π"
               },
               {
-                "latex": "c = 7.024814731",
-                "sign": "≈",
-                "text": "c = 7.024814731"
+                "latex": "c \\approx 7.024814731",
+                "sign": "→",
+                "text": "c ≈ 7.024814731"
               }
             ],
             "error": null,
@@ -14861,9 +14861,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = 2.129",
-                  "sign": "≈",
-                  "text": "x = 2.129"
+                  "latex": "x \\approx 2.129",
+                  "sign": "→",
+                  "text": "x ≈ 2.129"
                 }
               ],
               "error": null,
@@ -14923,9 +14923,9 @@
                   "text": "x = ln(10)/ln(2)"
                 },
                 {
-                  "latex": "x = 3.322",
-                  "sign": "≈",
-                  "text": "x = 3.322"
+                  "latex": "x \\approx 3.322",
+                  "sign": "→",
+                  "text": "x ≈ 3.322"
                 }
               ],
               "error": null,
@@ -14940,9 +14940,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = 8.31",
-                  "sign": "≈",
-                  "text": "x = 8.31"
+                  "latex": "x \\approx 8.31",
+                  "sign": "→",
+                  "text": "x ≈ 8.31"
                 }
               ],
               "error": null,
@@ -16547,9 +16547,9 @@
                   "text": "C = (sqrt(5), 0)"
                 },
                 {
-                  "latex": "C = (2.236, 0)",
-                  "sign": "≈",
-                  "text": "C = (2.236, 0)"
+                  "latex": "C \\approx (2.236, 0)",
+                  "sign": "→",
+                  "text": "C ≈ (2.236, 0)"
                 }
               ],
               "error": null,
@@ -17100,9 +17100,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = 1.146",
-                  "sign": "≈",
-                  "text": "x = 1.146"
+                  "latex": "x \\approx 1.146",
+                  "sign": "→",
+                  "text": "x ≈ 1.146"
                 }
               ],
               "error": null,
@@ -17453,9 +17453,9 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A = ({-1.732, 0})",
-                  "sign": "≈",
-                  "text": "A = (-1.732, 0)"
+                  "latex": "A \\approx ({-1.732, 0})",
+                  "sign": "→",
+                  "text": "A ≈ (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -17468,9 +17468,9 @@
                   "text": "C = (sqrt(3), 0)"
                 },
                 {
-                  "latex": "C = (1.732, 0)",
-                  "sign": "≈",
-                  "text": "C = (1.732, 0)"
+                  "latex": "C \\approx (1.732, 0)",
+                  "sign": "→",
+                  "text": "C ≈ (1.732, 0)"
                 }
               ],
               "error": null,
@@ -17715,9 +17715,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "x = 8.31",
-                  "sign": "≈",
-                  "text": "x = 8.31"
+                  "latex": "x \\approx 8.31",
+                  "sign": "→",
+                  "text": "x ≈ 8.31"
                 }
               ],
               "error": null,
@@ -18837,9 +18837,9 @@
                   "text": "x = 7*sin(2*π/9)/sin(13*π/36)"
                 },
                 {
-                  "latex": "x = 4.965",
-                  "sign": "≈",
-                  "text": "x = 4.965"
+                  "latex": "x \\approx 4.965",
+                  "sign": "→",
+                  "text": "x ≈ 4.965"
                 }
               ],
               "error": null,
@@ -18859,9 +18859,9 @@
                   "text": "c = sqrt(296 - 280*cos(5*π/18))/2"
                 },
                 {
-                  "latex": "c = 5.386",
-                  "sign": "≈",
-                  "text": "c = 5.386"
+                  "latex": "c \\approx 5.386",
+                  "sign": "→",
+                  "text": "c ≈ 5.386"
                 }
               ],
               "error": null,
@@ -18936,9 +18936,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\alpha = 56.31^{\\circ}",
-                  "sign": "≈",
-                  "text": "α = 56.31°"
+                  "latex": "\\alpha \\approx 56.31^{\\circ}",
+                  "sign": "→",
+                  "text": "α ≈ 56.31°"
                 }
               ],
               "error": null,
@@ -19448,9 +19448,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\alpha = 79.695^{\\circ}",
-                  "sign": "≈",
-                  "text": "α = 79.695°"
+                  "latex": "\\alpha \\approx 79.695^{\\circ}",
+                  "sign": "→",
+                  "text": "α ≈ 79.695°"
                 }
               ],
               "error": null,
@@ -19683,9 +19683,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "D = (2, 2, 2)",
-                  "sign": "≈",
-                  "text": "D = (2, 2, 2)"
+                  "latex": "D \\approx (2, 2, 2)",
+                  "sign": "→",
+                  "text": "D ≈ (2, 2, 2)"
                 }
               ],
               "error": null,
@@ -19974,9 +19974,9 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A = ({-1.732, 0})",
-                  "sign": "≈",
-                  "text": "A = (-1.732, 0)"
+                  "latex": "A \\approx ({-1.732, 0})",
+                  "sign": "→",
+                  "text": "A ≈ (-1.732, 0)"
                 },
                 {
                   "latex": "B = (0, 0)",
@@ -19989,9 +19989,9 @@
                   "text": "C = (sqrt(3), 0)"
                 },
                 {
-                  "latex": "C = (1.732, 0)",
-                  "sign": "≈",
-                  "text": "C = (1.732, 0)"
+                  "latex": "C \\approx (1.732, 0)",
+                  "sign": "→",
+                  "text": "C ≈ (1.732, 0)"
                 }
               ],
               "error": null,
@@ -20147,9 +20147,9 @@
                   "text": "a = 2*sqrt(5)"
                 },
                 {
-                  "latex": "a = 4.472",
-                  "sign": "≈",
-                  "text": "a = 4.472"
+                  "latex": "a \\approx 4.472",
+                  "sign": "→",
+                  "text": "a ≈ 4.472"
                 }
               ],
               "error": null,
@@ -20359,9 +20359,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "\\alpha = 71.565^{\\circ}",
-                  "sign": "≈",
-                  "text": "α = 71.565°"
+                  "latex": "\\alpha \\approx 71.565^{\\circ}",
+                  "sign": "→",
+                  "text": "α ≈ 71.565°"
                 }
               ],
               "error": null,

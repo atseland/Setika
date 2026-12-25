@@ -86,7 +86,7 @@ fn the_sign_is_approx_only_when_digits_are_lost() {
     // Rader med desimaltall og ukjente eller lister har alltid hatt `≈`.
     for (n, text) in [(6, "x/3 + 0.5"), (7, "(1/3, 0.5)")] {
         let r = row(&mut s, n, text);
-        assert_eq!(r.result[0].sign, ResultSign::Approx, "{text}: {r:?}");
+        assert!(r.result[0].shown_approximate(), "{text}: {r:?}");
         assert!(!r.alternate, "{text}");
     }
     // Opplesing og eksport følger formen raden står i.

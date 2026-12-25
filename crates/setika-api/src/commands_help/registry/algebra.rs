@@ -20,7 +20,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         &[
             ex(SYM, "Løs(x^2 - 5x + 6 = 0)").gives("→ x = 2 ∨ x = 3"),
             ex(SYM, "Løs(sin(x) = 1/2, 0 <= x <= 2π)").gives("→ x = π/6 ∨ x = 5*π/6"),
-            ex(SYM, "Løs(cos(x) = x)").gives("≈ x = 0.739"),
+            ex(SYM, "Løs(cos(x) = x)").gives("→ x ≈ 0.739"),
         ],
     )
     .hidden(&["Los", "NLos", "Løys", "NLøys"])

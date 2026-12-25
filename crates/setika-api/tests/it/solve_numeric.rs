@@ -78,14 +78,14 @@ fn a_solution_set_proven_empty_stays_empty() {
 #[test]
 fn a_numeric_answer_is_marked_as_approximate() {
     let (text, note) = run(&["Løs(cos(x) = x)"]);
-    assert_eq!(text, "x = 0.7390851332");
+    assert_eq!(text, "x ≈ 0.7390851332");
     // Funnet ved søk, som kan overse røtter (E20a).
     assert_eq!(note.as_deref(), Some("cas.searchedSolutions"));
     let (text, note) = run(&["NLøs(x^5 - x - 1 = 0)"]);
-    assert_eq!(text, "x = 1.167303978");
+    assert_eq!(text, "x ≈ 1.167303978");
     assert_eq!(note.as_deref(), Some("solve.approximate"));
     // Et søk innenfor grenser: bare røttene i intervallet.
-    assert_eq!(answer(&["Løs(tan(x) = x, 0 < x < 10)"]), "x = 4.493409458 ∨ x = 7.725251837");
+    assert_eq!(answer(&["Løs(tan(x) = x, 0 < x < 10)"]), "x ≈ 4.493409458 ∨ x ≈ 7.725251837");
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn a_search_that_finds_nothing_is_not_an_empty_set() {
 #[test]
 fn a_root_next_to_a_pole_is_not_written_as_the_pole() {
     let text = answer(&["Løs(ln(x - 1) + 27 + x = 0, 0 <= x <= 3; x)"]);
-    assert_eq!(text, "x = 1.0000000000006914");
+    assert_eq!(text, "x ≈ 1.0000000000006914");
     // Ligger roten utenfor intervallet, er svaret en feil og ikke polen.
     let text = answer(&["Løs(ln(x - 1) + 27 + x = 0, 0 <= x <= 1; x)"]);
     assert!(text.starts_with("ERR cas.noSolution"), "{text}");
@@ -136,12 +136,12 @@ fn no_message_sends_the_student_to_nsolve() {
 fn both_names_keep_to_the_domain_of_the_function() {
     for name in ["NLøs", "Løs", "Solve", "NSolve"] {
         let call = format!("{name}(T(x) = 20)");
-        assert_eq!(answer(&["T(x) := 0.5x^2 - 4x + 25, x >= 5", &call]), "x = 6.449489743");
+        assert_eq!(answer(&["T(x) := 0.5x^2 - 4x + 25, x >= 5", &call]), "x ≈ 6.449489743");
     }
     // Rediger funksjonen: uten mengden kommer den andre roten med igjen.
     let mut s = crate::common::ten_digits();
     eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
-    assert_eq!(eval(&mut s, 2, "NLøs(T(x) = 20)", CasMode::Exact).0, "x = 6.449489743");
+    assert_eq!(eval(&mut s, 2, "NLøs(T(x) = 20)", CasMode::Exact).0, "x ≈ 6.449489743");
     eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25", CasMode::Exact);
     let both = eval(&mut s, 2, "NLøs(T(x) = 20)", CasMode::Exact).0;
     assert!(both.contains("1.550510257") && both.contains("6.449489743"), "{both}");
@@ -155,7 +155,7 @@ fn both_names_keep_to_the_domain_of_the_function() {
 #[test]
 fn numeric_gives_the_solutions_as_decimals() {
     let mut s = crate::common::ten_digits();
-    let decimals = "x = -1.414213562 ∨ x = 1.414213562";
+    let decimals = "x ≈ -1.414213562 ∨ x ≈ 1.414213562";
     assert_eq!(eval(&mut s, 1, "Løs(x^2 = 2)", CasMode::Numeric).0, decimals);
     eval(&mut s, 2, "x^2 = 2", CasMode::Solve);
     assert_eq!(eval(&mut s, 3, "$2", CasMode::Numeric).0, decimals);
@@ -237,16 +237,23 @@ fn a_rounded_solution_is_marked_approximate() {
         let mut s = crate::common::ten_digits();
         eval(&mut s, 1, "T(x) := 0.5x^2 - 4x + 25, x >= 5", CasMode::Exact);
         let call = format!("{name}(T(x) = 20)");
-        assert_eq!(eval(&mut s, 2, &call, CasMode::Exact).0, "x = 6.449489743");
-        assert_eq!(sign(&mut s, 2, &call, CasMode::Exact), "approx", "{call}");
+        assert_eq!(eval(&mut s, 2, &call, CasMode::Exact).0, "x ≈ 6.449489743");
+        // D374: `≈` står i svaret, bak pilen.
+        assert_eq!(sign(&mut s, 2, &call, CasMode::Exact), "gives", "{call}");
     }
     let mut s = crate::common::ten_digits();
-    assert_eq!(sign(&mut s, 1, "Løs(x^2 = 2.5)", CasMode::Exact), "approx");
+    assert_eq!(
+        eval(&mut s, 1, "Løs(x^2 = 2.5)", CasMode::Exact).0,
+        "x ≈ -1.58113883 ∨ x ≈ 1.58113883"
+    );
     // Desimaltall som er eksakte, står uten `≈`.
     assert_eq!(eval(&mut s, 2, "Løs(x^2 = 0.25)", CasMode::Exact).0, "x = -0.5 ∨ x = 0.5");
     assert_eq!(sign(&mut s, 2, "Løs(x^2 = 0.25)", CasMode::Exact), "gives");
     // `Numerisk` på en `Løs`-rad.
-    assert_eq!(sign(&mut s, 3, "Løs(x^2 = 2)", CasMode::Numeric), "approx");
+    assert_eq!(
+        eval(&mut s, 3, "Løs(x^2 = 2)", CasMode::Numeric).0,
+        "x ≈ -1.414213562 ∨ x ≈ 1.414213562"
+    );
     assert_eq!(sign(&mut s, 4, "Løs(x^2 = 2)", CasMode::Exact), "gives");
     // Redigert: uten desimaltall i definisjonen er svaret eksakt og uten `≈`.
     let mut s = crate::common::ten_digits();
@@ -290,9 +297,9 @@ fn an_assumption_keeps_the_domain_of_the_function() {
 fn numeric_keeps_the_notes_of_solve() {
     let mut s = crate::common::ten_digits();
     let (text, note) = eval(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric);
-    assert_eq!(text, "x = 0.7390851332");
+    assert_eq!(text, "x ≈ 0.7390851332");
     assert_eq!(note.as_deref(), Some("cas.searchedSolutions"));
-    assert_eq!(sign(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric), "approx");
+    assert_eq!(sign(&mut s, 1, "Løs(cos(x) = x)", CasMode::Numeric), "gives");
     let (text, note) = eval(&mut s, 2, "Løs(x^2 = -1)", CasMode::Numeric);
     assert_eq!(text, "{}");
     assert_eq!(note.as_deref(), Some("solve.noRealComplex"));
@@ -304,7 +311,7 @@ fn numeric_keeps_the_notes_of_solve() {
     assert_eq!(run(&["Numerisk(Løs(cos(x) = x))"]).1.as_deref(), Some("cas.searchedSolutions"));
     // Rediger raden til en annen likning: merknaden følger den nye likningen.
     let (text, note) = eval(&mut s, 2, "Løs(x^2 = 2)", CasMode::Numeric);
-    assert_eq!(text, "x = -1.414213562 ∨ x = 1.414213562");
+    assert_eq!(text, "x ≈ -1.414213562 ∨ x ≈ 1.414213562");
     assert_eq!(note, None);
     assert!(s.cas_delete(2));
 }

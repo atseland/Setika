@@ -69,7 +69,7 @@ fn rows_have_a_local_scope() {
     assert_eq!(next(&mut s, "x^2 = $3", CasMode::Solve), "x = -2*sqrt(3) ∨ x = 2*sqrt(3)");
     assert_eq!(
         next(&mut s, "Løs(x^2 = 2)", CasMode::Numeric),
-        "x = -1.414213562 ∨ x = 1.414213562"
+        "x ≈ -1.414213562 ∨ x ≈ 1.414213562"
     );
     assert_eq!(next(&mut s, "x^2 - a^2", CasMode::Factor), "(x - 3)*(x + 3)");
     assert_eq!(next(&mut s, "(x + 1)^2", CasMode::Expand), "x^2 + 2*x + 1");
@@ -526,12 +526,19 @@ fn remembered_rows_follow_every_change() {
     fn check(s: &Session) -> Vec<CasRowDto> {
         let remembered = s.cas_rows();
         let _format = s.format_scope();
-        let fresh = crate::cas::rows::evaluate(
-            &document::rows(&s.surface.construction),
+        let (c, rows, cas) = (
             &s.surface.construction,
-            &SymbolicCas::default(),
-            setika_doc::AnswerForm::Exact,
+            document::rows(&s.surface.construction),
+            SymbolicCas::default(),
         );
+        let form = setika_doc::AnswerForm::Exact;
+        let mut fresh: Vec<_> = crate::cas::rows::evaluate(&rows, c, &cas, form)
+            .into_iter()
+            .map(std::sync::Arc::new)
+            .collect();
+        let mut names = crate::cas::names::Names::default();
+        rows::shown_rows(&mut fresh, &rows, c, &cas, form, &mut names, None);
+        let fresh: Vec<_> = fresh.into_iter().map(std::sync::Arc::unwrap_or_clone).collect();
         assert_eq!(remembered, fresh);
         remembered
     }

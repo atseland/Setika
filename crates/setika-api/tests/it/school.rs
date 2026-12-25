@@ -195,8 +195,8 @@ fn rounded_answers_are_read_as_approximately_equal() {
 
 /// Raden slik den leses når eleven går til den med piltastene (B29): inntastingen og svaret, med
 /// svaret hentet fra raden slik grensesnittet gjør det.
-fn read_row(s: &mut Session, line: &str, lang: setika_api::Language) -> String {
-    use setika_api::ResultSign::{Approx, Gives};
+pub(crate) fn read_row(s: &mut Session, line: &str, lang: setika_api::Language) -> String {
+    use setika_api::ResultSign::Gives;
     let n = s.cas_rows().len() + 1;
     let CasResult::Ok { row } = s.cas_eval(n, line, CasMode::Exact) else { panic!("{line}") };
     let mut texts = Vec::new();
@@ -204,9 +204,10 @@ fn read_row(s: &mut Session, line: &str, lang: setika_api::Language) -> String {
     if let Some(output) = &row.output {
         texts.push(output.text.clone());
         signs.push(row.result.first().map_or(Gives, |l| l.sign));
-        for extra in row.result.iter().skip(1).filter(|l| l.sign == Approx) {
+        // Desimallinjene under svaret, med `≈` foran eller i svaret (D374, `rowSpeech.ts`).
+        for extra in row.result.iter().skip(1).filter(|l| l.shown_approximate()) {
             texts.push(extra.value.text.clone());
-            signs.push(Approx);
+            signs.push(extra.sign);
         }
     }
     s.a11y_row(n, &row.input, &texts, &signs, lang)
@@ -239,7 +240,7 @@ fn a_row_is_read_with_what_was_typed_and_the_answer() {
     // Et omtrentlig svar sier det selv, og et svar etter en pil kommer etter et kolon.
     assert_eq!(
         read_row(&mut s, "Løs(x^3 + x = 1)", Nb),
-        "Løs av parentes x i tredje pluss x er lik 1 parentes slutt, x er omtrent lik 0.682"
+        "Løs av parentes x i tredje pluss x er lik 1 parentes slutt: x er omtrent lik 0.682"
     );
     assert_eq!(
         read_row(&mut s, "sin(1)", Nb),

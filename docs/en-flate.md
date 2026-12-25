@@ -302,6 +302,17 @@ Orkestratorens valg:
     som bevisst står uvist (spør «Lag glidere») skilles fra en som feilet. Å lagre det endrer
     radformatet (filformatet), så det trenger et valg fra brukeren.
   - Agentens forslag: filer åpnes uten migrering.
+- **≈ i selve svaret (D374, eierens valg 2026-12-25):** et svar som vises avrundet, har `≈`;
+  `=` står bare når det som vises, er lik verdien (`same_value` avgjør, også med ukjente:
+  `x + 0.5` har `=`). Et navn med en verdi får `≈` mellom navnet og verdien bak pilen
+  (`→ a ≈ 1.235`, `→ A ≈ (1.414, 1.414)`, `→ x ≈ 1.414`); likninger, linjer og ulikheter har `≈`
+  foran (`≈ l: y = 1*x`), fordi `=` der er en del av svaret. To steder setter tegnet: definisjoner
+  og likninger når linjen lages (`result::exact`), og navnene på resten etter at radene er satt
+  sammen (`session::rows::shown_rows`, `result::approximate_in_rows`, husket per rad så draingen
+  gjenbruker JSON-en), og i kalkulatoren. Innsettingen (D342) har fortsatt `=`. Numerisk på et
+  eksakt tall som vises som det er (`1/2`), har `=`. Felle: et punkt eller en vinkel målt i
+  figuren kan stå med `≈` selv om verdien er hel (`α ≈ 90°`), fordi motoren ikke har vist at den
+  er eksakt. Låst av `tests/it/approx_in_answer.rs`.
 - **Definisjoner med glidere viser glidertallet (R2, D15, eierens valg 2026-12-23):**
   med `a := 1.23456` vist som glider gir `m(x) := a x + 1` og `m(x) = a x + 1` svaret
   `m(x) = 1.23456x + 1`, som for et tall fra en rad over (#71): tallet står uavrundet med `=`, mens

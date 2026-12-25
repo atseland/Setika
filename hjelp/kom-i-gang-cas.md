@@ -20,7 +20,7 @@ Løs(x^2 = 4)
 → x = -2 ∨ x = 2
 ```
 
-Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et tilnærmet svar står uten tegn foran, og knappen til høyre i raden viser da ≈. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
+Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `→` foran løsninger og definisjoner. Et avrundet svar har `≈` i svaret, for eksempel `≈ 1.414` eller `→ a ≈ 1.235`. Se [Eksakt og tilnærmet svar](eksakt-og-tilnaermet.md).
 
 ## Bruk et svar videre
 

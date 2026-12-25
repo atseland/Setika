@@ -48,6 +48,8 @@ pub(crate) struct Names {
     seen_by: Vec<(usize, Locals)>,
     /// Det gjennomgangen startet med ([`Start`]): det den første raden ser.
     start: Option<Arc<Start>>,
+    /// Radene med `≈` lagt inn i svaret sist (D374, [`result::approximate_in_rows`]).
+    pub(crate) approximated: result::Approximated,
 }
 
 /// En rad med navnene lagt på ([`name_row`]), og det den ble laget av. Raden er den samme når
@@ -78,6 +80,7 @@ impl Names {
             seen: self.seen,
             seen_by: Vec::new(),
             start: None,
+            approximated: self.approximated,
         }
     }
 

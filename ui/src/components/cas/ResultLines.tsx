@@ -15,13 +15,13 @@ export const SIGNS: Record<ResultSign, { latex: string; text: string; lead: Key 
   check: { latex: "\\checkmark", text: "✓", lead: "a11y.kept" },
 };
 
-/** Tegnene CAS-raden ikke skriver foran svaret: knappen til høyre viser formen (D337). */
-const SHOWN_BY_BUTTON: ResultSign[] = ["approx", "check"];
-
 /**
- * Står svaret uten tegn foran i CAS-raden? Bare når hele svaret har formen knappen viser (første
- * linje er ≈ eller ✓); en ≈-linje under et eksakt svar beholder tegnet.
+ * Tegnet CAS-raden ikke skriver foran svaret: knappen til høyre viser formen (D337). `≈` står
+ * alltid i selve svaret når det vises avrundet (D374).
  */
+const SHOWN_BY_BUTTON: ResultSign[] = ["check"];
+
+/** Står svaret uten tegn foran i CAS-raden? Bare når raden er beholdt uregnet (✓). */
 export const bareAnswer = (lines: ResultLine[]) =>
   lines.length > 0 && SHOWN_BY_BUTTON.includes(lines[0].sign);
 
@@ -29,7 +29,7 @@ export function ResultFormula(props: {
   line: ResultLine;
   space?: string;
   wrap?: boolean;
-  /** Uten ≈ og ✓ foran svaret; skjermleseren får dem fortsatt lest. */
+  /** Uten ✓ foran svaret; skjermleseren får det fortsatt lest. */
   bare?: boolean;
   /** Flatene fra motoren vises (klikk på svar, D342). */
   parts?: boolean;
@@ -104,7 +104,7 @@ export default function ResultLines(props: {
   lines: ResultLine[];
   space?: string;
   wrap?: boolean;
-  /** CAS-raden: ≈ og ✓ står på knappen, ikke foran svaret (`bareAnswer`). */
+  /** CAS-raden: ✓ står på knappen, ikke foran svaret (`bareAnswer`). */
   bare?: boolean;
   /**
    * Klikk på svar (D342): en flate setter inn verdien, et klikk ellers på linjen hele svaret.

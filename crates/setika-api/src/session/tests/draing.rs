@@ -61,6 +61,29 @@ fn dragging_a_point_in_the_middle_rebuilds_only_what_reads_it() {
     compare(&s, &["dra punktet i rad 12".to_owned()]);
 }
 
+/// D374: en rad med `≈` lagt inn i svaret (`a := 1.23456`, `sqrt(2)` som punkt) er den samme `Arc`
+/// som sist når et annet punkt dras, så JSON-en gjenbrukes også for den.
+#[test]
+fn rows_with_approx_in_the_answer_are_kept_while_dragging() {
+    let mut s = many_points(6);
+    write(&mut s, 7, "a := 1.23456");
+    write(&mut s, 8, "(1, sqrt(2))");
+    write(&mut s, 9, "Skjæring(x^2 + y^2 = 4, y = x)");
+    assert!(s.cas_rows()[6].output.as_ref().unwrap().text.contains(" ≈ "));
+    let point = shown_by(&s, 3);
+    let (_, rows_before) = frame(&mut s, point, 2.5);
+    let (_, rows) = frame(&mut s, point, 2.6);
+    let new: Vec<usize> = rows
+        .iter()
+        .zip(&rows_before)
+        .enumerate()
+        .filter(|(_, (now, was))| !Arc::ptr_eq(now, was))
+        .map(|(i, _)| i + 1)
+        .collect();
+    assert_eq!(new, [3], "rader som ikke er de samme som sist");
+    compare(&s, &["dra punktet i rad 3".to_owned()]);
+}
+
 /// Grafikken er panorert: søkeutsnittet er nytt. Radene ser det bare gjennom objektene som leter
 /// i det, så de andre radene regnes ikke ut på nytt. Før ble alt regnet ut, ca. 300 ms i den
 /// store fila ved første dra etter åpning og etter hver panorering (E10).

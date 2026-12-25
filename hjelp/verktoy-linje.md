@@ -28,7 +28,7 @@ Linje(A, B)
 → l: y = x/2
 Linjestykke(A, B)
 → a = 2*sqrt(5)
-≈ a = 4.472
+→ a ≈ 4.472
 ```
 
 ## Konstruksjoner

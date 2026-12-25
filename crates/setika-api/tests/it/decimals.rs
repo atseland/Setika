@@ -40,7 +40,7 @@ fn three_decimals_is_the_default() {
     let r = row(&mut s, "2/3 + 0.5", CasMode::Exact);
     assert_eq!(r.result[0].sign, ResultSign::Approx);
     // `Løs` i numerisk modus følger den samme regelen (E38 (16)).
-    assert_eq!(shown(&mut s, "Løs(x^2 = 2)", CasMode::Numeric), "x = -1.414 ∨ x = 1.414");
+    assert_eq!(shown(&mut s, "Løs(x^2 = 2)", CasMode::Numeric), "x ≈ -1.414 ∨ x ≈ 1.414");
 }
 
 #[test]
@@ -363,6 +363,6 @@ fn ten_chosen_digits_hold_for_numeric_solutions() {
     let mut s = with_significant(10);
     assert_eq!(
         shown(&mut s, "Løs(x^5 - 3x + 1 = 0)", CasMode::Exact),
-        "x = -1.388791984 ∨ x = 0.3347341419 ∨ x = 1.214648043"
+        "x ≈ -1.388791984 ∨ x ≈ 0.3347341419 ∨ x ≈ 1.214648043"
     );
 }

@@ -20,7 +20,7 @@ Feil: Fant ingen løsning i intervallet [-1000000, 1000000] (numerisk søk – b
 
 ```cas
 Løs(e^x = x + 2, 0 <= x <= 3)
-≈ x = 1.146
+→ x ≈ 1.146
 Merknad: Numerisk løsning. Det kan finnes flere; sjekk med grafen.
 ```
 

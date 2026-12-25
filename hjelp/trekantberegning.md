@@ -15,7 +15,7 @@ I en trekant er $A = 40°$, $B = 65°$ og $b = 7$. Du skal finne $a$. Sinussetni
 ```cas
 Løs(x/sin(40°) = 7/sin(65°))
 → x = 7*sin(2*π/9)/sin(13*π/36)
-≈ x = 4.965
+→ x ≈ 4.965
 ```
 
 Det eksakte svaret står med vinklene i radianer.
@@ -27,7 +27,7 @@ To sider er 5 og 7, og vinkelen mellom dem er 50°. Den tredje siden $c$ er gitt
 ```cas
 Løs(c^2 = 5^2 + 7^2 - 2*5*7*cos(50°), c > 0)
 → c = sqrt(296 - 280*cos(5*π/18))/2
-≈ c = 5.386
+→ c ≈ 5.386
 ```
 
 Uten vilkåret får du også den negative løsningen.
@@ -46,7 +46,7 @@ C = (2, 3)
 Avstand(B, C)
 = 5
 Vinkel(B, A, C)
-≈ α = 56.31°
+→ α ≈ 56.31°
 Areal(Mangekant(A, B, C))
 = 9
 ```

@@ -6,7 +6,7 @@ summary: Hva = og ≈ betyr i CAS, og hvordan du bytter mellom eksakt svar, desi
 commands: Løs
 ---
 
-CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et tilnærmet svar er et avrundet desimaltall. I hjelpen står `=` foran eksakte svar og `≈` foran tilnærmede. I CAS-raden viser knappen til høyre formen. Er svaret tilnærmet, står det uten tegn foran, og knappen viser ≈. En linje med desimaltall under et eksakt svar beholder ≈. Et desimaltall kan også være eksakt, og da står `=` foran.
+CAS gir eksakte svar når det går: brøker, røtter og $\pi$ står uregnet. Et tilnærmet svar er et avrundet desimaltall. Et avrundet svar har `≈` i svaret: foran tallet (`≈ 1.414`), eller mellom navnet og verdien når svaret har et navn (`a ≈ 1.235`, `A ≈ (1.414, 1.414)`). `=` står bare når det som vises, er lik verdien. Et desimaltall kan også være eksakt, og da står `=`. Knappen til høyre i raden viser formen svaret står i.
 
 ```cas
 sqrt(8)
@@ -58,6 +58,6 @@ Noen svar finnes bare tilnærmet, for eksempel når Løs leter numerisk. Da stå
 
 ```cas
 Løs(x^x = 5)
-≈ x = 2.129
+→ x ≈ 2.129
 Merknad: Numerisk løsning. Det kan finnes flere; sjekk med grafen.
 ```

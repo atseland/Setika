@@ -21,10 +21,10 @@ Du finner nullpunktene og ekstremalpunktene til $f(x) = x^3 - 3x$ og får dem te
    Nullpunkt(f)
    → x = -sqrt(3) ∨ x = 0 ∨ x = sqrt(3)
    → A = (-sqrt(3), 0)
-   ≈ A = (-1.732, 0)
+   → A ≈ (-1.732, 0)
    → B = (0, 0)
    → C = (sqrt(3), 0)
-   ≈ C = (1.732, 0)
+   → C ≈ (1.732, 0)
    ```
 
 3. Velg **Ekstremalpunkt** i **Graf**. Svaret sier hvilket punkt som er toppunkt og hvilket som er bunnpunkt, og punktene tegnes. De heter D og E, fordi A, B og C er i bruk.

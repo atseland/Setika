@@ -308,6 +308,15 @@ impl Session {
                     }
                 }
             }
+            // D374: et avrundet navn med en verdi har `≈` i selve svaret.
+            for line in answer.result.iter_mut().chain(&mut answer.decimal_result).chain(
+                answer
+                    .translations
+                    .iter_mut()
+                    .flat_map(|o| o.result.iter_mut().chain(o.decimal_result.iter_mut())),
+            ) {
+                result::approximate_in_answer(line);
+            }
             answer.scientific_note = crate::format::scientific_note(text);
             answer.decimal_suggestion =
                 setika_expr::decimal_suggestion(text).and_then(|(fixed, pair)| {
