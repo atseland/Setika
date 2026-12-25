@@ -2,7 +2,7 @@
 //! tusenvis av navn: parseren kopierer konteksten for hver tekst den tolker, og radene i et stort
 //! dokument gir ett navn hver.
 
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// Så mange navn ligger i den delen som kopieres, før de legges i en delt bunke.
@@ -13,8 +13,8 @@ const RECENT: usize = 32;
 /// flyttes få ganger. Et navn står ett sted.
 #[derive(Debug, Clone, Default)]
 pub(super) struct NameSet {
-    sealed: Vec<Arc<BTreeSet<String>>>,
-    recent: BTreeSet<String>,
+    sealed: Vec<Arc<HashSet<String>>>,
+    recent: HashSet<String>,
 }
 
 impl NameSet {
@@ -36,7 +36,7 @@ impl NameSet {
     fn seal(&mut self) {
         let mut top = std::mem::take(&mut self.recent);
         while let Some(set) = self.sealed.pop_if(|set| set.len() <= top.len()) {
-            top.append(&mut Arc::unwrap_or_clone(set));
+            top.extend(Arc::unwrap_or_clone(set));
         }
         self.sealed.push(Arc::new(top));
     }
@@ -72,6 +72,7 @@ impl Eq for NameSet {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn behaves_like_a_set_across_sealed_piles_and_copies() {
