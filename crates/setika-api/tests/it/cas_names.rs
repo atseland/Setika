@@ -817,3 +817,34 @@ fn a_named_segment_answers_with_its_length() {
         }
     }
 }
+
+/// #105: `D` under en skjæring funnet numerisk følger punktet når en glider endrer grafen, og når
+/// utsnittet flyttes og søket finner et annet punkt. Radene leses uten å skrives på nytt.
+#[test]
+fn the_name_of_a_searched_intersection_follows_the_point() {
+    let mut s = session_on(Plane);
+    let a = put(&mut s, "a := 1").row;
+    assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
+    put(&mut s, "f(x) := x + e^(x + a)");
+    put(&mut s, "g(x) := 0");
+    put(&mut s, "D = Skjæring(f, g)");
+    put(&mut s, "D");
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-1, 0)"]);
+    let id = { s.construction().find("a").unwrap().0 };
+    assert!(s.set_slider(id, 2.0, None));
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-1.557, 0)"]);
+    assert_eq!(s.cas_rows()[4].result[0].sign, ResultSign::Approx);
+
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "P = Skjæring(f, y = 0)");
+    put(&mut s, "P");
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    let c = s.construction_of(Plane);
+    let p = c.get(c.find("P").unwrap()).unwrap().value.as_point().unwrap();
+    assert!(p.x > 19.0, "{p:?}");
+    assert_eq!(lines(&s.cas_rows()[2]), [format!("({:.3}, 0)", p.x)]);
+}

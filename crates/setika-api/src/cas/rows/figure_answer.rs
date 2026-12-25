@@ -383,7 +383,9 @@ pub(super) fn named_value(full: &Expr, value: Expr) -> Expr {
 /// Punktet i planet som tallpar, med tallene slik de skrives.
 pub(super) fn point_expr(value: &setika_geo::GeoValue) -> Option<Expr> {
     let p = value.as_point()?;
-    Some(Expr::Tuple(vec![written(p.x)?, written(p.y)?]))
+    // Avrundingsrester (`-3.67·10^-16` ved siden av `-9.425`) er null, som i punktet figuren viser.
+    let [x, y] = format::tidy_coordinates([p.x, p.y]);
+    Some(Expr::Tuple(vec![written(x)?, written(y)?]))
 }
 
 /// Et mål som er et tall uten enhet (`Avstand`, `Areal`, `Stigning`), og y-verdien til et sted
