@@ -778,3 +778,20 @@ fn the_point_below_a_named_intersection_follows_a_drag() {
     assert_eq!(lines(&s.cas_rows()[3]), ["P = (-1, 0)", "A = (3, 0)"]);
     assert_eq!(lines(&s.cas_rows()[4]), ["(-1, 0)"]);
 }
+
+/// #105: navnet alene under en skjæring motoren ikke løste eksakt, er punktet fra figuren, med ≈,
+/// ikke kallet med funksjonene satt inn. Også når den ene kurven er en likning i kallet.
+#[test]
+fn the_name_of_a_searched_intersection_is_the_point() {
+    for (call, point) in [("Skjæring(f, g)", "(-1, 0)"), ("Skjæring(f, y = 2)", "(-0.208, 2)")] {
+        let mut s = session_on(Plane);
+        put(&mut s, "f(x) = x + e^(x+1)");
+        put(&mut s, "g(x) = 0");
+        put(&mut s, &format!("D = {call}"));
+        let row = put(&mut s, "D");
+        assert_eq!(lines(&row), [point], "{call}: {row:?}");
+        assert_eq!(row.result[0].sign, ResultSign::Approx, "{call}");
+        let row = put(&mut s, "D + (1, 1)");
+        assert!(row.error.is_some() || !lines(&row)[0].contains("Skjæring"), "{call}: {row:?}");
+    }
+}
