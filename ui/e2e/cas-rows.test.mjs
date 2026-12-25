@@ -179,7 +179,7 @@ describe("CAS-radene eier objektene sine", () => {
     assert.equal(rows[g - 2].error?.code, "cas.rowDeleted");
     assert.equal(rows[g - 2].input, "g(x) := x + $1");
     await t
-      .casError(g - 1)
+      .casLine(g - 1)
       .getByText("$1 viser til en rad som er slettet.")
       .waitFor();
     assert.ok(!(await t.casLine(g - 1).innerText()).includes("$0"));
