@@ -21,7 +21,7 @@ export default function Komponist(props: {
   /** LaTeX motoren har gitt for en tekst; spart for et kall. */
   known?: { text: string; latex: string | null };
   onInput: (value: string) => void;
-  onUnreadable?: (error: unknown) => void;
+  onUnreadable?: (error: unknown, latex?: string) => void;
   onSubmit: () => void;
   /** Navnet på sendeknappen, med tasten: «Legg til (Enter)». */
   send: string;
@@ -71,7 +71,7 @@ export default function Komponist(props: {
             value={props.value}
             known={props.known}
             onInput={(value) => props.onInput(value)}
-            onUnreadable={(error) => props.onUnreadable?.(error)}
+            onUnreadable={(error, latex) => props.onUnreadable?.(error, latex)}
             onKeyDown={(event) => props.onKeyDown?.(event)}
             onFocus={() => props.onFocus?.()}
           />

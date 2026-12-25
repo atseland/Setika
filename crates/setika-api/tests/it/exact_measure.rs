@@ -268,3 +268,40 @@ fn a_yes_no_question_built_in_the_row_is_not_shown_as_a_number() {
     let r = eval(&mut s, 2, "Areal(Mangekant(Midtpunkt(A, B), (0, 0), (1, 0)))", CasMode::Exact);
     assert_eq!(answer(&r), "1.75");
 }
+
+/// #106: målet av en sirkel, mangekant eller kule skrevet rett inn er eksakt, som for et objekt
+/// med navn, og påstår ikke at det bygger på tilnærmede verdier. Desimaltallet er den andre
+/// svarformen, og radene under regner med det eksakte.
+#[test]
+fn a_measure_of_a_figure_written_in_the_row_is_exact() {
+    use setika_api::ResultSign;
+    let mut s = Session::new();
+    let mut line = 0;
+    let mut eval = |s: &mut Session, text: &str, mode: CasMode| {
+        line += 1;
+        row(s.cas_eval(line, text, mode))
+    };
+    for (text, want) in [
+        ("Omkrets(Sirkel((0, 0), 1/2))", "π"),
+        ("Areal(Sirkel((0, 0), 1/2))", "π/4"),
+        ("Radius(Sirkel((1, 1), sqrt(2)))", "sqrt(2)"),
+        ("Areal(Sirkel((1, 2), sqrt(2)))", "2*π"),
+        ("Omkrets(Mangekant((0, 0), (1, 0), (0, 1)))", "2 + sqrt(2)"),
+        ("c := Omkrets(Sirkel((0, 0), 1/2))", "c = π"),
+        ("c + 1", "1 + π"),
+    ] {
+        let r = eval(&mut s, text, CasMode::Exact);
+        assert_eq!(answer(&r), want, "{text}");
+        assert_ne!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx), "{text}");
+        assert!(r.form.as_ref().and_then(|f| f.reason.as_ref()).is_none(), "{text}: {:?}", r.form);
+    }
+    // Regnet numerisk står desimaltallet, uten påstanden om tilnærmede verdier.
+    let r = eval(&mut s, "Omkrets(Sirkel((0, 0), 1/2))", CasMode::Numeric);
+    assert_eq!(answer(&r), "3.142");
+    assert!(r.form.as_ref().and_then(|f| f.reason.as_ref()).is_none(), "{:?}", r.form);
+    // Volumet av en kule i rommet.
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    let r = row(s.cas_eval(1, "Volum(Kule((0, 0, 0), 2))", CasMode::Exact));
+    assert_eq!(answer(&r), "32*π/3");
+}

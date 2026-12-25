@@ -2,8 +2,13 @@ import { Show } from "solid-js";
 import type { Failure } from "../../backend/api";
 import { errorText, t } from "../../i18n";
 import { makeSlidersLabel, SLIDERS_SHORTCUT, undefinedNames } from "../../toolbox/sliders";
+import Formula from "../common/Formula";
 
-export type SourcedFailure = Failure & { source: string };
+/**
+ * Feilen med teksten den gjelder. `latex`: mattefeltets innhold kunne ikke leses som tekst (`latex.*`),
+ * så kilden er feltets LaTeX, vist som formel slik eleven skrev den (#102).
+ */
+export type SourcedFailure = Failure & { source: string; latex?: string };
 
 /**
  * Feilmelding i elevens ord, med det feilaktige stedet i teksten markert. Kortet er aldri rødt:
@@ -59,11 +64,23 @@ export default function InputError(props: {
       </svg>
       <div class="feil-innhold">
         <p>{errorText(props.error)}</p>
-        <code>
-          {props.error.source.slice(0, props.error.start)}
-          <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
-          {props.error.source.slice(props.error.end)}
-        </code>
+        <Show
+          when={props.error.latex}
+          fallback={
+            <code>
+              {props.error.source.slice(0, props.error.start)}
+              <mark>{props.error.source.slice(props.error.start, props.error.end) || " "}</mark>
+              {props.error.source.slice(props.error.end)}
+            </code>
+          }
+        >
+          {(latex) => (
+            <code>
+              {/* En tom boks fra skjermtastaturet er en plassholder i MathLive, ikke i KaTeX. */}
+              <Formula latex={latex().replaceAll("\\placeholder{}", "\\square")} />
+            </code>
+          )}
+        </Show>
         <Show when={correction()}>
           {(fix) => (
             <button

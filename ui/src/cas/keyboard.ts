@@ -5,7 +5,7 @@ import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
-import { forgetHop, typeInExponent } from "./exponentExit";
+import { deleteFromExponent, forgetHop, powerInExponent, typeInExponent } from "./exponentExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -52,8 +52,7 @@ export function watchFocus() {
 
 export function closeKeyboard() {
   // Valget settes før fokus, så `focusin` i feltet ikke åpner tastaturet igjen. Tastaturet fjernes
-  // før fokus flyttes: mattefeltet tar fokus først etter ca. 60 ms, og gir opp hvis tasten som hadde
-  // fokus, forsvinner i mellomtiden.
+  // før fokus flyttes, så fokuset ikke faller til `body` når tasten som hadde det, forsvinner.
   setKeyboardChoice("closed");
   setKeyboardOpen(false);
   flush();
@@ -97,7 +96,6 @@ const changed = (input: HTMLElement) => input.dispatchEvent(new Event("input", {
  */
 const LATEX: Record<string, string> = {
   "^2": "^2",
-  "^": "^{#?}",
   "/": "\\frac{#@}{#?}",
   "sqrt()": "\\sqrt{#?}",
   "||": "\\left|#?\\right|",
@@ -136,16 +134,26 @@ export function insert(text: string, back = 0) {
       changed(input);
     },
     (field) => {
-      // Skjermtastaturet hopper ikke ut av eksponenten, så et siffer fra tastaturet etterpå står
-      // der det skrives (#60).
-      forgetHop(field);
       // Mellomrom skrives ikke i feltet; det går ut av brøken eller potensen (F5, valg e).
-      if (text === " ") return void field.executeCommand("moveAfterParent");
+      if (text === " ") {
+        forgetHop(field);
+        return void field.executeCommand("moveAfterParent");
+      }
       // Komma og `)` går ut av nevneren som fra tastaturet (#75, `fractionExit.ts`).
       if (field.selectionIsCollapsed) leaveFractions(field, text);
-      // `)` som lukker eksponentens første parentes, går ut av eksponenten (#60, D92).
-      if (field.selectionIsCollapsed && typeInExponent(field, text, false))
+      // Eksponenten følger samme regel som fra tastaturet (#130, D101 og D92): et siffer i tom
+      // eksponent hopper ut, et siffer eller punktum rett etter hoppet går inn igjen, og `)` som
+      // lukker eksponentens første parentes går ut.
+      if (!field.selectionIsCollapsed) forgetHop(field);
+      else if (typeInExponent(field, text)) return void changed(field);
+      // Potens-tasten lager den samme tomme eksponenten som `^` fra tastaturet, uten markert
+      // plassholder, så sifferet etterpå hopper ut som der. Rett etter en eksponent lages den nye
+      // inne i den, så eksponenten som står, ikke overskrives.
+      if (text === "^") {
+        if (!field.selectionIsCollapsed || !powerInExponent(field))
+          field.executeCommand(["typedText", "^"]);
         return void changed(field);
+      }
       field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });
       changed(field);
     },
@@ -189,8 +197,11 @@ export function backspace() {
       changed(input);
     },
     (field) => {
-      forgetHop(field);
-      field.executeCommand("deleteBackward");
+      // Rett etter en eksponent slettes det siste tegnet i den, som fra tastaturet (#129).
+      if (!field.selectionIsCollapsed || !deleteFromExponent(field)) {
+        forgetHop(field);
+        field.executeCommand("deleteBackward");
+      }
       changed(field);
     },
   );

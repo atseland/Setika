@@ -94,6 +94,10 @@ export function loadMathlive() {
       mathlive.MathfieldElement.keypressSound = null;
       mathlive.MathfieldElement.plonkSound = null;
       mathlive.MathfieldElement.computeEngine = null;
+      // MathLive gjør e-notasjon (`1e2`) om til `1\times10^{2}` når neste tegn skrives, og `\times`
+      // er vektorproduktet for motoren (#167). Uten mal: feltet viser det eleven skrev, og motoren
+      // leser e-notasjonen som en tierpotens (B18).
+      mathlive.MathfieldElement.scientificNotationTemplate = null;
       // Formlene leses på appens språk av Speech Rule Engine, som lastes i bakgrunnen (B13,
       // `speech.ts`). Den setter også markup (B2: ingen SSML-merker i feltets navn).
       startSpeech(mathlive.MathfieldElement);

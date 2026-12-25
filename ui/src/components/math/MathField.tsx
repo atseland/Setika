@@ -9,7 +9,7 @@ import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../.
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
-import { afterText, forgetHop, typeInExponent } from "../../cas/exponentExit";
+import { afterText, deleteFromExponent, forgetHop, typeInExponent } from "../../cas/exponentExit";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -39,8 +39,11 @@ export default function MathField(props: {
   /** LaTeX motoren har gitt for teksten `text` (den lagrede raden); spart for et kall. */
   known?: { text: string; latex: string | null };
   onInput: (text: string) => void;
-  /** LaTeX-en kunne ikke leses som tekst (`error`), eller kan det igjen (`undefined`). */
-  onUnreadable?: (error: unknown) => void;
+  /**
+   * LaTeX-en kunne ikke leses som tekst (`error`, med feltets `latex`), eller kan det igjen
+   * (`undefined`).
+   */
+  onUnreadable?: (error: unknown, latex?: string) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   onFocus?: () => void;
   onBlur?: (event: FocusEvent) => void;
@@ -78,6 +81,7 @@ export default function MathField(props: {
   function changed(element: CasMathField) {
     const mine = ++version;
     converted = element.value;
+    const latex = element.value;
     const done = track();
     // En tom grense i definisjonsmengden betyr en ensidig grense (E47).
     const work = latexToInput(oneSided(element.value)).then(
@@ -89,7 +93,7 @@ export default function MathField(props: {
         props.onInput(text);
       },
       (error: unknown) => {
-        if (mine === version) props.onUnreadable?.(error);
+        if (mine === version) props.onUnreadable?.(error, latex);
       },
     );
     converting.add(work);
@@ -137,11 +141,24 @@ export default function MathField(props: {
     // Et komma på nevnerens øverste nivå og en `)` uten partner i nevneren går ut av brøken før
     // MathLive skriver tegnet (#75, eierens valg Q7). Ellers blir eleven i brøken (B15).
     if (plain && element.selectionIsCollapsed) leaveFractions(element, event.key);
+    // Backspace rett etter en eksponent sletter i den, i stedet for å gå inn uten å slette (#129).
+    if (
+      event.key === "Backspace" &&
+      plain &&
+      !event.shiftKey &&
+      element.selectionIsCollapsed &&
+      deleteFromExponent(element)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      changed(element);
+      return;
+    }
     // Et siffer eller punktum rett etter et hopp ut av eksponenten går inn igjen, og en `)` som
     // lukker eksponentens første parentes går ut (#60, D101 og D92). Skifttasten alene teller ikke.
     if (!MODIFIERS.has(event.key)) {
       if (!plain || !element.selectionIsCollapsed) forgetHop(element);
-      else if (typeInExponent(element, event.key, true)) {
+      else if (typeInExponent(element, event.key)) {
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -165,6 +182,13 @@ export default function MathField(props: {
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
       host.append(element);
       harden(element);
+      // MathLive gir tastemottakeren fokus først etter 60 ms (`onFocus`), og taster i mellomtiden
+      // går til `body` og er tapt (#112). Mottakeren får fokus straks, så tastene går til feltet.
+      const focus = element.focus.bind(element);
+      element.focus = () => {
+        focus();
+        ariaField(element)?.focus({ preventScroll: true });
+      };
       element.setAttribute("data-math", "");
       element.setAttribute("data-complete", "cas");
       element.text = "";
@@ -176,7 +200,11 @@ export default function MathField(props: {
       element.addEventListener("input", () => changed(element));
       // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
       element.addEventListener("pointerdown", () => forgetHop(element));
-      element.addEventListener("focusout", () => forgetHop(element));
+      // Fokus til skjermtastaturet (tastaturbrukere) glemmer ikke hoppet: tastene skriver i feltet.
+      element.addEventListener("focusout", (event) => {
+        const to = event.relatedTarget;
+        if (!(to instanceof Element && to.closest("[data-keyboard]"))) forgetHop(element);
+      });
       // Tekst uten tast (en død `^`-tast gir `^1`): MathLive skriver den og hopper selv, og vi ser
       // etterpå om markøren står rett etter en eksponent av sifre (#60). MathLive stopper hendelsen
       // på tastaturfeltet, så den fanges på vei ned.

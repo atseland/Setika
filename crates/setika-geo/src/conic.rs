@@ -125,14 +125,27 @@ fn square_root(v: f64) -> Option<f64> {
 }
 
 impl Conic {
-    /// Kjeglesnittet med disse koeffisientene. `None` når alle er null (hele planet) eller noen
-    /// ikke er endelige.
+    /// Kjeglesnittet med koeffisienter som er regnet ut (en avbildning, fem punkter), der
+    /// avrundingen kan ha gitt rester opp mot [`ZERO`]. `None` når alle er null (hele planet)
+    /// eller noen ikke er endelige.
     pub fn from_coefficients(q: [f64; 6]) -> Option<Conic> {
+        Conic::classified(q, Coefficients::Computed)
+    }
+
+    /// Kjeglesnittet med koeffisientene i en likning eleven har skrevet (også med glidere). Rene
+    /// avrundingsrester er alt fjernet da (`polynomial::quadratic`), så en liten koeffisient
+    /// eleven har skrevet, nulles aldri (#103). Kan dreiningen ikke skille den fra null, er det
+    /// ingen kurve: heller ingen enn en gal.
+    pub fn from_equation(q: [f64; 6]) -> Option<Conic> {
+        Conic::classified(q, Coefficients::Typed)
+    }
+
+    fn classified(q: [f64; 6], source: Coefficients) -> Option<Conic> {
         let largest = q.iter().fold(0.0f64, |m, v| m.max(v.abs()));
         if !q.iter().all(|v| v.is_finite()) || largest == 0.0 {
             return None;
         }
-        Some(Conic { q, shape: classify(q, largest)? })
+        Some(Conic { q, shape: classify(q, largest, source)? })
     }
 
     /// Kjeglesnittet med en gitt kanonisk form (ikke utartet).
@@ -490,7 +503,38 @@ fn minimize(f: &dyn Fn(f64) -> f64, from: f64, to: f64, samples: u32) -> f64 {
     f64::midpoint(lo, hi)
 }
 
-fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
+/// Hvor koeffisientene til [`classify`] kommer fra.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Coefficients {
+    /// Fra en likning: eksakte så langt flyttall rekker.
+    Typed,
+    /// Regnet ut, med avrundingsrester.
+    Computed,
+}
+
+/// Er `v` null i en størrelse som er regnet ut fra tall av størrelsen `size`? Fra en likning er
+/// bare avrundingen i [`classify`] selv null; det som ligger mellom den og [`ZERO`], kan ikke
+/// skilles fra null etter en dreining, og gir `Err` (ingen kurve). Uten dreining regnes det
+/// eksakt.
+fn negligible(v: f64, size: f64, source: Coefficients, turned: bool) -> Result<bool, ()> {
+    match source {
+        Coefficients::Computed => Ok(v.abs() <= ZERO * size),
+        Coefficients::Typed if v.abs() <= NOISE * size => Ok(true),
+        Coefficients::Typed if turned && v.abs() <= ZERO * size => Err(()),
+        Coefficients::Typed => Ok(false),
+    }
+}
+
+/// Er koeffisienten `v` null, uten dreining? En skrevet koeffisient er alt renset for
+/// avrundingsrester (`polynomial::quadratic`), så bare 0 er null: `x² + 10⁻¹⁵·y² = y` er en ellipse.
+fn cleared(v: f64, size: f64, source: Coefficients) -> bool {
+    match source {
+        Coefficients::Computed => v.abs() <= ZERO * size,
+        Coefficients::Typed => v == 0.0,
+    }
+}
+
+fn classify(q: [f64; 6], largest: f64, source: Coefficients) -> Option<ConicShape> {
     // Delt på en toerpotens er heltallene fortsatt eksakte, så `k` under blir ikke støy (#51).
     let scale = 2f64.powi(largest.log2().floor() as i32);
     let q = q.map(|v| v / scale);
@@ -504,15 +548,30 @@ fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
         });
     }
     // Drei så blandingsleddet forsvinner. Uten blandingsledd beholdes x-aksen.
-    let theta = if b.abs() <= ZERO * quadratic { 0.0 } else { 0.5 * b.atan2(a - c) };
-    let u = if theta == 0.0 { Point2::new(1.0, 0.0) } else { upright(Point2::polar(theta)) };
+    let theta = if cleared(b, quadratic, source) { 0.0 } else { 0.5 * b.atan2(a - c) };
+    let turned = theta != 0.0;
+    let u = if turned { upright(Point2::polar(theta)) } else { Point2::new(1.0, 0.0) };
     let v = u.perp();
     let [mut l1, _, mut l2, d1, e1, _] = in_frame(&q, Point2::new(0.0, 0.0), u, v);
-    if l1.abs() <= ZERO * quadratic {
-        l1 = 0.0;
-    }
-    if l2.abs() <= ZERO * quadratic {
-        l2 = 0.0;
+    if turned {
+        // Etter dreiningen har den minste egenverdien mistet sifre. Produktet av dem,
+        // `a·c − b²/4`, har dem fortsatt, så den regnes av det: `x² + 10⁻¹¹·xy = y` er en hyperbel.
+        let size = (a * c).abs() + b * b / 4.0;
+        let det = a.mul_add(c, -(b * b / 4.0));
+        let first_is_big = l1.abs() >= l2.abs();
+        let big = if first_is_big { l1 } else { l2 };
+        let small = if negligible(det, size, source, true).ok()? { 0.0 } else { det / big };
+        if first_is_big {
+            l2 = small;
+        } else {
+            l1 = small;
+        }
+    } else {
+        for l in [&mut l1, &mut l2] {
+            if cleared(*l, quadratic, source) {
+                *l = 0.0;
+            }
+        }
     }
     if l1 != 0.0 && l2 != 0.0 {
         let (x0, y0) = (-d1 / (2.0 * l1), -e1 / (2.0 * l2));
@@ -562,7 +621,11 @@ fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
     let s0 = -ds / (2.0 * l);
     let rest = ds * ds / (4.0 * l) - f;
     let size = d1.abs().max(e1.abs()).max(quadratic);
-    if dt.abs() > ZERO * size {
+    let flat = match turned {
+        true => negligible(dt, size, source, turned).ok()?,
+        false => cleared(dt, size, source),
+    };
+    if !flat {
         // (s − s0)² = −(dt/l)·(t − t0)
         let t0 = rest / dt;
         let four_p = -dt / l;
@@ -572,7 +635,7 @@ fn classify(q: [f64; 6], largest: f64) -> Option<ConicShape> {
     }
     // Linjer på tvers av `along`: (s − s0)² = rest/l.
     let mut gap = rest / l;
-    if (rest.abs()) <= ZERO * (ds * ds / (4.0 * l)).abs().max(f.abs()) {
+    if negligible(rest, (ds * ds / (4.0 * l)).abs().max(f.abs()), source, false).ok()? {
         gap = 0.0;
     }
     let line = |s: f64| Line::new(along * s, upright(across));

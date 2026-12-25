@@ -77,6 +77,11 @@ impl Polynomial {
         self.0.get(&powers).map_or(0.0, |(v, _)| *v)
     }
 
+    /// Summen av absoluttverdiene til det koeffisienten er summen av.
+    pub fn size(&self, powers: Powers) -> f64 {
+        self.0.get(&powers).map_or(0.0, |(_, size)| *size)
+    }
+
     /// Koeffisienten foran leddet, der rene avrundingsrester er null.
     pub fn coefficient(&self, powers: Powers) -> f64 {
         self.0.get(&powers).map_or(0.0, |(v, size)| if v.abs() <= NOISE * size { 0.0 } else { *v })

@@ -42,8 +42,8 @@ pub(crate) use give_rows::{
 pub(crate) use groups::{Groups, companions};
 pub(crate) use locals::Locals;
 pub(crate) use measure::{
-    built_on_decimals, decimal_form, found_numerically, measured, plane_exact_value,
-    space_circle_exact,
+    built_on_decimals, decimal_equation, decimal_form, found_numerically, measured,
+    plane_exact_value, space_circle_exact,
 };
 #[cfg(test)]
 pub(crate) use memo::evaluate;

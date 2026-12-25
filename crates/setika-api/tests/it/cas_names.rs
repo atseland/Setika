@@ -778,3 +778,73 @@ fn the_point_below_a_named_intersection_follows_a_drag() {
     assert_eq!(lines(&s.cas_rows()[3]), ["P = (-1, 0)", "A = (3, 0)"]);
     assert_eq!(lines(&s.cas_rows()[4]), ["(-1, 0)"]);
 }
+
+/// #105: navnet alene under en skjæring motoren ikke løste eksakt, er punktet fra figuren, med ≈,
+/// ikke kallet med funksjonene satt inn. Også når den ene kurven er en likning i kallet.
+#[test]
+fn the_name_of_a_searched_intersection_is_the_point() {
+    for (call, point) in [("Skjæring(f, g)", "(-1, 0)"), ("Skjæring(f, y = 2)", "(-0.208, 2)")] {
+        let mut s = session_on(Plane);
+        put(&mut s, "f(x) = x + e^(x+1)");
+        put(&mut s, "g(x) = 0");
+        put(&mut s, &format!("D = {call}"));
+        let row = put(&mut s, "D");
+        assert_eq!(lines(&row), [point], "{call}: {row:?}");
+        assert_eq!(row.result[0].sign, ResultSign::Approx, "{call}");
+        let row = put(&mut s, "D + (1, 1)");
+        assert!(row.error.is_some() || !lines(&row)[0].contains("Skjæring"), "{call}: {row:?}");
+    }
+}
+
+/// #104: et linjestykke med navn svarer med lengden, som raden uten navn, også i rommet.
+#[test]
+fn a_named_segment_answers_with_its_length() {
+    for (surface, start, end, unnamed, length) in [
+        (Plane, "(0, 0)", "(2, 1)", "a = sqrt(5)", "sqrt(5)"),
+        (Space, "(0, 0, 0)", "(1, 2, 2)", "a = 3", "3"),
+    ] {
+        let mut s = session_on(surface);
+        let row = put(&mut s, &format!("Linjestykke({start}, {end})"));
+        assert_eq!(lines(&row)[0], unnamed, "{row:?}");
+        for named in [
+            format!("s = Linjestykke({start}, {end})"),
+            format!("t := Linjestykke({start}, {end})"),
+        ] {
+            let row = put(&mut s, &named);
+            let name = &named[..1];
+            assert_eq!(lines(&row)[0], format!("{name} = {length}"), "{named}: {row:?}");
+            assert_eq!(row.result[0].sign, ResultSign::Gives, "{named}");
+        }
+    }
+}
+
+/// #105: `D` under en skjæring funnet numerisk følger punktet når en glider endrer grafen, og når
+/// utsnittet flyttes og søket finner et annet punkt. Radene leses uten å skrives på nytt.
+#[test]
+fn the_name_of_a_searched_intersection_follows_the_point() {
+    let mut s = session_on(Plane);
+    let a = put(&mut s, "a := 1").row;
+    assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
+    put(&mut s, "f(x) := x + e^(x + a)");
+    put(&mut s, "g(x) := 0");
+    put(&mut s, "D = Skjæring(f, g)");
+    put(&mut s, "D");
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-1, 0)"]);
+    let id = { s.construction().find("a").unwrap().0 };
+    assert!(s.set_slider(id, 2.0, None));
+    assert_eq!(lines(&s.cas_rows()[4]), ["(-1.557, 0)"]);
+    assert_eq!(s.cas_rows()[4].result[0].sign, ResultSign::Approx);
+
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    put(&mut s, "P = Skjæring(f, y = 0)");
+    put(&mut s, "P");
+    let generation = s.view_state().generation;
+    let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
+    let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
+    assert!(s.set_view_state(update).accepted);
+    let c = s.construction_of(Plane);
+    let p = c.get(c.find("P").unwrap()).unwrap().value.as_point().unwrap();
+    assert!(p.x > 19.0, "{p:?}");
+    assert_eq!(lines(&s.cas_rows()[2]), [format!("({:.3}, 0)", p.x)]);
+}

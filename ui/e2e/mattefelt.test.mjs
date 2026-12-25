@@ -169,6 +169,55 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await t.casError(1).count(), 1);
     assert.equal((await t.casRows()).length, 0);
+    // Kildelinja viser det eleven skrev (feltets innhold som formel), ikke forrige lesbare tekst (#102).
+    const source = () =>
+      t.casError(1).locator("code annotation[encoding='application/x-tex']").textContent();
+    assert.equal(await source(), "5+2^{(3}");
+  });
+
+  it("kildelinja under lesefeilen viser det eleven skrev, også i en lagret rad (#102)", async () => {
+    await t.casOpen();
+    const source = (row) =>
+      t.casError(row).locator("code annotation[encoding='application/x-tex']").textContent();
+    await t.field().focus();
+    for (const key of "g(t):=t^(2t") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(1), "g(t):=t^{(2t}");
+    // Eleven skriver videre uten å lukke: kortet forsvinner, og Enter viser den nye kilden.
+    await t.page.keyboard.press("4");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 0, "kortet står etter redigeringen");
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(1), "g(t):=t^{(2t4}");
+    // Eleven retter: feilen forsvinner, og raden regnes ut.
+    await t.page.keyboard.press(")");
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 0);
+    assert.equal((await t.casRows()).length, 1);
+    // En lagret rad som gjøres uleselig, viser ikke den lagrede teksten.
+    await t.casType("2+3");
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    for (const key of "^(4") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(2), "2+3^{(4}");
+    await t.page.keyboard.press("5");
+    await t.idle();
+    assert.equal(
+      await t.casError(2).count(),
+      0,
+      "kortet står etter redigeringen i den lagrede raden",
+    );
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(2), "2+3^{(45}");
   });
 
   it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {
@@ -264,6 +313,161 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await latex(), "5^{(11)}+2");
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
+  it("Backspace rett etter en eksponent sletter i den, og det som skrives etterpå står utenfor (#129)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    /** Tast `keys` ett om gangen i en ny rad, og gi LaTeX og svaret. */
+    const typed = async (keys) => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of keys) await t.page.keyboard.press(key);
+      await t.idle();
+      const got = await latex();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      const error = await t.casError(row).count();
+      return { latex: got, answer: error ? undefined : await t.casAnswer(row) };
+    };
+    for (const [keys, want, answer] of [
+      [["x", "^", "2", "Backspace", "+", "1"], "x+1", undefined],
+      [["3", "^", "1", "4", "Backspace", "5", "+", "2"], "3^{15}+2", "14348909"],
+      [["3", "^", "1", "4", "Backspace", "Backspace", "+", "2"], "3+2", "5"],
+      [
+        ["2", "^", "x", "^", "4", "ArrowRight", "ArrowRight", "Backspace", "+", "1"],
+        "2^{x}+1",
+        undefined,
+      ],
+      [["e", "^", "(", "x", "+", "1", ")", "Backspace"], "e^{(x+1}", undefined],
+    ]) {
+      const got = await typed(keys);
+      assert.equal(got.latex, want, keys.join(" "));
+      if (answer) assert.equal(got.answer, answer, keys.join(" "));
+    }
+    // Indeks og eksponent: markøren havner ikke i indeksen når eksponenten forsvinner.
+    {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "x_1^2");
+      await t.idle();
+      await t.field().focus();
+      await t.page.keyboard.press("End");
+      for (const key of ["Backspace", "+", "1"]) await t.page.keyboard.press(key);
+      await t.idle();
+      assert.equal(await latex(), "x_1+1");
+    }
+    // Slutter eksponenten på en rot, går ⌫ inn i den, og neste ⌫ sletter der (står aldri fast).
+    {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "2^sqrt(x)");
+      await t.idle();
+      await t.field().focus();
+      await t.page.keyboard.press("End");
+      const before = await latex();
+      await t.page.keyboard.press("Backspace");
+      await t.page.keyboard.press("Backspace");
+      await t.idle();
+      assert.match(before, /x/);
+      assert.doesNotMatch(await latex(), /x/);
+    }
+    // Skjermtastaturets ⌫ gjør det samme.
+    await t.casSet((await t.casRows()).length + 1, "");
+    await t.field().focus();
+    for (const key of "3^14") await t.page.keyboard.press(key);
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    await keyboard.getByRole("button", { name: "Slett tegnet til venstre", exact: true }).click();
+    await t.page.keyboard.press("+");
+    await t.page.keyboard.press("2");
+    await t.idle();
+    assert.equal(await latex(), "3^1+2");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
+  it("skjermtastaturet følger samme eksponentregel som tastaturet (#130, D101)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    await t.field().focus();
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    const key = (name) => keyboard.getByRole("button", { name, exact: true });
+    /** `keys`: tastene på skjermtastaturet, eller `["fysisk", tast]` for det vanlige tastaturet. */
+    const typed = async (keys) => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const k of keys) {
+        if (Array.isArray(k)) await t.page.keyboard.press(k[1]);
+        else await key(k).click();
+      }
+      await t.idle();
+      const got = await latex();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      const error = await t.casError(row).count();
+      return { latex: got, answer: error ? undefined : await t.casAnswer(row) };
+    };
+    for (const [keys, want, answer] of [
+      [["x", "Potens", "1", "4", "+", "1"], "x^{14}+1", undefined],
+      [["3", "Potens", "1", "4"], "3^{14}", "4782969"],
+      [["2", "Potens", "1", ".", "5"], "2^{1.5}", undefined],
+      [["x", "Potens", "2", "+", "1"], "x^2+1", undefined],
+      [["5", "Potens", "(", "1", "1", ")", "+", "2"], "5^{(11)}+2", "48828127"],
+      // Blandet: skjermtast og fysisk tast etter hverandre.
+      [["3", "Potens", ["fysisk", "1"], "4", ["fysisk", "+"], "2"], "3^{14}+2", "4782971"],
+      [["3", ["fysisk", "^"], "1", ["fysisk", "4"], "+", "2"], "3^{14}+2", "4782971"],
+      // Potens rett etter en eksponent lager en ny inne i den, og overskriver den ikke.
+      [["2", "Potens", "3", "Potens", "4"], "2^{3^4}", "2417851639229258349412352"],
+      [["x", "Potens", "y", ["fysisk", "ArrowRight"], "Potens", "2"], "x^{y^2}", undefined],
+    ]) {
+      const got = await typed(keys);
+      const label = keys.flat().join(" ");
+      assert.equal(got.latex, want, label);
+      if (answer) assert.equal(got.answer, answer, label);
+    }
+    // Med fokus på tastene (tastaturbrukere) huskes hoppet også.
+    await t.casSet((await t.casRows()).length + 1, "");
+    await t.field().focus();
+    for (const k of ["3", "Potens", "1", "4", "+", "1"]) {
+      await key(k).focus();
+      await t.page.keyboard.press("Enter");
+    }
+    await t.idle();
+    assert.equal(await latex(), "3^{14}+1");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
+  it("e-notasjon tast for tast står som skrevet og leses som en tierpotens (#167, B18)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    for (const [text, want, answer] of [
+      ["erf(1e2)", "erf(1e2)", undefined],
+      ["1e2+1", "1e2+1", "101"],
+      ["(1e3)", "(1e3)", "1000"],
+      ["2.5e-3+1", "2.5e-3+1", undefined],
+      ["1E5+1", "1E5+1", "100001"],
+      ["1e2x+1", "1e2x+1", undefined],
+      ["Normalfordeling(0, 1, 1e200)", "Normalfordeling(0,\\,1,\\,1e200)", undefined],
+      // Eulers tall er uendret.
+      ["2e+1", "2e+1", undefined],
+    ]) {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of text) await t.page.keyboard.press(key);
+      await t.idle();
+      assert.equal(await latex(), want, text);
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      assert.equal(await t.casError(row).count(), 0, text);
+      if (answer) assert.equal(await t.casAnswer(row), answer, text);
+    }
   });
 
   it("en lagret 3^14 kan redigeres, og innlimt 3^14+2 er 3^14 + 2 (#60)", async () => {

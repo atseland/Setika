@@ -199,7 +199,7 @@ pub(crate) fn conic_of(state: &State, id: ObjectId) -> Option<Conic> {
         GeoValue::Conic(c) => Some(c.clone()),
         GeoValue::Circle { center, radius } => Conic::circle(*center, *radius),
         GeoValue::Implicit if object.kind == ObjectKind::Equation => {
-            Conic::from_coefficients(coefficients(object.effective_expr()?, &GeoEnv::new(state))?)
+            Conic::from_equation(coefficients(object.effective_expr()?, &GeoEnv::new(state))?)
         }
         _ => None,
     }
