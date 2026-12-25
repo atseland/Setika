@@ -103,3 +103,51 @@ fn a_reference_to_a_deleted_row_never_points_at_another_row() {
     eval(&mut s, 2, "g(x) := x + $1 + 0");
     assert_eq!(rows(&s)[1], ("g(x) := x + $1 + 0".to_owned(), "g(x) = x + 8 + 0".to_owned()));
 }
+
+/// #161: `7`, `f(x) := x^2` med egen linjetykkelse, skjult i Egenskaper, skrevet om til
+/// `f(x) := a*x` uten a. Å slette rad 1, som f ikke bruker, endrer ikke f: objektet står skjult
+/// med stilen sin, og raden får det tilbake, fortsatt skjult, når den er rettet (E131).
+#[test]
+fn deleting_an_unrelated_row_keeps_the_object_of_a_hidden_row_waiting_for_a_name() {
+    use setika_api::ObjectPatch;
+    let mut s = ten_digits();
+    eval(&mut s, 1, "7");
+    eval(&mut s, 2, "f(x) := x^2");
+    let f = s.cas_rows()[1].object.expect("f");
+    let style = ObjectPatch { line_width: Some(6.0), visible: Some(false), ..Default::default() };
+    s.update_objects(&[f], &style);
+    assert!(!s.cas_rows()[1].shown);
+    assert!(matches!(s.cas_eval(2, "f(x) := a*x", CasMode::Exact), CasResult::Ok { .. }));
+    let kept = |s: &Session| s.objects().into_iter().find(|o| o.id == f);
+    let before = kept(&s).expect("f står etter omskrivingen");
+    assert!(s.cas_delete(1));
+    let after = kept(&s).expect("f står etter slettingen");
+    assert_eq!((after.line_width, after.visible), (6.0, false));
+    assert_eq!(after.line_width, before.line_width);
+    // Rettet: samme objekt, med stilen og fortsatt skjult.
+    let row = eval(&mut s, 1, "f(x) := 2x");
+    assert_eq!(row.object, Some(f), "samme objekt");
+    assert!(!row.shown, "eleven skjulte f");
+    let object = kept(&s).expect("f");
+    assert_eq!((object.line_width, object.visible), (6.0, false));
+    // Lagret og åpnet: det samme.
+    let s = reopened(&s);
+    let object = s.objects().into_iter().find(|o| o.name.as_deref() == Some("f")).expect("f");
+    assert_eq!((object.line_width, object.visible), (6.0, false));
+    assert!(!s.cas_rows()[0].shown);
+}
+
+/// Motstykket til #161: en rad eleven har skjult, som bygger på raden som slettes, mister objektet
+/// som i et nytt dokument (D366).
+#[test]
+fn deleting_the_row_a_hidden_row_uses_still_drops_its_object() {
+    use setika_api::ObjectPatch;
+    let mut s = ten_digits();
+    eval(&mut s, 1, "7");
+    eval(&mut s, 2, "g(x) := x + $1");
+    let g = s.cas_rows()[1].object.expect("g");
+    s.update_objects(&[g], &ObjectPatch { visible: Some(false), ..Default::default() });
+    assert!(s.cas_delete(1));
+    assert!(s.objects().into_iter().all(|o| o.id != g), "g går med raden den bygget på");
+    assert_eq!(code(&s.cas_rows()[0]), Some(GONE));
+}

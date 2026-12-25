@@ -221,8 +221,35 @@ pub(crate) fn sync(c: &mut Construction, rows: &mut [Row], from: usize) {
 /// Som [`sync`] etter at radene fra `from` (fra 1) har fått nye numre fordi rader over er
 /// slettet. En rad som ikke lenger gir objektet sitt (`g(x) := x + $1` når rad 1 er slettet), mister
 /// det, med det som bygger på det, som en rad under en omskrevet rad (D366, #148).
-pub(crate) fn sync_removed(c: &mut Construction, rows: &mut [Row], from: usize) {
-    sync_where(c, rows, from, Change::Removed(from), |_| true);
+///
+/// `waiting` er radene ([`waiting`], nye numre) som alt feilet før slettingen: feilen deres er
+/// ikke slettingens, og objektet står med stilen sitt (#161).
+pub(crate) fn sync_removed(c: &mut Construction, rows: &mut [Row], from: usize, waiting: &[usize]) {
+    sync_where(c, rows, from, Change::Removed(from, waiting), |_| true);
+}
+
+/// Radene under de som slettes (`removed`, fra 1, stigende) som alt ikke gir objektet sitt: raden
+/// gir ikke noe uttrykk, eller objektet er ikke definert slik raden sier (`f(x) := a*x` uten a
+/// over en skjult `x^2`). Med numrene de får etter slettingen. Til [`sync_removed`].
+pub(crate) fn waiting(c: &Construction, rows: &[Row], removed: &[usize]) -> Vec<usize> {
+    let Some(&first) = removed.first() else { return Vec::new() };
+    let owns = |r: &Row| r.object(c).is_some() && !r.hidden_by_engine && !r.is_marker();
+    if !rows.iter().skip(first).any(owns) {
+        return Vec::new();
+    }
+    let sources = collect_sources(rows, first + 1..=rows.len(), c, Locals::start(rows, c), |_| {});
+    let behind = |saved: &Row, source: &Result<Expr, GeoError>| match (source, saved.object(c)) {
+        (Ok(expr), Some(o)) => !c.defined_as(o.id, expr),
+        (Err(_), _) => true,
+        (Ok(_), None) => false,
+    };
+    (first + 1..=rows.len())
+        .zip(sources)
+        .filter(|(row, source)| {
+            !removed.contains(row) && owns(&rows[row - 1]) && behind(&rows[row - 1], source)
+        })
+        .map(|(row, _)| row - removed.iter().filter(|&&r| r < row).count())
+        .collect()
 }
 
 /// Hva som er endret før [`sync_where`] går gjennom radene.
@@ -231,8 +258,8 @@ enum Change<'a> {
     None,
     /// Rad n er skrevet om; raden slik den var.
     Rewritten(usize, Option<&'a Row>),
-    /// Rader over rad n er slettet.
-    Removed(usize),
+    /// Rader over rad n er slettet; radene som alt feilet før ([`waiting`]).
+    Removed(usize, &'a [usize]),
 }
 
 /// Som [`sync`] etter at eleven har skrevet om rad `row`; `before` er raden slik den var. Gir den
@@ -297,11 +324,13 @@ fn sync_where(
         _ => (None, None),
     };
     // Rad `row` står under det som er endret: en omskrevet rad over, eller slettede rader. Ventet
-    // raden alt på et navn eller en retting (objektet skjult av motoren, E40 (7), R2), er feilen
-    // ikke slettingens, og objektet står skjult med stilen sin (review S24 F2).
+    // raden alt på et navn eller en retting (objektet skjult av motoren, E40 (7), R2, eller av
+    // eleven, #161), er feilen ikke slettingens, og objektet står med stilen sin (review S24 F2).
     let below = |row: usize, saved: &Row| match change {
         Change::Rewritten(r, _) => r < row,
-        Change::Removed(from) => from <= row && !saved.hidden_by_engine,
+        Change::Removed(from, waiting) => {
+            from <= row && !saved.hidden_by_engine && !waiting.contains(&row)
+        }
         Change::None => false,
     };
     // Gjennomgangen av radene over gjenbrukes til radene eller konstruksjonen endres. De fleste

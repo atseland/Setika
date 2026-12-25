@@ -643,9 +643,10 @@ impl Session {
             return None;
         }
         let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
+        let waiting = crate::cas::rows::waiting(&self.surface.construction, &rows, &removal.rows);
         self.change_rows(rows, |c, rows| {
             crate::cas::rows::remove_rows(c, rows, &removal)?;
-            crate::cas::rows::sync_removed(c, rows, removal.rows[0]);
+            crate::cas::rows::sync_removed(c, rows, removal.rows[0], &waiting);
             Ok(())
         })
         .ok()?;
