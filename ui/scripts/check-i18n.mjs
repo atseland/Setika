@@ -61,6 +61,7 @@ export const SAME_IN_EN = new Set([
   "sheet.fxGlyph",
   "error.raw",
   "error.cas.what.determinant",
+  "error.word.parameter",
   "error.exam.log.start",
   "error.export.cas.row",
   "error.export.cas.integral",
