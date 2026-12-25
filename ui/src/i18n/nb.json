@@ -249,6 +249,7 @@
   "file.open": "Åpne …",
   "file.save": "Lagre",
   "file.saveAs": "Lagre som …",
+  "file.alreadyOpen": "Filen er alt åpen.",
   "file.pickerExpired": "Nettleseren viste ikke filvelgeren, fordi Setika var opptatt for lenge etter klikket. Prøv igjen.",
   "file.openFile": "Åpne fil",
   "file.dropNotDocument": "Bare Setika-dokumenter (.setika) kan slippes her. Bruk Fil-menyen for andre filer.",

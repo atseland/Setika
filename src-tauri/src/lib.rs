@@ -298,7 +298,7 @@ async fn file(app: AppHandle, command: String, args: Value) -> Result<Value, Err
 
 /// Venter en fil systemet ba appen åpne (dobbeltklikk, «Åpne med»)? Se [`launch`].
 #[tauri::command]
-async fn launched_file(app: AppHandle) -> Result<bool, ErrorDto> {
+async fn launched_file(app: AppHandle) -> Result<launch::Waiting, ErrorDto> {
     // Etter køen, så en «Lagre som» som ligger der har gitt dokumentet fila.
     after_queued(app, |app, host| Ok(launch::waiting_for(&app.state::<Launched>(), &lock(host))))
         .await
@@ -319,7 +319,8 @@ async fn open_launched(app: AppHandle) -> Result<Value, ErrorDto> {
 #[tauri::command]
 async fn forget_launched(app: AppHandle) -> Result<(), ErrorDto> {
     after_queued(app, |app, host| {
-        launch::waiting_for(&app.state::<Launched>(), &lock(host));
+        // Eleven har ikke åpnet noe her, så det sies ikke fra om at fila alt er åpen.
+        let _ = launch::waiting_for(&app.state::<Launched>(), &lock(host));
         Ok(())
     })
     .await
@@ -831,6 +832,23 @@ mod tests {
         assert!(matches!(nsis.install_mode, NSISInstallerMode::CurrentUser));
         assert_eq!(nsis.languages.as_deref(), Some(&["Norwegian".to_string()][..]));
         assert!(!nsis.display_language_selector);
+        // #121: avinstalleringen fjerner den tomme nøkkelen for hver endelse; hooken har navnene
+        // fra filtilknytningen, så de må følge den.
+        let hooks = nsis.installer_hooks.expect("installerHooks");
+        let hooks = fs::read_to_string(dir.join(hooks)).expect("hooken finnes");
+        let associations = config.bundle.file_associations.expect("filtilknytning");
+        for association in &associations {
+            let class = association.name.as_deref().expect("klassenavn");
+            assert!(hooks.contains(&format!("\"{class}_backup\"")), "{class}");
+            // Eieren før avinstalleringen sammenlignes med Setikas egen klasse.
+            assert!(hooks.contains(&format!("$SetikaEier != \"{class}\"")), "{class}");
+            for ext in &association.ext {
+                assert!(hooks.contains(&format!("Software\\Classes\\.{}\"", ext.0)), "{}", ext.0);
+            }
+        }
+        // Tauri skriver sikkerhetskopien tilbake før POSTUNINSTALL, så eieren leses før.
+        assert!(hooks.contains("!macro NSIS_HOOK_PREUNINSTALL"));
+        assert!(hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"));
         // macOS og Linux beholder sine formater.
         let (value, _) = read_from(Target::MacOS, dir).expect("konfigen kan leses");
         let config: tauri::utils::config::Config =

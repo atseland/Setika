@@ -249,6 +249,7 @@
   "file.open": "Open …",
   "file.save": "Save",
   "file.saveAs": "Save as …",
+  "file.alreadyOpen": "The file is already open.",
   "file.pickerExpired": "The browser did not show the file picker because Setika was busy for too long after the click. Try again.",
   "file.openFile": "Open file",
   "file.dropNotDocument": "Only Setika documents (.setika) can be dropped here. Use the File menu for other files.",
