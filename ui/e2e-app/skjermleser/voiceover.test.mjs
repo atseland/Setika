@@ -243,15 +243,13 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     console.log(`# VoiceOver sa: ${fraction}`);
   });
 
-  // Svaret på raden leser `sqrt(x + 1)` som «kvadratroten av x pluss 1», likt `sqrt(x) + 1`; feltet
-  // sier «slutt rot». Kjent feil (funnet i #22): saken står som todo til den er rettet.
-  it("leser hvor roten slutter i svaret på en rad", {
-    todo: "radsvaret sier ikke «slutt rot» (funnet i #22)",
-  }, async () => {
+  // #115: svaret på raden sier hvor roten slutter, også sist i raden, så `sqrt(x + 1)` ikke høres
+  // som `sqrt(x) + 1`.
+  it("leser hvor roten slutter i svaret på en rad", async () => {
     await enterRow(await rowCount(), "h(x) = sqrt(x + 1)");
     const root = await sr.heard(/kvadratroten av/, { what: "roten" });
     console.log(`# VoiceOver sa: ${root}`);
-    assert.match(root, /kvadratroten av x pluss 1 slutt rot/);
+    assert.match(root, /kvadratroten av x pluss 1,? slutt rot/);
   });
 
   // #157: glideren gir VoiceOver tallet eleven ser (aria-valuetext), ikke flyttallstøyen
