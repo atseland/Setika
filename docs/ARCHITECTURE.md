@@ -739,7 +739,9 @@ så lagring, angring og navnebytte følger med.
   eller dras (til punktet pekeren førte til), så punktet følger kurven når en glider endrer den og
   kommer tilbake når glideren gjør det; finner Newton ikke kurven, er punktet udefinert, og ved
   draing står det. Punktverktøyet og «Punkt på objekt» lager det; skrevet er det `PunktPå(k, a)`
-  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitPointNotFound`) eller `PunktPå(k, x, y)`
+  (punktet med `x = a` og `y` nærmest 0, ellers `geo.implicitPointNotFound`; uten fortegnsskift i `F`
+  godtas et punkt bare når CAS finner det eksakt, for ingen terskel skiller et berøringspunkt fra et
+  minimum nær null, #6) eller `PunktPå(k, x, y)`
   med ankeret, som er formen det lagres og vises i. Punktet animeres ikke og driver ikke
   `GeometriskSted` (`geo.locusImplicit`): kurven har ingen parameter å følge. `Punkt(c)` i CAS for
   en bane i planet (sirkel, kjeglesnitt, linje, graf, implisitt kurve) skrives om til

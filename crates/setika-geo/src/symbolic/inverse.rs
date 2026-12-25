@@ -6,6 +6,10 @@
 //! til `f`, som blir definisjonsmengden til den omvendte (eierens valg O2, #20). Gir `Løs` flere
 //! løsninger eller ingen, er svaret en feil: `fn.notOneToOne` når to x-verdier er funnet med samme
 //! y-verdi, ellers `fn.inverseUnknown`. Svaret er aldri en gjetning.
+//!
+//! På et lukket intervall `a <= x <= b` kan `Løs` med mengden ofte ikke avgjøre betingelsene i y
+//! (`x^2` på `[0, 1]`, #164). Da prøves løsningene `Løs` gir uten mengden, én og én (se
+//! [`Evaluator::inverse_on_interval`]).
 
 use super::*;
 use setika_expr::RelOp;
@@ -118,7 +122,8 @@ impl Evaluator<'_> {
         let expanded = self.walk(&call, bound, keep, depth);
         self.restrictions.truncate(before);
         let mut mentioned = call.free_symbols();
-        mentioned.extend(expanded?.free_symbols());
+        let expanded_body = expanded?;
+        mentioned.extend(expanded_body.free_symbols());
         if let Some(d) = &domain {
             mentioned.extend(d.free_symbols());
         }
@@ -141,16 +146,24 @@ impl Evaluator<'_> {
         let found = self.walk(&written, bound, keep, depth);
         let found = found.ok();
         let parts = found.as_ref().and_then(|a| solutions(a, &var)).unwrap_or_default();
+        let on_interval = |this: &mut Self| match &domain {
+            Some(d) => this.inverse_on_interval(&expanded_body, &var, value, d, bound, keep, depth),
+            None => None,
+        };
         // Hver løsning må være en formel i y; et tall avgjør ikke. En ny bokstav (heltallet `k` i
         // `π*k + atan(y)`) betyr mange løsninger, og da avgjøres ingenting.
         let known = |e: &Expr| e.free_symbols().iter().all(|s| s == value || mentioned.contains(s));
         if parts.iter().any(|(g, c)| {
             !g.free_symbols().contains(value) || !known(g) || c.as_ref().is_some_and(|c| !known(c))
         }) {
-            return Err(unknown(name));
+            return match on_interval(self) {
+                Some((g, c)) => Ok(Some(self.inverse_answer(&g, c, value, var.clone()))),
+                None => Err(unknown(name)),
+            };
         }
         let (inverse, condition) = match parts.as_slice() {
             [(g, condition)] => (g.clone(), condition.clone()),
+            _ if let Some(found) = on_interval(self) => found,
             [] => return Err(unknown(name)),
             _ if domain.is_none() => {
                 if self.two_with_one_value(&parts, value) {
@@ -160,8 +173,19 @@ impl Evaluator<'_> {
             }
             _ => return Err(unknown(name)),
         };
+        Ok(Some(self.inverse_answer(&inverse, condition, value, var)))
+    }
+
+    /// Svaret `x = g(y)` skrevet i variabelen.
+    fn inverse_answer(
+        &mut self,
+        inverse: &Expr,
+        condition: Option<Expr>,
+        value: &str,
+        var: String,
+    ) -> Expr {
         let to_var = [(value.to_owned(), Expr::symbol(&var))];
-        let inverse = substitute(&inverse, &to_var);
+        let inverse = substitute(inverse, &to_var);
         let condition = condition.map(|c| substitute(&c, &to_var));
         // Svaret er en verdi, med definisjonsmengden i samme form som en avgrenset funksjon uten
         // navn (som `Deriver(f)`), så `g(x) := Invers(f)` definerer g på verdimengden til f.
@@ -171,11 +195,124 @@ impl Evaluator<'_> {
         }
         // Også uten mengde er svaret en funksjon av variabelen, så `g(x) := Invers(f)` med
         // `f(t) := 2t + 3` bytter t til x.
-        Ok(Some(Expr::Assign {
+        Expr::Assign {
             name: String::new(),
             params: Some(vec![var]),
             pieces: vec![Piece::new(inverse, condition)],
-        }))
+        }
+    }
+
+    /// Den omvendte funksjonen til `body` på et lukket intervall `domain` (`a <= x <= b`, #164),
+    /// bevist uten å gjette. Verdimengden `R = [m, M]` er minste og største verdi av `body` på
+    /// intervallet. En løsning `x = g(y)` av `body = y` (fra `Løs` uten mengden) godtas når `g` er
+    /// definert på hele `R`, betingelsen fra `Løs` holder på hele `R`, og minste og største verdi
+    /// av `g` på `R` er nøyaktig `a` og `b`. Da er `body(g(y)) = y` på `R`, og hver `x` i `[a, b]`
+    /// er `g(y)` for en `y` i `R` (`g` er kontinuerlig), så `body` er én-til-én på intervallet og
+    /// `g` er den omvendte. Svaret er `g` og `m <= y <= M`; `None` når noe ikke kan avgjøres.
+    #[expect(clippy::too_many_arguments, reason = "samme oppslag som kalleren")]
+    fn inverse_on_interval(
+        &mut self,
+        body: &Expr,
+        var: &str,
+        value: &str,
+        domain: &Expr,
+        bound: &Names,
+        keep: &Names,
+        depth: u32,
+    ) -> Option<(Expr, Option<Expr>)> {
+        use setika_expr::domain::{self as dom, Bounds};
+        let b = dom::bounds(domain, var).ok()?;
+        let (low, high) = (b.lower?, b.upper?);
+        if !low.closed || !high.closed {
+            return None;
+        }
+        let name = commands::norwegian(Op::Cas(CasOp::Solve));
+        let extreme = |f: &Expr, v: &str, within: &Expr, maximum: bool| {
+            piecewise::global_value(
+                &[Piece::new(f.clone(), Some(within.clone()))],
+                v,
+                maximum,
+                name,
+            )
+            .ok()
+        };
+        let range_low = extreme(body, var, domain, false)?;
+        let range_high = extreme(body, var, domain, true)?;
+        let range = Bounds::closed(range_low.clone(), range_high.clone()).to_expr(value)?;
+        let solve = Expr::call(
+            name,
+            vec![
+                Expr::equation(body.clone(), Expr::symbol(value)),
+                Expr::options(vec![Expr::symbol(var)]),
+            ],
+        );
+        let answer = self.walk(&solve, bound, keep, depth).ok()?;
+        let parts = solutions(&answer, var)?;
+        let equal =
+            |a: &Expr, b: &Expr| piecewise::exact_order(a, b) == Some(std::cmp::Ordering::Equal);
+        let middle = Expr::binary(
+            BinaryOp::Div,
+            Expr::binary(BinaryOp::Add, range_low.clone(), range_high.clone()),
+            Expr::int(2),
+        );
+        let points = [range_low.clone(), middle, range_high.clone()];
+        let defined_on_range = |g: &Expr| {
+            let numbers = (piecewise_number(&range_low)?, piecewise_number(&range_high)?);
+            let breaks = cas::domain_breaks(g, value, Some(numbers)).ok()?;
+            let inside = breaks
+                .iter()
+                .any(|p| piecewise_number(p).is_none_or(|v| v > numbers.0 && v < numbers.1));
+            Some(!inside && points.iter().all(|p| cas::in_domain(g, value, p) == Ok(true)))
+        };
+        // Betingelsen fra `Løs` (`y >= 0`) må holde på hele `R`: hver ulikhet `u op v` leses
+        // av minste eller største verdi av `u - v` der.
+        let holds_on_range = |c: &Expr| -> Option<bool> {
+            let mut leaves = Vec::new();
+            and_leaves(c, &mut leaves);
+            for leaf in leaves {
+                let Expr::Relation { op, lhs, rhs } = leaf else { return Some(false) };
+                let d = Expr::binary(BinaryOp::Sub, (**lhs).clone(), (**rhs).clone());
+                let zero = Expr::int(0);
+                let ok = match op {
+                    RelOp::Ge | RelOp::Gt => {
+                        let m = extreme(&d, value, &range, false)?;
+                        let order = piecewise::exact_order(&m, &zero)?;
+                        if *op == RelOp::Ge { order.is_ge() } else { order.is_gt() }
+                    }
+                    RelOp::Le | RelOp::Lt => {
+                        let m = extreme(&d, value, &range, true)?;
+                        let order = piecewise::exact_order(&m, &zero)?;
+                        if *op == RelOp::Le { order.is_le() } else { order.is_lt() }
+                    }
+                    RelOp::Ne => return Some(false),
+                };
+                if !ok {
+                    return Some(false);
+                }
+            }
+            Some(true)
+        };
+        for (g, condition) in parts {
+            let free = g.free_symbols();
+            if !free.contains(value) || free.iter().any(|s| s != value) {
+                continue;
+            }
+            if defined_on_range(&g) != Some(true) {
+                continue;
+            }
+            if condition.as_ref().is_some_and(|c| holds_on_range(c) != Some(true)) {
+                continue;
+            }
+            let (Some(g_low), Some(g_high)) =
+                (extreme(&g, value, &range, false), extreme(&g, value, &range, true))
+            else {
+                continue;
+            };
+            if equal(&g_low, &low.value) && equal(&g_high, &high.value) {
+                return Some((g, Some(range)));
+            }
+        }
+        None
     }
 
     /// Finnes en y-verdi der to av løsningene gjelder og gir ulike x? Da er funksjonen ikke
@@ -201,5 +338,19 @@ impl Evaluator<'_> {
             }
         }
         false
+    }
+}
+
+fn piecewise_number(e: &Expr) -> Option<f64> {
+    eval_f64(e, &EmptyEnv).ok().filter(|v| v.is_finite())
+}
+
+fn and_leaves<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
+    match e {
+        Expr::Binary { op: BinaryOp::And, lhs, rhs } => {
+            and_leaves(lhs, out);
+            and_leaves(rhs, out);
+        }
+        other => out.push(other),
     }
 }

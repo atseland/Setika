@@ -525,8 +525,10 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Exp
 
 /// `f(x) := Hvis(vilkår, a, b)` som den delte forskriften `a, vilkår; b, motsatt vilkår`, og
 /// `Hvis(vilkår, a)` som `a, vilkår` (E42). Da går den samme veien gjennom kommandoene som en
-/// forskrift skrevet med semikolon. Bare når forskriften er ett `Hvis`-kall og vilkåret er én
-/// ulikhet om parameteren; ellers står den som den er.
+/// forskrift skrevet med semikolon. Bare når forskriften er ett `Hvis`-kall og hvert vilkår er
+/// ulikheter om parameteren alene; ellers står den som den er. Flere vilkår
+/// (`Hvis(0 <= x <= 1, x, 1 < x <= 2, 2 - x)`, #165) blir biter bare uten `ellers` og når
+/// mengdene ikke overlapper, som med semikolon; der gjelder ellers det første vilkåret som er sant.
 pub fn if_pieces(params: &[String], pieces: &[Piece]) -> Vec<Piece> {
     match (params, pieces) {
         ([param], [Piece { value, condition: None }]) => {
@@ -537,33 +539,41 @@ pub fn if_pieces(params: &[String], pieces: &[Piece]) -> Vec<Piece> {
 }
 
 fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
+    use setika_expr::domain::{self, Bound, Bounds};
     let Expr::Call { name, args } = value else { return None };
-    if name != "If" {
+    if name != "If" || args.len() < 2 {
         return None;
     }
-    let (condition, then, otherwise) = match args.as_slice() {
-        [c, a] => (c, a, None),
-        [c, a, b] => (c, a, Some(b)),
-        _ => return None,
+    let read = |c: &Expr| {
+        let free = c.free_symbols();
+        if !free.contains(param) || free.len() != 1 {
+            return None;
+        }
+        domain::bounds(c, param).ok()
     };
-    let Expr::Relation { op, lhs, rhs } = condition else { return None };
-    let opposite = match op {
-        setika_expr::RelOp::Lt => setika_expr::RelOp::Ge,
-        setika_expr::RelOp::Le => setika_expr::RelOp::Gt,
-        setika_expr::RelOp::Gt => setika_expr::RelOp::Le,
-        setika_expr::RelOp::Ge => setika_expr::RelOp::Lt,
-        setika_expr::RelOp::Ne => return None,
-    };
-    let free = condition.free_symbols();
-    if !free.contains(param) || free.len() != 1 {
-        return None;
+    // En bit med et tomt intervall (`2 <= x <= 1`, `1 < x <= 1`) er ikke en del av funksjonen,
+    // men endepunktene ville bli tatt med som verdier. Ett punkt (`1 <= x <= 1`) er ikke tomt.
+    let nonempty = |b: &Bounds| b.overlaps(b, &EmptyEnv) == Some(true);
+    if let [condition, then, otherwise] = args.as_slice() {
+        let b = read(condition).filter(nonempty)?;
+        // Det motsatte vilkåret: én ulikhet, eller to biter utenfor et intervall.
+        let flipped = |b: &Bound| Bound { value: b.value.clone(), closed: !b.closed };
+        let below = b.lower.as_ref().map(|l| Bounds { lower: None, upper: Some(flipped(l)) });
+        let above = b.upper.as_ref().map(|u| Bounds { lower: Some(flipped(u)), upper: None });
+        let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
+        for rest in below.into_iter().chain(above) {
+            out.push(Piece::new(otherwise.clone(), Some(rest.to_expr(param)?)));
+        }
+        return Some(out);
     }
-    let mut out = vec![Piece::new(then.clone(), Some(condition.clone()))];
-    if let Some(b) = otherwise {
-        out.push(Piece::new(
-            b.clone(),
-            Some(Expr::relation(opposite, (**lhs).clone(), (**rhs).clone())),
-        ));
+    let pairs = args.as_chunks::<2>();
+    let ([], pairs) = (pairs.1, pairs.0) else { return None };
+    let bounds: Vec<Bounds> =
+        pairs.iter().map(|[c, _]| read(c).filter(nonempty)).collect::<Option<_>>()?;
+    for (j, later) in bounds.iter().enumerate() {
+        if bounds[..j].iter().any(|earlier| earlier.overlaps(later, &EmptyEnv) != Some(false)) {
+            return None;
+        }
     }
-    Some(out)
+    Some(pairs.iter().map(|[c, v]| Piece::new(v.clone(), Some(c.clone()))).collect())
 }

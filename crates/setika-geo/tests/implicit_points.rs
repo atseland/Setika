@@ -179,3 +179,40 @@ fn a_small_minimum_is_not_a_touch_point() {
         }
     }
 }
+
+/// #6: et punkt uten fortegnsskift godtas bare når CAS har funnet nullpunktet eksakt. Ingen av
+/// kurvene har et punkt med den førstekoordinaten, men `|F|` har et minimum nær null der, og
+/// `(y - cos(y))^2` har en dobbeltrot CAS bare finner tilnærmet.
+#[test]
+fn a_minimum_without_a_proof_is_not_a_point() {
+    for (curve, x) in [
+        ("x^4 + sin(y)^2 = 10^8 - 10^(-6)", "100"),
+        ("x^4 + sin(y)^2 = 10^8 - 10^(-13)", "100"),
+        ("sin(y)^2 + x^2 = -10^(-13)", "0"),
+        ("x = (e^y - 2)^2 + 10^(-14)", "0"),
+        ("(e^y - 2)^2 = x^3 - 10^(-14)", "0"),
+        ("x = (y - cos(y))^2", "0"),
+    ] {
+        let mut c = Construction::new();
+        one(&mut c, &format!("k: {curve}"));
+        let expr = c.parse(&format!("PunktPå(k, {x})")).unwrap();
+        match c.input(expr) {
+            Err(GeoError::InvalidDefinition(m)) => assert_eq!(m.code, "geo.implicitPointNotFound"),
+            other => panic!("{curve}: {other:?}"),
+        }
+    }
+}
+
+/// #6: et berøringspunkt CAS finner eksakt, godtas: `(e^y - 2)^2 = x^3` berører `x = 0` i
+/// `(0, ln 2)`. Verdien regnes fra ankeret med Newton, så den ligger på kurven like ved.
+#[test]
+fn a_touch_point_found_exactly_by_cas_is_a_point() {
+    let mut c = Construction::new();
+    one(&mut c, "k: (e^y - 2)^2 = x^3");
+    let a = one(&mut c, "A = PunktPå(k, 0)");
+    assert!(
+        matches!(c.get(a).unwrap().definition, D::PointOnImplicit { x, y, .. } if x == 0.0 && (y - 2f64.ln()).abs() < 1e-15)
+    );
+    let at = point(&c, a);
+    assert!(at.x.abs() < 1e-9 && (at.y - 2f64.ln()).abs() < 1e-9, "{at:?}");
+}

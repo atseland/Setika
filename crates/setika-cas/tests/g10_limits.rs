@@ -230,3 +230,32 @@ fn poles_piling_up_give_no_limit() {
         assert_eq!(shown(input), expected, "{input}");
     }
 }
+
+/// #98: en nevner med nullpunkter vilkårlig langt ute (eller vilkårlig nær punktet) gir ingen
+/// grense, også når nevneren bare berører null uten å skifte fortegn, og når polene ligger spredt.
+/// En nevner som holder seg borte fra null (`2 + sin(x)`), har fortsatt grensen sin.
+#[test]
+fn denominators_touching_zero_give_no_limit() {
+    for input in [
+        "Grense(1/(x*(1 + sin(x))); x, inf)",
+        "Grense(1/(x*abs(sin(x))); x, inf)",
+        "Grense(1/(x*(1 + sin(x))^2); x, inf)",
+        "Grense(1/(x*(1 - cos(x))); x, -inf)",
+        "Grense(tan(ln(x)/2)/x^4; x, inf)",
+        "Grense(x^2/abs(sin(1/x)); x, 0)",
+        "Grense(x/(1 + sin(1/x)); x, 0, +)",
+    ] {
+        assert_eq!(shown(input), "noLimit", "{input}");
+    }
+    for (input, expected) in [
+        ("Grense(1/(x*(2 + sin(x))); x, inf)", "0"),
+        ("Grense(1/(x^2*(3 + cos(x))); x, -inf)", "0"),
+        ("Grense(1/(x - sin(x)); x, inf)", "0"),
+        ("Grense((x + 1)/(x^2 + sin(x)^2); x, inf)", "0"),
+        ("Grense(sin(x)/(x*(1 + sin(x)^2)); x, inf)", "0"),
+        ("Grense(x/(x + 1); x, inf)", "1"),
+        ("Grense(1/x; x, -inf)", "0"),
+    ] {
+        assert_eq!(shown(input), expected, "{input}");
+    }
+}
