@@ -124,6 +124,12 @@ fn deleting_an_unrelated_row_keeps_the_object_of_a_hidden_row_waiting_for_a_name
     let after = kept(&s).expect("f står etter slettingen");
     assert_eq!((after.line_width, after.visible), (6.0, false));
     assert_eq!(after.line_width, before.line_width);
+    // Angre gir rad 1 tilbake, og f står som før.
+    assert!(s.undo());
+    assert_eq!(s.cas_rows().len(), 2);
+    let undone = kept(&s).expect("f står etter angre");
+    assert_eq!((undone.line_width, undone.visible), (6.0, false));
+    assert!(s.cas_delete(1));
     // Rettet: samme objekt, med stilen og fortsatt skjult.
     let row = eval(&mut s, 1, "f(x) := 2x");
     assert_eq!(row.object, Some(f), "samme objekt");
@@ -137,17 +143,54 @@ fn deleting_an_unrelated_row_keeps_the_object_of_a_hidden_row_waiting_for_a_name
     assert!(!s.cas_rows()[0].shown);
 }
 
-/// Motstykket til #161: en rad eleven har skjult, som bygger på raden som slettes, mister objektet
-/// som i et nytt dokument (D366).
+/// Meldingen etter sletting av en rad med en `$n` til en slettet rad, nevner `$n` slik eleven
+/// skrev den.
 #[test]
-fn deleting_the_row_a_hidden_row_uses_still_drops_its_object() {
-    use setika_api::ObjectPatch;
+fn deleting_a_row_with_a_reference_to_a_deleted_row_names_it_as_written() {
     let mut s = ten_digits();
     eval(&mut s, 1, "7");
-    eval(&mut s, 2, "g(x) := x + $1");
-    let g = s.cas_rows()[1].object.expect("g");
-    s.update_objects(&[g], &ObjectPatch { visible: Some(false), ..Default::default() });
+    eval(&mut s, 2, "$1 + 1");
     assert!(s.cas_delete(1));
-    assert!(s.objects().into_iter().all(|o| o.id != g), "g går med raden den bygget på");
-    assert_eq!(code(&s.cas_rows()[0]), Some(GONE));
+    let report = s.cas_delete_reporting(1).expect("raden slettes");
+    assert_eq!(report.name, "$1 + 1");
+}
+
+/// Motstykket til #161: en rad som bygger på raden som slettes, mister objektet som i et nytt
+/// dokument (D366), vist eller skjult i Egenskaper, også med egne glidere, flere løsninger, et
+/// punkt og et tall.
+#[test]
+fn deleting_the_row_a_row_uses_still_drops_its_object_shown_or_hidden() {
+    use setika_api::{ObjectPatch, Sliders};
+    let cases: [(&str, bool); 5] = [
+        ("g(x) := x + $1", false),
+        ("g(x) := a x + $1", true),
+        ("Nullpunkt(x^2 - $1)", false),
+        ("P := (1, $1)", false),
+        ("b := $1 + 1", false),
+    ];
+    for (text, sliders) in cases {
+        for hide in [false, true] {
+            let mut s = ten_digits();
+            eval(&mut s, 1, "4");
+            eval(&mut s, 2, text);
+            if !s.cas_rows()[1].shown {
+                let shown = s.cas_show_with(2, true, Sliders::Create);
+                assert!(matches!(shown, CasResult::Ok { .. }), "{text}: {shown:?}");
+            }
+            assert_eq!(s.cas_rows()[1].row_sliders.is_empty(), !sliders, "{text}");
+            let id = s.cas_rows()[1].object.unwrap_or_else(|| panic!("{text}"));
+            let before: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
+            if hide {
+                let all: Vec<u64> = before.clone();
+                s.update_objects(&all, &ObjectPatch { visible: Some(false), ..Default::default() });
+            }
+            assert!(s.cas_delete(1));
+            let left: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
+            assert!(!left.contains(&id), "{text} skjult {hide}: objektet står igjen");
+            assert_eq!(code(&s.cas_rows()[0]), Some(GONE), "{text}");
+            assert!(s.undo());
+            let back: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
+            assert_eq!(back, before, "{text} skjult {hide}: angre gir alt tilbake");
+        }
+    }
 }

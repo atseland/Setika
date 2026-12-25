@@ -238,15 +238,18 @@ pub(crate) fn waiting(c: &Construction, rows: &[Row], removed: &[usize]) -> Vec<
         return Vec::new();
     }
     let sources = collect_sources(rows, first + 1..=rows.len(), c, Locals::start(rows, c), |_| {});
-    let behind = |saved: &Row, source: &Result<Expr, GeoError>| match (source, saved.object(c)) {
-        (Ok(expr), Some(o)) => !c.defined_as(o.id, expr),
-        (Err(_), _) => true,
-        (Ok(_), None) => false,
-    };
+    let behind =
+        |row: usize, source: &Result<Expr, GeoError>| match (source, rows[row - 1].object(c)) {
+            // `defined_as` er en snarvei; sier den nei (flere løsninger av samme kall), prøves
+            // redigeringen på en kopi.
+            (Ok(expr), Some(o)) => !c.defined_as(o.id, expr) && !builds(c, rows, row, o.id),
+            (Err(_), _) => true,
+            (Ok(_), None) => false,
+        };
     (first + 1..=rows.len())
         .zip(sources)
         .filter(|(row, source)| {
-            !removed.contains(row) && owns(&rows[row - 1]) && behind(&rows[row - 1], source)
+            !removed.contains(row) && owns(&rows[row - 1]) && behind(*row, source)
         })
         .map(|(row, _)| row - removed.iter().filter(|&&r| r < row).count())
         .collect()
