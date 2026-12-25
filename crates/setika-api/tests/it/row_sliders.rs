@@ -2109,3 +2109,66 @@ fn showing_a_hidden_row_again_shows_every_object_it_hid() {
     assert_eq!(seen(&s), [true, true]);
     assert!(s.cas_rows()[2].shown);
 }
+
+/// #181: en funksjon under en «Lag glidere»-rad som er udefinert for glidertallene
+/// (`f(1)/f(1) + t` ved a = 0), gir samme svar som med en global glider: definisjonen og radene
+/// som bruker den, gir feilen, ikke et tall der `a/a` er forkortet til 1. Dras glideren videre,
+/// kommer svarene tilbake.
+#[test]
+fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
+    let below = [
+        "u(t) := f(1)/f(1) + t",
+        "u(3)",
+        "v(x) := f(x)/f(x)",
+        "v(2)",
+        "w(t) := f(1)^0 + t",
+        "w(2)",
+        "b := u(1)",
+        "f(1)/f(1) + 3",
+    ];
+    let answers = |s: &Session, first: usize| -> Vec<(String, Option<String>)> {
+        s.cas_rows()[first..first + below.len()]
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                // Radglidere viser `1*x/(1*x)` der den globale viser `x/x` (ikke #181).
+                let text = match i {
+                    2 => String::new(),
+                    _ => r.output.clone().map(|o| o.text).unwrap_or_default(),
+                };
+                (text, r.error.clone().map(|e| e.code))
+            })
+            .collect()
+    };
+    let global = |a: f64| {
+        let mut g = crate::common::ten_digits();
+        eval(&mut g, 1, &format!("a := {a}"));
+        eval(&mut g, 2, "f(x) := a x");
+        for (i, text) in below.iter().enumerate() {
+            let _ = g.cas_eval(i + 3, text, CasMode::Exact);
+        }
+        answers(&g, 2)
+    };
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 1.0, None);
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    assert_eq!(answers(&s, 1), global(1.0), "a = 1");
+    // Under draingen (én gest) til 0, forbi og tilbake.
+    for v in [0.0, 2.0, 0.0, 1.0] {
+        s.set_slider(a, v, Some(3));
+        assert_eq!(answers(&s, 1), global(v), "a = {v}");
+    }
+    // Rett etter glideren settes, uten gest.
+    set(&mut s, 1, "a", 0.0);
+    let zero = answers(&s, 1);
+    assert_eq!(zero, global(0.0));
+    assert_eq!(zero[1].1.as_deref(), Some("cas.undefinedAt"), "{zero:?}");
+    // Raden skrives om: radene under følger den nye definisjonen.
+    eval(&mut s, 2, "u(t) := f(1) + t");
+    assert_eq!(output(&s, 3), "3");
+}

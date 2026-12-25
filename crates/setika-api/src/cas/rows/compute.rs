@@ -225,6 +225,8 @@ pub(super) fn pass(
         let mut circle = None;
         let mut after = None;
         let mut valued_after = None;
+        // Funksjonsdefinisjonen feilet med glidertallene, men gir dem videre (#181).
+        let mut valued_failed = false;
         // Det svaret bærer (#154), og om raden gir videre det den viser med glidertallene: da bærer
         // svaret ingen glider.
         let mut row_carried = Carried::default();
@@ -556,8 +558,8 @@ pub(super) fn pass(
                         // gir -1 (review S19 F1, F2). Et tall eller et punkt følger derfor regningen
                         // med glidertallene: feiler den, viser raden feilen, og feiler bare den
                         // symbolske, viser raden tallet. Det raden gir videre, er da tallet. En
-                        // funksjonsdefinisjon står symbolsk når tallene gir en feil (`1/f(x)` med
-                        // a = 0), som i #124, så rader under fortsatt kan bruke den.
+                        // funksjonsdefinisjon som gir en feil med tallene (`1/f(x)` med a = 0),
+                        // viser feilen og gir definisjonen videre med glidertallene (D15, #181).
                         let scope = values_scope(full, saved, definitions, &valued)
                             .filter(|_| unasked.is_none());
                         let scoped = scope.is_some();
@@ -640,6 +642,26 @@ pub(super) fn pass(
                                     false => display,
                                 };
                                 match (&passed, shows) {
+                                    // #181, D15: gir glidertallene en feil (`f(1)/f(1) + t` ved
+                                    // a = 0), viser også en funksjonsdefinisjon feilen. Radene
+                                    // under regner funksjonen med glidertallene, som med en global
+                                    // glider, ikke med den symbolske, der `a/a` er blitt 1.
+                                    // En a eleven skriver selv, gir feilen fra #154 under.
+                                    (Some(_), false)
+                                        if function
+                                            && display.error.is_some()
+                                            && mixed.is_empty()
+                                            && carried::captured(full, &mixed, definitions)
+                                                .is_none() =>
+                                    {
+                                        if let Expr::Assign { params, pieces, .. } = full {
+                                            let written =
+                                                Definition::pieces(params.clone(), pieces.clone());
+                                            valued_after = Some((written, hidden));
+                                            valued_failed = true;
+                                        }
+                                        display
+                                    }
                                     (_, false) if number && display.error.is_some() => display,
                                     (Some((name, ..)), true) => {
                                         let mut scope = over;
@@ -920,7 +942,9 @@ pub(super) fn pass(
                             });
                             (!chained).then(|| owner_values(saved, after.as_ref(), c)).flatten()
                         }) {
-                            Some(v) if outcome.error.is_none() => valued.insert(name.clone(), v),
+                            Some(v) if outcome.error.is_none() || valued_failed => {
+                                valued.insert(name.clone(), v)
+                            }
                             _ => valued.remove(name),
                         };
                         defined = outcome.error.is_none().then(|| name.clone());

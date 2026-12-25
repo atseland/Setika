@@ -98,8 +98,10 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   følger regningen med glidertallene: gir den en feil (`sqrt(f(1) - g(1))` med 2 og 3), viser raden
   feilen, og feiler bare den symbolske (`1/(f(1) - g(1))`), viser raden tallet og gir det videre
   (review S19 F1, F2). Bygger tallet på to eiere eller flere, gir raden alltid videre det den
-  viser, så `$n` og navnet under følger tallet (review S19b F1). En funksjonsdefinisjon står
-  symbolsk når tallene gir en feil.
+  viser, så `$n` og navnet under følger tallet (review S19b F1). Gir tallene en feil i en
+  funksjonsdefinisjon (`u(t) := f(1)/f(1) + t` ved a = 0), viser raden feilen, som med en global
+  glider, og radene under regner funksjonen med glidertallene, så `u(3)` gir feilen og ikke 4
+  (#181).
   En fri a under en glider a (#154): a er både glideren i en rad over og et fritt navn raden
   skriver (D14), og det symbolske svaret slår dem sammen (`f(1) - a` ble 0). Et tall, et punkt
   eller en kommando fra lista over, med a som navn, regnes derfor med glidertallene og viser og gir
