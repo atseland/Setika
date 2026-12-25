@@ -224,7 +224,8 @@ strengsammenligning, og definisjonene i figuren flyttes fra forrige gjennomgang 
 kopieres og sammenlignes én for én (`Reuse::figure_definitions`). `Locals::pass` gikk fra ca. 22 % til
 ca. 14 % av `ui_snapshot` [målt med `sample`]. Det som står igjen i `compute::pass`, er mest
 kopieringen av definisjonene til `sequential` (ca. 15 %) og `Locals::pass`. Sjekken fra #99 som
-prøver figurrader uten objekt (`refused_arguments`), ga ingen målbar forskjell under draing.
+prøver figurrader uten objekt (`refused_arguments`), kjører ikke per steg når et punkt dras
+(6 kall i hele `--draing 60`), så den kan ikke forklare tiden for å dra et punkt.
 Gjenbruket av starten sparer ca. 7 ms per steg.
 
 Andre tall for den store fila: åpne 94 ms og første skjerm 374 ms (2026-12-16). Minne etter åpning
