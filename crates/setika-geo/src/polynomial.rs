@@ -72,13 +72,30 @@ pub(crate) fn quadratic(expr: &Expr, env: &dyn Env) -> Option<Quadratic> {
     let constant = |e: &Expr| degree(e, &CONIC) == Some(0);
     let expansion = Expansion { variables: &["x", "y"], env, max_degree: 2, constant: &constant };
     let p = expansion.polynomial(expr)?;
-    // Andregradsleddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`), så klassifiseringen
-    // kan regne en liten koeffisient som det eleven skrev (#103). De andre leddene summeres som de
-    // er: langt fra origo opphever store ledd hverandre med rette (#51).
-    Some([[2, 0, 0], [1, 1, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0]].map(|powers| {
-        if powers.iter().sum::<u32>() == 2 { p.coefficient(powers) } else { p.sum(powers) }
-    }))
+    // Andregradsleddene og de lineære leddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`),
+    // så klassifiseringen kan regne en liten koeffisient som det eleven skrev (#103). En rest er
+    // avrunding bare når den er noen få siffer av leddene den er summen av; en eksakt differanse
+    // av store heltall er ikke det. Mellom de to kan flyttallene ikke avgjøre det: da ingen kurve.
+    // Konstantleddet summeres som det er: langt fra origo opphever store ledd hverandre med rette
+    // (#51), og klassifiseringen vurderer det mot de andre leddene.
+    let mut out = [0.0; 6];
+    let powers = [[2, 0, 0], [1, 1, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0]];
+    for (into, powers) in out.iter_mut().zip(powers).take(5) {
+        let (v, size) = (p.sum(powers), p.size(powers));
+        *into = match v.abs() {
+            r if r <= ROUNDING * size => 0.0,
+            r if r < UNCERTAIN * size => return None,
+            _ => v,
+        };
+    }
+    out[5] = p.sum([0, 0, 0]);
+    Some(out)
 }
+
+/// Avrundingen i en sum av ledd er høyst noen få enheter i siste siffer av leddenes størrelse.
+const ROUNDING: f64 = 16.0 * f64::EPSILON;
+/// En rest under dette (og over [`ROUNDING`]) kan være avrunding eller en ekte koeffisient.
+const UNCERTAIN: f64 = 1e-14;
 
 /// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for et uttrykk av grad høyst én.
 pub(crate) fn linear(expr: &Expr, env: &dyn Env) -> Option<[f64; 3]> {

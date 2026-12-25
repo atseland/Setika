@@ -525,6 +525,15 @@ fn negligible(v: f64, size: f64, source: Coefficients, turned: bool) -> Result<b
     }
 }
 
+/// Er koeffisienten `v` null, uten dreining? En skrevet koeffisient er alt renset for
+/// avrundingsrester (`polynomial::quadratic`), så bare 0 er null: `x² + 10⁻¹⁵·y² = y` er en ellipse.
+fn cleared(v: f64, size: f64, source: Coefficients) -> bool {
+    match source {
+        Coefficients::Computed => v.abs() <= ZERO * size,
+        Coefficients::Typed => v == 0.0,
+    }
+}
+
 fn classify(q: [f64; 6], largest: f64, source: Coefficients) -> Option<ConicShape> {
     // Delt på en toerpotens er heltallene fortsatt eksakte, så `k` under blir ikke støy (#51).
     let scale = 2f64.powi(largest.log2().floor() as i32);
@@ -539,8 +548,7 @@ fn classify(q: [f64; 6], largest: f64, source: Coefficients) -> Option<ConicShap
         });
     }
     // Drei så blandingsleddet forsvinner. Uten blandingsledd beholdes x-aksen.
-    let theta =
-        if negligible(b, quadratic, source, false).ok()? { 0.0 } else { 0.5 * b.atan2(a - c) };
+    let theta = if cleared(b, quadratic, source) { 0.0 } else { 0.5 * b.atan2(a - c) };
     let turned = theta != 0.0;
     let u = if turned { upright(Point2::polar(theta)) } else { Point2::new(1.0, 0.0) };
     let v = u.perp();
@@ -560,7 +568,7 @@ fn classify(q: [f64; 6], largest: f64, source: Coefficients) -> Option<ConicShap
         }
     } else {
         for l in [&mut l1, &mut l2] {
-            if negligible(*l, quadratic, source, false).ok()? {
+            if cleared(*l, quadratic, source) {
                 *l = 0.0;
             }
         }
@@ -613,7 +621,11 @@ fn classify(q: [f64; 6], largest: f64, source: Coefficients) -> Option<ConicShap
     let s0 = -ds / (2.0 * l);
     let rest = ds * ds / (4.0 * l) - f;
     let size = d1.abs().max(e1.abs()).max(quadratic);
-    if !negligible(dt, size, source, turned).ok()? {
+    let flat = match turned {
+        true => negligible(dt, size, source, turned).ok()?,
+        false => cleared(dt, size, source),
+    };
+    if !flat {
         // (s − s0)² = −(dt/l)·(t − t0)
         let t0 = rest / dt;
         let four_p = -dt / l;

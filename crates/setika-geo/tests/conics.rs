@@ -372,6 +372,31 @@ fn a_small_coefficient_keeps_the_shape() {
     assert_eq!(conic(&c, p).kind(), ConicType::Parabola);
 }
 
+/// Reviewen av #103 (F1–F3): uten dreining er en skrevet koeffisient under 10⁻¹⁴ ikke null, en
+/// eksakt differanse av store heltall er ikke avrunding, og en avrundingsrest i et lineært ledd er
+/// null. Kan flyttallene ikke avgjøre det, blir det ingen kurve.
+#[test]
+fn only_rounding_is_zero_in_a_written_coefficient() {
+    let mut c = Construction::new();
+    let k = one(&mut c, "k: x^2 + 10^-15*y^2 = y");
+    assert_eq!(conic(&c, k).kind(), ConicType::Ellipse, "{:?}", conic(&c, k).shape);
+    c.delete(k).unwrap();
+    // `1000.1 + 1000.2 − 2000.3` er en avrundingsrest: linjene x = ±1.
+    let k = one(&mut c, "k: x^2 + 1000.1y + 1000.2y = 2000.3y + 1");
+    match &conic(&c, k).shape {
+        ConicShape::Lines(lines) => {
+            let mut xs: Vec<f64> = lines.iter().map(|l| l.origin.x).collect();
+            xs.sort_by(f64::total_cmp);
+            assert!((xs[0] + 1.0).abs() < 1e-12 && (xs[1] - 1.0).abs() < 1e-12, "{lines:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    c.delete(k).unwrap();
+    // Koeffisienten foran y² er 1, men flyttallene kan ikke skille den fra en rest.
+    let k = one(&mut c, "k: x^2 + 100000000000001y^2 = 100000000000000y^2 + y");
+    assert!(!matches!(c.value(k), Some(GeoValue::Conic(_))), "{:?}", c.value(k));
+}
+
 /// To kjeglesnitt langt ute er ikke den samme kurven fordi konstantleddene er store (#51).
 #[test]
 fn two_conics_far_from_the_origin() {
