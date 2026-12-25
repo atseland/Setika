@@ -158,6 +158,7 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
 - «Juster» er en dialog med figuren forstørret (tegnet i 340 × 255 px som i PDF-en og vist i
   dialogens bredde, #61): dra, rull, piltaster, −/+, «Tilpass», «Avbryt»
   «1:1» (utvider utsnittet så enhetene er like lange) og «Ferdig». «Tilpass» lagrer «ingen valg».
+  Dialogen er 640 px bred, så knappene står på én linje også med dysleksiskrift (#110).
 - Figuren er et stillbilde, så et aksetall som ikke får plass helt innenfor kanten eller ville
   stått oppå et aksenavn, tas bort i figuren (`grid::drop_cut_numbers`, #108). Det klippes ikke,
   og det flyttes ikke bort fra rutelinjen sin. Grafikkfeltet gjør ikke dette: der flyttes utsnittet.

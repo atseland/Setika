@@ -224,12 +224,15 @@ export default function AdjustFigure(props: {
             1:1
           </button>
         </span>
-        <button type="button" onClick={() => props.onClose()}>
-          {t("common.cancel")}
-        </button>
-        <button type="button" class="tekstknapp primar" onClick={() => void finish()}>
-          {t("answers.done")}
-        </button>
+        {/* «Avbryt» og «Ferdig» brytes sammen, aldri hver for seg (#110). */}
+        <span class="answer-adjust-finish">
+          <button type="button" onClick={() => props.onClose()}>
+            {t("common.cancel")}
+          </button>
+          <button type="button" class="tekstknapp primar" onClick={() => void finish()}>
+            {t("answers.done")}
+          </button>
+        </span>
       </div>
     </Dialog>
   );

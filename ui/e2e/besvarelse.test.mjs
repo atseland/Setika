@@ -467,6 +467,34 @@ describe("Besvarelsen", () => {
     assert.deepEqual(shown, [], "«Juster»");
   });
 
+  // #110: knappene i «Juster» står på én linje ved 1280 piksler, på bokmål, nynorsk og engelsk og
+  // med dysleksiskrift.
+  it("knappene i «Juster» står på én linje", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.casTypeAll("a)", "f(x) := x^2");
+    await openSheet();
+    let dialog = await juster();
+    const oneLine = () =>
+      dialog
+        .locator(".answer-adjust-actions button")
+        .evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+    const same = (tops) => tops.length === 6 && tops.every((top) => Math.abs(top - tops[0]) <= 2);
+    assert.ok(same(await oneLine()), `nb: ${await oneLine()}`);
+    await t.page.evaluate(() => document.documentElement.toggleAttribute("data-dysleksi", true));
+    assert.ok(same(await oneLine()), `nb med dysleksiskrift: ${await oneLine()}`);
+    await t.page.evaluate(() => document.documentElement.toggleAttribute("data-dysleksi", false));
+    await t.page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    for (const id of ["nn", "en"]) {
+      await t.language(id);
+      dialog = await juster();
+      assert.ok(same(await oneLine()), `${id}: ${await oneLine()}`);
+      await t.page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "detached" });
+    }
+    await t.language("nb");
+  });
+
   // D340, D346, D341 Q26–27: «Sett inn i besvarelsen» i sannsynlighetspanelet legger grafikkfeltet
   // som et bilde i deloppgaven fanen hører til. Bildene står i fila, og står når fanen slettes.
   it("bilder fra sannsynlighetspanelet står i deloppgavene og i fila", async () => {
