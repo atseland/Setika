@@ -227,10 +227,19 @@ fn a_row_is_read_with_what_was_typed_and_the_answer() {
     // En definisjon og en likning som står, gjentar inntastingen i svaret og leses én gang.
     assert_eq!(read_row(&mut s, "f(x) := x^2 - 2", Nb), "f av x er lik x i andre minus 2");
     assert_eq!(read_row(&mut s, "x^2 = 4", Nb), "x i andre er lik 4");
+    // #115: roten sier hvor den slutter, også sist i raden, så svaret ikke høres som `sqrt(x) + 1`.
+    assert_eq!(
+        read_row(&mut s, "h(x) = sqrt(x + 1)", Nb),
+        "h av x er lik kvadratroten av x pluss 1, slutt rot"
+    );
+    assert_eq!(
+        read_row(&mut s, "k(x) = sqrt(x) + 1", Nb),
+        "k av x er lik kvadratroten av x pluss 1"
+    );
     // Et omtrentlig svar sier det selv, og et svar etter en pil kommer etter et kolon.
     assert_eq!(
         read_row(&mut s, "Løs(x^3 + x = 1)", Nb),
-        "Løs av x i tredje pluss x er lik 1, x er omtrent lik 0.682"
+        "Løs av parentes x i tredje pluss x er lik 1 parentes slutt, x er omtrent lik 0.682"
     );
     assert_eq!(
         read_row(&mut s, "sin(1)", Nb),
@@ -239,7 +248,7 @@ fn a_row_is_read_with_what_was_typed_and_the_answer() {
     );
     assert_eq!(
         read_row(&mut s, "Løs(x^2 = 4; x)", Nb),
-        "Løs av x i andre er lik 4; x: x er lik minus 2 eller x er lik 2"
+        "Løs av parentes x i andre er lik 4 parentes slutt; x: x er lik minus 2 eller x er lik 2"
     );
 }
 
@@ -259,7 +268,7 @@ fn a_row_without_an_answer_is_read_as_typed() {
     assert_eq!(read("$1(2 + 4)", Nb), "$1(2 + 4)");
     // Hele kallet opphøyd høres annerledes enn argumentet opphøyd.
     assert_eq!(read("sin(x^2)", Nb), "sinus av x i andre");
-    assert_eq!(read("sin(x)^2", Nb), "sinus av x, i andre");
+    assert_eq!(read("sin(x)^2", Nb), "parentes sinus av x parentes slutt i andre");
     assert_eq!(read("sqrt(x)^2", Nb), "kvadratroten av x, slutt rot, i andre");
 }
 

@@ -99,7 +99,14 @@ måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
   og halvakser 3 og 2; likning …».
 - Grafikkfeltet har en oppsummering: utsnittet, antall objekter og navnene.
 - Formler (KaTeX) har en etikett lest fra uttrykkstreet («brøk: teller …, nevner …»,
-  «kvadratroten av …»). MathML følger fortsatt med.
+  «kvadratroten av …»). MathML følger fortsatt med. To uttrykk CAS regner ulikt, skal høres ulikt
+  også uten pausene (kommaene), som i inntastingsfeltet (B13, #115): en rot, eksponent eller
+  absoluttverdi med sammensatt innhold sier slutt («slutt rot», «slutt eksponent», «slutt
+  absoluttverdi») også sist i raden; brøk, liste og matrise sier slutt når noe følger; et
+  sammensatt argument i et annet kall står i parentes («sinus av parentes x pluss 1 parentes
+  slutt», «Løs av parentes … parentes slutt»), også et kall med flere argumenter inne i et
+  kall; et kall som opphøyes, og `n over k` inntil noe annet, står i parentes. Parene står i
+  `slutten_hores_ogsa_sist_i_raden` i `a11y/speech.rs`.
 - Resultater leses opp rolig: nye objekter, CAS-rader, kalkulatorsvar, verktøy og flytting.
   Meldinger samles i 0,4 sekunder. Feil meldes som varsler.
 - Hver glider (CAS-raden, objektlisten, sannsynlighet, egenskaper) har `aria-valuetext` med tallet
@@ -223,7 +230,7 @@ Start appen (`cargo tauri dev` eller den bygde appen) og VoiceOver med ⌘+F5. V
 Punktene krysset av under er kjørt automatisk, ikke av et menneske; et menneske må fortsatt gå gjennom
 hele lista (T5). `pnpm -C ui a11y:voiceover` (se [TESTING.md](TESTING.md) «Skjermleser») ga 12 av 12
 2026-12-19 mot den ekte appen (WKWebView) og dekker også CAS-feltets navn uten SSML-merker, svar, brøk,
-omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også svaret på en ny funksjon, teller og nevner, og ingen LaTeX; den som feiler, er en `todo`: radsvaret for `sqrt(x + 1)` sier ikke hvor roten slutter. NVDA-prøven står under.
+omtrentlig svar, piltaster mellom rader, hint, glidere, deloppgave og fullføring. 2026-12-20: 14 av 14, også formelen i feltnavnet på bokmål (B13). 2026-12-23: 15 av 16, også svaret på en ny funksjon, teller og nevner, og ingen LaTeX. 2026-12-25: 18 av 19, også at radsvaret for `h(x) = sqrt(x + 1)` sier «… kvadratroten av x pluss 1, slutt rot» (#115); den som feilet, var deloppgave-testen (#170, kjent ustabil). NVDA-prøven står under.
 
 - [ ] Første Tab leser «Hopp til inntastingen», og Enter flytter til inntastingsfeltet. (Delvis: NVDA i
       Edge 2026-12-19 leste lenken og Enter ga fokus i feltet, men siden starter med fokus i feltet, så
