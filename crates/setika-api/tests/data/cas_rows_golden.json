@@ -9788,6 +9788,10 @@
         "defines": "s",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "s = Linjestykke(A, B)",
         "inputLatex": "s=Linjestykke(A,B)",
         "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -9798,15 +9802,60 @@
         "mode": "exact",
         "object": 3,
         "output": {
-          "latex": "s = \\operatorname{Linjestykke}(A, B)",
-          "text": "s = Linjestykke(A, B)"
+          "latex": "s = \\sqrt{2}",
+          "text": "s = sqrt(2)"
         },
         "owns": [
           3,
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "s = sqrt(2)",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "\\sqrt{2}",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "sqrt(2)",
+                  "text": "sqrt(2)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
+            }
+          },
+          {
+            "insert": "s = 1.414213562",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "1.414213562",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "1.414213562",
+                  "text": "1.414213562"
+                }
+              }
+            ],
+            "sign": "approx",
+            "value": {
+              "latex": "s = 1.414213562",
+              "text": "s = 1.414213562"
+            }
+          }
+        ],
         "row": 3,
         "shown": true,
         "status": "ok"
@@ -10992,6 +11041,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -11002,15 +11055,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -11635,6 +11733,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -11645,15 +11747,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -12279,6 +12426,15 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "approximate": true,
+              "next": null,
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -12289,15 +12445,38 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = 3.354101966",
+              "text": "s = 3.354101966"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = 3.354101966",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "3.354101966",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "3.354101966",
+                      "text": "3.354101966"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 3.354101966",
+                  "text": "s = 3.354101966"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -12936,6 +13115,15 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "approximate": true,
+              "next": null,
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -12946,15 +13134,38 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = 3.354101966",
+              "text": "s = 3.354101966"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = 3.354101966",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "3.354101966",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "3.354101966",
+                      "text": "3.354101966"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 3.354101966",
+                  "text": "s = 3.354101966"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -13593,6 +13804,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -13603,15 +13818,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -14237,6 +14497,15 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "approximate": true,
+              "next": null,
+              "now": "decimal",
+              "reason": {
+                "code": "cas.noExactForm",
+                "message": "Svaret finnes bare som desimaltall."
+              }
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -14247,15 +14516,38 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = 3.354101966",
+              "text": "s = 3.354101966"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = 3.354101966",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "3.354101966",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "3.354101966",
+                      "text": "3.354101966"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 3.354101966",
+                  "text": "s = 3.354101966"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -14894,6 +15186,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -14904,15 +15200,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -15538,6 +15879,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -15548,15 +15893,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -16181,6 +16571,10 @@
             "defines": "s",
             "error": null,
             "figure": true,
+            "form": {
+              "next": null,
+              "now": "exact"
+            },
             "input": "s = Linjestykke(A, B)",
             "inputLatex": "s=Linjestykke(A,B)",
             "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -16191,15 +16585,60 @@
             "mode": "exact",
             "object": 3,
             "output": {
-              "latex": "s = \\operatorname{Linjestykke}(A, B)",
-              "text": "s = Linjestykke(A, B)"
+              "latex": "s = \\sqrt{2}",
+              "text": "s = sqrt(2)"
             },
             "owns": [
               3,
               1,
               2
             ],
-            "result": [],
+            "result": [
+              {
+                "insert": "s = sqrt(2)",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "\\sqrt{2}",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "sqrt(2)",
+                      "text": "sqrt(2)"
+                    }
+                  }
+                ],
+                "sign": "gives",
+                "value": {
+                  "latex": "s = \\sqrt{2}",
+                  "text": "s = sqrt(2)"
+                }
+              },
+              {
+                "insert": "s = 1.414213562",
+                "parts": [
+                  {
+                    "latex": "s = "
+                  },
+                  {
+                    "latex": "1.414213562",
+                    "pick": {
+                      "at": 4,
+                      "kind": "value",
+                      "said": "1.414213562",
+                      "text": "1.414213562"
+                    }
+                  }
+                ],
+                "sign": "approx",
+                "value": {
+                  "latex": "s = 1.414213562",
+                  "text": "s = 1.414213562"
+                }
+              }
+            ],
             "row": 3,
             "shown": true,
             "status": "ok"
@@ -17941,6 +18380,10 @@
         "defines": "s",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "s = Linjestykke(A, B)",
         "inputLatex": "s=Linjestykke(A,B)",
         "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -17951,15 +18394,60 @@
         "mode": "exact",
         "object": 3,
         "output": {
-          "latex": "s = \\operatorname{Linjestykke}(A, B)",
-          "text": "s = Linjestykke(A, B)"
+          "latex": "s = \\sqrt{5}",
+          "text": "s = sqrt(5)"
         },
         "owns": [
           3,
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "s = sqrt(5)",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "\\sqrt{5}",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "sqrt(5)",
+                  "text": "sqrt(5)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "s = \\sqrt{5}",
+              "text": "s = sqrt(5)"
+            }
+          },
+          {
+            "insert": "s = 2.236067977",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "2.236067977",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "2.236067977",
+                  "text": "2.236067977"
+                }
+              }
+            ],
+            "sign": "approx",
+            "value": {
+              "latex": "s = 2.236067977",
+              "text": "s = 2.236067977"
+            }
+          }
+        ],
         "row": 3,
         "shown": true,
         "status": "ok"
@@ -19015,6 +19503,10 @@
         "defines": "s",
         "error": null,
         "figure": true,
+        "form": {
+          "next": null,
+          "now": "exact"
+        },
         "input": "s = Linjestykke(A, B)",
         "inputLatex": "s=Linjestykke(A,B)",
         "inputViewLatex": "s = \\operatorname{Linjestykke}(A, B)",
@@ -19025,15 +19517,60 @@
         "mode": "exact",
         "object": 3,
         "output": {
-          "latex": "s = \\operatorname{Linjestykke}(A, B)",
-          "text": "s = Linjestykke(A, B)"
+          "latex": "s = \\sqrt{5}",
+          "text": "s = sqrt(5)"
         },
         "owns": [
           3,
           1,
           2
         ],
-        "result": [],
+        "result": [
+          {
+            "insert": "s = sqrt(5)",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "\\sqrt{5}",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "sqrt(5)",
+                  "text": "sqrt(5)"
+                }
+              }
+            ],
+            "sign": "gives",
+            "value": {
+              "latex": "s = \\sqrt{5}",
+              "text": "s = sqrt(5)"
+            }
+          },
+          {
+            "insert": "s = 2.236067977",
+            "parts": [
+              {
+                "latex": "s = "
+              },
+              {
+                "latex": "2.236067977",
+                "pick": {
+                  "at": 4,
+                  "kind": "value",
+                  "said": "2.236067977",
+                  "text": "2.236067977"
+                }
+              }
+            ],
+            "sign": "approx",
+            "value": {
+              "latex": "s = 2.236067977",
+              "text": "s = 2.236067977"
+            }
+          }
+        ],
         "row": 3,
         "shown": true,
         "status": "ok"

@@ -48,7 +48,7 @@ pub(super) fn value(kind: ObjectKind, expr: &Expr, env: &GeoEnv<'_>) -> Option<G
         }
         (ObjectKind::Equation | ObjectKind::Inequality, _) => GeoValue::Implicit,
         (ObjectKind::Conic, _) => {
-            GeoValue::Conic(crate::Conic::from_coefficients(conic::coefficients(expr, env)?)?)
+            GeoValue::Conic(crate::Conic::from_equation(conic::coefficients(expr, env)?)?)
         }
         (ObjectKind::Matrix, Expr::Matrix(rows)) => GeoValue::Matrix(
             rows.iter()

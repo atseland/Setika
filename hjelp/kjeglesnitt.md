@@ -47,7 +47,8 @@ Radius(s)
 d: x^2/9 + y^2/4 = 1
 → d: x^2/9 + y^2/4 = 1
 Brennpunkt(d)
-≈ B = (-2.236, 0)
+→ B = (-sqrt(5), 0)
+→ C = (sqrt(5), 0)
 ≈ C = (2.236, 0)
 Aksepunkt(d)
 → D = (-3, 0)
