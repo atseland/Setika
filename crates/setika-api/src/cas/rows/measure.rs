@@ -696,6 +696,14 @@ pub(crate) fn decimal_form(exact: Expr) -> Option<Expr> {
     setika_cas::same_value(&exact, &decimal).then_some(decimal)
 }
 
+/// Likningen `exact` med desimaltall, når ingen siffer er avrundet bort (`y = 3x/2` gir
+/// `y = 1.5x`); `None` ellers.
+pub(crate) fn decimal_equation(exact: &Expr) -> Option<Expr> {
+    let Expr::Equation { lhs, rhs } = exact else { return None };
+    let side = |e: &Expr| decimal_form(e.clone());
+    Some(Expr::equation(side(lhs)?, side(rhs)?))
+}
+
 /// Som [`only_whole_numbers`], men røtter av slike tall (`sqrt(2)`) er også eksakte: en kule med
 /// radius `sqrt(2)` er skrevet inn hele veien (E61 (2)).
 fn only_exact_numbers(e: &Expr) -> bool {

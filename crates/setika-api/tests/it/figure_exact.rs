@@ -794,3 +794,50 @@ fn points_from_a_row_with_several_points_stay_exact_later() {
     assert_eq!(shown(&s, 3), ["= -2"]);
     assert_eq!(shown(&s, 5), ["= (-2, -2)"]);
 }
+
+/// #8: et kjeglesnitt skrevet som likning uten `xy`-ledd har eksakte brennpunkter, asymptoter og
+/// styrelinjer, som et kjeglesnitt gitt ved brennpunktene. Desimaltall i likningen gir ≈ som før.
+#[test]
+fn a_conic_written_as_an_equation_has_exact_parts() {
+    let h = "h: x^2/4 - y^2/9 = 1";
+    assert_eq!(lines(&[h, "Asymptote(h)"]), ["→ l: y = -3*x/2", "→ m: y = 3*x/2"]);
+    assert_eq!(
+        lines(&[h, "Styrelinje(h)"]),
+        ["→ l: x = -4*sqrt(13)/13", "→ m: x = 4*sqrt(13)/13", "≈ m: x = 1.109"]
+    );
+    assert_eq!(
+        lines(&[h, "Brennpunkt(h)"]),
+        ["→ A = (-sqrt(13), 0)", "→ B = (sqrt(13), 0)", "≈ B = (3.606, 0)"]
+    );
+    // Sentrum utenfor origo, og hovedaksen loddrett.
+    let k = "k: 4x^2 + y^2 - 8x + 2y = 11";
+    assert_eq!(
+        lines(&[k, "Brennpunkt(k)"])[..2],
+        ["→ A = (1, -1 - 2*sqrt(3))", "→ B = (1, 2*sqrt(3) - 1)"]
+    );
+    assert_eq!(lines(&[k, "Eksentrisitet(k)"]), ["→ sqrt(3)/2", "≈ 0.866"]);
+    let o = "o: (x - 1)^2/4 - (y + 2)^2/5 = 1";
+    assert_eq!(lines(&[o, "Styrelinje(o)"])[..2], ["→ l: x = -1/3", "→ m: x = 7/3"]);
+    assert_eq!(lines(&[o, "Akse(o)"]), ["→ l: y = -2", "→ m: x = 1"]);
+    // Parabelen har ett kvadrat.
+    assert_eq!(lines(&["q: y^2 = 8x", "Brennpunkt(q)"]), ["→ A = (2, 0)"]);
+    assert_eq!(lines(&["q: x^2 + 4y - 2x = 3", "Brennpunkt(q)"]), ["→ A = (1, 0)"]);
+    assert_eq!(
+        lines(&["q: x^2/4.5 - y^2/9 = 1", "Brennpunkt(q)"]),
+        ["≈ A = (-3.674, 0)", "≈ B = (3.674, 0)"]
+    );
+}
+
+/// #8 (d): med desimalsvar står en linje med samme likning i desimalform med →, ikke ≈.
+#[test]
+fn an_exact_line_has_gives_with_decimal_answers() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.answer_form = setika_doc::AnswerForm::Decimal;
+    s.set_settings(settings);
+    for (i, text) in ["h: x^2/4 - y^2/9 = 1", "Asymptote(h)", "Akse(h)"].iter().enumerate() {
+        put_at(&mut s, i + 1, text);
+    }
+    assert_eq!(shown(&s, 2), ["→ l: y = -3*x/2", "→ m: y = 1.5*x"]);
+    assert_eq!(shown(&s, 3), ["→ n: y = 0", "→ p: x = 0"]);
+}

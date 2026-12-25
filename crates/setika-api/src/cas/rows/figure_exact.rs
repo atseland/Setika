@@ -1,6 +1,7 @@
 //! Eksakt form for punktene, linjene og sirklene figurkommandoene lager av punkter skrevet med
-//! tall (hele tall, brøker og desimaltall, ikke røtter): brennpunkt, aksepunkt og akse til en
-//! ellipse eller hyperbel gitt ved brennpunktene, tyngdepunkt, sentrum i den omskrevne sirkelen,
+//! tall (hele tall, brøker og desimaltall, ikke røtter): brennpunkt, aksepunkt, akse, asymptote og
+//! styrelinje til et kjeglesnitt gitt ved brennpunktene eller ved en likning uten `xy`-ledd (#8),
+//! tyngdepunkt, sentrum i den omskrevne sirkelen,
 //! sirkelen gjennom tre punkter, passeren, hjørner, speiling, rotasjon, forskyvning og forstørring
 //! av punkter, og lengder, areal og volum (#8 (d)). Et konstruert punkt med slike koordinater
 //! regnes som skrevet ([`super::measure::exact_form`]). Formelen gir et uttrykk motoren forenkler;
@@ -66,6 +67,7 @@ fn candidates(
         },
         Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
         Built::Conic(ConicDef::Asymptote { conic, .. }) => focal(c, *conic)?.asymptotes()?,
+        Built::Conic(ConicDef::Directrix { conic, .. }) => focal(c, *conic)?.directrices(),
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
             vec![polygon_centroid(&corners(c, *polygon)?)?]
@@ -964,9 +966,118 @@ fn focal(c: &Construction, id: ObjectId) -> Option<Focal> {
             let Some(Expr::List(args)) = conic.definition.expr() else { return None };
             return focal_from(c, def.tool(), args);
         }
+        Built::Expression(_) => return equation_focal(c, id),
         _ => return None,
     };
     Focal::new(c, f1, f2, a, ellipse)
+}
+
+/// Koeffisientene `[A, C, D, E, F]` i `A·x² + C·y² + D·x + E·y + F = 0` for et kjeglesnitt skrevet
+/// som likning med hele tall og brøker, uten `xy`-ledd.
+fn equation_terms(c: &Construction, id: ObjectId) -> Option<[Expr; 5]> {
+    let conic = c.get(id)?;
+    let Built::Expression(equation @ Expr::Equation { lhs, rhs }) = &conic.definition else {
+        return None;
+    };
+    let names = equation.free_symbols();
+    if !engine::written_all_the_way(c, conic)
+        || !names.iter().all(|n| n == "x" || n == "y")
+        || setika_cas::has_decimal(equation)
+    {
+        return None;
+    }
+    let left = bin(Sub, (**lhs).clone(), (**rhs).clone());
+    let d = |e: &Expr, name: &str, n: u32| setika_cas::derivative(e, name, n).ok();
+    let zero = |e: Expr| setika_cas::simplify(&e).ok().is_some_and(|e| e == Expr::int(0));
+    // Andregrad i hver ukjent, uten `xy`-ledd.
+    if !zero(d(&d(&left, "x", 1)?, "y", 1)?) || !zero(d(&left, "x", 3)?) || !zero(d(&left, "y", 3)?)
+    {
+        return None;
+    }
+    let origin = [("x".to_owned(), Expr::int(0)), ("y".to_owned(), Expr::int(0))];
+    let at_origin =
+        |e: Expr| setika_cas::simplify(&setika_cas::substitute_all(&e, &origin).ok()?).ok();
+    let half = |e: Expr| at_origin(bin(Div, e, Expr::int(2)));
+    Some([
+        half(d(&left, "x", 2)?)?,
+        half(d(&left, "y", 2)?)?,
+        at_origin(d(&left, "x", 1)?)?,
+        at_origin(d(&left, "y", 1)?)?,
+        at_origin(left)?,
+    ])
+}
+
+/// Parabelen skrevet som likning uten `xy`-ledd og med bare ett kvadrat (`y^2 = 8x`): med kvadratet
+/// i `y` er den `(y - k)² = 4p(x - h)`, med brennpunktet `(h + p, k)` og styrelinjen `x = h - p`.
+fn equation_parabola(c: &Construction, id: ObjectId) -> Option<Parabola> {
+    let [a, cc, dx, dy, f] = equation_terms(c, id)?;
+    let simplified = |e: Expr| setika_cas::simplify(&e).ok();
+    let is_zero = |e: &Expr| c.eval(e).is_ok_and(|v| v == 0.0);
+    // `sq` er kvadratets koeffisient, `lin` og `other` de lineære leddene i samme og den andre
+    // ukjente.
+    let (sq, lin, other, in_y) = match (is_zero(&a), is_zero(&cc)) {
+        (true, false) => (cc, dy, dx, true),
+        (false, true) => (a, dx, dy, false),
+        _ => return None,
+    };
+    if is_zero(&other) {
+        return None;
+    }
+    let k = simplified(bin(Div, Expr::negate(lin), bin(Mul, Expr::int(2), sq.clone())))?;
+    // sq·(t - k)² + other·s + f - sq·k² = 0, så (t - k)² = -(other/sq)·(s - h).
+    let rest = bin(Sub, f, bin(Mul, sq.clone(), bin(Pow, k.clone(), Expr::int(2))));
+    let h = simplified(bin(Div, Expr::negate(rest), other.clone()))?;
+    let p = simplified(bin(Div, Expr::negate(other), bin(Mul, Expr::int(4), sq)))?;
+    let (focus_s, line_s) =
+        (simplified(bin(Add, h.clone(), p.clone()))?, simplified(bin(Sub, h, p))?);
+    Some(match in_y {
+        true => Parabola { focus: (focus_s, k), directrix: [Expr::int(1), Expr::int(0), line_s] },
+        false => Parabola { focus: (k, focus_s), directrix: [Expr::int(0), Expr::int(1), line_s] },
+    })
+}
+
+/// Brennpunktene og halvaksen til en ellipse eller hyperbel skrevet som likning uten `xy`-ledd
+/// (`x^2/4 - y^2/9 = 1`, #8): likningen skrives `A(x - h)² + C(y - k)² = G`, og hovedaksen er den
+/// vannrette eller loddrette aksen med `G/A` eller `G/C` størst og positiv. Bare med hele tall og
+/// brøker; [`fitted`] kontrollerer svaret mot figuren.
+fn equation_focal(c: &Construction, id: ObjectId) -> Option<Focal> {
+    let [a, cc, dx, dy, f] = equation_terms(c, id)?;
+    // En parabel har bare ett kvadrat ([`equation_parabola`]).
+    if [&a, &cc].iter().any(|e| c.eval(e).is_ok_and(|v| v == 0.0)) {
+        return None;
+    }
+    let centre = |lin: &Expr, sq: &Expr| {
+        bin(Div, Expr::negate(lin.clone()), bin(Mul, Expr::int(2), sq.clone()))
+    };
+    let (h, k) = (centre(&dx, &a), centre(&dy, &cc));
+    let square = |e: &Expr| bin(Pow, e.clone(), Expr::int(2));
+    let g =
+        bin(Sub, bin(Add, bin(Mul, a.clone(), square(&h)), bin(Mul, cc.clone(), square(&k))), f);
+    let simplified = |e: Expr| setika_cas::simplify(&e).ok();
+    let (p, q) = (simplified(bin(Div, g.clone(), a))?, simplified(bin(Div, g, cc))?);
+    let (pv, qv) = (c.eval(&p).ok()?, c.eval(&q).ok()?);
+    // Hovedaksen er vannrett når `p` er den store (ellipse) eller den positive (hyperbel).
+    let (ellipse, along_x) = match (pv > 0.0, qv > 0.0) {
+        (true, true) => (true, pv > qv),
+        (true, false) if qv < 0.0 => (false, true),
+        (false, true) if pv < 0.0 => (false, false),
+        _ => return None,
+    };
+    let (major, minor) = if along_x { (p, q) } else { (q, p) };
+    let root = |e: Expr| simplified(Expr::call("sqrt", vec![e]));
+    let gap = root(bin(Sub, major.clone(), minor))?;
+    let half_axis = root(major)?;
+    let (f1, f2) = match along_x {
+        true => (
+            Focal::point(bin(Sub, h.clone(), gap.clone()), k.clone()),
+            Focal::point(bin(Add, h, gap), k),
+        ),
+        false => (
+            Focal::point(h.clone(), bin(Sub, k.clone(), gap.clone())),
+            Focal::point(h, bin(Add, k, gap)),
+        ),
+    };
+    Focal::new(c, f1, f2, half_axis, ellipse)
 }
 
 /// Den store halvaksen skrevet i kallet, med verdien til en glider.
@@ -1034,6 +1145,7 @@ fn parabola_of(c: &Construction, id: ObjectId) -> Option<Parabola> {
             let Some(Expr::List(args)) = conic.definition.expr() else { return None };
             written_parabola(c, args)
         }
+        Built::Expression(_) => equation_parabola(c, id),
         _ => None,
     }
 }
@@ -1163,6 +1275,32 @@ impl Focal {
             )
         };
         Some(vec![line(Sub), line(Add)])
+    }
+
+    /// Styrelinjene, som `Linje(P, Q)`: vinkelrett på hovedaksen i avstanden `a²/c` fra sentrum,
+    /// der `c = |d|/2`.
+    fn directrices(&self) -> Vec<Expr> {
+        let (m, d) = self.frame();
+        let squared =
+            bin(Add, bin(Pow, d.0.clone(), Expr::int(2)), bin(Pow, d.1.clone(), Expr::int(2)));
+        let length = Expr::call("sqrt", vec![squared]);
+        let away = bin(
+            Div,
+            bin(Mul, Expr::int(2), bin(Pow, self.a.clone(), Expr::int(2))),
+            length.clone(),
+        );
+        let perp = (Expr::negate(d.1.clone()), d.0.clone());
+        Self::along(&m, &d, &length, &away)
+            .into_iter()
+            .filter_map(|p| {
+                let (x, y) = coordinates(&p)?;
+                let to = Self::point(bin(Add, x, perp.0.clone()), bin(Add, y, perp.1.clone()));
+                Some(Expr::call(
+                    commands::norwegian(Op::Space(commands::SpaceOp::Line)),
+                    vec![p, to],
+                ))
+            })
+            .collect()
     }
 
     /// Hovedaksen og lilleaksen, som `Linje(P, Q)`.

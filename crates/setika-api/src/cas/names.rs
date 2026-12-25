@@ -548,13 +548,16 @@ fn point_lines(
         exact.at(o).map(|found| found.value.clone()).or_else(|| rows::plane_exact_value(c, o, cas));
     match value {
         // Med desimalsvar står punktet med desimaler, og med → bare når ingen siffer er avrundet.
-        Some(value) if decimal_first => match rows::decimal_form(value) {
-            Some(decimal) => {
-                let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
-                vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+        // En linje med samme likning i desimalform (`x = 0`, `y = 1.5x`) står også med → (#8 (d)).
+        Some(value) if decimal_first => {
+            match rows::decimal_form(value.clone()).or_else(|| rows::decimal_equation(&value)) {
+                Some(decimal) => {
+                    let decimal = ValueDto { text: to_text(&decimal), latex: to_latex(&decimal) };
+                    vec![result::line(ResultSign::Gives, prefixed(c, o, &decimal))]
+                }
+                None => object_lines(c, cas, o, decimal_first),
             }
-            None => object_lines(c, cas, o, decimal_first),
-        },
+        }
         Some(value) => exact_first(c, cas, o, decimal_first, &value),
         None => object_lines(c, cas, o, decimal_first),
     }

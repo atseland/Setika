@@ -9504,7 +9504,7 @@
       "description": "Styrelinjene til en ellipse, hyperbel eller parabel.",
       "examples": [
         {
-          "answer": "≈ l: x = -8.333\n≈ m: x = 8.333",
+          "answer": "→ l: x = -25/3\n→ m: x = 25/3\n≈ m: x = 8.333",
           "fields": [
             "cas"
           ],
@@ -9518,9 +9518,14 @@
           "shown": {
             "answer": [
               {
-                "latex": "l: x = -8.333",
-                "sign": "≈",
-                "text": "l: x = -8.333"
+                "latex": "l: x = {-\\frac{25}{3}}",
+                "sign": "→",
+                "text": "l: x = -25/3"
+              },
+              {
+                "latex": "m: x = \\frac{25}{3}",
+                "sign": "→",
+                "text": "m: x = 25/3"
               },
               {
                 "latex": "m: x = 8.333",
@@ -16532,9 +16537,14 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "B = ({-2.236, 0})",
-                  "sign": "≈",
-                  "text": "B = (-2.236, 0)"
+                  "latex": "B = ({-\\sqrt{5}}, 0)",
+                  "sign": "→",
+                  "text": "B = (-sqrt(5), 0)"
+                },
+                {
+                  "latex": "C = (\\sqrt{5}, 0)",
+                  "sign": "→",
+                  "text": "C = (sqrt(5), 0)"
                 },
                 {
                   "latex": "C = (2.236, 0)",

@@ -332,7 +332,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Styrelinjene til ein ellipse, hyperbel eller parabel.",
             "The directrices of an ellipse, hyperbola or parabola.",
         ],
-        &[with(ELLIPSE, "Styrelinje(k)").gives("≈ l: x = -8.333\n≈ m: x = 8.333")],
+        &[with(ELLIPSE, "Styrelinje(k)").gives("→ l: x = -25/3\n→ m: x = 25/3\n≈ m: x = 8.333")],
     ),
     command(
         Category::Geometry,
