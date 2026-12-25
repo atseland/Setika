@@ -38,11 +38,12 @@ fn numeric(rows: &[&str]) -> String {
 }
 
 /// B18: heltall fra 10^15 skrives med tierpotens i hele svaret. Eksakt modus gjør det bare når
-/// tierpotensen sier det samme (høyst ti gjeldende siffer); numerisk modus avrunder.
+/// tierpotensen sier det samme (høyst ti gjeldende siffer); numerisk modus avrunder, og et tall
+/// som vises som det er, har `=` (D374).
 #[test]
 fn large_whole_numbers_use_powers_of_ten() {
     assert_eq!(exact(&["6.02*10^23*5"]), "equals 3.01*10^24");
-    assert_eq!(numeric(&["6.02*10^23*5"]), "approx 3.01*10^24");
+    assert_eq!(numeric(&["6.02*10^23*5"]), "equals 3.01*10^24");
     assert_eq!(exact(&["3*10^20"]), "equals 3*10^20");
     assert_eq!(exact(&["-3*10^20"]), "equals -3*10^20");
     assert_eq!(exact(&["10^15"]), "equals 1*10^15");

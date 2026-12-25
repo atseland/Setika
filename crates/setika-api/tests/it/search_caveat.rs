@@ -157,10 +157,10 @@ fn intersections_after_the_graph_search_follow_the_figure() {
         row.result.iter().map(|l| l.value.text.clone()).collect()
     };
     assert_eq!(lines(&s).len(), 7);
-    assert!(lines(&s)[0].starts_with("A = "), "{:?}", lines(&s));
+    assert!(lines(&s)[0].starts_with("A ≈ "), "{:?}", lines(&s));
     // Punktene følger g.
     let _ = s.cas_eval(2, "g(x) := 0.2x", CasMode::Exact);
-    assert_eq!(lines(&s), ["A = (-2.596, -0.519)", "B = (0, 0)", "C = (2.596, 0.519)"]);
+    assert_eq!(lines(&s), ["A ≈ (-2.596, -0.519)", "B ≈ (0, 0)", "C ≈ (2.596, 0.519)"]);
     // Går punktene, kan raden tegne sine egne.
     assert!(matches!(s.cas_show(3, false), CasResult::Ok { .. }));
     assert!(matches!(s.cas_show(4, true), CasResult::Ok { .. }));
@@ -184,7 +184,7 @@ fn intersections_after_the_graph_search_follow_the_view() {
     let bounds = ViewportBounds { xmin: 20.0, xmax: 28.0, ymin: -3.0, ymax: 3.0 };
     let update = ViewUpdate { generation, graphics: Some(bounds), ..Default::default() };
     assert!(s.set_view_state(update).accepted);
-    assert!(lines(&s, 2)[0].starts_with("A = (21.99"), "{:?}", lines(&s, 2));
+    assert!(lines(&s, 2)[0].starts_with("A ≈ (21.99"), "{:?}", lines(&s, 2));
     assert_eq!(lines(&s, 3), lines(&s, 2));
 }
 

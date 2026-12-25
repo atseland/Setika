@@ -99,18 +99,18 @@ fn rounded_whole_numbers_use_standard_form() {
         (&[("Numerisk(2^40)", e), ("2*$1", e)][..], "approx 2.199023256*10^12"),
         (
             &[("N := 8*10^9*1.01^100", e), ("Løs(x^2 = N^2)", e)][..],
-            "approx x = -2.163851064*10^10 ∨ x = 2.163851064*10^10",
+            "gives x ≈ -2.163851064*10^10 ∨ x ≈ 2.163851064*10^10",
         ),
         (&[("N := 8*10^9*1.01^100", e), ("{N, 2}", e)][..], "approx {2.163851064*10^10, 2}"),
         // Et eksakt heltall i en rad med desimaltall står som heltall.
         (&[("1.5*10^10", e)][..], "equals 15000000000"),
         // E33: avrundet til et tall med én gjeldende siffer.
         (&[("Numerisk(9999999999.7)", e)][..], "approx 1*10^10"),
-        // Uendret: eksakte heltall og tall med plass til alle sifrene (numerisk modus viser
-        // alltid `≈`, `result::row`).
+        // Uendret: eksakte heltall og tall med plass til alle sifrene. Et eksakt tall som vises
+        // som det er, har `=` også i numerisk modus (D374).
         (&[("Numerisk(10^12)", e)][..], "equals 1000000000000"),
-        (&[("10^12", n)][..], "approx 1000000000000"),
-        (&[("37!/30!", n)][..], "approx 51889178880"),
+        (&[("10^12", n)][..], "equals 1000000000000"),
+        (&[("37!/30!", n)][..], "equals 51889178880"),
         (&[("1.5*12345678901234", e)][..], "equals 18518518351851"),
     ]
     .iter()
@@ -130,7 +130,7 @@ fn small_answers_use_powers_of_ten() {
     let e = CasMode::Exact;
     let failures: Vec<String> = [
         (&[("6.63*10^-34*3*10^8/(500*10^-9)", e)][..], "equals 3.978*10^-19"),
-        (&[("1.6*10^-19", n)][..], "approx 1.6*10^-19"),
+        (&[("1.6*10^-19", n)][..], "equals 1.6*10^-19"),
         (&[("1/3*10^-20", n)][..], "approx 3.333333333*10^-21"),
         (&[("-0.5*10^-8", e)][..], "equals -5*10^-9"),
         (&[("a := 2.5*10^-9", e), ("3a", e)][..], "equals 7.5*10^-9"),

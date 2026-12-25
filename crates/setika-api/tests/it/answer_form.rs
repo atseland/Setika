@@ -86,7 +86,7 @@ fn the_sign_is_approx_only_when_digits_are_lost() {
     // Rader med desimaltall og ukjente eller lister har alltid hatt `≈`.
     for (n, text) in [(6, "x/3 + 0.5"), (7, "(1/3, 0.5)")] {
         let r = row(&mut s, n, text);
-        assert_eq!(r.result[0].sign, ResultSign::Approx, "{text}: {r:?}");
+        assert!(r.result[0].shown_approximate(), "{text}: {r:?}");
         assert!(!r.alternate, "{text}");
     }
     // Opplesing og eksport følger formen raden står i.
@@ -187,16 +187,23 @@ fn answers_with_parameters_and_conditions_have_a_decimal_form() {
     let cases = [
         ("sqrt(2) a", ResultSign::Approx, "1.414*a", None),
         ("pi k + 1/3", ResultSign::Approx, "3.142*k + 0.333", None),
+        // D374: løsninger med parametere og periodiske løsninger har også `≈` når siffer er
+        // falt bort.
         (
             "Løs(x^2 = 2a; x)",
-            ResultSign::Gives,
+            ResultSign::Approx,
             "{x = -1.414*sqrt(a) når a ≥ 0, x = 1.414*sqrt(a) når a ≥ 0}",
             None,
         ),
-        ("Løs(a x = sqrt(2); x)", ResultSign::Gives, "{x = 1.414/a når a ≠ 0, {} når a = 0}", None),
+        (
+            "Løs(a x = sqrt(2); x)",
+            ResultSign::Approx,
+            "{x = 1.414/a når a ≠ 0, {} når a = 0}",
+            None,
+        ),
         (
             "Løs(sin(x) = 1/2; x)",
-            ResultSign::Gives,
+            ResultSign::Approx,
             "x = 0.524 + k·6.283 ∨ x = 2.618 + k·6.283 (k ∈ ℤ)",
             None,
         ),

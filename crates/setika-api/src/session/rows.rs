@@ -3,6 +3,26 @@
 use super::*;
 use crate::{DeleteReport, RowForm};
 
+/// Det som legges på de utregnede radene før de vises, i samme rekkefølge for økten og testene som
+/// sammenligner med en ny utregning.
+pub(crate) fn shown_rows(
+    answers: &mut [std::sync::Arc<CasRowDto>],
+    rows: &[Row],
+    construction: &Construction,
+    cas: &SymbolicCas,
+    form: setika_doc::AnswerForm,
+    names: &mut crate::cas::names::Names,
+    above: Option<&crate::cas::rows::Above>,
+) {
+    // Gliderne radene eier, med verdiene de har nå; verdiene endrer ikke svarene.
+    crate::cas::rows::slider_rows(answers, rows, construction);
+    // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
+    // følger visningen, og den endrer ikke nøkkelen over (`cas/names.rs`).
+    crate::cas::names::name_rows(answers, rows, construction, cas, form, names, above);
+    // D374: et avrundet navn med en verdi har `≈` i selve svaret.
+    crate::result::approximate_in_rows(answers, &mut names.approximated);
+}
+
 impl Session {
     pub(crate) fn cas_request(
         &mut self,
@@ -93,11 +113,7 @@ impl Session {
         let mut memo = surface.row_memo.borrow_mut();
         let mut answers = memo.get(stamp, &rows, construction, &self.cas, form);
         let above = memo.above(surface.generation);
-        // Gliderne radene eier, med verdiene de har nå; verdiene endrer ikke svarene.
-        crate::cas::rows::slider_rows(&mut answers, &rows, construction);
-        // Navnene grafikken viser, legges på etter det husket: punktene en CAS-kommando tegner
-        // følger visningen, og den endrer ikke nøkkelen over (`cas/names.rs`).
-        crate::cas::names::name_rows(
+        shown_rows(
             &mut answers,
             &rows,
             construction,

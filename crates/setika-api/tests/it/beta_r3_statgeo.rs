@@ -71,7 +71,7 @@ fn distributions_in_the_answer_keep_full_precision() {
     assert_eq!(
         rows(radians, &["p:=Binomisk(20,0.25,4,sann)", "p", "$1", "{p,1-p}", "2*p"]),
         [
-            "approx p = 0.4148415025",
+            "gives p ≈ 0.4148415025",
             p,
             p,
             "approx {0.4148415025, 0.5851584975}",
@@ -123,12 +123,12 @@ fn angle_rows_read_in_degrees_in_standard() {
     let standard = rows(None, &texts);
     assert_eq!(
         standard[4..],
-        ["approx α = 56.30993247°", "approx β = 90°", "approx 3.141592654", "equals π/2"]
+        ["gives α ≈ 56.30993247°", "gives β = 90°", "approx 3.141592654", "equals π/2"]
     );
     let degrees = rows(Some(AngleUnit::Degrees), &texts);
-    assert_eq!(degrees[4..6], ["approx α = 56.30993247°", "gives β = 90°"]);
+    assert_eq!(degrees[4..6], ["gives α ≈ 56.30993247°", "gives β = 90°"]);
     let radians = rows(Some(AngleUnit::Radians), &texts);
-    assert_eq!(radians[4], "approx α = 0.9827937232");
+    assert_eq!(radians[4], "gives α ≈ 0.9827937232");
     // E138 (e): vinkelen mellom to vektorer er også en målt vinkel og følger samme enhet.
     let vectors = ["u := Vektor((1, 2))", "v := Vektor((3, 1))", "Vinkel(u, v)"];
     assert_eq!(rows(None, &vectors)[2], "gives α = 45°");

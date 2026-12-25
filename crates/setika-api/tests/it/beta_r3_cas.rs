@@ -67,7 +67,7 @@ fn a_name_holding_an_expression_is_called() {
         (&["f(x) := x^3", "g := f'(x)", "Løs(g(x) = 12)"], "gives x = -2 ∨ x = 2"),
         (&["f := x^2 + 1", "f(3)"], "equals 10"),
         (&["f := x^2 + 1", "Løs(f(x) = 10)"], "gives x = -3 ∨ x = 3"),
-        (&[regression, "Løs(p(x) = 3000)"], "approx x = 9.700487733"),
+        (&[regression, "Løs(p(x) = 3000)"], "gives x ≈ 9.700487733"),
         (&["A := π r^2", "A(3)"], "equals 9*π"),
         (&["k := a x", "k(2)"], "equals 2*a"),
         // To frie symboler uten x: ikke et kall, og ikke et produkt.

@@ -217,6 +217,14 @@ pub struct ResultLine {
     pub parts: Vec<AnswerPart>,
 }
 
+impl ResultLine {
+    /// Viser linjen et avrundet svar (D374)? Da står `≈` foran (`≈ 1.414`) eller i selve svaret
+    /// (`a ≈ 1.235`).
+    pub fn shown_approximate(&self) -> bool {
+        self.sign == ResultSign::Approx || self.value.text.contains(" ≈ ")
+    }
+}
+
 /// En bit av LaTeX-en til et svar (D342): en klikkflate, eller teksten mellom dem.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

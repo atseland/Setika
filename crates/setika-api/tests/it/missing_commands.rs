@@ -53,7 +53,7 @@ fn asymptotes_of_exponentials_and_logarithms() {
         (&["Asymptote(ln(x))"], "x = 0"),
         // F6 i kontrollen: `lg` har samme loddrette asymptote som `ln`.
         (&["Asymptote(lg(x))"], "x = 0"),
-        (&["f(x) := lg(x), 0 < x <= 10", "Asymptote(f)"], "x = 0"),
+        (&["f(x) := lg(x), 0 < x <= 10", "Asymptote(f)"], "x ≈ 0"),
     ]);
 }
 
@@ -61,7 +61,7 @@ fn asymptotes_of_exponentials_and_logarithms() {
 fn the_domain_of_the_function_is_respected() {
     let f = |domain: &str| format!("f(x) := (x - 1)/(x - 2), {domain}");
     all(&[
-        (&[&f("0 <= x <= 5"), "Asymptote(f)"], "x = 2"),
+        (&[&f("0 <= x <= 5"), "Asymptote(f)"], "x ≈ 2"),
         (&[&f("3 <= x <= 5"), "Asymptote(f)"], "{}"),
         (&[&f("x >= 3"), "Asymptote(f)"], "y = 1"),
     ]);

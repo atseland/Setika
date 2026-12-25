@@ -97,7 +97,9 @@ fn approximate_solutions_insert_what_is_shown() {
     s.cas_eval(2, "Løs(x^2 = 7)", CasMode::Exact);
     s.cas_flip(2);
     let rows = s.cas_rows();
-    for (row, sign) in [(&rows[0], "="), (&rows[1], "≈")] {
+    // Begge er avrundet og har `≈` i svaret (D374); innsettingen har `=`.
+    for row in [&rows[0], &rows[1]] {
+        let sign = "≈";
         let line = &row.result[0];
         invariants(line);
         assert_eq!(line.value.text, format!("x {sign} -2.645751311 ∨ x {sign} 2.645751311"));

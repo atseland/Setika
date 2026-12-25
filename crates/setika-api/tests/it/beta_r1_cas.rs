@@ -76,15 +76,15 @@ fn degree_solutions_get_a_decimal_line() {
     let degrees = |row: &str| lines(&[(row, CasMode::Exact)], true);
     assert_eq!(
         degrees("Løs(3sin(x) = 2, 0 <= x <= 360)"),
-        ["gives x = asin(2/3) ∨ x = 180° - asin(2/3)", "approx x = 41.8103149° ∨ x = 138.1896851°"]
+        ["gives x = asin(2/3) ∨ x = 180° - asin(2/3)", "gives x ≈ 41.8103149° ∨ x ≈ 138.1896851°"]
     );
     assert_eq!(
         degrees("Løs(tan(x) = 2, 0 <= x <= 360)"),
-        ["gives x = atan(2) ∨ x = 180° + atan(2)", "approx x = 63.43494882° ∨ x = 243.4349488°"]
+        ["gives x = atan(2) ∨ x = 180° + atan(2)", "gives x ≈ 63.43494882° ∨ x ≈ 243.4349488°"]
     );
     assert_eq!(
         degrees("Løs(sin(x) = 2/3, 0 <= x <= 90)"),
-        ["gives x = asin(2/3)", "approx x = 41.8103149°"]
+        ["gives x = asin(2/3)", "gives x ≈ 41.8103149°"]
     );
     // Uendret: eksakte vinkler trenger ingen ≈-linje.
     assert_eq!(degrees("Løs(2sin(x) = 1, 0 <= x <= 360)"), ["gives x = 30° ∨ x = 150°"]);

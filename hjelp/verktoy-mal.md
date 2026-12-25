@@ -21,7 +21,7 @@ B = (4, 0)
 C = (1, 3)
 → C = (1, 3)
 Vinkel(B, A, C)
-≈ α = 71.565°
+→ α ≈ 71.565°
 Avstand(A, C)
 = sqrt(10)
 Areal(Mangekant(A, B, C))
