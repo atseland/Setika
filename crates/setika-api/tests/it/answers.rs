@@ -923,3 +923,62 @@ fn issue59_the_cubic_from_the_issue_stays_readable() {
         assert!(inside(&a["bounds"], x, y), "({x}, {y}) {a}");
     }
 }
+
+/// Tekstene i en figur: (x, y, skriftstørrelse, tekst) fra `<text x=… y=… font-size=…>`.
+fn svg_texts(svg: &str) -> Vec<(f64, f64, f64, String)> {
+    let attr = |tag: &str, name: &str| -> f64 {
+        let at = tag.find(&format!(" {name}=\"")).unwrap() + name.len() + 3;
+        tag[at..].split('"').next().unwrap().parse().unwrap()
+    };
+    svg.split("<text ")
+        .skip(1)
+        .map(|rest| {
+            let (tag, after) = rest.split_once('>').unwrap();
+            let (tag, text) = (format!(" {tag}"), after.split("</text>").next().unwrap());
+            (attr(&tag, "x"), attr(&tag, "y"), attr(&tag, "font-size"), text.to_owned())
+        })
+        .collect()
+}
+
+/// #108: i figuren i besvarelsen (og PDF-en, samme figur) står hvert aksetall helt inne i bildet
+/// og ikke oppå navnet på y-aksen, også når eleven har flyttet utsnittet så et tall står ved kanten.
+#[test]
+fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name() {
+    let mut host = Host::new(None);
+    for text in ["a)", "f(x) := x^2"] {
+        put(&mut host.session, text);
+    }
+    let (w, h) = (340.0, 255.0);
+    let check = |figure: &Value| {
+        let texts = svg_texts(figure["svg"].as_str().unwrap());
+        // Øvre anslag som i grid.rs: 8 px per tegn, sifrene opp til 10 px over grunnlinjen.
+        let bounds = |(x, y, size, text): &(f64, f64, f64, String)| {
+            let s = size / 12.0;
+            [*x, x + 8.0 * s * text.chars().count() as f64, y - 10.0 * s, y + 3.0 * s]
+        };
+        let name = texts.iter().find(|t| t.3 == "y").map(bounds).expect("aksenavnet y");
+        for t in texts.iter().filter(|t| t.3.parse::<f64>().is_ok() || t.3.starts_with('-')) {
+            let [left, right, top, bottom] = bounds(t);
+            let numeral = [left, right, top, bottom - 3.0 * t.2 / 12.0];
+            assert!(
+                left >= 0.0 && right <= w && numeral[2] >= 0.0 && bottom <= h,
+                "{t:?} klippes: {figure}"
+            );
+            let apart = name[1] <= numeral[0]
+                || numeral[1] <= name[0]
+                || name[3] <= numeral[2]
+                || numeral[3] <= name[2];
+            assert!(apart, "{t:?} står oppå «y»: {figure}");
+        }
+    };
+    let args = json!({ "letter": "a", "widthPx": w, "heightPx": h });
+    let fitted = rpc(&mut host, "answer_figure", args.clone());
+    check(&fitted);
+    // Utsnitt der tallet 5 står 1 px og 9 px under kanten.
+    for ymax in [5.02, 5.35] {
+        let bounds = json!({ "xmin": -7.0, "xmax": 7.0, "ymin": -5.5, "ymax": ymax });
+        let mut args = args.clone();
+        args["bounds"] = bounds;
+        check(&rpc(&mut host, "answer_figure", args));
+    }
+}

@@ -203,6 +203,41 @@ pub(crate) fn grid_with(vp: &Viewport, view: &GraphicsView) -> DrawList {
     DrawList { items }
 }
 
+/// Høyden på et tall over grunnlinjen (sifrenes topp, med litt luft) og under den (nedstreken i
+/// «y»), i piksler, med `FONT_PX`.
+const ASCENT_PX: f64 = 10.0;
+const DESCENT_PX: f64 = 3.0;
+/// Bredden grid_with regner med per tegn.
+const CHAR_PX: f64 = 8.0;
+
+/// Figuren i besvarelsen og PDF-en er et stillbilde (#108): et aksetall som ikke får plass helt
+/// innenfor kanten, eller som ville stått oppå et aksenavn, tas bort i stedet for å klippes eller
+/// flyttes bort fra rutelinjen sin. `list` er det `grid_with` ga for `vp`, før objektene.
+pub(crate) fn drop_cut_numbers(list: &mut DrawList, vp: &Viewport) {
+    let (ux, uy) = ((vp.xmax - vp.xmin) / vp.width_px, (vp.ymax - vp.ymin) / vp.height_px);
+    // [venstre, høyre, bunn, topp] i verdenskoordinater.
+    let bounds = |pos: [f64; 2], text: &str, descent: f64| {
+        let width = CHAR_PX * text.chars().count() as f64 * ux;
+        [pos[0], pos[0] + width, pos[1] - descent * uy, pos[1] + ASCENT_PX * uy]
+    };
+    let names: Vec<[f64; 4]> = list
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            DrawItem::Text { pos, text, axis: Some(_), .. } => Some(bounds(*pos, text, DESCENT_PX)),
+            _ => None,
+        })
+        .collect();
+    let apart =
+        |a: &[f64; 4], b: &[f64; 4]| a[1] <= b[0] || b[1] <= a[0] || a[3] <= b[2] || b[3] <= a[2];
+    list.items.retain(|item| {
+        let DrawItem::Text { pos, text, axis: None, .. } = item else { return true };
+        let b = bounds(*pos, text, 0.0);
+        let inside = b[0] >= vp.xmin && b[1] <= vp.xmax && b[2] >= vp.ymin && b[3] <= vp.ymax;
+        inside && names.iter().all(|name| apart(name, &b))
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,6 +295,77 @@ mod tests {
         assert_eq!(texts.len(), 8 + 6 + 1 + 2);
         assert_eq!(texts.iter().filter(|t| **t == "0").count(), 1);
         assert!(texts.contains(&"-4") && texts.contains(&"3"));
+    }
+
+    /// Tallene `grid_with` gir uten aksenavnene.
+    fn numbers(list: &DrawList) -> Vec<&str> {
+        list.items
+            .iter()
+            .filter_map(|i| match i {
+                DrawItem::Text { text, axis: None, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// #108: figuren 340 × 255 med x fra −3.5 til 3.5 (tallene ±2) og y fra −5.5 til 5.03; tallet 5 står 1 px under kanten og ville
+    /// blitt klippet. Det tas bort, mens −5 og tallene på x-aksen står.
+    #[test]
+    fn a_number_cut_by_the_top_edge_is_dropped_from_the_figure() {
+        let vp = Viewport {
+            xmin: -3.5,
+            xmax: 3.5,
+            ymin: -5.5,
+            ymax: 5.03,
+            width_px: 340.0,
+            height_px: 255.0,
+        };
+        let mut list = grid(&vp);
+        assert!(numbers(&list).contains(&"5"), "grid_with gir tallet");
+        drop_cut_numbers(&mut list, &vp);
+        let shown = numbers(&list);
+        assert!(!shown.contains(&"5"), "{shown:?}");
+        assert!(shown.contains(&"-5") && shown.contains(&"0"), "{shown:?}");
+        assert_eq!(axis_names(&list).len(), 2, "aksenavnene står");
+    }
+
+    /// Et tall som ville stått oppå «y» (rett under kanten), tas bort; et tall lenger ned står.
+    #[test]
+    fn a_number_under_the_axis_name_is_dropped_from_the_figure() {
+        // y fra −5.5 til 5.4: 5 står 9 px under kanten, mellom kanten og «y».
+        let vp = Viewport {
+            xmin: -3.5,
+            xmax: 3.5,
+            ymin: -5.5,
+            ymax: 5.4,
+            width_px: 340.0,
+            height_px: 255.0,
+        };
+        let mut list = grid(&vp);
+        drop_cut_numbers(&mut list, &vp);
+        assert!(!numbers(&list).contains(&"5"), "{:?}", numbers(&list));
+        // y fra −5.5 til 7: 5 står 41 px under kanten, under «y».
+        let vp = Viewport { ymax: 7.0, ..vp };
+        let mut list = grid(&vp);
+        drop_cut_numbers(&mut list, &vp);
+        assert!(numbers(&list).contains(&"5"), "{:?}", numbers(&list));
+    }
+
+    /// Ved høyre kant gjelder det samme for tallene på x-aksen.
+    #[test]
+    fn a_number_cut_by_the_right_edge_is_dropped_from_the_figure() {
+        let vp = Viewport {
+            xmin: -7.0,
+            xmax: 5.1,
+            ymin: -2.2,
+            ymax: 2.6,
+            width_px: 340.0,
+            height_px: 255.0,
+        };
+        let mut list = grid(&vp);
+        assert!(numbers(&list).contains(&"5"));
+        drop_cut_numbers(&mut list, &vp);
+        assert!(!numbers(&list).contains(&"5"), "{:?}", numbers(&list));
     }
 
     fn axis_names(list: &DrawList) -> Vec<(AxisId, &str)> {

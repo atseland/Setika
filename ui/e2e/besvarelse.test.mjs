@@ -30,6 +30,15 @@ describe("Besvarelsen", () => {
     await sheet().waitFor({ state: "detached" });
     await t.idle();
   };
+  /** «Juster» på den første figuren, når figuren i dialogen er tegnet (nb, nn eller en). */
+  const juster = async () => {
+    const figures = sheet().locator(".answer-figure");
+    await figures.getByRole("button", { name: /^(Juster|Adjust)$/ }).click();
+    const dialog = t.page.locator("dialog.answer-adjust");
+    await dialog.locator(".answer-adjust-view img").waitFor();
+    await t.idle();
+    return dialog;
+  };
   /** Svarfeltet til `letter` i oppgave nr. `task` (fra 0); flaten viser alle oppgavene. */
   const field = (letter, task = 0) =>
     sheet()
@@ -409,6 +418,53 @@ describe("Besvarelsen", () => {
     await t.idle();
     const figure = await t.rpc("answer_figure", { letter: "a", widthPx: 132, heightPx: 104 });
     assert.equal(figure.adjusted, true, "utsnittet er lagret");
+  });
+
+  // #108, #110: aksetallene i figuren står helt inne i bildet og ikke oppå «y», i besvarelsen og i
+  // «Juster» (samme figur som PDF-en, `answer_figure`).
+  it("aksetallene i figuren vises helt og står ikke oppå aksenavnet", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.casTypeAll("a)", "f(x) := x^2");
+    await openSheet();
+    const inline = sheet().locator('.answer-section[data-letter="a"] .d-figure[role=img] svg');
+    await inline.waitFor();
+    /** Tekstene i SVG-en (målt i nettleseren, i viewBox-enheter) som ikke står helt inne eller står
+     * oppå et aksenavn. */
+    const crowded = (svg) => {
+      const view = svg.viewBox.baseVal;
+      const boxes = [...svg.querySelectorAll("text")].map((el) => ({
+        text: el.textContent,
+        box: el.getBBox(),
+      }));
+      const names = boxes.filter((b) => /^[a-z]$/.test(b.text) && b.text !== "f");
+      const numbers = boxes.filter((b) => /^[−-]?[\d.·^]+$/.test(b.text));
+      const apart = (a, b) =>
+        a.x + a.width <= b.x ||
+        b.x + b.width <= a.x ||
+        a.y + a.height <= b.y ||
+        b.y + b.height <= a.y;
+      // Sifrene har ingen nedstrek: boksen er skriftens, så bunnen kan gå litt under bildet.
+      const whole = ({ x, y, width, height }) =>
+        x >= 0 && y >= 0 && x + width <= view.width && y + height * 0.8 <= view.height;
+      return numbers
+        .filter((n) => !whole(n.box) || names.some((name) => !apart(name.box, n.box)))
+        .map((n) => `${n.text} ${JSON.stringify(n.box)}`);
+    };
+    assert.deepEqual(await inline.evaluate(crowded), [], "besvarelsen");
+
+    const dialog = await juster();
+    // Figuren i «Juster» er et bilde; SVG-en settes inn i siden for å måles.
+    await dialog.locator(".answer-adjust-view img").evaluate((img) => {
+      const box = document.createElement("div");
+      box.id = "maal-figur";
+      box.style.cssText = "position:fixed;left:0;top:0;opacity:0;pointer-events:none";
+      box.innerHTML = decodeURIComponent(img.src.slice(img.src.indexOf(",") + 1));
+      document.body.append(box);
+    });
+    const copy = t.page.locator("#maal-figur svg");
+    const shown = await copy.evaluate(crowded);
+    await copy.evaluate((svg) => svg.parentElement.remove());
+    assert.deepEqual(shown, [], "«Juster»");
   });
 
   // D340, D346, D341 Q26–27: «Sett inn i besvarelsen» i sannsynlighetspanelet legger grafikkfeltet

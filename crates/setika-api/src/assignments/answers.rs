@@ -385,6 +385,7 @@ impl Session {
         }
         let _format = self.format_scope();
         let mut list = grid::grid_with(&vp, &view);
+        grid::drop_cut_numbers(&mut list, &vp);
         // Et eget buffer: figurene har andre utsnitt enn grafikken, og skal ikke fortrenge den.
         let mut cache = DrawCache::default();
         let mut cache = cache.view(c);
