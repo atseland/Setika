@@ -143,7 +143,7 @@ pub(super) fn others_build_on(
                 return true;
             }
         }
-        advance(&mut locals, other, n, parsed.as_ref().map(|(expr, _)| expr));
+        advance(&mut locals, other, n, parsed.as_ref().map(|(expr, _)| expr), c);
     }
     false
 }

@@ -73,9 +73,21 @@ pub(super) fn unknown_function(
             (action && locals.defined_at(n).is_some() && c.find(n).is_none())
                 .then(|| msg!("cas.notShown", name = n.clone()))
         };
+        // På en fast tallplass er `x` og `t` ingen variabel (#48): bare et definert navn eller en
+        // glider er lov.
+        let not_a_number = |n: &String| {
+            (!n.starts_with(PLACEHOLDER)
+                && !known_name(n, c, locals)
+                && !locals.context().is_variable(n))
+            .then(|| msg!("unknownName", name = n.clone()))
+        };
         return unknown_object(name, args)
-            .filter(|n| !params.contains(n))
-            .find_map(|n| unknown(n).or_else(|| hidden(n)))
+            .iter()
+            .filter(|(n, _)| !params.contains(n))
+            .find_map(|(n, fixed)| match fixed {
+                true => not_a_number(n),
+                false => unknown(n).or_else(|| hidden(n)),
+            })
             .or_else(|| nested_unknown(call, params, &unknown));
     }
     // Funksjonens egne variabler (`g(f) := Maks(f)`, `g(x) := Maks(x)`) er ikke ukjente.
@@ -134,11 +146,19 @@ fn nested_unknown(
 
 /// `Linje(A, B)`, `SkjæringYAkse(ln)`: konstruksjonskommandoene tar objekter, så et nakent navn på
 /// en plass der alle variantene av kommandoen tar et objekt, må være definert. Uten navnet sto
-/// raden som et ekko med = (E138 (f), E141). En plass der en variant tar et tall (radien i
-/// `Sirkel(M, r)`), kan bli en glider og sjekkes ikke. Navnene som skal sjekkes, i rekkefølge.
-fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a String> {
+/// raden som et ekko med = (E138 (f), E141). Det samme gjelder navnene i en plass der figuren bare
+/// tar et fast tall (parameteren i `PunktPå(f, 2b)`, antallet i `RegulærMangekant(A, B, n + 1)`,
+/// nummeret i `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent
+/// navn», ikke et ekko eller en tom figurrad (#48). En plass der en variant tar et uttrykk
+/// (radien i `Sirkel(M, r)`), kan bli en glider (D364) og sjekkes ikke. Navnene som skal sjekkes,
+/// i rekkefølge, og om de står på en fast tallplass: der er heller ikke `x`, `y`, `z` og `t`
+/// variabler (`PunktPå(f, t)`).
+fn unknown_object(name: &str, args: &[Expr]) -> Vec<(String, bool)> {
     use commands::Param;
+    // Bare variantene som tar så mange argumenter: `PunktPå(k, 0.5, b)` er punktet på en
+    // implisitt kurve, ikke `PunktPå(f, b)` med en plass for lite.
     let variants: Vec<&[Param]> = commands::named(name)
+        .filter(|r| r.arity.accepts(args.len()))
         .filter_map(|r| match r.op {
             commands::Op::Construction { params, .. } => Some(params),
             _ => None,
@@ -152,23 +172,43 @@ fn unknown_object<'a>(name: &str, args: &'a [Expr]) -> impl Iterator<Item = &'a 
         commands::Op::Action(op) => Some(op),
         _ => None,
     });
-    let object_at = move |i: usize| {
+    let every = |i: usize, place: fn(Option<&Param>, Option<&Param>) -> bool| {
+        only_constructions && variants.iter().all(|params| place(params.get(i), params.last()))
+    };
+    let object_at = |i: usize| {
         use commands::ActionOp as A;
         if let Some(op) = action {
             return i == 0 || matches!(op, A::Show | A::Hide);
         }
-        only_constructions
-            && variants.iter().all(|params| {
-                matches!(
-                    (params.get(i), params.last()),
-                    (Some(Param::Object | Param::Objects), _) | (None, Some(Param::Objects))
-                )
-            })
+        every(i, |at, last| {
+            matches!(
+                (at, last),
+                (
+                    Some(
+                        Param::Object
+                            | Param::Objects
+                            | Param::Number
+                            | Param::Count
+                            | Param::Index
+                    ),
+                    _
+                ) | (None, Some(Param::Objects))
+            )
+        })
     };
-    args.iter().enumerate().filter_map(move |(i, arg)| match arg {
-        Expr::Symbol(name) if object_at(i) => Some(name),
-        _ => None,
-    })
+    let fixed_at = |i: usize| {
+        action.is_none()
+            && every(i, |at, _| matches!(at, Some(Param::Number | Param::Count | Param::Index)))
+    };
+    let mut names = Vec::new();
+    for (i, arg) in args.iter().enumerate() {
+        match arg {
+            _ if fixed_at(i) => names.extend(arg.free_symbols().into_iter().map(|n| (n, true))),
+            Expr::Symbol(name) if object_at(i) => names.push((name.clone(), false)),
+            _ => {}
+        }
+    }
+    names
 }
 
 /// D364: et udefinert tall i en konstruksjon tilbyr «Lag glider», som en funksjon (D31). Navnene

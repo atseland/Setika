@@ -649,6 +649,19 @@ fn parameter(word: &str) -> Message {
         "Gammel" => msg!("word.old"),
         "Ny" => msg!("word.new"),
         "Antall" => msg!("word.count"),
+        "Antall hjørner" => msg!("word.vertexCount"),
+        "Startpunkt" => msg!("word.startPoint"),
+        "Endepunkt" => msg!("word.endPoint"),
+        "Vektor" => msg!("word.vector"),
+        "Vektor eller linje" => msg!("word.vectorOrLine"),
+        "Linjestykke" => msg!("word.segment"),
+        "Sirkel" => msg!("word.circle"),
+        "Figur" => msg!("word.figure"),
+        "Legeme" => msg!("word.solid"),
+        "Sted" => msg!("word.locus"),
+        "Parameter" => msg!("word.parameter"),
+        "\"Tekst\"" => msg!("word.text"),
+        "\"Formel\"" => msg!("word.formula"),
         other => msg!("raw", text = other),
     }
 }
@@ -766,6 +779,16 @@ const ANY: u8 = Arity::ANY;
 
 const fn row(op: Op, (min, max): (u8, u8), names: &'static [Name]) -> Command {
     Command { op, names, arity: Arity { min, max }, signature: &[] }
+}
+
+/// Parameterordene `ErParallell` og `ErVinkelrett` viser i brukshjelpen.
+const VECTORS_OR_LINES: &[&str] = &["Vektor eller linje", "Vektor eller linje"];
+
+impl Command {
+    /// Raden med parameterordene i brukshjelpen (`Radius(sirkel)`, #99).
+    const fn signed(self, signature: &'static [&'static str]) -> Self {
+        Command { signature, ..self }
+    }
 }
 
 const fn cas(
@@ -1018,7 +1041,7 @@ pub static COMMANDS: &[Command] = &[
     build("FixedSegment", &[O, Expr], 2, &[nb("LinjestykkeMedLengde"), en("SegmentWithLength")]),
     build("Segment", &[O, O], 2, &[nb("Linjestykke"), en("Segment")]),
     build("Ray", &[O, O], 2, &[nb("Stråle"), en("Ray")]),
-    build("Vector", &[O, O], 2, &[nb("Vektor"), en("Vector")]),
+    build("Vector", &[O, O], 2, &[nb("Vektor"), en("Vector")]).signed(&["Startpunkt", "Endepunkt"]),
     build("Parallel", &[O, O], 2, &[nb("Parallell"), en("Parallel")]),
     build("Perpendicular", &[O, O], 2, &[nb("Vinkelrett"), nb("Normal"), en("Perpendicular")]),
     build("PerpendicularBisector", &[O, O], 2, &[nb("Midtnormal"), en("PerpendicularBisector")]),
@@ -1040,7 +1063,8 @@ pub static COMMANDS: &[Command] = &[
         ],
     ),
     build("Polygon", &[Objects], 3, &[nb("Mangekant"), en("Polygon")]),
-    build("RegularPolygon", &[O, O, Count], 3, &[nb("RegulærMangekant"), en("RegularPolygon")]),
+    build("RegularPolygon", &[O, O, Count], 3, &[nb("RegulærMangekant"), en("RegularPolygon")])
+        .signed(&["Punkt", "Punkt", "Antall hjørner"]),
     build("PolygonVertex", &[O, Index], 1, &[nb("Hjørne"), en("Vertex")]),
     build("Tangent", &[O, O, Index], 2, &[both("Tangent")]),
     build("Reflect", &[O, O], 2, &[nb("Speil"), en("Reflect")]),
@@ -1089,7 +1113,7 @@ pub static COMMANDS: &[Command] = &[
     // Rommet. Navn planet også har, hører til rommet bare når et argument gjør det.
     row(Op::Space(S::Line), (2, 2), &[nb("Linje"), en("Line")]),
     row(Op::Space(S::Segment), (2, 2), &[nb("Linjestykke"), en("Segment")]),
-    row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]),
+    row(Op::Space(S::Vector), (1, 3), &[nb("Vektor"), en("Vector")]).signed(&["Punkt"]),
     row(Op::Space(S::Point), (1, 1), &[nb("Punkt"), en("Point")]),
     // `Sentrum` er midtpunktet av en kule eller sirkel i rommet.
     row(
@@ -1111,18 +1135,28 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Space(S::Icosahedron), (2, 3), &[nb("Ikosaeder"), en("Icosahedron")]),
     row(Op::Space(S::Cylinder), (2, 3), &[nb("Sylinder"), en("Cylinder")]),
     row(Op::Space(S::Cone), (2, 3), &[nb("Kjegle"), en("Cone")]),
-    row(Op::Surface, (7, 9), &[nb("Flate"), en("Surface")]),
+    row(Op::Surface, (7, 9), &[nb("Flate"), en("Surface")])
+        .signed(&["x(u, v)", "y(u, v)", "z(u, v)", "u", "Fra", "Til", "v", "Fra", "Til"]),
     // Kurver og tekster.
-    row(Op::Curve, (4, 6), &[nb("Kurve"), en("Curve")]),
+    row(Op::Curve, (4, 6), &[nb("Kurve"), en("Curve")]).signed(&[
+        "x(t)",
+        "y(t)",
+        "Parameter",
+        "Fra",
+        "Til",
+    ]),
     row(Op::NumericOde(OdeOp::Solve), (2, 4), &[nb("NLøsODE"), alt("NLøysODE"), en("NSolveODE")]),
-    row(Op::NumericOde(OdeOp::SlopeField), (1, 2), &[nb("Retningsfelt"), en("SlopeField")]),
-    row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")]),
-    row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]),
+    row(Op::NumericOde(OdeOp::SlopeField), (1, 2), &[nb("Retningsfelt"), en("SlopeField")])
+        .signed(&["f(x, y)"]),
+    row(Op::Text(TextOp::Plain), (1, 2), &[nb("Tekst"), en("Text")])
+        .signed(&["\"Tekst\"", "Punkt"]),
+    row(Op::Text(TextOp::Latex), (1, 2), &[both("LaTeX")]).signed(&["\"Formel\"", "Punkt"]),
     // Steder fra uttrykk.
     row(Op::Path(PathOp::Histogram), (1, 3), &[both("Histogram")]),
     row(Op::Path(PathOp::BoxPlot), (1, 1), &[nb("Boksplott"), en("BoxPlot")]),
     row(Op::Path(PathOp::Polyline), (1, ANY), &[nb("Polylinje"), en("Polyline")]),
-    row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")]),
+    row(Op::Path(PathOp::ValueAt), (2, 2), &[nb("Verdi"), en("ValueAt")])
+        .signed(&["Sted", "x-verdi"]),
     // Målefunksjoner.
     row(Op::Measure(M::X), (1, 1), &[both("x")]),
     row(Op::Measure(M::Y), (1, 1), &[both("y")]),
@@ -1130,16 +1164,20 @@ pub static COMMANDS: &[Command] = &[
     row(Op::Measure(M::Angle), (2, 3), &[en("Angle"), nb("Vinkel")]),
     row(Op::Measure(M::Area), (1, 1), &[en("Area"), nb("Areal")]),
     row(Op::Measure(M::Slope), (1, 1), &[en("Slope"), nb("Stigning"), alt("Stiging")]),
-    row(Op::Measure(M::Length), (1, 1), &[en("Length"), nb("Lengde")]),
-    row(Op::Measure(M::Radius), (1, 1), &[both("Radius")]),
-    row(Op::Measure(M::Perimeter), (1, 1), &[en("Perimeter"), nb("Omkrets")]),
+    row(Op::Measure(M::Length), (1, 1), &[en("Length"), nb("Lengde")]).signed(&["Linjestykke"]),
+    row(Op::Measure(M::Radius), (1, 1), &[both("Radius")]).signed(&["Sirkel"]),
+    row(Op::Measure(M::Perimeter), (1, 1), &[en("Perimeter"), nb("Omkrets")]).signed(&["Figur"]),
     row(Op::Measure(M::Z), (1, 1), &[both("z")]),
-    row(Op::Measure(M::Volume), (1, 1), &[en("Volume"), nb("Volum")]),
-    row(Op::Measure(M::SurfaceArea), (1, 1), &[en("SurfaceArea"), nb("Overflate")]),
-    row(Op::Measure(M::Dot), (2, 2), &[nb("Skalarprodukt"), en("ScalarProduct")]),
+    row(Op::Measure(M::Volume), (1, 1), &[en("Volume"), nb("Volum")]).signed(&["Legeme"]),
+    row(Op::Measure(M::SurfaceArea), (1, 1), &[en("SurfaceArea"), nb("Overflate")])
+        .signed(&["Legeme"]),
+    row(Op::Measure(M::Dot), (2, 2), &[nb("Skalarprodukt"), en("ScalarProduct")])
+        .signed(&["Vektor", "Vektor"]),
     row(Op::Measure(M::Cross), (2, 2), &[nb("Kryssprodukt"), en("CrossProduct")]),
-    row(Op::Measure(M::IsParallel), (2, 2), &[nb("ErParallell"), en("IsParallel")]),
-    row(Op::Measure(M::IsPerpendicular), (2, 2), &[nb("ErVinkelrett"), en("IsPerpendicular")]),
+    row(Op::Measure(M::IsParallel), (2, 2), &[nb("ErParallell"), en("IsParallel")])
+        .signed(VECTORS_OR_LINES),
+    row(Op::Measure(M::IsPerpendicular), (2, 2), &[nb("ErVinkelrett"), en("IsPerpendicular")])
+        .signed(VECTORS_OR_LINES),
     // Summer, produkter og følger.
     row(
         Op::Series(SeriesOp::Sum),
@@ -1178,13 +1216,15 @@ pub static COMMANDS: &[Command] = &[
     // Gir en liste (flere verdier kan dele topplassen), ikke ett tall. Forslag fra implementereren (N7).
     row(Op::List(L::Mode), (1, 2), &[nb("Typetall"), en("Mode")]),
     // Vektorregning i planet.
-    row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")]),
+    row(Op::Vector(VectorOp::Projection), (2, 2), &[nb("Projeksjon"), en("Projection")])
+        .signed(&["Vektor", "Vektor"]),
     row(
         Op::Vector(VectorOp::Unit),
         (1, 1),
         &[nb("Enhetsvektor"), alt("Einingsvektor"), en("UnitVector")],
-    ),
-    row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]),
+    )
+    .signed(&["Vektor"]),
+    row(Op::Vector(VectorOp::Position), (1, 1), &[nb("Vektor"), en("Vector")]).signed(&["Punkt"]),
     row(Op::Vector(VectorOp::Point), (1, 1), &[nb("Punkt"), en("Point")]),
     row(Op::Vector(VectorOp::Tangent), (2, 2), &[nb("Tangentvektor"), en("TangentVector")]),
     // Regresjon.
@@ -1726,6 +1766,31 @@ pub fn accepts_count(written: &str, count: usize) -> bool {
     rows_named(written).any(|row| row.arity.accepts(count))
 }
 
+/// Feilen for et kall til `written` med `count` argumenter som ingen motor tok (`Vektor(1)`,
+/// #99): skrivemåten fra signaturen til raden med navnet som tar så mange argumenter (D52). En rad
+/// uten signatur viser til hjelpen.
+pub fn usage(written: &str, count: usize) -> Message {
+    let signed = || rows_named(written).filter(|row| !row.signature.is_empty());
+    let Some(row) = signed().find(|row| row.arity.accepts(count)).or_else(|| signed().next())
+    else {
+        return msg!("cas.usageHelp", command = written);
+    };
+    let parameters = row.parameters();
+    // Skrivemåten eleven brukte (`Lengde`, ikke `Length`).
+    let name =
+        row.spellings().find(|s| s.to_lowercase() == written.to_lowercase()).unwrap_or(row.name());
+    match row.main_parameters() {
+        Some(main) if main < parameters.len() => msg!(
+            "cas.usageOptions",
+            command = written,
+            name = name,
+            parameters = parameters[..main].to_vec(),
+            options = parameters[main..].to_vec()
+        ),
+        _ => msg!("cas.usage", command = written, name = name, parameters = parameters),
+    }
+}
+
 /// Raden for en operasjon.
 pub fn get(op: Op) -> Option<&'static Command> {
     COMMANDS.iter().find(|c| c.op == op)
@@ -1803,7 +1868,9 @@ mod tests {
             assert!(c.arity.min <= c.arity.max, "{}", c.name());
             let mut seen = BTreeSet::new();
             assert!(c.spellings().all(|n| !n.is_empty() && seen.insert(n)), "{}", c.name());
-            assert_eq!(c.owner() == Owner::Cas, !c.signature.is_empty(), "{}", c.name());
+            // CAS-kommandoene melder alltid feil bruk med skrivemåten; de andre der et argument
+            // av feil slag ellers ble stående som et ekko (#99).
+            assert!(c.owner() != Owner::Cas || !c.signature.is_empty(), "{}", c.name());
         }
     }
 
