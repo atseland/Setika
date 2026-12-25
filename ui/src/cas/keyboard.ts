@@ -5,7 +5,7 @@ import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
-import { forgetHop, typeInExponent } from "./exponentExit";
+import { deleteFromExponent, forgetHop, typeInExponent } from "./exponentExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -189,8 +189,11 @@ export function backspace() {
       changed(input);
     },
     (field) => {
-      forgetHop(field);
-      field.executeCommand("deleteBackward");
+      // Rett etter en eksponent slettes det siste tegnet i den, som fra tastaturet (#129).
+      if (!field.selectionIsCollapsed || !deleteFromExponent(field)) {
+        forgetHop(field);
+        field.executeCommand("deleteBackward");
+      }
       changed(field);
     },
   );

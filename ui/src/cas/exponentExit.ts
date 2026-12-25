@@ -74,7 +74,7 @@ type Field = {
   position: number;
   lastOffset: number;
   getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
-  executeCommand(command: "moveAfterParent"): boolean;
+  executeCommand(command: "moveAfterParent" | "deleteBackward"): boolean;
   insert(text: string, options: { format: "latex"; selectionMode: "after" }): boolean;
 };
 
@@ -170,5 +170,39 @@ export function typeInExponent(field: Field, key: string, smart: boolean): boole
   if (!/^[0-9]$/.test(key) || !inEmptyExponent(caret, field.lastOffset, at)) return false;
   write();
   remember(field);
+  return true;
+}
+
+/** Står markøren `caret` rett etter en eksponent, så `caret - 1` er plassen sist i den? */
+const endsExponent = (caret: number, last: number, at: (offset: number) => Spot) =>
+  caret > 0 && exponentAt(caret - 1, last, at)?.parent === caret;
+
+/**
+ * Backspace rett etter en eksponent (#129, PLs valg 2026-12-25): slett det siste tegnet i eksponenten,
+ * som Backspace gjør ellers, i stedet for MathLives vei inn i eksponenten uten å slette. Blir
+ * eksponenten tom, forsvinner den. Markøren står etter det som er igjen, så det eleven skriver
+ * etterpå, havner ikke i eksponenten; et siffer går inn igjen etter D101 (`3^14`, ⌫, `5` er `3^15`).
+ * Gir `true` når tasten er tatt. Bare for Backspace med sammenslått utvalg.
+ */
+export function deleteFromExponent(field: Field): boolean {
+  const at = spotsOf(field);
+  const caret = field.position;
+  if (!endsExponent(caret, field.lastOffset, at)) return false;
+  forgetHop(field);
+  const depth = at(caret).depth;
+  // En eksponent sist i en eksponent (`2^{3^4}`): det siste tegnet står i den innerste.
+  let inside = caret - 1;
+  while (endsExponent(inside, field.lastOffset, at)) inside--;
+  field.position = inside;
+  if (!inEmptyExponent(inside, field.lastOffset, at)) field.executeCommand("deleteBackward");
+  // En tom eksponent fjernes; da kan markøren havne i indeksen (`x_1^2`) eller en ytre eksponent.
+  for (let guard = 0; guard < 8; guard++) {
+    if (!inEmptyExponent(field.position, field.lastOffset, at)) break;
+    field.executeCommand("deleteBackward");
+  }
+  for (let guard = 0; guard < 8 && at(field.position).depth > depth; guard++) {
+    if (!field.executeCommand("moveAfterParent")) break;
+  }
+  textTyped(field);
   return true;
 }

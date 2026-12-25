@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   closesExponent,
+  deleteFromExponent,
   exponentAt,
   forgetHop,
   inEmptyExponent,
@@ -324,5 +325,67 @@ describe("tastene i eksponenten", () => {
     for (const key of ["+", "x", ",", "1", "("])
       expect(typeInExponent(field, key, true)).toBe(false);
     expect(calls).toEqual([]);
+  });
+});
+
+// #129 (PLs valg 2026-12-25): Backspace rett etter en eksponent sletter det siste tegnet i den.
+describe("Backspace etter en eksponent", () => {
+  const x2: [number, string][] = [
+    [0, ""],
+    [0, "x"],
+    [1, ""],
+    [1, "2"],
+    [0, "^2"],
+  ];
+  const xEmpty: [number, string][] = [
+    [0, ""],
+    [0, "x"],
+    [1, ""],
+    [0, "^{}"],
+  ];
+  const x: [number, string][] = [
+    [0, ""],
+    [0, "x"],
+  ];
+
+  it("sletter sifferet, og en tom eksponent forsvinner med markøren etter grunntallet", () => {
+    const { field, calls } = fake([
+      { value: "x^2", spots: x2, position: 4 },
+      { value: "x^{}", spots: xEmpty, position: 2 },
+      { value: "x", spots: x, position: 1 },
+    ]);
+    expect(deleteFromExponent(field)).toBe(true);
+    expect(calls).toEqual(["deleteBackward", "deleteBackward"]);
+    expect(field.position).toBe(1);
+    // `+` står etter grunntallet.
+    expect(typeInExponent(field, "+", true)).toBe(false);
+  });
+
+  it("med sifre igjen står markøren etter eksponenten, og neste siffer går inn igjen (D101)", () => {
+    const { field, calls } = fake([
+      typing[4],
+      { ...typing[1], position: 3 },
+      { ...typing[1], position: 4 },
+      typing[3],
+      typing[4],
+    ]);
+    expect(deleteFromExponent(field)).toBe(true);
+    expect(calls).toEqual(["deleteBackward", "moveAfterParent"]);
+    expect(field.position).toBe(4);
+    expect(typeInExponent(field, "5", true)).toBe(true);
+    expect(calls.slice(2)).toEqual(["insert 5 @3", "moveAfterParent"]);
+  });
+
+  it("andre steder gjør MathLive som før", () => {
+    // Etter et vanlig tegn, inne i eksponenten og etter en brøk.
+    for (const [spots, position] of [
+      [x, 1],
+      [x2, 3],
+      [fraction, 9],
+    ] as [[number, string][], number][]) {
+      const { field, calls } = fake([{ value: "", spots, position }]);
+      expect(deleteFromExponent(field)).toBe(false);
+      expect(calls).toEqual([]);
+    }
   });
 });

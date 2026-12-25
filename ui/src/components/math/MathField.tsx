@@ -9,7 +9,7 @@ import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../.
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
-import { afterText, forgetHop, typeInExponent } from "../../cas/exponentExit";
+import { afterText, deleteFromExponent, forgetHop, typeInExponent } from "../../cas/exponentExit";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -137,6 +137,19 @@ export default function MathField(props: {
     // Et komma på nevnerens øverste nivå og en `)` uten partner i nevneren går ut av brøken før
     // MathLive skriver tegnet (#75, eierens valg Q7). Ellers blir eleven i brøken (B15).
     if (plain && element.selectionIsCollapsed) leaveFractions(element, event.key);
+    // Backspace rett etter en eksponent sletter i den, i stedet for å gå inn uten å slette (#129).
+    if (
+      event.key === "Backspace" &&
+      plain &&
+      !event.shiftKey &&
+      element.selectionIsCollapsed &&
+      deleteFromExponent(element)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      changed(element);
+      return;
+    }
     // Et siffer eller punktum rett etter et hopp ut av eksponenten går inn igjen, og en `)` som
     // lukker eksponentens første parentes går ut (#60, D101 og D92). Skifttasten alene teller ikke.
     if (!MODIFIERS.has(event.key)) {

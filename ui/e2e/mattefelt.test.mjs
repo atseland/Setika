@@ -266,6 +266,64 @@ describe("mattefeltet i CAS", () => {
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
   });
 
+  it("Backspace rett etter en eksponent sletter i den, og det som skrives etterpå står utenfor (#129)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    /** Tast `keys` ett om gangen i en ny rad, og gi LaTeX og svaret. */
+    const typed = async (keys) => {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of keys) await t.page.keyboard.press(key);
+      await t.idle();
+      const got = await latex();
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      const error = await t.casError(row).count();
+      return { latex: got, answer: error ? undefined : await t.casAnswer(row) };
+    };
+    for (const [keys, want, answer] of [
+      [["x", "^", "2", "Backspace", "+", "1"], "x+1", undefined],
+      [["3", "^", "1", "4", "Backspace", "5", "+", "2"], "3^{15}+2", "14348909"],
+      [["3", "^", "1", "4", "Backspace", "Backspace", "+", "2"], "3+2", "5"],
+      [
+        ["2", "^", "x", "^", "4", "ArrowRight", "ArrowRight", "Backspace", "+", "1"],
+        "2^{x}+1",
+        undefined,
+      ],
+      [["e", "^", "(", "x", "+", "1", ")", "Backspace"], "e^{(x+1}", undefined],
+    ]) {
+      const got = await typed(keys);
+      assert.equal(got.latex, want, keys.join(" "));
+      if (answer) assert.equal(got.answer, answer, keys.join(" "));
+    }
+    // Indeks og eksponent: markøren havner ikke i indeksen når eksponenten forsvinner.
+    {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "x_1^2");
+      await t.idle();
+      await t.field().focus();
+      await t.page.keyboard.press("End");
+      for (const key of ["Backspace", "+", "1"]) await t.page.keyboard.press(key);
+      await t.idle();
+      assert.equal(await latex(), "x_1+1");
+    }
+    // Skjermtastaturets ⌫ gjør det samme.
+    await t.casSet((await t.casRows()).length + 1, "");
+    await t.field().focus();
+    for (const key of "3^14") await t.page.keyboard.press(key);
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+    const keyboard = t.page.getByRole("region", { name: "Matematisk tastatur" });
+    await keyboard.waitFor();
+    await keyboard.getByRole("button", { name: "Slett tegnet til venstre", exact: true }).click();
+    await t.page.keyboard.press("+");
+    await t.page.keyboard.press("2");
+    await t.idle();
+    assert.equal(await latex(), "3^1+2");
+    await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
+  });
+
   it("en lagret 3^14 kan redigeres, og innlimt 3^14+2 er 3^14 + 2 (#60)", async () => {
     await t.casOpen();
     await t.casType("3^14");
