@@ -88,3 +88,28 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
     };
     assert_eq!(row.undefined_names, ["r"]);
 }
+
+/// #8 (f): et punkt som ikke er definert, er et ukjent navn; en radius som ikke er definert, kan
+/// bli en glider (D364).
+#[test]
+fn a_circle_with_an_undefined_name() {
+    for (rows, wanted) in [
+        (&["A = (1, 1)", "Sirkel(A, B)"][..], "B"),
+        (&["A = (1, 1)", "c = Sirkel(A, B)"], "B"),
+        (&["Sirkel((0, 0), r)"], "r"),
+    ] {
+        let mut session = ten_digits_on(SurfaceKind::Plane);
+        let mut last = None;
+        for (i, text) in rows.iter().enumerate() {
+            let CasResult::Ok { row } = session.cas_eval(i + 1, text, CasMode::Exact) else {
+                panic!("{text}")
+            };
+            last = Some(row);
+        }
+        let row = last.unwrap();
+        assert!(row.error.is_none(), "{rows:?}");
+        assert_eq!(row.undefined_names, [wanted], "{rows:?}");
+    }
+    assert_eq!(run_rows(&["Sirkel(B, 2)"]), "ERR unknownName");
+    assert_eq!(run_rows(&["A = (1, 1)", "Linje(A, B)"]), "ERR unknownName");
+}
