@@ -104,6 +104,7 @@ visningen testes fortsatt i nettleseren og appen. Kjør bare testkode i Node.
   - Ikke kontrollert: om to kalde bygg kan ødelegge hverandres Pyodide-cache (`ui/scripts/fetch-pyodide.mjs`).
 - **Plattform (H4):** appen skal støtte Windows og macOS. e2e starter motoren bak en testserver og kjører grensesnittet i en hodeløs nettleser, ikke i Tauri. Standard er Chromium, samme motor som WebView2 på Windows. `E2E_BROWSER=webkit` gir WebKit, nærmest WKWebView på macOS (`ui/e2e/harness.mjs`). Begge kan kjøres lokalt på macen.
   - Røyktesten kjøres i både Chromium og WebKit (`smoke.mjs`, brukerens valg V4g 2026-12-12).
+  - Felle i WebKit (#134): `innerText` er tom for innhold som er klippet bort, som PDF-kopien `.delivery-print` med høyde 0 på skjermen; `textContent` virker. Et stoppet modulkall (`route.abort`) gir ingen melding i konsollen i WebKit, så en test teller de stoppede kallene i stedet for å lete etter meldingen.
   - **Det dette ikke dekker:** selve Windows-appen, altså Tauri-skallet, WebView2-isolering (COOP/COEP), filstier og dialoger, skrifter og skalering, og Python i appen. `python-selftest.yml` bygger Windows-appen og kjører Python-selvtesten på `windows-latest` (startes for hånd), og `ui/e2e-app` kjøres mot appen i en Windows 11-VM på hermes ([windows-test.md](windows-test.md)). Filvelgeren og skjermskalering er prøvd i VM-en. En fysisk Windows-PC står i [#33](https://github.com/atseland/Setika/issues/33).
 
 ## 3. Gates

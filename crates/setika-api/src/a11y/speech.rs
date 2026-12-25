@@ -114,6 +114,7 @@ enum End {
     List,
     Matrix,
     Exponent,
+    Abs,
     Pause,
 }
 
@@ -125,6 +126,13 @@ fn level(e: &Expr) -> u8 {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => 3,
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => 4,
         Expr::Binary { op: BinaryOp::Mul, .. } => 5,
+        // `n over k` begynner og slutter med et argument, og står i parentes når noe står inntil:
+        // `-nCr(n, k)` er ikke `nCr(-n, k)`.
+        Expr::Call { name, args }
+            if matches!(name.as_str(), "nCr" | "binom") && args.len() == 2 =>
+        {
+            4
+        }
         Expr::Unary { op: UnaryOp::Neg, .. } => 6,
         Expr::Number(n) if n.is_negative() => 6,
         _ => 9,
@@ -338,20 +346,49 @@ impl Speaker {
         parts.join(SEPARATOR)
     }
 
-    /// Det som sies etter et sammensatt deluttrykk når noe følger.
+    /// Det som sies etter et sammensatt deluttrykk. Brøk, liste og matrise sier alltid slutt når
+    /// noe følger, så sist i raden trengs det ikke. Rot, eksponent og absoluttverdi sier slutt bare
+    /// når innholdet er sammensatt (`kvadratroten av x pluss 1` er `sqrt(x) + 1`), og sier det
+    /// derfor også sist i raden (#115).
     fn end(&self, tail: bool, end: End) -> String {
-        if tail {
-            return String::new();
-        }
         let words = match end {
+            End::Pause if tail => return String::new(),
             End::Pause => return ",".to_owned(),
+            End::Fraction | End::List | End::Matrix if tail => return String::new(),
             End::Fraction => self.t("slutt brøk", "slutt brøk", "end fraction"),
             End::Root => self.t("slutt rot", "slutt rot", "end root"),
             End::List => self.t("slutt liste", "slutt liste", "end list"),
             End::Matrix => self.t("slutt matrise", "slutt matrise", "end matrix"),
             End::Exponent => self.t("slutt eksponent", "slutt eksponent", "end exponent"),
+            End::Abs => self.t("slutt absoluttverdi", "slutt absoluttverdi", "end absolute value"),
         };
-        format!(", {words},")
+        if tail { format!(", {words}") } else { format!(", {words},") }
+    }
+
+    /// Et argument i et kall: sammensatt står det i parentes, som i inntastingsfeltet, så
+    /// `sinus av parentes x pluss 1 parentes slutt` ikke høres som `sin(x) + 1`. Brøk, punkt,
+    /// liste og matrise sier selv hvor de slutter, og et kall med ett argument også, fordi det
+    /// argumentet er enkelt, har sluttord eller står i parentes. Et kall med flere argumenter
+    /// står i parentes (`f(g(x, y))` er ikke `f(g(x), y)`).
+    fn argument(&self, e: &Expr, tail: bool) -> String {
+        let closed = match e {
+            Expr::Number(Number::Rational { .. })
+            | Expr::Binary { op: BinaryOp::Div, .. }
+            | Expr::Tuple(_)
+            | Expr::List(_)
+            | Expr::Matrix(_) => true,
+            Expr::Call { args, .. } => args.len() <= 1,
+            _ => false,
+        };
+        if simple(e) || closed { self.say(e, tail) } else { self.parenthesized(e) }
+    }
+
+    fn parenthesized(&self, e: &Expr) -> String {
+        let (open, close) = match self.lang {
+            Language::En => ("open parenthesis", "close parenthesis"),
+            _ => ("parentes", "parentes slutt"),
+        };
+        format!("{open} {} {close}", self.say(e, false).trim_end_matches(','))
     }
 
     fn fraction(&self, num: String, den: String, tail: bool) -> String {
@@ -397,15 +434,7 @@ impl Speaker {
 
     /// Deluttrykket, med parentesene sagt når det binder svakere enn `min`.
     fn grouped(&self, e: &Expr, min: u8, tail: bool) -> String {
-        if level(e) < min {
-            let (open, close) = match self.lang {
-                Language::En => ("open parenthesis", "close parenthesis"),
-                _ => ("parentes", "parentes slutt"),
-            };
-            format!("{open} {} {close}", self.say(e, false).trim_end_matches(','))
-        } else {
-            self.say(e, tail)
-        }
+        if level(e) < min { self.parenthesized(e) } else { self.say(e, tail) }
     }
 
     fn unary(&self, op: UnaryOp, expr: &Expr, tail: bool) -> String {
@@ -474,14 +503,14 @@ impl Speaker {
             BinaryOp::Pow => {
                 let base = match lhs {
                     // Hele kallet opphøyes: merk hvor det slutter, så `sin(x)^2` og `sin(x^2)`
-                    // høres forskjellige.
-                    Expr::Call { name, .. } => {
-                        let end = match name.as_str() {
-                            "sqrt" | "cbrt" | "nroot" => End::Root,
-                            _ => End::Pause,
-                        };
-                        format!("{}{}", self.say(lhs, true), self.end(false, end))
-                    }
+                    // høres forskjellige. En rot sier «slutt rot»; et annet kall står i parentes.
+                    Expr::Call { name, args } => match (name.as_str(), args.as_slice()) {
+                        ("sqrt" | "cbrt", [x]) if simple(x) => {
+                            format!("{}{}", self.say(lhs, false), self.end(false, End::Root))
+                        }
+                        ("sqrt" | "cbrt", [_]) | ("nroot", [_, _]) => self.say(lhs, false),
+                        _ => self.parenthesized(lhs),
+                    },
                     _ if atom(lhs) => self.say(lhs, false),
                     _ => self.grouped(lhs, 10, false),
                 };
@@ -507,16 +536,17 @@ impl Speaker {
         }
     }
 
-    /// `kvadratroten av x`, med «slutt rot» når argumentet er sammensatt og noe følger.
-    fn wrapped(&self, word: &str, argument: &Expr, tail: bool, root: bool) -> String {
-        let inner = self.say(argument, false);
-        let inner = inner.trim_end_matches(',');
-        let end = match (simple(argument), root) {
-            (true, _) => String::new(),
-            (false, true) => self.end(tail, End::Root),
-            (false, false) => self.end(tail, End::Pause),
-        };
-        format!("{word} {inner}{end}")
+    /// `kvadratroten av x`. Et sammensatt argument får sluttordet (`end`, også sist i raden), eller
+    /// står i parentes når kallet ikke har noe sluttord (`None`).
+    fn wrapped(&self, word: &str, argument: &Expr, tail: bool, end: Option<End>) -> String {
+        match end {
+            Some(end) if !simple(argument) => {
+                let inner = self.say(argument, false);
+                format!("{word} {}{}", inner.trim_end_matches(','), self.end(tail, end))
+            }
+            Some(_) => format!("{word} {}", self.say(argument, tail)),
+            None => format!("{word} {}", self.argument(argument, tail)),
+        }
     }
 
     fn call(&self, name: &str, args: &[Expr], tail: bool) -> String {
@@ -570,7 +600,7 @@ impl Speaker {
         if let [x] = args
             && let Some(word) = self.matrix_word(name)
         {
-            return self.wrapped(word, x, tail, false);
+            return self.wrapped(word, x, tail, None);
         }
         if commands::proper(Owner::Cas, name) == Some(Op::Cas(CasOp::Ode))
             && let Some((equation, conditions)) = args.split_first()
@@ -616,13 +646,13 @@ impl Speaker {
                 self.t("kvadratroten av", "kvadratrota av", "the square root of"),
                 x,
                 tail,
-                true,
+                Some(End::Root),
             ),
             ("cbrt", [x]) => self.wrapped(
                 self.t("tredjeroten av", "tredjerota av", "the cube root of"),
                 x,
                 tail,
-                true,
+                Some(End::Root),
             ),
             ("nroot", [x, n]) => {
                 let word = format!(
@@ -638,39 +668,39 @@ impl Speaker {
                 self.t("absoluttverdien av", "absoluttverdien av", "the absolute value of"),
                 x,
                 tail,
-                false,
+                Some(End::Abs),
             ),
             ("exp", [x]) => self.wrapped(
                 self.t("e opphøyd i", "e opphøgd i", "e to the power of"),
                 x,
                 tail,
-                false,
+                Some(End::Exponent),
             ),
             ("log", [base, x]) => format!(
                 "{} {} {} {}",
                 self.t("logaritmen med grunntall", "logaritmen med grunntal", "log base"),
-                self.say(base, false),
+                self.argument(base, false),
                 self.lang.of(),
-                self.say(x, tail)
+                self.argument(x, tail)
             ),
             ("nCr" | "binom", [n, k]) => format!(
                 "{} {} {}",
-                self.say(n, false),
+                self.argument(n, false),
                 self.t("over", "over", "choose"),
-                self.say(k, tail)
+                self.argument(k, tail)
             ),
             ("factorial", [x]) => self.unary(UnaryOp::Factorial, x, tail),
             ("floor", [x]) => self.wrapped(
                 self.t("heltallsdelen av", "heiltalsdelen av", "the floor of"),
                 x,
                 tail,
-                false,
+                None,
             ),
             ("ceil", [x]) => self.wrapped(
                 self.t("rundet opp av", "runda opp av", "the ceiling of"),
                 x,
                 tail,
-                false,
+                None,
             ),
             ("sum" | "product", [term, var, from, to]) => format!(
                 "{} {} {} {} {} {} {} {}",
@@ -685,7 +715,7 @@ impl Speaker {
                 self.t("til", "til", "to"),
                 self.say(to, false),
                 self.lang.of(),
-                self.say(term, tail)
+                self.argument(term, tail)
             ),
             _ => {
                 let word = match name {
@@ -709,9 +739,10 @@ impl Speaker {
                 };
                 match args {
                     [] => word,
-                    [x] => self.wrapped(&format!("{word} {}", self.lang.of()), x, tail, false),
+                    [x] => self.wrapped(&format!("{word} {}", self.lang.of()), x, tail, None),
                     _ => {
-                        let parts: Vec<String> = args.iter().map(|a| self.say(a, false)).collect();
+                        let parts: Vec<String> =
+                            args.iter().map(|a| self.argument(a, false)).collect();
                         let end = self.end(tail, End::Pause);
                         format!("{word} {} {}{end}", self.lang.of(), self.lang.series(&parts))
                     }
@@ -1055,7 +1086,10 @@ mod tests {
             ("2.5 x", "2.5 x"),
             ("-4", "minus 4"),
             ("(x+1)^2", "parentes x pluss 1 parentes slutt i andre"),
-            ("x^(n+1)", "x opphøyd i n pluss 1"),
+            ("x^(n+1)", "x opphøyd i n pluss 1, slutt eksponent"),
+            ("h(x) := sqrt(x + 1)", "h av x er lik kvadratroten av x pluss 1, slutt rot"),
+            ("sin(x + 1)", "sinus av parentes x pluss 1 parentes slutt"),
+            ("abs(x - 1)", "absoluttverdien av x minus 1, slutt absoluttverdi"),
             ("(1.5, 2)", "(1.5, 2)"),
             ("(2, 3)", "(2, 3)"),
             ("x <= 3", "x er mindre enn eller lik 3"),
@@ -1064,6 +1098,49 @@ mod tests {
         ] {
             assert_eq!(said(text, Language::Nb), spoken, "{text}");
         }
+    }
+
+    /// #115: to uttrykk CAS regner ulikt, høres ulike ut også når pausene (kommaene) ikke høres,
+    /// og også når det sammensatte står sist i raden.
+    #[test]
+    fn slutten_hores_ogsa_sist_i_raden() {
+        let heard = |text: &str, lang| {
+            let said = said(text, lang).replace(',', " ");
+            said.split_whitespace().collect::<Vec<_>>().join(" ")
+        };
+        for (a, b) in [
+            ("sqrt(x + 1)", "sqrt(x) + 1"),
+            ("h(x) := sqrt(x + 1)", "h(x) := sqrt(x) + 1"),
+            ("cbrt(x + 1)", "cbrt(x) + 1"),
+            ("nroot(x + 1, 3)", "nroot(x, 3) + 1"),
+            ("abs(x + 1)", "abs(x) + 1"),
+            ("x^(n + 1)", "x^n + 1"),
+            ("e^(x + 1)", "e^x + 1"),
+            ("exp(x + 1)", "exp(x) + 1"),
+            ("sin(x + 1)", "sin(x) + 1"),
+            ("sin(2x)*3", "sin(2x*3)"),
+            ("ln(x + 1)", "ln(x) + 1"),
+            ("floor(x + 1)", "floor(x) + 1"),
+            ("f(x + 1)", "f(x) + 1"),
+            ("f(x, y + 1)", "f(x, y) + 1"),
+            ("log(2, x + 1)", "log(2, x) + 1"),
+            ("nCr(n, k + 1)", "nCr(n, k) + 1"),
+            ("sin(x)^2", "sin(x^2)"),
+            ("sqrt(x + 1)^2", "sqrt((x + 1)^2)"),
+            ("(x + 1)/2", "x + 1/2"),
+            ("y = sqrt(x - 2)", "y = sqrt(x) - 2"),
+            ("f(g(x), y)", "f(g(x, y))"),
+            ("Maks(Min(a), b, c)", "Maks(Min(a, b, c))"),
+            ("-nCr(n, k)", "nCr(-n, k)"),
+            ("2nCr(n, k)", "nCr(2n, k)"),
+        ] {
+            for lang in [Language::Nb, Language::Nn, Language::En] {
+                assert_ne!(heard(a, lang), heard(b, lang), "{a} og {b} på {lang:?}");
+            }
+        }
+        // Roten opphøyd sier slutten én gang.
+        let said = said("sqrt(x + 1)^2", Language::Nb);
+        assert_eq!(said.matches("slutt rot").count(), 1, "{said}");
     }
 
     #[test]
