@@ -9,7 +9,13 @@ import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../.
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
-import { afterText, deleteFromExponent, forgetHop, typeInExponent } from "../../cas/exponentExit";
+import {
+  afterText,
+  deleteFromExponent,
+  forgetHop,
+  powerInExponent,
+  typeInExponent,
+} from "../../cas/exponentExit";
 
 /** Taster som bare holdes nede sammen med andre, og ikke er et tegn. */
 const MODIFIERS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
@@ -149,6 +155,14 @@ export default function MathField(props: {
       element.selectionIsCollapsed &&
       deleteFromExponent(element)
     ) {
+      event.preventDefault();
+      event.stopPropagation();
+      changed(element);
+      return;
+    }
+    // `^` rett etter en eksponent lager en ny inne i den (`2^{3^{4}}`, slik motoren leser `2^3^4`),
+    // i stedet for at MathLive markerer eksponenten som står, og neste tegn overskriver den (#171).
+    if (event.key === "^" && plain && element.selectionIsCollapsed && powerInExponent(element)) {
       event.preventDefault();
       event.stopPropagation();
       changed(element);

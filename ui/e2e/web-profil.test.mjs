@@ -303,6 +303,10 @@ describe("Webappen med ?profil=", { skip: !WEB && "bare i webmodus (E2E_WEB=1)" 
       "raden fra kopien",
     );
     assert.equal((await call(same, "exam_status")).candidate, "1234");
+    // #120: nummeret står i kopien, så eleven spørres ikke igjen, og det kommer ikke noe motorvarsel.
+    await same.waitForTimeout(1000);
+    assert.equal(await dialog(same, "Kandidatnummer").count(), 0, "spurt om nummeret igjen");
+    assert.equal(await same.getByText("Oppgaven ble byttet").count(), 0, "motorvarselet kom");
     await same.close();
 
     // En kopi eldre enn 12 timer: slettes ved neste oppstart.

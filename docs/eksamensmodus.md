@@ -82,7 +82,9 @@ En eksamensprofil sier hva Setika stenger under en prøve (KR1, D351). Profilene
   `SafeExamBrowser.security.configKey` etter `updateKeys`. SEB regner den som SHA-256 av sidens
   adresse og fila sin Config Key **[kode]**, så den er fast for en `.seb`-fil og en startadresse.
   Eksamensvakten sammenligner den med koden `sh seb/kontrollkode.sh` gir ([seb/README.md](../seb/README.md)).
-  Den vises også under SEB uten profil. Ikke prøvd i ekte SEB før utrulling.
+  Den vises også under SEB uten profil. SEB for Windows 3.10.3 lager `SafeExamBrowser` først om lag
+  2,5 s etter at siden har startet, så `seb.ts` ser etter den i opptil ett minutt (#119, [kjørt] i
+  Windows-VM-en 2026-12-25 med grenens bygg). Ikke prøvd i SEB for macOS.
 
 **Arbeidet etter krasj (KR11, forslag fra sporet `eksamen`, PLs avgjørelse 2026-12-19):** i profilen
 merkes kopien i nettleseren med profil og kandidatnummer. Etter at kandidatnummeret er skrevet inn,

@@ -18,7 +18,7 @@ import {
 import { orbit, orbitMoved, orbitMoves, restoreOrbit } from "../space/orbit";
 import { calmRevision, fail, holdDrawing, refresh, releaseDrawing, revision } from "./index";
 import { chooseTheme, theme } from "./theme";
-import { setZoom, track } from "../backend/transport";
+import { EngineFailure, setZoom, track } from "../backend/transport";
 import { cameras, HOME, pending, setPending, sizes, viewportOf } from "./viewstate";
 import type { Camera, Size } from "../canvas/render";
 
@@ -349,6 +349,9 @@ async function sendView() {
     // Nullpunkter og andre søk uten definisjonsmengde følger utsnittet.
     else if (ack.refresh) await refresh();
   } catch (reason) {
+    // Sendt fra oppgaven eller motoren før et bytte (f.eks. «Gjenopprett» i webappen, #120): den som
+    // byttet, henter visningen på nytt (`loadView`), så det er ingen feil å melde.
+    if (reason instanceof EngineFailure && reason.error.code === "task.notActive") return;
     fail(reason);
   }
 }

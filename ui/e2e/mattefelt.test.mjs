@@ -424,6 +424,19 @@ describe("mattefeltet i CAS", () => {
       // Potens rett etter en eksponent lager en ny inne i den, og overskriver den ikke.
       [["2", "Potens", "3", "Potens", "4"], "2^{3^4}", "2417851639229258349412352"],
       [["x", "Potens", "y", ["fysisk", "ArrowRight"], "Potens", "2"], "x^{y^2}", undefined],
+      // Den fysiske `^`-tasten gjør det samme (#171).
+      [["2", ["fysisk", "^"], "3", ["fysisk", "^"], "4"], "2^{3^4}", "2417851639229258349412352"],
+      [
+        [
+          ["fysisk", "2"],
+          ["fysisk", "^"],
+          ["fysisk", "3"],
+          ["fysisk", "^"],
+          ["fysisk", "4"],
+        ],
+        "2^{3^4}",
+        "2417851639229258349412352",
+      ],
     ]) {
       const got = await typed(keys);
       const label = keys.flat().join(" ");

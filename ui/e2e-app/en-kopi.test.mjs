@@ -4,11 +4,11 @@
 // aldri finner brukerens egen app eller en annen kjøring.
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { BINARY, casSet, casValue, startApp } from "./app.mjs";
+import { BINARY, casSet, casValue, SHOTS, startApp } from "./app.mjs";
 
 const INSTANCE = `t${process.pid}`;
 /** macOS: sokkelen pluginen lytter på; testbygget er et utviklingsbygg (`.dev`). */
@@ -145,6 +145,13 @@ describe("bare én kopi av den ekte appen", () => {
       (await (await b.$(".filstatus")).getText()).includes("Ikke lagret"),
     );
     await startAgain(file("første.setika"));
+    // #121: eleven får vite at fila alt er åpen.
+    await until(
+      "meldingen om at fila alt er åpen",
+      async () => (await b.$$('//*[normalize-space()="Filen er alt åpen."]')).length > 0,
+    );
+    mkdirSync(SHOTS, { recursive: true });
+    await b.saveScreenshot(path.join(SHOTS, "fila-alt-apen.png"));
     await startAgain();
     await b.pause(1500);
     assert.equal(await (await question()).isExisting(), false, "ikke noe spørsmål");

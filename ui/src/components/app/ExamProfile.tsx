@@ -4,7 +4,7 @@
 import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { call } from "../../backend/transport";
 import { exam, refreshExam } from "../../state/exam";
-import { orphans } from "../../state/recovery";
+import { engineFollowed, orphans } from "../../state/recovery";
 import { fail } from "../../state";
 import { errorText, t, type Key } from "../../i18n";
 import { inSeb, sebConfigKey } from "../../shared/seb";
@@ -59,6 +59,8 @@ function ProfileBar() {
 
 /** Kandidatnummeret eleven skrev, mens kopiene fra samme kandidat tilbys (KR11). */
 let pending = "";
+/** Nummeret skrives inn etter at kopiene er avgjort; eleven spørres ikke igjen imens. */
+const [writing, setWriting] = createSignal(false);
 
 async function writeCandidate(candidate: string) {
   const view = await call("delivery_view");
@@ -83,7 +85,7 @@ function CandidateDialog() {
     if (!value) return;
     const engine = await import("../../web/engine");
     pending = value;
-    if (engine.offerExamCopies(value) > 0) return;
+    if (engine.offerExamCopies(value) > 0) return void setWriting(true);
     pending = "";
     try {
       await writeCandidate(value);
@@ -148,7 +150,12 @@ export default function ExamProfileLayer() {
       if (count > 0 || !pending) return;
       const value = pending;
       pending = "";
-      void writeCandidate(value).catch(fail);
+      // Etter «Gjenopprett» er motoren ny: kall med oppgave fra før avvises til grensesnittet har
+      // fulgt den (#120). Kopien har nummeret, så det skrives da ikke inn igjen.
+      void engineFollowed()
+        .then(() => writeCandidate(value))
+        .catch(fail)
+        .finally(() => setWriting(false));
     },
   );
   const asking = () =>
@@ -156,6 +163,7 @@ export default function ExamProfileLayer() {
     webProfile !== null &&
     exam().profile !== null &&
     !exam().candidate &&
+    !writing() &&
     orphans().copies.length === 0 &&
     !profileRefused();
   return (
