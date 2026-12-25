@@ -1953,3 +1953,38 @@ fn hiding_and_showing_a_row_with_own_sliders_keeps_them() {
     assert_eq!(shown_or_error(&s, 1..=2), ["f(x) = a*x^2", "2"]);
 }
 
+/// #162: med `f(x) := a x` og «Lag glidere» er `f(0)` 0 uansett glidertall, så parameteren a i
+/// `h(a) := f(0) + a` slås ikke sammen med noen glider: raden regnes (`h(a) = a`), og radene som
+/// bruker h, også. Tilfellene der glideren står igjen (#158, review S22 F1), gir fortsatt feilen.
+#[test]
+fn a_parameter_with_the_slider_name_stands_when_the_slider_drops_out() {
+    let free = "cas.sliderNameFree";
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let below = [
+        "h(a) := f(0) + a",
+        "h(3)",
+        "h(t)",
+        "g(a) := f(1) - f(1) + a^2",
+        "g(3)",
+        "k(a) := f(1) + a",
+        "m(a) := f(a - a) + a",
+        "q(a) := f(0)",
+        "q(5)",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let rows = 2..=below.len() + 1;
+    let at_two = ["h(a) = a", "3", "t", "g(a) = a^2", "9", free, "m(a) = a", "q(a) = 0", "0"];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    // Under draingen og etter lagring og åpning er det det samme.
+    s.set_slider(slider_id(&s, 1, "a"), 3.0, Some(2));
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
+    // Skrives raden om så glideren står igjen, gir den feilen.
+    eval(&mut s, 2, "h(a) := f(1) + a");
+    assert_eq!(shown_or_error(&s, 2..=4), [free; 3]);
+}

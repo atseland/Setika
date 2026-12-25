@@ -107,7 +107,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   En parameter med glidernavnet (`h(a) := f(a) + a`, `q(a) := f(a)`, #158) er alt satt inn for
   glideren i den symbolske definisjonen (`h(t)` ga `t^2 + t`), og ingenting under, heller ikke
   `Bytt(h(t); a = 3)`, kan skille dem igjen. Raden gir `cas.sliderNameFree` (`h(u) := f(u) + u`
-  står). Radene under ser objektet raden eier, som etter andre feil, men h bærer de sammenslåtte
+  står). Faller glideren bort når funksjonene er satt inn og parameteren har fått et eget navn
+  (`h(a) := f(0) + a`, der `f(0)` er 0 uansett a), slås ingenting sammen, og raden regnes
+  (`h(a) = a`, #162). Radene under ser objektet raden eier, som etter andre feil, men h bærer de sammenslåtte
   navnene (`Carried::merged`, som `Bytt` ikke fjerner), så hver rad som leser h, gir samme feil, også
   når h-raden gjenbrukes. Det samme gjelder en a eleven definerer under gliderraden (`a := 5`,
   #159): det symbolske svaret satte 5 inn for glideren (`Løs(x = f(1))` ga `x = 5` mens `f(1)`
