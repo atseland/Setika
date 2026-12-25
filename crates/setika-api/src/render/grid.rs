@@ -204,9 +204,9 @@ pub(crate) fn grid_with(vp: &Viewport, view: &GraphicsView) -> DrawList {
     DrawList { items }
 }
 
-/// Høyden på et tall over grunnlinjen (sifrenes topp, med litt luft) og under den (nedstreken i
-/// «y»), i piksler, med `FONT_PX`.
-const ASCENT_PX: f64 = 10.0;
+/// Høyden på et tall over grunnlinjen (hele skriftboksen, som nettleseren måler den, litt over
+/// sifrenes topp) og under den (nedstreken i «y»), i piksler, med `FONT_PX`.
+const ASCENT_PX: f64 = 12.0;
 const DESCENT_PX: f64 = 3.0;
 /// Bredden grid_with regner med per tegn i et aksenavn.
 const CHAR_PX: f64 = 8.0;

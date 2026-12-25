@@ -383,7 +383,7 @@ describe("Besvarelsen", () => {
     const figures = sheet().locator(".answer-figure");
     await t.until(async () => (await figures.count()) === 1, "én figur");
     await sheet()
-      .locator('.answer-section[data-letter="a"] .answer-figure .d-figure[role=img] svg')
+      .locator('.answer-section[data-letter="a"] .answer-figure .d-figure[role=img] > svg')
       .waitFor();
     await figures.getByRole("button", { name: "Juster", exact: true }).click();
     const dialog = t.page.getByRole("dialog", { name: "Juster figuren til a)" });
@@ -426,7 +426,7 @@ describe("Besvarelsen", () => {
     await t.page.setViewportSize({ width: 1280, height: 800 });
     await t.casTypeAll("a)", "f(x) := x^2");
     await openSheet();
-    const inline = sheet().locator('.answer-section[data-letter="a"] .d-figure[role=img] svg');
+    const inline = sheet().locator('.answer-section[data-letter="a"] .d-figure[role=img] > svg');
     await inline.waitFor();
     /** Tekstene i SVG-en (målt i nettleseren, i viewBox-enheter) som ikke står helt inne eller står
      * oppå et aksenavn. */
@@ -434,7 +434,7 @@ describe("Besvarelsen", () => {
       const view = svg.viewBox.baseVal;
       const boxes = [...svg.querySelectorAll("text")].map((el) => ({
         text: el.textContent,
-        box: el.getBBox(),
+        box: (({ x, y, width, height }) => ({ x, y, width, height }))(el.getBBox()),
       }));
       const names = boxes.filter((b) => /^[a-z]$/.test(b.text) && b.text !== "f");
       const numbers = boxes.filter((b) => /^[−-]?[\d.·^]+$/.test(b.text));
@@ -450,9 +450,20 @@ describe("Besvarelsen", () => {
         y >= view.y &&
         x + width <= view.x + view.width &&
         y + height * 0.8 <= view.y + view.height;
-      return numbers
+      const wrong = numbers
         .filter((n) => !whole(n.box) || names.some((name) => !apart(name.box, n.box)))
         .map((n) => `${n.text} ${JSON.stringify(n.box)}`);
+      // Med marg står utsnittet (det indre bildet) i 340 × 255 viewBox-enheter, så rutenettet
+      // står ved tallene sine.
+      const inner = svg.querySelector(":scope > svg");
+      if (inner) {
+        const [outer, plot] = [svg.getBoundingClientRect(), inner.getBoundingClientRect()];
+        // `meet`: viewBoxen er avrundet, så den minste skalaen gjelder.
+        const scale = Math.min(outer.width / view.width, outer.height / view.height);
+        if (Math.abs(plot.width - 340 * scale) > 0.5 || Math.abs(plot.height - 255 * scale) > 0.5)
+          wrong.push(`utsnittet er ${plot.width} × ${plot.height}, ikke 340 × 255 · ${scale}`);
+      }
+      return wrong;
     };
     assert.deepEqual(await inline.evaluate(crowded), [], "besvarelsen");
 
@@ -465,7 +476,7 @@ describe("Besvarelsen", () => {
       box.innerHTML = decodeURIComponent(img.src.slice(img.src.indexOf(",") + 1));
       document.body.append(box);
     });
-    const copy = t.page.locator("#maal-figur svg");
+    const copy = t.page.locator("#maal-figur > svg");
     const shown = await copy.evaluate(crowded);
     await copy.evaluate((svg) => svg.parentElement.remove());
     assert.deepEqual(shown, [], "«Juster»");
