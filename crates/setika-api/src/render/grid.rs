@@ -489,9 +489,10 @@ mod tests {
         fit_numbers(&mut list, &vp);
         assert!(numbers(&list).contains(&"-10"), "{:?}", numbers(&list));
         // Øvre og høyre kant: tallet står helt utenfor bildet og tas bort, uten marg.
-        for vp in [figure(-3.5, 3.5, -1.6, 5.0), figure(-4.0, 10.0, -3.0, 3.0)] {
+        for (vp, edge) in
+            [(figure(-3.5, 3.5, -1.6, 5.0), "5"), (figure(-4.0, 10.0, -3.0, 3.0), "10")]
+        {
             let mut list = grid(&vp);
-            let edge = if vp.ymax == 5.0 { "5" } else { "10" };
             assert!(numbers(&list).contains(&edge), "{:?}", numbers(&list));
             let margin = fit_numbers(&mut list, &vp);
             assert!(!numbers(&list).contains(&edge), "{:?}", numbers(&list));
