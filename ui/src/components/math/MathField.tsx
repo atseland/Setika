@@ -182,6 +182,13 @@ export default function MathField(props: {
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
       host.append(element);
       harden(element);
+      // MathLive gir tastemottakeren fokus først etter 60 ms (`onFocus`), og taster i mellomtiden
+      // går til `body` og er tapt (#112). Mottakeren får fokus straks, så tastene går til feltet.
+      const focus = element.focus.bind(element);
+      element.focus = () => {
+        focus();
+        ariaField(element)?.focus({ preventScroll: true });
+      };
       element.setAttribute("data-math", "");
       element.setAttribute("data-complete", "cas");
       element.text = "";

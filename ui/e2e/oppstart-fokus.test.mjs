@@ -141,6 +141,18 @@ describe("fokus ved oppstart", () => {
     assert.equal(await inBottomField(2), true);
   });
 
+  it("det som skrives rett etter at appen gir feltet fokus, havner i feltet (#112)", async () => {
+    await focused();
+    // Appen gir feltet fokus med `focus()` (oppstart, Ny, radbytte). MathLive flytter fokuset først
+    // etter 60 ms, og tastene som kommer før det, skal ikke gå tapt.
+    await t.page.evaluate(() => {
+      document.activeElement?.blur();
+      document.querySelector("#cas-ny").focus();
+    });
+    await t.page.keyboard.type("3^14+2");
+    await t.until(async () => (await t.field().inputValue()) === "3^14+2", "3^14+2 i CAS-feltet");
+  });
+
   it("CAS-feltet har fokus etter Ny og etter at et dokument er åpnet", async () => {
     await t.casTypeAll("1 + 1");
     // Lagring og åpning gjennom testens fildialog finnes bare i skrivebordsappen.

@@ -52,8 +52,7 @@ export function watchFocus() {
 
 export function closeKeyboard() {
   // Valget settes før fokus, så `focusin` i feltet ikke åpner tastaturet igjen. Tastaturet fjernes
-  // før fokus flyttes: mattefeltet tar fokus først etter ca. 60 ms, og gir opp hvis tasten som hadde
-  // fokus, forsvinner i mellomtiden.
+  // før fokus flyttes, så fokuset ikke faller til `body` når tasten som hadde det, forsvinner.
   setKeyboardChoice("closed");
   setKeyboardOpen(false);
   flush();
