@@ -126,6 +126,13 @@ fn level(e: &Expr) -> u8 {
         Expr::Equation { .. } | Expr::Relation { .. } | Expr::Assign { .. } => 3,
         Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub, .. } => 4,
         Expr::Binary { op: BinaryOp::Mul, .. } => 5,
+        // `n over k` begynner og slutter med et argument, og står i parentes når noe står inntil:
+        // `-nCr(n, k)` er ikke `nCr(-n, k)`.
+        Expr::Call { name, args }
+            if matches!(name.as_str(), "nCr" | "binom") && args.len() == 2 =>
+        {
+            4
+        }
         Expr::Unary { op: UnaryOp::Neg, .. } => 6,
         Expr::Number(n) if n.is_negative() => 6,
         _ => 9,
@@ -360,17 +367,19 @@ impl Speaker {
 
     /// Et argument i et kall: sammensatt står det i parentes, som i inntastingsfeltet, så
     /// `sinus av parentes x pluss 1 parentes slutt` ikke høres som `sin(x) + 1`. Brøk, punkt,
-    /// liste, matrise og et kall sier selv hvor de slutter.
+    /// liste og matrise sier selv hvor de slutter, og et kall med ett argument også, fordi det
+    /// argumentet er enkelt, har sluttord eller står i parentes. Et kall med flere argumenter
+    /// står i parentes (`f(g(x, y))` er ikke `f(g(x), y)`).
     fn argument(&self, e: &Expr, tail: bool) -> String {
-        let closed = matches!(
-            e,
+        let closed = match e {
             Expr::Number(Number::Rational { .. })
-                | Expr::Binary { op: BinaryOp::Div, .. }
-                | Expr::Tuple(_)
-                | Expr::List(_)
-                | Expr::Matrix(_)
-                | Expr::Call { .. }
-        );
+            | Expr::Binary { op: BinaryOp::Div, .. }
+            | Expr::Tuple(_)
+            | Expr::List(_)
+            | Expr::Matrix(_) => true,
+            Expr::Call { args, .. } => args.len() <= 1,
+            _ => false,
+        };
         if simple(e) || closed { self.say(e, tail) } else { self.parenthesized(e) }
     }
 
@@ -1120,6 +1129,10 @@ mod tests {
             ("sqrt(x + 1)^2", "sqrt((x + 1)^2)"),
             ("(x + 1)/2", "x + 1/2"),
             ("y = sqrt(x - 2)", "y = sqrt(x) - 2"),
+            ("f(g(x), y)", "f(g(x, y))"),
+            ("Maks(Min(a), b, c)", "Maks(Min(a, b, c))"),
+            ("-nCr(n, k)", "nCr(-n, k)"),
+            ("2nCr(n, k)", "nCr(2n, k)"),
         ] {
             for lang in [Language::Nb, Language::Nn, Language::En] {
                 assert_ne!(heard(a, lang), heard(b, lang), "{a} og {b} på {lang:?}");

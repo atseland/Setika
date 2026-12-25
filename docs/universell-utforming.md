@@ -104,7 +104,9 @@ måler kontrasten på fargevariablene selv («har nok kontrast …» i `a11y`).
   absoluttverdi med sammensatt innhold sier slutt («slutt rot», «slutt eksponent», «slutt
   absoluttverdi») også sist i raden; brøk, liste og matrise sier slutt når noe følger; et
   sammensatt argument i et annet kall står i parentes («sinus av parentes x pluss 1 parentes
-  slutt», «Løs av parentes … parentes slutt»), og et kall som opphøyes, står i parentes.
+  slutt», «Løs av parentes … parentes slutt»), også et kall med flere argumenter inne i et
+  kall; et kall som opphøyes, og `n over k` inntil noe annet, står i parentes. Parene står i
+  `slutten_hores_ogsa_sist_i_raden` i `a11y/speech.rs`.
 - Resultater leses opp rolig: nye objekter, CAS-rader, kalkulatorsvar, verktøy og flytting.
   Meldinger samles i 0,4 sekunder. Feil meldes som varsler.
 - Hver glider (CAS-raden, objektlisten, sannsynlighet, egenskaper) har `aria-valuetext` med tallet
