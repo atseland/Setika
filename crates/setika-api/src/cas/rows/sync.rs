@@ -173,7 +173,11 @@ pub(crate) fn set_shown_with(
     // Eleven har valgt selv: objektet er ikke lenger skjult av motoren (E131).
     rows[row - 1].hidden_by_engine = false;
     match (on, current) {
-        (true, Some(id)) => c.set_visible(id, true),
+        // Objektene som ble skjult sammen med raden (`withdraw`), vises igjen alle sammen: begge
+        // skjæringspunktene, ikke bare det første (review S30 F3).
+        (true, Some(id)) => std::iter::once(id)
+            .chain(companions(c, rows, id))
+            .try_for_each(|id| c.set_visible(id, true)),
         (false, None) => {
             rows[row - 1].graphics = None;
             Ok(())

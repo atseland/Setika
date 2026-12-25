@@ -2076,3 +2076,36 @@ fn a_slider_is_proven_gone_only_when_every_call_carrying_it_is_expanded() {
         assert_eq!(shown_or_error(&s, 2..=3), expected, "{text}");
     }
 }
+
+/// Review S30 F3 (#126): en rad med to skjæringspunkter der noe bygger på det ene. Å skjule
+/// raden skjuler begge punktene; øyet på viser begge igjen.
+#[test]
+fn showing_a_hidden_row_again_shows_every_object_it_hid() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := x^2");
+    eval(&mut s, 2, "g(x) := 4");
+    let before: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
+    eval(&mut s, 3, "Skjæring(f, g)");
+    if !s.cas_rows()[2].shown {
+        shown(&mut s, 3, true);
+    }
+    let points: Vec<(u64, String)> = s
+        .objects()
+        .into_iter()
+        .filter(|o| !before.contains(&o.id))
+        .map(|o| (o.id, o.name.unwrap_or_default()))
+        .collect();
+    assert_eq!(points.len(), 2, "{points:?}");
+    eval(&mut s, 4, &format!("Linje({}, (0, 0))", points[0].1));
+    let seen = |s: &Session| -> Vec<bool> {
+        let objects = s.objects();
+        points.iter().map(|(id, _)| objects.iter().any(|o| o.id == *id && o.visible)).collect()
+    };
+    assert_eq!(seen(&s), [true, true]);
+    shown(&mut s, 3, false);
+    assert_eq!(seen(&s), [false, false]);
+    assert!(!s.cas_rows()[2].shown);
+    shown(&mut s, 3, true);
+    assert_eq!(seen(&s), [true, true]);
+    assert!(s.cas_rows()[2].shown);
+}
