@@ -6,7 +6,8 @@
 //! Skallet holder stien, og grensesnittet åpner den med samme flyt som Fil > Åpne (`ui/src/document/files.ts`,
 //! `replacing`): først spørsmålet om ulagrede endringer, så `open` i motoren med eksamensreglene og
 //! kontrollene av format og versjon i `Host::open`. Er fila alt åpen, eller er det fila arbeidet
-//! som nettopp ble gjenopprettet, kom fra ([`waiting_for`]), hentes bare vinduet fram.
+//! som nettopp ble gjenopprettet, kom fra ([`waiting_for`]), hentes bare vinduet fram, og eleven får
+//! vite at fila alt er åpen ([`Waiting::AlreadyOpen`], #121).
 //! Stien går aldri gjennom grensesnittet, så `open` godtar fortsatt bare stier fra filvelgeren og
 //! listen over nylig brukte.
 
@@ -14,6 +15,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use serde::Serialize;
 use serde_json::{Value, json};
 use setika_api::rpc::{self, FileChooser};
 use setika_api::same_file;
@@ -25,6 +27,18 @@ use crate::{lock_plain, selftest};
 
 /// Hendelsen som sier til grensesnittet at en fil venter (`launched_file`).
 pub(crate) const OPEN_FILE: &str = "open-file";
+
+/// Svaret på om en fil fra systemet venter (`launched_file`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Waiting {
+    /// Ingen fil venter.
+    None,
+    /// En fil venter og skal åpnes.
+    Open,
+    /// Fila var den som alt er åpen; den er glemt, og bare vinduet hentes fram.
+    AlreadyOpen,
+}
 
 /// Dokumentet som venter på å bli åpnet. Kommer det flere før grensesnittet har åpnet det første,
 /// vinner det siste.
@@ -42,12 +56,13 @@ impl Launched {
 
     /// Venter en fil som skal åpnes? Er det `open`, fila dokumentet alt har, glemmes den: den skal
     /// verken leses på nytt eller gi spørsmål om ulagrede endringer.
-    pub(crate) fn waiting(&self, open: Option<&Path>) -> bool {
+    pub(crate) fn waiting(&self, open: Option<&Path>) -> Waiting {
         let mut waiting = lock_plain(&self.0);
         if waiting.as_deref().zip(open).is_some_and(|(asked, open)| same_file(asked, open)) {
             *waiting = None;
+            return Waiting::AlreadyOpen;
         }
-        waiting.is_some()
+        if waiting.is_some() { Waiting::Open } else { Waiting::None }
     }
 
     pub(crate) fn take(&self) -> Option<PathBuf> {
@@ -59,7 +74,7 @@ impl Launched {
 /// til, glemmes, også når arbeidet er gjenopprettet fra sikkerhetskopien og ikke lagret: et
 /// dobbeltklikk på den fila er veien tilbake til arbeidet, og «Ikke lagre» i spørsmålet før byttet
 /// ville slettet både det og kopien (E38 (21)). En annen fil venter, også etter «Gjenopprett» (E38 (22)).
-pub(crate) fn waiting_for(launched: &Launched, host: &Host) -> bool {
+pub(crate) fn waiting_for(launched: &Launched, host: &Host) -> Waiting {
     launched.waiting(host.document_file())
 }
 
@@ -178,11 +193,11 @@ mod tests {
         let path = saved(&dir);
         let args = ["Setika.exe".into(), path.clone().into_os_string()];
         let launched = Launched::new(from_args(args, &dir));
-        assert!(launched.waiting(None));
+        assert_eq!(launched.waiting(None), Waiting::Open);
         let host = Mutex::new(Host::new(None));
         let opened = open(&host, launched.take().unwrap()).unwrap();
         assert_eq!(opened, json!({ "done": true }));
-        assert!(!launched.waiting(None));
+        assert_eq!(launched.waiting(None), Waiting::None);
         let host = lock(&host);
         assert_eq!(host.path(), Some(path.as_path()));
         assert!(!host.dirty());
@@ -199,10 +214,11 @@ mod tests {
         // Samme fil skrevet på en annen måte, slik en relativ sti fra kommandolinja kan gi den.
         let again = dir.join(".").join("Ola.setika");
         let launched = Launched::new(Some(again));
-        assert!(!launched.waiting(Some(&path)));
+        assert_eq!(launched.waiting(Some(&path)), Waiting::AlreadyOpen);
         assert_eq!(launched.take(), None, "glemt");
+        assert_eq!(launched.waiting(Some(&path)), Waiting::None, "sagt fra én gang");
         let launched = Launched::new(Some(other.clone()));
-        assert!(launched.waiting(Some(&path)));
+        assert_eq!(launched.waiting(Some(&path)), Waiting::Open);
         assert_eq!(launched.take(), Some(other));
         let _ = fs::remove_dir_all(dir);
     }
@@ -228,10 +244,10 @@ mod tests {
         host.recover(true).unwrap();
         assert_eq!(host.path(), None, "gjenopprettet arbeid har ingen fil ennå");
         let launched = Launched::new(Some(dir.join(".").join("Ola.setika")));
-        assert!(!waiting_for(&launched, &host));
+        assert_ne!(waiting_for(&launched, &host), Waiting::Open);
         assert_eq!(launched.take(), None, "glemt");
         let launched = Launched::new(Some(other.clone()));
-        assert!(waiting_for(&launched, &host));
+        assert_eq!(waiting_for(&launched, &host), Waiting::Open);
         assert_eq!(launched.take(), Some(other));
         let _ = fs::remove_dir_all(dir);
     }

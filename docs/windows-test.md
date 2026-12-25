@@ -96,8 +96,11 @@ i `src-tauri/src/lib.rs` leser den flettede konfigen.
    åpnes med Setika, og et dobbeltklikk på en `.setika` åpner den. Appen kjører bare i én kopi (Q22,
    brukerens valg 2026-12-15): kjører den alt, skal et dobbeltklikk åpne fila i vinduet som kjører, uten
    ny `setika-app.exe` i Oppgavebehandling, med spørsmål først om det står ulagret arbeid der. Sjekk at
-   vinduet kommer fram foran Utforsker.
-6. Avinstaller fra Innstillinger > Apper, eller gå tilbake til øyeblikksbildet «Ren Windows».
+   vinduet kommer fram foran Utforsker. Er fila alt åpen, kommer bare vinduet fram, med meldingen
+   «Filen er alt åpen.» (#121).
+6. Avinstaller fra Innstillinger > Apper, eller gå tilbake til øyeblikksbildet «Ren Windows». Etter
+   avinstalleringen skal `HKCU\Software\Classes\.setika` være borte (`reg query`); hooken i
+   `src-tauri/windows/hooks.nsh` fjerner den når ingen annen app har endelsen (#121).
 
 ## Kjente begrensninger
 - WebDriver-pluginen slår på fokusemulering i WebView2, så et ekte vindusbytte gir ingen focus/blur
