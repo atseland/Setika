@@ -58,36 +58,41 @@ pub(super) fn map_marks_outside_text<E>(
     mut replace: impl FnMut(usize) -> Result<String, E>,
 ) -> Result<String, E> {
     let mut out = String::new();
-    let mut start = 0;
-    let mut quoted = false;
-    let mut escaped = false;
-    let mut flush = |out: &mut String, part: &str, quoted: bool| -> Result<(), E> {
+    for (part, quoted) in segments(text) {
         if quoted {
             out.push_str(part);
         } else {
             out.push_str(&map_marks(part, mark, &mut replace)?);
         }
-        Ok(())
-    };
+    }
+    Ok(out)
+}
+
+/// `text` delt i biter utenfor og inne i anførselstegn (`true`); selve anførselstegnene hører til
+/// teksten.
+fn segments(text: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
     for (at, ch) in text.char_indices() {
         if quoted && escaped {
             escaped = false;
         } else if quoted && ch == '\\' {
             escaped = true;
         } else if ch == '"' {
-            // Selve anførselstegnet hører til teksten.
             if quoted {
-                flush(&mut out, &text[start..at + 1], true)?;
+                out.push((&text[start..at + 1], true));
                 start = at + 1;
             } else {
-                flush(&mut out, &text[start..at], false)?;
+                out.push((&text[start..at], false));
                 start = at;
             }
             quoted = !quoted;
         }
     }
-    flush(&mut out, &text[start..], quoted)?;
-    Ok(out)
+    out.push((&text[start..], quoted));
+    out
 }
 
 /// Sifrene i en referanse til en slettet rad: `$1` blir `$01` når rad 1 slettes ([`renumber`]).
@@ -96,17 +101,21 @@ fn is_gone(digits: &str) -> bool {
     digits.len() > 1 && digits.starts_with('0')
 }
 
-/// Hvert `$n` i `text`: sifrene og om raden er slettet.
+/// Hvert `$n` i `text` utenfor tekst i anførselstegn: sifrene og om raden er slettet.
 fn marks(text: &str) -> Vec<(&str, bool)> {
     let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(at) = rest.find('$') {
-        let after = &rest[at + 1..];
-        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        if digits > 0 {
-            out.push((&after[..digits], is_gone(&after[..digits])));
+    for (mut rest, quoted) in segments(text) {
+        if quoted {
+            continue;
         }
-        rest = &after[digits..];
+        while let Some(at) = rest.find('$') {
+            let after = &rest[at + 1..];
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            if digits > 0 {
+                out.push((&after[..digits], is_gone(&after[..digits])));
+            }
+            rest = &after[digits..];
+        }
     }
     out
 }
@@ -118,16 +127,21 @@ pub(crate) fn written(text: &str) -> String {
         return text.to_owned();
     }
     let mut out = String::new();
-    let mut rest = text;
-    while let Some(at) = rest.find('$') {
-        let after = &rest[at + 1..];
-        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        out.push_str(&rest[..=at]);
-        let number = &after[..digits];
-        out.push_str(if is_gone(number) { &number[1..] } else { number });
-        rest = &after[digits..];
+    for (mut rest, quoted) in segments(text) {
+        if quoted {
+            out.push_str(rest);
+            continue;
+        }
+        while let Some(at) = rest.find('$') {
+            let after = &rest[at + 1..];
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            out.push_str(&rest[..=at]);
+            let number = &after[..digits];
+            out.push_str(if is_gone(number) { &number[1..] } else { number });
+            rest = &after[digits..];
+        }
+        out.push_str(rest);
     }
-    out.push_str(rest);
     out
 }
 
@@ -429,6 +443,9 @@ mod tests {
         assert_eq!(gone("x + $3 + $012").as_deref(), Some("$12"));
         assert_eq!(placeholders("$01 + $2").1, [0, 2]);
         assert_eq!(written("x + $0 + $10"), "x + $0 + $10");
+        // Tekst i anførselstegn har ingen radreferanse (review S30 F4).
+        assert_eq!(gone("\"Pris $01\""), None);
+        assert_eq!(written("\"Pris $01\" + $01"), "\"Pris $01\" + $1");
         // Posisjonene i teksten fra plassholderne går tilbake til `$01` i det lagrede.
         let (source, _) = placeholders("$01 + 1");
         let end = source.find('+').unwrap();

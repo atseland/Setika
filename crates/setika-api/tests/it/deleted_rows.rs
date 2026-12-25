@@ -196,3 +196,12 @@ fn deleting_the_row_a_row_uses_still_drops_its_object_shown_or_hidden() {
         }
     }
 }
+
+/// Review S30 F4: `$01` i tekst i anførselstegn er tekst, ikke en referanse til en slettet rad.
+#[test]
+fn a_dollar_amount_in_text_is_not_a_deleted_row() {
+    let mut s = ten_digits();
+    let row = eval(&mut s, 1, "\"Pris $01\"");
+    assert_eq!(row.error, None, "{row:?}");
+    assert_eq!(row.input, "\"Pris $01\"");
+}
