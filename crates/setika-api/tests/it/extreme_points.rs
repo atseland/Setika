@@ -205,15 +205,9 @@ fn max_and_min_of_a_function_called_with_its_variable_keep_its_domain() {
         (&["m(x) := Hvis(x < 0, 1 - x^2, 1 - x)", "Maks(m(2))"], "-1"),
         (&["p(x) := Hvis(x < 0, x + 3, 3 - x^2)", "Maks(p(x))"], "3"),
         (&["p(x) := Hvis(x < 0, x + 3, 3 - x^2)", "Maks(p)"], "3"),
-        // Bitene på et lukket intervall kan ikke avgjøres ennå, med og uten variabelen.
-        (
-            &["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p(x))"],
-            "ERR fn.extremeUnknown",
-        ),
-        (
-            &["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p)"],
-            "ERR fn.extremeUnknown",
-        ),
+        // Biter på intervaller med to ender, med og uten variabelen (#165).
+        (&["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p(x))"], "-1"),
+        (&["p(x) := Hvis(-1 <= x < 0, x + 3, 0 <= x <= 2, 3 - x^2)", "Min(p)"], "-1"),
     ];
     for (rows, expected) in cases {
         assert_eq!(run_rows(rows), *expected, "{rows:?}");
@@ -268,6 +262,61 @@ fn max_and_min_of_a_missing_function_name_give_unknown_name() {
     ];
     for (rows, expected) in cases {
         assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+}
+
+/// #165: et kall på `Maks` eller `Min` med et navn som ikke finnes, gir «Ukjent navn» også inne i
+/// et uttrykk og i en definisjon, ikke «vokser uten grense». Det samme når raden med `f` er
+/// slettet. Med `f` definert regnes radene, og funksjonens egen variabel er ikke ukjent.
+#[test]
+fn max_of_a_missing_function_inside_an_expression_gives_unknown_name() {
+    for line in ["Maks(f) + 1", "2 Maks(f)", "Min(f) + 1", "g(x) := Maks(f) + x", "Deriver(a) + 1"]
+    {
+        assert_eq!(run_rows(&[line]), "ERR unknownName", "{line}");
+    }
+    let cases: &[(&[&str], &str)] = &[
+        (&["f(x) := 4 - x^2", "Maks(f) + 1"], "5"),
+        (&["f(x) := 4 - x^2", "2 Maks(f)"], "8"),
+        (&["f(x) := 4 - x^2", "g(x) := Maks(f) + x"], "g(x) = x + 4"),
+        (&["Maks(x) + 1"], "ERR fn.maxUnbounded"),
+        (&["g(f) := Maks(f) + 1"], "ERR fn.maxUnbounded"),
+    ];
+    for (rows, expected) in cases {
+        assert_eq!(run_rows(rows), *expected, "{rows:?}");
+    }
+    let mut s = ten_digits();
+    put_at(&mut s, 1, "f(x) := 4 - x^2");
+    put_at(&mut s, 2, "Maks(f) + 1");
+    put_at(&mut s, 3, "g(x) := Min(f) + x");
+    assert!(s.cas_delete(1));
+    let after: Vec<String> =
+        s.cas_rows().iter().map(|r| format!("ERR {}", code(r).unwrap_or("-"))).collect();
+    assert_eq!(after, ["ERR unknownName", "ERR unknownName"]);
+}
+
+/// #165: `Maks` og `Min` av en funksjon skrevet med `Hvis` og flere vilkår der hver bit har to
+/// ender, som den samme forskriften med semikolon. En ende som ikke er med, gir ingen verdi der
+/// (`fn.notAttained`). Overlapper vilkårene, gjelder det første som er sant, og svaret er feilen
+/// som før.
+#[test]
+fn max_and_min_of_if_with_two_sided_pieces() {
+    let m = "m(x) := Hvis(0 <= x <= 1, x, 1 < x <= 2, 2 - x)";
+    for (rows, expected) in [
+        ([m, "Maks(m)"], "1"),
+        ([m, "Min(m)"], "0"),
+        ([m, "Maks(m(x))"], "1"),
+        ([m, "Nullpunkt(m)"], "x = 0 ∨ x = 2"),
+        ([m, "m(1.5)"], "0.5"),
+        (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.notAttained"),
+        (["m(x) := Hvis(0 <= x < 1, x, 1 < x <= 2, 2 - x)", "Min(m)"], "0"),
+        (["m(x) := Hvis(0 < x < 1, x^2, 1 <= x < 3, x - 1)", "Min(m)"], "0"),
+        (["m(x) := Hvis(-1 <= x <= 0, x + 1, 2 <= x <= 3, x)", "Maks(m)"], "3"),
+        (["m(x) := Hvis(0 <= x <= 1, x)", "Min(m)"], "0"),
+        (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "Maks(m)"], "ERR fn.maxUnbounded"),
+        (["m(x) := Hvis(0 <= x <= 1, x, 2 - x)", "m(-1)"], "3"),
+        (["m(x) := Hvis(0 <= x <= 1, x, 0.5 < x <= 2, 2 - x)", "Maks(m)"], "ERR fn.extremeUnknown"),
+    ] {
+        assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
 }
 
