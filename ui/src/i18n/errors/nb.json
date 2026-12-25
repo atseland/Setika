@@ -875,6 +875,7 @@
   "error.prob.finite": "{symbol} må være et endelig tall.",
   "error.prob.part": "{symbol} må være et helt tall fra 0 til N.",
   "error.cas.unknownRowUnnamed": "Det finnes ingen tidligere rad.",
+  "error.cas.rowDeleted": "{name} viser til en rad som er slettet.",
   "error.cas.rowIsSubtaskMarker": "Rad {row} er deloppgavemerket {marker} og har ingen verdi.",
   "error.cas.cannotMove": "Denne raden kan ikke flyttes til 3D.",
   "error.cas.sliderNeedsValue": "«{name}» er en glider på en rad over, og den kan ikke brukes til tallverdier her. Gi «{name}» en verdi, for eksempel med Bytt(…; {name} = 2).",
