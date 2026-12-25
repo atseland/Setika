@@ -270,8 +270,16 @@ fn max_and_min_of_a_missing_function_name_give_unknown_name() {
 /// slettet. Med `f` definert regnes radene, og funksjonens egen variabel er ikke ukjent.
 #[test]
 fn max_of_a_missing_function_inside_an_expression_gives_unknown_name() {
-    for line in ["Maks(f) + 1", "2 Maks(f)", "Min(f) + 1", "g(x) := Maks(f) + x", "Deriver(a) + 1"]
-    {
+    for line in [
+        "Maks(f) + 1",
+        "2 Maks(f)",
+        "Min(f) + 1",
+        "g(x) := Maks(f) + x",
+        "Deriver(a) + 1",
+        "g(x) := Maks(f)",
+        "g(x) := Min(f)",
+        "g(x) := Deriver(a)",
+    ] {
         assert_eq!(run_rows(&[line]), "ERR unknownName", "{line}");
     }
     let cases: &[(&[&str], &str)] = &[
@@ -280,6 +288,10 @@ fn max_of_a_missing_function_inside_an_expression_gives_unknown_name() {
         (&["f(x) := 4 - x^2", "g(x) := Maks(f) + x"], "g(x) = x + 4"),
         (&["Maks(x) + 1"], "ERR fn.maxUnbounded"),
         (&["g(f) := Maks(f) + 1"], "ERR fn.maxUnbounded"),
+        (&["f(x) := 4 - x^2", "g(x) := Maks(f)"], "g(x) = 4"),
+        (&["a(x) := x^3", "g(x) := Deriver(a)"], "g(x) = 3*x^2"),
+        (&["g(x) := Maks(x)"], "ERR fn.maxUnbounded"),
+        (&["g(f) := Maks(f)"], "ERR fn.maxUnbounded"),
     ];
     for (rows, expected) in cases {
         assert_eq!(run_rows(rows), *expected, "{rows:?}");
@@ -318,6 +330,27 @@ fn max_and_min_of_if_with_two_sided_pieces() {
     ] {
         assert_eq!(run_rows(&rows), expected, "{rows:?}");
     }
+}
+
+/// En bit av `Hvis` med et tomt intervall er ikke en del av funksjonen: den gir en feil, aldri
+/// endepunktene sine som verdier (`Maks` var 100). Ett punkt er ikke et tomt intervall.
+#[test]
+fn an_if_piece_on_an_empty_interval_gives_no_value() {
+    for m in [
+        "m(x) := Hvis(2 <= x <= 1, 100, 3 <= x <= 4, x)",
+        "m(x) := Hvis(3 <= x <= 4, x, 2 <= x <= 1, 100)",
+        "m(x) := Hvis(1 < x <= 1, 100, 3 <= x <= 4, x)",
+        "m(x) := Hvis(3 <= x <= 4, x, 1 <= x < 1, 100)",
+        "m(x) := Hvis(1 < x < 1, -100, x^2)",
+    ] {
+        for extreme in ["Maks(m)", "Min(m)"] {
+            let shown = run_rows(&[m, extreme]);
+            assert!(shown.starts_with("ERR"), "{m}, {extreme}: {shown}");
+        }
+    }
+    let point = "m(x) := Hvis(1 <= x <= 1, 5, 3 <= x <= 4, x)";
+    assert_eq!(run_rows(&[point, "Maks(m)"]), "5");
+    assert_eq!(run_rows(&[point, "Min(m)"]), "3");
 }
 
 #[test]

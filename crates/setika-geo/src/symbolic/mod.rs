@@ -551,8 +551,11 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
         }
         domain::bounds(c, param).ok()
     };
+    // En bit med et tomt intervall (`2 <= x <= 1`, `1 < x <= 1`) er ikke en del av funksjonen,
+    // men endepunktene ville bli tatt med som verdier. Ett punkt (`1 <= x <= 1`) er ikke tomt.
+    let nonempty = |b: &Bounds| b.overlaps(b, &EmptyEnv) == Some(true);
     if let [condition, then, otherwise] = args.as_slice() {
-        let b = read(condition)?;
+        let b = read(condition).filter(nonempty)?;
         // Det motsatte vilkåret: én ulikhet, eller to biter utenfor et intervall.
         let flipped = |b: &Bound| Bound { value: b.value.clone(), closed: !b.closed };
         let below = b.lower.as_ref().map(|l| Bounds { lower: None, upper: Some(flipped(l)) });
@@ -565,7 +568,8 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
     }
     let pairs = args.as_chunks::<2>();
     let ([], pairs) = (pairs.1, pairs.0) else { return None };
-    let bounds: Vec<Bounds> = pairs.iter().map(|[c, _]| read(c)).collect::<Option<_>>()?;
+    let bounds: Vec<Bounds> =
+        pairs.iter().map(|[c, _]| read(c).filter(nonempty)).collect::<Option<_>>()?;
     for (j, later) in bounds.iter().enumerate() {
         if bounds[..j].iter().any(|earlier| earlier.overlaps(later, &EmptyEnv) != Some(false)) {
             return None;

@@ -78,8 +78,9 @@ pub(super) fn unknown_function(
             .find_map(|n| unknown(n).or_else(|| hidden(n)))
             .or_else(|| nested_unknown(call, params, &unknown));
     }
-    if !params.is_empty() {
-        return None;
+    // Funksjonens egne variabler (`g(f) := Maks(f)`, `g(x) := Maks(x)`) er ikke ukjente.
+    if matches!(args.first(), Some(Expr::Symbol(a)) if params.contains(a)) {
+        return nested_unknown(call, params, &unknown);
     }
     unknown_argument(args, &unknown).or_else(|| nested_unknown(call, params, &unknown))
 }
