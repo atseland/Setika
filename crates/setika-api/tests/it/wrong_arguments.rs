@@ -101,6 +101,11 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
         ),
         (&["f(x) := x^2", "b = 1", "PunktPå(f, b)"], "A = (1, 1)"),
         (&["f(x) := x^2", "g(x) := 2x", "k = 2", "GrafSkjæring(f, g, k)"], "A = (2, 4)"),
+        // Bare variantene med så mange argumenter: punktet på en implisitt kurve.
+        (&["k: x^4 + y^4 = 1", "PunktPå(k, 0.5, b)"], "ERR unknownName"),
+        // På en fast tallplass er heller ikke `t` og `x` variabler.
+        (&["f(x) := x^2", "PunktPå(f, t)"], "ERR unknownName"),
+        (&["RegulærMangekant((0, 0), (1, 0), x)"], "ERR unknownName"),
     ] {
         assert_eq!(run_rows(rows), expected, "{rows:?}");
     }

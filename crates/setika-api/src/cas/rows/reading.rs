@@ -73,10 +73,21 @@ pub(super) fn unknown_function(
             (action && locals.defined_at(n).is_some() && c.find(n).is_none())
                 .then(|| msg!("cas.notShown", name = n.clone()))
         };
+        // På en fast tallplass er `x` og `t` ingen variabel (#48): bare et definert navn eller en
+        // glider er lov.
+        let not_a_number = |n: &String| {
+            (!n.starts_with(PLACEHOLDER)
+                && !known_name(n, c, locals)
+                && !locals.context().is_variable(n))
+            .then(|| msg!("unknownName", name = n.clone()))
+        };
         return unknown_object(name, args)
             .iter()
-            .filter(|n| !params.contains(n))
-            .find_map(|n| unknown(n).or_else(|| hidden(n)))
+            .filter(|(n, _)| !params.contains(n))
+            .find_map(|(n, fixed)| match fixed {
+                true => not_a_number(n),
+                false => unknown(n).or_else(|| hidden(n)),
+            })
             .or_else(|| nested_unknown(call, params, &unknown));
     }
     // Funksjonens egne variabler (`g(f) := Maks(f)`, `g(x) := Maks(x)`) er ikke ukjente.
@@ -140,10 +151,14 @@ fn nested_unknown(
 /// nummeret i `GrafSkjæring(f, g, k)`): en glider kan ikke styre den, så navnet gir «Ukjent
 /// navn», ikke et ekko eller en tom figurrad (#48). En plass der en variant tar et uttrykk
 /// (radien i `Sirkel(M, r)`), kan bli en glider (D364) og sjekkes ikke. Navnene som skal sjekkes,
-/// i rekkefølge.
-fn unknown_object(name: &str, args: &[Expr]) -> Vec<String> {
+/// i rekkefølge, og om de står på en fast tallplass: der er heller ikke `x`, `y`, `z` og `t`
+/// variabler (`PunktPå(f, t)`).
+fn unknown_object(name: &str, args: &[Expr]) -> Vec<(String, bool)> {
     use commands::Param;
+    // Bare variantene som tar så mange argumenter: `PunktPå(k, 0.5, b)` er punktet på en
+    // implisitt kurve, ikke `PunktPå(f, b)` med en plass for lite.
     let variants: Vec<&[Param]> = commands::named(name)
+        .filter(|r| r.arity.accepts(args.len()))
         .filter_map(|r| match r.op {
             commands::Op::Construction { params, .. } => Some(params),
             _ => None,
@@ -188,8 +203,8 @@ fn unknown_object(name: &str, args: &[Expr]) -> Vec<String> {
     let mut names = Vec::new();
     for (i, arg) in args.iter().enumerate() {
         match arg {
-            Expr::Symbol(name) if object_at(i) => names.push(name.clone()),
-            _ if fixed_at(i) => names.extend(arg.free_symbols()),
+            _ if fixed_at(i) => names.extend(arg.free_symbols().into_iter().map(|n| (n, true))),
+            Expr::Symbol(name) if object_at(i) => names.push((name.clone(), false)),
             _ => {}
         }
     }
