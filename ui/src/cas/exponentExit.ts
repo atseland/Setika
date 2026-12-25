@@ -216,7 +216,7 @@ export function deleteFromExponent(field: Field): boolean {
  * Potens rett etter en eksponent (`2^{3}|`): den nye eksponenten lages sist inne i den som står
  * (`2^{3^{}}`), slik motoren leser `2^3^4`. MathLive ville markert eksponenten som står, og neste
  * tegn hadde overskrevet den (`2^4`). Gir `true` når eksponenten er laget. Brukes av
- * skjermtastaturet (#130); den fysiske `^`-tasten går fortsatt til MathLive (#171).
+ * skjermtastaturet (#130) og den fysiske `^`-tasten (#171).
  */
 export function powerInExponent(field: Field): boolean {
   const at = spotsOf(field);
