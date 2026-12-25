@@ -79,9 +79,14 @@ impl Memo {
         }
         // Radene sammenlignes med forrige gjennomgang før de stilles opp mot de nye (`realigned`).
         let rows_kept = self.last.as_ref().and_then(|last| kept_rows(last, rows));
-        let previous = self.last.take().map(|last| last.realigned(rows, c));
+        let mut previous = self.last.take().map(|last| last.realigned(rows, c));
         let last_above = previous.as_ref().and_then(|last| last.above.clone());
-        let reuse = previous.as_ref().and_then(|last| Reuse::new(last, stamp, rows, c));
+        // Definisjonene i figuren flyttes til gjenbruken, ikke kopieres (#5).
+        let figure = previous.as_mut().map(|l| std::mem::take(&mut l.figure_definitions));
+        let reuse = previous
+            .as_ref()
+            .zip(figure)
+            .and_then(|(last, figure)| Reuse::new(last, figure, stamp, rows, c));
         let start = match (previous.as_ref(), reuse.as_ref()) {
             (Some(last), Some(r))
                 if rows_kept.as_ref().is_some_and(|new_text| same_start(last, r, new_text, c)) =>

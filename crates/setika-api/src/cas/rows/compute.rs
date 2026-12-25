@@ -119,13 +119,12 @@ pub(super) fn pass(
     }
     // Det objektene i figuren er definert med, og det raden ser: definisjonene i rekkefølge. Et
     // objekt en rad eier, ses først av radene etter den (R-b).
-    let figure_definitions = match reuse {
-        Some(r) => r.figure_definitions(c),
-        None => engine::definitions(c),
-    };
     // Navnene som kan bety noe annet enn sist: objekter som er endret, og navn radene som regnes
     // ut på nytt, definerer (lagt til underveis).
-    let mut dirty = reuse.map(|r| r.dirty_names(&figure_definitions)).unwrap_or_default();
+    let (figure_definitions, mut dirty) = match reuse {
+        Some(r) => r.figure_definitions(c),
+        None => (engine::definitions(c), BTreeSet::new()),
+    };
     let mut sequential: Definitions = figure_definitions
         .iter()
         .filter(|(name, _)| !locals.is_below(name))
