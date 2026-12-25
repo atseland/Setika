@@ -9,7 +9,7 @@ import { sendChart } from "../../sheet/dataView";
 import { chartIndex, edit, setChartIndex, sheetApi } from "../../sheet/sheet";
 import ContextMenu, { type MenuSection } from "../common/ContextMenu";
 import { valuesChange } from "./ChartGallery";
-import SheetChart from "./SheetChart";
+import SheetChart, { axisNameX } from "./SheetChart";
 
 type Text = "title" | "x" | "y";
 
@@ -18,9 +18,10 @@ type Text = "title" | "x" | "y";
  * kategoriene leses som ca. 13 px, ikke skalert ned med tegningen (som `CHART_TEXT` i besvarelsen). */
 const SHEET_TEXT = 1.25;
 
-const PLACE: Record<Text, { left: string; top: string; key: Key; empty: Key }> = {
+const PLACE: Record<Text, { left?: string; top: string; key: Key; empty: Key }> = {
   title: { left: "50%", top: "1%", key: "sheet.chartTitle", empty: "sheet.chartTitleEmpty" },
-  y: { left: "11%", top: "9.5%", key: "sheet.axisY", empty: "sheet.axisY" },
+  // Uten `left`: feltet følger aksetallene (`axisNameX`, #109), med kanten der tegningen setter navnet.
+  y: { top: "9.5%", key: "sheet.axisY", empty: "sheet.axisY" },
   x: { left: "54%", top: "84%", key: "sheet.axisX", empty: "sheet.axisX" },
 };
 
@@ -45,7 +46,10 @@ function ChartText(props: {
     <input
       type="text"
       class={["sheet-chart-text", `sheet-chart-${props.which}`]}
-      style={{ left: place().left, top: place().top }}
+      style={{
+        left: place().left ?? `${(axisNameX(props.chart, SHEET_TEXT) / 640) * 100}%`,
+        top: place().top,
+      }}
       aria-label={t(place().key)}
       placeholder={t(place().empty)}
       readonly={props.fixed}
