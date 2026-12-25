@@ -2416,3 +2416,45 @@ fn a_substitute_in_one_part_of_the_row_does_not_hide_the_rest() {
     assert_eq!(s.cas_rows()[1].input, "u(3)");
     assert_eq!(s.cas_rows()[1].error.as_ref().map(|e| e.code.as_str()), Some("parse.notAFunction"));
 }
+
+/// Review S36 F1: hvert `Bytt` beholder sin egen verdi når resten regnes med glidertallene.
+#[test]
+fn each_substitute_keeps_its_own_value_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "1/(f(x) + Bytt(f(1); a = 2) - Bytt(f(1); a = 1))");
+    eval(&mut s, 3, "1/(f(x) + Bytt(f(1); a = 0))");
+    for v in [0.0, 1.0, 0.0] {
+        set(&mut s, 1, "a", v);
+        assert_eq!(answer_or_error(&s, 2), "g(x) = 1/(a*x + 1)", "a = {v}");
+        let third = answer_or_error(&s, 3);
+        assert_eq!(third == "cas.undefined", v == 0.0, "a = {v}: {third}");
+    }
+    // Raden redigeres: bytte til 1 gir en nevner som ikke er null.
+    eval(&mut s, 3, "1/(f(x) + Bytt(f(1); a = 1))");
+    assert!(answer_or_error(&s, 3).ends_with("1/(a*x + 1)"));
+}
+
+/// Review S36 F2: `$n` med svaret fra en rad som bygger på glideren, regnes med glidertallene i
+/// kontrollen fra #189.
+#[test]
+fn a_row_reference_keeps_the_slider_values_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "f(x)");
+    eval(&mut s, 3, "$2/$2");
+    for (v, shown) in [(0.0, "cas.undefined"), (2.0, "1"), (0.0, "cas.undefined")] {
+        set(&mut s, 1, "a", v);
+        assert_eq!(answer_or_error(&s, 3), shown, "a = {v}");
+    }
+    // Rad 2 redigeres: definert også ved a = 0.
+    eval(&mut s, 2, "f(x) + 1");
+    assert_eq!(answer_or_error(&s, 3), "1");
+    eval(&mut s, 2, "f(x)");
+    assert_eq!(answer_or_error(&s, 3), "cas.undefined");
+    // Glideren slettes med raden sin: a er et fritt navn, og a x/(a x) er 1.
+    assert!(s.cas_delete(1));
+    assert_ne!(answer_or_error(&s, 2), "cas.undefined");
+}

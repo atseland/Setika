@@ -106,7 +106,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   regnes med verdien eleven valgte, også gjennom en annen funksjon; et `Bytt` av et annet navn
   slår ikke av glidertallene (review S33 F1, F2). Det som står utenfor et `Bytt` av glideren,
   regnes med glidertallene: `u(t) := f(1)/f(1) + t + Bytt(f(1); a = 2)` gir feilen ved a = 0
-  (#190).
+  (#190). Hvert bytte beholder sin verdi: et bytte som gir et tall, regnes med tallet, og ellers
+  får det et eget nytt navn. En `$n` med svaret fra en rad som bærer glideren (`$2/$2` under
+  `f(x)`), regnes også med glidertallet.
   En rad som står med navnene (`f(x)/f(x)`, `Deriver(…)`, `Løs(…)`), er udefinert når
   glidertallene gjør den udefinert (D375, #189): raden regnes også med tallene, og gir det
   «ikke definert», viser raden den feilen. Ellers står svaret med navnene, også når tallene gir

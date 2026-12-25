@@ -704,11 +704,37 @@ pub(super) fn pass(
                             true => {
                                 let all: BTreeSet<String> =
                                     valued.values().flat_map(|(_, h)| h.iter().cloned()).collect();
-                                let (e, to) = match outside_substitutes(full, &all, definitions) {
-                                    Some((e, to)) => (e, Some(to)),
-                                    None => (full.clone(), None),
+                                // Et `Bytt` med et tall som svar, regnes med det tallet.
+                                let value =
+                                    |e: &Expr| cas.evaluate(CasMode::Exact, e, definitions).ok();
+                                let (e, to) =
+                                    match outside_substitutes(full, &all, definitions, &value) {
+                                        Some((e, to)) => (e, to),
+                                        None => (full.clone(), Vec::new()),
+                                    };
+                                // Review S36 F2: `$2/$2` under `f(x)` har svaret fra rad 2 satt
+                                // inn (`a x`), med glidernavnet. Det raden bærer, sier at a er
+                                // glideren, så den får det skjulte navnet og glidertallet.
+                                let (e, extra) = match refs.is_empty() {
+                                    true => (e, BTreeSet::new()),
+                                    false => with_hidden_sliders(&e, &row_carried.sliders, &all),
                                 };
-                                values_scope(&e, saved, definitions, &valued).map(|s| (e, to, s))
+                                match values_scope(&e, saved, definitions, &valued) {
+                                    Some((over, mut hidden)) => {
+                                        hidden.extend(extra);
+                                        Some((e, to, (over, hidden)))
+                                    }
+                                    None if !extra.is_empty() && saved.sliders.is_empty() => {
+                                        let mut over = definitions.clone();
+                                        for (name, (d, _)) in &valued {
+                                            if definitions.contains_key(name) {
+                                                over.insert(name.clone(), d.clone());
+                                            }
+                                        }
+                                        Some((e, to, (over, extra)))
+                                    }
+                                    None => None,
+                                }
                             }
                             false => None,
                         };
@@ -728,14 +754,12 @@ pub(super) fn pass(
                                         ) =>
                                     {
                                         // Navnet for byttet hører ikke hjemme i feilen.
-                                        let error: setika_expr::Message = match &to {
-                                            Some(to)
-                                                if format!("{:?}", error.params).contains(to) =>
-                                            {
-                                                msg!("cas.undefined")
-                                            }
-                                            _ => error.into(),
-                                        };
+                                        let params = format!("{:?}", error.params);
+                                        let error: setika_expr::Message =
+                                            match to.iter().any(|n| params.contains(n)) {
+                                                true => msg!("cas.undefined"),
+                                                false => error.into(),
+                                            };
                                         // Som i #181: radene under som leser funksjonen, gir
                                         // feilen.
                                         if passed.is_some()
@@ -786,8 +810,10 @@ pub(super) fn pass(
                                 .filter(|n| {
                                     valued.get(n.trim_end_matches('\'')).is_none_or(
                                         |(_, hidden)| {
-                                            outside_substitutes(full, hidden, definitions)
-                                                .is_none_or(|(e, _)| names_in(&e).contains(*n))
+                                            outside_substitutes(full, hidden, definitions, &|_| {
+                                                None
+                                            })
+                                            .is_none_or(|(e, _)| names_in(&e).contains(*n))
                                         },
                                     )
                                 })
@@ -1766,28 +1792,86 @@ fn slider_substitute(e: &Expr, hidden: &BTreeSet<String>) -> bool {
         })
 }
 
-/// `full` med hvert `Bytt` av en av gliderne `hidden` byttet ut med et nytt navn som verken raden
-/// eller `definitions` har (#190): det som står utenfor byttet, kan da regnes med glidertallene.
-/// `None` når raden ikke har et slikt `Bytt`. Den andre verdien er det nye navnet.
+/// `full` med hvert `Bytt` av en av gliderne `hidden` byttet ut med verdien `value` gir det, når
+/// den er et tall, og ellers med et eget nytt navn som verken raden eller `definitions` har (#190):
+/// det som står utenfor byttet, kan da regnes med glidertallene, og hvert bytte beholder sin
+/// verdi (review S36 F1). `None` når raden ikke har et slikt `Bytt`. Den andre verdien er de nye
+/// navnene.
 fn outside_substitutes(
     full: &Expr,
     hidden: &BTreeSet<String>,
     definitions: &Definitions,
-) -> Option<(Expr, String)> {
-    fn walk(e: &Expr, hidden: &BTreeSet<String>, to: &str) -> Expr {
-        match slider_substitute(e, hidden) {
-            true => Expr::symbol(to.to_owned()),
-            false => e.map_children(|child| walk(child, hidden, to)),
+    value: &dyn Fn(&Expr) -> Option<Expr>,
+) -> Option<(Expr, Vec<String>)> {
+    struct Walk<'a> {
+        hidden: &'a BTreeSet<String>,
+        value: &'a dyn Fn(&Expr) -> Option<Expr>,
+        fresh: Box<dyn FnMut() -> String + 'a>,
+        names: Vec<String>,
+    }
+    impl Walk<'_> {
+        fn walk(&mut self, e: &Expr) -> Expr {
+            if !slider_substitute(e, self.hidden) {
+                return e.map_children(|child| self.walk(child));
+            }
+            match (self.value)(e).filter(|v| v.free_symbols().is_empty()) {
+                Some(number) => number,
+                None => {
+                    let name = (self.fresh)();
+                    self.names.push(name.clone());
+                    Expr::symbol(name)
+                }
+            }
         }
     }
     if !substitutes_a_slider(full, hidden) {
         return None;
     }
     let used = names_in(full);
-    let to = (1..)
-        .map(|n| format!("bytt_{n}"))
-        .find(|n| !used.contains(n) && !definitions.contains_key(n))?;
-    Some((walk(full, hidden, &to), to))
+    let mut next = 0;
+    let fresh = Box::new(move || {
+        loop {
+            next += 1;
+            let name = format!("bytt_{next}");
+            if !used.contains(&name) && !definitions.contains_key(&name) {
+                return name;
+            }
+        }
+    });
+    let mut walk = Walk { hidden, value, fresh, names: Vec::new() };
+    let out = walk.walk(full);
+    Some((out, walk.names))
+}
+
+/// `e` med hvert fritt glidernavn i `sliders` (`a`) skrevet som det skjulte navnet i `hidden`
+/// (`a_r1`), når det er ett slikt. Har to rader over hver sin a, står a som den er. Den andre
+/// verdien er de skjulte navnene som ble satt inn.
+fn with_hidden_sliders(
+    e: &Expr,
+    sliders: &BTreeSet<String>,
+    hidden: &BTreeSet<String>,
+) -> (Expr, BTreeSet<String>) {
+    let free = e.free_symbols();
+    let named: BTreeMap<&str, &str> = sliders
+        .iter()
+        .filter(|n| free.contains(*n))
+        .filter_map(|n| {
+            let mut found =
+                hidden.iter().filter(|h| h.rsplit_once("_r").is_some_and(|(base, _)| base == n));
+            match (found.next(), found.next()) {
+                (Some(h), None) => Some((n.as_str(), h.as_str())),
+                _ => None,
+            }
+        })
+        .collect();
+    if named.is_empty() {
+        return (e.clone(), BTreeSet::new());
+    }
+    let out = rewrite(e, &|e| match e {
+        Expr::Symbol(name) => named.get(name.as_str()).map(|h| Expr::symbol((*h).to_owned())),
+        _ => None,
+    });
+    (out, named.values().map(|h| (*h).to_owned()).collect())
 }
 
 /// Definisjonene visningen av raden `full` regnes mot når den bygger på en funksjon med radglidere
