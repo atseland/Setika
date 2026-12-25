@@ -51,6 +51,22 @@ pub(crate) fn points(
 }
 
 fn ask(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Option<GraphPoints> {
+    match answer(state, wanted, target, at) {
+        Ok(found) => Some(found),
+        // For stort er et uferdig svar; andre feil betyr at det ikke finnes noe å søke etter.
+        Err(m) if is_too_large(&m) => None,
+        Err(_) => Some(GraphPoints { complete: true, ..GraphPoints::default() }),
+    }
+}
+
+/// Nullpunktene motoren finner for uttrykket `target` i `x` på hele tallinja, med feilen
+/// (også «for stort») som `Err`: et `Ok` med en tom, fullstendig og eksakt liste sier at det ikke
+/// finnes noen, en feil sier ingenting. Husket som [`points`].
+pub(crate) fn roots_or_error(state: &State, target: &Expr) -> Result<GraphPoints, Message> {
+    answer(state, Wanted::Roots, target, Where::Whole)
+}
+
+fn answer(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Result<GraphPoints, Message> {
     let command = match wanted {
         Wanted::Roots => CasOp::Roots,
         Wanted::Extrema => CasOp::Extremum,
@@ -58,19 +74,13 @@ fn ask(state: &State, wanted: Wanted, target: &Expr, at: Where) -> Option<GraphP
     let ask = Expr::call(commands::norwegian(Op::Cas(command)), vec![target.clone()]);
     let lookup = StateLookup(state);
     let key = format!("{}|{at:?}", memo::key(&ask, &lookup, state.degrees));
-    let answer = memo::get_points(&key).unwrap_or_else(|| {
+    memo::get_points(&key).unwrap_or_else(|| {
         let start = web_time::Instant::now();
         let ready = if state.degrees { angles::radian_form(&ask) } else { ask };
         let answer = symbolic::graph_points(&ready, &lookup, at);
         memo::put_points(key, &answer, start.elapsed());
         answer
-    });
-    match answer {
-        Ok(found) => Some(found),
-        // For stort er et uferdig svar; andre feil betyr at det ikke finnes noe å søke etter.
-        Err(m) if is_too_large(&m) => None,
-        Err(_) => Some(GraphPoints { complete: true, ..GraphPoints::default() }),
-    }
+    })
 }
 
 fn is_too_large(m: &Message) -> bool {
