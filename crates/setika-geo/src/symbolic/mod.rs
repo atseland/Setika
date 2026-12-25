@@ -481,17 +481,18 @@ pub fn expand(expr: &Expr, lookup: &dyn Lookup) -> Result<Expr, Message> {
 /// Spørsmålet med de definerte funksjonene av én variabel satt inn, uten å regne ut noe. Brukes
 /// til å avgjøre om svaret på en likning er vinkler.
 pub fn with_functions(expr: &Expr, lookup: &dyn Lookup) -> Expr {
-    unfold(expr, lookup, 1, 0)
+    unfold(expr, lookup, 1, &Names::new(), 0)
 }
 
 /// Uttrykket med kallene av alle definerte funksjoner satt inn, så oppbygningen viser hva som
 /// faktisk regnes ut. Blir det for stort eller går det for dypt, står kallet igjen.
 pub(crate) fn written_out(expr: &Expr, lookup: &dyn Lookup) -> Expr {
-    unfold(expr, lookup, usize::MAX, 0)
+    unfold(expr, lookup, usize::MAX, &Names::new(), 0)
 }
 
-/// Sett inn funksjonene med høyst `variables` variabler.
-fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Expr {
+/// Sett inn funksjonene med høyst `variables` variabler. En parameter (`bound`) skygger for et navn
+/// utenfor: i `g(u) := u + 1` er `u` parameteren, også når en funksjon `u` er definert (#188).
+fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, bound: &Names, depth: u32) -> Expr {
     let function = |name: &str| match lookup.binding(name)?.single_function() {
         Some((params, body)) if params.len() <= variables && depth < 6 => {
             Some((params.to_vec(), body.clone()))
@@ -499,27 +500,40 @@ fn unfold(expr: &Expr, lookup: &dyn Lookup, variables: usize, depth: u32) -> Exp
         _ => None,
     };
     match expr {
-        Expr::Call { name, args } if !is_builtin_function(name) => {
+        Expr::Assign { name, params: Some(params), pieces } => {
+            let inner: Names = bound.iter().chain(params).cloned().collect();
+            let put = |e: &Expr| unfold(e, lookup, variables, &inner, depth);
+            let pieces = pieces
+                .iter()
+                .map(|p| Piece::new(put(&p.value), p.condition.as_ref().map(put)))
+                .collect();
+            return Expr::Assign { name: name.clone(), params: Some(params.clone()), pieces };
+        }
+        Expr::Call { name, args } if !is_builtin_function(name) && !bound.contains(name) => {
             if let Some((params, body)) = function(name)
                 && params.len() == args.len()
             {
                 let values: Vec<(String, Expr)> = params
-                    .into_iter()
-                    .zip(args.iter().map(|a| unfold(a, lookup, variables, depth)))
+                    .iter()
+                    .cloned()
+                    .zip(args.iter().map(|a| unfold(a, lookup, variables, bound, depth)))
                     .collect();
-                return substitute(&unfold(&body, lookup, variables, depth + 1), &values);
+                // I kroppen er parametrene funksjonens egne, ikke navn utenfor.
+                let own: Names = params.into_iter().collect();
+                return substitute(&unfold(&body, lookup, variables, &own, depth + 1), &values);
             }
         }
-        Expr::Symbol(name) => {
+        Expr::Symbol(name) if !bound.contains(name) => {
             if let Some((params, body)) = function(name)
                 && params.len() == 1
             {
-                return unfold(&body, lookup, variables, depth + 1);
+                let own: Names = params.into_iter().collect();
+                return unfold(&body, lookup, variables, &own, depth + 1);
             }
         }
         _ => {}
     }
-    let out = expr.map_children(|e| unfold(e, lookup, variables, depth));
+    let out = expr.map_children(|e| unfold(e, lookup, variables, bound, depth));
     if size(&out) <= MAX_NODES { out } else { expr.clone() }
 }
 
@@ -576,4 +590,45 @@ fn split_if(param: &str, value: &Expr) -> Option<Vec<Piece>> {
         }
     }
     Some(pairs.iter().map(|[c, v]| Piece::new(v.clone(), Some(c.clone()))).collect())
+}
+
+#[cfg(test)]
+mod unfold_tests {
+    use super::*;
+
+    /// `u(t) := t + 2` og `f(x) := 3x`.
+    struct Two;
+    impl Lookup for Two {
+        fn binding(&self, name: &str) -> Option<Binding> {
+            let (param, body) = match name {
+                "u" => ("t", "t + 2"),
+                "f" => ("x", "3x"),
+                _ => return None,
+            };
+            Some(Binding::Function {
+                params: vec![param.into()],
+                pieces: vec![Piece::plain(setika_expr::parse(body).ok()?)],
+            })
+        }
+    }
+
+    fn parsed(text: &str) -> Expr {
+        setika_expr::parse(text).unwrap()
+    }
+
+    fn unfolded(text: &str) -> Expr {
+        with_functions(&parsed(text), &Two)
+    }
+
+    /// #188: en parameter skygger for en funksjon med samme navn, også i kroppen til en funksjon
+    /// som settes inn, og med flere parametre.
+    #[test]
+    fn a_parameter_shadows_a_function_with_the_same_name() {
+        assert_eq!(unfolded("g(u) := u + 1"), parsed("g(u) := u + 1"));
+        assert_eq!(unfolded("g(u, f) := u + f(1)"), parsed("g(u, f) := u + f(1)"));
+        assert_eq!(unfolded("g(f) := f + 1"), parsed("g(f) := f + 1"));
+        // Utenfor parameteren settes funksjonen inn som før.
+        assert_eq!(unfolded("g(x) := u(x) + f(x)"), parsed("g(x) := (x + 2) + 3x"));
+        assert_eq!(unfolded("g(u) := u + f(1)"), parsed("g(u) := u + 3*1"));
+    }
 }
