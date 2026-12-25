@@ -841,3 +841,17 @@ fn an_exact_line_has_gives_with_decimal_answers() {
     assert_eq!(shown(&s, 2), ["→ l: y = -3*x/2", "→ m: y = 1.5*x"]);
     assert_eq!(shown(&s, 3), ["→ n: y = 0", "→ p: x = 0"]);
 }
+
+/// #8 (F4): aksen og styrelinjen til en parabel skrevet som likning står eksakt, også med
+/// forskjøvet toppunkt og med kvadratet i x.
+#[test]
+fn a_parabola_written_as_an_equation_has_an_exact_axis_and_directrix() {
+    for (q, axis, directrix) in [
+        ("q: y^2 = 8x", "→ l: y = 0", "→ l: x = -2"),
+        ("q: (y - 1)^2 = 6(x + 2)", "→ l: y = 1", "→ l: x = -7/2"),
+        ("q: y = x^2/3 + 1", "→ l: x = 0", "→ l: y = 1/4"),
+    ] {
+        assert_eq!(lines(&[q, "Akse(q)"]), [axis], "{q}");
+        assert_eq!(lines(&[q, "Styrelinje(q)"]), [directrix], "{q}");
+    }
+}

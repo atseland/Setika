@@ -65,9 +65,15 @@ fn candidates(
                 None => equation_vertices(c, *conic)?,
             },
         },
-        Built::Conic(ConicDef::Axis { conic, .. }) => focal(c, *conic)?.axes(),
+        Built::Conic(ConicDef::Axis { conic, .. }) => match focal(c, *conic) {
+            Some(focal) => focal.axes(),
+            None => vec![parabola_of(c, *conic)?.axis()],
+        },
         Built::Conic(ConicDef::Asymptote { conic, .. }) => focal(c, *conic)?.asymptotes()?,
-        Built::Conic(ConicDef::Directrix { conic, .. }) => focal(c, *conic)?.directrices(),
+        Built::Conic(ConicDef::Directrix { conic, .. }) => match focal(c, *conic) {
+            Some(focal) => focal.directrices(),
+            None => vec![parabola_of(c, *conic)?.directrix()],
+        },
         Built::Shape(ShapeDef::Centroid { points }) => vec![centroid(&forms(c, points)?)],
         Built::Shape(ShapeDef::CentroidPolygon { polygon }) => {
             vec![polygon_centroid(&corners(c, *polygon)?)?]
@@ -1160,6 +1166,24 @@ fn written_parabola(c: &Construction, args: &[Expr]) -> Option<Parabola> {
 }
 
 impl Parabola {
+    /// Styrelinjen `a·x + b·y = k` som `Linje(P, P + (-b, a))`, med `P = k/(a² + b²)·(a, b)`.
+    fn directrix(&self) -> Expr {
+        let [a, b, k] = self.directrix.clone();
+        let norm = bin(Add, bin(Pow, a.clone(), Expr::int(2)), bin(Pow, b.clone(), Expr::int(2)));
+        let t = bin(Div, k, norm);
+        let (px, py) = (bin(Mul, t.clone(), a.clone()), bin(Mul, t, b.clone()));
+        let to = Expr::Tuple(vec![bin(Sub, px.clone(), b), bin(Add, py.clone(), a)]);
+        line_call(Expr::Tuple(vec![px, py]), to)
+    }
+
+    /// Aksen gjennom brennpunktet, vinkelrett på styrelinjen.
+    fn axis(&self) -> Expr {
+        let [a, b, _] = self.directrix.clone();
+        let (fx, fy) = self.focus.clone();
+        let to = Expr::Tuple(vec![bin(Add, fx.clone(), a), bin(Add, fy.clone(), b)]);
+        line_call(Expr::Tuple(vec![fx, fy]), to)
+    }
+
     fn focus(&self) -> Expr {
         Expr::Tuple(vec![self.focus.0.clone(), self.focus.1.clone()])
     }
@@ -1316,4 +1340,9 @@ impl Focal {
         let perp = (Expr::negate(d.1.clone()), d.0.clone());
         vec![line(d), line(perp)]
     }
+}
+
+/// `Linje(p, q)`.
+fn line_call(p: Expr, q: Expr) -> Expr {
+    Expr::call(commands::norwegian(Op::Space(commands::SpaceOp::Line)), vec![p, q])
 }
