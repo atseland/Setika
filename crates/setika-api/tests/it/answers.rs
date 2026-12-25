@@ -940,8 +940,9 @@ fn svg_texts(svg: &str) -> Vec<(f64, f64, f64, String)> {
         .collect()
 }
 
-/// #108: i figuren i besvarelsen (og PDF-en, samme figur) står hvert aksetall helt inne i bildet
-/// og ikke oppå navnet på y-aksen, også når eleven har flyttet utsnittet så et tall står ved kanten.
+/// #108: i figuren i besvarelsen (og PDF-en, samme figur) vises hvert aksetall helt og står ikke
+/// oppå navnet på y-aksen, også når eleven har flyttet utsnittet så et tall står ved kanten. Et tall
+/// ved kanten står ved streken sin og får marg (viewBoxen utvides); grafen klippes som før.
 #[test]
 fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name() {
     let mut host = Host::new(None);
@@ -950,7 +951,27 @@ fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name(
     }
     let (w, h) = (340.0, 255.0);
     let check = |figure: &Value| {
-        let texts = svg_texts(figure["svg"].as_str().unwrap());
+        let svg = figure["svg"].as_str().unwrap();
+        let view_box: Vec<f64> = svg
+            .split("viewBox=\"")
+            .nth(1)
+            .unwrap()
+            .split('"')
+            .next()
+            .unwrap()
+            .split(' ')
+            .map(|v| v.parse().unwrap())
+            .collect();
+        let [vx, vy, vw, vh] = view_box[..] else { panic!("{view_box:?}") };
+        assert!(svg.contains(r#"width="340" height="255""#), "bildet beholder størrelsen: {svg}");
+        if vx != 0.0 || vy != 0.0 {
+            // Grafen og rutenettet klippes i utsnittet; bare tallene står i margen.
+            assert!(
+                svg.contains(r#"<svg width="340" height="255" viewBox="0 0 340 255">"#),
+                "{svg}"
+            );
+        }
+        let texts = svg_texts(svg);
         // Øvre anslag som i grid.rs: 8 px per tegn, sifrene opp til 10 px over grunnlinjen.
         let bounds = |(x, y, size, text): &(f64, f64, f64, String)| {
             let s = size / 12.0;
@@ -961,7 +982,7 @@ fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name(
             let [left, right, top, bottom] = bounds(t);
             let numeral = [left, right, top, bottom - 3.0 * t.2 / 12.0];
             assert!(
-                left >= 0.0 && right <= w && numeral[2] >= 0.0 && bottom <= h,
+                left >= vx && right <= vx + vw && numeral[2] >= vy && bottom <= vy + vh,
                 "{t:?} klippes: {figure}"
             );
             let apart = name[1] <= numeral[0]
@@ -970,15 +991,26 @@ fn issue108_every_axis_number_in_the_figure_is_whole_and_clear_of_the_axis_name(
                 || numeral[3] <= name[2];
             assert!(apart, "{t:?} står oppå «y»: {figure}");
         }
+        texts
     };
     let args = json!({ "letter": "a", "widthPx": w, "heightPx": h });
     let fitted = rpc(&mut host, "answer_figure", args.clone());
     check(&fitted);
-    // Utsnitt der tallet 5 står 1 px og 9 px under kanten.
-    for ymax in [5.02, 5.35] {
-        let bounds = json!({ "xmin": -7.0, "xmax": 7.0, "ymin": -5.5, "ymax": ymax });
+    let mut shown = |ymin: f64, ymax: f64| {
+        let bounds = json!({ "xmin": -7.0, "xmax": 7.0, "ymin": ymin, "ymax": ymax });
         let mut args = args.clone();
         args["bounds"] = bounds;
-        check(&rpc(&mut host, "answer_figure", args));
+        let texts = check(&rpc(&mut host, "answer_figure", args));
+        // Tallene på y-aksen står like til høyre for den (x = 170).
+        texts.into_iter().filter(|t| t.0 > 170.0 && t.0 < 180.0).map(|t| t.3).collect::<Vec<_>>()
+    };
+    // Tallet 5 står 1 px og 9 px under kanten: det står, med marg.
+    for ymax in [5.02, 5.35] {
+        assert!(shown(-5.5, ymax).contains(&"5".to_owned()), "ymax {ymax}");
     }
+    // Fra reviewen: med y fra −1.6 til 5.05 er 5 eneste tall på y-aksen, og det står.
+    assert!(shown(-1.6, 5.05).contains(&"5".to_owned()));
+    // 5 ville stått oppå «y», og −5 er igjen: 5 tas bort.
+    let texts = shown(-5.5, 5.9);
+    assert!(!texts.contains(&"5".to_owned()) && texts.contains(&"-5".to_owned()), "{texts:?}");
 }

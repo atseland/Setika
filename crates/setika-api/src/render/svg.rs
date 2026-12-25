@@ -65,9 +65,39 @@ fn n(v: f64) -> String {
 struct Canvas<'a> {
     vp: &'a Viewport,
     out: String,
+    /// Bakgrunnen dekker hele viewBoxen, også margen (`x y bredde høyde`); `None`: 100 %.
+    frame: Option<String>,
+}
+
+/// Plass rundt utsnittet i piksler, så et aksetall ved kanten vises helt (#108). Bildet beholder
+/// størrelsen sin; viewBoxen utvides med margen og like mye til på motsatt led, så målestokken
+/// er lik i begge retninger og utsnittet står midt i bildet.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Margin {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+    pub bottom: f64,
+}
+
+impl Margin {
+    /// Hele piksler, så en marg på en brøkdel av en piksel ikke gir en ny viewBox.
+    pub(crate) fn ceiled(self) -> Self {
+        let up = |v: f64| if v > 0.0 { v.ceil() } else { 0.0 };
+        Self {
+            left: up(self.left),
+            right: up(self.right),
+            top: up(self.top),
+            bottom: up(self.bottom),
+        }
+    }
 }
 
 impl Canvas<'_> {
+    fn fill_area(&self) -> String {
+        self.frame.clone().unwrap_or_else(|| r#"width="100%" height="100%""#.to_owned())
+    }
+
     fn path(&self, points: &[[f64; 2]], closed: bool) -> String {
         let pixels: Vec<(f64, f64)> = points.iter().map(|p| shapes::pixel(self.vp, *p)).collect();
         let mut d = line(&pixels);
@@ -89,7 +119,7 @@ impl Surface for Canvas<'_> {
     }
 
     fn background(&mut self, paint: &str) {
-        let attributes = format!(r#"width="100%" height="100%" fill="{}""#, color(paint));
+        let attributes = format!(r#"{} fill="{}""#, self.fill_area(), color(paint));
         self.element("rect", &attributes, None);
     }
 
@@ -236,27 +266,79 @@ fn fill(style: &Style) -> String {
 /// Tegnelisten som et frittstående SVG-bilde. `scale` bestemmer pikselstørrelsen; med
 /// `transparent` males ingen bakgrunn.
 pub(crate) fn render(list: &DrawList, vp: &Viewport, scale: f64, transparent: bool) -> String {
+    render_framed(list, vp, scale, transparent, Margin::default(), 0)
+}
+
+/// Som [`render`], med `margin` rundt utsnittet. Bare aksetallene (tekst uten akse blant de
+/// `grid_len` første elementene, det `grid_with` ga) kan stå i margen; alt annet klippes ved
+/// kanten av utsnittet som før, i et indre `<svg>`.
+pub(crate) fn render_framed(
+    list: &DrawList,
+    vp: &Viewport,
+    scale: f64,
+    transparent: bool,
+    margin: Margin,
+    grid_len: usize,
+) -> String {
     let (w, h) = (vp.width_px, vp.height_px);
-    let mut canvas = Canvas { vp, out: String::new() };
+    let (mut vw, mut vh) = (w + margin.left + margin.right, h + margin.top + margin.bottom);
+    let (mut left, mut top) = (margin.left, margin.top);
+    // Samme forhold mellom bredde og høyde som bildet: det som mangler, deles likt på begge sider.
+    if vw * h > vh * w {
+        let extra = vw * h / w - vh;
+        (top, vh) = (top + extra / 2.0, vh + extra);
+    } else {
+        let extra = vh * w / h - vw;
+        (left, vw) = (left + extra / 2.0, vw + extra);
+    }
+    let framed = margin != Margin::default();
+    let frame = framed.then(|| {
+        format!(r#"x="{}" y="{}" width="{}" height="{}""#, n(-left), n(-top), n(vw), n(vh))
+    });
+    let mut canvas = Canvas { vp, out: String::new(), frame };
+    let view_box = if framed {
+        format!("{} {} {} {}", n(-left), n(-top), n(vw), n(vh))
+    } else {
+        format!("0 0 {} {}", n(w), n(h))
+    };
     let _ = writeln!(
         canvas.out,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}" font-family="{FONT}">"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="{view_box}" font-family="{FONT}">"#,
         n(w * scale),
         n(h * scale),
-        n(w),
-        n(h),
     );
     if !transparent && !list.items.iter().any(|i| matches!(i, DrawItem::Background { .. })) {
-        canvas.element(
-            "rect",
-            &format!(r#"width="100%" height="100%" fill="{}""#, shapes::PAPER),
-            None,
-        );
+        let attributes = format!(r#"{} fill="{}""#, canvas.fill_area(), shapes::PAPER);
+        canvas.element("rect", &attributes, None);
     }
-    for item in &list.items {
-        if !(transparent && matches!(item, DrawItem::Background { .. })) {
-            canvas.item(item);
+    let mut clipped = false;
+    for (i, item) in list.items.iter().enumerate() {
+        if transparent && matches!(item, DrawItem::Background { .. }) {
+            continue;
         }
+        // Bakgrunnen dekker også margen.
+        let free = framed
+            && i < grid_len
+            && matches!(item, DrawItem::Text { axis: None, .. } | DrawItem::Background { .. });
+        if framed && free == clipped {
+            clipped = !free;
+            if clipped {
+                let _ = writeln!(
+                    canvas.out,
+                    r#"<svg width="{}" height="{}" viewBox="0 0 {} {}">"#,
+                    n(w),
+                    n(h),
+                    n(w),
+                    n(h)
+                );
+            } else {
+                canvas.out.push_str("</svg>\n");
+            }
+        }
+        canvas.item(item);
+    }
+    if clipped {
+        canvas.out.push_str("</svg>\n");
     }
     canvas.out.push_str("</svg>\n");
     canvas.out

@@ -420,7 +420,7 @@ describe("Besvarelsen", () => {
     assert.equal(figure.adjusted, true, "utsnittet er lagret");
   });
 
-  // #108, #110: aksetallene i figuren står helt inne i bildet og ikke oppå «y», i besvarelsen og i
+  // #108, #110: aksetallene i figuren vises helt og står ikke oppå «y», i besvarelsen og i
   // «Juster» (samme figur som PDF-en, `answer_figure`).
   it("aksetallene i figuren vises helt og står ikke oppå aksenavnet", async () => {
     await t.page.setViewportSize({ width: 1280, height: 800 });
@@ -443,9 +443,13 @@ describe("Besvarelsen", () => {
         b.x + b.width <= a.x ||
         a.y + a.height <= b.y ||
         b.y + b.height <= a.y;
-      // Sifrene har ingen nedstrek: boksen er skriftens, så bunnen kan gå litt under bildet.
+      // Sifrene har ingen nedstrek: boksen er skriftens, så bunnen kan gå litt under bildet. Et tall
+      // ved kanten får marg: viewBoxen er større enn utsnittet.
       const whole = ({ x, y, width, height }) =>
-        x >= 0 && y >= 0 && x + width <= view.width && y + height * 0.8 <= view.height;
+        x >= view.x &&
+        y >= view.y &&
+        x + width <= view.x + view.width &&
+        y + height * 0.8 <= view.y + view.height;
       return numbers
         .filter((n) => !whole(n.box) || names.some((name) => !apart(name.box, n.box)))
         .map((n) => `${n.text} ${JSON.stringify(n.box)}`);

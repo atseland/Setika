@@ -385,13 +385,15 @@ impl Session {
         }
         let _format = self.format_scope();
         let mut list = grid::grid_with(&vp, &view);
-        grid::drop_cut_numbers(&mut list, &vp);
+        let margin = grid::fit_numbers(&mut list, &vp);
+        let grid_len = list.items.len();
         // Et eget buffer: figurene har andre utsnitt enn grafikken, og skal ikke fortrenge den.
         let mut cache = DrawCache::default();
         let mut cache = cache.view(c);
         list.items.extend(draw::objects(c, &vp, &mut cache, |id| ids.contains(&id)));
         draw::drop_captions_repeating_the_axis(&mut list);
-        Ok(FigureDto { svg: Some(svg::render(&list, &vp, 1.0, false)), bounds, adjusted })
+        let svg = svg::render_framed(&list, &vp, 1.0, false, margin, grid_len);
+        Ok(FigureDto { svg: Some(svg), bounds, adjusted })
     }
 
     /// Skriv svaret til deloppgaven `letter` (`None`: delen uten bokstav). Tom tekst fjerner svaret;
