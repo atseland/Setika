@@ -2131,6 +2131,7 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
         "Løs(u(x) = 4)",
         "k(t) := u(t) + 1",
         "k(3)",
+        "k(t)",
     ];
     let answers = |s: &Session, first: usize| -> Vec<(String, Option<String>)> {
         s.cas_rows()[first..first + below.len()]
@@ -2190,5 +2191,7 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
     set(&mut s, 1, "a", 0.0);
     eval(&mut s, 2, "u(t) := f(1)/f(1) + t");
     assert!(s.cas_delete(2));
-    assert!(s.cas_rows()[1].error.is_some() || output(&s, 2) != "4", "{:?}", answers(&s, 1));
+    let after = &s.cas_rows()[1];
+    assert_eq!(after.input, "u(3)");
+    assert_eq!(after.error.as_ref().map(|e| e.code.as_str()), Some("parse.notAFunction"));
 }

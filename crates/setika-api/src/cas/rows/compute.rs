@@ -704,14 +704,15 @@ pub(super) fn pass(
                         // (`u(t)`, `Løs(u(x) = 4)` under `u(t) := f(1)/f(1) + t` ved a = 0). Det
                         // symbolske svaret har forkortet bort det som er udefinert; raden gir
                         // feilen, som med en global glider. Et tall regnes med tallene over.
-                        let outcome = match names_in(full)
-                            .iter()
-                            .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
-                            .find_map(|n| failed_values.get(n.trim_end_matches('\'')))
-                        {
-                            Some(error) if outcome.error.is_none() => {
-                                Outcome::failed(error.clone().into())
-                            }
+                        let failed = match failed_values.is_empty() || outcome.error.is_some() {
+                            true => None,
+                            false => names_in(full)
+                                .iter()
+                                .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
+                                .find_map(|n| failed_values.get(n.trim_end_matches('\''))),
+                        };
+                        let outcome = match failed {
+                            Some(error) => Outcome::failed(error.clone().into()),
                             _ => outcome,
                         };
                         // #154: a kan ikke holdes atskilt fra glideren a. En funksjonsdefinisjon

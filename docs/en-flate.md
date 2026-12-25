@@ -100,8 +100,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (review S19 F1, F2). Bygger tallet på to eiere eller flere, gir raden alltid videre det den
   viser, så `$n` og navnet under følger tallet (review S19b F1). Gir tallene en feil i en
   funksjonsdefinisjon (`u(t) := f(1)/f(1) + t` ved a = 0), viser raden feilen, som med en global
-  glider, og radene under regner funksjonen med glidertallene, så `u(3)` gir feilen og ikke 4
-  (#181).
+  glider, og radene under regner funksjonen med glidertallene, så `u(3)` gir feilen og ikke 4.
+  Rader som leser funksjonen uten å være tall (`u(t)`, `Løs(u(x) = 4)`, `k(t) := u(t) + 1`), gir
+  også feilen, ikke det forkortede `t + 1` (#181).
   En fri a under en glider a (#154): a er både glideren i en rad over og et fritt navn raden
   skriver (D14), og det symbolske svaret slår dem sammen (`f(1) - a` ble 0). Et tall, et punkt
   eller en kommando fra lista over, med a som navn, regnes derfor med glidertallene og viser og gir
