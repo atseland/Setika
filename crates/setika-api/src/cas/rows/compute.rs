@@ -709,7 +709,15 @@ pub(super) fn pass(
                             false => names_in(full)
                                 .iter()
                                 .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
-                                .find_map(|n| failed_values.get(n.trim_end_matches('\''))),
+                                .map(|n| n.trim_end_matches('\''))
+                                // `Bytt(u(3); a = 2)` regnes med verdien eleven valgte (review
+                                // S33 F2).
+                                .filter(|n| {
+                                    valued.get(*n).is_none_or(|(_, hidden)| {
+                                        !substitutes_a_slider(full, hidden)
+                                    })
+                                })
+                                .find_map(|n| failed_values.get(n)),
                         };
                         let outcome = match failed {
                             Some(error) => Outcome::failed(error.clone().into()),
@@ -1642,6 +1650,40 @@ fn owner_values(
     Some((values, named.values().map(|h| (*h).to_owned()).collect()))
 }
 
+/// Bytter et `Bytt` i `full` en av gliderne `hidden` (`a_r1`, eleven skriver `a`)? Et bytte som
+/// ikke er på formen navn = verdi, kan bytte hva som helst og regnes som et bytte av gliderne.
+fn substitutes_a_slider(full: &Expr, hidden: &BTreeSet<String>) -> bool {
+    fn walk(e: &Expr, slider: &dyn Fn(&str) -> bool) -> bool {
+        if let Expr::Call { name, args } = e
+            && super::source::is_substitute(name)
+        {
+            let values = args.get(1..).unwrap_or_default();
+            let values = match values {
+                [only] => match only.as_options().unwrap_or(values) {
+                    [Expr::List(items)] => items.as_slice(),
+                    other => other,
+                },
+                _ => values,
+            };
+            let hits = values.is_empty()
+                || values.iter().any(|v| match v {
+                    Expr::Equation { lhs, .. } => match &**lhs {
+                        Expr::Symbol(n) => slider(n),
+                        _ => true,
+                    },
+                    _ => true,
+                });
+            if hits {
+                return true;
+            }
+        }
+        e.children().into_iter().any(|child| walk(child, slider))
+    }
+    let bases: BTreeSet<&str> =
+        hidden.iter().map(|h| h.rsplit_once("_r").map_or(h.as_str(), |(base, _)| base)).collect();
+    walk(full, &|n| bases.contains(n.replace('_', "").as_str()))
+}
+
 /// Definisjonene visningen av raden `full` regnes mot når den bygger på en funksjon med radglidere
 /// over (`valued`), og de skjulte navnene den da leser (#124, #142). `None` for andre rader, for en
 /// rad med egne glidere (eierraden viser navnene), og for `Bytt`, der grafen bytter de skjulte
@@ -1656,9 +1698,6 @@ fn values_scope(
         return None;
     }
     let names = names_in(full);
-    if names.iter().any(|n| super::source::is_substitute(n)) {
-        return None;
-    }
     // `f'(x)` leser `f`.
     let hidden: BTreeSet<String> = names
         .iter()
@@ -1666,6 +1705,11 @@ fn values_scope(
         .flat_map(|(_, h)| h.iter().cloned())
         .collect();
     if hidden.is_empty() {
+        return None;
+    }
+    // Et `Bytt` av en glider regnes med verdien eleven valgte; et `Bytt` av et annet navn
+    // (`Bytt(b; b = 1)`) slår ikke av glidertallene (review S33 F1).
+    if substitutes_a_slider(full, &hidden) {
         return None;
     }
     let mut over = definitions.clone();

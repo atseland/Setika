@@ -2195,3 +2195,38 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
     assert_eq!(after.input, "u(3)");
     assert_eq!(after.error.as_ref().map(|e| e.code.as_str()), Some("parse.notAFunction"));
 }
+
+/// Review S33: et `Bytt` av glideren regnes med verdien eleven valgte, også gjennom en annen
+/// funksjon (F2), og et `Bytt` av et annet navn slår ikke av feilen fra glidertallene (F1).
+#[test]
+fn a_substitute_of_the_slider_uses_the_chosen_value_and_another_substitute_keeps_the_error() {
+    let below = [
+        "u(t) := 1/f(1) + t",
+        "Bytt(u(3); a = 2)",
+        "Bytt(u(3); a = 0)",
+        "g(t) := u(t) + 1",
+        "Bytt(g(3); a = 2)",
+        "v(t) := f(1)/f(1) + t + Bytt(b; b = 1)",
+        "v(3)",
+        "w(t) := f(1)/f(1) + t",
+        "Bytt(w(3); a = 2)",
+    ];
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let answer = |s: &Session, row: usize| {
+        let r = &s.cas_rows()[row - 1];
+        match &r.error {
+            Some(e) => e.code.clone(),
+            None => r.output.clone().map(|o| o.text).unwrap_or_default(),
+        }
+    };
+    for (v, v3) in [(1.0, "5"), (0.0, "cas.undefined")] {
+        set(&mut s, 1, "a", v);
+        let got: Vec<String> = [3, 4, 6, 8, 10].iter().map(|&r| answer(&s, r)).collect();
+        assert_eq!(got, ["7/2", "cas.undefined", "9/2", v3, "4"], "a = {v}");
+    }
+}
