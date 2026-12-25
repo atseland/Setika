@@ -1888,3 +1888,68 @@ fn a_parameter_with_the_slider_name_is_caught_unused_and_beside_an_own_slider() 
     assert_eq!(shown_or_error(&s, 6..=7), [free; 2]);
     assert_eq!(shown_or_error(&new_session_from(&s), 2..=7), [free; 6]);
 }
+
+fn shown(s: &mut Session, row: usize, on: bool) {
+    let done = s.cas_show(row, on);
+    assert!(matches!(done, CasResult::Ok { .. }), "vis rad {row} {on}: {done:?}");
+}
+
+fn visible(s: &Session, name: &str) -> bool {
+    s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).visible
+}
+
+/// #126: å skjule og vise en rad endrer aldri hva raden betyr. `a := 2` vist som glider, med
+/// `f(x) := a x^2` under: a står skjult fordi f bygger på det, og raden tar det tilbake når den
+/// vises igjen (ga `nameTaken`). Også med en annen rad som bruker a, etter sletting av en rad over,
+/// etter redigering og etter lagring og åpning.
+#[test]
+fn hiding_and_showing_a_slider_row_keeps_what_it_means() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "7");
+    eval(&mut s, 2, "a := 2");
+    shown(&mut s, 2, true);
+    eval(&mut s, 3, "f(x) := a x^2");
+    eval(&mut s, 4, "b := a + 1");
+    for _ in 0..2 {
+        shown(&mut s, 2, false);
+        assert!(!visible(&s, "a"));
+        shown(&mut s, 2, true);
+        assert!(visible(&s, "a"));
+        assert!(s.cas_rows()[1].object.is_some(), "raden eier glideren igjen");
+        assert_eq!(shown_or_error(&s, 2..=4), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    }
+    // Skjult, lagret og åpnet: raden vises igjen uten feil.
+    shown(&mut s, 2, false);
+    let mut opened = new_session_from(&s);
+    shown(&mut opened, 2, true);
+    assert_eq!(shown_or_error(&opened, 2..=4), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    // Etter sletting av raden over: rad 1 er gliderraden.
+    assert!(s.cas_delete(1));
+    shown(&mut s, 1, true);
+    assert!(visible(&s, "a"));
+    shown(&mut s, 1, false);
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    // Raden redigeres etterpå: f og b følger.
+    eval(&mut s, 1, "a := 3");
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 3", "f(x) = 3*x^2", "b = 4"]);
+    shown(&mut s, 1, false);
+    eval(&mut s, 1, "a := 4");
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 4", "f(x) = 4*x^2", "b = 5"]);
+}
+
+/// #126 med «Lag glidere»: å skjule og vise funksjonsraden beholder gliderne og svaret.
+#[test]
+fn hiding_and_showing_a_row_with_own_sliders_keeps_them() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "f(1)");
+    shown(&mut s, 1, false);
+    shown(&mut s, 1, true);
+    assert_eq!(values(&s, 1), [("a".to_owned(), 2.0)]);
+    assert_eq!(shown_or_error(&s, 1..=2), ["f(x) = a*x^2", "2"]);
+}
+

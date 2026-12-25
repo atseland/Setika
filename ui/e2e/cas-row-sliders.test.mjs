@@ -330,4 +330,22 @@ describe("glidere som raden eier", () => {
     await t.press(t.page.locator(".print-actions").getByRole("button", { name: "Lukk" }));
     await t.page.locator(".print-view").waitFor({ state: "detached" });
   });
+
+  // #126: å skjule og vise en rad endrer aldri hva raden betyr. Glideren a står skjult fordi f
+  // bygger på den, og raden tar den tilbake når den vises igjen (ga «Navnet a er allerede i bruk»).
+  it("skjul og vis en gliderrad gir ingen feil", async () => {
+    await t.casType("a := 2");
+    const eye = t.casEye(1);
+    await t.press(eye);
+    await t.until(async () => (await eye.getAttribute("aria-pressed")) === "true", "vist");
+    await t.casType("f(x) := a x^2");
+    for (const shown of ["false", "true", "false", "true"]) {
+      await t.press(eye);
+      await t.until(async () => (await eye.getAttribute("aria-pressed")) === shown, shown);
+      await t.idle();
+      assert.equal((await t.casRows())[0].error, undefined, `rad 1 etter ${shown}`);
+      assert.equal(await t.casError(1).count(), 0);
+    }
+    assert.deepEqual(await outputs(), ["a = 2", "f(x) = 2*x^2"]);
+  });
 });
