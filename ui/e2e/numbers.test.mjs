@@ -129,6 +129,57 @@ describe("Tall og vinkler i alle delapper", () => {
     assert.equal(await results.first().getAttribute("data-exact"), "5");
   });
 
+  // #168: et svært langt svar eller regnestykke holder seg i sin egen boks i raden. Det synlige av
+  // hver formel (formelen klippet av boksene rundt) står inne i raden, og regnestykket og svaret
+  // overlapper ikke.
+  it("holder et svært langt svar og regnestykke inne i raden i kalkulatoren", async () => {
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await t.app("Kalkulator");
+    const long = "(x+1)^30*(x-2)^30*(x+3)^30*(x+4)^30*(x+5)^30*(x+6)^30*(x+7)^30";
+    for (const text of ["erf(1e200)", "2^400", long, "1+2"]) await enter(calculator(), text);
+    await t.page.locator(".calc-row").nth(3).waitFor();
+    const rows = await t.page.locator(".calc-row .historikkrad").evaluateAll((all) =>
+      all.map((row) => {
+        // Det som vises av `el`: boksen klippet av hver forelder i raden som klipper.
+        const seen = (el) => {
+          let { left, right, top, bottom } = el.getBoundingClientRect();
+          for (let p = el.parentElement; p && p !== row.parentElement; p = p.parentElement) {
+            if (getComputedStyle(p).overflowX === "visible") continue;
+            const b = p.getBoundingClientRect();
+            [left, right] = [Math.max(left, b.left), Math.min(right, b.right)];
+            [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+          }
+          return { left, right, top, bottom };
+        };
+        const box = row.getBoundingClientRect();
+        return {
+          row: { left: box.left, right: box.right, top: box.top, bottom: box.bottom },
+          input: seen(row.querySelector(".inn .math")),
+          answers: [...row.querySelectorAll(".svar .result-line .math")].map(seen),
+        };
+      }),
+    );
+    assert.equal(rows.length, 4);
+    const overlap = (a, b) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+    for (const [i, { row, input, answers }] of rows.entries()) {
+      for (const box of [input, ...answers]) {
+        const inside =
+          box.left >= row.left - 0.5 &&
+          box.right <= row.right + 0.5 &&
+          box.top >= row.top - 0.5 &&
+          box.bottom <= row.bottom + 0.5;
+        assert.ok(inside, `rad ${i + 1}: ${JSON.stringify(box)} i ${JSON.stringify(row)}`);
+      }
+      for (const answer of answers)
+        assert.ok(!overlap(input, answer), `rad ${i + 1}: svaret ligger oppå regnestykket`);
+    }
+    // Et kort svar står fortsatt på samme linje som regnestykket.
+    const short = rows[3];
+    assert.ok(Math.abs(short.input.top - short.answers[0].top) < 12, JSON.stringify(short));
+  });
+
   it("forklarer desimalkomma i CAS, Kalkulator, Sannsynlighet og Regneark", async () => {
     await enter(algebra(), "f(x) = 100*1,03^x");
     await t.page.getByRole("alert").getByText(HELP("1.03")).waitFor();

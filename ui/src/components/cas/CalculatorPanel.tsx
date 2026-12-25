@@ -499,14 +499,14 @@ export default function CalculatorPanel() {
               >
                 <span class="nr">ans{index() + 1}</span>
                 <span class="mat inn">
-                  <Formula latex={worded(entry.answer).inputLatex} text={entry.source} />
+                  <Formula latex={worded(entry.answer).inputLatex} text={entry.source} wrap />
                 </span>
                 <output
                   class="svar"
                   data-exact={worded(entry.answer).exact.text}
                   data-decimal={worded(entry.answer).decimal.text}
                 >
-                  <ResultLines lines={lines(entry.answer)} />
+                  <ResultLines lines={lines(entry.answer)} wrap />
                 </output>
               </button>
               <Show when={entry.answer.decimalSuggestion}>

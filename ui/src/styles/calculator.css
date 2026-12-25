@@ -73,12 +73,21 @@
 }
 
 .kalk-historikk .historikkrad {
+  flex-wrap: wrap;
+  row-gap: 4px;
   border-radius: 0;
   font-size: 22px;
 }
 
+/* Et langt regnestykke eller svar holder seg i sin egen boks i raden (#168), som i CAS-loggen:
+   formelen brytes ved regnetegnene (`wrap`), og det som ikke kan brytes (et langt tall), rulles
+   sidelengs inne i boksen. Regnestykket får minst 40 % av raden; et svar som ikke får plass ved
+   siden av, står på egen linje under, høyrestilt. */
 .kalk-historikk .inn {
+  flex: 1 1 40%;
   min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
   font-size: inherit;
 }
 
@@ -86,15 +95,17 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  max-width: 100%;
   min-width: 0;
   padding: 0;
-  overflow: visible;
   color: var(--blekk);
   font-size: 26px;
 }
 
 .kalk-historikk .result-line {
   max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 /* Eksakt svar først, desimalverdien mindre og dempet under, også `→ x ≈ 1.414` (D374). */
