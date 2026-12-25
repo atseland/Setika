@@ -763,7 +763,7 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         (&["f(x) := x^2", "Invers(f)"], "ERR fn.notOneToOne"),
         (&["f(x) := abs(x)", "Invers(f)"], "ERR fn.notOneToOne"),
         // Kan ikke avgjøres sikkert: en feil, aldri en gjetning.
-        (&["f(x) := x^2, 0 <= x <= 2", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := x^2, 0 < x <= 2", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x) := tan(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x) := sin(x)", "Invers(f)"], "ERR fn.inverseUnknown"),
         (&["f(x, y) := x + y", "Invers(f)"], "ERR fn.notOneVariable"),
@@ -774,6 +774,27 @@ fn the_inverse_of_a_function_lives_on_the_range() {
         (&["Invers([[1, 2], [3, 4]])"], "[[-2, 1], [3/2, -1/2]]"),
         (&["A := [[2, 0], [0, 4]]", "Invers(A)"], "[[1/2, 0], [0, 1/4]]"),
         (&["Invers(5)"], "ERR cas.expectedMatrix"),
+    ]);
+}
+
+/// #164: på et lukket intervall der `Løs` med mengden ikke kan avgjøre betingelsene, gir
+/// `Invers` grenen fra `Løs` uten mengden når den er bevist omvendt: definert på hele
+/// verdimengden og med nøyaktig intervallet som verdier. Ikke én-til-én på intervallet gir en feil.
+#[test]
+fn the_inverse_on_a_closed_interval_picks_the_proven_branch() {
+    all(&[
+        (&["f(x) := x^2, 0 <= x <= 1", "Invers(f)"], "sqrt(x), 0 <= x <= 1"),
+        (&["f(x) := x^2, 0 <= x <= 1", "Invers(f(x))"], "sqrt(x), 0 <= x <= 1"),
+        (&["f(x) := x^2, 0 <= x <= 2", "Invers(f)"], "sqrt(x), 0 <= x <= 4"),
+        (&["f(x) := x^2, -1 <= x <= 0", "Invers(f)"], "-sqrt(x), 0 <= x <= 1"),
+        (&["f(x) := (x - 1)^2, 0 <= x <= 1", "Invers(f)"], "1 - sqrt(x), 0 <= x <= 1"),
+        (&["f(x) := sqrt(x), 0 <= x <= 4", "Invers(f)"], "x^2, 0 <= x <= 2"),
+        (&["f(x) := 1/x, 1 <= x <= 2", "Invers(f)"], "1/x, 1/2 <= x <= 1"),
+        (&["f(x) := x^2, 0 <= x <= 1", "g(x) := Invers(f)", "g(1/4)"], "1/2"),
+        (&["f(x) := x^2, 0 <= x <= 1", "g(x) := Invers(f)", "g(2)"], "ERR cas.undefinedAt"),
+        (&["f(x) := x^2, 0 <= x <= 1", "g(x) := Invers(f)", "Invers(g)"], "x^2, 0 <= x <= 1"),
+        (&["f(x) := x^2, -1 <= x <= 1", "Invers(f)"], "ERR fn.inverseUnknown"),
+        (&["f(x) := x^2 - 2x, 0 <= x <= 3", "Invers(f)"], "ERR fn.inverseUnknown"),
     ]);
 }
 

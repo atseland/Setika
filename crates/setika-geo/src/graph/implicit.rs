@@ -4,7 +4,7 @@ use crate::construction::{GeoObject, State};
 use crate::expression::GeoEnv;
 use crate::geom::Point2;
 use crate::{ObjectId, ObjectKind};
-use setika_expr::{BinaryOp, BindVar, Expr, UnaryOp, eval_f64};
+use setika_expr::{BinaryOp, BindVar, Expr, eval_f64};
 
 /// Steg før Newton gir opp.
 const STEPS: usize = 60;
@@ -111,72 +111,54 @@ fn settle(f: &Expr, env: &GeoEnv<'_>, p: Point2) -> Option<Point2> {
     })
 }
 
-/// Punktet på den implisitte kurven `id` med førstekoordinat `x` og andrekoordinat nærmest 0:
-/// fortegnsskift i `F(x, y)` og berøringspunkter (et minimum av `|F|` som er null) søkes i
-/// voksende intervaller rundt 0 (F2). Er `F(x, y)` et polynom i `y` med eksakte nullpunkter, er
-/// svaret det nærmeste av dem (E110): et berøringspunkt mellom to prøvepunkter og en kurvebit som
-/// ligger helt mellom dem, finnes da også, og eksakt. `None` betyr at søket ikke fant noe, ikke at
-/// kurven mangler punktet.
+/// Punktet på den implisitte kurven `id` med førstekoordinat `x` og andrekoordinat nærmest 0.
+/// Løser CAS `F(x, y) = 0` i `y` eksakt og fullstendig, er svaret det nærmeste nullpunktet, eller
+/// `None` når det ikke er noe (E110, #6): da finnes også et berøringspunkt (en dobbeltrot) og en
+/// kurvebit som ligger helt mellom to prøvepunkter, og eksakt. Ellers søkes fortegnsskift i
+/// `F(x, y)` i voksende intervaller rundt 0 (F2). Et lite minimum av `|F|` uten fortegnsskift
+/// godtas aldri: ingen terskel skiller et berøringspunkt fra et minimum nær null
+/// (`x^4 + sin(y)^2 = 10^8 - 10^(-6)` i `x = 100`). `None` betyr «fant ikke», ikke at punktet
+/// mangler, med mindre CAS har vist det.
 pub(crate) fn point_at_x(state: &State, id: ObjectId, x: f64) -> Option<Point2> {
     let object = state.objects.get(&id).filter(|o| o.value.is_defined())?;
     let f = difference(object)?;
     let env = GeoEnv::new(state);
     let at_y = |y: f64| at(&f, &env, x, y);
-    exact_nearest(state, &f, x).or_else(|| nearest_zero(&at_y, 1.0)).map(|y| Point2::new(x, y))
+    let y = match exact_nearest(state, &f, x) {
+        Some(proven) => proven,
+        None => nearest_zero(&at_y, 1.0),
+    };
+    y.map(|y| Point2::new(x, y))
 }
 
-/// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0 når `F(x, y)` er et polynom i `y`: CAS
-/// løser `F(x, y) = 0` med `x` satt inn som tallet eleven skrev (`0.06` er 6/100). Et
-/// berøringspunkt er en dobbeltrot og kan ikke skilles fra et lite minimum i flyttall (E110), men
-/// eksakt kan det. Bare en hel liste uten numerisk søk godtas. En tom liste er ikke et bevis (en
-/// feil i CAS gir også det), så da er svaret `None`, og fortegnssøket avgjør. Svaret huskes av
-/// [`crate::search::points`].
-fn exact_nearest(state: &State, f: &Expr, x: f64) -> Option<f64> {
-    if !polynomial_in_y(f) {
-        return None;
-    }
+/// Det eksakte nullpunktet av `F(x, y)` i `y` nærmest 0: CAS løser `F(x, y) = 0` med `x` satt
+/// inn som tallet eleven skrev (`0.06` er 6/100). `Some(None)` er et bevis for at det ikke er noe
+/// nullpunkt: en fullstendig og eksakt liste uten noen, fra et svar uten feil. `None` når CAS ikke
+/// kan svare slik (en feil, tilnærmede røtter, en generell løsning, et utsnitt), og da avgjør
+/// fortegnssøket. Svaret huskes av [`crate::search`].
+fn exact_nearest(state: &State, f: &Expr, x: f64) -> Option<Option<f64>> {
     let at_x = crate::construction::literal(x).ok()?;
     // Søket gjelder en funksjon av `x`, så `y` skrives som `x`.
     let g = crate::symbolic::substitute(f, &[("x".into(), at_x), ("y".into(), Expr::symbol("x"))]);
-    let found = crate::search::points(state, setika_cas::Wanted::Roots, g, None)?;
+    let found = crate::search::roots_or_error(state, &g).ok()?;
     let listed = found.complete
         && !found.approximate
         && !found.needs_view
         && !found.everywhere
         && found.stretch.is_none()
-        && found.families.is_empty();
-    listed
-        .then(|| found.points.iter().map(|p| p.x).filter(|y| y.is_finite()))?
-        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+        && found.families.is_empty()
+        && found.points.iter().all(|p| p.x.is_finite());
+    listed.then(|| found.points.iter().map(|p| p.x).min_by(|a, b| a.abs().total_cmp(&b.abs())))
 }
 
-/// Er `F` et polynom i `y`, med heltallseksponenter? Navn og andre ledd uten `y` er konstanter.
-fn polynomial_in_y(f: &Expr) -> bool {
-    let free = |e: &Expr| !e.free_symbols().contains("y");
-    match f {
-        Expr::Binary { op: BinaryOp::Add | BinaryOp::Sub | BinaryOp::Mul, lhs, rhs } => {
-            polynomial_in_y(lhs) && polynomial_in_y(rhs)
-        }
-        Expr::Binary { op: BinaryOp::Div, lhs, rhs } => polynomial_in_y(lhs) && free(rhs),
-        Expr::Binary { op: BinaryOp::Pow, lhs, rhs } => {
-            free(f)
-                || (polynomial_in_y(lhs)
-                    && matches!(&**rhs, Expr::Number(n) if n.to_f64().fract() == 0.0 && n.to_f64() >= 0.0))
-        }
-        Expr::Unary { op: UnaryOp::Neg, expr } => polynomial_in_y(expr),
-        Expr::Symbol(_) => true,
-        other => free(other),
-    }
-}
-
-/// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift (halvert) eller et berøringspunkt.
+/// Det nærmeste `t` ved 0 der `g` er null: et fortegnsskift, halvert.
 /// Søket går ut fra 0 på begge sider i voksende intervaller (10 til 10⁴ ganger `scale`).
 fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
     const PROBES: i32 = 400;
     for reach in [10.0, 100.0, 1e3, 1e4] {
         let step = reach * scale / f64::from(PROBES);
         let side = |sign: f64| -> Option<f64> {
-            let (mut before, mut a) = (None::<f64>, 0.0);
+            let mut a = 0.0;
             let mut fa = g(a);
             for i in 1..=PROBES {
                 if fa == 0.0 {
@@ -187,15 +169,7 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
                 if fa.is_finite() && fb.is_finite() && fa.signum() != fb.signum() {
                     return Some(bisect(g, a, b, fa));
                 }
-                // `|g|` har et minimum ved `a`: kanskje et berøringspunkt.
-                if let Some(fp) = before
-                    && fa.abs() <= fp.abs()
-                    && fa.abs() <= fb.abs()
-                    && let Some(t) = touch(g, a - sign * step, b, fp.abs().max(fb.abs()))
-                {
-                    return Some(t);
-                }
-                (before, a, fa) = (Some(fa), b, fb);
+                (a, fa) = (b, fb);
             }
             None
         };
@@ -207,20 +181,6 @@ fn nearest_zero(g: &impl Fn(f64) -> f64, scale: f64) -> Option<f64> {
     None
 }
 
-/// Berøringspunktet i `[a, b]` der `|g|` har et minimum: der den sentrale differansen skifter
-/// fortegn, halvert. Godtas bare når `g` der er null i flyttall (relativt til `around`).
-fn touch(g: &impl Fn(f64) -> f64, a: f64, b: f64, around: f64) -> Option<f64> {
-    let (lo, hi) = (a.min(b), a.max(b));
-    let h = 1e-5 * lo.abs().max(hi.abs()).max(1.0);
-    let slope = |t: f64| g(t + h).abs() - g(t - h).abs();
-    let (s_lo, s_hi) = (slope(lo), slope(hi));
-    if !(s_lo.is_finite() && s_hi.is_finite()) || s_lo.signum() == s_hi.signum() {
-        return None;
-    }
-    let t = bisect(&slope, lo, hi, s_lo);
-    let value = g(t);
-    (value.is_finite() && value.abs() <= 1e-12 * around.max(1.0)).then_some(t)
-}
 fn bisect(f: &impl Fn(f64) -> f64, mut a: f64, mut b: f64, mut fa: f64) -> f64 {
     for _ in 0..80 {
         let m = f64::midpoint(a, b);

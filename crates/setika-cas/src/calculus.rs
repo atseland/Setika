@@ -605,72 +605,174 @@ fn creeps(f: &Node, x: &str, at: f64, side: f64) -> bool {
     })
 }
 
-/// Har en betingelse `g ≠ 0` nullpunkter som hoper seg opp mot punktet fra siden `side`? Da har
-/// funksjonen poler så nær punktet vi vil, og stikkprøvene mellom dem kan se ut som en grense
-/// (`tan(x)/x` mot ∞, `x·tan(1/x)` mot 0; #50). Det leses av fortegnsskifter i `g` innenfor
-/// minst fem av de ni tierpotensene stikkprøvene bruker, så noen få nullpunkter, eller støy der
-/// `g` selv går mot null langt ute, ikke teller. Et skifte bevises ikke; det brukes bare til å
-/// la være å gi et tall.
-fn poles_pile_up(f: &Node, x: &str, at: f64, side: f64) -> bool {
-    const FACTORS: [f64; 6] = [
-        1.0,
-        std::f64::consts::SQRT_2,
-        std::f64::consts::LOG2_E,
-        std::f64::consts::LN_10,
-        std::f64::consts::PI,
-        4.236_068,
-    ];
-    let mut conditions = Vec::new();
-    if constraint::domain(f, &mut conditions).is_err() {
-        return false;
-    }
-    conditions.iter().any(|c| {
-        let Constraint::NonZero(g) = c else { return false };
-        if !g.depends_on(x) {
-            return false;
+/// Har `g` et ledd som kan svinge langt ute mot `±∞`: en trigonometrisk funksjon eller en
+/// funksjon med sprang der argumentet ikke har en endelig grense? Uten bevis for en endelig grense
+/// regnes leddet som svingende.
+fn oscillates(g: &Node, x: &str, positive: bool) -> bool {
+    g.any(&|n| match n {
+        Node::Func(name, args) => {
+            (matches!(name.as_str(), "sin" | "cos" | "tan" | "cot" | "sec" | "csc")
+                || funcs::has_jumps(name))
+                && args.iter().any(|u| u.depends_on(x) && !finite_towards(u, x, positive))
         }
-        let Ok(fun) = Fun::new(g, x) else { return false };
-        let mixed = (1..=9)
-            .filter(|&k| {
-                let scale = 10f64.powi(k);
-                let signs: Vec<f64> = FACTORS
-                    .iter()
-                    .map(|m| {
-                        let t = if at.is_infinite() {
-                            at.signum() * scale * m
-                        } else {
-                            at + side * m / scale
-                        };
-                        fun.at(t)
-                    })
-                    .filter(|v| !v.is_nan())
-                    .collect();
-                // Et treff på null teller som begge fortegn.
-                signs.iter().any(|v| *v >= 0.0) && signs.iter().any(|v| *v <= 0.0)
-            })
-            .count();
-        mixed >= 5
+        _ => false,
     })
 }
 
-fn numeric_limit(f: &Node, x: &str, at: f64) -> Result<Node> {
-    numeric_limit_from(f, x, at, None)
+/// Har `u` en endelig grense mot `±∞`, bevist eksakt?
+fn finite_towards(u: &Node, x: &str, positive: bool) -> bool {
+    at_infinity(u, x, positive)
+        .or_else(|| growth::limit(u, x, positive))
+        .is_some_and(|l| !is_infinite(&l) && numeric::value(&l).is_some_and(f64::is_finite))
+}
+
+/// Et intervall som inneholder alle verdiene `g` kan få, når `g` er bygd av tall, `sin`, `cos`,
+/// `abs`, summer, produkter og potenser med positiv heltallseksponent. `None` ellers.
+fn bounds(g: &Node, x: &str) -> Option<(f64, f64)> {
+    let product = |(a, b): (f64, f64), (c, d): (f64, f64)| {
+        let p = [a * c, a * d, b * c, b * d];
+        (
+            p.iter().copied().fold(f64::INFINITY, f64::min),
+            p.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        )
+    };
+    let range = match g {
+        _ if !g.depends_on(x) => numeric::value(g).map(|v| (v, v)),
+        Node::Func(name, args) if matches!(name.as_str(), "sin" | "cos") && args.len() == 1 => {
+            Some((-1.0, 1.0))
+        }
+        Node::Func(name, args) if name == "abs" && args.len() == 1 => {
+            let (lo, hi) = bounds(&args[0], x)?;
+            Some(if lo >= 0.0 {
+                (lo, hi)
+            } else if hi <= 0.0 {
+                (-hi, -lo)
+            } else {
+                (0.0, hi.max(-lo))
+            })
+        }
+        Node::Add(terms) => terms.iter().try_fold((0.0, 0.0), |(lo, hi), t| {
+            let (a, b) = bounds(t, x)?;
+            Some((lo + a, hi + b))
+        }),
+        Node::Mul(factors) => {
+            factors.iter().try_fold((1.0, 1.0), |acc, f| Some(product(acc, bounds(f, x)?)))
+        }
+        Node::Pow(b, e) => {
+            let n = e.as_num().filter(|r| r.is_integer() && r.is_positive())?;
+            let n = i32::try_from(n.to_integer()).ok()?;
+            let (lo, hi) = bounds(b, x)?;
+            let (small, large) = (lo.abs().min(hi.abs()), lo.abs().max(hi.abs()));
+            Some(if n % 2 == 1 {
+                (lo.powi(n), hi.powi(n))
+            } else if lo <= 0.0 && hi >= 0.0 {
+                (0.0, large.powi(n))
+            } else {
+                (small.powi(n), large.powi(n))
+            })
+        }
+        _ => None,
+    }?;
+    (range.0.is_finite() && range.1.is_finite()).then_some(range)
+}
+
+/// Er det bevist at `g` ikke har nullpunkter langt ute mot `±∞` (#50, #98)? Bare ledd som kan
+/// svinge ([`oscillates`]), trenger bevis. Et produkt er null der en faktor er null. Ellers holder
+/// det at fortegnet `g` til slutt får er kjent, eller at `g = N + B` der `B` er begrenset
+/// ([`bounds`]) og `N` går mot `±∞` eller mot en grense som holder `N + B` strengt borte fra null:
+/// `2 + sin(x)` holder, `1 + sin(x)` og `1 + 1/x + sin(x)` gjør det ikke.
+fn stays_nonzero(g: &Node, x: &str, positive: bool) -> bool {
+    if !oscillates(g, x, positive) {
+        return true;
+    }
+    match g {
+        Node::Mul(factors) => return factors.iter().all(|f| stays_nonzero(f, x, positive)),
+        Node::Pow(b, _) => return stays_nonzero(b, x, positive),
+        Node::Func(name, args) if name == "abs" && args.len() == 1 => {
+            return stays_nonzero(&args[0], x, positive);
+        }
+        // En sum med felles faktor, som `x·sin(x) + 2x`, ses faktor for faktor.
+        Node::Add(_) => {
+            if let Ok((factors, false)) = crate::factor::numerator_factors(g)
+                && factors.len() > 1
+            {
+                return factors.iter().all(|f| stays_nonzero(f, x, positive));
+            }
+        }
+        _ => {}
+    }
+    if matches!(sign_towards(g, x, positive), Some(1 | -1)) {
+        return true;
+    }
+    let terms = match g {
+        Node::Add(terms) => terms.clone(),
+        other => vec![other.clone()],
+    };
+    let (bounded, rest): (Vec<Node>, Vec<Node>) =
+        terms.into_iter().partition(|t| bounds(t, x).is_some());
+    let Some((lo, hi)) = bounds(&node::add(bounded), x) else { return false };
+    let rest = node::add(rest);
+    let Some(l) = at_infinity(&rest, x, positive).or_else(|| growth::limit(&rest, x, positive))
+    else {
+        return false;
+    };
+    if is_infinite(&l) {
+        return true;
+    }
+    let Some(v) = numeric::value(&l).filter(|v| v.is_finite()) else { return false };
+    // Litt margin for avrundingen i flyttallene over.
+    let margin = 1e-9 * (1.0 + v.abs() + lo.abs() + hi.abs());
+    v + lo > margin || v + hi < -margin
+}
+
+/// Er det bevist at betingelsene `g ≠ 0` og `g > 0` i `f` ikke har nullpunkter som hoper seg opp
+/// mot `a` fra siden `side` (`x = a ± 1/t` ved et endelig punkt)? Ellers har funksjonen poler eller
+/// hull så nær punktet vi vil, og stikkprøvene mellom dem kan se ut som en grense: `tan(x)/x` og
+/// `1/(x(1 + sin(x)))` mot ∞, `x·tan(1/x)` mot 0 (#50, #98).
+fn no_zeros_near(f: &Node, x: &str, a: &Node, side: f64) -> bool {
+    let (g, positive) = if is_infinite(a) {
+        (f.clone(), node::split_coeff(a).0.is_positive())
+    } else {
+        let step = node::mul(vec![node::n(side as i64), node::pow(node::sym(x), node::n(-1))]);
+        // Uten forenklet uttrykk eller definisjonsmengde er det ingen betingelser å se på; da
+        // avgjør stikkprøvene som før.
+        let Ok(g) = simplify(&f.subs(x, &node::add(vec![a.clone(), step]))) else { return true };
+        (g, true)
+    };
+    let mut conditions = Vec::new();
+    if constraint::domain(&g, &mut conditions).is_err() {
+        return true;
+    }
+    conditions.iter().all(|c| match c {
+        Constraint::NonZero(u) | Constraint::Positive(u) => {
+            !u.depends_on(x) || stays_nonzero(u, x, positive)
+        }
+        Constraint::NonNegative(_) => true,
+    })
+}
+
+fn numeric_limit(f: &Node, x: &str, a: &Node) -> Result<Node> {
+    numeric_limit_from(f, x, a, None)
 }
 
 /// Som [`numeric_limit`]; med `side` (`-1.0` eller `1.0`) følges bare den ene siden av et endelig punkt.
 #[expect(clippy::float_cmp, reason = "nøyaktig likhet først, så toleranse")]
-fn numeric_limit_from(f: &Node, x: &str, at: f64, side: Option<f64>) -> Result<Node> {
+fn numeric_limit_from(f: &Node, x: &str, a: &Node, side: Option<f64>) -> Result<Node> {
+    let at = if is_infinite(a) {
+        if node::split_coeff(a).0.is_positive() { f64::INFINITY } else { f64::NEG_INFINITY }
+    } else {
+        numeric::value(a).ok_or(CasError::NoLimit)?
+    };
     if numeric::has_steps(f) && at.is_infinite() {
         return Err(CasError::NoLimit);
     }
-    let piles_up = |side: f64| poles_pile_up(f, x, at, side);
     let sides: &[f64] = match side {
         _ if at.is_infinite() => &[1.0],
         Some(s) if s > 0.0 => &[1.0],
         Some(_) => &[-1.0],
         None => &[-1.0, 1.0],
     };
-    if sides.iter().any(|s| piles_up(*s)) {
+    if sides.iter().any(|s| !no_zeros_near(f, x, a, *s)) {
         return Err(CasError::NoLimit);
     }
     let fun = Fun::new(f, x)?;
@@ -892,8 +994,7 @@ pub(crate) fn limit_from(f: &Node, x: &str, a: &Node, above: bool) -> Result<(No
     if let Some(v) = squeezed_side(&f, x, a, above) {
         return Ok((v, true));
     }
-    let at = numeric::value(a).ok_or(CasError::NoLimit)?;
-    numeric_limit_from(&f, x, at, Some(f64::from(direction as i32))).map(|v| (v, false))
+    numeric_limit_from(&f, x, a, Some(f64::from(direction as i32))).map(|v| (v, false))
 }
 
 /// `sqrt(P) + R` skrevet med konjugatsetningen som `(P − R²)/(sqrt(P) − R)`, når ett ledd er en
@@ -987,14 +1088,13 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         if let Some(v) = exact_without_abs(without_abs(&f, x, &towards), |g| limit(g, x, a))? {
             return Ok((v, true));
         }
-        let at = if positive { f64::INFINITY } else { f64::NEG_INFINITY };
-        return numeric_limit(&f, x, at).map(|v| (v, false));
+        return numeric_limit(&f, x, a).map(|v| (v, false));
     }
     let at = numeric::value(a);
     // Funksjoner med sprang kan ikke bare settes inn i.
     let jumps = numeric::has_steps(&f) || f.any(&|n| matches!(n, Node::Func(m, _) if m == "acot"));
     if jumps || zero_to_zero(&f, x, a) {
-        return numeric_limit(&f, x, at.ok_or(CasError::NoLimit)?).map(|v| (v, false));
+        return numeric_limit(&f, x, a).map(|v| (v, false));
     }
     let direct = f.subs(x, a);
     if direct != Node::Undefined && !direct.any(&|n| *n == Node::Const(Cn::Inf)) {
@@ -1024,9 +1124,9 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
         top = simplify(&differentiate(&top, x)?)?;
         bottom = simplify(&differentiate(&bottom, x)?)?;
     }
-    let Some(at) = at else {
+    if at.is_none() {
         return Err(CasError::NoLimit);
-    };
+    }
     if !numeric::has_steps(&f)
         && let Some(v) = growth_at(&f, x, a)
     {
@@ -1052,7 +1152,7 @@ pub(crate) fn limit(f: &Node, x: &str, a: &Node) -> Result<(Node, bool)> {
     {
         return Ok((below, true));
     }
-    numeric_limit(&f, x, at).map(|v| (v, false))
+    numeric_limit(&f, x, a).map(|v| (v, false))
 }
 
 /// Den tosidige grensen fra de to ensidige uten absoluttverdiene ([`without_abs`]), når begge er
