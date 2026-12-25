@@ -106,7 +106,11 @@ impl Walk<'_> {
                 // kroppen ikke bruker den (`h(a) := f(1)`, review S22 F1). Faller glideren bort
                 // når funksjonene er satt inn (`h(a) := f(0) + a`), bærer kroppen den ikke (#162).
                 for p in params.iter().flatten() {
-                    if row.sliders.contains(p) && self.drops_out(pieces, p) {
+                    let proven = !apart.contains(p)
+                        && !row.merged.contains(p)
+                        && !self.definitions.contains_key(p)
+                        && !self.reads_free(pieces, p);
+                    if row.sliders.contains(p) && proven && self.drops_out(pieces, p) {
                         row.sliders.remove(p);
                         row.free.remove(p);
                         apart.remove(p);
@@ -139,6 +143,22 @@ impl Walk<'_> {
             let inserted = engine::inserted(&renamed(e, name, &own), self.definitions);
             setika_cas::simplify(&inserted).is_ok_and(|e| !e.free_symbols().contains(name))
         })
+    }
+
+    /// Leser kroppen et navn som bærer `name` som et fritt navn (`r(x) := f(x) + a - a x - a`)?
+    /// Da er glideren og den frie a-en alt slått sammen i det symbolske svaret.
+    fn reads_free(&self, pieces: &[setika_expr::Piece], name: &str) -> bool {
+        fn reads(e: &Expr, hit: &dyn Fn(&str) -> bool) -> bool {
+            match e {
+                Expr::Symbol(n) => hit(n),
+                Expr::Call { name, .. } if hit(name) => true,
+                other => other.children().into_iter().any(|c| reads(c, hit)),
+            }
+        }
+        let hit = |n: &str| {
+            self.carried.get(n.trim_end_matches('\'')).is_some_and(|c| c.free.contains(name))
+        };
+        pieces.iter().any(|p| std::iter::once(&p.value).chain(&p.condition).any(|e| reads(e, &hit)))
     }
 
     /// Det et definert navn bærer; `f'` er `f`.

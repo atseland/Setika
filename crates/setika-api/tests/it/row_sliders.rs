@@ -1988,3 +1988,41 @@ fn a_parameter_with_the_slider_name_stands_when_the_slider_drops_out() {
     eval(&mut s, 2, "h(a) := f(1) + a");
     assert_eq!(shown_or_error(&s, 2..=4), [free; 3]);
 }
+
+/// #162, review: glideren faller bare bort når det er bevist. Kommer den gjennom `$n`, et navn
+/// uten glidertall, en blandet funksjon eller en definert a (#159), gir raden og radene under
+/// fortsatt feilen. En glider raden eier selv, står ved siden av.
+#[test]
+fn a_parameter_with_the_slider_name_is_merged_unless_the_slider_provably_drops_out() {
+    let free = "cas.sliderNameFree";
+    let cases: [(&[&str], &[&str]); 5] = [
+        (&["f(x)", "h(a) := $2 + a", "h(t)", "h(3)"], &["a*x", free, free, free]),
+        (&["d := f(x) + 1", "h(a) := d + a", "h(t)", "h(3)"], &["d = a*x + 1", free, free, free]),
+        (
+            &["r(x) := f(x) + a - a x - a", "h(a) := r(1) + a", "h(t)", "h(3)"],
+            &["r(x) = 2*x - a*x", free, free, free],
+        ),
+        (&["a := 5", "h(a) := f(1)", "h(t)", "h(3)"], &["a = 5", free, free, free]),
+        (
+            &["d(x) := f(x) + 1", "h(a) := d(0) + a", "h(t)", "h(3)"],
+            &["d(x) = 2*x + 1", "h(a) = a + 1", "t + 1", "4"],
+        ),
+    ];
+    for (below, expected) in cases {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := a x");
+        make_sliders(&mut s, 1);
+        set(&mut s, 1, "a", 2.0);
+        for (i, text) in below.iter().enumerate() {
+            let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+        }
+        assert_eq!(shown_or_error(&s, 2..=below.len() + 1), expected, "{below:?}");
+    }
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    let _ = s.cas_eval(2, "m(a) := f(0) + a + k", CasMode::Exact);
+    let _ = s.cas_show_with(2, true, Sliders::Create);
+    let _ = s.cas_eval(3, "m(t)", CasMode::Exact);
+    assert_eq!(shown_or_error(&s, 2..=3), ["m(a) = a + k", "t + k"]);
+}
