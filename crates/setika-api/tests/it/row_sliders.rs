@@ -1549,8 +1549,8 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
     let free = "cas.sliderNameFree";
-    // `Ekstremalpunkt(f(x) + a x^2)` gir `cas.parameterSign`: fortegnet til den frie a-en avgjør
-    // svaret, ikke glideren, som alt har tallet sitt (#160).
+    // `Ekstremalpunkt(f(x) + a x^2)` gir `cas.parameterSignSlider`: fortegnet til den frie a-en
+    // avgjør svaret, ikke glideren, som alt har tallet sitt (#160), og meldingen sier det (#163).
     let at_two = [
         "2 - a",
         "2*a",
@@ -1566,7 +1566,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 2*x + a",
         "a + 2",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a + 4",
         free,
         "2*a + 1",
@@ -1591,7 +1591,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 3*x + a",
         "a + 3",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a + 6",
         free,
         "2*a + 1",
@@ -1615,7 +1615,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = a",
         "a",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a",
         free,
         "2*a + 1",
@@ -1645,7 +1645,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 3*x + a",
         "a + 3",
         "x = -a/3",
-        "cas.parameterSign",
+        "cas.parameterSignOne",
         "a + 6",
         "3 - a",
         "7",
