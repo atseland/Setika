@@ -376,6 +376,34 @@ describe("mattefeltet i CAS", () => {
     await t.press(t.page.getByRole("button", { name: "Matematisk tastatur", exact: true }));
   });
 
+  it("e-notasjon tast for tast står som skrevet og leses som en tierpotens (#167, B18)", async () => {
+    await t.casOpen();
+    const latex = () =>
+      t.page.evaluate((selector) => document.querySelector(selector).getValue("latex"), COMPOSER);
+    for (const [text, want, answer] of [
+      ["erf(1e2)", "erf(1e2)", undefined],
+      ["1e2+1", "1e2+1", "101"],
+      ["(1e3)", "(1e3)", "1000"],
+      ["2.5e-3+1", "2.5e-3+1", undefined],
+      ["1E5+1", "1E5+1", "100001"],
+      ["1e2x+1", "1e2x+1", undefined],
+      ["Normalfordeling(0, 1, 1e200)", "Normalfordeling(0,\\,1,\\,1e200)", undefined],
+      // Eulers tall er uendret.
+      ["2e+1", "2e+1", undefined],
+    ]) {
+      const row = (await t.casRows()).length + 1;
+      await t.casSet(row, "");
+      await t.field().focus();
+      for (const key of text) await t.page.keyboard.press(key);
+      await t.idle();
+      assert.equal(await latex(), want, text);
+      await t.page.keyboard.press("Enter");
+      await t.idle();
+      assert.equal(await t.casError(row).count(), 0, text);
+      if (answer) assert.equal(await t.casAnswer(row), answer, text);
+    }
+  });
+
   it("en lagret 3^14 kan redigeres, og innlimt 3^14+2 er 3^14 + 2 (#60)", async () => {
     await t.casOpen();
     await t.casType("3^14");
