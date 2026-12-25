@@ -169,6 +169,38 @@ describe("mattefeltet i CAS", () => {
     await t.idle();
     assert.equal(await t.casError(1).count(), 1);
     assert.equal((await t.casRows()).length, 0);
+    // Kildelinja viser det eleven skrev (feltets innhold som formel), ikke forrige lesbare tekst (#102).
+    const source = () =>
+      t.casError(1).locator("code annotation[encoding='application/x-tex']").textContent();
+    assert.equal(await source(), "5+2^{(3}");
+  });
+
+  it("kildelinja under lesefeilen viser det eleven skrev, også i en lagret rad (#102)", async () => {
+    await t.casOpen();
+    const source = (row) =>
+      t.casError(row).locator("code annotation[encoding='application/x-tex']").textContent();
+    await t.field().focus();
+    for (const key of "g(t):=t^(2t") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(1), "g(t):=t^{(2t}");
+    // Eleven retter: feilen forsvinner, og raden regnes ut.
+    await t.page.keyboard.press(")");
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 0);
+    assert.equal((await t.casRows()).length, 1);
+    // En lagret rad som gjøres uleselig, viser ikke den lagrede teksten.
+    await t.casType("2+3");
+    await t.casFocus(2);
+    await t.page.keyboard.press("End");
+    for (const key of "^(4") await t.page.keyboard.press(key);
+    await t.idle();
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(2), "2+3^{(4}");
   });
 
   it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {

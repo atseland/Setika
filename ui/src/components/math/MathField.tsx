@@ -39,8 +39,11 @@ export default function MathField(props: {
   /** LaTeX motoren har gitt for teksten `text` (den lagrede raden); spart for et kall. */
   known?: { text: string; latex: string | null };
   onInput: (text: string) => void;
-  /** LaTeX-en kunne ikke leses som tekst (`error`), eller kan det igjen (`undefined`). */
-  onUnreadable?: (error: unknown) => void;
+  /**
+   * LaTeX-en kunne ikke leses som tekst (`error`, med feltets `latex`), eller kan det igjen
+   * (`undefined`).
+   */
+  onUnreadable?: (error: unknown, latex?: string) => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   onFocus?: () => void;
   onBlur?: (event: FocusEvent) => void;
@@ -78,6 +81,7 @@ export default function MathField(props: {
   function changed(element: CasMathField) {
     const mine = ++version;
     converted = element.value;
+    const latex = element.value;
     const done = track();
     // En tom grense i definisjonsmengden betyr en ensidig grense (E47).
     const work = latexToInput(oneSided(element.value)).then(
@@ -89,7 +93,7 @@ export default function MathField(props: {
         props.onInput(text);
       },
       (error: unknown) => {
-        if (mine === version) props.onUnreadable?.(error);
+        if (mine === version) props.onUnreadable?.(error, latex);
       },
     );
     converting.add(work);

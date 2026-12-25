@@ -303,7 +303,7 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
               value={text(row)}
               known={{ text: slot().input, latex: slot().inputLatex || null }}
               onInput={(value) => setDraft(row, value)}
-              onUnreadable={(error) => setUnreadable(row, error)}
+              onUnreadable={(error, latex) => setUnreadable(row, error, latex)}
               onFocus={() => {
                 setGraphTarget(undefined);
                 setActive(row);
