@@ -819,15 +819,15 @@ pub(super) fn pass(
                     Some(written) => vertical_line_function(outcome, written, c),
                     None => outcome,
                 };
-                // En rad eleven beholder uregnet (✓, D337), står som skrevet med vilje.
-                let outcome = match is_figure || kept_definition || saved.mode == CasMode::Keep {
+                // En rad eleven beholder uregnet (✓, D337), står som skrevet med vilje. En rad som
+                // kan lage et objekt, har regnet, også når den er skjult.
+                let outcome = match is_figure || kept_definition {
                     true => outcome,
-                    false => super::run::miscounted(
-                        outcome,
-                        &expr,
-                        definitions,
-                        saved.object(c).is_some(),
-                    ),
+                    false => super::run::miscounted(outcome, &expr, definitions, || {
+                        saved.mode == CasMode::Keep
+                            || saved.object(c).is_some()
+                            || makes_object(rows, row, c)
+                    }),
                 };
                 // #12: `m(x) := x = 3`, en linje i rommet og `Parallell(f, P)` er ingen funksjon av x.
                 let outcome = match super::parse::not_a_function(&expr, &saved.input, c) {
@@ -1458,6 +1458,13 @@ fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> 
     }
     let row = traces.iter().rev().find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name));
     Some(row.is_some_and(|t| t.angle))
+}
+
+/// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
+/// (`Retningsfelt(1)` uten øye) er gyldig som en vist (#99).
+fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
+    super::source::graphics_source(rows, row, c)
+        .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())
 }
 
 /// `l(x) := Linje(A, C)` med en loddrett linje, eller `Vinkelrett` på en vannrett linje: linjen

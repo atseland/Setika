@@ -8,6 +8,8 @@ use setika_expr::commands::{COMMANDS, Owner};
 
 /// Går gjennom hele registeret med tall og punkter som argumenter, i planet og i rommet. En rad
 /// uten feil, uten objekt og uten navn som kan bli glidere, der svaret er kallet selv, er et ekko.
+/// En rad som lager et objekt, skal regne også når den er skjult. Figurrader uten objekt (feilen
+/// kommer først når raden vises) ses ikke her.
 #[test]
 fn no_command_echoes_arguments_of_the_wrong_kind() {
     let mut echoes = Vec::new();
@@ -26,6 +28,18 @@ fn no_command_echoes_arguments_of_the_wrong_kind() {
                         assert_ne!(code, "cas.usageHelp", "{input}: kommandoen mangler skrivemåte");
                         continue;
                     }
+                    // En rad som lager et objekt, regner også skjult.
+                    if row.object.is_some() {
+                        let _ = session.cas_show(1, false);
+                        let _ = session.cas_eval(1, &input, CasMode::Exact);
+                        let hidden = serde_json::to_value(&session.cas_rows()[0]).unwrap();
+                        if !hidden["error"].is_null() {
+                            echoes.push(format!(
+                                "{kind:?}: {input} skjult → {}",
+                                hidden["error"]["code"]
+                            ));
+                        }
+                    }
                     let echoed = row
                         .output
                         .as_ref()
@@ -41,7 +55,7 @@ fn no_command_echoes_arguments_of_the_wrong_kind() {
             }
         }
     }
-    assert!(echoes.is_empty(), "ekko:\n{}", echoes.join("\n"));
+    assert!(echoes.is_empty(), "ekko eller feil:\n{}", echoes.join("\n"));
 }
 
 #[test]

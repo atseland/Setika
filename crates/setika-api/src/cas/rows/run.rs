@@ -315,14 +315,14 @@ pub(super) fn run(
 /// riktig antall, men argumenter ingen eier tok (`Vektor(1)`, `Radius(1)`, `Tekst(1, 2)`), er den
 /// `cas.usage` med skrivemåten fra registeret (#99, D52). Det siste gjelder bare et kall av rene
 /// tall og punkter: et navn i kallet går til glider-tilbudet eller «Ukjent navn». Det som ellers
-/// avviser kallet (figuren, sannsynligheten, listene), har alt gitt sin feil, og en rad som laget
-/// et objekt (`Retningsfelt(1)`), har regnet. CAS-kommandoene og de innebygde funksjonene sjekker
+/// avviser kallet (figuren, sannsynligheten, listene), har alt gitt sin feil, og en rad som kan
+/// lage et objekt (`Retningsfelt(1)`, også skjult), har regnet (`made_object`). CAS-kommandoene og de innebygde funksjonene sjekker
 /// argumentene selv, og et navn brukeren har definert, er ikke kommandoen.
 pub(super) fn miscounted(
     outcome: Outcome,
     expr: &Expr,
     definitions: &Definitions,
-    made_object: bool,
+    made_object: impl FnOnce() -> bool,
 ) -> Outcome {
     fn command<'e>(e: &'e Expr, definitions: &Definitions) -> Option<(&'e str, usize)> {
         if let Expr::Call { name, args } = e
@@ -365,15 +365,17 @@ pub(super) fn miscounted(
     if let Some(name) = wrong(expr, definitions).filter(|name| calls(result, name)) {
         return Outcome::failed(msg!("arity", name = name));
     }
-    if made_object {
-        return outcome;
-    }
-    if let Some((name, count)) = left(result, definitions) {
-        return Outcome::failed(commands::usage(name, count));
-    }
-    match unknown_object(result, definitions) {
-        Some(message) => Outcome::failed(message),
-        None => outcome,
+    let failed = match left(result, definitions) {
+        Some((name, count)) => commands::usage(name, count),
+        None => match unknown_object(result, definitions) {
+            Some(message) => message,
+            None => return outcome,
+        },
+    };
+    // Spørres sist: å prøve objektet koster.
+    match made_object() {
+        true => outcome,
+        false => Outcome::failed(failed),
     }
 }
 
