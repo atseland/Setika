@@ -175,7 +175,14 @@ describe("CAS-radene eier objektene sine", () => {
     assert.deepEqual(await t.drawn(id), []);
     const rows = await t.casRows();
     assert.equal(rows[g - 2].shown, false);
-    assert.equal(rows[g - 2].error?.code, "unknownRow");
+    // #163: raden står med `$1` slik eleven skrev den, og sier at raden er slettet.
+    assert.equal(rows[g - 2].error?.code, "cas.rowDeleted");
+    assert.equal(rows[g - 2].input, "g(x) := x + $1");
+    await t
+      .casError(g - 1)
+      .getByText("$1 viser til en rad som er slettet.")
+      .waitFor();
+    assert.ok(!(await t.casLine(g - 1).innerText()).includes("$0"));
     assert.ok(rows[value - 2].error, JSON.stringify(rows[value - 2]));
     await t.page.getByRole("button", { name: "Angre" }).click();
     await t.until(async () => (await t.casRows()).length === 3, "rad 1 er tilbake");

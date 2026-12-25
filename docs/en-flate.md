@@ -327,6 +327,12 @@ Orkestratorens valg:
   Låst av `a_definition_shows_the_slider_value`,
   `a_negative_slider_value_takes_the_sign_in_the_definition` og
   `a_negative_row_reference_takes_the_sign_in_the_definition`.
+- **`$n` til en slettet rad står som eleven skrev den (#163).** Radene etter den slettede får nye
+  numre, men `$1` til den slettede raden binder seg aldri til raden som flytter opp: den lagres
+  som `$01` (ledende null, `references.rs::renumber`), vises som `$1` (`written`) og gir
+  `cas.rowDeleted`. Det overlever lagring, angre og nye slettinger uten eget felt i filen. Enter på
+  raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
+  Låst av `deleted_rows.rs`.
 - **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.

@@ -31,6 +31,12 @@ fn map_marks<E>(
         let after = &rest[at + mark.len_utf8()..];
         let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
         match after[..digits].parse::<usize>() {
+            // En referanse til en slettet rad står som den er ([`renumber`]).
+            Ok(_) if is_gone(&after[..digits]) => {
+                out.push(mark);
+                out.push_str(&after[..digits]);
+                rest = &after[digits..];
+            }
             Ok(n) => {
                 out.push_str(&replace(n)?);
                 rest = &after[digits..];
@@ -84,14 +90,82 @@ pub(super) fn map_marks_outside_text<E>(
     Ok(out)
 }
 
-/// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt.
+/// Sifrene i en referanse til en slettet rad: `$1` blir `$01` når rad 1 slettes ([`renumber`]).
+/// Den viser aldri til noen rad, og eleven ser `$1` ([`written`]).
+fn is_gone(digits: &str) -> bool {
+    digits.len() > 1 && digits.starts_with('0')
+}
+
+/// Hvert `$n` i `text`: sifrene og om raden er slettet.
+fn marks(text: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        let after = &rest[at + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        if digits > 0 {
+            out.push((&after[..digits], is_gone(&after[..digits])));
+        }
+        rest = &after[digits..];
+    }
+    out
+}
+
+/// Raden slik eleven skrev den: en referanse til en slettet rad står med nummeret eleven skrev
+/// (`$1`, ikke `$01`).
+pub(crate) fn written(text: &str) -> String {
+    if !marks(text).iter().any(|(_, gone)| *gone) {
+        return text.to_owned();
+    }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        let after = &rest[at + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        out.push_str(&rest[..=at]);
+        let number = &after[..digits];
+        out.push_str(if is_gone(number) { &number[1..] } else { number });
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Den første referansen i `text` til en slettet rad, slik eleven skrev den (`$1`).
+pub(super) fn gone(text: &str) -> Option<String> {
+    marks(text).into_iter().find(|(_, gone)| *gone).map(|(digits, _)| format!("${}", &digits[1..]))
+}
+
+/// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt. En referanse til
+/// en slettet rad er rad 0, som ikke finnes.
 pub(crate) fn placeholders(text: &str) -> (String, Vec<usize>) {
     let mut refs = Vec::new();
+    let mut text = text;
+    let buried;
+    if marks(text).iter().any(|(_, gone)| *gone) {
+        buried = map_marks_gone(text);
+        text = &buried;
+    }
     let out = map_marks::<std::convert::Infallible>(text, '$', |n| {
         refs.push(n);
         Ok(format!(" {PLACEHOLDER}_{n} "))
     });
     (out.unwrap_or_default(), refs)
+}
+
+/// `text` med hver referanse til en slettet rad skrevet `$0`.
+fn map_marks_gone(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        let after = &rest[at + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        out.push_str(&rest[..=at]);
+        out.push_str(if is_gone(&after[..digits]) { "0" } else { &after[..digits] });
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// En posisjon i teksten fra [`placeholders`] regnet tilbake til det eleven skrev. En posisjon inne
@@ -105,7 +179,9 @@ pub(crate) fn written_position(text: &str, at: usize, end: bool) -> usize {
     while let Some(found) = rest.find('$') {
         let after = &rest[found + 1..];
         let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        let Ok(n) = after[..digits].parse::<usize>() else {
+        let Ok(n) =
+            after[..digits].parse::<usize>().map(|n| if is_gone(&after[..digits]) { 0 } else { n })
+        else {
             written += found + 1;
             source += found + 1;
             rest = after;
@@ -318,12 +394,13 @@ pub(crate) fn copy_outputs(
 }
 
 /// Etter at rad `removed` (fra 1) er fjernet: referansene til radene etter får nye numre, og
-/// referanser til den fjernede raden peker ingen steder.
+/// referanser til den fjernede raden peker ingen steder. De står med nummeret eleven skrev, merket
+/// som slettet (`$01`, [`written`]), så de aldri viser til raden som flytter opp (#163).
 pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
     for row in rows.iter_mut().skip(removed - 1) {
         let renumbered = map_marks_outside_text::<std::convert::Infallible>(&row.input, '$', |n| {
             Ok(match n {
-                n if n == removed => "$0".to_owned(),
+                n if n == removed => format!("$0{n}"),
                 n if n > removed => format!("${}", n - 1),
                 n => format!("${n}"),
             })
@@ -333,3 +410,28 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
 }
 
 // Visning i grafikken.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// En referanse til en slettet rad (`$01`) står når radene får nye numre, og når rader kommer
+    /// til over (`give_rows_above`, som bruker samme tegnvei). Eleven ser `$1`, og plassholderen
+    /// er rad 0, som ikke finnes (#163).
+    #[test]
+    fn a_reference_to_a_deleted_row_stays_deleted() {
+        let shifted =
+            map_marks_outside_text::<std::convert::Infallible>("x + $01 + $3 + \"$2\"", '$', |n| {
+                Ok(format!("${}", n + 5))
+            });
+        assert_eq!(shifted.unwrap(), "x + $01 + $8 + \"$2\"");
+        assert_eq!(written("x + $01 + $012 + $2"), "x + $1 + $12 + $2");
+        assert_eq!(gone("x + $3 + $012").as_deref(), Some("$12"));
+        assert_eq!(placeholders("$01 + $2").1, [0, 2]);
+        assert_eq!(written("x + $0 + $10"), "x + $0 + $10");
+        // Posisjonene i teksten fra plassholderne går tilbake til `$01` i det lagrede.
+        let (source, _) = placeholders("$01 + 1");
+        let end = source.find('+').unwrap();
+        assert_eq!(written_position("$01 + 1", end, false), 4);
+    }
+}

@@ -257,7 +257,7 @@ pub(super) fn pass(
         let mut movable = false;
         let definitions = &sequential;
         // Med navnene raden ser; også en rad som gir feil, kan redigeres som matte.
-        let edit_latex = edit_latex(&saved.input, &locals.context);
+        let edit_latex = edit_latex(&super::references::written(&saved.input), &locals.context);
         let mut derivative = saved.mode == CasMode::Derivative;
         // Et uttrykk uten navn (D344 K1: `(x+2)^2`) har ingen graf å slå på; grensesnittet viser
         // ikke øyet (S2).
@@ -1176,7 +1176,7 @@ pub(super) fn pass(
             .unzip();
         let mut dto = CasRowDto {
             row,
-            input: saved.input.clone(),
+            input: super::references::written(&saved.input),
             mode: saved.mode,
             input_display: set.then(|| latex.clone()),
             input_latex: edit_latex,
@@ -1262,7 +1262,7 @@ fn marker_row(row: usize, saved: &Row, letter: char, first: usize) -> CasRowDto 
         (first != row).then(|| msg!("cas.subtaskAgain", letter = letter.clone(), row = first));
     CasRowDto {
         row,
-        input: saved.input.clone(),
+        input: super::references::written(&saved.input),
         mode: saved.mode,
         input_latex: None,
         input_view_latex: String::new(),

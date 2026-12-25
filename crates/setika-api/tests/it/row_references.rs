@@ -233,12 +233,12 @@ fn deleting_the_row_a_definition_uses_drops_its_graph_like_a_new_document() {
         assert!(s.objects().is_empty(), "{first}: {:?}", s.objects());
         assert!(s.cas_rows().iter().all(|r| !r.shown && r.object.is_none()), "{first}");
         if first == "-2" {
-            // `$0` finnes ikke: raden gir feil, og det som bygger på g, også.
+            // Rad 1 er slettet: raden gir feil (#163), og det som bygger på g, også.
             let rows = s.cas_rows();
             let codes: Vec<Option<&str>> = rows.iter().map(code).collect();
             assert_eq!(
                 codes,
-                [Some("unknownRow"), Some("parse.notAFunction"), Some("unknownName")]
+                [Some("cas.rowDeleted"), Some("parse.notAFunction"), Some("unknownName")]
             );
         } else {
             // Uten `a` står radene som i et nytt dokument.
