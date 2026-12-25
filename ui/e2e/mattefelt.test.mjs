@@ -185,6 +185,13 @@ describe("mattefeltet i CAS", () => {
     await t.page.keyboard.press("Enter");
     await t.idle();
     assert.equal(await source(1), "g(t):=t^{(2t}");
+    // Eleven skriver videre uten å lukke: kortet forsvinner, og Enter viser den nye kilden.
+    await t.page.keyboard.press("4");
+    await t.idle();
+    assert.equal(await t.casError(1).count(), 0, "kortet står etter redigeringen");
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(1), "g(t):=t^{(2t4}");
     // Eleven retter: feilen forsvinner, og raden regnes ut.
     await t.page.keyboard.press(")");
     await t.idle();
@@ -201,6 +208,16 @@ describe("mattefeltet i CAS", () => {
     await t.page.keyboard.press("Enter");
     await t.idle();
     assert.equal(await source(2), "2+3^{(4}");
+    await t.page.keyboard.press("5");
+    await t.idle();
+    assert.equal(
+      await t.casError(2).count(),
+      0,
+      "kortet står etter redigeringen i den lagrede raden",
+    );
+    await t.page.keyboard.press("Enter");
+    await t.idle();
+    assert.equal(await source(2), "2+3^{(45}");
   });
 
   it("en lesefeil gjelder ikke lenger når programmet setter ny tekst i feltet (#68)", async () => {

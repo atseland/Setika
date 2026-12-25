@@ -406,6 +406,10 @@ export function createCasController(): CasCtx {
   function setUnreadable(row: number, reason: unknown, latex?: string) {
     if (reason === undefined) unreadable.delete(row);
     else unreadable.set(row, { reason, latex });
+    // Som `setDraft` for lesbar tekst: feilkortet forsvinner når eleven redigerer et felt som
+    // fortsatt ikke kan leses, så kildelinja aldri viser noe annet enn feltet (#102).
+    const shown = error();
+    if (reason !== undefined && shown?.row === row && shown.latex !== latex) setError(undefined);
   }
 
   /**
