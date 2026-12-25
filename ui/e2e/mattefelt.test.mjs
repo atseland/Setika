@@ -404,6 +404,9 @@ describe("mattefeltet i CAS", () => {
       // Blandet: skjermtast og fysisk tast etter hverandre.
       [["3", "Potens", ["fysisk", "1"], "4", ["fysisk", "+"], "2"], "3^{14}+2", "4782971"],
       [["3", ["fysisk", "^"], "1", ["fysisk", "4"], "+", "2"], "3^{14}+2", "4782971"],
+      // Potens rett etter en eksponent lager en ny inne i den, og overskriver den ikke.
+      [["2", "Potens", "3", "Potens", "4"], "2^{3^4}", "2417851639229258349412352"],
+      [["x", "Potens", "y", ["fysisk", "ArrowRight"], "Potens", "2"], "x^{y^2}", undefined],
     ]) {
       const got = await typed(keys);
       const label = keys.flat().join(" ");

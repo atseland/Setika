@@ -8,6 +8,7 @@ import {
   exponentAt,
   forgetHop,
   inEmptyExponent,
+  powerInExponent,
   textTyped,
   afterNumberExponent,
   type Spot,
@@ -159,8 +160,8 @@ function fake(states: { value: string; spots: [number, string][]; position: numb
       field.position = states[i].position;
       return true;
     },
-    executeCommand(command: string) {
-      calls.push(command);
+    executeCommand(command: string | [string, string]) {
+      calls.push(typeof command === "string" ? command : `${command.join(" ")} @${field.position}`);
       i++;
       field.position = states[i].position;
       return true;
@@ -402,6 +403,49 @@ describe("Backspace etter en eksponent", () => {
     ] as [[number, string][], number][]) {
       const { field, calls } = fake([{ value: "", spots, position }]);
       expect(deleteFromExponent(field)).toBe(false);
+      expect(calls).toEqual([]);
+    }
+  });
+});
+
+describe("Potens rett etter en eksponent (skjermtastaturet, #130)", () => {
+  // `2^{3}`, markøren etter eksponenten (4), og `2^{3^{}}` etter Potens.
+  const two3: [number, string][] = [
+    [0, ""],
+    [0, "2"],
+    [1, ""],
+    [1, "3"],
+    [0, "^3"],
+  ];
+  const nested: [number, string][] = [
+    [0, ""],
+    [0, "2"],
+    [1, ""],
+    [1, "3"],
+    [2, ""],
+    [1, "^{}"],
+    [0, "^{3^{}}"],
+  ];
+
+  it("lager eksponenten inne i den som står, og overskriver den ikke", () => {
+    const { field, calls } = fake([
+      { value: "2^3", spots: two3, position: 4 },
+      { value: "2^{3^{}}", spots: nested, position: 4 },
+    ]);
+    expect(powerInExponent(field)).toBe(true);
+    // Inn til etter 3 (posisjon 3), og `^` der.
+    expect(calls).toEqual(["typedText ^ @3"]);
+    expect(field.position).toBe(4);
+  });
+
+  it("ellers lager MathLive eksponenten som før", () => {
+    for (const [spots, position] of [
+      [two3, 1],
+      [two3, 3],
+      [fraction, 9],
+    ] as [[number, string][], number][]) {
+      const { field, calls } = fake([{ value: "", spots, position }]);
+      expect(powerInExponent(field)).toBe(false);
       expect(calls).toEqual([]);
     }
   });

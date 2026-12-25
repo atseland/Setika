@@ -5,7 +5,7 @@ import { keyboardChoice, setKeyboardChoice } from "../state/choices";
 import { isMathField, withPlaceholders, type CasMathField } from "./field";
 import { asText, inputToLatex } from "./latexBridge";
 import { leaveFractions } from "./fractionExit";
-import { deleteFromExponent, forgetHop, typeInExponent } from "./exponentExit";
+import { deleteFromExponent, forgetHop, powerInExponent, typeInExponent } from "./exponentExit";
 import { track } from "../backend/transport";
 import { watchAnswerPicking } from "./answerPick";
 
@@ -147,9 +147,11 @@ export function insert(text: string, back = 0) {
       if (!field.selectionIsCollapsed) forgetHop(field);
       else if (typeInExponent(field, text)) return void changed(field);
       // Potens-tasten lager den samme tomme eksponenten som `^` fra tastaturet, uten markert
-      // plassholder, så sifferet etterpå hopper ut som der.
+      // plassholder, så sifferet etterpå hopper ut som der. Rett etter en eksponent lages den nye
+      // inne i den, så eksponenten som står, ikke overskrives.
       if (text === "^") {
-        field.executeCommand(["typedText", "^"]);
+        if (!field.selectionIsCollapsed || !powerInExponent(field))
+          field.executeCommand(["typedText", "^"]);
         return void changed(field);
       }
       field.insert(asLatex(text, back), { format: "latex", selectionMode: "placeholder" });

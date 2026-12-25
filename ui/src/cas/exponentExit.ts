@@ -75,6 +75,7 @@ type Field = {
   lastOffset: number;
   getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
   executeCommand(command: "moveAfterParent" | "deleteBackward"): boolean;
+  executeCommand(command: ["typedText", string]): boolean;
   insert(text: string, options: { format: "latex"; selectionMode: "after" }): boolean;
 };
 
@@ -208,5 +209,22 @@ export function deleteFromExponent(field: Field): boolean {
     if (!field.executeCommand("moveAfterParent")) break;
   }
   textTyped(field);
+  return true;
+}
+
+/**
+ * Potens rett etter en eksponent (`2^{3}|`): den nye eksponenten lages sist inne i den som står
+ * (`2^{3^{}}`), slik motoren leser `2^3^4`. MathLive ville markert eksponenten som står, og neste
+ * tegn hadde overskrevet den (`2^4`). Gir `true` når eksponenten er laget. Brukes av
+ * skjermtastaturet (#130); den fysiske `^`-tasten går fortsatt til MathLive (#171).
+ */
+export function powerInExponent(field: Field): boolean {
+  const at = spotsOf(field);
+  let inside = field.position;
+  if (!endsExponent(inside, field.lastOffset, at)) return false;
+  forgetHop(field);
+  while (endsExponent(inside, field.lastOffset, at)) inside--;
+  field.position = inside;
+  field.executeCommand(["typedText", "^"]);
   return true;
 }
