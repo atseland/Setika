@@ -38,6 +38,7 @@ mod curve_functions;
 mod curve_graphics;
 mod curve_labels;
 mod decimals;
+mod deleted_rows;
 mod delivery;
 mod derivative_names;
 mod display_noise;

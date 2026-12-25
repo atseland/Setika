@@ -6,7 +6,7 @@
 use super::references::placeholder;
 use super::row::Row;
 use super::source::is_substitute;
-use crate::cas::engine::Definitions;
+use crate::cas::engine::{self, Definitions};
 use setika_expr::Expr;
 use setika_expr::commands::CasOp;
 use std::collections::{BTreeMap, BTreeSet};
@@ -103,9 +103,18 @@ impl Walk<'_> {
                 }
                 // En parameter med samme navn som en glider kroppen bærer (`h(a) := f(a) + a`),
                 // er et fritt navn her: den slås sammen med glideren (#158). Det gjelder også når
-                // kroppen ikke bruker den (`h(a) := f(1)`, review S22 F1).
+                // kroppen ikke bruker den (`h(a) := f(1)`, review S22 F1). Faller glideren bort
+                // når funksjonene er satt inn (`h(a) := f(0) + a`), bærer kroppen den ikke (#162).
                 for p in params.iter().flatten() {
-                    if row.sliders.contains(p) {
+                    let proven = !apart.contains(p)
+                        && !row.merged.contains(p)
+                        && !self.definitions.contains_key(p)
+                        && !self.reads_free(pieces, p);
+                    if row.sliders.contains(p) && proven && self.drops_out(pieces, p) {
+                        row.sliders.remove(p);
+                        row.free.remove(p);
+                        apart.remove(p);
+                    } else if row.sliders.contains(p) {
                         row.free.insert(p.clone());
                     } else {
                         row.free.remove(p);
@@ -117,6 +126,48 @@ impl Walk<'_> {
         (row, apart)
     }
 
+    /// Faller glideren `name` bort fra kroppen `pieces` når funksjonene over er satt inn og
+    /// parameteren med samme navn har fått et eget navn? `f(0) + a` blir `0 + t`: ja (#162).
+    /// `f(1)` og `f(a) + a` har glideren igjen. Kan det ikke avgjøres, faller den ikke bort.
+    fn drops_out(&self, pieces: &[setika_expr::Piece], name: &str) -> bool {
+        let parts: Vec<&Expr> =
+            pieces.iter().flat_map(|p| std::iter::once(&p.value).chain(&p.condition)).collect();
+        let used: BTreeSet<String> = parts.iter().flat_map(|e| e.free_symbols()).collect();
+        let Some(own) = (1..)
+            .map(|n| format!("{name}_p{n}"))
+            .find(|n| !used.contains(n) && !self.definitions.contains_key(n))
+        else {
+            return false;
+        };
+        // Står et kall eller et navn som bærer glideren igjen uutvidet (`f'(1)`, `Integral(f, 0,
+        // 1)`), er fravær av frie symboler ikke noe bevis (review S30 F1).
+        let carrier = |n: &str| {
+            self.carried.get(n.trim_end_matches('\'')).is_some_and(|c| c.sliders.contains(name))
+        };
+        parts.iter().all(|e| {
+            let inserted = engine::inserted(&renamed(e, name, &own), self.definitions);
+            !mentions(&inserted, &carrier)
+                && setika_cas::simplify(&inserted)
+                    .is_ok_and(|e| !e.free_symbols().contains(name) && !mentions(&e, &carrier))
+        })
+    }
+
+    /// Leser kroppen et navn som bærer `name` som et fritt navn (`r(x) := f(x) + a - a x - a`)?
+    /// Da er glideren og den frie a-en alt slått sammen i det symbolske svaret.
+    fn reads_free(&self, pieces: &[setika_expr::Piece], name: &str) -> bool {
+        fn reads(e: &Expr, hit: &dyn Fn(&str) -> bool) -> bool {
+            match e {
+                Expr::Symbol(n) => hit(n),
+                Expr::Call { name, .. } if hit(name) => true,
+                other => other.children().into_iter().any(|c| reads(c, hit)),
+            }
+        }
+        let hit = |n: &str| {
+            self.carried.get(n.trim_end_matches('\'')).is_some_and(|c| c.free.contains(name))
+        };
+        pieces.iter().any(|p| std::iter::once(&p.value).chain(&p.condition).any(|e| reads(e, &hit)))
+    }
+
     /// Det et definert navn bærer; `f'` er `f`.
     fn named(&self, name: &str) -> (Carried, BTreeSet<String>) {
         let name = name.trim_end_matches('\'');
@@ -125,6 +176,23 @@ impl Walk<'_> {
             Some(c) => (c.clone(), c.sliders.clone()),
             None => Default::default(),
         }
+    }
+}
+
+/// Står et symbol eller et kall med et navn `hit` godtar, i `e`?
+fn mentions(e: &Expr, hit: &dyn Fn(&str) -> bool) -> bool {
+    match e {
+        Expr::Symbol(n) if hit(n) => true,
+        Expr::Call { name, .. } if hit(name) => true,
+        other => other.children().into_iter().any(|c| mentions(c, hit)),
+    }
+}
+
+/// `e` med symbolet `from` skrevet som `to`.
+fn renamed(e: &Expr, from: &str, to: &str) -> Expr {
+    match e {
+        Expr::Symbol(n) if n == from => Expr::symbol(to.to_owned()),
+        other => other.map_children(|c| renamed(c, from, to)),
     }
 }
 

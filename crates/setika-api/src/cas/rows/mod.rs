@@ -54,7 +54,7 @@ pub(crate) use object_rows::{
 };
 pub(crate) use parse::{edit_latex, parse_input, parse_row};
 pub(crate) use point_rows::follow_points;
-pub(crate) use references::{copy_outputs, placeholders};
+pub(crate) use references::{copy_outputs, placeholders, unchanged_with_gone};
 pub(crate) use removal::{Removal, removal, remove_rows};
 pub(crate) use reuse::{changed_since, reads_cells, with_descendants};
 pub(crate) use row::{Row, RowError, RowSlider};
@@ -71,5 +71,5 @@ pub(crate) use sync::REDEFINED;
 pub(crate) use sync::graph_points;
 pub(crate) use sync::{
     drawable, set_shown, show_on_enter, sync, sync_references, sync_removed, sync_rewritten,
-    withdraw,
+    waiting, withdraw,
 };

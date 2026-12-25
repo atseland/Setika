@@ -136,9 +136,9 @@ impl Session {
 }
 
 /// Objekter ingen rad eier, får hver sin rad slik et objekt fra Python eller regnearket gjør, så
-/// loggen eier alt. Også dagens filer har slike objekter: et objekt som er skjult men brukt av
-/// andre (raden mister koblingen, `set_shown`), og en rad som er gjort om til en deloppgaveoverskrift. Det er en del av innlastingen, ikke
-/// et angresteg.
+/// loggen eier alt. Også dagens filer kan ha slike objekter, for eksempel fra en rad som er gjort om
+/// til en deloppgaveoverskrift. En skjult rad beholder objektet sitt (#126). Det er en del av
+/// innlastingen, ikke et angresteg.
 fn give_loaded_rows(c: &mut Construction) {
     let rows = document::rows(c);
     // Foreldre før barn: en rad ser bare oppover (R-b), og et objekt kan være redefinert til

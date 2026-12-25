@@ -29,7 +29,7 @@ pub(crate) struct Removal {
 pub(crate) fn removal(c: &Construction, rows: &[Row], row: usize) -> Removal {
     let saved = &rows[row - 1];
     let Some(id) = saved.object(c).map(|o| o.id) else {
-        let name = saved.input.clone();
+        let name = super::references::written(&saved.input);
         return Removal {
             rows: vec![row],
             group: Vec::new(),

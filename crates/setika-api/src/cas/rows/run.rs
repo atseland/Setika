@@ -861,6 +861,26 @@ fn unvalued_slider(message: Message, c: &Construction) -> Message {
         Some(name) if slider(&name) => {
             msg!("cas.sliderNeedsValue", name = name)
         }
+        _ => one_parameter(message, c),
+    }
+}
+
+/// `cas.parameterSign` om ett navn sier det i entall, og sier at glideren ikke gjelder i raden
+/// når navnet også er en glider på en rad over (D14, #163): meldingen nevner ellers en verdi
+/// eleven ser rett over.
+fn one_parameter(message: Message, c: &Construction) -> Message {
+    if !message.is("cas.parameterSign") {
+        return message;
+    }
+    match message.text_param("names") {
+        Some(name) if !name.contains(", ") => {
+            let name = name.to_string();
+            if super::Display::of(c).shows(&name) {
+                msg!("cas.parameterSignSlider", name = name)
+            } else {
+                msg!("cas.parameterSignOne", name = name)
+            }
+        }
         _ => message,
     }
 }

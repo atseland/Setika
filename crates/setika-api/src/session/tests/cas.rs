@@ -942,7 +942,12 @@ fn a_negative_row_reference_takes_the_sign_in_the_definition() {
     // Rad 1 slettes: radene med `$1` sier at raden mangler, og ingen av dem viser det gamle tallet.
     assert!(s.cas_delete(1));
     for r in s.cas_rows().iter().filter(|r| r.input.contains('$')) {
-        assert_eq!(r.error.as_ref().map(|e| e.code.as_str()), Some("unknownRow"), "{}", r.input);
+        assert_eq!(
+            r.error.as_ref().map(|e| e.code.as_str()),
+            Some("cas.rowDeleted"),
+            "{}",
+            r.input
+        );
         assert!(r.output.is_none(), "{}: {:?}", r.input, r.output);
     }
 }

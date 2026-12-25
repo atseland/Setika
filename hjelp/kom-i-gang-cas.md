@@ -24,7 +24,7 @@ Tegnet foran svaret sier hva slags svar det er: `=` foran et eksakt svar, og `�
 
 ## Bruk et svar videre
 
-Klikk på radnummeret til venstre for å sette inn `$2` for rad 2. `$2` følger svaret hvis du endrer rad 2. `Shift`-klikk setter inn `#2`, som kopierer svaret slik det er nå.
+Klikk på radnummeret til venstre for å sette inn `$2` for rad 2. `$2` følger svaret hvis du endrer rad 2. `Shift`-klikk setter inn `#2`, som kopierer svaret slik det er nå. Slettes rad 2, står `$2` som du skrev det, og raden sier at raden den viste til, er slettet.
 
 ```cas
 x^2 - 4x + 3

@@ -31,6 +31,12 @@ fn map_marks<E>(
         let after = &rest[at + mark.len_utf8()..];
         let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
         match after[..digits].parse::<usize>() {
+            // En referanse til en slettet rad står som den er ([`renumber`]).
+            Ok(_) if is_gone(&after[..digits]) => {
+                out.push(mark);
+                out.push_str(&after[..digits]);
+                rest = &after[digits..];
+            }
             Ok(n) => {
                 out.push_str(&replace(n)?);
                 rest = &after[digits..];
@@ -52,46 +58,152 @@ pub(super) fn map_marks_outside_text<E>(
     mut replace: impl FnMut(usize) -> Result<String, E>,
 ) -> Result<String, E> {
     let mut out = String::new();
-    let mut start = 0;
-    let mut quoted = false;
-    let mut escaped = false;
-    let mut flush = |out: &mut String, part: &str, quoted: bool| -> Result<(), E> {
+    for (part, quoted) in segments(text) {
         if quoted {
             out.push_str(part);
         } else {
             out.push_str(&map_marks(part, mark, &mut replace)?);
         }
-        Ok(())
-    };
+    }
+    Ok(out)
+}
+
+/// `text` delt i biter utenfor og inne i anførselstegn (`true`); selve anførselstegnene hører til
+/// teksten.
+fn segments(text: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
     for (at, ch) in text.char_indices() {
         if quoted && escaped {
             escaped = false;
         } else if quoted && ch == '\\' {
             escaped = true;
         } else if ch == '"' {
-            // Selve anførselstegnet hører til teksten.
             if quoted {
-                flush(&mut out, &text[start..at + 1], true)?;
+                out.push((&text[start..at + 1], true));
                 start = at + 1;
             } else {
-                flush(&mut out, &text[start..at], false)?;
+                out.push((&text[start..at], false));
                 start = at;
             }
             quoted = !quoted;
         }
     }
-    flush(&mut out, &text[start..], quoted)?;
-    Ok(out)
+    out.push((&text[start..], quoted));
+    out
 }
 
-/// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt.
+/// Sifrene i en referanse til en slettet rad: `$1` blir `$01` når rad 1 slettes ([`renumber`]).
+/// Den viser aldri til noen rad, og eleven ser `$1` ([`written`]).
+fn is_gone(digits: &str) -> bool {
+    digits.len() > 1 && digits.starts_with('0')
+}
+
+/// Hvert `$n` i `text` utenfor tekst i anførselstegn: sifrene og om raden er slettet.
+fn marks(text: &str) -> Vec<(&str, bool)> {
+    let mut out = Vec::new();
+    for (mut rest, quoted) in segments(text) {
+        if quoted {
+            continue;
+        }
+        while let Some(at) = rest.find('$') {
+            let after = &rest[at + 1..];
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            if digits > 0 {
+                out.push((&after[..digits], is_gone(&after[..digits])));
+            }
+            rest = &after[digits..];
+        }
+    }
+    out
+}
+
+/// Raden slik eleven skrev den: en referanse til en slettet rad står med nummeret eleven skrev
+/// (`$1`, ikke `$01`).
+pub(crate) fn written(text: &str) -> String {
+    if !marks(text).iter().any(|(_, gone)| *gone) {
+        return text.to_owned();
+    }
+    let mut out = String::new();
+    for (mut rest, quoted) in segments(text) {
+        if quoted {
+            out.push_str(rest);
+            continue;
+        }
+        while let Some(at) = rest.find('$') {
+            let after = &rest[at + 1..];
+            let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+            out.push_str(&rest[..=at]);
+            let number = &after[..digits];
+            out.push_str(if is_gone(number) { &number[1..] } else { number });
+            rest = &after[digits..];
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
+/// Er `typed` raden `stored` slik eleven ser den, med en referanse til en slettet rad? Da står
+/// det lagrede (`$01`), så Enter uten endring ikke viser til raden som har flyttet opp (#163).
+/// Mellomrom teller bare der de skiller to navn eller tall (`$1 x` er ikke `$1x`, review S30 F2).
+pub(crate) fn unchanged_with_gone(stored: &str, typed: &str) -> bool {
+    fn tokens(text: &str) -> String {
+        let word = |c: char| c.is_alphanumeric() || c == '.' || c == '_' || c == '$';
+        let mut out = String::new();
+        let mut space = false;
+        for ch in text.chars() {
+            if ch.is_whitespace() {
+                space = true;
+                continue;
+            }
+            if space && out.chars().last().is_some_and(word) && word(ch) {
+                out.push(' ');
+            }
+            space = false;
+            out.push(ch);
+        }
+        out
+    }
+    stored != typed && gone(stored).is_some() && tokens(&written(stored)) == tokens(typed)
+}
+
+/// Den første referansen i `text` til en slettet rad, slik eleven skrev den (`$1`).
+pub(super) fn gone(text: &str) -> Option<String> {
+    marks(text).into_iter().find(|(_, gone)| *gone).map(|(digits, _)| format!("${}", &digits[1..]))
+}
+
+/// Bytt `$n` med plassholdernavn. Returnerer teksten og radnumrene som ble brukt. En referanse til
+/// en slettet rad er rad 0, som ikke finnes.
 pub(crate) fn placeholders(text: &str) -> (String, Vec<usize>) {
     let mut refs = Vec::new();
+    let mut text = text;
+    let buried;
+    if marks(text).iter().any(|(_, gone)| *gone) {
+        buried = map_marks_gone(text);
+        text = &buried;
+    }
     let out = map_marks::<std::convert::Infallible>(text, '$', |n| {
         refs.push(n);
         Ok(format!(" {PLACEHOLDER}_{n} "))
     });
     (out.unwrap_or_default(), refs)
+}
+
+/// `text` med hver referanse til en slettet rad skrevet `$0`.
+fn map_marks_gone(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('$') {
+        let after = &rest[at + 1..];
+        let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        out.push_str(&rest[..=at]);
+        out.push_str(if is_gone(&after[..digits]) { "0" } else { &after[..digits] });
+        rest = &after[digits..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// En posisjon i teksten fra [`placeholders`] regnet tilbake til det eleven skrev. En posisjon inne
@@ -105,7 +217,9 @@ pub(crate) fn written_position(text: &str, at: usize, end: bool) -> usize {
     while let Some(found) = rest.find('$') {
         let after = &rest[found + 1..];
         let digits = after.len() - after.trim_start_matches(|c: char| c.is_ascii_digit()).len();
-        let Ok(n) = after[..digits].parse::<usize>() else {
+        let Ok(n) =
+            after[..digits].parse::<usize>().map(|n| if is_gone(&after[..digits]) { 0 } else { n })
+        else {
             written += found + 1;
             source += found + 1;
             rest = after;
@@ -318,12 +432,13 @@ pub(crate) fn copy_outputs(
 }
 
 /// Etter at rad `removed` (fra 1) er fjernet: referansene til radene etter får nye numre, og
-/// referanser til den fjernede raden peker ingen steder.
+/// referanser til den fjernede raden peker ingen steder. De står med nummeret eleven skrev, merket
+/// som slettet (`$01`, [`written`]), så de aldri viser til raden som flytter opp (#163).
 pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
     for row in rows.iter_mut().skip(removed - 1) {
         let renumbered = map_marks_outside_text::<std::convert::Infallible>(&row.input, '$', |n| {
             Ok(match n {
-                n if n == removed => "$0".to_owned(),
+                n if n == removed => format!("$0{n}"),
                 n if n > removed => format!("${}", n - 1),
                 n => format!("${n}"),
             })
@@ -333,3 +448,31 @@ pub(crate) fn renumber(rows: &mut [Row], removed: usize) {
 }
 
 // Visning i grafikken.
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// En referanse til en slettet rad (`$01`) står når radene får nye numre, og når rader kommer
+    /// til over (`give_rows_above`, som bruker samme tegnvei). Eleven ser `$1`, og plassholderen
+    /// er rad 0, som ikke finnes (#163).
+    #[test]
+    fn a_reference_to_a_deleted_row_stays_deleted() {
+        let shifted =
+            map_marks_outside_text::<std::convert::Infallible>("x + $01 + $3 + \"$2\"", '$', |n| {
+                Ok(format!("${}", n + 5))
+            });
+        assert_eq!(shifted.unwrap(), "x + $01 + $8 + \"$2\"");
+        assert_eq!(written("x + $01 + $012 + $2"), "x + $1 + $12 + $2");
+        assert_eq!(gone("x + $3 + $012").as_deref(), Some("$12"));
+        assert_eq!(placeholders("$01 + $2").1, [0, 2]);
+        assert_eq!(written("x + $0 + $10"), "x + $0 + $10");
+        // Tekst i anførselstegn har ingen radreferanse (review S30 F4).
+        assert_eq!(gone("\"Pris $01\""), None);
+        assert_eq!(written("\"Pris $01\" + $01"), "\"Pris $01\" + $1");
+        // Posisjonene i teksten fra plassholderne går tilbake til `$01` i det lagrede.
+        let (source, _) = placeholders("$01 + 1");
+        let end = source.find('+').unwrap();
+        assert_eq!(written_position("$01 + 1", end, false), 4);
+    }
+}
