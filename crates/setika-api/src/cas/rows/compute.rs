@@ -792,9 +792,36 @@ pub(super) fn pass(
                                     }
                                     None => e,
                                 };
+                                // Et navn som holder et uttrykk med glideren (`k := f(x)`, så
+                                // `k/k`), regnes også med glideren det bærer.
+                                let held: Vec<(String, Definition)> = names_in(&e)
+                                    .iter()
+                                    .filter(|n| !valued.contains_key(*n))
+                                    .filter_map(|n| {
+                                        let d = definitions.get(n).filter(|d| {
+                                            d.params.is_none() && d.sequence.is_none()
+                                        })?;
+                                        let from = carried.get(n)?;
+                                        if from.unique_hidden().is_empty() {
+                                            return None;
+                                        }
+                                        let pieces = d
+                                            .pieces
+                                            .iter()
+                                            .map(|p| {
+                                                Piece::new(
+                                                    hide(&p.value, from),
+                                                    p.condition.as_ref().map(|c| hide(c, from)),
+                                                )
+                                            })
+                                            .collect();
+                                        Some((n.clone(), Definition::pieces(None, pieces)))
+                                    })
+                                    .collect();
                                 let extra = extra.into_inner();
                                 match values_scope(&e, saved, definitions, &valued) {
-                                    Some((over, mut hidden)) => {
+                                    Some((mut over, mut hidden)) => {
+                                        over.extend(held);
                                         hidden.extend(extra);
                                         Some((e, to, (over, hidden)))
                                     }
@@ -805,6 +832,7 @@ pub(super) fn pass(
                                                 over.insert(name.clone(), d.clone());
                                             }
                                         }
+                                        over.extend(held);
                                         Some((e, to, (over, extra)))
                                     }
                                     None => None,

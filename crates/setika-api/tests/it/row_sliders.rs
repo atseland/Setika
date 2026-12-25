@@ -2557,7 +2557,7 @@ fn a_row_reference_keeps_its_own_slider_when_another_row_has_one_with_the_same_n
     assert_eq!(answer_or_error(&s, 3), "cas.undefined");
     set(&mut s, 1, "a", 2.0);
     assert_eq!(answer_or_error(&s, 3), "1");
-    // Rad 2 slettes også: `$2` viser nå til rad 1, uten glidere.
+    // Rad 2 slettes også: raden `$2` viste til, er borte.
     assert!(s.cas_delete(2));
     set(&mut s, 1, "a", 0.0);
     assert_eq!(answer_or_error(&s, 2), "cas.rowDeleted");
@@ -2599,4 +2599,30 @@ fn row_references_with_two_sliders_of_the_same_name_are_not_merged() {
     set(&mut s, 2, "a", 2.0);
     eval(&mut s, 4, "f(x)");
     assert_eq!(answer_or_error(&s, 5), "1");
+}
+
+/// #193: et navn som holder et uttrykk med glideren (`k := f(x)`), regnes med glideren det bærer,
+/// også når en annen rad har en glider med samme navn.
+#[test]
+fn a_name_holding_an_expression_keeps_its_slider_in_the_check() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "k := f(x)");
+    eval(&mut s, 4, "k/k");
+    for (a1, a2, shown) in [(0, 2, "cas.undefined"), (1, 0, "1"), (0, 0, "cas.undefined")] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        assert_eq!(answer_or_error(&s, 4), shown, "a = {a1}, {a2}");
+    }
+    // Rad 3 redigeres: definert også ved a = 0.
+    eval(&mut s, 3, "k := f(x) + 1");
+    assert_eq!(answer_or_error(&s, 4), "1");
+    eval(&mut s, 3, "k := f(x)");
+    assert_eq!(answer_or_error(&s, 4), "cas.undefined");
+    // Definisjonen slettes: k er et fritt navn, og k/k er 1.
+    assert!(s.cas_delete(3));
+    assert_eq!(answer_or_error(&s, 3), "1");
 }
