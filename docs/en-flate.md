@@ -200,6 +200,8 @@ Orkestratorens valg:
     slettes, får den senere raden objektet igjen, som om radene var skrevet på nytt. En rad eleven
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
+    En rad som teksten alene gjør til en feil (`m(x) := x = 3`), definerer ikke navnet (#48);
+    en rad som feiler først i utregningen (`M = (A + C)/2` uten `C`), eier det fortsatt.
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
     påstand). Bygger andre objekter på objektet (`Linje(A, B)`), og står en rad som nå definerer
     navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;

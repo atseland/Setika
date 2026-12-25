@@ -78,3 +78,36 @@ fn a_failed_row_under_a_shown_owner_stays_out_of_the_graphics() {
     let shown_objects = s.cas_rows().iter().filter(|r| r.object.is_some()).count();
     assert_eq!(shown_objects, 1, "bare m(x) := 3x har et objekt");
 }
+
+/// De andre radene teksten gjør til feil (#12): en linje i rommet og `Parallell` med en funksjon.
+#[test]
+fn every_row_the_text_makes_an_error_leaves_the_name() {
+    let mut space = crate::common::ten_digits_on(setika_api::SurfaceKind::Space);
+    write(&mut space, 1, "l(x) := Linje((0, 0, 0), (1, 1, 1))");
+    write(&mut space, 2, "l(x) := 2x");
+    assert_eq!(shown(&space), ["ERR row.spaceLineFunction", "l(x) = 2*x"]);
+
+    let mut s = ten_digits();
+    for (row, text) in
+        ["f(x) := x^2", "P = (1, 2)", "l(x) := Parallell(f, P)", "l(x) := 2x", "l(3)"]
+            .iter()
+            .enumerate()
+    {
+        write(&mut s, row + 1, text);
+    }
+    assert_eq!(shown(&s)[2..], ["ERR row.lineOfFunction", "l(x) = 2*x", "6"]);
+}
+
+/// Rettes den feilede raden, eier den navnet og objektet igjen; raden under har ingen.
+#[test]
+fn a_corrected_row_owns_the_object_again() {
+    let mut s = ten_digits();
+    write(&mut s, 1, "m(x) := x = 3");
+    write(&mut s, 2, "m(x) := 2x");
+    write(&mut s, 1, "m(x) := x + 5");
+    let rows = s.cas_rows();
+    assert!(rows[0].object.is_some(), "rad 1 viser m");
+    assert!(rows[1].object.is_none(), "rad 2 viser ingenting");
+    let named_m = s.cas_rows().iter().filter(|r| r.defines.as_deref() == Some("m")).count();
+    assert_eq!(named_m, 1);
+}
