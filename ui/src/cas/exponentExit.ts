@@ -74,7 +74,8 @@ type Field = {
   position: number;
   lastOffset: number;
   getElementInfo(offset: number): { depth?: number; latex?: string } | undefined;
-  executeCommand(command: "moveAfterParent"): boolean;
+  executeCommand(command: "moveAfterParent" | "deleteBackward"): boolean;
+  executeCommand(command: ["typedText", string]): boolean;
   insert(text: string, options: { format: "latex"; selectionMode: "after" }): boolean;
 };
 
@@ -144,11 +145,10 @@ export function afterNumberExponent(caret: number, last: number, at: (offset: nu
 /**
  * Skriv `key` selv når eksponenten skal ta det eller gå ut av det, og gi `true` når tegnet er
  * skrevet; da skal tasten ikke videre til MathLive. Kalles for hver tast i feltet (ikke skift og
- * lignende alene). `smart` er tastaturets vei: et siffer i en tom eksponent hopper ut (D101), og et
- * siffer eller punktum rett etter hoppet går inn igjen. Skjermtastaturet setter inn uten hopp, så
- * der gjelder bare `)`.
+ * lignende alene) og hver tast på skjermtastaturet (#130): et siffer i en tom eksponent hopper ut
+ * (D101), et siffer eller punktum rett etter hoppet går inn igjen, og `)` går ut (D92).
  */
-export function typeInExponent(field: Field, key: string, smart: boolean): boolean {
+export function typeInExponent(field: Field, key: string): boolean {
   const at = spotsOf(field);
   const caret = field.position;
   const hop = hops.get(field);
@@ -159,7 +159,6 @@ export function typeInExponent(field: Field, key: string, smart: boolean): boole
     return true;
   };
   if (key === ")") return closesExponent(caret, field.lastOffset, at) && write();
-  if (!smart) return false;
   const again = hop?.value === field.value && hop.position === caret;
   if (/^[0-9.]$/.test(key) && again && afterNumberExponent(caret, field.lastOffset, at)) {
     field.position = caret - 1;
@@ -170,5 +169,62 @@ export function typeInExponent(field: Field, key: string, smart: boolean): boole
   if (!/^[0-9]$/.test(key) || !inEmptyExponent(caret, field.lastOffset, at)) return false;
   write();
   remember(field);
+  return true;
+}
+
+/** Står markøren `caret` rett etter en eksponent, så `caret - 1` er plassen sist i den? */
+const endsExponent = (caret: number, last: number, at: (offset: number) => Spot) =>
+  caret > 0 && exponentAt(caret - 1, last, at)?.parent === caret;
+
+/**
+ * Backspace rett etter en eksponent (#129, PLs valg 2026-12-25): slett det siste tegnet i eksponenten,
+ * som Backspace gjør ellers, i stedet for MathLives vei inn i eksponenten uten å slette. Blir
+ * eksponenten tom, forsvinner den. Markøren står etter det som er igjen, så det eleven skriver
+ * etterpå, havner ikke i eksponenten; et siffer går inn igjen etter D101 (`3^14`, ⌫, `5` er `3^15`).
+ * Gir `true` når tasten er tatt. Bare for Backspace med sammenslått utvalg.
+ */
+export function deleteFromExponent(field: Field): boolean {
+  const at = spotsOf(field);
+  const caret = field.position;
+  if (!endsExponent(caret, field.lastOffset, at)) return false;
+  forgetHop(field);
+  const depth = at(caret).depth;
+  // En eksponent sist i en eksponent (`2^{3^4}`): det siste tegnet står i den innerste.
+  let inside = caret - 1;
+  while (endsExponent(inside, field.lastOffset, at)) inside--;
+  field.position = inside;
+  const before = field.value;
+  if (!inEmptyExponent(inside, field.lastOffset, at)) {
+    field.executeCommand("deleteBackward");
+    // Slutter eksponenten på en brøk, rot eller indeks, går MathLive inn i den uten å slette. Da
+    // står markøren der, så neste Backspace sletter der (ellers ville tasten aldri kommet videre).
+    if (field.value === before) return true;
+  }
+  // En tom eksponent fjernes; da kan markøren havne i indeksen (`x_1^2`) eller en ytre eksponent.
+  for (let guard = 0; guard < 8; guard++) {
+    if (!inEmptyExponent(field.position, field.lastOffset, at)) break;
+    field.executeCommand("deleteBackward");
+  }
+  for (let guard = 0; guard < 8 && at(field.position).depth > depth; guard++) {
+    if (!field.executeCommand("moveAfterParent")) break;
+  }
+  textTyped(field);
+  return true;
+}
+
+/**
+ * Potens rett etter en eksponent (`2^{3}|`): den nye eksponenten lages sist inne i den som står
+ * (`2^{3^{}}`), slik motoren leser `2^3^4`. MathLive ville markert eksponenten som står, og neste
+ * tegn hadde overskrevet den (`2^4`). Gir `true` når eksponenten er laget. Brukes av
+ * skjermtastaturet (#130); den fysiske `^`-tasten går fortsatt til MathLive (#171).
+ */
+export function powerInExponent(field: Field): boolean {
+  const at = spotsOf(field);
+  let inside = field.position;
+  if (!endsExponent(inside, field.lastOffset, at)) return false;
+  forgetHop(field);
+  while (endsExponent(inside, field.lastOffset, at)) inside--;
+  field.position = inside;
+  field.executeCommand(["typedText", "^"]);
   return true;
 }

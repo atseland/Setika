@@ -244,7 +244,7 @@ export interface CasCtx {
   step: (from: number, to: number) => void;
   setDraft: (row: number, value: string | undefined) => void;
   /** Mattefeltet i raden har LaTeX motoren ikke kan lese (`error`), eller kan det igjen. */
-  setUnreadable: (row: number, error: unknown) => void;
+  setUnreadable: (row: number, error: unknown, latex?: string) => void;
   run: (row: number, mode: CasMode, advance: boolean) => void;
   next: (from: number, mode: CasMode) => void;
   /** Regn ut `source` i en ny rad nederst; et uferdig utkast i komponisten blir stående. */
@@ -286,8 +286,11 @@ export function createCasController(): CasCtx {
   const [subtaskList, setSubtaskList] = createSignal<{ fromChip: boolean } | undefined>(undefined, {
     ownedWrite: true,
   });
-  /** Rader der feltets LaTeX ikke kunne leses som tekst; vises først når raden sendes. */
-  const unreadable = new Map<number, unknown>();
+  /**
+   * Rader der feltets LaTeX ikke kunne leses som tekst, med feilen og LaTeX-en; vises først når
+   * raden sendes.
+   */
+  const unreadable = new Map<number, { reason: unknown; latex?: string }>();
   const [substituting, setSubstituting] = createSignal<number>();
   const [more, setMore] = createSignal<MenuAt>();
   const [rowMenu, setRowMenu] = createSignal<MenuAt>();
@@ -400,9 +403,13 @@ export function createCasController(): CasCtx {
     return own && COMMANDS.includes(own) ? own : "exact";
   };
 
-  function setUnreadable(row: number, reason: unknown) {
+  function setUnreadable(row: number, reason: unknown, latex?: string) {
     if (reason === undefined) unreadable.delete(row);
-    else unreadable.set(row, reason);
+    else unreadable.set(row, { reason, latex });
+    // Som `setDraft` for lesbar tekst: feilkortet forsvinner når eleven redigerer et felt som
+    // fortsatt ikke kan leses, så kildelinja aldri viser noe annet enn feltet (#102).
+    const shown = error();
+    if (reason !== undefined && shown?.row === row && shown.latex !== latex) setError(undefined);
   }
 
   /**
@@ -419,8 +426,19 @@ export function createCasController(): CasCtx {
     }
     const broken = typed === undefined ? unreadable.get(row) : undefined;
     if (broken !== undefined) {
-      if (!(broken instanceof EngineFailure)) return fail(broken);
-      setError({ status: "error", start: 0, end: 0, ...broken.error, source: text(row), row });
+      if (!(broken.reason instanceof EngineFailure)) return fail(broken.reason);
+      // Utkastet er den forrige lesbare teksten, ikke det eleven skrev: kilden er feltets LaTeX,
+      // vist som formel (#102).
+      const { error } = broken.reason;
+      setError({
+        status: "error",
+        ...error,
+        start: 0,
+        end: 0,
+        source: "",
+        latex: broken.latex,
+        row,
+      });
       return;
     }
     let source = typed ?? text(row);
