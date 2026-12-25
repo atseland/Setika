@@ -112,7 +112,9 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   ikke peker på én glider, får et eget nytt navn. En `$n` med svaret fra en rad som bærer glideren
   (`$2/$2` under `f(x)`), regnes med glidertallet til den glideren raden bærer
   (`Carried::hidden`), også når en annen rad har en glider med samme navn (#193). Det samme
-  gjelder et navn som holder et uttrykk med glideren (`k := f(x)`, så `k/k`). Bærer `$n` i
+  gjelder et navn som holder et uttrykk med glideren (`k := f(x)`, så `k/k`), og `k/m` med
+  `m := g(x)` gir `cas.sliderNameTwice`. Et `Bytt` slår bare av den regelen for navnene det setter
+  tall for, og et bytte regnes med gliderne det selv bærer. Bærer `$n` i
   raden to glidere med samme navn (`$3/$4` under `f(x)` og `g(x)`), gjelder `cas.sliderNameTwice`
   som over.
   En rad som står med navnene (`f(x)/f(x)`, `Deriver(…)`, `Løs(…)`), er udefinert når

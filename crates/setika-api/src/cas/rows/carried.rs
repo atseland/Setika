@@ -334,7 +334,7 @@ pub(super) fn captured<'m>(
 }
 
 /// Navnene `Bytt(uttrykk; a = 3, k = 2)` får en verdi for.
-fn substituted(args: &[Expr]) -> BTreeSet<String> {
+pub(super) fn substituted(args: &[Expr]) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut add = |e: &Expr| {
         if let Expr::Equation { lhs, .. } = e

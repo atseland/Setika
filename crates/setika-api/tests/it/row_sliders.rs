@@ -2626,3 +2626,56 @@ fn a_name_holding_an_expression_keeps_its_slider_in_the_check() {
     assert!(s.cas_delete(3));
     assert_eq!(answer_or_error(&s, 3), "1");
 }
+
+/// Review S37 F1, F2: navn som holder et uttrykk med hver sin glider a (`k/m`), slås sammen i det
+/// symbolske svaret og gir `cas.sliderNameTwice`, også når raden har et `Bytt` av et annet navn.
+#[test]
+fn names_holding_two_sliders_of_the_same_name_are_not_merged() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "f(x)");
+    eval(&mut s, 4, "g(x)");
+    eval(&mut s, 5, "k := f(x)");
+    eval(&mut s, 6, "m := g(x)");
+    let below = ["k/m", "$3/$4 + Bytt(b; b = 1)", "k - m", "k/m + Bytt(m; a = 1)", "k/k"];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 7, text);
+    }
+    let twice = "cas.sliderNameTwice";
+    for (a1, a2) in [(2, 3), (1, 1), (2, 5)] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        let got: Vec<String> = (7..=11).map(|r| answer_or_error(&s, r)).collect();
+        assert_eq!(got[..3], [twice, twice, "a*x - a*x^2"], "a = {a1}, {a2}");
+        // Et `Bytt` av glideren: eleven har selv satt tallet for a-ene i byttet.
+        assert_ne!(got[3], twice, "a = {a1}, {a2}");
+        assert_eq!(got[4], "1", "a = {a1}, {a2}");
+    }
+    // Rad 6 redigeres til samme glider: svaret står.
+    eval(&mut s, 6, "m := f(x) x");
+    assert_eq!(answer_or_error(&s, 7), "1/x");
+    // Rad 6 slettes: m er et fritt navn.
+    assert!(s.cas_delete(6));
+    assert_eq!(answer_or_error(&s, 6), "a*x/m");
+}
+
+/// Review S37 F3: et `Bytt` av én glider regnes med gliderne selve byttet bærer, også når raden
+/// har en annen glider med samme navn utenfor byttet.
+#[test]
+fn a_substitute_keeps_its_own_sliders_when_another_row_has_one_with_the_same_name() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "p(x) := b x + c");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := c x");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "1/(Bytt(p(x); b = 0) + g(1))");
+    for (c1, c2) in [(1, -1), (1, 2), (-2, 2), (0, 3)] {
+        set(&mut s, 1, "c", f64::from(c1));
+        set(&mut s, 2, "c", f64::from(c2));
+        let got = answer_or_error(&s, 3);
+        assert_eq!(got == "cas.undefined", c1 + c2 == 0, "c = {c1}, {c2}: {got}");
+    }
+}
