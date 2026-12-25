@@ -821,6 +821,19 @@ pub(super) fn pass(
                 };
                 // En rad eleven beholder uregnet (✓, D337), står som skrevet med vilje. En rad som
                 // kan lage et objekt, har regnet, også når den er skjult.
+                // En figurrad uten objekt der figuren avviste argumentene (`PunktPå((1, 2), (1, 2))`)
+                // gir skrivemåten (#99, D52). En skjult rad og en som venter på et navn, står.
+                let outcome = match is_figure
+                    && outcome.error.is_none()
+                    && saved.mode != CasMode::Keep
+                    && saved.object(c).is_none()
+                {
+                    true => match refused_arguments(&expr, rows, row, c) {
+                        Some(message) => Outcome::failed(message),
+                        None => outcome,
+                    },
+                    false => outcome,
+                };
                 let outcome = match is_figure || kept_definition {
                     true => outcome,
                     false => super::run::miscounted(outcome, &expr, definitions, || {
@@ -1462,6 +1475,40 @@ fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> 
 
 /// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
 /// (`Retningsfelt(1)` uten øye) er gyldig som en vist (#99).
+/// Feilen for en figurrad når figuren avviser argumentene: et tall der den trenger et punkt, eller
+/// omvendt. Skrivemåten der registeret har den (D52), ellers figurens egen forklaring. Prøves på
+/// en kopi av figuren. Et navn som mangler (glider, D364), og et kall figuren godtar, gir `None`.
+fn refused_arguments(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<setika_expr::Message> {
+    use setika_geo::GeoError as G;
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return None };
+    let source = super::source::graphics_source(rows, row, c).ok()?;
+    let error = c.clone().input_with(source, setika_geo::Sliders::Reject).err()?;
+    if !matches!(
+        error,
+        G::InvalidDefinition(_)
+            | G::InvalidExpression(_)
+            | G::WrongType { .. }
+            | G::Arguments { .. }
+            | G::UnknownFunction(_)
+    ) {
+        return None;
+    }
+    let usage = commands::usage(name, args.len());
+    Some(match usage.is("cas.usageHelp") {
+        true => error.message(),
+        false => usage,
+    })
+}
+
 fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
     super::source::graphics_source(rows, row, c)
         .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())

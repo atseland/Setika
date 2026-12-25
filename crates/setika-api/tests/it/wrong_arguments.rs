@@ -8,8 +8,8 @@ use setika_expr::commands::{COMMANDS, Owner};
 
 /// Går gjennom hele registeret med tall og punkter som argumenter, i planet og i rommet. En rad
 /// uten feil, uten objekt og uten navn som kan bli glidere, der svaret er kallet selv, er et ekko.
-/// En rad som lager et objekt, skal regne også når den er skjult. Figurrader uten objekt (feilen
-/// kommer først når raden vises) ses ikke her.
+/// En figurrad uten objekt, uten feil og uten navn som kan bli glidere, er like stum. En rad som
+/// lager et objekt, skal regne også når den er skjult.
 #[test]
 fn no_command_echoes_arguments_of_the_wrong_kind() {
     let mut echoes = Vec::new();
@@ -44,8 +44,8 @@ fn no_command_echoes_arguments_of_the_wrong_kind() {
                         .output
                         .as_ref()
                         .is_some_and(|o| o.text.contains(&format!("{}(", command.name())));
-                    if echoed
-                        && !row.figure
+                    // En figurrad uten objekt og uten feil er like stum som et ekko.
+                    if (echoed || row.figure)
                         && row.object.is_none()
                         && row.undefined_names.is_empty()
                     {
@@ -68,6 +68,14 @@ fn an_argument_of_the_wrong_kind_gives_the_usage() {
         (&["2 Radius(1)"], "ERR cas.usage"),
         (&["Tekst(1, 2)"], "ERR cas.usage"),
         (&["Kurve(1, 2, 3, 4)"], "ERR cas.usage"),
+        // En figurrad som figuren avviser: skrivemåten, ellers figurens egen forklaring.
+        (&["RegulærMangekant((0, 0), (1, 0), (1, 2))"], "ERR cas.usage"),
+        (&["PunktPå((1, 2), (1, 2))"], "ERR geo.invalidDefinition"),
+        (&["LinjestykkeMedLengde((1, 2), (1, 2))"], "ERR geo.invalidExpression"),
+        (&["Midtpunkt((0, 0), (2, 2))"], "A = (1, 1)"),
+        // En tekst uten punkt tegnes ikke heller med øyet (`geo.textForm`).
+        (&["Tekst(\"Hei\")"], "ERR cas.usage"),
+        (&["t2 = Tekst(\"Hei\")"], "ERR cas.usage"),
         // Et nakent navn som ikke er definert, er et ukjent navn (D360).
         (&["Radius(c)"], "ERR unknownName"),
         (&["Lengde(u)"], "ERR unknownName"),
