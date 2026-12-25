@@ -2125,15 +2125,22 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
         "w(2)",
         "b := u(1)",
         "f(1)/f(1) + 3",
+        // Rader som leser u uten å være tall, gir også feilen, ikke det forkortede `t + 1`.
+        "u(t)",
+        "u'(t)",
+        "Løs(u(x) = 4)",
+        "k(t) := u(t) + 1",
+        "k(3)",
     ];
     let answers = |s: &Session, first: usize| -> Vec<(String, Option<String>)> {
         s.cas_rows()[first..first + below.len()]
             .iter()
             .enumerate()
             .map(|(i, r)| {
-                // Radglidere viser `1*x/(1*x)` der den globale viser `x/x` (ikke #181).
+                // Radglidere viser `1*x/(1*x)` der den globale viser `x/x` (ikke #181), og `Løs`
+                // står med navnet a (D15).
                 let text = match i {
-                    2 => String::new(),
+                    2 | 10 => String::new(),
                     _ => r.output.clone().map(|o| o.text).unwrap_or_default(),
                 };
                 (text, r.error.clone().map(|e| e.code))
@@ -2168,7 +2175,20 @@ fn a_function_undefined_for_the_slider_values_gives_the_error_below() {
     let zero = answers(&s, 1);
     assert_eq!(zero, global(0.0));
     assert_eq!(zero[1].1.as_deref(), Some("cas.undefinedAt"), "{zero:?}");
+    for row in 9..=13 {
+        assert!(s.cas_rows()[row].error.is_some(), "rad {}: {:?}", row + 1, zero[row - 1]);
+    }
+    // Raden skjules: svarene står.
+    assert!(matches!(s.cas_show(2, false), CasResult::Ok { .. }));
+    assert_eq!(answers(&s, 1), zero);
     // Raden skrives om: radene under følger den nye definisjonen.
     eval(&mut s, 2, "u(t) := f(1) + t");
     assert_eq!(output(&s, 3), "3");
+    assert_eq!(output(&s, 10), "t + a");
+    assert_eq!(output(&s, 11), "1");
+    // Raden slettes: u er et ukjent navn for radene under, ikke den gamle definisjonen.
+    set(&mut s, 1, "a", 0.0);
+    eval(&mut s, 2, "u(t) := f(1)/f(1) + t");
+    assert!(s.cas_delete(2));
+    assert!(s.cas_rows()[1].error.is_some() || output(&s, 2) != "4", "{:?}", answers(&s, 1));
 }

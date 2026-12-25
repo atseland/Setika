@@ -146,6 +146,9 @@ pub(super) fn pass(
     // rad over), og de skjulte navnene de hviler på. Bare visningen av en funksjonsdefinisjon, et
     // tall eller et punkt under bruker dem; det radene regner med, er symbolsk som før.
     let mut valued: BTreeMap<String, (Definition, BTreeSet<String>)> = BTreeMap::new();
+    // Funksjonene under radglidere som gir en feil med glidertallene, med feilen (#181). Raden gir
+    // videre det den viser (D15): radene som leser navnet, gir feilen.
+    let mut failed_values: BTreeMap<String, ErrorDto> = BTreeMap::new();
     // #154: glidernavnene og de frie navnene hver definisjon bærer ([`Carried`]).
     let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
     let mut trial = None;
@@ -186,6 +189,11 @@ pub(super) fn pass(
                 match trace.valued.clone() {
                     Some(v) => valued.insert(name.clone(), v),
                     None => valued.remove(name),
+                };
+                // Som i utregningen under: glidertall og en feil er en funksjon som feilet med dem.
+                match (&trace.valued, &r.last.dtos[index].error) {
+                    (Some(_), Some(error)) => failed_values.insert(name.clone(), error.clone()),
+                    _ => failed_values.remove(name),
                 };
                 // Som i utregningen under ([`carries`]).
                 match carries(r.last.dtos[index].error.as_ref()) {
@@ -692,6 +700,20 @@ pub(super) fn pass(
                             }
                             _ => outcome,
                         };
+                        // #181: raden leser en funksjon som gir en feil med glidertallene
+                        // (`u(t)`, `Løs(u(x) = 4)` under `u(t) := f(1)/f(1) + t` ved a = 0). Det
+                        // symbolske svaret har forkortet bort det som er udefinert; raden gir
+                        // feilen, som med en global glider. Et tall regnes med tallene over.
+                        let outcome = match names_in(full)
+                            .iter()
+                            .filter(|n| passed.as_ref().is_none_or(|(p, ..)| p != *n))
+                            .find_map(|n| failed_values.get(n.trim_end_matches('\'')))
+                        {
+                            Some(error) if outcome.error.is_none() => {
+                                Outcome::failed(error.clone().into())
+                            }
+                            _ => outcome,
+                        };
                         // #154: a kan ikke holdes atskilt fra glideren a. En funksjonsdefinisjon
                         // (`g(x) := f(x) + a`) står når den viser glidertallene; gir tallene en feil
                         // (`a x/f(1)` ved a = 0), ville det symbolske svaret slått a-ene sammen.
@@ -945,6 +967,12 @@ pub(super) fn pass(
                                 valued.insert(name.clone(), v)
                             }
                             _ => valued.remove(name),
+                        };
+                        match (valued_failed, &outcome.error) {
+                            (true, Some(error)) => {
+                                failed_values.insert(name.clone(), error.clone())
+                            }
+                            _ => failed_values.remove(name),
                         };
                         defined = outcome.error.is_none().then(|| name.clone());
                         outcome
