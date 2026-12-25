@@ -15317,6 +15317,17 @@
         [
           {
             "flipped": null,
+            "input": "Lengde(1)",
+            "shown": {
+              "answer": [],
+              "error": "Feil bruk av «Lengde». Bruk: Lengde(linjestykke)",
+              "note": null
+            }
+          }
+        ],
+        [
+          {
+            "flipped": null,
             "input": "Sirkel(A, 3)",
             "shown": {
               "answer": [
@@ -15340,7 +15351,8 @@
       ],
       "errors": [
         "geo.arguments",
-        "arity"
+        "arity",
+        "cas.usage"
       ],
       "file": "feil-argumenter.md",
       "id": "feil-argumenter",

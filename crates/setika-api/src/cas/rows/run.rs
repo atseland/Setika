@@ -309,37 +309,100 @@ pub(super) fn run(
     run_rounded(mode, expr, c, cas, definitions)
 }
 
-/// Et svar som er kallet slik det ble skrevet, med et antall argumenter ingen av radene med
-/// navnet i registeret godtar (`Lengde(1, 2)`), blir feilen `arity`: uten den sto kallet uregnet,
-/// som et svar med `=` (#81). Det som ellers avviser kallet (figuren, sannsynligheten, listene),
-/// har alt gitt sin feil. CAS-kommandoene og de innebygde funksjonene sjekker antallet selv, og et
-/// navn brukeren har definert, er ikke kommandoen.
-pub(super) fn miscounted(outcome: Outcome, expr: &Expr, definitions: &Definitions) -> Outcome {
-    fn wrong<'e>(e: &'e Expr, definitions: &Definitions) -> Option<&'e str> {
+/// Et svar som er kallet slik det ble skrevet, til en kommando i registeret som ingen motor
+/// regnet ut, blir en feil: uten den sto kallet uregnet, som et svar med `=`. Med et antall
+/// argumenter ingen av radene med navnet godtar (`Lengde(1, 2)`), er feilen `arity` (#81). Med
+/// riktig antall, men argumenter ingen eier tok (`Vektor(1)`, `Radius(1)`, `Tekst(1, 2)`), er den
+/// `cas.usage` med skrivemåten fra registeret (#99, D52). Det siste gjelder bare et kall av rene
+/// tall og punkter: et navn i kallet går til glider-tilbudet eller «Ukjent navn». Det som ellers
+/// avviser kallet (figuren, sannsynligheten, listene), har alt gitt sin feil, og en rad som laget
+/// et objekt (`Retningsfelt(1)`), har regnet. CAS-kommandoene og de innebygde funksjonene sjekker
+/// argumentene selv, og et navn brukeren har definert, er ikke kommandoen.
+pub(super) fn miscounted(
+    outcome: Outcome,
+    expr: &Expr,
+    definitions: &Definitions,
+    made_object: bool,
+) -> Outcome {
+    fn command<'e>(e: &'e Expr, definitions: &Definitions) -> Option<(&'e str, usize)> {
         if let Expr::Call { name, args } = e
             && !definitions.contains_key(name.as_str())
             && commands::named(name).next().is_some()
-            && !commands::accepts_count(name, args.len())
             && !setika_cas::is_command(name)
             && !setika_expr::is_builtin_function(name)
         {
-            return Some(name);
+            return Some((name, args.len()));
         }
-        e.children().into_iter().find_map(|c| wrong(c, definitions))
+        None
+    }
+    fn wrong<'e>(e: &'e Expr, definitions: &Definitions) -> Option<&'e str> {
+        match command(e, definitions) {
+            Some((name, count)) if !commands::accepts_count(name, count) => Some(name),
+            _ => e.children().into_iter().find_map(|c| wrong(c, definitions)),
+        }
     }
     fn calls(e: &Expr, name: &str) -> bool {
         matches!(e, Expr::Call { name: n, .. } if n == name)
             || e.children().into_iter().any(|c| calls(c, name))
     }
-    match wrong(expr, definitions) {
-        Some(name)
-            if outcome.error.is_none()
-                && outcome.result.as_ref().is_some_and(|r| calls(r, name)) =>
+    /// Et kall til en kommando i registeret av bare tall og punkter, som står uregnet i svaret.
+    /// En vektor (`Vektor((1, 2))`) er et svar, ikke et kall, og utsnittskommandoene
+    /// (`ZoomInn(2)`) kjenner ingen motor.
+    fn left<'e>(e: &'e Expr, definitions: &Definitions) -> Option<(&'e str, usize)> {
+        if let Some(found) = command(e, definitions)
+            && commands::named(found.0).any(|c| c.owner() != commands::Owner::View)
+            && e.vector_items().is_none()
+            && e.free_symbols().is_empty()
         {
-            Outcome::failed(msg!("arity", name = name))
+            return Some(found);
         }
-        _ => outcome,
+        e.children().into_iter().find_map(|c| left(c, definitions))
     }
+    if outcome.error.is_some() {
+        return outcome;
+    }
+    let Some(result) = outcome.result.as_ref() else { return outcome };
+    if let Some(name) = wrong(expr, definitions).filter(|name| calls(result, name)) {
+        return Outcome::failed(msg!("arity", name = name));
+    }
+    if made_object {
+        return outcome;
+    }
+    if let Some((name, count)) = left(result, definitions) {
+        return Outcome::failed(commands::usage(name, count));
+    }
+    match unknown_object(result, definitions) {
+        Some(message) => Outcome::failed(message),
+        None => outcome,
+    }
+}
+
+/// Et uregnet kall med navn i, til en kommando som bare tar objekter (`Radius(c)`, `Lengde(u)`):
+/// et navn ingen rad eller figuren definerer, gir «Ukjent navn», som i konstruksjonen (D360,
+/// #8 f), og en variabel (`Radius(x)`) feil bruk. En plass der et tall kan stå, går til
+/// glider-tilbudet (D364), så kommandoene som tar et tall et sted (`Tangentvektor(r, t)`), er ikke
+/// med.
+fn unknown_object(e: &Expr, definitions: &Definitions) -> Option<Message> {
+    use setika_expr::commands::Owner;
+    if let Expr::Call { name, args } = e
+        && !definitions.contains_key(name.as_str())
+        && commands::named(name).next().is_some()
+        && commands::named(name).all(|c| {
+            matches!(c.owner(), Owner::Measure | Owner::Vector | Owner::Text)
+                && c.op != Op::Vector(commands::VectorOp::Tangent)
+        })
+        && e.vector_items().is_none()
+    {
+        let symbols = e.free_symbols();
+        let unknown = symbols.iter().find(|s| {
+            !definitions.contains_key(s.as_str()) && !matches!(s.as_str(), "x" | "y" | "z")
+        });
+        return Some(match unknown {
+            Some(unknown) => msg!("unknownName", name = unknown),
+            None => commands::usage(name, args.len()),
+        });
+    }
+    e.children().into_iter().find_map(|c| unknown_object(c, definitions))
 }
 
 /// Klammen for svaret på `P(t)`, når `P` er en punktfunksjon og `t` dens egen parameter.

@@ -821,7 +821,12 @@ pub(super) fn pass(
                 };
                 let outcome = match is_figure || kept_definition {
                     true => outcome,
-                    false => super::run::miscounted(outcome, &expr, definitions),
+                    false => super::run::miscounted(
+                        outcome,
+                        &expr,
+                        definitions,
+                        saved.object(c).is_some(),
+                    ),
                 };
                 // #12: `m(x) := x = 3`, en linje i rommet og `Parallell(f, P)` er ingen funksjon av x.
                 let outcome = match super::parse::not_a_function(&expr, &saved.input, c) {
