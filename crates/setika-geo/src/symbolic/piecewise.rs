@@ -99,7 +99,7 @@ pub(super) fn global_value(
 
 /// Rekkefølgen på to tall. Ligger de nærmere enn f64 kan skille (`10^16 + 1` og `10^16`),
 /// avgjør den eksakte differansen; er den ikke et rasjonalt tall, er rekkefølgen ukjent.
-fn exact_order(a: &Expr, b: &Expr) -> Option<std::cmp::Ordering> {
+pub(super) fn exact_order(a: &Expr, b: &Expr) -> Option<std::cmp::Ordering> {
     let (x, y) = (number(a)?, number(b)?);
     if x.is_infinite() || y.is_infinite() || (x - y).abs() > 1e-9 * (1.0 + x.abs().max(y.abs())) {
         return x.partial_cmp(&y);
