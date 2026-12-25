@@ -840,10 +840,14 @@ mod tests {
         for association in &associations {
             let class = association.name.as_deref().expect("klassenavn");
             assert!(hooks.contains(&format!("\"{class}_backup\"")), "{class}");
+            // Eieren før avinstalleringen sammenlignes med Setikas egen klasse.
+            assert!(hooks.contains(&format!("$SetikaEier != \"{class}\"")), "{class}");
             for ext in &association.ext {
                 assert!(hooks.contains(&format!("Software\\Classes\\.{}\"", ext.0)), "{}", ext.0);
             }
         }
+        // Tauri skriver sikkerhetskopien tilbake før POSTUNINSTALL, så eieren leses før.
+        assert!(hooks.contains("!macro NSIS_HOOK_PREUNINSTALL"));
         assert!(hooks.contains("!macro NSIS_HOOK_POSTUNINSTALL"));
         // macOS og Linux beholder sine formater.
         let (value, _) = read_from(Target::MacOS, dir).expect("konfigen kan leses");
