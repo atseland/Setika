@@ -121,3 +121,20 @@ fn a_circle_with_an_undefined_name() {
     assert_eq!(run_rows(&["Sirkel(B, 2)"]), "ERR unknownName");
     assert_eq!(run_rows(&["A = (1, 1)", "Linje(A, B)"]), "ERR unknownName");
 }
+
+/// En rad eleven beholder uregnet (✓, D337), står som skrevet, også med et kall som ellers ville
+/// gitt skrivemåten.
+#[test]
+fn a_kept_row_stays_as_written() {
+    let mut s = ten_digits_on(SurfaceKind::Plane);
+    for (row, text) in
+        ["A = (0, 0)", "B = (4, 0)", "C = (2, 3)", "T = Mangekant(A, B, C)"].iter().enumerate()
+    {
+        let _ = s.cas_eval(row + 1, text, CasMode::Exact);
+    }
+    for (row, text) in [(5, "Omkrets(T)"), (6, "Lengde(1)")] {
+        let CasResult::Ok { row } = s.cas_eval(row, text, CasMode::Keep) else { panic!("{text}") };
+        assert!(row.error.is_none(), "{text}");
+        assert_eq!(row.output.map(|o| o.text).as_deref(), Some(text));
+    }
+}

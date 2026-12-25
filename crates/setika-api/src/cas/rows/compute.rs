@@ -819,7 +819,8 @@ pub(super) fn pass(
                     Some(written) => vertical_line_function(outcome, written, c),
                     None => outcome,
                 };
-                let outcome = match is_figure || kept_definition {
+                // En rad eleven beholder uregnet (✓, D337), står som skrevet med vilje.
+                let outcome = match is_figure || kept_definition || saved.mode == CasMode::Keep {
                     true => outcome,
                     false => super::run::miscounted(
                         outcome,
