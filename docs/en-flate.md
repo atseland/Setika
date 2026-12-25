@@ -104,7 +104,13 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   Rader som leser funksjonen uten å være tall (`u(t)`, `Løs(u(x) = 4)`, `k(t) := u(t) + 1`), gir
   også feilen, ikke det forkortede `t + 1` (#181). Et `Bytt` av glideren (`Bytt(u(3); a = 2)`)
   regnes med verdien eleven valgte, også gjennom en annen funksjon; et `Bytt` av et annet navn
-  slår ikke av glidertallene (review S33 F1, F2).
+  slår ikke av glidertallene (review S33 F1, F2). Det som står utenfor et `Bytt` av glideren,
+  regnes med glidertallene: `u(t) := f(1)/f(1) + t + Bytt(f(1); a = 2)` gir feilen ved a = 0
+  (#190).
+  En rad som står med navnene (`f(x)/f(x)`, `Deriver(…)`, `Løs(…)`), er udefinert når
+  glidertallene gjør den udefinert (D375, #189): raden regnes også med tallene, og gir det
+  «ikke definert», viser raden den feilen. Ellers står svaret med navnene, også når tallene gir
+  en annen feil; `f(x)/x` ved a = 0 gir `a`, fordi den bare er udefinert for x = 0.
   En fri a under en glider a (#154): a er både glideren i en rad over og et fritt navn raden
   skriver (D14), og det symbolske svaret slår dem sammen (`f(1) - a` ble 0). Et tall, et punkt
   eller en kommando fra lista over, med a som navn, regnes derfor med glidertallene og viser og gir

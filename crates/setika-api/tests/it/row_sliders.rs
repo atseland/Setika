@@ -2291,3 +2291,128 @@ fn a_parameter_shadows_a_function_or_slider_with_the_same_name() {
     assert_eq!(answer(&s, 2), "g(u) = u + 1");
     assert_eq!(answer(&s, 3), "3");
 }
+
+fn answer_or_error(s: &Session, row: usize) -> String {
+    let r = &s.cas_rows()[row - 1];
+    match &r.error {
+        Some(e) => e.code.clone(),
+        None => r.output.clone().map(|o| o.text).unwrap_or_default(),
+    }
+}
+
+/// #189 (eierens valg 2026-12-25): en rad som står med navnene (D14, D15), er udefinert når
+/// glidertallene gjør den udefinert. Det som bare er udefinert i enkeltpunkter for x, gir svaret.
+#[test]
+fn a_row_with_the_names_is_undefined_where_the_slider_values_make_it_undefined() {
+    let below = [
+        "f(x)/f(x)",
+        "f(x)/x",
+        "f(x)",
+        "Deriver(f(x)/f(x))",
+        "1/f(x)",
+        "f(x) - f(x)",
+        "Løs(f(x) = 0)",
+        "b := f(x)/f(x)",
+    ];
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let got = |s: &Session| (2..=9).map(|r| answer_or_error(s, r)).collect::<Vec<_>>();
+    let defined = ["1", "a", "a*x", "0", "1/(a*x)", "0"];
+    for v in [1.0, 0.0, 2.0, 0.0, -1.0] {
+        set(&mut s, 1, "a", v);
+        let now = got(&s);
+        match v == 0.0 {
+            true => assert_eq!(
+                now[..6],
+                ["cas.undefined", "a", "a*x", "cas.undefined", "cas.undefined", "0"],
+                "a = 0"
+            ),
+            false => assert_eq!(now[..6], defined, "a = {v}"),
+        }
+        assert_eq!(now[7].starts_with("cas."), v == 0.0, "b, a = {v}: {now:?}");
+        assert!(!now[6].starts_with("cas."), "Løs, a = {v}: {now:?}");
+    }
+    // Under draingen (én gest) til 0 og tilbake.
+    let a = slider_id(&s, 1, "a");
+    s.set_slider(a, 0.0, Some(7));
+    assert_eq!(answer_or_error(&s, 2), "cas.undefined");
+    s.set_slider(a, 3.0, Some(7));
+    assert_eq!(answer_or_error(&s, 2), "1");
+    // Raden redigeres: definert også ved a = 0.
+    set(&mut s, 1, "a", 0.0);
+    eval(&mut s, 2, "f(x)/x");
+    assert_eq!(answer_or_error(&s, 2), "a");
+    eval(&mut s, 2, "f(x)/f(x)");
+    assert_eq!(answer_or_error(&s, 2), "cas.undefined");
+    // Funksjonen slettes: f er et ukjent navn, ikke den gamle definisjonen.
+    assert!(s.cas_delete(1));
+    assert_ne!(answer_or_error(&s, 1), "cas.undefined");
+    assert_eq!(s.cas_rows()[0].input, "f(x)/f(x)");
+}
+
+/// #190: et `Bytt` av glideren i én del av raden skjuler ikke 0/0 i resten.
+#[test]
+fn a_substitute_in_one_part_of_the_row_does_not_hide_the_rest() {
+    let below = [
+        "u(t) := f(1)/f(1) + t + Bytt(f(1); a = 2)",
+        "u(3)",
+        "Bytt(u(3); a = 2)",
+        "u(3) + Bytt(u(3); a = 2)",
+        "f(x)/f(x) + Bytt(f(1); a = 2)",
+        "f(1)/f(1) + Bytt(f(1); a = 2)",
+        "w(t) := f(1) + t + Bytt(f(1); a = 2)",
+        "w(3)",
+    ];
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 2, text);
+    }
+    let got = |s: &Session| (2..=9).map(|r| answer_or_error(s, r)).collect::<Vec<_>>();
+    let undefined = "cas.undefined";
+    let at = "cas.undefinedAt";
+    for v in [1.0, 0.0, 2.0, 0.0] {
+        set(&mut s, 1, "a", v);
+        let expected: Vec<String> = match v == 0.0 {
+            true => vec![
+                undefined.into(),
+                // Som i #181: «ikke definert for t = 3».
+                at.into(),
+                "6".into(),
+                at.into(),
+                undefined.into(),
+                undefined.into(),
+                "w(t) = t + a + 2".into(),
+                "a + 5".into(),
+            ],
+            false => vec![
+                "u(t) = t + 3".into(),
+                "6".into(),
+                "6".into(),
+                "12".into(),
+                "3".into(),
+                "3".into(),
+                // Med et `Bytt` står raden med navnene, som før.
+                "w(t) = t + a + 2".into(),
+                "a + 5".into(),
+            ],
+        };
+        assert_eq!(got(&s), expected, "a = {v}");
+    }
+    // Raden redigeres: uten 0/0 står definisjonen, og u(3) følger den.
+    eval(&mut s, 2, "u(t) := f(1) + t + Bytt(f(1); a = 2)");
+    assert_eq!(answer_or_error(&s, 3), "a + 5");
+    eval(&mut s, 2, "u(t) := f(1)/f(1) + t + Bytt(f(1); a = 2)");
+    assert_eq!(answer_or_error(&s, 3), at);
+    let error = s.cas_rows()[2].error.clone().unwrap();
+    assert!(!format!("{:?}", error.params).contains("bytt"), "{error:?}");
+    // Definisjonen slettes: u er et ukjent navn for radene under.
+    assert!(s.cas_delete(2));
+    assert_eq!(s.cas_rows()[1].input, "u(3)");
+    assert_eq!(s.cas_rows()[1].error.as_ref().map(|e| e.code.as_str()), Some("parse.notAFunction"));
+}
