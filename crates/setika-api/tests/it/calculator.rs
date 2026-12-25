@@ -234,7 +234,7 @@ fn fallback_is_marked_in_both_calculator_forms() {
     // Søket kan overse røtter: merknaden sier det (E20a).
     assert_eq!(a.note.unwrap().code, "cas.searchedSolutions");
     for line in a.result.iter().chain(&a.decimal_result) {
-        assert_eq!(line.sign, setika_api::ResultSign::Approx);
+        assert!(line.shown_approximate(), "{line:?}");
     }
 }
 

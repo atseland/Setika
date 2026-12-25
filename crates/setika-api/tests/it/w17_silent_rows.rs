@@ -412,7 +412,7 @@ fn a_named_intersection_of_graphs_names_the_first_point() {
     }
     assert_eq!(
         lines(&s, 3),
-        ["P = (-sqrt(2), 0)", "P = (-1.414, 0)", "A = (sqrt(2), 0)", "A = (1.414, 0)"]
+        ["P = (-sqrt(2), 0)", "P ≈ (-1.414, 0)", "A = (sqrt(2), 0)", "A ≈ (1.414, 0)"]
     );
     assert_eq!(lines(&s, 4), ["(-sqrt(2), 0)"]);
     assert_eq!(lines(&s, 8), ["(-2, 0)"]);

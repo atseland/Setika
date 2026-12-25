@@ -10,6 +10,7 @@
 // Svarene finnes i DOM-en: `[data-answer]` rundt svaret på en rad, `.result-answer[data-pickable]`
 // for svaret på hver linje (betingelsen under står utenfor), `[data-part]` for flatene (Formula), og `[data-answer-scope]` rundt radene et
 // felt kan hente fra (CAS-loggen, en deloppgave i besvarelsen).
+import { shownApproximate } from "./approximate";
 import type { AnswerPart, ResultLine } from "../backend/api";
 import { announce, speak } from "../shared/a11y";
 import { t } from "../i18n";
@@ -157,7 +158,8 @@ function picks(line: ResultLine): AnswerPart[] {
 
 /** Det skjermleseren sier om det markerte: «x = −1, løsning 1 av 2». */
 async function describe(stop: Stop) {
-  const approximate = stop.line.sign === "approx";
+  // En del av et avrundet svar (`(1, 1.414)` i `A ≈ (1, 1.414)`) leses også som omtrent.
+  const approximate = shownApproximate(stop.line);
   if (stop.part === undefined) {
     const said = await speak(stop.line.value.text, approximate);
     return t("cas.pick.whole", { said });

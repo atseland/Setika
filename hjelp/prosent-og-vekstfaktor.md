@@ -47,7 +47,7 @@ Hvis du vil vite når verdien når et bestemt beløp, løser du likningen med L�
 
 ```cas
 Løs(2000*1.05^x = 3000)
-≈ x = 8.31
+→ x ≈ 8.31
 ```
 
 Mer om dette står i [Løs en eksponentiallikning](eksponentiallikning.md).

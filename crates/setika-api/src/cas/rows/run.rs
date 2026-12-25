@@ -756,6 +756,15 @@ fn run_rounded(
                 exact_answer.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
             let numeric_rounded = mode == CasMode::Numeric
                 && carried.as_ref().is_some_and(|exact| !setika_cas::same_value(exact, &result));
+            // D374: `Numerisk` på et eksakt tall som vises nøyaktig (`1/2` gir `0.5`), står med
+            // `=`. Et svar som vises avrundet (`1/16` gir `0.063`), eller som motoren alt har regnet med desimaltall (en regresjon), beholder `≈`.
+            let numeric_exact = mode == CasMode::Numeric
+                && !approximate
+                && !rounded_by_command
+                && carried.as_ref().is_some_and(|exact| {
+                    !setika_cas::has_decimal(exact) && setika_cas::same_value(exact, &result)
+                })
+                && !result::digits_lost(&result);
             // E35 (1): radene under regner videre med det eksakte svaret med 15 gjeldende siffer,
             // ikke med de ti som vises; de får `≈` fordi verdien fortsatt er et desimaltall.
             let passed = carried
@@ -800,6 +809,12 @@ fn run_rounded(
                 && line.sign == ResultSign::Gives
             {
                 line.sign = ResultSign::Approx;
+            }
+            if numeric_exact
+                && let Some(line) = outcome.lines.first_mut()
+                && line.sign == ResultSign::Approx
+            {
+                line.sign = ResultSign::Equals;
             }
             match decided {
                 Some(truth) => Outcome { boolean: Some(truth), ..truth_outcome(truth, outcome) },

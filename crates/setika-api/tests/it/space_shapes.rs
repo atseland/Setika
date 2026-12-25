@@ -119,8 +119,8 @@ fn named_objects_give_the_same_exact_answers() {
     assert_eq!(out[5], "2*sqrt(2)/3");
     assert_eq!(out[6], "1");
     // Standard viser målte vinkler i grader (E138 (e)); eksakt bare når de er en brøkdel av π.
-    assert_eq!(out[7], "α = 53.39572356°");
-    assert_eq!(out[8], "β = 41.8103149°");
+    assert_eq!(out[7], "α ≈ 53.39572356°");
+    assert_eq!(out[8], "β ≈ 41.8103149°");
 }
 
 #[test]
@@ -159,7 +159,7 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     // parameteren eleven skrev.
     assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = (0, 0, 0) + s·[0, 0, 1]");
     assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A = (3, -2, 4)");
-    assert_eq!(run(&mut s, "Vinkel(l, m)"), "α = 63.43494882°");
+    assert_eq!(run(&mut s, "Vinkel(l, m)"), "α ≈ 63.43494882°");
 }
 
 /// E98: med en ukjent i punktet eller retningen blir det ingen figur, men raden står i formen

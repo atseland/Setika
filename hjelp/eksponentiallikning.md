@@ -24,14 +24,14 @@ Ellers får du det eksakte svaret med logaritmer og et desimaltall under:
 ```cas
 Løs(2^x = 10)
 → x = ln(10)/ln(2)
-≈ x = 3.322
+→ x ≈ 3.322
 ```
 
 Står det desimaltall i likningen, er svaret et desimaltall:
 
 ```cas
 Løs(2000*1.05^x = 3000)
-≈ x = 8.31
+→ x ≈ 8.31
 ```
 
 ## Når Løs ikke finner noen løsning

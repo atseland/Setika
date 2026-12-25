@@ -757,7 +757,7 @@ describe("CAS og kalkulator i nettleseren", () => {
     assert.equal(withButton, await height(), "knappen gjør ikke raden høyere");
     await flip.evaluate((el) => (el.style.display = ""));
 
-    // = → ≈: desimalformen, uten ≈ foran svaret (knappen viser formen).
+    // = → ≈: desimalformen. Knappen viser formen, og ≈ står også foran svaret (D374).
     await flip.click();
     await t.until(async () => (await answer()).value.text === "11.211", "desimalformen");
     assert.equal(await flip.textContent(), "≈");
@@ -765,8 +765,8 @@ describe("CAS og kalkulator i nettleseren", () => {
     await line(5).locator("output math").first().waitFor();
     const output = await line(5).locator("output").innerText();
     assert.match(output, /11[.,]211/);
-    assert.doesNotMatch(output, /≈/);
-    // Skjermleseren får fortsatt «omtrent».
+    assert.match(output, /≈/);
+    // Skjermleseren sier «omtrent», som tegnet.
     assert.match(
       (await line(5).locator("output [role=math]").first().getAttribute("aria-label")) ?? "",
       /omtrent/,

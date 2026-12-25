@@ -3,6 +3,7 @@
 // Kalkulatoren er frakoblet: den regner bare med det som står i regnestykket (tall, konstanter,
 // innebygde funksjoner og tidligere svar) og ser ikke objektene i figuren. Bare vinkelenheten
 // følger dokumentet. Historikken regnes ikke ut på nytt når figuren endres.
+import { shownApproximate } from "../../cas/approximate";
 import { createEffect, createSignal, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { api, type CalcAnswer, type CalcEntry } from "../../backend/api";
@@ -83,7 +84,7 @@ function lines(answer: CalcAnswer) {
   const extra = decimalResult.filter(
     (line) => (line.sign === "approx" || line.sign === "equals") && !shown.has(line.value.text),
   );
-  return result.some((line) => line.sign === "approx") ? result : [...result, ...extra];
+  return result.some(shownApproximate) ? result : [...result, ...extra];
 }
 
 const COLUMNS = { functions: 10, numbers: 6 };

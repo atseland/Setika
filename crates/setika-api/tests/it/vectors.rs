@@ -219,7 +219,7 @@ fn a_vector_answer_has_decimals_in_numeric_mode() {
     let rows = ["[1, 2, 3] / 3"];
     assert_eq!(
         run_on(SurfaceKind::Space, CasMode::Numeric, &rows),
-        "u = [0.3333333333, 0.6666666667, 1]"
+        "u ≈ [0.3333333333, 0.6666666667, 1]"
     );
 }
 
@@ -521,7 +521,7 @@ fn angles_between_points_of_two_parameters() {
             CasMode::Numeric,
             false,
             &["u := [1, 2]", "Vinkel(u, [3, 1])"],
-            "α = 0.7853981634",
+            "α ≈ 0.7853981634",
         ),
     ];
     for (surface, mode, degrees, rows, expected) in cases {

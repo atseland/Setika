@@ -75,12 +75,16 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
         return outcome;
     };
     // I Standard er svaret i radianer og avrundet; gradene tas av vinkelen i figuren, med alle
-    // sifrene. Tegnet (`≈`) er det radianene fikk.
+    // sifrene. Tegnet følger gradene: `≈` bare når siffer faller bort (`63.435°`), `=` for
+    // `90°` (D374).
+    let lost = std::cell::Cell::new(false);
     let degrees = |e: &Expr| -> Option<Expr> {
         let e = match standard {
             true => {
                 let v = object?.value.as_number()?.to_degrees();
-                format::short_expr(&Expr::Number(setika_expr::Number::decimal(v)?))
+                let full = Expr::Number(setika_expr::Number::decimal(v)?);
+                lost.set(rounded_away(&full));
+                format::short_expr(&full)
             }
             // Svaret radene under får, har 15 sifre (E35 (1)); raden viser `DIGITS`.
             false => super::references::rewrite(e, &|n| {
@@ -139,12 +143,58 @@ pub(super) fn in_degrees(saved: &Row, mut outcome: Outcome, c: &Construction) ->
     let value = shown(&read);
     if let Some(line) = outcome.lines.first_mut() {
         result::set_value(line, value.clone());
-        if rounded {
+        if rounded || lost.get() {
             line.sign = ResultSign::Approx;
+        } else if standard {
+            // Gradene som vises, er vinkelen i figuren (`90°`). Radene under regner med
+            // radianene, som er et desimaltall og gir dem sitt eget tegn.
+            line.sign = result::sign_of(&read);
+            outcome.approximate = false;
         }
     }
     outcome.output = Some(value);
     outcome
+}
+
+/// Koordinatene til et punkt eller en vektor i figuren, slik flyttallene er.
+fn coordinates(o: &setika_geo::GeoObject) -> Option<Vec<f64>> {
+    use setika_geo::{GeoValue, SpaceValue};
+    match &o.value {
+        GeoValue::Point(p) => Some(vec![p.x, p.y]),
+        GeoValue::Vector { start, end } => Some(vec![end.x - start.x, end.y - start.y]),
+        GeoValue::Space(SpaceValue::Point(p)) => Some(vec![p.x, p.y, p.z]),
+        GeoValue::Space(SpaceValue::Vector { start, end }) => {
+            Some(vec![end.x - start.x, end.y - start.y, end.z - start.z])
+        }
+        _ => None,
+    }
+}
+
+/// Største koordinat der et flyttall som er lik tallene som vises, regnes som svaret. Ved 10^9
+/// skiller ikke flyttallene to kandidater som ligger tett (`Brennpunkt` av en smal hyperbel).
+const TRUSTED: f64 = 1e6;
+
+/// Er tallene i `text` (`(5, 3, 0)`) nøyaktig flyttallene `xs`, så ingen siffer er falt bort?
+fn shows_floats(xs: &[f64], text: &str) -> bool {
+    if xs.iter().any(|x| x.abs() >= TRUSTED) {
+        return false;
+    }
+    let Ok(Expr::Tuple(items)) = setika_expr::parse(text) else { return false };
+    let number = |e: &Expr| match e {
+        Expr::Number(n) => Some(n.to_f64()),
+        Expr::Unary { op: UnaryOp::Neg, expr } => match &**expr {
+            Expr::Number(n) => Some(-n.to_f64()),
+            _ => None,
+        },
+        _ => None,
+    };
+    items.len() == xs.len() && items.iter().zip(xs).all(|(e, x)| number(e) == Some(*x))
+}
+
+/// Faller siffer bort når tallet `full` rundes av slik [`format::short_expr`] viser det?
+fn rounded_away(full: &Expr) -> bool {
+    let shown = format::short_expr(full);
+    shown != *full && !setika_cas::same_value(full, &shown)
 }
 
 /// Et tall skrevet med hele tall og brøker, uten π eller funksjoner.
@@ -243,19 +293,19 @@ pub(super) fn figure_outcome(
             && o.value.is_defined()
     }) && let Some(value) = crate::object::decimal_value(o)
     {
-        // Et punkt uten eksakt form er regnet ut med flyttall: `≈`, også når ingen siffer er falt
-        // bort, for et rundt flyttall er ikke vist å være eksakt (#8 (d)). En vektor står med `→`
-        // når motoren har vist at tallene er vektoren mellom punkter skrevet med hele tall og brøker.
-        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value) {
+        // Et punkt uten eksakt form er regnet ut med flyttall: `≈` når siffer faller bort når
+        // tallene rundes av til visning, `→` når flyttallene er tallene som vises
+        // (`(5, 3, 0)`, D374). En vektor står også med `→` når motoren har vist at tallene er
+        // vektoren mellom punkter skrevet med hele tall og brøker.
+        // Punktet står med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene er for
+        // Egenskaper.
+        let value = crate::object::rounded_line_value(o).unwrap_or(value);
+        let sign = if o.kind == ObjectKind::Vector && shows_exact_vector(c, o, &value)
+            || coordinates(o).is_some_and(|xs| shows_floats(&xs, &value.text))
+        {
             ResultSign::Gives
         } else {
             ResultSign::Approx
-        };
-        // Med ≈ står punktet med svarrundingen, som andre desimalsvar (D5, #87); de ti sifrene
-        // er for Egenskaper.
-        let value = match crate::object::rounded_line_value(o) {
-            Some(rounded) if sign == ResultSign::Approx => rounded,
-            _ => value,
         };
 
         outcome.lines = vec![result::line(sign, value.clone())];

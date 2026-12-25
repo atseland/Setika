@@ -228,7 +228,7 @@ fn a_measure_of_a_point_built_in_the_row_shows_the_figure_value() {
     assert_eq!(answer(&r), "3.807886553");
     assert_eq!(r.result.first().map(|l| l.sign), Some(ResultSign::Approx));
     let r = eval(&mut s, 2, "d := Avstand(Midtpunkt(Linjestykke(A, B)), (0, 0))", CasMode::Exact);
-    assert_eq!(answer(&r), "d = 3.807886553");
+    assert_eq!(answer(&r), "d ≈ 3.807886553");
 }
 
 /// E93: tallet fra en slik måling kan brukes videre, også når det er avrundet (`≈` følger med).
