@@ -32,6 +32,14 @@ describe("affected-rules", () => {
     for (const name of all) assert.ok(got.includes(name), name);
   });
 
+  it("hver fil i mattefeltets komponenter har en regel (#100)", () => {
+    const dir = new URL("../src/components/math/", import.meta.url);
+    for (const file of readdirSync(dir)) {
+      const path = `ui/src/components/math/${file}`;
+      assert.ok(testsFor(path).length > 0, path);
+    }
+  });
+
   it("Hypotesetest gir sannsynlighetstestene", () => {
     assert.ok(testsFor("crates/setika-api/src/hypothesis.rs").includes("probability"));
   });
