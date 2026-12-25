@@ -260,12 +260,14 @@ pub(crate) fn fit_numbers(list: &mut DrawList, vp: &Viewport) -> Margin {
         () if near(pos[1], row) => Some(AxisId::X),
         () => Some(AxisId::Y),
     };
-    // Et tall hører til en strek innenfor utsnittet. Står streken i selve kanten eller utenfor,
-    // syntes tallet aldri helt; det tas bort i stedet for å få marg, så en figur uten klipping
-    // blir som før. Streken står 3 px til venstre for tallet på x-aksen og 3 px under det på y.
+    // Et tall på en strek innenfor utsnittet står, med marg om det trengs. Står streken i selve
+    // kanten eller utenfor, står tallet bare om noe av det syntes i bildet uten marg (som ved
+    // venstre og nedre kant, der tallet står innenfor); et tall helt utenfor syntes aldri og tas
+    // bort, så en figur uten klipping blir som før. Streken står 3 px til venstre for tallet på
+    // x-aksen og 3 px under det på y.
     list.items.retain(|item| {
         let DrawItem::Text { pos, text, axis: None, .. } = item else { return true };
-        match axis_of(*pos, text) {
+        let on_line = match axis_of(*pos, text) {
             None => true,
             Some(AxisId::X) => {
                 let x = pos[0] - 3.0 * ux;
@@ -275,7 +277,14 @@ pub(crate) fn fit_numbers(list: &mut DrawList, vp: &Viewport) -> Margin {
                 let y = pos[1] - 3.0 * uy;
                 vp.ymin + uy * 1e-6 < y && y < vp.ymax - uy * 1e-6
             }
-        }
+        };
+        // I piksler fra øverste venstre hjørne.
+        let (x, baseline) = ((pos[0] - vp.xmin) / ux, (vp.ymax - pos[1]) / uy);
+        let seen = x < vp.width_px
+            && x + number_px(text) > 0.0
+            && baseline > 0.0
+            && baseline - ASCENT_PX < vp.height_px;
+        on_line || seen
     });
     let left = |wanted: AxisId| {
         list.items
@@ -459,6 +468,35 @@ mod tests {
         let margin = fit_numbers(&mut list, &vp);
         assert!(numbers(&list).contains(&"-0.02"), "{:?}", numbers(&list));
         assert_eq!(margin.right, 0.0, "{margin:?}");
+    }
+
+    /// Fra kontrollen (F1): et tall på en strek i kanten står når det syntes i bildet. Ved
+    /// venstre og nedre kant står det innenfor; ved øvre og høyre kant står det helt utenfor og
+    /// syntes ikke, som før.
+    #[test]
+    fn a_number_on_a_line_at_the_edge_stays_when_it_shows() {
+        // Nedre kant: y fra −5 til 1.6, −5 er eneste y-tall utenom 0.
+        let vp = figure(-3.5, 3.5, -5.0, 1.6);
+        let mut list = grid(&vp);
+        assert!(numbers(&list).contains(&"-5"), "{:?}", numbers(&list));
+        let margin = fit_numbers(&mut list, &vp);
+        assert!(numbers(&list).contains(&"-5"), "{:?}", numbers(&list));
+        assert_eq!(margin, Margin::default());
+        // Venstre kant: x fra −10 til 4.
+        let vp = figure(-10.0, 4.0, -3.0, 3.0);
+        let mut list = grid(&vp);
+        assert!(numbers(&list).contains(&"-10"), "{:?}", numbers(&list));
+        fit_numbers(&mut list, &vp);
+        assert!(numbers(&list).contains(&"-10"), "{:?}", numbers(&list));
+        // Øvre og høyre kant: tallet står helt utenfor bildet og tas bort, uten marg.
+        for vp in [figure(-3.5, 3.5, -1.6, 5.0), figure(-4.0, 10.0, -3.0, 3.0)] {
+            let mut list = grid(&vp);
+            let edge = if vp.ymax == 5.0 { "5" } else { "10" };
+            assert!(numbers(&list).contains(&edge), "{:?}", numbers(&list));
+            let margin = fit_numbers(&mut list, &vp);
+            assert!(!numbers(&list).contains(&edge), "{:?}", numbers(&list));
+            assert_eq!(margin, Margin::default(), "{edge}");
+        }
     }
 
     /// En figur der alle tall har plass, blir som før: ingen marg og samme SVG.

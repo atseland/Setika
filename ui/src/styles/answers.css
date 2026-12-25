@@ -184,6 +184,7 @@ dialog.dialog.answer-adjust {
 }
 
 .answer-adjust-view {
+  position: relative;
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
@@ -198,10 +199,10 @@ dialog.dialog.answer-adjust {
   cursor: grabbing;
 }
 
+/* Plassen og størrelsen settes i AdjustFigure, så utsnittet står i samme rute uansett marg. */
 .answer-adjust-view img {
+  position: absolute;
   display: block;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
   user-select: none;
 }

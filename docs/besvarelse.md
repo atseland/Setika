@@ -164,7 +164,10 @@ Filformat: `answers`, `figures` per oppgave og `included` per CAS-rad; se ARCHIT
   streken sin; bildet beholder størrelsen, viewBoxen utvides, og rutenett og grafer klippes ved
   utsnittet som før. Et tall som ville stått oppå et aksenavn, tas bort bare når aksen har et annet
   tall igjen (0 i origo teller ikke); ellers står det, også oppå navnet, fordi det eneste andre er å
-  flytte tall eller navn. Tall på en strek i selve kanten syntes aldri og tas bort. Bredden anslås
+  flytte tall eller navn. Et tall på en strek i selve kanten står når det syntes i bildet (venstre og
+  nedre kant); står det helt utenfor (øvre og høyre kant), tas det bort som før. I «Juster» står
+  utsnittet i en fast rute med 24 × 18 px ramme (`PAD_X`/`PAD_Y` i `AdjustFigure.tsx`), så drag og
+  rullezoom følger musen nøyaktig selv når margen endres; marg ut over rammen klippes der. Bredden anslås
   per tegn (sifre 7.5 px, punktum 3.5, minus 5). Grafikkfeltet gjør ikke dette: der flyttes utsnittet.
 - Prikken på fanen har teksten «Mangler svar: …» som beskrivelse, så fanens navn er uendret.
 - Etter review: en fil med et svar under noe annet enn en bokstav a–z eller `""` (delen uten bokstav, `setika-doc/src/limits.rs`), eller et svar over
