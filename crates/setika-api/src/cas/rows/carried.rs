@@ -20,16 +20,21 @@ pub(super) struct Carried {
     /// Glidernavn som alt er slått sammen med en parameter eller en definisjon i en definisjon over
     /// (`h(a) := f(a) + a`, #158, #159). Ingenting skiller dem igjen, heller ikke `Bytt`.
     pub(super) merged: BTreeSet<String>,
+    /// De skjulte navnene til gliderne bak hvert glidernavn i `sliders` (`a` → `a_r1`): hvilken
+    /// rad glideren kom fra, også gjennom `$n` (#193). To rader med hver sin a gir to navn.
+    pub(super) hidden: BTreeMap<String, BTreeSet<String>>,
 }
 
 /// Det raden `asked` bærer, før den er regnet: det navnene den leser (`carried`) og radene den
 /// viser til med `$n` (`refs`, etter radnummer) bærer, glidernavnene raden eier selv, og de frie
 /// navnene i den. Inne i `Bytt` er navnene den setter tall for, borte (review S20b F2, S21 F2).
 /// Den andre verdien er glidernavnene som bare kommer fra `$n` eller fra et navn uten glidertall
-/// (`valued`), og derfor ikke kan holdes atskilt ved å regne med tallene.
+/// (`valued`), og derfor ikke kan holdes atskilt ved å regne med tallene. `own_hidden` er de
+/// skjulte navnene til glidene raden eier (`a` → `a_r1`).
 pub(super) fn of_row(
     asked: &Expr,
     saved: &Row,
+    own_hidden: &BTreeMap<String, String>,
     definitions: &Definitions,
     carried: &BTreeMap<String, Carried>,
     refs: &dyn Fn(usize) -> Option<Carried>,
@@ -39,6 +44,10 @@ pub(super) fn of_row(
     let walk = Walk { definitions, carried, refs, valued, own: &own };
     let (mut row, mut apart) = walk.of(asked, &BTreeSet::new());
     row.sliders.extend(own.iter().cloned());
+    for (name, hidden) in own_hidden {
+        row.hidden.entry(name.clone()).or_default().insert(hidden.clone());
+    }
+    row.tidy();
     apart.extend(row.merged.iter().cloned());
     (row, apart)
 }
@@ -61,6 +70,9 @@ impl Walk<'_> {
             row.sliders.extend(c.sliders);
             row.free.extend(c.free);
             row.merged.extend(c.merged);
+            for (name, hidden) in c.hidden {
+                row.hidden.entry(name).or_default().extend(hidden);
+            }
             apart.extend(a);
         };
         match e {
@@ -96,6 +108,7 @@ impl Walk<'_> {
                 if is_substitute(name) {
                     for n in substituted(args) {
                         row.sliders.remove(&n);
+                        row.hidden.remove(&n);
                         row.free.remove(&n);
                         apart.remove(&n);
                     }
@@ -121,6 +134,7 @@ impl Walk<'_> {
                         && !self.reads_free(pieces, p, &inner);
                     if row.sliders.contains(p) && proven && self.drops_out(pieces, p, &inner) {
                         row.sliders.remove(p);
+                        row.hidden.remove(p);
                         row.free.remove(p);
                         apart.remove(p);
                     } else if row.sliders.contains(p) {
@@ -251,6 +265,30 @@ impl Carried {
         }
         self.sliders.retain(|n| names.contains(n));
         self.free.retain(|n| names.contains(n));
+        self.tidy();
+    }
+
+    /// Ingen glider bærer svaret (det viser glidertallene).
+    pub(super) fn clear_sliders(&mut self) {
+        self.sliders.clear();
+        self.hidden.clear();
+    }
+
+    /// Bare glidernavnene svaret bærer, har skjulte navn.
+    fn tidy(&mut self) {
+        self.hidden.retain(|n, _| self.sliders.contains(n));
+    }
+
+    /// Det ene skjulte navnet bak hvert glidernavn som har ett (`a` → `a_r1`). Et navn med to
+    /// (to rader med hver sin a) er ikke med.
+    pub(super) fn unique_hidden(&self) -> BTreeMap<&str, &str> {
+        self.hidden
+            .iter()
+            .filter_map(|(n, h)| match h.len() {
+                1 => h.first().map(|h| (n.as_str(), h.as_str())),
+                _ => None,
+            })
+            .collect()
     }
 }
 
