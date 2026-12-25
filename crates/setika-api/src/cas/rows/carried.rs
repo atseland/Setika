@@ -139,9 +139,16 @@ impl Walk<'_> {
         else {
             return false;
         };
+        // Står et kall eller et navn som bærer glideren igjen uutvidet (`f'(1)`, `Integral(f, 0,
+        // 1)`), er fravær av frie symboler ikke noe bevis (review S30 F1).
+        let carrier = |n: &str| {
+            self.carried.get(n.trim_end_matches('\'')).is_some_and(|c| c.sliders.contains(name))
+        };
         parts.iter().all(|e| {
             let inserted = engine::inserted(&renamed(e, name, &own), self.definitions);
-            setika_cas::simplify(&inserted).is_ok_and(|e| !e.free_symbols().contains(name))
+            !mentions(&inserted, &carrier)
+                && setika_cas::simplify(&inserted)
+                    .is_ok_and(|e| !e.free_symbols().contains(name) && !mentions(&e, &carrier))
         })
     }
 
@@ -169,6 +176,15 @@ impl Walk<'_> {
             Some(c) => (c.clone(), c.sliders.clone()),
             None => Default::default(),
         }
+    }
+}
+
+/// Står et symbol eller et kall med et navn `hit` godtar, i `e`?
+fn mentions(e: &Expr, hit: &dyn Fn(&str) -> bool) -> bool {
+    match e {
+        Expr::Symbol(n) if hit(n) => true,
+        Expr::Call { name, .. } if hit(name) => true,
+        other => other.children().into_iter().any(|c| mentions(c, hit)),
     }
 }
 

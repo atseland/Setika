@@ -2049,3 +2049,30 @@ fn a_parameter_with_the_slider_name_is_merged_unless_the_slider_provably_drops_o
     let _ = s.cas_eval(3, "m(t)", CasMode::Exact);
     assert_eq!(shown_or_error(&s, 2..=3), ["m(a) = a + k", "t + k"]);
 }
+
+/// Review S30 F1: fravær av frie symboler er bevis bare når alle kall som bærer glideren, er
+/// utvidet. `f'(1)`, `f''(1)`, `Integral`, `Verdi` og en funksjon av en funksjon med glideren
+/// igjen gir feilen; `f(f(0))` faller bort.
+#[test]
+fn a_slider_is_proven_gone_only_when_every_call_carrying_it_is_expanded() {
+    let free = "cas.sliderNameFree";
+    let cases: [(&str, [&str; 2]); 8] = [
+        ("h(a) := f'(1) + a", [free, free]),
+        ("h(a) := f''(1) + a", [free, free]),
+        ("h(a) := Integral(f; 0, 1) + a", [free, free]),
+        ("h(a) := Integral(f(x); 0, 1) + a", [free, free]),
+        ("h(a) := Deriver(f(x); x) + a", [free, free]),
+        ("h(a) := Verdi(f, 1) + a", [free, free]),
+        ("h(a) := f(f(1)) + a", [free, free]),
+        ("h(a) := f(f(0)) + a", ["h(a) = a", "t"]),
+    ];
+    for (text, expected) in cases {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := a x");
+        make_sliders(&mut s, 1);
+        set(&mut s, 1, "a", 2.0);
+        let _ = s.cas_eval(2, text, CasMode::Exact);
+        let _ = s.cas_eval(3, "h(t)", CasMode::Exact);
+        assert_eq!(shown_or_error(&s, 2..=3), expected, "{text}");
+    }
+}
