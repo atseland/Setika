@@ -300,6 +300,34 @@ pub(super) fn figure_outcome(
     } else if object.is_none()
         && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
         && v.is_finite()
+        && let Some(exact) = super::figure_exact::exact_measure(
+            c,
+            full.assigned_value().unwrap_or(full),
+            v,
+            cas,
+            definitions,
+        )
+    {
+        // Målet av en figur skrevet rett inn (`Omkrets(Sirkel((0, 0), 1/2))`) er eksakt, som for
+        // en figur med navn (#106), og desimaltallet er den andre svarformen. Regnet numerisk
+        // står desimaltallet, og radene under regner med det eksakte, som ellers i numerisk modus.
+        let exact = named_value(full, exact);
+        let value = shown(&exact);
+        let sign = match full {
+            Expr::Assign { .. } => ResultSign::Gives,
+            _ => ResultSign::Equals,
+        };
+        let lines = vec![result::line(sign, value)];
+        let decimal = result::decimal_lines(CasMode::Exact, &exact, &lines, c.degrees());
+        (outcome.lines, outcome.decimal) = match decimal {
+            Some(decimal) if saved.mode == CasMode::Numeric => (decimal, None),
+            decimal => (lines, decimal),
+        };
+        outcome.output = outcome.lines.first().map(|l| l.value.clone());
+        outcome.result = Some(exact);
+    } else if object.is_none()
+        && let Some(v) = figure_number(c, full.assigned_value().unwrap_or(full))
+        && v.is_finite()
     {
         let mut value = format::Value::Number(v).dto();
         // Motoren kunne ikke regne målet, så tallet er målt i figuren med flyttall. Det er en

@@ -363,6 +363,26 @@ pub(super) fn exact_eccentricity(
     in_written_form(&e, cas.simplify(&e)?)
 }
 
+/// Målet i en figurrad (`Omkrets(Sirkel((0, 0), 1/2))`, `Volum(Kule((0, 0, 0), 2))`) eksakt,
+/// regnet av motoren som for et objekt med navn (#106). Svaret gjelder bare når det er eksakt og
+/// stemmer med tallet `figure` figuren målte.
+pub(super) fn exact_measure(
+    c: &Construction,
+    call: &Expr,
+    figure: f64,
+    cas: &engine::SymbolicCas,
+    definitions: &engine::Definitions,
+) -> Option<Expr> {
+    let Expr::Call { name, args } = call else { return None };
+    let formula = super::measure::exact_measure(name, args, c)?;
+    let formula = super::measure::measured(&formula, c, definitions);
+    let ran = super::run::run(crate::CasMode::Exact, formula, c, cas, definitions);
+    let exact = ran.result.filter(|_| ran.error.is_none() && !ran.approximate)?;
+    (exact.free_symbols().is_empty() && !setika_cas::has_decimal(&exact)).then_some(())?;
+    close(c, &exact, figure).then_some(())?;
+    in_written_form(call, exact)
+}
+
 /// Medianen fra det første hjørnet til midtpunktet av de to andre.
 fn median(points: &[Expr]) -> Option<(Expr, Expr)> {
     let [p, b, c] = points else { return None };
