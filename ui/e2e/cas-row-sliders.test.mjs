@@ -343,7 +343,7 @@ describe("glidere som raden eier", () => {
       await t.press(eye);
       await t.until(async () => (await eye.getAttribute("aria-pressed")) === shown, shown);
       await t.idle();
-      assert.equal((await t.casRows())[0].error, undefined, `rad 1 etter ${shown}`);
+      assert.ok(!(await t.casRows())[0].error, `rad 1 etter ${shown}`);
       assert.equal(await t.casError(1).count(), 0);
     }
     assert.deepEqual(await outputs(), ["a = 2", "f(x) = 2*x^2"]);

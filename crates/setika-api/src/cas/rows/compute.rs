@@ -991,20 +991,19 @@ pub(super) fn pass(
         // For en vist rad prøves tilbudet ved å redigere objektet hennes (`Trace::tried`).
         let trial_run = tried.is_some() && saved.object(c).is_some();
         let undefined_names = tried.unwrap_or_default();
-        // En funksjon er vist når den er synlig. Andre objekter er vist når raden har dem, men
-        // ikke når objektet står skjult fordi raden mangler navn (E40 (7)) eller gir en feil (R2).
-        let shown = saved.object(c).is_some_and(|o| {
-            o.style.visible
-                || (o.kind != ObjectKind::Function
-                    && undefined_names.is_empty()
-                    && outcome.error.is_none())
-        });
+        // Raden er vist når objektet er synlig. Et objekt andre bygger på, står skjult og hører
+        // til raden når eleven skjuler den (#126), som en funksjon.
+        let shown = saved.object(c).is_some_and(|o| o.style.visible);
+        // Et objekt raden har, også skjult, står med øyet; en skjult funksjon kan vises som en
+        // vannrett graf.
+        let has_object =
+            saved.object(c).is_some_and(|o| o.style.visible || o.kind != ObjectKind::Function);
         // En konstant derivert kan vises som en vannrett graf i planet.
         let number_only = !(derivative && c.dimension() == Dimension::Plane)
             && outcome.error.is_none()
             && outcome.boolean.is_none()
             && defined.is_none()
-            && !shown
+            && !has_object
             && !is_figure
             && outcome.result.as_ref().is_some_and(|r| {
                 !result::is_statement(r)

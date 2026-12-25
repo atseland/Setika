@@ -1913,8 +1913,10 @@ fn hiding_and_showing_a_slider_row_keeps_what_it_means() {
     for _ in 0..2 {
         shown(&mut s, 2, false);
         assert!(!visible(&s, "a"));
+        assert!(!s.cas_rows()[1].shown, "øyet er av");
         shown(&mut s, 2, true);
         assert!(visible(&s, "a"));
+        assert!(s.cas_rows()[1].shown, "øyet er på");
         assert!(s.cas_rows()[1].object.is_some(), "raden eier glideren igjen");
         assert_eq!(shown_or_error(&s, 2..=4), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
     }
@@ -1937,6 +1939,27 @@ fn hiding_and_showing_a_slider_row_keeps_what_it_means() {
     eval(&mut s, 1, "a := 4");
     shown(&mut s, 1, true);
     assert_eq!(shown_or_error(&s, 1..=3), ["a = 4", "f(x) = 4*x^2", "b = 5"]);
+    // Den skjulte raden slettes med det som bygger på a, som når den vises, og angre gir alt
+    // tilbake.
+    let mut seen = new_session_from(&s);
+    assert!(seen.cas_delete(1));
+    assert_eq!(seen.cas_rows().len(), 1, "vist");
+    shown(&mut s, 1, false);
+    let before = shown_or_error(&s, 1..=3);
+    assert!(s.cas_delete(1));
+    assert_eq!(s.cas_rows().len(), 1);
+    s.undo();
+    assert_eq!(shown_or_error(&s, 1..=3), before);
+    assert!(!s.cas_rows()[0].shown);
+    shown(&mut s, 1, true);
+    assert!(visible(&s, "a"));
+    // Raden gjøres om til et deloppgavemerke og tilbake mens a er skjult.
+    shown(&mut s, 1, false);
+    eval(&mut s, 1, "b)");
+    eval(&mut s, 1, "a := 4");
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 4", "f(x) = 4*x^2", "b = 5"]);
+    assert!(visible(&s, "a"));
 }
 
 /// #126 med «Lag glidere»: å skjule og vise funksjonsraden beholder gliderne og svaret.

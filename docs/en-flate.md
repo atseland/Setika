@@ -64,6 +64,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
   et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
   2026-12-17).
+- **Å skjule og vise en rad endrer aldri hva den betyr (#126).** Bygger noe på objektet (glideren
+  `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
+  igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om
+  objektet er synlig, for alle slags objekter: et objekt skjult i Egenskaper har øyet av, og øyet
+  viser det igjen (`compute.rs`, `shown`; agentens valg, S30).
 - **Rader under ser ikke radens glidere**: `a + 1` og `Løs(f'(x) = 0; x)` står symbolsk.
   Unntaket er en rad som bygger på funksjonen og er en funksjonsdefinisjon (`g(x) := f(x) + 1`,
   `d(x) := f'(x)`, også via en annen funksjon; #124), et tall (`b := f(2)`, `f(2)`, `f'(1)`) eller
