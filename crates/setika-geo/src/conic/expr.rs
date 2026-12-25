@@ -1,6 +1,6 @@
 //! Andregradslikninger i `x` og `y`: gjenkjenning av oppbygningen og uttrekk av koeffisientene.
 
-use setika_expr::{Env, Expr};
+use setika_expr::{BinaryOp, Env, Expr};
 
 use crate::polynomial::{CONIC, degree, quadratic};
 
@@ -26,6 +26,6 @@ pub(crate) fn is_conic_equation(expr: &Expr) -> bool {
 /// `[A, B, C, D, E, F]` for likningen `lhs = rhs` skrevet som `lhs − rhs = 0`.
 pub(crate) fn coefficients(expr: &Expr, env: &dyn Env) -> Option<[f64; 6]> {
     let Expr::Equation { lhs, rhs } = expr else { return None };
-    let (l, r) = (quadratic(lhs, env)?, quadratic(rhs, env)?);
-    Some(std::array::from_fn(|i| l[i] - r[i]))
+    // Som ett uttrykk, så ledd som opphever hverandre på tvers av likhetstegnet, blir null.
+    quadratic(&Expr::Binary { op: BinaryOp::Sub, lhs: lhs.clone(), rhs: rhs.clone() }, env)
 }

@@ -328,6 +328,50 @@ fn too_far_to_tell_the_shape() {
     let d = one(&mut c, "d: (x - 1/3)^2 - (y - 1/7)^2 = 0");
     assert!(matches!(conic(&c, d).shape, ConicShape::Lines(_)));
 }
+/// En liten koeffisient eleven har skrevet, nulles ikke: ellipsen blir ikke en parabel, og et
+/// andregradsledd eller et blandingsledd forsvinner ikke (#103). Rene avrundingsrester gjør det.
+#[test]
+fn a_small_coefficient_keeps_the_shape() {
+    let mut c = Construction::new();
+    for (text, kind) in [
+        ("k: x^2 + 0.00000000001y^2 = y", ConicType::Ellipse),
+        ("k: 0.00000000001x^2 + y^2 = x", ConicType::Ellipse),
+        ("k: x^2 - 0.00000000001y^2 = y", ConicType::Hyperbola),
+        ("k: x^2 + 0.00000000001x y = y", ConicType::Hyperbola),
+        ("k: x^2 + 0.00000000001y^2 = 1", ConicType::Ellipse),
+        ("k: x^2 = 0.00000000001y", ConicType::Parabola),
+        ("k: x^2 + 0.00000000001y = 1", ConicType::Parabola),
+        // Avrundingsresten i 0.1 + 0.2 − 0.3, også på tvers av likhetstegnet.
+        ("k: x^2 + 0.1y^2 + 0.2y^2 - 0.3y^2 = y", ConicType::Parabola),
+        ("k: x^2 + 0.1y^2 + 0.2y^2 = 0.3y^2 + y", ConicType::Parabola),
+        ("k: 0.3x^2 + 0.6x y + 0.3y^2 = y", ConicType::Parabola),
+        ("k: x^2 + 2x y + 1.0001y^2 = 1", ConicType::Ellipse),
+    ] {
+        let k = one(&mut c, text);
+        assert_eq!(conic(&c, k).kind(), kind, "{text}: {:?}", conic(&c, k).shape);
+        c.delete(k).unwrap();
+    }
+    // Ellipsen berører linjen y = 10¹¹ bare i x = 0.
+    one(&mut c, "k: x^2 + 0.00000000001y^2 = y");
+    let found: Vec<Point2> = input(&mut c, "Skjæring(k, y = 100000000000)")
+        .into_iter()
+        .filter_map(|id| c.value(id).and_then(GeoValue::as_point))
+        .collect();
+    assert!(
+        found.iter().all(|p| p.x.abs() <= 1.0 && (p.y - 1e11).abs() <= 1.0) && !found.is_empty(),
+        "{found:?}"
+    );
+    // Etter en dreining kan ikke flyttallene skille 10⁻¹¹ fra null: heller ingen kurve.
+    let tilted = one(&mut c, "m: x^2 + 2x y + 1.00000000001y^2 = y");
+    assert!(!matches!(c.value(tilted), Some(GeoValue::Conic(_))), "{:?}", c.value(tilted));
+    // Med et tall som kan endres.
+    let s = one(&mut c, "s = 0.00000000001");
+    let p = one(&mut c, "p: x^2 + s y^2 = y");
+    assert_eq!(conic(&c, p).kind(), ConicType::Ellipse);
+    c.set_number(s, 0.0).unwrap();
+    assert_eq!(conic(&c, p).kind(), ConicType::Parabola);
+}
+
 /// To kjeglesnitt langt ute er ikke den samme kurven fordi konstantleddene er store (#51).
 #[test]
 fn two_conics_far_from_the_origin() {

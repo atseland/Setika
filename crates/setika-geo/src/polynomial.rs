@@ -72,10 +72,12 @@ pub(crate) fn quadratic(expr: &Expr, env: &dyn Env) -> Option<Quadratic> {
     let constant = |e: &Expr| degree(e, &CONIC) == Some(0);
     let expansion = Expansion { variables: &["x", "y"], env, max_degree: 2, constant: &constant };
     let p = expansion.polynomial(expr)?;
-    Some(
-        [[2, 0, 0], [1, 1, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0]]
-            .map(|powers| p.sum(powers)),
-    )
+    // Andregradsleddene er uten avrundingsrester (`0.1 y² + 0.2 y² − 0.3 y²`), så klassifiseringen
+    // kan regne en liten koeffisient som det eleven skrev (#103). De andre leddene summeres som de
+    // er: langt fra origo opphever store ledd hverandre med rette (#51).
+    Some([[2, 0, 0], [1, 1, 0], [0, 2, 0], [1, 0, 0], [0, 1, 0], [0, 0, 0]].map(|powers| {
+        if powers.iter().sum::<u32>() == 2 { p.coefficient(powers) } else { p.sum(powers) }
+    }))
 }
 
 /// Koeffisientene `[a, b, c]` i `a·x + b·y + c` for et uttrykk av grad høyst én.
