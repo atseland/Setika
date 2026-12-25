@@ -189,3 +189,59 @@ fn the_screen_reader_says_approximately_where_approx_is_shown() {
         assert!(said.contains(equals) && !said.contains(approx), "{lang:?}: {said}");
     }
 }
+
+/// D374: en løsning med parametere og betingelser, eller en periodisk løsning, som vises med
+/// desimaltall, har ≈ når siffer er falt bort.
+#[test]
+fn solutions_with_parameters_have_approx_when_rounded() {
+    let mut s = decimal_session();
+    let rounded = put(&mut s, "Løs(a x = sqrt(2); x)");
+    assert_eq!(
+        lines(&rounded),
+        [(ResultSign::Approx, "{x = 1.414/a når a ≠ 0, {} når a = 0}".into())]
+    );
+    let periodic = put_at(&mut s, 2, "Løs(sin(x) = 1/2; x)");
+    assert_eq!(periodic.result[0].sign, ResultSign::Approx, "{periodic:?}");
+    // En brøk med parameter står eksakt også med desimalsvar; ingenting er avrundet.
+    let exact = put_at(&mut s, 3, "Løs(a x = 3/4; x)");
+    assert_eq!(
+        lines(&exact),
+        [(ResultSign::Gives, "{x = 3/(4*a) når a ≠ 0, {} når a = 0}".into())]
+    );
+}
+
+/// D374: i Kalkulator har en løsning med desimaltall i inndata ≈ når røttene er avrundet.
+#[test]
+fn calculator_solutions_from_decimals_have_approx_when_rounded() {
+    let calc = |input: &str| match Session::new().calculate(input, &[]) {
+        setika_api::CalcResult::Ok { answer } => answer,
+        setika_api::CalcResult::Error { error, .. } => panic!("{input}: {}", error.message),
+    };
+    let rounded = calc("Løs(x^2 = 2.0)");
+    assert_eq!(rounded.result[0].value.text, "x ≈ -1.414 ∨ x ≈ 1.414", "{:?}", rounded.result);
+    assert!(rounded.result[0].shown_approximate());
+    let exact = calc("Løs(x^2 = 0.25)");
+    assert_eq!(exact.result[0].value.text, "x = -0.5 ∨ x = 0.5", "{:?}", exact.result);
+    assert!(!exact.result[0].shown_approximate());
+}
+
+/// D374: et geometrisvar der flyttallene er tallene som vises, har `=`; ≈ står bare når siffer
+/// faller bort.
+#[test]
+fn figure_answers_have_equals_when_nothing_is_rounded() {
+    let mut s = crate::common::ten_digits_on(setika_api::SurfaceKind::Space);
+    put(&mut s, "l := Linje((1, 1, 2), (3, 2, 1))");
+    let crossing = put_at(&mut s, 2, "Skjæring(l, Plan(z = 0))");
+    assert_eq!(lines(&crossing), [(ResultSign::Gives, "A = (5, 3, 0)".into())]);
+    let mut s = Session::new();
+    for (i, row) in ["P := (0, 0)", "Q := (4, 0)", "R := (0, 4)", "S := (1, 2)"].iter().enumerate()
+    {
+        put_at(&mut s, i + 1, row);
+    }
+    let right = put_at(&mut s, 5, "Vinkel(Q, P, R)");
+    assert_eq!(lines(&right), [(ResultSign::Gives, "α = 90°".into())]);
+    let other = put_at(&mut s, 6, "Vinkel(Q, P, S)");
+    assert_eq!(lines(&other), [(ResultSign::Gives, "β ≈ 63.435°".into())]);
+    let typed = put_at(&mut s, 7, "T := (1.5, 2.25)");
+    assert_eq!(lines(&typed), [(ResultSign::Gives, "T = (1.5, 2.25)".into())]);
+}

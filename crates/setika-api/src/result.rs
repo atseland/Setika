@@ -398,14 +398,15 @@ pub(crate) fn shows_exactly(exact: &ValueDto, value: &ValueDto) -> bool {
         || setika_expr::parse(&exact.text).is_ok_and(|e| same_value(&e, &value.text))
 }
 
-/// Desimalformen alene. Den står med `=` når den er den samme som den eksakte.
+/// Desimalformen alene. Den står med `=` når den er den samme som den eksakte, og en likning
+/// eller løsning med pil. Er siffer falt bort, står `≈`, også for løsninger (`x ≈ 1.414`, D374).
+/// Uten eksakt form kan det ikke avgjøres for en likning; den står med pil som før.
 pub(crate) fn decimal(exact: Option<&ValueDto>, value: ValueDto, statement: bool) -> ResultLine {
-    let sign = if statement {
-        ResultSign::Gives
-    } else if exact.is_some_and(|e| shows_exactly(e, &value)) {
-        ResultSign::Equals
-    } else {
-        ResultSign::Approx
+    let sign = match exact.map(|e| shows_exactly(e, &value)) {
+        Some(false) => ResultSign::Approx,
+        _ if statement => ResultSign::Gives,
+        Some(_) => ResultSign::Equals,
+        None => ResultSign::Approx,
     };
     line(sign, value)
 }
@@ -547,12 +548,12 @@ fn symbolic_decimal(read: &Expr, degrees: bool) -> Option<Vec<ResultLine>> {
         return None;
     }
     let value = shown(&decimal);
-    let sign = if is_statement(read) {
-        ResultSign::Gives
-    } else if same_value(read, &value.text) {
-        ResultSign::Equals
-    } else {
-        ResultSign::Approx
+    // D374: også en løsning med betingelser eller en periodisk løsning får `≈` når siffer er
+    // falt bort (`x = 1.414/a når a ≠ 0`); `x = 0.5/a` er den eksakte.
+    let sign = match (setika_cas::same_value(read, &decimal), is_statement(read)) {
+        (false, _) => ResultSign::Approx,
+        (true, true) => ResultSign::Gives,
+        (true, false) => ResultSign::Equals,
     };
     // Betingelsen står i verdien, ikke på egen linje: verdien er også svaret som lagres, leses
     // opp og eksporteres for den snudde raden.

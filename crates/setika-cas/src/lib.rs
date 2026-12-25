@@ -188,6 +188,21 @@ pub fn same_value(a: &Expr, b: &Expr) -> bool {
         (Expr::Equation { lhs: a, rhs: b }, Expr::Equation { lhs: c, rhs: d }) => {
             same_value(a, c) && same_value(b, d)
         }
+        // Samme form del for del: løsninger (`x = 1/2 ∨ x = -1/2`), betingelser og kall som
+        // `Hvis`. Ulike deler avgjøres under, som uttrykk.
+        (Expr::Binary { op, lhs: a, rhs: b }, Expr::Binary { op: other, lhs: c, rhs: d })
+            if op == other && same_value(a, c) && same_value(b, d) =>
+        {
+            true
+        }
+        (Expr::Relation { op, lhs: a, rhs: b }, Expr::Relation { op: other, lhs: c, rhs: d }) => {
+            op == other && same_value(a, c) && same_value(b, d)
+        }
+        (Expr::Call { name, args: a }, Expr::Call { name: other, args: b })
+            if name == other && all(a, b) =>
+        {
+            true
+        }
         _ if a.free_symbols().is_empty() && b.free_symbols().is_empty() => {
             decide(&Expr::equation(a.clone(), b.clone())) == Some(true)
         }

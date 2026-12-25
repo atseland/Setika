@@ -10298,13 +10298,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M))",
         "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -10312,8 +10307,8 @@
         "mode": "exact",
         "object": 15,
         "output": {
-          "latex": "C \\approx (1, 3)",
-          "text": "C ≈ (1, 3)"
+          "latex": "C = (1, 3)",
+          "text": "C = (1, 3)"
         },
         "owns": [
           15,
@@ -10325,7 +10320,7 @@
             "insert": "C = (1, 3)",
             "parts": [
               {
-                "latex": "C \\approx "
+                "latex": "C = "
               },
               {
                 "latex": "(1, 3)",
@@ -10339,8 +10334,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             }
           },
           {
@@ -10858,13 +10853,8 @@
           "error": null,
           "figure": true,
           "form": {
-            "approximate": true,
             "next": null,
-            "now": "decimal",
-            "reason": {
-              "code": "cas.noExactForm",
-              "message": "Svaret finnes bare som desimaltall."
-            }
+            "now": "exact"
           },
           "input": "Skjæring(c, Linje(A, M))",
           "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -10872,8 +10862,8 @@
           "mode": "exact",
           "object": 15,
           "output": {
-            "latex": "C \\approx ({-1, 3})",
-            "text": "C ≈ (-1, 3)"
+            "latex": "C = ({-1, 3})",
+            "text": "C = (-1, 3)"
           },
           "owns": [
             15,
@@ -10885,7 +10875,7 @@
               "insert": "C = (-1, 3)",
               "parts": [
                 {
-                  "latex": "C \\approx "
+                  "latex": "C = "
                 },
                 {
                   "latex": "({-1, 3})",
@@ -10899,8 +10889,8 @@
               ],
               "sign": "gives",
               "value": {
-                "latex": "C \\approx ({-1, 3})",
-                "text": "C ≈ (-1, 3)"
+                "latex": "C = ({-1, 3})",
+                "text": "C = (-1, 3)"
               }
             },
             {
@@ -11550,13 +11540,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -11564,8 +11549,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -11577,7 +11562,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -11591,8 +11576,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -12243,13 +12228,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -12257,8 +12237,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -12270,7 +12250,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -12284,8 +12264,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -12932,13 +12912,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -12946,8 +12921,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (5, 3.5)",
-              "text": "C ≈ (5, 3.5)"
+              "latex": "C = (5, 3.5)",
+              "text": "C = (5, 3.5)"
             },
             "owns": [
               15,
@@ -12959,7 +12934,7 @@
                 "insert": "C = (5, 3.5)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(5, 3.5)",
@@ -12973,8 +12948,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (5, 3.5)",
-                  "text": "C ≈ (5, 3.5)"
+                  "latex": "C = (5, 3.5)",
+                  "text": "C = (5, 3.5)"
                 }
               },
               {
@@ -13621,13 +13596,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -13635,8 +13605,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (5, 3.5)",
-              "text": "C ≈ (5, 3.5)"
+              "latex": "C = (5, 3.5)",
+              "text": "C = (5, 3.5)"
             },
             "owns": [
               15,
@@ -13648,7 +13618,7 @@
                 "insert": "C = (5, 3.5)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(5, 3.5)",
@@ -13662,8 +13632,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (5, 3.5)",
-                  "text": "C ≈ (5, 3.5)"
+                  "latex": "C = (5, 3.5)",
+                  "text": "C = (5, 3.5)"
                 }
               },
               {
@@ -14314,13 +14284,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -14328,8 +14293,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -14341,7 +14306,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -14355,8 +14320,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -15003,13 +14968,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -15017,8 +14977,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (5, 3.5)",
-              "text": "C ≈ (5, 3.5)"
+              "latex": "C = (5, 3.5)",
+              "text": "C = (5, 3.5)"
             },
             "owns": [
               15,
@@ -15030,7 +14990,7 @@
                 "insert": "C = (5, 3.5)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(5, 3.5)",
@@ -15044,8 +15004,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (5, 3.5)",
-                  "text": "C ≈ (5, 3.5)"
+                  "latex": "C = (5, 3.5)",
+                  "text": "C = (5, 3.5)"
                 }
               },
               {
@@ -15696,13 +15656,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -15710,8 +15665,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -15723,7 +15678,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -15737,8 +15692,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -16388,13 +16343,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -16402,8 +16352,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -16415,7 +16365,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -16429,8 +16379,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -17081,13 +17031,8 @@
             "error": null,
             "figure": true,
             "form": {
-              "approximate": true,
               "next": null,
-              "now": "decimal",
-              "reason": {
-                "code": "cas.noExactForm",
-                "message": "Svaret finnes bare som desimaltall."
-              }
+              "now": "exact"
             },
             "input": "Skjæring(c, Linje(A, M))",
             "inputLatex": "Skjæring(c,Linje(A,M))",
@@ -17095,8 +17040,8 @@
             "mode": "exact",
             "object": 15,
             "output": {
-              "latex": "C \\approx (1, 3)",
-              "text": "C ≈ (1, 3)"
+              "latex": "C = (1, 3)",
+              "text": "C = (1, 3)"
             },
             "owns": [
               15,
@@ -17108,7 +17053,7 @@
                 "insert": "C = (1, 3)",
                 "parts": [
                   {
-                    "latex": "C \\approx "
+                    "latex": "C = "
                   },
                   {
                     "latex": "(1, 3)",
@@ -17122,8 +17067,8 @@
                 ],
                 "sign": "gives",
                 "value": {
-                  "latex": "C \\approx (1, 3)",
-                  "text": "C ≈ (1, 3)"
+                  "latex": "C = (1, 3)",
+                  "text": "C = (1, 3)"
                 }
               },
               {
@@ -18612,13 +18557,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M), 1)",
         "inputLatex": "Skjæring(c,Linje(A,M),1)",
@@ -18626,8 +18566,8 @@
         "mode": "exact",
         "object": 11,
         "output": {
-          "latex": "C \\approx ({-1, 3})",
-          "text": "C ≈ (-1, 3)"
+          "latex": "C = ({-1, 3})",
+          "text": "C = (-1, 3)"
         },
         "owns": [
           11,
@@ -18638,7 +18578,7 @@
             "insert": "C = (-1, 3)",
             "parts": [
               {
-                "latex": "C \\approx "
+                "latex": "C = "
               },
               {
                 "latex": "({-1, 3})",
@@ -18652,8 +18592,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "C \\approx ({-1, 3})",
-              "text": "C ≈ (-1, 3)"
+              "latex": "C = ({-1, 3})",
+              "text": "C = (-1, 3)"
             }
           }
         ],
@@ -19852,13 +19792,8 @@
         "error": null,
         "figure": true,
         "form": {
-          "approximate": true,
           "next": null,
-          "now": "decimal",
-          "reason": {
-            "code": "cas.noExactForm",
-            "message": "Svaret finnes bare som desimaltall."
-          }
+          "now": "exact"
         },
         "input": "Skjæring(c, Linje(A, M), 1)",
         "inputLatex": "Skjæring(c,Linje(A,M),1)",
@@ -19866,8 +19801,8 @@
         "mode": "exact",
         "object": 13,
         "output": {
-          "latex": "E \\approx ({-1, 3})",
-          "text": "E ≈ (-1, 3)"
+          "latex": "E = ({-1, 3})",
+          "text": "E = (-1, 3)"
         },
         "owns": [
           13,
@@ -19878,7 +19813,7 @@
             "insert": "E = (-1, 3)",
             "parts": [
               {
-                "latex": "E \\approx "
+                "latex": "E = "
               },
               {
                 "latex": "({-1, 3})",
@@ -19892,8 +19827,8 @@
             ],
             "sign": "gives",
             "value": {
-              "latex": "E \\approx ({-1, 3})",
-              "text": "E ≈ (-1, 3)"
+              "latex": "E = ({-1, 3})",
+              "text": "E = (-1, 3)"
             }
           }
         ],

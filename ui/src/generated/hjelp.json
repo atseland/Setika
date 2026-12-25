@@ -19683,9 +19683,9 @@
             "shown": {
               "answer": [
                 {
-                  "latex": "D \\approx (2, 2, 2)",
+                  "latex": "D = (2, 2, 2)",
                   "sign": "→",
-                  "text": "D ≈ (2, 2, 2)"
+                  "text": "D = (2, 2, 2)"
                 }
               ],
               "error": null,

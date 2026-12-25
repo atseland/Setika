@@ -319,9 +319,12 @@ Orkestratorens valg:
   og likninger når linjen lages (`result::exact`), og navnene på resten etter at radene er satt
   sammen (`session::rows::shown_rows`, `result::approximate_in_rows`, husket per rad så draingen
   gjenbruker JSON-en), og i kalkulatoren. Innsettingen (D342) har fortsatt `=`. Numerisk på et
-  eksakt tall som vises som det er (`1/2`), har `=`. Felle: et punkt eller en vinkel målt i
-  figuren kan stå med `≈` selv om verdien er hel (`α ≈ 90°`), fordi motoren ikke har vist at den
-  er eksakt. Låst av `tests/it/approx_in_answer.rs`.
+  eksakt tall som vises som det er (`1/2`), har `=`. Et punkt eller en vinkel regnet med
+  flyttall i figuren har `=` når flyttallene er tallene som vises (`A = (5, 3, 0)`, `α = 90°`), og
+  `≈` når siffer faller bort (`β ≈ 63.435°`); tallene sammenlignes i `figure_answer`, der svaret
+  regnes ut, ikke i etterpasset. Koordinater fra 10^6 og oppover får alltid `≈`, for der skiller
+  ikke flyttallene tett liggende svar (agentens valg). En rad som regner videre med et numerisk
+  funnet punkt, får fortsatt `≈` (`Avstand(A, B)`). Låst av `tests/it/approx_in_answer.rs`.
 - **Definisjoner med glidere viser glidertallet (R2, D15, eierens valg 2026-12-23):**
   med `a := 1.23456` vist som glider gir `m(x) := a x + 1` og `m(x) = a x + 1` svaret
   `m(x) = 1.23456x + 1`, som for et tall fra en rad over (#71): tallet står uavrundet med `=`, mens

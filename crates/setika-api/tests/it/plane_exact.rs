@@ -87,7 +87,7 @@ fn a_function_of_a_number_is_not_sent_to_the_engine_in_degrees() {
         serde_json::to_value(row).unwrap()["output"]["text"].as_str().unwrap().to_string()
     };
     assert_eq!(text(1, "Linje((0, 0), (cos(90), 1))"), "l: x = 0");
-    assert_eq!(text(2, "Midtpunkt((0, 0), (cos(90), 2))"), "A ≈ (0, 1)");
+    assert_eq!(text(2, "Midtpunkt((0, 0), (cos(90), 2))"), "A = (0, 1)");
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_point_on_a_side_of_a_polygon_answers_with_the_point() {
     };
     assert_eq!(with("D = PunktPå(c, 1)"), "(4, 0)");
     assert_eq!(with("E := PunktPå(c, 0.5)"), "(2, 0)");
-    assert_eq!(with("PunktPå(a, 0.5)"), "D ≈ (2, 1.5)");
+    assert_eq!(with("PunktPå(a, 0.5)"), "D = (2, 1.5)");
 }
 
 /// E138 (g): radene **Tangent**-verktøyet i **Graf** skriver, svarer med punktet og tangenten, og

@@ -141,7 +141,7 @@ fn a_line_meets_a_plane_written_in_the_row() {
     put(&mut s, "l := Linje((1, 1, 2), (3, 2, 1))");
     let row = put(&mut s, "Skjæring(l, Plan(z = 0))");
     assert_eq!(code(&row), None);
-    assert_eq!(text_of(&row), "A ≈ (5, 3, 0)");
+    assert_eq!(text_of(&row), "A = (5, 3, 0)");
     assert_eq!(kinds(&s), [K::Line3, K::Point3]);
 }
 
@@ -158,7 +158,7 @@ fn a_line_on_parameter_form_is_an_object_that_measures_like_any_line() {
     // E61 (7): navngitt vises linjen som den automatisk navngitte, ikke som kallet, med
     // parameteren eleven skrev.
     assert_eq!(run(&mut s, "m := (0, 0, 0) + s*[0, 0, 1]"), "m = (0, 0, 0) + s·[0, 0, 1]");
-    assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A ≈ (3, -2, 4)");
+    assert_eq!(run(&mut s, "Skjæring(l, Plan(x + y + z = 5))"), "A = (3, -2, 4)");
     assert_eq!(run(&mut s, "Vinkel(l, m)"), "α ≈ 63.43494882°");
 }
 
@@ -461,7 +461,7 @@ fn a_parameter_line_without_a_name_gets_an_automatic_name() {
     assert_eq!(text_of(&row), "l = (1, -2, 3) + t·[2, 0, 1]");
     // Linjen kan brukes med navnet, også sammen med et punkt skrevet som tall.
     assert_eq!(run(&mut s, "Avstand((0, 0, 0), l)"), "3");
-    assert_eq!(run(&mut s, "Skjæring(l, Plan(z = 0))"), "A ≈ (-5, -2, 0)");
+    assert_eq!(run(&mut s, "Skjæring(l, Plan(z = 0))"), "A = (-5, -2, 0)");
     // Redigert til noe annet er linjen borte, og slettet også (uten rader som bruker navnet).
     let mut s = crate::common::ten_digits_on(SurfaceKind::Space);
     put(&mut s, "(1, -2, 3) + t*[2, 0, 1]");
@@ -585,10 +585,10 @@ fn segments_in_space_alone_do_not_give_the_smaller_angle() {
     put(&mut s, "t := Linjestykke(A, C)");
     let r = put(&mut s, "Vinkel(s, t)");
     assert_eq!(r.error.map(|e| e.code), Some("geo.arguments".to_owned()));
-    assert_eq!(run(&mut s, "Vinkel(B, A, C)"), "α ≈ 135°");
+    assert_eq!(run(&mut s, "Vinkel(B, A, C)"), "α = 135°");
     // Med en hel linje er vinkelen den minste mellom retningene.
     put(&mut s, "l := Linje(A, C)");
-    assert_eq!(run(&mut s, "Vinkel(s, l)"), "β ≈ 45°");
+    assert_eq!(run(&mut s, "Vinkel(s, l)"), "β = 45°");
 }
 
 /// E61 (1): avstanden fra en kuleflate til et plan eller en annen kuleflate, eksakt, og 0 når de

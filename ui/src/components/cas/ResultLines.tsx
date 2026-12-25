@@ -6,6 +6,7 @@ import { t, type Key } from "../../i18n";
 import Formula from "../common/Formula";
 import { hole } from "../../cas/answerMarks";
 import { clickAnswer, pickable, pressAnswer, registerLine } from "../../cas/answerPick";
+import { shownApproximate } from "../../cas/approximate";
 import "../../styles/answer-pick.css";
 
 export const SIGNS: Record<ResultSign, { latex: string; text: string; lead: Key }> = {
@@ -118,7 +119,11 @@ export default function ResultLines(props: {
   return (
     <For keyed={false} each={props.lines}>
       {(line) => (
-        <div class={["result-line", { "result-linear": props.linear }]} data-sign={line().sign}>
+        <div
+          class={["result-line", { "result-linear": props.linear }]}
+          data-sign={line().sign}
+          data-approximate={shownApproximate(line()) ? "" : undefined}
+        >
           {/* Klikkflaten er selve svaret; betingelsen under setter ikke inn noe. */}
           <span
             class="result-answer"

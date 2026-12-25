@@ -123,7 +123,7 @@ fn angle_rows_read_in_degrees_in_standard() {
     let standard = rows(None, &texts);
     assert_eq!(
         standard[4..],
-        ["gives α ≈ 56.30993247°", "gives β ≈ 90°", "approx 3.141592654", "equals π/2"]
+        ["gives α ≈ 56.30993247°", "gives β = 90°", "approx 3.141592654", "equals π/2"]
     );
     let degrees = rows(Some(AngleUnit::Degrees), &texts);
     assert_eq!(degrees[4..6], ["gives α ≈ 56.30993247°", "gives β = 90°"]);
@@ -142,5 +142,5 @@ fn angle_rows_read_in_degrees_in_standard() {
         assert!(matches!(s.cas_eval(i + 1, text, CasMode::Exact), CasResult::Ok { .. }), "{text}");
     }
     let row = &to_value(s.cas_rows()).unwrap()[3]["result"][0];
-    assert_eq!(row["value"]["text"], "α ≈ 135°");
+    assert_eq!(row["value"]["text"], "α = 135°");
 }
