@@ -12,7 +12,7 @@ use super::figure_notes::{
     left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
-use super::locals::{Locals, defines, holding, is_number_value, unknown_command};
+use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
@@ -284,7 +284,7 @@ pub(super) fn pass(
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
                 passed = defines(&saved.input, saved.mode, &expr)
-                    .filter(|_| redefined.is_none())
+                    .filter(|_| redefined.is_none() && !fails_as_written(saved, &expr, c))
                     .map(|(name, function)| {
                         let sequence = sequences::classify(&saved.input, saved.mode, &expr);
                         let holds = holding(&expr, &locals);
@@ -819,9 +819,28 @@ pub(super) fn pass(
                     Some(written) => vertical_line_function(outcome, written, c),
                     None => outcome,
                 };
+                // En rad eleven beholder uregnet (✓, D337), står som skrevet med vilje. En rad som
+                // kan lage et objekt, har regnet, også når den er skjult.
+                // En figurrad uten objekt der figuren avviste argumentene (`PunktPå((1, 2), (1, 2))`)
+                // gir skrivemåten (#99, D52). En skjult rad og en som venter på et navn, står.
+                let outcome = match is_figure
+                    && outcome.error.is_none()
+                    && saved.mode != CasMode::Keep
+                    && saved.object(c).is_none()
+                {
+                    true => match refused_arguments(&expr, rows, row, c) {
+                        Some(message) => Outcome::failed(message),
+                        None => outcome,
+                    },
+                    false => outcome,
+                };
                 let outcome = match is_figure || kept_definition {
                     true => outcome,
-                    false => super::run::miscounted(outcome, &expr, definitions),
+                    false => super::run::miscounted(outcome, &expr, definitions, || {
+                        saved.mode == CasMode::Keep
+                            || saved.object(c).is_some()
+                            || makes_object(rows, row, c)
+                    }),
                 };
                 // #12: `m(x) := x = 3`, en linje i rommet og `Parallell(f, P)` er ingen funksjon av x.
                 let outcome = match super::parse::not_a_function(&expr, &saved.input, c) {
@@ -1452,6 +1471,47 @@ fn known_angle(name: &str, traces: &[Arc<Trace>], definitions: &Definitions) -> 
     }
     let row = traces.iter().rev().find(|t| t.passed.as_ref().is_some_and(|(s, ..)| s == name));
     Some(row.is_some_and(|t| t.angle))
+}
+
+/// Kan rad `row` (fra 1) lage et objekt? Prøves på en kopi av figuren, så en skjult rad
+/// (`Retningsfelt(1)` uten øye) er gyldig som en vist (#99).
+/// Feilen for en figurrad når figuren avviser argumentene: et tall der den trenger et punkt, eller
+/// omvendt. Skrivemåten der registeret har den (D52), ellers figurens egen forklaring. Prøves på
+/// en kopi av figuren. Et navn som mangler (glider, D364), og et kall figuren godtar, gir `None`.
+fn refused_arguments(
+    expr: &Expr,
+    rows: &[Row],
+    row: usize,
+    c: &Construction,
+) -> Option<setika_expr::Message> {
+    use setika_geo::GeoError as G;
+    let call = match expr {
+        Expr::Assign { params: None, .. } => expr.assigned_value().unwrap_or(expr),
+        other => other,
+    };
+    let Expr::Call { name, args } = call else { return None };
+    let source = super::source::graphics_source(rows, row, c).ok()?;
+    let error = c.clone().input_with(source, setika_geo::Sliders::Reject).err()?;
+    if !matches!(
+        error,
+        G::InvalidDefinition(_)
+            | G::InvalidExpression(_)
+            | G::WrongType { .. }
+            | G::Arguments { .. }
+            | G::UnknownFunction(_)
+    ) {
+        return None;
+    }
+    let usage = commands::usage(name, args.len());
+    Some(match usage.is("cas.usageHelp") {
+        true => error.message(),
+        false => usage,
+    })
+}
+
+fn makes_object(rows: &[Row], row: usize, c: &Construction) -> bool {
+    super::source::graphics_source(rows, row, c)
+        .is_ok_and(|expr| c.clone().input_with(expr, setika_geo::Sliders::Reject).is_ok())
 }
 
 /// `l(x) := Linje(A, C)` med en loddrett linje, eller `Vinkelrett` på en vannrett linje: linjen

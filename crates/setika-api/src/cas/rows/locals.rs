@@ -285,20 +285,32 @@ pub(super) fn unknown_command(expr: &Expr, locals: &Locals, own: Option<&str>) -
 /// Rad `row` (fra 1), lest som `expr` (`None` når den ikke kan leses), er gjennomgått: det den
 /// definerer og eier, er definert for radene under. En rad som definerer et navn som alt er
 /// definert over, definerer ingenting (R-a); den gir `Some((navn, raden som definerer det))`.
+/// En rad teksten alene gjør til en feil ([`fails_as_written`]), definerer heller ingenting.
 pub(super) fn advance(
     locals: &mut Locals,
     saved: &Row,
     row: usize,
     expr: Option<&Expr>,
+    c: &Construction,
 ) -> Option<(String, usize)> {
     let redefined = expr.and_then(|e| locals.redefinition(saved, e));
     let defined = expr.filter(|_| redefined.is_none()).and_then(|e| {
+        if fails_as_written(saved, e, c) {
+            return None;
+        }
         let (name, function) = defines(&saved.input, saved.mode, e)?;
         let sequence = sequences::classify(&saved.input, saved.mode, e).is_some();
         Some((name, function, sequence, holding(e, locals)))
     });
     locals.pass(row, defined);
     redefined
+}
+
+/// #48: en rad som feiler, eier ikke navnet (D360): `m(x) := x = 3` er ingen funksjon av x, så
+/// `m(1)` under er et ukjent navn, og en ny rad kan definere `m`. Avgjøres fra teksten, så svaret,
+/// grafikken og radene under er enige; rettes raden, eier den navnet igjen.
+pub(super) fn fails_as_written(saved: &Row, expr: &Expr, c: &Construction) -> bool {
+    super::parse::not_a_function(expr, &saved.input, c).is_some()
 }
 
 /// Det rad `row` (fra 1) ser av radene over seg.
@@ -308,7 +320,7 @@ pub(crate) fn locals_before(rows: &[Row], row: usize, c: &Construction) -> Local
     let mut locals = Locals::start(rows, c);
     for (index, saved) in rows.iter().take(row.saturating_sub(1)).enumerate() {
         let parsed = parse_row(saved, index + 1, c, &locals).ok();
-        advance(&mut locals, saved, index + 1, parsed.as_ref().map(|(expr, _)| expr));
+        advance(&mut locals, saved, index + 1, parsed.as_ref().map(|(expr, _)| expr), c);
     }
     locals
 }
