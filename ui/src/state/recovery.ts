@@ -1,5 +1,6 @@
 // Når motoren stopper: det som vises hentes på nytt, og webappen følger den nye motoren.
 import {
+  EngineNotRestarted,
   idle,
   inWeb,
   onEngineCrash,
@@ -76,13 +77,26 @@ let following = false;
 /** Pågår hentingen etter en ny motor? Det som vises, er da det samme dokumentet, ikke et nytt. */
 export const followingEngine = () => following;
 const followWaiters: (() => void)[] = [];
+/** Lengste venting på at grensesnittet har fulgt en ny motor. */
+const FOLLOW_GIVE_UP_MS = 30_000;
 /**
  * Når grensesnittet har fulgt motoren som kjører nå: før det har kall med oppgave gamle id-er og avvises
- * («Oppgaven ble byttet»). Med en gang når det ikke er byttet motor (også i appen).
+ * («Oppgaven ble byttet»). Med en gang når det ikke er byttet motor (også i appen). Svarer den nye
+ * motoren ikke innen 30 s, avvises ventingen med `EngineNotRestarted`, så den som venter, ikke skriver.
  */
 export function engineFollowed(): Promise<void> {
   if (!following && webGeneration() === followed) return Promise.resolve();
-  return new Promise((done) => followWaiters.push(done));
+  return new Promise((done, refuse) => {
+    const timer = setTimeout(() => {
+      followWaiters.splice(followWaiters.indexOf(waiter), 1);
+      refuse(new EngineNotRestarted());
+    }, FOLLOW_GIVE_UP_MS);
+    const waiter = () => {
+      clearTimeout(timer);
+      done();
+    };
+    followWaiters.push(waiter);
+  });
 }
 /** Hentinger på rad der motoren stoppet igjen underveis. */
 let interrupted = 0;
