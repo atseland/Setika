@@ -1549,8 +1549,8 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
     make_sliders(&mut s, 1);
     set(&mut s, 1, "a", 2.0);
     let free = "cas.sliderNameFree";
-    // `Ekstremalpunkt(f(x) + a x^2)` gir `cas.parameterSign`: fortegnet til den frie a-en avgjør
-    // svaret, ikke glideren, som alt har tallet sitt (#160).
+    // `Ekstremalpunkt(f(x) + a x^2)` gir `cas.parameterSignSlider`: fortegnet til den frie a-en
+    // avgjør svaret, ikke glideren, som alt har tallet sitt (#160), og meldingen sier det (#163).
     let at_two = [
         "2 - a",
         "2*a",
@@ -1566,7 +1566,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 2*x + a",
         "a + 2",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a + 4",
         free,
         "2*a + 1",
@@ -1591,7 +1591,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 3*x + a",
         "a + 3",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a + 6",
         free,
         "2*a + 1",
@@ -1615,7 +1615,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = a",
         "a",
         free,
-        "cas.parameterSign",
+        "cas.parameterSignSlider",
         "a",
         free,
         "2*a + 1",
@@ -1645,7 +1645,7 @@ fn a_free_name_below_a_row_with_sliders_is_never_merged_with_the_slider() {
         "g(x) = 3*x + a",
         "a + 3",
         "x = -a/3",
-        "cas.parameterSign",
+        "cas.parameterSignOne",
         "a + 6",
         "3 - a",
         "7",
@@ -1887,4 +1887,225 @@ fn a_parameter_with_the_slider_name_is_caught_unused_and_beside_an_own_slider() 
     let _ = s.cas_eval(7, "m(t)", CasMode::Exact);
     assert_eq!(shown_or_error(&s, 6..=7), [free; 2]);
     assert_eq!(shown_or_error(&new_session_from(&s), 2..=7), [free; 6]);
+}
+
+fn shown(s: &mut Session, row: usize, on: bool) {
+    let done = s.cas_show(row, on);
+    assert!(matches!(done, CasResult::Ok { .. }), "vis rad {row} {on}: {done:?}");
+}
+
+fn visible(s: &Session, name: &str) -> bool {
+    s.objects().into_iter().find(|o| o.name.as_deref() == Some(name)).expect(name).visible
+}
+
+/// #126: å skjule og vise en rad endrer aldri hva raden betyr. `a := 2` vist som glider, med
+/// `f(x) := a x^2` under: a står skjult fordi f bygger på det, og raden tar det tilbake når den
+/// vises igjen (ga `nameTaken`). Også med en annen rad som bruker a, etter sletting av en rad over,
+/// etter redigering og etter lagring og åpning.
+#[test]
+fn hiding_and_showing_a_slider_row_keeps_what_it_means() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "7");
+    eval(&mut s, 2, "a := 2");
+    shown(&mut s, 2, true);
+    eval(&mut s, 3, "f(x) := a x^2");
+    eval(&mut s, 4, "b := a + 1");
+    for _ in 0..2 {
+        shown(&mut s, 2, false);
+        assert!(!visible(&s, "a"));
+        assert!(!s.cas_rows()[1].shown, "øyet er av");
+        shown(&mut s, 2, true);
+        assert!(visible(&s, "a"));
+        assert!(s.cas_rows()[1].shown, "øyet er på");
+        assert!(s.cas_rows()[1].object.is_some(), "raden eier glideren igjen");
+        assert_eq!(shown_or_error(&s, 2..=4), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    }
+    // Skjult, lagret og åpnet: raden vises igjen uten feil.
+    shown(&mut s, 2, false);
+    let mut opened = new_session_from(&s);
+    shown(&mut opened, 2, true);
+    assert_eq!(shown_or_error(&opened, 2..=4), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    // Etter sletting av raden over: rad 1 er gliderraden.
+    assert!(s.cas_delete(1));
+    shown(&mut s, 1, true);
+    assert!(visible(&s, "a"));
+    shown(&mut s, 1, false);
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 2", "f(x) = 2*x^2", "b = 3"]);
+    // Raden redigeres etterpå: f og b følger.
+    eval(&mut s, 1, "a := 3");
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 3", "f(x) = 3*x^2", "b = 4"]);
+    shown(&mut s, 1, false);
+    eval(&mut s, 1, "a := 4");
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 4", "f(x) = 4*x^2", "b = 5"]);
+    // Den skjulte raden slettes med det som bygger på a, som når den vises, og angre gir alt
+    // tilbake.
+    let mut seen = new_session_from(&s);
+    assert!(seen.cas_delete(1));
+    assert_eq!(seen.cas_rows().len(), 1, "vist");
+    shown(&mut s, 1, false);
+    let before = shown_or_error(&s, 1..=3);
+    assert!(s.cas_delete(1));
+    assert_eq!(s.cas_rows().len(), 1);
+    s.undo();
+    assert_eq!(shown_or_error(&s, 1..=3), before);
+    assert!(!s.cas_rows()[0].shown);
+    shown(&mut s, 1, true);
+    assert!(visible(&s, "a"));
+    // Raden gjøres om til et deloppgavemerke og tilbake mens a er skjult.
+    shown(&mut s, 1, false);
+    eval(&mut s, 1, "b)");
+    eval(&mut s, 1, "a := 4");
+    shown(&mut s, 1, true);
+    assert_eq!(shown_or_error(&s, 1..=3), ["a = 4", "f(x) = 4*x^2", "b = 5"]);
+    assert!(visible(&s, "a"));
+}
+
+/// #126 med «Lag glidere»: å skjule og vise funksjonsraden beholder gliderne og svaret.
+#[test]
+fn hiding_and_showing_a_row_with_own_sliders_keeps_them() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x^2");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 2, "f(1)");
+    shown(&mut s, 1, false);
+    shown(&mut s, 1, true);
+    assert_eq!(values(&s, 1), [("a".to_owned(), 2.0)]);
+    assert_eq!(shown_or_error(&s, 1..=2), ["f(x) = a*x^2", "2"]);
+}
+
+/// #162: med `f(x) := a x` og «Lag glidere» er `f(0)` 0 uansett glidertall, så parameteren a i
+/// `h(a) := f(0) + a` slås ikke sammen med noen glider: raden regnes (`h(a) = a`), og radene som
+/// bruker h, også. Tilfellene der glideren står igjen (#158, review S22 F1), gir fortsatt feilen.
+#[test]
+fn a_parameter_with_the_slider_name_stands_when_the_slider_drops_out() {
+    let free = "cas.sliderNameFree";
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    set(&mut s, 1, "a", 2.0);
+    let below = [
+        "h(a) := f(0) + a",
+        "h(3)",
+        "h(t)",
+        "g(a) := f(1) - f(1) + a^2",
+        "g(3)",
+        "k(a) := f(1) + a",
+        "m(a) := f(a - a) + a",
+        "q(a) := f(0)",
+        "q(5)",
+    ];
+    for (i, text) in below.iter().enumerate() {
+        let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+    }
+    let rows = 2..=below.len() + 1;
+    let at_two = ["h(a) = a", "3", "t", "g(a) = a^2", "9", free, "m(a) = a", "q(a) = 0", "0"];
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    // Under draingen og etter lagring og åpning er det det samme.
+    s.set_slider(slider_id(&s, 1, "a"), 3.0, Some(2));
+    assert_eq!(shown_or_error(&s, rows.clone()), at_two);
+    assert_eq!(shown_or_error(&new_session_from(&s), rows), at_two);
+    // Skrives raden om så glideren står igjen, gir den feilen.
+    eval(&mut s, 2, "h(a) := f(1) + a");
+    assert_eq!(shown_or_error(&s, 2..=4), [free; 3]);
+}
+
+/// #162, review: glideren faller bare bort når det er bevist. Kommer den gjennom `$n`, et navn
+/// uten glidertall, en blandet funksjon eller en definert a (#159), gir raden og radene under
+/// fortsatt feilen. En glider raden eier selv, står ved siden av.
+#[test]
+fn a_parameter_with_the_slider_name_is_merged_unless_the_slider_provably_drops_out() {
+    let free = "cas.sliderNameFree";
+    let cases: [(&[&str], &[&str]); 5] = [
+        (&["f(x)", "h(a) := $2 + a", "h(t)", "h(3)"], &["a*x", free, free, free]),
+        (&["d := f(x) + 1", "h(a) := d + a", "h(t)", "h(3)"], &["d = a*x + 1", free, free, free]),
+        (
+            &["r(x) := f(x) + a - a x - a", "h(a) := r(1) + a", "h(t)", "h(3)"],
+            &["r(x) = 2*x - a*x", free, free, free],
+        ),
+        (&["a := 5", "h(a) := f(1)", "h(t)", "h(3)"], &["a = 5", free, free, free]),
+        (
+            &["d(x) := f(x) + 1", "h(a) := d(0) + a", "h(t)", "h(3)"],
+            &["d(x) = 2*x + 1", "h(a) = a + 1", "t + 1", "4"],
+        ),
+    ];
+    for (below, expected) in cases {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := a x");
+        make_sliders(&mut s, 1);
+        set(&mut s, 1, "a", 2.0);
+        for (i, text) in below.iter().enumerate() {
+            let _ = s.cas_eval(i + 2, text, CasMode::Exact);
+        }
+        assert_eq!(shown_or_error(&s, 2..=below.len() + 1), expected, "{below:?}");
+    }
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    let _ = s.cas_eval(2, "m(a) := f(0) + a + k", CasMode::Exact);
+    let _ = s.cas_show_with(2, true, Sliders::Create);
+    let _ = s.cas_eval(3, "m(t)", CasMode::Exact);
+    assert_eq!(shown_or_error(&s, 2..=3), ["m(a) = a + k", "t + k"]);
+}
+
+/// Review S30 F1: fravær av frie symboler er bevis bare når alle kall som bærer glideren, er
+/// utvidet. `f'(1)`, `f''(1)`, `Integral`, `Verdi` og en funksjon av en funksjon med glideren
+/// igjen gir feilen; `f(f(0))` faller bort.
+#[test]
+fn a_slider_is_proven_gone_only_when_every_call_carrying_it_is_expanded() {
+    let free = "cas.sliderNameFree";
+    let cases: [(&str, [&str; 2]); 8] = [
+        ("h(a) := f'(1) + a", [free, free]),
+        ("h(a) := f''(1) + a", [free, free]),
+        ("h(a) := Integral(f; 0, 1) + a", [free, free]),
+        ("h(a) := Integral(f(x); 0, 1) + a", [free, free]),
+        ("h(a) := Deriver(f(x); x) + a", [free, free]),
+        ("h(a) := Verdi(f, 1) + a", [free, free]),
+        ("h(a) := f(f(1)) + a", [free, free]),
+        ("h(a) := f(f(0)) + a", ["h(a) = a", "t"]),
+    ];
+    for (text, expected) in cases {
+        let mut s = crate::common::ten_digits();
+        eval(&mut s, 1, "f(x) := a x");
+        make_sliders(&mut s, 1);
+        set(&mut s, 1, "a", 2.0);
+        let _ = s.cas_eval(2, text, CasMode::Exact);
+        let _ = s.cas_eval(3, "h(t)", CasMode::Exact);
+        assert_eq!(shown_or_error(&s, 2..=3), expected, "{text}");
+    }
+}
+
+/// Review S30 F3 (#126): en rad med to skjæringspunkter der noe bygger på det ene. Å skjule
+/// raden skjuler begge punktene; øyet på viser begge igjen.
+#[test]
+fn showing_a_hidden_row_again_shows_every_object_it_hid() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := x^2");
+    eval(&mut s, 2, "g(x) := 4");
+    let before: Vec<u64> = s.objects().into_iter().map(|o| o.id).collect();
+    eval(&mut s, 3, "Skjæring(f, g)");
+    if !s.cas_rows()[2].shown {
+        shown(&mut s, 3, true);
+    }
+    let points: Vec<(u64, String)> = s
+        .objects()
+        .into_iter()
+        .filter(|o| !before.contains(&o.id))
+        .map(|o| (o.id, o.name.unwrap_or_default()))
+        .collect();
+    assert_eq!(points.len(), 2, "{points:?}");
+    eval(&mut s, 4, &format!("Linje({}, (0, 0))", points[0].1));
+    let seen = |s: &Session| -> Vec<bool> {
+        let objects = s.objects();
+        points.iter().map(|(id, _)| objects.iter().any(|o| o.id == *id && o.visible)).collect()
+    };
+    assert_eq!(seen(&s), [true, true]);
+    shown(&mut s, 3, false);
+    assert_eq!(seen(&s), [false, false]);
+    assert!(!s.cas_rows()[2].shown);
+    shown(&mut s, 3, true);
+    assert_eq!(seen(&s), [true, true]);
+    assert!(s.cas_rows()[2].shown);
 }

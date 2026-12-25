@@ -166,6 +166,14 @@ impl Session {
         mode: CasMode,
         included: Option<bool>,
     ) -> CasResult {
+        // Enter på en rad uten endring: en referanse til en slettet rad står slettet, og viser ikke
+        // til raden som har flyttet opp (#163). Eleven ser `$1`, raden har `$01`.
+        let kept = text
+            .contains('$')
+            .then(|| document::rows(&self.surface.construction))
+            .and_then(|rows| rows.get(row.wrapping_sub(1)).map(|r| r.input.clone()))
+            .filter(|input| crate::cas::rows::unchanged_with_gone(input, text));
+        let text = kept.as_deref().unwrap_or(text);
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.
         let mut made = None;
@@ -632,9 +640,10 @@ impl Session {
             return None;
         }
         let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
+        let waiting = crate::cas::rows::waiting(&self.surface.construction, &rows, &removal.rows);
         self.change_rows(rows, |c, rows| {
             crate::cas::rows::remove_rows(c, rows, &removal)?;
-            crate::cas::rows::sync_removed(c, rows, removal.rows[0]);
+            crate::cas::rows::sync_removed(c, rows, removal.rows[0], &waiting);
             Ok(())
         })
         .ok()?;

@@ -83,6 +83,10 @@ pub(super) fn parse_row_read(
     locals: &Locals,
 ) -> Result<Read, RowError> {
     let text = saved.input.as_str();
+    if let Some(name) = super::references::gone(text) {
+        let shown = super::references::written(text);
+        return Err(RowError::whole(&shown, msg!("cas.rowDeleted", name = name)));
+    }
     let (source, refs) = placeholders(text);
     for &n in &refs {
         if n == 0 || n >= row {

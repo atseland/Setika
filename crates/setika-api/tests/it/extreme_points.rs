@@ -552,8 +552,8 @@ fn parametric_functions_give_points_in_the_parameters_or_an_explaining_code() {
         (["f(x) := a^2 x^2 - 4 a^2 x", "Bunnpunkt(f)"], "{(2, -4*a^2)}"),
         (["f(x) := a x^3 - 3 a x", "Vendepunkt(f)"], "{(0, 0)}"),
         // Fortegnet til `a` avgjør om punktet er topp eller bunn.
-        (["f(x) := a x^2 - 4 a x", "Toppunkt(f)"], "ERR cas.parameterSign"),
-        (["f(x) := a x^2 - 4 a x", "Ekstremalpunkt(f)"], "ERR cas.parameterSign"),
+        (["f(x) := a x^2 - 4 a x", "Toppunkt(f)"], "ERR cas.parameterSignOne"),
+        (["f(x) := a x^2 - 4 a x", "Ekstremalpunkt(f)"], "ERR cas.parameterSignOne"),
         // Med definisjonsmengde kan endepunktene ikke avgjøres uten tall.
         (["f(x) := a x^2 e^(-k x), x >= 0", "Vendepunkt(f)"], "ERR cas.parameterDomain"),
     ] {

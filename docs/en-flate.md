@@ -64,6 +64,11 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   definisjonen. Retter eleven raden, vises den igjen som ved Enter (`sync.rs::sync_rewritten`);
   et objekt eleven selv har skjult i Egenskaper, står skjult (E40 (7), sporets forslag
   2026-12-17).
+- **Å skjule og vise en rad endrer aldri hva den betyr (#126).** Bygger noe på objektet (glideren
+  `a := 2` under `f(x) := a x^2`), står det skjult og hører fortsatt til raden, så øyet viser det
+  igjen og en lagret fil åpnes uten ekstra rad (`sync.rs::set_shown_with`). Øyet følger om
+  objektet er synlig, for alle slags objekter: et objekt skjult i Egenskaper har øyet av, og øyet
+  viser det igjen (`compute.rs`, `shown`; agentens valg, S30).
 - **Rader under ser ikke radens glidere**: `a + 1` og `Løs(f'(x) = 0; x)` står symbolsk.
   Unntaket er en rad som bygger på funksjonen og er en funksjonsdefinisjon (`g(x) := f(x) + 1`,
   `d(x) := f'(x)`, også via en annen funksjon; #124), et tall (`b := f(2)`, `f(2)`, `f'(1)`) eller
@@ -103,11 +108,14 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (`Løs(f(x) = a)`, `Løs(g(x) = 0)`, `f(x) - a`), og rader der glideren kommer gjennom `$n` eller
   et navn uten glidertall (`d := f(x) + 1`, så `Løs(d = a)`), gir `cas.sliderNameFree`. Gir
   regningen med glidertallene en feil om a (`Ekstremalpunkt(f(x) + a x^2)`), gjelder den den frie
-  a-en, og raden sier `cas.parameterSign`, ikke `cas.sliderNeedsValue` (#160).
+  a-en, og raden sier `cas.parameterSignSlider`, ikke `cas.sliderNeedsValue` (#160): meldingen
+  sier at glideren ikke gjelder i raden (#163).
   En parameter med glidernavnet (`h(a) := f(a) + a`, `q(a) := f(a)`, #158) er alt satt inn for
   glideren i den symbolske definisjonen (`h(t)` ga `t^2 + t`), og ingenting under, heller ikke
   `Bytt(h(t); a = 3)`, kan skille dem igjen. Raden gir `cas.sliderNameFree` (`h(u) := f(u) + u`
-  står). Radene under ser objektet raden eier, som etter andre feil, men h bærer de sammenslåtte
+  står). Faller glideren bort når funksjonene er satt inn og parameteren har fått et eget navn
+  (`h(a) := f(0) + a`, der `f(0)` er 0 uansett a), slås ingenting sammen, og raden regnes
+  (`h(a) = a`, #162). Radene under ser objektet raden eier, som etter andre feil, men h bærer de sammenslåtte
   navnene (`Carried::merged`, som `Bytt` ikke fjerner), så hver rad som leser h, gir samme feil, også
   når h-raden gjenbrukes. Det samme gjelder en a eleven definerer under gliderraden (`a := 5`,
   #159): det symbolske svaret satte 5 inn for glideren (`Løs(x = f(1))` ga `x = 5` mens `f(1)`
@@ -204,7 +212,8 @@ Orkestratorens valg:
     Det samme gjelder en rad under som ikke lenger kan gi objektet sitt (`f(x) := c*x` når `c`
     blir et punkt), og en rad under en slettet rad (`g(x) := x + $1` eller `f(x) := a*x` når rad 1
     slettes, #148, `sync.rs::sync_removed`). Radene står, viser feilen og lager objektet på nytt når de virker igjen; stilen
-    går tapt, og angre gir alt tilbake. Venter den omskrevne raden bare på et navn eller en retting
+    går tapt, og angre gir alt tilbake. En rad som alt ikke ga objektet sitt før slettingen, endres
+    ikke av den, også når eleven har skjult objektet (#161, `sync.rs::waiting`). Venter den omskrevne raden bare på et navn eller en retting
     (E40 (7), R2), står objektet dens skjult med stilen sin; bare det som bygger på det, går. Et
     kall uten løsning (`Skjæring(f, g)` uten skjæringspunkter) står med notisen, som i et nytt
     dokument (`sync.rs::drop_built_on`, `let_go`).
@@ -320,6 +329,12 @@ Orkestratorens valg:
   Låst av `a_definition_shows_the_slider_value`,
   `a_negative_slider_value_takes_the_sign_in_the_definition` og
   `a_negative_row_reference_takes_the_sign_in_the_definition`.
+- **`$n` til en slettet rad står som eleven skrev den (#163).** Radene etter den slettede får nye
+  numre, men `$1` til den slettede raden binder seg aldri til raden som flytter opp: den lagres
+  som `$01` (ledende null, `references.rs::renumber`), vises som `$1` (`written`) og gir
+  `cas.rowDeleted`. Det overlever lagring, angre og nye slettinger uten eget felt i filen. Enter på
+  raden uten endring holder den slettet; skriver eleven raden om, er `$1` det eleven skrev nå.
+  Låst av `deleted_rows.rs`.
 - **Kule og plan svarer med likningen (R3, orkestratorens valg 2026-12-09):** som en sirkel i
   planet (`space::equation`). Agentens forslag: bare plan og kule; linjer og sirkler i rommet har
   ingen likning på én linje og svarer uten likning. `≈` når tallene i likningen er avrundet.
