@@ -172,10 +172,7 @@ impl Session {
             .contains('$')
             .then(|| document::rows(&self.surface.construction))
             .and_then(|rows| rows.get(row.wrapping_sub(1)).map(|r| r.input.clone()))
-            .filter(|input| {
-                let bare = |t: &str| t.split_whitespace().collect::<String>();
-                input != text && bare(&crate::cas::rows::written(input)) == bare(text)
-            });
+            .filter(|input| crate::cas::rows::unchanged_with_gone(input, text));
         let text = kept.as_deref().unwrap_or(text);
         // Et eget verktøy skrevet som tekst (`Normalen(A, B)`) lager objekter, og de får rader
         // (M14). Raden som ble skrevet, blir ikke stående som tekst.

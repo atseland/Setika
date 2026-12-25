@@ -145,6 +145,30 @@ pub(crate) fn written(text: &str) -> String {
     out
 }
 
+/// Er `typed` raden `stored` slik eleven ser den, med en referanse til en slettet rad? Da står
+/// det lagrede (`$01`), så Enter uten endring ikke viser til raden som har flyttet opp (#163).
+/// Mellomrom teller bare der de skiller to navn eller tall (`$1 x` er ikke `$1x`, review S30 F2).
+pub(crate) fn unchanged_with_gone(stored: &str, typed: &str) -> bool {
+    fn tokens(text: &str) -> String {
+        let word = |c: char| c.is_alphanumeric() || c == '.' || c == '_' || c == '$';
+        let mut out = String::new();
+        let mut space = false;
+        for ch in text.chars() {
+            if ch.is_whitespace() {
+                space = true;
+                continue;
+            }
+            if space && out.chars().last().is_some_and(word) && word(ch) {
+                out.push(' ');
+            }
+            space = false;
+            out.push(ch);
+        }
+        out
+    }
+    stored != typed && gone(stored).is_some() && tokens(&written(stored)) == tokens(typed)
+}
+
 /// Den første referansen i `text` til en slettet rad, slik eleven skrev den (`$1`).
 pub(super) fn gone(text: &str) -> Option<String> {
     marks(text).into_iter().find(|(_, gone)| *gone).map(|(digits, _)| format!("${}", &digits[1..]))

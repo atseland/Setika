@@ -205,3 +205,27 @@ fn a_dollar_amount_in_text_is_not_a_deleted_row() {
     assert_eq!(row.error, None, "{row:?}");
     assert_eq!(row.input, "\"Pris $01\"");
 }
+
+/// Review S30 F2: bare en rad med en referanse til en slettet rad beholder det lagrede ved Enter,
+/// og et mellomrom mellom to navn eller tall teller. `$1 + 1 2` lagres ikke (avvist), så
+/// tilfellet er `x y` rettet til `xy`.
+#[test]
+fn enter_keeps_the_stored_text_only_for_a_deleted_reference_and_same_tokens() {
+    let mut s = ten_digits();
+    eval(&mut s, 1, "5");
+    eval(&mut s, 2, "$1 + x y");
+    let _ = s.cas_eval(2, "$1 + xy", CasMode::Exact);
+    assert_eq!(s.cas_rows()[1].input, "$1 + xy");
+    // Med en slettet referanse: uendret uten mellomrom står slettet; et nytt tall er ny tekst.
+    let mut s = ten_digits();
+    eval(&mut s, 1, "5");
+    eval(&mut s, 2, "6");
+    eval(&mut s, 3, "g(x) := x y + $1");
+    assert!(s.cas_delete(1));
+    assert_eq!(s.cas_rows()[1].input, "g(x) := x y + $1");
+    let _ = s.cas_eval(2, "g(x) := x y+$1", CasMode::Exact);
+    assert_eq!(code(&s.cas_rows()[1]), Some(GONE), "uendret, bare uten mellomrom");
+    let _ = s.cas_eval(2, "g(x) := xy + $1", CasMode::Exact);
+    assert_eq!(s.cas_rows()[1].input, "g(x) := xy + $1", "`xy` er ikke `x y`");
+    assert_ne!(code(&s.cas_rows()[1]), Some(GONE));
+}
