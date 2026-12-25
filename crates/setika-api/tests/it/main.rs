@@ -49,6 +49,7 @@ mod exact_distributions;
 mod exact_measure;
 mod explicit_sliders;
 mod extreme_points;
+mod failed_row_names;
 mod figure_exact;
 mod file_compat;
 mod files;

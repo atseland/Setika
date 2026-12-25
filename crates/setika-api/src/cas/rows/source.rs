@@ -537,7 +537,7 @@ impl Walk {
                 if emit {
                     self.answers.push(Err(GeoError::Symbolic(e.error)));
                 }
-                advance(&mut self.locals, saved, index + 1, None);
+                advance(&mut self.locals, saved, index + 1, None, c);
                 self.built.push(None);
                 return;
             }
@@ -545,16 +545,18 @@ impl Walk {
         // En nektet rad (`a = 3` med a definert over, Q13) tegnes ikke og gir ikke radene under
         // noe: som i svaret ([`compute`]) har den ingen kilde.
         let statement = statement_of(saved, &expr, &self.locals);
-        if let Some(message) = name_taken(saved, &expr, &statement) {
+        // #48: en rad teksten gjør til en feil (`m(x) := x = 3`), gir heller ikke radene under noe.
+        let failed = super::parse::not_a_function(&expr, &saved.input, c);
+        if let Some(message) = failed.or_else(|| name_taken(saved, &expr, &statement)) {
             rejected(index + 1);
             if emit {
                 self.answers.push(Err(GeoError::Symbolic(message)));
             }
-            advance(&mut self.locals, saved, index + 1, Some(&expr));
+            advance(&mut self.locals, saved, index + 1, Some(&expr), c);
             self.built.push(None);
             return;
         }
-        if let Some((name, at)) = advance(&mut self.locals, saved, index + 1, Some(&expr)) {
+        if let Some((name, at)) = advance(&mut self.locals, saved, index + 1, Some(&expr), c) {
             rejected(index + 1);
             if emit {
                 self.answers.push(Err(GeoError::Symbolic(msg!(

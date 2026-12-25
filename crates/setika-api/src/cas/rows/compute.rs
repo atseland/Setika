@@ -12,7 +12,7 @@ use super::figure_notes::{
     left_as_written, slider_of_curve_point, used_sliders, wanted_sliders,
 };
 use super::give_rows::new_points;
-use super::locals::{Locals, defines, holding, is_number_value, unknown_command};
+use super::locals::{Locals, defines, fails_as_written, holding, is_number_value, unknown_command};
 use super::measure::{bare_r_squared, owned_definition};
 use super::parse::{Read, edit_latex, input_latex, parse_row_read};
 use super::reading::{Statement, is_check, refusal, statement_of, unasked_name, unknown_function};
@@ -284,7 +284,7 @@ pub(super) fn pass(
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
                 passed = defines(&saved.input, saved.mode, &expr)
-                    .filter(|_| redefined.is_none())
+                    .filter(|_| redefined.is_none() && !fails_as_written(saved, &expr, c))
                     .map(|(name, function)| {
                         let sequence = sequences::classify(&saved.input, saved.mode, &expr);
                         let holds = holding(&expr, &locals);
