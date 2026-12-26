@@ -358,10 +358,15 @@ fn is_fixed(expr: &Expr) -> bool {
 /// Argumentene med tallene som endres byttet ut med verdien de har nå, skrevet så de leses likt:
 /// en vinkel med `°`, slik [`read_angle`] leser den i begge vinkelenhetene. Et navn i figuren
 /// leses som tall i vinkelenheten, slik `Roter(A, O, v)` gjør. Objektargumentene må være navn.
+///
+/// Med `checking` står et tall som ikke har en verdi nå (`1/a` med a = 0), som 0: kontrollen av
+/// definisjonen og foreldrene (ved åpning av en fil) avhenger ikke av verdien, og punktet er
+/// udefinert til glideren flyttes (R1).
 pub(crate) fn current_values(
     state: &State,
     tag: &str,
     args: &[Expr],
+    checking: bool,
 ) -> Result<Vec<Expr>, GeoError> {
     let env = GeoEnv::new(state);
     let mut out = args.to_vec();
@@ -374,19 +379,23 @@ pub(crate) fn current_values(
             _ => Vec::new(),
         };
         let angle = angle_slot(state, tag, &parts, i);
-        let read = match angle {
-            true if state.degrees => {
-                eval_f64(&crate::angles::radian_form(&args[i]), &env).map(f64::to_radians)
-            }
-            _ => eval_f64(&args[i], &env),
+        // `GeoEnv` regner i vinkelmålet (`atan(1)` er 45 i grader), så verdien gjøres om til
+        // radianer én gang, etter regningen.
+        let read = match angle && state.degrees {
+            true => eval_f64(&args[i], &env).map(f64::to_radians),
+            false => eval_f64(&args[i], &env),
         };
         let Some(value) = read.ok().filter(|v| v.is_finite()) else {
             // Et navn som ikke finnes, gir sin egen feil, så raden kan tilby glider (D364).
             // Andre feil (et punkt der tallet skal stå) er et argument av feil slag.
-            if let Err(e @ GeoError::UnknownName(_)) = expression::check_numeric(state, &args[i]) {
-                return Err(e);
+            match expression::check_numeric(state, &args[i]) {
+                Err(e @ GeoError::UnknownName(_)) => return Err(e),
+                Ok(_) if checking => {
+                    out[i] = literal(0.0)?;
+                    continue;
+                }
+                _ => return Err(GeoError::InvalidDefinition(msg!("geo.argumentNumber"))),
             }
-            return Err(GeoError::InvalidDefinition(msg!("geo.argumentNumber")));
         };
         out[i] = if angle { angle_literal(value)? } else { literal(value)? };
     }
@@ -904,7 +913,7 @@ fn resolve(
         // Et tall som endres, regnes med verdien det har nå; definisjonen beholder uttrykket.
         let follow = driven(spec.tag, &bound);
         let bound = match follow {
-            true => match current_values(state, spec.tag, &bound) {
+            true => match current_values(state, spec.tag, &bound, false) {
                 Ok(values) => values,
                 Err(e) => {
                     problem.get_or_insert(e);

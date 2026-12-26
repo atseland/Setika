@@ -202,6 +202,15 @@ pub(crate) fn materialize(scratch: &mut State, arg: &Expr) -> Result<(String, Ex
 
 /// Kladden med de skrevne argumentene som objekter, og kommandoen uttrykt med id-er der.
 fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError> {
+    build_with(state, def, false)
+}
+
+/// [`build`]; med `checking` står et tall uten verdi nå som 0 (se [`command::current_values`]).
+fn build_with(
+    state: &State,
+    def: &InlineDef,
+    checking: bool,
+) -> Result<(State, Definition), GeoError> {
     let mut scratch = state.draft();
     let args = def
         .arguments()
@@ -215,7 +224,7 @@ fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError
         })
         .collect::<Result<Vec<_>, GeoError>>()?;
     // Et tall som endres, regnes med verdien det har nå (#185).
-    let args = command::current_values(&scratch, &def.tag, &args)?;
+    let args = command::current_values(&scratch, &def.tag, &args, checking)?;
     let plain = command::decode(&scratch, &def.tag, &args)?;
     Ok((scratch, plain))
 }
@@ -246,7 +255,8 @@ fn real_parents(state: &State, scratch: &State, direct: &[ObjectId]) -> Vec<Obje
 /// Typen og foreldrene til en kommando med skrevne argumenter.
 /// Tallene som endres, er også foreldre, så punktet regnes på nytt når de endres (#185).
 pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError> {
-    let (scratch, plain) = build(state, def)?;
+    // Definisjonen og foreldrene avhenger ikke av verdien tallet har nå (R1).
+    let (scratch, plain) = build_with(state, def, true)?;
     let analysis = analyze(&scratch, &plain)?;
     let mut direct = analysis.parents;
     for (i, arg) in def.arguments().iter().enumerate() {

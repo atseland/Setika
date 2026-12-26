@@ -415,3 +415,30 @@ fn a_number_from_cas_and_a_made_slider_also_work() {
     let value = s.construction().get(q).unwrap().value.as_point().unwrap();
     assert!((value.x - 2.0).abs() < 1e-12 && value.y.abs() < 1e-12, "{value:?}");
 }
+
+/// R1: et dokument der punktet er udefinert når det lagres (`1/a` med a = 0), kan åpnes, og
+/// punktet kommer tilbake når glideren flyttes.
+#[test]
+fn a_document_with_an_undefined_point_opens_and_the_point_comes_back() {
+    for (make, back) in
+        [("P := PunktPå(f, 1/a)", "(0.5, 0.25)"), ("P := PunktIAvstand((0, 0), 2, 1/a)", "")]
+    {
+        let mut s = Session::new();
+        for text in ["f(x) := x^2", "a := 1"] {
+            put(&mut s, text);
+        }
+        assert!(matches!(s.cas_show(2, true), CasResult::Ok { .. }));
+        put(&mut s, make);
+        let a = s.construction().find("a").unwrap().0;
+        assert!(s.set_slider(a, 0.0, None));
+        let mut opened = saved_and_opened(&s);
+        let a = opened.construction().find("a").unwrap().0;
+        assert!(opened.set_slider(a, 2.0, None), "{make}");
+        let p = opened.construction().find("P").expect(make);
+        let value = opened.construction().get(p).unwrap().value.as_point();
+        assert!(value.is_some(), "{make}: {value:?}");
+        if !back.is_empty() {
+            assert_eq!(output(&opened.cas_rows()[2]), back, "{make}");
+        }
+    }
+}
