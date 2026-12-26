@@ -129,11 +129,15 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
     await act(() => b.keys("ArrowUp"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
-    await sr.heard(/teller 1, nevner 3/, { what: "inntastingen i feltets verdi" });
+    await sr.heard(/en tredje pluss en fjerde/, { what: "inntastingen i feltets verdi" });
     await sr.heard(/Rad 2: er lik brøk: teller 7, nevner 12/);
     await sleep(1500);
     const log = sr.log();
-    assert.equal(log.filter((text) => /teller 1, nevner 3/.test(text)).length, 1, log.join(" | "));
+    assert.equal(
+      log.filter((text) => /en tredje pluss en fjerde/.test(text)).length,
+      1,
+      log.join(" | "),
+    );
     assert.equal(log.filter((text) => /teller 7, nevner 12/.test(text)).length, 1, log.join(" | "));
     await act(() => b.keys("ArrowDown"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
