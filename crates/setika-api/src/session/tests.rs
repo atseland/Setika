@@ -427,48 +427,25 @@ fn exploding_chain(s: &mut Session, top: i32) -> Vec<ObjectDto> {
     chain
 }
 
-/// Taket over kall skal ikke bare finnes, men gjøre at kjeden svarer raskt. Grensen er romslig
-/// (målt til 0,6–0,9 s i debug gjennom CAS-radene, mot 7–8 s før utregningen stoppet ved taket),
-/// så den holder også når maskinen bygger andre greiner samtidig (E41).
-const QUICK: std::time::Duration = std::time::Duration::from_secs(5);
-
-/// Kjør `run` til den er ferdig innen [`QUICK`], høyst tre ganger. Last på maskinen gjør en kjøring
-/// tregere, aldri raskere, så den raskeste gjelder; er alle tre trege, er arbeidet for stort (#145).
-fn quick(mut run: impl FnMut()) {
-    let mut best = std::time::Duration::MAX;
-    for _ in 0..3 {
-        let start = std::time::Instant::now();
-        run();
-        best = best.min(start.elapsed());
-        if best < QUICK {
-            return;
-        }
-    }
-    panic!("raskeste av tre kjøringer: {best:?}");
-}
-
 #[test]
 fn deep_chains_do_not_hang() {
-    quick(|| {
-        let mut s = Session::new();
-        exploding_chain(&mut s, 16);
-        assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "?");
-    });
+    // Uten kalltaket er verdien et tall; at arbeidet stopper ved taket, teller motoren selv
+    // (`expression::env` i setika-geo), siden tid målt med klokka feiler under last (#180).
+    let mut s = Session::new();
+    exploding_chain(&mut s, 16);
+    assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "?");
 }
 
 /// Like kall regnes ut én gang, så doblingskjeden gir riktig tall, også langt over der den
 /// ellers ville nådd kalltaket (`a_14`).
 #[test]
-fn a_doubling_chain_gets_its_value_quickly() {
-    // Uten hukommelsen for kall når kjeden kalltaket, og verdien blir ukjent; arbeidet telles der.
+fn a_doubling_chain_gets_its_value() {
+    // Uten hukommelsen for kall når kjeden kalltaket, og verdien blir ukjent. Verdien viser
+    // derfor at like kall regnes én gang, uten å måle tid (#180).
     let mut s = Session::new();
-    let mut chain = Vec::new();
-    quick(|| {
-        s = Session::new();
-        chain = doubling_chain(&mut s, 40);
-        assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "65536");
-        assert!(chain.iter().all(|f| !f.no_values && !f.too_heavy));
-    });
+    let chain = doubling_chain(&mut s, 40);
+    assert_eq!(ok(&mut s, "a_16(1)").decimal_value.unwrap().text, "65536");
+    assert!(chain.iter().all(|f| !f.no_values && !f.too_heavy));
     let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
     let below: Vec<u64> = chain[..40].iter().map(|f| f.id).collect();
     s.update_objects(&below, &hidden);
@@ -484,16 +461,15 @@ fn a_function_over_the_call_limit_is_not_called_without_values() {
 }
 
 #[test]
-fn drawing_a_function_over_the_call_limit_is_quick() {
+fn drawing_a_function_over_the_call_limit_draws_nothing() {
     let mut s = Session::new();
     let chain = exploding_chain(&mut s, 16);
     let hidden = ObjectPatch { visible: Some(false), ..Default::default() };
     let below: Vec<u64> = chain[..16].iter().map(|f| f.id).collect();
     s.update_objects(&below, &hidden);
-    let start = std::time::Instant::now();
-    // Grafen kan ikke regnes ut, så den tegnes ikke.
+    // Grafen kan ikke regnes ut, så den tegnes ikke. At samplingen stopper ved første prøve som
+    // når taket, telles i `expression::env` i setika-geo.
     assert!(drawn(&s, chain[16].id).is_empty());
-    assert!(start.elapsed() < QUICK, "{:?}", start.elapsed());
 }
 
 #[test]

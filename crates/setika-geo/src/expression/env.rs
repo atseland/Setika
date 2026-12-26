@@ -20,6 +20,13 @@ const MAX_KNOWN: usize = 1 << 16;
 /// Flest argumenter i et kall som huskes.
 const MAX_KEY_ARGS: usize = 4;
 
+#[cfg(test)]
+thread_local! {
+    /// Funksjonskroppene som er regnet ut på denne tråden. Tester måler arbeid med den i stedet
+    /// for med klokka, som last på maskinen kan gjøre treg (#180).
+    static EVALUATED: Cell<u64> = const { Cell::new(0) };
+}
+
 /// Funksjonen, antall argumenter og argumentene som bitmønstre (så `-0` og `0` er ulike).
 type Key = (ObjectId, usize, [u64; MAX_KEY_ARGS]);
 
@@ -176,6 +183,8 @@ impl<'a> GeoEnv<'a> {
         }
         self.depth.set(self.depth.get() + 1);
         self.calls.set(self.calls.get() + 1);
+        #[cfg(test)]
+        EVALUATED.with(|n| n.set(n.get() + 1));
         let result = eval_bound(value, params, args, self);
         self.depth.set(self.depth.get() - 1);
         result
@@ -244,5 +253,40 @@ fn eval_bound(body: &Expr, params: &[String], args: &[f64], env: &dyn Env) -> f6
             eval_bound(body, params, args, &BindVar { name, value: *value, parent: env })
         }
         _ => eval_f64(body, env).unwrap_or(f64::NAN),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EVALUATED, MAX_CALLS};
+    use crate::Construction;
+    use setika_num::Viewport;
+
+    /// Når én prøve av grafen når kalltaket, stopper samplingen: resten av prøvene regnes ikke ut
+    /// på nytt til taket. Testen teller kall, så last på maskinen kan ikke få den til å feile (#180).
+    #[test]
+    fn drawing_over_the_call_limit_stops_at_the_first_sample() {
+        let mut c = Construction::new();
+        // Hvert kall har egne argumenter, så `a_16` trenger 2^17 - 1 kall per verdi.
+        let mut top = None;
+        for i in 0..=16 {
+            let text = match i {
+                0 => "a_0(x) = x".to_owned(),
+                _ => format!("a_{i}(x) = a_{p}(x) + a_{p}(x + {})", 0.5f64.powi(i), p = i - 1),
+            };
+            top = c.input(c.parse(&text).unwrap()).unwrap().first().copied();
+        }
+        let view = Viewport {
+            xmin: -10.0,
+            xmax: 10.0,
+            ymin: -10.0,
+            ymax: 10.0,
+            px_width: 800.0,
+            px_height: 600.0,
+        };
+        let before = EVALUATED.with(std::cell::Cell::get);
+        assert!(c.curves(top.unwrap(), &view).is_empty());
+        let work = EVALUATED.with(std::cell::Cell::get) - before;
+        assert!(work <= u64::from(2 * MAX_CALLS), "{work} kall");
     }
 }
