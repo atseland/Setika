@@ -772,6 +772,7 @@
   "a11y.equals": "er lik",
   "a11y.approx": "er omtrent lik",
   "a11y.gives": "gir",
+  "a11y.field.empty": "tom plass",
   "a11y.field.deleted": "sletta",
   "a11y.field.selected": "markert",
   "a11y.field.start": "start på {part}",

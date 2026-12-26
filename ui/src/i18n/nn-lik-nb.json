@@ -3,6 +3,7 @@
     "a11y.approx": "er omtrent lik",
     "a11y.completion": "Forslag og parameterhjelp",
     "a11y.equals": "er lik",
+    "a11y.field.empty": "tom plass",
     "a11y.field.end": "slutt på {part}",
     "a11y.field.out": "ut av {part}",
     "a11y.field.part.array": "tabellen",

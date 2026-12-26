@@ -772,6 +772,7 @@
   "a11y.equals": "equals",
   "a11y.approx": "is approximately",
   "a11y.gives": "gives",
+  "a11y.field.empty": "empty slot",
   "a11y.field.deleted": "deleted",
   "a11y.field.selected": "selected",
   "a11y.field.start": "start of {part}",
