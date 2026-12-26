@@ -91,18 +91,27 @@ export default function ChartFrame(props: {
   content: () => HTMLElement;
 }) {
   let frame!: HTMLDivElement;
-  let grab: { x: number; y: number } | undefined;
+  /** Der pekeren tok tak i diagrammet, og om den har flyttet seg mer enn et skjelv (3 px). */
+  let grab: { x: number; y: number; from: [number, number]; moved: boolean } | undefined;
   const [menu, setMenu] = createSignal<{ x: number; y: number; opener: HTMLElement }>();
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
   const axes = () => props.chart.kind !== "pie";
-  // Diagrammet går aldri ut over høyre kant av panelet (#186). Mangler det plass, krymper det
-  // først ned mot `CHART_MIN_PX`, så det blir stående ved cellen sin og ikke dekker dataene til
-  // venstre; holder ikke det, flyttes det mot venstre. Hele tegningen krymper, aksetallene med.
+  // Et diagram med cellen sin i den synlige delen av arket går aldri ut over høyre kant av panelet
+  // (#186). Mangler det plass, krymper det først ned mot `CHART_MIN_PX`, så det blir stående ved
+  // cellen og ikke dekker dataene til venstre; holder ikke det, flyttes det mot venstre. Hele
+  // tegningen krymper, aksetallene med. Står cellen utenfor synet, står diagrammet ved den.
   const right = () => props.visible.left + props.visible.width;
+  const seen = () => props.left >= props.visible.left && props.left < right();
   const width = () =>
-    Math.min(props.visible.width, Math.max(CHART_MIN_PX, Math.min(CHART_PX, right() - props.left)));
-  const placed = (left: number) => Math.max(0, Math.min(left, right() - width()));
+    seen()
+      ? Math.min(
+          props.visible.width,
+          Math.max(CHART_MIN_PX, Math.min(CHART_PX, right() - props.left)),
+        )
+      : CHART_PX;
+  const placed = (left: number) =>
+    seen() ? Math.max(0, Math.min(left, right() - width())) : Math.max(0, left);
 
   // Klikk utenfor diagrammet (og utenfor «Diagram ▾») opphever markeringen.
   createEffect(selected, (on) => {
@@ -218,11 +227,18 @@ export default function ChartFrame(props: {
         setChartIndex(props.index);
         if (e.button !== 0 || e.target.closest("button, input")) return;
         const rect = e.currentTarget.getBoundingClientRect();
-        grab = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        grab = {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+          from: [e.clientX, e.clientY],
+          moved: false,
+        };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         if (!grab) return;
+        grab.moved ||= Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) > 3;
+        if (!grab.moved) return;
         const box = props.content().getBoundingClientRect();
         e.currentTarget.style.left = placed(e.clientX - box.left - grab.x) + "px";
         e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
@@ -230,7 +246,11 @@ export default function ChartFrame(props: {
       onPointerUp={(e) => {
         if (!grab) return;
         const rect = e.currentTarget.getBoundingClientRect();
+        const moved = grab.moved;
         grab = undefined;
+        // Et klikk uten drag flytter ikke diagrammet: den viste kanten kan være klemt inn fra
+        // cellen, og cellen skal stå til eleven drar (#186).
+        if (!moved) return;
         const cell = props.cellAt(rect.left + 1, rect.top + 1);
         const index = props.index;
         void edit(() => sheetApi.style(cell, "moveChart", String(index)));

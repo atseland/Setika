@@ -507,6 +507,41 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
       }, `diagrammet inni panelet ved ${width} px`);
       inside(await measure(), `${width} px`);
     }
+    // Et klikk uten drag flytter ikke cellen diagrammet står ved, selv om det vises klemt inn.
+    const anchor = async () =>
+      (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).charts[0].col;
+    await t.page.setViewportSize({ width: 900, height: 800 });
+    const col = await anchor();
+    await t.page
+      .locator(".sheet-chart svg")
+      .first()
+      .click({ position: { x: 200, y: 150 } });
+    await t.idle();
+    assert.equal(await anchor(), col, "klikket flyttet diagrammet");
+    // Står cellen utenfor synet, står diagrammet ved den og dras ikke inn i panelet.
+    await t.page.setViewportSize({ width: 1280, height: 800 });
+    await paste("K1", "N\tV\np\t3\nq\t5");
+    await makeChart("K1:L3", "column");
+    await t.until(
+      async () => (await t.page.locator(".sheet-chart").count()) === 2,
+      "to diagrammer",
+    );
+    await t.page.locator(".sheet-body").evaluate((body) => (body.scrollLeft = 0));
+    const far = () =>
+      t.page
+        .locator(".sheet-chart")
+        .nth(1)
+        .evaluate((chart) => {
+          const body = document.querySelector(".sheet-body");
+          const box = chart.getBoundingClientRect();
+          return {
+            left: box.left,
+            width: box.width,
+            right: body.getBoundingClientRect().left + body.clientWidth,
+          };
+        });
+    await t.until(async () => (await far()).left >= (await far()).right, "diagrammet ved K-L");
+    assert.equal((await far()).width, 480, JSON.stringify(await far()));
   });
 
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
