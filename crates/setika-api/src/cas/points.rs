@@ -101,8 +101,8 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
     // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
-    // Motoren løste systemet uten søk: lista er komplett (#7).
-    let solved = !searched;
+    // Motoren løste systemet uten søk og uten en periodisk familie: lista er komplett (#7).
+    let complete = !searched && !periodic;
     let marks = !decimal || graphs_meet(&query).is_some();
     let (searched, periodic) = (searched && marks, periodic && marks);
     let periodic = periodic && matches!(kind, Kind::Intersection);
@@ -128,7 +128,7 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     let located: Vec<(ObjectId, (f64, f64))> =
         objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
     let mut linked = link(&points, &others, &located);
-    if solved && others.is_empty() {
+    if ill_conditioned_may_link(complete, &others) {
         link_ill_conditioned(&points, &located, &mut linked);
     }
     Found { points, linked, searched, periodic }
@@ -140,6 +140,13 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
 /// løsningene; det kobles til den nærmeste når den ligger innenfor en milliontedel av størrelsen
 /// og høyst en hundredel av avstanden til de andre løsningene. Da står den eksakte verdien, ikke
 /// figurens sifre. Ellers står koblingen som i [`link`].
+/// Kan [`link_ill_conditioned`] brukes? Bare når motoren har løst systemet komplett (`complete`:
+/// uten søk og uten periodisk familie) og alle grenene er eksakte (`others` tom). Med en søkt,
+/// periodisk eller numerisk gren kan punktet høre til en løsning lista ikke har.
+fn ill_conditioned_may_link(complete: bool, others: &[(f64, f64)]) -> bool {
+    complete && others.is_empty()
+}
+
 fn link_ill_conditioned(
     points: &[Exact],
     objects: &[(ObjectId, (f64, f64))],
@@ -183,7 +190,11 @@ pub(crate) fn made_by_command(c: &Construction, main: &GeoObject) -> bool {
 /// Kobler objektene til løsningene. Et objekt hører til den nærmeste eksakte løsningen når den
 /// ligger innenfor avrundingen til `f64` pluss `1e-6` (ikke relativt til størrelsen, som ved
 /// koordinater rundt `1e8` ville latt en feil verdi slippe gjennom), og høyst en fjerdedel av
-/// avstanden til nærmeste andre gren, eksakt eller numerisk. To grener som ikke kan skilles
+/// avstanden til nærmeste andre gren, eksakt eller numerisk. Toleransen her er fortsatt ikke
+/// relativ: uten mer kunnskap om systemet kunne en relativ toleranse koble et punkt til en gal
+/// løsning. Unntaket er [`link_ill_conditioned`], som er trygt fordi det bare brukes når motoren
+/// har alle løsningene eksakt ([`ill_conditioned_may_link`]), og bare kobler til en løsning som
+/// ligger hundre ganger nærmere enn de andre. To grener som ikke kan skilles
 /// (avstand null) gir ≈ for begge. Er to objekter på den samme løsningen, er det en dobbeltrot, og
 /// begge får den.
 fn link(
@@ -697,6 +708,15 @@ mod tests {
         // To løsninger som er like som f64: ingen kobling.
         let same = [exact(1e14, 0.0), exact(1e14, 0.0)];
         assert_eq!(ill(&same, (1e14, 0.0)), None);
+    }
+
+    /// #7 (orkestratorens valg 2026-12-26): med en søkt eller periodisk gren, eller en numerisk
+    /// gren ved siden av de eksakte, brukes ikke koblingen av dårlig betingede punkter.
+    #[test]
+    fn an_ill_conditioned_point_is_not_linked_with_a_searched_or_periodic_branch() {
+        assert!(ill_conditioned_may_link(true, &[]));
+        assert!(!ill_conditioned_may_link(false, &[]));
+        assert!(!ill_conditioned_may_link(true, &[(70710.675, 70710.675)]));
     }
 
     /// F9: et utløp huskes ikke som endelig. Det gir ≈ nå, venter ut perioden og prøves så på nytt.
