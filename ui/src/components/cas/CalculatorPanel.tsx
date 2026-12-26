@@ -501,8 +501,10 @@ export default function CalculatorPanel() {
                 <span class="mat inn">
                   <Formula latex={worded(entry.answer).inputLatex} text={entry.source} wrap />
                 </span>
+                {/* Svaret leses av kunngjøringen; statusregionen til `<output>` er av (#118). */}
                 <output
                   class="svar"
+                  aria-live="off"
                   data-exact={worded(entry.answer).exact.text}
                   data-decimal={worded(entry.answer).decimal.text}
                 >

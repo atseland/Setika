@@ -353,7 +353,9 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
             <div class="svar" data-answer>
               <Show when={slot().result.length > 0}>
                 <Clip>
-                  <output class="mat">
+                  {/* `<output>` er en statusregion; svaret leses av kunngjøringen («Rad 1: …»),
+                    så regionen er slått av, ellers leste NVDA svaret to ganger (#118). */}
+                  <output class="mat" aria-live="off">
                     <Show
                       when={linearCas()}
                       fallback={<ResultLines lines={rowLines(slot())} wrap bare pick />}
