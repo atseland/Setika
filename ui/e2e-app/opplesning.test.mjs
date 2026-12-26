@@ -31,7 +31,8 @@ describe("Opplesning av formler i appen", () => {
             field.blur();
             field.focus();
             const sink = field.shadowRoot.querySelector(".ML__keyboard-sink");
-            return [sink.textContent, sink.getAttribute("aria-label")];
+            // Et usynlig tegn står sist ved markøren, så NVDA ikke sier «blank» (#116).
+            return [sink.textContent.replace(/\u200b$/, ""), sink.getAttribute("aria-label")];
           });
           return value === "kvadratroten av x slutt rot pluss 1" && !label.includes(":");
         },

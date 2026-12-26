@@ -366,7 +366,8 @@ function keyboardTests() {
           await t.page.locator(".skip-link").focus();
           await new Promise((done) => setTimeout(done, 100));
           await field.click();
-          last = await sink("value");
+          // Et usynlig tegn står sist ved markøren, så NVDA ikke sier «blank» (#116).
+          last = (await sink("value")).replace(/\u200b$/, "");
           return pattern.test(last) && !(await sink("label")).includes(":");
         }, what)
         .catch((error) => {
@@ -470,9 +471,15 @@ function keyboardTests() {
       t.page.evaluate(() => {
         const m = document.activeElement;
         const sink = m.shadowRoot.querySelector(".ML__keyboard-sink");
+        const selection = document.getSelection();
         return {
           label: sink.getAttribute("aria-label"),
-          value: sink.textContent,
+          value: sink.textContent.replace(/\u200b$/, ""),
+          raw: sink.textContent,
+          caret:
+            selection?.isCollapsed && sink.contains(selection.anchorNode)
+              ? selection.anchorOffset
+              : -1,
           live: m.shadowRoot.querySelector("[role=status]").textContent,
           selected: document.getSelection()?.toString() ?? "",
         };
@@ -518,6 +525,10 @@ function keyboardTests() {
       (s) => /^CAS-inntasting for rad \d+$/.test(s.label) && s.value === "to tredje" && clean(s),
       "verdien ved pil opp",
     );
+    // #116: markøren står foran et usynlig tegn til slutt, ikke i slutten av teksten (der NVDA sier
+    // «blank» ved venstre og høyre pil).
+    await press("End");
+    await until((s) => s.raw === "to tredje\u200b" && s.caret === 9, "tegnet ved markøren");
     // #118: bare kunngjøreren er live; svaret i raden og i kalkulatoren leses ikke en gang til.
     const live = await t.page.evaluate(() =>
       [...document.querySelectorAll("output, [role=status], [aria-live]")]

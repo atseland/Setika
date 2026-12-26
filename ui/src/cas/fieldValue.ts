@@ -14,6 +14,9 @@
 import type { CasMathField } from "./field";
 import { ariaField } from "./field";
 
+/** Sluttegnet bak teksten uten utvalg (U+200B), se `writeValue`. */
+const END = "\u200B";
+
 /** LaTeX lest opp (MathLives `convertLatexToSpeakableText`). */
 type Speak = (latex: string) => string;
 
@@ -64,14 +67,20 @@ function writeValue(element: CasMathField, speak: Speak) {
   const said = collapsed
     ? element.getValue("spoken-text")
     : speak(element.getValue(element.selection, "latex"));
-  const text = said.replace(/\s+/g, " ").trim();
+  const spoken = said.replace(/\s+/g, " ").trim();
+  // Uten utvalg står markøren foran et nullbreddes mellomrom til slutt: NVDA leser tegnet ved
+  // markøren når piltastene flyttes, og sa «blank» i slutten av teksten (#116). Tegnet uttales ikke.
+  const text = collapsed && spoken ? `${spoken}${END}` : spoken;
   if (sink.textContent !== text) sink.textContent = text;
   const selection = document.getSelection();
   if (!selection) return;
-  // Markert: teksten er merket, som før. Ellers står markøren til slutt i teksten, så piltastene
-  // ikke leser enkelttegn i den.
-  if (collapsed) selection.collapse(sink, sink.childNodes.length);
-  else selection.selectAllChildren(sink);
+  // Markert: teksten er merket, som før. Ellers står markøren foran sluttegnet, så piltastene ikke
+  // leser enkelttegn i teksten.
+  const node = sink.firstChild;
+  if (collapsed) {
+    if (node) selection.collapse(node, spoken.length);
+    else selection.collapse(sink, 0);
+  } else selection.selectAllChildren(sink);
 }
 
 /**
