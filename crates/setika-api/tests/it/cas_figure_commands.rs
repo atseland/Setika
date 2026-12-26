@@ -287,3 +287,115 @@ fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
     let row = put_at(&mut s, 6, "Midtpunkt((1, 1), (t + 3, 2t + 1))");
     assert_eq!(signed(&row), [(ResultSign::Gives, "B = (3, 3)".to_owned())], "{row:?}");
 }
+
+/// Økten lagret til fil og åpnet igjen.
+fn saved_and_opened(s: &Session) -> Session {
+    let dir = std::env::temp_dir().join(format!("setika-following-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("glider.setika");
+    setika_doc::save(&s.to_document().unwrap(), &path).unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&setika_doc::load(&path).unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    loaded
+}
+
+fn output(row: &setika_api::CasRowDto) -> String {
+    row.output.as_ref().map(|o| o.text.clone()).unwrap_or_default()
+}
+
+/// #185 (D364): `PunktPå(f, α)` med en glider fra Glider-verktøyet lager punktet, og punktet og
+/// raden følger glideren. Punktet dras ikke (det ville skrevet over glideren). Slettes glideren,
+/// går punktet med den, og angre gir begge tilbake.
+#[test]
+fn a_point_on_a_graph_follows_a_slider_from_the_tool() {
+    let mut s = Session::new();
+    let slider_id = slider(&mut s);
+    let slider_row = s.cas_rows().len();
+    put(&mut s, "f(x) := x^2");
+    let row = put(&mut s, "P := PunktPå(f, α)");
+    assert!(row.shown && row.error.is_none(), "{row:?}");
+    assert_eq!(output(&row), "(1, 1)");
+    let point = row.object.expect("punktet");
+    assert!(s.set_slider(slider_id, 2.0, None));
+    let row = &s.cas_rows()[row.row - 1];
+    assert_eq!(output(row), "(2, 4)", "{row:?}");
+    let at = |s: &Session| {
+        s.construction().get(setika_geo::ObjectId(point)).map(|o| o.value.as_point().unwrap())
+    };
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Punktet dras ikke; glideren gjør det.
+    assert!(!s.drag_object(point, 1.0, 1.0, 1));
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Lagret og åpnet følger punktet fortsatt glideren.
+    let mut loaded = saved_and_opened(&s);
+    let id = loaded.construction().find("α").unwrap().0;
+    assert!(loaded.set_slider(id, 3.0, None));
+    let p = loaded.construction().find("P").unwrap();
+    let value = loaded.construction().get(p).unwrap().value.as_point().unwrap();
+    assert_eq!((value.x, value.y), (3.0, 9.0));
+    // Slettes glideren, går punktet med den; angre gir det tilbake.
+    assert!(s.cas_delete(slider_row));
+    assert!(at(&s).is_none());
+    assert!(s.undo());
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Skrevet om til et fast tall står punktet der og kan dras.
+    let row = s.cas_rows().iter().find(|r| r.input.starts_with("P :=")).unwrap().row;
+    let row = put_at(&mut s, row, "P := PunktPå(f, 1)");
+    assert_eq!(output(&row), "(1, 1)");
+    assert!(s.construction().is_draggable_point(setika_geo::ObjectId(row.object.unwrap())));
+}
+
+/// #185: på en plass som ikke kan følge et tall (løsningsnummer, antall, søkegrenser) gir en
+/// glider en feil som sier det, ikke et ekko.
+#[test]
+fn a_slider_where_a_fixed_number_is_needed_gives_an_error() {
+    let mut s = Session::new();
+    slider(&mut s);
+    for text in ["f(x) := x^2", "g(x) := 2 - x", "A := (0, 0)", "B := (1, 0)"] {
+        put(&mut s, text);
+    }
+    for text in [
+        "Skjæring(f, g, α)",
+        "RegulærMangekant(A, B, α)",
+        "GrafSkjæring(f, g, 1, -5, α)",
+        "Hjørne(Mangekant(A, B, (0, 1)), α)",
+    ] {
+        let row = put(&mut s, text);
+        let error = row.error.as_ref().unwrap_or_else(|| panic!("{text}: {row:?}"));
+        assert_eq!(error.code, "geo.invalidDefinition", "{text}");
+        assert!(format!("{:?}", error.params).contains("geo.argumentFixed"), "{text}: {error:?}");
+    }
+}
+
+/// #185: et tall skrevet i CAS (`a := 2`) virker som før på begge slags plasser, også når raden
+/// er vist som glider; en ukjent `k` i `PunktIAvstand` tilbyr glider (D364), og punktet følger den.
+#[test]
+fn a_number_from_cas_and_a_made_slider_also_work() {
+    let mut s = Session::new();
+    for text in ["f(x) := x^2", "g(x) := 2 - x", "a := 1"] {
+        put(&mut s, text);
+    }
+    let row = put(&mut s, "P := PunktPå(f, a)");
+    assert_eq!(output(&row), "(1, 1)");
+    let row = put(&mut s, "Skjæring(f, g, a)");
+    assert!(row.error.is_none(), "{row:?}");
+    // Raden med a vises: a blir en glider i figuren, og punktet følger den.
+    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+    let a = s.construction().find("a").unwrap().0;
+    assert!(s.set_slider(a, 2.0, None));
+    assert_eq!(output(&s.cas_rows()[3]), "(2, 4)", "{:?}", s.cas_rows()[3]);
+
+    let row = put(&mut s, "Q := PunktIAvstand((0, 0), 2, k)");
+    assert_eq!(row.undefined_names, ["k"], "{row:?}");
+    let made = match s.cas_show_with(row.row, true, setika_geo::Sliders::Create) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    };
+    assert!(made.error.is_none() && made.object.is_some(), "{made:?}");
+    let slider = s.cas_rows()[row.row - 1].row_sliders[0].id;
+    assert!(s.set_slider(slider, 0.0, None));
+    let q = s.construction().find("Q").unwrap();
+    let value = s.construction().get(q).unwrap().value.as_point().unwrap();
+    assert!((value.x - 2.0).abs() < 1e-12 && value.y.abs() < 1e-12, "{value:?}");
+}

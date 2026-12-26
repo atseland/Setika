@@ -67,9 +67,16 @@ impl InlineDef {
         }
     }
 
-    /// Et punkt bundet til en skrevet kurve; det kan dras langs den.
+    /// Et punkt bundet til en skrevet kurve; det kan dras langs den. Et punkt der parameteren
+    /// følger et tall som endres ([`Self::follows_number`]), dras ikke: draingen ville skrevet
+    /// over tallet (#185).
     pub(crate) fn is_point_on_object(&self) -> bool {
-        self.tag == POINT_ON_OBJECT
+        self.tag == POINT_ON_OBJECT && !self.follows_number()
+    }
+
+    /// Følger et argument et tall som endres, som en glider (`PunktPå(f, a)`, #185)?
+    pub fn follows_number(&self) -> bool {
+        command::driven(&self.tag, self.arguments())
     }
 
     /// Er parameteren til et punkt på en skrevet kurve (`PunktPå(y = x + 1, 2)`) et tall?
@@ -207,6 +214,8 @@ fn build(state: &State, def: &InlineDef) -> Result<(State, Definition), GeoError
             Ok(Expr::Symbol(materialize(&mut scratch, arg)?.0))
         })
         .collect::<Result<Vec<_>, GeoError>>()?;
+    // Et tall som endres, regnes med verdien det har nå (#185).
+    let args = command::current_values(&scratch, &def.tag, &args)?;
     let plain = command::decode(&scratch, &def.tag, &args)?;
     Ok((scratch, plain))
 }
@@ -235,10 +244,17 @@ fn real_parents(state: &State, scratch: &State, direct: &[ObjectId]) -> Vec<Obje
 }
 
 /// Typen og foreldrene til en kommando med skrevne argumenter.
+/// Tallene som endres, er også foreldre, så punktet regnes på nytt når de endres (#185).
 pub(crate) fn check(state: &State, def: &InlineDef) -> Result<Checked, GeoError> {
     let (scratch, plain) = build(state, def)?;
     let analysis = analyze(&scratch, &plain)?;
-    Ok(Checked { kind: analysis.kind, parents: real_parents(state, &scratch, &analysis.parents) })
+    let mut direct = analysis.parents;
+    for (i, arg) in def.arguments().iter().enumerate() {
+        if command::follows(&def.tag, i) {
+            direct.extend(expression::check_numeric(&scratch, arg)?.parents);
+        }
+    }
+    Ok(Checked { kind: analysis.kind, parents: real_parents(state, &scratch, &direct) })
 }
 
 /// [`crate::graph::limited_search`] for en kommando med skrevne argumenter.
@@ -303,7 +319,7 @@ pub(crate) fn dragged(state: &State, def: &InlineDef, target: Point2) -> Option<
 /// Parameteren til et punkt på en skrevet kurve slik den regnes: en vinkel i radianer på en bærer
 /// med vinkelparameter, uansett hvordan den er skrevet (E114).
 pub(crate) fn parameter(state: &State, def: &InlineDef) -> Option<f64> {
-    if !def.is_point_on_object() {
+    if def.tag != POINT_ON_OBJECT {
         return None;
     }
     match build(state, def).ok()?.1 {
@@ -315,6 +331,10 @@ pub(crate) fn parameter(state: &State, def: &InlineDef) -> Option<f64> {
 /// Punktet på samme skrevne kurve med parameteren `t` slik den regnes (radianer for en vinkel),
 /// skrevet så den leses likt igjen: i gradmodus med `°` (E114).
 pub(crate) fn with_value(state: &State, def: &InlineDef, t: f64) -> Option<InlineDef> {
+    // Tallet parameteren følger, skrives ikke over (#185).
+    if def.follows_number() {
+        return None;
+    }
     let (scratch, plain) = build(state, def).ok()?;
     let Definition::PointOnObject { object, .. } = plain else { return None };
     Some(def.with_parameter(parameter_expr(&scratch, object, t).ok()?))

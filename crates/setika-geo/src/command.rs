@@ -14,7 +14,7 @@ use crate::compute::{analyze, intersect, intersection_count, total};
 use crate::conic;
 use crate::construction::{State, literal, literal_value};
 use crate::distributions;
-use crate::expression;
+use crate::expression::{self, GeoEnv};
 use crate::graph;
 use crate::inline::{self, InlineDef};
 use crate::search;
@@ -323,8 +323,78 @@ fn number(expr: &Expr) -> Result<f64, GeoError> {
         .ok_or(GeoError::InvalidDefinition(msg!("geo.argumentNumber")))
 }
 
-fn whole(expr: &Expr, min: f64) -> Result<f64, GeoError> {
-    let v = number(expr)?;
+/// Som [`number`], men et tall som kan endres (en glider eller et tall fra figuren) på en plass
+/// som ikke følger det, gir en feil som sier det (#185): `Skjæring(f, g, n)`,
+/// `RegulærMangekant(A, B, n)` og grensene i et søk.
+fn fixed_number(state: &State, expr: &Expr) -> Result<f64, GeoError> {
+    number(expr).map_err(|e| match changing(state, expr) {
+        true => GeoError::InvalidDefinition(msg!("geo.argumentFixed")),
+        false => e,
+    })
+}
+
+/// Er `expr` et tall som henger på objekter i figuren, ikke et fast tall?
+fn changing(state: &State, expr: &Expr) -> bool {
+    !is_fixed(expr) && eval_f64(expr, &GeoEnv::new(state)).is_ok_and(f64::is_finite)
+}
+
+/// Kan argument nr. `i` i varianten `tag` følge et tall som endres? Se
+/// [`commands::follows_number`].
+pub(crate) fn follows(tag: &str, i: usize) -> bool {
+    commands::follows_number(tag, i)
+}
+
+/// Står det et tall som endres på en plass som følger det ([`follows`])? Da lagres kommandoen med
+/// argumentene slik de er skrevet ([`InlineDef`]).
+pub(crate) fn driven(tag: &str, args: &[Expr]) -> bool {
+    args.iter().enumerate().any(|(i, a)| follows(tag, i) && !is_fixed(a))
+}
+
+/// Er argumentet et fast tall, også en vinkel med `°`?
+fn is_fixed(expr: &Expr) -> bool {
+    eval_f64(&crate::angles::radian_form(expr), &EmptyEnv).is_ok()
+}
+
+/// Argumentene med tallene som endres byttet ut med verdien de har nå, skrevet så de leses likt:
+/// en vinkel med `°`, slik [`read_angle`] leser den i begge vinkelenhetene. Et navn i figuren
+/// leses som tall i vinkelenheten, slik `Roter(A, O, v)` gjør. Objektargumentene må være navn.
+pub(crate) fn current_values(
+    state: &State,
+    tag: &str,
+    args: &[Expr],
+) -> Result<Vec<Expr>, GeoError> {
+    let env = GeoEnv::new(state);
+    let mut out = args.to_vec();
+    for i in 0..args.len() {
+        if !follows(tag, i) || is_fixed(&args[i]) {
+            continue;
+        }
+        let parts = match args.first() {
+            Some(Expr::Symbol(name)) => vec![Part::Object(state.by_name(name)?.id)],
+            _ => Vec::new(),
+        };
+        let angle = angle_slot(state, tag, &parts, i);
+        let read = match angle {
+            true if state.degrees => {
+                eval_f64(&crate::angles::radian_form(&args[i]), &env).map(f64::to_radians)
+            }
+            _ => eval_f64(&args[i], &env),
+        };
+        let Some(value) = read.ok().filter(|v| v.is_finite()) else {
+            // Et navn som ikke finnes, gir sin egen feil, så raden kan tilby glider (D364).
+            // Andre feil (et punkt der tallet skal stå) er et argument av feil slag.
+            if let Err(e @ GeoError::UnknownName(_)) = expression::check_numeric(state, &args[i]) {
+                return Err(e);
+            }
+            return Err(GeoError::InvalidDefinition(msg!("geo.argumentNumber")));
+        };
+        out[i] = if angle { angle_literal(value)? } else { literal(value)? };
+    }
+    Ok(out)
+}
+
+fn whole(state: &State, expr: &Expr, min: f64) -> Result<f64, GeoError> {
+    let v = fixed_number(state, expr)?;
     if v.fract() == 0.0 && v >= min && v <= 1e6 {
         Ok(v)
     } else {
@@ -338,9 +408,9 @@ fn part(state: &State, kind: P, expr: &Expr) -> Result<Part, GeoError> {
             Expr::Symbol(name) => Part::Object(state.by_name(name)?.id),
             _ => return Err(GeoError::InvalidDefinition(msg!("geo.argumentName"))),
         },
-        P::Index => Part::Index(whole(expr, 1.0)? as usize - 1),
-        P::Count => Part::Count(whole(expr, 1.0)? as u32),
-        P::Number => Part::Number(number(expr)?),
+        P::Index => Part::Index(whole(state, expr, 1.0)? as usize - 1),
+        P::Count => Part::Count(whole(state, expr, 1.0)? as u32),
+        P::Number => Part::Number(fixed_number(state, expr)?),
         P::Expr => Part::Expr(expr.clone()),
     })
 }
@@ -659,10 +729,12 @@ pub(crate) fn decode(state: &State, tag: &str, args: &[Expr]) -> Result<Definiti
         _ => {
             let spec = &spec_tagged(tag).ok_or(UNKNOWN)?;
             // Et argument som ikke er et navn, der det skal stå et objekt.
+            // Eller et tall som endres, på en plass som følger det (#185).
             if args
                 .iter()
                 .enumerate()
                 .any(|(i, a)| spec.takes_object(i) && !matches!(a, Expr::Symbol(_)))
+                || driven(tag, args)
             {
                 return Ok(Definition::Inline(InlineDef::new(tag, args.to_vec())));
             }
@@ -755,7 +827,7 @@ fn on_implicit(state: &State, name: &str, args: &[Expr]) -> Result<Option<Defini
     if object.kind != ObjectKind::Equation || graph::carries(object) {
         return Ok(None);
     }
-    let x = number(x)?;
+    let x = fixed_number(state, x)?;
     let id = object.id;
     // Søket kan bomme, og en tom liste fra CAS kan også være en feil, så meldingen sier «fant
     // ikke», ikke at punktet mangler (E110).
@@ -829,6 +901,18 @@ fn resolve(
             continue;
         }
         let state: &State = scratch;
+        // Et tall som endres, regnes med verdien det har nå; definisjonen beholder uttrykket.
+        let follow = driven(spec.tag, &bound);
+        let bound = match follow {
+            true => match current_values(state, spec.tag, &bound) {
+                Ok(values) => values,
+                Err(e) => {
+                    problem.get_or_insert(e);
+                    continue;
+                }
+            },
+            false => bound,
+        };
         let attempts: Vec<Vec<Expr>> = if optional {
             // Noen egenskaper og skjæringer har inntil fire løsninger.
             (1..=attempt_limit(state, spec.tag, &bound) as i64)
@@ -866,6 +950,9 @@ fn resolve(
             if optional {
                 trim_solutions(state, &mut found)?;
             }
+            if follow {
+                return found.iter().map(|def| following(state, def, args, written)).collect();
+            }
             return Ok(found);
         }
     }
@@ -890,6 +977,27 @@ fn resolve(
             found: argument_count(args.len()),
         },
     })
+}
+
+/// Definisjonen `def` med tallene som endres skrevet slik eleven skrev dem i `original`, og de
+/// skrevne objektene satt inn igjen for de midlertidige: punktet følger tallet (#185).
+fn following(
+    scratch: &State,
+    def: &Definition,
+    original: &[Expr],
+    written: &BTreeMap<String, Expr>,
+) -> Result<Definition, GeoError> {
+    let (tag, args) = encode(scratch, def)?;
+    let args = args
+        .into_iter()
+        .enumerate()
+        .map(|(i, a)| match (&a, original.get(i)) {
+            (_, Some(o)) if follows(tag, i) && !is_fixed(o) => o.clone(),
+            (Expr::Symbol(name), _) => written.get(name).cloned().unwrap_or(a),
+            _ => a,
+        })
+        .collect();
+    Ok(Definition::Inline(InlineDef::new(tag, args)))
 }
 
 /// `GrafSkjæring(f, 2)` og `GrafSkjæring(f, 1, 2)` har et antall skjæringer kan ha, men en av
