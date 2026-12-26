@@ -1,6 +1,6 @@
 // Opplesning av formler i CAS-feltet på appens språk (B13, WCAG 3.1.2). MathLive har bare engelske
 // taleregler; med `textToSpeechRules = "sre"` spør den Speech Rule Engine (`window.SRE`, npm
-// `speech-rule-engine` 4.1.6, Apache-2.0) synkront om teksten til feltnavnet og `aria-live`.
+// `speech-rule-engine` 4.1.6, Apache-2.0) synkront om teksten til feltets verdi (`fieldValue.ts`) og `aria-live`.
 //
 // - SRE lastes i bakgrunnen etter MathLive (eget skript, 91 kB gzip) med reglene for `base`, `en` og
 //   appens språk fra eget bygg (`?raw`-chunker). SRE henter dem ellers fra cdn.jsdelivr.net (KR3);
