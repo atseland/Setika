@@ -260,6 +260,8 @@ pub(super) fn pass(
         let mut statement = None;
         let mut can_check = false;
         let mut passed = None;
+        // #48: raden ville definert et navn uten merket `Row::refused` ([`Trace::candidate`]).
+        let mut candidate = false;
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
@@ -295,6 +297,9 @@ pub(super) fn pass(
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
+                candidate = redefined.is_none()
+                    && defines(&saved.input, saved.mode, &expr).is_some()
+                    && super::parse::not_a_function(&expr, &saved.input, c).is_none();
                 passed = defines(&saved.input, saved.mode, &expr)
                     .filter(|_| redefined.is_none() && !fails_as_written(saved, &expr, c))
                     .map(|(name, function)| {
@@ -1120,6 +1125,9 @@ pub(super) fn pass(
                             // Det eksakte punktet når motoren har gitt hele lista. Ellers punktet i
                             // figuren, med ≈ (#105): flytter søket det, er objektet endret, og
                             // radene som leser navnet, regnes ut på nytt (E10).
+                            // R3 (#174): `N = Nullpunkt(f, 1)` likeså; motoren regner ikke ut
+                            // kallet med nummer.
+                            let named = named || numbered_point(full, saved, c);
                             let exact = saved.object(c).filter(|_| named).and_then(|o| {
                                 let found = crate::cas::points::solutions(c, o, &[o]);
                                 let complete = !found.searched && !found.periodic;
@@ -1140,7 +1148,9 @@ pub(super) fn pass(
                             kept_definition = true;
                             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
                         } else {
-                            in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
+                            let outcome =
+                                in_degrees(saved, parameter_line_answer(saved, outcome, c), c);
+                            root_point(saved, full, outcome, c, cas, definitions)
                         }
                     }
                     (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
@@ -1475,6 +1485,7 @@ pub(super) fn pass(
             valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
             carried: row_carried,
             passed: passed.clone(),
+            candidate,
             after,
             listed,
             reads,
@@ -2276,4 +2287,88 @@ fn command_number(
     functions.iter().all(|f| numbers(f, var))
         && rest.iter().all(|a| is_var(a) || side(a) || numbers(a, None))
         && bounds_given >= bounds
+}
+
+/// #174 (orkestratorens valg 2026-12-26): `N = Nullpunkt(f)` viser løsningene som raden uten navn
+/// (`x = -1 ∨ x = 2`), og `N` er punktet raden eier, ikke lista: radene under får punktet, og
+/// `names.rs` skriver `N = (-1, 0)` på egen linje. Det samme for `E = Ekstremalpunkt(f)`. Bare når
+/// hver løsning er et tall (`x = c`) eller et punkt: en familie (`x = k·π`) eller ingen løsning
+/// binder ikke navnet til et punkt utsnittet har valgt.
+fn root_point(
+    saved: &Row,
+    full: &Expr,
+    outcome: Outcome,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Outcome {
+    let (Expr::Assign { name, params: None, .. }, Some(call @ Expr::Call { name: command, args })) =
+        (full, full.assigned_value())
+    else {
+        return outcome;
+    };
+    let roots = match setika_cas::command_op(command) {
+        Some(CasOp::Roots) => true,
+        Some(CasOp::Extremum) => false,
+        _ => return outcome,
+    };
+    // Et skjult punkt (Egenskaper) står ikke i raden (`names.rs::shown_by`): navnet får svaret
+    // slik raden viser det, som når raden er skjult.
+    let Some(main) = saved.object(c).filter(|o| o.style.visible) else { return outcome };
+    let Some(at) = main.value.as_point() else { return outcome };
+    if args.len() != 1 || outcome.error.is_some() {
+        return outcome;
+    }
+    let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
+        return outcome;
+    };
+    // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt.
+    let points: Option<Vec<Expr>> = solutions
+        .iter()
+        .map(|s| {
+            let Expr::Equation { lhs, rhs } = s else { return None };
+            let point = match (&**lhs, &**rhs) {
+                // Variabelen er funksjonens egen (`f(t) := t^2 - 4` gir `t = -2`).
+                (Expr::Symbol(_), value) if roots => Expr::Tuple(vec![value.clone(), Expr::int(0)]),
+                (Expr::Symbol(_), point @ Expr::Tuple(parts)) if !roots && parts.len() == 2 => {
+                    point.clone()
+                }
+                _ => return None,
+            };
+            point.free_symbols().is_empty().then_some(point)
+        })
+        .collect();
+    let near = |e: &Expr, to: f64| {
+        setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
+            .is_ok_and(|v| (v - to).abs() <= 1e-6 * (1.0 + to.abs()))
+    };
+    let close = |p: &Expr| matches!(p, Expr::Tuple(parts) if near(&parts[0], at.x) && near(&parts[1], at.y));
+    let Some(point) = points.and_then(|points| points.into_iter().find(|p| close(p))) else {
+        return outcome;
+    };
+    let shown = run(saved.mode, call.clone(), c, cas, definitions);
+    if shown.error.is_some() || shown.lines.is_empty() {
+        return outcome;
+    }
+    Outcome {
+        result: Some(Expr::assign(name.clone(), None, point)),
+        lines: shown.lines,
+        decimal: shown.decimal,
+        output: shown.output,
+        ..outcome
+    }
+}
+
+/// `N = Nullpunkt(f, 1)` og `E = Ekstremalpunkt(f, 1)`: punktet med nummer er et objekt i figuren,
+/// og raden viser det (`names.rs`). Motoren regner ikke ut kallet, så `N` under er figurens punkt.
+fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
+    let (Expr::Assign { params: None, .. }, Some(Expr::Call { name, args })) =
+        (full, full.assigned_value())
+    else {
+        return false;
+    };
+    matches!(setika_cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
+        && args.len() == 2
+        // Også skjult i Egenskaper står punktet i raden, så `N` er det.
+        && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }

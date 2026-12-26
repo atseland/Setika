@@ -66,6 +66,7 @@ impl Session {
             crate::cas::rows::give_rows(c, rows, &made);
             Ok(())
         });
+        self.settle_refusals();
         self.surface.construction.end_group();
     }
 

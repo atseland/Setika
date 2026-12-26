@@ -435,15 +435,41 @@ fn name_row(
         None => point_lines(c, cas, o, decimal_first, &exact),
     };
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
-    // får de eksakte koordinatene.
+    // får de eksakte koordinatene. Et punkt motoren bare fant med ≈, står med navnet foran, som de
+    // eksakte (#175); svaret var tall fra før, så ingen form går tapt.
     if named.iter().all(|o| o.id != main.id)
         && (exact.at(main).is_some()
-            || dto.result.first().is_some_and(|l| is_stale_point(c, main, &l.value.text)))
+            || dto.result.first().is_some_and(|l| {
+                (l.sign == ResultSign::Approx && points::made_by_command(c, main))
+                    || is_stale_point(c, main, &l.value.text)
+            }))
         && dto.result.first().is_some_and(|first| answers_value(main, &first.value.text))
     {
         let lines = lines_of(main);
         dto.output = lines.first().map(|l| l.value.clone());
         dto.result.splice(0..1, lines);
+    }
+    // #174: `N = Nullpunkt(f)` og `E = Ekstremalpunkt(f)` svarer med løsningene uten navn
+    // (`rows/compute.rs::root_point`), og N er punktet: det står på egen linje under svaret, før de
+    // andre punktene.
+    if named.iter().all(|o| o.id != main.id)
+        && dto.defines.as_deref() == Some(main.name.as_str())
+        && matches!(main.kind, ObjectKind::Point)
+        && points::made_by_command(c, main)
+        && dto.result.first().is_some_and(|l| {
+            // Linjen er punktet med navnet foran (`N = (-2, 0)`), ikke bare en linje som begynner
+            // med navnet: heter punktet som variabelen, er `t = -2` en løsning.
+            let named = |sign: &str| {
+                l.value
+                    .text
+                    .strip_prefix(&format!("{}{sign}", main.name))
+                    .is_some_and(|rest| answers_value(main, rest.trim_start_matches(['=', ' '])))
+            };
+            !answers_value(main, &l.value.text) && !named(" ") && !named(":")
+        })
+    {
+        let lines = lines_of(main);
+        dto.result.extend(lines);
     }
     if named.is_empty() {
         return;

@@ -111,3 +111,145 @@ fn a_corrected_row_owns_the_object_again() {
     let named_m = s.cas_rows().iter().filter(|r| r.defines.as_deref() == Some("m")).count();
     assert_eq!(named_m, 1);
 }
+
+/// Punktet `name` i figuren: `(synlig, x, y)`, eller `None` når det ikke finnes.
+fn point(s: &Session, name: &str) -> Option<(bool, f64, f64)> {
+    let o = s.construction().objects().find(|o| o.name == name)?;
+    let p = o.value.as_point()?;
+    Some((o.style.visible, p.x, p.y))
+}
+
+/// Radene som har et objekt.
+fn with_object(s: &Session) -> Vec<usize> {
+    s.cas_rows().iter().filter(|r| r.object.is_some()).map(|r| r.row).collect()
+}
+
+/// #48 (orkestratorens valg 2026-12-26): en definisjonsrad utregningen avviser, eier ikke navnet,
+/// som en rad teksten gjør til en feil. Raden under definerer navnet, og punktet både vises og
+/// tegnes. Rettes raden, eier den navnet igjen; feiler den igjen, går navnet tilbake.
+#[test]
+fn a_row_the_computation_refuses_does_not_own_its_name() {
+    let mut s = ten_digits();
+    write(&mut s, 1, "A = (1, 2)");
+    write(&mut s, 2, "M = (A + C)/2");
+    let row = match s.cas_eval(3, "M = (2, 3)", CasMode::Exact) {
+        CasResult::Ok { row } => row,
+        other => panic!("{other:?}"),
+    };
+    // Svaret på skrivingen er raden etter merket: den viser punktet.
+    assert!(row.object.is_some() && row.error.is_none(), "{row:?}");
+    write(&mut s, 4, "M");
+    write(&mut s, 5, "x(M)");
+    assert_eq!(shown(&s), ["A = (1, 2)", "ERR cas.notPoint", "M = (2, 3)", "(2, 3)", "2"]);
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+    assert_eq!(with_object(&s), [1, 3]);
+
+    // Rettes raden, eier den navnet igjen, og raden under er den andre definisjonen.
+    write(&mut s, 2, "M = (5, 5)");
+    let rows = shown(&s);
+    assert_eq!(rows[1..2], ["M = (5, 5)"]);
+    assert!(rows[2].starts_with("ERR cas."), "{rows:?}");
+    assert_eq!(rows[3..], ["(5, 5)", "5"]);
+    assert_eq!(point(&s, "M"), Some((true, 5.0, 5.0)));
+    assert_eq!(with_object(&s), [1, 2]);
+
+    // Feiler den igjen, går navnet tilbake til raden under.
+    write(&mut s, 2, "M = (A + C)/2");
+    assert_eq!(shown(&s), ["A = (1, 2)", "ERR cas.notPoint", "M = (2, 3)", "(2, 3)", "2"]);
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+
+    // Angre og gjør om: hvert steg står som det var, med punktet.
+    assert!(s.undo());
+    assert_eq!(point(&s, "M"), Some((true, 5.0, 5.0)));
+    assert_eq!(shown(&s)[1], "M = (5, 5)");
+    assert!(s.redo());
+    assert_eq!(shown(&s), ["A = (1, 2)", "ERR cas.notPoint", "M = (2, 3)", "(2, 3)", "2"]);
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+
+    // Lagre og åpne.
+    let mut opened = Session::new();
+    opened.load_document(&s.to_document().expect("lagres")).expect("åpnes");
+    assert_eq!(shown(&opened), shown(&s));
+    assert_eq!(point(&opened, "M"), Some((true, 2.0, 3.0)));
+    assert_eq!(with_object(&opened), [1, 3]);
+
+    // Raden som definerer navnet, slettes: navnet er udefinert, og den avviste raden står.
+    assert!(s.cas_delete(3));
+    assert_eq!(shown(&s)[..3], ["A = (1, 2)", "ERR cas.notPoint", "M"]);
+    assert_eq!(point(&s, "M"), None);
+    assert!(s.undo());
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+    // Den avviste raden slettes: raden under eier navnet som før.
+    assert!(s.cas_delete(2));
+    assert_eq!(shown(&s), ["A = (1, 2)", "M = (2, 3)", "(2, 3)", "2"]);
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+}
+
+/// En avvist rad lykkes når en rad over endres: den eier navnet igjen uten å skrives om selv.
+#[test]
+fn a_refused_row_owns_its_name_again_when_a_row_above_changes() {
+    let mut s = ten_digits();
+    write(&mut s, 1, "u := 3");
+    write(&mut s, 2, "A = (1, 2)");
+    write(&mut s, 3, "M = A + u");
+    write(&mut s, 4, "M = (2, 3)");
+    assert_eq!(shown(&s)[2..], ["ERR cas.notPoint", "M = (2, 3)"]);
+    write(&mut s, 1, "u := [1, 1]");
+    let rows = shown(&s);
+    assert_eq!(rows[2], "M = (2, 3)", "{rows:?}");
+    assert!(rows[3].starts_with("ERR cas."), "{rows:?}");
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+    assert_eq!(with_object(&s), [1, 2, 3]);
+    // Og avvises igjen.
+    write(&mut s, 1, "u := 3");
+    assert_eq!(shown(&s)[2..], ["ERR cas.notPoint", "M = (2, 3)"]);
+    assert_eq!(point(&s, "M"), Some((true, 2.0, 3.0)));
+    assert!(!with_object(&s).contains(&3) && with_object(&s).contains(&4));
+}
+
+/// Funnet i S41: en avvist `D = Skjæring(f, g)` etterlater ikke et navn som svarer, og punktet er
+/// ikke i figuren.
+#[test]
+fn a_refused_intersection_leaves_no_point() {
+    let mut s = ten_digits();
+    write(&mut s, 1, "f(x) := e^x, 0 <= x <= 2");
+    write(&mut s, 2, "g(x) := 3 - x");
+    let row = match s.cas_eval(3, "D = Skjæring(f, g)", CasMode::Exact) {
+        CasResult::Ok { row } => row,
+        other => panic!("{other:?}"),
+    };
+    assert!(row.object.is_none() && row.owns.is_empty(), "{row:?}");
+    write(&mut s, 4, "D");
+    assert_eq!(shown(&s)[2..], ["ERR fn.domainNotCarried", "D"]);
+    assert_eq!(point(&s, "D"), None);
+    assert_eq!(with_object(&s), [1, 2]);
+}
+
+/// Mange avviste rader i én handling: hver av dem slipper navnet, også når de er flere enn et tak
+/// for kjeder, etter åpning og når en rad over gjør alle avvist på én gang.
+#[test]
+fn many_refused_rows_all_leave_their_names() {
+    for n in [1, 9, 20] {
+        let mut s = ten_digits();
+        write(&mut s, 1, "u := [1, 1]");
+        write(&mut s, 2, "A = (1, 2)");
+        for i in 1..=n {
+            write(&mut s, 2 + i, &format!("M_{i} = A + u"));
+        }
+        for i in 1..=n {
+            write(&mut s, 2 + n + i, &format!("M_{i} = ({i}, 1)"));
+        }
+        assert_eq!(point(&s, &format!("M_{n}")), Some((true, 2.0, 3.0)), "n = {n}");
+        // Én redigering gjør alle n radene avvist.
+        write(&mut s, 1, "u := 3");
+        let all = |s: &Session| {
+            (1..=n).all(|i| point(s, &format!("M_{i}")) == Some((true, i as f64, 1.0)))
+        };
+        let got: Vec<_> = (1..=n).map(|i| point(&s, &format!("M_{i}"))).collect();
+        assert!(all(&s), "redigering, n = {n}: {got:?}");
+        let mut opened = Session::new();
+        opened.load_document(&s.to_document().expect("lagres")).expect("åpnes");
+        assert!(all(&opened), "åpning, n = {n}: {:?}", shown(&opened));
+        assert_eq!(shown(&opened), shown(&s));
+    }
+}

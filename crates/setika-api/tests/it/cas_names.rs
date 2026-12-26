@@ -3,7 +3,7 @@
 //! `→ A = (1, 2)`, og `defines` sier navnet. Inndataen skrives ikke om. Gjelder 2D og 3D, rader
 //! skrevet i begge og raden som flyttes med «Flytt til 3D».
 
-use crate::common::{put, session_on};
+use crate::common::{put, put_at, session_on};
 use SurfaceKind::{Plane, Space};
 use setika_api::{CasMode, CasResult, CasRowDto, ResultSign, Session, SurfaceKind, ViewUpdate};
 use setika_doc::ViewportBounds;
@@ -804,6 +804,242 @@ fn the_name_of_a_searched_intersection_is_the_point() {
     }
 }
 
+/// #175: definisjonsraden for en skjæring motoren fant numerisk, står med navnet foran punktet, som
+/// et eksakt punkt (`A = (-1, 0)`). Med flere punkter får hovedpunktet navnet eleven skrev, og de
+/// andre neste ledige navn.
+#[test]
+fn the_definition_row_of_a_searched_intersection_shows_the_name() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x");
+    put(&mut s, "g(x) := 3 - x");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    assert_eq!(lines(&row), ["D ≈ (0.792, 2.208)"], "{row:?}");
+    assert_eq!(row.output.as_ref().unwrap().text, "D ≈ (0.792, 2.208)");
+    assert_eq!(row.defines.as_deref(), Some("D"));
+    assert_eq!(lines(&put(&mut s, "D")), ["(0.792, 2.208)"]);
+    // Flere punkter, uten eksakt verdi: alle står med navn.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    put(&mut s, "g(x) := 0.5");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    assert_eq!(
+        lines(&row),
+        ["D ≈ (-1.642, 0.5)", "A ≈ (-0.168, 0.5)", "B ≈ (1.81, 0.5)"],
+        "{row:?}"
+    );
+    assert_eq!(row.defines.as_deref(), Some("D"));
+    assert_eq!(lines(&put(&mut s, "D")), ["(-1.642, 0.5)"]);
+    // Med `:=` og med nummer på punktet: samme form.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x");
+    put(&mut s, "g(x) := 3 - x");
+    assert_eq!(lines(&put(&mut s, "P := Skjæring(f, g)")), ["P ≈ (0.792, 2.208)"]);
+    assert_eq!(lines(&put(&mut s, "Q = Skjæring(f, g, 1)")), ["Q ≈ (0.792, 2.208)"]);
+}
+
+/// #174 (orkestratorens valg 2026-12-26): `N = Nullpunkt(f)` gir løsningene, som raden uten navn,
+/// og `N` er punktet. Med flere nullpunkter får hovedpunktet navnet eleven skrev, og de andre neste
+/// ledige navn, hvert på egen linje. Et navn gir tilbake det raden viste.
+#[test]
+fn the_name_of_a_root_is_the_point() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x + 1");
+    let row = put(&mut s, "N = Nullpunkt(f)");
+    assert_eq!(lines(&row), ["x = -1", "N = (-1, 0)"], "{row:?}");
+    assert_eq!(row.defines.as_deref(), Some("N"));
+    assert_eq!(lines(&put(&mut s, "N")), ["(-1, 0)"]);
+    assert_eq!(lines(&put(&mut s, "x(N)")), ["-1"]);
+    assert_eq!(lines(&put(&mut s, "$2")), ["(-1, 0)"]);
+    // To nullpunkter, med `:=` og med navn som alt er tatt.
+    let mut s = session_on(Plane);
+    put(&mut s, "A = (5, 5)");
+    put(&mut s, "B = (6, 6)");
+    put(&mut s, "f(x) := (x + 1)(x - 2)");
+    let row = put(&mut s, "P := Nullpunkt(f)");
+    assert_eq!(lines(&row), ["x = -1 ∨ x = 2", "P = (-1, 0)", "C = (2, 0)"], "{row:?}");
+    assert_eq!(row.defines.as_deref(), Some("P"));
+    assert_eq!(lines(&put(&mut s, "P")), ["(-1, 0)"]);
+    assert_eq!(lines(&put(&mut s, "C")), ["(2, 0)"]);
+    // Med variabelen etter semikolon lager raden ingen punkter, også uten navn: navnet er lista.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := (x + 1)(x - 2)");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f; x)")), ["N = {x = -1, x = 2}"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["x = -1 ∨ x = 2"]);
+    // Funnet numerisk: punktet med ≈.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x - 3x");
+    let row = put(&mut s, "N = Nullpunkt(f)");
+    assert_eq!(lines(&row), ["x ≈ 0.619 ∨ x ≈ 1.512", "N ≈ (0.619, 0)", "A ≈ (1.512, 0)"]);
+    let n = put(&mut s, "N");
+    assert_eq!((lines(&n), n.result[0].sign), (vec!["(0.619, 0)".to_owned()], ResultSign::Approx));
+}
+
+/// #174: en skjult rad tegner ingen punkter; navnet er da lista raden viser, og vises raden igjen,
+/// er `N` punktet.
+#[test]
+fn a_hidden_root_row_and_its_name() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := (x + 1)(x - 2)");
+    let row = put(&mut s, "N = Nullpunkt(f)").row;
+    put(&mut s, "N");
+    assert!(matches!(s.cas_show(row, false), CasResult::Ok { .. }));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = -1, x = 2}"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["x = -1 ∨ x = 2"]);
+    assert!(matches!(s.cas_show(row, true), CasResult::Ok { .. }));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = -1 ∨ x = 2", "N = (-1, 0)", "A = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 0)"]);
+}
+
+/// #174, rettingsrunden: funksjonens egen variabel (R1), et punkt skjult i Egenskaper (R2) og
+/// punktet med nummer (R3) følger samme regel: navnet gir tilbake det raden viser.
+#[test]
+fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
+    // R1: `f(t)` svarer med `t = …`, og `N` er punktet.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^2 - 4");
+    let row = put(&mut s, "N = Nullpunkt(f)");
+    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "N = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "x(N)")), ["-2"]);
+    // Punktet heter som variabelen: løsningen `t = -2` er ikke punktet, så det står under.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^2 - 4");
+    let row = put(&mut s, "t := Nullpunkt(f)");
+    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "t = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&put(&mut s, "t")), ["(-2, 0)"]);
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^3 - 3t");
+    put(&mut s, "E = Ekstremalpunkt(f)");
+    assert_eq!(lines(&put(&mut s, "E")), ["(-1, 2)"]);
+    // R2: skjult i Egenskaper står punktet ikke i raden, og navnet er svaret raden viser.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x - 2");
+    let row = put(&mut s, "N := Nullpunkt(f)").row;
+    let n = s.construction().objects().find(|o| o.name == "N").unwrap().id.0;
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(false), ..Default::default() });
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = 2}"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["x = 2"]);
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(true), ..Default::default() });
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 2", "N = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(2, 0)"]);
+    // R3: `Nullpunkt(f, 1)` og `Ekstremalpunkt(f, 1)`: `N` er punktet raden viser, eksakt eller ≈.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 4");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f, 1)")), ["N = (-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "E = Ekstremalpunkt(f, 1)")), ["E = (0, -4)"]);
+    assert_eq!(lines(&put(&mut s, "E")), ["(0, -4)"]);
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x - 3x");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f, 2)")), ["N ≈ (1.512, 0)"]);
+    let n = put(&mut s, "N");
+    assert_eq!((lines(&n), n.result[0].sign), (vec!["(1.512, 0)".to_owned()], ResultSign::Approx));
+    // R3 skjult i Egenskaper: raden viser fortsatt punktet, og `N` er det.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 4");
+    let row = put(&mut s, "N = Nullpunkt(f, 1)").row;
+    let n = s.construction().objects().find(|o| o.name == "N").unwrap().id.0;
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(false), ..Default::default() });
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    // R3 med glider: uten nullpunkter gir `N` ikke det gamle punktet.
+    let mut s = session_on(Plane);
+    put(&mut s, "a = 4");
+    put(&mut s, "f(x) := x^2 - a");
+    put(&mut s, "N = Nullpunkt(f, 1)");
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    put_at(&mut s, 1, "a = -1");
+    let below = &s.cas_rows()[3];
+    assert!(lines(below).iter().all(|l| !l.contains("(-2, 0)")), "{below:?}");
+    put_at(&mut s, 1, "a = 1");
+    assert_eq!(lines(&s.cas_rows()[3]), ["(-1, 0)"]);
+}
+
+/// R4: et negativt tall først i et punkt funnet numerisk får fortegnsgruppen for seg,
+/// `({-1.642}, 0.5)`, ikke rundt hele punktet.
+#[test]
+fn a_searched_point_with_a_negative_coordinate_has_one_group_per_number() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    put(&mut s, "g(x) := 0.5");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    let latex: Vec<&str> = row.result.iter().map(|l| l.value.latex.as_str()).collect();
+    assert_eq!(latex[0], r"D \approx ({-1.642}, 0.5)", "{latex:?}");
+}
+
+/// #174: `E = Ekstremalpunkt(f)` følger samme regel: svaret står uten navn, og `E` er punktet.
+/// `Toppunkt(f)` og de andre lager en liste, og navnet er lista raden viser.
+#[test]
+fn the_name_of_an_extremum_is_the_point() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    let row = put(&mut s, "E = Ekstremalpunkt(f)");
+    assert_eq!(
+        lines(&row),
+        ["{Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}", "E = (-1, 2)", "A = (1, -2)"],
+        "{row:?}"
+    );
+    assert_eq!(lines(&put(&mut s, "E")), ["(-1, 2)"]);
+    assert_eq!(lines(&put(&mut s, "y(E)")), ["2"]);
+    assert_eq!(lines(&put(&mut s, "T = Toppunkt(f)")), ["T = {(-1, 2)}"]);
+    assert_eq!(lines(&put(&mut s, "T")), ["{(-1, 2)}"]);
+}
+
+/// #174: uendelig mange nullpunkter står i generell form, og navnet bindes ikke til et punkt
+/// utsnittet har valgt. Ingen nullpunkter: `{}` uten et oppdiktet punkt.
+#[test]
+fn a_family_or_no_roots_binds_no_point() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := sin(x)");
+    let row = put(&mut s, "N = Nullpunkt(f)");
+    assert_eq!(lines(&row)[0], "N: x = k·π (k ∈ ℤ)", "{row:?}");
+    assert_eq!(lines(&put(&mut s, "N")), ["x = k·π (k ∈ ℤ)"]);
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 + 1");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f)")), ["N = {}"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["{}"]);
+}
+
+/// #174: punktet følger en glider, også når nullpunktene blir færre og kommer tilbake, og en
+/// omskrevet eller slettet rad tar navnet med seg.
+#[test]
+fn the_root_point_follows_sliders_edits_and_deletion() {
+    let mut s = session_on(Plane);
+    let a = put(&mut s, "a := 4").row;
+    assert!(matches!(s.cas_show(a, true), CasResult::Ok { .. }));
+    put(&mut s, "f(x) := x^2 - a");
+    let row = put(&mut s, "N = Nullpunkt(f)").row;
+    put(&mut s, "N");
+    put(&mut s, "x(N)");
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = -2 ∨ x = 2", "N = (-2, 0)", "A = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-2, 0)"]);
+    let id = { s.construction().find("a").unwrap().0 };
+    assert!(s.set_slider(id, 1.0, None));
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row + 1]), ["-1"]);
+    // Ett nullpunkt, så ingen, så to igjen: `N` er aldri et gammelt punkt.
+    assert!(s.set_slider(id, 0.0, None));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 0", "N = (0, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(0, 0)"]);
+    assert!(s.set_slider(id, -1.0, None));
+    assert!(
+        !lines(&s.cas_rows()[row]).iter().any(|l| l.starts_with('(')),
+        "{:?}",
+        s.cas_rows()[row]
+    );
+    assert!(s.set_slider(id, 4.0, None));
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-2, 0)"]);
+    // Omskrevet til en annen funksjon, og så slettet.
+    // Et uttrykk lager ingen punkter: navnet er lista raden viser.
+    let edited = put_at(&mut s, row, "N = Nullpunkt(x^2 - 1)");
+    assert_eq!(lines(&edited), ["N = {x = -1, x = 1}"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["x = -1 ∨ x = 1"]);
+    put_at(&mut s, row, "N = Nullpunkt(f)");
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-2, 0)"]);
+    assert!(s.cas_delete(row));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N"]);
+}
+
 /// #104: et linjestykke med navn svarer med lengden, som raden uten navn, også i rommet.
 #[test]
 fn a_named_segment_answers_with_its_length() {
@@ -842,6 +1078,8 @@ fn the_name_of_a_searched_intersection_follows_the_point() {
     assert!(s.set_slider(id, 2.0, None));
     assert_eq!(lines(&s.cas_rows()[4]), ["(-1.557, 0)"]);
     assert_eq!(s.cas_rows()[4].result[0].sign, ResultSign::Approx);
+    // Definisjonsraden følger med, med navnet foran (#175).
+    assert_eq!(lines(&s.cas_rows()[3]), ["D ≈ (-1.557, 0)"]);
 
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := sin(x)");

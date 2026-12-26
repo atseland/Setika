@@ -545,8 +545,12 @@ impl Walk {
         // En nektet rad (`a = 3` med a definert over, Q13) tegnes ikke og gir ikke radene under
         // noe: som i svaret ([`compute`]) har den ingen kilde.
         let statement = statement_of(saved, &expr, &self.locals);
-        // #48: en rad teksten gjør til en feil (`m(x) := x = 3`), gir heller ikke radene under noe.
-        let failed = super::parse::not_a_function(&expr, &saved.input, c);
+        // #48: en rad teksten gjør til en feil (`m(x) := x = 3`), eller som utregningen avviste
+        // (`Row::refused`), gir heller ikke radene under noe.
+        let failed = match saved.refused {
+            true => Some(msg!("row.noAnswer")),
+            false => super::parse::not_a_function(&expr, &saved.input, c),
+        };
         if let Some(message) = failed.or_else(|| name_taken(saved, &expr, &statement)) {
             rejected(index + 1);
             if emit {

@@ -146,6 +146,60 @@ impl Session {
         })
     }
 
+    /// #48 (orkestratorens valg 2026-12-26): en definisjonsrad utregningen avviser
+    /// (`cas/rows/memo.rs::REFUSING`), eier ikke navnet, og en avvist rad som lykkes igjen, eier
+    /// det igjen. Radene regnes ut som grensesnittet ville gjort; stemmer merket `Row::refused`
+    /// med svaret i alle radene, er det alt, og svarene er husket til grensesnittet spør. Ellers
+    /// settes merket på alle radene som avviker, figuren synkes fra hver av dem, og radene regnes
+    /// ut på nytt. Kalles i angresteget til handlingen, så angre tar alt.
+    pub(super) fn settle_refusals(&mut self) {
+        // Hver gjennomgang setter merket på alle radene som avviker. En ny gjennomgang trengs bare
+        // når et merke endrer svaret på en rad under, så taket stopper bare en ring.
+        for _ in 0..=document::rows(&self.surface.construction).len() {
+            let _ = self.shared_cas_rows();
+            let verdict = self.surface.row_memo.borrow().refusals(self.surface.generation);
+            let Some(verdict) = verdict else { return };
+            let rows = document::rows(&self.surface.construction);
+            let changed: Vec<usize> = (0..rows.len().min(verdict.len()))
+                .filter(|&at| rows[at].refused != verdict[at])
+                .collect();
+            if changed.is_empty() {
+                return;
+            }
+            let _ = self.change_rows(rows, |c, rows| {
+                // Alle merkene settes før figuren synkes, så hver sync ser de nye.
+                let before: Vec<Row> = changed.iter().map(|&at| rows[at].clone()).collect();
+                for &at in &changed {
+                    rows[at].refused = verdict[at];
+                }
+                for (&at, before) in changed.iter().zip(&before) {
+                    crate::cas::rows::sync_rewritten(c, rows, at + 1, Some(before));
+                    // Eier raden navnet igjen, tegnes den som en ny rad ved Enter; avvist hadde
+                    // den ikke noe objekt å vise eller skjule.
+                    // Avvist slipper den navnet: den første raden under som definerer det og ikke
+                    // har noe objekt, tegnes som ved Enter.
+                    let next = match before.refused {
+                        true => Some(at),
+                        false => {
+                            let name = crate::cas::rows::defined_name(&rows[at].input);
+                            (at + 1..rows.len()).find(|&r| {
+                                name.is_some()
+                                    && crate::cas::rows::defined_name(&rows[r].input) == name
+                            })
+                        }
+                    };
+                    if let Some(r) = next.filter(|&r| rows[r].object(c).is_none()) {
+                        crate::cas::rows::show_on_enter(c, rows, r + 1, None, None);
+                        if rows[r].graphics.is_some() {
+                            crate::cas::rows::sync(c, rows, r + 2);
+                        }
+                    }
+                }
+                Ok(())
+            });
+        }
+    }
+
     fn check_row(&self, saved: &Row, row: usize, rows: &[Row]) -> Result<(), Box<CasResult>> {
         // Et deloppgavemerke (`b)`) lagres som det er, uten å tolkes.
         if crate::assignments::subtasks::marker(&saved.input).is_some() {
@@ -166,6 +220,13 @@ impl Session {
 
     fn row_result(&self, row: usize) -> CasResult {
         CasResult::Ok { row: Box::new(self.cas_rows().swap_remove(row - 1)) }
+    }
+
+    /// Svaret på rad `row` etter merkene utregningen setter (#48, [`Self::settle_refusals`]),
+    /// så svaret har objektene raden har etter dem. Bare i angresteget til en skrevet rad.
+    fn settled_result(&mut self, row: usize) -> CasResult {
+        self.settle_refusals();
+        self.row_result(row)
     }
 
     /// Skriv rad `row` (fra 1) og regn den ut. Et nummer etter siste rad legger til en ny.
@@ -286,6 +347,8 @@ impl Session {
             sliders,
             // Merket følger raden; `sync_rewritten` setter og fjerner det etter omskrivingen.
             hidden_by_engine: rows.get(row - 1).is_some_and(|r| r.hidden_by_engine),
+            // #48: samme tekst er samme utregning; en ny tekst prøves på nytt.
+            refused: same.is_some_and(|r| r.refused),
         };
         if let Err(result) = self.check_row(&saved, row, &rows) {
             return *result;
@@ -364,7 +427,7 @@ impl Session {
             Ok(())
         });
         match stored {
-            Ok(()) => self.row_result(row),
+            Ok(()) => self.settled_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }
     }
@@ -413,7 +476,7 @@ impl Session {
             Ok(())
         });
         match done {
-            Ok(()) => self.row_result(row + added),
+            Ok(()) => self.settled_result(row + added),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }
     }
@@ -432,7 +495,7 @@ impl Session {
             crate::cas::rows::sync(c, rows, row);
             Ok(())
         }) {
-            Ok(()) => self.row_result(row),
+            Ok(()) => self.settled_result(row),
             Err(e) => input_failure(geo_error(&e, None), &text),
         }
     }
@@ -657,12 +720,18 @@ impl Session {
         }
         let removal = crate::cas::rows::removal(&self.surface.construction, &rows, row);
         let waiting = crate::cas::rows::waiting(&self.surface.construction, &rows, &removal.rows);
-        self.change_rows(rows, |c, rows| {
+        // Slettingen og merkene den endrer (#48) er ett angresteg.
+        self.surface.construction.begin_group();
+        let removed = self.change_rows(rows, |c, rows| {
             crate::cas::rows::remove_rows(c, rows, &removal)?;
             crate::cas::rows::sync_removed(c, rows, removal.rows[0], &waiting);
             Ok(())
-        })
-        .ok()?;
+        });
+        if removed.is_ok() {
+            self.settle_refusals();
+        }
+        self.surface.construction.end_group();
+        removed.ok()?;
         let crate::cas::rows::Removal { name, dependents, .. } = removal;
         Some(DeleteReport { name, dependents, revision: self.step() })
     }
