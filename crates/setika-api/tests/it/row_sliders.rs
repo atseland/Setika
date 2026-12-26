@@ -2650,8 +2650,8 @@ fn names_holding_two_sliders_of_the_same_name_are_not_merged() {
         set(&mut s, 2, "a", f64::from(a2));
         let got: Vec<String> = (7..=11).map(|r| answer_or_error(&s, r)).collect();
         assert_eq!(got[..3], [twice, twice, "a*x - a*x^2"], "a = {a1}, {a2}");
-        // Et `Bytt` av glideren: eleven har selv satt tallet for a-ene i byttet.
-        assert_ne!(got[3], twice, "a = {a1}, {a2}");
+        // #194: et `Bytt` av a i én del av raden skiller ikke a-ene i `k/m`.
+        assert_eq!(got[3], twice, "a = {a1}, {a2}");
         assert_eq!(got[4], "1", "a = {a1}, {a2}");
     }
     // Rad 6 redigeres til samme glider: svaret står.
@@ -2678,4 +2678,107 @@ fn a_substitute_keeps_its_own_sliders_when_another_row_has_one_with_the_same_nam
         let got = answer_or_error(&s, 3);
         assert_eq!(got == "cas.undefined", c1 + c2 == 0, "c = {c1}, {c2}: {got}");
     }
+}
+
+/// #194: et `Bytt` av glideren gjelder bare deluttrykket det står i. Står begge a-ene inne i
+/// byttet, har eleven selv satt tallet for dem.
+#[test]
+fn a_substitute_only_separates_the_sliders_inside_it() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "k := f(x)");
+    eval(&mut s, 4, "m := g(x)");
+    eval(&mut s, 5, "k/m + Bytt(m; a = 1)");
+    eval(&mut s, 6, "Bytt(k/m; a = 1)");
+    eval(&mut s, 7, "f(x)/g(x) + Bytt(g(x); a = 1)");
+    eval(&mut s, 8, "Bytt(f(x)/g(x); a = 1)");
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    let got: Vec<String> = (5..=8).map(|r| answer_or_error(&s, r)).collect();
+    let twice = "cas.sliderNameTwice";
+    assert_eq!(got[0], twice);
+    assert_eq!(got[1], "1/x");
+    assert_eq!(got[2], twice);
+    assert_eq!(got[3], "1/x");
+    // Byttet slettes fra raden: k/m alene gir feilen.
+    eval(&mut s, 5, "k/m");
+    assert_eq!(answer_or_error(&s, 5), twice);
+}
+
+/// #195: to glidere som heter a, slås bare sammen der de står i samme deluttrykk. `$3/$3 + $4/$4`
+/// bruker hver sin a i hver brøk og er 2; `$7/$7` med `f(x) + g(x)` blander dem.
+#[test]
+fn two_sliders_of_the_same_name_in_separate_parts_give_the_answer() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "f(x)");
+    eval(&mut s, 4, "g(x)");
+    eval(&mut s, 5, "k := f(x)");
+    eval(&mut s, 6, "m := g(x)");
+    eval(&mut s, 7, "f(x) + g(x)");
+    let below =
+        ["$3/$3 + $4/$4", "k/k + m/m", "f(x)/f(x) + g(x)/g(x)", "$7/$7", "$3/$4", "$3/$3 + $4/$3"];
+    for (i, text) in below.iter().enumerate() {
+        eval(&mut s, i + 8, text);
+    }
+    let twice = "cas.sliderNameTwice";
+    for (a1, a2) in [(2, 3), (1, 1), (0, 3), (2, 0)] {
+        set(&mut s, 1, "a", f64::from(a1));
+        set(&mut s, 2, "a", f64::from(a2));
+        let got: Vec<String> = (8..=13).map(|r| answer_or_error(&s, r)).collect();
+        let two = if a1 == 0 || a2 == 0 { "cas.undefined" } else { "2" };
+        assert_eq!(got[..3], [two, two, two], "a = {a1}, {a2}");
+        assert_eq!(got[3], twice, "a = {a1}, {a2}");
+        let undefined_or = |yes: bool| if yes { "cas.undefined" } else { twice };
+        assert_eq!(got[4], undefined_or(a2 == 0), "a = {a1}, {a2}");
+        assert_eq!(got[5], undefined_or(a1 == 0), "a = {a1}, {a2}");
+    }
+    // Rad 4 redigeres til samme glider som rad 3: alt står.
+    set(&mut s, 1, "a", 2.0);
+    eval(&mut s, 4, "f(x) x");
+    assert_eq!(answer_or_error(&s, 12), "1/x");
+}
+
+/// Review S38 F1: to navn som begge kolliderer (a og b), sjekkes begge før svaret får stå.
+#[test]
+fn every_name_with_two_sliders_is_checked() {
+    let mut s = crate::common::ten_digits();
+    for (row, text) in
+        [(1, "f(x) := a x"), (2, "g(x) := a x^2"), (3, "h(x) := b x"), (4, "j(x) := b x^2")]
+    {
+        eval(&mut s, row, text);
+        make_sliders(&mut s, row);
+    }
+    eval(&mut s, 5, "f(x)/f(x) + g(x)/g(x) + h(x)/j(x)");
+    eval(&mut s, 6, "f(x)/f(x) + g(x)/g(x) + h(x)/h(x) + j(x)/j(x)");
+    set(&mut s, 3, "b", 2.0);
+    set(&mut s, 4, "b", 3.0);
+    assert_eq!(answer_or_error(&s, 5), "cas.sliderNameTwice");
+    assert_eq!(answer_or_error(&s, 6), "4");
+    // Raden redigeres: uten b-ene står svaret.
+    eval(&mut s, 5, "f(x)/f(x) + g(x)/g(x)");
+    assert_eq!(answer_or_error(&s, 5), "2");
+}
+
+/// Review S38 F2: et `Bytt` av b skiller ikke de to a-ene inne i byttet.
+#[test]
+fn a_substitute_of_another_slider_keeps_two_sliders_of_the_same_name_apart() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a*b x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "Bytt(f(x)/g(x); b = 1) + x");
+    eval(&mut s, 4, "Bytt(f(x)/f(x); b = 1) + g(x)/g(x)");
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    assert_eq!(answer_or_error(&s, 3), "cas.sliderNameTwice");
+    let fourth = answer_or_error(&s, 4);
+    assert!(fourth == "2" || fourth == "cas.sliderNameTwice", "{fourth}");
 }
