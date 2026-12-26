@@ -814,6 +814,7 @@
   "a11y.completion": "Forslag og parameterhjelp",
   "a11y.patterns": "Skil objekt med mønster og form",
   "a11y.patternsHelp": "Kurver og linjer får ein strek som følgjer fargen, og punkta får kvart sitt merke. Merket står òg ved auga i CAS-rada, så du kan koble rada til figuren utan farge.",
+  "a11y.rowsChanged": "{count} rader fekk nytt svar",
   "a11y.row": "Rad {row}",
   "group.conics": "Kjeglesnitt",
   "tool.ellipse": "Ellipse",
