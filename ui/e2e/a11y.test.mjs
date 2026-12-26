@@ -59,6 +59,9 @@ const recordSaid = () =>
   t.page.evaluate(() => {
     const node = document.querySelector("[data-announcer]");
     window.__said = [];
+    // Én lytter per side, også når testen begynner på nytt.
+    if (window.__listening === node) return;
+    window.__listening = node;
     new MutationObserver(() => window.__said.push(node.textContent)).observe(node, {
       childList: true,
       characterData: true,
@@ -66,6 +69,9 @@ const recordSaid = () =>
     });
   });
 const saidSoFar = async () => (await t.page.evaluate(() => window.__said)).filter(Boolean);
+/** Vent til kunngjøreren har sagt noe som passer `pattern` siden `recordSaid`. */
+const saidAgain = (pattern, what) =>
+  t.until(async () => (await saidSoFar()).some((said) => pattern.test(said)), what);
 /** Er grensesnittet ledig, er en ventende kunngjøring lagt i en tidtaker på 400 ms i siden; en
  * tidtaker satt etter den, i samme side, går alltid etter, uansett last. */
 const afterAnnouncements = async () => {
@@ -346,15 +352,13 @@ function keyboardTests() {
   it("leser formelen i CAS-feltet på appens språk", async () => {
     const field = t.field();
     const sink = (what) =>
-      field.evaluate(
-        (m, what) =>
-          what === "label"
-            ? m.shadowRoot.querySelector(".ML__keyboard-sink").getAttribute("aria-label")
-            : m.shadowRoot.querySelector("[role=status]").textContent,
-        what,
-      );
-    // MathLive legger formelen i navnet når feltet får fokus fra programmet eller et klikk (ikke
-    // ved Tab, der navnet er Setikas alene), med formelen slik SRE leser den.
+      field.evaluate((m, what) => {
+        const sink = m.shadowRoot.querySelector(".ML__keyboard-sink");
+        if (what === "label") return sink.getAttribute("aria-label");
+        if (what === "value") return sink.textContent;
+        return m.shadowRoot.querySelector("[role=status]").textContent;
+      }, what);
+    // Formelen står i verdien til tastemottakeren, slik SRE leser den (#116); navnet er Setikas alene.
     let last = "";
     const named = (pattern, what) =>
       t
@@ -362,11 +366,12 @@ function keyboardTests() {
           await t.page.locator(".skip-link").focus();
           await new Promise((done) => setTimeout(done, 100));
           await field.click();
-          last = await sink("label");
-          return pattern.test(last);
+          // Et usynlig tegn står sist ved markøren, så NVDA ikke sier «blank» (#116).
+          last = (await sink("value")).replace(/\u200b$/, "");
+          return pattern.test(last) && !(await sink("label")).includes(":");
         }, what)
         .catch((error) => {
-          throw new Error(`${error.message}; navnet var «${last}»`);
+          throw new Error(`${error.message}; verdien var «${last}»`);
         });
     const loaded = () =>
       t.page.evaluate(() =>
@@ -376,7 +381,7 @@ function keyboardTests() {
           .map((u) => (u.origin === location.origin ? u.pathname.split("/").at(-1) : u.href)),
       );
     await field.evaluate((m) => m.setText("sqrt(x) + 1"));
-    await named(/: kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål");
+    await named(/^kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål");
     // Inn i roten bakfra: «x; end of …» fra MathLive blir «x; slutt på …». Tastene sendes på nytt
     // i hvert forsøk: under last kan de komme før MathLive har fokus i feltet, og da sier feltet
     // ingenting (én gang i S3 2026-12-21). End setter markøren tilbake, så hvert forsøk er likt.
@@ -405,21 +410,133 @@ function keyboardTests() {
     assert.ok(!files.some((f) => /^nn-[\w-]+\.js$/.test(f)), "nn-reglene lastes ikke på bokmål");
 
     await t.language("nn");
-    await named(/: kvadratrota av x slutt rot pluss 1$/, "navnet på nynorsk");
+    await named(/^kvadratrota av x slutt rot pluss 1$/, "navnet på nynorsk");
     await t.language("en");
-    await named(/: the square root of x end root plus 1$/, "navnet på engelsk");
+    await named(/^the square root of x end root plus 1$/, "navnet på engelsk");
     await t.language("nb");
-    await named(/: kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål igjen");
+    await named(/^kvadratroten av x slutt rot pluss 1$/, "navnet på bokmål igjen");
     // Et kommandonavn er ett ord, ikke bokstaver med «ganger» mellom.
     await field.evaluate((m) => m.setText("Løs(x^2 = 4)"));
-    await named(/: Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
+    await named(/^Løs av venstre parentes x kvadrat er lik 4 høyre parentes$/, "kommandonavnet");
     // En funksjon i dokumentet leses som kall, som motoren regner den (`a(2)` er 3).
     await field.evaluate((m) => m.setText("a(2)"));
     // Uten definisjon er `a(2)` en feil (G4), og feltet leser det som står.
-    await named(/: a venstre parentes 2 høyre parentes$/, "a uten definisjon er ingen funksjon");
+    await named(/^a venstre parentes 2 høyre parentes$/, "a uten definisjon er ingen funksjon");
     await t.casType("a(x) := x + 1");
     await field.evaluate((m) => m.setText("a(2)"));
-    await named(/: a av 2$/, "a som funksjon er et kall");
+    await named(/^a av 2$/, "a som funksjon er et kall");
+  });
+  // Skriver eleven før talereglene er lastet, får feltet verdien når de blir klare, uten at eleven
+  // trykker en tast til eller flytter fokus (R2). Talereglene holdes igjen til teksten er skrevet;
+  // mens de holdes, blir siden ikke ledig, så testen venter med nettleserens egne midler.
+  it("gir feltet verdien når talereglene blir klare etter at eleven har skrevet (R2)", async () => {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    const hold = async (route) => {
+      await gate;
+      await route.fallback();
+    };
+    const sre = /\/sre[-.][^/]*\.js(\?|$)/;
+    const value = () =>
+      t.page.evaluate(
+        () => document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink")?.textContent,
+      );
+    await t.page.route(sre, hold);
+    try {
+      await t.page.reload();
+      await t.page.waitForFunction(() => document.activeElement?.dataset?.casRow === "1");
+      await t.page.waitForFunction(
+        () =>
+          document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink") ===
+          document.activeElement.shadowRoot.activeElement,
+      );
+      await t.page.keyboard.type("2+3");
+      await t.page.waitForFunction(() => document.activeElement?.getValue?.() === "2+3");
+      assert.equal(await value(), "", "talereglene er ikke klare");
+    } finally {
+      release();
+      await t.page.unroute(sre, hold);
+    }
+    await t.page.waitForFunction(
+      () =>
+        document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink")?.textContent ===
+        "2 pluss 3\u200b",
+    );
+    assert.equal(await t.page.evaluate(() => document.activeElement?.dataset?.casRow), "1");
+  });
+  it("leser verdien i CAS-feltet uten LaTeX, XML-feil eller dobbelt svar (#116, #117, #118)", async () => {
+    const field = t.field();
+    // Feltet med fokus: etter pil opp er det radens felt, ikke inntastingen nederst.
+    const state = () =>
+      t.page.evaluate(() => {
+        const m = document.activeElement;
+        const sink = m.shadowRoot.querySelector(".ML__keyboard-sink");
+        const selection = document.getSelection();
+        return {
+          label: sink.getAttribute("aria-label"),
+          value: sink.textContent.replace(/\u200b$/, ""),
+          raw: sink.textContent,
+          caret:
+            selection?.isCollapsed && sink.contains(selection.anchorNode)
+              ? selection.anchorOffset
+              : -1,
+          live: m.shadowRoot.querySelector("[role=status]").textContent,
+          selected: document.getSelection()?.toString() ?? "",
+        };
+      });
+    const until = (check, what) => {
+      let seen;
+      return t
+        .until(async () => check((seen = await state())), what)
+        .catch((error) => {
+          throw new Error(`${error.message}; ${JSON.stringify(seen)}`);
+        });
+    };
+    const clean = ({ value, live, selected }) =>
+      ![value, live, selected].some((text) => /\\|placeholder|error|\?/i.test(text));
+    // #117: en tom plass leses som et ord, aldri som LaTeX eller nettleserens XML-feilside.
+    await field.click();
+    await t.page.keyboard.type("2/");
+    await until(
+      (s) => s.value === "tom plass" && s.selected === "tom plass" && clean(s),
+      "tom plass",
+    );
+    // Et utvalg ut av brøken leses som hele formelen, ikke som tallet 23.
+    await t.page.keyboard.type("3");
+    await t.page.keyboard.press("Shift+Home");
+    await until(
+      (s) => s.value === "to tredje" && s.selected === "" && clean(s),
+      "utvalget ut av brøken",
+    );
+    // Et utvalg på samme nivå er merket i verdien (markøren etter brøken).
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.press("ArrowRight");
+    await t.page.keyboard.press("Shift+Home");
+    await until(
+      (s) => s.selected === "to tredje" && s.value === "to tredje" && clean(s),
+      "utvalget",
+    );
+    await t.page.keyboard.press("End");
+    await t.page.keyboard.press("Enter");
+    // #116: radens inntasting er verdien når pil opp henter den; navnet er uten formel.
+    await announced(/^Rad \d+: brøk: teller 2, nevner 3/);
+    await press("ArrowUp");
+    await until(
+      (s) => /^CAS-inntasting for rad \d+$/.test(s.label) && s.value === "to tredje" && clean(s),
+      "verdien ved pil opp",
+    );
+    // #116: markøren står foran et usynlig tegn til slutt, ikke i slutten av teksten (der NVDA sier
+    // «blank» ved venstre og høyre pil).
+    await press("End");
+    await until((s) => s.raw === "to tredje\u200b" && s.caret === 9, "tegnet ved markøren");
+    // #118: bare kunngjøreren er live; svaret i raden og i kalkulatoren leses ikke en gang til.
+    const live = await t.page.evaluate(() =>
+      [...document.querySelectorAll("output, [role=status], [aria-live]")]
+        .filter((e) => e.getAttribute("aria-live") !== "off" && !e.matches("[data-announcer]"))
+        .filter((e) => e.textContent.trim() !== "")
+        .map((e) => e.outerHTML.slice(0, 80)),
+    );
+    assert.deepEqual(live, [], "svaret står ikke i en live-region utenom kunngjøreren");
   });
   it("flytter fokus fra «Lukk» (ikke til body) når eksamensvarselet lukkes", {
     skip: EXAM_SKIP,
@@ -477,25 +594,169 @@ function keyboardTests() {
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 
-  it("leser inntastingen og svaret når piltastene går mellom radene", async () => {
+  // Feltet som får fokus, leser inntastingen selv (B15); kunngjøringen sier radnummeret og svaret
+  // (V5), og ingenting når svaret bare gjentar inntastingen.
+  it("leser svaret når piltastene går mellom radene", async () => {
     await t.type("1/3 + 1/4");
     await t.type("2^3");
-    await announced(/^Rad 2: 8$/);
-    // Fra inntastingen nederst opp til rad 2, og videre til rad 1.
-    await t.casFocus(3);
+    await t.type("b := 5");
+    await announced(/^Rad 3: /);
+    // Fra inntastingen nederst opp til rad 3, 2 og 1.
+    await t.casFocus(4);
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+    await focusIs(/^CAS-inntasting for rad 3$/, "rad 3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), [], "definisjonen er lest av feltet");
     await press("ArrowUp");
-    await announced(
-      /^Rad 1: brøk: teller 1, .* pluss brøk: teller 1, nevner 4, er lik brøk: teller 7, nevner 12$/,
-    );
+    await announced(/^Rad 2: er lik 8$/);
+    await press("ArrowUp");
+    await announced(/^Rad 1: er lik brøk: teller 7, nevner 12$/);
     // Går eleven fort, leses raden en stopper på, ikke de en går forbi.
     await press("ArrowDown");
     await focusIs(/^CAS-inntasting for rad 2$/, "rad 2");
     await press("ArrowDown");
-    await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    await focusIs(/^CAS-inntasting for rad 3$/, "rad 3");
     await press("ArrowUp");
-    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+    await announced(/^Rad 2: er lik 8$/);
+  });
+
+  // En rad som får nytt svar uten Enter på den, leses med radnummeret av kunngjøreren, siden svaret
+  // i raden ikke er en live-region (B15, R1, V6). Raden Enter regnet ut, leses først.
+  it("leser svar som endres uten Enter på raden: svarform, andre rader, angre (R1, V6)", async () => {
+    await t.type("f(x) := x + 1");
+    await t.type("f(2)");
+    await t.type("1/3");
+    await announced(/^Rad 3: /);
+    // Svarformen byttes med knappen på raden.
+    await t.casLine(3).locator(".cas-form").click();
+    await announced(/^Rad 3: er omtrent lik 0\.333$/);
+    // En annen rad endres: raden som avhenger av den, leses etter den.
+    await t.casField(1).fill("f(x) := x + 5");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: f av x er lik x pluss 5 Rad 2: er lik 7$/);
+    // Flere enn tre rader med nytt svar gir antallet.
+    await t.type("f(3)");
+    await t.type("f(4)");
+    await t.type("f(5)");
+    await announced(/^Rad 6: /);
+    await t.casField(1).fill("f(x) := x + 7");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: f av x er lik x pluss 7 4 rader fikk nytt svar$/);
+    // Angre leser raden som ble endret, og så følgene.
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await announced(/^Rad 1: f av x er lik x pluss 5 4 rader fikk nytt svar$/);
+  });
+
+  // Sa pil opp ingenting (svaret gjentar inntastingen, V5), er raden likevel den sist leste, og et
+  // bytte av svarform leser den igjen (#146). Et bytte som ikke endret noen rad, gjør ikke neste
+  // svarendring stille (R1).
+  it("leser raden etter et bytte også når pil opp bare lot feltet lese (V5, #146, R1)", async () => {
+    const choose = async (name, label) => {
+      await t.menu("Innstillinger …");
+      const box = t.dialog("Innstillinger");
+      await box.getByRole("tab", { name: "Regning" }).click();
+      await box.getByRole("combobox", { name, exact: true }).selectOption({ label });
+      await box.getByRole("button", { name: "Bruk", exact: true }).click();
+      await t.closed(box);
+    };
+    await t.type("1/3");
+    await t.type("2^3");
+    await announced(/^Rad 2: 8$/);
+    await t.casFocus(3);
+    await press("ArrowUp");
+    await announced(/^Rad 2: er lik 8$/);
+    await press("ArrowUp");
+    await focusIs(/^CAS-inntasting for rad 1$/, "rad 1");
+    await afterAnnouncements();
+    await recordSaid();
+    await choose("Svar som", "Desimal");
+    await saidAgain(/^Rad 1: .*0\.333$/, "rad 1 med desimalsvaret");
+    // Vinkelenheten endrer ingen av radene; svarformknappen leses fortsatt.
+    await choose("Vinkelenhet", "Grader overalt");
+    await afterAnnouncements();
+    await recordSaid();
+    await t.casLine(1).locator(".cas-form").click();
+    await saidAgain(/^Rad 1: /, "rad 1 etter svarformknappen");
+  });
+
+  // Glideren sier verdien selv. Rader som avhenger av den, leses først når den står stille, ikke
+  // for hvert steg (V6); ingen strøm av kunngjøringer.
+  it("leser raden som følger en glider én gang når glideren står stille (V6)", async () => {
+    await t.casTypeWithSliders("f(x) := a x");
+    await t.type("f(2)");
+    await announced(/^Rad 2: /);
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    await recordSaid();
+    await slider.focus();
+    for (let i = 0; i < 6; i++) await t.page.keyboard.press("ArrowRight");
+    await afterAnnouncements();
+    // Stegene slås sammen (400 ms i `announce`); under last kan det bli mer enn én kunngjøring,
+    // men aldri én per steg.
+    const said = await saidSoFar();
+    assert.ok(said.length >= 1 && said.length < 6, JSON.stringify(said));
+    assert.match(said.at(-1), /^Rad 2: er lik /);
+  });
+
+  // En rad som får ny inntasting uten Enter i feltet («Sjekk i stedet», angre), leses med
+  // inntastingen, også når den ikke var raden sist lest; og bare én gang (K1).
+  it("leser raden som skrives om uten Enter i feltet: sjekk og angre (K1)", async () => {
+    await t.type("1/3 + 1/4 = 7/12");
+    await t.type("a := 2");
+    await t.type("a + 1");
+    await announced(/^Rad 3: /);
+    await recordSaid();
+    await t
+      .casLine(1)
+      .getByRole("button", { name: /^Sjekk i stedet om / })
+      .click();
+    await saidAgain(/^Rad 1: .*sann$/, "rad 1 med svaret sann");
+    await t.casField(2).fill("a := 5");
+    await submit(t.casField(2));
+    await announced(/^Rad 2: a er lik 5 Rad 3: er lik 6$/);
+    // Pil opp fra feltet nederst gjør rad 3 til den sist leste.
+    await t.casFocus(4);
+    await press("ArrowUp");
+    await announced(/^Rad 3: er lik 6$/);
+    await afterAnnouncements();
+    await recordSaid();
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await saidAgain(/^Rad 2: a er lik 2 Rad 3: er lik 3$/, "rad 2 og følgen etter angre");
+    await afterAnnouncements();
+    const said = await saidSoFar();
+    assert.ok(!said.some((s) => /Rad 3: a pluss 1/.test(s)), JSON.stringify(said));
+  });
+
+  // En rad med et utkast eleven ikke har sendt, viser ikke svaret; da leses det heller ikke (K2).
+  it("leser ikke svaret til en rad med et utkast uten Enter (K2)", async () => {
+    await t.type("f(x) := x + 1");
+    await t.type("f(2)");
+    await announced(/^Rad 2: /);
+    await t.casField(2).fill("f(9)");
+    await t.casField(1).fill("f(x) := x + 5");
+    await recordSaid();
+    await submit(t.casField(1));
+    await saidAgain(/^Rad 1: f av x er lik x pluss 5/, "rad 1");
+    await afterAnnouncements();
+    const said = await saidSoFar();
+    assert.ok(!said.some((s) => /Rad 2/.test(s)), JSON.stringify(said));
+  });
+
+  // Feilen i en rad som endres av en annen rad, leses av kunngjøreren, ikke en gang til av raden (K3).
+  it("leser feilen i en annen rad én gang (K3)", async () => {
+    await t.type("a := 2");
+    await t.type("1/a");
+    await announced(/^Rad 2: /);
+    await t.casField(1).fill("a := 0");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: a er lik 0 Rad 2: .+/);
+    const error = t.casLine(2).locator(".error");
+    await error.waitFor();
+    const live = await error.evaluate(
+      (e) => !!e.closest('[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])'),
+    );
+    assert.equal(live, false, "feilen i raden er ikke en live-region");
   });
 
   // Talen til rad 2 holdes igjen til eleven står i feltet nederst, så testen ikke avhenger av hvor
@@ -592,8 +853,10 @@ function keyboardTests() {
     await t.type("123456.789*2");
     await announced(/^Rad 1: /);
     await t.casFocus(2);
+    // Lesingen ved pil opp er lik den etter Enter (V5), så det er en ny kunngjøring som ventes.
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 1: 123456\.789 ganger 2, er omtrent lik/);
+    await saidAgain(/^Rad 1: er omtrent lik/, "pil opp til rad 1");
     await recordSaid();
     let release;
     let asked;
@@ -710,8 +973,13 @@ function keyboardTests() {
     await t.casType("(1200 + 0,45*x)/x");
     await announced(/^Rad 2: .*\. Tolket som et par\. Mente du 0\.45\?/);
     await t.casFocus(3);
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 2: brøk: .*Tolket som et par\. Mente du 0\.45\?/);
+    // Feltet leser inntastingen (V5); kunngjøringen har svaret, feilen og hintet, uten inntastingen.
+    await saidAgain(
+      /^Rad 2: (?!.*1200).*Tolket som et par\. Mente du 0\.45\?/,
+      "hintet ved pil opp",
+    );
   });
 }
 

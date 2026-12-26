@@ -1,4 +1,4 @@
-// B13 (WCAG 3.1.2) i den ekte appen: formelen i CAS-feltets navn leses på appens språk av Speech
+// B13 (WCAG 3.1.2) og B15 i den ekte appen: formelen i CAS-feltets verdi leses på appens språk av Speech
 // Rule Engine, med reglene fra appens eget bygg. Prøver at skriptet og språkfilene lastes i
 // webvisningen (WKWebView, WebKitGTK, WebView2) og ikke bare i Chromium (`e2e/a11y.test.mjs`).
 import assert from "node:assert/strict";
@@ -18,24 +18,27 @@ describe("Opplesning av formler i appen", () => {
   );
   after(() => app?.stop());
 
-  it("leser formelen i feltnavnet på bokmål", async () => {
+  it("leser formelen i feltets verdi på bokmål", async () => {
     await casSet(b, 1, "sqrt(x) + 1");
+    let value = "";
     let label = "";
     await b
       .waitUntil(
         async () => {
-          // Navnet med formelen settes når feltet får fokus fra programmet (som ved et klikk).
-          label = await b.execute(() => {
+          // Verdien er teksten i tastemottakeren; navnet er Setikas alene (B15).
+          [value, label] = await b.execute(() => {
             const field = document.querySelector('[data-cas-row="1"]');
             field.blur();
             field.focus();
-            return field.shadowRoot.querySelector(".ML__keyboard-sink").getAttribute("aria-label");
+            const sink = field.shadowRoot.querySelector(".ML__keyboard-sink");
+            // Et usynlig tegn står sist ved markøren, så NVDA ikke sier «blank» (#116).
+            return [sink.textContent.replace(/\u200b$/, ""), sink.getAttribute("aria-label")];
           });
-          return label.endsWith(": kvadratroten av x slutt rot pluss 1");
+          return value === "kvadratroten av x slutt rot pluss 1" && !label.includes(":");
         },
         { timeout: 30_000, interval: 200 },
       )
-      .catch(() => assert.fail(`navnet var «${label}»`));
+      .catch(() => assert.fail(`verdien var «${value}», navnet «${label}»`));
     const offsite = await b.execute(() =>
       performance
         .getEntriesByType("resource")

@@ -25,18 +25,45 @@ interface Context {
    * språk.
    */
   groupExponents: boolean;
+  /** Ordet for en tom plass (`\\placeholder{}`, «tom plass»). */
+  placeholder: string;
 }
 
 /** MathML-en fra MathLive, rettet til opplesning. */
 export function forSpeech(mathml: string, context: Context): string {
-  return groupScripts(callNames(products(mathml), context), context.groupExponents);
+  const filled = placeholders(mathml, context.placeholder);
+  return groupScripts(callNames(products(filled), context), context.groupExponents);
+}
+
+// MathLive (0.111.4) skriver en tom plass som `?` uten merke, ikke som MathML. Alene er det ikke XML,
+// og SRE leste da nettleserens feilside for XML opp (#117); i en brøk ville den sagt «spørsmålstegn».
+// Et `?` eleven skriver, står alltid i et merke (`<mo>?</mo>`), så bare tekst utenfor merkene byttes.
+const TOKENS = new Set(["mi", "mn", "mo", "ms", "mtext", "annotation"]);
+
+function placeholders(mathml: string, word: string): string {
+  if (!mathml.includes("?")) return mathml;
+  const said = `<mtext>${word.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</mtext>`;
+  const fill = (nodes: Node[], token: boolean): Node[] =>
+    nodes.map((node) =>
+      typeof node === "string"
+        ? !token && node.trim() === "?"
+          ? said
+          : node
+        : { ...node, children: fill(node.children, TOKENS.has(node.name)) },
+    );
+  return serialize(fill(parse(mathml), false));
 }
 
 // `2\frac{1}{3}` får usynlig pluss (U+2064), og SRE leser det som blandet tall («2 og en tredje»).
 // Motoren regner 2·(1/3) (`latex_input/read.rs`). Med usynlig gangetegn ville SRE sagt «2 en tredje»,
 // som høres likt ut, så det blir et synlig gangetegn: «2 ganger en tredje».
 function products(mathml: string): string {
-  return mathml.replace(/<mo>(?:&#x2064;|&#8292;|\u2064)<\/mo>/g, "<mo>&#x22C5;</mo>");
+  return entities(mathml).replace(/<mo>(?:&#x2064;|&#8292;|\u2064)<\/mo>/g, "<mo>&#x22C5;</mo>");
+}
+
+// MathLive skriver mellomrom som `&nbsp;`, som XML ikke kjenner; SRE ville lest feilsiden for XML.
+function entities(mathml: string): string {
+  return mathml.replaceAll("&nbsp;", "&#xA0;");
 }
 
 // MathLive setter usynlig gangetegn mellom bokstaver og foran en parentes, så SRE ville lest `h(2)`

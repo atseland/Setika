@@ -50,18 +50,23 @@ const ANNOUNCE_MS = 400;
 const [announcement, setAnnouncement] = createSignal("");
 export { announcement };
 
-let queued: { message: string; key?: string }[] = [];
+let queued: { message: string; key?: string; last?: boolean }[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-/** Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. */
-export function announce(message: string, key?: string) {
+/**
+ * Les opp `message` høflig. Meldinger med samme `key` erstatter hverandre. En melding med `last`
+ * leses etter de andre som kommer i samme pause, også de som kommer etter den (følgene av en
+ * endring etter selve endringen).
+ */
+export function announce(message: string, key?: string, last = false) {
   if (!message || queued.at(-1)?.message === message) return;
   const kept = key ? queued.filter((q) => q.key !== key) : queued;
   // Bare de siste meldingene er interessante.
-  queued = [...kept, { message, key }].slice(-3);
+  queued = [...kept, { message, key, last }].slice(-3);
   clearTimeout(timer);
   timer = setTimeout(() => {
-    const text = queued.map((q) => q.message).join(" ");
+    const ordered = [...queued.filter((q) => !q.last), ...queued.filter((q) => q.last)];
+    const text = ordered.map((q) => q.message).join(" ");
     queued = [];
     // Samme tekst to ganger leses ikke opp uten at innholdet tømmes først.
     setAnnouncement("");

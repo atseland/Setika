@@ -1,6 +1,6 @@
 // Opplesning av formler i CAS-feltet på appens språk (B13, WCAG 3.1.2). MathLive har bare engelske
 // taleregler; med `textToSpeechRules = "sre"` spør den Speech Rule Engine (`window.SRE`, npm
-// `speech-rule-engine` 4.1.6, Apache-2.0) synkront om teksten til feltnavnet og `aria-live`.
+// `speech-rule-engine` 4.1.6, Apache-2.0) synkront om teksten til feltets verdi (`fieldValue.ts`) og `aria-live`.
 //
 // - SRE lastes i bakgrunnen etter MathLive (eget skript, 91 kB gzip) med reglene for `base`, `en` og
 //   appens språk fra eget bygg (`?raw`-chunker). SRE henter dem ellers fra cdn.jsdelivr.net (KR3);
@@ -20,6 +20,7 @@ import { helpApi } from "../backend/helpApi";
 import { objects } from "../state";
 import { localizeLive } from "./liveSpeech";
 import { forSpeech, SRE_OPTIONS } from "./speechMathml";
+import { refreshFieldValue } from "./fieldValue";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -59,13 +60,27 @@ const facade = {
         objects().flatMap((o) => (o.kind === "function" && o.name ? [o.name] : [])),
       );
       const groupExponents = ready !== "en";
-      return real.toSpeech(forSpeech(mathml, { commands: names, functions, groupExponents }));
+      const placeholder = t("a11y.field.empty");
+      const source = forSpeech(mathml, { commands: names, functions, groupExponents, placeholder });
+      // SRE leser ugyldig MathML som nettleserens feilside for XML (#117); da sier feltet ingenting.
+      if (!wellFormed(source)) {
+        console.warn("SRE.toSpeech: ikke MathML", mathml);
+        return "";
+      }
+      return real.toSpeech(source);
     } catch (error) {
       console.warn("SRE.toSpeech", error);
       return "";
     }
   },
 };
+
+/** MathML som SRE kan lese: XML-parseren gir et feildokument i stedet for å kaste. */
+function wellFormed(mathml: string): boolean {
+  const xml = `<math xmlns="http://www.w3.org/1998/Math/MathML">${mathml}</math>`;
+  const parsed = new DOMParser().parseFromString(xml, "application/xml");
+  return parsed.getElementsByTagName("parsererror").length === 0;
+}
 
 async function use(lang: Language) {
   if (!real) return;
@@ -74,7 +89,10 @@ async function use(lang: Language) {
   feature.locale = lang;
   await real.setupEngine({ ...OPTIONS, locale: lang });
   await real.engineReady();
-  if (language() === lang) ready = lang;
+  if (language() !== lang) return;
+  ready = lang;
+  // Feltet med fokus fikk tom tekst mens språket lastet; nå kan verdien leses (R2).
+  refreshFieldValue();
 }
 
 let started = false;

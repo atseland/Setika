@@ -32,9 +32,10 @@ import { insert, insertValue, typingField } from "../../cas/keyboard";
 import type { Picked } from "../../cas/answerPick";
 import { casRows, change, documentState, fail, refresh, taskList } from "../../state";
 import { inform } from "../../state/toast";
+import { animating } from "../../state/calm";
 import { informStep } from "../../state/flow";
 import { announce, speak, speakRow, unannounce } from "../../shared/a11y";
-import { answerLines, rowHints, sentences } from "../../cas/rowSpeech";
+import { answerLines, rowHints, sentences, type SpokenLine } from "../../cas/rowSpeech";
 import { booleanValue } from "../../cas/lists";
 import { type MenuItem } from "../common/ContextMenu";
 import { type SourcedFailure } from "../math/InputError";
@@ -42,6 +43,7 @@ import { serial } from "../../backend/queue";
 import { createSlidersKey } from "../../toolbox/sliders";
 import { casRowKeys, casRowMenuItems } from "./CasRowExtras";
 import { rowObject } from "./CasRowObject";
+import { SIGNS } from "./ResultLines";
 
 /** Hjelpeknappene over inntastingen (D344 K3); resten ligger under «Flere». */
 export const PRIMARY: CasMode[] = ["solve", "factor", "integral"];
@@ -303,6 +305,10 @@ export function createCasController(): CasCtx {
   /** Raden som sist ble lest opp, med svaret den ble lest med (#146). */
   let lastRead: { row: number; answer?: string } | undefined;
   /** Lesingen med nøkkelen «cas-row» som venter i køen, og raden som var lest før den. */
+  /** Radene Enter regner ut nå; de leser svaret sitt selv (`evaluate`). */
+  const selfRead = new Set<number>();
+  /** Lesingen av radene Enter regner ut; andre rader med nytt svar leses etter dem. */
+  let readingSelf: Promise<unknown> = Promise.resolve();
   let pendingRead: { read: typeof lastRead; before: typeof lastRead } | undefined;
   const listener = (shift: RowShift) => {
     const moved = moveRow(shift);
@@ -555,88 +561,105 @@ export function createCasController(): CasCtx {
     const before = onScreen() ? count() : undefined;
     const fromComposer = before === undefined ? composed : row === before + 1;
     evaluating++;
-    const request = canCancel ? ++nextRequest : 0;
-    const timer = request
-      ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
-      : undefined;
-    const result = await change(onHome(() => api.casEval(row, source, mode, request))).finally(
-      () => {
-        evaluating--;
-        clearTimeout(timer);
-        setSlowRequests((all) => all.filter((n) => n !== request));
-      },
-    );
-    if (!result || born !== documentEpoch()) return undefined;
-    const here = onScreen();
-    // Et eget verktøy kan erstatte én rad med flere. Utkast og kø følger radene under.
-    if (
-      result.status === "ok" &&
-      here &&
-      before !== undefined &&
-      !fromComposer &&
-      count() > before
-    ) {
-      const shift = { at: row, delta: count() - before };
-      setDrafts((all) =>
-        Object.fromEntries(
-          Object.entries(all).map(([key, text]) => [movedRow(Number(key), shift), text]),
-        ),
+    // Raden Enter regner ut, leses av seg selv under; de andre radene som får nytt svar, leses av
+    // `answersChanged`.
+    selfRead.add(row);
+    let finished = () => {};
+    // De andre radene som får nytt svar, leses etter denne (`answersChanged`).
+    readingSelf = Promise.all([readingSelf, new Promise<void>((done) => (finished = done))]);
+    try {
+      const request = canCancel ? ++nextRequest : 0;
+      const timer = request
+        ? window.setTimeout(() => setSlowRequests((all) => [...all, request]), 1000)
+        : undefined;
+      const result = await change(onHome(() => api.casEval(row, source, mode, request))).finally(
+        () => {
+          evaluating--;
+          clearTimeout(timer);
+          setSlowRequests((all) => all.filter((n) => n !== request));
+        },
       );
-      listener(shift);
-    }
-    // Har brukeren gått videre i mellomtiden, blir markøren stående.
-    const stayed = here && current() === row;
-    // Raden slik den står nå: utkastet, ellers den lagrede (som svaret er, når flaten ikke vises).
-    const now = () =>
-      drafts()[row] ?? (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
-    if (result.status === "error") {
-      if (now() === source || now() === undefined) setDraft(row, source);
-      if (here) setError({ ...result, source, row });
-    } else if (now() === source || now() === result.row.input) {
-      // Er raden skrevet videre på, beholdes det nye utkastet.
-      setDraft(row, undefined);
-    } else if (fromComposer) {
-      // Det som ble skrevet i feltet nederst mens svaret ventet, hører til den neste raden: feltet
-      // nederst er nå rad `row + 1`.
-      const typed = drafts()[row];
-      setDrafts((all) => {
-        const rest = { ...all, [row + 1]: typed };
-        delete rest[row];
-        return rest;
-      });
-      // Lesefeilen følger utkastet, ellers regner Enter på den nye raden med forrige lesbare tekst (#68).
-      const broken = unreadable.get(row);
-      unreadable.delete(row);
-      if (broken !== undefined) unreadable.set(row + 1, broken);
-    }
-    if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
-    // Svaret leses opp; feil har sin egen varsling.
-    if (here && result.status === "ok") {
-      if (fromComposer) {
-        queueMicrotask(() => list?.children[row - 1]?.scrollIntoView({ block: "nearest" }));
+      if (!result || born !== documentEpoch()) return undefined;
+      const here = onScreen();
+      // Et eget verktøy kan erstatte én rad med flere. Utkast og kø følger radene under.
+      if (
+        result.status === "ok" &&
+        here &&
+        before !== undefined &&
+        !fromComposer &&
+        count() > before
+      ) {
+        const shift = { at: row, delta: count() - before };
+        setDrafts((all) =>
+          Object.fromEntries(
+            Object.entries(all).map(([key, text]) => [movedRow(Number(key), shift), text]),
+          ),
+        );
+        listener(shift);
       }
-      const { output, error } = result.row;
-      // Svaret og hver ekstra ≈-linje (`sin(1)` med 0.841) leses med «omtrent» når raden viser dem avrundet.
-      const lines = answerLines(result.row, booleanValue(result.row)?.text);
-      const said = await Promise.all(lines.map((line) => speak(line.text, line.sign === "approx")));
-      // Merknadene under svaret leses med (Q38); uten navnene fra figuren høres bare tallet.
-      announceRow(row, [
-        said.join(", "),
-        !output && error ? errorText(error) : undefined,
-        ...rowHints(result.row, t, errorText, rowObject(result.row)),
-      ]);
+      // Har brukeren gått videre i mellomtiden, blir markøren stående.
+      const stayed = here && current() === row;
+      // Raden slik den står nå: utkastet, ellers den lagrede (som svaret er, når flaten ikke vises).
+      const now = () =>
+        drafts()[row] ??
+        (result.status === "ok" ? (savedInput(row) ?? result.row.input) : undefined);
+      if (result.status === "error") {
+        if (now() === source || now() === undefined) setDraft(row, source);
+        if (here) setError({ ...result, source, row });
+      } else if (now() === source || now() === result.row.input) {
+        // Er raden skrevet videre på, beholdes det nye utkastet.
+        setDraft(row, undefined);
+      } else if (fromComposer) {
+        // Det som ble skrevet i feltet nederst mens svaret ventet, hører til den neste raden: feltet
+        // nederst er nå rad `row + 1`.
+        const typed = drafts()[row];
+        setDrafts((all) => {
+          const rest = { ...all, [row + 1]: typed };
+          delete rest[row];
+          return rest;
+        });
+        // Lesefeilen følger utkastet, ellers regner Enter på den nye raden med forrige lesbare tekst (#68).
+        const broken = unreadable.get(row);
+        unreadable.delete(row);
+        if (broken !== undefined) unreadable.set(row + 1, broken);
+      }
+      if (stayed) focusRow(advance && result.status === "ok" ? row + 1 : row);
+      // Svaret leses opp; feil har sin egen varsling.
+      if (here && result.status === "ok") {
+        if (fromComposer) {
+          queueMicrotask(() => list?.children[row - 1]?.scrollIntoView({ block: "nearest" }));
+        }
+        const { output, error } = result.row;
+        // Svaret og hver ekstra ≈-linje (`sin(1)` med 0.841) leses med «omtrent» når raden viser dem avrundet.
+        const lines = answerLines(result.row, booleanValue(result.row)?.text);
+        const said = await Promise.all(
+          lines.map((line) => speak(line.text, line.sign === "approx")),
+        );
+        // Merknadene under svaret leses med (Q38); uten navnene fra figuren høres bare tallet.
+        announceRow(row, [
+          said.join(", "),
+          !output && error ? errorText(error) : undefined,
+          ...rowHints(result.row, t, errorText, rowObject(result.row)),
+        ]);
+      }
+      return result.status;
+    } finally {
+      // Etter at radene fra dette svaret er sammenlignet (effekten kjører før neste makrooppgave).
+      setTimeout(() => selfRead.delete(row));
+      finished();
     }
-    return result.status;
   }
 
   /** «Rad N: …», eller ingenting når raden ikke har noe å si. */
   function announceRow(row: number, parts: (string | undefined)[], key?: string) {
     const said = sentences(parts);
-    if (!said) return;
-    announce(`${t("a11y.row", { row })}: ${said}`, key);
     const saved = itemAt(untrack(casRows), row - 1);
     const before = lastRead;
+    // Også når kunngjøringen er tom (V5: svaret gjentar inntastingen, som feltet leste), er raden
+    // den sist leste, og et bytte leser den igjen (#146).
     lastRead = { row, answer: saved && spokenAnswer(saved) };
+    if (!said) return;
+    announce(`${t("a11y.row", { row })}: ${said}`, key);
     if (key === "cas-row") pendingRead = { read: lastRead, before };
   }
 
@@ -644,11 +667,15 @@ export function createCasController(): CasCtx {
   // lest opp, leses da igjen med det nye svaret, og bare den (#146). Det er byttet som utløser
   // lesingen, ikke et senere øyeblikksbilde (en glider, en redigering). `refresh` venter ut
   // hentingen byttet startet.
-  createEffect(answerSettings, (_settings, before) => {
+  createEffect(answerSettings, (settings, before) => {
     const read = lastRead;
-    if (before === undefined || !read) return;
+    // Angre og Gjør om henter valgene på nytt; er de like, er det ikke et bytte, og V6 leser radene.
+    if (before === undefined || settings === before) return;
     const at = untrack(current);
     void refresh().then(() => {
+      // Endret byttet ingen rad, kom ingen nye rader til V6-sammenligningen; da følger den byttet her.
+      answeredWith(untrack(answerSettings));
+      if (!read) return;
       const saved = itemAt(untrack(casRows), read.row - 1);
       if (lastRead !== read || !untrack(onScreen) || !saved) return;
       if (spokenAnswer(saved) === read.answer) return;
@@ -657,26 +684,33 @@ export function createCasController(): CasCtx {
     });
   });
 
-  /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). */
+  /**
+   * Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). Feltet som får
+   * fokus, leser inntastingen selv (B15), så kunngjøringen sier bare svaret (V5).
+   */
   function step(from: number, to: number) {
     focusRow(to);
-    if (current() !== from) void readRow(current());
+    if (current() !== from) void readRow(current(), undefined, false);
   }
 
   /**
    * Inntastingen og svaret. Er raden skrevet om, leses utkastet, med feilen det har. `still` sier
-   * om lesingen fortsatt gjelder når teksten er laget; vanligvis står eleven da på raden.
+   * om lesingen fortsatt gjelder når teksten er laget; vanligvis står eleven da på raden. Uten
+   * `withInput` leses bare svaret, med tegnet foran («er lik …»).
    */
-  async function readRow(row: number, still?: () => boolean) {
+  async function readRow(row: number, still?: () => boolean, withInput = true) {
     const born = documentEpoch();
     const saved = changed(row) ? undefined : casRows()[row - 1];
     const source = saved?.input ?? text(row);
     // Det tomme feltet nederst har ingenting å lese.
     if (source.trim() === "") return;
     // Et deloppgavemerke står alt i feltets navn.
+    const lines = saved ? answerLines(saved, booleanValue(saved)?.text) : [];
     const typed = saved?.subtask
       ? undefined
-      : await speakRow(row, source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
+      : withInput
+        ? await speakRow(row, source, lines)
+        : await answerOnly(row, source, lines);
     // Er eleven gått videre mens teksten ble laget, leses ikke den forrige raden.
     if (born !== documentEpoch() || !onScreen() || !(still ? still() : current() === row)) return;
     const failed = saved ? saved.error : error()?.row === row ? error() : undefined;
@@ -690,6 +724,100 @@ export function createCasController(): CasCtx {
       "cas-row",
     );
   }
+
+  /**
+   * Svaret uten inntastingen (V5). Gjentar svaret bare inntastingen (en definisjon), har feltet alt
+   * lest det, og da sies ingenting (som i `a11y_row`).
+   */
+  async function answerOnly(row: number, source: string, lines: SpokenLine[]) {
+    if (lines.length === 0) return undefined;
+    const [full, alone] = await Promise.all([
+      speakRow(row, source, lines),
+      speakRow(row, source, []),
+    ]);
+    return full === alone ? undefined : spokenLines(lines);
+  }
+
+  /** Svarlinjene lest med tegnet foran («er lik …»); en avrundet linje sier «omtrent» selv. */
+  async function spokenLines(lines: SpokenLine[]) {
+    const said = await Promise.all(
+      lines.map(async (line) => {
+        const value = await speak(line.text, line.sign === "approx");
+        return line.sign === "approx" ? value : `${t(SIGNS[line.sign].lead)} ${value}`;
+      }),
+    );
+    return said.join(", ");
+  }
+
+  // En rad som får nytt svar uten Enter i feltet (en annen rad endres, svarform, «Sjekk i stedet»,
+  // angre og gjør om), leses med radnummeret, siden `<output>` ikke er en live-region (B15, V6, R1).
+  // Fikk raden ny inntasting, leses den med (K1). Raden Enter regner ut, leser seg selv, og en rad
+  // med et utkast viser ikke svaret og leses ikke (K2). Er flere enn tre rader endret, telles de
+  // som bare fikk nytt svar. Raske endringer (en glider som dras) slås sammen av `announce` med
+  // samme nøkkel, så bare det siste svaret leses når det står stille. Under en animasjon leses
+  // ingenting. Byttes avrundingen eller svarformen for dokumentet, leser #146-effekten over raden.
+  const sliding = () =>
+    document.activeElement?.matches('[role="slider"], input[type="range"]') ?? false;
+  let answered: { rows: CasRow[]; epoch: number; task: unknown; settings: string } | undefined;
+  let answering = 0;
+  function answeredWith(settings: string) {
+    if (answered) answered = { ...answered, settings };
+  }
+  createEffect(casRows, (rows) => {
+    const before = answered;
+    const now = {
+      rows,
+      epoch: untrack(documentEpoch),
+      task: untrack(homeTask),
+      settings: untrack(answerSettings),
+    };
+    answered = untrack(onScreen) ? now : undefined;
+    // En animasjon endrer svarene hele tiden; glideren sier verdien selv (som main).
+    if (!before || !answered || untrack(animating)) return;
+    // Et annet dokument, en annen oppgave eller et bytte av svarvalg (#146) er ikke «nye svar».
+    if (before.epoch !== now.epoch || before.task !== now.task) return;
+    if (before.settings !== now.settings) return;
+    const shift = rowShift(before.rows, rows);
+    if (before.rows.length !== rows.length && !shift) return;
+    const news: { row: number; saved: CasRow; input: boolean }[] = [];
+    before.rows.forEach((old, i) => {
+      const row = shift ? movedRow(i + 1, shift) : i + 1;
+      const saved = row === undefined ? undefined : rows[row - 1];
+      if (!saved || row === undefined || selfRead.has(row) || saved.subtask) return;
+      if (untrack(() => changed(row))) return;
+      const input = saved.input !== old.input;
+      if (!input && spokenAnswer(saved) === spokenAnswer(old)) return;
+      // Glideren eleven drar, sier verdien selv; raden den står i, leses ikke en gang til.
+      if (input && rowObject(saved)?.slider && sliding()) return;
+      news.push({ row, saved, input });
+    });
+    if (news.length === 0) return;
+    const turn = ++answering;
+    const after = readingSelf;
+    // Rader med ny inntasting leses ved navn, de andre telles når de er flere enn tre.
+    const written = news.filter((n) => n.input);
+    const spelled =
+      news.length <= 3
+        ? news
+        : written.length <= 3 && news.length - written.length > 3
+          ? written
+          : [];
+    const rest = news.length - spelled.length;
+    const many = rest > 0 ? t("a11y.rowsChanged", { count: rest }) : undefined;
+    void Promise.all(
+      spelled.map(async ({ row, saved, input }) => {
+        const lines = answerLines(saved, booleanValue(saved)?.text);
+        const said = input ? await speakRow(row, saved.input, lines) : await spokenLines(lines);
+        const failed = saved.error ? errorText(saved.error) : undefined;
+        const text = sentences([said, failed]);
+        return text && `${t("a11y.row", { row })}: ${text}`;
+      }),
+    ).then(async (all) => {
+      await after;
+      const said = [...all, many].filter(Boolean).join(" ");
+      if (turn === answering && untrack(onScreen) && said) announce(said, "cas-answers", true);
+    });
+  });
 
   /**
    * Raden som spør med «Lag glidere» og som Skift+Enter i felt `row` svarer på: raden selv når

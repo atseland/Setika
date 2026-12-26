@@ -15,6 +15,8 @@ const SRE = createRequire(import.meta.url)("speech-rule-engine") as Sre;
 
 const LOCALES = ["nb", "nn", "en"] as const;
 const commands = new Set(["Løs", "Deriver"]);
+/** `a11y.field.empty` på hvert språk. */
+const EMPTY = { nb: "tom plass", nn: "tom plass", en: "empty slot" };
 
 async function speaker(locale: (typeof LOCALES)[number]) {
   await SRE.setupEngine({ ...SRE_OPTIONS, locale });
@@ -25,6 +27,7 @@ function say(latex: string, locale: string, functions: string[] = []) {
     commands,
     functions: new Set(functions),
     groupExponents: locale !== "en",
+    placeholder: EMPTY[locale as (typeof LOCALES)[number]],
   });
   return SRE.toSpeech(`<math>${mathml}</math>`);
 }
@@ -60,7 +63,12 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     "%s står uten ny parentes i indeksen",
     (latex) => {
       const mathml = convertLatexToMathMl(latex);
-      const out = forSpeech(mathml, { commands, functions: new Set(), groupExponents: false });
+      const out = forSpeech(mathml, {
+        commands,
+        functions: new Set(),
+        groupExponents: false,
+        placeholder: "tom plass",
+      });
       expect(out).toBe(mathml);
     },
   );
@@ -79,9 +87,14 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
     expect(say("h(2)", locale)).not.toBe(call);
     expect(say("ab(2)", locale, ["ab"])).not.toBe(say("ab(2)", locale));
     const product = convertLatexToMathMl("a(b+c)");
-    expect(forSpeech(product, { commands, functions: new Set(), groupExponents: true })).toBe(
-      product,
-    );
+    expect(
+      forSpeech(product, {
+        commands,
+        functions: new Set(),
+        groupExponents: true,
+        placeholder: "tom plass",
+      }),
+    ).toBe(product);
     expect(say("a(b+c)", locale)).not.toBe(say("a(b+c)", locale, ["a"]));
     // `\left(…\right)` uten gangetegn fra MathLive leses som uten `\left`.
     expect(say("t\\left(3\\right)", locale)).toBe(say("t(3)", locale));
@@ -90,8 +103,35 @@ describe.each(LOCALES)("opplesning på %s", (locale) => {
       commands,
       functions: new Set(),
       groupExponents: true,
+      placeholder: "tom plass",
     });
     expect(solveMathml).toContain("<mi>Løs</mi><mo>&#x2061;</mo>");
     expect(solveMathml).not.toContain("<mi>q</mi><mo>&#x2061;</mo>");
+  });
+
+  // #117: en tom plass leses som ordet, aldri som XML-feil eller «spørsmålstegn».
+  it.each(["\\placeholder{}", "\\frac{2}{\\placeholder{}}", "x^{\\placeholder{}}"])(
+    "leser den tomme plassen i %s som et ord",
+    (latex) => {
+      const said = say(latex, locale);
+      expect(said).toContain(EMPTY[locale]);
+      expect(said).not.toMatch(/error|spørsmål|question|\?/i);
+    },
+  );
+
+  it("lar et ? eleven har skrevet stå", () => {
+    expect(say("2?", locale)).not.toContain(EMPTY[locale]);
+  });
+
+  // MathLive skriver `&nbsp;`, som XML ikke kjenner; SRE skal få MathML den kan lese.
+  it("gjør &nbsp; om til et tallmerke", () => {
+    const out = forSpeech("<mfrac><mi>x</mi><mi>&nbsp;</mi></mfrac>", {
+      commands,
+      functions: new Set(),
+      groupExponents: true,
+      placeholder: EMPTY[locale],
+    });
+    expect(out).not.toContain("&nbsp;");
+    expect(SRE.toSpeech(`<math>${out}</math>`)).not.toMatch(/error/i);
   });
 });
