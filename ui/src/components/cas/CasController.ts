@@ -678,26 +678,33 @@ export function createCasController(): CasCtx {
     });
   });
 
-  /** Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). */
+  /**
+   * Piltastene: gå fra rad `from` til `to`, og les opp raden en kommer til (B29). Feltet som får
+   * fokus, leser inntastingen selv (B15), så kunngjøringen sier bare svaret (V5).
+   */
   function step(from: number, to: number) {
     focusRow(to);
-    if (current() !== from) void readRow(current());
+    if (current() !== from) void readRow(current(), undefined, false);
   }
 
   /**
    * Inntastingen og svaret. Er raden skrevet om, leses utkastet, med feilen det har. `still` sier
-   * om lesingen fortsatt gjelder når teksten er laget; vanligvis står eleven da på raden.
+   * om lesingen fortsatt gjelder når teksten er laget; vanligvis står eleven da på raden. Uten
+   * `withInput` leses bare svaret, med tegnet foran («er lik …»).
    */
-  async function readRow(row: number, still?: () => boolean) {
+  async function readRow(row: number, still?: () => boolean, withInput = true) {
     const born = documentEpoch();
     const saved = changed(row) ? undefined : casRows()[row - 1];
     const source = saved?.input ?? text(row);
     // Det tomme feltet nederst har ingenting å lese.
     if (source.trim() === "") return;
     // Et deloppgavemerke står alt i feltets navn.
+    const lines = saved ? answerLines(saved, booleanValue(saved)?.text) : [];
     const typed = saved?.subtask
       ? undefined
-      : await speakRow(row, source, saved ? answerLines(saved, booleanValue(saved)?.text) : []);
+      : withInput
+        ? await speakRow(row, source, lines)
+        : await answerOnly(row, source, lines);
     // Er eleven gått videre mens teksten ble laget, leses ikke den forrige raden.
     if (born !== documentEpoch() || !onScreen() || !(still ? still() : current() === row)) return;
     const failed = saved ? saved.error : error()?.row === row ? error() : undefined;
@@ -710,6 +717,19 @@ export function createCasController(): CasCtx {
       ],
       "cas-row",
     );
+  }
+
+  /**
+   * Svaret uten inntastingen (V5). Gjentar svaret bare inntastingen (en definisjon), har feltet alt
+   * lest det, og da sies ingenting (som i `a11y_row`).
+   */
+  async function answerOnly(row: number, source: string, lines: SpokenLine[]) {
+    if (lines.length === 0) return undefined;
+    const [full, alone] = await Promise.all([
+      speakRow(row, source, lines),
+      speakRow(row, source, []),
+    ]);
+    return full === alone ? undefined : spokenLines(lines);
   }
 
   /** Svarlinjene lest med tegnet foran («er lik …»); en avrundet linje sier «omtrent» selv. */

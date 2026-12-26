@@ -545,25 +545,31 @@ function keyboardTests() {
     await announced(/Rad 2: 2 ganger kvadratroten av 2|Rad 2: 2 kvadratroten av 2/);
   });
 
-  it("leser inntastingen og svaret når piltastene går mellom radene", async () => {
+  // Feltet som får fokus, leser inntastingen selv (B15); kunngjøringen sier radnummeret og svaret
+  // (V5), og ingenting når svaret bare gjentar inntastingen.
+  it("leser svaret når piltastene går mellom radene", async () => {
     await t.type("1/3 + 1/4");
     await t.type("2^3");
-    await announced(/^Rad 2: 8$/);
-    // Fra inntastingen nederst opp til rad 2, og videre til rad 1.
-    await t.casFocus(3);
+    await t.type("b := 5");
+    await announced(/^Rad 3: /);
+    // Fra inntastingen nederst opp til rad 3, 2 og 1.
+    await t.casFocus(4);
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+    await focusIs(/^CAS-inntasting for rad 3$/, "rad 3");
+    await afterAnnouncements();
+    assert.deepEqual(await saidSoFar(), [], "definisjonen er lest av feltet");
     await press("ArrowUp");
-    await announced(
-      /^Rad 1: brøk: teller 1, .* pluss brøk: teller 1, nevner 4, er lik brøk: teller 7, nevner 12$/,
-    );
+    await announced(/^Rad 2: er lik 8$/);
+    await press("ArrowUp");
+    await announced(/^Rad 1: er lik brøk: teller 7, nevner 12$/);
     // Går eleven fort, leses raden en stopper på, ikke de en går forbi.
     await press("ArrowDown");
     await focusIs(/^CAS-inntasting for rad 2$/, "rad 2");
     await press("ArrowDown");
-    await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
+    await focusIs(/^CAS-inntasting for rad 3$/, "rad 3");
     await press("ArrowUp");
-    await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+    await announced(/^Rad 2: er lik 8$/);
   });
 
   // En rad som får nytt svar uten Enter på den, leses med radnummeret av kunngjøreren, siden svaret
@@ -704,8 +710,10 @@ function keyboardTests() {
     await t.type("123456.789*2");
     await announced(/^Rad 1: /);
     await t.casFocus(2);
+    // Lesingen ved pil opp er lik den etter Enter (V5), så det er en ny kunngjøring som ventes.
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 1: 123456\.789 ganger 2, er omtrent lik/);
+    await saidAgain(/^Rad 1: er omtrent lik/, "pil opp til rad 1");
     await recordSaid();
     let release;
     let asked;
@@ -822,8 +830,13 @@ function keyboardTests() {
     await t.casType("(1200 + 0,45*x)/x");
     await announced(/^Rad 2: .*\. Tolket som et par\. Mente du 0\.45\?/);
     await t.casFocus(3);
+    await recordSaid();
     await press("ArrowUp");
-    await announced(/^Rad 2: brøk: .*Tolket som et par\. Mente du 0\.45\?/);
+    // Feltet leser inntastingen (V5); kunngjøringen har svaret, feilen og hintet, uten inntastingen.
+    await saidAgain(
+      /^Rad 2: (?!.*1200).*Tolket som et par\. Mente du 0\.45\?/,
+      "hintet ved pil opp",
+    );
   });
 }
 

@@ -120,7 +120,8 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     assert.doesNotMatch(said, /undefined|NaN/);
   });
 
-  // Etter Enter leses bare svaret; med piltastene også det som ble tastet inn (B29).
+  // Etter Enter leses bare svaret. Med piltastene leser feltet inntastingen (verdien, B15), og
+  // kunngjøringen sier radnummeret og svaret (V5): inntastingen én gang og svaret én gang.
   it("flytter mellom radene med piltastene og leser inntastingen og svaret", async () => {
     const rows = await rowCount();
     await focusRow(rows);
@@ -128,7 +129,12 @@ describe("VoiceOver mot den ekte appen (WKWebView)", () => {
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
     await act(() => b.keys("ArrowUp"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 2}\\b`));
-    await sr.heard(/Rad 2: brøk: teller 1, nevner 3.*er lik brøk: teller 7, nevner 12/);
+    await sr.heard(/teller 1, nevner 3/, { what: "inntastingen i feltets verdi" });
+    await sr.heard(/Rad 2: er lik brøk: teller 7, nevner 12/);
+    await sleep(1500);
+    const log = sr.log();
+    assert.equal(log.filter((text) => /teller 1, nevner 3/.test(text)).length, 1, log.join(" | "));
+    assert.equal(log.filter((text) => /teller 7, nevner 12/.test(text)).length, 1, log.join(" | "));
     await act(() => b.keys("ArrowDown"));
     await sr.heard(new RegExp(`CAS-inntasting for rad ${rows - 1}\\b`));
   });
