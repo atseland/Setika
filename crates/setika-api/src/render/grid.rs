@@ -36,7 +36,15 @@ impl Ticks {
         if !(span.is_finite() && span > 0.0 && size_px.is_finite() && size_px >= 1.0) {
             return None;
         }
-        let step = nice_step(span * (TARGET_SPACING_PX / size_px.min(MAX_SIZE_PX)), STEP_TOLERANCE);
+        let mut step =
+            nice_step(span * (TARGET_SPACING_PX / size_px.min(MAX_SIZE_PX)), STEP_TOLERANCE);
+        // På en smal flate kan steget bli så stort at bare ett merke (ofte 0) ligger i utsnittet.
+        // Da tas neste pene tall nedover (5, 2, 1, 0,5 …) til det er minst to (#191). Er steget
+        // høyst halve utsnittet, er det alltid to, så løkka stopper.
+        let count = |step: f64| (max / step).floor() - (min / step).ceil() + 1.0;
+        while step > span / 2.0 && count(step) < 2.0 {
+            step = nice_step(step / 2.5, STEP_TOLERANCE);
+        }
         if !step.is_normal() || min.abs().max(max.abs()) / step > MAX_INDEX {
             return None;
         }
@@ -340,6 +348,30 @@ mod tests {
                 _ => None,
             })
             .collect()
+    }
+
+    /// Et smalt utsnitt der det pene steget bare treffer 0, får neste pene tall nedover, så aksene
+    /// har tall og rutenettet linjer: figuren i besvarelsen (340 px) over −4,8 til 4,8 (#191).
+    #[test]
+    fn a_narrow_view_gets_a_smaller_step_instead_of_only_zero() {
+        let values = |min: f64, max: f64, px: f64| -> Vec<f64> {
+            Ticks::new(min, max, px).unwrap().values().map(|(_, v)| v).collect()
+        };
+        assert_eq!(values(-4.8, 4.8, 340.0), [-4.0, -2.0, 0.0, 2.0, 4.0]);
+        // Uten 0 i utsnittet, og med begge fortegn.
+        assert_eq!(values(0.1, 9.7, 340.0), [2.0, 4.0, 6.0, 8.0]);
+        assert_eq!(values(-9.7, -0.1, 340.0), [-8.0, -6.0, -4.0, -2.0]);
+        // Gir steget alt minst to merker, beholdes det.
+        assert_eq!(values(-5.2, 5.2, 340.0), [-5.0, 0.0, 5.0]);
+        assert_eq!(values(-0.1, 5.1, 120.0), [0.0, 5.0]);
+        // Svært smale flater og utsnitt får også minst to merker.
+        for (min, max, px) in [(-4.8, 4.8, 20.0), (-0.48, 0.48, 1.0), (1e-9, 3e-9, 50.0)] {
+            assert!(values(min, max, px).len() >= 2, "{min}..{max} på {px} px");
+        }
+        // Tomme og ugyldige utsnitt gir ingen merker, uten å henge.
+        assert!(Ticks::new(1.0, 1.0, 340.0).is_none());
+        assert!(Ticks::new(f64::NAN, 1.0, 340.0).is_none());
+        assert!(Ticks::new(0.0, 1.0, f64::NAN).is_none());
     }
 
     #[test]
