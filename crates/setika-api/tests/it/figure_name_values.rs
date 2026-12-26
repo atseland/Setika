@@ -148,3 +148,26 @@ fn an_approximate_length_makes_every_row_that_uses_it_approximate() {
     let mut s = rows(&["A = (0, 0)", "B = (1, 2)", "s = Linjestykke(A, B)"]);
     assert!(equals(&put(&mut s, "10^11*s")).contains(&true));
 }
+
+/// R2 (review av #176): et navn på en figur med en glider i et punkt eller i radien gir figuren
+/// med gliderverdien satt inn, og følger glideren.
+#[test]
+fn a_line_and_a_circle_with_a_slider_follow_the_slider() {
+    let mut s = rows(&[
+        "a = 2",
+        "A = (0, 0)",
+        "B = (1, a)",
+        "l = Linje(A, B)",
+        "k = Sirkel(A, a)",
+        "m = Sirkel(A, B)",
+        "s = Linjestykke(A, B)",
+        "l",
+        "k",
+        "m",
+        "s",
+    ]);
+    let shown = |s: &Session| (7..11).map(|i| answer(&s.cas_rows()[i])).collect::<Vec<_>>();
+    assert_eq!(shown(&s), ["y = 2*x", "x^2 + y^2 = 4", "x^2 + y^2 = 5", "sqrt(5)"]);
+    put_at(&mut s, 1, "a = 3");
+    assert_eq!(shown(&s), ["y = 3*x", "x^2 + y^2 = 9", "x^2 + y^2 = 10", "sqrt(10)"]);
+}
