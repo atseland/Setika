@@ -425,6 +425,44 @@ function keyboardTests() {
     await field.evaluate((m) => m.setText("a(2)"));
     await named(/^a av 2$/, "a som funksjon er et kall");
   });
+  // Skriver eleven før talereglene er lastet, får feltet verdien når de blir klare, uten at eleven
+  // trykker en tast til eller flytter fokus (R2). Talereglene holdes igjen til teksten er skrevet;
+  // mens de holdes, blir siden ikke ledig, så testen venter med nettleserens egne midler.
+  it("gir feltet verdien når talereglene blir klare etter at eleven har skrevet (R2)", async () => {
+    let release;
+    const gate = new Promise((done) => (release = done));
+    const hold = async (route) => {
+      await gate;
+      await route.fallback();
+    };
+    const sre = /\/sre[-.][^/]*\.js(\?|$)/;
+    const value = () =>
+      t.page.evaluate(
+        () => document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink")?.textContent,
+      );
+    await t.page.route(sre, hold);
+    try {
+      await t.page.reload();
+      await t.page.waitForFunction(() => document.activeElement?.dataset?.casRow === "1");
+      await t.page.waitForFunction(
+        () =>
+          document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink") ===
+          document.activeElement.shadowRoot.activeElement,
+      );
+      await t.page.keyboard.type("2+3");
+      await t.page.waitForFunction(() => document.activeElement?.getValue?.() === "2+3");
+      assert.equal(await value(), "", "talereglene er ikke klare");
+    } finally {
+      release();
+      await t.page.unroute(sre, hold);
+    }
+    await t.page.waitForFunction(
+      () =>
+        document.activeElement?.shadowRoot?.querySelector(".ML__keyboard-sink")?.textContent ===
+        "2 pluss 3\u200b",
+    );
+    assert.equal(await t.page.evaluate(() => document.activeElement?.dataset?.casRow), "1");
+  });
   it("leser verdien i CAS-feltet uten LaTeX, XML-feil eller dobbelt svar (#116, #117, #118)", async () => {
     const field = t.field();
     // Feltet med fokus: etter pil opp er det radens felt, ikke inntastingen nederst.

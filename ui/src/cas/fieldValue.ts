@@ -17,6 +17,15 @@ import { ariaField } from "./field";
 /** LaTeX lest opp (MathLives `convertLatexToSpeakableText`). */
 type Speak = (latex: string) => string;
 
+/** Feltene som skriver verdien sin; `refreshFieldValue` skriver den på nytt i feltet med fokus. */
+const writers = new WeakMap<Element, () => void>();
+
+/** Skriv verdien på nytt i feltet med fokus, f.eks. når talemotoren har lastet språket (R2). */
+export function refreshFieldValue() {
+  const focused = document.activeElement;
+  if (focused) writers.get(focused)?.();
+}
+
 /** Skriver formelen som verdi når feltet endres, får fokus eller får et nytt utvalg. */
 export function speakFieldValue(element: CasMathField, speak: Speak): () => void {
   let queued = false;
@@ -38,6 +47,7 @@ export function speakFieldValue(element: CasMathField, speak: Speak): () => void
       event.preventDefault();
     }
   });
+  writers.set(element, later);
   return later;
 }
 

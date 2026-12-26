@@ -20,6 +20,7 @@ import { helpApi } from "../backend/helpApi";
 import { objects } from "../state";
 import { localizeLive } from "./liveSpeech";
 import { forSpeech, SRE_OPTIONS } from "./speechMathml";
+import { refreshFieldValue } from "./fieldValue";
 
 interface Sre {
   setupEngine(options: Record<string, unknown>): Promise<unknown>;
@@ -88,7 +89,10 @@ async function use(lang: Language) {
   feature.locale = lang;
   await real.setupEngine({ ...OPTIONS, locale: lang });
   await real.engineReady();
-  if (language() === lang) ready = lang;
+  if (language() !== lang) return;
+  ready = lang;
+  // Feltet med fokus fikk tom tekst mens språket lastet; nå kan verdien leses (R2).
+  refreshFieldValue();
 }
 
 let started = false;
