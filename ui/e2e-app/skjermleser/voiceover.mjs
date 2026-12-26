@@ -1,14 +1,15 @@
 // Skjermleseren i testene: en liten egen modul rundt VoiceOver på macOS, uten Guidepup.
 //
 // Den gjør bare tre ting: starter VoiceOver (`open -a`), leser det VoiceOver sa sist («last phrase» i
-// VoiceOver sin AppleScript-ordbok) med faste mellomrom og fører en logg over endringene, og avslutter
+// VoiceOver sin AppleScript-ordbok) fortløpende og fører en logg over endringene, og avslutter
 // VoiceOver igjen (AppleScript, så signal på PID). Den rører bare VoiceOver-prosessen den selv startet,
 // og den eneste innstillingen den skriver er velkomstskjermnøkkelen, som settes tilbake (se tilstand.mjs). Handlingene (fokus, tastetrykk)
 // gjøres av WebDriver (se app.mjs); VoiceOver leser det som skjer, og testen sjekker teksten.
 //
 // NVDA i Windows-VM-en trenger en egen modul med samme grensesnitt: `startVoiceOver()` → `{ pid,
 // clear(), heard(), log(), itemText(), stop() }`.
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
 import { promisify } from "node:util";
 import { accessMessage } from "./forhandssjekk.mjs";
 import { holdsLock } from "./laas.mjs";
@@ -20,6 +21,31 @@ const VOICEOVER_APP = "/System/Library/CoreServices/VoiceOver.app";
 
 const lastPhraseScript =
   'tell application "VoiceOver"\nwith transaction\nreturn content of last phrase\nend transaction\nend tell';
+// Lesingen i `startPolling`: én JXA-prosess som spør VoiceOver hele tiden og skriver hver ny setning
+// som en JSON-linje. Et nytt `osascript` per lesing tok 50–100 ms, og VoiceOver erstatter en setning
+// raskere enn det (navnet på feltet med «collapsed», #170), så setninger gikk tapt. Den spør aldri en
+// VoiceOver som ikke kjører (det ville startet den), og stopper når VoiceOver er borte.
+const pollScript = `
+ObjC.import("Foundation");
+const out = $.NSFileHandle.fileHandleWithStandardOutput;
+const write = (o) => out.writeData($(JSON.stringify(o) + "\\n").dataUsingEncoding($.NSUTF8StringEncoding));
+const vo = Application("VoiceOver");
+let last = null;
+while (vo.running()) {
+  let text;
+  try {
+    text = vo.lastPhrase.content();
+  } catch (e) {
+    if (e.errorNumber !== -1728) write({ error: String(e) });
+    text = "";
+  }
+  if (text !== last) {
+    last = text;
+    write({ text });
+  }
+  delay(0.1);
+}
+`;
 const itemTextScript =
   'tell application "VoiceOver"\nwith transaction\nreturn text under cursor of vo cursor\nend transaction\nend tell';
 
@@ -103,21 +129,28 @@ class VoiceOver {
   }
 
   startPolling() {
-    this.loop = (async () => {
-      while (this.running) {
-        try {
-          const text = await this.read(lastPhraseScript);
-          this.lastError = null;
-          if (text !== this.last) {
-            this.last = text;
-            if (text) this.entries.push({ at: Date.now(), text });
-          }
-        } catch (error) {
-          this.lastError = String(error?.stderr || error?.message || error).trim();
-        }
-        await sleep(150);
+    const reader = spawn("osascript", ["-l", "JavaScript", "-e", pollScript], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    this.reader = reader;
+    createInterface({ input: reader.stdout }).on("line", (line) => {
+      const message = JSON.parse(line);
+      if (message.error !== undefined) {
+        this.lastError = message.error;
+        return;
       }
-    })();
+      this.lastError = null;
+      if (message.text !== this.last) {
+        this.last = message.text;
+        if (message.text) this.entries.push({ at: Date.now(), text: message.text });
+      }
+    });
+    reader.stderr.on("data", (data) => {
+      this.lastError = String(data).trim();
+    });
+    this.loop = new Promise((resolve) => reader.on("exit", resolve)).then(() => {
+      if (this.running) this.lastError = "VoiceOver-lesingen stoppet";
+    });
   }
 
   /**
@@ -166,6 +199,8 @@ class VoiceOver {
   /** Avslutt VoiceOver (bare vår egen prosess) og fjern PID-filen. Kan kalles flere ganger. Kaster hvis den ikke gikk av. */
   async stop() {
     this.running = false;
+    // Lesingen er vår egen barneprosess (PID-en står i `reader`).
+    if (this.reader?.exitCode === null) this.reader.kill();
     await this.loop?.catch(() => {});
     this.loop = null;
     if (!stopVoiceOverPid(this.pid)) {
