@@ -59,6 +59,9 @@ const recordSaid = () =>
   t.page.evaluate(() => {
     const node = document.querySelector("[data-announcer]");
     window.__said = [];
+    // Én lytter per side, også når testen begynner på nytt.
+    if (window.__listening === node) return;
+    window.__listening = node;
     new MutationObserver(() => window.__said.push(node.textContent)).observe(node, {
       childList: true,
       characterData: true,
@@ -66,6 +69,9 @@ const recordSaid = () =>
     });
   });
 const saidSoFar = async () => (await t.page.evaluate(() => window.__said)).filter(Boolean);
+/** Vent til kunngjøreren har sagt noe som passer `pattern` siden `recordSaid`. */
+const saidAgain = (pattern, what) =>
+  t.until(async () => (await saidSoFar()).some((said) => pattern.test(said)), what);
 /** Er grensesnittet ledig, er en ventende kunngjøring lagt i en tidtaker på 400 ms i siden; en
  * tidtaker satt etter den, i samme side, går alltid etter, uansett last. */
 const afterAnnouncements = async () => {
@@ -558,6 +564,50 @@ function keyboardTests() {
     await focusIs(/^CAS-inntasting for rad 3$/, "inntastingen nederst");
     await press("ArrowUp");
     await announced(/^Rad 2: 2 i tredje, er lik 8$/);
+  });
+
+  // En rad som får nytt svar uten Enter på den, leses med radnummeret av kunngjøreren, siden svaret
+  // i raden ikke er en live-region (B15, R1, V6). Raden Enter regnet ut, leses først.
+  it("leser svar som endres uten Enter på raden: svarform, andre rader, angre (R1, V6)", async () => {
+    await t.type("f(x) := x + 1");
+    await t.type("f(2)");
+    await t.type("1/3");
+    await announced(/^Rad 3: /);
+    // Svarformen byttes med knappen på raden.
+    await t.casLine(3).locator(".cas-form").click();
+    await announced(/^Rad 3: er omtrent lik 0\.333$/);
+    // En annen rad endres: raden som avhenger av den, leses etter den.
+    await t.casField(1).fill("f(x) := x + 5");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: f av x er lik x pluss 5 Rad 2: er lik 7$/);
+    // Flere enn tre rader med nytt svar gir antallet.
+    await t.type("f(3)");
+    await t.type("f(4)");
+    await t.type("f(5)");
+    await announced(/^Rad 6: /);
+    await t.casField(1).fill("f(x) := x + 7");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: f av x er lik x pluss 7 4 rader fikk nytt svar$/);
+    // Angre leser raden som ble endret, og så følgene.
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await announced(/^Rad 1: f av x er lik x pluss 5 4 rader fikk nytt svar$/);
+  });
+
+  // Glideren sier verdien selv. Rader som avhenger av den, leses først når den står stille, ikke
+  // for hvert steg (V6); ingen strøm av kunngjøringer.
+  it("leser raden som følger en glider én gang når glideren står stille (V6)", async () => {
+    await t.casTypeWithSliders("f(x) := a x");
+    await t.type("f(2)");
+    await announced(/^Rad 2: /);
+    const slider = t.casLine(1).getByRole("slider", { name: "Glider a" });
+    await slider.waitFor();
+    await recordSaid();
+    await slider.focus();
+    for (let i = 0; i < 6; i++) await t.page.keyboard.press("ArrowRight");
+    await afterAnnouncements();
+    const said = await saidSoFar();
+    assert.equal(said.length, 1, JSON.stringify(said));
+    assert.match(said[0], /^Rad 2: er lik /);
   });
 
   // Talen til rad 2 holdes igjen til eleven står i feltet nederst, så testen ikke avhenger av hvor
