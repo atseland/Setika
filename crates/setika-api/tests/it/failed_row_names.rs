@@ -224,3 +224,32 @@ fn a_refused_intersection_leaves_no_point() {
     assert_eq!(point(&s, "D"), None);
     assert_eq!(with_object(&s), [1, 2]);
 }
+
+/// Mange avviste rader i én handling: hver av dem slipper navnet, også når de er flere enn et tak
+/// for kjeder, etter åpning og når en rad over gjør alle avvist på én gang.
+#[test]
+fn many_refused_rows_all_leave_their_names() {
+    for n in [1, 9, 20] {
+        let mut s = ten_digits();
+        write(&mut s, 1, "u := [1, 1]");
+        write(&mut s, 2, "A = (1, 2)");
+        for i in 1..=n {
+            write(&mut s, 2 + i, &format!("M_{i} = A + u"));
+        }
+        for i in 1..=n {
+            write(&mut s, 2 + n + i, &format!("M_{i} = ({i}, 1)"));
+        }
+        assert_eq!(point(&s, &format!("M_{n}")), Some((true, 2.0, 3.0)), "n = {n}");
+        // Én redigering gjør alle n radene avvist.
+        write(&mut s, 1, "u := 3");
+        let all = |s: &Session| {
+            (1..=n).all(|i| point(s, &format!("M_{i}")) == Some((true, i as f64, 1.0)))
+        };
+        let got: Vec<_> = (1..=n).map(|i| point(&s, &format!("M_{i}"))).collect();
+        assert!(all(&s), "redigering, n = {n}: {got:?}");
+        let mut opened = Session::new();
+        opened.load_document(&s.to_document().expect("lagres")).expect("åpnes");
+        assert!(all(&opened), "åpning, n = {n}: {:?}", shown(&opened));
+        assert_eq!(shown(&opened), shown(&s));
+    }
+}

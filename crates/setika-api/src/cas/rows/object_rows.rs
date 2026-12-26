@@ -361,7 +361,7 @@ pub(crate) fn defined_names(rows: &[Row]) -> BTreeSet<String> {
 /// Navnet én rad gir en verdi. Svaret hviler bare på teksten, så det huskes per tekst: hver
 /// forespørsel spør for alle radene, og en stor fil tolket ellers tusenvis av rader hver gang
 /// (E10).
-pub(super) fn defined_name(input: &str) -> Option<String> {
+pub(crate) fn defined_name(input: &str) -> Option<String> {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {

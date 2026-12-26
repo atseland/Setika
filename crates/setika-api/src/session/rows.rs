@@ -150,27 +150,49 @@ impl Session {
     /// (`cas/rows/memo.rs::REFUSING`), eier ikke navnet, og en avvist rad som lykkes igjen, eier
     /// det igjen. Radene regnes ut som grensesnittet ville gjort; stemmer merket `Row::refused`
     /// med svaret i alle radene, er det alt, og svarene er husket til grensesnittet spør. Ellers
-    /// settes merket på den øverste raden som avviker, figuren synkes fra den, og radene regnes ut
-    /// på nytt. Kalles i angresteget til handlingen, så angre tar alt.
+    /// settes merket på alle radene som avviker, figuren synkes fra hver av dem, og radene regnes
+    /// ut på nytt. Kalles i angresteget til handlingen, så angre tar alt.
     pub(super) fn settle_refusals(&mut self) {
-        for _ in 0..MAX_REFUSAL_ROUNDS {
+        // Hver gjennomgang setter merket på alle radene som avviker. En ny gjennomgang trengs bare
+        // når et merke endrer svaret på en rad under, så taket stopper bare en ring.
+        for _ in 0..=document::rows(&self.surface.construction).len() {
             let _ = self.shared_cas_rows();
             let verdict = self.surface.row_memo.borrow().refusals(self.surface.generation);
             let Some(verdict) = verdict else { return };
-            let mut rows = document::rows(&self.surface.construction);
-            let Some(at) = rows.iter().zip(&verdict).position(|(r, v)| r.refused != *v) else {
+            let rows = document::rows(&self.surface.construction);
+            let changed: Vec<usize> = (0..rows.len().min(verdict.len()))
+                .filter(|&at| rows[at].refused != verdict[at])
+                .collect();
+            if changed.is_empty() {
                 return;
-            };
-            let before = rows[at].clone();
-            rows[at].refused = verdict[at];
+            }
             let _ = self.change_rows(rows, |c, rows| {
-                crate::cas::rows::sync_rewritten(c, rows, at + 1, Some(&before));
-                // Eier raden navnet igjen, tegnes den som en ny rad ved Enter; avvist hadde den
-                // ikke noe objekt å vise eller skjule.
-                if before.refused {
-                    crate::cas::rows::show_on_enter(c, rows, at + 1, None, None);
-                    if rows[at].graphics.is_some() {
-                        crate::cas::rows::sync(c, rows, at + 2);
+                // Alle merkene settes før figuren synkes, så hver sync ser de nye.
+                let before: Vec<Row> = changed.iter().map(|&at| rows[at].clone()).collect();
+                for &at in &changed {
+                    rows[at].refused = verdict[at];
+                }
+                for (&at, before) in changed.iter().zip(&before) {
+                    crate::cas::rows::sync_rewritten(c, rows, at + 1, Some(before));
+                    // Eier raden navnet igjen, tegnes den som en ny rad ved Enter; avvist hadde
+                    // den ikke noe objekt å vise eller skjule.
+                    // Avvist slipper den navnet: den første raden under som definerer det og ikke
+                    // har noe objekt, tegnes som ved Enter.
+                    let next = match before.refused {
+                        true => Some(at),
+                        false => {
+                            let name = crate::cas::rows::defined_name(&rows[at].input);
+                            (at + 1..rows.len()).find(|&r| {
+                                name.is_some()
+                                    && crate::cas::rows::defined_name(&rows[r].input) == name
+                            })
+                        }
+                    };
+                    if let Some(r) = next.filter(|&r| rows[r].object(c).is_none()) {
+                        crate::cas::rows::show_on_enter(c, rows, r + 1, None, None);
+                        if rows[r].graphics.is_some() {
+                            crate::cas::rows::sync(c, rows, r + 2);
+                        }
                     }
                 }
                 Ok(())
@@ -714,11 +736,6 @@ impl Session {
         Some(DeleteReport { name, dependents, revision: self.step() })
     }
 }
-
-/// Hvor mange rader [`Session::settle_refusals`] endrer merket på i én handling. En rad som
-/// avvises, kan gjøre at raden under lykkes eller feiler; flere rader enn dette i én kjede er ikke
-/// sett, og grensen hindrer at to rader som avhenger av hverandre, går i ring.
-const MAX_REFUSAL_ROUNDS: usize = 8;
 
 /// Svarformen `cas_cycle` skriver raden med.
 #[derive(Debug, Clone, Copy)]

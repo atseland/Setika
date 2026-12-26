@@ -246,7 +246,8 @@ Orkestratorens valg:
     venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
     endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
     figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke
-    mer. Merket står ikke i fila, men settes igjen når fila åpnes.
+    mer. Alle radene som avviker, får merket i samme gjennomgang, og raden under som får navnet,
+    tegnes som ved Enter. Merket står ikke i fila, men settes igjen når fila åpnes.
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
     påstand). Bygger andre objekter på objektet (`Linje(A, B)`), og står en rad som nå definerer
     navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;
