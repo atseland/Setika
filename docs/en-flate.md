@@ -214,10 +214,11 @@ Orkestratorens valg:
   `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
   definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
-  `N = Nullpunkt(f, 1)` gir punktet raden viser. Er punktet skjult i Egenskaper, står det ikke i
+  `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
+  funksjon), som `Skjæring` (#105). Er punktet skjult i Egenskaper, står det ikke i
   raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
-  (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; navnet bindes aldri til et
-  punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
+  (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
+  aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
   `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
 - **Sletting (C5, orkestratorens valg 2026-12-09):** slettes raden til A, går A og
   alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med

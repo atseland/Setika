@@ -2365,3 +2365,4 @@ fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
         && args.len() == 2
         && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }
+        // Også skjult i Egenskaper står punktet i raden, så `N` er det.

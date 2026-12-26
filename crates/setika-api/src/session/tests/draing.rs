@@ -316,3 +316,20 @@ fn a_named_root_is_the_same_point_in_another_view() {
     assert_eq!(text(&s, 2).as_deref(), Some("(-1, 0)"));
     assert_eq!(text(&s, 3).as_deref(), Some("-1"));
 }
+
+/// #174 R3: `P = Nullpunkt(g, 2)` for en periodisk funksjon er punktet nr. 2 i utsnittet. Raden
+/// og `P` under følger det når utsnittet flyttes, og er de samme som en ny utregning.
+#[test]
+fn a_numbered_root_follows_the_view_in_the_row_and_below() {
+    let mut s = Session::new();
+    for (row, text) in ["g(x) := sin(x)", "P = Nullpunkt(g, 2)", "P"].iter().enumerate() {
+        write(&mut s, row + 1, text);
+    }
+    let text = |s: &Session, row: usize| s.cas_rows()[row].output.clone().map(|o| o.text);
+    let first = text(&s, 2);
+    assert_eq!(text(&s, 1).map(|t| t.replace("P ≈ ", "")), first);
+    pan(&mut s, 500.0);
+    compare(&s, &["panorer til x = 500".to_owned()]);
+    assert_ne!(text(&s, 2), first, "utsnittet er flyttet");
+    assert_eq!(text(&s, 1).map(|t| t.replace("P ≈ ", "")), text(&s, 2));
+}

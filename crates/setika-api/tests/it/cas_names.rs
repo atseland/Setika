@@ -911,10 +911,8 @@ fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
     let row = put(&mut s, "N := Nullpunkt(f)").row;
     let n = s.construction().objects().find(|o| o.name == "N").unwrap().id.0;
     s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(false), ..Default::default() });
-    let shown = lines(&s.cas_rows()[row - 1]);
-    let below = lines(&put(&mut s, "N"));
-    assert!(shown.iter().all(|l| !l.contains("(2, 0)")), "{shown:?}");
-    assert!(below.iter().all(|l| !l.contains("(2, 0)")), "{shown:?} {below:?}");
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = 2}"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["x = 2"]);
     s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(true), ..Default::default() });
     assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 2", "N = (2, 0)"]);
     assert_eq!(lines(&s.cas_rows()[row]), ["(2, 0)"]);
@@ -930,6 +928,25 @@ fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
     assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f, 2)")), ["N ≈ (1.512, 0)"]);
     let n = put(&mut s, "N");
     assert_eq!((lines(&n), n.result[0].sign), (vec!["(1.512, 0)".to_owned()], ResultSign::Approx));
+    // R3 skjult i Egenskaper: raden viser fortsatt punktet, og `N` er det.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 4");
+    let row = put(&mut s, "N = Nullpunkt(f, 1)").row;
+    let n = s.construction().objects().find(|o| o.name == "N").unwrap().id.0;
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(false), ..Default::default() });
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    // R3 med glider: uten nullpunkter gir `N` ikke det gamle punktet.
+    let mut s = session_on(Plane);
+    put(&mut s, "a = 4");
+    put(&mut s, "f(x) := x^2 - a");
+    put(&mut s, "N = Nullpunkt(f, 1)");
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    put_at(&mut s, 1, "a = -1");
+    let below = &s.cas_rows()[3];
+    assert!(lines(below).iter().all(|l| !l.contains("(-2, 0)")), "{below:?}");
+    put_at(&mut s, 1, "a = 1");
+    assert_eq!(lines(&s.cas_rows()[3]), ["(-1, 0)"]);
 }
 
 /// R4: et negativt tall først i et punkt funnet numerisk får fortegnsgruppen for seg,
