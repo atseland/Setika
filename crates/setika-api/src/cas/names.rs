@@ -449,6 +449,21 @@ fn name_row(
         dto.output = lines.first().map(|l| l.value.clone());
         dto.result.splice(0..1, lines);
     }
+    // #174: `N = Nullpunkt(f)` og `E = Ekstremalpunkt(f)` svarer med løsningene uten navn
+    // (`rows/compute.rs::root_point`), og N er punktet: det står på egen linje under svaret, før de
+    // andre punktene.
+    if named.iter().all(|o| o.id != main.id)
+        && dto.defines.as_deref() == Some(main.name.as_str())
+        && matches!(main.kind, ObjectKind::Point)
+        && points::made_by_command(c, main)
+        && dto.result.first().is_some_and(|l| {
+            let named = |sign: &str| l.value.text.starts_with(&format!("{}{sign}", main.name));
+            !answers_value(main, &l.value.text) && !named(" ") && !named(":")
+        })
+    {
+        let lines = lines_of(main);
+        dto.result.extend(lines);
+    }
     if named.is_empty() {
         return;
     }

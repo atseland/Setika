@@ -1140,7 +1140,9 @@ pub(super) fn pass(
                             kept_definition = true;
                             as_definition(run(CasMode::Keep, full.clone(), c, cas, definitions))
                         } else {
-                            in_degrees(saved, parameter_line_answer(saved, outcome, c), c)
+                            let outcome =
+                                in_degrees(saved, parameter_line_answer(saved, outcome, c), c);
+                            root_point(saved, full, outcome, c, cas, definitions)
                         }
                     }
                     (_, _, None, None) => Outcome::failed(missing_row(&saved.input, rows)),
@@ -2276,4 +2278,72 @@ fn command_number(
     functions.iter().all(|f| numbers(f, var))
         && rest.iter().all(|a| is_var(a) || side(a) || numbers(a, None))
         && bounds_given >= bounds
+}
+
+/// #174 (orkestratorens valg 2026-12-26): `N = Nullpunkt(f)` viser løsningene som raden uten navn
+/// (`x = -1 ∨ x = 2`), og `N` er punktet raden eier, ikke lista: radene under får punktet, og
+/// `names.rs` skriver `N = (-1, 0)` på egen linje. Det samme for `E = Ekstremalpunkt(f)`. Bare når
+/// hver løsning er et tall (`x = c`) eller et punkt: en familie (`x = k·π`) eller ingen løsning
+/// binder ikke navnet til et punkt utsnittet har valgt.
+fn root_point(
+    saved: &Row,
+    full: &Expr,
+    outcome: Outcome,
+    c: &Construction,
+    cas: &SymbolicCas,
+    definitions: &Definitions,
+) -> Outcome {
+    let (Expr::Assign { name, params: None, .. }, Some(call @ Expr::Call { name: command, args })) =
+        (full, full.assigned_value())
+    else {
+        return outcome;
+    };
+    let roots = match setika_cas::command_op(command) {
+        Some(CasOp::Roots) => true,
+        Some(CasOp::Extremum) => false,
+        _ => return outcome,
+    };
+    if args.len() != 1 || outcome.error.is_some() {
+        return outcome;
+    }
+    let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
+        return outcome;
+    };
+    let Some(at) = saved.object(c).and_then(|o| o.value.as_point()) else { return outcome };
+    // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt.
+    let points: Option<Vec<Expr>> = solutions
+        .iter()
+        .map(|s| {
+            let Expr::Equation { lhs, rhs } = s else { return None };
+            let point = match (&**lhs, &**rhs) {
+                (Expr::Symbol(x), value) if roots && x == "x" => {
+                    Expr::Tuple(vec![value.clone(), Expr::int(0)])
+                }
+                (Expr::Symbol(_), point @ Expr::Tuple(parts)) if !roots && parts.len() == 2 => {
+                    point.clone()
+                }
+                _ => return None,
+            };
+            point.free_symbols().is_empty().then_some(point)
+        })
+        .collect();
+    let near = |e: &Expr, to: f64| {
+        setika_expr::eval_f64(e, &setika_expr::EmptyEnv)
+            .is_ok_and(|v| (v - to).abs() <= 1e-6 * (1.0 + to.abs()))
+    };
+    let close = |p: &Expr| matches!(p, Expr::Tuple(parts) if near(&parts[0], at.x) && near(&parts[1], at.y));
+    let Some(point) = points.and_then(|points| points.into_iter().find(|p| close(p))) else {
+        return outcome;
+    };
+    let shown = run(saved.mode, call.clone(), c, cas, definitions);
+    if shown.error.is_some() || shown.lines.is_empty() {
+        return outcome;
+    }
+    Outcome {
+        result: Some(Expr::assign(name.clone(), None, point)),
+        lines: shown.lines,
+        decimal: shown.decimal,
+        output: shown.output,
+        ..outcome
+    }
 }

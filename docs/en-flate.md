@@ -209,6 +209,14 @@ Orkestratorens valg:
   med verktøy, og raden eier dem (R5).
 - **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
   punktene eller linjen (R6).
+- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, orkestratorens valg
+  2026-12-26):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
+  `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
+  som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
+  definisjonsraden (#175). En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
+  (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; navnet bindes aldri til et
+  punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
+  `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
 - **Sletting (C5, orkestratorens valg 2026-12-09):** slettes raden til A, går A og
   alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med
   (`flow.deletedOne/Many`), og angre gir alt tilbake (`cas_delete` svarer med `DeleteReport`).

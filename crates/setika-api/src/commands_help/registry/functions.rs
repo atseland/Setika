@@ -110,7 +110,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn nullpunkta til ein funksjon.",
             "Finds the zeros of a function.",
         ],
-        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)")],
+        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)"), with(PARABOLA, "N = Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ N = (-2, 0)\n→ A = (2, 0)")],
     ),
     command(
         Category::Functions,
@@ -123,6 +123,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ],
         &[
             with(CUBIC, "Ekstremalpunkt(f)").gives("→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ A = (-1, 2)\n→ B = (1, -2)"),
+            with(CUBIC, "E = Ekstremalpunkt(f)").gives("→ {Toppunkt = (-1, 2), Bunnpunkt = (1, -2)}\n→ E = (-1, 2)\n→ A = (1, -2)"),
             ex(C | K, "Ekstremalpunkt(x^2 - 4x + 1)").gives("→ {Bunnpunkt = (2, -3)}"),
             with(&["f(x) := x^2, -1 <= x <= 2"], "Ekstremalpunkt(f)").gives("→ {Bunnpunkt = (0, 0)}\n→ A = (0, 0)"),
         ],
