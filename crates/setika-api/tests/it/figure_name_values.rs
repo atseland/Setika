@@ -92,3 +92,16 @@ fn the_coordinate_of_a_name_for_all_solutions_is_an_error() {
     let mut s = rows(&["f(x) := x^2 - 4", "N := Nullpunkt(f)"]);
     assert_eq!(answer_of(&mut s, "x(N)"), "-2");
 }
+
+#[test]
+fn the_length_follows_a_slider_and_a_segment_in_space_is_its_length() {
+    let mut s = rows(&["a = 2", "A = (a, 0)", "B = (0, 1)", "s = Linjestykke(A, B)"]);
+    assert_eq!(answer_of(&mut s, "s + 1"), "1 + sqrt(5)");
+    put_at(&mut s, 1, "a = 3");
+    assert_eq!(answer(&s.cas_rows()[4]), "1 + sqrt(10)");
+
+    let mut s = Session::new();
+    s.set_surface(setika_api::SurfaceKind::Space);
+    put(&mut s, "s = Linjestykke((0, 0, 0), (1, 2, 2))");
+    assert_eq!(answer_of(&mut s, "s + 1"), "4");
+}

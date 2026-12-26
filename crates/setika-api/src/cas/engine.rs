@@ -438,7 +438,10 @@ pub(crate) fn definitions_of<'c>(
                 // sirkel eller linje laget med en kommando er likningen (#176).
                 ref b
                     if (matches!(b, Binding::Unusable)
-                        || matches!(o.kind, ObjectKind::Segment | ObjectKind::Arc))
+                        || matches!(
+                            o.kind,
+                            ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc
+                        ))
                         && let Some(value) = rows::name_value(c, o) =>
                 {
                     Definition::plain(None, value)

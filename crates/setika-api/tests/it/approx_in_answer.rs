@@ -318,3 +318,17 @@ fn a_point_near_the_asymptote_shows_the_exact_digits() {
     assert_eq!(lines(&x)[0].1, "10000000000*sqrt(19999999999)/19999999999");
     assert_eq!(lines(&x)[1], (ResultSign::Approx, "70710.678".to_owned()));
 }
+
+/// #7: ≈-linjen under et eksakt punkt regnes av den eksakte formen, som står i radianer, også i
+/// gradmodus (`cos(π/9)`, ikke `cos(π/9°)`).
+#[test]
+fn the_rounded_line_of_an_exact_point_is_right_in_degree_mode() {
+    let mut s = Session::new();
+    let mut settings = s.settings();
+    settings.angle_unit = setika_doc::AngleUnit::Degrees;
+    s.set_settings(settings);
+    put(&mut s, "k: x^2 + y^2 = 4");
+    let texts: Vec<String> =
+        lines(&put(&mut s, "Skjæring(k, x = 2cos(20°))")).into_iter().map(|l| l.1).collect();
+    assert!(texts.contains(&"B ≈ (1.879, 0.684)".to_owned()), "{texts:?}");
+}

@@ -440,7 +440,7 @@ pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Op
     }
     let cas = SymbolicCas::default();
     match object.kind {
-        ObjectKind::Segment | ObjectKind::Arc => {
+        ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc => {
             exact_length(c, object, &cas).or_else(|| match &object.value {
                 setika_geo::GeoValue::Arc(arc) => symbolic::number(arc.length()).ok(),
                 _ => Some(measured_length(c, object)),
