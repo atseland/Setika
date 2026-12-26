@@ -435,10 +435,14 @@ fn name_row(
         None => point_lines(c, cas, o, decimal_first, &exact),
     };
     // Hovedpunktet har navnet i inndataen (`P := Skjæring(c, l, 1)`): svaret står der fra før, men
-    // får de eksakte koordinatene.
+    // får de eksakte koordinatene. Et punkt motoren bare fant med ≈, står med navnet foran, som de
+    // eksakte (#175); svaret var tall fra før, så ingen form går tapt.
     if named.iter().all(|o| o.id != main.id)
         && (exact.at(main).is_some()
-            || dto.result.first().is_some_and(|l| is_stale_point(c, main, &l.value.text)))
+            || dto.result.first().is_some_and(|l| {
+                (l.sign == ResultSign::Approx && points::made_by_command(c, main))
+                    || is_stale_point(c, main, &l.value.text)
+            }))
         && dto.result.first().is_some_and(|first| answers_value(main, &first.value.text))
     {
         let lines = lines_of(main);

@@ -804,6 +804,39 @@ fn the_name_of_a_searched_intersection_is_the_point() {
     }
 }
 
+/// #175: definisjonsraden for en skjæring motoren fant numerisk, står med navnet foran punktet, som
+/// et eksakt punkt (`A = (-1, 0)`). Med flere punkter får hovedpunktet navnet eleven skrev, og de
+/// andre neste ledige navn.
+#[test]
+fn the_definition_row_of_a_searched_intersection_shows_the_name() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x");
+    put(&mut s, "g(x) := 3 - x");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    assert_eq!(lines(&row), ["D ≈ (0.792, 2.208)"], "{row:?}");
+    assert_eq!(row.output.as_ref().unwrap().text, "D ≈ (0.792, 2.208)");
+    assert_eq!(row.defines.as_deref(), Some("D"));
+    assert_eq!(lines(&put(&mut s, "D")), ["(0.792, 2.208)"]);
+    // Flere punkter, uten eksakt verdi: alle står med navn.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    put(&mut s, "g(x) := 0.5");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    assert_eq!(
+        lines(&row),
+        ["D ≈ (-1.642, 0.5)", "A ≈ (-0.168, 0.5)", "B ≈ (1.81, 0.5)"],
+        "{row:?}"
+    );
+    assert_eq!(row.defines.as_deref(), Some("D"));
+    assert_eq!(lines(&put(&mut s, "D")), ["(-1.642, 0.5)"]);
+    // Med `:=` og med nummer på punktet: samme form.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x");
+    put(&mut s, "g(x) := 3 - x");
+    assert_eq!(lines(&put(&mut s, "P := Skjæring(f, g)")), ["P ≈ (0.792, 2.208)"]);
+    assert_eq!(lines(&put(&mut s, "Q = Skjæring(f, g, 1)")), ["Q ≈ (0.792, 2.208)"]);
+}
+
 /// #104: et linjestykke med navn svarer med lengden, som raden uten navn, også i rommet.
 #[test]
 fn a_named_segment_answers_with_its_length() {
