@@ -97,21 +97,28 @@ export default function ChartFrame(props: {
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
   const axes = () => props.chart.kind !== "pie";
-  // Et diagram med cellen sin i den synlige delen av arket går aldri ut over høyre kant av panelet
-  // (#186). Mangler det plass, krymper det først ned mot `CHART_MIN_PX`, så det blir stående ved
-  // cellen og ikke dekker dataene til venstre; holder ikke det, flyttes det mot venstre. Hele
-  // tegningen krymper, aksetallene med. Står cellen utenfor synet, står diagrammet ved den.
-  const right = () => props.visible.left + props.visible.width;
-  const seen = () => props.left >= props.visible.left && props.left < right();
-  const width = () =>
-    seen()
-      ? Math.min(
-          props.visible.width,
-          Math.max(CHART_MIN_PX, Math.min(CHART_PX, right() - props.left)),
-        )
-      : CHART_PX;
-  const placed = (left: number) =>
-    seen() ? Math.max(0, Math.min(left, right() - width())) : Math.max(0, left);
+  // Et diagram med venstrekanten i den synlige delen av arket går aldri ut over høyre kant av
+  // panelet (#186). Mangler det plass, krymper det først ned mot `CHART_MIN_PX`, så det blir
+  // stående ved cellen og ikke dekker dataene til venstre; holder ikke det, flyttes det mot venstre.
+  // Hele tegningen krymper, aksetallene med. Står cellen utenfor synet, står diagrammet ved den.
+  // Under et drag regnes det samme fra posisjonen pekeren foreslår, så diagrammet kan dras dit det
+  // får plass når det krymper.
+  const fit = (left: number) => {
+    const right = props.visible.left + props.visible.width;
+    if (left < props.visible.left || left >= right)
+      return { left: Math.max(0, left), width: CHART_PX };
+    const width = Math.min(
+      props.visible.width,
+      Math.max(CHART_MIN_PX, Math.min(CHART_PX, right - left)),
+    );
+    return { left: Math.max(0, Math.min(left, right - width)), width };
+  };
+  /** Posisjonen under et drag, til motoren har lagret flyttingen. */
+  const [drag, setDrag] = createSignal<{ left: number; top: number }>();
+  const shown = () => {
+    const at = drag();
+    return at ? { ...fit(at.left), top: at.top } : { ...fit(props.left), top: props.top };
+  };
 
   // Klikk utenfor diagrammet (og utenfor «Diagram ▾») opphever markeringen.
   createEffect(selected, (on) => {
@@ -200,7 +207,11 @@ export default function ChartFrame(props: {
     <div
       ref={frame}
       class={["sheet-chart", { "er-valgt": selected() }]}
-      style={{ left: `${placed(props.left)}px`, top: `${props.top}px`, width: `${width()}px` }}
+      style={{
+        left: `${shown().left}px`,
+        top: `${shown().top}px`,
+        width: `${shown().width}px`,
+      }}
       tabindex={0}
       role="group"
       aria-label={props.chart.title || t(`sheet.${props.chart.kind}` as "sheet.column")}
@@ -240,8 +251,14 @@ export default function ChartFrame(props: {
         grab.moved ||= Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) > 3;
         if (!grab.moved) return;
         const box = props.content().getBoundingClientRect();
-        e.currentTarget.style.left = placed(e.clientX - box.left - grab.x) + "px";
-        e.currentTarget.style.top = Math.max(0, e.clientY - box.top - grab.y) + "px";
+        setDrag({
+          left: e.clientX - box.left - grab.x,
+          top: Math.max(0, e.clientY - box.top - grab.y),
+        });
+      }}
+      onPointerCancel={() => {
+        grab = undefined;
+        setDrag(undefined);
       }}
       onPointerUp={(e) => {
         if (!grab) return;
@@ -250,10 +267,12 @@ export default function ChartFrame(props: {
         grab = undefined;
         // Et klikk uten drag flytter ikke diagrammet: den viste kanten kan være klemt inn fra
         // cellen, og cellen skal stå til eleven drar (#186).
-        if (!moved) return;
+        if (!moved) return setDrag(undefined);
         const cell = props.cellAt(rect.left + 1, rect.top + 1);
         const index = props.index;
-        void edit(() => sheetApi.style(cell, "moveChart", String(index)));
+        void edit(() => sheetApi.style(cell, "moveChart", String(index))).finally(() =>
+          setDrag(undefined),
+        );
       }}
     >
       <SheetChart data={{ ...props.chart, title: "", x: "", y: "" }} textScale={SHEET_TEXT} />

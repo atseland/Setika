@@ -544,6 +544,65 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal((await far()).width, 480, JSON.stringify(await far()));
   });
 
+  // Under et drag regnes bredden fra der pekeren foreslår, ikke fra cellen diagrammet stod ved. I et
+  // panel litt bredere enn diagrammet ble det ellers klemt tilbake og lagret ved A1 igjen.
+  it("diagrammet kan dras én kolonne mot høyre i et smalt panel og krymper der (#186)", async () => {
+    await paste("D1", "N\tV\np\t3\nq\t5");
+    await makeChart("D1:E3", "column");
+    const panel = () =>
+      t.page.evaluate(() => {
+        const body = document.querySelector(".sheet-body");
+        const a = document.querySelector('[data-cell="A1"]').getBoundingClientRect();
+        const b = document.querySelector('[data-cell="B1"]').getBoundingClientRect();
+        return { width: body.clientWidth, a: a.left, b: b.left };
+      });
+    // Et panel litt bredere enn diagrammet: let etter vindusbredden som gir det.
+    const fits = (p) => p.width > 480 && p.width < p.b - p.a + 470;
+    let target;
+    for (let width = 400; width <= 1600 && target === undefined; width += 20) {
+      await t.page.setViewportSize({ width, height: 800 });
+      await t.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+      if (fits(await panel())) target = width;
+    }
+    assert.ok(target, "fant ingen vindusbredde med et panel litt over 480 px");
+    await t.page.locator(".sheet-body").evaluate((body) => (body.scrollLeft = 0));
+    const at = await panel();
+    const column = at.b - at.a;
+    assert.ok(at.width > 480 && at.width < column + 470, JSON.stringify({ target, at }));
+    await t.rpc("sheet_style", { range: "A1", property: "moveChart", value: "0" });
+    if (WEB) await t.app("2D");
+    else await t.reload();
+    await open();
+    await t.page.setViewportSize({ width: target, height: 800 });
+    const anchor = async () =>
+      (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).charts[0].col;
+    assert.equal(await anchor(), 0);
+    const chart = t.page.locator(".sheet-chart").first();
+    const box = await chart.boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await t.page.mouse.move(x, y);
+    await t.page.mouse.down();
+    await t.page.mouse.move(x + column / 2, y, { steps: 4 });
+    await t.page.mouse.move(x + column + 8, y, { steps: 4 });
+    await t.page.mouse.up();
+    await t.until(async () => (await anchor()) === 1, "diagrammet lagret ved B1");
+    const after = await chart.evaluate((el) => {
+      const body = document.querySelector(".sheet-body");
+      const c = el.getBoundingClientRect();
+      const b = document.querySelector('[data-cell="B1"]').getBoundingClientRect();
+      return {
+        left: c.left,
+        right: c.right,
+        width: c.width,
+        b: b.left,
+        edge: body.getBoundingClientRect().left + body.clientWidth,
+      };
+    });
+    assert.ok(Math.abs(after.left - after.b) <= 1, JSON.stringify(after));
+    assert.ok(after.right <= after.edge + 0.5, JSON.stringify(after));
+    assert.ok(after.width >= 400 && after.width < 480, JSON.stringify(after));
+  });
+
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {
     await paste("A1", "Uke\tElever\n1\t20\n2\t35\n4\t30");
     await makeChart("A1:B4", "line");
