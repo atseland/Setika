@@ -273,6 +273,7 @@ export default function SheetGrid(props: {
                 index={index}
                 left={view.offsets()[chart().col]}
                 top={view.rowTop(chart().row)}
+                visible={{ left: view.scroll().left, width: view.size().width }}
                 cellAt={(clientX, clientY) =>
                   cellName(view.positionOf(new MouseEvent("mouseup", { clientX, clientY })))
                 }
