@@ -906,64 +906,72 @@ pub(super) fn pass(
                         let shared =
                             match !(command || values_ran || function) && outcome.error.is_none() {
                                 true => shared_slider(&asked, &valued, &carried, &traces),
-                                false => None,
+                                false => Vec::new(),
                             };
-                        let shared = shared.filter(|(name, ..)| {
-                            outcome
-                                .result
-                                .as_ref()
-                                .is_some_and(|r| !r.free_symbols().contains(name))
-                        });
+                        let shared: Vec<_> = shared
+                            .into_iter()
+                            .filter(|(name, ..)| {
+                                outcome
+                                    .result
+                                    .as_ref()
+                                    .is_some_and(|r| !r.free_symbols().contains(name))
+                            })
+                            .collect();
                         // #195: hver del bruker bare én av gliderne (`$3/$3 + $4/$4`). Regnet med
                         // de skjulte gliderne hver for seg står ingen av dem igjen, og svaret er
                         // det samme. Bærer én `$n` eller ett navn begge (`f(x) + g(x)`), kan de
                         // ikke skilles.
                         // Motoren slår opp glidertallene for de skjulte navnene, så de regnes med
-                        // egne frie navn her.
-                        let shared = shared.filter(|(_, mixed_in_one, hidden)| {
-                            let Some((e, held)) = distinct.as_ref().filter(|_| !mixed_in_one)
-                            else {
-                                return true;
-                            };
-                            let free = |n: &str| format!("{n}_skilt");
-                            let apart = |e: &Expr| {
-                                rewrite(e, &|e| match e {
-                                    Expr::Symbol(n) if hidden.contains(n) => {
-                                        Some(Expr::symbol(free(n)))
-                                    }
-                                    _ => None,
-                                })
-                            };
-                            let apart_definition = |d: &Definition| {
-                                let pieces = d
-                                    .pieces
-                                    .iter()
-                                    .map(|p| {
-                                        Piece::new(apart(&p.value), p.condition.as_ref().map(apart))
+                        // egne frie navn her, alle navnene som kolliderer på én gang (review S38
+                        // F1). Inne i et `Bytt` er gliderne alt regnet ut med navnene (review S38
+                        // F2), så der kan de ikke skilles.
+                        let hidden: BTreeSet<&String> =
+                            shared.iter().flat_map(|(_, _, h)| h).collect();
+                        let apart_ok = !shared.is_empty()
+                            && !shared.iter().any(|(_, inseparable, _)| *inseparable)
+                            && distinct.as_ref().is_some_and(|(e, held)| {
+                                let free = |n: &str| format!("{n}_skilt");
+                                let apart = |e: &Expr| {
+                                    rewrite(e, &|e| match e {
+                                        Expr::Symbol(n) if hidden.contains(n) => {
+                                            Some(Expr::symbol(free(n)))
+                                        }
+                                        _ => None,
                                     })
-                                    .collect();
-                                Definition::pieces(d.params.clone(), pieces)
-                            };
-                            let mut over = definitions.clone();
-                            for (n, (d, _)) in &valued {
-                                if definitions.contains_key(n) {
+                                };
+                                let apart_definition = |d: &Definition| {
+                                    let pieces = d
+                                        .pieces
+                                        .iter()
+                                        .map(|p| {
+                                            Piece::new(
+                                                apart(&p.value),
+                                                p.condition.as_ref().map(apart),
+                                            )
+                                        })
+                                        .collect();
+                                    Definition::pieces(d.params.clone(), pieces)
+                                };
+                                let mut over = definitions.clone();
+                                for (n, (d, _)) in &valued {
+                                    if definitions.contains_key(n) {
+                                        over.insert(n.clone(), apart_definition(d));
+                                    }
+                                }
+                                for (n, d) in held {
                                     over.insert(n.clone(), apart_definition(d));
                                 }
-                            }
-                            for (n, d) in held {
-                                over.insert(n.clone(), apart_definition(d));
-                            }
-                            let separated: BTreeSet<String> =
-                                hidden.iter().map(|h| free(h)).collect();
-                            cas.evaluate(CasMode::Exact, &apart(e), &over)
-                                .ok()
-                                .is_none_or(|r| !r.free_symbols().is_disjoint(&separated))
-                        });
-                        let outcome = match shared {
-                            Some((name, ..)) => {
+                                let separated: BTreeSet<String> =
+                                    hidden.iter().map(|h| free(h)).collect();
+                                cas.evaluate(CasMode::Exact, &apart(e), &over)
+                                    .ok()
+                                    .is_some_and(|r| r.free_symbols().is_disjoint(&separated))
+                            });
+                        let outcome = match shared.first() {
+                            Some((name, ..)) if !apart_ok => {
                                 Outcome::failed(msg!("cas.sliderNameTwice", name = name))
                             }
-                            None => outcome,
+                            _ => outcome,
                         };
                         // #181: raden leser en funksjon som gir en feil med glidertallene
                         // (`u(t)`, `Løs(u(x) = 4)` under `u(t) := f(1)/f(1) + t` ved a = 0). Det
@@ -2095,19 +2103,20 @@ fn number(
     }
 }
 
-/// Glidernavnet som to eller flere ulike glidere bak raden `asked` har (`f(x) := a x` og
-/// `g(x) := a x^2` med hver sin), hvis det finnes ett (review S20 F2): gjennom funksjoner med
+/// Glidernavnene som to eller flere ulike glidere bak raden `asked` har (`f(x) := a x` og
+/// `g(x) := a x^2` med hver sin), alle (review S20 F2, S38 F1): gjennom funksjoner med
 /// glidertall (`valued`), navn som bærer glidere (`carried`, `k := f(x)`) og `$n` (`traces`, #193).
 /// To funksjoner med samme glider (`g(x) := f(x) + 1`) teller som én (review S20b F1). Inne i et
 /// `Bytt` teller ikke gliderne byttet setter tall for (review S20b F2, #194), og et bytte som ikke
 /// er på formen navn = verdi, kan bytte hva som helst og teller ikke. Den andre verdien sier om
-/// ett navn eller én `$n` alene bærer begge, den tredje er de skjulte gliderne med navnet.
+/// gliderne ikke kan skilles: ett navn eller én `$n` alene bærer begge, eller en av dem står inne
+/// i et `Bytt` (review S38 F2). Den tredje er de skjulte gliderne med navnet.
 fn shared_slider(
     asked: &Expr,
     valued: &BTreeMap<String, (Definition, BTreeSet<String>)>,
     carried: &BTreeMap<String, Carried>,
     traces: &[Arc<Trace>],
-) -> Option<(String, bool, BTreeSet<String>)> {
+) -> Vec<(String, bool, BTreeSet<String>)> {
     fn base(h: &str) -> &str {
         h.rsplit_once("_r").map_or(h, |(base, _)| base)
     }
@@ -2115,15 +2124,15 @@ fn shared_slider(
         valued: &'a BTreeMap<String, (Definition, BTreeSet<String>)>,
         carried: &'a BTreeMap<String, Carried>,
         traces: &'a [Arc<Trace>],
-        /// De skjulte gliderne hver kilde bærer.
-        sources: Vec<BTreeSet<&'a str>>,
+        /// De skjulte gliderne hver kilde bærer, og om kilden står inne i et `Bytt`.
+        sources: Vec<(BTreeSet<&'a str>, bool)>,
     }
     impl<'a> Walk<'a> {
         fn add(&mut self, hidden: impl Iterator<Item = &'a String>, swapped: &BTreeSet<String>) {
             let kept: BTreeSet<&str> =
                 hidden.map(String::as_str).filter(|h| !swapped.contains(base(h))).collect();
             if !kept.is_empty() {
-                self.sources.push(kept);
+                self.sources.push((kept, !swapped.is_empty()));
             }
         }
         fn name(&mut self, n: &str, swapped: &BTreeSet<String>) {
@@ -2167,12 +2176,19 @@ fn shared_slider(
     let mut walk = Walk { valued, carried, traces, sources: Vec::new() };
     walk.walk(asked, &BTreeSet::new());
     let mut seen: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-    for h in walk.sources.iter().flatten() {
+    for h in walk.sources.iter().flat_map(|(s, _)| s) {
         seen.entry(base(h)).or_default().insert(h);
     }
-    let (name, hidden) = seen.into_iter().find(|(_, h)| h.len() > 1)?;
-    let alone = walk.sources.iter().any(|s| s.iter().filter(|h| base(h) == name).count() > 1);
-    Some((name.to_owned(), alone, hidden.into_iter().map(str::to_owned).collect()))
+    seen.into_iter()
+        .filter(|(_, h)| h.len() > 1)
+        .map(|(name, hidden)| {
+            let inseparable = walk.sources.iter().any(|(s, inside)| {
+                let here = s.iter().filter(|h| base(h) == name).count();
+                here > 1 || (*inside && here > 0)
+            });
+            (name.to_owned(), inseparable, hidden.into_iter().map(str::to_owned).collect())
+        })
+        .collect()
 }
 
 /// Er raden `full` en kommando som gir et tall eller et punkt og bygger på en funksjon med

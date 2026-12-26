@@ -2744,3 +2744,41 @@ fn two_sliders_of_the_same_name_in_separate_parts_give_the_answer() {
     eval(&mut s, 4, "f(x) x");
     assert_eq!(answer_or_error(&s, 12), "1/x");
 }
+
+/// Review S38 F1: to navn som begge kolliderer (a og b), sjekkes begge før svaret får stå.
+#[test]
+fn every_name_with_two_sliders_is_checked() {
+    let mut s = crate::common::ten_digits();
+    for (row, text) in
+        [(1, "f(x) := a x"), (2, "g(x) := a x^2"), (3, "h(x) := b x"), (4, "j(x) := b x^2")]
+    {
+        eval(&mut s, row, text);
+        make_sliders(&mut s, row);
+    }
+    eval(&mut s, 5, "f(x)/f(x) + g(x)/g(x) + h(x)/j(x)");
+    eval(&mut s, 6, "f(x)/f(x) + g(x)/g(x) + h(x)/h(x) + j(x)/j(x)");
+    set(&mut s, 3, "b", 2.0);
+    set(&mut s, 4, "b", 3.0);
+    assert_eq!(answer_or_error(&s, 5), "cas.sliderNameTwice");
+    assert_eq!(answer_or_error(&s, 6), "4");
+    // Raden redigeres: uten b-ene står svaret.
+    eval(&mut s, 5, "f(x)/f(x) + g(x)/g(x)");
+    assert_eq!(answer_or_error(&s, 5), "2");
+}
+
+/// Review S38 F2: et `Bytt` av b skiller ikke de to a-ene inne i byttet.
+#[test]
+fn a_substitute_of_another_slider_keeps_two_sliders_of_the_same_name_apart() {
+    let mut s = crate::common::ten_digits();
+    eval(&mut s, 1, "f(x) := a*b x");
+    make_sliders(&mut s, 1);
+    eval(&mut s, 2, "g(x) := a x^2");
+    make_sliders(&mut s, 2);
+    eval(&mut s, 3, "Bytt(f(x)/g(x); b = 1) + x");
+    eval(&mut s, 4, "Bytt(f(x)/f(x); b = 1) + g(x)/g(x)");
+    set(&mut s, 1, "a", 2.0);
+    set(&mut s, 2, "a", 3.0);
+    assert_eq!(answer_or_error(&s, 3), "cas.sliderNameTwice");
+    let fourth = answer_or_error(&s, 4);
+    assert!(fourth == "2" || fourth == "cas.sliderNameTwice", "{fourth}");
+}
