@@ -260,6 +260,8 @@ pub(super) fn pass(
         let mut statement = None;
         let mut can_check = false;
         let mut passed = None;
+        // #48: raden ville definert et navn uten merket `Row::refused` ([`Trace::candidate`]).
+        let mut candidate = false;
         // Raden slik den er skrevet, når den har en rekke med bokstav i grensen (E33).
         let mut counted_form: Option<Expr> = None;
         let mut question: Option<Expr> = None;
@@ -295,6 +297,9 @@ pub(super) fn pass(
                 let references_rows = !refs.is_empty();
                 statement = statement_of(saved, &expr, &locals);
                 redefined = locals.redefinition(saved, &expr);
+                candidate = redefined.is_none()
+                    && defines(&saved.input, saved.mode, &expr).is_some()
+                    && super::parse::not_a_function(&expr, &saved.input, c).is_none();
                 passed = defines(&saved.input, saved.mode, &expr)
                     .filter(|_| redefined.is_none() && !fails_as_written(saved, &expr, c))
                     .map(|(name, function)| {
@@ -1480,6 +1485,7 @@ pub(super) fn pass(
             valued: passed.as_ref().and_then(|(name, ..)| valued.get(name)).cloned(),
             carried: row_carried,
             passed: passed.clone(),
+            candidate,
             after,
             listed,
             reads,
@@ -2363,6 +2369,6 @@ fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
     };
     matches!(setika_cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
         && args.len() == 2
+        // Også skjult i Egenskaper står punktet i raden, så `N` er det.
         && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }
-        // Også skjult i Egenskaper står punktet i raden, så `N` er det.
