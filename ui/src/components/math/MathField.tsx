@@ -6,6 +6,7 @@ import type { MoveOutEvent } from "mathlive";
 import { harden, loadMathlive } from "../../cas/mathlive";
 import { asText, inputToLatex, latexToInput } from "../../cas/latexBridge";
 import { ariaField, ariaRef, setAria, setAriaRef, type CasMathField } from "../../cas/field";
+import { speakFieldValue } from "../../cas/fieldValue";
 import { track } from "../../backend/transport";
 import { oneSided } from "../../cas/functionDomain";
 import { leaveFractions } from "../../cas/fractionExit";
@@ -63,6 +64,8 @@ export default function MathField(props: {
   let version = 0;
   /** LaTeX-en i feltet som sist ble gjort om til tekst (eller satt inn av `load`). */
   let converted = "";
+  /** Skriver formelen som feltets verdi for skjermleseren (`fieldValue.ts`). */
+  let speakValue = () => {};
 
   async function load(element: CasMathField, text: string) {
     const mine = ++version;
@@ -82,6 +85,8 @@ export default function MathField(props: {
       silenceNotifications: true,
     });
     converted = element.value;
+    // Uten varsler fra MathLive; verdien skjermleseren leser, følger den nye teksten.
+    speakValue();
   }
 
   function changed(element: CasMathField) {
@@ -190,7 +195,7 @@ export default function MathField(props: {
   // MathLives innstillinger kan bare settes når feltet står i dokumentet («Mathfield not
   // mounted»), så feltet lages etter at verten er satt inn, og ikke om raden er borte da.
   onSettled(() => {
-    void loadMathlive().then(({ MathfieldElement }) => {
+    void loadMathlive().then(({ MathfieldElement, convertLatexToSpeakableText }) => {
       if (gone || !host.isConnected) return;
       const element = new MathfieldElement() as CasMathField;
       // Innstillingene kan bare settes når feltet er i dokumentet («Mathfield not mounted»).
@@ -212,6 +217,7 @@ export default function MathField(props: {
         return load(element, text);
       };
       element.addEventListener("input", () => changed(element));
+      speakValue = speakFieldValue(element, convertLatexToSpeakableText);
       // Et klikk eller fokus bort: et siffer etterpå står der det skrives (#60).
       element.addEventListener("pointerdown", () => forgetHop(element));
       // Fokus til skjermtastaturet (tastaturbrukere) glemmer ikke hoppet: tastene skriver i feltet.
