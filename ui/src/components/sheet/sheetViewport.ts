@@ -256,6 +256,8 @@ export function sheetViewport(dom: SheetDom) {
     rowHeight,
     rowTop,
     scroll,
+    /** Den synlige delen av arket i piksler (uten rullefelt). */
+    size,
     scrolled,
     resizing,
     setResizing,

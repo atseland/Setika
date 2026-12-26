@@ -62,6 +62,9 @@ const FLIP: char = '^';
 const KEPT: char = '<';
 /// Etter `FLIP`: motoren skjulte objektet til raden er rettet (`Row::hidden_by_engine`).
 const ENGINE_HIDDEN: char = '!';
+/// Etter `ENGINE_HIDDEN`: utregningen avviste definisjonen (`Row::refused`, #48). Lagres ikke i
+/// fila; utregningen etter åpning setter det igjen.
+const REFUSED: char = '?';
 /// Sist i merket, fulgt av `1` eller `0`: elevens valg om raden er med i besvarelsen (●/○).
 const INCLUDE: char = '*';
 
@@ -107,6 +110,9 @@ fn tagged(row: &Row, shown: Option<String>, sliders: Vec<(String, String)>) -> T
     if row.hidden_by_engine {
         tag.push(ENGINE_HIDDEN);
     }
+    if row.refused {
+        tag.push(REFUSED);
+    }
     if let Some(included) = row.included {
         tag.push(INCLUDE);
         tag.push(if included { '1' } else { '0' });
@@ -150,6 +156,10 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 Some((rest, "0")) => (rest, Some(false)),
                 _ => (tag, None),
             };
+            let (tag, refused) = match tag.strip_suffix(REFUSED) {
+                Some(rest) => (rest, true),
+                None => (tag, false),
+            };
             let (tag, hidden_by_engine) = match tag.strip_suffix(ENGINE_HIDDEN) {
                 Some(rest) => (rest, true),
                 None => (tag, false),
@@ -190,6 +200,7 @@ pub(crate) fn rows(c: &Construction) -> Vec<Row> {
                 included,
                 sliders,
                 hidden_by_engine,
+                refused,
             }
         })
         .collect()
@@ -503,6 +514,7 @@ fn read_content(document: &Task, kind: SurfaceKind) -> Result<Construction, Mess
                 included: r.included,
                 sliders: Vec::new(),
                 hidden_by_engine: r.hidden_by_engine,
+                refused: false,
             };
             let sliders = r.sliders.iter().map(|s| (s.name.clone(), s.object.clone())).collect();
             tagged(&row, r.graphics.clone(), sliders)
@@ -562,6 +574,7 @@ mod tests {
                                 kept_from: None,
                                 included,
                                 hidden_by_engine,
+                                refused: false,
                                 sliders: Vec::new(),
                             });
                         }
@@ -585,6 +598,7 @@ mod tests {
                         kept_from: None,
                         included,
                         hidden_by_engine: graphics.is_some(),
+                        refused: false,
                         sliders: vec![
                             RowSlider { name: "a".to_owned(), id: a },
                             RowSlider { name: "k".to_owned(), id: k },
@@ -605,6 +619,7 @@ mod tests {
                     kept_from,
                     included: Some(true),
                     hidden_by_engine: false,
+                    refused: false,
                     sliders: vec![RowSlider { name: "a".to_owned(), id: a }],
                 });
             }

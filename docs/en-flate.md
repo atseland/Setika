@@ -209,6 +209,17 @@ Orkestratorens valg:
   med verktøy, og raden eier dem (R5).
 - **`Nullpunkt`, `Ekstremalpunkt`, `Skjæring`, `Tangent` i CAS:** svaret står, og raden tegner også
   punktene eller linjen (R6).
+- **Navnet foran `Nullpunkt` og `Ekstremalpunkt` er punktet (#174, orkestratorens valg
+  2026-12-26):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
+  `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
+  som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
+  definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
+  `N = Nullpunkt(f, 1)` gir punktet raden viser, også når det er valgt i utsnittet (en periodisk
+  funksjon), som `Skjæring` (#105). Er punktet skjult i Egenskaper, står det ikke i
+  raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
+  (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; uten nummer bindes navnet
+  aldri til et punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
+  `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
 - **Sletting (C5, orkestratorens valg 2026-12-09):** slettes raden til A, går A og
   alt som bygger på A, og radene som viser noe av det. Meldingen sier hva som gikk med
   (`flow.deletedOne/Many`), og angre gir alt tilbake (`cas_delete` svarer med `DeleteReport`).
@@ -226,8 +237,17 @@ Orkestratorens valg:
     slettes, får den senere raden objektet igjen, som om radene var skrevet på nytt. En rad eleven
     har skjult, står skjult. En rad som skrives om uten navnet eleven skrev (`A := (3, 3)` til `1`
     eller `(3, 3)`), gir fra seg navnet: et tall går, og ellers er navnet motorens og viker (D363).
-    En rad som teksten alene gjør til en feil (`m(x) := x = 3`), definerer ikke navnet (#48);
-    en rad som feiler først i utregningen (`M = (A + C)/2` uten `C`), eier det fortsatt.
+    En rad som teksten alene gjør til en feil (`m(x) := x = 3`), definerer ikke navnet (#48).
+    Orkestratorens valg 2026-12-26: det samme gjelder en definisjon utregningen avviser
+    (`M = (A + C)/2` gir `cas.notPoint`, en `Skjæring` med `fn.domainNotCarried`): raden under kan
+    definere navnet, og punktet både vises og tegnes. Utregningen setter merket `Row::refused`, og
+    teksten, grafikken og radene under leser det (`locals.rs::fails_as_written`). Feilene som
+    avviser, står i `memo.rs::REFUSING` (feilene om punkter og definisjonsmengden); en rad som
+    venter på et navn eller en glider, og feilene om navnet selv, eier navnet som før. Merket
+    endres bare når utregningen avviser en rad eller en avvist rad lykkes igjen, og da synkes
+    figuren én gang til i samme angresteg (`Session::settle_refusals`); en vanlig rad koster ikke
+    mer. Alle radene som avviker, får merket i samme gjennomgang, og raden under som får navnet,
+    tegnes som ved Enter. Merket står ikke i fila, men settes igjen når fila åpnes.
     Navnet går bare til en rad som definerer det slik raden tolkes (`A = (5, 5)` under `A` er en
     påstand). Bygger andre objekter på objektet (`Linje(A, B)`), og står en rad som nå definerer
     navnet over dem, tar den raden over objektet, så det som bygger på det, følger den raden. (#11;

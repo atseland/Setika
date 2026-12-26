@@ -1506,6 +1506,38 @@
             "error": null,
             "note": null
           }
+        },
+        {
+          "answer": "→ x = -2 ∨ x = 2\n→ N = (-2, 0)\n→ A = (2, 0)",
+          "fields": [
+            "cas"
+          ],
+          "index": 2,
+          "line": "N = Nullpunkt(f)",
+          "setup": [
+            "f(x) = x^2 - 4"
+          ],
+          "shown": {
+            "answer": [
+              {
+                "latex": "x = {-2} \\lor x = 2",
+                "sign": "→",
+                "text": "x = -2 ∨ x = 2"
+              },
+              {
+                "latex": "N = ({-2}, 0)",
+                "sign": "→",
+                "text": "N = (-2, 0)"
+              },
+              {
+                "latex": "A = (2, 0)",
+                "sign": "→",
+                "text": "A = (2, 0)"
+              }
+            ],
+            "error": null,
+            "note": null
+          }
         }
       ],
       "file": "kommandoer/nullpunkt.md",
@@ -8918,7 +8950,7 @@
                 "text": "E = (-2*sqrt(3), 4*sqrt(3))"
               },
               {
-                "latex": "E \\approx ({-3.464, 6.928})",
+                "latex": "E \\approx ({-3.464}, 6.928)",
                 "sign": "→",
                 "text": "E ≈ (-3.464, 6.928)"
               },
@@ -8928,7 +8960,7 @@
                 "text": "F = (-2 - sqrt(3), 2*sqrt(3) - 1)"
               },
               {
-                "latex": "F \\approx ({-3.732, 2.464})",
+                "latex": "F \\approx ({-3.732}, 2.464)",
                 "sign": "→",
                 "text": "F ≈ (-3.732, 2.464)"
               }
@@ -9890,7 +9922,7 @@
                 "text": "A = (-1 - sqrt(7), 1/2 - sqrt(7)/2)"
               },
               {
-                "latex": "A \\approx ({-3.646, -0.823})",
+                "latex": "A \\approx ({-3.646}, {-0.823})",
                 "sign": "→",
                 "text": "A ≈ (-3.646, -0.823)"
               },
@@ -17465,7 +17497,7 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A \\approx ({-1.732, 0})",
+                  "latex": "A \\approx ({-1.732}, 0)",
                   "sign": "→",
                   "text": "A ≈ (-1.732, 0)"
                 },
@@ -19986,7 +20018,7 @@
                   "text": "A = (-sqrt(3), 0)"
                 },
                 {
-                  "latex": "A \\approx ({-1.732, 0})",
+                  "latex": "A \\approx ({-1.732}, 0)",
                   "sign": "→",
                   "text": "A ≈ (-1.732, 0)"
                 },

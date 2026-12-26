@@ -88,6 +88,12 @@ impl Session {
         self.frame = frame;
         self.format = format;
         self.sync_search_view();
+        // #48: merket `Row::refused` står ikke i fila; utregningen setter det, uten angresteg.
+        for kind in [SurfaceKind::Space, SurfaceKind::Plane] {
+            self.swap_surface(kind);
+            self.settle_refusals();
+            self.surface.construction.clear_history();
+        }
         self.file = FileStatus::untouched(self.document_revision());
         Ok(())
     }

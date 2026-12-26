@@ -110,7 +110,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             "Finn nullpunkta til ein funksjon.",
             "Finds the zeros of a function.",
         ],
-        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)")],
+        &[with(PARABOLA, "Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ A = (-2, 0)\n→ B = (2, 0)"), ex(SYM, "Nullpunkt(x^2 - 2)").gives("→ x = -sqrt(2) ∨ x = sqrt(2)"), with(PARABOLA, "N = Nullpunkt(f)").gives("→ x = -2 ∨ x = 2\n→ N = (-2, 0)\n→ A = (2, 0)")],
     ),
     command(
         Category::Functions,

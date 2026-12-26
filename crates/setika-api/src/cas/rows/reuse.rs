@@ -35,6 +35,10 @@ pub(super) struct Trace {
     /// Navnet raden definerer for radene under, om det er en funksjon, om det er en følge og om
     /// det holder et uttrykk ([`holding`]).
     pub(super) passed: Option<(String, bool, bool, bool)>,
+    /// #48: raden definerer et navn slik teksten står, uten merket `Row::refused`: ikke definert
+    /// over (R-a) og ingen feil teksten alene gir. Feiler den i utregningen med en av
+    /// `memo.rs::REFUSING`, avvises definisjonen.
+    pub(super) candidate: bool,
     /// Definisjonen av `passed` radene under ser etter raden; `None` når navnet er tatt bort.
     pub(super) after: Option<Definition>,
     /// Definisjonen av `passed` med verdiene til radglidere over satt inn, og de skjulte navnene
@@ -69,6 +73,7 @@ impl Trace {
             counted: None,
             marks: BTreeSet::new(),
             passed: None,
+            candidate: false,
             after: None,
             valued: None,
             carried: Default::default(),

@@ -23,6 +23,23 @@ pub(crate) fn evaluate(
     compute(rows, c, cas, form).0
 }
 
+/// #48: feilene som avviser en definisjon: verdien kan ikke regnes ut (`M = (A + C)/2` uten
+/// punktet `C`, en funksjon med en definisjonsmengde som ikke kan føres videre). Feilene om navnet
+/// selv (`cas.alreadyDefined`, `cas.nameTaken`), en rad som venter på et navn eller en glider, og
+/// en funksjon under radglidere (#181) eier fortsatt navnet slik de gjorde.
+pub(crate) const REFUSING: [&str; 10] = [
+    "cas.notPoint",
+    "cas.pointDifference",
+    "cas.pointDifferenceGeneral",
+    "cas.pointMidpoint",
+    "cas.pointNeedsVector",
+    "cas.pointNumber",
+    "cas.pointOperation",
+    "cas.pointProduct",
+    "cas.pointSum",
+    "fn.domainNotCarried",
+];
+
 /// Alt radsvarene regnes ut av.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Stamp {
@@ -177,6 +194,24 @@ impl Memo {
             gone: Default::default(),
         });
         dtos
+    }
+
+    /// #48 (orkestratorens valg 2026-12-26): for hver rad fra siste gjennomgang, om utregningen
+    /// avviste definisjonen ([`REFUSING`]). Avhenger ikke av merket `Row::refused`, så det samme
+    /// svaret kommer når merket er satt: radene som skal ha det, og radene som skal miste det.
+    /// `None` før radene er regnet ut i dokument `generation`.
+    pub(crate) fn refusals(&self, generation: u64) -> Option<Vec<bool>> {
+        let last = self.last.as_ref().filter(|l| l.stamp.generation == generation)?;
+        Some(
+            last.traces
+                .iter()
+                .zip(&last.dtos)
+                .map(|(trace, dto)| {
+                    trace.candidate
+                        && dto.error.as_ref().is_some_and(|e| REFUSING.contains(&e.code.as_str()))
+                })
+                .collect(),
+        )
     }
 
     /// Det en ny rad nederst i dokument `generation` ser, fra siste gjennomgang.

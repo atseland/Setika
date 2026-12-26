@@ -11,6 +11,7 @@ Gir x-verdiene der funksjonen er null, med ∨ («eller») mellom. For en funksj
 - Nullpunkter funnet numerisk står med ≈. Da kan det finnes flere enn dem som vises; sjekk med grafen.
 - Finner et numerisk søk ingen nullpunkter, står det en feilmelding om at søket ikke fant noen løsning, ikke $\{\}$. Det beviser ikke at funksjonen mangler nullpunkter.
 - Har funksjonen en definisjonsmengde, gir Nullpunkt bare nullpunktene i den.
+- Med et navn foran, `N = Nullpunkt(f)`, er `N` det første punktet, for eksempel $(-2, 0)$, og står på egen linje under x-verdiene. De andre punktene får egne navn. Har funksjonen uendelig mange nullpunkter eller ingen, får navnet svaret slik det står.
 - Har uttrykket flere bokstaver, skrives variabelen etter semikolon: `Nullpunkt(a x - 2; x)`.
 
 ## Se også
