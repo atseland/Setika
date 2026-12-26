@@ -195,3 +195,34 @@ fn an_angle_expression_is_converted_once_in_both_units() {
         }
     }
 }
+
+/// K1: et punkt som følger en glider, nøstet i en annen kommando (også i to nivåer), kan lagres
+/// med en udefinert parameter og åpnes. Kontrollverdien 0 vises aldri: etter åpning er figuren
+/// udefinert, og den kommer tilbake når glideren flyttes.
+#[test]
+fn a_nested_point_with_an_undefined_parameter_opens_and_comes_back() {
+    for make in [
+        "l = Linje((0, 0), PunktPå(f, 1/a))",
+        "l = Linje((0, 0), Midtpunkt((0, 2), PunktPå(f, 1/a)))",
+        "l = Linje((0, 0), PunktIAvstand((1, 0), 2, 1/a))",
+    ] {
+        let mut c = Construction::new();
+        let a = c.add_slider(Some("a"), 1.0, SliderSpec::default()).unwrap();
+        input(&mut c, "f(x) = x^2");
+        let l = input(&mut c, make);
+        let defined = |c: &Construction, id| {
+            c.value(id).is_some_and(|v| !matches!(v, setika_geo::GeoValue::Undefined))
+        };
+        assert!(defined(&c, l), "{make}: {:?}", c.value(l));
+        c.set_number(a, 0.0).unwrap();
+        assert!(!defined(&c, l), "{make}: {:?}", c.value(l));
+        let mut loaded = Construction::import(&c.export().unwrap(), Vec::new())
+            .unwrap_or_else(|e| panic!("{make}: {e:?}"));
+        let (la, ll) = (loaded.find("a").unwrap(), loaded.find("l").unwrap());
+        assert!(!defined(&loaded, ll), "{make}: {:?}", loaded.value(ll));
+        loaded.set_number(la, 2.0).unwrap();
+        assert!(defined(&loaded, ll), "{make}: {:?}", loaded.value(ll));
+        c.set_number(a, 2.0).unwrap();
+        assert_eq!(loaded.value(ll), c.value(l), "{make}");
+    }
+}

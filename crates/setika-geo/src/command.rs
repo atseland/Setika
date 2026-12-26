@@ -910,10 +910,13 @@ fn resolve(
             continue;
         }
         let state: &State = scratch;
-        // Et tall som endres, regnes med verdien det har nå; definisjonen beholder uttrykket.
+        // Et tall som endres: definisjonen beholder uttrykket (`following` under) og regnes ut
+        // på nytt hver gang, så her kontrolleres bare formen. Et tall uten verdi nå (`1/a` med
+        // a = 0, også nøstet i en annen kommando ved åpning av en fil) står som 0 i kontrollen
+        // og vises aldri (K1).
         let follow = driven(spec.tag, &bound);
         let bound = match follow {
-            true => match current_values(state, spec.tag, &bound, false) {
+            true => match current_values(state, spec.tag, &bound, true) {
                 Ok(values) => values,
                 Err(e) => {
                     problem.get_or_insert(e);

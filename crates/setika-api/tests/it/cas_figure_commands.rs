@@ -290,7 +290,10 @@ fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
 
 /// Økten lagret til fil og åpnet igjen.
 fn saved_and_opened(s: &Session) -> Session {
-    let dir = std::env::temp_dir().join(format!("setika-following-{}", std::process::id()));
+    // Én mappe per kall: testene i samme binær kjører samtidig i samme prosess (K3).
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("setika-following-{}-{n}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("glider.setika");
     setika_doc::save(&s.to_document().unwrap(), &path).unwrap();
@@ -441,4 +444,23 @@ fn a_document_with_an_undefined_point_opens_and_the_point_comes_back() {
             assert_eq!(output(&opened.cas_rows()[2]), back, "{make}");
         }
     }
+}
+
+/// K2: «Lag glider» tilbys bare der glideren kan virke. På en graf følger punktet glideren; på en
+/// implisitt kurve tar `PunktPå(k, a)` et fast x, så en ukjent a er et ukjent navn.
+#[test]
+fn a_slider_is_offered_on_a_graph_but_not_for_the_anchor_on_an_implicit_curve() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2");
+    let row = put(&mut s, "P := PunktPå(f, a)");
+    assert_eq!(row.undefined_names, ["a"], "{row:?}");
+    let mut s = Session::new();
+    let k = put(&mut s, "k: x^3 + y^3 = 3x y");
+    assert!(k.error.is_none() && k.object.is_some(), "{k:?}");
+    let row = put(&mut s, "P := PunktPå(k, a)");
+    assert!(row.undefined_names.is_empty(), "{row:?}");
+    assert_eq!(row.error.as_ref().map(|e| e.code.as_str()), Some("unknownName"), "{row:?}");
+    // Med et fast x lages punktet på kurven.
+    let row = put(&mut s, "Q := PunktPå(k, 1)");
+    assert!(row.error.is_none(), "{row:?}");
 }
