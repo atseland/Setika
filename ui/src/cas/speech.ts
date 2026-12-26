@@ -59,13 +59,27 @@ const facade = {
         objects().flatMap((o) => (o.kind === "function" && o.name ? [o.name] : [])),
       );
       const groupExponents = ready !== "en";
-      return real.toSpeech(forSpeech(mathml, { commands: names, functions, groupExponents }));
+      const placeholder = t("a11y.field.empty");
+      const source = forSpeech(mathml, { commands: names, functions, groupExponents, placeholder });
+      // SRE leser ugyldig MathML som nettleserens feilside for XML (#117); da sier feltet ingenting.
+      if (!wellFormed(source)) {
+        console.warn("SRE.toSpeech: ikke MathML", mathml);
+        return "";
+      }
+      return real.toSpeech(source);
     } catch (error) {
       console.warn("SRE.toSpeech", error);
       return "";
     }
   },
 };
+
+/** MathML som SRE kan lese: XML-parseren gir et feildokument i stedet for å kaste. */
+function wellFormed(mathml: string): boolean {
+  const xml = `<math xmlns="http://www.w3.org/1998/Math/MathML">${mathml}</math>`;
+  const parsed = new DOMParser().parseFromString(xml, "application/xml");
+  return parsed.getElementsByTagName("parsererror").length === 0;
+}
 
 async function use(lang: Language) {
   if (!real) return;
