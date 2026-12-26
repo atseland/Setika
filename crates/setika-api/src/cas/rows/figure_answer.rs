@@ -13,9 +13,9 @@ use crate::cas::engine::{self, shown};
 use crate::cas::engine::{Definitions, SymbolicCas};
 use crate::format;
 use crate::result;
-use crate::{ResultSign, ValueDto};
+use crate::{ErrorDto, ResultSign, ValueDto};
 use setika_expr::Message;
-use setika_expr::commands::{self};
+use setika_expr::commands::{self, MeasureOp, Op};
 use setika_expr::{BinaryOp, Constant, Expr, UnaryOp};
 use setika_geo::{Construction, Definition as Built, ObjectId, ObjectKind};
 use setika_geo::{angles, symbolic};
@@ -401,6 +401,13 @@ pub(super) fn figure_outcome(
         outcome.lines = vec![result::line(ResultSign::Approx, value.clone())];
         outcome.output = Some(value);
     }
+    // Navnet står for det raden viste, ikke for kallet motoren ikke regner med (#176).
+    if outcome.error.is_none()
+        && matches!(full, Expr::Assign { params: None, .. })
+        && let Some(value) = object.and_then(|o| name_value(c, o))
+    {
+        outcome.result = Some(named_value(full, value));
+    }
     outcome
 }
 
@@ -412,7 +419,7 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
         return c.eval(e).ok();
     }
     let Expr::Call { name, .. } = e else { return None };
-    if !commands::named(name).any(|r| matches!(r.op, commands::Op::Construction { .. })) {
+    if !commands::named(name).any(|r| matches!(r.op, Op::Construction { .. })) {
         return None;
     }
     let mut trial = c.clone();
@@ -420,6 +427,85 @@ fn figure_number(c: &Construction, e: &Expr) -> Option<f64> {
     let [id] = ids.as_slice() else { return None };
     let object = trial.get(*id).filter(|o| o.kind == ObjectKind::Number)?;
     object.value.as_number()
+}
+
+/// Det navnet på figuren `object` står for i regningen (#176, orkestratorens valg 2026-12-26):
+/// det raden som lager figuren, viser. Et linjestykke og en bue er lengden sin, eksakt når alt de
+/// bygger på er skrevet inn (D53), ellers tallet i figuren; en sirkel og en linje er likningen.
+/// `None` for figurene uten ett tall eller én likning (mangekant, stråle): de kan ikke brukes i
+/// regning.
+pub(crate) fn name_value(c: &Construction, object: &setika_geo::GeoObject) -> Option<Expr> {
+    if !object.value.is_defined() {
+        return None;
+    }
+    let cas = SymbolicCas::default();
+    match object.kind {
+        ObjectKind::Segment | ObjectKind::Arc => super::figure_exact::exact_number(c, object, &cas)
+            .or_else(|| match &object.value {
+                setika_geo::GeoValue::Arc(arc) => symbolic::number(arc.length()).ok(),
+                _ => {
+                    let length = commands::norwegian(Op::Measure(MeasureOp::Length));
+                    let call = Expr::call(length, vec![Expr::symbol(object.name.clone())]);
+                    Some(measured(&call, c, &Definitions::new()))
+                }
+            }),
+        ObjectKind::Circle => {
+            circle_answer(c, object.id, &cas, &Definitions::new(), false).map(|(_, _, e)| e)
+        }
+        ObjectKind::Line => super::measure::plane_exact_value(c, object, &cas)
+            .filter(|e| matches!(e, Expr::Equation { .. })),
+        _ => None,
+    }
+}
+
+/// Feilen raden får når et navn i `expr` står for noe motoren ikke regner med, der motorens egen feil
+/// ikke sier hva som er galt (#176): en figur uten ett tall eller én likning, som har kallet som
+/// lager den som definisjon (`m = Mangekant(A, B, C)`, [`name_value`]), og `x(N)` når `N` står for
+/// alle løsningene.
+pub(super) fn name_error(
+    expr: &Expr,
+    error: &ErrorDto,
+    definitions: &Definitions,
+    c: &Construction,
+) -> Option<Message> {
+    match error.code.as_str() {
+        "cas.notPoint" => {
+            let figure = |name: &String| {
+                definitions.get(name).is_some_and(|d| {
+                    d.params.is_none()
+                        && d.sequence.is_none()
+                        && matches!(d.pieces.as_slice(), [piece] if figure_call(&piece.value))
+                })
+            };
+            let name = expr.free_symbols().into_iter().find(figure)?;
+            Some(setika_expr::msg!("fn.unusable", name = name))
+        }
+        "cas.coordinateOfValue" => {
+            let name = coordinate_of(expr, &|n| super::measure::for_solutions(n, c, definitions))?;
+            Some(setika_expr::msg!("cas.coordinateOfSolutions", name = name))
+        }
+        _ => None,
+    }
+}
+
+/// Navnet i det første kallet `x(N)`, `y(N)` eller `z(N)` der `wanted(N)`.
+fn coordinate_of(expr: &Expr, wanted: &dyn Fn(&str) -> bool) -> Option<String> {
+    if let Expr::Call { name, args } = expr
+        && matches!(name.as_str(), "x" | "y" | "z")
+        && let [Expr::Symbol(n)] = args.as_slice()
+        && wanted(n)
+    {
+        return Some(n.clone());
+    }
+    expr.children().into_iter().find_map(|e| coordinate_of(e, wanted))
+}
+
+/// Et kall som bygger en figur i planet eller rommet (`Mangekant(A, B, C)`, `Stråle(A, B)`).
+fn figure_call(e: &Expr) -> bool {
+    use commands::Owner;
+    let Expr::Call { name, .. } = e else { return false };
+    commands::named(name).next().is_some()
+        && commands::named(name).all(|c| matches!(c.owner(), Owner::Construction | Owner::Space))
 }
 
 /// Verdien med navnet foran når raden har et (`A := …`), som svaret motoren ville gitt.

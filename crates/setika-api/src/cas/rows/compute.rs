@@ -5,7 +5,7 @@ use super::carried::{self, Carried};
 use super::curve_points::{Seen, tangent_at_point};
 use super::figure_answer::{
     FIGURE_ERRORS, answered_by_cas, builds_figure, conic_answer, defines_by_cases, figure_outcome,
-    figure_row, in_degrees, named_value, parameter_line_answer, point_expr,
+    figure_row, in_degrees, name_error, named_value, parameter_line_answer, point_expr,
 };
 use super::figure_notes::{
     crossing_note, existing_points, figure_message, figure_refusal, intersection_call,
@@ -1281,6 +1281,15 @@ pub(super) fn pass(
                         outcome
                     }
                     None => outcome,
+                };
+                // #176: et navn som står for noe motoren ikke regner med (`m = Mangekant(…)`,
+                // `x(N)` med `N` for alle løsningene): motorens feil sier ikke hva som er galt.
+                let outcome = match (&outcome.error, is_figure) {
+                    (Some(error), false) => match name_error(&expr, error, &sequential, c) {
+                        Some(message) => Outcome::failed(message),
+                        None => outcome,
+                    },
+                    _ => outcome,
                 };
                 // `f(x) = 2` med f definert over raden er en likning i x; raden sier hvor f er
                 // definert. (`a = 5` med a definert er nektet og alt en feil.)

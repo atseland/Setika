@@ -434,6 +434,15 @@ pub(crate) fn definitions_of<'c>(
                         .map(|p| Piece::new(measured(&p.value), p.condition.clone()))
                         .collect(),
                 ),
+                // Et linjestykke og en bue er lengden sin, eksakt der den kan være det, og en
+                // sirkel eller linje laget med en kommando er likningen (#176).
+                ref b
+                    if (matches!(b, Binding::Unusable)
+                        || matches!(o.kind, ObjectKind::Segment | ObjectKind::Arc))
+                        && let Some(value) = rows::name_value(c, o) =>
+                {
+                    Definition::plain(None, value)
+                }
                 Binding::Value(value) => Definition::plain(None, measured(&value)),
                 Binding::Unusable | Binding::Sequence(_) => return None,
             };

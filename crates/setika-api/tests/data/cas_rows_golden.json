@@ -18724,16 +18724,12 @@
         "status": "ok"
       },
       {
+        "alternate": true,
         "defines": "E",
         "error": null,
         "form": {
-          "approximate": true,
-          "next": "keep",
-          "now": "decimal",
-          "reason": {
-            "code": "cas.onlyApproximate",
-            "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-          }
+          "next": "decimal",
+          "now": "exact"
         },
         "fromFigure": {
           "code": "cas.fromFigure",
@@ -18756,33 +18752,33 @@
         "mode": "exact",
         "object": 15,
         "output": {
-          "latex": "E \\approx (1.118033989, 3)",
-          "text": "E ≈ (1.118033989, 3)"
+          "latex": "E = \\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
+          "text": "E = (sqrt(5)/2, 3)"
         },
         "owns": [
           15
         ],
         "result": [
           {
-            "insert": "E = (1.118033989, 3)",
+            "insert": "E = (sqrt(5)/2, 3)",
             "parts": [
               {
-                "latex": "E \\approx "
+                "latex": "E = "
               },
               {
-                "latex": "(1.118033989, 3)",
+                "latex": "\\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
                 "pick": {
                   "at": 4,
                   "kind": "value",
-                  "said": "(1.118033989, 3)",
-                  "text": "(1.118033989, 3)"
+                  "said": "(sqrt(5)/2, 3)",
+                  "text": "(sqrt(5)/2, 3)"
                 }
               }
             ],
             "sign": "gives",
             "value": {
-              "latex": "E \\approx (1.118033989, 3)",
-              "text": "E ≈ (1.118033989, 3)"
+              "latex": "E = \\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
+              "text": "E = (sqrt(5)/2, 3)"
             }
           }
         ],
@@ -19231,16 +19227,12 @@
       },
       {
         "row": {
+          "alternate": true,
           "defines": "E",
           "error": null,
           "form": {
-            "approximate": true,
-            "next": "keep",
-            "now": "decimal",
-            "reason": {
-              "code": "cas.onlyApproximate",
-              "message": "Bygger på tilnærmede verdier, så svaret er tilnærmet."
-            }
+            "next": "decimal",
+            "now": "exact"
           },
           "fromFigure": {
             "code": "cas.fromFigure",
@@ -19263,33 +19255,33 @@
           "mode": "exact",
           "object": 15,
           "output": {
-            "latex": "E \\approx (1.118033989, 3)",
-            "text": "E ≈ (1.118033989, 3)"
+            "latex": "E = \\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
+            "text": "E = (sqrt(5)/2, 3)"
           },
           "owns": [
             15
           ],
           "result": [
             {
-              "insert": "E = (1.118033989, 3)",
+              "insert": "E = (sqrt(5)/2, 3)",
               "parts": [
                 {
-                  "latex": "E \\approx "
+                  "latex": "E = "
                 },
                 {
-                  "latex": "(1.118033989, 3)",
+                  "latex": "\\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
                   "pick": {
                     "at": 4,
                     "kind": "value",
-                    "said": "(1.118033989, 3)",
-                    "text": "(1.118033989, 3)"
+                    "said": "(sqrt(5)/2, 3)",
+                    "text": "(sqrt(5)/2, 3)"
                   }
                 }
               ],
               "sign": "gives",
               "value": {
-                "latex": "E \\approx (1.118033989, 3)",
-                "text": "E ≈ (1.118033989, 3)"
+                "latex": "E = \\left(\\frac{\\sqrt{5}}{2}, 3\\right)",
+                "text": "E = (sqrt(5)/2, 3)"
               }
             }
           ],
