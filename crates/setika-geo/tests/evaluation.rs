@@ -63,18 +63,16 @@ fn reaching_the_call_limit_is_reported() {
 }
 
 /// Samme kall regnes ut én gang per utregning, så en kjede der hvert ledd kaller det forrige to
-/// ganger med samme argument, koster ett kall per ledd og ikke 2^n.
+/// ganger med samme argument, koster ett kall per ledd og ikke 2^n. Uten hukommelsen når `a_14`
+/// kalltaket, så verdiene viser det uten å måle tid (#180).
 #[test]
-fn a_doubling_chain_with_equal_arguments_is_quick() {
+fn a_doubling_chain_with_equal_arguments_gets_its_values() {
     let mut c = Construction::new();
     let ids = doubling_chain(&mut c, 60, |_| 0.0);
-    let start = std::time::Instant::now();
     for (n, id) in ids.iter().enumerate() {
         let want = 2f64.powi(n as i32);
         assert_eq!(c.eval_function_checked(*id, &[1.0]), Ok(Some(want)), "a_{n}");
     }
-    // Romslig grense; uten hukommelse ville a_20 alene nådd kalltaket.
-    assert!(start.elapsed() < std::time::Duration::from_secs(2), "{:?}", start.elapsed());
 }
 
 #[test]
