@@ -860,6 +860,11 @@ fn the_name_of_a_root_is_the_point() {
     assert_eq!(row.defines.as_deref(), Some("P"));
     assert_eq!(lines(&put(&mut s, "P")), ["(-1, 0)"]);
     assert_eq!(lines(&put(&mut s, "C")), ["(2, 0)"]);
+    // Med variabelen etter semikolon lager raden ingen punkter, også uten navn: navnet er lista.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := (x + 1)(x - 2)");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f; x)")), ["N = {x = -1, x = 2}"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["x = -1 ∨ x = 2"]);
     // Funnet numerisk: punktet med ≈.
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := e^x - 3x");
@@ -867,6 +872,22 @@ fn the_name_of_a_root_is_the_point() {
     assert_eq!(lines(&row), ["x ≈ 0.619 ∨ x ≈ 1.512", "N ≈ (0.619, 0)", "A ≈ (1.512, 0)"]);
     let n = put(&mut s, "N");
     assert_eq!((lines(&n), n.result[0].sign), (vec!["(0.619, 0)".to_owned()], ResultSign::Approx));
+}
+
+/// #174: en skjult rad tegner ingen punkter; navnet er da lista raden viser, og vises raden igjen,
+/// er `N` punktet.
+#[test]
+fn a_hidden_root_row_and_its_name() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := (x + 1)(x - 2)");
+    let row = put(&mut s, "N = Nullpunkt(f)").row;
+    put(&mut s, "N");
+    assert!(matches!(s.cas_show(row, false), CasResult::Ok { .. }));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["N = {x = -1, x = 2}"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["x = -1 ∨ x = 2"]);
+    assert!(matches!(s.cas_show(row, true), CasResult::Ok { .. }));
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = -1 ∨ x = 2", "N = (-1, 0)", "A = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 0)"]);
 }
 
 /// #174: `E = Ekstremalpunkt(f)` følger samme regel: svaret står uten navn, og `E` er punktet.
@@ -980,6 +1001,8 @@ fn the_name_of_a_searched_intersection_follows_the_point() {
     assert!(s.set_slider(id, 2.0, None));
     assert_eq!(lines(&s.cas_rows()[4]), ["(-1.557, 0)"]);
     assert_eq!(s.cas_rows()[4].result[0].sign, ResultSign::Approx);
+    // Definisjonsraden følger med, med navnet foran (#175).
+    assert_eq!(lines(&s.cas_rows()[3]), ["D ≈ (-1.557, 0)"]);
 
     let mut s = session_on(Plane);
     put(&mut s, "f(x) := sin(x)");

@@ -298,3 +298,21 @@ fn a_command_below_a_slider_row_is_computed_once_per_drag() {
     assert_eq!(drag(&mut s, -1.0), alone + 2);
     assert_eq!(s.cas_rows()[2].output.as_ref().map(|o| o.text.as_str()), Some("1/6"));
 }
+
+/// #174: `N = Nullpunkt(f)` binder N til nullpunktet motoren fant, ikke til utsnittet: etter en
+/// panorering er radene de samme som en full utregning gir, og `N` er det samme punktet.
+#[test]
+fn a_named_root_is_the_same_point_in_another_view() {
+    let mut s = Session::new();
+    for (row, text) in
+        ["f(x) := (x - 20)(x + 1)", "N = Nullpunkt(f)", "N", "x(N)"].iter().enumerate()
+    {
+        write(&mut s, row + 1, text);
+    }
+    let text = |s: &Session, row: usize| s.cas_rows()[row].output.clone().map(|o| o.text);
+    assert_eq!(text(&s, 2).as_deref(), Some("(-1, 0)"));
+    pan(&mut s, 500.0);
+    compare(&s, &["panorer til x = 500".to_owned()]);
+    assert_eq!(text(&s, 2).as_deref(), Some("(-1, 0)"));
+    assert_eq!(text(&s, 3).as_deref(), Some("-1"));
+}
