@@ -1120,6 +1120,9 @@ pub(super) fn pass(
                             // Det eksakte punktet når motoren har gitt hele lista. Ellers punktet i
                             // figuren, med ≈ (#105): flytter søket det, er objektet endret, og
                             // radene som leser navnet, regnes ut på nytt (E10).
+                            // R3 (#174): `N = Nullpunkt(f, 1)` likeså; motoren regner ikke ut
+                            // kallet med nummer.
+                            let named = named || numbered_point(full, saved, c);
                             let exact = saved.object(c).filter(|_| named).and_then(|o| {
                                 let found = crate::cas::points::solutions(c, o, &[o]);
                                 let complete = !found.searched && !found.periodic;
@@ -2303,22 +2306,24 @@ fn root_point(
         Some(CasOp::Extremum) => false,
         _ => return outcome,
     };
+    // Et skjult punkt (Egenskaper) står ikke i raden (`names.rs::shown_by`): navnet får svaret
+    // slik raden viser det, som når raden er skjult.
+    let Some(main) = saved.object(c).filter(|o| o.style.visible) else { return outcome };
+    let Some(at) = main.value.as_point() else { return outcome };
     if args.len() != 1 || outcome.error.is_some() {
         return outcome;
     }
     let Some(Expr::List(solutions)) = outcome.result.as_ref().and_then(Expr::assigned_value) else {
         return outcome;
     };
-    let Some(at) = saved.object(c).and_then(|o| o.value.as_point()) else { return outcome };
     // `x = -1` for et nullpunkt, `Toppunkt = (-1, 2)` for et ekstremalpunkt.
     let points: Option<Vec<Expr>> = solutions
         .iter()
         .map(|s| {
             let Expr::Equation { lhs, rhs } = s else { return None };
             let point = match (&**lhs, &**rhs) {
-                (Expr::Symbol(x), value) if roots && x == "x" => {
-                    Expr::Tuple(vec![value.clone(), Expr::int(0)])
-                }
+                // Variabelen er funksjonens egen (`f(t) := t^2 - 4` gir `t = -2`).
+                (Expr::Symbol(_), value) if roots => Expr::Tuple(vec![value.clone(), Expr::int(0)]),
                 (Expr::Symbol(_), point @ Expr::Tuple(parts)) if !roots && parts.len() == 2 => {
                     point.clone()
                 }
@@ -2346,4 +2351,17 @@ fn root_point(
         output: shown.output,
         ..outcome
     }
+}
+
+/// `N = Nullpunkt(f, 1)` og `E = Ekstremalpunkt(f, 1)`: punktet med nummer er et objekt i figuren,
+/// og raden viser det (`names.rs`). Motoren regner ikke ut kallet, så `N` under er figurens punkt.
+fn numbered_point(full: &Expr, saved: &Row, c: &Construction) -> bool {
+    let (Expr::Assign { params: None, .. }, Some(Expr::Call { name, args })) =
+        (full, full.assigned_value())
+    else {
+        return false;
+    };
+    matches!(setika_cas::command_op(name), Some(CasOp::Roots | CasOp::Extremum))
+        && args.len() == 2
+        && saved.object(c).is_some_and(|o| o.value.as_point().is_some())
 }

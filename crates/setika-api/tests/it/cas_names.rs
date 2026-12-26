@@ -890,6 +890,60 @@ fn a_hidden_root_row_and_its_name() {
     assert_eq!(lines(&s.cas_rows()[row]), ["(-1, 0)"]);
 }
 
+/// #174, rettingsrunden: funksjonens egen variabel (R1), et punkt skjult i Egenskaper (R2) og
+/// punktet med nummer (R3) følger samme regel: navnet gir tilbake det raden viser.
+#[test]
+fn the_root_point_with_another_variable_a_hidden_point_and_a_number() {
+    // R1: `f(t)` svarer med `t = …`, og `N` er punktet.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^2 - 4");
+    let row = put(&mut s, "N = Nullpunkt(f)");
+    assert_eq!(lines(&row), ["t = -2 ∨ t = 2", "N = (-2, 0)", "A = (2, 0)"], "{row:?}");
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "x(N)")), ["-2"]);
+    let mut s = session_on(Plane);
+    put(&mut s, "f(t) := t^3 - 3t");
+    put(&mut s, "E = Ekstremalpunkt(f)");
+    assert_eq!(lines(&put(&mut s, "E")), ["(-1, 2)"]);
+    // R2: skjult i Egenskaper står punktet ikke i raden, og navnet er svaret raden viser.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x - 2");
+    let row = put(&mut s, "N := Nullpunkt(f)").row;
+    let n = s.construction().objects().find(|o| o.name == "N").unwrap().id.0;
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(false), ..Default::default() });
+    let shown = lines(&s.cas_rows()[row - 1]);
+    let below = lines(&put(&mut s, "N"));
+    assert!(shown.iter().all(|l| !l.contains("(2, 0)")), "{shown:?}");
+    assert!(below.iter().all(|l| !l.contains("(2, 0)")), "{shown:?} {below:?}");
+    s.update_objects(&[n], &setika_api::ObjectPatch { visible: Some(true), ..Default::default() });
+    assert_eq!(lines(&s.cas_rows()[row - 1]), ["x = 2", "N = (2, 0)"]);
+    assert_eq!(lines(&s.cas_rows()[row]), ["(2, 0)"]);
+    // R3: `Nullpunkt(f, 1)` og `Ekstremalpunkt(f, 1)`: `N` er punktet raden viser, eksakt eller ≈.
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^2 - 4");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f, 1)")), ["N = (-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "N")), ["(-2, 0)"]);
+    assert_eq!(lines(&put(&mut s, "E = Ekstremalpunkt(f, 1)")), ["E = (0, -4)"]);
+    assert_eq!(lines(&put(&mut s, "E")), ["(0, -4)"]);
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := e^x - 3x");
+    assert_eq!(lines(&put(&mut s, "N = Nullpunkt(f, 2)")), ["N ≈ (1.512, 0)"]);
+    let n = put(&mut s, "N");
+    assert_eq!((lines(&n), n.result[0].sign), (vec!["(1.512, 0)".to_owned()], ResultSign::Approx));
+}
+
+/// R4: et negativt tall først i et punkt funnet numerisk får fortegnsgruppen for seg,
+/// `({-1.642}, 0.5)`, ikke rundt hele punktet.
+#[test]
+fn a_searched_point_with_a_negative_coordinate_has_one_group_per_number() {
+    let mut s = session_on(Plane);
+    put(&mut s, "f(x) := x^3 - 3x");
+    put(&mut s, "g(x) := 0.5");
+    let row = put(&mut s, "D = Skjæring(f, g)");
+    let latex: Vec<&str> = row.result.iter().map(|l| l.value.latex.as_str()).collect();
+    assert_eq!(latex[0], r"D \approx ({-1.642}, 0.5)", "{latex:?}");
+}
+
 /// #174: `E = Ekstremalpunkt(f)` følger samme regel: svaret står uten navn, og `E` er punktet.
 /// `Toppunkt(f)` og de andre lager en liste, og navnet er lista raden viser.
 #[test]

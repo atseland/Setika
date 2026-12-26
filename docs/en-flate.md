@@ -213,7 +213,9 @@ Orkestratorens valg:
   2026-12-26):** `N = Nullpunkt(f)` viser svaret som raden uten navn (`x = -1 ∨ x = 2`), så
   `N = (-1, 0)` på egen linje og de andre punktene med neste ledige navn. `N` under gir punktet,
   som `D = Skjæring(f, g)` (#105), og et punkt funnet numerisk står med ≈ også i
-  definisjonsraden (#175). En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
+  definisjonsraden (#175). Variabelen er funksjonens egen (`f(t)` gir `t = -2`), og
+  `N = Nullpunkt(f, 1)` gir punktet raden viser. Er punktet skjult i Egenskaper, står det ikke i
+  raden, og navnet får svaret slik raden viser det. En familie (`x = k·π`), ingen løsning, et uttrykk uten punkter
   (`Nullpunkt(x^2 - 9)`) og 3D gir navnet svaret slik raden viser det; navnet bindes aldri til et
   punkt utsnittet har valgt (`rows/compute.rs::root_point`). `Toppunkt`, `Bunnpunkt`,
   `Vendepunkt` og `Terrassepunkt` lager én liste, og navnet er lista raden viser.
