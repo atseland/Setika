@@ -22,6 +22,8 @@ const MAX_INDEX: f64 = 1e12;
 const FONT_PX: f32 = 12.0;
 /// Avrundingsstøy over et pent steg som ikke gir det neste.
 const STEP_TOLERANCE: f64 = 1e-9;
+/// Flest runder med mindre steg på en smal flate.
+const MAX_STEP_DOWN: usize = 16;
 
 struct Ticks {
     step: f64,
@@ -40,9 +42,16 @@ impl Ticks {
             nice_step(span * (TARGET_SPACING_PX / size_px.min(MAX_SIZE_PX)), STEP_TOLERANCE);
         // På en smal flate kan steget bli så stort at bare ett merke (ofte 0) ligger i utsnittet.
         // Da tas neste pene tall nedover (5, 2, 1, 0,5 …) til det er minst to (#191). Er steget
-        // høyst halve utsnittet, er det alltid to, så løkka stopper.
+        // høyst halve utsnittet, er det alltid to. Et steg som har overflytt, merkes ikke, og
+        // løkka har et tak (fra 80 ganger utsnittet til halvparten er under ti runder).
+        if !step.is_finite() {
+            return None;
+        }
         let count = |step: f64| (max / step).floor() - (min / step).ceil() + 1.0;
-        while step > span / 2.0 && count(step) < 2.0 {
+        for _ in 0..MAX_STEP_DOWN {
+            if step <= span / 2.0 || count(step) >= 2.0 {
+                break;
+            }
             step = nice_step(step / 2.5, STEP_TOLERANCE);
         }
         if !step.is_normal() || min.abs().max(max.abs()) / step > MAX_INDEX {
@@ -372,6 +381,29 @@ mod tests {
         assert!(Ticks::new(1.0, 1.0, 340.0).is_none());
         assert!(Ticks::new(f64::NAN, 1.0, 340.0).is_none());
         assert!(Ticks::new(0.0, 1.0, f64::NAN).is_none());
+    }
+
+    #[test]
+    fn extreme_views_give_no_marks_or_at_least_two_without_hanging() {
+        // Steget før løkka kan overflyte til uendelig; da må `new` gi `None`, ikke henge.
+        let cases = [
+            (0.0, 1e308, 20.0),
+            (-1e308, 0.0, 1.0),
+            (1e307, 1e308, 1.0),
+            (-1e308, 1e308, 340.0),
+            (1e-300, 2e-300, 1.0),
+            (-1e-300, 0.0, 20.0),
+            (0.0, 5e-324, 1.0),
+            (f64::NEG_INFINITY, 0.0, 340.0),
+            (0.0, f64::INFINITY, 340.0),
+            (-4.8, 4.8, f64::INFINITY),
+        ];
+        for (min, max, px) in cases {
+            if let Some(t) = Ticks::new(min, max, px) {
+                assert!(t.step.is_normal(), "{min}..{max} på {px} px");
+                assert!(t.last - t.first >= 1, "{min}..{max} på {px} px");
+            }
+        }
     }
 
     #[test]
