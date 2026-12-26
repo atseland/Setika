@@ -277,14 +277,15 @@ fn name_lines(
     shown: &[&GeoObject],
     decimal_first: bool,
 ) {
-    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket (#104):
-    // `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn.
+    // Raden som gir navnet selv, viser ikke navnet på nytt. Unntaket er linjestykket og buen
+    // (#104, #8): `s = Linjestykke(A, B)` svarer med lengden, som raden uten navn, og navnet er
+    // lengden i regning (#176).
     let named: Vec<&GeoObject> = shown
         .iter()
         .copied()
         .filter(|o| {
             Some(o.name.as_str()) != dto.defines.as_deref()
-                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3)
+                || matches!(o.kind, ObjectKind::Segment | ObjectKind::Segment3 | ObjectKind::Arc)
         })
         .collect();
     // E61 (7)/(8): en navngitt parameterlinje (`l := P + t*v`) vises som den automatisk
@@ -844,10 +845,16 @@ fn object_line(
     {
         return vec![result::line(ResultSign::Approx, prefixed(c, o, &rounded))];
     }
-    if measured_number(o).is_some() {
+    if let Some(measured) = measured_number(o) {
         // Tallet er regnet med flyttall i figuren. Det er bare vist å være svaret når motoren
         // avgjør at det er lik den eksakte formen; et tall som ser rundt ut, eller som ligger
-        // innenfor en toleranse, står med ≈ (#8 (d)).
+        // innenfor en toleranse, står med ≈ (#8 (d)). Tallet står med svarrundingen, som andre
+        // desimalsvar (D5); de ti sifrene i rommet er for Egenskaper (#8).
+        let bare = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
+        let value = match bare.parse::<f64>() {
+            Ok(_) => prefixed(c, o, &crate::format::Value::Number(measured).dto()),
+            Err(_) => value,
+        };
         let exact = rows::exact_length(c, o, cas);
         let shown = value.text.strip_prefix(&format!("{} = ", o.name)).unwrap_or(&value.text);
         let proved = exact.as_ref().is_some_and(|e| result::same_value(e, shown));

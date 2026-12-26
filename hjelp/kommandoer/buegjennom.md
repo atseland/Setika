@@ -4,7 +4,7 @@ kommando: BueGjennom
 
 ## Svaret
 
-Lager buen i grafikken, og svarlinja viser lengden av buen, for eksempel $c = 10.5372221$.
+Lager buen i grafikken, og svarlinja viser lengden av buen, for eksempel $c \approx 10.537$.
 
 ## Se også
 

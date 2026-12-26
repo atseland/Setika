@@ -4,7 +4,7 @@ kommando: Sylinder
 
 ## Svaret
 
-Lager legemet i 3D-grafikk, og svarlinja viser volumet, for eksempel $figur1 = 9.424777961$.
+Lager legemet i 3D-grafikk, og svarlinja viser volumet, for eksempel $figur1 = 3\pi$, med det avrundede volumet under, $figur1 \approx 9.425$.
 
 ## Begrensninger
 

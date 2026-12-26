@@ -282,3 +282,23 @@ fn an_exact_asymptote_and_length_have_equals() {
     put(&mut s, "Skjæring(f, g)");
     assert_eq!(lines(&put(&mut s, "s = Linjestykke(A, B)")), [(Gives, "s ≈ 0.71".to_owned())]);
 }
+
+/// #8: en bue og en sektor står med svarrundingen, ikke med de ti sifrene Egenskaper viser (D5),
+/// og raden som gir halvsirkelen navn, viser lengden som raden uten navn.
+#[test]
+fn an_arc_is_rounded_like_other_answers() {
+    use ResultSign::Gives;
+    let mut s = Session::new();
+    for text in ["A = (0, 0)", "B = (5, 0)", "C = (0, 5)"] {
+        put(&mut s, text);
+    }
+    let texts =
+        |row: &setika_api::CasRowDto| lines(row).into_iter().map(|l| l.1).collect::<Vec<_>>();
+    assert_eq!(texts(&put(&mut s, "Halvsirkel(A, B)")), ["c = 5*π/2", "c ≈ 7.854"]);
+    assert_eq!(lines(&put(&mut s, "Sirkelbue(A, B, C)")), [(Gives, "d ≈ 7.854".to_owned())]);
+    assert_eq!(texts(&put(&mut s, "Sektor(A, B, C)")), ["sektor1 ≈ 19.635"]);
+    let named = put(&mut s, "h = Halvsirkel(A, C)");
+    assert_eq!(lines(&named)[0], (Gives, "h = 5*π/2".to_owned()));
+    assert_eq!(texts(&named)[1], "h ≈ 7.854");
+    assert_eq!(crate::common::answer(&put(&mut s, "h + 1")), "1 + 5*π/2");
+}
