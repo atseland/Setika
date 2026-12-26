@@ -287,3 +287,180 @@ fn a_midpoint_with_an_unknown_is_the_pair_of_averages() {
     let row = put_at(&mut s, 6, "Midtpunkt((1, 1), (t + 3, 2t + 1))");
     assert_eq!(signed(&row), [(ResultSign::Gives, "B = (3, 3)".to_owned())], "{row:?}");
 }
+
+/// Økten lagret til fil og åpnet igjen.
+fn saved_and_opened(s: &Session) -> Session {
+    // Én mappe per kall: testene i samme binær kjører samtidig i samme prosess (K3).
+    static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("setika-following-{}-{n}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("glider.setika");
+    setika_doc::save(&s.to_document().unwrap(), &path).unwrap();
+    let mut loaded = Session::new();
+    loaded.load_document(&setika_doc::load(&path).unwrap()).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+    loaded
+}
+
+fn output(row: &setika_api::CasRowDto) -> String {
+    row.output.as_ref().map(|o| o.text.clone()).unwrap_or_default()
+}
+
+/// #185 (D364): `PunktPå(f, α)` med en glider fra Glider-verktøyet lager punktet, og punktet og
+/// raden følger glideren. Punktet dras ikke (det ville skrevet over glideren). Slettes glideren,
+/// går punktet med den, og angre gir begge tilbake.
+#[test]
+fn a_point_on_a_graph_follows_a_slider_from_the_tool() {
+    let mut s = Session::new();
+    let slider_id = slider(&mut s);
+    let slider_row = s.cas_rows().len();
+    put(&mut s, "f(x) := x^2");
+    let row = put(&mut s, "P := PunktPå(f, α)");
+    assert!(row.shown && row.error.is_none(), "{row:?}");
+    assert_eq!(output(&row), "(1, 1)");
+    let point = row.object.expect("punktet");
+    assert!(s.set_slider(slider_id, 2.0, None));
+    let row = &s.cas_rows()[row.row - 1];
+    assert_eq!(output(row), "(2, 4)", "{row:?}");
+    let at = |s: &Session| {
+        s.construction().get(setika_geo::ObjectId(point)).map(|o| o.value.as_point().unwrap())
+    };
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Punktet dras ikke; glideren gjør det.
+    assert!(!s.drag_object(point, 1.0, 1.0, 1));
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Lagret og åpnet følger punktet fortsatt glideren.
+    let mut loaded = saved_and_opened(&s);
+    let id = loaded.construction().find("α").unwrap().0;
+    assert!(loaded.set_slider(id, 3.0, None));
+    let p = loaded.construction().find("P").unwrap();
+    let value = loaded.construction().get(p).unwrap().value.as_point().unwrap();
+    assert_eq!((value.x, value.y), (3.0, 9.0));
+    // Slettes glideren, går punktet med den; angre gir det tilbake.
+    assert!(s.cas_delete(slider_row));
+    assert!(at(&s).is_none());
+    assert!(s.undo());
+    assert_eq!(at(&s).map(|p| (p.x, p.y)), Some((2.0, 4.0)));
+    // Skrevet om til et fast tall står punktet der og kan dras.
+    let row = s.cas_rows().iter().find(|r| r.input.starts_with("P :=")).unwrap().row;
+    let row = put_at(&mut s, row, "P := PunktPå(f, 1)");
+    assert_eq!(output(&row), "(1, 1)");
+    assert!(s.construction().is_draggable_point(setika_geo::ObjectId(row.object.unwrap())));
+}
+
+/// #185: på en plass som ikke kan følge et tall (løsningsnummer, antall, søkegrenser) gir en
+/// glider en feil som sier det, ikke et ekko.
+#[test]
+fn a_slider_where_a_fixed_number_is_needed_gives_an_error() {
+    let mut s = Session::new();
+    slider(&mut s);
+    for text in ["f(x) := x^2", "g(x) := 2 - x", "A := (0, 0)", "B := (1, 0)"] {
+        put(&mut s, text);
+    }
+    for text in [
+        "Skjæring(f, g, α)",
+        "RegulærMangekant(A, B, α)",
+        "GrafSkjæring(f, g, 1, -5, α)",
+        "Hjørne(Mangekant(A, B, (0, 1)), α)",
+    ] {
+        let row = put(&mut s, text);
+        let error = row.error.as_ref().unwrap_or_else(|| panic!("{text}: {row:?}"));
+        assert_eq!(error.code, "geo.invalidDefinition", "{text}");
+        assert!(format!("{:?}", error.params).contains("geo.argumentFixed"), "{text}: {error:?}");
+    }
+}
+
+/// #185: et tall skrevet i CAS (`a := 2`) virker som før på begge slags plasser, også når raden
+/// er vist som glider; en ukjent `k` i `PunktIAvstand` tilbyr glider (D364), og punktet følger den.
+#[test]
+fn a_number_from_cas_and_a_made_slider_also_work() {
+    let mut s = Session::new();
+    for text in ["f(x) := x^2", "g(x) := 2 - x", "a := 1"] {
+        put(&mut s, text);
+    }
+    let row = put(&mut s, "P := PunktPå(f, a)");
+    assert_eq!(output(&row), "(1, 1)");
+    let row = put(&mut s, "Skjæring(f, g, a)");
+    assert!(row.error.is_none(), "{row:?}");
+    // Raden med a vises: a blir en glider i figuren, og punktet følger den.
+    assert!(matches!(s.cas_show(3, true), CasResult::Ok { .. }));
+    let a = s.construction().find("a").unwrap().0;
+    assert!(s.set_slider(a, 2.0, None));
+    assert_eq!(output(&s.cas_rows()[3]), "(2, 4)", "{:?}", s.cas_rows()[3]);
+    // Skjæringen tar et løsningsnummer: når a er en glider, sier raden det, i stedet for å stå
+    // med svaret fra før.
+    let fixed = |s: &Session| {
+        let error = s.cas_rows()[4].error.clone().expect("feil");
+        assert_eq!(error.code, "geo.invalidDefinition");
+        assert!(format!("{:?}", error.params).contains("geo.argumentFixed"), "{error:?}");
+    };
+    fixed(&s);
+    // Tangent i CAS regner med tallet og følger glideren (nummeret på tangenten).
+    put(&mut s, "c := Sirkel((0, 0), 1)");
+    let tangent = put(&mut s, "Tangent((5, 5), c, a)");
+    assert_eq!(output(&tangent), "y = 4*x/3 - 5/3");
+    assert!(s.set_slider(a, 1.0, None));
+    fixed(&s);
+    assert_eq!(output(&s.cas_rows()[tangent.row - 1]), "y = 3*x/4 + 5/4");
+    assert_eq!(output(&s.cas_rows()[3]), "(1, 1)");
+
+    let row = put(&mut s, "Q := PunktIAvstand((0, 0), 2, k)");
+    assert_eq!(row.undefined_names, ["k"], "{row:?}");
+    let made = match s.cas_show_with(row.row, true, setika_geo::Sliders::Create) {
+        CasResult::Ok { row } => *row,
+        CasResult::Error { error, .. } => panic!("{error:?}"),
+    };
+    assert!(made.error.is_none() && made.object.is_some(), "{made:?}");
+    let slider = s.cas_rows()[row.row - 1].row_sliders[0].id;
+    assert!(s.set_slider(slider, 0.0, None));
+    let q = s.construction().find("Q").unwrap();
+    let value = s.construction().get(q).unwrap().value.as_point().unwrap();
+    assert!((value.x - 2.0).abs() < 1e-12 && value.y.abs() < 1e-12, "{value:?}");
+}
+
+/// R1: et dokument der punktet er udefinert når det lagres (`1/a` med a = 0), kan åpnes, og
+/// punktet kommer tilbake når glideren flyttes.
+#[test]
+fn a_document_with_an_undefined_point_opens_and_the_point_comes_back() {
+    for (make, back) in
+        [("P := PunktPå(f, 1/a)", "(0.5, 0.25)"), ("P := PunktIAvstand((0, 0), 2, 1/a)", "")]
+    {
+        let mut s = Session::new();
+        for text in ["f(x) := x^2", "a := 1"] {
+            put(&mut s, text);
+        }
+        assert!(matches!(s.cas_show(2, true), CasResult::Ok { .. }));
+        put(&mut s, make);
+        let a = s.construction().find("a").unwrap().0;
+        assert!(s.set_slider(a, 0.0, None));
+        let mut opened = saved_and_opened(&s);
+        let a = opened.construction().find("a").unwrap().0;
+        assert!(opened.set_slider(a, 2.0, None), "{make}");
+        let p = opened.construction().find("P").expect(make);
+        let value = opened.construction().get(p).unwrap().value.as_point();
+        assert!(value.is_some(), "{make}: {value:?}");
+        if !back.is_empty() {
+            assert_eq!(output(&opened.cas_rows()[2]), back, "{make}");
+        }
+    }
+}
+
+/// K2: «Lag glider» tilbys bare der glideren kan virke. På en graf følger punktet glideren; på en
+/// implisitt kurve tar `PunktPå(k, a)` et fast x, så en ukjent a er et ukjent navn.
+#[test]
+fn a_slider_is_offered_on_a_graph_but_not_for_the_anchor_on_an_implicit_curve() {
+    let mut s = Session::new();
+    put(&mut s, "f(x) := x^2");
+    let row = put(&mut s, "P := PunktPå(f, a)");
+    assert_eq!(row.undefined_names, ["a"], "{row:?}");
+    let mut s = Session::new();
+    let k = put(&mut s, "k: x^3 + y^3 = 3x y");
+    assert!(k.error.is_none() && k.object.is_some(), "{k:?}");
+    let row = put(&mut s, "P := PunktPå(k, a)");
+    assert!(row.undefined_names.is_empty(), "{row:?}");
+    assert_eq!(row.error.as_ref().map(|e| e.code.as_str()), Some("unknownName"), "{row:?}");
+    // Med et fast x lages punktet på kurven.
+    let row = put(&mut s, "Q := PunktPå(k, 1)");
+    assert!(row.error.is_none(), "{row:?}");
+}
