@@ -544,9 +544,8 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.equal((await far()).width, 480, JSON.stringify(await far()));
   });
 
-  // Under et drag regnes bredden fra der pekeren foreslår, ikke fra cellen diagrammet stod ved. I et
-  // panel litt bredere enn diagrammet ble det ellers klemt tilbake og lagret ved A1 igjen.
-  it("diagrammet kan dras én kolonne mot høyre i et smalt panel og krymper der (#186)", async () => {
+  /** Et diagram ved `cell` i et regnearkpanel litt bredere enn diagrammet (480 px). */
+  const chartInNarrowPanel = async (cell) => {
     await paste("D1", "N\tV\np\t3\nq\t5");
     await makeChart("D1:E3", "column");
     const panel = () =>
@@ -556,7 +555,7 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
         const b = document.querySelector('[data-cell="B1"]').getBoundingClientRect();
         return { width: body.clientWidth, a: a.left, b: b.left };
       });
-    // Et panel litt bredere enn diagrammet: let etter vindusbredden som gir det.
+    // Let etter vindusbredden som gir et slikt panel.
     const fits = (p) => p.width > 480 && p.width < p.b - p.a + 470;
     let target;
     for (let width = 400; width <= 1600 && target === undefined; width += 20) {
@@ -567,40 +566,71 @@ describe("Regneark, statistikk og verditabell i nettleseren", () => {
     assert.ok(target, "fant ingen vindusbredde med et panel litt over 480 px");
     await t.page.locator(".sheet-body").evaluate((body) => (body.scrollLeft = 0));
     const at = await panel();
-    const column = at.b - at.a;
-    assert.ok(at.width > 480 && at.width < column + 470, JSON.stringify({ target, at }));
-    await t.rpc("sheet_style", { range: "A1", property: "moveChart", value: "0" });
+    assert.ok(fits(at), JSON.stringify({ target, at }));
+    await t.rpc("sheet_style", { range: cell, property: "moveChart", value: "0" });
     if (WEB) await t.app("2D");
     else await t.reload();
     await open();
     await t.page.setViewportSize({ width: target, height: 800 });
-    const anchor = async () =>
-      (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 })).charts[0].col;
-    assert.equal(await anchor(), 0);
-    const chart = t.page.locator(".sheet-chart").first();
-    const box = await chart.boundingBox();
+    return { column: at.b - at.a };
+  };
+  const chartAnchor = async () => {
+    const { col, row } = (await t.rpc("sheet_view", { row: 0, rows: 1, col: 0, cols: 1 }))
+      .charts[0];
+    return { col, row };
+  };
+  /** Dra diagrammet `dx`, `dy` piksler fra midten, i små steg. */
+  const dragChart = async (dx, dy) => {
+    const box = await t.page.locator(".sheet-chart").first().boundingBox();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
     await t.page.mouse.move(x, y);
     await t.page.mouse.down();
-    await t.page.mouse.move(x + column / 2, y, { steps: 4 });
-    await t.page.mouse.move(x + column + 8, y, { steps: 4 });
+    await t.page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+    await t.page.mouse.move(x + dx, y + dy, { steps: 4 });
     await t.page.mouse.up();
-    await t.until(async () => (await anchor()) === 1, "diagrammet lagret ved B1");
-    const after = await chart.evaluate((el) => {
-      const body = document.querySelector(".sheet-body");
-      const c = el.getBoundingClientRect();
-      const b = document.querySelector('[data-cell="B1"]').getBoundingClientRect();
-      return {
-        left: c.left,
-        right: c.right,
-        width: c.width,
-        b: b.left,
-        edge: body.getBoundingClientRect().left + body.clientWidth,
-      };
-    });
+  };
+
+  // Under et drag regnes bredden fra der pekeren foreslår, ikke fra cellen diagrammet stod ved. I et
+  // panel litt bredere enn diagrammet ble det ellers klemt tilbake og lagret ved A1 igjen.
+  it("diagrammet kan dras én kolonne mot høyre i et smalt panel og krymper der (#186)", async () => {
+    const { column } = await chartInNarrowPanel("A1");
+    assert.equal((await chartAnchor()).col, 0);
+    await dragChart(column + 8, 0);
+    await t.until(async () => (await chartAnchor()).col === 1, "diagrammet lagret ved B1");
+    const after = await t.page
+      .locator(".sheet-chart")
+      .first()
+      .evaluate((el) => {
+        const body = document.querySelector(".sheet-body");
+        const c = el.getBoundingClientRect();
+        const b = document.querySelector('[data-cell="B1"]').getBoundingClientRect();
+        return {
+          left: c.left,
+          right: c.right,
+          width: c.width,
+          b: b.left,
+          edge: body.getBoundingClientRect().left + body.clientWidth,
+        };
+      });
     assert.ok(Math.abs(after.left - after.b) <= 1, JSON.stringify(after));
     assert.ok(after.right <= after.edge + 0.5, JSON.stringify(after));
     assert.ok(after.width >= 400 && after.width < 480, JSON.stringify(after));
+  });
+
+  // Et diagram ved C1 vises klemt mot venstre i et smalt panel. Et rent loddrett drag skal beholde
+  // kolonnen, ikke lagre kolonnen den klemte visningen står over.
+  it("et loddrett drag beholder kolonnen til et klemt diagram (#186)", async () => {
+    await chartInNarrowPanel("C1");
+    const before = await chartAnchor();
+    assert.equal(before.col, 2);
+    const shown = await t.page.evaluate(() => ({
+      chart: document.querySelector(".sheet-chart").getBoundingClientRect().left,
+      c: document.querySelector('[data-cell="C1"]').getBoundingClientRect().left,
+    }));
+    assert.ok(shown.chart < shown.c - 1, `diagrammet er klemt: ${JSON.stringify(shown)}`);
+    await dragChart(0, 90);
+    await t.until(async () => (await chartAnchor()).row > before.row, "diagrammet flyttet ned");
+    assert.equal((await chartAnchor()).col, 2, "kolonnen endret seg");
   });
 
   it("sender linjediagrammet til grafikken, koblet til cellene (B30 Q49)", async () => {

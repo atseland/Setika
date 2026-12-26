@@ -92,7 +92,7 @@ export default function ChartFrame(props: {
 }) {
   let frame!: HTMLDivElement;
   /** Der pekeren tok tak i diagrammet, og om den har flyttet seg mer enn et skjelv (3 px). */
-  let grab: { x: number; y: number; from: [number, number]; moved: boolean } | undefined;
+  let grab: { from: [number, number]; moved: boolean } | undefined;
   const [menu, setMenu] = createSignal<{ x: number; y: number; opener: HTMLElement }>();
   const selected = () => chartIndex() === props.index;
   const hist = () => props.chart.kind === "histogram";
@@ -237,38 +237,35 @@ export default function ChartFrame(props: {
         e.stopPropagation();
         setChartIndex(props.index);
         if (e.button !== 0 || e.target.closest("button, input")) return;
-        const rect = e.currentTarget.getBoundingClientRect();
-        grab = {
-          x: e.clientX - rect.left,
-          y: e.clientY - rect.top,
-          from: [e.clientX, e.clientY],
-          moved: false,
-        };
+        grab = { from: [e.clientX, e.clientY], moved: false };
         e.currentTarget.setPointerCapture(e.pointerId);
       }}
       onPointerMove={(e) => {
         if (!grab) return;
         grab.moved ||= Math.hypot(e.clientX - grab.from[0], e.clientY - grab.from[1]) > 3;
         if (!grab.moved) return;
-        const box = props.content().getBoundingClientRect();
+        // Flyttingen regnes fra cellen diagrammet står ved, ikke fra den klemte visningen, så et
+        // rent loddrett drag beholder kolonnen og et rent vannrett drag raden.
         setDrag({
-          left: e.clientX - box.left - grab.x,
-          top: Math.max(0, e.clientY - box.top - grab.y),
+          left: props.left + e.clientX - grab.from[0],
+          top: Math.max(0, props.top + e.clientY - grab.from[1]),
         });
       }}
       onPointerCancel={() => {
         grab = undefined;
         setDrag(undefined);
       }}
-      onPointerUp={(e) => {
+      onPointerUp={() => {
         if (!grab) return;
-        const rect = e.currentTarget.getBoundingClientRect();
         const moved = grab.moved;
         grab = undefined;
         // Et klikk uten drag flytter ikke diagrammet: den viste kanten kan være klemt inn fra
-        // cellen, og cellen skal stå til eleven drar (#186).
-        if (!moved) return setDrag(undefined);
-        const cell = props.cellAt(rect.left + 1, rect.top + 1);
+        // cellen, og cellen skal stå til eleven drar (#186). Den nye cellen er der den foreslåtte
+        // posisjonen havner, ikke der den klemte visningen står.
+        const to = drag();
+        if (!moved || !to) return setDrag(undefined);
+        const box = props.content().getBoundingClientRect();
+        const cell = props.cellAt(box.left + to.left + 1, box.top + to.top + 1);
         const index = props.index;
         void edit(() => sheetApi.style(cell, "moveChart", String(index))).finally(() =>
           setDrag(undefined),
