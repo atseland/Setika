@@ -111,3 +111,18 @@ fn places_that_cannot_follow_a_slider_say_so() {
         assert_eq!(code, "geo.argumentFixed", "{text}");
     }
 }
+
+/// Gir glideren en verdi der punktet ikke finnes (`1/x` i 0), er punktet udefinert, ikke stående
+/// igjen i forrige posisjon, og det kommer tilbake når glideren går videre.
+#[test]
+fn a_point_where_the_function_is_undefined_is_undefined_and_comes_back() {
+    let mut c = Construction::new();
+    let a = c.add_slider(Some("a"), 1.0, SliderSpec::default()).unwrap();
+    input(&mut c, "g(x) = 1/x");
+    let p = input(&mut c, "P = PunktPå(g, a)");
+    near(at(&c, p), 1.0, 1.0);
+    c.set_number(a, 0.0).unwrap();
+    assert!(c.value(p).and_then(setika_geo::GeoValue::as_point).is_none(), "{:?}", c.value(p));
+    c.set_number(a, 2.0).unwrap();
+    near(at(&c, p), 2.0, 0.5);
+}

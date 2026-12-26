@@ -385,6 +385,22 @@ fn a_number_from_cas_and_a_made_slider_also_work() {
     let a = s.construction().find("a").unwrap().0;
     assert!(s.set_slider(a, 2.0, None));
     assert_eq!(output(&s.cas_rows()[3]), "(2, 4)", "{:?}", s.cas_rows()[3]);
+    // Skjæringen tar et løsningsnummer: når a er en glider, sier raden det, i stedet for å stå
+    // med svaret fra før.
+    let fixed = |s: &Session| {
+        let error = s.cas_rows()[4].error.clone().expect("feil");
+        assert_eq!(error.code, "geo.invalidDefinition");
+        assert!(format!("{:?}", error.params).contains("geo.argumentFixed"), "{error:?}");
+    };
+    fixed(&s);
+    // Tangent i CAS regner med tallet og følger glideren (nummeret på tangenten).
+    put(&mut s, "c := Sirkel((0, 0), 1)");
+    let tangent = put(&mut s, "Tangent((5, 5), c, a)");
+    assert_eq!(output(&tangent), "y = 4*x/3 - 5/3");
+    assert!(s.set_slider(a, 1.0, None));
+    fixed(&s);
+    assert_eq!(output(&s.cas_rows()[tangent.row - 1]), "y = 3*x/4 + 5/4");
+    assert_eq!(output(&s.cas_rows()[3]), "(1, 1)");
 
     let row = put(&mut s, "Q := PunktIAvstand((0, 0), 2, k)");
     assert_eq!(row.undefined_names, ["k"], "{row:?}");

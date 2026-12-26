@@ -199,9 +199,13 @@ describe("glidere som raden eier", () => {
       );
       assert.equal((await outputs())[row - 1], text, `raden ved a = ${value}`);
     }
-    // Punktet følger glideren: et drag i punktet flytter det ikke, og koblingen står.
+    // Kontroll: et punkt med et fast tall dras langs grafen.
+    await t.casType("Q := PunktPå(f, 2)");
     await t.show("Verktøy");
     await t.tool("Flytt");
+    await t.drag([2, 4], [1, 1]);
+    await t.until(async () => (await t.named("Q"))?.decimalValue?.text !== "(2, 4)", "Q flyttet");
+    // Punktet følger glideren: et drag i punktet flytter det ikke, og koblingen står.
     await t.drag([-1, 1], [1, 3]);
     assert.equal((await t.named("P")).decimalValue?.text, "(-1, 1)");
     assert.equal((await t.casRows())[row - 1].input, "P := PunktPå(f, a)");
