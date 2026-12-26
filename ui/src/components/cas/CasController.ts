@@ -653,11 +653,13 @@ export function createCasController(): CasCtx {
   /** «Rad N: …», eller ingenting når raden ikke har noe å si. */
   function announceRow(row: number, parts: (string | undefined)[], key?: string) {
     const said = sentences(parts);
-    if (!said) return;
-    announce(`${t("a11y.row", { row })}: ${said}`, key);
     const saved = itemAt(untrack(casRows), row - 1);
     const before = lastRead;
+    // Også når kunngjøringen er tom (V5: svaret gjentar inntastingen, som feltet leste), er raden
+    // den sist leste, og et bytte leser den igjen (#146).
     lastRead = { row, answer: saved && spokenAnswer(saved) };
+    if (!said) return;
+    announce(`${t("a11y.row", { row })}: ${said}`, key);
     if (key === "cas-row") pendingRead = { read: lastRead, before };
   }
 
@@ -667,9 +669,12 @@ export function createCasController(): CasCtx {
   // hentingen byttet startet.
   createEffect(answerSettings, (_settings, before) => {
     const read = lastRead;
-    if (before === undefined || !read) return;
+    if (before === undefined) return;
     const at = untrack(current);
     void refresh().then(() => {
+      // Endret byttet ingen rad, kom ingen nye rader til V6-sammenligningen; da følger den byttet her.
+      answeredWith(untrack(answerSettings));
+      if (!read) return;
       const saved = itemAt(untrack(casRows), read.row - 1);
       if (lastRead !== read || !untrack(onScreen) || !saved) return;
       if (spokenAnswer(saved) === read.answer) return;
@@ -749,15 +754,25 @@ export function createCasController(): CasCtx {
   // nøkkel, så bare det siste svaret leses når det står stille. Under en animasjon leses ingenting.
   // Byttes avrundingen eller
   // svarformen for dokumentet, leser #146-effekten over raden.
-  let answered: { rows: CasRow[]; epoch: number; settings: string } | undefined;
+  let answered: { rows: CasRow[]; epoch: number; task: unknown; settings: string } | undefined;
   let answering = 0;
+  function answeredWith(settings: string) {
+    if (answered) answered = { ...answered, settings };
+  }
   createEffect(casRows, (rows) => {
     const before = answered;
-    const now = { rows, epoch: untrack(documentEpoch), settings: untrack(answerSettings) };
+    const now = {
+      rows,
+      epoch: untrack(documentEpoch),
+      task: untrack(homeTask),
+      settings: untrack(answerSettings),
+    };
     answered = untrack(onScreen) ? now : undefined;
     // En animasjon endrer svarene hele tiden; glideren sier verdien selv (som main).
     if (!before || !answered || untrack(animating)) return;
-    if (before.epoch !== now.epoch || before.settings !== now.settings) return;
+    // Et annet dokument, en annen oppgave eller et bytte av svarvalg (#146) er ikke «nye svar».
+    if (before.epoch !== now.epoch || before.task !== now.task) return;
+    if (before.settings !== now.settings) return;
     const shift = rowShift(before.rows, rows);
     if (before.rows.length !== rows.length && !shift) return;
     // En rad med ny inntasting (angre, gjør om) leses av den veien som endret den.
