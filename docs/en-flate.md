@@ -201,6 +201,25 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   under står med `k`. Låst av
   `row_sliders::a_written_slider_is_global_and_a_made_one_belongs_to_its_row`. R2 under gjelder
   bare de globale.
+- **Et tall i en konstruksjon som følger en glider (#185, Orkestratorens valg 2026-12-26).**
+  D364 sier at en konstruksjon følger tallet sitt. For parameteren i `PunktPå(f, a)` og retningen
+  i `PunktIAvstand(A, 2, v)` lagres kommandoen da som skrevet (`InlineDef`), og tallet regnes ut
+  på nytt fra uttrykket ved hver omregning (`command::current_values`). Tallene uttrykket nevner,
+  er foreldre, så punktet følger glideren og slettes med den. Hvilke plasser som følger et tall,
+  står ett sted: `commands::follows_number` i registeret. Et ukjent navn der tilbyr «Lag glider»
+  (D364, Orkestratorens valg 2026-12-26); `x`, `y`, `z` og `t` gir fortsatt «Ukjent navn». På en
+  implisitt kurve er tallet i `PunktPå(k, a)` et fast x, så der er en ukjent `a` et ukjent navn
+  (`follows_here` i `cas/rows/reading.rs`).
+  En vinkel regnes én gang i vinkelmålet (`GeoEnv`) og gjøres om til radianer etterpå. Har tallet
+  ingen verdi nå (`1/a` med a = 0), er punktet udefinert, og kontrollen av definisjonen ved
+  åpning av en fil, også nøstet i en annen kommando, bruker 0 i stedet, så filen kan åpnes. 0 vises
+  aldri: definisjonen beholder uttrykket og regnes ut på nytt.
+  Orkestratorens valg 2026-12-26: et punkt som følger en glider, kan ikke dras, fordi draingen
+  ville skrevet over glideren; eleven drar glideren. Et løsningsnummer, et antall og grensene i et søk
+  (`Skjæring(f, g, n)`, `RegulærMangekant(A, B, n)`, `GrafSkjæring(f, g, 1, -5, b)`,
+  `Hjørne(p, n)`) tar et fast tall: et tall fra figuren der gir `geo.argumentFixed` i stedet for
+  et ekko (`fixed_argument` i `cas/rows/compute.rs`). Et tall skrevet i CAS og ikke vist
+  (`a := 2`) settes inn i raden og virker på begge slags plasser som før.
 
 ## Rader, navn og likhetstegn
 

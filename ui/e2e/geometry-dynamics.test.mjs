@@ -174,6 +174,22 @@ describe("Dynamisk geometri", () => {
     await t.until(async () => (await shown()).size === 4, "alt etter lukking");
   });
 
+  it("et punkt på grafen følger en glider fra verktøyet (#185)", async () => {
+    await t.casConstruct("Glider", [-3, -3]);
+    await t.type("f(x) = x^2");
+    await t.type("P = PunktPå(f, α)");
+    await t.until(async () => (await t.named("P"))?.decimalValue?.text === "(1, 1)", "P ved α = 1");
+    const slider = t.page.getByRole("slider", { name: /α/ }).first();
+    await slider.focus();
+    await t.page.keyboard.press("Home");
+    await t.until(
+      async () => (await t.named("P"))?.decimalValue?.text === "(-5, 25)",
+      "P ved α = -5",
+    );
+    await t.rpc("undo");
+    await t.until(async () => (await t.named("P"))?.decimalValue?.text === "(1, 1)", "angret");
+  });
+
   it("lar fargen følge en glider", async () => {
     // I CAS blir et tall en glider først når raden vises.
     await t.casShow(await t.casType("a := 0"));

@@ -91,17 +91,16 @@ fn an_argument_of_the_wrong_kind_gives_the_usage() {
 
 /// #48: på en plass der figuren bare tar et fast tall, kan en glider ikke styre figuren, så et
 /// navn som ikke er definert, er et ukjent navn, ikke et ekko eller en tom figurrad. Er navnet
-/// definert, regner raden. Radien i `Sirkel` kan bli en glider (D364) og står som før.
+/// definert, regner raden. Radien i `Sirkel` og parameteren i `PunktPå` kan bli en glider (D364,
+/// #185).
 #[test]
 fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
     for (rows, expected) in [
-        (&["f(x) := x^2", "PunktPå(f, b)"][..], "ERR unknownName"),
-        (&["RegulærMangekant((0, 0), (1, 0), n)"], "ERR unknownName"),
+        (&["RegulærMangekant((0, 0), (1, 0), n)"][..], "ERR unknownName"),
         (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, k)"], "ERR unknownName"),
         (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, 1, 0, k)"], "ERR unknownName"),
         // Også navnene i et uttrykk på plassen.
         (&["RegulærMangekant((0, 0), (1, 0), n + 1)"], "ERR unknownName"),
-        (&["f(x) := x^2", "PunktPå(f, 2b)"], "ERR unknownName"),
         (&["f(x) := x^2", "g(x) := 2x", "GrafSkjæring(f, g, k - 1)"], "ERR unknownName"),
         (
             &["n = 4", "RegulærMangekant((0, 0), (1, 0), n + 1)"],
@@ -113,6 +112,7 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
         (&["k: x^4 + y^4 = 1", "PunktPå(k, 0.5, b)"], "ERR unknownName"),
         // På en fast tallplass er heller ikke `t` og `x` variabler.
         (&["f(x) := x^2", "PunktPå(f, t)"], "ERR unknownName"),
+        (&["f(x) := x^2", "PunktPå(f, x)"], "ERR unknownName"),
         (&["RegulærMangekant((0, 0), (1, 0), x)"], "ERR unknownName"),
     ] {
         assert_eq!(run_rows(rows), expected, "{rows:?}");
@@ -122,6 +122,11 @@ fn an_undefined_name_where_the_figure_takes_a_fixed_number_is_unknown() {
         panic!()
     };
     assert_eq!(row.undefined_names, ["r"]);
+    for (text, names) in [("PunktPå(f, b)", ["b"]), ("PunktPå(f, 2b)", ["b"])] {
+        session.cas_eval(2, "f(x) := x^2", CasMode::Exact);
+        let CasResult::Ok { row } = session.cas_eval(3, text, CasMode::Exact) else { panic!() };
+        assert_eq!(row.undefined_names, names, "{text}");
+    }
 }
 
 /// #8 (f): et punkt som ikke er definert, er et ukjent navn; en radius som ikke er definert, kan
