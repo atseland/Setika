@@ -699,6 +699,66 @@ function keyboardTests() {
     assert.match(said.at(-1), /^Rad 2: er lik /);
   });
 
+  // En rad som får ny inntasting uten Enter i feltet («Sjekk i stedet», angre), leses med
+  // inntastingen, også når den ikke var raden sist lest; og bare én gang (K1).
+  it("leser raden som skrives om uten Enter i feltet: sjekk og angre (K1)", async () => {
+    await t.type("1/3 + 1/4 = 7/12");
+    await t.type("a := 2");
+    await t.type("a + 1");
+    await announced(/^Rad 3: /);
+    await recordSaid();
+    await t
+      .casLine(1)
+      .getByRole("button", { name: /^Sjekk i stedet om / })
+      .click();
+    await saidAgain(/^Rad 1: .*sann$/, "rad 1 med svaret sann");
+    await t.casField(2).fill("a := 5");
+    await submit(t.casField(2));
+    await announced(/^Rad 2: a er lik 5 Rad 3: er lik 6$/);
+    // Pil opp fra feltet nederst gjør rad 3 til den sist leste.
+    await t.casFocus(4);
+    await press("ArrowUp");
+    await announced(/^Rad 3: er lik 6$/);
+    await afterAnnouncements();
+    await recordSaid();
+    await t.page.getByRole("button", { name: "Angre", exact: true }).click();
+    await saidAgain(/^Rad 2: a er lik 2 Rad 3: er lik 3$/, "rad 2 og følgen etter angre");
+    await afterAnnouncements();
+    const said = await saidSoFar();
+    assert.ok(!said.some((s) => /Rad 3: a pluss 1/.test(s)), JSON.stringify(said));
+  });
+
+  // En rad med et utkast eleven ikke har sendt, viser ikke svaret; da leses det heller ikke (K2).
+  it("leser ikke svaret til en rad med et utkast uten Enter (K2)", async () => {
+    await t.type("f(x) := x + 1");
+    await t.type("f(2)");
+    await announced(/^Rad 2: /);
+    await t.casField(2).fill("f(9)");
+    await t.casField(1).fill("f(x) := x + 5");
+    await recordSaid();
+    await submit(t.casField(1));
+    await saidAgain(/^Rad 1: f av x er lik x pluss 5/, "rad 1");
+    await afterAnnouncements();
+    const said = await saidSoFar();
+    assert.ok(!said.some((s) => /Rad 2/.test(s)), JSON.stringify(said));
+  });
+
+  // Feilen i en rad som endres av en annen rad, leses av kunngjøreren, ikke en gang til av raden (K3).
+  it("leser feilen i en annen rad én gang (K3)", async () => {
+    await t.type("a := 2");
+    await t.type("1/a");
+    await announced(/^Rad 2: /);
+    await t.casField(1).fill("a := 0");
+    await submit(t.casField(1));
+    await announced(/^Rad 1: a er lik 0 Rad 2: .+/);
+    const error = t.casLine(2).locator(".error");
+    await error.waitFor();
+    const live = await error.evaluate(
+      (e) => !!e.closest('[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])'),
+    );
+    assert.equal(live, false, "feilen i raden er ikke en live-region");
+  });
+
   // Talen til rad 2 holdes igjen til eleven står i feltet nederst, så testen ikke avhenger av hvor
   // fort maskinen er. Mens kallet holdes, blir grensesnittet ikke ledig: bare `casFocus` og tastene,
   // ikke `t.idle`/`t.until`. Hvert felt ventes klart før neste tast; tastene går til MathLives

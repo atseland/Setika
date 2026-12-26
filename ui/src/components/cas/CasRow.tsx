@@ -491,9 +491,8 @@ export default function CasRow(props: { ctx: CasCtx; slot: Accessor<CasRowDto>; 
           </Show>
           <Show when={slot().error}>
             {(e) => (
-              <p class="error" role="status">
-                {errorText(e())}
-              </p>
+              // Feilen leses av kunngjøreren (Enter, piltastene, V6), ikke en gang til av raden (K3).
+              <p class="error">{errorText(e())}</p>
             )}
           </Show>
           {/* `Utvid(x(g(x)))`: knappen bytter bare kallet med forslaget i feilen (G4). */}
