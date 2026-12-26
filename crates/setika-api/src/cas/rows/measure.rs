@@ -1222,6 +1222,14 @@ pub(super) fn exact_measure(name: &str, args: &[Expr], c: &Construction) -> Opti
         [Expr::Tuple(_), Expr::Tuple(_)] if is(MeasureOp::Distance) => {
             Some(Expr::call(name, forms))
         }
+        // `Vinkel(Q, O, P)` mellom punkter skrevet med tall regnes eksakt fra punktene, som
+        // vinkelen mellom skrevne tallpar: et helt antall grader i figurens flyttall er ikke et
+        // bevis (`atan2` gir 90° også for en vinkel litt under, K1).
+        [Expr::Tuple(_), Expr::Tuple(_), Expr::Tuple(_)]
+            if is(MeasureOp::Angle) && forms.iter().all(|f| f.free_symbols().is_empty()) =>
+        {
+            Some(Expr::call(name, forms))
+        }
         [polygon @ Expr::Call { .. }] if is(MeasureOp::Area) => {
             Some(Expr::call(name, vec![polygon.clone()]))
         }

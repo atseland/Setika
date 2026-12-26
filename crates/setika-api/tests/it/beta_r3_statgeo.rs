@@ -123,12 +123,12 @@ fn angle_rows_read_in_degrees_in_standard() {
     let standard = rows(None, &texts);
     assert_eq!(
         standard[4..],
-        ["gives α ≈ 56.30993247°", "gives β = 90°", "approx 3.141592654", "equals π/2"]
+        ["gives α ≈ 56.30993247°", "gives β = 90°", "equals π", "equals π/2"]
     );
     let degrees = rows(Some(AngleUnit::Degrees), &texts);
     assert_eq!(degrees[4..6], ["gives α ≈ 56.30993247°", "gives β = 90°"]);
     let radians = rows(Some(AngleUnit::Radians), &texts);
-    assert_eq!(radians[4], "gives α ≈ 0.9827937232");
+    assert_eq!(radians[4], "gives α = atan(3/2) | approx 0.9827937232");
     // E138 (e): vinkelen mellom to vektorer er også en målt vinkel og følger samme enhet.
     let vectors = ["u := Vektor((1, 2))", "v := Vektor((3, 1))", "Vinkel(u, v)"];
     assert_eq!(rows(None, &vectors)[2], "gives α = 45°");

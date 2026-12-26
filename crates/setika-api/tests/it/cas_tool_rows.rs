@@ -440,14 +440,14 @@ fn a_tool_that_asks_for_a_value_gives_one_row_and_one_undo_step() {
 }
 
 /// V5: vinkelen fra vinkelverktøyet står i grader i gradmodus, og i Standard, som viser målte
-/// vinkler i grader (T2-C-2). Med radianer valgt står den i radianer.
+/// vinkler i grader (T2-C-2). Med radianer valgt står den i radianer, eksakt fra punktene.
 #[test]
 fn an_angle_from_the_tool_reads_in_degrees() {
     use setika_doc::AngleUnit;
     for (unit, want) in [
         (AngleUnit::Degrees, "α = 90°"),
         (AngleUnit::Standard, "α = 90°"),
-        (AngleUnit::Radians, "α ≈ 1.570796327"),
+        (AngleUnit::Radians, "α = π/2"),
     ] {
         let mut s = crate::common::ten_digits();
         let mut settings = s.settings();
