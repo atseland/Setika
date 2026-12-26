@@ -101,6 +101,8 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
         lookup_cached(cache(), &query, c.degrees(), LOOKUP_LIMIT, Instant::now());
     // Merknaden om søket gjelder grafer, også med desimaltall (E158: `g(x) := 0.1x` hadde ingen
     // merknad). `Nullpunkt` og `Ekstremalpunkt` skriver familien selv i svaret («x = k·π (k ∈ ℤ)»).
+    // Motoren løste systemet uten søk: lista er komplett (#7).
+    let solved = !searched;
     let marks = !decimal || graphs_meet(&query).is_some();
     let (searched, periodic) = (searched && marks, periodic && marks);
     let periodic = periodic && matches!(kind, Kind::Intersection);
@@ -125,8 +127,48 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     }
     let located: Vec<(ObjectId, (f64, f64))> =
         objects.iter().filter_map(|o| o.value.as_point().map(|p| (o.id, (p.x, p.y)))).collect();
-    let linked = link(&points, &others, &located);
+    let mut linked = link(&points, &others, &located);
+    if solved && others.is_empty() {
+        link_ill_conditioned(&points, &located, &mut linked);
+    }
     Found { points, linked, searched, periodic }
+}
+
+/// Et punkt figuren har regnet ut dårlig betinget, nær asymptoten til en hyperbel (#7): flyttallet
+/// kan avvike i tredje desimal (`70710.675` mot eksakt `70710.678`), langt utenfor avrundingen i
+/// [`link`]. Har motoren løst systemet eksakt og komplett, uten numeriske grener, er punktet en av
+/// løsningene; det kobles til den nærmeste når den ligger innenfor en milliontedel av størrelsen
+/// og høyst en hundredel av avstanden til de andre løsningene. Da står den eksakte verdien, ikke
+/// figurens sifre. Ellers står koblingen som i [`link`].
+fn link_ill_conditioned(
+    points: &[Exact],
+    objects: &[(ObjectId, (f64, f64))],
+    linked: &mut HashMap<ObjectId, usize>,
+) {
+    let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    for &(id, here) in objects {
+        if linked.contains_key(&id) {
+            continue;
+        }
+        let mut near: Vec<(usize, f64)> =
+            points.iter().enumerate().map(|(i, e)| (i, distance(e.at, here))).collect();
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let Some(&(i, nearest)) = near.first() else { continue };
+        let gap = points
+            .iter()
+            .enumerate()
+            .filter(|(j, _)| *j != i)
+            .map(|(_, e)| distance(e.at, points[i].at))
+            .fold(f64::INFINITY, f64::min);
+        let scale = 1.0 + here.0.abs().max(here.1.abs());
+        if gap > 0.0
+            && nearest <= 1e-6 * scale
+            && nearest <= gap / 100.0
+            && !linked.values().any(|&j| j == i)
+        {
+            linked.insert(id, i);
+        }
+    }
 }
 
 /// Er `main` laget av en av kommandoene over (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`,
@@ -635,6 +677,26 @@ mod tests {
         let points = [exact(1e8, 0.0)];
         assert_eq!(link(&points, &[], &[(ObjectId(1), (1e8 + 1e-7, 0.0))]).len(), 1);
         assert!(link(&points, &[], &[(ObjectId(1), (1e8 + 1.0, 0.0))]).is_empty());
+    }
+
+    /// #7: med en komplett eksakt løsning kobles et dårlig betinget punkt til den, men bare til en
+    /// løsning som ligger langt fra de andre, og aldri utenfor en milliontedel av størrelsen.
+    #[test]
+    fn an_ill_conditioned_point_is_linked_only_to_a_lone_complete_solution() {
+        let ill = |points: &[Exact], here: (f64, f64)| {
+            let mut linked = HashMap::new();
+            link_ill_conditioned(points, &[(ObjectId(1), here)], &mut linked);
+            linked.get(&ObjectId(1)).copied()
+        };
+        let hyperbola = [exact(70710.678, 70710.678), exact(-70710.678, -70710.678)];
+        assert_eq!(ill(&hyperbola, (70710.675, 70710.675)), Some(0));
+        assert_eq!(ill(&hyperbola, (70710.0, 70710.0)), None);
+        // To løsninger tett sammen: ingen kobling.
+        let close = [exact(1e8, 0.0), exact(1e8 + 50.0, 0.0)];
+        assert_eq!(ill(&close, (1e8 + 1.0, 0.0)), None);
+        // To løsninger som er like som f64: ingen kobling.
+        let same = [exact(1e14, 0.0), exact(1e14, 0.0)];
+        assert_eq!(ill(&same, (1e14, 0.0)), None);
     }
 
     /// F9: et utløp huskes ikke som endelig. Det gir ≈ nå, venter ut perioden og prøves så på nytt.

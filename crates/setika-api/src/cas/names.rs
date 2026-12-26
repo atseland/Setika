@@ -608,6 +608,21 @@ fn exact_first(
     // Objektets egne linjer er tall som er rundet av; bare ≈-linjene står ved siden av den
     // eksakte verdien. En avrundet verdi med `=` (`(1, 2)` for `1 + 10^-13`) er ikke lik den.
     lines.retain(|l| l.sign == ResultSign::Approx && l.value.text != line.value.text);
+    // ≈-linjen under et eksakt punkt er det eksakte punktet avrundet, ikke figurens flyttall: nær
+    // asymptoten kan de skille seg i tredje desimal (#7).
+    if let Expr::Tuple(items) = exact
+        && let Some(xs) = items
+            .iter()
+            .map(|e| setika_expr::eval_f64(e, &setika_expr::EmptyEnv).ok())
+            .collect::<Option<Vec<f64>>>()
+    {
+        let rounded =
+            crate::format::Value::Tuple(xs.into_iter().map(crate::format::Value::Number).collect())
+                .dto();
+        for l in &mut lines {
+            result::set_value(l, prefixed(c, o, &rounded));
+        }
+    }
     // En linje med hele tall (`y = 2 - x`) har ingen avrundet form ved siden av seg.
     if let Expr::Equation { lhs, rhs } = exact {
         let prefix = format!("{}: ", o.name);

@@ -302,3 +302,19 @@ fn an_arc_is_rounded_like_other_answers() {
     assert_eq!(texts(&named)[1], "h ≈ 7.854");
     assert_eq!(crate::common::answer(&put(&mut s, "h + 1")), "1 + 5*π/2");
 }
+
+/// #7: et skjæringspunkt nær asymptoten til en hyperbel er dårlig betinget i figuren (tredje
+/// desimal feil). Har motoren den eksakte løsningen, står den, og ≈-linjen er den avrundet.
+#[test]
+fn a_point_near_the_asymptote_shows_the_exact_digits() {
+    let mut s = Session::new();
+    put(&mut s, "h: x^2 - y^2 = 1");
+    let row = put(&mut s, "Skjæring(h, y = 9999999999/10000000000 x)");
+    let texts: Vec<String> = lines(&row).into_iter().map(|l| l.1).collect();
+    assert!(texts.contains(&"A ≈ (-70710.678, -70710.678)".to_owned()), "{texts:?}");
+    assert!(texts.contains(&"B ≈ (70710.678, 70710.678)".to_owned()), "{texts:?}");
+    assert!(texts.iter().all(|t| !t.contains("70710.675")), "{texts:?}");
+    let x = put(&mut s, "x(B)");
+    assert_eq!(lines(&x)[0].1, "10000000000*sqrt(19999999999)/19999999999");
+    assert_eq!(lines(&x)[1], (ResultSign::Approx, "70710.678".to_owned()));
+}
