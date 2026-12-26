@@ -362,6 +362,38 @@ fn axes_and_grid() {
 }
 
 #[test]
+fn every_axis_gets_numbers_besides_zero() {
+    // Steget i 3D er neste pene tall over lengden/5, høyst 2,5 ganger så stort, altså høyst
+    // halve lengden. Da ligger minst to merker på aksen, og 0 er bare ett av dem (jf. #191 i 2D).
+    for k in 1..=400 {
+        let span = 0.01 * 1.037_f64.powi(k);
+        let step = tick_step(span, 5.0);
+        assert!(step <= span / 2.0 * (1.0 + 1e-9), "lengde {span}: steg {step}");
+        for lo in [-span / 2.0, -span * 0.13, 0.0, 0.37 * span] {
+            let count = ((lo + span) / step + 1e-9).floor() - (lo / step - 1e-9).ceil() + 1.0;
+            assert!(count >= 2.0, "{lo}..{}: steg {step}", lo + span);
+        }
+    }
+    // En smal boks med origo midt i gir tall på alle tre aksene.
+    for half in [0.24, 0.49, 0.99, 2.4] {
+        let view = ViewBox::new(v(-half, -5.0, -5.0), v(half, 5.0, half)).unwrap();
+        let numbers = axes(&view, AxisOptions::default())
+            .into_iter()
+            .filter_map(|i| match i {
+                Item3::Label { pos, text, .. } if !["x", "y", "z"].contains(&text.as_str()) => {
+                    Some((pos, text))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        for axis in 0..3 {
+            let on_axis = numbers.iter().filter(|(p, _)| (0..3).all(|a| a == axis || p[a] == 0.0));
+            assert!(on_axis.count() >= 1, "boks ±{half}, akse {axis}");
+        }
+    }
+}
+
+#[test]
 fn saddle_surface_covers_the_whole_box() {
     // Sadelflaten fra UI-reviewen: nettet skal dekke hele rektangelet, ikke samles i ett punkt.
     let view = ViewBox::cube(5.0);
