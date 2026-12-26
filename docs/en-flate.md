@@ -114,7 +114,10 @@ Brukerens valg 2026-12-14 (G1, etter visuell eval U3):
   (`Carried::hidden`), også når en annen rad har en glider med samme navn (#193). Det samme
   gjelder et navn som holder et uttrykk med glideren (`k := f(x)`, så `k/k`), og `k/m` med
   `m := g(x)` gir `cas.sliderNameTwice`. Et `Bytt` slår bare av den regelen for navnene det setter
-  tall for, og et bytte regnes med gliderne det selv bærer. Bærer `$n` i
+  tall for, inne i byttet (`k/m + Bytt(m; a = 1)` gir feilen, #194), og et bytte regnes med
+  gliderne det selv bærer. Bruker hver del bare én av gliderne (`$3/$3 + $4/$4`), regnes raden
+  også med de skjulte gliderne som hver sitt frie navn; står ingen av dem igjen, står svaret (2,
+  #195). Bærer én `$n` eller ett navn begge (`$7/$7` med `f(x) + g(x)`), gir raden feilen. Bærer `$n` i
   raden to glidere med samme navn (`$3/$4` under `f(x)` og `g(x)`), gjelder `cas.sliderNameTwice`
   som over.
   En rad som står med navnene (`f(x)/f(x)`, `Deriver(…)`, `Løs(…)`), er udefinert når
