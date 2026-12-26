@@ -308,10 +308,11 @@ pub(super) fn advance(
 }
 
 /// #48: en rad som feiler, eier ikke navnet (D360): `m(x) := x = 3` er ingen funksjon av x, så
-/// `m(1)` under er et ukjent navn, og en ny rad kan definere `m`. Avgjøres fra teksten, så svaret,
+/// `m(1)` under er et ukjent navn, og en ny rad kan definere `m`. Avgjøres fra teksten, eller fra
+/// merket utregningen satte sist (`Row::refused`, orkestratorens valg 2026-12-26), så svaret,
 /// grafikken og radene under er enige; rettes raden, eier den navnet igjen.
 pub(super) fn fails_as_written(saved: &Row, expr: &Expr, c: &Construction) -> bool {
-    super::parse::not_a_function(expr, &saved.input, c).is_some()
+    saved.refused || super::parse::not_a_function(expr, &saved.input, c).is_some()
 }
 
 /// Det rad `row` (fra 1) ser av radene over seg.

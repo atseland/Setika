@@ -129,6 +129,15 @@ pub(crate) fn solutions(c: &Construction, main: &GeoObject, objects: &[&GeoObjec
     Found { points, linked, searched, periodic }
 }
 
+/// Er `main` laget av en av kommandoene over (`Skjæring`, `Nullpunkt`, `Ekstremalpunkt`,
+/// `SkjæringYAkse`)? Da er et ≈-svar punktet grafikken fant, og raden kan skrive det fra objektet.
+pub(crate) fn made_by_command(c: &Construction, main: &GeoObject) -> bool {
+    c.definition_expr(main.id).is_ok_and(|definition| {
+        matches!(rows::value_of(&definition, &main.name), Some(Expr::Call { name, .. })
+            if command_kind(name).is_some())
+    })
+}
+
 /// Kobler objektene til løsningene. Et objekt hører til den nærmeste eksakte løsningen når den
 /// ligger innenfor avrundingen til `f64` pluss `1e-6` (ikke relativt til størrelsen, som ved
 /// koordinater rundt `1e8` ville latt en feil verdi slippe gjennom), og høyst en fjerdedel av
