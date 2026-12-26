@@ -6,7 +6,7 @@ kommando: Invers
 
 Med en matrise gir Invers den inverse matrisen med eksakte brøker. Matrisen ganger den inverse er identitetsmatrisen.
 
-Med en funksjon, som `Invers(f)` eller `Invers(2x + 3)`, gir Invers den omvendte funksjonen. Den er definert på verdimengden til funksjonen, og verdimengden kommer fra definisjonsmengden du har gitt funksjonen: `f(x) := x^2, 0 <= x <= 1` gir `sqrt(x), 0 <= x <= 1`. `g(x) := Invers(f)` lager den omvendte funksjonen som en ny funksjon.
+Med en funksjon, som `Invers(f)` eller `Invers(2x + 3)`, gir Invers den omvendte funksjonen. Den er definert på verdimengden til funksjonen, og verdimengden kommer fra definisjonsmengden du har gitt funksjonen: `f(x) := x^2, 0 <= x <= 1` gir `sqrt(x), 0 <= x <= 1`. Med en åpen ende, som `f(x) := x^2, 0 < x <= 1`, er verdien i den enden heller ikke med: svaret er `sqrt(x), 0 < x <= 1`. `g(x) := Invers(f)` lager den omvendte funksjonen som en ny funksjon.
 
 ## Begrensninger
 
