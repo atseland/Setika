@@ -35,11 +35,10 @@ describe("Elev- og lærerflyt", () => {
 
   it("forklarer en tom løsningsmengde og en likning som ikke er løst", async () => {
     await t.app("2D");
-    const field = (row) => t.page.getByRole("combobox", { name: `Rad ${row}`, exact: false });
+    // `casEnter` setter teksten i MathLive-feltet. Playwrights `fill` på et tomt felt gir ingen
+    // tekst i WebKit, mens tastetrykk og `insertText` gir den (#177).
     const enter = async (row, text) => {
-      await field(row).fill(text);
-      await t.idle();
-      await field(row).press("Enter");
+      await t.casEnter(row, text);
       await t.idle();
     };
     await enter(1, "x^2 = 4");
@@ -92,10 +91,7 @@ describe("Elev- og lærerflyt", () => {
 
     // Samme hint i CAS og kalkulatoren.
     await t.app("2D");
-    const field = t.page.getByRole("combobox", { name: "Rad 1", exact: false });
-    await field.fill("Løs(x^2 = -4)");
-    await t.idle();
-    await field.press("Enter");
+    await t.casEnter(1, "Løs(x^2 = -4)");
     await t.idle();
     await t.page.locator(".cas-row").first().locator("output").waitFor();
     await check(t.page.locator(".cas-row").first().locator(".cas-note"));
